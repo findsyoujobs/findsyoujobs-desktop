@@ -1,0 +1,22 @@
+[workspace]
+resolver = "3"
+members = ["lint/cases/rust"]
+
+[workspace.package]
+edition = "2024"
+license = "AGPL-3.0-only"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+unused_must_use = "deny"
+
+[workspace.lints.clippy]
+allow_attributes_without_reason = "deny"
+dbg_macro = "deny"
+disallowed_methods = "deny"
+expect_used = "deny"
+let_underscore_must_use = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+unwrap_used = "deny"

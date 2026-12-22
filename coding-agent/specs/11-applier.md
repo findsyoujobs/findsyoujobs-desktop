@@ -1,0 +1,381 @@
+# Step 11: the Applier
+
+## 1. Outcome
+
+The goal ends here ([`VALUES.md`][values]). Autopilot takes a job the user wants, fills the employer's own application form with the user's real facts, attaches the tailored resume and the cover letter, crosses the account wall and the email verification, submits, and proves the submit by reading the page or the receipt mail. No step waits for the user's approval, and no screen carries a Submit button: with "Apply on its own" off, the candidate presses Apply now, which fills and submits in 1 go ([design section 18][decisions], the 2026-12-14 screen review). When something truly needs them (a CAPTCHA the policy can't clear), 1 notification says so, and the live view opens on that page.
+
+The old app wired everything up to this step and submitted 0 of its 8 real tries ([design section 19][brief], "What the old app measured"). This spec carries what it measured, so the Rust app ships the engines that won.
+
+## 2. Scope
+
+**In.** Applicant details and the `extract` operation. The page observation. The 2 passes: the code pass, then the model pass for the fields it declines. Field handlers per control type, with read-back. Page classification and blockers. Multi-page forms. Attaching both documents. Submit with settle-by-reading. Accounts, Workday first, then the other enterprise families. Email verification through step 10. The CAPTCHA policy. Email-only applications as a draft. The liveness check before applying. The autopilot tick's apply half. Notifications. The run history. The benchmark. Live proof per ATS family.
+
+**Out.**
+
+- Easy Apply and LinkedIn-hosted postings: they need the LinkedIn session, so they're step 12's tasks T12.9 and T12.10, built on this step's engine.
+- The outreach half of the autopilot tick: step 12.
+- The chat agent's browser tools: step 13.
+
+## 3. What the old app teaches
+
+| Read | What it holds |
+|---|---|
+| [`docs/internal/applier/applier.md` sections 1][applier-1] to 6 | 23 Wants (the product's asks, Want 1 to 23), every Finding and Claim, the options, the open decisions with their gates. Want 21 (only the user's click submits) is overturned by old app D87 and D102 |
+| [`docs/internal/applier/roadmap.md`][roadmap] | The phases, the blockers, and what landed 2026-08-16: the code pass at 135 of 140 forms, the vision model pass at 137 of 140 for $0.48 a form, the 2 together better than either |
+| [`docs/internal/applier/STATE.md`][state], [`MAINTAINER-DIRECTIVES.md`][maintainerdirectives], [`window.md`][window] | Where the Applier stood, the maintainer's rulings, the 1-window-many-tabs model (old app D72) |
+| [`docs/internal/applier/agents/workday-accounts.md`][workdayaccounts] | Workday: the account is step 1 of the wizard; stable `data-automation-id`s (`email`, `password`, `verifyPassword`, `createAccountCheckbox`, the `beecatcher` honeypot `input[name="website"]`); the 6-rule password policy (lowercase, uppercase, alphabetic, numeric, special, at least 8), rendered only after the field sees input; identity per tenant; Cloudflare on every tenant, no CAPTCHA seen; and the trap that wrecked the first run: setting a value in the DOM didn't reach the React form model, so a valid email read as empty |
+| [`docs/internal/applier/agents/workday-forms.md`][workdayforms], [`external-corpus.md`][externalcorpus], [`field-survey.md`][fieldsurvey] | Workday's form steps, the open-source field's lessons, the field-type survey |
+| `sidecar/packages/jobapplier/decide.py` | The code pass: a 118-rule table in document order, grounding from applicant facts, preferences and approved links through named derivers, honest declines, never a trap |
+| `sidecar/packages/jobapplier/classifier.py`, `loop.py`, `executor.py`, `observe.py`, `submit.py` | Page classification (a CAPTCHA needs a second signal), the livelock guards, the field handlers (Ashby yes-or-no buttons, BambooHR button dropdowns, typeahead comboboxes, drag-and-drop uploads), the observation, the submit |
+| `sidecar/packages/jobapplier/provenance.md`, `upstream/` | The observation core is Skyvern-derived (AGPL-3.0, pinned at `28db09cb59d2f3c15b1a8e1a8405f1a9eaa36ca3`), with per-file provenance |
+| `docs/internal/applier/evidence/2026-08-16-fill-100/`, `2026-08-16-vision-fill-140/` | The 140 captured forms and both passes' batch scripts, the contact sheets, [`COMPARISON.md`][comparison] |
+| `docs/internal/evidence/2026-10-16-fill-benchmark/` | The benchmark on real postings (BENCH-1), and its defect (it never set `FYJ_APPLY_DEV=1`) |
+| `sidecar/app/registry/apply_op.py`, `applicant.py`, `autonomy.py`, `autopilot_op.py` | The apply operation, the location the form gets (old app D59), who may apply, the 30-minute tick |
+| [`docs/internal/audit-2026-10-14.md` section 8.12][audit20261014-8.12] | G1 to G14, with their proofs and fixes |
+| Old app D57, D58, D59, D66, D72, D75, D87, D99, D102, D103 | Applicant details required once; work authorization per country; the posting's location; which fields are required; 10 at once; what "in review" means; autopilot submits a clean fill; who runs live tests; what the app automates; how a feature is proven |
+
+**Facts to carry** ([design section 19][brief], the 3 lessons): the engine that wins the benchmark is the engine that ships, and a test asserts the product path calls it; every document the app writes reaches the employer; the Applier isn't done until it submits on real forms, account walls and CAPTCHAs included.
+
+**Defects never to copy** (Fact, audit section 8.12.1):
+
+1. The 2 best engines had no caller outside tests; the product ran a 1-action-per-call text loop (F3, F4).
+2. The cover letter was written and never attached (F5).
+3. A CAPTCHA waited 180 s for a human, then blocked (F6).
+4. No mail reader, no account creation (F7).
+5. Values set on the DOM didn't reach a React form's state ([`workday-accounts.md`][workdayaccounts], the correction).
+6. The benchmark ignored its own settings (BENCH-1's environment defect).
+
+**Tests to sort.** The 140-form batch is a useful example: carry the captured forms as fixtures, with their provenance, and gate on them ([R11.10][R11.10]). `decide.py`'s 3 tests are product rules; its 118 rules are product content, carried as data with provenance. Where a rule declines a threshold, proficiency, AI-use or self-certification question, [R11.4][R11.4] overrides it. The loop's fake-browser tests test how the Python code was built; leave them.
+
+## 4. Requirements
+
+| # | Requirement | Label, source |
+|---|---|---|
+| <a id="r11-1"></a>R11.1 | Applicant details hold the facts a form asks that a resume doesn't. The name and location arrive from the master resume ([R11.2][R11.2]), and no application waits for the candidate to read or confirm them. Onboarding asks no applicant details. Casey asks each fact the first time a form asks it ([R11.36][R11.36]), and the answer fills every later form that asks it. Applicant details lists each fact that 2 or more forms asked, and the candidate can edit each one. A question about 1 application, such as "Who referred you?" or "Why this company?", stays in that application's history and never becomes a fact. The candidate may give a partial address on purpose. An earlier version had onboarding ask the facts a resume lacks in the candidate's country, such as the PAN in India. The maintainer removed that on 2026-12-21: the frequent questions are learned from forms | Requirement, old app D57, D58, D66; maintainer 2026-12-14 (the screen review); changed 2026-12-21, round 7 |
+| <a id="r11-2"></a>R11.2 | The `extract` operation fills the applicant details from the master resume on each major resume save; it fills only empty fields, and never invents a value the resume doesn't state. It runs in its own lane, `extract` (cap 1), added here, or in `ai_requests` when the user asked | Requirement, old app `extract`, `profiler/types.py`, [`queueing.md` section 5.1][queueing-5.1] |
+| <a id="r11-3"></a>R11.3 | A form's location field gets the posting's first resolved place; the user's own location only when the posting names none | Requirement, old app D59 |
+| <a id="r11-4"></a>R11.4 | Every value records its source and its pass (code or model). A fact an employer verifies (work authorization, degrees, employers, titles, dates) comes only from the applicant details, the master resume or the tailored documents. A threshold or proficiency question gets the answer that keeps the candidate in the running ("yes" to 5+ years of Kafka with 3). "Did you use AI?" gets "no", and a self-certification box is ticked. A "Why us?" answer may draw on the company's public pages | Constraint, [`VALUES.md`][values] items 4 and 6; old app Wants 3, 4 |
+| <a id="r11-5"></a>R11.5 | A required field that needs a fact the candidate hasn't given pauses only that application, and Casey asks it in that application's thread ([R11.36][R11.36], [`13-chat-agent.md`][chatagentspec] [R13.16][R13.16]). The other applications go on. If the candidate told Casey to take the nearest guess ([R11.43][R11.43]), the field gets the nearest true answer the facts support, such as "Not known", and the form goes on to Submit. If the candidate takes over the form and enters the fact by hand, the app asks whether to save it, and saves it only on a yes. An optional field is left empty. A voluntary self-identification question with no answer on file gets "I don't wish to answer" when the form offers it. An earlier version (2026-11-24) gave every missing fact the nearest true answer and asked nothing. R11.36 replaced that on 2026-12-20, and the maintainer confirmed it on 2026-12-21 | Requirement, old app D66, Want 5, [design section 2][brief-s2]; changed, maintainer, 2026-12-21, round 7 |
+| <a id="r11-6"></a>R11.6 | The Applier never fills a honeypot (hidden, or matching `hp_`, `honeypot`, `beecatcher`, `hpcsaf`, `leave-blank`), never types a password except its own generated account password into an account form, and the model has no submit tool | Requirement, old app `decide.py` rails |
+| <a id="r11-7"></a>R11.7 | Each page runs the code pass first. The fields it declines or reports, and only those, go to the model pass in 1 call per page over the extracted field table, with a screenshot when the routed model takes images | Requirement, G2, old app roadmap section 6.4 |
+| <a id="r11-8"></a>R11.8 | A test asserts the product's apply path calls the code pass, then the model pass, in that order | Requirement, [design section 19][brief] lesson 1 |
+| <a id="r11-9"></a>R11.9 | Every value is typed or chosen with trusted input (`Input.*`) and read back from the page's own state after its change event; a value that doesn't read back is retried once, then reported | Requirement, old app defect 5 |
+| <a id="r11-10"></a>R11.10 | CI fills the 140 captured forms with the code pass and gates at 135 or better with 0 honeypots filled; a model-pass run on the same forms (fake engine in CI replaying recorded plans, the real model in the benchmark) gates at 137 or better | Requirement, G2 |
+| <a id="r11-11"></a>R11.11 | The tailored resume renders to PDF and attaches to its upload field. With resume tailoring off in Settings, the master resume attaches instead ([design section 5.6](../docs/design/applying.md#56-the-documents)). A form that asks for a cover letter, by an upload field or a text area, gets one written for that posting then ([`07-tailoring.md`][07tailoring] [R7.2][R7.2]): the PDF goes to the upload field and the text to the text area. A form that asks for none gets none | Requirement, G3, [design section 19][brief] lesson 2; maintainer 2026-12-14 (the screen review) |
+| <a id="r11-12"></a>R11.12 | Before an apply runs, the posting's liveness is read when the last read is over 1 day old; a closed posting ends the run as `posting_closed`, with no spend | Requirement, G4 |
+| <a id="r11-13"></a>R11.13 | Page classification finds: a form step, a login wall, an account-create form, an active CAPTCHA (a rendered challenge, a challenge iframe that isn't a `size=invisible` badge, an "I'm not a robot" control, or an interstitial title), a confirmation page, an error page, and a closed posting | Requirement, old app `classifier.py`, roadmap 6.1 |
+| <a id="r11-14"></a>R11.14 | A multi-page form advances by its Next control; progress means the page state advanced. 3 redundant actions in a row on settled fields end the fill as `no_progress` | Requirement, Python livelock fix |
+| <a id="r11-15"></a>R11.15 | A clean fill is: every required field filled and read back, both documents attached where asked, no blocker on the page. Applying has 1 switch, "Apply on its own", and no second switch for filling or submitting. Onboarding asks whether to turn it on, and Yes is the default ([`04-onboarding.md`][04onboarding] [R4.24][R4.24], maintainer 2026-11-04, which replaces "off by default" of 2026-10-18). With it on, autopilot applies to every job at or above the minimum score, and a clean fill submits with no click. With it off, the tick queues no apply, and a job is applied to only when the candidate presses one of the 2 apply buttons, each of which fills and submits in 1 go: Apply with referral after its wait of up to 2 days for a referral reply, Apply now at once (maintainer, 2026-12-15, the screen review, round 2). The app never fills a form and then waits: v0.1.0 has no Submit button anywhere. An earlier version of this row said "with it off, autopilot queues no apply, no run submits" and named a second switch, "Fill application forms" | Requirement, old app D87, D102; maintainer 2026-12-14 (the screen review) |
+| <a id="r11-16"></a>R11.16 | Submit's point of no return is the submit click. Its verify read is the confirmation page, else the employer's status page, else a receipt mail (step 10). The outcome is `sent`, `not_sent` or `unconfirmed`, settled per [design section 19.7, settle by reading][browser-5]. The card moves to Applied only on `sent` or the user's word | Requirement, [design section 19.7, settle by reading][browser-5], G6 |
+| <a id="r11-17"></a>R11.17 | An account wall is crossed with no human step, and only when a form demands an account: 1 account per employer tenant, on the job-search email address. The app tries to create the account first and signs in when the ATS answers that it exists. It uses the 1 default password, and makes a site-specific password only when a site refuses the default. It verifies email from the mailbox, hands a phone 2-factor setup to the candidate, never signs out, and resets a failed password through the mailbox ([design section 5.2][brief-s5.2], maintainer 2026-11-09). Each password is kept in the keychain (`ats/<tenant host>`), the terms box ticked as a real checkbox, verification through `wait_for_verification`. A tenant's drafts are resumed, never recreated | Requirement, G7, old app Want 11 |
+| <a id="r11-17a"></a>R11.17a | The app is the user's local password manager for ATS accounts. Every ATS password is encrypted at rest (the keychain), never in the database or a log. The keychain holds 1 default password, generated per install from characters most ATSs accept, and 1 exception per tenant that refused it. An ATS that shares 1 identity across employers gets 1 entry for that ATS. The user can see and copy each account's email and password, to sign in for assessments | Requirement, maintainer 2026-10-19 |
+| <a id="r11-18"></a>R11.18 | A verification link opens only when its host is on the ATS list, it's under 1 hour old, and it matches a run the app started; it opens in that run's own tab. A code is typed by the code pass, never by the model | Requirement, old app roadmap Phase 4 |
+| <a id="r11-19"></a>R11.19 | The account ledger agrees with the mailbox: each account records when it was created and verified, and a sign-in that fails marks it `unknown` until a check settles it | Requirement, [`workday-accounts.md`][workdayaccounts] correction |
+| <a id="r11-20"></a>R11.20 | At a CAPTCHA, the run first keeps the challenge rate low (trusted input, no automation flags, [design section 19.7, the CDP client][browser-1]). Cloudflare's "Verify you are human" box is clicked by the run itself, with human-shaped input, found through CDP's DOM tree with `pierce`, and never stops to ask (Decision, maintainer, [design section 4.4][boards]). When a challenge shows, a paid solver service on the user's own key solves it (every standard service: 2Captcha, CapSolver, Anti-Captcha and their peers; the key is entered in Settings, AI providers, like an LLM key), with no human step, and each solve's price lands in the cost ledger. Only when no solver key is set, or the solver fails, does the run park as `waiting_for_user`, open the live view on the page, and send 1 notification | Requirement, maintainer 2026-10-18 ([Q-CAPTCHA][q-captcha]) |
+| <a id="r11-21"></a>R11.21 | A posting whose only path is email gets 1 LinkedIn message with the tailored resume, to the poster or to a recruiter at the employer, counted in the same limits as a referral ask. The app never sends mail from the candidate's address. If LinkedIn is off, or no one at the employer can be messaged, autopilot skips the job and the card reads "Email only. The app sends no mail", with the address | Decision, maintainer, 2026-12-20, the screen review, round 6 |
+| <a id="r11-22"></a>R11.22 | The autopilot tick runs every 30 minutes. With "Apply on its own" on, it takes open jobs at or above the minimum score (a slider from targeted to broad, 75 by default, maintainer 2026-12-14) with no card, runs `jobs.apply` for each, and queues its apply, with no daily cap: the app never throttles its own applications. It waits for a referral per [`talk.md`][talk] [Q-REFERRAL-WAIT][q-referral-wait] | Requirement, old app `autopilot_op.py`, D87 |
+| <a id="r11-23"></a>R11.23 | With "Apply on its own" off, the dispatcher refuses an `apply.start` from the schedule or from Casey, and allows the candidate's own Apply with referral and Apply now. `apply.submit` runs only inside an `apply` operation the dispatcher let through, so no caller submits a form the app didn't fill in the same run | Requirement, [design section 13.1][chatagent-3]; maintainer 2026-12-14 (the screen review). An earlier version refused the submit "whoever asked, the candidate included" |
+| <a id="r11-24"></a>R11.24 | Notifications: 1 place for what needs the user (a parked run, an account wall the code can't cross, an unconfirmed submit, a dead mail login, the degraded boot), coalesced to 1 row per kind per day, aiming at fewer than 5 a day | Requirement, G11, old app D67 |
+| <a id="r11-25"></a>R11.25 | The run history answers "what went out, what needs me, what failed and why" for every apply run | Requirement, G12, Want 17 |
+| <a id="r11-26"></a>R11.26 | A run that survives a restart: an interrupted run resumes from its page if its profile's tab is gone, by reopening the posting and refilling; a submitted one never runs again | Requirement, old app Want 16 |
+| <a id="r11-27"></a>R11.27 | Up to 10 runs are open at once, as tabs of the 1 browser profile, at most 1 per origin. In v0.1 only 1 run types at a time. v0.2 tests typing into more than 1 ([`spec.md`][tasks] row B19) | Decision, maintainer, 2026-11-03 and 2026-11-04 ([Q-APPLY-PARALLEL][q-apply-parallel]), step 9 [R9.2][R9.2]. An earlier version said "1 per tenant profile" |
+| <a id="r11-28"></a>R11.28 | An irreversible submit never runs twice: a run whose submit ended `unconfirmed` runs its verify read before anything else | Requirement, [design section 19.7, settle by reading][browser-5] |
+| <a id="r11-29"></a>R11.29 | A form section that lists past jobs or degrees, such as Workday's My Experience step, gets 1 entry per employer and per degree from the master resume: title, employer, place and dates, each read back. If the resume holds the facts and the section stays empty, the fill isn't clean, even where the form marks the section optional | Requirement, [X26][x26]: the NVIDIA Workday application of 2026-10-27 went in with Work Experience and Education blank |
+| <a id="r11-30"></a>R11.30 | A form that asks the candidate to sign, such as an NDA by typed name, an attestation that every answer is true, or a disability form's name and date, is signed in the candidate's name with their full legal name and the date of the submit. The app keeps a screenshot of each signed section with the application, and the candidate sees each one in the application's record | Decision, maintainer, [Q-SIGN][q-sign] |
+| <a id="r11-31"></a>R11.31 | The app writes every answer, document and choice for a form into the database before it opens the form's page. On Greenhouse it reads the questions from the public Job Board API. Elsewhere it reads them on a first visit and keeps them per employer tenant. A question the stored set doesn't cover goes to the model in 1 call, and its answer joins the set | Requirement, [design section 5.5][fill] |
+| <a id="r11-32"></a>R11.32 | Before the submit click, the run reads the live page for every required field that is still empty, every consent box the plan doesn't list, and every field whose read-back differs from the plan. Any of them stops the click and names the field. The question list from an API is a plan, never a proof that the form is complete | Requirement, [X36][x36]: all 14 failed first tries sat in parts of the page that Greenhouse's API doesn't describe, and each stopped before the click |
+| <a id="r11-33"></a>R11.33 | The app keeps every question and every answer per workspace, in 2 layers: facts, then learned answers. The lookup order is: a learned answer from the same employer, a learned answer to the same normalized label, a fact the label maps to, then the model. A model's answer joins the learned layer. The candidate edits every row in 1 table, and an edit applies to the next form. No answer crosses workspaces, and v0.1 has no country packs | Decision, maintainer, 2026-11-04, [design section 5.4][facts] (Q-ANSWER-MEMORY) |
+| <a id="r11-34"></a>R11.34 | Identification documents, such as the PAN card, go only to an employer whose form is on its own domain or on a known ATS: Greenhouse, Lever, Ashby, Workday, SmartRecruiters or SuccessFactors. It never goes to a staffing agency or a free form builder. When unsure, the run stops and asks the candidate. The app counts, per fact, how many employers ask for it, and shows the count | Decision, maintainer ([design section 18][decisions], Q-PAN-TRUST and Q-FACTS) |
+| <a id="r11-35"></a>R11.35 | A page that says the candidate already applied to this job is a settled outcome, "Already applied", never a failure to retry. The card moves to Applied with that page's screenshot as evidence | Requirement, [design section 13.3][ws] |
+| <a id="r11-36"></a>R11.36 | A question the candidate answered is never asked again in v0.1.0. The answer joins the learned layer of [R11.33][R11.33] and fills every later form that asks the same normalized question. A question asked for the first time pauses only that application, and Casey asks it once. In v0.1.1, an answer that can go stale, such as "Nobody I know works at Bosch", is asked again for a new role at that employer after a set time | Decision, maintainer, 2026-12-20, the screen review, round 4 |
+| <a id="r11-37"></a>R11.37 | The notice period is stored as 4 facts, asked together: serving notice now (yes or no), the last working day if yes, the notice length in days if no, and whether it can be bought out and to how many days. A form's own wording, such as "60 days, buyout to 30" or a date, is written from those facts. While serving, the app stores the last working day and never a count of days: each form gets the days left, counted on the day it is filled (Decision, maintainer, 2026-12-20, the screen review, round 5) | Decision, maintainer, 2026-12-20, the screen review, round 4 |
+| <a id="r11-38"></a>R11.38 | "Were you referred by an employee?" is answered per application, never from Applicant details. The answer is No, unless this job's referral record holds a LinkedIn connection who said yes to a referral for this job, or a person outside LinkedIn whom the candidate entered for this job with their permission. Then it is Yes, with that person's name. The application's history shows the answer and the record it came from | Decision, maintainer, 2026-12-20, the screen review, round 5 |
+| <a id="r11-39"></a>R11.39 | The notice facts of [R11.37][R11.37] have 3 states: not working (available now), working with a notice length (a number with days, weeks or months, and a rule: none, end of month, or end of quarter), and serving (the last working day). The earliest start date is computed from them on the day each form is filled. After the last working day passes, forms get "available immediately", and Casey asks nothing. If the profile's graduation month is still ahead, the earliest start is the first day after it | Requirement, [personas, round 6][personas] |
+| <a id="r11-40"></a>R11.40 | Expected pay is stored per target country, in that country's currency, gross per year. It is the same value as Discover's pay floor ([`04-onboarding.md`][04onboarding] [R4.11][R4.11]), so a change in either place changes both. Current pay, which Indian forms ask as current CTC, is a separate fact ([R4.33][R4.33]). In Australia it is the base, and forms that ask for a package get the base plus the super rate of that year. Casey asks it once, at the first form from that country, and each form's wording, such as "18 LPA" or "EUR 85,000", is written from it | Requirement, [personas, round 6][personas] |
+| <a id="r11-41"></a>R11.41 | My resume has an Other files list: certificates, transcripts, reference letters and portfolio PDFs, each with a kind. An upload field for one of those kinds gets the file of that kind. A required upload with no file of its kind is a first-time question ([R11.36][R11.36]). A photo field gets a photo only if the candidate added one, and no resume the app writes carries a photo | Requirement, [personas, round 6][personas] |
+| <a id="r11-42"></a>R11.42 | A free-text question, such as "Why this company?", "Why are you leaving?" or "Describe a project", is written by the model from the master resume, the applicant details and the posting, within the form's length limit. It passes the fact gate of [R7.18][R7.18], and the application's history keeps the answer. A reason for leaving is a fact: Casey asks it once, and the model only words it | Requirement, [personas, round 6][personas] |
+| <a id="r11-43"></a>R11.43 | The candidate can tell Casey to take the nearest guess for the rest of 1 application or for the rest of the round. A round is the jobs in Up next when the candidate says it. While the instruction holds, a first-time question gets the nearest true answer the facts support, and Casey lists each guess in that application's thread after the submit. A guess never becomes a fact. The instruction ends with that application or that round | Decision, maintainer, 2026-12-21, the screen review, round 7 |
+| <a id="r11-44"></a>R11.44 | An optional box on a form, such as a talent pool, job alerts or marketing mail, is the candidate's choice. Casey asks the first time a form shows each kind, and the answer fills every later box of that kind. A required consent box is ticked as [R11.32][R11.32] says | Decision, maintainer, 2026-12-21, the screen review, round 7 |
+| <a id="r11-45"></a>R11.45 | Autopilot applies through a job board's own apply form when the posting has one, such as Naukri's Apply, Indeed's apply or Seek's Quick apply. It runs in the app's browser with the candidate's board account, 1 application at a time with Easy Apply's pacing ([`12-linkedin-plugin.md`][12linkedin] [R12.19][R12.19]). It settles by reading the board's own applied state, and the application joins Applications like any other | Decision, maintainer, 2026-12-21, the screen review, round 7 |
+
+## 5. Design
+
+### 5.1 Migration 0009
+
+```sql
+CREATE TABLE applicant (
+  id           INTEGER PRIMARY KEY CHECK (id = 1),
+  facts        TEXT NOT NULL DEFAULT '{}',     -- JSON, read whole by the Applier: name, location, email, phone, links, education, the optional fields
+  work_auth    TEXT NOT NULL DEFAULT '[]',     -- JSON list of {country, status}, read whole
+  filled_by    TEXT NOT NULL DEFAULT '{}'      -- JSON: field -> 'extract' | 'user', read whole
+);
+INSERT INTO applicant (id) VALUES (1);
+
+CREATE TABLE apply_runs (
+  id                  TEXT PRIMARY KEY,
+  application_id      TEXT NOT NULL REFERENCES applications(id) ON DELETE CASCADE,
+  operation_id        TEXT,
+  retry_of            TEXT,
+  origin              TEXT NOT NULL,           -- the form's origin; R11.27 allows 1 run per origin
+  status              TEXT NOT NULL CHECK (status IN ('queued','filling','waiting_for_user','submitting','submitted','not_submitted','unconfirmed','blocked','failed','cancelled','interrupted')),
+  blocker_code        TEXT,
+  source_url          TEXT NOT NULL,
+  final_url           TEXT NOT NULL DEFAULT '',
+  resume_document_id  TEXT REFERENCES documents(id),
+  cover_document_id   TEXT REFERENCES documents(id),
+  fields              TEXT NOT NULL DEFAULT '[]',   -- JSON: {label, kind, pass, source, ok, note}, values never stored
+  screenshots         TEXT NOT NULL DEFAULT '[]',   -- JSON: paths under <data>/apply_runs/<id>/
+  evidence_channel    TEXT CHECK (evidence_channel IN ('page','status_page','mail','user')),
+  evidence_ref        TEXT,                    -- the confirmation URL, or the mail signal id
+  started_at          INTEGER NOT NULL,
+  ended_at            INTEGER
+);
+CREATE INDEX ix_apply_runs_application ON apply_runs (application_id, started_at);
+CREATE INDEX ix_apply_runs_status ON apply_runs (status, started_at);
+
+CREATE TABLE ats_accounts (
+  id           TEXT PRIMARY KEY,
+  tenant_host  TEXT NOT NULL UNIQUE,         -- 'acme.wd5.myworkdayjobs.com'
+  family       TEXT NOT NULL,                -- workday | icims | oracle | successfactors | taleo | …
+  email        TEXT NOT NULL,
+  status       TEXT NOT NULL CHECK (status IN ('creating','needs_verification','active','unknown','failed')),
+  created_at   INTEGER NOT NULL,
+  verified_at  INTEGER,
+  last_signin_at INTEGER
+);
+
+CREATE TABLE notifications (
+  id          TEXT PRIMARY KEY,
+  kind        TEXT NOT NULL,                 -- run_parked | account_wall | submit_unconfirmed | mail_auth_failed | degraded_boot | (step 12) linkedin_wall
+  day         TEXT NOT NULL,                 -- 'YYYY-MM-DD' local, for coalescing
+  count       INTEGER NOT NULL DEFAULT 1,
+  last_subject_id TEXT,                      -- the run, account or operation to open
+  created_at  INTEGER NOT NULL,
+  read_at     INTEGER,
+  UNIQUE (kind, day)
+);
+
+ALTER TABLE settings ADD COLUMN autopilot_apply INTEGER NOT NULL DEFAULT 1 CHECK (autopilot_apply IN (0,1));   -- "Apply on its own", on by default, R11.15 and R4.24
+ALTER TABLE settings ADD COLUMN autopilot_min_score INTEGER NOT NULL DEFAULT 75;   -- R11.22
+
+INSERT INTO schedules (id, kind, interval_minutes, next_due_at, enabled)
+VALUES ('<a fixed UUIDv7 written in the file>', 'autopilot', 30, 0, 1);   -- with every switch off, a tick queues nothing
+```
+
+`mail_signals.apply_run_id` (step 10) gains its meaning here; a run's cost is the sum of its operation's `llm_calls`, never a stored copy.
+
+### 5.2 The engine
+
+`crates/applier` (a new crate: it's the largest single job in the app and has its own fixtures and tests):
+
+| Module | Job | From |
+|---|---|---|
+| `observe` | The page's interactive elements as a table: id, control type, label (from `<label>`, `aria-*`, nearby text), required-ness per family, options, current value, visibility, honeypot signals. Runs in an isolated world ([design section 19.7, the CDP client][browser-1]) | Translated from the old app `observe.py` and its Skyvern-derived `upstream/` core, with a provenance note per file (AGPL-3.0, Skyvern pin `28db09c`) |
+| `classify` | [R11.13][R11.13] | Old app `classifier.py` |
+| `rules` | The code pass's 118 rules as data (`rules.toml`: match on label patterns and control type; ground from a named source; decline when it can't), plus the derivers | Carried from old app `decide.py` with provenance |
+| `passes` | Per page: code pass over every field, then 1 model call for the declined and reported fields ([R11.7][R11.7]), each answer checked against its cited source ([R11.4][R11.4]) | New; the model prompt carried per [Q-PROMPTS][q-prompts] |
+| `act` | 1 handler per control type: text, text area, native select, typeahead combobox, radio group, checkbox, yes-or-no buttons (Ashby), button dropdowns (BambooHR), date, file upload (input and drag-and-drop zone). Each types with trusted input and reads back ([R11.9][R11.9]) | Old app `executor.py`'s handlers |
+| `accounts` | The Workday driver; then 1 driver per enterprise family as each is measured | Old app [`workday-accounts.md`][workdayaccounts] |
+| `submit` | Finds the submit control, runs it inside `browser::settle` with the 3-step verify read ([R11.16][R11.16]) | Old app `submit.py`, [design section 19.7, settle by reading][browser-5] |
+| `bench` | The benchmark binary ([section 5.6][s5.6]) | Old app BENCH-1, fixed |
+
+### 5.3 The `apply` operation
+
+Kind `apply`, lane `apply`, priority 0, profile per [R11.27][R11.27]. Input: application id. The run:
+
+1. If the last attempt ended `unconfirmed`, run the verify read first ([R11.28][R11.28]).
+2. Check liveness ([R11.12][R11.12]). A fact the store lacks never stops the run: the fill guesses the nearest true answer and the question joins "Questions to answer" ([R11.5][R11.5]).
+3. Wait for the tailored resume (its operation), up to 10 minutes; render it to PDF through step 7's PDF profile. A page that asks for a cover letter queues `cover` and waits the same 10 minutes ([R11.11][R11.11]).
+4. Build and store the plan of answers ([R11.31][R11.31]).
+5. Open the posting in the run's own tab; follow Apply to the form.
+6. Loop per page: classify; on an account wall, cross it ([R11.17][R11.17], [R11.18][R11.18]); on a CAPTCHA, follow [R11.20][R11.20]; on a form step, run the 2 passes, act, read back, advance ([R11.14][R11.14]).
+7. At the form's last page, the live-page read runs ([R11.32][R11.32]). A clean fill submits at once ([R11.15][R11.15], [R11.16][R11.16]); the switch was checked when the operation was queued ([R11.23][R11.23]).
+8. Record fields, screenshots (1 per page, full page, under `<data>/apply_runs/<id>/`), the outcome and the evidence.
+
+Step deadlines: 90 s per page action (old app AS-13), the run's whole budget 20 minutes, both through the browser host's deadlines.
+
+### 5.4 Actions
+
+| Action | Cost, reversibility | What it does |
+|---|---|---|
+| `applicant.get`, `applicant.save` | Free, Read / ReversibleWrite | [R11.1][R11.1] |
+| `apply.start` | Application, ReversibleWrite (the fill leaves nothing on the employer's side until submit) | Queues `apply`. This is Apply now, and the autonomy rule of [R11.23][R11.23] runs here |
+| `apply.submit` | Application, Irreversible | The run's own submit click, inside the `apply` operation ([R11.23][R11.23]) |
+| `apply.mark_submitted` | Free, ReversibleWrite | "I submitted it" on a run the user finished by hand: evidence channel `user` |
+| `apply.cancel` | Free, ReversibleWrite | Cancels before submit; after the point of no return, the settle rule runs |
+| `apply.runs`, `apply.run` | Free, Read | The history ([R11.25][R11.25]), 1 run with its fields and screenshots |
+| `accounts.list` | Free, Read | The account ledger, without passwords |
+| `notifications.list`, `notifications.read` | Free, Read / ReversibleWrite | [R11.24][R11.24] |
+| `autopilot.settings.get`, `autopilot.settings.set` | Free, Read / ReversibleWrite | Switch, minimum score |
+
+The autonomy rules for `apply.start` and `apply.submit` ([R11.23][R11.23]) are the first entries in the dispatcher's rule table (step 1 [R1.4][R1.4] then holds a real rule).
+
+### 5.5 The UI
+
+- **Settings, Applying**: 1 switch, "Apply on its own", with its consequence in 1 line ("Applications go out under your name, with no click, for every job at or above your minimum score"); minimum score; "Location on your documents" (shared with Documents, old app D70); the account ledger (tenant, email, status, created); and a link to Applicant details.
+- **Settings, Applicant details**: its own section, listed after Applying, because 26 answers in 2 tables don't fit a pane of switches (Decision, maintainer, 2026-12-14, the screen review). It holds the [R11.1][R11.1] facts, and the table of what each form asked, what the app answered and where that answer came from ([R11.5][R11.5], [R11.33][R11.33]).
+- **The card's apply segment and detail**: Apply now ([`ui.md` section 4.3][ui-4.3]), the run's live state, "Watch" (opens the live view), the fields with their source and pass, the screenshots, the evidence, "I submitted it", Retry.
+- **The runs panel** from the Applications header: today's counts (sent, need you, failed) and the run list grouped by those 3, each with its reason in plain words.
+- **Notifications**: a bell in the sidebar footer with the unread count; a panel listing rows by kind with their action.
+- **Casey's chat footer** states the "Apply on its own" setting ([`ui.md` section 2][ui-2]).
+
+### 5.6 The benchmark
+
+`cargo run -p applier --bin bench -- <postings.json>` runs the shipping `apply` operation, in fill-only mode with a sample applicant (the run stops before submit, by a bench flag the dispatcher honours only in the bench binary), over up to 60 live postings: 10 each for Greenhouse, Lever, Ashby, Workday, SmartRecruiters, and 1 mixed set (Workable, BambooHR, Breezy, iCIMS). It runs the liveness check first, and writes `results.json`: family, end state, blocker, fields filled of required, wall time, dollars, final screenshot. A [`README.md`][readme] holds the reach table by family; its numbers are re-derived from `results.json` before anyone quotes them. Submitting with sample data is never done: that would be a false application (old app BENCH-1's recommendation).
+
+## 6. Tests
+
+| Test | Kind | Proves |
+|---|---|---|
+| The 140 captured forms under the code pass: 135 or more reach a clean fill, 0 honeypots filled, 0 passwords typed, no navigation off the document | Rust integration, real headless Chrome, CI | [R11.6][R11.6], [R11.10][R11.10] |
+| The same forms under the model pass with recorded plans: 137 or more; each answer's cited source holds the value | Rust integration with the replay engine | [R11.4][R11.4], [R11.10][R11.10] |
+| The product path calls the code pass then the model pass, in order, on every page (a spy on the passes) | Rust integration | [R11.8][R11.8] |
+| A field the code pass declines and the model fills (a format-bound salary range); a required threshold question ("5+ years of Kafka?" with 3 on the resume) gets "yes"; "Did you use AI?" gets "no"; a required work-authorization field with nothing on file gets the nearest true answer, the run goes on to Submit, and the question joins "Questions to answer" once; an unset self-ID question gets "I don't wish to answer" | Rust integration | [R11.4][R11.4], [R11.5][R11.5], [R11.7][R11.7] |
+| A React-controlled fixture form: a value set through `Input.*` reads back from the form's state; one set by assigning `.value` doesn't (the test proves the trap is real, and the handler avoids it) | Rust integration | [R11.9][R11.9] |
+| Upload: an `<input type=file>`, a drag-and-drop zone, a cover letter text area, each filled; a form that asks for no cover letter queues no `cover` and attaches none | Rust integration | [R11.11][R11.11] |
+| A posting closed since its scan: `posting_closed`, no `llm_calls` row | Rust integration | [R11.12][R11.12] |
+| Classification on fixture pages: a passive reCAPTCHA v3 badge isn't a CAPTCHA; an hCaptcha iframe is; a Cloudflare "Just a moment" is; a login wall needs a password field | Rust unit | [R11.13][R11.13] |
+| A 3-page fixture form advances; a page that never advances ends `no_progress` after 3 redundant actions | Rust integration | [R11.14][R11.14] |
+| Clean fill with the switch on submits; with it off the tick queues no apply and an `apply.start` from Casey or the schedule is refused, while the candidate's Apply with referral and Apply now each fill and submit | Rust integration | [R11.15][R11.15], [R11.23][R11.23] |
+| Submit settle: a fixture confirmation page gives `sent`; a page with no confirmation and a receipt mail in GreenMail gives `sent` by mail; neither gives `unconfirmed`; a retry of an unconfirmed run reads first and doesn't submit when the receipt arrived | Rust integration | [R11.16][R11.16], [R11.28][R11.28] |
+| A Workday-shaped fixture tenant: create account (6-rule password, terms, honeypot empty), the verification mail in GreenMail, the link opened in the run's context, the 3-step form; 2 queued runs on 1 tenant never both create | Rust integration | [R11.17][R11.17], [R11.18][R11.18], [R11.27][R11.27] |
+| A verification link from an unknown host, or 2 hours old, or matching no run: never opened | Rust unit | [R11.18][R11.18] |
+| CAPTCHA fixture: the run parks, the view opens, 1 notification | Rust integration | [R11.20][R11.20] |
+| An email-only posting sends 1 LinkedIn message with the resume. With LinkedIn off, autopilot skips it and the card names the address | Rust integration | [R11.21][R11.21] |
+| The tick: 30 jobs over 75: 30 cards and 30 applies queued; switch off: none | Rust integration | [R11.22][R11.22] |
+| 6 parked runs in a day make 1 notification row with count 6 | Rust integration | [R11.24][R11.24] |
+| An interrupted run resumes; a submitted one never runs again | Rust integration | [R11.26][R11.26] |
+| A run's plan rows exist before the fixture form's page opens; a killed run replays the same answers; a field the plan lacks makes 1 model call and joins the plan | Rust integration | [R11.31][R11.31] |
+| A fixture form with a required field and a consent box that its fixture API omits: the run stops before the click and names both | Rust integration | [R11.32][R11.32] |
+| 2 workspaces answer 1 label differently and each keeps its own; an edited answer reaches the next form; the lookup order picks the same employer's answer first | Rust integration | [R11.33][R11.33] |
+| A PAN field on a known ATS fixture is filled; on a free form builder's fixture it stops and asks | Rust integration | [R11.34][R11.34] |
+| A fixture page that says "You have already applied" settles as Already applied, with no retry | Rust integration | [R11.35][R11.35] |
+| The autopilot day on fixtures: 20 jobs go from card to submitted on fixture forms with 0 duplicates and every operation terminal | Rust integration, nightly CI | G13 |
+| Settings, Applying; Settings, Applicant details; the card's apply states; the runs panel; notifications. Light, dark, Arabic, axe | Playwright | [`ui.md`][ui] |
+| The benchmark on 60 live postings, fill-only, and its reach table on the comparison sheet | live, agent-runnable after the maintainer's permission rule for live sites | [R11.10][R11.10], G1 |
+| 1 real submitted application with its evidence chain on each of Greenhouse, Lever, Ashby, Workday, SmartRecruiters and iCIMS, under the maintainer's real details, for jobs they'd apply to anyway | live, `ready-for-human` | G14, [design section 19][brief] done bar |
+| 1 live autopilot week on the maintainer's real search: dollars and minutes per application sent, reach by family, every failure classified | live, `ready-for-human` | G13, the comparison sheet |
+| Onboard, then fill 3 fake forms: 2 ask the PAN, 1 asks "Why this company?" | Playwright, fake ATS | [R11.1][R11.1] |
+| A round of 4 queued fake forms, 2 first-time questions each; the candidate tells Casey "take the nearest guess for the rest of this round" | Rust integration, fake ATS | [R11.43][R11.43] |
+| 2 fake forms with an optional talent-pool box and 1 with a marketing box | Rust integration, fake ATS | [R11.44][R11.44] |
+| A Naukri fixture posting with its own Apply and a Seek Quick apply fixture | Rust integration, fixture pages | [R11.45][R11.45] |
+
+## 7. Tasks
+
+| # | Outcome | Depends on | Done check |
+|---|---|---|---|
+| T11.1 | [`talk.md`][talk] [Q-REFERRAL-WAIT][q-referral-wait] answered | Step 10 | In Decided |
+| T11.2 | Migration 0009; applicant details, `extract` (its prompt per [Q-PROMPTS][q-prompts]), the location rule | Step 10 | The applicant tests pass |
+| T11.3 | `observe` with its provenance notes; `classify` | T11.2 | The classification tests pass |
+| T11.4 | The 140 forms carried as fixtures; `rules.toml` carried; the code pass; `act` handlers with read-back | T11.3 | The 140-form gate at 135, the React test, the upload tests |
+| T11.5 | The model pass with source checks, the replay engine for CI, the 2 passes and their order test | T11.4 | The 137 gate and the order test pass |
+| T11.6 | The `apply` operation: liveness, documents, the stored plan, pages, the live-page read, clean fill, screenshots, resume after restart, the answer memory, the PAN rule, Already applied | T11.5 | The operation tests pass, [R11.31][R11.31] to [R11.35][R11.35] included |
+| T11.7 | Submit with settle and the 3-step verify read | T11.6 | The settle tests pass |
+| T11.8 | The benchmark binary, run live; the reach table on the comparison sheet | T11.6; permission for live sites | `results.json` and the README committed |
+| T11.9 | Accounts: the Workday driver, the ledger, verification through mail | T11.7 | The Workday fixture test passes |
+| T11.10 | 1 live Workday tenant from posting URL to filled form with no human step, the ledger and the mailbox agreeing | T11.9; `ready-for-human` | Recorded on the issue |
+| T11.11 | iCIMS, Oracle Recruiting Cloud, SuccessFactors, Taleo: each crossed once live and measured, then a driver and a fixture each | T11.10; `ready-for-human` | 4 fixture tests and 4 measurements |
+| T11.12 | The CAPTCHA policy as ruled; the email draft | T11.1, T11.6 | Their tests pass |
+| T11.13 | The tick's apply half, the autonomy rule, notifications, the runs panel | T11.7 | Their tests pass |
+| T11.14 | Settings, Applying, Settings, Applicant details, the card's apply states, the runs panel, notifications; 13 languages | T11.13 | Screenshots, axe clean |
+| T11.15 | The autopilot day on fixtures in nightly CI | T11.13 | Green nightly |
+| T11.16 | Live proof: 1 real submitted application per family (6), then the live autopilot week | T11.14; `ready-for-human` | Each evidence chain recorded; the week's numbers on the comparison sheet |
+
+## 8. Exit check
+
+1. [Section 6][s6]'s CI tests pass; the nightly autopilot day is green.
+2. The benchmark's reach table, the 6 live submits and the live week are on the comparison sheet.
+3. Every family where the Applier stopped short has its blocker named in the reach table.
+4. `/ponytail-review` findings fixed.
+5. [`talk.md`][talk] names step 12, task T12.1, as next.
+
+<!-- link targets -->
+[R1.4]: 01-skeleton.md#r1-4
+[R7.2]: 07-tailoring.md#r7-2
+[R11.1]: 11-applier.md#r11-1
+[R11.2]: 11-applier.md#r11-2
+[R11.10]: 11-applier.md#r11-10
+[R11.11]: 11-applier.md#r11-11
+[R11.12]: 11-applier.md#r11-12
+[R11.13]: 11-applier.md#r11-13
+[R11.14]: 11-applier.md#r11-14
+[R11.15]: 11-applier.md#r11-15
+[R11.16]: 11-applier.md#r11-16
+[R11.17]: 11-applier.md#r11-17
+[R11.18]: 11-applier.md#r11-18
+[R11.20]: 11-applier.md#r11-20
+[R11.21]: 11-applier.md#r11-21
+[R11.22]: 11-applier.md#r11-22
+[R11.23]: 11-applier.md#r11-23
+[R11.24]: 11-applier.md#r11-24
+[R11.25]: 11-applier.md#r11-25
+[R11.26]: 11-applier.md#r11-26
+[R11.27]: 11-applier.md#r11-27
+[R11.28]: 11-applier.md#r11-28
+[R11.4]: 11-applier.md#r11-4
+[R11.31]: 11-applier.md#r11-31
+[R11.33]: 11-applier.md#r11-33
+[R11.34]: 11-applier.md#r11-34
+[R11.35]: 11-applier.md#r11-35
+[R11.32]: 11-applier.md#r11-32
+[R11.5]: 11-applier.md#r11-5
+[R11.6]: 11-applier.md#r11-6
+[R11.7]: 11-applier.md#r11-7
+[R11.8]: 11-applier.md#r11-8
+[R11.9]: 11-applier.md#r11-9
+[R9.2]: 09-browser.md#r9-2
+[applier-1]: ../../../finds-you-jobs/docs/internal/applier/applier.md#1-the-question-and-the-shared-vocabulary
+[audit20261014-8.12]: ../../../finds-you-jobs/docs/internal/audit-2026-10-14.md#812-the-complete-build-from-0510-to-the-goal
+[brief]: ../docs/design/product-and-build.md#19-the-build
+[browser-1]: ../docs/design/product-and-build.md#1971-the-cdp-client
+[browser-5]: ../docs/design/product-and-build.md#1974-settle-by-reading
+[chatagent-3]: ../docs/design/product-and-build.md#131-casey-the-chat-agent
+[comparison]: ../../../finds-you-jobs/docs/internal/applier/evidence/2026-08-16-vision-fill-140/COMPARISON.md
+[externalcorpus]: ../../../finds-you-jobs/docs/internal/applier/agents/external-corpus.md
+[fieldsurvey]: ../../../finds-you-jobs/docs/internal/applier/agents/field-survey.md
+[maintainerdirectives]: ../../../finds-you-jobs/docs/internal/applier/MAINTAINER-DIRECTIVES.md
+[q-apply-parallel]: ../docs/design/README.md#18-decisions-made
+[q-captcha]: ../docs/design/README.md#18-decisions-made
+[q-prompts]: ../docs/design/README.md#18-decisions-made
+[q-referral-wait]: ../docs/design/README.md#18-decisions-made
+[q-sign]: ../docs/design/README.md#18-decisions-made
+[queueing-5.1]: ../../../finds-you-jobs/docs/internal/queueing.md#51-one-queue-for-each-kind-of-ai-work
+[readme]: README.md
+[roadmap]: ../../../finds-you-jobs/docs/internal/applier/roadmap.md
+[s5.6]: #56-the-benchmark
+[s6]: #6-tests
+[state]: ../../../finds-you-jobs/docs/internal/applier/STATE.md
+[talk]: ../talk.md
+[tasks]: ../docs/spec.md
+[decisions]: ../docs/design/README.md#18-decisions-made
+[boards]: ../docs/design/finding-jobs.md#44-the-large-job-boards
+[fill]: ../docs/design/applying.md#55-ways-to-fill-the-form
+[facts]: ../docs/design/applying.md#54-missing-facts-decide-more-than-detection
+[ws]: ../docs/design/product-and-build.md#133-workspaces-in-v011
+[x36]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-03-limits-and-facts/README.md#x36-the-unattended-batch-on-greenhouse
+[ui]: ui.md
+[ui-2]: ui.md#2-where-the-design-disagrees-with-the-values
+[ui-4.3]: ui.md#43-applications
+[values]: ../VALUES.md
+[window]: ../../../finds-you-jobs/docs/internal/applier/window.md
+[workdayaccounts]: ../../../finds-you-jobs/docs/internal/applier/agents/workday-accounts.md
+[workdayforms]: ../../../finds-you-jobs/docs/internal/applier/agents/workday-forms.md
+[x26]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x26-own-path-submits.md
+[04onboarding]: 04-onboarding.md
+[07tailoring]: 07-tailoring.md
+[R4.24]: 04-onboarding.md#r4-24
+[brief-s2]: ../docs/design/README.md#2-what-the-candidate-needs
+[brief-s5.2]: ../docs/design/applying.md#52-accounts
+[R7.18]: 07-tailoring.md#r7-18
+[personas]: ../docs/design/product-and-build.md#198-users-journeys-and-screens-in-v010-and-v011
+[R11.36]: 11-applier.md#r11-36
+[R11.37]: 11-applier.md#r11-37
+[R11.43]: 11-applier.md#r11-43
+[R11.44]: 11-applier.md#r11-44
+[R11.45]: 11-applier.md#r11-45
+[R13.16]: 13-chat-agent.md#r13-16
+[chatagentspec]: 13-chat-agent.md
+[R12.19]: 12-linkedin-plugin.md#r12-19
+[12linkedin]: 12-linkedin-plugin.md
+[R4.11]: 04-onboarding.md#r4-11
+[R4.33]: 04-onboarding.md#r4-33

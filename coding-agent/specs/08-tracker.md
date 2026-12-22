@@ -1,0 +1,258 @@
+# Step 8: the Applications screen, contacts and referral drafts
+
+## 1. Outcome
+
+The user tracks every application on 1 screen: what's saved, what waits on a referral, what's applied, what's interviewing, what's an offer. Each card shows its next step. The user logs an application made outside the app, with the files they sent. They keep the people they know at each company on the People screen, and the app drafts a referral ask for each, in the right tone for who that person is, ready to copy and send. The LinkedIn plugin (step 12) later finds people and sends for them; the board and the drafts are this step's.
+
+## 2. Scope
+
+**In.** The Applications screen with its filters, cards, next step, drag between stages, notes, activity, archive and Deleted applications. Add application (a manual one, with uploaded files). Move back to Discover. Contacts added by hand, audience tags, the People screen with its 6 stages, aging into Ghosted, stage templates. Referral candidates per job. The `draft` operation and its audience playbooks. The drafts Apply with referral starts.
+
+**Out.**
+
+- Finding people, sending invites and DMs, contact sync, company resolution: the plugin, step 12.
+- The apply segment's runs and the submit: step 11.
+- Stage moves from mail: step 10.
+
+## 3. What the old app teaches
+
+| Read | What it holds |
+|---|---|
+| `frontend/src/surfaces/Tracker.tsx`, `surfaces/tracker/` | The columns, the card and its menu (generate or regenerate a document, move to Discover, archive), the detail modal (job, score, priority, documents, notes, activity, contacts, posting closed), Add application with resume and cover attachments, Deleted applications (restore, delete forever) |
+| [`docs/internal/data-model.md` sections 3.2][datamodel-3.2] and [3.3][datamodel-3.3] | `applications` (1 per job), `application_events` (column change, notes, archive, unarchive), uploaded documents content-addressed on disk at `<data>/documents/<sha256>` with 1 row per attachment, `contacts`, `referral_candidates` (1 per contact and job, with the user's selection), `outreach_logs` |
+| `sidecar/app/lifecycle.py` | Engagement ghosting at 14 days, sent ghosting at 21, deleted contacts purge at 60, archived applications purge at 30, a manual drag protects a contact from automatic moves for 3 days |
+| `sidecar/modules/networker/playbooks.py` | Audience tagging by title words, most specific first: recruiter, leadership, hiring manager, peer, other; "Lead" up to 2 words before an IC role is a peer (old app commit `00046ee`); warmth from connection degree; the channel from warmth (1st degree: DM; else connection note) |
+| `sidecar/modules/networker/draft-referral-skill.md`, `playbooks/*.md` | The draft prompt (no invented shared tie, no invented seeker fact, no placeholders, the note's character limit) and its contract `===MESSAGE===` then `===NOTES===`; 5 audience playbooks. The maintainer's own text (its header) |
+| `frontend/src/surfaces/stageTemplates.ts` | Stage templates for the composer: reminders for Accepted and Ghosted, a referral ask on "we owe a reply", warmer nudges on "they owe a reply". Old app D28, D35 |
+| `frontend/src/surfaces/Networking.tsx` | The People screen's 6 columns and their empty states |
+| Old app D33, D34, D35, D45, D49 | The engagement split by who owes the next message, which column ages into Ghosted, where the referral templates sit, modal sizes, the ledger's View button |
+
+**Defects never to copy** (Fact):
+
+1. `referral_candidates.status` was declared with 5 values; only `pending` was ever written and nothing read it ([`data-model.md`][datamodel] 6.8). It goes.
+2. `applications.preview_screenshot_path` had no writer ([`data-model.md`][datamodel] 6.8). It goes.
+3. `outreach_logs.sequence_id` and `step_id` pointed at tables with no writer (old app D28). They go.
+4. A cancelled send didn't count in the card's referral state (old app S-C1, open). Here every message state counts ([R8.11][R8.11]).
+
+**Tests to sort.** The audience-tag tests and the columns' stage tests are product rules: rewrite them. `Networking.test.tsx`'s DOM tests test the old UI; leave them.
+
+## 4. Requirements
+
+| # | Requirement | Label, source |
+|---|---|---|
+| <a id="r8-1"></a>R8.1 | The Applications screen shows 1 column per stage: Saved, Seeking referral, Applied, Interviewing, Offer, and Rejected unless "Hide rejected" is on (the default) | Requirement, [`ui.md` section 4.3][ui-4.3] |
+| <a id="r8-2"></a>R8.2 | Each card shows the 4 segments and the next step computed per [`ui.md` section 4.3][ui-4.3] | Requirement, [`ui.md`][ui] |
+| <a id="r8-3"></a>R8.3 | The filters: search over title and company; Priority (All, P0 to P3); Found by (Anyone, You, Casey, Autopilot), from who saved the card | Requirement, [`ui.md`][ui]; "Found by" values are a Decision taken by the agent |
+| <a id="r8-4"></a>R8.4 | Moving a card writes a stage-change event. The first move into Applied stamps `applied_at` | Requirement, old app `application_events` |
+| <a id="r8-5"></a>R8.5 | Notes save as the user types (debounced 800 ms) and write a notes event at most once per editing session | Requirement, Python notes event |
+| <a id="r8-6"></a>R8.6 | A card's activity lists its events and its operations together, newest first | Requirement, Python activity route |
+| <a id="r8-7"></a>R8.7 | Archive hides a card; Deleted applications lists archived cards with Restore and Delete forever; an archived card is deleted after 30 days (a setting) | Requirement, old app lifecycle |
+| <a id="r8-8"></a>R8.8 | Add application logs a job the user applied to outside the app: a link (read as in step 5) or the posting's text, plus the title, company, stage, notes, and optional resume and cover letter files (PDF, DOCX; 20 MB each). With neither a link nor text, it returns `no_identity`, which asks for 1 of them: without either, the job has no key to dedupe on | Requirement, Python manual add (`sidecar/app/api/applications.py`, `_identity` refuses the same case) |
+| <a id="r8-9"></a>R8.9 | An uploaded file is stored once by its SHA-256 under `<data>/uploads/`, and a row per card per kind points at it. Removing the last row that points at a file deletes the file | Requirement, old app `documents` ([`data-model.md`][datamodel] 3.2) |
+| <a id="r8-10"></a>R8.10 | "Move to Discover" removes the card and its generated documents after a confirm, and keeps the job on the Discover screen | Requirement, Python card menu |
+| <a id="r8-11"></a>R8.11 | The referrals segment is done when an ask to at least 1 contact for the job was sent, active while a draft or send runs, failed when the last attempt failed, and to do otherwise. A cancelled ask counts as not sent | Requirement; fixes old app S-C1 |
+| <a id="r8-12"></a>R8.12 | A contact is a person: name, title, company, headline, LinkedIn URL (unique when present), connection degree (unknown allowed). Contacts are reused across every job at their company | Requirement, old app `contacts` |
+| <a id="r8-13"></a>R8.13 | The audience tag comes from the title and headline by the old app's rules, and the user can change it | Requirement, old app `playbooks.py` |
+| <a id="r8-14"></a>R8.14 | The People screen has 6 stages: Sent, Accepted, We owe a reply, They owe a reply, Ghosted, Converted. A contact found but not yet asked is a candidate and isn't on the People screen | Requirement, old app D33 |
+| <a id="r8-15"></a>R8.15 | Daily maintenance moves a contact in "They owe a reply" for 14 days, or in Sent or Accepted for 21 days, to Ghosted. "We owe a reply" never ages. A contact the user moved by hand in the last 3 days isn't moved | Requirement, old app D34, lifecycle |
+| <a id="r8-16"></a>R8.16 | The `draft` operation writes 1 message for 1 contact and 1 job from the maintainer's template: "Hi {x}, I would like to get a referral for the role of {y} at {z}. I have relevant experience in {a} at {b}." The LLM sees only the master resume and the job, and picks {a} and {b}. The app fills {x} after the LLM returns, so the LLM sees no other member's data. Each draft draws its opener from a pool of similar openers. It invents no shared tie and no seeker fact. A connection note fits 200 characters, a free account's limit, and a longer one is shortened at {a} | Decision, maintainer ([design section 6.6][message], section 18). An earlier version gave the LLM the contact's public fields and allowed 300 characters |
+| <a id="r8-18"></a>R8.18 | The composer offers the stage templates for the contact's stage, personalized with their first name and company | Requirement, old app D35, `stageTemplates.ts` |
+| <a id="r8-19"></a>R8.19 | `draft` runs in the `ai_writing` lane at priority 2, and its prompt is editable in Settings, Prompts | Requirement, old app D50, `policy.py` |
+| <a id="r8-20"></a>R8.20 | Apply with referral marks the job's company contacts as candidates for the job and queues a draft for each, up to 3 people per job (a setting). Apply now queues no draft and waits for no reply. An earlier version of this row read a "Referrals" toggle on the Discover save row and capped the drafts at 2 | Requirement, [`ui.md`][ui] 4.2; maintainer, 2026-12-15, the screen review, round 2. The old app's `autopilot_contacts_per_job` capped it at 2 |
+| <a id="r8-21"></a>R8.21 | Each application card has a History tab: every stage change, newest first, with the old and new stage, the time, who made it (the app or the candidate), and a link to the mail behind it. The mail body stays in the mailbox, linked by its message ID | Requirement, maintainer 2026-11-09, [design section 4.9][brief-s4.9] |
+| <a id="r8-22"></a>R8.22 | A job from an employer the candidate applied to before shows 1 line under its title: "Also applied here: Backend Engineer (Interviewing, applied Dec 2, 2026) and Software Engineer, IAM (Rejected, applied Jan 4, 2026)". Each earlier application's stage and date sit in brackets, so a title with a comma stays whole. The line opens the job's History tab, which lists each earlier application at that employer below this job's own steps, with that application's steps and times, newest first. The employer matches by its web domain, the key of company facts ([`05-discovery.md`][05discovery] [R5.32][R5.32]), or by the host of its career page. The line never blocks an apply, and the Discover list row shows nothing of it | Decision, maintainer, 2026-12-21, the screen review, round 9 |
+
+## 5. Design
+
+### 5.1 Migration 0007
+
+```sql
+ALTER TABLE applications ADD COLUMN saved_by TEXT NOT NULL DEFAULT 'user' CHECK (saved_by IN ('user','agent','schedule'));
+ALTER TABLE applications ADD COLUMN applied_at INTEGER;
+
+CREATE TABLE application_events (
+  id             TEXT PRIMARY KEY,
+  application_id TEXT NOT NULL REFERENCES applications(id) ON DELETE CASCADE,
+  kind           TEXT NOT NULL CHECK (kind IN ('stage_change','notes','archive','unarchive')),
+  from_stage     TEXT,
+  to_stage       TEXT,
+  created_at     INTEGER NOT NULL
+);
+CREATE INDEX ix_application_events ON application_events (application_id, created_at);
+
+CREATE TABLE uploads (
+  id                TEXT PRIMARY KEY,
+  application_id    TEXT NOT NULL REFERENCES applications(id) ON DELETE CASCADE,
+  kind              TEXT NOT NULL CHECK (kind IN ('resume','cover_letter')),
+  sha256            TEXT NOT NULL,
+  byte_size         INTEGER NOT NULL,
+  mime_type         TEXT NOT NULL,
+  original_filename TEXT NOT NULL,
+  created_at        INTEGER NOT NULL,
+  UNIQUE (application_id, kind)
+);
+CREATE INDEX ix_uploads_sha ON uploads (sha256);
+
+CREATE TABLE contacts (
+  id                TEXT PRIMARY KEY,
+  linkedin_url      TEXT UNIQUE,
+  name              TEXT NOT NULL,
+  title             TEXT NOT NULL DEFAULT '',
+  company           TEXT NOT NULL DEFAULT '',
+  headline          TEXT NOT NULL DEFAULT '',
+  connection_degree INTEGER,
+  audience          TEXT NOT NULL CHECK (audience IN ('peer','hm','recruiter','leadership','other')),
+  audience_set_by   TEXT NOT NULL DEFAULT 'app' CHECK (audience_set_by IN ('app','user')),
+  stage             TEXT NOT NULL DEFAULT 'candidate' CHECK (stage IN ('candidate','sent','accepted','pending_our_response','pending_their_response','ghosted','converted')),
+  stage_set_by_user_at INTEGER,          -- the 3-day guard against automatic moves
+  stage_changed_at  INTEGER NOT NULL,
+  added_by          TEXT NOT NULL CHECK (added_by IN ('user','plugin')),
+  archived_at       INTEGER,
+  added_at          INTEGER NOT NULL
+);
+CREATE INDEX ix_contacts_company ON contacts (company);
+CREATE INDEX ix_contacts_stage ON contacts (stage, stage_changed_at);
+
+CREATE TABLE referral_candidates (
+  id         TEXT PRIMARY KEY,
+  contact_id TEXT NOT NULL REFERENCES contacts(id) ON DELETE CASCADE,
+  job_id     TEXT NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
+  selected   INTEGER NOT NULL DEFAULT 0 CHECK (selected IN (0,1)),
+  added_at   INTEGER NOT NULL,
+  UNIQUE (contact_id, job_id)
+);
+CREATE INDEX ix_referral_candidates_job ON referral_candidates (job_id);
+
+CREATE TABLE messages (                 -- 1 row per referral ask or follow-up, draft to outcome
+  id           TEXT PRIMARY KEY,
+  contact_id   TEXT NOT NULL REFERENCES contacts(id) ON DELETE CASCADE,
+  job_id       TEXT REFERENCES jobs(id) ON DELETE SET NULL,
+  channel      TEXT NOT NULL CHECK (channel IN ('connection_note','dm')),
+  body         TEXT NOT NULL,
+  notes        TEXT NOT NULL DEFAULT '[]',   -- the drafter's notes, JSON, read whole
+  state        TEXT NOT NULL CHECK (state IN ('draft','sending','sent','not_sent','unconfirmed','cancelled')),
+  batch_id     TEXT,
+  operation_id TEXT,
+  created_at   INTEGER NOT NULL,
+  sent_at      INTEGER
+);
+CREATE INDEX ix_messages_contact ON messages (contact_id, created_at);
+CREATE INDEX ix_messages_job ON messages (job_id, state);
+
+ALTER TABLE settings ADD COLUMN archived_application_purge_days INTEGER NOT NULL DEFAULT 30;
+ALTER TABLE settings ADD COLUMN contact_purge_days INTEGER NOT NULL DEFAULT 60;
+ALTER TABLE settings ADD COLUMN engaged_ghost_days INTEGER NOT NULL DEFAULT 14;
+ALTER TABLE settings ADD COLUMN sent_ghost_days INTEGER NOT NULL DEFAULT 21;
+ALTER TABLE settings ADD COLUMN referrals_per_job INTEGER NOT NULL DEFAULT 3;
+```
+
+`messages.state` holds the plugin's settle outcomes from step 12 (`sending`, `sent`, `not_sent`, `unconfirmed`) beside this step's `draft` and `cancelled`, so 1 table records every ask ([design section 19.7, settle by reading][browser-5]). The segment and the People stage are computed from `messages` and `contacts.stage`.
+
+### 5.2 Actions
+
+| Action | Cost, reversibility | What it does |
+|---|---|---|
+| `applications.columns` | Free, Read | Every card with its job, score, segments, next step and priority, filtered |
+| `applications.get` | Free, Read | 1 card with its documents, uploads, contacts and activity |
+| `applications.move` | Free, ReversibleWrite | [R8.4][R8.4] |
+| `applications.update` | Free, ReversibleWrite | Notes, priority |
+| `applications.archive`, `applications.restore`, `applications.delete_forever` | Free, ReversibleWrite | [R8.7][R8.7] |
+| `applications.add_manual` | Free, ReversibleWrite | [R8.8][R8.8] |
+| `applications.unsave` | Free, ReversibleWrite | [R8.10][R8.10] |
+| `uploads.attach`, `uploads.remove`, `uploads.open` | Free, ReversibleWrite / Read | [R8.9][R8.9] |
+| `contacts.list`, `contacts.add`, `contacts.update`, `contacts.move`, `contacts.archive` | Free | [R8.12][R8.12] to [R8.15][R8.15] |
+| `referrals.candidates`, `referrals.add_candidate`, `referrals.select` | Free | Candidates per job, the user's selection |
+| `messages.draft` | LlmSpend, ReversibleWrite | Queues `draft` for a contact and a job, with optional guidance |
+| `messages.update`, `messages.cancel` | Free, ReversibleWrite | Edits a draft; cancels a queued ask |
+| `messages.templates` | Free, Read | [R8.18][R8.18] |
+
+No action here sends an ask. A drafted ask leaves the machine only through step 12's send, on autopilot: v0.1.0 has no manual send ([design section 18][decisions], the 2026-12-14 screen review).
+
+### 5.3 The `draft` operation
+
+Lane `ai_writing`, priority 2. Input: contact id, job id, guidance. The run reads the contact, the job, the master resume, the playbook for the contact's audience (carried per [`talk.md`][talk] [Q-PROMPTS][q-prompts]), computes warmth and channel from the degree (unknown degree: connection note, the safer length), calls `llm::complete`, parses `===MESSAGE===` and `===NOTES===`, and checks the length: a connection note over 300 characters gets 1 retry with the overflow named, then fails with `draft_too_long`.
+
+### 5.4 The UI
+
+- **Applications** (nav item from this step on, with the count of cards not archived and not rejected), per [`ui.md` section 4.3][ui-4.3]: the header with "N in progress" and Add application, the filter row, the 6 columns, drag between columns (keyboard: a card's "…" menu has Move to), empty columns with their line.
+- **The card detail** (`xl` modal): the job (title, company, score ring, Open posting, closed notice), priority, stage, the 2 documents (opening step 7's document view), uploads, notes, contacts for this job with their ask state and Draft, and Activity.
+- **Add application** (`md`): a link or the posting's text, title, company, stage, notes, 2 file pickers.
+- **Deleted applications** (`md`, from the header's "…").
+- **People** (nav item from this step on, with a red badge counting "We owe a reply"): 1 column per stage, 6 in all, each card with the person's name, title, company, audience tag, time in stage, and their latest message. Add a contact (`md`). A contact opens the composer (`lg`): the jobs they're a candidate for, the stage templates, Draft with the playbook, and the draft's notes. The composer has no Send button.
+- **Discover**: Apply with referral queues the job's referral drafts ([R8.20][R8.20]), and the button itself is step 7's ([`07-tailoring.md`][tailoring] [R7.1][R7.1]).
+- **Settings, Networking**: referrals per job, the 4 aging windows (ghosting, purges), and, from step 12, the LinkedIn sections.
+
+## 6. Tests
+
+| Test | Kind | Proves |
+|---|---|---|
+| 2 earlier applications at northwind.example, 1 through Greenhouse and 1 through the career page host: a new Northwind job shows both in the line, with stage and date, and History lists their steps; a job at another employer shows no line; the apply runs | Rust integration and Playwright | [R8.22][R8.22] |
+| The columns query returns cards in 6 stages, hides rejected by default, and each filter narrows it | Rust integration | [R8.1][R8.1], [R8.3][R8.3] |
+| Next step for each segment combination in [`ui.md` section 4.3][ui-4.3], including a failed referral ask and a cancelled one | Rust unit | [R8.2][R8.2], [R8.11][R8.11] |
+| A move writes 1 event; the first move into Applied stamps `applied_at` and a second one doesn't change it | Rust integration | [R8.4][R8.4] |
+| Activity merges events and operations in time order | Rust integration | [R8.6][R8.6] |
+| Archive, restore, delete forever; a 31-day-old archived card is purged and a 29-day-old one kept | Rust integration, fake clock | [R8.7][R8.7] |
+| Add a manual application with 2 files; the same file on 2 cards stores 1 file; removing both rows deletes it; a title and company with no link and no text returns `no_identity` | Rust integration | [R8.8][R8.8], [R8.9][R8.9] |
+| Unsave removes the card and its documents and keeps the job active | Rust integration | [R8.10][R8.10] |
+| Audience tags from the Python suite's cases, rewritten: "Senior Software Engineer" peer, "Lead Data Scientist" peer, "Tech Lead" hiring manager, "Talent Acquisition Partner" recruiter, "VP Engineering" leadership, "Chef" other | Rust unit | [R8.13][R8.13] |
+| Aging with a fake clock: 14 days in "They owe a reply" becomes Ghosted; 30 days in "We owe a reply" stays; a hand move 2 days ago blocks the move | Rust integration | [R8.15][R8.15] |
+| The draft parser on recorded replies; an over-long note retries once, then fails `draft_too_long` | Rust unit and integration with the fake engine | [R8.16][R8.16] |
+| A sent ask moves the job's referral segment to done, and a cancelled one leaves it to do | Rust integration | [R8.11][R8.11] |
+| Apply with referral picks 3 candidates at a company with 5 contacts and queues 3 drafts; Apply now on the same job queues none | Rust integration | [R8.20][R8.20] |
+| Applications in every state (each next-step colour, empty columns), the card detail, Add application, Deleted applications, People with each stage, the composer, Settings, Networking. Light, dark, Arabic, axe; the board's keyboard path | Playwright | [`ui.md`][ui] |
+| Live: the maintainer logs 3 applications from their real search and drafts 2 real referral asks; they read right and invent nothing | live, `ready-for-human` | [R8.8][R8.8], [R8.16][R8.16] |
+
+## 7. Tasks
+
+| # | Outcome | Depends on | Done check |
+|---|---|---|---|
+| T8.1 | Migration 0007; the applications actions, events, archive, purge, unsave | Step 7 | The application tests pass |
+| T8.2 | Add application with uploads; content-addressed storage | T8.1 | The upload tests pass |
+| T8.3 | Contacts, audience tags, the People stages, aging, referral candidates | T8.1 | The contact and aging tests pass |
+| T8.4 | The draft prompt and playbooks carried per [Q-PROMPTS][q-prompts]; the `draft` operation; messages and templates | T8.3, step 6's T6.1 | The draft and message tests pass |
+| T8.5 | The Applications screen, the card detail, Add application, Deleted applications | T8.1, T8.2 | Screenshots of every state, looked at, axe clean |
+| T8.6 | The People screen, the composer, Settings, Networking, the drafts Apply with referral starts; 13 languages | T8.3, T8.4 | Screenshots of every state, looked at, axe clean |
+| T8.7 | The live check | T8.5, T8.6; `ready-for-human` | The maintainer's comment on the issue |
+
+## 8. Exit check
+
+1. [Section 6][s6] passes on CI.
+2. The live check is recorded.
+3. Budgets hold with 500 cards and 2,000 contacts in a fixture database: the columns query under 30 ms.
+4. `/ponytail-review` findings fixed.
+5. [`talk.md`][talk] names step 9, task T9.1, as next.
+
+<!-- link targets -->
+[R8.1]: 08-tracker.md#r8-1
+[R8.10]: 08-tracker.md#r8-10
+[R8.11]: 08-tracker.md#r8-11
+[R8.12]: 08-tracker.md#r8-12
+[R8.13]: 08-tracker.md#r8-13
+[R8.15]: 08-tracker.md#r8-15
+[R8.16]: 08-tracker.md#r8-16
+[R8.18]: 08-tracker.md#r8-18
+[R8.2]: 08-tracker.md#r8-2
+[R8.20]: 08-tracker.md#r8-20
+[R8.3]: 08-tracker.md#r8-3
+[R8.4]: 08-tracker.md#r8-4
+[R8.6]: 08-tracker.md#r8-6
+[R8.7]: 08-tracker.md#r8-7
+[R8.8]: 08-tracker.md#r8-8
+[R8.9]: 08-tracker.md#r8-9
+[browser-5]: ../docs/design/product-and-build.md#1974-settle-by-reading
+[datamodel]: ../../../finds-you-jobs/docs/internal/data-model.md
+[decisions]: ../docs/design/README.md#18-decisions-made
+[datamodel-3.2]: ../../../finds-you-jobs/docs/internal/data-model.md#32-the-pipeline
+[q-prompts]: ../docs/design/README.md#18-decisions-made
+[s6]: #6-tests
+[talk]: ../talk.md
+[ui]: ui.md
+[message]: ../docs/design/linkedin.md#66-the-message-and-the-people-who-receive-it
+[ui-4.3]: ui.md#43-applications
+[tailoring]: 07-tailoring.md
+[R7.1]: 07-tailoring.md#r7-1
+[datamodel-3.3]: ../../../finds-you-jobs/docs/internal/data-model.md#33-networking
+[brief-s4.9]: ../docs/design/finding-jobs.md#49-the-job-search-mailbox
+[R8.22]: 08-tracker.md#r8-22
+[05discovery]: 05-discovery.md
+[R5.32]: 05-discovery.md#r5-32

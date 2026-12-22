@@ -1,0 +1,5 @@
+disallowed-methods = [
+    { path = "std::thread::sleep", reason = "ban B2: a fixed wait hides a race. Wait on the event or the condition. A deliberate human pace calls the pacing function only (coding-agent/AGENTS.md, the rule table)" },
+    { path = "tokio::time::sleep", reason = "ban B2: a fixed wait hides a race. Wait on the event or the condition. A deliberate human pace calls the pacing function only (coding-agent/AGENTS.md, the rule table)", allow-invalid = true },
+    { path = "tokio::time::sleep_until", reason = "ban B2: a fixed wait hides a race. Wait on the event or the condition. A deliberate human pace calls the pacing function only (coding-agent/AGENTS.md, the rule table)", allow-invalid = true },
+]

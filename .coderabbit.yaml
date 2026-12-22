@@ -1,0 +1,13 @@
+# CodeRabbit reviews are supplementary. They never replace /code-review,
+# /ponytail-review or the maintainer's review (coding-agent/AGENTS.md, "Pull requests").
+language: en-US
+reviews:
+  profile: chill
+  request_changes_workflow: false
+  high_level_summary: true
+  poem: false
+  auto_review:
+    enabled: true
+    drafts: false
+chat:
+  auto_reply: true

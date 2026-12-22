@@ -1,0 +1,23 @@
+# CodeGraph's local index (coding-agent/CLAUDE.md rule 3)
+.codegraph/
+
+# Operating-system and editor files
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Local app state and secrets
+.env
+.env.*
+*.sqlite
+*.sqlite3
+
+# Build and test outputs
+target/
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+__pycache__/

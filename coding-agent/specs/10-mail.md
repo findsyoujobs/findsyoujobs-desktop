@@ -1,0 +1,233 @@
+# Step 10: mail, read-only
+
+## 1. Outcome
+
+After the user turns it on and says yes to a plain consent screen, the app reads their mailbox, read-only, for mail from job-application systems. Each relevant message becomes a signal tied to its application: a verification link or code the Applier waits for, a receipt that proves a submit, and a rejection, an interview invite, an assessment or an offer that moves the application to its stage on the Applications screen. A stage is a column of that board. A job alert mail also becomes jobs on the Discover screen. Nothing leaves the machine except the connection to the user's own mail provider.
+
+## 2. Scope
+
+**In.** The consent surface and the switch. OAuth sign-in for Google and Microsoft, with an IMAP client over TLS and an app password for every other provider and for a candidate who prefers it. The setting that picks all mail, 1 folder or 1 label. The `mail_signals` table, extraction, correlation to applications and apply runs, the 7-day purge of links and codes. The wait-for-verification primitive. Receipt-based submit evidence, stage moves from mail, and job alert mails as a source. Deterministic classification, and an optional LLM classification behind its own switch. Redaction.
+
+**Out.**
+
+- Account creation and the flows that consume the wait: step 11.
+- Sending mail of any kind: read-only access keeps the candidate's mailbox safe from a bug in the app ([R10.1][R10.1]).
+
+## 3. What the old app teaches
+
+| Read | What it holds |
+|---|---|
+| [`docs/internal/mail-access.md`][mailaccess] | The design: 2 drivers (lifecycle signals, the account wall), the scope research (every Gmail scope that reads bodies is restricted), the ranking (app password first), core not add-on, what's stored, consent, failure modes, 4 phases |
+| `docs/internal/applier/tools/inbox.py` | The spike client: Gmail IMAP at port 993, `BODY.PEEK`, INBOX plus `[Gmail]/All Mail` plus `[Gmail]/Spam`, the Workday link pattern, the 6-digit code pattern near "verification", "security", "one-time", "confirm" or "access", `wait_for` (180 s, a poll every 10 s) |
+| [`docs/internal/audit-2026-10-14.md` section 8.12][audit20261014-8.12], G5 and G6 | The build in the old repo: default off, consent, a dedicated thread, spam and All Mail, a UID high-water mark, signals never whole bodies, the wait primitive, the correlation order (the posting URL in a link, then the sender's domain, then a time window around the action), submit evidence by mail, stage suggestions |
+| [`docs/internal/applier/applier.md`][applier] Findings 22, 30 to 32, 56, 57 | Workday identity is per tenant; Workday confirms submits only in its portal and by mail; 19% of confirmations aren't in English; 0 of 167 enterprise postings reached a form with no account; 2 enterprise families make the inbox the identity |
+| `sidecar/app/observability/redaction.py` | The existing redaction rules, which had none for email addresses or app passwords ([`mail-access.md` section 5][mailaccess-5]) |
+
+**Tests to sort.** `inbox.py` has no tests; its regexes are product rules. Rewrite them with fixture mails.
+
+## 4. Requirements
+
+| # | Requirement | Label, source |
+|---|---|---|
+| <a id="r10-1"></a>R10.1 | Mail access is read-only: each driver uses a read-only scope or `BODY.PEEK`, and never sends, stores flags, moves, deletes or expunges | Requirement, [`mail-access.md` section 1][mailaccess-1] |
+| <a id="r10-2"></a>R10.2 | Mail is off by default. Turning it on shows the consent screen ([section 5.4][s5.4]); the app reads nothing until the user agrees, and `mail_ack_at` records when | Constraint, [`VALUES.md` item 7][values-items]; [`mail-access.md` section 6][mailaccess-6] |
+| <a id="r10-3"></a>R10.3 | When mail is off, the app makes no connection to any mail server. Every mail operation re-checks the switch when it starts | Requirement, [`mail-access.md` section 6][mailaccess-6] |
+| <a id="r10-4"></a>R10.4 | The candidate signs in through the provider's OAuth for Google and Microsoft. Any other provider, or a candidate who prefers it, uses IMAP with an app password. The refresh token or app password lives in the keychain (`mail/<provider>`). The database holds the address and a masked hint | Decision, maintainer, [Q-MAIL-ACCESS][q-mail-access], as changed 2026-10-31 |
+| <a id="r10-4b"></a>R10.4b | A setting picks all mail (the default), 1 folder or 1 label. The app reads nothing outside it | Decision, maintainer, [design section 4.9][s4.9] |
+| <a id="r10-4a"></a>R10.4a | The consent screen suggests a fresh mailbox made only for the job search ([section 5.4][s5.4] item 5). A candidate who connects another mailbox picks a folder or a label ([R10.4b][R10.4b]) | Decision, maintainer 2026-10-19, [design section 4.9][s4.9]. An earlier version said "never the primary one", which design 4.9 doesn't hold |
+| <a id="r10-5"></a>R10.5 | Inside the scope, the app reads mail since its last cursor: Gmail's history id, Microsoft Graph's delta token, or for IMAP the last UID per folder, reset when UIDVALIDITY changes. A Gmail scope of all mail includes Spam | Requirement, `inbox.py`, G5 |
+| <a id="r10-6"></a>R10.6 | It fetches headers first and the body only of mail whose sender domain or subject matches the ATS list ([section 5.3][s5.3]). It never stores a body | Requirement, [`mail-access.md` section 5][mailaccess-5] |
+| <a id="r10-7"></a>R10.7 | Each matched message becomes 1 signal: sender, sender domain, subject, received time, kind, the extracted link or code, and the matched application or apply run with the rule that matched | Requirement, G5 |
+| <a id="r10-8"></a>R10.8 | A link or code is deleted from its signal once used or 7 days after it arrived, whichever comes first | Requirement, [`mail-access.md` section 5][mailaccess-5] |
+| <a id="r10-9"></a>R10.9 | Correlation runs in order: a link that holds a job's posting URL or its tenant host; else the sender's domain against the job's ATS board or company domain; else the only application with an apply run started within 2 hours before the mail. An unmatched signal is kept, never dropped | Requirement, G5, G6 |
+| <a id="r10-10"></a>R10.10 | `wait_for_verification(apply_run, deadline)` polls every 10 s until a matching verification signal arrives or the deadline passes (default 180 s), and returns the link or code, or `mail_timeout` | Requirement, G5, `inbox.py` `wait_for` |
+| <a id="r10-11"></a>R10.11 | A receipt matched to an apply run whose submit is unconfirmed settles it as `sent` with mail as its evidence channel | Requirement, G6, [design section 19.7, settle by reading][browser-5] |
+| <a id="r10-12"></a>R10.12 | A rejection, an interview invite, an assessment or an offer matched to 1 application moves that application to Rejected or Interviewing or Offer, and a matched receipt moves it to Applied. The card shows the mail beside the move, and the candidate can undo it by moving the card back. An interview invite, an assessment or an offer sends 1 notification. A receipt or a rejection sends none. If 2 applications match, the mail shows beside both and neither moves | Decision, maintainer, [Q-ALERT-MAIL][q-alert-mail], [design section 4.9][s4.9] |
+| <a id="r10-12a"></a>R10.12a | Each job link in an alert mail goes through step 5's deduplication, and a link to a job board's job page is read like any job from that job board | Decision, maintainer, [Q-ALERT-MAIL][q-alert-mail] |
+| <a id="r10-13"></a>R10.13 | Classification is deterministic by default: sender and subject patterns per kind, in the 13 languages where a pattern exists. An optional LLM classification (its own switch, off by default) sends only the sender, subject and the first 2,000 characters of matched mail to the user's configured engine, metered in the ledger | Requirement, [`mail-access.md` section 6][mailaccess-6], phase 3 |
+| <a id="r10-14"></a>R10.14 | Logs redact email addresses and anything shaped like an app password (4 groups of 4 letters) | Requirement, [`mail-access.md` section 5][mailaccess-5] |
+| <a id="r10-15"></a>R10.15 | A dead credential (an authentication failure) stops polling and shows "Reconnect" in Settings; the app never retries a failed login more than once a check, so Gmail never locks the account | Requirement, [`mail-access.md` section 7][mailaccess-7] |
+| <a id="r10-16"></a>R10.16 | The scheduled check runs every 10 minutes while mail is on; a wait runs its own polls | Decision taken by the agent: verification links tolerate minutes ([`mail-access.md` section 9][mailaccess-9]), and the wait covers the case that can't |
+| <a id="r10-17"></a>R10.17 | Mail from a hiring sender that matches no application goes to Activity, under Unmatched mail, with "Attach to an application". Attaching it moves that application as [R10.12][R10.12] says, and the sender joins that application's senders | Requirement, [personas, round 6][personas] |
+| <a id="r10-18"></a>R10.18 | An assessment mail, such as a coding test or a take-home task, shows on its card as "Next step: coding test, due Dec 23", with the due date read from the mail, and its notification names the date. The app never opens or takes the test | Requirement, [personas, round 6][personas] |
+
+## 5. Design
+
+### 5.1 The client
+
+`crates/mail` (a new crate: it holds its own dependencies, an OAuth client, an IMAP client and a MIME parser, which no other crate needs). It has 3 drivers behind 1 `check()`: the Gmail API with `gmail.readonly`, Microsoft Graph with `Mail.Read`, and IMAP:
+
+- 1 connection per check on a dedicated task. OAuth uses the system browser and a loopback redirect, and the core keeps the refresh token.
+- IMAP runs over TLS (rustls), port 993, with the address and the app password.
+- IMAP's `check()`: for each folder, `UID SEARCH UID <high-water>:*`, then `UID FETCH ... (BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE MESSAGE-ID)])`, then the body (`BODY.PEEK[TEXT]`) only for matches.
+- The IMAP client crate and the MIME parser crate are picked in T10.1, each with its 1-line dependency note. Both must be MIT or Apache, and pure Rust.
+
+### 5.2 Migration 0008
+
+```sql
+CREATE TABLE mail_accounts (
+  id            INTEGER PRIMARY KEY CHECK (id = 1),          -- 1 mailbox per install
+  provider      TEXT NOT NULL CHECK (provider IN ('google','microsoft','imap')),
+  address       TEXT NOT NULL,
+  host          TEXT,                                        -- IMAP only
+  port          INTEGER,                                     -- IMAP only
+  read_scope    TEXT NOT NULL DEFAULT 'all' CHECK (read_scope IN ('all','folder','label')),
+  scope_name    TEXT,
+  key_hint      TEXT NOT NULL,
+  status        TEXT NOT NULL DEFAULT 'ok' CHECK (status IN ('ok','auth_failed','blocked')),
+  last_check_at INTEGER
+);
+
+CREATE TABLE mail_folders (
+  name          TEXT PRIMARY KEY,
+  uidvalidity   INTEGER,                                     -- IMAP only
+  cursor        TEXT NOT NULL                                -- UID, history id or delta token
+);
+
+CREATE TABLE mail_signals (
+  id             TEXT PRIMARY KEY,
+  message_id     TEXT,                    -- the Message-ID header, for dedupe across folders
+  folder         TEXT NOT NULL,
+  uid            TEXT NOT NULL,           -- the provider's message id
+  sender         TEXT NOT NULL,
+  sender_domain  TEXT NOT NULL,
+  subject        TEXT NOT NULL,
+  received_at    INTEGER NOT NULL,
+  kind           TEXT NOT NULL CHECK (kind IN ('verification','confirmation','interview','assessment','rejection','offer','alert','unknown')),
+  link           TEXT,                    -- purged per R10.8
+  code           TEXT,                    -- purged per R10.8
+  used_at        INTEGER,
+  application_id TEXT REFERENCES applications(id) ON DELETE SET NULL,
+  apply_run_id   TEXT,                    -- step 11's table; no FK until then
+  match_rule     TEXT CHECK (match_rule IN ('link','domain','window')),
+  moved_to       TEXT CHECK (moved_to IN ('applied','interviewing','offer','rejected')),
+  created_at     INTEGER NOT NULL,
+  UNIQUE (folder, uid)
+);
+CREATE INDEX ix_mail_signals_message ON mail_signals (message_id);
+CREATE INDEX ix_mail_signals_application ON mail_signals (application_id, kind);
+CREATE INDEX ix_mail_signals_kind_received ON mail_signals (kind, received_at);
+
+ALTER TABLE settings ADD COLUMN mail_enabled INTEGER NOT NULL DEFAULT 0 CHECK (mail_enabled IN (0,1));
+ALTER TABLE settings ADD COLUMN mail_ack_at INTEGER;
+ALTER TABLE settings ADD COLUMN mail_llm_classify INTEGER NOT NULL DEFAULT 0 CHECK (mail_llm_classify IN (0,1));
+
+INSERT INTO schedules (id, kind, interval_minutes, next_due_at, enabled)
+VALUES ('<a fixed UUIDv7 written in the file>', 'mail_check', 10, 0, 1);   -- the planner checks mail_enabled itself
+```
+
+### 5.3 Extraction and classification
+
+- The ATS sender list: `crates/mail/data/ats_senders.toml`, the domains of every ATS family the sources and the Applier know (`myworkday.com`, `myworkdayjobs.com`, `greenhouse.io`, `lever.co`, `ashbyhq.com`, `smartrecruiters.com`, `icims.com`, `workable.com`, `bamboohr.com`, `breezy.hr`, `oraclecloud.com`, `successfactors.com`, `taleo.net` and the others), plus each tracked application's company domain at check time.
+- Links: the Python Workday pattern, widened to the ATS list's hosts. Codes: the Python 6-digit pattern.
+- Kinds by subject and body patterns per language, in `crates/mail/data/kinds.toml`: verification (`verify your email`, `verification code`), confirmation (`we received your application`, `thank you for applying`), interview (`interview`, `schedule a call`), rejection (`not moving forward`, `other candidates`), offer (`offer letter`). Each pattern set lists the languages it covers; the rest stay `unknown` unless the LLM switch is on.
+
+### 5.4 Consent
+
+Settings, Data, Mail (and the same screen from the Applier's first account wall in step 11). The screen says, in this order (from [`mail-access.md` section 6][mailaccess-6]):
+
+1. What's read: the app connects read-only and looks for mail from job-application systems. It reads the full text only of mail that matches. The sign-in allows reading only, or with an app password the app uses only reads.
+2. Where it goes: the sender, subject, a link or code and a status guess, stored on this machine. No server of ours.
+3. What leaves: the connection to the user's mail provider. With LLM classification on (a separate switch), the sender, subject and first 2,000 characters of matched mail go to the user's LLM provider, on their key.
+4. Turning it off stops all reading at once. Disconnect deletes the token or password and every signal.
+5. Which mailbox: use a fresh address made only for the job search, never the primary one. The app reads every ATS mail in it, and the ATS accounts it creates (step 11) use it as their identity. A separate mailbox keeps the user's personal mail out of reach.
+
+Then the connect form: Sign in with Google, Sign in with Microsoft, or Use another mailbox (address, host, port, app password and a link to the provider's app-password page). The app then shows the read setting of R10.4b, and runs 1 check to show what it found.
+
+### 5.5 Actions
+
+| Action | Cost, reversibility | What it does |
+|---|---|---|
+| `mail.status` | Free, Read | On or off, the account, its status, the last check |
+| `mail.enable`, `mail.disable` | Free, ReversibleWrite | [R10.2][R10.2], [R10.3][R10.3] |
+| `mail.connect`, `mail.disconnect` | Free, ReversibleWrite | Saves or deletes the account and its password; disconnect deletes every signal |
+| `mail.check_now` | Free, Read | Queues `mail_check` |
+| `mail.signals` | Free, Read | Signals, filterable by kind and application |
+| `mail.settings.set` | Free, ReversibleWrite | The read setting and the LLM classification switch |
+
+`wait_for_verification` is an internal function for step 11's runs, never an action: a wait has no meaning outside a run.
+
+### 5.6 The UI
+
+- **Settings, Data, Mail**: the consent screen, then the account row with its status, Check now, the LLM classification switch, and Disconnect.
+- **The card detail** (step 8) gains "From your mail": the signals tied to the card, newest first, each with its kind and received time. A card that mail moved says, for example, "Moved to Rejected: mail from <sender> on <date>". The candidate undoes the move by dragging the card back.
+- **Applications screen**: a card that mail moved shows a small mail mark until the candidate opens it.
+
+## 6. Tests
+
+| Test | Kind | Proves |
+|---|---|---|
+| Against GreenMail (an IMAP test server, Apache-2.0, in a container on the Linux CI leg) loaded with `fixtures/mail/*.eml`: a check reads headers, fetches bodies only for matches, writes 1 signal per relevant mail, and a second check reads nothing new | Rust integration | [R10.5][R10.5], [R10.6][R10.6], [R10.7][R10.7] |
+| The server's command log shows only `LOGIN`, `SELECT` or `EXAMINE`, `UID SEARCH`, `UID FETCH ... BODY.PEEK`, `LOGOUT`; no `STORE`, `COPY`, `MOVE`, `EXPUNGE`, `APPEND` | Rust integration | [R10.1][R10.1] |
+| With mail off, a check, a wait and a scheduled tick open no socket (the test denies networking and asserts no connect call) | Rust integration | [R10.3][R10.3] |
+| UIDVALIDITY changes: the high-water mark resets and nothing is read twice (Message-ID dedupe) | Rust integration | [R10.5][R10.5] |
+| Links and codes from each fixture: Workday link, a 6-digit code near "verification", a code-shaped number that isn't one (an order number far from the keywords) | Rust unit | [R10.7][R10.7] |
+| A used code and an 8-day-old link are purged; the signal stays | Rust integration, fake clock | [R10.8][R10.8] |
+| Correlation: a link holding the posting URL; a sender domain matching the ATS board; the time window with 1 candidate, and with 2 candidates (no match, kept unmatched) | Rust integration | [R10.9][R10.9] |
+| `wait_for_verification` returns a mail that arrives 30 s in; times out at 180 s with `mail_timeout` | Rust integration with GreenMail | [R10.10][R10.10] |
+| A receipt settles an unconfirmed submit (a step-11 fixture row); a rejection, an interview, an assessment and an offer each move the card; 2 matching applications move neither; a drag back undoes the move; only the interview, the assessment and the offer notify | Rust integration | [R10.11][R10.11], [R10.12][R10.12] |
+| LLM classification sends only the sender, subject and 2,000 characters (the fake engine records its input), and only when its switch is on | Rust integration | [R10.13][R10.13] |
+| Logs from a check hold no address and no app password (search the log file) | Rust integration | [R10.14][R10.14] |
+| A wrong password: 1 login attempt, status `auth_failed`, polling stops | Rust integration | [R10.15][R10.15] |
+| OAuth against a local fake provider: a denied consent, an expired refresh token (status `auth_failed`, polling stops), and a Google and a Microsoft check that read only inside the read setting | Rust integration | [R10.4][R10.4], R10.4b |
+| An alert with 3 job links, 1 already stored, adds 2 jobs. A malformed alert keeps its signal and adds no job | Rust integration | R10.12a |
+| The consent screen, connect, each account status, the card's mail section with a mail-moved card. Light, dark, Arabic, axe | Playwright | [`ui.md`][ui] |
+| Live: on the maintainer's inbox, read-only, the last 30 days of ATS mail land as signals with the right applications | live, `ready-for-human` | G5's exit |
+
+## 7. Tasks
+
+| # | Outcome | Depends on | Done check |
+|---|---|---|---|
+| T10.1 | Pick the OAuth, IMAP and MIME crates with their dependency notes; `crates/mail` connects to GreenMail in CI, and Google and Microsoft sign-in work (#126, #127) | Step 9 | A CI test logs in and lists folders; the OAuth tests pass |
+| T10.2 | Record 20 ATS mails from the maintainer's inbox (Workday activation, Greenhouse, Lever and Ashby receipts, rejections, interview invites, 1 offer, 3 non-English), with names, addresses and links replaced; committed as `fixtures/mail/*.eml` with provenance | T10.1; `ready-for-human` | Fixtures committed; a grep finds no real address |
+| T10.3 | Migration 0008, the check with high-water marks, extraction, the kinds tables, the purge | T10.2 | The check, extraction and purge tests pass |
+| T10.4 | Correlation, stage moves from mail, receipt settling | T10.3 | The correlation and settle tests pass |
+| T10.5 | `wait_for_verification` | T10.3 | The wait test passes |
+| T10.6 | LLM classification behind its switch; redaction | T10.3 | Their tests pass |
+| T10.7 | Settings, Data, Mail, the consent screen, the card's mail section; 13 languages | T10.4 | Screenshots, axe clean |
+| T10.8 | The live 30-day read on the maintainer's inbox | T10.7; `ready-for-human` | The maintainer's comment |
+| T10.9 | Job alert mails as a source | T10.4 | The alert tests pass (#136) |
+
+## 8. Exit check
+
+1. [Section 6][s6] passes on CI, GreenMail included.
+2. The live read is recorded.
+3. `/ponytail-review` findings fixed.
+4. [`talk.md`][talk] names step 11, task T11.1, as next.
+
+<!-- link targets -->
+[R10.1]: 10-mail.md#r10-1
+[R10.10]: 10-mail.md#r10-10
+[R10.11]: 10-mail.md#r10-11
+[R10.12]: 10-mail.md#r10-12
+[R10.13]: 10-mail.md#r10-13
+[R10.14]: 10-mail.md#r10-14
+[R10.15]: 10-mail.md#r10-15
+[R10.2]: 10-mail.md#r10-2
+[R10.3]: 10-mail.md#r10-3
+[R10.4]: 10-mail.md#r10-4
+[R10.5]: 10-mail.md#r10-5
+[R10.6]: 10-mail.md#r10-6
+[R10.7]: 10-mail.md#r10-7
+[R10.8]: 10-mail.md#r10-8
+[R10.9]: 10-mail.md#r10-9
+[applier]: ../../../finds-you-jobs/docs/internal/applier/applier.md
+[audit20261014-8.12]: ../../../finds-you-jobs/docs/internal/audit-2026-10-14.md#812-the-complete-build-from-0510-to-the-goal
+[browser-5]: ../docs/design/product-and-build.md#1974-settle-by-reading
+[mailaccess]: ../../../finds-you-jobs/docs/internal/mail-access.md
+[mailaccess-1]: ../../../finds-you-jobs/docs/internal/mail-access.md#1-what-the-feature-is-for
+[mailaccess-5]: ../../../finds-you-jobs/docs/internal/mail-access.md#5-whats-stored-and-where
+[mailaccess-6]: ../../../finds-you-jobs/docs/internal/mail-access.md#6-consent-and-opt-out
+[mailaccess-7]: ../../../finds-you-jobs/docs/internal/mail-access.md#7-failure-modes
+[mailaccess-9]: ../../../finds-you-jobs/docs/internal/mail-access.md#9-open-decisions
+[q-alert-mail]: ../docs/design/README.md#18-decisions-made
+[q-mail-access]: ../docs/design/README.md#18-decisions-made
+[R10.4b]: 10-mail.md#r10-4b
+[s4.9]: ../docs/design/finding-jobs.md#49-the-job-search-mailbox
+[s5.3]: #53-extraction-and-classification
+[s5.4]: #54-consent
+[s6]: #6-tests
+[talk]: ../talk.md
+[ui]: ui.md
+[values-items]: ../VALUES.md#what-we-stand-for
+[personas]: ../docs/design/product-and-build.md#198-users-journeys-and-screens-in-v010-and-v011

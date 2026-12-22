@@ -1,0 +1,13 @@
+{
+  "name": "findsyoujobs-lint",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "cases": "eslint -c cases/eslint.config.mjs -f json cases/ts"
+  },
+  "devDependencies": {
+    "eslint": "9.39.5",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.77.0"
+  }
+}

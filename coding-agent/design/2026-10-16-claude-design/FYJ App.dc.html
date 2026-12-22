@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Fredoka:wght@500;600;700&family=Baloo+2:wght@600;700;800&family=Sniglet:wght@400;800&family=Gluten:wght@500;600;700&display=swap" rel="stylesheet"><style>body{margin:0}a{color:#167A90;text-decoration:none}a:hover{text-decoration:underline}</style></helmet>
+<div ref="{{ rootRef }}" style="width:1280px;height:800px;display:grid;grid-template-columns:{{ gridCols }};transition:{{ gridTr }};background:{{ T.bg }};font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:{{ T.ink }};position:relative;overflow:hidden">
+
+  <aside style="position:relative;display:flex;flex-direction:column;gap:3px;padding:16px 12px;border-right:1px solid {{ T.line }};min-width:0;z-index:3">
+    <div onMouseEnter="{{ logoIn }}" onMouseLeave="{{ logoOut }}" style="display:flex;align-items:center;justify-content:{{ navJc }};gap:6px;padding:0 2px 18px;cursor:pointer;min-height:44px">
+      <div style="transform:{{ logoTf }};transform-origin:40% 95%;transition:transform .45s cubic-bezier(.3,1.7,.5,1)"><dc-import name="Mascot" mood="happy" carry="true" size="{{ logoSize }}" hint-size="56px,40px"></dc-import></div>
+      <sc-if value="{{ open }}" hint-placeholder-val="{{ true }}"><span style="font-family:{{ wm.f }};font-weight:{{ wm.w }};font-size:{{ wm.s }};letter-spacing:-0.01em;white-space:nowrap;color:{{ T.ink }};display:flex;align-items:baseline">finds you&nbsp;<span style="display:inline-block;transform:{{ jobsTf }};transform-origin:30% 80%;color:{{ jobsC }};transition:transform .35s cubic-bezier(.3,1.7,.5,1),color .2s">jobs</span><span style="color:{{ T.accText }}">.</span></span></sc-if>
+    </div>
+    <sc-for list="{{ nav }}" as="n" hint-placeholder-count="4">
+      <div onClick="{{ n.go }}" title="{{ n.label }}" style="position:relative;display:flex;align-items:center;justify-content:{{ navJc }};gap:10px;height:40px;padding:0 10px;border-radius:10px;background:{{ n.bg }};box-shadow:{{ n.sh }};font-size:14px;font-weight:{{ n.fw }};color:{{ n.fg }};cursor:pointer">
+        <dc-import name="Icon" n="{{ n.icon }}" size="18" hint-size="18px,18px"></dc-import>
+        <sc-if value="{{ open }}" hint-placeholder-val="{{ true }}"><span style="flex:1;white-space:nowrap;overflow:hidden">{{ n.label }}</span><span style="font-size:12px;color:{{ T.mute }};font-weight:500">{{ n.count }}</span></sc-if>
+        <sc-if value="{{ n.badgeOpen }}"><span style="font-size:11px;font-weight:700;color:#fff;background:#FF453A;border-radius:999px;padding:1px 7px">{{ n.badge }}</span></sc-if>
+        <sc-if value="{{ n.badgeDot }}"><span style="position:absolute;top:7px;right:9px;width:8px;height:8px;border-radius:50%;background:#FF453A;box-shadow:0 0 0 2px {{ T.bg }}"></span></sc-if>
+      </div>
+    </sc-for>
+    <div style="margin-top:auto;display:flex;flex-direction:column;gap:6px">
+      <sc-if value="{{ open }}" hint-placeholder-val="{{ true }}">
+        <div style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:14px;background:{{ T.panel }};box-shadow:{{ T.cardSh }}">
+          <div style="width:34px;height:34px;border-radius:9px;background:{{ T.accSoft }};color:{{ T.accText }};display:grid;place-items:center;flex:none"><dc-import name="Icon" n="doc" size="18" hint-size="18px,18px"></dc-import></div>
+          <div style="min-width:0"><div style="font-size:13.5px;font-weight:600;white-space:nowrap">My resume</div><div style="font-size:11.5px;color:{{ T.mute }};white-space:nowrap">Edited 3 days ago</div></div>
+        </div>
+      </sc-if>
+      <sc-if value="{{ closed }}"><div title="My resume" style="height:40px;border-radius:10px;background:{{ T.accSoft }};color:{{ T.accText }};display:grid;place-items:center"><dc-import name="Icon" n="doc" size="18" hint-size="18px,18px"></dc-import></div></sc-if>
+      <div onClick="{{ goSettings }}" title="Settings" style="display:flex;align-items:center;justify-content:{{ navJc }};gap:10px;height:40px;padding:0 10px;border-radius:10px;background:{{ setNav.bg }};box-shadow:{{ setNav.sh }};font-size:14px;font-weight:{{ setNav.fw }};color:{{ setNav.fg }};cursor:pointer"><dc-import name="Icon" n="gear" size="18" hint-size="18px,18px"></dc-import><sc-if value="{{ open }}" hint-placeholder-val="{{ true }}"><span>Settings</span></sc-if></div>
+    </div>
+    <div onPointerDown="{{ dragSide }}" title="Drag to resize" style="position:absolute;top:0;bottom:0;right:-5px;width:10px;cursor:col-resize;display:grid;place-items:center" style-hover="background:rgba(22,122,144,.10)"><span style="width:4px;height:40px;border-radius:2px;background:{{ T.grip }}"></span></div>
+    <div onClick="{{ toggleSide }}" title="{{ sideTip }}" style="position:absolute;top:26px;right:-13px;width:26px;height:26px;border-radius:50%;background:{{ T.panel }};box-shadow:0 1px 3px rgba(0,0,0,.18),0 0 0 1px {{ T.line }};color:{{ T.ink2 }};display:grid;place-items:center;cursor:pointer"><div style="transform:{{ chevTf }};transition:transform .25s;display:grid"><dc-import name="Icon" n="left" size="14" hint-size="14px,14px"></dc-import></div></div>
+  </aside>
+
+  <sc-if value="{{ isDiscover }}" hint-placeholder-val="{{ true }}">
+  <section style="background:{{ T.panel }};border-right:1px solid {{ T.line }};display:flex;flex-direction:column;min-height:0;min-width:0">
+    <div style="padding:22px 18px 10px 22px;display:flex;flex-direction:column;gap:12px">
+      <div style="display:flex;align-items:baseline;justify-content:space-between"><h1 style="margin:0;font-size:26px;font-weight:800;letter-spacing:-0.02em">Discover</h1><span style="font-size:12.5px;color:{{ T.mute }}">Updated 5h ago</span></div>
+      <div style="display:flex;gap:8px">
+        <div style="flex:1;display:flex;align-items:center;gap:8px;height:38px;padding:0 12px;border-radius:10px;background:{{ T.fill }};color:{{ T.mute }};font-size:14px;min-width:0"><dc-import name="Icon" n="search" size="16" hint-size="16px,16px"></dc-import><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Search jobs</span></div>
+        <div style="display:flex;align-items:center;gap:6px;height:38px;padding:0 13px;border-radius:{{ B.r }};background:{{ B.secBg }};border:{{ B.secBd }};box-shadow:{{ B.secSh }};color:{{ B.secFg }};font-size:13.5px;font-weight:600;box-sizing:border-box"><dc-import name="Icon" n="filter" size="16" hint-size="16px,16px"></dc-import>Filters<span style="font-size:11px;background:{{ T.acc }};color:#fff;border-radius:999px;padding:0 6px;line-height:17px">2</span></div>
+        <div style="width:38px;height:38px;border-radius:{{ B.r }};background:{{ B.priBg }};border:{{ B.priBd }};box-shadow:{{ B.priSh }};color:{{ B.priFg }};display:grid;place-items:center;box-sizing:border-box;flex:none"><dc-import name="Icon" n="plus" size="18" hint-size="18px,18px"></dc-import></div>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center">
+        <span style="display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 6px 0 10px;border-radius:999px;background:{{ T.fill }};font-size:12.5px;font-weight:500;white-space:nowrap">Remote/hybrid<dc-import name="Icon" n="x" size="13" hint-size="13px,13px"></dc-import></span>
+        <span style="display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 6px 0 10px;border-radius:999px;background:{{ T.fill }};font-size:12.5px;font-weight:500;white-space:nowrap">$100k+<dc-import name="Icon" n="x" size="13" hint-size="13px,13px"></dc-import></span>
+        <div style="margin-left:auto;display:flex;background:{{ T.fill }};border-radius:8px;padding:2px;font-size:12px;font-weight:600;white-space:nowrap;flex:none"><span style="padding:4px 9px;border-radius:6px;background:{{ T.segOn }};box-shadow:0 1px 2px rgba(0,0,0,.1)">Best match</span><span style="padding:4px 9px;color:{{ T.mute }}">Newest</span></div>
+      </div>
+    </div>
+    <div style="flex:1;overflow:hidden;padding:2px 10px;display:flex;flex-direction:column;gap:2px">
+      <sc-for list="{{ jobs }}" as="j" hint-placeholder-count="8">
+        <div style="display:flex;gap:12px;align-items:center;padding:11px 10px;border-radius:12px;background:{{ j.bg }};opacity:{{ j.op }}">
+          <div style="width:40px;height:40px;border-radius:10px;flex:none;display:grid;place-items:center;font-weight:700;font-size:15px;background:{{ j.avbg }};color:{{ j.avfg }}">{{ j.ini }}</div>
+          <div style="min-width:0;flex:1;display:flex;flex-direction:column;gap:2px">
+            <div style="font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ j.t }}</div>
+            <div style="font-size:12.5px;color:{{ T.ink3 }};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ j.c }} · {{ j.loc }}</div>
+            <div style="display:flex;gap:6px;align-items:center;font-size:11.5px;color:{{ T.mute }}">{{ j.ago }}<sc-if value="{{ j.isNew }}"><span style="font-weight:700;color:{{ T.accText }}">· New</span></sc-if><sc-if value="{{ j.old }}"><span>· Older listing</span></sc-if></div>
+          </div>
+          <div style="min-width:38px;height:28px;border-radius:8px;display:grid;place-items:center;font-size:14px;font-weight:700;background:{{ j.sbg }};color:{{ j.sfg }}">{{ j.s }}</div>
+        </div>
+      </sc-for>
+    </div>
+  </section>
+  <section style="position:relative;overflow:hidden;padding:28px 36px;display:flex;flex-direction:column;gap:18px;min-width:0">
+    <div style="display:flex;gap:16px;align-items:flex-start">
+      <div style="width:56px;height:56px;border-radius:14px;flex:none;display:grid;place-items:center;font-weight:800;font-size:22px;background:{{ fiv.bg }};color:{{ fiv.fg }}">F</div>
+      <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:4px">
+        <div style="font-size:24px;font-weight:800;letter-spacing:-0.02em;line-height:1.2;text-wrap:pretty">Senior Software Engineer – Connectors</div>
+        <div style="font-size:14px;color:{{ T.ink2 }}">Fivetran · Bengaluru, India · Hybrid</div>
+        <div style="font-size:12.5px;color:{{ T.mute }}">Posted Aug 28 on Greenhouse · Salary not listed</div>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:6px">
+        <div style="width:72px;height:72px;border-radius:50%;background:conic-gradient({{ T.good }} 317deg,{{ T.ring }} 0);display:grid;place-items:center"><div style="width:58px;height:58px;border-radius:50%;background:{{ T.bg }};display:grid;place-items:center;font-size:22px;font-weight:800">88</div></div>
+        <span style="font-size:12px;font-weight:700;color:{{ T.goodInk }}">Great fit</span>
+      </div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <div style="display:flex;gap:8px;align-items:center">
+        <div style="display:flex;align-items:center;gap:7px;height:40px;padding:0 20px;border-radius:{{ B.r }};background:{{ B.priBg }};border:{{ B.priBd }};box-shadow:{{ B.priSh }};color:{{ B.priFg }};font-size:14px;font-weight:700;box-sizing:border-box"><dc-import name="Icon" n="bookmark" size="16" hint-size="16px,16px"></dc-import>Save job</div>
+        <div style="display:flex;align-items:center;gap:7px;height:40px;padding:0 15px;border-radius:{{ B.r }};background:{{ B.secBg }};border:{{ B.secBd }};box-shadow:{{ B.secSh }};color:{{ B.secFg }};font-size:14px;font-weight:600;box-sizing:border-box">Open posting<dc-import name="Icon" n="external" size="14" hint-size="14px,14px"></dc-import></div>
+        <div style="display:flex;align-items:center;gap:7px;height:40px;padding:0 15px;border-radius:{{ B.r }};background:{{ B.secBg }};border:{{ B.secBd }};box-shadow:{{ B.secSh }};color:{{ B.secFg }};font-size:14px;font-weight:600;box-sizing:border-box;white-space:nowrap"><dc-import name="Icon" n="plus" size="15" hint-size="15px,15px"></dc-import>Follow Fivetran</div>
+        <div style="margin-left:auto;width:40px;height:40px;border-radius:{{ B.r }};background:{{ B.secBg }};border:{{ B.secBd }};box-shadow:{{ B.secSh }};display:grid;place-items:center;color:{{ T.ink3 }};box-sizing:border-box;flex:none"><dc-import name="Icon" n="trash" size="17" hint-size="17px,17px"></dc-import></div>
+        <div style="width:40px;height:40px;border-radius:{{ B.r }};background:{{ B.secBg }};border:{{ B.secBd }};box-shadow:{{ B.secSh }};display:grid;place-items:center;color:{{ T.ink3 }};box-sizing:border-box;flex:none"><dc-import name="Icon" n="more" size="17" hint-size="17px,17px"></dc-import></div>
+      </div>
+      <div style="display:flex;gap:16px;align-items:center;font-size:13px;color:{{ T.ink3 }};flex-wrap:wrap">
+        <span>When saved, also make:</span>
+        <sc-for list="{{ saveToggles }}" as="g" hint-placeholder-count="3">
+          <span onClick="{{ g.flip }}" style="display:flex;align-items:center;gap:7px;color:{{ T.ink }};font-weight:500;cursor:pointer"><span style="width:32px;height:19px;border-radius:999px;background:{{ g.tb }};border:{{ g.tbd }};box-shadow:{{ g.tsh }};position:relative;box-sizing:border-box;transition:background .2s"><span style="position:absolute;left:{{ g.kx }};top:50%;margin-top:-7.5px;width:15px;height:15px;border-radius:50%;background:{{ g.kb }};box-shadow:0 1px 2px rgba(0,0,0,.25);transition:left .2s"></span></span>{{ g.label }}</span>
+        </sc-for>
+      </div>
+    </div>
+    <div style="background:{{ T.panel }};border-radius:16px;padding:18px 20px;display:flex;flex-direction:column;gap:12px;box-shadow:{{ T.cardSh }}">
+      <div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-size:15px;font-weight:800">Why it fits you</span><span style="font-size:13px;font-weight:600;color:{{ T.accText }}">Full breakdown ›</span></div>
+      <sc-for list="{{ fits }}" as="f" hint-placeholder-count="3">
+        <div style="display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.45"><span style="width:20px;height:20px;border-radius:50%;background:{{ T.goodSoft }};color:{{ T.goodInk }};display:grid;place-items:center;flex:none"><dc-import name="Icon" n="check" size="13" hint-size="13px,13px"></dc-import></span>{{ f }}</div>
+      </sc-for>
+      <div style="height:1px;background:{{ T.line }}"></div>
+      <sc-for list="{{ gaps }}" as="f" hint-placeholder-count="2">
+        <div style="display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.45"><span style="width:20px;height:20px;border-radius:50%;background:{{ T.warnSoft }};color:{{ T.warnInk }};display:grid;place-items:center;flex:none;font-weight:800;font-size:12px">!</span>{{ f }}</div>
+      </sc-for>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:8px;position:relative">
+      <div style="font-size:15px;font-weight:800">About the role</div>
+      <p style="margin:0;font-size:14.5px;line-height:1.6;color:{{ T.ink2 }};text-wrap:pretty">We're looking for a Senior Software Engineer for our data pipeline service to build and work on data pipelines that move data from various sources to data warehouses. The work is very diverse, from patching software to building new connectors on our global Kubernetes compute cluster.</p>
+      <div style="position:absolute;left:0;right:0;bottom:-40px;height:90px;background:{{ T.fade }}"></div>
+    </div>
+  </section>
+  </sc-if>
+
+  <sc-if value="{{ isApps }}">
+  <main style="display:flex;flex-direction:column;min-width:0;overflow:hidden">
+    <div style="padding:22px 28px 14px 32px;display:flex;flex-direction:column;gap:14px">
+      <div style="display:flex;align-items:center;gap:12px">
+        <h1 style="margin:0;font-size:26px;font-weight:800;letter-spacing:-0.02em">Applications</h1>
+        <span style="font-size:13px;color:{{ T.mute }};margin-top:4px">26 in progress</span>
+        <div style="margin-left:auto;display:flex;align-items:center;gap:7px;height:38px;padding:0 17px;border-radius:{{ B.r }};background:{{ B.priBg }};border:{{ B.priBd }};box-shadow:{{ B.priSh }};color:{{ B.priFg }};font-size:14px;font-weight:700;box-sizing:border-box"><dc-import name="Icon" n="plus" size="16" hint-size="16px,16px"></dc-import>Add application</div>
+        <div style="width:38px;height:38px;border-radius:{{ B.r }};background:{{ B.secBg }};border:{{ B.secBd }};box-shadow:{{ B.secSh }};display:grid;place-items:center;color:{{ T.ink3 }};box-sizing:border-box"><dc-import name="Icon" n="more" size="17" hint-size="17px,17px"></dc-import></div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <div style="width:240px;display:flex;align-items:center;gap:8px;height:34px;padding:0 12px;border-radius:10px;background:{{ T.panel }};box-shadow:0 0 0 1px {{ T.line }};color:{{ T.mute }};font-size:13.5px"><dc-import name="Icon" n="search" size="15" hint-size="15px,15px"></dc-import>Search</div>
+        <span style="display:inline-flex;align-items:center;gap:4px;height:34px;padding:0 10px 0 12px;border-radius:10px;background:{{ T.panel }};box-shadow:0 0 0 1px {{ T.line }};font-size:13px;font-weight:500;white-space:nowrap">Priority: All<dc-import name="Icon" n="down" size="14" hint-size="14px,14px"></dc-import></span>
+        <span style="display:inline-flex;align-items:center;gap:4px;height:34px;padding:0 10px 0 12px;border-radius:10px;background:{{ T.panel }};box-shadow:0 0 0 1px {{ T.line }};font-size:13px;font-weight:500;white-space:nowrap">Found by: Anyone<dc-import name="Icon" n="down" size="14" hint-size="14px,14px"></dc-import></span>
+        <span style="display:flex;align-items:center;gap:7px;font-size:13px;margin-left:6px;white-space:nowrap"><span style="width:32px;height:19px;border-radius:999px;background:{{ hideRej.tb }};border:{{ hideRej.tbd }};box-shadow:{{ hideRej.tsh }};position:relative;box-sizing:border-box"><span style="position:absolute;left:{{ hideRej.kx }};top:50%;margin-top:-7.5px;width:15px;height:15px;border-radius:50%;background:{{ hideRej.kb }};box-shadow:0 1px 2px rgba(0,0,0,.25)"></span></span>Hide rejected</span>
+      </div>
+    </div>
+    <div style="flex:1;display:flex;gap:14px;padding:0 28px 0 32px;overflow:hidden">
+      <sc-for list="{{ cols }}" as="col" hint-placeholder-count="5">
+        <div style="width:236px;flex:none;display:flex;flex-direction:column;gap:10px">
+          <div style="display:flex;align-items:center;gap:8px;padding:4px 4px 2px;font-size:14px;font-weight:700">{{ col.n }}<span style="font-size:12.5px;font-weight:500;color:{{ T.mute }}">{{ col.count }}</span></div>
+          <sc-for list="{{ col.cards }}" as="k" hint-placeholder-count="3">
+            <div style="background:{{ T.panel }};border-radius:14px;padding:12px;box-shadow:{{ T.cardSh }};display:flex;flex-direction:column;gap:10px">
+              <div style="display:flex;gap:10px;align-items:flex-start">
+                <div style="width:30px;height:30px;border-radius:8px;flex:none;display:grid;place-items:center;font-weight:700;font-size:13px;background:{{ k.avbg }};color:{{ k.avfg }}">{{ k.ini }}</div>
+                <div style="min-width:0;flex:1"><div style="font-size:13.5px;font-weight:600;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">{{ k.t }}</div><div style="font-size:12px;color:{{ T.ink3 }}">{{ k.c }}</div></div>
+                <span style="font-size:13px;font-weight:800;color:{{ k.sfg }}">{{ k.s }}</span>
+              </div>
+              <div style="display:flex;gap:3px"><sc-for list="{{ k.seg }}" as="g" hint-placeholder-count="4"><div style="flex:1;height:4px;border-radius:2px;background:{{ g.c }}"></div></sc-for></div>
+              <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px"><span style="font-weight:700;color:{{ k.nc }}">{{ k.next }}</span><span style="color:{{ T.mute }}"><b style="color:{{ k.pc }}">{{ k.p }}</b> · {{ k.d }}</span></div>
+            </div>
+          </sc-for>
+          <sc-if value="{{ col.empty }}"><div style="border:1.5px dashed {{ T.ring }};border-radius:14px;padding:20px 12px;display:flex;flex-direction:column;align-items:center;gap:8px;color:{{ T.mute }};font-size:12.5px;text-align:center"><dc-import name="Mascot" mood="calm" size="64" hint-size="64px,56px"></dc-import>Your first offer lands here</div></sc-if>
+        </div>
+      </sc-for>
+    </div>
+  </main>
+  </sc-if>
+
+  <sc-if value="{{ isSettings }}">
+  <nav style="background:{{ T.panel }};border-right:1px solid {{ T.line }};padding:22px 12px;display:flex;flex-direction:column;gap:2px;min-width:0;overflow:hidden">
+    <h1 style="margin:0 0 14px 8px;font-size:26px;font-weight:800;letter-spacing:-0.02em">Settings</h1>
+    <sc-for list="{{ setGroups }}" as="sg" hint-placeholder-count="3">
+      <div style="display:flex;flex-direction:column;gap:2px;margin-bottom:12px">
+        <div style="font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:{{ T.mute }};padding:0 10px 6px">{{ sg.n }}</div>
+        <sc-for list="{{ sg.items }}" as="si" hint-placeholder-count="3">
+          <div style="display:flex;align-items:center;gap:10px;height:36px;padding:0 10px;border-radius:9px;background:{{ si.bg }};color:{{ si.fg }};font-size:13.5px;font-weight:{{ si.fw }}"><span style="color:{{ si.ic }};display:grid"><dc-import name="Icon" n="{{ si.icon }}" size="16" hint-size="16px,16px"></dc-import></span>{{ si.label }}</div>
+        </sc-for>
+      </div>
+    </sc-for>
+  </nav>
+  <main style="overflow:hidden;padding:34px 120px 34px 44px;display:flex;flex-direction:column;gap:8px;min-width:0">
+    <div style="font-size:28px;font-weight:800;letter-spacing:-0.02em">Applying</div>
+    <div style="font-size:14px;color:{{ T.ink3 }};margin-bottom:14px">What Casey prepares when you save a job, and how it fills applications.</div>
+    <sc-for list="{{ setSections }}" as="ss" hint-placeholder-count="3">
+      <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:18px;max-width:720px">
+        <div style="font-size:11.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:{{ T.mute }};padding-left:6px">{{ ss.n }}</div>
+        <div style="background:{{ T.panel }};border-radius:16px;box-shadow:{{ T.cardSh }};display:flex;flex-direction:column">
+          <sc-for list="{{ ss.rows }}" as="r" hint-placeholder-count="2">
+            <div style="display:flex;align-items:center;gap:16px;padding:14px 18px;border-top:{{ r.bt }}">
+              <div style="flex:1;min-width:0"><div style="font-size:14.5px;font-weight:600">{{ r.t }}</div><div style="font-size:12.5px;color:{{ T.ink3 }};line-height:1.45;margin-top:2px">{{ r.h }}</div></div>
+              <sc-if value="{{ r.isTog }}"><span onClick="{{ r.flip }}" style="width:46px;height:27px;border-radius:999px;background:{{ r.tg.tb }};border:{{ r.tg.tbd }};box-shadow:{{ r.tg.tsh }};position:relative;box-sizing:border-box;flex:none;cursor:pointer;transition:background .2s"><span style="position:absolute;left:{{ r.tg.kxL }};top:50%;margin-top:-11px;width:22px;height:22px;border-radius:50%;background:{{ r.tg.kb }};box-shadow:0 1px 3px rgba(0,0,0,.3);transition:left .2s"></span></span></sc-if>
+              <sc-if value="{{ r.isLock }}"><span style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:{{ T.ink3 }}"><dc-import name="Icon" n="lock" size="15" hint-size="15px,15px"></dc-import>Always on</span></sc-if>
+              <sc-if value="{{ r.isKey }}"><span style="display:flex;gap:4px"><span style="min-width:28px;height:28px;padding:0 8px;border-radius:7px;background:{{ T.fill }};box-shadow:inset 0 -1px 0 {{ T.ring }};display:grid;place-items:center;font-size:13px;font-weight:700;box-sizing:border-box">⌥</span><span style="height:28px;padding:0 10px;border-radius:7px;background:{{ T.fill }};box-shadow:inset 0 -1px 0 {{ T.ring }};display:grid;place-items:center;font-size:13px;font-weight:700">Space</span></span></sc-if>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+    </sc-for>
+  </main>
+  </sc-if>
+
+  <sc-if value="{{ showBubble }}">
+  <div style="position:absolute;right:24px;bottom:24px;display:flex;align-items:flex-end;gap:10px;z-index:4">
+    <sc-if value="{{ showNote }}"><div style="background:{{ T.win }};border-radius:18px 18px 6px 18px;padding:12px 14px;box-shadow:{{ T.winSh }};display:flex;flex-direction:column;gap:8px;max-width:230px">
+      <span style="font-size:13.5px;line-height:1.4">12 new jobs since yesterday. 3 look like great fits.</span>
+      <div style="display:flex;gap:6px"><span onClick="{{ openCasey }}" style="font-size:12.5px;font-weight:700;color:{{ B.priFg }};background:{{ B.priBg }};border:{{ B.priBd }};box-shadow:{{ B.priSh }};border-radius:999px;padding:4px 13px;cursor:pointer">Show me</span><span style="font-size:12.5px;font-weight:600;color:{{ T.mute }};padding:5px 8px">Later</span></div>
+    </div></sc-if>
+    <div onClick="{{ openCasey }}" style="width:70px;height:70px;border-radius:50%;background:{{ T.accSoft }};box-shadow:0 8px 24px rgba(22,122,144,.28),0 0 0 3px {{ T.bg }};display:grid;place-items:center;cursor:pointer;backdrop-filter:blur(8px)"><dc-import name="Mascot" mood="wink" size="50" hint-size="50px,44px"></dc-import></div>
+  </div>
+  </sc-if>
+
+  <sc-if value="{{ showChat }}">
+  <div style="position:absolute;right:20px;bottom:20px;width:660px;height:620px;background:{{ T.win }};border-radius:22px;box-shadow:{{ T.winSh }};display:grid;grid-template-columns:{{ listCols }};transition:{{ gridTr }};overflow:hidden;z-index:4">
+    <div style="position:relative;background:{{ T.listBg }};border-right:1px solid {{ T.line }};display:flex;flex-direction:column;min-width:0;min-height:0">
+      <div style="display:flex;align-items:center;gap:6px;padding:14px 10px 10px 14px;justify-content:{{ listJc }}">
+        <sc-if value="{{ listOpen }}" hint-placeholder-val="{{ true }}"><span style="flex:1;font-size:15px;font-weight:800">Chats</span><span title="More" style="width:28px;height:28px;border-radius:8px;display:grid;place-items:center;color:{{ T.ink3 }}"><dc-import name="Icon" n="more" size="16" hint-size="16px,16px"></dc-import></span></sc-if>
+        <span onClick="{{ toggleList }}" title="{{ listTip }}" style="width:28px;height:28px;border-radius:8px;display:grid;place-items:center;color:{{ T.ink3 }};cursor:pointer" style-hover="background:rgba(127,127,127,.14)"><dc-import name="Icon" n="sidebar" size="17" hint-size="17px,17px"></dc-import></span>
+      </div>
+      <div style="padding:0 10px 8px"><div style="display:flex;align-items:center;justify-content:center;gap:6px;height:34px;border-radius:{{ B.r }};background:{{ B.secBg }};border:{{ B.secBd }};box-shadow:{{ B.secSh }};color:{{ B.secFg }};font-size:13px;font-weight:700;box-sizing:border-box"><dc-import name="Icon" n="plus" size="15" hint-size="15px,15px"></dc-import><sc-if value="{{ listOpen }}" hint-placeholder-val="{{ true }}"><span>New chat</span></sc-if></div></div>
+      <div style="flex:1;overflow-y:auto;overflow-x:hidden;padding:0 8px 8px;display:flex;flex-direction:column;gap:1px">
+        <sc-for list="{{ threads }}" as="th" hint-placeholder-count="6">
+          <div onClick="{{ th.pick }}" title="{{ th.n }}" style="position:relative;display:flex;align-items:center;gap:10px;padding:8px 6px;border-radius:12px;background:{{ th.bg }};cursor:pointer;justify-content:{{ listJc }}">
+            <div style="width:40px;height:40px;border-radius:50%;background:{{ T.avBg }};display:grid;place-items:center;flex:none;overflow:hidden"><dc-import name="Mascot" mood="{{ th.mood }}" size="30" hint-size="30px,26px"></dc-import></div>
+            <sc-if value="{{ listOpen }}" hint-placeholder-val="{{ true }}"><div style="min-width:0;flex:1"><div style="display:flex;justify-content:space-between;gap:6px"><span style="font-size:13.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ th.n }}</span><span style="font-size:11px;color:{{ T.mute }};flex:none">{{ th.time }}</span></div><div style="font-size:12px;color:{{ T.ink3 }};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ th.pv }}</div></div></sc-if>
+            <sc-if value="{{ th.unread }}"><span style="position:absolute;left:2px;top:50%;margin-top:-4px;width:8px;height:8px;border-radius:50%;background:{{ T.acc }}"></span></sc-if>
+          </div>
+        </sc-for>
+        <sc-if value="{{ listOpen }}" hint-placeholder-val="{{ true }}"><div style="padding:8px 10px;font-size:12.5px;font-weight:600;color:{{ T.ink3 }};display:flex;align-items:center;gap:6px"><dc-import name="Icon" n="more" size="15" hint-size="15px,15px"></dc-import>14 older chats</div></sc-if>
+      </div>
+      <div onPointerDown="{{ dragList }}" title="Drag to resize" style="position:absolute;top:0;bottom:0;right:-5px;width:10px;cursor:col-resize;display:grid;place-items:center;z-index:2" style-hover="background:rgba(22,122,144,.10)"><span style="width:4px;height:36px;border-radius:2px;background:{{ T.grip }}"></span></div>
+    </div>
+    <div style="display:flex;flex-direction:column;min-width:0;min-height:0">
+      <div style="display:flex;align-items:center;gap:10px;padding:14px 14px 12px 16px;border-bottom:1px solid {{ T.line }}">
+        <div style="width:40px;height:40px;border-radius:50%;background:{{ T.accSoft }};display:grid;place-items:center"><dc-import name="Mascot" mood="{{ cur.mood }}" size="32" hint-size="32px,28px"></dc-import></div>
+        <div style="flex:1;min-width:0"><div style="font-size:15px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ cur.n }}</div><div style="font-size:12px;color:{{ T.goodInk }};display:flex;align-items:center;gap:5px"><span style="width:6px;height:6px;border-radius:50%;background:{{ T.good }}"></span>Casey · working on 2 things</div></div>
+        <span style="color:{{ T.mute }};display:grid"><dc-import name="Icon" n="expand" size="16" hint-size="16px,16px"></dc-import></span>
+        <span onClick="{{ closeCasey }}" style="color:{{ T.mute }};display:grid;cursor:pointer"><dc-import name="Icon" n="minus" size="18" hint-size="18px,18px"></dc-import></span>
+      </div>
+      <div style="flex:1;padding:14px 16px;display:flex;flex-direction:column;gap:12px;overflow:hidden">
+        <sc-if value="{{ cur.today }}" hint-placeholder-val="{{ true }}">
+          <div style="align-self:flex-start;max-width:320px;background:{{ T.bubble }};border-radius:6px 18px 18px 18px;padding:10px 13px;font-size:13.5px;line-height:1.45">Good morning! I found 12 new jobs overnight. Tekion replied to your referral ask.</div>
+          <div style="align-self:flex-end;display:flex;flex-direction:column;align-items:flex-end;gap:4px">
+            <div style="max-width:300px;background:{{ T.mine }};color:#fff;border-radius:18px 6px 18px 18px;padding:10px 13px;font-size:13.5px;line-height:1.45">Apply to both Tekion roles and nudge anyone who ghosted me.</div>
+            <span style="font-size:11px;color:{{ T.mute }};display:flex;align-items:center;gap:4px"><dc-import name="Icon" n="wave" size="12" hint-size="12px,12px"></dc-import>Voice · 0:04</span>
+          </div>
+          <div style="border-radius:16px;box-shadow:0 0 0 1px {{ T.line }};padding:12px 14px;display:flex;flex-direction:column;gap:10px">
+            <div style="display:flex;justify-content:space-between;font-size:13.5px;font-weight:800">Here's my plan<span style="font-weight:500;color:{{ T.mute }};font-size:12px">1 of 3 done</span></div>
+            <div style="display:flex;gap:10px;align-items:center;font-size:13px"><span style="width:20px;height:20px;border-radius:50%;background:{{ T.good }};color:#fff;display:grid;place-items:center;flex:none"><dc-import name="Icon" n="check" size="12" hint-size="12px,12px"></dc-import></span><span style="flex:1">Fill Tekion · Senior SWE form</span><span style="font-weight:700;color:{{ T.accText }}">Review</span></div>
+            <div style="display:flex;gap:10px;align-items:center;font-size:13px"><span style="width:20px;height:20px;border-radius:50%;background:conic-gradient({{ T.acc }} 216deg,{{ T.ring }} 0);display:grid;place-items:center;flex:none"><span style="width:14px;height:14px;border-radius:50%;background:{{ T.win }}"></span></span><span style="flex:1">Fill Tekion · Senior SWE (2nd)</span><span style="color:{{ T.mute }}">60%</span></div>
+            <div style="display:flex;gap:10px;align-items:center;font-size:13px"><span style="width:20px;height:20px;border-radius:50%;box-shadow:inset 0 0 0 2px #FF9F0A;flex:none"></span><span style="flex:1">Nudge 4 ghosted contacts</span><span style="font-weight:700;color:{{ T.warnInk }}">Needs OK</span></div>
+            <div style="display:flex;gap:8px;margin-top:2px"><span style="flex:1;text-align:center;padding:8px;border-radius:{{ B.r }};background:{{ B.secBg }};border:{{ B.secBd }};box-shadow:{{ B.secSh }};color:{{ B.secFg }};font-size:13px;font-weight:600">Read messages</span><span style="flex:1;text-align:center;padding:8px;border-radius:{{ B.r }};background:{{ B.priBg }};border:{{ B.priBd }};box-shadow:{{ B.priSh }};color:{{ B.priFg }};font-size:13px;font-weight:700">Send 4 nudges</span></div>
+          </div>
+          <div style="font-size:11.5px;color:{{ T.mute }};text-align:center">You always press Submit. Casey never does it alone.</div>
+        </sc-if>
+        <sc-if value="{{ cur.other }}">
+          <div style="align-self:flex-start;max-width:320px;background:{{ T.bubble }};border-radius:6px 18px 18px 18px;padding:10px 13px;font-size:13.5px;line-height:1.45">{{ cur.pv }}</div>
+          <div style="align-self:flex-end;max-width:300px;background:{{ T.mine }};color:#fff;border-radius:18px 6px 18px 18px;padding:10px 13px;font-size:13.5px;line-height:1.45">Thanks. Show me what you have.</div>
+        </sc-if>
+      </div>
+      <div style="margin:0 12px 12px;display:flex;align-items:center;gap:8px;padding:6px 6px 6px 16px;border-radius:999px;background:{{ T.fill }}">
+        <span style="flex:1;font-size:13.5px;color:{{ T.mute }}">Ask Casey to do something…</span>
+        <span style="width:38px;height:38px;border-radius:50%;background:{{ B.priBg }};border:{{ B.priBd }};box-shadow:{{ B.priSh }};color:{{ B.priFg }};display:grid;place-items:center;box-sizing:border-box"><dc-import name="Icon" n="mic" size="18" hint-size="18px,18px"></dc-import></span>
+      </div>
+    </div>
+  </div>
+  </sc-if>
+
+  <sc-if value="{{ showCrew }}">
+  <div style="position:absolute;right:20px;bottom:20px;width:820px;height:640px;background:{{ T.win }};border-radius:24px;box-shadow:{{ T.winSh }};display:grid;grid-template-columns:{{ listCols }};transition:{{ gridTr }};overflow:hidden;z-index:4">
+    <div style="position:relative;background:{{ T.listBg }};border-right:1px solid {{ T.line }};display:flex;flex-direction:column;min-width:0;min-height:0">
+      <div style="display:flex;align-items:center;gap:8px;padding:16px 14px 12px;justify-content:{{ listJc }}">
+        <span onClick="{{ toggleList }}" title="{{ listTip }}" style="width:34px;height:34px;border-radius:10px;display:grid;place-items:center;color:{{ T.ink3 }};cursor:pointer;flex:none" style-hover="background:rgba(127,127,127,.14)"><dc-import name="Icon" n="sidebar" size="19" hint-size="19px,19px"></dc-import></span>
+        <sc-if value="{{ listOpen }}" hint-placeholder-val="{{ true }}"><div style="flex:1;display:flex;align-items:center;gap:8px;height:34px;padding:0 12px;border-radius:10px;background:{{ T.fill }};color:{{ T.mute }};font-size:13.5px;min-width:0"><dc-import name="Icon" n="search" size="15" hint-size="15px,15px"></dc-import>Search</div><span style="width:34px;height:34px;border-radius:10px;background:{{ T.fill }};display:grid;place-items:center;flex:none"><dc-import name="Icon" n="plus" size="17" hint-size="17px,17px"></dc-import></span></sc-if>
+      </div>
+      <div style="flex:1;overflow-y:auto;overflow-x:hidden;padding:0 10px;display:flex;flex-direction:column">
+        <sc-for list="{{ crew }}" as="a" hint-placeholder-count="5">
+          <div onClick="{{ a.pick }}" title="{{ a.n }}" style="position:relative;display:flex;align-items:center;gap:12px;padding:10px 8px;border-radius:14px;background:{{ a.bg }};cursor:pointer;justify-content:{{ listJc }}">
+            <div style="width:52px;height:52px;border-radius:50%;background:{{ a.av }};display:grid;place-items:center;flex:none"><dc-import name="Mascot" body="{{ a.body }}" mood="{{ a.mood }}" size="40" hint-size="40px,35px"></dc-import></div>
+            <sc-if value="{{ listOpen }}" hint-placeholder-val="{{ true }}"><div style="min-width:0;flex:1"><div style="display:flex;justify-content:space-between;gap:6px;align-items:baseline"><span style="font-size:15px;font-weight:800;white-space:nowrap">{{ a.n }}</span><span style="font-size:11.5px;color:{{ T.mute }};flex:none">{{ a.time }}</span></div><div style="font-size:12.5px;color:{{ T.ink3 }};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ a.pv }}</div></div></sc-if>
+            <sc-if value="{{ a.unread }}"><span style="position:absolute;left:0;top:50%;margin-top:-4px;width:8px;height:8px;border-radius:50%;background:{{ T.acc }}"></span></sc-if>
+          </div>
+        </sc-for>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;padding:12px 14px;border-top:1px solid {{ T.line }};justify-content:{{ listJc }}">
+        <div style="width:36px;height:36px;border-radius:50%;background:{{ fiv.bg }};color:{{ fiv.fg }};display:grid;place-items:center;font-size:13px;font-weight:800;flex:none">SR</div>
+        <sc-if value="{{ listOpen }}" hint-placeholder-val="{{ true }}"><span style="flex:1;font-size:14px;font-weight:700;white-space:nowrap">Srinivas Ravi</span><span style="color:{{ T.ink3 }};display:grid"><dc-import name="Icon" n="gear" size="18" hint-size="18px,18px"></dc-import></span></sc-if>
+      </div>
+      <div onPointerDown="{{ dragList }}" title="Drag to resize" style="position:absolute;top:0;bottom:0;right:-5px;width:10px;cursor:col-resize;display:grid;place-items:center;z-index:2" style-hover="background:rgba(22,122,144,.10)"><span style="width:4px;height:36px;border-radius:2px;background:{{ T.grip }}"></span></div>
+    </div>
+    <div style="position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-width:0;padding:0 30px">
+      <div style="position:absolute;top:16px;right:16px;display:flex;gap:14px;color:{{ T.mute }}"><dc-import name="Icon" n="expand" size="17" hint-size="17px,17px"></dc-import><span onClick="{{ closeCasey }}" style="display:grid;cursor:pointer"><dc-import name="Icon" n="x" size="18" hint-size="18px,18px"></dc-import></span></div>
+      <div style="display:flex;flex-direction:column;align-items:center">
+        <div style="margin-bottom:-16px;position:relative;z-index:1"><dc-import name="Mascot" body="{{ curA.body }}" mood="happy" carry="true" size="210" hint-size="210px,150px"></dc-import></div>
+        <div style="display:flex;align-items:center;gap:10px;height:52px;padding:0 28px;border-radius:999px;background:{{ B.priBg }};border:{{ B.priBd }};box-shadow:{{ B.priSh }},0 0 0 5px {{ T.halo }};color:{{ B.priFg }};font-size:17px;font-weight:700;box-sizing:border-box;white-space:nowrap"><dc-import name="Icon" n="mic" size="20" hint-size="20px,20px"></dc-import>{{ curA.hi }}</div>
+      </div>
+      <div style="font-size:26px;font-weight:800;letter-spacing:-0.02em;margin-top:22px">Morning, Srinivas.</div>
+      <div style="font-size:14.5px;color:{{ T.ink3 }};text-align:center;text-wrap:pretty">Hold <b style="color:{{ T.ink2 }}">⌥ Space</b> and tell {{ curA.n }} what to take off your plate.</div>
+    </div>
+  </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;theme&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;light&quot;,&quot;dark&quot;],&quot;default&quot;:&quot;light&quot;,&quot;tsType&quot;:&quot;string&quot;},&quot;screen&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;discover&quot;,&quot;applications&quot;,&quot;settings&quot;],&quot;default&quot;:&quot;discover&quot;,&quot;tsType&quot;:&quot;string&quot;},&quot;collapsed&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:false,&quot;tsType&quot;:&quot;boolean&quot;},&quot;casey&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;bubble&quot;,&quot;open&quot;],&quot;default&quot;:&quot;bubble&quot;,&quot;tsType&quot;:&quot;string&quot;},&quot;agent&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;chat&quot;,&quot;crew&quot;],&quot;default&quot;:&quot;chat&quot;,&quot;tsType&quot;:&quot;string&quot;},&quot;buttons&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;flat&quot;,&quot;aqua&quot;],&quot;default&quot;:&quot;flat&quot;,&quot;tsType&quot;:&quot;string&quot;},&quot;wordmark&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;Fredoka&quot;,&quot;Baloo&quot;,&quot;Sniglet&quot;,&quot;Gluten&quot;],&quot;default&quot;:&quot;Fredoka&quot;,&quot;tsType&quot;:&quot;string&quot;}}">
+const HUE = { Fivetran: 220, Kaseya: 160, OpenGov: 30, NICE: 280, Veeam: 140, Zynga: 0, Okta: 210, Smartsheet: 200, ConnectWise: 260, Netflix: 0, Tekion: 190, Coupang: 20, Warp: 300, Remote: 120, Glean: 240 };
+const TH = {
+  light: { bg: '#F5F5F7', panel: '#FFFFFF', ink: '#1D1D1F', ink2: '#3A3A3C', ink3: '#6E6E73', mute: '#8E8E93', line: '#E5E5EA', fill: '#EFEFF2', acc: '#167A90', accSoft: '#E3F4F7', accText: '#167A90', navSel: '#FFFFFF', navSh: '0 1px 2px rgba(0,0,0,.08)', rowSel: '#EFEFF2', segOn: '#FFFFFF', good: '#34C759', goodSoft: '#E3F5EA', goodInk: '#1E7F45', warnSoft: '#FFF1DC', warnInk: '#9A5B00', bad: '#B42318', badSoft: '#FDE8E6', win: '#FFFFFF', winSh: '0 24px 70px rgba(0,0,0,.18),0 0 0 1px rgba(0,0,0,.05)', cardSh: '0 1px 2px rgba(0,0,0,.06),0 0 0 1px rgba(0,0,0,.03)', bubble: '#F2F2F4', mine: '#167A90', fade: 'linear-gradient(rgba(245,245,247,0),#F5F5F7)', ring: '#E5E5EA', grip: '#D1D1D6', listBg: '#F7F7F9', avBg: '#F3E6D8', halo: 'rgba(22,122,144,.08)', segTodo: '#E5E5EA', avL: 0.93, avC: 0.05, avFL: 0.42, avFC: 0.12, crewAv: ['#F3E6D8', '#E6E9ED', '#DDF3F7', '#FBE4E3', '#EEF0DC'] },
+  dark: { bg: '#161618', panel: '#1F1F22', ink: '#F5F5F7', ink2: '#D1D1D6', ink3: '#A1A1A6', mute: '#8E8E93', line: '#2E2E33', fill: '#2A2A2E', acc: '#1F8EA5', accSoft: 'rgba(63,182,204,.16)', accText: '#6CCFE0', navSel: '#2A2A2E', navSh: 'none', rowSel: '#2A2A2E', segOn: '#3A3A3F', good: '#30D158', goodSoft: 'rgba(48,209,88,.15)', goodInk: '#5EDB7F', warnSoft: 'rgba(255,159,10,.16)', warnInk: '#FFB340', bad: '#FF6961', badSoft: 'rgba(255,69,58,.16)', win: '#222225', winSh: '0 30px 80px rgba(0,0,0,.6),0 0 0 1px #3A3A3F', cardSh: '0 0 0 1px #2C2C30', bubble: '#2E2E33', mine: '#1F8EA5', fade: 'linear-gradient(rgba(22,22,24,0),#161618)', ring: '#3A3A3F', grip: '#48484E', listBg: '#1C1C1F', avBg: '#3A2E24', halo: 'rgba(108,207,224,.08)', segTodo: '#3A3A3F', avL: 0.32, avC: 0.06, avFL: 0.85, avFC: 0.09, crewAv: ['#3A2E24', '#2C3036', '#1F3337', '#3A2626', '#2F3222'] }
+};
+const GLOSS = 'inset 0 1px 0 rgba(255,255,255,.95),inset 0 -4px 7px rgba(255,255,255,.45),inset 0 8px 10px -6px rgba(255,255,255,.7),0 2px 5px rgba(0,0,0,.22)';
+function btns(aqua, dark, T) {
+  if (!aqua) return { r: '10px', priBg: T.acc, priBd: '0 solid transparent', priSh: 'none', priFg: '#FFFFFF', secBg: T.panel, secBd: '0 solid transparent', secSh: '0 0 0 1px ' + T.line, secFg: T.ink };
+  return {
+    r: '999px',
+    priBg: 'linear-gradient(180deg,#D7F4F9 0%,#93DCE9 46%,#5EC4D7 54%,#9FE3EE 100%)', priBd: '1.5px solid #0E6577', priSh: GLOSS, priFg: '#06272E',
+    secBg: dark ? 'linear-gradient(180deg,#5A5A60 0%,#3C3C41 46%,#2E2E33 54%,#45454B 100%)' : 'linear-gradient(180deg,#FFFFFF 0%,#F2F2F4 46%,#E3E3E7 54%,#F6F6F8 100%)',
+    secBd: dark ? '1.5px solid #6A6A70' : '1.5px solid #8E8E93', secSh: dark ? 'inset 0 1px 0 rgba(255,255,255,.25),0 2px 4px rgba(0,0,0,.4)' : GLOSS, secFg: dark ? '#F5F5F7' : '#1D1D1F'
+  };
+}
+function tog(on, aqua, T) {
+  if (aqua) return {
+    tb: on ? 'linear-gradient(180deg,#C8EFF6,#6FCADB 55%,#9FE3EE)' : 'linear-gradient(180deg,#E6E6EA,#C9C9CE 55%,#DADADF)',
+    tbd: on ? '1.5px solid #0E6577' : '1.5px solid #8E8E93', tsh: 'inset 0 1px 0 rgba(255,255,255,.8),inset 0 -2px 4px rgba(255,255,255,.4)',
+    kb: 'radial-gradient(circle at 40% 35%,#55555A,#111113 70%)', kx: on ? '14px' : '1px', kxL: on ? '20px' : '1px'
+  };
+  return { tb: on ? T.good : T.segTodo, tbd: '0 solid transparent', tsh: 'none', kb: '#FFFFFF', kx: on ? '15px' : '2px', kxL: on ? '22px' : '2px' };
+}
+const tone = s => (s >= 85 ? 'good' : s >= 70 ? 'ok' : 'low');
+const TODO = ['Tailor resume', 'Write cover letter', 'Find referrals', 'Apply for me'];
+const ACT = ['Tailoring…', 'Writing letter…', 'Finding referrals…', 'Applying…'];
+const FAIL = ['Retry resume', 'Retry cover letter', 'Retry referrals', 'Retry apply'];
+function nextStep(st) {
+  let i = st.indexOf('fail'); if (i >= 0) return [FAIL[i], 'fail'];
+  i = st.indexOf('active'); if (i >= 0) return [ACT[i], 'active'];
+  if (st[3] === 'done') return ['Applied', 'done'];
+  i = st.indexOf('todo'); return [TODO[i], 'todo'];
+}
+const JOBS = [
+  { t: 'Senior Software Engineer – Connectors', c: 'Fivetran', loc: 'Bengaluru · Hybrid', ago: '2 mo ago', s: 88, old: true, sel: true },
+  { t: 'Senior Software Engineer', c: 'Fivetran', loc: 'Bengaluru · Hybrid', ago: '2 mo ago', s: 86, old: true },
+  { t: 'Staff Software Engineer (AI/ML)', c: 'Kaseya', loc: 'Pune', ago: '2 mo ago', s: 86, old: true },
+  { t: 'Software Engineer III', c: 'OpenGov', loc: 'Pune', ago: '1 mo ago', s: 84 },
+  { t: 'Senior Software Engineer (AI)', c: 'NICE', loc: 'Pune · Hybrid', ago: '2 mo ago', s: 84 },
+  { t: 'Senior Software Engineer, Reliability', c: 'Veeam', loc: 'Pune · Hybrid', ago: '2 mo ago', s: 80 },
+  { t: 'Senior Software Engineer', c: 'Zynga', loc: 'Bengaluru', ago: '13 days ago', s: 79, isNew: true },
+  { t: 'Senior Software Engineer', c: 'Okta', loc: 'Bengaluru · Hybrid', ago: '14 days ago', s: 79 },
+  { t: 'Sr. Software Engineer II', c: 'Smartsheet', loc: 'Remote', ago: '6 days ago', s: 77, isNew: true }
+];
+const COLS = [
+  { n: 'Saved', count: 13, cards: [
+    { t: 'Senior Software Engineer I', c: 'ConnectWise', s: 92, p: 'P0', d: '41d', st: ['done', 'fail', 'active', 'todo'] },
+    { t: 'Principal Software Engineer', c: 'ConnectWise', s: 90, p: 'P0', d: '42d', st: ['done', 'done', 'active', 'todo'] },
+    { t: 'People Analytics & Insights Analyst', c: 'Kaseya', s: 14, p: 'P3', d: '4d', st: ['done', 'done', 'todo', 'todo'] },
+    { t: 'Front-End Developer', c: 'Netflix', s: 34, p: 'P3', d: '25d', st: ['todo', 'todo', 'todo', 'fail'] }] },
+  { n: 'Seeking referral', count: 8, cards: [
+    { t: 'Senior Software Engineer', c: 'Tekion', s: 91, p: 'P0', d: '75d', st: ['done', 'done', 'done', 'todo'] },
+    { t: 'Senior Software Engineer', c: 'Tekion', s: 92, p: 'P0', d: '76d', st: ['done', 'done', 'done', 'todo'] },
+    { t: 'Staff Backend Engineer', c: 'Coupang', s: 85, p: 'P0', d: '76d', st: ['done', 'done', 'done', 'todo'] },
+    { t: 'Software Engineer II', c: 'Kaseya', s: 85, p: 'P1', d: '59d', st: ['todo', 'todo', 'done', 'todo'] }] },
+  { n: 'Applied', count: 4, cards: [
+    { t: 'Forward Deployed Engineer', c: 'Warp', s: 81, p: 'P0', d: '78d', st: ['todo', 'todo', 'todo', 'done'] },
+    { t: 'Senior Site Reliability Engineer', c: 'Remote', s: 76, p: 'P0', d: '82d', st: ['done', 'done', 'todo', 'done'] },
+    { t: 'Software Engineer', c: 'Warp', s: 85, p: 'P0', d: '83d', st: ['done', 'todo', 'done', 'done'] }] },
+  { n: 'Interviewing', count: 1, cards: [
+    { t: 'Software Engineer, Agents', c: 'Glean', s: 92, p: 'P0', d: '89d', st: ['done', 'done', 'todo', 'done'] }] },
+  { n: 'Offer', count: 0, cards: [] }
+];
+const THREADS = [
+  { n: 'Today', mood: 'think', time: '9:41', pv: 'Filling the 2nd Tekion form · 60%' },
+  { n: 'Tekion referrals', mood: 'wink', time: '9:12', pv: 'Priya replied: happy to refer you for both roles.', unread: true },
+  { n: 'Resume edits', mood: 'happy', time: 'Yest.', pv: 'I added your Kubernetes side project under Projects.' },
+  { n: 'Glean interview prep', mood: 'listen', time: 'Mon', pv: 'Your second mock round is ready when you are.' },
+  { n: 'Ghosted follow-ups', mood: 'calm', time: 'Sun', pv: 'I drafted 4 polite nudges. None are sent yet.' },
+  { n: 'Fivetran research', mood: 'happy', time: 'Oct 9', pv: 'Two-page brief on the Connectors team is ready.' },
+  { n: 'Weekly recap', mood: 'joy', time: 'Oct 6', pv: 'You applied to 6 roles and got 2 replies this week.' }
+];
+const CREW = [
+  { n: 'Casey', body: 'tan', mood: 'happy', time: '9:41', pv: 'Your lead. Hands work to the crew.', hi: 'Hi, what should we find today?' },
+  { n: 'Scout', body: 'slate', mood: 'think', time: '9:30', pv: 'Found 12 new jobs. 3 great fits.', unread: true, hi: 'Want me to scan the boards?' },
+  { n: 'Tailor', body: 'sky', mood: 'wink', time: 'Yest.', pv: 'Resume for Tekion is ready to review.', hi: 'Which resume should I tailor?' },
+  { n: 'Connector', body: 'rose', mood: 'joy', time: 'Mon', pv: 'Priya at Tekion agreed to refer you.', hi: 'Who should I ask for a referral?' },
+  { n: 'Pilot', body: 'olive', mood: 'calm', time: 'Oct 9', pv: 'Filled 2 forms. Waiting on your Submit.', hi: 'Which application should I fill?' }
+];
+const SETCATS = [
+  { n: 'Job search', items: [['discovery', 'search', 'Job discovery'], ['scoring', 'chart', 'Scoring'], ['documents', 'doc', 'Documents'], ['applying', 'check', 'Applying'], ['networking', 'share', 'Networking']] },
+  { n: 'Casey', items: [['providers', 'spark', 'AI providers'], ['voice', 'mic', 'Voice & shortcuts']] },
+  { n: 'App', items: [['data', 'db', 'Data'], ['appearance', 'sun', 'Appearance'], ['about', 'info', 'About']] }
+];
+const WM = {
+  Fredoka: { f: "'Fredoka',sans-serif", w: 600, s: '17px' },
+  Baloo: { f: "'Baloo 2',sans-serif", w: 800, s: '17px' },
+  Sniglet: { f: "'Sniglet',sans-serif", w: 800, s: '16px' },
+  Gluten: { f: "'Gluten',cursive", w: 600, s: '16.5px' }
+};
+class Component extends DCLogic {
+  state = { w: null, lw: null, drag: false, hov: false, screen: null, casey: null, thread: 0, agent: 0, tog: { resume: true, cover: true, refs: true, fill: true, voice: false } };
+  rootRef = React.createRef();
+  isCrew() { return this.props.agent === 'crew'; }
+  cur(k) {
+    if (this.state[k] != null) return this.state[k];
+    const t = v => v === true || v === 'true';
+    if (k === 'w') return t(this.props.collapsed) ? 68 : 216;
+    return this.isCrew() ? 270 : 216;
+  }
+  drag(e, k, min, max, snapLo, snapOpen) {
+    e.preventDefault(); e.stopPropagation();
+    const r = this.rootRef.current; const s = r ? r.getBoundingClientRect().width / 1280 : 1;
+    const x0 = e.clientX, w0 = this.cur(k);
+    this.setState({ drag: true });
+    const mv = ev => this.setState({ [k]: Math.max(min, Math.min(max, w0 + (ev.clientX - x0) / s)) });
+    const up = () => {
+      window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up);
+      const v = this.cur(k); this.setState({ drag: false, [k]: v < snapLo ? min : Math.max(v, snapOpen) });
+    };
+    window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up);
+  }
+  renderVals() {
+    const p = this.props; const st = this.state;
+    const dark = p.theme === 'dark'; const aqua = p.buttons === 'aqua';
+    const T = TH[dark ? 'dark' : 'light']; const B = btns(aqua, dark, T);
+    const screen = st.screen || p.screen || 'discover';
+    const crewMode = this.isCrew();
+    const casey = st.casey || (p.casey === 'open' ? 'open' : 'bubble');
+    const w = this.cur('w'), open = w >= 140, lw = this.cur('lw'), listOpen = lw >= 130;
+    const tA = { good: [T.goodInk, T.goodSoft], ok: [T.warnInk, T.warnSoft], low: [T.bad, T.badSoft] };
+    const seg = { done: T.good, active: '#FF9F0A', fail: '#FF453A', todo: T.segTodo };
+    const nx = { todo: T.accText, active: T.warnInk, fail: T.bad, done: T.goodInk };
+    const pr = { P0: T.bad, P1: T.warnInk, P2: T.accText, P3: T.mute };
+    const av = c => { const h = HUE[c] ?? 200; return { ini: c[0], avbg: `oklch(${T.avL} ${T.avC} ${h})`, avfg: `oklch(${T.avFL} ${T.avFC} ${h})` }; };
+    const go = s => () => this.setState({ screen: s });
+    const navItem = (k, icon, label, count, badge, target) => {
+      const on = screen === k;
+      return { icon, label, count: count || '', badge, badgeOpen: !!badge && open, badgeDot: !!badge && !open, go: target ? go(target) : () => {},
+        bg: on ? T.navSel : 'transparent', sh: on ? T.navSh : 'none', fg: on ? T.accText : T.ink2, fw: on ? 700 : 500 };
+    };
+    const nav = [navItem('discover', 'search', 'Discover', '152', null, 'discover'), navItem('applications', 'briefcase', 'Applications', '26', null, 'applications'), navItem('people', 'people', 'People', '', '4'), navItem('usage', 'chart', 'Usage', '')];
+    const setOn = screen === 'settings';
+    const flip = k => () => this.setState(s => ({ tog: { ...s.tog, [k]: !s.tog[k] } }));
+    const tg = k => tog(st.tog[k], aqua, T);
+    const gridCols = screen === 'discover' ? `${w}px 380px minmax(0,1fr)` : screen === 'settings' ? `${w}px 236px minmax(0,1fr)` : `${w}px minmax(0,1fr)`;
+    const wm = WM[p.wordmark] || WM.Fredoka;
+    const row = (t, h, kind, k, first) => ({ t, h, isTog: kind === 'tog', isLock: kind === 'lock', isKey: kind === 'key', tg: k ? tg(k) : null, flip: k ? flip(k) : null, bt: first ? '0 solid transparent' : '1px solid ' + T.line });
+    const ti = st.thread; const ai = st.agent;
+    return {
+      rootRef: this.rootRef, T, B, wm, open, closed: !open, gridCols, gridTr: st.drag ? 'none' : 'grid-template-columns .28s cubic-bezier(.3,.9,.4,1)',
+      navJc: open ? 'flex-start' : 'center', nav,
+      setNav: { bg: setOn ? T.navSel : 'transparent', sh: setOn ? T.navSh : 'none', fg: setOn ? T.accText : T.ink2, fw: setOn ? 700 : 500 },
+      goSettings: go('settings'),
+      logoSize: open ? 56 : 46, logoTf: st.hov ? 'rotate(-9deg) translateY(-2px)' : 'none',
+      jobsTf: st.hov ? 'scale(1.22) translateY(-1px)' : 'none', jobsC: st.hov ? T.accText : T.ink,
+      logoIn: () => this.setState({ hov: true }), logoOut: () => this.setState({ hov: false }),
+      chevTf: open ? 'none' : 'rotate(180deg)', sideTip: open ? 'Collapse sidebar' : 'Expand sidebar',
+      toggleSide: () => this.setState({ w: open ? 68 : 216 }),
+      dragSide: e => this.drag(e, 'w', 68, 264, 140, 180),
+      isDiscover: screen === 'discover', isApps: screen === 'applications', isSettings: screen === 'settings',
+      fiv: { bg: `oklch(${T.avL} ${T.avC} 220)`, fg: `oklch(${T.avFL} ${T.avFC} 220)` },
+      jobs: JOBS.map(j => { const tn = tone(j.s); return { ...j, ...av(j.c), bg: j.sel ? T.rowSel : 'transparent', op: j.old && !j.sel ? 0.6 : 1, sfg: tA[tn][0], sbg: tA[tn][1] }; }),
+      saveToggles: [['resume', 'Resume'], ['cover', 'Cover letter'], ['refs', 'Referrals']].map(([k, label]) => ({ label, flip: flip(k), ...tg(k) })),
+      hideRej: tog(true, aqua, T),
+      fits: ['Built reliable storage systems at AWS S3 scale', '9 years of Java and Spring at Amazon, Salesforce, Accenture', 'Deep AWS: S3, ECS, Lambda, DynamoDB, Glue'],
+      gaps: ["Kubernetes isn't on your resume, and the role runs on it", "Bengaluru, 2 office days a week. You're open to relocating."],
+      cols: COLS.map(col => ({ ...col, empty: col.cards.length === 0, cards: col.cards.map(k => { const tn = tone(k.s); const [next, kind] = nextStep(k.st); return { ...k, ...av(k.c), next, sfg: tA[tn][0], seg: k.st.map(s => ({ c: seg[s] })), nc: nx[kind], pc: pr[k.p] }; }) })),
+      setGroups: SETCATS.map(g => ({ n: g.n, items: g.items.map(([id, icon, label]) => { const on = id === 'applying'; return { icon, label, bg: on ? T.accSoft : 'transparent', fg: on ? T.accText : T.ink2, ic: on ? T.accText : T.mute, fw: on ? 700 : 500 }; }) })),
+      setSections: [
+        { n: 'When you save a job', rows: [row('Tailored resume', "A copy of your master resume rewritten for this job's requirements.", 'tog', 'resume', true), row('Cover letter', 'Drafted from the job description and your resume.', 'tog', 'cover'), row('Referrals', 'Finds people at the company and drafts an ask. Needs Networking turned on.', 'tog', 'refs')] },
+        { n: 'Filling applications', rows: [row('Casey fills application forms', 'Opens the posting, fills every field, and stops before Submit.', 'tog', 'fill', true), row('You press Submit', 'Casey never submits an application on its own.', 'lock')] },
+        { n: 'Talking to Casey', rows: [row('Voice replies', 'Casey talks back when you talk to it.', 'tog', 'voice', true), row('Push to talk', 'Hold to speak from anywhere in the app.', 'key')] }
+      ],
+      showBubble: casey === 'bubble', showNote: screen !== 'settings', showChat: casey === 'open' && !crewMode, showCrew: casey === 'open' && crewMode,
+      openCasey: () => this.setState({ casey: 'open' }), closeCasey: () => this.setState({ casey: 'bubble' }),
+      listCols: `${lw}px minmax(0,1fr)`, listOpen, listJc: listOpen ? 'flex-start' : 'center', listTip: listOpen ? 'Collapse list' : 'Expand list',
+      toggleList: () => this.setState({ lw: listOpen ? 72 : (crewMode ? 270 : 216) }),
+      dragList: e => this.drag(e, 'lw', 72, 300, 130, 180),
+      threads: THREADS.map((t, i) => ({ ...t, unread: !!t.unread, bg: i === ti ? T.fill : 'transparent', pick: () => this.setState({ thread: i }) })),
+      cur: { ...THREADS[ti], today: ti === 0, other: ti !== 0 },
+      crew: CREW.map((a, i) => ({ ...a, unread: !!a.unread, av: T.crewAv[i], bg: i === ai ? T.fill : 'transparent', pick: () => this.setState({ agent: i }) })),
+      curA: CREW[ai]
+    };
+  }
+}
+</script>
+</body>
+</html>

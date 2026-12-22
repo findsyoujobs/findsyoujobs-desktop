@@ -1,0 +1,118 @@
+name: Repository checks
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  docs:
+    name: Doc lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Doc lint tests
+        run: python3 -m unittest discover -s .github/scripts
+      - name: Doc lint
+        run: python3 .github/scripts/doclint.py
+      - name: Link check
+        run: python3 .github/scripts/linkcheck.py
+      - name: Every requirement has a proof
+        run: python3 .github/scripts/testmap.py
+      - name: Every rule names what enforces it
+        run: python3 .github/scripts/rules_check.py
+
+  comments:
+    name: No comments outside the keep list
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: A change adds no comment to code
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT" = "pull_request" ]; then range="$BASE..HEAD"
+          elif [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then range="HEAD~1..HEAD"
+          else range="$BEFORE..HEAD"; fi
+          python3 .github/scripts/comment_check.py "$range"
+
+  bans:
+    name: Every ban fires on its past mistake
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust with Clippy
+        run: rustup toolchain install stable --profile minimal --component clippy && rustup default stable
+      - name: ESLint
+        working-directory: lint
+        run: npm ci
+      - name: The cases in lint/cases fail their bans
+        run: python3 .github/scripts/lint_cases.py
+
+  proof:
+    name: Proof in the pull request
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: A product change links a video and screenshots
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: python3 .github/scripts/proof_check.py "$BASE..HEAD" "$GITHUB_EVENT_PATH"
+
+  tdd:
+    name: Code changes carry tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: A change that edits code also edits a test
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT" = "pull_request" ]; then range="$BASE..HEAD"
+          elif [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then range="HEAD~1..HEAD"
+          else range="$BEFORE..HEAD"; fi
+          python3 .github/scripts/tdd_check.py "$range"
+
+  license:
+    name: License record
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: The AGPL text is present
+        run: grep -Eq '^[[:space:]]*GNU AFFERO GENERAL PUBLIC LICENSE[[:space:]]*$' LICENSE
+
+  dco:
+    name: Developer Certificate of Origin
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Every commit is signed off
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT" = "pull_request" ]; then range="$BASE..HEAD"
+          elif [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then range="HEAD"
+          else range="$BEFORE..HEAD"; fi
+          for commit in $(git rev-list --no-merges "$range"); do
+            git show -s --format=%B "$commit" | grep -Eq '^Signed-off-by: .+ <.+>$' || {
+              echo "Missing DCO sign-off: $commit"; exit 1; }
+          done
