@@ -31,8 +31,20 @@ pub enum ImportError {
 }
 
 impl fmt::Display for ImportError {
-    fn fmt(&self, _out: &mut fmt::Formatter<'_>) -> fmt::Result {
-        Ok(())
+    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
+        out.write_str(match self {
+            Self::DocFormatUnsupported => "The app can't read this kind of file. Save it as .docx or PDF.",
+            Self::DocTooLarge => "The file is too big. The limits are 20 MB and 1 million characters of text.",
+            Self::DocEmpty => "The file is empty.",
+            Self::DocNoText => "The file holds no text.",
+            Self::DocUnreadable => "The file is damaged. Save it again and retry.",
+            Self::DocUnsafe => "The app does not open this file, because a part of it could harm the app. Save it as PDF.",
+            Self::DocPasswordProtected => "The file has a password. Save a copy without it.",
+            Self::DocTimedOut => "The app did not finish reading the file in 10 s.",
+            Self::TextNotUtf8 => "The text is not in UTF-8. Save it as UTF-8.",
+            Self::PagesNoPreview => "The Pages file holds no PDF preview. Export it from Pages as PDF.",
+            Self::PdfNoText => "The PDF holds pictures of text, not text. Export it again from the program that made it.",
+        })
     }
 }
 
