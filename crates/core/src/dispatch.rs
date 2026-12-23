@@ -17,6 +17,7 @@ use serde_json::Value;
 use tokio::sync::broadcast;
 
 use crate::app;
+use crate::clock::Clock;
 use crate::error::{CoreError, ErrorCode};
 use crate::event::Event;
 use crate::link;
@@ -138,15 +139,17 @@ pub struct Ctx {
     pub data_dir: PathBuf,
     pub open_link: OpenLink,
     pub store: Arc<Store>,
+    pub clock: Arc<Clock>,
 }
 
 impl Ctx {
-    pub fn new(data_dir: PathBuf, store: Arc<Store>) -> Self {
+    pub fn new(data_dir: PathBuf, store: Arc<Store>, clock: Arc<Clock>) -> Self {
         Self {
             events: broadcast::channel(EVENT_CAPACITY).0,
             data_dir,
             open_link: Arc::new(link::open_in_browser),
             store,
+            clock,
         }
     }
 }
