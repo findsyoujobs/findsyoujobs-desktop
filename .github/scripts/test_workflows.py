@@ -241,6 +241,13 @@ class Workflows(unittest.TestCase):
             self.assertEqual(running(name, "merge_group"), passes)
             self.assertEqual(running(name, "pull_request"), [step for step, _ in steps(job(name)) if step not in passes])
 
+    def test_the_size_of_a_pull_request_is_read_on_a_pull_request_only(self):
+        name = "The pull request is small enough to review"
+        self.assertEqual(len(running(name, "pull_request")), 2)
+        self.assertEqual([running(name, event) for event in ("merge_group", "push")], [[], []])
+        self.assertIn("          HEAD_REF: ${{ github.head_ref }}\n", job(name))
+        self.assertIn('run: python3 .github/scripts/size_check.py "$BASE..HEAD" "$HEAD_REF"', job(name))
+
 
 if __name__ == "__main__":
     unittest.main()

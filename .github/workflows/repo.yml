@@ -66,6 +66,19 @@ jobs:
       - name: A change that edits code also edits a test
         run: python3 .github/scripts/tdd_check.py "$BASE..HEAD"
 
+  size:
+    name: The pull request is small enough to review
+    if: github.event_name == 'pull_request'
+    runs-on: ${{ fromJSON(vars.RUNNER_UBUNTU_LATEST || '"ubuntu-latest"') }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: The change adds no more lines of code than the limit in size_check.py
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: python3 .github/scripts/size_check.py "$BASE..HEAD" "$HEAD_REF"
+
   license:
     name: License record
     runs-on: ${{ fromJSON(vars.RUNNER_UBUNTU_LATEST || '"ubuntu-latest"') }}
