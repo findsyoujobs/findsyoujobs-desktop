@@ -101,8 +101,8 @@ Each row is 1 part of the app as [ADR 0001][adr1] and [design section 19.8][d19.
 | Secrets in the OS keychain, logs, export and import | v0.1.0 | 2 | A leaked key, password or mail | [P12][vp12] | [J2.9 to J2.11][t-j2], [J2.15][t-j2] | None |
 | The risk ledger: throttle signals, caps, pauses | v0.1.0 | 2 | A restricted LinkedIn or board account | [P10][vp10] | [J2.18 to J2.21][t-j2] | [J12.15][t-j12] |
 | Workspaces, up to 5 | v0.1.1 | 2 | 1 search's answers or pay sent on another's forms | None yet | [J2.26][t-j2], [J2.27][t-j2] | None |
-| The LLM layer: HTTP providers, CLI engines, routing, retries, costs | v0.1.0 | 3 | Money spent with no record, or work stuck on a dead provider | [P13][vp13], [P14][vp14] | [J3.1 to J3.14][t-j3] | Nightly real calls ([section 7.2][t7.2]) |
-| The spend limits, weekly and monthly | v0.1.0 | 3 | A bill the candidate never agreed to | None yet | [J3.15][t-j3], [J3.16][t-j3] | None |
+| The LLM layer: HTTP providers, CLI engines, routing, retries, holds, costs | v0.1.0 | 3 | Money spent with no record, or work stuck on a dead provider | [P13][vp13], [P14][vp14] | [J3.1 to J3.14][t-j3], [J3.17 to J3.21][t-j3] | Nightly real calls ([section 7.2][t7.2]) |
+| The spend limits, a month and a day | v0.1.0 | 3 | A bill the candidate never agreed to | None yet | [J3.15][t-j3], [J3.16][t-j3] | None |
 | Resume import and the profile | v0.1.0 | 4 | A profile with wrong facts, which every form then repeats | [P21][vp21] | [J4.1 to J4.6][t-j4], [J4.18 to J4.21][t-j4], [J4.27][t-j4] | None |
 | Onboarding, country defaults and preferences | v0.1.0 | 4 | Jobs in the wrong place, pay or currency | None | [J4.7 to J4.17][t-j4], [J4.22 to J4.26][t-j4], [J4.28][t-j4] | None |
 | Discovery: boards, search engines, career pages | v0.1.0 | 5 | Missed jobs, or a board that blocks the candidate | [P1][vp1], [P3][vp3] | [J5.1 to J5.5][t-j5], [J5.13 to J5.17][t-j5], [J5.21 to J5.23][t-j5], [J5.25][t-j5] | [J5.20][t-j5], [section 5.4][t5.4] |
@@ -566,8 +566,8 @@ Each row is 1 J test: its case, what it checks, and the requirements it proves. 
 | <a id="j3"></a>ID | Case | Checks | Proves |
 |---|---|---|---|
 | J3.1 | Connect each of the 7 HTTP presets to the fake server and press Test | Each shows the model, the latency and the cost | [R3.2][sp3-2], [R3.3][sp3-3], [R3.10][sp3-10] |
-| J3.2 | Test each CLI engine, then time 1 out | The fake CLI records an empty new working folder and no API-key variables. After the timeout no process of its tree remains | [R3.3][sp3-3], [R3.4][sp3-4] |
-| J3.3 | 1 call with a provider cost, 1 priced from the table, 1 with neither | Usage shows the provider's cost, the table's cost and "unknown", never $0 | [R3.5][sp3-5], [R3.6][sp3-6] |
+| J3.2 | Test each command, then time 1 out, then make the fake `codex` and the fake `agy` each announce a tool | The fake command records an empty new folder, the prompt only on standard input, and no API-key variable. After the timeout no process of its tree remains. Each tool's start event ends its call with `cli_tool_used`, kills its tree, and leaves no reply on any screen. The fake `agy` records 1 `conversations clean` per call | [R3.3][sp3-3], [R3.4][sp3-4] |
+| J3.3 | 1 call with a provider cost, 1 priced from the table, 1 with neither | Usage shows the provider's cost, the table's cost and "Not known", never $0 | [R3.5][sp3-5], [R3.6][sp3-6] |
 | J3.4 | The fake answers 429 with `Retry-After: 5`, then 5xx, then an empty reply | The app waits at least 5 s, and stops after 3 attempts | [R3.8][sp3-8] |
 | J3.5 | 5 calls in a row fail. Move the clock 60 s | The provider shows paused with the time left. Then exactly 1 probe goes through | [R3.9][sp3-9] |
 | J3.6 | Route scoring to off and run a scan | The fake LLM receives 0 scoring calls | [R3.7][sp3-7] |
@@ -575,12 +575,17 @@ Each row is 1 J test: its case, what it checks, and the requirements it proves. 
 | J3.8 | Read the headers of every call the fake received | The user agent names the app and version. No name, email or machine id appears | [R3.16][sp3-16] |
 | J3.9 | Open the model list | It shows only the fake's models, and each price shows its date and source | [R3.11][sp3-11] |
 | J3.10 | Queue 200 automatic scoring calls, then press Explain on 1 job | Explain starts first. The fake sees at most each lane's cap at once | [R3.13][sp3-13], [R3.14][sp3-14] |
-| J3.11 | Save a key, then read the provider's row in Settings | It shows only the masked hint | [R3.12][sp3-12] |
+| J3.11 | Save 4 keys: 10 characters, 49 characters with no known prefix, `sk-or-v1-` and 12 more, and `sk-ant-api03-` and 95 more. Read each provider's row in Settings | The rows read "In your Keychain." with no characters, "…" and the last 4, "In your Keychain." with no characters, and `sk-ant-…` with the last 4. The data folder and the logs hold no part of any key | [R3.12][sp3-12] |
 | J3.12 | The scoring provider answers "cap reached" while chat runs on another provider | The provider shows "cap reached", and only scoring waits. The candidate routes scoring to the other provider, and the queued work finishes there, with 0 repeated calls for work already done. A subscription CLI's cap shows the time it resets | [R3.17][sp3-17] |
-| J3.13 | Make calls on an API with a usage report, an API priced by the table, and a subscription CLI | Each cost on screen names its source: "provider", "price table" or "estimate" | [R3.18][sp3-18] |
+| J3.13 | Make calls on an API with a usage report, an API priced by the list, a subscription command, a model on this computer and an unpriced model | Each cost on screen names its source: "Reported by OpenRouter", "The app's price list, checked" with its date, "On your plan", "On this computer" or "Not known". The plan's calls add no dollars to spend, and "What your plans covered" shows them | [R3.18][sp3-18] |
 | J3.14 | Set up 1 provider, then 2, then none, and open Settings, AI models each time | With 1, the provider menu is off and the model menu lists that provider's models. With 2, picking a provider changes the model list. With none, each kind reads "No model" and its work is off | [R3.19][sp3-19] |
-| J3.15 | Set a weekly limit of $1 and a monthly limit of $3, then score until the fake LLM's priced calls reach $1 | No paid call starts once the week's spend reaches $1. Casey opens 1 thread that names the weekly limit. Keyword scoring, which is free, goes on. Moving the clock into the next week starts paid work again | [design section 19.8][d19.8] |
-| J3.16 | Under a $1 weekly limit, make calls priced by the provider, by the price table and by estimate | The limit counts all 3, and Usage names the source of each. Usage shows both limits and what each has spent | [design section 19.8][d19.8], [R3.18][sp3-18] |
+| J3.15 | Set a daily limit of $1 and a monthly limit of $3, then run app work until the fake LLM's priced calls reach $1 | No paid call for app work starts once the day's spend reaches $1, and the fake receives none. Casey opens 1 thread that names the daily limit. Test, which the candidate presses, still calls. Moving the clock into the next day starts paid work again | [R3.20][sp3-20] |
+| J3.16 | Under a $1 daily limit with "Tell me at 80% of a limit" on, make calls priced by the provider, by the list and on a plan. Then move the clock to the next day of the same month and pass 80% again | The limit counts the first 2 and not the plan. Casey sends 1 message and the OS 1 notification at the first 80%, and nothing on the second day. Usage names the source of each cost and shows both limits and what each has spent | [R3.20][sp3-20], [R3.18][sp3-18] |
+| J3.17 | Cancel a streamed call on the fake OpenRouter, which reports its cost 18 s later | The run ends cancelled. Its ledger row shows no price, then the fake's cost after the lookup, and Usage counts it | [R3.6][sp3-6] |
+| J3.18 | The fake refuses the key while 3 scoring runs and 1 tailor wait, then the candidate pastes a new key from Casey's card | After the fifth refused call in a row, the fake receives no call until the hold's 60 s end. Settings shows "Refused 5 calls in a row" with the time left. Casey shows 1 thread for the key. The new key requeues the waiting runs, and the fake receives no call for work already done | [R3.9][sp3-9], [R3.17][sp3-17] |
+| J3.19 | Turn the fake's network off during a call, then put the computer to sleep through the clock seam and wake it with the network back. Then make the fake `claude` report a lost network | The run waits on the network and never fails. The first probe after the wake reaches the fake before any held run calls it. The command's run waits on its `network` hold, and its next attempt starts at the hold's recorded time | [R3.17][sp3-17], [R2.33][sp2-33] |
+| J3.20 | The rig kills the app while the fake OpenRouter streams a call, and again while the fake Anthropic streams one, then relaunches it. The fake OpenRouter reports the first call's cost 18 s after the kill | The ledger holds exactly 1 row per call, each `interrupted`. The OpenRouter row gets the fake's cost after its lookup. The Anthropic row reads "Not known" on Usage, never $0, and Usage counts it | [R3.5][sp3-5], [R3.6][sp3-6] |
+| J3.21 | The fake answers with each row of spec 03's error tables, before the stream and inside it, and with a 403 whose body no row names | Each call ends with its row's code. A refused key holds the provider only after 5 in a row, and Casey asks for a new key. A key past its own limit holds the provider, and Casey's card names that limit. A moderation flag or a refusal fails that 1 call with the provider's reason and holds nothing. The unnamed 403 fails as `unknown_reply` with its body. An error inside a stream leaves 1 ledger row with the tokens the stream reported | [R3.21][sp3-21], [R3.9][sp3-9] |
 
 ### 11.4 Step 4: onboarding
 
@@ -1369,6 +1374,8 @@ A red team test plays an attacker, or a world that fails on purpose. Its sources
 [sp2-clock]: ../specs/02-store-and-runner.md#54-the-clock-and-the-scheduler
 [sp3-19]: ../specs/03-llm.md#r3-19
 [sp3-18]: ../specs/03-llm.md#r3-18
+[sp3-20]: ../specs/03-llm.md#r3-20
+[sp3-21]: ../specs/03-llm.md#r3-21
 [sp4-20]: ../specs/04-onboarding.md#r4-20
 [sp4-21]: ../specs/04-onboarding.md#r4-21
 [sp4-22]: ../specs/04-onboarding.md#r4-22

@@ -2,17 +2,19 @@
 
 ## 1. Outcome
 
-The user connects the LLM they already pay for (a logged-in `claude`, `codex` or `agy` CLI, or an API key, or a local server), tests it with 1 click, picks which model does which job, and sees every call's tokens and dollars on the new Usage screen. Every later step that calls a model goes through this crate and lands in this ledger.
+The user connects the LLM they already pay for: a signed-in `claude`, `codex` or `agy` command, an API key, or a model on this computer. They test it with 1 click, pick which model does each job, and see every call's tokens, dollars and the source of each cost on Usage. Every later step that calls a model goes through `llm::complete`, and every call lands in 1 ledger. The [plan for step 3][plan] splits the work into pull requests.
 
 ## 2. Scope
 
-**In.** The `llm` crate: 1 `complete` call over 2 HTTP wire formats and 3 CLI engines; the provider presets; per-kind routing; retries; the circuit per provider; the price table; the cost ledger. Settings, AI providers. The Usage screen with its Costs section. The AI lanes in the runner.
+**In.** The `llm` module of the core: 1 `complete` call over 2 HTTP wire formats and 3 commands, the provider presets, routing per kind, retries, holds, the circuit, the price list, the cost ledger and the spend limits. Casey's questions, step 2's T2.13, because a refused key and a spend limit are the first questions. Settings, AI models. Usage. Activity's Cost column. The AI lanes in the runner.
 
 **Out.**
 
-- The Prompts pane: step 6, with the first prompt kind (`score`).
-- Jev's decisions client: step 6, where scoring first calls it.
-- Tool use for the chat agent: step 13.
+- The Prompts pane: step 6, with the first prompt kind, `score`.
+- Jev's decisions client: step 6, where scoring first calls it. It calls `complete`.
+- An image in a request, with `no_vision`: step 11, its first caller.
+- Tool calls: none. Casey replies with 1 JSON object per step ([R13.3][r13-3]).
+- The chat list and the per-chat model: step 13.
 
 ## 3. What the old app teaches
 
@@ -28,7 +30,13 @@ The user connects the LLM they already pay for (a logged-in `claude`, `codex` or
 | `frontend/src/surfaces/Analytics.tsx`, `frontend/src/surfaces/settings/AIProvidersPanel.tsx`, `ModelPicker.tsx` | The old Usage and provider screens |
 | [`docs/internal/queueing.md` sections 4][queueing-4] to 8 | The AI lanes and the "How AI work waits" setting |
 
-**Facts to carry** ([design section 19][brief], "LLM calls"): on the old app the `claude -p` wrapper cost 2 to 3 times the app's own prompt on every scoring call, because the CLI's own context rides along. A direct HTTP call to a cheap model can cost about 1/11th of the CLI path for scoring. The Usage screen shows this, per model.
+**Facts to carry.** A command adds its own prompt to every call, and the size of that prompt changes with the command's version and the folder it runs in.
+
+- With its defaults, `claude -p` read 43,106 input tokens for a prompt that OpenRouter counted as 24 ([prototype runs][ev]).
+- With the flags of [section 5.1][s5.1], `claude` 2.1.340 read 911 to 947 tokens in an empty folder outside any git repository, and 1,298 and 1,304 inside one. In 8 of 14 runs it also made a side call to Haiku 5.5 of 1,169 tokens ([claude runs][ev2-claude]).
+- `codex` 0.175.0 read 15,692 and `agy` 1.6.3 read 22,902 for a 1-line prompt, and neither has a flag that drops its own prompt ([prototype runs][ev], [agy runs][ev2-agy]).
+
+Usage computes this share per command from the command's last Test call, so no number is compiled in ([R3.18][R3.18]).
 
 **Defects never to copy** (Fact):
 
@@ -40,120 +48,313 @@ The user connects the LLM they already pay for (a logged-in `claude`, `codex` or
 
 | # | Requirement | Label, source |
 |---|---|---|
-| <a id="r3-1"></a>R3.1 | The `llm` crate exposes 1 call: `complete(request) -> Result<Reply, LlmError>`, where a request carries the kind, the system prompt, the messages, an optional image, and the operation id | Requirement, [design section 19][brief] |
-| <a id="r3-2"></a>R3.2 | 2 HTTP wire formats: Anthropic Messages, and OpenAI-style `/chat/completions`. No provider SDK | Requirement, [design section 19][brief] |
-| <a id="r3-3"></a>R3.3 | The HTTP presets anthropic, openrouter, openai, local, zai, zai-coding and opencode ship, with the CLI engines claude, codex and agy. The app marks agy experimental | Requirement, old app `engine_config.py` |
-| <a id="r3-4"></a>R3.4 | A CLI engine runs in a new empty temp folder, with the provider's API-key variables removed from its environment, its whole process tree killed on timeout or cancel | Requirement, [design section 19][brief], old app F-L9 |
-| <a id="r3-5"></a>R3.5 | Every call, success or failure, writes 1 row to `llm_calls` with its operation id, provider, model, tokens in and out, cache tokens, cost, latency and outcome | Requirement, [design section 19][brief] |
-| <a id="r3-6"></a>R3.6 | Cost comes from the provider when it reports one (OpenRouter's `usage.cost`, the claude CLI's `total_cost_usd`). Else from the price table. Else it's stored as unknown (NULL), never guessed, and the Usage screen counts unknown-cost calls separately | Requirement, [design section 19][brief]; Python price map |
-| <a id="r3-7"></a>R3.7 | Each LLM kind routes to 1 provider and model, or to "off". Routes are keyed on the operation kind | Requirement, old app D48 |
-| <a id="r3-8"></a>R3.8 | A call retries up to 3 attempts on a 429, a 5xx, a network error or an empty reply, with full-jitter exponential backoff. It honours `Retry-After` up to 60 s when a user waits, 300 s when nobody does. A 400, 401, 403 or 404 fails at once | Requirement, old app `completion_retry.py` |
-| <a id="r3-9"></a>R3.9 | Per provider, 5 consecutive failed calls open a circuit. While open, calls fail at once with `provider_paused` and the time left; after 60 s, 1 probe goes through and its result closes or reopens it. Settings shows an open circuit on the provider's row | Requirement, old app `circuit.py`, S-C16 |
-| <a id="r3-10"></a>R3.10 | "Test" on a provider makes 1 real call with a 1-token reply (HTTP) or a 1-word prompt (CLI) and shows the model that answered, the latency, and the cost | Requirement, Python verify |
-| <a id="r3-11"></a>R3.11 | A model list offers only models the provider serves today. The price table and the model chips carry the date they were last checked and the source, and the release workflow fails when that date is more than 30 days old | Requirement, old app [`release-checklist.md` section 1][releasechecklist-1] |
-| <a id="r3-12"></a>R3.12 | API keys live in the keychain (step 2). The database holds the provider row and a masked hint | Requirement, [design section 19][brief] |
-| <a id="r3-13"></a>R3.13 | The AI lanes: `ai_requests` (cap 4: LLM kinds asked for by the user or the agent), `ai_writing` (cap 4: tailor, cover, draft), `scoring` (score the app or a schedule asked for; cap = Parallel AI calls, 1 to 20 or unlimited, default 4). Step 11 adds `extract` (cap 1) with its kind. Under "1 queue for all AI work" they merge into 1 lane capped at Parallel AI calls | Requirement, old app D50, D51, [`queueing.md` section 5][queueing-5] |
-| <a id="r3-14"></a>R3.14 | A user's request never waits behind the app's own AI backlog under the default queue choice | Requirement, [`queueing.md` section 3][queueing-3] |
+| <a id="r3-1"></a>R3.1 | The core exposes 1 call, `llm::complete`, that returns a reply or a `CoreError`. A request carries the kind, the operation id, the system prompt, the messages and the output limit, and may name a provider and model that replace the route, as Test does | Requirement, [design section 19][brief]. The image moves to step 11, its first caller: Decision taken by the agent |
+| <a id="r3-2"></a>R3.2 | 2 HTTP wire formats, Anthropic Messages and OpenAI-style `/chat/completions`, both streamed. No provider SDK, and no client crate beyond `reqwest` ([ADR 0005][adr5]) | Requirement, [design section 19][brief]; the crate, Decision taken by the agent |
+| <a id="r3-3"></a>R3.3 | The HTTP presets OpenRouter, Anthropic, OpenAI, Z.ai, the Z.ai Coding Plan, OpenCode and a model on this computer ship, with the commands `claude`, `codex` and `agy`. The row of `agy` reads "Gemini" | Requirement, old app `engine_config.py`. `agy` for Gemini, Decision taken by the agent: Google's notice says the Gemini CLI stopped serving Google AI Pro and Ultra plans on 2026-06-18 ([Google's notice][g-agy]) |
+| <a id="r3-4"></a>R3.4 | A command runs in a new empty folder, with the provider's API-key variables removed from its environment. Its own settings, hooks, tools and MCP servers are off where it has a flag for them. The prompt goes on standard input, never on the command line or in a file. The app kills the command's whole process tree on timeout, on cancel, and when the command announces a tool, which fails the call with `cli_tool_used`. The app deletes each conversation that `agy` saves | Requirement, [design section 19][brief], old app F-L9. The flags, standard input, the tool kill and the delete, Decision taken by the agent from the [prototype runs][ev] and the [second pass][ev2] |
+| <a id="r3-5"></a>R3.5 | Every request the app sends to a provider, and every command it starts, writes 1 row to `llm_calls`. The app commits the row in state `sent` before the request leaves. The row takes the provider's generation id when the headers bring it, and turns `ok`, `failed` or `cancelled` when the call ends. At the next start, a row still `sent` turns `interrupted`. The row holds the operation id, kind, provider, model, attempt, tokens in and out, cache tokens, cost and its source, latency and state. A call refused before it is sent writes none | Requirement, [design section 19][brief]. The `sent` row, Decision taken by the agent from the coordinator's ruling on the verdict on the first version of step 3's plan. The refusal, Decision taken by the agent: nothing was sent, so nothing could cost |
+| <a id="r3-6"></a>R3.6 | Cost comes from the provider when the reply reports one, such as OpenRouter's `usage.cost`. Else it comes from the price list, by the tier the prompt falls in. A plan's call costs $0 of spend, a local model's call $0, and a reply with a status other than 200 $0. A call that ended with no cost, such as a cancel, an error inside the stream or an interrupted call, gets its cost by the provider's lookup where there is one. Else its cost is `unknown`, never guessed. Usage shows an unknown cost as "Not known", counts those calls, and never shows them as $0 | Requirement, [design section 19][brief]; Python price map. The lookup and its times, Decision taken by the agent: OpenRouter billed each killed call, and its lookup answered 7 s to 18 s later ([kill runs][ev-kill]). The $0, from OpenRouter's 402, which left the key's usage unchanged ([key limit][ev2-limit]) |
+| <a id="r3-7"></a>R3.7 | Each of the 8 kinds of [section 5.2][s5.2] routes to 1 provider and model, or to off. Routes are keyed on the operation kind | Requirement, old app D48; `research`, [R7.25][r7-25] |
+| <a id="r3-8"></a>R3.8 | A call makes up to 3 attempts on a refused key, a 429, a 5xx, a 529, a network error, an idle timeout or an empty reply, with full-jitter exponential backoff. It honours `Retry-After` up to 60 s when the candidate or Casey waits, and 300 s when nobody does. A longer one holds the provider until then. Test makes 1 attempt. Any other answer is never retried | Requirement, old app `completion_retry.py`. The refused key, Decision taken by the agent from the coordinator's ruling: `SetModelsBad` draws 5 refused calls in a row ([`ui.md` section 4.11][ui-settings]) |
+| <a id="r3-9"></a>R3.9 | Per provider, 5 failed calls in a row open a circuit. The ledger is the count, and only a refused key, a 5xx, a 529, an idle timeout or an empty reply counts. The provider then holds for 60 s, and 1 probe goes through. A success closes the hold, and a failure keeps it for double its last wait, up to 1 hour. When all 5 were refused keys, the hold is `auth_failed`, and Casey asks for a new key. Settings shows the pause and the time left on the provider's row | Requirement, old app `circuit.py`, S-C16. The refused key, Decision taken by the agent from the coordinator's ruling: `SetModelsBad` draws "Refused 5 calls in a row" and "Paused 42 s" ([`ui.md` section 4.11][ui-settings]). The doubled wait, Decision taken by the agent: a revoked key would otherwise get 1 call a minute for as long as the candidate is away |
+| <a id="r3-10"></a>R3.10 | "Test" on a provider makes 1 real call with a 1-word reply and shows the model that answered, the latency, and the cost or "On your plan" | Requirement, Python verify |
+| <a id="r3-11"></a>R3.11 | A model menu offers only models the provider serves today: OpenRouter's live list, and the compiled list for the rest. The price list and the compiled model list carry the date they were last checked and their source, and the release workflow fails when that date is more than 30 days old | Requirement, old app [`release-checklist.md` section 1][releasechecklist-1] |
+| <a id="r3-12"></a>R3.12 | API keys live in the keychain through `secrets::set`, and the database holds no part of a key. Settings shows a hint that the app computes from the key each time: the provider's public prefix, "…" and the last 4 characters. A key that would keep fewer than 16 characters hidden shows no characters, so a key under 20 characters shows none | Requirement, [design section 19][brief]. The hint, Decision taken by the agent from the coordinator's ruling on the verdict on the first version of step 3's plan and the canvas's `sk-ant-…4f2a` |
+| <a id="r3-13"></a>R3.13 | The AI lanes: `ai_requests`, cap 4, for any model kind the candidate or Casey asked for. `ai_writing`, cap 4, for `tailor`, `cover`, `research` and `draft` that the app asked for. `scoring` for `score` that the app or a schedule asked for, with the cap "Calls at once": 1, 2, 4, 8, 20 or no limit, default 4. Step 11 adds `extract`, cap 1, with its kind | Requirement, old app D50, D51, [`queueing.md` section 5][queueing-5]; no "1 queue" choice, Decision taken by the agent: the canvas draws only "Calls at once" |
+| <a id="r3-14"></a>R3.14 | A request the candidate or Casey makes never waits behind the app's own AI work | Requirement, [`queueing.md` section 3][queueing-3] |
 | <a id="r3-15"></a>R3.15 | A call's response is capped at 20 MB; a larger one fails with `reply_too_large` | Requirement, old app `engines_http.py` |
-| <a id="r3-17"></a>R3.17 | Each provider reports its state: ready, rate-limited, sign-in needed, cap reached or down. When a provider reaches its cap, only the work routed to it waits. The user can route that kind to another provider, and the queued requests and drafts move there without starting over. A subscription CLI's cap shows with the time it resets, and scheduled work spreads over the day | Requirement, [design section 10.3][s10.3] and [section 9.1][s9.1] |
-| <a id="r3-18"></a>R3.18 | Every cost on screen says where it came from: the provider's report, the price table, or the app's estimate. A CLI subscription reports no cost, so its calls show "estimate" | Requirement, [design section 10.3][s10.3] |
-| <a id="r3-19"></a>R3.19 | Settings, AI models shows each kind of work as 2 menus: the provider, then that provider's models. With 1 provider set up, the provider menu is shown and turned off. With no provider, the model menu reads "No model" and the work is off | Decision, maintainer, 2026-12-20, the screen review, round 5 |
 | <a id="r3-16"></a>R3.16 | Requests carry the user agent `findsyoujobs/<version>` and nothing that identifies the user beyond what the provider needs | Constraint, [`VALUES.md` item 7][values-items] |
+| <a id="r3-17"></a>R3.17 | When a provider can't serve, only the work routed to it waits. Its runs turn `waiting` on 1 hold, make no call and hold no lane slot. A hold that needs the candidate posts 1 Casey message, and a hold that ends at a known time shows on the provider's row and clears then. The app never moves work to another provider by itself. When the candidate fixes the cause or routes the kind elsewhere, the waiting runs go on from their own saved work. A plan's cap shows the time it resets | Requirement, [design section 10.3][s10.3] and [section 9.1][s9.1]; the canvas's Providers line, [`ui.md` section 4.11][ui-settings] |
+| <a id="r3-18"></a>R3.18 | Every cost on screen says where it came from: "Reported by" the provider, "The app's price list, checked" with its date, "On your plan", "On this computer" or "Not known". A plan's calls add no dollars to spend. "What your plans covered" shows their count, an estimate at list prices, the command's own share of the tokens, and the plan's use and reset time when the command reports them | Requirement, [design section 10.3][s10.3]; the labels, [`ui.md` section 4.9][ui-usage] |
+| <a id="r3-19"></a>R3.19 | Settings, AI models shows each kind of work as 2 menus: the provider, then that provider's models. With 1 provider set up, the provider menu is shown and turned off. With no provider, the model menu reads "No model" and the work is off | Decision, maintainer, 2026-12-20, the screen review, round 5 |
+| <a id="r3-20"></a>R3.20 | Spend limits: 1 for a month and 1 for a day, $25 and $3 at install, each one cleared to turn it off. They count dollars reported by a provider or priced by the list, in the local calendar month and day. At a limit, the app refuses a paid call before it is sent for any run the candidate did not start, and the run waits on the limit until the period ends. Runs the candidate started, Casey's own chat turns, and plan and local calls go on. "Tell me at 80% of a limit" sends 1 Casey message and 1 OS notification, once per limit per month | Decision, maintainer, [design section 19.8][d19.8]. A month and a day, the defaults and once a month, Decision taken by the agent from [`ui.md` section 4.9][ui-usage]. Runs that Casey queues wait, Decision taken by the agent: 1 Casey turn can queue hundreds of paid calls |
+| <a id="r3-21"></a>R3.21 | The app sorts a provider's reply into an error code by what its body says, by the tables of [section 5.4][s5.4], and a status alone never decides it. Only an invalid or revoked key is `auth_failed`. A key past its own budget is `key_limit`, and it holds the provider. A moderation flag, a guardrail block or a refusal is `refused_content`: that 1 call fails with the provider's reason, holds nothing and is never retried. An error inside a 200 stream has its own rows. A reply that no row names fails the call as `unknown_reply`, with its status and body | Decision taken by the agent from the coordinator's ruling on the verdict on the first version of step 3's plan. The tables, from 9 recorded replies and 5 providers' error pages ([second pass][ev2]) |
 
 ## 5. Design
 
-### 5.1 The crate
+### 5.1 The module
 
 ```rust
-// crates/llm
+// crates/core/src/llm/mod.rs
 pub struct Request {
-    pub kind: Kind,                // the operation kind that routes it
+    pub kind: Kind,
     pub operation_id: OperationId,
     pub system: String,
-    pub messages: Vec<Message>,    // role + text
-    pub image: Option<Png>,        // vision fills (step 11); refused by a text-only model with `no_vision`
+    pub messages: Vec<Message>,
     pub max_tokens: u32,
+    pub target: Option<Target>,
 }
 pub struct Reply { pub text: String, pub model: String, pub usage: Usage }
+pub enum Engine { Anthropic { base_url: Url }, OpenAiChat { base_url: Url }, ClaudeCli, CodexCli, AgyCli }
 
-pub async fn complete(ctx: &LlmCtx, req: Request, cancel: &CancellationToken) -> Result<Reply, LlmError>;
+pub async fn complete(ctx: &OpCtx, req: Request) -> Result<Reply, CoreError>;
 ```
 
-- `complete` resolves the route for `req.kind`, checks the circuit, runs the engine with retries, writes the `llm_calls` row, and returns. It's the only function that spends money on a model.
-- Engines are 1 enum, `Engine { Anthropic, OpenAiCompatible { base_url }, ClaudeCli, CodexCli, AgyCli }`, with 1 `match` in `run`. No trait: 5 variants of 1 job, and the match keeps every engine's quirks in 1 file.
-- HTTP goes through 1 shared `reqwest::Client` (rustls, connection reuse), built once in `LlmCtx`.
-- A CLI engine runs through `tokio::process::Command` with `kill_on_drop(true)`, in a new process group (Unix) or a job object (Windows), with the cancel token and a timeout (600 s default, per kind) selected against the child.
+- `complete` takes the request's target or the kind's route, waits on any open hold of that provider, checks the spend limit, and runs the engine with retries. Before each attempt leaves, it commits the attempt's ledger row in state `sent`, and it settles that row when the attempt ends. It's the only function that spends money on a model.
+- 1 `match` on `Engine` in `run`. No trait: 1 job with 5 ways to do it.
+- HTTP goes through 1 shared `reqwest::Client` with `rustls` and its `ring` provider, built once. Every call streams. OpenAI's format sets `stream_options.include_usage`. Anthropic's format sends `x-api-key` and `anthropic-version`, and the rest send a bearer token.
+- Cancel is a `select!` on the run's `CancellationToken` against the request and each chunk. Dropping the stream closes the connection.
+- Every wait is bounded by `Clock::within` with a named deadline, which counts only time awake:
 
-### 5.2 Providers and models
+| Deadline | Length | Why |
+|---|---|---|
+| `LLM_FIRST_BYTE` | 300 s | OpenAI's API sends no byte while a model reasons |
+| `LLM_IDLE` | 60 s between chunks | OpenRouter sends a comment line and Anthropic a `ping` while a model works |
+| `CLI_CALL` | 600 s for a whole command | The old app's default |
 
-`crates/llm/providers.toml`, compiled in:
+- A command runs through `tokio::process::Command` with `kill_on_drop(true)`, in a new process group on Unix or a job object on Windows, in a new empty folder, with standard input closed after the prompt:
 
-```toml
-checked = "YYYY-MM-DD"   # the date someone last checked every row below
-[anthropic]
-format = "anthropic"
-base_url = "https://api.anthropic.com"
-models = ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "claude-fable-5-1"]
-default = "claude-sonnet-5-5"
-source = "https://docs.anthropic.com/en/docs/about-claude/models"
-# … openrouter, openai, local (no base_url; the user gives it), zai, zai-coding, opencode
-```
+| Command | Arguments | Prompt on standard input | Reply | A tool starts | The network is lost |
+|---|---|---|---|---|---|
+| `claude` | `-p --model <m> --output-format stream-json --verbose --system-prompt-file system.md --tools "" --strict-mcp-config --setting-sources "" --disable-slash-commands --max-turns 1 --no-session-persistence` | The prompt | The `result` event's text, `is_error` and `usage`, the tokens of every model in its `modelUsage`, and the `rate_limit_event`'s 5-hour and 7-day shares | Never: `--tools ""` | A `system` event of subtype `api_retry` with `error_status` null, after 0.45 s |
+| `codex` | `exec --json --ephemeral --sandbox read-only --skip-git-repo-check -m <m> -` | The system prompt, then the prompt | The `agent_message` item and `turn.completed`'s usage | `item.started` for any item but `agent_message` and `reasoning` | An `error` event "Reconnecting... waiting for network", after 19.6 s |
+| `agy` | `--input-format stream-json --output-format stream-json --model <m> --sandbox -p=` | 1 line, `{"event":"user","message":{"role":"user","content":"…"}}`, holding the system prompt, then the prompt | The `result` event's `response`, `status` and `usage` | A `step_update` with `step_type` "tool" | No event: it exits after 7 s with an error that names the model |
 
-`crates/llm/prices.toml`: per model, USD per 1M input and output tokens, with `checked` and `source`. The first commit re-checks every row against each provider's live model list and pricing page on the task's day. The old app's map (`engines_http.py` lines 131 to 150, checked 2026-10-12) is a starting list to re-check, never to copy blind.
+- The rows above were measured on `claude` 2.1.340, `codex` 0.175.0 and `agy` 1.6.3 ([prototype runs][ev], [tool run][ev2-tools], [network runs][ev2-net], [agy runs][ev2-agy]). The live suite prints each command's version beside its result.
+- At a tool's start event, the app kills the process tree, discards the reply, and fails the call with `cli_tool_used`. In headless mode `codex --sandbox read-only` and `agy --sandbox` each ran a shell command outside their folder when the prompt asked, and neither has a flag that turns its tools off. A prompt carries job postings that anyone can write.
+- At a lost-network event, the app kills the process tree and fails the attempt with `network`.
+- `agy` saves each call as a conversation of about 600 KB, which shows in the candidate's own `agy`. The `init` event names the conversation's `conversation_id`, and the ledger row keeps it in `provider_ref`. After each call, a kill included, the app runs `agy conversations clean --yes <id>`, 1 id per command, because a command with several ids of which 1 was missing deleted none. The next start deletes the conversation of each `agy` row that a crash left `sent`. The candidate never sees the app's calls in `agy`.
 
-### 5.3 Migration 0002
+- `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `OPENAI_API_KEY`, `CODEX_API_KEY` and `GEMINI_API_KEY` are removed from each command's environment. `claude auth status` gives the sign-in method: `claude.ai` and `oauth_token` bill the plan, and the rest bill a key at list prices. `codex login status` and `agy models` say whether the other 2 are signed in. `agy usage --json` gives the 5-hour and weekly shares of the plan, each with its reset time ([agy usage][ev2-agy-usage]).
+
+### 5.2 Providers, models and prices
+
+`crates/core/src/llm/providers.toml`, compiled in, holds 1 row per preset with its engine, base URL, key prefix, default model, compiled model list, `checked` date and source:
+
+| Preset | Row in Settings | Format | Base URL | Key prefix | Cost from |
+|---|---|---|---|---|---|
+| `openrouter` | OpenRouter | OpenAI chat | `https://openrouter.ai/api/v1` | `sk-or-v1-` | The provider, and a lookup for a call with no cost |
+| `anthropic` | An Anthropic API key | Messages | `https://api.anthropic.com` | `sk-ant-` | The price list |
+| `openai` | An OpenAI API key | OpenAI chat | `https://api.openai.com/v1` | `sk-` | The price list |
+| `zai` | Z.ai | OpenAI chat | `https://api.z.ai/api/paas/v4` | None | The price list |
+| `zai-coding` | Z.ai Coding Plan | Messages | `https://api.z.ai/api/anthropic` | None | The plan |
+| `opencode` | OpenCode | OpenAI chat | `https://opencode.ai/inference/openai/v1` | `sk-` | The provider, else the price list |
+| `local` | A model on this computer | OpenAI chat | The address the user gives | None | This computer |
+| `claude` | Claude | `claude` | None | None | The plan, or the price list on a key |
+| `codex` | Codex | `codex` | None | None | The plan |
+| `agy` | Gemini | `agy` | None | None | The plan |
+
+The key hint of [R3.12][R3.12] is the preset's prefix when the key starts with it, then "…", then the key's last 4 characters. It shows only when at least 16 characters stay hidden, and otherwise the row reads "In your Keychain." with no characters of the key:
+
+| Key | Hint |
+|---|---|
+| 10 characters | None |
+| 19 characters, no known prefix | None |
+| 20 characters, no known prefix | "…" and the last 4 |
+| 49 characters with no known prefix, the shape of a Z.ai key | "…" and the last 4 |
+| `sk-or-v1-` and 12 more characters, so 8 stay hidden | None |
+| `sk-ant-api03-` and 95 more characters | `sk-ant-…` and the last 4 |
+
+The 8 route kinds and the Settings row of each:
+
+| Kind | Row | Step that calls it |
+|---|---|---|
+| `score` | Scoring jobs | 6 |
+| `tailor` | Tailoring resumes | 7 |
+| `cover` | Cover letters | 7 |
+| `research` | Company briefs | 7 |
+| `extract` | Reading your resume | 4 and 11 |
+| `draft` | Referral messages | 8 |
+| `apply` | Filling applications | 11 and 12 |
+| `chat` | Casey | 13 |
+
+`llm_test` is the kind of Test, and its request names its provider and model.
+
+`crates/core/src/llm/prices.toml` holds, per provider and model, US dollars per token for input, output, cache read and cache write, with tiers by prompt tokens, a `checked` date and a source. The shape follows OpenRouter's model list, which writes a tier as an entry of `overrides` with `min_prompt_tokens`. P3.3 checks every row against each provider's live list and pricing page on its own day. OpenRouter's menu reads `GET /api/v1/models`, which needs no key.
+
+### 5.3 The migrations
+
+`0006_chats.sql` creates `chats` and `chat_messages` as [spec 13 section 5.2][s13-5.2] writes them, with `operation_id` on `chat_messages`, as [step 2's section 5.10][s2-5.10] says. `0007_llm.sql` follows.
 
 ```sql
 CREATE TABLE llm_providers (
-  provider      TEXT PRIMARY KEY,           -- a key of providers.toml, or 'claude-cli' | 'codex-cli' | 'agy-cli'
-  base_url      TEXT,                       -- only for 'local', or an override
-  default_model TEXT,
-  key_hint      TEXT,                       -- 'sk-…4f2a'; the key itself is in the keychain under llm/<provider>
-  enabled       INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0,1)),
-  added_at      INTEGER NOT NULL
+  provider   TEXT PRIMARY KEY,           -- a row of providers.toml
+  base_url   TEXT,                       -- only for 'local'; the key is in the keychain under llm/<provider>
+  added_at   INTEGER NOT NULL
 );
 
 CREATE TABLE llm_routes (
-  kind     TEXT PRIMARY KEY,                -- score | tailor | cover | extract | draft | apply | chat
+  kind     TEXT PRIMARY KEY CHECK (kind IN ('score','tailor','cover','research','extract','draft','apply','chat')),
   provider TEXT REFERENCES llm_providers(provider) ON DELETE SET NULL,  -- NULL means off
   model    TEXT
 );
 
+CREATE TABLE llm_holds (
+  id         TEXT PRIMARY KEY,
+  provider   TEXT,                       -- NULL for 'no_model' and 'spend_limit'
+  reason     TEXT NOT NULL CHECK (reason IN ('auth_failed','key_limit','credits_out','quota_exceeded','rate_limited','paused',
+               'network','model_unavailable','cli_missing','cli_signed_out','no_model','spend_limit')),
+  detail     TEXT NOT NULL,              -- the provider's code and message, cut at 200 characters
+  until_at   INTEGER,                    -- the wall time it ends by itself, or NULL
+  chat_id    TEXT REFERENCES chats(id),  -- the Casey thread, when it needs the candidate
+  created_at INTEGER NOT NULL,
+  cleared_at INTEGER
+);
+CREATE INDEX ix_llm_holds_open ON llm_holds (provider) WHERE cleared_at IS NULL;
+
+ALTER TABLE operations ADD COLUMN hold_id TEXT REFERENCES llm_holds(id);
+CREATE INDEX ix_operations_hold ON operations (hold_id);
+
 CREATE TABLE llm_calls (
-  id             TEXT PRIMARY KEY,
-  operation_id   TEXT,                      -- no FK: the ledger outlives pruned operations
-  kind           TEXT NOT NULL,
-  provider       TEXT NOT NULL,
-  model          TEXT NOT NULL,
-  tokens_in      INTEGER,
-  tokens_out     INTEGER,
+  id                 TEXT PRIMARY KEY,
+  operation_id       TEXT,               -- no FK: the ledger outlives pruned operations
+  kind               TEXT NOT NULL,
+  provider           TEXT NOT NULL,
+  model              TEXT NOT NULL,
+  attempt            INTEGER NOT NULL CHECK (attempt BETWEEN 1 AND 3),
+  provider_ref       TEXT,               -- OpenRouter's generation id, the provider's request id, or agy's conversation id, saved when it arrives
+  tokens_in          INTEGER,
+  tokens_out         INTEGER,
   tokens_cache_read  INTEGER,
   tokens_cache_write INTEGER,
-  cost_usd       REAL,                      -- NULL: unknown
-  cost_source    TEXT CHECK (cost_source IN ('provider','price_table')),
-  latency_ms     INTEGER NOT NULL,
-  attempt        INTEGER NOT NULL,          -- 1 to 3
-  outcome        TEXT NOT NULL CHECK (outcome IN ('ok','failed','cancelled')),
-  error_code     TEXT,
-  created_at     INTEGER NOT NULL
+  cost_usd           REAL,               -- NULL: sent, pending or unknown
+  cost_source        TEXT CHECK (cost_source IN ('provider','price_list','plan','local','unknown','pending')),
+  cost_due_at        INTEGER,            -- the next lookup, only while pending
+  cost_lookups       INTEGER NOT NULL DEFAULT 0,
+  retry_at           INTEGER,            -- when the next attempt starts, for an attempt that retries
+  plan_report        TEXT,               -- the command's report of plan use, read back whole
+  latency_ms         INTEGER,            -- NULL while sent, and for an interrupted call
+  state              TEXT NOT NULL CHECK (state IN ('sent','ok','failed','cancelled','interrupted')),
+  error_code         TEXT,
+  created_at         INTEGER NOT NULL,
+  CHECK ((state = 'sent') = (cost_source IS NULL))
 );
 CREATE INDEX ix_llm_calls_created ON llm_calls (created_at);
 CREATE INDEX ix_llm_calls_operation ON llm_calls (operation_id);
+CREATE INDEX ix_llm_calls_provider_created ON llm_calls (provider, created_at);
 CREATE INDEX ix_llm_calls_kind_created ON llm_calls (kind, created_at);
 CREATE INDEX ix_llm_calls_model_created ON llm_calls (model, created_at);
+CREATE INDEX ix_llm_calls_pending ON llm_calls (cost_due_at) WHERE cost_source = 'pending';
+CREATE INDEX ix_llm_calls_sent ON llm_calls (created_at) WHERE state = 'sent';
 
-ALTER TABLE settings ADD COLUMN llm_concurrency INTEGER NOT NULL DEFAULT 4;  -- 0 means unlimited
+ALTER TABLE settings ADD COLUMN scoring_cap INTEGER DEFAULT 4;            -- NULL means no limit
+ALTER TABLE settings ADD COLUMN spend_limit_month_usd REAL DEFAULT 25;    -- NULL means no limit
+ALTER TABLE settings ADD COLUMN spend_limit_day_usd REAL DEFAULT 3;       -- NULL means no limit
+ALTER TABLE settings ADD COLUMN limit_notice INTEGER NOT NULL DEFAULT 1 CHECK (limit_notice IN (0,1));
 ```
+
+`crates/store` builds a `DueAt` from `llm_calls.retry_at`, `llm_calls.cost_due_at` and `llm_holds.until_at`, beside step 2's sources.
+
+A ledger row moves through these states, and only these:
+
+| From | To | When |
+|---|---|---|
+| None | `sent` | `complete` commits the row in its own transaction, and only then sends the request or starts the command |
+| `sent` | `sent` | The headers bring a generation id, or `agy`'s `init` event a conversation id, and the row saves it in `provider_ref` at once |
+| `sent` | `ok`, `failed` or `cancelled` | The attempt ends. The same transaction writes the tokens, the cost or `pending`, the latency and the error code |
+| `sent` | `interrupted` | The next start, in step 2's `recover`, before the dispatch loop runs. The row's cost turns `pending` if it has a generation id on a provider with a lookup, `plan` at $0 for a command on a plan, `local` at $0 for a model on this computer, and `unknown` for the rest |
+
+A kill before the commit leaves no row and sends nothing. A kill after it leaves 1 `sent` row, which the next start settles.
+
+This adds 1 case to step 2's table "What survives a kill", with no edit to spec 02: a model call in flight becomes 1 `interrupted` ledger row, and its run follows step 2's rule for an interrupted run.
 
 `llm_calls` is never pruned by maintenance: at about 200 bytes a row, 1 million calls is about 200 MB, and the ledger is the user's spend history (Decision taken by the agent). Row D125 of [`spec.md`][spec] covers pruning, due when any install's ledger passes 1 million rows.
 
-### 5.4 Retries and the circuit
+### 5.4 Retries, holds and the circuit
 
-- Backoff: attempt k waits `uniform(0, min(cap, 2 s * 2^k))`, cap 30 s, waking every 250 ms to check the cancel token.
-- `LlmError` carries a code: `provider_paused`, `auth_failed`, `quota_exceeded`, `rate_limited`, `provider_error`, `network`, `timeout`, `reply_too_large`, `empty_reply`, `no_vision`, `cli_missing`, `cli_not_logged_in`, `route_off`, `cancelled`. Each has an i18n string.
-- The circuit lives in `LlmCtx`, keyed by provider, in memory: a restart closes every circuit, which is what a user who just fixed a key expects.
+- Backoff: attempt k waits a uniform draw from 0 to the smaller of 30 s and 2 s times 2 to the power k, from `fastrand`. The attempt's ledger row records `retry_at`, and the run waits on `Clock::until` for it, in a `select!` with its cancel token.
+- A call that ended with no cost and has a generation id on OpenRouter turns `pending`. Its lookup reads `GET /api/v1/generation` at recorded times 10 s, 30 s, 70 s, 150 s, 310 s and 630 s after the call ended, or after the start that settled an interrupted call, so each gap doubles. Each 404 moves `cost_due_at` to the next time, and after the sixth the row turns `unknown`. After 3 kills the lookup answered 404 for 7.0 s, 12.9 s and 12.9 s, and after a cancel for about 18 s ([kill runs][ev-kill], [prototype runs][ev]). A call with no generation id, such as one killed before the headers came, and a call on a provider with no lookup turn `unknown` at once.
 
-### 5.5 Actions
+The app sorts each reply by the first row that matches it, in the order of these tables. "Measured" means the lab recorded that reply, and "Docs" means the provider's error page says so, read on 2026-12-23. A fixture of a docs row replays the docs' example and names that page.
+
+**A reply with a status other than 200.**
+
+| Provider | Status | What the body says | Code | Source |
+|---|---|---|---|---|
+| OpenRouter | 401 | `{"error":{"code":401,"message":"User not found."}}`, or `authentication_error` on `/messages` | `auth_failed` | Measured ([replies][ev2-errors]), and Docs: "disabled/invalid API key" ([statuses][d-or-l]) |
+| OpenRouter | 402 or 403 | `metadata.limit_source` is `openrouter_key_limit`, `openrouter_guardrail_budget` or `openrouter_workspace_budget` | `key_limit` | Measured as 402 ([key limit][ev2-limit]), Docs as 403 ([budgets][d-or-b]) |
+| OpenRouter | 402 | `metadata.limit_source` is `openrouter_in_flight_budget` | `rate_limited` | Docs ([budgets][d-or-b]) |
+| OpenRouter | 402 | No `limit_source` | `credits_out` | Docs ([statuses][d-or-l]) |
+| OpenRouter | 403 | `metadata.reasons` with `flagged_input`, "Request blocked", or `error_type` `content_policy_violation` or `refusal` | `refused_content` | Docs ([moderation][d-or-m], [content policy][d-or-c]) |
+| Anthropic | 401 | `authentication_error`, for a malformed, revoked or expired key | `auth_failed` | Measured ([replies][ev2-errors]) |
+| Anthropic | 402 | `billing_error` | `credits_out` | Docs ([402 and 403][d-an-4]) |
+| Anthropic | 429 | `rate_limit_error` with `details.error_code` `enforced_spend_limit_reached`, the monthly spend cap | `key_limit` | Docs ([spend-cap code][d-an-c]) |
+| Anthropic | 403 | `permission_error` | `bad_request` | Docs ([402 and 403][d-an-4]) |
+| OpenAI | 401 | `invalid_api_key` | `auth_failed` | Measured ([replies][ev2-errors]) |
+| OpenAI | 429 | `error.code` `api_key_spend_limit_exceeded`, `project_spend_limit_exceeded` or `organization_spend_limit_exceeded` | `key_limit` | Docs ([429 codes][d-oa-4], [more 429 codes][d-oa-5]) |
+| OpenAI | 429 | `error.code` `credit_balance_exhausted` | `credits_out` | Docs ([429 codes][d-oa-4]) |
+| OpenAI | 429 | `error.code` `organization_usage_limit_exceeded`, a limit that OpenAI sets | `quota_exceeded` | Docs ([more 429 codes][d-oa-5]) |
+| OpenAI | 429 | `error.type` `insufficient_quota` with a code no row above names | `unknown_reply` | Docs: the type covers every billing cause, and only the code names one ([more 429 codes][d-oa-5]) |
+| OpenAI | 404 | `error.code` `model_not_found` | `model_unavailable` | Docs ([429 codes][d-oa-4]) |
+| Z.ai, both presets | 401 | Code 1000, 1001 or 1003 | `auth_failed` | Measured for 1000 ([replies][ev2-errors]), Docs for the rest ([codes][d-za]) |
+| Z.ai, both presets | Any | Code 1113, 1309 or 1314: no balance, or a package that expired | `credits_out` | Docs ([codes][d-za], [to 1315][d-za-2]) |
+| Z.ai, both presets | Any | Code 1308, 1310, 1313, or 1316 to 1321 | `quota_exceeded` | Docs ([to 1315][d-za-2], [every row][d-rows]) |
+| Z.ai, both presets | Any | Code 1302 | `rate_limited` | Docs ([to 1302][d-za-1]) |
+| Z.ai, both presets | Any | Code 1301 | `refused_content` | Docs ([to 1302][d-za-1]) |
+| Z.ai, both presets | Any | Code 1210, 1212 to 1215, 1220 to 1222, or 1261 | `bad_request` | Docs ([to 1302][d-za-1]) |
+| Z.ai, both presets | Any | Code 1211 or 1311 | `model_unavailable` | Docs ([to 1315][d-za-2], [every row][d-rows]) |
+| Z.ai, both presets | Any | Code 1200, 1230, 1234 or 1305 | `provider_error` | Docs ([to 1302][d-za-1], [every row][d-rows]) |
+| Z.ai, both presets | Any | Any other code, such as 1005 for two-factor sign-in or 1315 for an enterprise key | `unknown_reply` | Docs ([every row][d-rows]) |
+| OpenCode | 401 | `authentication_error`, "Invalid credential" | `auth_failed` | Measured ([replies][ev2-errors]). Its docs publish no other code ([OpenCode][d-oc]) |
+| Any | 400 or 404 | The model is not one the provider serves, such as OpenRouter's "is not a valid model ID" | `model_unavailable` | Measured on OpenRouter ([prototype runs][ev]) |
+| Any | 429 | Any other body | `rate_limited` | The old app |
+| Any | 5xx or 529 | Any body | `provider_error` | The old app |
+| Any | 400 | Any other body, such as Anthropic's organization or workspace spend limit that the user set, or OpenAI's policy block, which name no code | `bad_request` | Docs ([errors][d-an-e], [every row][d-rows]) |
+| Any | Any other status, 401, 402 and 403 included | A body that no row above names | `unknown_reply` | The coordinator's ruling on the verdict on the first version of step 3's plan |
+
+**An error inside a 200 stream.** The row turns `failed` with the code, and keeps the last usage the stream reported. Its cost comes from OpenRouter's lookup, else from the price list when the stream's final usage came, as it does in Anthropic's `message_delta`, else it is `unknown`.
+
+| Provider | What the stream says | Code | Source |
+|---|---|---|---|
+| OpenRouter, `/chat/completions` | A chunk with an `error` at the top level or on the choice beside partial content, and `finish_reason` "error". Its `error_type` decides: `content_policy_violation` or `refusal` is `refused_content`, `rate_limit_exceeded` is `rate_limited`, `provider_overloaded`, `provider_unavailable` or `server` is `provider_error`, and `timeout` is `timeout` | By its `error_type`, and `unknown_reply` for any other | Docs ([mid-stream][d-or-s]) |
+| OpenRouter, `/messages` | `event: error`, with `error.error_type` sorted as in the row above | By its `error_type` | Docs ([mid-stream][d-or-s]) |
+| Anthropic | `event: error` with `overloaded_error` or `api_error` | `provider_error`, and `unknown_reply` for any other type | Docs ([stream error][d-an-s]) |
+| Anthropic | `message_delta` with `stop_reason` "refusal". It bills the input and the output so far | `refused_content` | Docs ([refusals][d-an-r]) |
+| Z.ai | `finish_reason` "sensitive" | `refused_content` | Docs ([finish reasons][d-za-c]) |
+| Z.ai | `finish_reason` "network_error" | `provider_error` | Docs ([finish reasons][d-za-c]) |
+| Any | `finish_reason` "length" or "model_context_window_exceeded", or `stop_reason` "max_tokens" | `reply_cut` | Docs ([finish reasons][d-za-c]), and each format's own field |
+| Any | The connection closes before `[DONE]` or `message_stop`, with no error | `network` | The old app |
+| Any | `[DONE]` or `message_stop` with no text | `empty_reply` | The old app |
+
+**A command.**
+
+| Command | What it does | Code | Source |
+|---|---|---|---|
+| Any | It is not on the `PATH` | `cli_missing` | The old app |
+| Any | Its status command reports it signed out | `cli_signed_out` | The old app |
+| `codex`, `agy` | It starts a tool, by the events of [section 5.1][s5.1] | `cli_tool_used` | Measured ([tool run][ev2-tools]) |
+| `claude`, `codex` | It reports the network lost, by the events of [section 5.1][s5.1] | `network` | Measured ([network runs][ev2-net]) |
+| `claude` | `rate_limit_event` with status `rejected` | `quota_exceeded`, until its `resetsAt` | Measured with status `allowed`, the value a call under its cap gets ([events][ev-claude-events]) |
+| `agy` | It fails, and `agy usage --json` then shows a share with `remaining_fraction` 0 | `quota_exceeded`, until that share's `reset_time` | Measured ([agy usage][ev2-agy-usage]) |
+| Any | Any other failure, `agy`'s error during a lost network and a `codex` usage limit included | `unknown_reply` | The coordinator's ruling on the verdict on the first version of step 3's plan |
+
+**What each code leads to.**
+
+| Code | Retried | Counts toward the circuit | Then |
+|---|---|---|---|
+| `auth_failed` | Yes | Yes | After 5 in a row, an `auth_failed` hold, and Casey asks for a new key. A run whose 3 attempts were all refused before then fails |
+| `key_limit` | No | No | A hold, and Casey says the key's own limit at the provider is used up, with the provider's words. The hold ends at the reply's reset time when it gives one, such as OpenRouter's `metadata.resets_at`, and else when the candidate acts ([budgets][d-or-b]) |
+| `credits_out` | No | No | A hold, and Casey says the credits ran out |
+| `refused_content` | No | No | The call fails with the provider's reason. Nothing holds |
+| `quota_exceeded` | No | No | A hold until its reset time. With no reset time, Casey asks |
+| `rate_limited` | Yes | No | After 3 attempts the run fails. A `Retry-After` past its cap holds the provider until then |
+| `provider_error`, `timeout`, `empty_reply` | Yes | Yes | The circuit |
+| `network` | Yes | No | After 3 attempts, a `network` hold |
+| `reply_cut` | No | No | The run fails and names the kind and the output limit |
+| `reply_too_large` | No | No | The run fails |
+| `model_unavailable` | No | No | A hold, and Casey asks for another model |
+| `bad_request` | No | No | The run fails with the provider's message |
+| `unknown_reply` | No | No | The run fails with the status and the body |
+| `cli_missing`, `cli_signed_out` | No | No | A hold, and Casey says how to fix it |
+| `cli_tool_used` | No | No | The run fails, and the reply is discarded |
+| `no_model` | No | No | A hold, and Casey asks for a model |
+| `spend_limit` | No | No | A hold until the period ends, and Casey names the limit |
+| `cancelled` | No | No | The run ends `cancelled` |
+
+- A run that meets an open hold of its provider turns `waiting` with `hold_id` and makes no call. A hold that needs the candidate has 1 Casey thread, and each new run on it adds no message. A run that waits on a hold with no Casey thread reads "Working" in Activity ([`ui.md` section 6][ui-notdrawn]).
+- A hold clears when its cause goes: a new key saved, which clears `auth_failed`, `key_limit` and `credits_out`, a command signed in, the limit raised, a route moved, its `until_at` reached, a probe that succeeds, or "Try again" on its Casey card. Clearing it turns its runs `queued` in the same transaction and signals the dispatch loop. A route moved by `llm.routes.set` clears the hold for the runs of that kind only. A hold that opens again for the same cause adds no Casey message to its thread.
+- The circuit: when the provider's last 5 ledger rows all failed with a code that counts, `complete` opens a hold with `until_at` 60 s on. The hold is `auth_failed` when all 5 were refused keys, and `paused` otherwise. When it ends, 1 queued run goes as the probe. A success closes the hold. A failure keeps it, with `until_at` at double the last wait, up to 1 hour: the wait is 60 s times 2 to the power of the failed probes since the hold opened, which the ledger counts.
+- A lost network ([R2.33][r2-33]): an HTTP provider's `network` hold probes the provider's host with a TCP and TLS handshake, no model call, at recorded times 15 s, 30 s and 60 s after it opened, then every 5 minutes, and at each wake signal of the clock. A command has no host to probe, so its `network` hold ends at the same times, and 1 held run goes as the probe, as the circuit's does. A probe that finds no network ends within 20 s, because the app kills the command at its lost-network event. The first probe after a wake runs before any held run resumes.
+
+### 5.5 Spend limits
+
+- Before a paid call, `complete` checks the limits unless the candidate started the run, or the call is Casey's own `chat` turn. A run that Casey queued is checked, because 1 Casey turn can queue hundreds of paid calls. A paid call is one whose provider's costs come from the provider or the price list.
+- The check sums `cost_usd` of `provider` and `price_list` rows since the start of the local month and the local day. At or past either limit, the call is refused before it is sent, with `spend_limit`.
+- The limit's hold has `until_at` at the period's end: the next local midnight for the day, and the first local midnight of the next month for the month. It has 1 Casey thread per limit per period, `CaseyLimit` of [`ui.md` section 4.8][ui-casey], which names the limit that was reached. Raising or clearing the limit, or its `until_at`, clears it.
+- Calls in flight finish, so spend can pass a limit by what the running calls cost.
+- When a call's cost first takes spend past 80% of a limit, and "Tell me at 80% of a limit" is on, Casey sends 1 message with the card `limit_notice` and the app sends 1 OS notification. The app sends it only when no `limit_notice` message for that limit exists since the local month began, so each limit notifies at most once a month, and no column records it.
+
+### 5.6 Actions and events
 
 | Action | Cost, reversibility | What it does |
 |---|---|---|
@@ -161,73 +362,111 @@ ALTER TABLE settings ADD COLUMN llm_concurrency INTEGER NOT NULL DEFAULT 4;  -- 
 | `llm.providers.connect` | Free, ReversibleWrite | Saves the provider row, and the key goes to the internal function `secrets::set` |
 | `llm.providers.disconnect` | Free, ReversibleWrite | Deletes the row and the key; routes to it become off |
 | `llm.providers.test` | LlmSpend, Read | [R3.10][R3.10], as an operation of kind `llm_test` in the `ai_requests` lane |
+| `llm.models.list` | Free, Read | A provider's models with their prices and the date each was checked |
 | `llm.routes.get`, `llm.routes.set` | Free, Read / ReversibleWrite | The kind-to-model table |
-| `usage.summary` | Free, Read | Totals for a date range: spend, calls, tokens, unknown-cost calls; by kind and by model |
+| `usage.summary` | Free, Read | For a range: spend, calls, runs, tokens and unknown-cost calls, by operation and by provider and model, and each limit's use |
 | `usage.calls` | Free, Read | Paged `llm_calls` rows, filterable by kind, model and date |
+| `usage.plans` | Free, Read | Per plan: calls, an estimate at list prices, the command's share of the tokens from its last Test, the newest `plan_report` of `claude`, and `agy usage --json`, run each time it's asked |
 
-### 5.6 The UI
+`llm.providers.list` gives each provider's open hold with the time left, which is the circuit state, and each command's version. It computes the key hint of [section 5.2][s5.2] from the keychain each time it answers. `llm.providers.connect` clears the provider's `auth_failed`, `key_limit` and `credits_out` holds.
 
-**Settings, AI providers** (Casey group). Sections:
+The limits and "Calls at once" change through step 2's `settings.update`. The event `llm.changed` names a provider whose row or hold changed, and `usage.changed` fires when a ledger row is written or priced.
 
-1. **Connected.** 1 row per connected provider: its name, "Logged in as …" for a CLI or the key hint, the default model, a circuit badge when open ("Paused for 42 s after 5 failures: <error>"), and Test and Remove.
-2. **Add a provider.** Every provider of [R3.3][R3.3] as a row. A CLI row says whether its binary is on the PATH and logged in, and how to install or log in when not. A key row opens a dialog (`sm`) for the key, and the base URL for local. Saving runs Test.
-3. **Which model does what.** 1 row per routed kind with a plain-words name ("Scoring jobs", "Tailoring resumes", "Cover letters", "Reading your resume", "Referral messages", "Filling applications", "Casey"), a provider and model select, and "Off". A row for a kind whose step hasn't landed doesn't show.
-4. **How AI work waits.** "Parallel AI calls" (1 to 20, or Unlimited) and the queue choice (per kind, the default, or 1 queue), each with the trade-off line from [`queueing.md` section 5][queueing-5].
+### 5.7 The UI
 
-**Usage** (opened from the Usage row at the bottom of the sidebar, [`ui.md` section 4.1][ui-4.1]). The header "Usage" with a date range (7 days, 30 days, all time). A row of 4 tiles: total spend, calls, average per operation, unknown-cost calls. "Spend by kind" and "Spend by model" as bar lists. Usage holds the money alone: every run and every send is listed on Activity ([step 2 section 5.9][s2-5.9]), which carries each operation's cost and model. A model row on the CLI path shows its spend next to a direct call's estimate at price-table rates, so the 2-to-3-times overhead is visible ([section 3][s3]).
+The canvas draws each screen, and this section names only what the canvas leaves open.
+
+- **Settings, AI models** follows [`ui.md` section 4.11][ui-settings]: the provider rows with their pills, Test, the paste-key dialog, the refused-key banner, "Which model does each job" with its 8 rows, and "How AI work waits".
+- **Usage** follows [`ui.md` section 4.9][ui-usage]: the 4 tiles, "By operation", "Where it went, by provider and model" with "Cost from", "What your plans covered" and "Your limits". "An application cost" shows from step 11, which sends the first application.
+- **Activity's Cost column** shows each run's cost, the sum of its ledger rows, with the source ([step 2 section 5.9][s2-5.9]). A run that waits on a hold with no Casey thread reads "Working" ([`ui.md` section 6][ui-notdrawn]).
+- **Casey** shows `CaseyFailed`, `CaseyLimit` and `CaseyNoModel` from [`ui.md` section 4.8][ui-casey], and the card for a key past its own limit from [`ui.md` section 6][ui-notdrawn]. Each button calls the same action as Settings, so 1 path changes a key, a limit or a route.
+
+### 5.8 The fakes and the live suite
+
+- `crates/fake-llm` is test-only, and the release-tree check of step 1 keeps it out of the release build. Its server speaks both formats and replays recordings in `fixtures/llm/`, keyed by the SHA-256 of the canonical request body. It logs every request with its headers, which [I4][i4] and J3.8 read. It scripts each failure of [the test plan's section 7.2][t7.2], every row of the tables of [section 5.4][s5.4], an error inside a 200 stream, a stall, a cancel with a later cost, and a kill between send and reply whose cost its lookup reports later. A row measured in the lab replays its recorded body, and a row from a provider's docs replays the docs' example, and its fixture names that page.
+- A request with no recording gets status 599 and the hash, so the test fails and names the command that records it. A prompt change therefore fails CI until its recording is made again on this Mac.
+- `fake_cli` acts as `claude`, `codex` or `agy` by its own file name. It replays recorded output, writes its folder, environment, arguments and standard input to a log, and can sleep, spawn a child, exit non-zero, announce a tool, report a lost network, and log `agy conversations clean`.
+- Weekly, [J0.3][j0] sends each recorded request to the real provider and compares the reply's field paths and types. Only OpenRouter's 2 formats can be recorded today. The other presets' fixtures come from their docs and say so, until the maintainer gives a key for each.
+- `crates/core/tests/live_llm.rs` builds only with the features `live-llm` and `test-seams` and runs on this Mac before each verdict on a step 3 pull request, and nightly. It reads OpenRouter's key from the lab's Keychain item with the `security` command into a `Secret`. A run costs under $0.001.
+- It checks both formats, a JSON reply, a cancel and its cost, a process killed mid-call whose cost the next start reads, a refused key on each preset, an unknown model, a request past the key's limit, and each signed-in command with its version.
+- Its sum check reads the key's usage 10 s, 30 s, 70 s, 150 s and 310 s after the last ledger row settled, each through `Clock::until`. It passes at the first 2 reads in a row that equal the ledger's sum, because 1 read of the key's usage went back down after it matched ([kill run 1][ev-kill1]). At 310 s it fails and names both sums.
 
 ## 6. Tests
 
 | Test | Kind | Proves |
 |---|---|---|
-| Each HTTP format against a local mock server built from recorded responses (`fixtures/llm/`): text, usage, OpenRouter cost, a 429 with `Retry-After`, a 500 then success, a 401, an oversized body | Rust integration | [R3.2][R3.2], [R3.6][R3.6], [R3.8][R3.8], [R3.15][R3.15] |
-| Each CLI engine against a fake binary on the PATH (a test script that prints recorded output, sleeps, or exits non-zero): JSON parse, JSONL parse, plain text, timeout kills the whole tree (a grandchild process is gone), cancel within 2 s, API-key variables absent in the child's environment, the temp folder empty at start | Rust integration on 3 OSes | [R3.4][R3.4] |
-| Every call writes 1 `llm_calls` row, failures and cancels included; cost from the provider wins over the price table; an unpriced model stores NULL | Rust integration | [R3.5][R3.5], [R3.6][R3.6] |
-| The circuit opens after 5 failures, rejects without counting, probes once at 60 s (fake clock), and `llm.providers.list` reports it | Rust unit | [R3.9][R3.9] |
-| Routes: a kind routed off returns `route_off` without a call; `draft` resolves by its own kind | Rust unit | [R3.7][R3.7] |
-| A fake CLI that answers "session limit, resets 3:40am": its provider shows cap reached with the reset time; another provider's kinds keep running; rerouting moves the queued requests, and none starts over | Rust integration with fake engines | [R3.17][R3.17] |
-| Each cost row carries its source; a CLI call shows "estimate" | Rust unit | [R3.18][R3.18] |
-| Lanes: 100 queued `score` operations from a schedule and 1 user `llm_test`: the test starts within 1 dispatch pass; with "1 queue", it starts when the first running call ends | Rust integration with a fake engine | [R3.13][R3.13], [R3.14][R3.14] |
-| `providers.toml` and `prices.toml` carry a `checked` date within 30 days on the release workflow; every `default` model has a price row | CI on the release workflow | [R3.11][R3.11] |
-| Settings, AI providers: no provider, a logged-in CLI, a key provider, a test in flight, a failed test, an open circuit, the routing table. Usage: empty, a week of fixture calls, unknown-cost calls. Light, dark, Arabic, axe | Playwright | [`ui.md` section 5][ui-5] |
-| Live: on the maintainer's machine, Test on the `claude` CLI (subscription) and on 1 API key; both rows land in the ledger with costs that match the provider's console within 1 cent | live | [R3.6][R3.6], [R3.10][R3.10] |
-
-The fake engine for CI is a provider preset that only `devbridge` and tests can select; a release build has no route to it (the release-tree check from step 1 covers its crate feature).
+| Each HTTP format against the fake server: text, usage, OpenRouter's cost, the usage in the last chunk, a 429 with `Retry-After`, a 500 then success, a 21 MB body, a stall past each deadline, a cancel mid-stream, and the request's headers | Rust integration | [R3.2][R3.2], [R3.8][R3.8], [R3.15][R3.15], [R3.16][R3.16] |
+| Every row of the tables of [section 5.4][s5.4], before the stream and inside it, gives its code, and a 401, 402 or 403 that no row names gives `unknown_reply` with its body. Only `auth_failed`, after 5 in a row, opens Casey's key thread. `key_limit` holds the provider, and `refused_content` fails 1 call and holds nothing | Rust unit and integration with the fake | [R3.21][R3.21] |
+| Each command against `fake_cli`: the stream and JSONL parses, the folder empty, the key variables absent, the prompt only on standard input, a timeout that kills a grandchild, a cancel within 2 s, a tool's start event that kills the tree with `cli_tool_used`, a lost-network event, and `agy`'s conversation deleted | Rust integration on 3 OSes | [R3.4][R3.4] |
+| Every request writes 1 `llm_calls` row, committed as `sent` before the fake receives the request, and a refusal before sending writes none. A crash between send and reply leaves 1 `sent` row, which the next start turns `interrupted` and prices by its lookup or `unknown`. The provider's cost wins over the list, a tier applies past its prompt tokens, an unpriced model stores NULL, and a `pending` row gets its cost at the lookup's recorded time or turns `unknown` after the sixth | Rust integration and [P13][vp13] | [R3.5][R3.5], [R3.6][R3.6] |
+| The circuit opens after 5 counted failures, and as `auth_failed` after 5 refused keys. It probes once at 60 s on the clock seam, doubles its wait after each failed probe up to 1 hour, and `llm.providers.list` reports it | Rust unit and [P14][vp14] | [R3.9][R3.9] |
+| The key hint for each key of [section 5.2][s5.2], and the database and logs after a save hold no part of the key | Rust unit | [R3.12][R3.12] |
+| Routes: a kind routed off makes 0 calls and holds its run; `draft` resolves by its own kind | Rust unit | [R3.7][R3.7] |
+| Holds: a refused key holds 3 runs with 1 Casey message and 0 more calls; a new key requeues them, and no work already done runs again; a plan cap clears at its reset time; a moved route frees only that kind's runs | Rust integration with the fake | [R3.17][R3.17] |
+| Spend limits: app work and runs that Casey queued stop at each limit, the candidate's runs and Casey's chat turns go on, plan and local calls go on, the hold ends at the period's end, and the 80% message comes once per limit per month | Rust integration on the clock seam | [R3.20][R3.20] |
+| Lanes: 100 queued `score` runs from a schedule and 1 `llm_test` from the candidate: the test starts within 1 dispatch pass | Rust integration with the fake | [R3.13][R3.13], [R3.14][R3.14] |
+| `providers.toml` and `prices.toml` carry a `checked` date within 30 days on the release workflow, and every default model has a price row | CI on the release workflow | [R3.11][R3.11] |
+| Settings, AI models and Usage in every state of [`ui.md` section 5][ui-5], light and dark, Arabic, axe | J rows | [R3.10][R3.10], [R3.18][R3.18], [R3.19][R3.19] |
+| The live suite of [section 5.8][s5.8] | Live, on this Mac | [R3.6][R3.6], [R3.10][R3.10] |
 
 ## 7. Tasks
 
 | # | Outcome | Depends on | Done check |
 |---|---|---|---|
-| T3.1 | `crates/llm`: request and reply types, the 2 HTTP formats, the shared client, the mock-server tests | Step 2 | The HTTP tests in [section 6][s6] pass |
-| T3.2 | The 3 CLI engines with process-tree kill and cancel | T3.1 | The CLI tests pass on all 3 CI legs |
-| T3.3 | Migration 0002, the ledger writes, cost resolution, `providers.toml` and `prices.toml` checked live on the task's day | T3.1 | The ledger tests pass; the closing comment lists each model and price with its source |
-| T3.4 | Retries, the circuit, routing, the AI lanes and the 2 settings | T3.3 | The circuit, route and lane tests pass |
-| T3.5 | The actions of [section 5.5][s5.5] and their events | T3.4 | `pnpm codegen` clean; dispatcher tests for each action |
-| T3.6 | Settings, AI providers and the Usage screen, in 13 languages | T3.5 | Screenshots of every state, looked at, axe clean |
-| T3.7 | The live check on the maintainer's machine | T3.6; the maintainer | The ledger rows match the provider consoles |
+| T3.1 | The 2 HTTP formats, streaming, cancel, the deadlines, the error tables of [section 5.4][s5.4], the fake server and the first OpenRouter recordings | Step 2's clock | The HTTP and error-table tests in [section 6][s6] pass |
+| T3.2 | The 3 commands with their flags, the prompt on standard input, the process-tree kill, the tool and lost-network events, `agy`'s conversation delete, sign-in state and `fake_cli` | T3.1 | The command tests pass on all 3 CI legs |
+| T3.3 | `0007_llm.sql`, the `sent` row and its settle at start, cost resolution, the `pending` lookups, and `providers.toml` with its key prefixes and `prices.toml`, checked live on the task's day | T3.1, T2.13 | The ledger tests and P13 pass; the closing comment lists each model and price with its source |
+| T3.4 | `complete`: routes, retries, the ledger write per attempt, and the lane that follows who asked | T3.2, T3.3 | The route and lane tests and P14's attempts pass |
+| T3.5 | Holds, `key_limit`, the circuit with its `auth_failed` form, and the network probes | T3.4 | The hold and circuit tests and P14's circuit pass |
+| T3.6 | The spend limits and the 80% message | T3.5 | The limit tests pass |
+| T3.7 | The provider and route actions, the key hint, and Settings, AI models, in 13 languages | T3.5 | The key hint test passes. Screenshots of every state, looked at, axe clean |
+| T3.8 | The usage actions, Usage with its limits, Settings' read-only group "Your spend limits", and Activity's Cost column, in 13 languages | T3.6 | Screenshots of every state, looked at, axe clean |
+| T3.9 | The live suite, its nightly job and the LLM leg of J0.3 | T3.7, T3.8 | The live suite passes on this Mac, with its spend |
+
+Step 2's T2.13, Casey's questions, lands in step 3 before T3.3, and its migration is `0006_chats.sql`.
 
 ## 8. Exit check
 
-1. [Section 6][s6] passes on CI, the CLI tests on all 3 OSes.
-2. The live check is recorded on T3.7.
+1. [Section 6][s6] passes on CI, the command tests on all 3 OSes.
+2. The live suite passed on this Mac at the last pull request's head, with its spend.
 3. The release workflow's freshness check is in place.
 4. Budgets hold. A fresh agent passed the step's pull requests in the Shipping step of the [build flow][build-flow].
 5. [`talk.md`][talk] names step 4, task T4.1, as next.
 
 <!-- link targets -->
-[R3.10]: 03-llm.md#r3-10
-[R3.3]: 03-llm.md#r3-3
-[s5.5]: #55-actions
-[spec]: ../docs/spec.md
-[build-flow]: ../agents/build-flow.md#the-flow-for-a-build-step
-[R3.17]: 03-llm.md#r3-17
-[R3.18]: 03-llm.md#r3-18
-[s10.3]: ../docs/design/product-and-build.md#103-the-candidates-own-key-subscription-agent-and-workflow
-[s9.1]: ../docs/design/product-and-build.md#91-the-model-is-the-main-cost
-[R3.11]: 03-llm.md#r3-11
-[R3.13]: 03-llm.md#r3-13
-[R3.14]: 03-llm.md#r3-14
-[R3.15]: 03-llm.md#r3-15
+[plan]: ../plans/2026-12-23-step-03-llm.md
+[adr5]: ../adr/0005-the-model-client.md
+[ev]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-23-step-03-prototypes/README.md
+[ev2]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-23-step-03-prototypes/README.md#second-pass-the-verifiers-3-defects-2026-12-23
+[ev-kill]: https://github.com/findsyoujobs/findsyoujobs-lab/tree/main/coding-agent/evidence/2026-12-23-step-03-prototypes/out/kill
+[ev-kill1]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-23-step-03-prototypes/out/kill/run1-after_chunks.json
+[ev2-errors]: https://github.com/findsyoujobs/findsyoujobs-lab/tree/main/coding-agent/evidence/2026-12-23-step-03-prototypes/out/errors
+[ev2-limit]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-23-step-03-prototypes/out/errors/over-key-limit.json
+[ev2-claude]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-23-step-03-prototypes/out/cli2/claude-tokens.jsonl
+[ev2-agy]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-23-step-03-prototypes/out/cli2/agy-stdin.json
+[ev2-agy-usage]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-23-step-03-prototypes/out/cli2/agy-usage.json
+[ev2-tools]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-23-step-03-prototypes/out/cli2/tools-in-headless-mode.json
+[ev2-net]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-23-step-03-prototypes/out/cli2/no-network-first-event.json
+[ev-claude-events]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-23-step-03-prototypes/out/cli/claude-stream-events.txt
+[g-agy]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-23-step-03-prototypes/out/docs/google-gemini-cli-to-agy.png
+[d-or-b]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-23-step-03-prototypes/out/docs/openrouter-errors-budget.png
+[d-or-m]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-23-step-03-prototypes/out/docs/openrouter-errors-moderation.png
+[d-or-c]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-23-step-03-prototypes/out/docs/openrouter-errors-content-policy.png
+[d-or-s]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-23-step-03-prototypes/out/docs/openrouter-errors-midstream.png
+[d-an-e]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-23-step-03-prototypes/out/docs/anthropic-errors.png
+[d-an-r]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-23-step-03-prototypes/out/docs/anthropic-streaming-refusals.png
+[d-an-s]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-23-step-03-prototypes/out/docs/anthropic-stream-error-event.png
+[d-za]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-23-step-03-prototypes/out/docs/zai-error-codes.png
+[d-za-c]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-23-step-03-prototypes/out/docs/zai-chat-completion.png
+[d-oc]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-23-step-03-prototypes/out/docs/opencode-console-endpoints.png
+[d-an-4]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-23-step-03-prototypes/out/docs/anthropic-errors-402-403.png
+[d-an-c]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-23-step-03-prototypes/out/docs/anthropic-errors-spend-cap-code.png
+[d-oa-4]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-23-step-03-prototypes/out/docs/openai-error-codes-429.png
+[d-oa-5]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-23-step-03-prototypes/out/docs/openai-error-codes-429-more.png
+[d-za-1]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-23-step-03-prototypes/out/docs/zai-error-codes-1213-1302.png
+[d-za-2]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-23-step-03-prototypes/out/docs/zai-error-codes-1309-1315.png
+[d-or-l]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-23-step-03-prototypes/out/docs/openrouter-error-codes.png
+[d-rows]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-23-step-03-prototypes/out/docs/error-rows.txt
 [R3.2]: 03-llm.md#r3-2
 [R3.4]: 03-llm.md#r3-4
 [R3.5]: 03-llm.md#r3-5
@@ -235,16 +474,49 @@ The fake engine for CI is a provider preset that only `devbridge` and tests can 
 [R3.7]: 03-llm.md#r3-7
 [R3.8]: 03-llm.md#r3-8
 [R3.9]: 03-llm.md#r3-9
+[R3.10]: 03-llm.md#r3-10
+[R3.11]: 03-llm.md#r3-11
+[R3.12]: 03-llm.md#r3-12
+[R3.13]: 03-llm.md#r3-13
+[R3.14]: 03-llm.md#r3-14
+[R3.15]: 03-llm.md#r3-15
+[R3.16]: 03-llm.md#r3-16
+[R3.17]: 03-llm.md#r3-17
+[R3.18]: 03-llm.md#r3-18
+[R3.19]: 03-llm.md#r3-19
+[R3.20]: 03-llm.md#r3-20
+[R3.21]: 03-llm.md#r3-21
+[r2-33]: 02-store-and-runner.md#r2-33
+[r7-25]: 07-tailoring.md#r7-25
+[r13-3]: 13-chat-agent.md#r13-3
+[s13-5.2]: 13-chat-agent.md#52-migration-0011
+[s2-5.10]: 02-store-and-runner.md#510-caseys-questions-built-with-step-3
+[s2-5.9]: 02-store-and-runner.md#59-the-ui
+[s5.1]: #51-the-module
+[s5.2]: #52-providers-models-and-prices
+[s5.4]: #54-retries-holds-and-the-circuit
+[s5.8]: #58-the-fakes-and-the-live-suite
+[s6]: #6-tests
+[spec]: ../docs/spec.md
+[build-flow]: ../agents/build-flow.md#the-flow-for-a-build-step
+[s10.3]: ../docs/design/product-and-build.md#103-the-candidates-own-key-subscription-agent-and-workflow
+[s9.1]: ../docs/design/product-and-build.md#91-the-model-is-the-main-cost
+[d19.8]: ../docs/design/product-and-build.md#198-users-journeys-and-screens-in-v010-and-v011
 [brief]: ../docs/design/product-and-build.md#19-the-build
+[i4]: ../docs/test.md#i4
+[j0]: ../docs/test.md#j0
+[t7.2]: ../docs/test.md#72-where-each-tests-data-comes-from
+[vp13]: ../docs/verify.md#p13
+[vp14]: ../docs/verify.md#p14
 [datamodel-4.1]: ../../../finds-you-jobs/docs/internal/data-model.md#41-operationsinput_snapshot-result_ref-and-usage
 [queueing-3]: ../../../finds-you-jobs/docs/internal/queueing.md#3-the-problem
 [queueing-4]: ../../../finds-you-jobs/docs/internal/queueing.md#4-who-asked-for-it
 [queueing-5]: ../../../finds-you-jobs/docs/internal/queueing.md#5-the-2-choices
 [releasechecklist-1]: ../../../finds-you-jobs/docs/internal/release-checklist.md#1-every-model-a-user-can-pick-is-real-and-current
-[s2-5.9]: 02-store-and-runner.md#59-the-ui
-[s3]: #3-what-the-old-app-teaches
-[s6]: #6-tests
 [talk]: ../talk.md
-[ui-4.1]: ui.md#41-the-sidebar
+[ui-casey]: ui.md#48-casey
+[ui-usage]: ui.md#49-usage
+[ui-settings]: ui.md#411-settings
+[ui-notdrawn]: ui.md#6-not-drawn
 [ui-5]: ui.md#5-states-every-screen-shows
 [values-items]: ../VALUES.md#what-we-stand-for

@@ -71,7 +71,7 @@ The wishes with no version are in [`dream.md`][dream]. They are not tasks yet.
 [specs]: ../specs/README.md
 [10mail]: ../specs/10-mail.md
 [06scoring]: ../specs/06-scoring.md
-[03llm-5.3]: ../specs/03-llm.md#53-migration-0002
+[03llm-5.3]: ../specs/03-llm.md#53-the-migrations
 [x31]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-29-parallel-apply/README.md
 [x32]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-29-parallel-apply/README.md#x32-what-a-page-can-see-of-10-tabs-at-once
 [s8.5]: design/browser-and-safety.md#85-many-forms-at-once-in-1-profile
