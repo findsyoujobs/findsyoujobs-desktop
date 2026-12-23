@@ -76,12 +76,9 @@ A test checks the inputs someone wrote down. Formal verification checks every in
 
 ### 1.5 What waits on the maintainer
 
-The open questions live in [design section 21][d21]. 2 of them belong to this file, and its sections propose an answer for each:
+The open questions live in [design section 21][d21]. 1 of them belongs to this file, and [section 5.2][t5.2] proposes an answer: **Q-APPLIER-GATE**, how many real submits on which ATS families each Applier change needs, and where the fresh jobs come from.
 
-- **Q-APPLIER-GATE**: how many real submits on which ATS families each Applier change needs, and where the fresh jobs come from ([section 5.2][t5.2]).
-- **Q-GATE-SCOPE**: which diffs count as Applier changes ([section 5.1][t5.1]).
-
-The maintainer settled these: $0 for CI after v0.1 (2026-11-05), the enterprise trial `srini404` during v0.1 (2026-12-23, [section 4.3][t4.3]), the order of work, the monitor and the red team (2026-11-04), end-to-end tests that drive the real window, written before the code (Q-TEST-CONTRACT, 2026-12-22), and plan A (2026-12-23). Plan A keeps the tests in the app repo, runs the agents on the maintainer's own login on 1 Mac, and lets pstack's verifier decide each merge ([section 4.1][t4.1]).
+The maintainer settled these: $0 for CI after v0.1 (2026-11-05), the enterprise trial `srini404` during v0.1 (2026-12-23, [section 4.3][t4.3]), the order of work, the monitor and the red team (2026-11-04), end-to-end tests that drive the real window, written before the code (Q-TEST-CONTRACT, 2026-12-22), and plan A (2026-12-23). Plan A keeps the tests in the app repo, runs the agents on the maintainer's own login on 1 Mac, and lets pstack's verifier decide each merge ([section 4.1][t4.1]). Which diffs run the Applier gate, Q-GATE-SCOPE, is a Decision taken by the coordinator, 2026-12-23, on the maintainer's word to use judgement ([section 5.1][t5.1]).
 
 ## 2. Every moving part, and what proves it
 
@@ -112,7 +109,7 @@ Each row is 1 part of the app as [ADR 0001][adr1] and [design section 19.8][d19.
 | Tailoring and the fact gate | v0.1.0 | 7 | A false fact on a resume sent under the candidate's name | [P15][vp15] | [J7.1 to J7.6][t-j7], [J7.10 to J7.22][t-j7] | [J7.13][t-j7] |
 | PDF export | v0.1.0 | 7 | A document an ATS can't read, or one that names a tool | [P16][vp16] | [J7.7 to J7.9][t-j7], [J7.17][t-j7] | Inside every Applier gate submit |
 | The tracker, history and contacts | v0.1.0 | 8 | A lost application or a referral asked twice | None | [J8.1 to J8.18][t-j8] | None |
-| The browser host: CDP client, Chrome launch, lanes, deadlines, the failure suite | v0.1.0 | 9 | A stuck run, a crash shown as raw text, or a detectable browser | [P9][vp9] | [J9.1 to J9.20][t-j9], [J9.31][t-j9] | [J9.30][t-j9], and every Applier gate submit |
+| The browser host: CDP client, Chrome launch, lanes, deadlines, the failure suite | v0.1.0 | 9 | A stuck run, a crash shown as raw text, or a detectable browser | [P9][vp9] | [J9.1 to J9.20][t-j9], [J9.31][t-j9], [J9.33 to J9.36][t-j9] | [J9.30][t-j9], and every Applier gate submit |
 | The app's own Chrome profile and the live view | v0.1.0 | 9 | A lost sign-in, or a window that takes the candidate's screen | None | [J9.17][t-j9], [J9.21][t-j9], [J9.22][t-j9], [J9.32][t-j9] | [J9.30][t-j9] |
 | Mail: consent, sign-in, matching, codes, stages | v0.1.0 | 10 | A changed mailbox, a missed code, or a card in the wrong stage | [P24][vp24] | [J10.1 to J10.14][t-j10], [J10.16][t-j10], [J10.17][t-j10] | [J10.15][t-j10], [section 5.4][t5.4] |
 | The Applier: form reader, fill plan, answers, accounts, captcha, submit and settle | v0.1.0 | 11 | A wrong answer to an employer, a double submit, or a blocked account | [P9][vp9], [P17][vp17], [P18][vp18], [P19][vp19] | [J11.1 to J11.42][t-j11] | [J11.25][t-j11], [J11.43 to J11.48][t-j11] |
@@ -223,9 +220,9 @@ Each gate submit is a real application the maintainer wants, to a job in the rol
 
 ### 5.1 When the gate runs
 
-**Decision (proposed), Q-GATE-SCOPE: the gate runs when the diff touches the Applier's dependency closure.** The J workflow reads `cargo metadata` at the pull request's head and lists every crate the `applier` crate depends on, its own included. The gate runs when the diff touches a file in any of them, in the Applier's prompts, in its learned side code, or in the browser host. So a change to the `llm` crate or to the browser host's CDP client runs the gate, because each changes what an employer receives. The code agent can't move code out of the closure to skip the gate, because the J workflow computes the closure at the head commit, and a change to that workflow needs the verifier's countersign ([section 3][t3], rule 1).
+**Decision taken by the coordinator, 2026-12-23, on the maintainer's word to use judgement, Q-GATE-SCOPE: the gate runs when the diff touches the Applier's dependency closure ([design section 18.4][d18.4]).** The J workflow reads `cargo metadata` at the pull request's head and lists every crate the `applier` crate depends on, its own included. The gate runs when the diff touches a file in any of them, in the Applier's prompts, in its learned side code, or in the browser host. So a change to the `llm` crate or to the browser host's CDP client runs the gate, because each changes what an employer receives. The code agent can't move code out of the closure to skip the gate, because the J workflow computes the closure at the head commit, and a change to that workflow needs the verifier's countersign ([section 3][t3], rule 1).
 
-The other option is the `applier` crate alone. It runs the gate less often and lets a change to the CDP client or the fact gate merge with fixture proof only. The recommendation is the closure.
+The other option was the `applier` crate alone. It would run the gate less often and let a change to the CDP client or the fact gate merge with fixture proof only.
 
 ### 5.2 What the gate runs
 
@@ -734,11 +731,11 @@ Each row is 1 J test: its case, what it checks, and the requirements it proves. 
 | <a id="j9"></a>ID | Case | Checks | Proves |
 |---|---|---|---|
 | J9.1 | No Chrome installed | Every feature that needs it shows the missing-browser state with its action | [R9.9][sp9-9] |
-| J9.2 | Show a live page, then hide it | Frames arrive while shown. The app's CPU falls to its idle budget when hidden | [R9.4][sp9-4] |
-| J9.3 | Take over, click a fixture button, hand back | The lane waits, the click lands, and the run resumes | [R9.5][sp9-5] |
+| J9.2 | Show a live page, cover the window with another app's window, minimize the window, then hide the page | Frames arrive at 28 to 31 a second while shown. The run records the CPU and memory of the Chrome tree, and through the window of the app process and WebKit too. It counts the frames that arrive while the window is covered. No frame arrives while the window is minimized. The app's CPU falls to its idle budget when hidden | [R9.4][sp9-4] |
+| J9.3 | Take control while the app types a message, send input before and after take control returns, click a fixture button, hand back | Typing stops at the next key with `taken_over`, input before take control returns gets `not_in_control`, the click lands, and after hand back the run rereads the page and keeps the candidate's input | [R9.5][sp9-5] |
 | J9.4 | Leave a profile idle 5 minutes, then 1 with a page shown | The first Chrome closes. The shown one stays | [R9.6][sp9-6] |
 | J9.5 | Delete a profile in Settings while it runs | Its Chrome closes first | [R9.10][sp9-10] |
-| J9.6 | F1: a page script never returns | `deadline`. The next action works | [R9.7][sp9-7], [spec 9 F1][s09-tests] |
+| J9.6 | F1: a page hangs while a neighbour tab runs | `deadline`, with Chrome still running. The neighbour sees no error, and the next action works | [R9.7][sp9-7], [spec 9 F1][s09-tests] |
 | J9.7 | F2: kill Chrome mid-action | `browser_crashed`. The next operation relaunches | [spec 9 F2][s09-tests] |
 | J9.8 | F3: kill Chrome after a send, delivered and not delivered | `sent` or `not_sent` matches the fixture, never failed and sent | [R9.7][sp9-7], [R9.8][sp9-8] |
 | J9.9 | F4: a 600-character message | Sent once | [spec 9 F4][s09-tests] |
@@ -753,11 +750,15 @@ Each row is 1 J test: its case, what it checks, and the requirements it proves. 
 | J9.18 | A fixture page reads the browser's signs of automation | `navigator.webdriver` is false, no user agent says `Headless`, and the window has a frame | [R9.3][sp9-3] |
 | J9.19 | X13's 5 touches at random times, under CPU and memory stress, by the computer-use agent | 0 wrong values submitted. False pauses per 1,000 driver inputs are recorded | [design section 8.4][d8.4] |
 | J9.20 | 1 live profile nobody watches, for 60 s | The app's own processes use 0.5% of 1 core or less | [design section 19.1][d19.1] rule 10 |
-| J9.21 | AR1: the candidate signs in to 2 fake sites in the app's Chrome, quits, and relaunches | Both sign-ins hold. A second Chrome on the same profile folder is refused with a coded reason | [design section 12.6][d12.6] |
+| J9.21 | AR1: the candidate signs in to 2 fake sites in the app's Chrome, quits, and relaunches | Both sign-ins hold. A second Chrome on the same profile folder is refused with a coded reason | [R9.14][sp9-14], [design section 12.6][d12.6] |
 | J9.22 | AR1: upgrade the app, then export | The profile survives the upgrade. The export holds no cookie, and the import lists each site to sign in to again | [design section 19.6][d19.6] |
 | J9.30 | Weekly, the app's own profile on the maintainer's Mac loads the lab's production reCAPTCHA v3 page | The score goes on the comparison sheet with its date. A score under 0.7 opens an issue | Live |
 | J9.31 | A Chrome below the minimum version, then the minimum | Below: the app asks the candidate to update, and drives nothing. At the minimum: work runs | [design section 11.3][d11.3] |
 | J9.32 | Click a job's car time, pan the map, then press Esc | The modal browser view opens on the route, the drag reaches the page, Esc closes the view and its tab, and no frame arrives after | [R9.11][sp9-11] |
+| J9.33 | On this Mac, with the screen locked and the display asleep, the app runs 2 pages in background tabs for 7 minutes, beside a control tab the rig opens without focus emulation | Each app tab fires a 100 ms interval at least 9.5 times a second and keeps `requestAnimationFrame` at 50 a second or more throughout. The control tab drops below 2 fires a second, so the test can fail | [R9.12][sp9-12] |
+| J9.34 | The release build runs a page on each OS | The Chrome process tree holds no listening socket, the profile folder holds no `DevToolsActivePort` file, and no Chrome the app starts has `--no-sandbox` on its command line | [R9.13][sp9-13] |
+| J9.35 | On a signed-in screen on each OS, 5 rounds: remove Chrome through the seam while the app runs, switch to another app, put Chrome back, then click the app window | The run records each `WindowEvent::Focused(true)` and the time `browser.status_changed` reports `ready`. Its result decides whether the window's focus event replaces the 5 s check, by the step 9 plan's ruling 5 | [R9.9][sp9-9] |
+| J9.36 | The acting helpers on fixture pages: a button under an overlay, a field a page script clears, a masked phone input, a field that validates on blur, and 2 buttons a script enables | Each helper returns the code its read finds: `click_blocked` naming the overlay, `value_changed` with the value read, `field_invalid` with the page's message, `target_disabled` with no press sent, and a trusted click once the button is enabled. `settle` refuses the act when a filled field changed | [R9.15][sp9-15] |
 
 ### 11.10 Step 10: mail
 
@@ -1253,6 +1254,10 @@ A red team test plays an attacker, or a world that fails on purpose. Its sources
 [sp9-9]: ../specs/09-browser.md#r9-9
 [sp9-10]: ../specs/09-browser.md#r9-10
 [sp9-11]: ../specs/09-browser.md#r9-11
+[sp9-12]: ../specs/09-browser.md#r9-12
+[sp9-13]: ../specs/09-browser.md#r9-13
+[sp9-14]: ../specs/09-browser.md#r9-14
+[sp9-15]: ../specs/09-browser.md#r9-15
 [sp10-1]: ../specs/10-mail.md#r10-1
 [sp10-2]: ../specs/10-mail.md#r10-2
 [sp10-3]: ../specs/10-mail.md#r10-3
@@ -1484,6 +1489,7 @@ A red team test plays an attacker, or a world that fails on purpose. Its sources
 [buildflow]: ../agents/build-flow.md
 [d13.3]: design/product-and-build.md#133-workspaces-in-v011
 [d18.1]: design/README.md#181-decisions-the-maintainer-made
+[d18.4]: design/README.md#184-decisions-the-coordinator-took
 [d19.8]: design/product-and-build.md#198-users-journeys-and-screens-in-v010-and-v011
 [d21]: design/README.md#21-open-questions
 [ev-attempts]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-22-form-submit-methods/attempts.csv

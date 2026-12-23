@@ -2,15 +2,15 @@
 
 ## 1. Outcome
 
-The app drives headless Google Chrome, on a profile of the app's own, for every job that needs a real page ([ADR 0001][adr1], [design section 11.3][chrome]). The user watches it live inside the app window, and can take over with 1 click. A stuck page, a crashed browser, a closed tab, a dead DNS name or a 600-character message never wedges the app, never leaves a mystery error, and never sends anything twice. Steps 11, 12 and 13 build on this host.
+The app drives headless Google Chrome, on a profile of the app's own, for every job that needs a real page ([ADR 0001][adr1], [design section 11.3][chrome]). The candidate watches it live inside the app window, and can take control with 1 click. A stuck page, a crashed browser, a closed tab, a dead DNS name or a 600-character message never wedges the app, never leaves a mystery error, and never sends anything twice. Steps 4, 5, 7, 11, 12 and 13 build on this host.
 
-The design is [design section 19.7][browser]. This spec turns it into code, tests and tasks, and doesn't repeat it.
+The design is [design section 19.7][browser], and the client and its transport are [ADR 0006][adr6]. This spec turns them into code, tests and tasks, and doesn't repeat them. Step 9 starts once steps 1 to 3 have landed, and the [step 9 plan][plan] orders its pull requests.
 
 ## 2. Scope
 
-**In.** The rest of the `cdp` crate ([design section 19.7, the CDP client][browser-1]). The browser host with profiles, browser contexts, lanes, deadlines, crash events, the reaper and the coded errors ([design section 19.7, 1 host][browser-2]). The settle-by-reading primitive ([design section 19.7, settle by reading][browser-5]). The screencast and the in-app browser view with take-over. Idle cost ([design section 19.7, idle cost][browser-7]). The failure suite F1 to F11 ([design section 19.7, the failure suite][browser-8]). The headless user agent fix.
+**In.** The whole `cdp` crate, the first slice that [spec 07 section 5.3][tailoring] names included ([design section 19.7, the CDP client][browser-1]). The launch: discovery, the version check, the 2 identities, the profile folders. The browser host with profiles, browser contexts, lanes, deadlines, crash events, the reaper and the coded errors ([design section 19.7, 1 host][browser-2]). `print_pdf` for step 7. The settle-by-reading primitive ([design section 19.7, settle by reading][browser-5]). The screencast, the frames channel, take control and the `LivePage` component. Settings' Browser group and the missing-Chrome states. Idle cost ([design section 19.7, idle cost][browser-7]). The failure suite F1 to F12 ([design section 19.7, the failure suite][browser-8]).
 
-**Out.** What runs on the browser: the Applier (step 11), the LinkedIn plugin's flows (step 12), the chat agent's browser tools (step 13). Each of those names its own point of no return and verify read.
+**Out.** What runs on the browser: the board reader and the commute (step 5), PDF export (step 7), the Applier (step 11), the LinkedIn module's flows (step 12), the chat agent's browser tools (step 13). Each of those names its own point of no return and verify read. The screens that hold `LivePage` land with their steps: the route dialog with the commute in step 5, and the live view with its step log in step 11 ([section 5.3][s5.3]).
 
 ## 3. What the old app teaches
 
@@ -18,12 +18,13 @@ The design is [design section 19.7][browser]. This spec turns it into code, test
 |---|---|
 | [design section 19.7][browser] (this repo) | The design and every defect it closes |
 | `sidecar/app/browser/host.py`, `broker.py`, `launch.py`, `process.py` | The 1 async host (old app D85), the lane deadline and the Chrome kill by `--user-data-dir` (D77), the launch flags, the idle reap |
-| [`docs/internal/evidence/2026-08-07-headless-parity/README.md`][readme] | Headless after a user-agent fix matched headed on 2 of 4 detectors. 2 leaks remained: service workers still report `HeadlessChrome` (fixed by a browser-level `--user-agent` switch), and the window geometry (`outerHeight == innerHeight`), caused by Playwright's viewport override. Typing realism transfers to headless; scroll cadence doesn't. None of it measured LinkedIn |
+| [`docs/internal/evidence/2026-08-07-headless-parity/README.md`][readme] | Headless after a user-agent fix matched headed on 2 of 4 detectors. 2 leaks remained: service workers still report `HeadlessChrome` (fixed by a browser-level `--user-agent` switch), and the window geometry (`outerHeight == innerHeight`), caused by Playwright's viewport override. Typing realism transfers to headless. Scroll cadence doesn't. None of it measured LinkedIn |
 | `docs/internal/evidence/2026-08-07-headless-parity/screencast_*.json` | Screencast frame cost and throttling |
 | `frontend/src/surfaces/BrowserSurface.tsx`, `LinkedInBrowserProvider.tsx`, `BrowserOpPlan.tsx` | The view, its opener, the plan of a browser operation |
 | [`docs/internal/applier/window.md` section 4.7][window-4.7], old app D72 | The Applier: 1 shared window, 1 tab per run, a fresh profile per window, 10 runs at once |
 | Old app backlog S-A15, S-A16 | Once the Applier creates accounts, a kept profile per employer tenant, and 1 run per tenant at a time |
 | [`docs/internal/audit-2026-10-14.md` sections 4.2][audit20261014-4.2], 4.3, 8.9 | The stuck lane, the send that ended in doubt, the 1-host fold |
+| [The step 9 prototypes][proto] (lab) | The hand-written client against 3 crates, the pipe, the signs of automation, timers with the screen locked, kills, deadlines, a second instance, and the live view's latency and CPU. [The fixes after review][fixes]: a stuck page ended 4 ways, pending calls on a tab that ends, cross-site iframes, identities, take control, exit codes and the stream's cost at 3 rates |
 
 **Tests to sort.** The Python browser tests drove fakes that never hang or crash ([design section 19][brief] done bar), so they test how the Python code was built: leave them. The failure suite here replaces them.
 
@@ -35,23 +36,46 @@ The design's requirements are in [design section 19.7][browser]. This step adds:
 |---|---|---|
 | <a id="r9-1"></a>R9.1 | 1 browser profile holds every site's sign-ins: LinkedIn, every job board and every ATS account, Workday's 1 per employer tenant included. Each tenant has its own host, so its cookies stay apart inside the profile. PDF export keeps its own headless profile, which visits no site ([step 7][tailoring]). The profile is the app's own, fresh at install ([ADR 0001][adr1]) | Decision, maintainer, 2026-11-04 ([design section 13.3][ws]) and 2026-12-14 ([ADR 0001][adr1]) |
 | <a id="r9-2"></a>R9.2 | Each Applier run is 1 tab in the profile's own context, so it carries the profile's sign-ins, with its own lane. Up to 10 tabs are open, at most 1 per origin, and in v0.1 only 1 receives typed input at a time. LinkedIn work admits 1 operation at a time | Decision, maintainer, 2026-11-03 and 2026-11-04 ([Q-APPLY-PARALLEL][q-apply-parallel], [design section 8.5][parallel]) |
-| <a id="r9-3"></a>R9.3 | Headless Chrome launches with a browser-level `--user-agent` equal to the installed browser's own headed user agent, and with no viewport override: the window size, screen size and device pixel ratio are 1 coherent set | Requirement, Python headless-parity evidence |
-| <a id="r9-4"></a>R9.4 | The view shows 1 page at a time, picked by the user from the live pages. While shown, the page's screencast runs; when nothing shows it, no screencast runs | Requirement, [design section 19.7, idle cost][browser-7] |
-| <a id="r9-5"></a>R9.5 | "Take over" in the view pauses the page's lane after its current action, forwards the user's mouse and keys to the page as trusted input, and "Hand back" resumes the lane. A run waiting on the user (a parked CAPTCHA, a login) opens the view on its page | Requirement, the PDF strategy's handoff, Python CAPTCHA wait |
+| <a id="r9-3"></a>R9.3 | Each profile launches in 1 of 2 identities. `headless` is Chrome's own headless launch with no identity flag. `chrome` adds a browser-level `--user-agent` equal to the installed Chrome's headed user agent, `--disable-blink-features=AutomationControlled`, and `--screen-info` and `--window-size` from the candidate's main display, so the window size, the screen size and the device pixel ratio are 1 coherent set. A profile launches as `headless` until a caller sets `chrome`. A switch admits no new operation on the profile, lets those in flight finish, then closes its Chrome and relaunches it in the new identity. The identity holds until the profile is cleared ([the step 9 plan][plan-ident]) | Requirement, Python headless-parity evidence. Decision, maintainer: the app presents Chrome's own signature only after a site blocks it ([ADR 0001][adr1] Risks, the blocked run in [`ui.md` section 4.6][ui-live]) |
+| <a id="r9-4"></a>R9.4 | The view shows 1 page at a time, picked from the live pages. While shown and while the app's window is visible, the page's screencast runs at 30 frames a second. When nothing shows it, or the window is hidden, no screencast runs | Requirement, [design section 19.7, idle cost][browser-7] |
+| <a id="r9-5"></a>R9.5 | "Take control" stops the page's current action at its next input event, with `taken_over`, and forwards the candidate's mouse and keys to the page as trusted input. While the candidate drives, the app's own input on that page returns `taken_over`, and its reads go on. "Hand back" lets the page's run go on, and the run rereads the page before its next input. Leaving the live view hands back. A run waiting on the candidate, such as a parked CAPTCHA or a sign-in, opens the live view on its page ([the step 9 plan][plan-tc]) | Requirement, the PDF strategy's handoff, Python CAPTCHA wait, [`ui.md` section 8.6][ui-flow-control] |
 | <a id="r9-6"></a>R9.6 | The host reaps a profile idle for 5 minutes. A live profile with a page shown in the view isn't idle | Requirement, [design section 19.7][browser] F9 |
 | <a id="r9-7"></a>R9.7 | Every irreversible action in steps 11 to 13 uses 1 primitive, `settle`, which takes the point of no return and the verify read, and returns `sent`, `not_sent` or `unconfirmed` per [design section 19.7, settle by reading][browser-5] | Requirement, [design section 19.7, settle by reading][browser-5] |
-| <a id="r9-8"></a>R9.8 | An `unconfirmed` outcome is stored with what would verify it, and the next attempt at the same action runs the verify read first | Requirement, [design section 19.7, settle by reading][browser-5] |
-| <a id="r9-9"></a>R9.9 | When Google Chrome is missing or below the minimum version, every feature that needs it shows 1 state: what is missing, a link to install or update Chrome, and a Check again button. v0.1.0 drives Google Chrome alone. v0.1.1 may accept any Chromium browser on the computer, Chrome first, and let the candidate pick when several are found, after a run checks that each one submits (maintainer, 2026-12-16, the canvas thread on Chrome: not found) | Requirement, [design section 19.7][browser] F7 |
-| <a id="r9-10"></a>R9.10 | The app's profile folder lives under `<data>/browser/`, and deleting it in Settings closes its Chrome first | Requirement, [ADR 0001][adr1] |
-| <a id="r9-11"></a>R9.11 | The modal browser view shows 1 page for 1 answer the candidate asked to see, such as a commute route ([R5.38][R5.38]). It opens over the current screen as a modal with the page's title, a Close button and Esc, and streams that page's screencast while open. The candidate's mouse and keys reach the page, so the map pans and zooms. Closing it closes the tab. Runs, scans, LinkedIn and forms stay in the live view ([R9.4][R9.4]) | Decision, maintainer, 2026-12-21: "on click is when we show the map... maybe make it a popup modal type thing for the browser view" |
+| <a id="r9-8"></a>R9.8 | An `unconfirmed` outcome lives only on step 2's `operations` row, as its unsettled step ([R2.41][r2-41]). Step 9 stores no copy of it. Step 2's runner runs only the act's settle read for that row, which calls `Host::verify`, until a read or the candidate settles it ([the step 9 plan][plan-settle]) | Requirement, [design section 19.7, settle by reading][browser-5]. 1 store for 1 fact: Decision taken by the coordinator, 2026-12-23, on the maintainer's word to use judgement |
+| <a id="r9-9"></a>R9.9 | When Google Chrome is missing or below the minimum version, every feature that needs it shows 1 state: what is missing, a link to install or update Chrome, and a Check again button. While Chrome is missing, the app checks its path again every 5 seconds, and no operation waits on that check. J9.35 decides whether the window's focus event replaces that check ([the step 9 plan][plan], ruling 5). v0.1.0 drives Google Chrome alone. v0.1.1 may accept any Chromium browser on the computer, Chrome first, and let the candidate pick when several are found, after a run checks that each one submits (maintainer, 2026-12-16, the canvas thread on Chrome: not found) | Requirement, [design section 19.7][browser] F7, `SetBrowserGone` in [`ui.md` section 4.11][ui-settings] |
+| <a id="r9-10"></a>R9.10 | The app's profile folder is `<data>/chrome`, and PDF export's is `<data>/chrome-pdf`. Clearing the profile in Settings closes its Chrome first | Requirement, [ADR 0001][adr1], the Browser group in [`ui.md` section 4.11][ui-settings] |
+| <a id="r9-11"></a>R9.11 | The modal browser view shows 1 page for 1 answer the candidate asked to see, such as a commute route ([R5.38][R5.38]). It opens over the current screen as the route dialog draws it, with a title, a URL pill and a close button, and Esc closes it too. It streams that page's screencast while open. The candidate's mouse and keys reach the page, so the map pans and zooms. Closing it closes the tab. Runs, scans, LinkedIn and forms stay in the live view ([R9.4][R9.4]) | Decision, maintainer, 2026-12-21: "on click is when we show the map... maybe make it a popup modal type thing for the browser view". `ShellRoute` in [`ui.md` section 4.4][ui-route] |
+| <a id="r9-12"></a>R9.12 | Every tab the host opens has focus emulation on before its first load, so its timers, its `requestAnimationFrame` and its screencast run at full rate in the background, with the screen locked and with the display asleep | Requirement, [the step 9 prototypes][proto]: with the screen locked, a background tab without it ran its timers 0 times a second after 90 s and sent 0 screencast frames |
+| <a id="r9-13"></a>R9.13 | No Chrome the app launches opens a debugging port, on any OS. The app speaks CDP only over the launch pipe | Requirement, [ADR 0006][adr6]: a port lets any local program drive the profile and its sign-ins |
+| <a id="r9-14"></a>R9.14 | A second Chrome on a profile folder in use is refused with `profile_in_use`, and the first Chrome keeps working | Requirement, [design section 12.6][d12.6]. [The step 9 prototypes][proto]: Chrome exits with code 21 and the first instance keeps answering |
+| <a id="r9-15"></a>R9.15 | A helper that acts ends by reading the act's effect in the page, never by the reply to its command. Before a press, the topmost element at the press point is the target or inside it, or the helper fails with `click_blocked`, naming what covers it. After typing, the helper rereads the field once the next animation frame after the leave key has run, and a value that differs fails with `value_changed`. `settle` rereads every field the run filled right before the act ([the step 9 plan][plan-verbs]) | Requirement, [design section 5.7][d5.7]. The rule is a Decision taken by the coordinator, 2026-12-23, on the maintainer's word to use judgement, after a click on an overlay ran the page's handler 0 times with every reply in |
 
 ## 5. Design
 
-### 5.1 `cdp` additions
+### 5.1 The `cdp` crate
 
-From [design section 19.7, the CDP client][browser-1], beyond step 7's slice: `Target.setDiscoverTargets`, `Target.createTarget` with `background: true`; `Page.startScreencast`, `Page.screencastFrame`, `Page.screencastFrameAck`, `Page.stopScreencast`; `Page.captureScreenshot`; `Page.createIsolatedWorld` and `Runtime.evaluate` in that context (never `Runtime.enable`); `DOM.getDocument`, `DOM.querySelector`, `DOM.querySelectorAll`, `DOM.getBoxModel`, `DOM.describeNode`, `DOM.setFileInputFiles`, `DOM.focus`; `Accessibility.getFullAXTree`, because the Applier reads each form through its accessibility tree ([ADR 0001][adr1]); `Emulation.setFocusEmulationEnabled` on each tab, because without it only the front tab of several fills ([design section 8.5][parallel]); `Input.dispatchMouseEvent`, `Input.dispatchKeyEvent`, `Input.insertText`; `Inspector.targetCrashed`, `Target.detachedFromTarget`, `Target.targetDestroyed`; `Network.enable` only on a page that needs a response status (navigation), and `Page.lifecycleEvent` for load waits.
+The transport and the client follow [ADR 0006][adr6]: the pipe on 3 OSes, NUL-terminated JSON, 1 reader task, every pending call failed at once when the pipe closes, and a denylist checked before a write. Every pending call on a session also fails at once when Chrome reports that its target crashed, detached or was destroyed, with `target_crashed`, `target_detached` or `target_destroyed`. The event ends the call, and no timer waits on it. The crate holds no timer. Its caller bounds each call and each launch with a deadline, which in the app is step 2's `Clock::within`. A call dropped at its deadline is forgotten, and a launch dropped at its deadline kills Chrome.
 
-Helpers on top (in `cdp`): `wait_for(selector, deadline)`, `click(node)` by its box centre with a human-like move, `type_text(node, text, typing_plan)` through `Input.insertText` and key events at a planned cadence, `upload(node, path)`, `text_of(node)`, `screenshot()`.
+The client sends these commands and reads these events, from [design section 19.7, the CDP client][browser-1]:
+
+- `Browser.getVersion` and `Browser.close`.
+- `Target.setDiscoverTargets` at the launch, `Target.createTarget` with `background: true`, `Target.attachToTarget` with flattened sessions, `Target.closeTarget`, `Target.createBrowserContext` and `Target.disposeBrowserContext`.
+- `Target.setAutoAttach` with `autoAttach`, `waitForDebuggerOnStart` and `flatten` on each page session and each iframe session, `Target.attachedToTarget`, and `Runtime.runIfWaitingForDebugger` on each new iframe session.
+- `Page.enable`, `Page.navigate`, with `Page.setLifecycleEventsEnabled` and `Page.lifecycleEvent` for load waits, `Page.getFrameTree` and `Page.printToPDF`.
+- `Page.javascriptDialogOpening` and `Page.handleJavaScriptDialog`.
+- `Runtime.terminateExecution` and `Page.crash`, for a stuck page.
+- `Page.startScreencast`, `Page.screencastFrame`, `Page.screencastFrameAck`, `Page.stopScreencast` and `Page.captureScreenshot`.
+- `Page.createIsolatedWorld`, and `Runtime.evaluate` in that context. Never `Runtime.enable`.
+- `DOM.getDocument`, `DOM.querySelector`, `DOM.querySelectorAll`, `DOM.getBoxModel`, `DOM.describeNode`, `DOM.getFrameOwner`, `DOM.setFileInputFiles` and `DOM.focus`.
+- `Accessibility.getFullAXTree`, because the Applier reads each form through its accessibility tree ([ADR 0001][adr1]).
+- `Emulation.setFocusEmulationEnabled` on each tab ([R9.12][R9.12]).
+- `Input.dispatchMouseEvent`, `Input.dispatchKeyEvent`, `Input.insertText` and `Input.dispatchDragEvent`.
+- `Inspector.targetCrashed`, `Target.detachedFromTarget` and `Target.targetDestroyed`.
+- `Network.enable`, only on a page that needs a response status.
+
+Helpers on top, in `cdp`: `wait_for(selector, deadline)`, which waits on a DOM mutation, `click(node, path)` at its box centre along a mouse path the caller passes, `type_text(node, text, plan)` through `Input.insertText` and key events at the gaps of a typing plan the caller passes, `upload(node, path)`, `drop_file(node, path)`, `text_of(node)`, `ax_tree()`, `screenshot()`, `print_pdf(html, options)`. Every gap of a path or a plan goes through `pace`, and every wait ends on an event under a deadline, as [the step 9 plan's rule on timers][plan-timers] sets out. Every helper that acts ends by reading its effect ([R9.15][R9.15]): `click` checks the press point and the target's state before the press and reads the trusted click after it, `type_text` rereads the field and its validity, `upload` rereads the input's files, and `drop_file` reads the zone's trusted drop. A lane action's deadline is a fixed budget of at least 1 s plus the plan's total time ([design section 19.7, the lane][browser-3]).
+
+The helpers work across cross-site iframes as [the step 9 plan][plan-frames] sets out. Each iframe from another site gets its own session, and each node keeps the session of its frame. `ax_tree` returns every frame's tree as 1 tree. `click` sends its path on the top session in page coordinates, with a `mouseMoved` at the press point before the press. `type_text` focuses the node in its frame, then types on the top session. `upload` and `drop_file` run on the node's frame session. Every input helper checks the page's pause flag before each event it sends ([R9.5][R9.5]).
 
 ### 5.2 The host
 
@@ -61,93 +85,130 @@ Helpers on top (in `cdp`): `wait_for(selector, deadline)`, `click(node)` by its 
 pub struct Host { /* profiles, their Chrome children, contexts, lanes, the view, the reaper */ }
 
 impl Host {
-    pub async fn page(&self, origin: Origin) -> Result<PageHandle, BrowserError>;
+    pub async fn status(&self) -> BrowserStatus;
+    pub async fn open(&self, origin: Origin, jar: Jar) -> Result<PageHandle, BrowserError>;
     pub async fn run<T>(&self, page: &PageHandle, deadline: Duration, action: impl FnOnce(&Session) -> BoxFuture<Result<T>>) -> Result<T, BrowserError>;
-    pub async fn settle(&self, page: &PageHandle, act: Act, verify: Verify) -> Outcome;
-    pub fn show(&self, page: &PageHandle);           // the view
-    pub fn take_over(&self, page: &PageHandle);      // pauses the lane
+    pub async fn settle(&self, page: &PageHandle, act: Act, verify: Verify) -> Result<Outcome, BrowserError>;
+    pub async fn verify(&self, page: &PageHandle, verify: Verify) -> Outcome;
+    pub async fn print_pdf(&self, html: String, options: PdfOptions) -> Result<Vec<u8>, BrowserError>;
+    pub async fn set_identity(&self, profile: Profile, identity: Identity) -> Result<(), BrowserError>;
+    pub fn show(&self, page: &PageHandle, size: ViewSize);
+    pub fn hide(&self, page: &PageHandle);
+    pub async fn take_control(&self, page: &PageHandle);
     pub fn hand_back(&self, page: &PageHandle);
+    pub async fn handed_back(&self, page: &PageHandle);
 }
 ```
 
-- A lane is 1 tokio task per page with an mpsc queue of actions. Each action carries a deadline from its own work ([design section 19.7, the lane][browser-3]). Past it, the host kills that profile's Chrome by its child handle, fails the running action with `deadline` and every queued one at once, and marks the profile dead until its next use relaunches it.
-- Crash events (`Inspector.targetCrashed`, `Target.detachedFromTarget`, pipe EOF) mark the profile dead and fail queued work with `browser_crashed` ([design section 19.1, rule 8][browser-4]).
-- `settle` runs `act`. A failure before `act` reports passing its point of no return is `not_sent`. After it, the host runs `verify` up to 3 times, about 5, 15 and 30 s apart, relaunching the profile if needed, and maps its answer to `sent` or `not_sent`; if no read succeeds, `unconfirmed` ([design section 19.7, settle by reading][browser-5]).
-- Errors map to codes before they leave the crate: `deadline`, `browser_crashed`, `browser_missing`, `window_closed` (the page's target was destroyed by anyone but the host), `dns`, `tls`, `http_status(n)`, `selector_missing`, `account_wall`, `throttled`, `taken_over` (an action refused while the user drives).
-- The reaper is a timer per profile reset by every action, never a poll loop ([design section 19.7, idle cost][browser-7]).
+- Discovery reads 1 table with 1 row per OS, each row the install paths Google's installer uses on that OS, checked in order. `status` launches the `pdf` profile, reads `Browser.getVersion`, and returns the path, the version and 1 state: `ready`, `browser_missing` or `browser_too_old`. A launch that exits before Chrome's first reply maps its exit code: 126 or 127 from the shell is `browser_missing`, 21 is `profile_in_use`, and any other code is `launch_failed(n)`, with Chrome's last stderr line in the log. The minimum version is 1 constant, set by P9.3 of the [step 9 plan][plan] to the oldest Chrome for Testing major on which the [R9.3][R9.3] test and the page tests pass.
+- The `chrome` identity's user agent is the probe's `userAgent` with `HeadlessChrome` changed to `Chrome`. If a launch reports a different product from the probe's, Chrome updated while the app ran: the host closes that Chrome, probes again and relaunches once.
+- Each profile folder runs 1 Chrome in 1 identity, stored with the profile. `set_identity` admits no new operation on the profile, lets those in flight finish, closes Chrome with `Browser.close`, relaunches it in the new identity, and returns ([R9.3][R9.3]).
+- `Jar::Profile` opens a tab in the profile's default context, with the candidate's sign-ins. `Jar::Clean` opens it in a fresh browser context of the main Chrome, disposed with its last tab, for a read that needs no sign-in, such as the commute.
+- A lane is 1 tokio task per page with an mpsc queue of actions. Each action carries a deadline from its own work ([design section 19.7, the lane][browser-3]). Past it, the host fails the running action with `deadline` and every queued one at once. It then ends the hang in up to 4 steps, smallest blast radius first: end the script with `Runtime.terminateExecution`, end the tab's renderer with `Page.crash`, close the tab with `Target.closeTarget`, and kill the profile's Chrome by its child handle only when Chrome stops answering `Browser.getVersion` within 1 s or the tab outlives its close. Each step's wait and the condition that moves to the next are in [the step 9 plan][plan-hang]. After step 1 the page and its lane go on. After the others, a later call on the page gets `page_closed`.
+- The host answers each `Page.javascriptDialogOpening` when it comes. It accepts an `alert`, and dismisses a `confirm`, a `prompt` and a `beforeunload` unless the running action names that dialog's text and its answer. While the host closes a tab itself, it accepts that tab's `beforeunload`. It logs each dialog's kind, text and answer.
+- Crash events: `Inspector.targetCrashed` on a page fails its current and queued actions with `page_crashed` and closes its lane. `Target.detachedFromTarget` or `Target.targetDestroyed` for a page the host did not close does the same with `window_closed`. Pipe EOF marks the profile dead and fails every page's actions with `browser_crashed` ([design section 19.1, rule 8][browser-4]).
+- `Act` holds the fields the run filled with their values, the caller's mark, and the act. `settle` first rereads those fields in 1 round trip, and a field that differs or reads invalid gives `not_sent` with `value_changed`, with nothing sent. It then awaits the mark, step 2's commit of the unsettled step, and returns the mark's own refusal, such as `act_unsettled`, with nothing sent. Then it runs the act. A failure before the act reports passing its point of no return is `not_sent`. After it, the host runs `verify` on the act's page at once, again after each load of that page, and on its DOM mutations, with 1 `verify` in flight at a time, until `verify` answers `sent` or `not_sent` or the caller's deadline passes. An act that `Page.frameRequestedNavigation` does not follow waits for no load. At the deadline, the outcome is `unconfirmed`, and no timer reads again. `verify` runs the verify read alone, on the verify page after a relaunch of the profile, for step 2's settle read ([R9.8][R9.8], [design section 19.7, settle by reading][browser-5], [the step 9 plan's rule on timers][plan-timers]).
+- Errors map to codes before they leave the crate: `deadline`, `browser_crashed`, `browser_missing`, `browser_too_old`, `profile_in_use` (Chrome exited with code 21, [R9.14][R9.14]), `launch_failed(n)` (Chrome exited with code n before its first reply), `page_crashed` (the page's renderer crashed), `window_closed` (the page's target was destroyed or detached by anyone but the host), `page_closed` (a call on a page the host closed), `dns`, `tls`, `http_status(n)`, `selector_missing`, `account_wall`, `throttled`, `taken_over` (input stopped or refused because the candidate took control), `not_in_control` (`browser.input` before take control returned), `click_blocked` (another element covers the press point, named in the error), `target_disabled` (the target is disabled or read-only, and nothing was sent), `click_not_received` (the press went out and no trusted click reached the target), `drop_not_received` (no trusted drop reached the zone), `value_changed` (a field reads other than the typed value, with the value read), `field_invalid` (the page marks the field invalid, with its message), `identity_not_applied` (a relaunched Chrome reads other than its identity). Step 2's `act_unsettled` passes through `settle` unchanged ([R9.15][R9.15]).
+- The reaper is a timer per profile reset by every action, never a poll loop ([design section 19.7, idle cost][browser-7]). While Chrome is missing, a check every 5 s, each gap through `pace`, reads the discovery paths and stops once Chrome is found. P9.5's J9.35 run decides whether the window's focus event replaces it ([R9.9][R9.9], [the step 9 plan's rule on timers][plan-timers]).
 - Admission for the runner (step 2): a browser operation declares its origin. The runner admits 1 operation per origin, up to 10 Applier tabs, 1 LinkedIn operation, and 1 typing tab at a time ([R9.2][R9.2]).
 
 ### 5.3 The view
 
-- Frames: when the user shows a page, the host starts its screencast (JPEG, quality 70, `everyNthFrame` 1, at most the view's size in device pixels) and acks each frame; frames go to the UI as a Tauri event carrying the JPEG bytes, and through the dev bridge as base64 for tests. Hiding the view stops the screencast.
-- Input: in take-over, the UI sends mouse and key events with the view's coordinates; the host scales them to the page and dispatches them with `Input.*`.
-- The view is a screen, not a dialog: a form takes minutes, and a dialog over the board hides the work the candidate opened it to watch (Decision, maintainer, 2026-12-14, the screen review). It opens from a run's Watch, from the sidebar's browser button (shown while any page lives) and from any run that waits on the user. The screen it came from, such as Applications, is its back link, and going back leaves the run running. It lists live pages by profile and title, shows the chosen one, and has Take over and Hand back. While the agent drives the shown page, a blue glow surrounds the view, so the candidate sees at a glance that the agent is working there. Take over removes the glow (maintainer's directive 41, old app S-A13). Casey floats over this screen as over every other; docking it beside the view is a v0.1.1 question for testers (Decision, maintainer, 2026-12-14).
+- Frames: when the candidate shows a page, the host starts its screencast (JPEG, quality 70, `everyNthFrame` 2 for 30 frames a second, at most the view's size in device pixels) and acks each frame. The UI calls `browser.hide` when the window's document turns hidden, and `browser.show` again when it turns visible with the page still in view. On a busy page, the Chrome tree used a median 27.2% of 1 core at 30 frames a second, against 38.5% at 60 and 15.9% with no stream ([the fixes after review][fixes], item 14). The window opens 1 frames channel at start, a raw `tauri::ipc::Channel` made by 1 command in `crates/app`, and each frame goes over it as the page's id and the JPEG bytes. Hiding the view stops the screencast. [The step 9 prototypes][proto] measured the channel at 60 frames a second, with a click reaching a drawn frame in a median 33 ms. Tauri events with base64 drew 56.9 frames a second.
+- Input: during take control, the UI sends mouse and key events with the view's coordinates through `browser.input`. The host scales them to the page, dispatches them with `Input.*`, and logs each with the node under it. `browser.input` sent before `browser.take_control` returns gets `not_in_control`. A page no run owns, such as the route dialog's, takes `browser.input` with no take control ([R9.11][R9.11]).
+- `LivePage` is the component that draws the frames. It holds the address bar with the lock, the URL, and "Live, 28 frames a second" or "You are typing". Its frame, named "The page the app is working on", wears `glow` while autopilot drives and `flat` otherwise. With the candidate in control, a pill reads "Your keys and clicks go to this page" ([`ui.md` section 4.6][ui-live]).
+- The live view is a screen, not a dialog: a form takes minutes, and a dialog over the board hides the work the candidate opened it to watch (Decision, maintainer, 2026-12-14, the screen review). It opens from a job's "Open live view" and from any run that waits on the candidate. The run's row in Working is the selected sidebar item, and the live view has no back link (Decision, maintainer, 2026-12-17). Leaving it leaves the run running. Its "Forms open now" strip lists the live pages, and its note reads "1 form at a time". Casey floats over this screen as over every other. Docking it beside the view is a v0.1.1 question for testers (Decision, maintainer, 2026-12-14).
+- Step 9 builds `LivePage` and tests it on recorded frames. The live view screen, with its header, step log, "Forms open now" and status strip, lands with the Applier in step 11. The route dialog lands with the commute in step 5. Both hold `LivePage`.
 
 ### 5.4 Actions and events
 
 | Action | Cost, reversibility | What it does |
 |---|---|---|
-| `browser.pages` | Free, Read | Live pages: profile, title, URL, whether a run owns it |
-| `browser.show`, `browser.hide` | Free, Read | Starts or stops the view on a page |
-| `browser.take_over`, `browser.hand_back` | Free, ReversibleWrite | [R9.5][R9.5] |
-| `browser.input` | Free, ReversibleWrite | 1 forwarded input event, only while taken over |
-| `browser.profiles`, `browser.delete_profile` | Free, Read / ReversibleWrite | Settings, Data lists profiles with their size; delete closes and removes one |
-| `browser.status` | Free, Read | Which browser was found, its version, or `browser_missing` |
+| `browser.status` | Free, Read | The path, the version, the minimum, the last version seen with its time, and the state: `ready`, `browser_missing` or `browser_too_old` |
+| `browser.pages` | Free, Read | Live pages: page id, title, URL, the run that owns it |
+| `browser.show`, `browser.hide` | Free, Read | Starts or stops a page's screencast to the frames channel |
+| `browser.take_control`, `browser.hand_back` | Free, ReversibleWrite | [R9.5][R9.5] |
+| `browser.input` | Free, ReversibleWrite | 1 forwarded input event. On a page a run owns, only after `browser.take_control` returns, and before that `not_in_control` |
+| `browser.close_page` | Free, ReversibleWrite | Closes a page no run owns, such as the route dialog's |
+| `browser.profile` | Free, Read | The app's profile folder and its size |
+| `browser.clear_profile` | Free, ReversibleWrite | Closes the profile's Chrome, then deletes its folder ([R9.10][R9.10]) |
 
-Events: `browser.frame { page, jpeg }`, `browser.pages_changed`, `browser.needs_user { page, reason }`.
+Events: `browser.pages_changed`, `browser.status_changed`, `browser.needs_user { page, reason }`.
 
 ## 6. Tests
 
-The failure suite is the heart of this step. Each test runs against a real headless Chrome on local fixture pages (`fixtures/browser/`), on the macOS and Linux CI legs, and checks 3 things: the operation lands in a terminal state, the user sees a coded reason, and the next operation on the same profile works ([design section 19.7, the failure suite][browser-8]).
+The failure suite is the heart of this step. Each test runs against a real headless Chrome on local fixture pages (`fixtures/browser/`), on the macOS, Windows and Linux CI legs, and checks 3 things: the operation lands in a terminal state, the candidate sees a coded reason, and the next operation on the same profile works ([design section 19.7, the failure suite][browser-8]). The [step 9 plan][plan] names the first build in which each J row drives the window.
 
 | Test | Proves |
 |---|---|
-| F1: a lane action whose page script never returns | its deadline kills Chrome; the caller gets `deadline`; the next action relaunches and runs |
-| F2: kill Chrome mid-action | queued actions fail at once with `browser_crashed`; the next operation relaunches |
-| F3: kill Chrome after a fixture inbox's compose opened, with the message delivered and with it not delivered | `settle` returns `sent` or `not_sent` to match the fixture thread; never failed-and-sent |
-| F4: a 600-character message to the fixture inbox, typed at the planned cadence | it sends once and reports `sent` |
-| F5: the page's target is destroyed mid-fill | the run lands with `window_closed` |
+| F1: a lane action whose page hangs 4 ways, each beside 2 neighbour tabs that read every 20 ms, 1 on another site and 1 on the same site: our own script loop, a page script loop, a synchronous XHR to a server that never answers, and a page that allocates until it runs out of memory | The caller gets `deadline` at the deadline, or `page_crashed` for the page out of memory. The steps of [section 5.2][s5.2] end each hang with Chrome still answering: `Runtime.terminateExecution` ends both loops, and `Page.crash` ends the XHR. The neighbours see no error, and the next action on the profile runs |
+| F2: kill Chrome mid-action | Queued actions fail at once with `browser_crashed`, and the next operation relaunches |
+| F3: kill Chrome after a fixture inbox's compose opened, with the message delivered and with it not delivered | `settle` returns `sent` or `not_sent` to match the fixture thread, never failed and sent |
+| F4: a 600-character message to the fixture inbox, typed at the gaps of a typing plan the test builds from fixed gaps | It sends once and reports `sent` |
+| F5: the page's target is destroyed mid-fill | The run lands with `window_closed` |
 | F6: DNS failure, TLS failure, HTTP 999 on navigate | `dns`, `tls`, `http_status(999)` |
-| F7: no browser installed (a CI leg with none) | each feature shows the missing-browser state |
-| F8: a send and a discover queued together on 1 account profile | their actions never interleave (a fixture page logs action order) |
-| F9: 4 profiles idle past the reap time | all closed; the app's CPU back to its idle budget |
-| F10: a fixture page the error rules don't recognize | its URL, DOM and screenshot are captured and the diagnosis reaches the screen |
-| F11: a 10-profile discover with 6 to 10 s pauses between profiles | completes; no lane action exceeds its deadline |
-| `Runtime.enable` and every denylisted method are refused, for host calls and plugin traffic alike | [design section 19.7, the CDP client][browser-1] |
-| On a fixture page, `navigator.webdriver` is false; the page's and a service worker's user agent hold no `Headless`; `outerHeight` exceeds `innerHeight` | [R9.3][R9.3] |
-| 10 fixture forms on 10 origins open at once, and only 1 receives typed input at any moment (a fixture page logs each key's time); a second run on the same origin waits; a signed-in fixture cookie reaches every tab | [R9.2][R9.2] |
-| Show a page: frames arrive; hide it: no `screencastFrame` arrives for 5 s | [R9.4][R9.4] |
-| Take over: the lane's next action waits; a forwarded click lands on the fixture button; hand back resumes | [R9.5][R9.5] |
-| The modal browser view: open it on a fixture page, frames arrive and a forwarded drag reaches the page; Esc closes it, its tab closes, and no `screencastFrame` arrives for 5 s | [R9.11][R9.11] |
+| F7: no browser installed, through the Chrome path seam set to none | Each feature shows the missing-browser state |
+| F8: a send and a discover queued together on 1 account profile | Their actions never interleave (a fixture page logs action order) |
+| F9: 4 profiles idle past the reap time | All closed, and the app's CPU back to its idle budget |
+| F10: a fixture page the error rules don't recognize | Its URL, DOM and screenshot are captured, and the diagnosis reaches the screen |
+| F11: a 10-profile discover with 6 to 10 s pauses between profiles | It completes, and no lane action exceeds its deadline |
+| F12: a call pending on a tab when the tab crashes, when it is closed, and when it detaches, each under a 60 s deadline | The call ends within 1 s of Chrome's own event: with `target_crashed` after a crash, and with `target_detached` after a close or a detach, because Chrome sends `Target.detachedFromTarget` before `Target.targetDestroyed`. The test waits on the call's result, not on a timer |
+| `Runtime.enable` and every denylisted method are refused, for host calls and plugin traffic alike, and none reaches the pipe | [design section 19.7, the CDP client][browser-1] |
+| A fixture form on `127.0.0.1` holds a `localhost` iframe, which holds a `[::1]` iframe, each with a text field, a file input, a drop zone and a button | `ax_tree` holds every frame's labels. A click along a path, typed text, `upload` and `drop_file` reach each frame's fields, read back from that frame. Every click is trusted | [ADR 0001][adr1], [the step 9 plan][plan-frames] |
+| A page opens an `alert`, a `confirm` and a `beforeunload` while an action runs, and the host closes a tab with a `beforeunload` handler | The `alert` is accepted and the `confirm` dismissed, each logged with its text. The tab closes | [the step 9 plan][plan-hang] |
+| On a fixture page in the `chrome` identity, `navigator.webdriver` is false, the page's and a service worker's user agent hold no `Headless`, the screen matches the display, and `outerHeight` exceeds `innerHeight`. In the `headless` identity, the page reads Chrome's own headless values | [R9.3][R9.3] |
+| `set_identity` to `chrome` while 2 operations run on the profile | No new operation starts until the switch ends. The 2 finish in the old identity, Chrome relaunches, the next operation reads the `chrome` values, and a cookie set before the switch holds | [R9.3][R9.3] |
+| 10 fixture forms on 10 origins open at once, and only 1 receives typed input at any moment (a fixture page logs each key's time). A second run on the same origin waits. A signed-in fixture cookie reaches every tab, and a `Jar::Clean` tab sees none | [R9.2][R9.2] |
+| Show a page: frames arrive on the channel at 28 to 31 a second. Hide it, or minimize the window: no `screencastFrame` arrives for 5 s | [R9.4][R9.4] |
+| Take control while `type_text` types a 600-character message | Typing stops at the next key with `taken_over`, every key that went down came up, and the field holds only the typed part. The run's queued actions fail with `taken_over`. `browser.input` before take control returns gets `not_in_control`. A forwarded click lands on the fixture button, and the log names its node. After hand back, `handed_back` resolves and the candidate's input is still on the page | [R9.5][R9.5] |
+| The modal browser view: open it on a fixture page, frames arrive and a forwarded drag reaches the page. Esc closes it, its tab closes, and no `screencastFrame` arrives for 5 s | [R9.11][R9.11] |
+| 2 background tabs for 60 s: the tab with focus emulation fires a 100 ms interval at least 9.5 times a second and sends screencast frames | [R9.12][R9.12] |
+| While the release build runs a page, the Chrome process tree holds no listening socket, and no Chrome the app starts has `--no-sandbox` on its command line | [R9.13][R9.13] |
+| A second launch on the profile folder in use returns `profile_in_use`, and the first Chrome still answers | [R9.14][R9.14] |
+| The Chrome path seam names a missing path, a file without the execute bit, and a folder | Each launch returns `browser_missing`, from the shell's exit code 126 or 127 | [R9.9][R9.9] |
+| Clear the profile while its Chrome runs: Chrome closes first, then the folder is gone | [R9.10][R9.10] |
+| The acting helpers on 6 fixture pages: a button under an overlay, a field a page script clears, a masked phone input, an email field that validates on blur, a button disabled until a field holds text, and a button a page timer enables. Then `settle` with the cleared field | `click_blocked` naming the overlay with no press sent, `value_changed` with the value read, `field_invalid` with the page's message, `target_disabled` with no press sent, a trusted click once `wait_for` sees the button enabled, and `settle`'s `value_changed` before the act | [R9.15][R9.15] |
+| `settle` whose mark refuses | `settle` returns the mark's code, and the fixture inbox shows nothing sent | [R9.8][R9.8] |
+| Chrome removed while the app runs, through the Chrome path seam: the next `Host::open` returns `browser_missing`, and `browser.status_changed` reports it. Chrome put back: `browser.status_changed` reports `ready` within 6 s, the 5 s check plus the version probe's launch | [R9.9][R9.9] |
 | Idle budget: 1 live profile nobody watches, 60 s: the app's own processes at 0.5% of 1 core or less, and the whole tree within 1 point of plain headless Chrome on the same page | [design section 19.7, idle cost][browser-7] |
-| The view with live pages, taken over, a page waiting on the user, no browser. Light, dark, Arabic, axe | [`ui.md`][ui] |
+| Settings' Browser group found, missing and too old, and `LivePage` watching and in control. Light, dark, Arabic, axe | [`ui.md`][ui] |
 
 ## 7. Tasks
 
 | # | Outcome | Depends on | Done check |
 |---|---|---|---|
-| T9.1 | Q-STACK and Q-PROFILE answered | Step 8 | Done: [ADR 0001][adr1] closed both on 2026-12-14 |
-| T9.2 | `cdp`: the commands and helpers in [section 5.1][s5.1], with unit tests against recorded protocol traffic | Step 8 | Unit tests pass |
-| T9.3 | The host: profiles, contexts, lanes, deadlines, crash events, the reaper, coded errors, admission | T9.2 | F1, F2, F5, F6, F8, F9 pass |
-| T9.4 | The launch: browser discovery, the user agent fix, coherent window geometry, the pipe and the Windows fallback | T9.2 | The [R9.3][R9.3] test passes on 3 OSes |
+| T9.1 | Q-STACK and Q-PROFILE answered | none | Done: [ADR 0001][adr1] closed both on 2026-12-14 |
+| T9.2 | `cdp`: the transport of [ADR 0006][adr6] on 3 OSes, the client, and the commands and helpers in [section 5.1][s5.1], cross-site iframes included, with unit tests against recorded protocol traffic | Step 3 | Unit tests, the real-Chrome tests, F12, the iframe test and the acting helpers test pass on 3 OSes |
+| T9.3 | The host: profiles, contexts, lanes, deadlines and the steps of a stuck page, dialogs, crash events, the reaper, coded errors, admission, `print_pdf`, `set_identity` | T9.2, T9.4 | F1, F2, F5, F6, F8, F9, the dialog test and the identity switch test pass on 3 OSes |
+| T9.4 | The launch: discovery, the version probe and the minimum, the 2 identities, the profile folders, `profile_in_use` | T9.2 | The [R9.3][R9.3], [R9.13][R9.13] and [R9.14][R9.14] tests pass on 3 OSes |
 | T9.5 | `settle` with the fixture inbox | T9.3 | F3, F4 pass |
-| T9.6 | The screencast, the view, the modal browser view, take-over and input forwarding | T9.3 | The view tests pass; screenshots looked at |
-| T9.7 | F7, F10, F11 and the idle budget in CI | T9.3 to T9.6 | All pass on macOS and Linux |
-| T9.8 | Settings, Data's profile list, the missing-browser states; 13 languages | T9.6, T9.1 | Screenshots, axe clean |
+| T9.6 | The screencast, the frames channel, take control, input forwarding and `LivePage` | T9.3 | The view tests pass. `LivePage`'s screenshots looked at |
+| T9.7 | F7, F10, F11, the idle budget and the focus emulation test in CI | T9.3 to T9.6 | All pass on 3 OSes |
+| T9.8 | Settings' Browser group, the missing and too-old states. 13 languages | T9.4, T9.6 | Screenshots, axe clean |
+| T9.9 | J9.30, the weekly reCAPTCHA v3 score of the app's own profile on this Mac. The Applier gate covers `cdp` and `browser` from step 11 on, because both sit in the `applier` crate's dependency closure ([design section 18.4][q-gate]) | T9.7 | The check runs once on this Mac and its result file is linked |
 
 ## 8. Exit check
 
-1. F1 to F11 pass on CI against real Chrome, on macOS and Linux.
+The check covers T9.1 to T9.9.
+
+1. F1 to F12 pass on CI against real Chrome, on macOS, Windows and Linux. Step 9 is not done while any Windows check is unproven ([the step 9 plan][plan-win]).
 2. The idle budget holds in CI.
 3. A fresh agent passed the step's pull requests in the Shipping step of the [build flow][build-flow].
-4. [`talk.md`][talk] names step 10, task T10.1, as next.
+4. [`talk.md`][talk] names the next task of the [build order][order].
 
 <!-- link targets -->
 [R9.2]: 09-browser.md#r9-2
 [R9.3]: 09-browser.md#r9-3
 [R9.4]: 09-browser.md#r9-4
 [R9.5]: 09-browser.md#r9-5
+[R9.9]: 09-browser.md#r9-9
+[R9.10]: 09-browser.md#r9-10
 [R9.11]: 09-browser.md#r9-11
+[R9.12]: 09-browser.md#r9-12
+[R9.13]: 09-browser.md#r9-13
+[R9.14]: 09-browser.md#r9-14
+[R9.15]: 09-browser.md#r9-15
+[R9.8]: 09-browser.md#r9-8
 [R5.38]: 05-discovery.md#r5-38
 [audit20261014-4.2]: ../../../finds-you-jobs/docs/internal/audit-2026-10-14.md#42-aud-3-and-aud-7-a-stuck-browser
 [brief]: ../docs/design/product-and-build.md#19-the-build
@@ -160,14 +221,37 @@ The failure suite is the heart of this step. Each test runs against a real headl
 [browser-7]: ../docs/design/product-and-build.md#1976-idle-cost
 [browser-8]: ../docs/design/product-and-build.md#1977-the-failure-suite
 [q-apply-parallel]: ../docs/design/README.md#18-decisions-made
+[q-gate]: ../docs/design/README.md#184-decisions-the-coordinator-took
 [adr1]: ../adr/0001-desktop-stack.md
+[adr6]: ../adr/0006-cdp-client-and-chrome-transport.md
+[plan]: ../plans/2026-12-23-step-09-browser.md
+[plan-hang]: ../plans/2026-12-23-step-09-browser.md#a-stuck-page-step-by-step
+[plan-tc]: ../plans/2026-12-23-step-09-browser.md#take-control-in-the-middle-of-an-action
+[plan-frames]: ../plans/2026-12-23-step-09-browser.md#cross-site-iframes
+[plan-ident]: ../plans/2026-12-23-step-09-browser.md#identities-and-chrome-processes
+[plan-timers]: ../plans/2026-12-23-step-09-browser.md#timers-waits-and-pacing
+[plan-verbs]: ../plans/2026-12-23-step-09-browser.md#what-each-acting-verb-reads
+[plan-settle]: ../plans/2026-12-23-step-09-browser.md#settle-and-step-2
+[r2-41]: 02-store-and-runner.md#r2-41
+[d5.7]: ../docs/design/applying.md#57-settle-every-submit-by-reading
+[plan-win]: ../plans/2026-12-23-step-09-browser.md#the-windows-transport
 [build-flow]: ../agents/build-flow.md#the-flow-for-a-build-step
 [chrome]: ../docs/design/product-and-build.md#113-chrome-its-version-and-its-updates
+[d12.6]: ../docs/design/browser-and-safety.md#126-which-profile-the-app-drives
 [ws]: ../docs/design/product-and-build.md#133-workspaces-in-v011
 [tailoring]: 07-tailoring.md#53-the-first-slice-of-cdp-and-browser
 [parallel]: ../docs/design/browser-and-safety.md#85-many-forms-at-once-in-1-profile
 [readme]: ../../../finds-you-jobs/docs/internal/README.md
-[s5.1]: #51-cdp-additions
+[proto]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-23-step-09-prototypes/README.md
+[fixes]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-23-step-09-prototypes/README.md#the-fixes-after-review
+[s5.1]: #51-the-cdp-crate
+[s5.2]: #52-the-host
+[s5.3]: #53-the-view
 [talk]: ../talk.md
+[order]: ../docs/design/README.md#20-the-build-order
 [ui]: ui.md
+[ui-live]: ui.md#46-the-live-view-and-the-queue
+[ui-route]: ui.md#44-job-detail
+[ui-settings]: ui.md#411-settings
+[ui-flow-control]: ui.md#86-watch-and-take-control
 [window-4.7]: ../../../finds-you-jobs/docs/internal/applier/window.md#47-how-many-at-once
