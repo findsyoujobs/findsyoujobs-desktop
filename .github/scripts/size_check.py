@@ -88,7 +88,8 @@ def _targets(ext: str, lines: list[str], index: int) -> list[tuple[str, list[str
     modules = [(name, name) for name in _PYTHON_IMPORT.findall(line)]
     for package, imported in _PYTHON_FROM.findall(line):
         modules.append((package, package))
-        modules += [(name.split()[0], f"{package}.{name.split()[0]}") for name in imported.split(",") if name.strip()]
+        names = [name.split()[0] for name in imported.split(",") if name.strip()]
+        modules += [(name, f"{package}.{name}") for name in names if not package.strip(".") or name.startswith("test_")]
     paths = [(name, module.strip(".").replace(".", "/")) for name, module in modules]
     return [(name, [f"{path}.py", f"{path}/__init__.py"]) for name, path in paths if path]
 

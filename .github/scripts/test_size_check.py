@@ -221,6 +221,7 @@ class SizeCheck(unittest.TestCase):
             (".github/scripts/a.py", "    import tests.logic\n", "tests.logic"),
             (".github/scripts/a.py", "from . import a, test_logic\n", "test_logic"),
             (".claude/hooks/a.py", 'a = __import__("test_logic")\n', "test_logic"),
+            (".github/scripts/a.py", "from package import a, test_logic\n", "test_logic"),
         ):
             with self.subTest(text):
                 self.put(path, text)
@@ -243,6 +244,7 @@ class SizeCheck(unittest.TestCase):
             ("ui/src/a.ts", 'import { test } from "vitest";\nimport { a } from "some-package/tests";\nimport { b } from "./latest";\n'),
             ("ui/src/a.ts", 'const files = ["**/*.test.ts", "tests/a"];\n'),
             (".github/scripts/a.py", "from test import support\nimport unittest\n"),
+            (".github/scripts/a.py", "from tdd_check import SCRIPT_EXT, is_test\n"),
         ):
             with self.subTest(text):
                 self.put(path, text)
