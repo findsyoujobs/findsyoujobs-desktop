@@ -6,6 +6,9 @@ const schema = JSON.parse(readFileSync(new URL("../src/api/schema.json", import.
 const codes = ["en", "de", "es", "fr", "hi", "it", "ja", "nl", "pl", "pt", "ru", "zh", "ar"];
 
 const sameInEnglish = {
+  "about.version": codes,
+  "about.licence": ["fr"],
+  "about.licence_name": codes,
   "general.system": ["de"],
   "settings.general": ["es"],
 };
@@ -54,7 +57,7 @@ describe.each(codes)("R1.5: %s.json", (code) => {
 
   test("R1.20: names a Mac only for macOS", () => {
     const named = [...texts(code)].filter(([, text]) => /\bMac/.test(text)).map(([key]) => key);
-    expect(named).toEqual([]);
+    expect(named.sort()).toEqual(["about.system.macos", "settings.computer.macos"]);
   });
 });
 
