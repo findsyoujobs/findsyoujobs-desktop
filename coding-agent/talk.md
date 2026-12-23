@@ -6,17 +6,21 @@
 
 ## Where things stand
 
-**2026-12-23, a clean repo.** This repo started on 2026-12-23 from the finalized docs, specs, ADR, build rules, CI, lint and pstack setup. The private lab, `findsyoujobs/findsyoujobs-lab` at `~/dev/findsyoujobs-lab`, holds the history, every experiment and the submit ledger. Both repos sit in the organization `findsyoujobs`, under the enterprise trial `srini404`, which gives private repos branch protection. This repo goes public after v0.1.1 ([test plan section 4.3](docs/test.md#43-v01-the-paid-months)).
+**2026-12-23, the build started.** The readiness audit read every tracked file. Its verdict was "not ready": the docs showed the stack as open after [ADR 0001](adr/0001-desktop-stack.md), and held duplicate copies. Pull request 3 cut the tracked text from 2.18 MB to 1.22 MB. The lab repo, `findsyoujobs/findsyoujobs-lab` at `~/dev/findsyoujobs-lab`, holds the last full copy of each file at commit `28ab337`.
 
-**Plan A.** The tests live in this repo, the agents use the maintainer's own login on the MacBook Pro, and a verifier that didn't write a change decides its merge ([test plan section 4.1](docs/test.md#41-logins-and-machines)). Branch protection on `main` requires the 7 CI checks, each posted by GitHub Actions only. Linear's GitHub app is installed. The Mac mini waits for v0.1.1.
+**The plan.** [The step 1 plan](plans/2026-12-23-step-01-skeleton.md) has 10 rulings and 10 pull requests, P1.0 to P1.9. The coordinator is this T3 Code thread. Each pull request is 1 Linear issue, 1 worker in its own worktree, 1 Grok review and 1 fresh verifier, per the [build flow](agents/build-flow.md).
 
-**The build is ready to start.** [ADR 0001](adr/0001-desktop-stack.md) picks a Rust core in Tauri 2 driving headless Chrome over CDP. Each pstack skill has a trigger in the [build flow](agents/build-flow.md).
+**Running now.** P1.0 (the specs follow the rulings, and the check holes close) and P1.1 (the workspace and an empty window, with CI on 3 OSes).
 
-**Open for the maintainer** ([design section 21](docs/design/README.md#21-open-questions)): Q-PLAN-NAMES, Q-MANAGED-PHONE, Q-REFERRAL-FRIEND, Q-SPEND-CAP, Q-STUDENT, Q-REGISTRY, Q-X37-RESEND, Q-APPLIER-GATE, Q-GATE-SCOPE, and Q-PRICE at the v0.1.1 launch.
+**Waits for the maintainer.**
 
-**Blocked on the maintainer:** the 9 screen design issues SRI-15 to SRI-23 sit in "In Review" since 2026-12-16. Step 1 builds the shell of SRI-15, so its screen code waits for that approval ([build flow](agents/build-flow.md#screens)).
+- Rulings 8, 9 and 10 of the plan: React for the UI, the canvas wins over `specs/ui.md`, and the update check stays manual in v0.1.0.
+- The shell and Settings screens of SRI-15 and SRI-22, in "In Review" since 2026-12-16. P1.6 builds them.
+- The open questions of [design section 21](docs/design/README.md#21-open-questions). None blocks step 1.
 
-**Next prompt:** a read-only audit of build readiness, then "Read talk.md, then write the step 1 plan."
+**Conflicts found in later steps.** Linear SRI-30 (steps 2 to 8) and SRI-31 (steps 9 to 14) list each one. A step's plan settles its rows before that step's code starts.
+
+**Next task.** Land P1.0 and P1.1, then start P1.2 (the rig), P1.3 (the dispatcher) and P1.7 (the budget tool).
 
 ## Open, I need your call
 
