@@ -207,7 +207,7 @@ Career pages come first in every country ([R5.30][R5.30]). The boards live in th
 
 | # | Outcome | Depends on | Done check |
 |---|---|---|---|
-| T4.1 | Spike: the PDF extractor. Build `fixtures/resumes/`: 20 resumes for fictional people, rendered by 5 tools (LaTeX `moderncv`, Word through LibreOffice, Google Docs export, a 2-column HTML print from Chrome, Pages), 4 each, with gold markdown written by hand. Score pure-Rust candidates (word positions and font sizes) and `pdfium-render` on heading, bullet and bold-line recall | Step 3 | `evidence/<date>-pdf-extractor/README.md` with the table; the choice recorded in [design section 18.1][s18.1] |
+| T4.1 | Spike: the PDF extractor. Build `crates/docs/tests/fixtures/resumes/`: 20 resumes for fictional people, rendered by 5 tools (LaTeX `moderncv`, Word through LibreOffice, Google Docs export, a 2-column HTML print from Chrome, Pages), 4 each, with gold markdown written by hand. Score pure-Rust candidates (word positions and font sizes) and `pdfium-render` on heading, bullet and bold-line recall | Step 3 | `evidence/<date>-pdf-extractor/README.md` with the table; the choice recorded in [design section 18.1][s18.1] |
 | T4.2 | `crates/docs`: the 7 import paths, the safety limits, the PDF heuristics, the resume check | T4.1 | The import and check tests pass |
 | T4.3 | Migration 0003, the resume and prefs actions | T4.2 | The store and action tests pass |
 | T4.4 | The pickers: data carried with provenance, the index, metros, `contains`, the 2 suggest actions | Step 3 | The picker tests and the memory and latency test pass |
