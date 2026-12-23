@@ -150,15 +150,16 @@ fn quits_clean(quit: Quit, screen: &Screen, dock: &Dock) -> Outcome {
     Ok(Store::open(&folder)?.close()?)
 }
 
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the wait is on the app's end, and an app that does not quit fails the test after 5 s instead of hanging it"
-)]
 fn ended(mut app: Child) -> Result<ExitStatus, Box<dyn Error>> {
     let id = app.id();
     let (done, waiting) = mpsc::channel();
     thread::spawn(move || done.send(app.wait()));
-    match waiting.recv_timeout(WAIT) {
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the wait is on the app's end, and an app that does not quit fails the test after 5 s instead of hanging it"
+    )]
+    let waited = waiting.recv_timeout(WAIT);
+    match waited {
         Ok(status) => Ok(status?),
         Err(_) => {
             run(&mut kill("-KILL", id))?;

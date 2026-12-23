@@ -6,7 +6,7 @@ import re
 import tomllib
 import unittest
 
-from lint_cases import CASES, REPO, WAITS, clippy_found, eslint_found, missing, silent_waits
+from lint_cases import B2_WAITS, CASES, REPO, WAITS, clippy_found, eslint_found, missing, silent_waits
 
 
 class LintCases(unittest.TestCase):
@@ -63,7 +63,7 @@ class LintCases(unittest.TestCase):
         self.assertEqual(banned, WAITS)
 
     def test_each_wait_must_fire_by_its_own_name(self):
-        found = {("lint/cases/rust/src/a.rs", "clippy::disallowed_methods", "method `a::sleep`\n = note: ban B2: a wait")}
+        found = {(B2_WAITS, "clippy::disallowed_methods", "method `a::sleep`\n = note: ban B2: a wait")}
         self.assertEqual(silent_waits(["a::sleep"], found, "linux"), [])
         self.assertEqual(
             silent_waits(["a::sleep", "a::slepe", "a::sleep_until"], found, "linux"),
@@ -72,13 +72,25 @@ class LintCases(unittest.TestCase):
 
     def test_a_wait_that_fires_another_ban_or_another_lint_fails(self):
         for rule, note in (("clippy::disallowed_methods", "ban B1: a swallowed error"), ("deprecated", "ban B2: a wait")):
-            found = {("lint/cases/rust/src/a.rs", rule, f"method `a::sleep`\n = note: {note}")}
+            found = {(B2_WAITS, rule, f"method `a::sleep`\n = note: {note}")}
             self.assertEqual(len(silent_waits(["a::sleep"], found, "linux")), 1, rule)
 
-    def test_a_re_export_fires_under_the_name_of_its_own_crate(self):
+    def test_a_wait_never_fires_under_the_name_of_a_re_export(self):
         message = "method `futures_util::future::pending`\n = note: ban B2: a wait"
-        found = {("lint/cases/rust/src/a.rs", "clippy::disallowed_methods", message)}
-        self.assertEqual(silent_waits(["futures::future::pending"], found, "linux"), [])
+        found = {(B2_WAITS, "clippy::disallowed_methods", message)}
+        self.assertEqual(silent_waits(["futures::future::pending"], found, "linux"), ["futures::future::pending fired no ban B2"])
+
+    def test_a_call_through_a_re_export_has_its_own_case(self):
+        self.assertIn(("lint/cases/rust/src/b2_pending_reexport.rs", "clippy::disallowed_methods", "B2"), CASES)
+        self.assertNotIn("futures::future::pending", WAITS)
+
+    def test_the_old_waits_and_a_channel_s_timed_send_are_banned(self):
+        for path in ("std::thread::sleep_ms", "std::thread::park_timeout_ms", "tokio::sync::mpsc::Sender::send_timeout"):
+            self.assertIn(path, WAITS)
+
+    def test_a_wait_must_fire_in_b2_waits_and_not_in_another_case(self):
+        found = {("lint/cases/rust/src/boot_grace_2685b00.rs", "clippy::disallowed_methods", "method `a::sleep`\n = note: ban B2: a wait")}
+        self.assertEqual(silent_waits(["a::sleep"], found, "linux"), ["a::sleep fired no ban B2"])
 
     def test_a_wait_of_a_macos_crate_must_fire_only_on_macos(self):
         waits = ["dispatch2::DispatchQueue::after"]

@@ -10,7 +10,9 @@ stops firing protects nothing, so this check runs on every pull request.
 
 `b2_waits.rs` comes from no commit. It calls each path of WAITS, which are the
 paths clippy.toml bans under B2. `allow-invalid` there hides a path that names
-nothing, such as a typo, so each path must fire by its own name.
+nothing, such as a typo, so each path must fire in that file by its own name.
+Clippy names a function by the crate that defines it, so WAITS holds no
+re-export. `b2_pending_reexport.rs` calls 1 wait through a re-export instead.
 
 Run: python3 .github/scripts/lint_cases.py
 """
@@ -32,6 +34,7 @@ CASES = [
     ("lint/cases/ts/app_test_pr17.tsx", "no-constant-condition", "B5"),
     ("lint/cases/rust/src/boot_grace_2685b00.rs", "clippy::disallowed_methods", "B2"),
     ("lint/cases/rust/src/b2_waits.rs", "clippy::disallowed_methods", "B2"),
+    ("lint/cases/rust/src/b2_pending_reexport.rs", "clippy::disallowed_methods", "B2"),
     ("lint/cases/ts/handshake_6a78b5a.ts", "no-restricted-globals", "B2"),
     ("lint/cases/ts/place_box_82a0be2.ts", "no-restricted-globals", "B2"),
     ("lint/cases/ts/url_bar_ca3607e.tsx", "no-restricted-imports", "B3"),
@@ -51,8 +54,10 @@ CASES = [
 
 
 BUILT_IN = {"clippy::assertions_on_constants", "clippy::let_underscore_must_use", "no-constant-condition"}
+B2_WAITS = "lint/cases/rust/src/b2_waits.rs"
 WAITS = [
     "std::thread::sleep",
+    "std::thread::sleep_ms",
     "tokio::time::sleep",
     "tokio::time::sleep_until",
     "tokio::time::timeout",
@@ -60,16 +65,16 @@ WAITS = [
     "tokio::time::interval",
     "tokio::time::interval_at",
     "std::future::pending",
-    "futures::future::pending",
     "futures_util::future::pending",
     "std::thread::park_timeout",
+    "std::thread::park_timeout_ms",
     "std::sync::mpsc::Receiver::recv_timeout",
+    "tokio::sync::mpsc::Sender::send_timeout",
     "std::sync::Condvar::wait_timeout",
     "std::sync::Condvar::wait_timeout_while",
     "std::sync::Condvar::wait_timeout_ms",
     "dispatch2::DispatchQueue::after",
 ]
-REEXPORTS = {"futures::future::pending": "futures_util::future::pending"}
 MACOS_CRATES = ("dispatch2::",)
 
 
@@ -82,12 +87,11 @@ def missing(cases, found: set[tuple[str, str, str]]) -> list[str]:
 
 
 def silent_waits(waits: list[str], found: set[tuple[str, str, str]], system: str) -> list[str]:
-    fired = [m for _, rule, m in found if rule == "clippy::disallowed_methods" and "ban B2:" in m]
+    fired = [m for file, rule, m in found if file == B2_WAITS and rule == "clippy::disallowed_methods" and "ban B2:" in m]
     return [
         f"{path} fired no ban B2"
         for path in waits
-        if (system == "darwin" or not path.startswith(MACOS_CRATES))
-        and not any(f"`{REEXPORTS.get(path, path)}`" in m for m in fired)
+        if (system == "darwin" or not path.startswith(MACOS_CRATES)) and not any(f"`{path}`" in m for m in fired)
     ]
 
 

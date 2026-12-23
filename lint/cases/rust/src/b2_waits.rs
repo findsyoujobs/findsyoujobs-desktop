@@ -3,9 +3,19 @@ use std::sync::{Condvar, LockResult, MutexGuard};
 use std::thread;
 use std::time::Duration;
 
+use tokio::sync::mpsc::Sender;
 use tokio::time::Instant;
 
 const HALF_A_SECOND: Duration = Duration::from_millis(500);
+
+pub fn sleeps_on_its_thread() {
+    thread::sleep(HALF_A_SECOND);
+}
+
+#[expect(deprecated, reason = "the ban covers the old call too")]
+pub fn sleeps_500_ms_on_its_thread() {
+    thread::sleep_ms(500);
+}
 
 pub async fn sleeps() {
     tokio::time::sleep(HALF_A_SECOND).await;
@@ -35,16 +45,21 @@ pub async fn never_ends() {
     std::future::pending().await
 }
 
-pub async fn never_ends_through_futures() {
-    futures::future::pending().await
-}
-
 pub async fn never_ends_through_futures_util() {
     futures_util::future::pending().await
 }
 
 pub fn parks() {
     thread::park_timeout(HALF_A_SECOND);
+}
+
+#[expect(deprecated, reason = "the ban covers the old call too")]
+pub fn parks_for_500_ms() {
+    thread::park_timeout_ms(500);
+}
+
+pub async fn sends_for_half_a_second(news: &Sender<()>) -> bool {
+    news.send_timeout((), HALF_A_SECOND).await.is_ok()
 }
 
 pub fn listens_for_half_a_second(news: &Receiver<()>) -> bool {
