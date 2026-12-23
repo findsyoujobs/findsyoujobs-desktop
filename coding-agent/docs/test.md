@@ -318,8 +318,6 @@ A test never reads the database, never calls the app's code and never parses its
 
 **Seeding.** A test reaches a starting state through the screen, or by importing an export zip ([design section 19.6][d19.6]). Import runs only on a clean install, and every test starts from one.
 
-**The dev bridge.** [Spec 1 section 5.4][s01-bridge] defines a test-only program that runs the core with no window and serves the UI in a Chrome tab. It can stay as a tool for fast UI work. No J test uses it, because the app's shell, its single-instance check, its updater and its OS prompts never run under it.
-
 **The macOS prototype (Fact (lab), 2026-11-04).** The macOS accessibility API drives a Tauri 2.12.5 window ([AX driver evidence][ev-ax]). With Finder frontmost, a test process found the Save button by role and name, pressed it 4 times and read "Clicked 4" back from the page. Key events posted to the app's process typed "Ada Lovelace" into a field and fired the page's input handler. Finder stayed frontmost through every step.
 
 **The 3 OS run (Fact (lab), 2026-11-04).** xa11y 0.15.4, 1 Python library, drove the same window on GitHub's hosted macOS, Windows and Linux runners ([3 OS evidence][ev-ax-3os]). On each OS it pressed Save 4 times, pressed a `div` with `role="button"`, typed a name, picked "Dark" in a native select, and read the results back. So hosted CI can run the J tests on all 3 OSes.
@@ -507,10 +505,10 @@ Each row is 1 J test: its case, what it checks, and the requirements it proves. 
 
 | <a id="j1"></a>ID | Case | Checks | Proves |
 |---|---|---|---|
-| J1.1 | First launch on a clean machine | The window shows Discover, Applications, Referrals, My resume and Activity, in light, and the bottom row holds Usage and Settings | [R1.18][sp1-18] |
+| J1.1 | First launch on a clean machine | The window opens in light, with an empty nav list and Settings in the bottom row. Each later step's J rows add that step's nav item | [R1.18][sp1-18] |
 | J1.2 | Pick light, dark, then system. Change the OS theme while the app is open. Quit and relaunch | The theme follows each pick and the OS, and survives the relaunch | [R1.16][sp1-16] |
 | J1.3 | Pick each of the 13 languages | No string key and no English text left on any screen. Arabic mirrors the layout | [R1.5][sp1-5] |
-| J1.4 | Start a second copy | The first window comes forward, and the second process exits | [R1.8][sp1-8] |
+| J1.4 | Start a second copy with the rig's `launch` verb | The first window comes forward, and the second process exits | [R1.8][sp1-8] |
 | J1.5 | Click links with `https`, `mailto`, `javascript` and `file` addresses | Only the first 2 reach the OS browser stand-in | [R1.9][sp1-9] |
 | J1.6 | An idle hour, then every step 1 screen, with the network shaper recording | 0 requests, and 0 font fetches | [R1.10][sp1-10], [R1.11][sp1-11] |
 | J1.7 | Check for updates against a signed newer build. Say yes | It asks first, installs, and relaunches at the new version | [R1.12][sp1-12] |
@@ -523,7 +521,7 @@ Each row is 1 J test: its case, what it checks, and the requirements it proves. 
 | J1.14 | Every screen state of step 1 in light, dark and Arabic | The accessibility check finds no WCAG 2.2 AA violation | [R1.18][sp1-18] |
 | J1.15 | Every screen of step 1 in each of the 13 languages, read from the pixels with macOS Vision | The text read back matches the string the app meant, Arabic and Hindi included ([section 5.1][t5.1]) | [R1.5][sp1-5] |
 | J1.16 | Open Settings, General, and every screen with a keyboard shortcut | The theme picker reads Light, System, Dark with System chosen. No screen text holds ⌘, Ctrl+ or a key name. No settings page has a reset button | [R1.19][sp1-19] |
-| J1.17 | Run the app on macOS, Windows and Linux, and open Settings, Privacy and data, onboarding's AI and Chrome steps, and Accounts and codes on each | Each system shows its own words from R1.20. A text search of every screen on Windows and Linux finds no "Mac", "Keychain", "Finder" or "Terminal" | [R1.20][sp1-20] |
+| J1.17 | Run the app on macOS, Windows and Linux, and open every screen of step 1 on each | Each system shows its own words from R1.20. A text search of every step 1 screen on Windows and Linux finds no "Mac", "Keychain", "Finder" or "Terminal". Each later step's J rows check its own screens | [R1.20][sp1-20] |
 
 ### 11.2 Step 2: store and runner
 
@@ -1067,7 +1065,6 @@ A red team test plays an attacker, or a world that fails on purpose. Its sources
 [tauri-wd]: https://v2.tauri.app/develop/tests/webdriver/
 [ui]: ../specs/ui.md
 [values-items]: ../VALUES.md#what-we-stand-for
-[s01-bridge]: ../specs/01-skeleton.md#54-the-dev-bridge
 [d5.3]: design/applying.md#53-the-apps-own-path-on-9-real-forms-x26
 [d6.1]: design/linkedin.md#61-what-1-account-allows
 [t-j10]: #j10

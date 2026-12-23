@@ -266,7 +266,7 @@ The build runs in 16 steps, 13 for v0.1.0 and 3 for v0.1.1. Each ends with somet
 
 | Step | Ends with |
 |---|---|
-| 1. Skeleton | A signed app opens a window with the sidebar, the theme, the language picker and the update check. Also the dispatcher, the dev bridge, CI on 3 OSes, the budget checks and the release pipeline |
+| 1. Skeleton | A signed app opens a window with the sidebar, the theme, the language picker and the update check. Also the dispatcher, the test rig, CI on 3 OSes, the budget checks and the release pipeline |
 | 2. Store and runner | Settings and secrets persist. Queued work survives a crash and shows its progress. Export and import work |
 | 3. LLM | The candidate connects an LLM, tests it, and sees every call's cost |
 | 4. Onboarding | Import a resume, keep or edit the suggested titles, and set places, salary, remote preference and job types |

@@ -29,6 +29,27 @@ class Untested(unittest.TestCase):
     def test_an_empty_change_passes(self):
         self.assertEqual(untested([]), [])
 
+    def test_a_readme_under_tests_is_not_a_test(self):
+        self.assertEqual(untested(["tests/README.md", "crates/core/src/x.rs"]), ["crates/core/src/x.rs"])
+        self.assertEqual(untested(["ui/__tests__/notes.txt", "ui/src/a.ts"]), ["ui/src/a.ts"])
+
+    def test_a_fixture_under_tests_is_not_a_test(self):
+        """The session hook counts any file under a tests folder as a test. CI counts only code there."""
+        self.assertEqual(untested(["tests/fixture.json", "crates/core/src/x.rs"]), ["crates/core/src/x.rs"])
+
+    def test_a_code_file_under_tests_is_a_test(self):
+        self.assertEqual(untested(["crates/core/tests/apply.rs", "crates/core/src/x.rs"]), [])
+
+    def test_sql_and_toml_under_crates_are_code(self):
+        self.assertEqual(untested(["crates/core/migrations/0001.sql"]), ["crates/core/migrations/0001.sql"])
+        self.assertEqual(untested(["crates/core/Cargo.toml"]), ["crates/core/Cargo.toml"])
+
+    def test_root_cargo_and_clippy_toml_stay_ungated(self):
+        self.assertEqual(untested(["Cargo.toml", "clippy.toml"]), [])
+
+    def test_a_sql_fixture_under_a_crates_tests_folder_is_a_test(self):
+        self.assertEqual(untested(["crates/core/tests/seed.sql", "crates/core/src/x.rs"]), [])
+
 
 class Cli(unittest.TestCase):
     def _repo(self, files):

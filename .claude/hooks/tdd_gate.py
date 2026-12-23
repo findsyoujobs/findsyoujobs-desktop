@@ -38,15 +38,22 @@ def is_gated_code(rel: str | None) -> bool:
     return os.path.splitext(rel)[1] in CODE_EXT
 
 
-def _relative(path: str, root: str) -> str | None:
+def _relative(path: str, cwd: str, root: str) -> str | None:
+    if not path:
+        return None
+    full = os.path.normpath(os.path.join(cwd, path))
     root = root.rstrip("/") + "/"
-    return path[len(root):] if path.startswith(root) else None
+    return full[len(root):] if full.startswith(root) else None
 
 
 def _text(content) -> str:
     if isinstance(content, str):
         return content
-    return "\n".join(b.get("text", "") for b in content or [] if isinstance(b, dict))
+    return "\n".join(b.get("text") or "" for b in content or [] if isinstance(b, dict))
+
+
+def _path(tool_input: dict) -> str:
+    return tool_input.get("file_path") or tool_input.get("notebook_path") or ""
 
 
 def events(lines: list[str], root: str) -> list[str]:
@@ -55,19 +62,21 @@ def events(lines: list[str], root: str) -> list[str]:
     for line in lines:
         if not line.strip():
             continue
-        content = json.loads(line).get("message", {}).get("content")
+        record = json.loads(line)
+        content = (record.get("message") or {}).get("content")
         for block in content if isinstance(content, list) else []:
             if block.get("type") == "tool_use":
-                uses[block["id"]] = block
+                uses[block["id"]] = block, record.get("cwd") or ""
             elif block.get("type") == "tool_result" and block.get("tool_use_id") in uses:
-                use, failed = uses[block["tool_use_id"]], bool(block.get("is_error"))
+                (use, cwd), failed = uses[block["tool_use_id"]], bool(block.get("is_error"))
+                tool_input = use.get("input") or {}
                 if use["name"] in GATED_TOOLS and not failed:
-                    rel = _relative(use["input"].get("file_path") or use["input"].get("notebook_path", ""), root)
+                    rel = _relative(_path(tool_input), cwd, root)
                     if rel is not None and is_test(rel):
                         out.append("test")
                     elif is_gated_code(rel):
                         out.append("code")
-                elif use["name"] == "Bash" and _TEST_RUN.search(use["input"].get("command", "")):
+                elif use["name"] == "Bash" and _TEST_RUN.search(tool_input.get("command") or ""):
                     text = _text(block.get("content"))
                     if failed or _RED.search(text):
                         out.append("red")
@@ -94,13 +103,20 @@ def main() -> int:
     event = json.load(sys.stdin)
     if event.get("tool_name") not in GATED_TOOLS:
         return 0
-    root = os.environ.get("CLAUDE_PROJECT_DIR") or event.get("cwd", "")
-    tool_input = event.get("tool_input", {})
-    rel = _relative(tool_input.get("file_path") or tool_input.get("notebook_path", ""), root)
+    root = os.environ.get("CLAUDE_PROJECT_DIR") or event.get("cwd") or ""
+    cwd, path = event.get("cwd") or "", _path(event.get("tool_input") or {})
+    if path and not os.path.isabs(os.path.join(cwd, path)):
+        print(
+            f"TDD gate (AGENTS.md rule 7): {path} is a relative path and the hook input has no absolute cwd, "
+            "so the gate cannot tell if it is code.",
+            file=sys.stderr,
+        )
+        return 2
+    rel = _relative(path, cwd, root)
     if not is_gated_code(rel):
         return 0
     try:
-        with open(event["transcript_path"], encoding="utf-8") as handle:
+        with open(event.get("transcript_path") or "", encoding="utf-8") as handle:
             steps = events(handle.readlines(), root)
     except (OSError, KeyError, ValueError):
         steps = []

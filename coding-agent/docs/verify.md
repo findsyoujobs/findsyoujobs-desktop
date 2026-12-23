@@ -92,7 +92,7 @@ Each property holds for every input in its domain. The file column names the fil
 Each rule is a check that fails a pull request. None depends on an agent choosing to follow it.
 
 1. **The test map.** [`testmap.py`][testmap] runs in the app repo's CI on every pull request, without `--code` today, because no test code exists yet. Step 1's first product code adds the `--code` run to CI. Then a documented test with no code, or test code with no row, fails.
-2. **Named test changes.** A commit that changes an existing J test, proof, model or property test names the requirement and the reason, and merges only with the verifier's countersign ([`test.md` section 3][t3], rules 1 and 2).
+2. **Named test changes.** A commit that changes an existing J test, proof, model or property test names the requirement and the reason, and merges only with the verifier's countersign ([`test.md` section 3][t3], rules 1 and 2). [`proof_check.py`][proofcheck] fails a pull request that changes a workflow, a CI script, a hook or `.claude/settings.json` until its body has a line that starts with `Countersigned by the verifier:` and a URL.
 3. **Stated bounds.** Each proof's input domain and bound sit in its first comment, and the test lint fails a proof whose `kani::assume` lines differ from that comment. So a bound can't shrink in passing.
 4. **No surviving mutant.** `cargo-mutants` runs on every file that a P property covers. A mutant that no test kills fails the build, with no exception. Other files keep the rule of [design section 19.2][d192].
 5. **1 seeded defect per property.** The rig's broken builds ([J0.2][tj0]) gain 1 build per P row, such as a submit that clicks twice after a crash. Each must turn its property red.
@@ -120,6 +120,10 @@ Each rule is a check that fails a pull request. None depends on an agent choosin
 - **Kani on Apple silicon is unconfirmed.** Its install guide lists Linux and macOS, and the copies read on 2026-12-20 disagree on Apple silicon ([Kani's install guide][kani-install]). The proofs run on the Linux CI runner, so this matters only for a local run.
 - **The sync server has no requirement for its own hosting**, such as who runs it, how long it keeps records and how a phone signs in. R14.14 and R14.17 cover only what it relays.
 - **27 properties cover 64 of 315 requirements.** The other 251 depend on J tests alone, because they are about screens, sites or wording, where a proof has nothing to hold.
+- **The TDD hook sees a code write only through Claude Code's edit tools.** [`tdd_gate.py`][tddgate] blocks an Edit, Write, MultiEdit or NotebookEdit of code until a test file was edited and the tests ran. Each gap below names the gate that catches it:
+  - The hook does not run on Bash, so `printf x >> crates/core/src/lib.rs` writes code with no test. [`tdd_check.py`][tddcheck] fails a pull request that changes code with no test change.
+  - The hook does not read the test, and it counts any command that names a test runner as a test run. An empty test file and a green run open a cycle, and so does `echo cargo test OK`. The verifier reads the test and checks the red run that `## Verification` links ([build flow][flow-pr]). Once [P1.9][plan-p19] lands, a surviving mutant in changed code fails the build unless the pull request says why it can't matter ([`test.md` section 3][t3], rule 12).
+  - The hook counts any file under a tests folder as a test, such as `tests/fixture.json`, and it does not gate a crate's `.toml` or `.sql`. [`tdd_check.py`][tddcheck] counts only code under a tests folder as a test, and it treats a crate's `.toml` and `.sql` as code.
 
 [testplan]: test.md
 [t3]: test.md#3-what-keeps-a-test-honest
@@ -132,6 +136,11 @@ Each rule is a check that fails a pull request. None depends on an agent choosin
 [spec13]: ../specs/13-chat-agent.md
 [done]: ../AGENTS.md#done-means-verified
 [testmap]: ../../.github/scripts/testmap.py
+[proofcheck]: ../../.github/scripts/proof_check.py
+[tddgate]: ../../.claude/hooks/tdd_gate.py
+[tddcheck]: ../../.github/scripts/tdd_check.py
+[flow-pr]: ../agents/build-flow.md#pull-requests
+[plan-p19]: ../plans/2026-12-23-step-01-skeleton.md#pull-requests-in-landing-order
 [rattle]: https://github.com/anthropics/rattle
 [rattle-readme]: https://github.com/anthropics/rattle/blob/main/rattle/README.md
 [rattle-guide]: https://github.com/anthropics/rattle/blob/main/rattle/docs/GUIDE.md

@@ -409,7 +409,7 @@ CI measures size, launch time, memory and idle CPU from the first commit. No mea
 A step is done when all of these pass (Requirement):
 
 - Format, lint and tests on macOS, Windows and Linux in CI.
-- Test first, always (maintainer). The hook [`.claude/hooks/tdd_gate.py`](../../../.claude/hooks/tdd_gate.py) blocks an agent's code edit until a test file changed and the tests ran. CI's [`tdd_check.py`](../../../.github/scripts/tdd_check.py) fails a pull request that changes code with no test change.
+- Test first, always (maintainer). The hook [`.claude/hooks/tdd_gate.py`](../../../.claude/hooks/tdd_gate.py) blocks an agent's Edit or Write of code until a test file was edited and the tests ran. A write through Bash passes the hook. CI's [`tdd_check.py`](../../../.github/scripts/tdd_check.py) fails a pull request that changes code with no test change.
 - Every test suite holds bad data and broken workflows: malformed input, a missing field, a step out of order, a crash between 2 steps, a site that answers with an error. A test names the bad case it rejects.
 - Mutation testing runs on the changed code: cargo-mutants for Rust, StrykerJS for TypeScript. A mutation tool changes 1 line at a time, and a change that no test catches fails the build, unless the pull request says why it can't matter.
 - End-to-end tests drive the real app window through the OS accessibility API, with the release code plus test seams (maintainer, 2026-12-22, [`test.md` section 6.1][test-61]). Every changed screen gets a screenshot.

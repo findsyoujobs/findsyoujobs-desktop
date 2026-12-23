@@ -16,8 +16,8 @@ pstack's `poteto-mode` skill routes each task to a playbook. In Claude Code, rea
 1. **Multi-phase plan.** The coordinator writes the step's plan file in `coding-agent/plans/`: 1 section per pull request, with its files, the change, the live check and the perf check. A fork that a run can settle gets a prototype first. The maintainer says "go" before code starts.
 2. **Linear.** Each pull request in the plan becomes 1 Linear issue, linked to its plan section.
 3. **Feature.** 1 worker per issue builds it test first (pstack `tdd`), in its own worktree. The first line of each worker's brief is `Read <pstack>/skills/poteto-mode/worker.md before anything else.`
-4. **Verify.** The worker drives the real surface with the project skill `verify-findsyoujobs`, and records a video and a screenshot of each changed screen. The Applier verifies on a real form with a real submit. A screen change needs a screenshot on macOS, Windows and Linux. All build work runs on the maintainer's Mac. The Windows laptop, DESKTOP-NEIO1Q7, is a T3 linked environment used only to test and fix Windows builds.
-5. **Review.** `/no-comments` runs on every diff. `interrogate` runs on a contested design before the pull request.
+4. **Verify.** The worker drives the real surface with the project skill `verify-findsyoujobs`, and records a video and a screenshot of each changed screen. Until that skill exists, the video comes from the rig's window recorder ([the test plan's section 6.2][t62]). The Applier verifies on a real form with a real submit. A screen change needs a screenshot on macOS, Windows and Linux. All build work runs on the maintainer's Mac. The Windows laptop, DESKTOP-NEIO1Q7, is a T3 linked environment used only to test and fix Windows builds.
+5. **Review.** `/no-comments` runs on every diff. `interrogate` runs on a contested design before the pull request. For each pull request that changes code, the coordinator starts 1 Grok delegate through T3 Code. Grok reads the diff for the cheats of [the test plan's section 3][t3], rule 14. Each finding gets an answer on the pull request before the verifier's verdict.
 6. **Opening a PR**, then **Babysit** until CI passes, then **Shipping**. In Shipping a fresh agent, never the author, watches the video, checks the screenshots against the issue, and reruns the proof live. The coordinator merges only after that agent passes it.
 
 **When each pstack skill runs on its own:**
@@ -51,8 +51,10 @@ Linear's standard states: Backlog, Todo, In Progress, In Review, Done. An issue 
 1. `## Why` names each decision, linked to its ADR, with the options it beat.
 2. `## Tradeoffs` gives 1 line per new dependency: why, and what we'd write without it.
 3. `## Blast Radius` gives the risks and the rollback.
-4. `## Verification` links the video, a screenshot of each changed screen, the test seen failing first, the gates and the live runs. `proof_check.py` fails a product change whose section has no video, or no screenshot of a changed screen.
+4. `## Verification` links the video, a screenshot of each changed screen, the test seen failing first, the gates and the live runs. `proof_check.py` fails a product change whose section has no video, or no screenshot of a changed screen. It also fails a change to `.github/workflows/`, `.github/scripts/`, `.claude/hooks/` or `.claude/settings.json` until the body has a line that starts with `Countersigned by the verifier:` and a URL.
 
 The coordinator merges a pull request after CI and the Shipping agent pass it. The maintainer reviews screen designs and plans, not code, and watches only changed screens and the Applier gate's submit recordings.
 
 [design-artifact]: https://claude.ai/artifact/RWm5MRGuAYfeWUMbYAc1iK#artboard-9c0c4fe6d695
+[t3]: ../docs/test.md#3-what-keeps-a-test-honest
+[t62]: ../docs/test.md#62-the-driver

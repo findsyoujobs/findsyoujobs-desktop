@@ -106,7 +106,7 @@ Correct, safe, holds under real load, tested, fast, lean: in that order.
 
 ### 7. Verify first, test first
 
-If we can't test it, we don't build it. The hook `.claude/hooks/tdd_gate.py` blocks a code edit until a test file changed and the tests ran. CI's `tdd_check.py` fails a pull request that changes code with no test change.
+If we can't test it, we don't build it. The hook `.claude/hooks/tdd_gate.py` blocks an Edit or Write of code until a test file was edited and the tests ran. A write through Bash passes the hook. CI's `tdd_check.py` fails a pull request that changes code with no test change.
 
 1. List every edge case first. Write end-to-end tests with bad data and broken workflows: malformed input, a missing field, a step out of order, a crash between 2 steps.
 2. Run each test and watch it fail for the right reason.

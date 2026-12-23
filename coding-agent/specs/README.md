@@ -37,7 +37,7 @@ Every spec has these sections, in this order. A section that has nothing to say 
 ## Conventions every spec uses
 
 - **Action.** 1 async function in `core`, called through the dispatcher ([design section 19.1][s19.1]). Named `area.verb` (`jobs.apply`, `scan.run`). Each declares its input and output types, its cost class and its reversibility ([design section 13.1][chatagent-1]).
-- **Event.** A message from the core to the UI, named `area.happened` (`operation.progress`). Carried by Tauri events, and by the dev bridge's event stream in tests.
+- **Event.** A message from the core to the UI, named `area.happened` (`operation.progress`). Carried by Tauri events.
 - **Operation.** A row in `operations` for any work that takes more than a moment, calls a network, or spends money ([`02-store-and-runner.md`][02storeandrunner]).
 - **Error code.** Every failure that reaches the UI is a code with an i18n string in all 13 languages. A raw error string never reaches a screen.
 - **Migration.** A numbered `.sql` file under `crates/store/migrations/`, applied in order, tracked by `PRAGMA user_version`. Never edited after it merges.

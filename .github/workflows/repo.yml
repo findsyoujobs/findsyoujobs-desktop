@@ -65,7 +65,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: A product change links a video and screenshots
+      - name: A product change links its video and screenshots, and a check change is countersigned
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: python3 .github/scripts/proof_check.py "$BASE..HEAD" "$GITHUB_EVENT_PATH"

@@ -13,10 +13,12 @@ ROOT = "/repo"
 _ids = iter(range(1, 10_000))
 
 
-def _use(name, tool_input, ok=True, output=""):
+def _use(name, tool_input, ok=True, output="", cwd=None):
     """1 tool call and its result, as 2 transcript lines."""
     i = f"t{next(_ids)}"
     use = {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": i, "name": name, "input": tool_input}]}}
+    if cwd:
+        use["cwd"] = cwd
     result = {"type": "tool_result", "tool_use_id": i, "content": output}
     if not ok:
         result["is_error"] = True
@@ -48,6 +50,22 @@ def _gate(lines, path, tool="Edit"):
         return subprocess.run([sys.executable, HOOK], input=payload, capture_output=True, text=True, env=env)
     finally:
         os.unlink(transcript)
+
+
+def _run(payload, project_dir=ROOT):
+    env = {k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"}
+    if project_dir:
+        env["CLAUDE_PROJECT_DIR"] = project_dir
+    return subprocess.run([sys.executable, HOOK], input=json.dumps(payload), capture_output=True, text=True, env=env)
+
+
+def _hook(lines, payload):
+    with tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False) as handle:
+        handle.write("\n".join(lines) + "\n")
+    try:
+        return _run(dict(payload, transcript_path=handle.name))
+    finally:
+        os.unlink(handle.name)
 
 
 CODE = "src/core/score.rs"
@@ -136,6 +154,59 @@ class Allows(unittest.TestCase):
         env = dict(os.environ, CLAUDE_PROJECT_DIR=ROOT)
         result = subprocess.run([sys.executable, HOOK], input=payload, capture_output=True, text=True, env=env)
         self.assertEqual(result.returncode, 2)
+
+
+class NullFields(unittest.TestCase):
+    """A null field raised, and a hook that exits 1 does not block, so the edit ran."""
+
+    def test_a_null_tool_input_or_path_has_no_file_to_gate(self):
+        for tool_input in [None, {"file_path": None}, {"file_path": None, "notebook_path": None}]:
+            result = _run({"tool_name": "Edit", "tool_input": tool_input, "transcript_path": None, "cwd": None})
+            self.assertEqual(result.returncode, 0, tool_input)
+            self.assertNotIn("Traceback", result.stderr)
+
+    def test_a_null_transcript_path_blocks_code_like_a_missing_one(self):
+        payload = {"tool_name": "Edit", "tool_input": {"file_path": f"{ROOT}/{CODE}"}, "transcript_path": None}
+        for project_dir in [ROOT, None]:
+            result = _run(dict(payload, cwd=ROOT if project_dir else None), project_dir)
+            self.assertEqual(result.returncode, 2, project_dir)
+            self.assertIn("test first", result.stderr)
+
+    def test_null_fields_in_the_transcript_add_no_step(self):
+        nulls = _use("Bash", None) + _use("Bash", {"command": None})
+        nulls += _use("Edit", {"file_path": None, "notebook_path": None})
+        nulls += _use("Bash", {"command": "cargo test"}, output=[{"type": "text", "text": None}])
+        nulls += [json.dumps({"type": "user", "message": None})]
+        blocked = _gate(nulls, CODE)
+        self.assertEqual(blocked.returncode, 2)
+        self.assertNotIn("Traceback", blocked.stderr)
+        self.assertEqual(_gate(edit(TEST) + nulls + run_tests(False), CODE).returncode, 0)
+
+
+class RelativePaths(unittest.TestCase):
+    """Only an absolute path under the root matched, so a relative code path skipped the block."""
+
+    def test_a_relative_code_path_is_gated(self):
+        for tool in ["Edit", "Write"]:
+            self.assertEqual(_run({"tool_name": tool, "tool_input": {"file_path": CODE}, "cwd": ROOT}).returncode, 2, tool)
+        inside = {"tool_name": "Edit", "tool_input": {"file_path": "score.rs"}, "cwd": f"{ROOT}/src/core"}
+        self.assertEqual(_run(inside).returncode, 2)
+        beside = {"tool_name": "Edit", "tool_input": {"file_path": "../src/core/score.rs"}, "cwd": f"{ROOT}/ui"}
+        self.assertEqual(_run(beside).returncode, 2)
+
+    def test_a_dot_dot_out_of_a_tests_folder_is_code(self):
+        self.assertEqual(_gate([], f"{ROOT}/tests/../{CODE}").returncode, 2)
+
+    def test_relative_test_and_code_edits_make_a_cycle(self):
+        lines = _use("Edit", {"file_path": TEST}, cwd=ROOT) + run_tests(False)
+        result = _hook(lines, {"tool_name": "Edit", "tool_input": {"file_path": CODE}, "cwd": ROOT})
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_a_relative_path_with_no_absolute_cwd_is_blocked(self):
+        for cwd in [None, "src/core"]:
+            result = _run({"tool_name": "Edit", "tool_input": {"file_path": "score.rs"}, "cwd": cwd})
+            self.assertEqual(result.returncode, 2, cwd)
+            self.assertIn("score.rs is a relative path", result.stderr)
 
 
 if __name__ == "__main__":

@@ -1,8 +1,15 @@
 """Tests for comment_check.py. Run: python3 -m unittest discover .github/scripts"""
 
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
 import unittest
 
 from comment_check import check_diff
+
+SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "comment_check.py")
 
 
 def diff(path, *added):
@@ -52,6 +59,36 @@ class CommentCheck(unittest.TestCase):
     def test_license_header_passes(self):
         self.assertEqual(check_diff(diff("core/src/lib.rs", "// SPDX-License-Identifier: AGPL-3.0-only")), [])
 
+    def test_copyright_in_the_first_5_lines_passes(self):
+        self.assertEqual(check_diff(diff("core/src/lib.rs", "// Copyright 2026 the findsyoujobs authors")), [])
+        text = diff("core/src/lib.rs", "", "", "", "", "// Copyright 2026 the findsyoujobs authors")
+        self.assertEqual(check_diff(text), [])
+
+    def test_copyright_after_line_5_fails(self):
+        text = diff("core/src/lib.rs", "", "", "", "", "", "// Copyright 2026, the retry loop below")
+        self.assertEqual([p.split(": ")[0] for p in check_diff(text)], ["core/src/lib.rs:6"])
+
+    def test_copyright_in_a_later_hunk_fails(self):
+        text = ("diff --git a/a.py b/a.py\n--- a/a.py\n+++ b/a.py\n@@ -40,0 +41,1 @@\n"
+                "+x = 1  # Copyright note: keep this order\n")
+        self.assertEqual([p.split(": ")[0] for p in check_diff(text)], ["a.py:41"])
+
+    def test_a_copyright_block_after_line_5_fails_on_every_line(self):
+        text = diff("a.rs", "", "", "", "", "", "/* Copyright 2026", " * retry once more", " */")
+        self.assertEqual([p.split(": ")[0] for p in check_diff(text)], ["a.rs:6", "a.rs:7", "a.rs:8"])
+
+    def test_a_copyright_block_in_the_header_keeps_only_its_first_line(self):
+        text = diff("a.rs", "/* Copyright 2026", " * retry once more", " */", "fn a() {}")
+        self.assertEqual([p.split(": ")[0] for p in check_diff(text)], ["a.rs:2", "a.rs:3"])
+
+    def test_a_kept_first_line_does_not_keep_the_rest_of_its_block(self):
+        for first in ["/* https://issues.chromium.org/issues/40123456", "/* SPDX-License-Identifier: AGPL-3.0-only"]:
+            text = diff("a.rs", first, " * retry once more", " */", "fn a() {}")
+            self.assertEqual([p.split(": ")[0] for p in check_diff(text)], ["a.rs:2", "a.rs:3"], first)
+
+    def test_a_one_line_copyright_block_in_the_header_passes(self):
+        self.assertEqual(check_diff(diff("a.rs", "/* Copyright 2026 the findsyoujobs authors */", "fn a() {}")), [])
+
     def test_link_to_an_outside_constraint_passes(self):
         text = diff("core/src/cdp.rs", "// Chrome drops the event, https://issues.chromium.org/issues/40123456")
         self.assertEqual(check_diff(text), [])
@@ -93,6 +130,43 @@ class CommentCheck(unittest.TestCase):
     def test_message_names_the_fix(self):
         problem = check_diff(diff("core/src/a.rs", "// why"))[0]
         self.assertIn("rename, extract or type", problem)
+
+
+HEADER = "diff --git a/a.rs b/a.rs\n--- a/a.rs\n+++ b/a.rs\n"
+CHANGED_BODY = HEADER + "@@ -1,4 +1,4 @@\n /*\n- * old\n+ * retry once more\n */\n fn a() {}\n"
+
+
+class OpenerOutsideTheChange(unittest.TestCase):
+    """Grok round 2, finding 5: a changed line inside a /* block passed when the opener was an older line."""
+
+    def test_a_context_line_opens_the_block(self):
+        self.assertEqual([p.split(": ")[0] for p in check_diff(CHANGED_BODY)], ["a.rs:2"])
+
+    def test_a_context_line_opens_a_doc_block(self):
+        self.assertEqual(check_diff(CHANGED_BODY.replace(" /*\n", " /**\n")), [])
+
+    def test_a_comment_on_a_context_line_fails_nothing(self):
+        text = HEADER + "@@ -1,2 +1,2 @@\n // old note\n-fn a() {}\n+fn b() {}\n"
+        self.assertEqual(check_diff(text), [])
+
+    def test_the_reviewers_repo_fails(self):
+        repo = tempfile.mkdtemp(prefix="comment_check_")
+        self.addCleanup(shutil.rmtree, repo)
+
+        def git(*args):
+            subprocess.run(["git", "-C", repo, *args], check=True, capture_output=True)
+
+        git("init", "-q")
+        for key, value in [("user.name", "test"), ("user.email", "test@example.com"), ("commit.gpgsign", "false")]:
+            git("config", key, value)
+        for body in [" * old", " * retry once more"]:
+            with open(os.path.join(repo, "a.rs"), "w", encoding="utf-8") as handle:
+                handle.write(f"/*\n{body}\n */\n")
+            git("add", "a.rs")
+            git("commit", "-qm", body)
+        result = subprocess.run([sys.executable, SCRIPT, "HEAD~1..HEAD"], cwd=repo, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("a.rs:2: block comment", result.stdout)
 
 
 if __name__ == "__main__":
