@@ -38,7 +38,7 @@ Every screen gets a design before its code. The design follows the 2a and 2b lan
 
 ## Live submits during the build
 
-The maintainer authorized on 2026-12-14 every development submit, with no ask per run. The scope is Forward Deployed Engineer, AI Engineer, Software Engineer with AI and similar roles, in the USA, India, Germany and Australia. Each submit uses the candidate facts and the applications mailbox of the lab, and each lands as 1 row in the [submit ledger](https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-22-form-submit-methods/attempts.csv).
+The maintainer authorized on 2026-12-14 every development submit, with no ask per run. The scope is Forward Deployed Engineer, AI Engineer, Software Engineer with AI and similar roles, in the USA, India, Germany and Australia. Each submit uses the candidate facts and the applications mailbox of the lab, and each lands as 1 row in the [submit ledger](https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-22-form-submit-methods/attempts.csv).
 
 ## Linear states
 

@@ -319,8 +319,8 @@ The wishes with no version are in [`dream.md`][dream]. They are not tasks yet.
 [R2.30]: ../specs/02-store-and-runner.md#r2-30
 [R2.31]: ../specs/02-store-and-runner.md#r2-31
 [R2.34]: ../specs/02-store-and-runner.md#r2-34
-[x31]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-29-parallel-apply/README.md
-[x32]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-29-parallel-apply/README.md#x32-what-a-page-can-see-of-10-tabs-at-once
+[x31]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-29-parallel-apply/README.md
+[x32]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-29-parallel-apply/README.md#x32-what-a-page-can-see-of-10-tabs-at-once
 [s8.5]: design/browser-and-safety.md#85-many-forms-at-once-in-1-profile
 [R1.15]: ../specs/01-skeleton.md#r1-15
 [R1.2]: ../specs/01-skeleton.md#r1-2

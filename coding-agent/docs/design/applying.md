@@ -10,7 +10,7 @@ Under auto-apply, every action a form needs is allowed ([section 2][s2]). So the
 
 ### 5.1 Who guards each ATS
 
-The project read these from response headers and page source (Fact, [`evidence/2026-10-18-stack-comparison/ats/defences.sh`](https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-18-stack-comparison/ats/defences.sh) [[E4]][ev4-readmemd43whoguardseac]):
+The project read these from response headers and page source (Fact, [`evidence/2026-10-18-stack-comparison/ats/defences.sh`](https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-18-stack-comparison/ats/defences.sh) [[E4]][ev4-readmemd43whoguardseac]):
 
 | ATS | Service in front of the site | Captcha on the form |
 |---|---|---|
@@ -161,7 +161,7 @@ So on these 9 forms detection stopped nothing, and missing facts stopped 5. [AS6
 
 Greenhouse mailed a security code on 45 of the submits, and the runner read each one from the mailbox and typed it. HackerRank invited the candidate to a voice take-home interview 10 minutes after the submit. 0 captchas in 63 submits from 1 IP in 1 day puts the challenge rate below about 5% at 95% confidence, for Greenhouse at this pace (the rule of 3). That bound says nothing about other ATSs, other IPs or more days.
 
-Every failed try came from a part of the form that Greenhouse's question API doesn't describe. Each stopped before the click, on the form's own validation, the runner's read-back, or the runner's read of the page for empty required fields. So each fault ended as a named stop, never as a wrong submit. These are the faults, each fixed in [`runner/x36.mjs`][ev-x36] and [`runner/fill.mjs`](https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-19-browser-detection-lab/runner/fill.mjs):
+Every failed try came from a part of the form that Greenhouse's question API doesn't describe. Each stopped before the click, on the form's own validation, the runner's read-back, or the runner's read of the page for empty required fields. So each fault ended as a named stop, never as a wrong submit. These are the faults, each fixed in [`runner/x36.mjs`][ev-x36] and [`runner/fill.mjs`](https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-19-browser-detection-lab/runner/fill.mjs):
 
 1. Coinbase's work history section, absent from the API, is required on 8 jobs.
 2. The US EEO block draws a required ethnicity menu that the API leaves out (Commvault).
@@ -731,40 +731,40 @@ On 2026-11-24 the maintainer named the directions in which applying may go, in o
 
 <!-- link targets -->
 [s5]: #5-submitting-the-employers-form
-[sm-10]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-22-form-submit-methods/submit-methods.md#10-why-forms-were-not-sent
-[sm-vision]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-22-form-submit-methods/submit-methods.md#vision-who-applies-and-how
+[sm-10]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-22-form-submit-methods/submit-methods.md#10-why-forms-were-not-sent
+[sm-vision]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-22-form-submit-methods/submit-methods.md#vision-who-applies-and-how
 [agents-defaults]: ../../AGENTS.md#engineering-defaults
 [hub]: README.md
 [n4]: README.md#n4
 [s3.1]: evidence.md#31-its-numbers
 [s2]: README.md#2-what-the-candidate-needs
-[ev4-readmemd43whoguardseac]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-18-stack-comparison/README.md#43-who-guards-each-ats
+[ev4-readmemd43whoguardseac]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-18-stack-comparison/README.md#43-who-guards-each-ats
 [r10]: https://geekflare.com/guides/ats-stats/
-[x26]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x26-own-path-submits.md
-[ev-x36]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-03-limits-and-facts/README.md#x36-the-unattended-batch-on-greenhouse
-[ev-x39]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-04-profile-routes/README.md#2-x39-real-submits-through-the-aged-profile-and-its-copy
-[ev-x42]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-04-ats-loop/README.md
-[ev-x43]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-04-ats-loop/README.md#6-x43-the-agent-in-the-loop
-[x12]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x12-off-the-shelf-agents.md
-[x24]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x24-lever-captcha.md
+[x26]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x26-own-path-submits.md
+[ev-x36]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-03-limits-and-facts/README.md#x36-the-unattended-batch-on-greenhouse
+[ev-x39]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-04-profile-routes/README.md#2-x39-real-submits-through-the-aged-profile-and-its-copy
+[ev-x42]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-04-ats-loop/README.md
+[ev-x43]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-04-ats-loop/README.md#6-x43-the-agent-in-the-loop
+[x12]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x12-off-the-shelf-agents.md
+[x24]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x24-lever-captcha.md
 [as48]: evidence.md#as48
 [s4.4]: finding-jobs.md#44-the-large-job-boards
 [s15.6]: evidence.md#156-x24-levers-captcha-and-who-clicks
-[ev13]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x24-lever-captcha.md
+[ev13]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x24-lever-captcha.md
 [r44]: https://support.greenhouse.io/hc/en-us/articles/45397259312027-Fraud-Detection-and-Spam-Blocklist-Security-Privacy-FAQ
 [s5.2]: #52-accounts
 [s7.9]: browser-and-safety.md#79-limits-learned-respected-and-shared
-[x10a]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-19-browser-detection-lab/lab-report.md#2026-10-24-the-rerun-x10a
-[ev6-6.9]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-19-browser-detection-lab/lab-report.md#69-workday-accounts-x10
+[x10a]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-19-browser-detection-lab/lab-report.md#2026-10-24-the-rerun-x10a
+[ev6-6.9]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-19-browser-detection-lab/lab-report.md#69-workday-accounts-x10
 [spec11]: ../../specs/11-applier.md
 [s5.1]: #51-who-guards-each-ats
 [q-mailbox-age]: README.md#18-decisions-made
-[ev5-browseragentsmd5whatre]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-18-stack-comparison/browser-agents.md#5-what-real-users-report
+[ev5-browseragentsmd5whatre]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-18-stack-comparison/browser-agents.md#5-what-real-users-report
 [s4.9]: finding-jobs.md#49-the-job-search-mailbox
 [s18]: README.md#18-decisions-made
 [s10.3]: product-and-build.md#103-the-candidates-own-key-subscription-agent-and-workflow
 [as6]: evidence.md#as6
-[ev15]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x26-own-path-submits.md
+[ev15]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x26-own-path-submits.md
 [s8.2]: browser-and-safety.md#82-keeping-hidden-work-at-full-speed
 [s7.1]: browser-and-safety.md#71-how-a-site-tells-a-person-from-a-program
 [s16]: evidence.md#16-what-each-experiment-cant-show
@@ -777,8 +777,8 @@ On 2026-11-24 the maintainer named the directions in which applying may go, in o
 [s5.5]: #55-ways-to-fill-the-form
 [as45]: evidence.md#as45
 [as7]: evidence.md#as7
-[x29]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x26-own-path-submits.md#x29-required-questions-on-300-greenhouse-forms
-[ev15-x26ownpathsubmitsmdx29]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x26-own-path-submits.md#x29-required-questions-on-300-greenhouse-forms
+[x29]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x26-own-path-submits.md#x29-required-questions-on-300-greenhouse-forms
+[ev15-x26ownpathsubmitsmdx29]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x26-own-path-submits.md#x29-required-questions-on-300-greenhouse-forms
 [values-items]: ../../VALUES.md#what-we-stand-for
 [R11.5]: ../../specs/11-applier.md#r11-5
 [q-facts]: README.md#18-decisions-made
@@ -788,7 +788,7 @@ On 2026-11-24 the maintainer named the directions in which applying may go, in o
 [ar1]: browser-and-safety.md#ar1
 [s12]: browser-and-safety.md#12-the-14-browser-architectures
 [ar12]: browser-and-safety.md#ar12
-[ev10]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x12-off-the-shelf-agents.md
+[ev10]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x12-off-the-shelf-agents.md
 [s8.3]: browser-and-safety.md#83-browseros-the-setup-that-showed-it-can-be-done
 [s5.8]: #58-how-other-agents-see-a-form-and-act-on-it
 [R11.7]: ../../specs/11-applier.md#r11-7
@@ -799,16 +799,16 @@ On 2026-11-24 the maintainer named the directions in which applying may go, in o
 [r59]: https://aimultiple.com/captcha-solving-services
 [n3]: README.md#n3
 [q-prompts]: README.md#18-decisions-made
-[ev32-careeropsmd]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-29-competitor-analysis/career-ops.md
+[ev32-careeropsmd]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-29-competitor-analysis/career-ops.md
 [ev23]: ../../../../finds-you-jobs/docs/internal/evidence/2026-10-15-tailor-format
 [ev1]: https://github.com/SrinivasRavi/finds-you-jobs/tree/v0.5.9-beta
 [s9]: product-and-build.md#9-what-it-costs-to-run
 [R11.11]: ../../specs/11-applier.md#r11-11
 [spec07]: ../../specs/07-tailoring.md
-[ev5-browseragentsmd8the8au]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-18-stack-comparison/browser-agents.md#8-the-8-auto-apply-tools-technically
+[ev5-browseragentsmd8the8au]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-18-stack-comparison/browser-agents.md#8-the-8-auto-apply-tools-technically
 [R11.16]: ../../specs/11-applier.md#r11-16
 [s6.4]: linkedin.md#64-ways-to-send-the-ask
-[ev42]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-05-agent-form-filling/README.md
+[ev42]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-05-agent-form-filling/README.md
 [r78]: https://www.harness.io/blog/reverse-engineering-comet
 [r84]: https://playwright.dev/mcp/snapshots
 [r83]: https://gist.github.com/sshh12/e352c053627ccbe1636781f73d6d715b
@@ -819,14 +819,14 @@ On 2026-11-24 the maintainer named the directions in which applying may go, in o
 [r90]: https://github.com/web-infra-dev/midscene
 [r82]: https://hermes-agent.nousresearch.com/docs/user-guide/features/browser
 [r88]: https://github.com/browser-use/browser-harness
-[ev-x44]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-06-ways-to-fill/README.md#1-x44-6-views-of-the-same-forms
-[ev-x44real]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-14-form-views-and-input/README.md#1-x44-submitted-10-real-applications-on-2026-11-06
-[ev-x44grades]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-14-form-views-and-input/README.md#2-the-fields-of-every-x44-run-graded
-[ev-x49]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-14-form-views-and-input/README.md#3-x49-os-input-into-a-chrome-window-the-candidate-cant-see
-[ev-x50]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-14-form-views-and-input/README.md#4-x50-0-honeypots-on-33-forms
-[ev-x50b]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-14-real-runs/README.md#x50b-honeypots-on-the-families-where-the-old-app-found-them
-[ev-x46]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-14-form-views-and-input/README.md#5-x46-which-model-finds-the-right-field-and-a-defect-in-x44s-screenshots
-[ev-x51]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-14-form-views-and-input/README.md#6-x51-the-maintainers-proposal-screenshots-and-os-input-on-2-real-forms
+[ev-x44]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-06-ways-to-fill/README.md#1-x44-6-views-of-the-same-forms
+[ev-x44real]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-14-form-views-and-input/README.md#1-x44-submitted-10-real-applications-on-2026-11-06
+[ev-x44grades]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-14-form-views-and-input/README.md#2-the-fields-of-every-x44-run-graded
+[ev-x49]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-14-form-views-and-input/README.md#3-x49-os-input-into-a-chrome-window-the-candidate-cant-see
+[ev-x50]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-14-form-views-and-input/README.md#4-x50-0-honeypots-on-33-forms
+[ev-x50b]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-14-real-runs/README.md#x50b-honeypots-on-the-families-where-the-old-app-found-them
+[ev-x46]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-14-form-views-and-input/README.md#5-x46-which-model-finds-the-right-field-and-a-defect-in-x44s-screenshots
+[ev-x51]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-14-form-views-and-input/README.md#6-x51-the-maintainers-proposal-screenshots-and-os-input-on-2-real-forms
 [r86]: https://github.com/Skyvern-AI/skyvern
 [r96]: https://support.google.com/chrome/a/answer/16278400
 [r97]: https://chromium.googlesource.com/devtools/devtools-frontend/+/main/node_modules/devtools-protocol/pdl/domains/Autofill.pdl
@@ -835,25 +835,25 @@ On 2026-11-24 the maintainer named the directions in which applying may go, in o
 [r80]: https://polarbrowser.com/blog/introducing-composer
 [r87]: https://github.com/browser-use/browser-use
 [r89]: https://github.com/browser-use/workflow-use
-[ev-x48]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-06-ways-to-fill/README.md#4-x48-the-atss-own-fill-paths-and-webmcp
-[ev-x47]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-06-ways-to-fill/README.md#3-x47-chromes-own-autofill
+[ev-x48]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-06-ways-to-fill/README.md#4-x48-the-atss-own-fill-paths-and-webmcp
+[ev-x47]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-06-ways-to-fill/README.md#3-x47-chromes-own-autofill
 [as34]: evidence.md#as34
 [s17.3]: evidence.md#173-tests-not-run-and-what-each-needs
 [s17.4]: evidence.md#174-gaps-this-design-hasnt-covered
 [ar7]: browser-and-safety.md#ar7
-[ev-x45]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-06-ways-to-fill/README.md#2-x45-a-recorded-fill-replayed-at-the-same-workday-tenant
+[ev-x45]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-06-ways-to-fill/README.md#2-x45-a-recorded-fill-replayed-at-the-same-workday-tenant
 [s8.4]: browser-and-safety.md#84-when-the-candidate-touches-a-run
 [spec14]: ../../specs/14-mobile.md
 [r79]: https://polarbrowser.com/blog/introducing-polar
 [r81]: https://www.digitaltrends.com/cool-tech/former-perplexity-engineer-launches-new-polar-ai-browser-which-aims-to-automate-repetitive-tasks/
 [r95]: https://arxiv.org/abs/2501.12326
-[ev-x52]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-14-real-runs/README.md
+[ev-x52]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-14-real-runs/README.md
 [s8.5]: browser-and-safety.md#85-many-forms-at-once-in-1-profile
-[ev-bench]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-17-form-fill-benchmark/README.md
-[skills]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-17-form-skills/README.md
-[ev-x63]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-20-browser-use-tools/README.md
-[ev-learn]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-20-learnings-crate/README.md
+[ev-bench]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-17-form-fill-benchmark/README.md
+[skills]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-17-form-skills/README.md
+[ev-x63]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-20-browser-use-tools/README.md
+[ev-learn]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-20-learnings-crate/README.md
 [s18.2]: README.md#182-open-areas-and-the-options-in-each
 [s5.9]: #59-how-the-form-skills-learn
 [ar11]: browser-and-safety.md#ar11
-[piedentity]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-25-piedentity/piedentity.md
+[piedentity]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-25-piedentity/piedentity.md

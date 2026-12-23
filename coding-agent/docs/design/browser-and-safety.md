@@ -90,11 +90,11 @@ An engine inside the app would leave the screen alone and need no Chrome, if it 
 - `10:30:01Z`: the next page was LinkedIn's signed-out home (figure f15).
 - `10:30:14Z`: plain Chrome on the profile the copy came from was signed out too. `/feed/` redirected to `/uas/login`, and `/in/me/` answered HTTP 999, LinkedIn's refusal code.
 
-![E2 signed in](https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-19-browser-detection-lab/figures/f14-linkedin-e2-feed-signed-in.png)
+![E2 signed in](https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-19-browser-detection-lab/figures/f14-linkedin-e2-feed-signed-in.png)
 
 *Figure f14. [E2][arm-e2]'s feed, signed in on the test account, 10:29:51 UTC. Names and faces are blacked out.*
 
-![E2 signed out](https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-19-browser-detection-lab/figures/f15-linkedin-e2-signed-out.png)
+![E2 signed out](https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-19-browser-detection-lab/figures/f15-linkedin-e2-signed-out.png)
 
 *Figure f15. [E2][arm-e2]'s next page, 10 s later: LinkedIn's signed-out home. The "Sign in as" box with the test account's name is blacked out.*
 
@@ -542,7 +542,7 @@ The cookies alone were enough for the score, but not for Google's sign-in: AR2's
 [n6]: README.md#n6
 [s7.6]: #76-what-a-general-browser-agent-exposes
 [s7.7]: #77-what-an-app-built-for-this-job-adds
-[ev6]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-19-browser-detection-lab/lab-report.md
+[ev6]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-19-browser-detection-lab/lab-report.md
 [r50]: https://www.securitee.org/files/goodbotbadbot_oakland2021.pdf
 [l3]: evidence.md#l3
 [r47]: https://arxiv.org/abs/2607.26935
@@ -559,26 +559,26 @@ The cookies alone were enough for the score, but not for Google's sign-in: AR2's
 [l2]: evidence.md#l2
 [l6]: evidence.md#l6
 [l12]: evidence.md#l12
-[ev5]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-18-stack-comparison/browser-agents.md
+[ev5]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-18-stack-comparison/browser-agents.md
 [l4]: evidence.md#l4
 [r61]: https://docs.openclaw.ai/tools/browser
 [l1]: evidence.md#l1
-[x21]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x21-extension.md
-[ev11]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x21-extension.md
-[x21b]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x21b-content-script.md
-[ev12]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x21b-content-script.md
+[x21]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x21-extension.md
+[ev11]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x21-extension.md
+[x21b]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x21b-content-script.md
+[ev12]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x21b-content-script.md
 [r63]: https://cua.ai/docs/explanation/the-no-foreground-contract
 [r64]: https://x.com/OpenAI/status/2044827932145897652
-[x4p]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/data/ar7-primer.json
-[x6]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-19-browser-detection-lab/lab-report.md#65-linkedin-signed-in-x6
-[x15]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-22-linkedin-automation-tools/linkedin-automation-tools.md#101-x15-what-linkedin-learns-about-how-a-member-reached-a-page
-[x20]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-22-linkedin-automation-tools/linkedin-automation-tools.md#106-x20-does-google-list-linkedin-job-pages-today
+[x4p]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/data/ar7-primer.json
+[x6]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-19-browser-detection-lab/lab-report.md#65-linkedin-signed-in-x6
+[x15]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-22-linkedin-automation-tools/linkedin-automation-tools.md#101-x15-what-linkedin-learns-about-how-a-member-reached-a-page
+[x20]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-22-linkedin-automation-tools/linkedin-automation-tools.md#106-x20-does-google-list-linkedin-job-pages-today
 [R11.20]: ../../specs/11-applier.md#r11-20
 [r60]: https://blog.cloudflare.com/signed-agents/
 [as22]: evidence.md#as22
 [r27]: https://www.bleepingcomputer.com/news/security/linkedin-secretly-scans-for-6-000-plus-chrome-extensions-collects-data/
 [r28]: https://www.benton.org/headlines/linkedin-beats-%E2%80%9Cbrowsergate%E2%80%9D-lawsuits-over-scanning-users%E2%80%99-chrome-extensions
-[x21p]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x21-extension.md#x21p-the-list-linkedin-looks-for-2026-10-28
+[x21p]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x21-extension.md#x21p-the-list-linkedin-looks-for-2026-10-28
 [r21]: https://developer.chrome.com/docs/extensions/reference/manifest/web-accessible-resources
 [r23]: https://chromium.googlesource.com/chromium/src/+/HEAD/components/crx_file/id_util.h
 [as20]: evidence.md#as20
@@ -593,21 +593,21 @@ The cookies alone were enough for the score, but not for Google's sign-in: AR2's
 [r38]: https://cdn.ca9.uscourts.gov/datastore/opinions/2016/12/09/13-17102.pdf
 [r39]: https://www.mediapost.com/publications/article/417793/appeals-court-again-rejects-amazon-bid-to-block-pe.html
 [r67]: https://iapp.org/resources/article/operational-impacts-of-indias-dpdpa-part1
-[ev27]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-18-gdpr-and-tos
+[ev27]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-18-gdpr-and-tos
 [r40]: https://infobytes.orrick.com/wp-content/uploads/pdf/Buckley%20InfoBytes%20-%20LinkedIn%20Corp.%20v.%20Mantheos%20Pte.%20Ltd.%20et%20al%20-%20Complaint%202022.02.01.pdf
 [r41]: https://news.linkedin.com/2025/linkedin-takes-legal-action-to-defend-member-privacy
 [r42]: https://digitalpolicyalert.org/event/43954-us-district-court-issued-final-judgment-in-linkedin-v-proapis-data-scraping-lawsuit
 [r43]: https://www.heyreach.io/blog/heyreach-ban
-[ev9-6.1]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-22-linkedin-automation-tools/linkedin-automation-tools.md#61-what-linkedin-has-done-in-public
-[ev9-4.4]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-22-linkedin-automation-tools/linkedin-automation-tools.md#44-behaviour-caps-warm-up-hours
+[ev9-6.1]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-22-linkedin-automation-tools/linkedin-automation-tools.md#61-what-linkedin-has-done-in-public
+[ev9-4.4]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-22-linkedin-automation-tools/linkedin-automation-tools.md#44-behaviour-caps-warm-up-hours
 [as30]: evidence.md#as30
-[ev8]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-18-stack-comparison/browser-agents.md#10-every-job-search-tool-we-found-ranked-by-mentions
-[x12]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x12-off-the-shelf-agents.md
-[ev10]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x12-off-the-shelf-agents.md
+[ev8]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-18-stack-comparison/browser-agents.md#10-every-job-search-tool-we-found-ranked-by-mentions
+[x12]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x12-off-the-shelf-agents.md
+[ev10]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x12-off-the-shelf-agents.md
 [r44]: https://support.greenhouse.io/hc/en-us/articles/45397259312027-Fraud-Detection-and-Spam-Blocklist-Security-Privacy-FAQ
 [r54]: https://arxiv.org/abs/2411.02391
 [r55]: https://arxiv.org/abs/2504.18575
-[ev5-browseragentsmd8the8au]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-18-stack-comparison/browser-agents.md#8-the-8-auto-apply-tools-technically
+[ev5-browseragentsmd8the8au]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-18-stack-comparison/browser-agents.md#8-the-8-auto-apply-tools-technically
 [ar1]: #ar1
 [ar3]: #ar3
 [s11.4]: product-and-build.md#114-vpns
@@ -629,10 +629,10 @@ The cookies alone were enough for the score, but not for Google's sign-in: AR2's
 [r53]: https://www.ics.uci.edu/~gmark/chi08-mark.pdf
 [ar11]: #ar11
 [ar8]: #ar8
-[x26]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x26-own-path-submits.md
-[ev15]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x26-own-path-submits.md
+[x26]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x26-own-path-submits.md
+[ev15]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x26-own-path-submits.md
 [r26]: https://developer.apple.com/documentation/appkit/passing-control-from-one-app-to-another-with-cooperative-activation
-[ev6-7.4]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-19-browser-detection-lab/lab-report.md#74-the-agents-browser-inside-our-window-the-live-view
+[ev6-7.4]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-19-browser-detection-lab/lab-report.md#74-the-agents-browser-inside-our-window-the-live-view
 [r20]: https://developer.chrome.com/blog/timer-throttling-in-chrome-88
 [arm-r2f]: evidence.md#142-the-arms
 [arm-r1fe]: evidence.md#142-the-arms
@@ -640,30 +640,30 @@ The cookies alone were enough for the score, but not for Google's sign-in: AR2's
 [arm-r1]: evidence.md#142-the-arms
 [arm-r2]: evidence.md#142-the-arms
 [s15.10]: evidence.md#1510-x5-under-the-screen-lock-rerun
-[x5]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x5-full-screen.md
-[ev17]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x5-full-screen.md
-[x25]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/data/x25-focus-emulation.json
-[x25b]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/data/x25b.json
-[x24]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x24-lever-captcha.md
+[x5]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x5-full-screen.md
+[ev17]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x5-full-screen.md
+[x25]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/data/x25-focus-emulation.json
+[x25b]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/data/x25b.json
+[x24]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x24-lever-captcha.md
 [as28]: evidence.md#as28
 [r62]: https://github.com/browseros-ai/BrowserOS
-[x25c]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/data/x25c.json
-[x25d]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x25d-same-tab.md
-[ev14]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x25d-same-tab.md
+[x25c]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/data/x25c.json
+[x25d]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x25d-same-tab.md
+[ev14]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x25d-same-tab.md
 [r25]: https://gs.statcounter.com/browser-market-share/desktop/worldwide/
-[x13]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-30-architecture-tests/x13-candidate-touches-a-run.md
-[ev33-x13candidatetouchesaru]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-30-architecture-tests/x13-candidate-touches-a-run.md
-[ev37]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-04-audit-checks/README.md
-[x31]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-29-parallel-apply/README.md
-[ev30]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-29-parallel-apply/README.md
-[x32]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-29-parallel-apply/README.md#x32-what-a-page-can-see-of-10-tabs-at-once
+[x13]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-30-architecture-tests/x13-candidate-touches-a-run.md
+[ev33-x13candidatetouchesaru]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-30-architecture-tests/x13-candidate-touches-a-run.md
+[ev37]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-04-audit-checks/README.md
+[x31]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-29-parallel-apply/README.md
+[ev30]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-29-parallel-apply/README.md
+[x32]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-29-parallel-apply/README.md#x32-what-a-page-can-see-of-10-tabs-at-once
 [q-apply-parallel]: README.md#18-decisions-made
 [s9.4]: product-and-build.md#94-the-volume-model-from-50-to-5000-applications
 [s5.5]: applying.md#55-ways-to-fill-the-form
 [spec]: ../spec.md
 [s14.2]: evidence.md#142-the-arms
 [arm-r1d]: evidence.md#142-the-arms
-[x4]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-19-browser-detection-lab/lab-report.md#64-the-input-stream-x4
+[x4]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-19-browser-detection-lab/lab-report.md#64-the-input-stream-x4
 [arm-e1u]: evidence.md#142-the-arms
 [arm-h1]: evidence.md#142-the-arms
 [x27]: evidence.md#159-x27-signed-out-job-search-at-the-products-volume
@@ -684,12 +684,12 @@ The cookies alone were enough for the score, but not for Google's sign-in: AR2's
 [s8.4]: #84-when-the-candidate-touches-a-run
 [l16]: evidence.md#l16
 [r22]: https://developer.chrome.com/docs/extensions/develop/concepts/service-workers/lifecycle
-[x1]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-19-browser-detection-lab/lab-report.md#61-the-page-environment-x1-x5
-[x8]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-19-browser-detection-lab/lab-report.md#67-the-place-ip-vpn-and-what-leaks-x8
-[x10]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-19-browser-detection-lab/lab-report.md#69-workday-accounts-x10
-[x22]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x22-program-made-attribution.md
+[x1]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-19-browser-detection-lab/lab-report.md#61-the-page-environment-x1-x5
+[x8]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-19-browser-detection-lab/lab-report.md#67-the-place-ip-vpn-and-what-leaks-x8
+[x10]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-19-browser-detection-lab/lab-report.md#69-workday-accounts-x10
+[x22]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x22-program-made-attribution.md
 [s15.11]: evidence.md#1511-r3x-on-linkedin
-[x14]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-22-linkedin-automation-tools/linkedin-automation-tools.md#9-does-the-users-own-machine-hold-while-the-machine-changes
+[x14]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-22-linkedin-automation-tools/linkedin-automation-tools.md#9-does-the-users-own-machine-hold-while-the-machine-changes
 [s7.4]: #74-what-linkedin-did-to-engines-other-than-chrome
 [l11]: evidence.md#l11
 [s7.5]: #75-the-terms-and-the-law
@@ -699,21 +699,21 @@ The cookies alone were enough for the score, but not for Google's sign-in: AR2's
 [s13.3]: product-and-build.md#133-workspaces-in-v011
 [s12.5]: #125-what-the-comparison-says-so-far
 [as38]: evidence.md#as38
-[ev-x36]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-03-limits-and-facts/README.md#x36-the-unattended-batch-on-greenhouse
-[ev-x39]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-04-profile-routes/README.md#2-x39-real-submits-through-the-aged-profile-and-its-copy
-[ev-x42]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-04-ats-loop/README.md
-[ev40]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-04-outside-checks/README.md
+[ev-x36]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-03-limits-and-facts/README.md#x36-the-unattended-batch-on-greenhouse
+[ev-x39]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-04-profile-routes/README.md#2-x39-real-submits-through-the-aged-profile-and-its-copy
+[ev-x42]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-04-ats-loop/README.md
+[ev40]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-04-outside-checks/README.md
 [r77]: https://workspaceupdates.googleblog.com/2026/05/prevent-account-takeovers-with-DBSC-now-generally-available-in-the-Chrome-browser-for-Windows.html
-[ev-x38]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-04-profile-routes/README.md
-[ev41]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-04-profile-routes/README.md
+[ev-x38]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-04-profile-routes/README.md
+[ev41]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-04-profile-routes/README.md
 [s5.4]: applying.md#54-missing-facts-decide-more-than-detection
 [q-profile]: README.md#21-open-questions
 [s21]: README.md#21-open-questions
-[ev-x49]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-14-form-views-and-input/README.md#3-x49-os-input-into-a-chrome-window-the-candidate-cant-see
-[ev-x53]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-14-real-runs/README.md#x53-which-mouse-moves-reach-a-page-in-a-window-the-candidate-isnt-looking-at
+[ev-x49]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-14-form-views-and-input/README.md#3-x49-os-input-into-a-chrome-window-the-candidate-cant-see
+[ev-x53]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-14-real-runs/README.md#x53-which-mouse-moves-reach-a-page-in-a-window-the-candidate-isnt-looking-at
 [s7.3]: #73-linkedins-extension-scan
-[ev-x52]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-14-real-runs/README.md
+[ev-x52]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-14-real-runs/README.md
 [s5.8]: applying.md#58-how-other-agents-see-a-form-and-act-on-it
 [ar14]: #ar14
-[sm-m5b]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-22-form-submit-methods/submit-methods.md#m5b-in-depth-the-app-inside-a-chromium-fork
-[sm-11]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-22-form-submit-methods/submit-methods.md#11-next-experiments
+[sm-m5b]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-22-form-submit-methods/submit-methods.md#m5b-in-depth-the-app-inside-a-chromium-fork
+[sm-11]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-22-form-submit-methods/submit-methods.md#11-next-experiments

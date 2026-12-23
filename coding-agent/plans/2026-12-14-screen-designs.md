@@ -166,9 +166,9 @@ The maintainer answered 4 questions on 2026-12-20 and asked for personas: a new 
 
 The maintainer answered the 5 persona questions on 2026-12-21 and brought the country back. Each rule is in its spec, with a J test in [`test.md`](../docs/test.md):
 
-- **Country is back in step 1**, beside the language, for India, the United States, Germany and Australia ([R4.20](../specs/04-onboarding.md#r4-20)). It sets 9 defaults, each an ordinary setting ([R4.30](../specs/04-onboarding.md#r4-30)). Settings, General has the country and a "Set by your country" group ([shot of step 1](https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-21-round7-screens/onboarding-language-and-country.png)).
-- **No Needs you group.** A run that waits on the candidate stays in Working with its reason badge, and Casey asks in an unread thread per application or company ([R13.16](../specs/13-chat-agent.md#r13-16), [shot of the sidebar](https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-21-round7-screens/sidebar-working-no-needs-you.png)). The Casey bubble counts unread threads. check.mjs proves the count, and no screenshot shows the bubble yet.
-- **The AI step names each CLI's account** ([R4.31](../specs/04-onboarding.md#r4-31), [evidence](https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-21-competitors-and-regions/cli-accounts.md)).
+- **Country is back in step 1**, beside the language, for India, the United States, Germany and Australia ([R4.20](../specs/04-onboarding.md#r4-20)). It sets 9 defaults, each an ordinary setting ([R4.30](../specs/04-onboarding.md#r4-30)). Settings, General has the country and a "Set by your country" group ([shot of step 1](https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-21-round7-screens/onboarding-language-and-country.png)).
+- **No Needs you group.** A run that waits on the candidate stays in Working with its reason badge, and Casey asks in an unread thread per application or company ([R13.16](../specs/13-chat-agent.md#r13-16), [shot of the sidebar](https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-21-round7-screens/sidebar-working-no-needs-you.png)). The Casey bubble counts unread threads. check.mjs proves the count, and no screenshot shows the bubble yet.
+- **The AI step names each CLI's account** ([R4.31](../specs/04-onboarding.md#r4-31), [evidence](https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-21-competitors-and-regions/cli-accounts.md)).
 - **Casey asks applicant details at the first form**, the nearest guess only when told ([R11.1](../specs/11-applier.md#r11-1), [R11.5](../specs/11-applier.md#r11-5), [R11.43](../specs/11-applier.md#r11-43)). Optional boxes are the candidate's choice ([R11.44](../specs/11-applier.md#r11-44)). Board forms apply like Easy Apply ([R11.45](../specs/11-applier.md#r11-45)).
 - **Writing follows the posting's language**, with no level logic ([R7.22](../specs/07-tailoring.md#r7-22), [R6.25](../specs/06-scoring.md#r6-25)).
 - **Flows:** the 5 amber cards are green. The boards read 38 fixed, 0 asks and 6 notes.
@@ -184,9 +184,9 @@ The maintainer answered the 5 persona questions on 2026-12-21 and brought the co
 The designs do not prove the Tauri webview renders them the same on macOS, Windows and Linux. That check comes with the code, in the screenshot tests of each screen.
 
 [flow-screens]: ../agents/build-flow.md#screens
-[inv]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-14-old-app-screens/screens.md
+[inv]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-14-old-app-screens/screens.md
 [artifact]: https://claude.ai/artifact/RWm5MRGuAYfeWUMbYAc1iK#artboard-9c0c4fe6d695
-[t3]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-14-t3-code-ux/t3-ux.md
+[t3]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-14-t3-code-ux/t3-ux.md
 [hub]: ../docs/design/README.md
 [d181]: ../docs/design/README.md#181-decisions-the-maintainer-made
 [specs]: ../specs/README.md

@@ -36,6 +36,6 @@ This ADR answers Q-STACK, Q-WINDOW, Q-PROFILE, Q-VIEW and Q-INPUT of [design sec
 [s18.1]: ../docs/design/README.md#181-decisions-the-maintainer-made
 [s21]: ../docs/design/README.md#21-open-questions
 [r3-7]: ../specs/03-llm.md#r3-7
-[attempts]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-22-form-submit-methods/attempts.csv
-[submit-methods]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-22-form-submit-methods/submit-methods.md
+[attempts]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-22-form-submit-methods/attempts.csv
+[submit-methods]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-22-form-submit-methods/submit-methods.md
 [values]: ../VALUES.md

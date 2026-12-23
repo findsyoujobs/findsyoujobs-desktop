@@ -10,6 +10,6 @@ The shipping app today is the old app, [`finds-you-jobs`](https://github.com/Sri
 - The build, step by step: [`coding-agent/specs/`](coding-agent/specs/README.md)
 - How agents work here: [`coding-agent/AGENTS.md`](coding-agent/AGENTS.md)
 
-The experiments, the submit ledger and the docs this repo replaced live in the private lab repo, `SrinivasRavi/findsyoujobs-lab`. The design docs link each piece of proof there by URL.
+The experiments, the submit ledger and the docs this repo replaced live in the private lab repo, `findsyoujobs/findsyoujobs-lab`. The design docs link each piece of proof there by URL.
 
 License: AGPL-3.0-only ([`LICENSE`](LICENSE)).

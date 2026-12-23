@@ -280,8 +280,8 @@ Career pages come first in every country ([R5.30][R5.30]). The boards live in th
 [R4.30]: 04-onboarding.md#r4-30
 [R4.31]: 04-onboarding.md#r4-31
 [s5.6]: #56-country-defaults
-[regions-4.1]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-21-competitors-and-regions/README.md#41-what-a-form-and-a-candidate-expect
-[cliaccounts]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-21-competitors-and-regions/cli-accounts.md
+[regions-4.1]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-21-competitors-and-regions/README.md#41-what-a-form-and-a-candidate-expect
+[cliaccounts]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-21-competitors-and-regions/cli-accounts.md
 [R5.30]: 05-discovery.md#r5-30
 [R11.36]: 11-applier.md#r11-36
 [R4.32]: 04-onboarding.md#r4-32

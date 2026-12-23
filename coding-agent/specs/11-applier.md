@@ -352,7 +352,7 @@ The autonomy rules for `apply.start` and `apply.submit` ([R11.23][R11.23]) are t
 [fill]: ../docs/design/applying.md#55-ways-to-fill-the-form
 [facts]: ../docs/design/applying.md#54-missing-facts-decide-more-than-detection
 [ws]: ../docs/design/product-and-build.md#133-workspaces-in-v011
-[x36]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-03-limits-and-facts/README.md#x36-the-unattended-batch-on-greenhouse
+[x36]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-03-limits-and-facts/README.md#x36-the-unattended-batch-on-greenhouse
 [ui]: ui.md
 [ui-2]: ui.md#2-where-the-design-disagrees-with-the-values
 [ui-4.3]: ui.md#43-applications
@@ -360,7 +360,7 @@ The autonomy rules for `apply.start` and `apply.submit` ([R11.23][R11.23]) are t
 [window]: ../../../finds-you-jobs/docs/internal/applier/window.md
 [workdayaccounts]: ../../../finds-you-jobs/docs/internal/applier/agents/workday-accounts.md
 [workdayforms]: ../../../finds-you-jobs/docs/internal/applier/agents/workday-forms.md
-[x26]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x26-own-path-submits.md
+[x26]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x26-own-path-submits.md
 [04onboarding]: 04-onboarding.md
 [07tailoring]: 07-tailoring.md
 [R4.24]: 04-onboarding.md#r4-24

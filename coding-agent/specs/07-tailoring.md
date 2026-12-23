@@ -242,7 +242,7 @@ A document's state is computed, never stored ([`AGENTS.md`][agents] 1 source of 
 [R7.22]: 07-tailoring.md#r7-22
 [R7.23]: 07-tailoring.md#r7-23
 [R6.21]: 06-scoring.md#r6-21
-[regions-7]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-21-competitors-and-regions/README.md#7-features-in-the-market-watch-against-the-specs
+[regions-7]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-21-competitors-and-regions/README.md#7-features-in-the-market-watch-against-the-specs
 [R7.24]: 07-tailoring.md#r7-24
 [R7.25]: #r7-25
 [R3.7]: 03-llm.md#r3-7

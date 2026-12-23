@@ -298,7 +298,7 @@ v0.1 ships 3 methods, each with its price shown (Requirement). The figures come 
 
 | Way | The candidate's setup | Limits |
 |---|---|---|
-| IMAP with an app password | Turn on 2-step verification, create an app password, paste it into the app | Since 2025-03-14, a Google account accepts no plain password from an outside app over IMAP. Google's page says "You will no longer use a password for access (with the exception of app passwords)" (Fact (vendor) [[99]][r99]). An app password needs 2-step verification. Whether a Workspace admin can block it, the page doesn't say (Hypothesis). A password change revokes every app password (Fact (vendor) [[71]][r71]). The lab reads its mailbox this way ([`runner/py/mail_code.py`](https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-19-browser-detection-lab/runner/py/mail_code.py)) |
+| IMAP with an app password | Turn on 2-step verification, create an app password, paste it into the app | Since 2025-03-14, a Google account accepts no plain password from an outside app over IMAP. Google's page says "You will no longer use a password for access (with the exception of app passwords)" (Fact (vendor) [[99]][r99]). An app password needs 2-step verification. Whether a Workspace admin can block it, the page doesn't say (Hypothesis). A password change revokes every app password (Fact (vendor) [[71]][r71]). The lab reads its mailbox this way ([`runner/py/mail_code.py`](https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-19-browser-detection-lab/runner/py/mail_code.py)) |
 | OAuth through the project's own Google client | 1 sign-in click | Google treats Gmail's read scopes as restricted. A public app needs Google's verification, and an app that reaches the data "from or through a third-party server" also needs a security assessment every 12 months [[70]][r70]. The app keeps mail on the device, so it may need no assessment (Hypothesis, to confirm with Google in writing) |
 | OAuth through the candidate's own Google client | Create a Google Cloud project and an OAuth client. career-ops's Gmail plugin works this way [[E32]][ev32-careeropsmd] | Too many steps for a candidate who doesn't code |
 
@@ -334,28 +334,28 @@ The Interviewing stage stays 1 stage (maintainer, 2026-12-22). The History tab n
 [r4]: https://github.com/lever/postings-api
 [r5]: https://developers.ashbyhq.com/docs/public-job-posting-api
 [ev22]: ../../../../finds-you-jobs/docs/internal/archived/discovery.md
-[x29]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x26-own-path-submits.md#x29-required-questions-on-300-greenhouse-forms
-[ev15-x26ownpathsubmitsmdx29]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x26-own-path-submits.md#x29-required-questions-on-300-greenhouse-forms
+[x29]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x26-own-path-submits.md#x29-required-questions-on-300-greenhouse-forms
+[ev15-x26ownpathsubmitsmdx29]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x26-own-path-submits.md#x29-required-questions-on-300-greenhouse-forms
 [s4.2]: #42-employers-the-app-doesnt-know-yet
 [r6]: https://dev.to/udaninn/workday-job-boards-have-a-json-api-too-its-just-better-hidden-23fl
 [r1]: https://developers.google.com/search/docs/appearance/structured-data/job-posting
-[x19]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-22-linkedin-automation-tools/linkedin-automation-tools.md#105-x19-linkedins-logged-out-job-search
+[x19]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-22-linkedin-automation-tools/linkedin-automation-tools.md#105-x19-linkedins-logged-out-job-search
 [x27]: evidence.md#159-x27-signed-out-job-search-at-the-products-volume
 [s15.9]: evidence.md#159-x27-signed-out-job-search-at-the-products-volume
 [s4.3]: #43-linkedin-as-a-source
 [r7]: https://jobspipe.dev/blog/indeed-publisher-api
 [r65]: https://apify.com/
-[x30]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x30-walled-boards.md
+[x30]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x30-walled-boards.md
 [s4.4]: #44-the-large-job-boards
 [ev1]: https://github.com/SrinivasRavi/finds-you-jobs/tree/v0.5.9-beta
-[x20]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-22-linkedin-automation-tools/linkedin-automation-tools.md#106-x20-does-google-list-linkedin-job-pages-today
-[x28]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x28-people-search-engines.md
+[x20]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-22-linkedin-automation-tools/linkedin-automation-tools.md#106-x20-does-google-list-linkedin-job-pages-today
+[x28]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x28-people-search-engines.md
 [r9]: https://hn.algolia.com/api
-[x18]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-22-linkedin-automation-tools/linkedin-automation-tools.md#104-x18-posts-search-and-a-click-on-a-posts-author
+[x18]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-22-linkedin-automation-tools/linkedin-automation-tools.md#104-x18-posts-search-and-a-click-on-a-posts-author
 [s6]: linkedin.md#6-referral-asks-on-linkedin
 [s6.2]: linkedin.md#62-the-referral-and-posts-flows
 [s4.9]: #49-the-job-search-mailbox
-[ev32-careeropsmd]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-29-competitor-analysis/career-ops.md
+[ev32-careeropsmd]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-29-competitor-analysis/career-ops.md
 [r10]: https://geekflare.com/guides/ats-stats/
 [r11]: https://resumegeni.com/research/ats-market-share-2026
 [r12]: https://commoncrawl.org/
@@ -363,9 +363,9 @@ The Interviewing stage stays 1 stage (maintainer, 2026-12-22). The History tab n
 [r66]: https://webdatacommons.org/structureddata/2022-12/stats/schema_org_subsets.html
 [q-registry]: README.md#21-open-questions
 [q-datasets]: README.md#21-open-questions
-[x7]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-19-browser-detection-lab/lab-report.md#66-linkedin-signed-out-x7
+[x7]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-19-browser-detection-lab/lab-report.md#66-linkedin-signed-out-x7
 [as3]: evidence.md#as3
-[ev21]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-19-browser-detection-lab/runner/py/x27.py
+[ev21]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-19-browser-detection-lab/runner/py/x27.py
 [way-d4]: #42-employers-the-app-doesnt-know-yet
 [way-d2]: #42-employers-the-app-doesnt-know-yet
 [way-d1]: #42-employers-the-app-doesnt-know-yet
@@ -374,27 +374,27 @@ The Interviewing stage stays 1 stage (maintainer, 2026-12-22). The History tab n
 [r8]: https://github.com/speedyapply/JobSpy
 [as1]: evidence.md#as1
 [as5]: evidence.md#as5
-[ev29]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x30-walled-boards.md
+[ev29]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x30-walled-boards.md
 [s5]: applying.md#5-submitting-the-employers-form
-[ev29-x30walledboardsmdindee]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x30-walled-boards.md#indeeds-hidden-job-links
+[ev29-x30walledboardsmdindee]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x30-walled-boards.md#indeeds-hidden-job-links
 [as33]: evidence.md#as33
-[ev29-x30walledboardsmdnaukr]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x30-walled-boards.md#naukri-records-an-apply-click-as-an-application
+[ev29-x30walledboardsmdnaukr]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x30-walled-boards.md#naukri-records-an-apply-click-as-an-application
 [as32]: evidence.md#as32
-[ev29-x30walledboardsmdplain]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x30-walled-boards.md#plain-http-arm-h
-[ev29-x30walledboardsmdseeks]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x30-walled-boards.md#seeks-account
+[ev29-x30walledboardsmdplain]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x30-walled-boards.md#plain-http-arm-h
+[ev29-x30walledboardsmdseeks]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x30-walled-boards.md#seeks-account
 [R11.29]: ../../specs/11-applier.md#r11-29
-[ev29-x30walledboardsmdthebu]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x30-walled-boards.md#the-burst-no-pause-until-the-first-block
+[ev29-x30walledboardsmdthebu]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x30-walled-boards.md#the-burst-no-pause-until-the-first-block
 [R11.12]: ../../specs/11-applier.md#r11-12
-[ev43]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-09-duplicate-postings/README.md
+[ev43]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-09-duplicate-postings/README.md
 [spec5]: ../../specs/05-discovery.md
 [n2]: README.md#n2
 [ev24]: ../../../../finds-you-jobs/docs/internal/evidence/2026-09-25-scoring-bench
 [s9]: product-and-build.md#9-what-it-costs-to-run
 [r16]: https://github.com/career-ops-hq/career-ops
-[ev7]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-20-prompts-vs-career-ops/prompts-vs-career-ops.md
+[ev7]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-20-prompts-vs-career-ops/prompts-vs-career-ops.md
 [q-prompts]: README.md#18-decisions-made
 [q-role-suggest]: README.md#18-decisions-made
-[ev32-careeropsdiscordmd]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-29-competitor-analysis/career-ops-discord.md
+[ev32-careeropsdiscordmd]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-29-competitor-analysis/career-ops-discord.md
 [s4.7]: #47-putting-the-right-jobs-first
 [s5.2]: applying.md#52-accounts
 [s5.7]: applying.md#57-settle-every-submit-by-reading
@@ -404,7 +404,7 @@ The Interviewing stage stays 1 stage (maintainer, 2026-12-22). The History tab n
 [s13.2]: product-and-build.md#132-the-phone-companion
 [r99]: https://knowledge.workspace.google.com/admin/sync/transition-from-less-secure-apps-to-oauth
 [r71]: https://bluemail.me/app-password/gmail/
-[x12]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x12-off-the-shelf-agents.md
+[x12]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x12-off-the-shelf-agents.md
 [s15.2]: evidence.md#152-x12-ready-made-agents-on-real-forms
 [s19.1]: product-and-build.md#191-rules-that-hold-under-any-architecture
 [n12]: README.md#n12
@@ -414,6 +414,6 @@ The Interviewing stage stays 1 stage (maintainer, 2026-12-22). The History tab n
 [s4.6]: #46-measuring-coverage
 [way-d6]: #42-employers-the-app-doesnt-know-yet
 [l4]: evidence.md#l4
-[ev-wd-lists]: https://github.com/SrinivasRavi/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-20-workday-tenant-lists/README.md
+[ev-wd-lists]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-20-workday-tenant-lists/README.md
 [s18]: README.md#18-decisions-made
 [values]: ../../VALUES.md

@@ -34,7 +34,7 @@ Before a technical choice, an ADR, or a UI or phone change, read [`agents/design
 2. [`docs/design/README.md`](docs/design/README.md): the design's hub. Read it, then only the design file its table names for your area.
 3. [`specs/README.md`](specs/README.md), then the spec for your step.
 4. The ADRs in `coding-agent/adr/` and the files in `coding-agent/out-of-scope/` that touch your area.
-5. The proof for your area, in the lab repo's `coding-agent/evidence/`. The lab repo, `SrinivasRavi/findsyoujobs-lab`, is private and checked out at `~/dev/findsyoujobs-lab`. It holds every experiment, the submit ledger and the stale docs, with their full history.
+5. The proof for your area, in the lab repo's `coding-agent/evidence/`. The lab repo, `findsyoujobs/findsyoujobs-lab`, is private and checked out at `~/dev/findsyoujobs-lab`. It holds every experiment, the submit ledger and the stale docs, with their full history.
 6. [`docs/spec.md`](docs/spec.md): the temporary list of every task. Read only your step's section. Linear issues are the permanent home of tasks ([build flow](agents/build-flow.md)).
 
 Stale docs live in the lab repo's `archive/` folder. Read them only when the maintainer's message asks you to, and carry the fact you need into the design file for its area in the same pass. Research and measurements go in the lab repo's `coding-agent/evidence/`, 1 dated folder each, and this repo links them by URL.
