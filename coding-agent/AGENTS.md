@@ -186,6 +186,7 @@ pstack's `/correct` keeps this table. When the maintainer corrects an agent, tha
 | Every ban fires on the past mistake behind it, kept in `lint/cases/` | `.github/scripts/lint_cases.py` |
 | A product change shows a video, and a screenshot of each changed screen | `.github/scripts/proof_check.py` |
 | After a pull request changes its base branch, every check runs again before it passes | `.github/scripts/base_check.py` |
+| No agent makes a paid call or reads a key without the maintainer's word in chat. On 2026-12-23 an agent read the OpenRouter key and made paid calls. The hook runs only in Claude Code, so every delegate brief also carries the line "Make no paid call and read no key" | `.claude/hooks/no_paid_calls.py` |
 | Each rule here names what enforces it | `.github/scripts/rules_check.py` |
 | Every commit carries a DCO sign-off | `.github/workflows/repo.yml` |
 
