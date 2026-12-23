@@ -14,4 +14,11 @@ Each board below was read once on 2026-12-23 with `curl -sS --compressed -A 'fin
 | `workday-detail.json` | `https://nvidia.wd5.myworkdayjobs.com/wday/cxs/nvidia/NVIDIAExternalCareerSite/job/Israel-Tel-Aviv/Senior-AI-Networking-Software-Engineer_JR2032317` | Nothing |
 | `smartrecruiters.json` | `https://api.smartrecruiters.com/v1/companies/Freshworks/postings?limit=100&offset=0`, and the same address with `offset=100` | 2 of 114 jobs kept, and `totalFound` set to 2 |
 | `smartrecruiters-detail.json` | `https://api.smartrecruiters.com/v1/companies/Freshworks/postings/744000163333090` | Nothing |
+| `workable.json` | `https://apply.workable.com/api/v1/widget/accounts/huggingface?details=true` | Nothing |
+| `bamboohr.json` | `https://thelabnyc.bamboohr.com/careers/list` | Nothing |
+| `bamboohr-detail.json` | `https://thelabnyc.bamboohr.com/careers/256/detail` | Nothing |
+| `bamboohr-empty.json` | `https://budibase.bamboohr.com/careers/list` | Nothing. The board had no job that day |
+| `breezy.json` | `https://aimpoint-digital.breezy.hr/json` | Nothing |
+| `breezy-detail.html` | `https://aimpoint-digital.breezy.hr/p/2ba45fb440c2-senior-ai-engineer-2027-us-col` | The styles and the scripts, except the `application/ld+json` one |
+| `recruitee.json` | `https://causalens.recruitee.com/api/offers/` | Nothing |
 | `fingerprints.json` | None. 8 job descriptions from the old app's scoring bench, `docs/internal/evidence/2026-09-25-scoring-bench/dataset.json`, read on 2026-12-23 | `python_fingerprint` is `to_signed64(simhash64(description))` from the old app's `sidecar/modules/scraper/fingerprint.py`, run after the redaction |

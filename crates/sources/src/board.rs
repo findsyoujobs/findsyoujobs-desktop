@@ -9,7 +9,9 @@ use crate::canonical::canonical_url;
 use crate::http::{Agent, Http, Reply, SourceError, web_address};
 use crate::posting::{Posting, Workplace};
 use crate::salary::{Period, Salary};
-use crate::sources::{ashby, greenhouse, lever, smartrecruiters, workday};
+use crate::sources::{
+    ashby, bamboohr, breezy, greenhouse, lever, recruitee, smartrecruiters, workable, workday,
+};
 use crate::text::plain;
 
 /// 1 kind of job board the app reads.
@@ -30,6 +32,10 @@ pub static SOURCES: &[Source] = &[
     ashby::SOURCE,
     workday::SOURCE,
     smartrecruiters::SOURCE,
+    workable::SOURCE,
+    bamboohr::SOURCE,
+    breezy::SOURCE,
+    recruitee::SOURCE,
 ];
 
 #[derive(Debug)]
@@ -240,6 +246,12 @@ pub(crate) fn path(url: &Url) -> Vec<&str> {
         .collect()
 }
 
+pub(crate) fn tenant<'a>(url: &'a Url, domain: &str) -> Option<&'a str> {
+    let tenant = url.host_str()?.strip_suffix(domain)?.strip_suffix('.')?;
+    let own = ["www", "app", "api"].contains(&tenant);
+    (!own).then(|| tenant.split('.').next()).flatten()
+}
+
 pub(crate) fn bad_reply(reply: &Reply, reason: impl fmt::Display) -> SourceError {
     SourceError::BadReply {
         url: reply.url.to_string(),
@@ -274,6 +286,15 @@ pub(crate) fn jobs<T: DeserializeOwned>(
 
 pub(crate) fn section(heading: &str, html: &str) -> String {
     format!("<p>{heading}</p>{html}<br>")
+}
+
+pub(crate) fn place(
+    city: Option<String>,
+    region: Option<String>,
+    country: Option<String>,
+) -> String {
+    let city = city.filter(|city| Some(city) != country.as_ref());
+    joined([city, region, country].into_iter().flatten(), ", ")
 }
 
 pub(crate) fn places(all: impl IntoIterator<Item = String>) -> String {

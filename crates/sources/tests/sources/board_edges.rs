@@ -86,6 +86,54 @@ const SHAPES: &[Shape] = &[
         place: "location",
         text: None,
     },
+    Shape {
+        source: "workable",
+        board: "https://apply.workable.com/huggingface",
+        api: "apply.workable.com/api/v1/widget/accounts/huggingface?details=true",
+        fixture: "workable.json",
+        jobs: "/jobs",
+        total: None,
+        title: "title",
+        link: "url",
+        place: "locations",
+        text: Some("description"),
+    },
+    Shape {
+        source: "bamboohr",
+        board: "https://thelabnyc.bamboohr.com",
+        api: "thelabnyc.bamboohr.com/careers/list",
+        fixture: "bamboohr.json",
+        jobs: "/result",
+        total: None,
+        title: "jobOpeningName",
+        link: "id",
+        place: "location",
+        text: None,
+    },
+    Shape {
+        source: "breezy",
+        board: "https://aimpoint-digital.breezy.hr",
+        api: "aimpoint-digital.breezy.hr/json",
+        fixture: "breezy.json",
+        jobs: "",
+        total: None,
+        title: "name",
+        link: "url",
+        place: "locations",
+        text: None,
+    },
+    Shape {
+        source: "recruitee",
+        board: "https://causalens.recruitee.com",
+        api: "causalens.recruitee.com/api/offers/",
+        fixture: "recruitee.json",
+        jobs: "/offers",
+        total: None,
+        title: "title",
+        link: "careers_url",
+        place: "locations",
+        text: Some("description"),
+    },
 ];
 
 async fn read(board: &str, api: &str, body: &str) -> Result<Read, Box<dyn Error>> {
@@ -289,7 +337,7 @@ async fn a_job_with_no_place_and_no_text_is_kept() -> Checked {
                 shape.source
             );
             assert_eq!(listing.postings[0].location_text, "", "{}", shape.source);
-            if shape.source != "lever" {
+            if !["lever", "recruitee"].contains(&shape.source) {
                 assert_eq!(listing.postings[0].description, "", "{}", shape.source);
             }
         }
@@ -372,6 +420,14 @@ async fn a_board_that_is_gone_says_so_and_a_broken_one_keeps_its_status() -> Che
             );
         }
     }
+    let bamboo = Server::tls(HOSTS, |request| match request.host.as_str() {
+        "www.bamboohr.com" => ok("<html>BambooHR</html>"),
+        _ => reply(302, &[("location", "https://www.bamboohr.com/")], b""),
+    })
+    .await?;
+    let gone = list("https://thelabnyc.bamboohr.com", &bamboo.http()?).await?;
+    let url = "https://thelabnyc.bamboohr.com".to_string();
+    assert_eq!(gone.err(), Some(SourceError::BoardClosed { url }));
     Ok(())
 }
 
@@ -409,8 +465,10 @@ async fn a_workplace_the_source_leaves_out_comes_from_the_place_or_the_title() -
     Ok(())
 }
 
-/// The words each source has for a workplace, from the recorded boards and from Lever's page:
-/// <https://github.com/lever/postings-api>.
+/// The words each source has for a workplace, from the recorded boards and from the 2 pages named here.
+///
+/// Lever: <https://github.com/lever/postings-api>.
+/// BambooHR: <https://www.bamboohr.com/product-updates/on-site-option-for-job-openings>.
 #[tokio::test]
 async fn a_sources_own_word_for_the_workplace_is_read() -> Checked {
     use Workplace::{Hybrid, Onsite, Remote, Unknown};
@@ -434,6 +492,53 @@ async fn a_sources_own_word_for_the_workplace_is_read() -> Checked {
             Hybrid,
         ),
         ("smartrecruiters", json!({"location": {}}), Unknown),
+        ("workable", json!({"telecommuting": true}), Remote),
+        ("workable", json!({"telecommuting": false}), Unknown),
+        ("bamboohr", json!({"locationType": "0"}), Onsite),
+        ("bamboohr", json!({"locationType": "1"}), Remote),
+        ("bamboohr", json!({"locationType": "2"}), Hybrid),
+        ("bamboohr", json!({"locationType": "3"}), Unknown),
+        (
+            "breezy",
+            json!({"location": {"remote_details": {"value": "remote"}}}),
+            Remote,
+        ),
+        (
+            "breezy",
+            json!({"location": {"remote_details": {"value": "remote-location"}}}),
+            Remote,
+        ),
+        (
+            "breezy",
+            json!({"location": {"remote_details": {"value": "hybrid"}}}),
+            Hybrid,
+        ),
+        ("breezy", json!({"location": {}}), Unknown),
+        (
+            "recruitee",
+            json!({"remote": true, "hybrid": false, "on_site": false}),
+            Remote,
+        ),
+        (
+            "recruitee",
+            json!({"remote": false, "hybrid": true, "on_site": false}),
+            Hybrid,
+        ),
+        (
+            "recruitee",
+            json!({"remote": false, "hybrid": false, "on_site": true}),
+            Onsite,
+        ),
+        (
+            "recruitee",
+            json!({"remote": true, "hybrid": false, "on_site": true}),
+            Unknown,
+        ),
+        (
+            "recruitee",
+            json!({"remote": false, "hybrid": false, "on_site": false}),
+            Unknown,
+        ),
     ] {
         let shape = SHAPES
             .iter()
@@ -751,6 +856,20 @@ const DETAILS: &[Detail] = &[
         fixture: "smartrecruiters-detail.json",
         text: "jobAd",
     },
+    Detail {
+        board: "https://thelabnyc.bamboohr.com",
+        job: "https://thelabnyc.bamboohr.com/careers/7",
+        api: "thelabnyc.bamboohr.com/careers/7/detail",
+        fixture: "bamboohr-detail.json",
+        text: "description",
+    },
+    Detail {
+        board: "https://aimpoint-digital.breezy.hr",
+        job: "https://aimpoint-digital.breezy.hr/p/7-engineer",
+        api: "aimpoint-digital.breezy.hr/p/7-engineer",
+        fixture: "breezy-detail.html",
+        text: "description",
+    },
 ];
 
 fn listed(job: &str) -> Posting {
@@ -795,7 +914,7 @@ async fn a_detail_without_its_text_is_an_error() -> Checked {
 
 #[tokio::test]
 async fn a_detail_that_names_no_place_keeps_the_listed_one() -> Checked {
-    for detail in DETAILS {
+    for detail in &DETAILS[..3] {
         let body = fixture(detail.fixture)?
             .replace("\"location\"", "\"renamed\"")
             .replace("\"additionalLocations\"", "\"more\"");
@@ -906,6 +1025,26 @@ fn any_link_into_a_board_finds_it() -> Checked {
             "smartrecruiters",
             "https://jobs.smartrecruiters.com/Acme",
         ),
+        (
+            "https://apply.workable.com/acme/j/81B46579FE/",
+            "workable",
+            "https://apply.workable.com/acme",
+        ),
+        (
+            "https://acme.bamboohr.com/careers/7",
+            "bamboohr",
+            "https://acme.bamboohr.com",
+        ),
+        (
+            "https://acme.breezy.hr/p/7-engineer",
+            "breezy",
+            "https://acme.breezy.hr",
+        ),
+        (
+            "https://acme.recruitee.com/o/engineer",
+            "recruitee",
+            "https://acme.recruitee.com",
+        ),
     ] {
         let found = Board::find(url)?;
         assert_eq!(
@@ -938,7 +1077,13 @@ fn a_link_that_is_no_board_is_refused() {
         "https://acme.wd1.myworkdayjobs.com/wday/cxs/acme/Careers/jobs",
         "https://acme.myworkdayjobs.com/Careers",
         "https://www.smartrecruiters.com/Acme",
+        "https://apply.workable.com/j/81B46579FE",
+        "https://www.bamboohr.com/careers",
+        "https://bamboohr.com/careers",
+        "https://app.breezy.hr/signin",
+        "https://api.recruitee.com/c/1",
         "https://jobs.lever.co.evil.example/acme",
+        "https://evilbamboohr.com/careers",
     ] {
         let refused = Board::find(url);
         assert!(

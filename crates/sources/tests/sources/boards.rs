@@ -20,6 +20,12 @@ pub const HOSTS: &[&str] = &[
     "api.ashbyhq.com",
     "nvidia.wd5.myworkdayjobs.com",
     "api.smartrecruiters.com",
+    "apply.workable.com",
+    "thelabnyc.bamboohr.com",
+    "budibase.bamboohr.com",
+    "www.bamboohr.com",
+    "aimpoint-digital.breezy.hr",
+    "causalens.recruitee.com",
 ];
 
 pub fn fixture(name: &str) -> Result<String, std::io::Error> {
@@ -469,5 +475,217 @@ async fn smartrecruiters_and_its_detail() -> Checked {
         ..listed
     };
     assert_eq!(whole, expected);
+    Ok(())
+}
+
+#[tokio::test]
+async fn workable() -> Checked {
+    let api = "apply.workable.com/api/v1/widget/accounts/huggingface?details=true";
+    let jobs = whole_board(
+        "https://apply.workable.com/huggingface/",
+        api,
+        "workable.json",
+    )
+    .await?;
+    let titles: Vec<&str> = jobs
+        .iter()
+        .map(|(posting, _)| posting.title.as_str())
+        .collect();
+    assert_eq!(
+        titles,
+        [
+            "Open-Source Machine Learning Engineer - EMEA Remote",
+            "Open-Source Machine Learning Engineer - US Remote",
+            "Senior Open-Source Python Engineer, ML Developer Tools - EMEA Remote",
+            "Senior Open-Source Python Engineer, ML Developer Tools - US Remote",
+            "Wild Card",
+        ]
+    );
+    let places: Vec<&str> = jobs
+        .iter()
+        .map(|(posting, _)| posting.location_text.as_str())
+        .collect();
+    assert_eq!(
+        places,
+        [
+            "Paris, Île-de-France, France",
+            "New York, New York, United States",
+            "France",
+            "United States",
+            "United States",
+        ]
+    );
+    assert_eq!(
+        jobs[0].0,
+        Posting {
+            url: Some("https://apply.workable.com/j/81B46579FE".to_string()),
+            title: titles[0].to_string(),
+            company: "Hugging Face".to_string(),
+            location_text: places[0].to_string(),
+            workplace: Workplace::Remote,
+            posted_at: at("2026-05-29T00:00:00Z"),
+            posted_text: "2026-05-29".to_string(),
+            source: "workable",
+            board_url: Some("https://apply.workable.com/huggingface".to_string()),
+            ..Posting::default()
+        }
+    );
+    assert_reads(
+        &jobs[0].1,
+        "At Hugging Face, we're on a journey to democratize good AI.",
+        &["\n- "],
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn bamboohr_and_its_detail() -> Checked {
+    let site = site(&[
+        (
+            "thelabnyc.bamboohr.com/careers/list",
+            fixture("bamboohr.json")?,
+        ),
+        (
+            "thelabnyc.bamboohr.com/careers/256/detail",
+            fixture("bamboohr-detail.json")?,
+        ),
+        (
+            "budibase.bamboohr.com/careers/list",
+            fixture("bamboohr-empty.json")?,
+        ),
+    ])
+    .await?;
+    let board = Board::find("https://thelabnyc.bamboohr.com/careers")?;
+    let listing = list(&board.url, &site.http).await??;
+    assert!(listing.is_complete(), "{listing:?}");
+    assert_eq!(listing.postings.len(), 15);
+    assert_eq!(
+        (
+            listing.postings[0].title.as_str(),
+            listing.postings[0].workplace
+        ),
+        ("Freelance Designer", Workplace::Onsite)
+    );
+    let listed = Posting {
+        url: Some("https://thelabnyc.bamboohr.com/careers/256".to_string()),
+        title: "AI Developer".to_string(),
+        company: "thelabnyc".to_string(),
+        location_text: "New York, New York".to_string(),
+        workplace: Workplace::Hybrid,
+        source: "bamboohr",
+        board_url: Some("https://thelabnyc.bamboohr.com".to_string()),
+        ..Posting::default()
+    };
+    assert_eq!(listing.postings[2], listed);
+
+    let whole = board.detail(listed.clone(), &site.http).await?;
+    assert_reads(
+        &whole.description,
+        "Position Summary:\nAs an AI Developer, you will design, build, and optimize AI-powered tools",
+        &["\n- Drive continuous innovation while maintaining security"],
+    );
+    let expected = Posting {
+        description: whole.description.clone(),
+        location_text: "New York, New York, United States".to_string(),
+        posted_at: at("2026-08-04T00:00:00Z"),
+        posted_text: "2026-08-04".to_string(),
+        salary_text: "115,000".to_string(),
+        salary: Some(Salary {
+            min: Some(115_000),
+            max: Some(115_000),
+            currency: None,
+        }),
+        ..listed
+    };
+    assert_eq!(whole, expected);
+
+    let empty = list("https://budibase.bamboohr.com/careers", &site.http).await??;
+    assert_eq!((empty.postings.len(), empty.is_complete()), (0, true));
+    Ok(())
+}
+
+#[tokio::test]
+async fn breezy_and_its_detail() -> Checked {
+    let page = "aimpoint-digital.breezy.hr/p/2ba45fb440c2-senior-ai-engineer-2027-us-col";
+    let site = site(&[
+        ("aimpoint-digital.breezy.hr/json", fixture("breezy.json")?),
+        (page, fixture("breezy-detail.html")?),
+    ])
+    .await?;
+    let board = Board::find("https://aimpoint-digital.breezy.hr/")?;
+    let listing = list(&board.url, &site.http).await??;
+    assert!(listing.is_complete(), "{listing:?}");
+    let workplaces: Vec<Workplace> = listing
+        .postings
+        .iter()
+        .map(|posting| posting.workplace)
+        .collect();
+    assert_eq!(
+        workplaces,
+        [vec![Workplace::Remote; 13], vec![Workplace::Hybrid]].concat()
+    );
+    let listed = Posting {
+        url: Some(format!("https://{page}")),
+        title: "Senior AI Engineer 2027 - US, COL".to_string(),
+        company: "Aimpoint Digital".to_string(),
+        location_text: "Atlanta, GA; Medellin, CO".to_string(),
+        workplace: Workplace::Remote,
+        posted_at: at("2026-12-18T18:38:05Z").map(|moment| moment + 159),
+        posted_text: "2026-12-18T18:38:05.159Z".to_string(),
+        source: "breezy",
+        board_url: Some("https://aimpoint-digital.breezy.hr".to_string()),
+        ..Posting::default()
+    };
+    assert_eq!(listing.postings[7], listed);
+
+    let whole = board.detail(listed.clone(), &site.http).await?;
+    assert_reads(
+        &whole.description,
+        "Aimpoint Digital is a market-leading data, AI, analytics",
+        &["\n- "],
+    );
+    assert_eq!(
+        whole,
+        Posting {
+            description: whole.description.clone(),
+            ..listed
+        }
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn recruitee() -> Checked {
+    let jobs = whole_board(
+        "https://causalens.recruitee.com",
+        "causalens.recruitee.com/api/offers/",
+        "recruitee.json",
+    )
+    .await?;
+    assert_eq!(jobs.len(), 1);
+    assert_eq!(
+        jobs[0].0,
+        Posting {
+            url: Some(
+                "https://causalens.recruitee.com/o/lead-forward-deployed-ai-engineer".to_string()
+            ),
+            title: "Lead Forward-Deployed AI Engineer".to_string(),
+            company: "causaLens".to_string(),
+            location_text: "Anywhere in the US, District of Columbia, United States".to_string(),
+            workplace: Workplace::Remote,
+            posted_at: at("2026-11-03T15:04:47Z"),
+            posted_text: "2026-11-03 15:04:47 UTC".to_string(),
+            salary_text: "130000 to 200000 USD year".to_string(),
+            salary: pay(130_000, 200_000, "USD"),
+            source: "recruitee",
+            board_url: Some("https://causalens.recruitee.com".to_string()),
+            ..Posting::default()
+        }
+    );
+    assert_reads(
+        &jobs[0].1,
+        "Why causaLens\n- The next Accenture will have no employees.",
+        &["\nThe Role\n", "\n- "],
+    );
     Ok(())
 }
