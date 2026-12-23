@@ -1,0 +1,122 @@
+use serde::Deserialize;
+use serde_json::{Value, json};
+use url::Url;
+
+use crate::board::{self, Address, Detail, Page, Request, Source, jobs, path, places};
+use crate::http::{Reply, SourceError};
+use crate::posting::Posting;
+use crate::text::{moment, plain};
+
+pub(crate) const SOURCE: Source = Source {
+    name: "workday",
+    address,
+    page,
+    read,
+    listing_limit: Some(2000),
+    detail: Some(Detail {
+        address: job_address,
+        read: read_job,
+    }),
+};
+const PAGE: usize = 20;
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Listed {
+    total: usize,
+    job_postings: Vec<Value>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Job {
+    title: String,
+    external_path: String,
+    locations_text: Option<String>,
+    posted_on: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Whole {
+    job_posting_info: Info,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Info {
+    job_description: String,
+    location: Option<String>,
+    additional_locations: Option<Vec<String>>,
+    start_date: Option<String>,
+}
+
+fn address(url: &Url) -> Option<Address> {
+    let host = url.host_str()?;
+    let (company, server) = host.strip_suffix(".myworkdayjobs.com")?.split_once(".wd")?;
+    let path = path(url);
+    let is_locale = |part: &&&str| part.len() == 5 && part.as_bytes()[2] == b'-';
+    let site = path.get(usize::from(path.first().filter(is_locale).is_some()))?;
+    if *site == "wday" || !server.bytes().all(|digit| digit.is_ascii_digit()) {
+        return None;
+    }
+    Some(Address {
+        board: format!("https://{host}/{site}"),
+        api: format!("https://{host}/wday/cxs/{company}/{site}"),
+        company: company.to_string(),
+    })
+}
+
+fn page(address: &Address, start: usize) -> Request {
+    let body = json!({"limit": PAGE, "offset": start, "searchText": "", "appliedFacets": {}});
+    Request::Post(format!("{}/jobs", address.api), body)
+}
+
+fn read(address: &Address, reply: &Reply) -> Result<Page, SourceError> {
+    let listed: Listed = board::json(reply)?;
+    let posting = |job: Job| Posting {
+        url: Some(format!("{}{}", address.board, job.external_path)),
+        title: job.title,
+        location_text: job
+            .locations_text
+            .filter(|text| !is_number_of_places(text))
+            .unwrap_or_default(),
+        posted_text: job.posted_on.unwrap_or_default(),
+        ..Posting::default()
+    };
+    Ok(Page {
+        jobs: jobs(listed.job_postings, ["title", "externalPath"], posting),
+        total: Some(listed.total),
+    })
+}
+
+fn is_number_of_places(text: &str) -> bool {
+    text.strip_suffix(" Locations")
+        .is_some_and(|count| count.parse::<u32>().is_ok())
+}
+
+fn job_address(address: &Address, link: &str) -> Option<String> {
+    let job = link
+        .strip_prefix(&address.board)
+        .filter(|job| job.starts_with("/job/"))?;
+    Some(format!("{}{job}", address.api))
+}
+
+fn read_job(reply: &Reply, posting: Posting) -> Result<Posting, SourceError> {
+    let info = board::json::<Whole>(reply)?.job_posting_info;
+    let location_text = places(
+        info.location
+            .into_iter()
+            .chain(info.additional_locations.unwrap_or_default()),
+    );
+    Ok(Posting {
+        description: plain(&info.job_description),
+        location_text: if location_text.is_empty() {
+            posting.location_text
+        } else {
+            location_text
+        },
+        posted_at: moment(&info.start_date.unwrap_or_default()),
+        ..posting
+    })
+}

@@ -39,6 +39,42 @@ const SHAPES: &[Shape] = &[
         text: Some("content"),
     },
     Shape {
+        source: "lever",
+        board: "https://jobs.lever.co/palantir",
+        api: "api.lever.co/v0/postings/palantir?mode=json",
+        fixture: "lever.json",
+        jobs: "",
+        total: None,
+        title: "text",
+        link: "hostedUrl",
+        place: "categories",
+        text: Some("description"),
+    },
+    Shape {
+        source: "ashby",
+        board: "https://jobs.ashbyhq.com/langchain",
+        api: "api.ashbyhq.com/posting-api/job-board/langchain?includeCompensation=true",
+        fixture: "ashby.json",
+        jobs: "/jobs",
+        total: None,
+        title: "title",
+        link: "jobUrl",
+        place: "location",
+        text: Some("descriptionHtml"),
+    },
+    Shape {
+        source: "workday",
+        board: "https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite",
+        api: "nvidia.wd5.myworkdayjobs.com/wday/cxs/nvidia/NVIDIAExternalCareerSite/jobs",
+        fixture: "workday.json",
+        jobs: "/jobPostings",
+        total: Some("total"),
+        title: "title",
+        link: "externalPath",
+        place: "locationsText",
+        text: None,
+    },
+    Shape {
         source: "smartrecruiters",
         board: "https://jobs.smartrecruiters.com/Freshworks",
         api: "api.smartrecruiters.com/v1/companies/Freshworks/postings?limit=100&offset=0",
@@ -253,7 +289,9 @@ async fn a_job_with_no_place_and_no_text_is_kept() -> Checked {
                 shape.source
             );
             assert_eq!(listing.postings[0].location_text, "", "{}", shape.source);
-            assert_eq!(listing.postings[0].description, "", "{}", shape.source);
+            if shape.source != "lever" {
+                assert_eq!(listing.postings[0].description, "", "{}", shape.source);
+            }
         }
     }
     Ok(())
@@ -338,9 +376,53 @@ async fn a_board_that_is_gone_says_so_and_a_broken_one_keeps_its_status() -> Che
 }
 
 #[tokio::test]
+async fn a_workplace_the_source_leaves_out_comes_from_the_place_or_the_title() -> Checked {
+    let ashby = SHAPES
+        .iter()
+        .find(|shape| shape.source == "ashby")
+        .ok_or("no row for ashby")?;
+    for (stated, place, title, workplace) in [
+        (json!(null), "Remote (US)", "Engineer", Workplace::Remote),
+        (json!(null), "Hybrid, Pune", "Engineer", Workplace::Hybrid),
+        (json!(null), "Pune", "Engineer (Remote)", Workplace::Remote),
+        (json!(null), "Pune", "Engineer", Workplace::Unknown),
+        (
+            json!("OnSite"),
+            "Remote (US)",
+            "Engineer",
+            Workplace::Onsite,
+        ),
+    ] {
+        let listing = ashby
+            .read_with(|job| {
+                job["workplaceType"] = stated.clone();
+                job["location"] = json!(place);
+                job["secondaryLocations"] = json!([]);
+                job["title"] = json!(title);
+            })
+            .await?;
+        assert_eq!(
+            listing.postings[0].workplace, workplace,
+            "{stated} {place} {title}"
+        );
+    }
+    Ok(())
+}
+
+/// The words each source has for a workplace, from the recorded boards and from Lever's page:
+/// <https://github.com/lever/postings-api>.
+#[tokio::test]
 async fn a_sources_own_word_for_the_workplace_is_read() -> Checked {
-    use Workplace::{Hybrid, Remote, Unknown};
+    use Workplace::{Hybrid, Onsite, Remote, Unknown};
     for (source, changes, workplace) in [
+        ("ashby", json!({"workplaceType": "Remote"}), Remote),
+        ("ashby", json!({"workplaceType": "Hybrid"}), Hybrid),
+        ("ashby", json!({"workplaceType": "OnSite"}), Onsite),
+        ("lever", json!({"workplaceType": "remote"}), Remote),
+        ("lever", json!({"workplaceType": "hybrid"}), Hybrid),
+        ("lever", json!({"workplaceType": "onsite"}), Onsite),
+        ("lever", json!({"workplaceType": "on-site"}), Onsite),
+        ("lever", json!({"workplaceType": "unspecified"}), Unknown),
         (
             "smartrecruiters",
             json!({"location": {"remote": true}}),
@@ -571,6 +653,55 @@ async fn a_page_of_broken_jobs_does_not_end_the_read() -> Checked {
     Ok(())
 }
 
+async fn workday(count: usize) -> Result<(Server, Listing), Box<dyn Error>> {
+    let template: Value = serde_json::from_str(&fixture("workday.json")?)?;
+    let server = Server::tls(HOSTS, move |request| {
+        let asked: Value = serde_json::from_str(&request.body).unwrap_or_default();
+        let offset = asked["offset"].as_u64().unwrap_or_default() as usize;
+        let jobs: Vec<Value> = (offset..count.min(offset + 20))
+            .map(|index| {
+                let mut job = template["jobPostings"][0].clone();
+                job["externalPath"] = json!(format!("/job/Pune/Engineer_{index}"));
+                job
+            })
+            .collect();
+        let total = if offset == 0 { count } else { 0 };
+        ok(&json!({"total": total, "jobPostings": jobs}).to_string())
+    })
+    .await?;
+    let board = "https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite";
+    let listing = list(board, &server.http()?).await??;
+    Ok((server, listing))
+}
+
+#[tokio::test]
+async fn a_workday_board_is_read_past_the_page_that_states_no_total() -> Checked {
+    let (server, listing) = workday(45).await?;
+    assert_eq!(
+        (
+            listing.postings.len(),
+            listing.is_complete(),
+            server.connections()
+        ),
+        (45, true, 3)
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_workday_board_at_its_2000_job_limit_is_never_called_complete() -> Checked {
+    let (server, listing) = workday(2000).await?;
+    assert_eq!((listing.postings.len(), server.connections()), (2000, 100));
+    let url = "https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite".to_string();
+    assert_eq!(
+        listing.stopped_by,
+        Some(SourceError::Incomplete { url, listed: 2000 })
+    );
+    let (_, listing) = workday(1980).await?;
+    assert!(listing.is_complete());
+    Ok(())
+}
+
 async fn timed(count: usize, pause_ms: RangeInclusive<u64>) -> Result<Duration, Box<dyn Error>> {
     let template: Value = serde_json::from_str(&fixture("smartrecruiters.json")?)?;
     let server = Server::tls(HOSTS, move |request| {
@@ -605,13 +736,22 @@ struct Detail {
     text: &'static str,
 }
 
-const DETAILS: &[Detail] = &[Detail {
-    board: "https://jobs.smartrecruiters.com/Freshworks",
-    job: "https://jobs.smartrecruiters.com/Freshworks/7",
-    api: "api.smartrecruiters.com/v1/companies/Freshworks/postings/7",
-    fixture: "smartrecruiters-detail.json",
-    text: "jobAd",
-}];
+const DETAILS: &[Detail] = &[
+    Detail {
+        board: "https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite",
+        job: "https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite/job/Pune/Engineer_1",
+        api: "nvidia.wd5.myworkdayjobs.com/wday/cxs/nvidia/NVIDIAExternalCareerSite/job/Pune/Engineer_1",
+        fixture: "workday-detail.json",
+        text: "jobDescription",
+    },
+    Detail {
+        board: "https://jobs.smartrecruiters.com/Freshworks",
+        job: "https://jobs.smartrecruiters.com/Freshworks/7",
+        api: "api.smartrecruiters.com/v1/companies/Freshworks/postings/7",
+        fixture: "smartrecruiters-detail.json",
+        text: "jobAd",
+    },
+];
 
 fn listed(job: &str) -> Posting {
     Posting {
@@ -672,8 +812,8 @@ async fn a_detail_that_names_no_place_keeps_the_listed_one() -> Checked {
 #[tokio::test]
 async fn a_source_with_whole_listings_makes_no_detail_request() -> Checked {
     let Site { server, http } = site(&[]).await?;
-    let posting = listed("https://boards.greenhouse.io/anthropic/jobs/1");
-    let board = Board::find("https://boards.greenhouse.io/anthropic")?;
+    let posting = listed("https://jobs.lever.co/palantir/1");
+    let board = Board::find("https://jobs.lever.co/palantir")?;
     assert_eq!(board.detail(posting.clone(), &http).await?, posting);
     assert_eq!(server.connections(), 0);
     Ok(())
@@ -727,6 +867,41 @@ fn any_link_into_a_board_finds_it() -> Checked {
             "https://boards.greenhouse.io/acme",
         ),
         (
+            "https://jobs.eu.lever.co/acme/1/apply",
+            "lever",
+            "https://jobs.eu.lever.co/acme",
+        ),
+        (
+            "HTTPS://Jobs.AshbyHQ.com/Acme%20Labs/1",
+            "ashby",
+            "https://jobs.ashbyhq.com/Acme%20Labs",
+        ),
+        (
+            "https://acme.wd1.myworkdayjobs.com/Sites/job/Pune/X_1",
+            "workday",
+            "https://acme.wd1.myworkdayjobs.com/Sites",
+        ),
+        (
+            "https://acme.wd1.myworkdayjobs.com/en-careers/job/Pune/X_1",
+            "workday",
+            "https://acme.wd1.myworkdayjobs.com/en-careers",
+        ),
+        (
+            "https://acme.wd1.myworkdayjobs.com/en-US/Careers/job/Pune/X_1",
+            "workday",
+            "https://acme.wd1.myworkdayjobs.com/Careers",
+        ),
+        (
+            "https://acme.wd103.myworkdayjobs.com/Careers",
+            "workday",
+            "https://acme.wd103.myworkdayjobs.com/Careers",
+        ),
+        (
+            "https://acme.wd1.myworkdayjobs.com/fr-CA/Careers/",
+            "workday",
+            "https://acme.wd1.myworkdayjobs.com/Careers",
+        ),
+        (
             "https://careers.smartrecruiters.com/Acme/7-engineer",
             "smartrecruiters",
             "https://jobs.smartrecruiters.com/Acme",
@@ -756,7 +931,14 @@ fn a_link_that_is_no_board_is_refused() {
         "https://boards.greenhouse.io/embed/job_board",
         "https://boards.greenhouse.io/embed/job_board?for=",
         "https://boards.greenhouse.io/embed/job_board?for=acme/../other",
+        "https://jobs.lever.co",
+        "https://jobs.ashbyhq.com/",
+        "https://acme.wd1.myworkdayjobs.com/",
+        "https://acme.wd1.myworkdayjobs.com/en-US",
+        "https://acme.wd1.myworkdayjobs.com/wday/cxs/acme/Careers/jobs",
+        "https://acme.myworkdayjobs.com/Careers",
         "https://www.smartrecruiters.com/Acme",
+        "https://jobs.lever.co.evil.example/acme",
     ] {
         let refused = Board::find(url);
         assert!(
@@ -773,9 +955,18 @@ fn a_link_that_is_no_board_is_refused() {
 #[tokio::test]
 async fn a_european_board_is_read_from_the_european_server() -> Checked {
     let greenhouse = "boards-api.eu.greenhouse.io/v1/boards/acme/jobs?content=true";
-    let Site { http, .. } = site(&[(greenhouse, fixture("greenhouse.json")?)]).await?;
-    let board = "https://boards.eu.greenhouse.io/acme";
-    assert_eq!(list(board, &http).await??.postings.len(), 3);
+    let lever = "api.eu.lever.co/v0/postings/acme?mode=json";
+    let Site { http, .. } = site(&[
+        (greenhouse, fixture("greenhouse.json")?),
+        (lever, fixture("lever.json")?),
+    ])
+    .await?;
+    for board in [
+        "https://boards.eu.greenhouse.io/acme",
+        "https://jobs.eu.lever.co/acme",
+    ] {
+        assert_eq!(list(board, &http).await??.postings.len(), 3, "{board}");
+    }
     Ok(())
 }
 

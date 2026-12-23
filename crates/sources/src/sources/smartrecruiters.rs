@@ -14,6 +14,7 @@ pub(crate) const SOURCE: Source = Source {
     address,
     page,
     read,
+    listing_limit: None,
     detail: Some(Detail {
         address: job_address,
         read: read_job,

@@ -16,6 +16,7 @@ pub(crate) const SOURCE: Source = Source {
     address,
     page: whole,
     read,
+    listing_limit: None,
     detail: None,
 };
 

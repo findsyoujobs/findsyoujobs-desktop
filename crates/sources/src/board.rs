@@ -9,7 +9,7 @@ use crate::canonical::canonical_url;
 use crate::http::{Agent, Http, Reply, SourceError, web_address};
 use crate::posting::{Posting, Workplace};
 use crate::salary::{Period, Salary};
-use crate::sources::{greenhouse, smartrecruiters};
+use crate::sources::{ashby, greenhouse, lever, smartrecruiters, workday};
 use crate::text::plain;
 
 /// 1 kind of job board the app reads.
@@ -19,11 +19,18 @@ pub struct Source {
     pub(crate) address: fn(&Url) -> Option<Address>,
     pub(crate) page: fn(&Address, usize) -> Request,
     pub(crate) read: fn(&Address, &Reply) -> Result<Page, SourceError>,
+    pub(crate) listing_limit: Option<usize>,
     pub(crate) detail: Option<Detail>,
 }
 
 /// Every kind of job board the app reads. A new kind is a row here and a module that reads it.
-pub static SOURCES: &[Source] = &[greenhouse::SOURCE, smartrecruiters::SOURCE];
+pub static SOURCES: &[Source] = &[
+    greenhouse::SOURCE,
+    lever::SOURCE,
+    ashby::SOURCE,
+    workday::SOURCE,
+    smartrecruiters::SOURCE,
+];
 
 #[derive(Debug)]
 pub(crate) struct Detail {
@@ -40,6 +47,7 @@ pub(crate) struct Address {
 
 pub(crate) enum Request {
     Get(String),
+    Post(String, Value),
 }
 
 pub(crate) struct Page {
@@ -139,7 +147,7 @@ impl Board {
                 }
             };
         }
-        if listing.jobs() < total {
+        if listing.jobs() < total || self.source.listing_limit == Some(read) {
             listing.stopped_by = Some(SourceError::Incomplete {
                 url: self.url.clone(),
                 listed: listing.jobs(),
@@ -166,6 +174,7 @@ impl Board {
     async fn page(&self, http: &Http, start: usize) -> Result<Page, SourceError> {
         let reply = match (self.source.page)(&self.address, start) {
             Request::Get(url) => http.get(&url, Agent::App).await?,
+            Request::Post(url, body) => http.post_json(&url, &body).await?,
         };
         (self.source.read)(&self.address, &reply)
     }
@@ -265,6 +274,10 @@ pub(crate) fn jobs<T: DeserializeOwned>(
 
 pub(crate) fn section(heading: &str, html: &str) -> String {
     format!("<p>{heading}</p>{html}<br>")
+}
+
+pub(crate) fn places(all: impl IntoIterator<Item = String>) -> String {
+    joined(all, "; ")
 }
 
 fn joined(parts: impl IntoIterator<Item = String>, between: &str) -> String {

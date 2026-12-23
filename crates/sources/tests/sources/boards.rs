@@ -15,6 +15,10 @@ use crate::{Checked, within};
 pub const HOSTS: &[&str] = &[
     "boards-api.greenhouse.io",
     "boards-api.eu.greenhouse.io",
+    "api.lever.co",
+    "api.eu.lever.co",
+    "api.ashbyhq.com",
+    "nvidia.wd5.myworkdayjobs.com",
     "api.smartrecruiters.com",
 ];
 
@@ -186,6 +190,232 @@ async fn greenhouse() -> Checked {
             &["\n- "],
         );
     }
+    Ok(())
+}
+
+#[tokio::test]
+async fn lever() -> Checked {
+    let api = "api.lever.co/v0/postings/palantir?mode=json";
+    let jobs = whole_board("https://jobs.lever.co/palantir", api, "lever.json").await?;
+    let job = |id: &str, title: &str, location: &str, workplace, posted_at| Posting {
+        url: Some(format!("https://jobs.lever.co/palantir/{id}")),
+        title: title.to_string(),
+        company: "palantir".to_string(),
+        location_text: location.to_string(),
+        workplace,
+        posted_at: Some(posted_at),
+        source: "lever",
+        board_url: Some("https://jobs.lever.co/palantir".to_string()),
+        ..Posting::default()
+    };
+    let listed: Vec<Posting> = jobs.iter().map(|(posting, _)| posting.clone()).collect();
+    let (ai, software) = (
+        "Forward Deployed AI Engineer",
+        "Forward Deployed Software Engineer",
+    );
+    assert_eq!(
+        listed,
+        [
+            job(
+                "636fc05c-d348-4a06-be51-597cb9e07488",
+                ai,
+                "New York, NY",
+                Workplace::Hybrid,
+                1_711_140_275_560
+            ),
+            job(
+                "ff1029bd-bb6d-4d78-a03e-5f9744d0b798",
+                ai,
+                "London, United Kingdom",
+                Workplace::Hybrid,
+                1_715_265_181_644
+            ),
+            job(
+                "a8eb96f4-e39b-4c0f-b42e-610165b88f34",
+                software,
+                "Munich, Germany",
+                Workplace::Onsite,
+                1_613_173_160_732
+            ),
+        ]
+    );
+    assert_reads(
+        &jobs[0].1,
+        "A World-Changing Company\n",
+        &[
+            "\nWhat We Require\n- ",
+            "- Past experience building solutions with LLMs and a deep understanding of overall Gen AI landscape.",
+            "\nSalary\n",
+            "$135,000 - $200,000/year",
+        ],
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn lever_with_pay_and_more_places() -> Checked {
+    let api = "api.lever.co/v0/postings/zoox?mode=json";
+    let jobs = whole_board(
+        "https://jobs.lever.co/zoox/2347453a-f11f-4dc2-ad14-572bc1f6247f/apply",
+        api,
+        "lever-pay.json",
+    )
+    .await?;
+    let (engineer, description) = &jobs[0];
+    assert_eq!(
+        engineer.title,
+        "Machine Learning Engineer - 3D Sensor Simulation"
+    );
+    assert_eq!(engineer.location_text, "Foster City, CA; Seattle, WA");
+    assert_eq!(engineer.salary_text, "189000 to 283000 USD per-year-salary");
+    assert_eq!(engineer.salary, pay(189_000, 283_000, "USD"));
+    assert_reads(
+        description,
+        "The Zoox 3D Sensor Simulation team’s work is at the core",
+        &[
+            "\nQualifications:\n- ",
+            "\nBase Salary Range\n",
+            "\nAbout Zoox\n",
+            "reach out to redacted@example.com",
+        ],
+    );
+    let (intern, _) = &jobs[1];
+    assert_eq!(
+        (intern.salary_text.as_str(), intern.salary.clone()),
+        ("", None)
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn ashby() -> Checked {
+    let api = "api.ashbyhq.com/posting-api/job-board/langchain?includeCompensation=true";
+    let jobs = whole_board("https://jobs.ashbyhq.com/langchain", api, "ashby.json").await?;
+    let job =
+        |id: &str, title: &str, location: &str, workplace, posted: &str, pay_text: &str, salary| {
+            Posting {
+                url: Some(format!("https://jobs.ashbyhq.com/langchain/{id}")),
+                title: title.to_string(),
+                company: "langchain".to_string(),
+                location_text: location.to_string(),
+                workplace,
+                posted_at: at(posted)
+                    .map(|moment| moment + posted[20..23].parse::<i64>().unwrap_or_default()),
+                posted_text: posted.to_string(),
+                salary_text: pay_text.to_string(),
+                salary,
+                source: "ashby",
+                board_url: Some("https://jobs.ashbyhq.com/langchain".to_string()),
+                ..Posting::default()
+            }
+        };
+    let listed: Vec<Posting> = jobs.iter().map(|(posting, _)| posting.clone()).collect();
+    assert_eq!(
+        listed,
+        [
+            job(
+                "38947013-3d0c-4257-aa58-ab8fe247ea3e",
+                "Deployed Engineer (Chicago)",
+                "Chicago, IL",
+                Workplace::Hybrid,
+                "2026-08-05T23:14:24.155+00:00",
+                "$200K - $300K",
+                pay(200_000, 300_000, "USD"),
+            ),
+            job(
+                "5f5f8239-603c-47ca-a1ee-5a7ed34b502d",
+                "Deployed Engineer (UK)",
+                "London",
+                Workplace::Onsite,
+                "2026-01-18T03:56:54.526+00:00",
+                "",
+                None,
+            ),
+            job(
+                "60d3bd4f-e80f-45fb-9801-725d8b681d54",
+                "Deployed Engineer (Seattle)",
+                "Seattle, WA",
+                Workplace::Unknown,
+                "2026-06-04T22:45:21.880+00:00",
+                "$165K - $380K",
+                pay(165_000, 380_000, "USD"),
+            ),
+            job(
+                "0a5dd30c-6da1-4095-bd96-b16f27eeb333",
+                "Deployed Architect, Professional Services (Remote)",
+                "Los Angeles, CA; Salt Lake City, UT; Seattle, WA; Denver, CO",
+                Workplace::Remote,
+                "2026-10-09T22:09:15.311+00:00",
+                "$170K - $270K",
+                pay(170_000, 270_000, "USD"),
+            ),
+        ]
+    );
+    for (_, description) in &jobs {
+        assert_reads(
+            description,
+            "About Us\nAt LangChain, our mission is to enable every company",
+            &[],
+        );
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn workday_and_its_detail() -> Checked {
+    let job = "/NVIDIAExternalCareerSite/job/Israel-Tel-Aviv/Senior-AI-Networking-Software-Engineer_JR2032317";
+    let site = site(&[
+        (
+            "nvidia.wd5.myworkdayjobs.com/wday/cxs/nvidia/NVIDIAExternalCareerSite/jobs",
+            fixture("workday.json")?,
+        ),
+        (
+            &format!("nvidia.wd5.myworkdayjobs.com/wday/cxs/nvidia{job}"),
+            fixture("workday-detail.json")?,
+        ),
+    ])
+    .await?;
+    let board = Board::find(&format!("https://nvidia.wd5.myworkdayjobs.com/en-US{job}"))?;
+    let listing = list(&board.url, &site.http).await??;
+    assert!(listing.is_complete(), "{listing:?}");
+    let asked = &site.server.seen()[0];
+    assert_eq!(asked.method, "POST");
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(&asked.body)?,
+        serde_json::json!({"limit": 20, "offset": 0, "searchText": "", "appliedFacets": {}})
+    );
+    let listed = Posting {
+        url: Some(format!("https://nvidia.wd5.myworkdayjobs.com{job}")),
+        title: "Senior AI Networking Software Engineer".to_string(),
+        company: "nvidia".to_string(),
+        posted_text: "Posted Today".to_string(),
+        source: "workday",
+        board_url: Some(
+            "https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite".to_string(),
+        ),
+        ..Posting::default()
+    };
+    assert_eq!(listing.postings[0], listed);
+    let places: Vec<&str> = listing
+        .postings
+        .iter()
+        .map(|posting| posting.location_text.as_str())
+        .collect();
+    assert_eq!(places, ["", "Israel, Yokneam", "US, CA, Santa Clara"]);
+
+    let whole = board.detail(listed.clone(), &site.http).await?;
+    assert_reads(
+        &whole.description,
+        "Our Network Codesign & Benchmarking R&D Group is looking to hire",
+        &["\nWhat you'll be doing:\n"],
+    );
+    let expected = Posting {
+        description: whole.description.clone(),
+        location_text: "Israel, Tel Aviv; Israel, Raanana".to_string(),
+        posted_at: at("2026-12-23T00:00:00Z"),
+        ..listed
+    };
+    assert_eq!(whole, expected);
     Ok(())
 }
 

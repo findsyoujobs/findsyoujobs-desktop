@@ -173,6 +173,10 @@ impl Salary {
                 None => ranges.extend(last.into_iter().chain([next])),
             }
         }
+        Salary::widest(ranges)
+    }
+
+    pub(crate) fn widest(ranges: Vec<Salary>) -> Option<Salary> {
         let max = ranges
             .iter()
             .map(|range| range.max)
