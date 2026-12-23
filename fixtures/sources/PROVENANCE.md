@@ -1,7 +1,12 @@
 # Where these fixtures come from
 
-Every email address in a fixture reads `redacted@example.com`. No other word was changed.
+Every email address in a fixture reads `redacted@example.com`. A line here names every other change.
 
-| File | What it is | Where it came from |
+Each board below was read once on 2026-12-23 with `curl -sS --compressed -A 'findsyoujobs/0.1.0' '<address>'`. A job is here whole or not at all. The JSON was printed again with 1 field on each line.
+
+| File | Address | What was cut |
 |---|---|---|
-| `fingerprints.json` | 8 real job descriptions with the fingerprint the old app's Python gives each | The old app's scoring bench, `docs/internal/evidence/2026-09-25-scoring-bench/dataset.json`, read on 2026-12-23. `python_fingerprint` is `to_signed64(simhash64(description))` from `sidecar/modules/scraper/fingerprint.py`, run after the redaction |
+| `greenhouse.json` | `https://boards-api.greenhouse.io/v1/boards/anthropic/jobs?content=true` | 3 of 737 jobs kept, and `meta.total` set to 3 |
+| `smartrecruiters.json` | `https://api.smartrecruiters.com/v1/companies/Freshworks/postings?limit=100&offset=0`, and the same address with `offset=100` | 2 of 114 jobs kept, and `totalFound` set to 2 |
+| `smartrecruiters-detail.json` | `https://api.smartrecruiters.com/v1/companies/Freshworks/postings/744000163333090` | Nothing |
+| `fingerprints.json` | None. 8 job descriptions from the old app's scoring bench, `docs/internal/evidence/2026-09-25-scoring-bench/dataset.json`, read on 2026-12-23 | `python_fingerprint` is `to_signed64(simhash64(description))` from the old app's `sidecar/modules/scraper/fingerprint.py`, run after the redaction |

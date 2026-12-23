@@ -22,6 +22,23 @@ impl Period {
             Period::Year => 1.0,
         }
     }
+
+    pub(crate) fn named(text: &str) -> Option<Period> {
+        let text = text.to_lowercase();
+        let known = [
+            ("hour", Period::Hour),
+            ("day", Period::Day),
+            ("dai", Period::Day),
+            ("week", Period::Week),
+            ("month", Period::Month),
+            ("year", Period::Year),
+            ("ann", Period::Year),
+        ];
+        known
+            .iter()
+            .find(|(word, _)| text.contains(word))
+            .map(|(_, period)| *period)
+    }
 }
 
 /// Stated pay in whole units a year. An end the posting leaves open is `None`.
@@ -90,7 +107,7 @@ static UP_TO: LazyLock<Regex> =
     clippy::unwrap_used,
     reason = "each pattern is a constant, and the tests run every one"
 )]
-fn pattern(text: &str) -> Regex {
+pub(crate) fn pattern(text: &str) -> Regex {
     Regex::new(text).unwrap()
 }
 

@@ -32,16 +32,56 @@ const BROWSER_ACCEPT: &str = "text/html,application/xhtml+xml,application/xml;q=
 /// Why a source could not be read.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SourceError {
-    BadUrl { url: String, reason: String },
-    NotPublic { host: String },
-    TooManyRedirects { url: String },
-    Timeout { url: String },
-    Unreachable { url: String, reason: String },
-    TooLarge { url: String },
-    NotText { url: String },
-    RateLimited { host: String, retry_after: Duration },
-    CoolingDown { host: String, left: Duration },
-    Status { url: String, status: u16 },
+    BadUrl {
+        url: String,
+        reason: String,
+    },
+    NotPublic {
+        host: String,
+    },
+    TooManyRedirects {
+        url: String,
+    },
+    Timeout {
+        url: String,
+    },
+    Unreachable {
+        url: String,
+        reason: String,
+    },
+    TooLarge {
+        url: String,
+    },
+    NotText {
+        url: String,
+    },
+    RateLimited {
+        host: String,
+        retry_after: Duration,
+    },
+    CoolingDown {
+        host: String,
+        left: Duration,
+    },
+    Status {
+        url: String,
+        status: u16,
+    },
+    UnknownBoard {
+        url: String,
+    },
+    BoardClosed {
+        url: String,
+    },
+    BadReply {
+        url: String,
+        reason: String,
+    },
+    /// The board has more jobs than it listed.
+    Incomplete {
+        url: String,
+        listed: usize,
+    },
 }
 
 impl fmt::Display for SourceError {
@@ -78,6 +118,16 @@ impl fmt::Display for SourceError {
             }
             SourceError::Status { url, status } => {
                 write!(out, "{url} answered with status {status}")
+            }
+            SourceError::UnknownBoard { url } => {
+                write!(out, "{url} is not a job board the app can read")
+            }
+            SourceError::BoardClosed { url } => write!(out, "{url} is closed"),
+            SourceError::BadReply { url, reason } => {
+                write!(out, "{url} sent a reply the app can't read: {reason}")
+            }
+            SourceError::Incomplete { url, listed } => {
+                write!(out, "{url} listed {listed} jobs and has more")
             }
         }
     }
