@@ -2,17 +2,18 @@ import { CoreError } from "./api/client";
 import type { Translate } from "./i18n/i18n";
 import { Icon } from "./icons";
 
-type Props = { t: Translate; title: string; error: unknown; again: string; retry: () => void };
+type Props = { t: Translate; title: string; holds?: string; error: unknown; again: string; retry: () => void };
 
-export function Failure({ t, title, error, again, retry }: Props) {
+export function Failure({ t, title, holds, error, again, retry }: Props) {
   const code = error instanceof CoreError ? error.code : undefined;
+  const sentence = t(`error.${code ?? "unexpected"}`);
   return (
     <div role="alert" className="rounded-[14px] bg-badSoft px-4 py-3.5">
       <h2 className="flex items-center gap-2 text-[14px] font-extrabold text-bad">
         <Icon name="alert" size={17} />
         {title}
       </h2>
-      <p className="mt-1.5 text-[13.5px] leading-[1.55]">{t(`error.${code ?? "unexpected"}`)}</p>
+      <p className="mt-1.5 text-[13.5px] leading-[1.55]">{holds === undefined ? sentence : `${holds} ${sentence}`}</p>
       <button type="button" onClick={retry} className="mt-2.5 min-h-[34px] rounded-[9px] bg-acc px-3.5 text-[13px] font-bold text-white">
         {again}
       </button>

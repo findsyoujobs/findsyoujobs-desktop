@@ -3,6 +3,24 @@
     "screens": "画面",
     "settings": "設定"
   },
+  "settings": {
+    "sections": "設定の項目",
+    "start_here": "はじめに",
+    "general": "一般",
+    "saved": "変更はすぐに保存されます"
+  },
+  "general": {
+    "language": "アプリの言語",
+    "theme": "外観",
+    "light": "ライト",
+    "system": "システム",
+    "dark": "ダーク"
+  },
+  "unsaved": {
+    "title": "{{value}}を保存できませんでした",
+    "still": "アプリは引き続き{{value}}を使っています。",
+    "retry": "もう一度保存"
+  },
   "failed": {
     "title": "アプリを起動できませんでした",
     "retry": "もう一度試す"
