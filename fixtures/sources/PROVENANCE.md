@@ -20,5 +20,7 @@ Each board below was read once on 2026-12-23 with `curl -sS --compressed -A 'fin
 | `bamboohr-empty.json` | `https://budibase.bamboohr.com/careers/list` | Nothing. The board had no job that day |
 | `breezy.json` | `https://aimpoint-digital.breezy.hr/json` | Nothing |
 | `breezy-detail.html` | `https://aimpoint-digital.breezy.hr/p/2ba45fb440c2-senior-ai-engineer-2027-us-col` | The styles and the scripts, except the `application/ld+json` one |
+| `personio.xml` | `https://ommax.jobs.personio.de/xml` | 2 of 56 jobs kept |
 | `recruitee.json` | `https://causalens.recruitee.com/api/offers/` | Nothing |
+| `teamtailor.rss` | `https://graviteetopcoltd.teamtailor.com/jobs.rss` | 3 of 26 jobs kept |
 | `fingerprints.json` | None. 8 job descriptions from the old app's scoring bench, `docs/internal/evidence/2026-09-25-scoring-bench/dataset.json`, read on 2026-12-23 | `python_fingerprint` is `to_signed64(simhash64(description))` from the old app's `sidecar/modules/scraper/fingerprint.py`, run after the redaction |

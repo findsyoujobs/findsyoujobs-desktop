@@ -136,6 +136,21 @@ const SHAPES: &[Shape] = &[
     },
 ];
 
+const FEEDS: &[(&str, &str, &str, &str)] = &[
+    (
+        "personio",
+        "https://ommax.jobs.personio.de",
+        "ommax.jobs.personio.de/xml",
+        "personio.xml",
+    ),
+    (
+        "teamtailor",
+        "https://graviteetopcoltd.teamtailor.com",
+        "graviteetopcoltd.teamtailor.com/jobs.rss",
+        "teamtailor.rss",
+    ),
+];
+
 async fn read(board: &str, api: &str, body: &str) -> Result<Read, Box<dyn Error>> {
     let site = site(&[(api, body.to_string())]).await?;
     list(board, &site.http).await
@@ -183,7 +198,11 @@ fn remove(job: &mut Value, field: &str) {
 
 #[test]
 fn every_source_in_the_table_is_in_these_tests() {
-    let tested: Vec<&str> = SHAPES.iter().map(|shape| shape.source).collect();
+    let tested: Vec<&str> = SHAPES
+        .iter()
+        .map(|shape| shape.source)
+        .chain(FEEDS.iter().map(|(source, ..)| *source))
+        .collect();
     let mut listed: Vec<&str> = SOURCES.iter().map(|source| source.name).collect();
     assert!(
         listed.iter().all(|name| tested.contains(name)),
@@ -210,6 +229,22 @@ async fn an_empty_board_is_complete_and_has_no_job() -> Checked {
             (0, true),
             "{}",
             shape.source
+        );
+    }
+    for (source, board, api, name) in FEEDS {
+        let body = fixture(name)?;
+        let (item, end) = if *source == "personio" {
+            ("<position>", "</position>")
+        } else {
+            ("<item>", "</item>")
+        };
+        let first = body.find(item).ok_or("no job in the feed")?;
+        let last = body.rfind(end).ok_or("no job in the feed")? + end.len();
+        let listing = read(board, api, &format!("{}{}", &body[..first], &body[last..])).await??;
+        assert_eq!(
+            (listing.postings.len(), listing.is_complete()),
+            (0, true),
+            "{source}"
         );
     }
     Ok(())
@@ -400,12 +435,86 @@ async fn a_reply_that_is_not_the_boards_shape_is_an_error() -> Checked {
             );
         }
     }
+    for (source, board, api, name) in FEEDS {
+        let renamed = fixture(name)?
+            .replace("position>", "opening>")
+            .replace("channel>", "feed>");
+        for body in ["", "{}", "<html><body>Sorry</body></html>", &renamed] {
+            let result = read(board, api, body).await?;
+            assert!(
+                matches!(&result, Err(SourceError::BadReply { .. })),
+                "{source} read {body:.60}: {result:?}"
+            );
+        }
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_feed_keeps_the_jobs_around_a_broken_one() -> Checked {
+    let german = "<name>(Senior) AI Engineer (m/w/d)</name>";
+    let english = "<title>Forward Deployed Engineer - EMESA</title>";
+    let link = "<link>https://graviteetopcoltd.teamtailor.com/jobs/8891420-forward-deployed-engineer-emesa</link>";
+    for (feed, from, to, reason) in [
+        (0, german, "", "missing field `name`"),
+        (0, german, "<name> </name>", "the title is empty"),
+        (0, "<id>2579097</id>", "", "missing field `id`"),
+        (1, english, "", "missing field `title`"),
+        (1, english, "<title/>", "the title is empty"),
+        (1, link, "<link>jobs/8891420</link>", "is not a web address"),
+        (1, link, "", "missing field `link`"),
+    ] {
+        let (source, board, api, name) = FEEDS[feed];
+        let body = fixture(name)?;
+        let whole = read(board, api, &body).await??;
+        assert!(body.contains(from), "{source} has no {from}");
+        let listing = read(board, api, &body.replacen(from, to, 1)).await??;
+        assert_eq!(listing.postings, whole.postings[1..], "{source} {from}");
+        assert_eq!(listing.rejected.len(), 1, "{source} {from}");
+        assert!(
+            listing.rejected[0].reason.contains(reason),
+            "{source}: {:?}",
+            listing.rejected
+        );
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_feed_job_with_no_place_or_a_long_text_is_kept() -> Checked {
+    let long = "y".repeat(100_000);
+    let (_, board, api, name) = FEEDS[0];
+    let body = fixture(name)?;
+    let placeless = body
+        .replace("<office>", "<floor>")
+        .replace("</office>", "</floor>")
+        .replacen("Du konzipierst", &format!("{long} Du konzipierst"), 1);
+    let listing = read(board, api, &placeless).await??;
+    assert_eq!((listing.postings.len(), listing.is_complete()), (2, true));
+    assert_eq!(listing.postings[0].location_text, "");
+    assert!(listing.postings[0].description.contains(&long));
+
+    let (_, board, api, name) = FEEDS[1];
+    let body = fixture(name)?;
+    let placeless = body.replace("tt:location", "tt:floor").replacen(
+        "<description>",
+        &format!("<description>{long}"),
+        2,
+    );
+    let listing = read(board, api, &placeless).await??;
+    assert_eq!((listing.postings.len(), listing.is_complete()), (3, true));
+    assert_eq!(listing.postings[0].location_text, "");
+    assert!(listing.postings[0].description.contains(&long));
     Ok(())
 }
 
 #[tokio::test]
 async fn a_board_that_is_gone_says_so_and_a_broken_one_keeps_its_status() -> Checked {
-    let boards: Vec<&str> = SHAPES.iter().map(|shape| shape.board).collect();
+    let boards: Vec<&str> = SHAPES
+        .iter()
+        .map(|shape| shape.board)
+        .chain(FEEDS.iter().map(|(_, board, ..)| *board))
+        .collect();
     for status in [404, 410, 500] {
         let server = Server::tls(HOSTS, move |_| reply(status, &[], b"")).await?;
         let http = server.http()?;
@@ -465,9 +574,9 @@ async fn a_workplace_the_source_leaves_out_comes_from_the_place_or_the_title() -
     Ok(())
 }
 
-/// The words each source has for a workplace, from the recorded boards and from the 2 pages named here.
+/// The words each source has for a workplace, from the recorded boards and from the 3 pages named here.
 ///
-/// Lever: <https://github.com/lever/postings-api>.
+/// Lever: <https://github.com/lever/postings-api>. Teamtailor: <https://partner.teamtailor.com/job_boards>.
 /// BambooHR: <https://www.bamboohr.com/product-updates/on-site-option-for-job-openings>.
 #[tokio::test]
 async fn a_sources_own_word_for_the_workplace_is_read() -> Checked {
@@ -557,6 +666,19 @@ async fn a_sources_own_word_for_the_workplace_is_read() -> Checked {
             listing.postings[0].workplace, workplace,
             "{source} {changes}"
         );
+    }
+    let (_, board, api, name) = FEEDS[1];
+    let body = fixture(name)?;
+    for (status, workplace) in [
+        ("fully", Remote),
+        ("hybrid", Hybrid),
+        ("temporary", Unknown),
+        ("none", Unknown),
+    ] {
+        let status = format!("<remoteStatus>{status}</remoteStatus>");
+        let body = body.replacen("<remoteStatus>hybrid</remoteStatus>", &status, 1);
+        let listing = read(board, api, &body).await??;
+        assert_eq!(listing.postings[0].workplace, workplace, "{status}");
     }
     Ok(())
 }
@@ -1041,9 +1163,24 @@ fn any_link_into_a_board_finds_it() -> Checked {
             "https://acme.breezy.hr",
         ),
         (
+            "https://acme.jobs.personio.com/job/7?display=en",
+            "personio",
+            "https://acme.jobs.personio.com",
+        ),
+        (
             "https://acme.recruitee.com/o/engineer",
             "recruitee",
             "https://acme.recruitee.com",
+        ),
+        (
+            "https://acme.teamtailor.com/jobs/7-engineer",
+            "teamtailor",
+            "https://acme.teamtailor.com",
+        ),
+        (
+            "https://acme.na.teamtailor.com/jobs",
+            "teamtailor",
+            "https://acme.na.teamtailor.com",
         ),
     ] {
         let found = Board::find(url)?;
@@ -1082,6 +1219,8 @@ fn a_link_that_is_no_board_is_refused() {
         "https://bamboohr.com/careers",
         "https://app.breezy.hr/signin",
         "https://api.recruitee.com/c/1",
+        "https://www.teamtailor.com/en",
+        "https://personio.de",
         "https://jobs.lever.co.evil.example/acme",
         "https://evilbamboohr.com/careers",
     ] {

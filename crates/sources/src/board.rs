@@ -10,7 +10,8 @@ use crate::http::{Agent, Http, Reply, SourceError, web_address};
 use crate::posting::{Posting, Workplace};
 use crate::salary::{Period, Salary};
 use crate::sources::{
-    ashby, bamboohr, breezy, greenhouse, lever, recruitee, smartrecruiters, workable, workday,
+    ashby, bamboohr, breezy, greenhouse, lever, personio, recruitee, smartrecruiters, teamtailor,
+    workable, workday,
 };
 use crate::text::plain;
 
@@ -35,7 +36,9 @@ pub static SOURCES: &[Source] = &[
     workable::SOURCE,
     bamboohr::SOURCE,
     breezy::SOURCE,
+    personio::SOURCE,
     recruitee::SOURCE,
+    teamtailor::SOURCE,
 ];
 
 #[derive(Debug)]
@@ -261,6 +264,10 @@ pub(crate) fn bad_reply(reply: &Reply, reason: impl fmt::Display) -> SourceError
 
 pub(crate) fn json<T: DeserializeOwned>(reply: &Reply) -> Result<T, SourceError> {
     serde_json::from_str(&reply.body).map_err(|broken| bad_reply(reply, broken))
+}
+
+pub(crate) fn xml<T: DeserializeOwned>(reply: &Reply) -> Result<T, SourceError> {
+    quick_xml::de::from_str(&reply.body).map_err(|broken| bad_reply(reply, broken))
 }
 
 pub(crate) fn jobs<T: DeserializeOwned>(

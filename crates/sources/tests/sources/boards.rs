@@ -25,7 +25,9 @@ pub const HOSTS: &[&str] = &[
     "budibase.bamboohr.com",
     "www.bamboohr.com",
     "aimpoint-digital.breezy.hr",
+    "ommax.jobs.personio.de",
     "causalens.recruitee.com",
+    "graviteetopcoltd.teamtailor.com",
 ];
 
 pub fn fixture(name: &str) -> Result<String, std::io::Error> {
@@ -655,6 +657,47 @@ async fn breezy_and_its_detail() -> Checked {
 }
 
 #[tokio::test]
+async fn personio() -> Checked {
+    let jobs = whole_board(
+        "https://ommax.jobs.personio.de/job/2550344?language=de",
+        "ommax.jobs.personio.de/xml",
+        "personio.xml",
+    )
+    .await?;
+    let titles: Vec<&str> = jobs
+        .iter()
+        .map(|(posting, _)| posting.title.as_str())
+        .collect();
+    assert_eq!(
+        titles,
+        [
+            "(Senior) AI Engineer (m/w/d)",
+            "Forward Deployed AI Engineer (m/w/d)"
+        ]
+    );
+    assert_eq!(
+        jobs[1].0,
+        Posting {
+            url: Some("https://ommax.jobs.personio.de/job/2550344".to_string()),
+            title: titles[1].to_string(),
+            company: "OMMAX".to_string(),
+            location_text: "München; Berlin; London; Amsterdam; Mailand; Paris".to_string(),
+            posted_at: at("2026-03-02T14:07:09Z"),
+            posted_text: "2026-03-02T14:07:09+00:00".to_string(),
+            source: "personio",
+            board_url: Some("https://ommax.jobs.personio.de".to_string()),
+            ..Posting::default()
+        }
+    );
+    assert_reads(
+        &jobs[0].1,
+        "Wen wir suchen:\n- Du konzipierst, entwickelst und optimierst skalierbare AI-Plattformen",
+        &["\nWas Du mitbringst:\n- Du verfügst über ein abgeschlossenes Studium"],
+    );
+    Ok(())
+}
+
+#[tokio::test]
 async fn recruitee() -> Checked {
     let jobs = whole_board(
         "https://causalens.recruitee.com",
@@ -687,5 +730,63 @@ async fn recruitee() -> Checked {
         "Why causaLens\n- The next Accenture will have no employees.",
         &["\nThe Role\n", "\n- "],
     );
+    Ok(())
+}
+
+#[tokio::test]
+async fn teamtailor() -> Checked {
+    let jobs = whole_board(
+        "https://graviteetopcoltd.teamtailor.com/jobs/8723711-forward-deployed-engineer-fde",
+        "graviteetopcoltd.teamtailor.com/jobs.rss",
+        "teamtailor.rss",
+    )
+    .await?;
+    let job =
+        |id: &str, title: &str, location: &str, workplace, date: &str, posted: &str| Posting {
+            url: Some(format!("https://graviteetopcoltd.teamtailor.com/jobs/{id}")),
+            title: title.to_string(),
+            company: "Gravitee".to_string(),
+            location_text: location.to_string(),
+            workplace,
+            posted_at: at(date),
+            posted_text: posted.to_string(),
+            source: "teamtailor",
+            board_url: Some("https://graviteetopcoltd.teamtailor.com".to_string()),
+            ..Posting::default()
+        };
+    let listed: Vec<Posting> = jobs.iter().map(|(posting, _)| posting.clone()).collect();
+    assert_eq!(
+        listed,
+        [
+            job(
+                "8891420-forward-deployed-engineer-emesa",
+                "Forward Deployed Engineer - EMESA",
+                "London, United Kingdom",
+                Workplace::Hybrid,
+                "2026-12-15T19:25:45Z",
+                "Tue, 15 Dec 2026 19:25:45 +0000",
+            ),
+            job(
+                "8839593-communications-manager",
+                "Communications Manager",
+                "London, United Kingdom",
+                Workplace::Unknown,
+                "2026-12-03T19:25:49Z",
+                "Thu, 03 Dec 2026 19:25:49 +0000",
+            ),
+            job(
+                "8723711-forward-deployed-engineer-fde",
+                "Forward Deployed Engineer (FDE)",
+                "United States; Denver, United States",
+                Workplace::Hybrid,
+                "2026-11-12T18:39:38Z",
+                "Thu, 12 Nov 2026 18:39:38 +0000",
+            ),
+        ]
+    );
+    for (_, description) in &jobs {
+        assert_reads(description, "", &["\n- "]);
+        assert!(description.len() > 200, "{description}");
+    }
     Ok(())
 }
