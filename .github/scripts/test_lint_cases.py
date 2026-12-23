@@ -3,9 +3,10 @@
 import json
 import os
 import re
+import tomllib
 import unittest
 
-from lint_cases import CASES, REPO, clippy_found, eslint_found, missing
+from lint_cases import CASES, REPO, WAITS, clippy_found, eslint_found, missing, silent_waits
 
 
 class LintCases(unittest.TestCase):
@@ -55,6 +56,33 @@ class LintCases(unittest.TestCase):
     def test_a_built_in_lint_needs_only_to_fire(self):
         found = {("lint/cases/rust/src/a.rs", "clippy::let_underscore_must_use", "non-binding `let`")}
         self.assertEqual(missing([("lint/cases/rust/src/a.rs", "clippy::let_underscore_must_use", "B1")], found), [])
+
+    def test_clippy_toml_bans_exactly_the_waits_the_check_asks_for(self):
+        with open(os.path.join(REPO, "clippy.toml"), "rb") as handle:
+            banned = [method["path"] for method in tomllib.load(handle)["disallowed-methods"]]
+        self.assertEqual(banned, WAITS)
+
+    def test_each_wait_must_fire_by_its_own_name(self):
+        found = {("lint/cases/rust/src/a.rs", "clippy::disallowed_methods", "method `a::sleep`\n = note: ban B2: a wait")}
+        self.assertEqual(silent_waits(["a::sleep"], found, "linux"), [])
+        self.assertEqual(
+            silent_waits(["a::sleep", "a::slepe", "a::sleep_until"], found, "linux"),
+            ["a::slepe fired no ban B2", "a::sleep_until fired no ban B2"],
+        )
+
+    def test_a_wait_that_fires_another_ban_or_another_lint_fails(self):
+        for rule, note in (("clippy::disallowed_methods", "ban B1: a swallowed error"), ("deprecated", "ban B2: a wait")):
+            found = {("lint/cases/rust/src/a.rs", rule, f"method `a::sleep`\n = note: {note}")}
+            self.assertEqual(len(silent_waits(["a::sleep"], found, "linux")), 1, rule)
+
+    def test_a_re_export_fires_under_the_name_of_its_own_crate(self):
+        message = "method `futures_util::future::pending`\n = note: ban B2: a wait"
+        found = {("lint/cases/rust/src/a.rs", "clippy::disallowed_methods", message)}
+        self.assertEqual(silent_waits(["futures::future::pending"], found, "linux"), [])
+
+    def test_a_wait_of_a_macos_crate_must_fire_only_on_macos(self):
+        waits = ["dispatch2::DispatchQueue::after"]
+        self.assertEqual([len(silent_waits(waits, set(), system)) for system in ("darwin", "linux", "win32")], [1, 0, 0])
 
     def test_clippy_json_is_read(self):
         line = json.dumps({
