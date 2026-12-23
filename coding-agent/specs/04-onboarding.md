@@ -31,7 +31,7 @@ The profile is the source. The master resume is written from the profile, and ev
 | `sidecar/modules/geo/` and `titles/` | The shipped data cuts (GeoNames cities15000, admin1, countries, 195,295 aliases: about 1 MB gzipped; O*NET Alternate Titles: 288 KB gzipped) and the scripts that cut them |
 | `sidecar/modules/scorer/score-job-skill.md` lines 100 to 120 | "Remote" among the wanted places matches a remote-eligible posting; "remote within the US" doesn't match a user outside it |
 
-**What's new here.** The old app has no workplace or salary preference: "Remote" is a place chip, and salary is an applicant detail for forms. The new design's Discover screen draws "Remote/hybrid" and "$100k+" filter chips ([`ui.md` section 4.2][ui-4.2]), so both become preferences ([R4.10][R4.10], [R4.11][R4.11]).
+**What's new here.** The old app has no workplace or salary preference: "Remote" is a place chip, and salary is an applicant detail for forms. The new design's Discover screen draws "Remote/hybrid" and "$100k+" filter chips ([`ui.md` section 4.3][ui-4.3]), so both become preferences ([R4.10][R4.10], [R4.11][R4.11]).
 
 **Tests to sort.** `test_pdf_markdown.py`, `test_doc_extract.py` and `mdHtml.test.ts` are product rules with useful inputs: copy their inputs as fixtures, write the tests fresh. `test_resume_check.py`'s cases are product rules.
 
@@ -50,8 +50,8 @@ The profile is the source. The master resume is written from the profile, and ev
 | <a id="r4-7"></a>R4.7 | A link in the resume renders as a link only for `http`, `https`, `mailto` and `tel`; anything else stays text | Requirement, old app `mdHtml.ts` |
 | <a id="r4-8"></a>R4.8 | Each save bumps the resume's version | Requirement, old app `master_profiles.version` |
 | <a id="r4-9"></a>R4.9 | Titles: at least 1. The picker suggests from O*NET alternate titles and never refuses a typed title | Requirement, old app D97 |
-| <a id="r4-10"></a>R4.10 | Workplace: any of remote, hybrid and on-site; default all 3 | Requirement, new ([`ui.md` section 4.2][ui-4.2]) |
-| <a id="r4-11"></a>R4.11 | Expected pay: optional, an amount a year in a currency (ISO 4217), 1 per target country. It is 1 value with 2 uses: Discover's pay floor, and the answer a form gets when it asks the expected pay ([`11-applier.md`][11applier] [R11.40][R11.40]). India's screens call it "Expected CTC" | Requirement, new ([`ui.md` section 4.2][ui-4.2]); 1 value for both uses: Decision, maintainer, 2026-12-21, the screen review, round 9 |
+| <a id="r4-10"></a>R4.10 | Workplace: any of remote, hybrid and on-site; default all 3 | Requirement, new ([`ui.md` section 4.3][ui-4.3]) |
+| <a id="r4-11"></a>R4.11 | Expected pay: optional, an amount a year in a currency (ISO 4217), 1 per target country. It is 1 value with 2 uses: Discover's pay floor, and the answer a form gets when it asks the expected pay ([`11-applier.md`][11applier] [R11.40][R11.40]). India's screens call it "Expected CTC" | Requirement, new ([`ui.md` section 4.3][ui-4.3]); 1 value for both uses: Decision, maintainer, 2026-12-21, the screen review, round 9 |
 | <a id="r4-12"></a>R4.12 | Places: 0 or more, each stored by its GeoNames id with its label, or as typed text when it matches nothing. Typing "san jose" lists both San Jose, California, and San José, Costa Rica; "bangalore" finds Bengaluru | Requirement, old app D69, [`place-picker.md` section 10][placepicker-10] |
 | <a id="r4-13"></a>R4.13 | A metro is 1 named place whose members are its official counties or districts (GeoNames admin2 codes), starting with the San Francisco Bay Area's 9 counties and Delhi NCR | Requirement, [`place-picker.md` section 10.4][placepicker-10.4] |
 | <a id="r4-14"></a>R4.14 | Both pickers answer from data inside the app, with no network request, in under 5 ms at the 99th percentile, and their index costs at most 15 MB of memory, loaded on first use | Constraint, [`VALUES.md` item 7][values-items] (no query leaves the machine); the budget is a Decision taken by the agent. The app has no fixed memory target ([design section 11.1][launch], Q-LAUNCH), so CI holds the index within 20% of its last release |
@@ -272,7 +272,7 @@ Career pages come first in every country ([R5.30][R5.30]). The boards live in th
 [s7]: #7-tasks
 [status]: ../../../finds-you-jobs/docs/internal/status.md
 [talk]: ../talk.md
-[ui-4.2]: ui.md#42-discover
+[ui-4.3]: ui.md#43-discover
 [ui-5]: ui.md#5-states-every-screen-shows
 [values-items]: ../VALUES.md#what-we-stand-for
 [R4.29]: 04-onboarding.md#r4-29

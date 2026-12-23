@@ -41,7 +41,7 @@ The candidate presses Apply with referral or Apply now, and the app writes a res
 
 | # | Requirement | Label, source |
 |---|---|---|
-| <a id="r7-1"></a>R7.1 | Apply with referral and Apply now both run `jobs.apply`, which creates the job's application, 1 per job, puts it on the Applications screen and adds it to the Queue ([`ui.md` section 6][ui-6]). Pressing either button again returns the existing application. Apply with referral waits up to 2 days for a referral reply; Apply now waits for none. v0.1.0 has no Save job button | Requirement, old app `uq_applications_job`; maintainer, 2026-12-15, the screen review, round 2 |
+| <a id="r7-1"></a>R7.1 | Apply with referral and Apply now both run `jobs.apply`, which creates the job's application, 1 per job, puts it on the Applications screen and adds it to the Queue ([`ui.md` section 4.6][ui-4.6]). Pressing either button again returns the existing application. Apply with referral waits up to 2 days for a referral reply; Apply now waits for none. v0.1.0 has no Save job button | Requirement, old app `uq_applications_job`; maintainer, 2026-12-15, the screen review, round 2 |
 | <a id="r7-2"></a>R7.2 | With "Make it when I apply" on in Settings, Documents (the default), `jobs.apply` queues a `tailor` operation. A cover letter is written only when a form requires one: the apply run queues `cover` for that posting when it reads a cover letter field ([`11-applier.md`][11applier] [R11.11][R11.11]), and `jobs.apply` queues none. | Requirement, Python generate-on-save, D46; maintainer, 2026-12-15, the screen review, round 2 |
 | <a id="r7-3"></a>R7.3 | A tailored resume or cover letter needs an application. Generating for a job creates its application first | Requirement, old app D9 |
 | <a id="r7-4"></a>R7.4 | When `jobs.apply` creates the application, its priority is the job's score band against the current scores of active scored jobs: P0 at or above mean plus 0.674 standard deviations, P1 down to the mean, P2 down to mean minus 0.674, P3 below. Under 20 scored jobs, P2. No score, P0. The user can change it, and the app never recomputes it | Requirement, old app `priority.py`; the source of the numbers is a Decision taken by the agent (defect 1) |
@@ -142,7 +142,7 @@ A document's state is computed, never stored ([`AGENTS.md`][agents] 1 source of 
 
 ### 5.6 The UI
 
-- **Discover detail:** "Apply with referral" (primary) and "Apply now" (secondary), with no toggle row between them ([`ui.md` section 4.2][ui-4.2]). A job with an application shows its autopilot progress line, with a link to its documents, which open in the document view until step 8 gives them a card.
+- **Discover detail:** "Apply with referral" (primary) and "Apply now" (secondary), with no toggle row between them ([`ui.md` section 4.4][ui-4.4]). A job with an application shows its autopilot progress line, with a link to its documents, which open in the document view until step 8 gives them a card.
 - **The document view** (`xl` modal): 2 tabs, Resume and Cover letter. Each shows the state (generating with progress, failed with the code and Retry, refused with the reason, ready), whether the document was sent or is the one the next send carries, the rendered document in the editor, the notes the model wrote, and the actions Regenerate (opens the guidance dialog) and Export PDF.
 - **The guidance dialog** (`sm`): 1 text area, "What should this version do differently?", and Regenerate.
 - **Settings, Documents** (Job search group): 2 cards, Resume tailoring and Cover letter (old app D46). Resume tailoring has "Make it when I apply", its model (step 3's route) and "Edit prompt". Cover letter has the same model and prompt rows, and 1 line saying the app writes a letter only when a form requires one. Below, "Location on your documents" with the 3 choices; the same setting shows in Settings, Applying from step 11, which says it's shared (old app D70).
@@ -235,8 +235,8 @@ A document's state is computed, never stored ([`AGENTS.md`][agents] 1 source of 
 [s6]: #6-tests
 [talk]: ../talk.md
 [ui]: ui.md
-[ui-4.2]: ui.md#42-discover
-[ui-6]: ui.md#6-screens-the-design-doesnt-draw
+[ui-4.4]: ui.md#44-job-detail
+[ui-4.6]: ui.md#46-the-live-view-and-the-queue
 [values-items]: ../VALUES.md#what-we-stand-for
 [R7.21]: 07-tailoring.md#r7-21
 [values]: ../VALUES.md

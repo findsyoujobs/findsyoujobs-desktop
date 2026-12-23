@@ -131,9 +131,9 @@ The stale mark is computed on read: `score_method <> 'keyword' AND scored_resume
 
 ### 5.5 The UI
 
-- **Discover list:** the score badge with its tone ([`ui.md` section 4.5][ui-4.5]), "–" when unscored, a spinner while its `score` runs, a warning triangle when stale. "Best match" joins the sort control and becomes the default.
+- **Discover list:** the score badge with its tone ([`ui.md` section 3.5][ui-3.5]), "–" when unscored, a spinner while its `score` runs, a warning triangle when stale. "Best match" joins the sort control and becomes the default.
 - **Discover detail:** the score ring and its label; a stale triangle with Rescore beside the ring; a "…" item "Explain with LLM scoring" when the score isn't LLM.
-- **The Fit card** at the top of the job detail ([`ui.md` section 4.2][ui-4.2]): its 6 template rows (location, salary, skills, years, level, visa), each saying match or miss with the fact behind it, then "Why it fits you" with its fits and gaps, the method and its date, the reasons, the factor bars (each with its evidence on hover, an absent bar for an axis not assessed), the breakdown markdown, and the weights in use. The 3 candidate-protection flags of [R6.22][R6.22] show in the card, and the company's rating and size in the pane's header ([R6.23][R6.23]). Nothing opens a modal.
+- **The Fit card** at the top of the job detail ([`ui.md` section 4.4][ui-4.4]): its 6 template rows (location, salary, skills, years, level, visa), each saying match or miss with the fact behind it, then "Why it fits you" with its fits and gaps, the method and its date, the reasons, the factor bars (each with its evidence on hover, an absent bar for an axis not assessed), the breakdown markdown, and the weights in use. The 3 candidate-protection flags of [R6.22][R6.22] show in the card, and the company's rating and size in the pane's header ([R6.23][R6.23]). Nothing opens a modal.
 - **Settings, Scoring:** the method menu ([R6.10][R6.10]), each row with its price and prerequisite; automatic scoring on or off and the batch cap; the presets with the sliders behind "Adjust weights".
 - **Settings, Prompts** (in the Casey group, after AI providers): 1 row per editable prompt with Edit, Test and Reset; the editor is a plain monospace text area with the default shown beside it.
 - **Onboarding** gains the scoring method question on the "Connect an LLM" step, defaulting to keyword when the user skips ([R6.11][R6.11]).
@@ -226,8 +226,8 @@ The read method is not decided here. Until the run answers it, [R6.23][R6.23] an
 [scoring-3]: ../../../finds-you-jobs/docs/internal/scoring.md#3-what-the-bench-measured
 [talk]: ../talk.md
 [ui]: ui.md
-[ui-4.2]: ui.md#42-discover
-[ui-4.5]: ui.md#45-score-tones-and-labels
+[ui-3.5]: ui.md#35-score-tones-and-labels
+[ui-4.4]: ui.md#44-job-detail
 [R4.27]: 04-onboarding.md#r4-27
 [personas]: ../docs/design/product-and-build.md#198-users-journeys-and-screens-in-v010-and-v011
 [build-flow]: ../agents/build-flow.md#the-flow-for-a-build-step

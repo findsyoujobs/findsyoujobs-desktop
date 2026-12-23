@@ -54,7 +54,7 @@ The app scans the job sources in its sources registry on a schedule the user pic
 | <a id="r5-9"></a>R5.9 | When a new posting has the same company, the same title and a fingerprint at least 90% similar to an active job, the app writes a duplicate pair and shows a notice. It never merges | Requirement, [`url-less-jobs.md`][urllessjobs] 5.5 |
 | <a id="r5-10"></a>R5.10 | A scan applies the search preferences (step 4): titles, places with containment (a city inside a wanted state, metro or country), workplace, salary floor, freshness, excluded companies and keywords. A posting with no location, no workplace, no salary or no description passes the matching filter | Requirement, old app D60, `filters.py` ("rank, don't gate") |
 | <a id="r5-11"></a>R5.11 | The salary filter hides a posting only when its stated annual maximum, in the user's currency, is under the floor. Another currency passes | Requirement, old app `salary.py` |
-| <a id="r5-12"></a>R5.12 | Each posting records its workplace: remote, hybrid, on-site, or unknown. A source's own field wins; else the location and title text decide; else unknown | Requirement, new ([`ui.md` section 4.2][ui-4.2]) |
+| <a id="r5-12"></a>R5.12 | Each posting records its workplace: remote, hybrid, on-site, or unknown. A source's own field wins; else the location and title text decide; else unknown | Requirement, new ([`ui.md` section 4.3][ui-4.3]) |
 | <a id="r5-13"></a>R5.13 | Trust flags annotate and never drop | Requirement, old app `quality.py` |
 | <a id="r5-14"></a>R5.14 | Delete forever writes a tombstone for a scanned job's URL; no later scan brings it back. A pasted job's text is never tombstoned. Whether a tombstone also keeps the job's fingerprint, so a cross-listing of a deleted job stays out, is an open point for step 5's plan: the maintainer asked for it on 2026-10-13 (old app S-C74) | Requirement, [`url-less-jobs.md`][urllessjobs] 8.2 |
 | <a id="r5-15"></a>R5.15 | The daily maintenance purges trashed jobs after 7 days, marks a job "Older listing" after 14 days on the Discover screen, and deletes an older listing 30 days later. A job with an application, or added by hand, never ages out. The 3 windows are settings | Requirement, old app lifecycle defaults, [`url-less-jobs.md`][urllessjobs] 5.6 |
@@ -262,7 +262,7 @@ Progress: 1 `operation.changed` per finished source, naming the finished count a
 
 ### 5.6 The UI
 
-- **Discover** (a nav item from this step on, with the active job count): the list column and the detail pane per [`ui.md` section 4.2][ui-4.2], with these step-5 rules:
+- **Discover** (a nav item from this step on, with the active job count): the list column and the detail pane per [`ui.md` section 4.3][ui-4.3], with these step-5 rules:
   - The segmented control shows only "Newest" until step 6 adds "Best match"; with 1 option it doesn't render.
   - The detail pane shows the title block, "Open posting", "Follow <company>", Trash and "…" (Add link, Delete forever), and "About the role". The score ring, the Fit card and the 2 apply buttons arrive in steps 6 and 7.
   - The list ends with the "Show older jobs" fold ([R5.29][R5.29]).
@@ -419,7 +419,7 @@ CREATE TABLE company_facts (
 [s6]: #6-tests
 [talk]: ../talk.md
 [ui]: ui.md
-[ui-4.2]: ui.md#42-discover
+[ui-4.3]: ui.md#43-discover
 [ui-5]: ui.md#5-states-every-screen-shows
 [urllessjobs]: ../../../finds-you-jobs/docs/internal/url-less-jobs.md
 [urllessjobs-5]: ../../../finds-you-jobs/docs/internal/url-less-jobs.md#5-the-design

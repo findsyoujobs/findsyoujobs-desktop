@@ -1,293 +1,1387 @@
 # The UI
 
-This is the spec for the app's screens: the design tokens, the layout, every drawn screen, the states each screen shows, and the rules for screens the design doesn't draw. The source is the Claude Design canvas that [the build flow][screens-flow] links under "Screens". It follows 2a (Daylight, light, the default) and 2b (Daylight, dark), which the maintainer picked on 2026-10-16. Every value below comes from that design unless a line says otherwise.
+This is the spec for the app's screens. It holds the design tokens, every screen and modal the canvas draws, the states each screen shows, the rules for what the canvas doesn't draw, and the user flows that join the screens.
 
-Where this file and the canvas disagree, the build waits for the maintainer's ruling, tracked in Linear SRI-24.
+The source is the reviewed Claude Design canvas [Finds you jobs v0.1.0 screens][canvas], version `1797962552-a0ae`. Where this file and the canvas disagree, the canvas wins, and where the canvas's notes disagree with its boards, the boards win (Decision, maintainer, 2026-12-23, [step 1 plan ruling 9][plan-rulings]). A board is 1 drawn frame of the canvas, such as `DiscoverEmpty`, and each subsection of [section 4][s-screens] names the boards that draw it.
 
-The canvas is design input. Read it, and never import it: the app is built fresh. Spec 01 draws the UI with React and TypeScript, which the maintainer confirms in the step 1 plan (Q-UI-FRAMEWORK), in the Tauri 2 app of [ADR 0001][adr-0001].
+The canvas is design input. Read it, and never import its code. The app is built fresh in React 19, TypeScript, Vite and Tailwind 4 ([step 1 plan ruling 8][plan-rulings]), in the Tauri 2 app of [ADR 0001][adr-0001].
+
+The boards show sample data: Asha Raman, Northwind Robotics, "$4.12 this week". A quoted label that holds a number, a time or a name stands for the same words with the live value. Boards for v0.1.1, such as `OnbCredits`, `V11Pair`, `V11Workspaces` and the phone boards, are outside this file.
 
 ## 1. What changes from the old app
 
-These 5 come from the design's own notes. Each is a Requirement.
+The canvas's notes name the old app's defects that each screen fixes. These 5 shape every screen (Requirement).
 
-1. **1 header button per screen.** My resume moves to the sidebar. Preferences sit behind the Filters button. Deleted items go into a "…" menu.
-2. **Filters collapse.** The old app's 22 always-visible filter chips become 1 Filters button. Only the filters that are on show, as removable chips.
-3. **A score reads as words.** "88 · Great fit", then 3 reasons and the gaps. The Fit card at the top of the job detail shows all 7 factors. v0.1.0 has no Full breakdown modal and no Fit tab (maintainer, 2026-12-15, the screen review, round 2).
-4. **A card shows its next step.** A 4-part progress bar (resume, cover letter, referrals, apply) and 1 action, such as "Find referrals" or "Retry apply".
-5. **Casey does the clicking.** Casey is the chat agent ([design section 13.1][chatagent]): it floats, keeps many chats, and shows a plan before it acts. Voice input comes in v0.2.
+1. **1 Filters button.** The old app's 22 filter chips become 1 Filters button. Only the filters that are on show, as removable chips.
+2. **A score reads as words.** The score ring carries "Great fit", "Good fit" or "Weak fit". The Fit card gives each requirement Match, Partly or Miss, with 1 fact.
+3. **A card shows its next step.** An application card has 4 progress segments and 1 line that names what happens next.
+4. **An error names its cause and its fix.** The fix is a button in the error, such as "Sign in to LinkedIn". The raw error sits behind "Show details" or in a code line under it.
+5. **Casey does the clicking.** Casey is the chat agent ([design section 13.1][chatagent]). It floats over every screen, keeps many chats, and does anything a screen's buttons do.
 
 ## 2. Where the design disagrees with the values
 
 [`VALUES.md`][values] wins each of these (Constraint).
 
-| The design shows | What ships |
+| The canvas draws | What ships |
 |---|---|
-| The chat footer "You always press Submit. Casey never does it alone." | The footer states the user's setting. "Apply on its own" on: "Casey applies to every job at or above your minimum score. Change it in Settings, Applying." Off: "Casey applies when you press Apply with referral or Apply now. Turn Apply on its own on in Settings, Applying." The app never fills a form and then waits: Apply now fills and submits in 1 go ([design section 18][decisions], the 2026-12-14 screen review) |
-| Settings, Applying: "Casey fills application forms. Opens the posting, fills every field, and stops before Submit." and a locked row "You press Submit. Casey never submits an application on its own." | 1 switch, "Apply on its own". The lock row and the fill switch both go, because v0.1.0 fills no form it won't submit. Onboarding asks whether to turn the switch on, with Yes as the default (maintainer, 2026-11-04, and 2026-12-14, the screen review, which cut the 2 switches to 1) |
-| Crew card "Pilot: Filled 2 forms. Waiting on your Submit." | Not built: 2c and 2d (the crew) weren't picked |
-| A "Glean interview prep" chat with a mock round | Not built: after the submit is the candidate's ([`../out-of-scope/after-the-submit.md`][afterthesubmit]) |
-| A "Fivetran research" chat with a 2-page brief | A half-page company brief on the job's page, with its sources ([R7.25][r7-25-ui]). No research chat |
+| Settings, About, an "Updates" select with "Install them for me", "Tell me, and I decide" and "Never check" | 1 "Check for updates" button. The app checks only when the candidate presses it, because [`VALUES.md` item 7][values-items] lets nothing leave the machine without an opt-in ([step 1 plan ruling 10][plan-rulings], [R1.12][R1.12]) |
+
+Every other board holds to `VALUES.md`. The LinkedIn risk line, the "What leaves this Mac" row and Casey's footer each say in plain words what the app does with the candidate's accounts and data.
 
 ## 3. Tokens
 
-The app defines every value below once, as a CSS custom property on `:root` (light) and `:root[data-theme="dark"]` (dark). No component writes a raw color. The theme follows the OS by default; Settings, Appearance offers Light, Dark and System (the old app's 3 modes, `frontend/src/shell/theme.ts` there).
+The app defines every value below once, as a CSS custom property on `:root` for light and on `:root[data-theme="dark"]` for dark. No component writes a raw colour. The theme follows Settings, General, "How it looks", which offers Light, System and Dark, with System the default ([R1.19][R1.19]).
 
 ### 3.1 Color
 
-| Token | Light (2a) | Dark (2b) | Used for |
+| Token | Light | Dark | Used for |
 |---|---|---|---|
-| `bg` | `#F5F5F7` | `#161618` | Window background, detail pane |
-| `panel` | `#FFFFFF` | `#1F1F22` | List column, cards, settings rows, the Settings nav |
+| `bg` | `#F5F5F7` | `#161618` | The window background and the detail pane |
+| `panel` | `#FFFFFF` | `#1F1F22` | The list column, cards, Settings rows and the Settings nav |
 | `ink` | `#1D1D1F` | `#F5F5F7` | Primary text |
-| `ink2` | `#3A3A3C` | `#D1D1D6` | Body text, unselected nav |
-| `ink3` | `#6E6E73` | `#A1A1A6` | Secondary text, icons on secondary buttons |
-| `mute` | `#8E8E93` | `#8E8E93` | Timestamps, counts, placeholders |
-| `line` | `#E5E5EA` | `#2E2E33` | Borders, dividers |
-| `fill` | `#EFEFF2` | `#2A2A2E` | Search fields, chips, the segmented control, the composer |
-| `acc` | `#167A90` | `#1F8EA5` | Primary buttons, filter count badge, the user's chat bubble, unread dots |
-| `accSoft` | `#E3F4F7` | `rgba(63,182,204,.16)` | My resume icon tile, the Casey bubble, the selected Settings item |
-| `accText` | `#167A90` | `#6CCFE0` | Selected nav text, links, the wordmark period, "New" |
-| `navSel` | `#FFFFFF` | `#2A2A2E` | Selected sidebar item background |
-| `navSh` | `0 1px 2px rgba(0,0,0,.08)` | `none` | Selected sidebar item shadow |
-| `rowSel` | `#EFEFF2` | `#2A2A2E` | Selected job row |
-| `segOn` | `#FFFFFF` | `#3A3A3F` | The selected segment |
-| `good` | `#34C759` | `#30D158` | Score ring, "on" toggles, done segments, the online dot |
-| `goodSoft` | `#E3F5EA` | `rgba(48,209,88,.15)` | Score badge background (good), the reason check |
-| `goodInk` | `#1E7F45` | `#5EDB7F` | Score text (good), "Great fit" |
-| `warnSoft` | `#FFF1DC` | `rgba(255,159,10,.16)` | Score badge background (ok), the gap mark |
-| `warnInk` | `#9A5B00` | `#FFB340` | Score text (ok), "Needs OK", P1 |
-| `bad` | `#B42318` | `#FF6961` | Score text (low), failed step text, P0 |
-| `badSoft` | `#FDE8E6` | `rgba(255,69,58,.16)` | Score badge background (low) |
-| `win` | `#FFFFFF` | `#222225` | The Casey window and its note |
-| `winSh` | `0 24px 70px rgba(0,0,0,.18),0 0 0 1px rgba(0,0,0,.05)` | `0 30px 80px rgba(0,0,0,.6),0 0 0 1px #3A3A3F` | Casey window shadow |
-| `cardSh` | `0 1px 2px rgba(0,0,0,.06),0 0 0 1px rgba(0,0,0,.03)` | `0 0 0 1px #2C2C30` | Card and panel shadow |
-| `bubble` | `#F2F2F4` | `#2E2E33` | Casey's chat bubble |
-| `mine` | `#167A90` | `#1F8EA5` | The user's chat bubble |
-| `fade` | `linear-gradient(rgba(245,245,247,0),#F5F5F7)` | `linear-gradient(rgba(22,22,24,0),#161618)` | The fade under a cut-off description |
-| `ring` | `#E5E5EA` | `#3A3A3F` | Score ring track, dashed empty column |
-| `grip` | `#D1D1D6` | `#48484E` | Drag handles |
-| `listBg` | `#F7F7F9` | `#1C1C1F` | Casey's chat list |
-| `avBg` | `#F3E6D8` | `#3A2E24` | The chat-thread avatar circle |
-| `halo` | `rgba(22,122,144,.08)` | `rgba(108,207,224,.08)` | Focus halo around the big mic button |
-| `segTodo` | `#E5E5EA` | `#3A3A3F` | A to-do progress segment, an "off" toggle |
-| alert | `#FF453A` | `#FF453A` | Nav badges and dots, a failed segment |
-| active | `#FF9F0A` | `#FF9F0A` | An in-progress segment, the "needs OK" ring |
+| `ink2` | `#3A3A3C` | `#D1D1D6` | Body text and unselected nav items |
+| `ink3` | `#6E6E73` | `#A1A1A6` | Secondary text, the line under a row, icons on secondary buttons |
+| `mute` | `#76767B` | `#8E8E93` | Times, counts, placeholders, card meta and a paused dot |
+| `line` | `#E5E5EA` | `#2E2E33` | Borders, dividers and a segment that isn't needed |
+| `fill` | `#EFEFF2` | `#2A2A2E` | Search fields, chips, secondary buttons and the composer |
+| `acc` | `#167A90` | `#1F8EA5` | Primary buttons, the filter count badge, onboarding's switches and radios |
+| `accSoft` | `#E3F4F7` | `rgba(63,182,204,.16)` | The selected Settings item, the Casey bubble, the "Watching" pill and an active filter |
+| `accText` | `#167A90` | `#6CCFE0` | Selected nav text, links, the wordmark's period, the "New" chip and the Working group label |
+| `navSel` | `#FFFFFF` | `#2A2A2E` | The selected sidebar item |
+| `navSh` | `0 1px 2px rgba(0,0,0,.08)` | `none` | The selected sidebar item's shadow |
+| `rowSel` | `#EFEFF2` | `#2A2A2E` | The selected job row |
+| `segOn` | `#FFFFFF` | `#3A3A3F` | The selected segment of a segmented control |
+| `good` | `#34C759` | `#30D158` | A switch that is on, a done segment and the score ring at 85 or more |
+| `goodSoft` | `#E3F5EA` | `rgba(48,209,88,.15)` | "Great fit" badges, Match, "Applied" and "Sent and confirmed" |
+| `goodInk` | `#1E7F45` | `#5EDB7F` | Text on `goodSoft` and the Done group label |
+| `warnSoft` | `#FFF1DC` | `rgba(255,159,10,.16)` | "Good fit" badges, "Casey asked" and warnings |
+| `warnInk` | `#9A5B00` | `#FFB340` | Text on `warnSoft` and the Applicant details dot |
+| `bad` | `#B42318` | `#FF6961` | "Weak fit", failures, the score ring under 70 and "Delete everything" |
+| `badSoft` | `#FDE8E6` | `rgba(255,69,58,.16)` | Error banners, the Rejected pill and danger buttons |
+| `win` | `#FFFFFF` | `#222225` | The Casey panel, dialogs and menus |
+| `winSh` | `0 24px 70px rgba(0,0,0,.18),0 0 0 1px rgba(0,0,0,.05)` | `0 30px 80px rgba(0,0,0,.6),0 0 0 1px #3A3A3F` | The shadow of the Casey panel, dialogs and menus |
+| `cardSh` | `0 1px 2px rgba(0,0,0,.06),0 0 0 1px rgba(0,0,0,.03)` | `0 0 0 1px #2C2C30` | Cards and panels |
+| `bubble` | `#F2F2F4` | `#2E2E33` | Casey's messages |
+| `mine` | `#167A90` | `#1F8EA5` | The candidate's messages |
+| `ring` | `#E5E5EA` | `#3A3A3F` | The score ring's track and a dashed empty box |
+| `ringStrong` | `#D1D1D6` | `#48484E` | Onboarding's step circles, radio circles, check boxes and the drop zone's dashed border |
+| `listBg` | `#F7F7F9` | `#1C1C1F` | Casey's face rail and chat list |
+| `avBg` | `#F3E6D8` | `#3A2E24` | Defined in the shell's theme. No board uses it |
+| `segTodo` | `#E5E5EA` | `#3A3A3F` | A segment to do and a switch that is off |
+| `scrim` | `rgba(29,29,31,.28)` | `rgba(0,0,0,.55)` | Behind the Application detail and the referral ask dialog |
+| `glow` | `0 0 0 3px rgba(22,122,144,.45), 0 0 0 1px rgba(0,0,0,.06)` | `0 0 0 3px rgba(108,207,224,.5), 0 0 0 1px #3A3A3F` | The live page's frame while autopilot drives it |
+| `flat` | `0 0 0 1px rgba(0,0,0,.08)` | `0 0 0 1px #3A3A3F` | The live page's frame at any other time |
+| `active` | `#FF9F0A` | `#FF9F0A` | A running segment or step, the score ring from 70 to 84, the "Casey asked" dot |
+| `alert` | `#FF453A` | `#FF453A` | A stopped segment or step and a failed step's dot |
+| `tour` | `#FFD60A` | `#FFD60A` | The tour's ring, its pulse and its progress bars |
 
-**Company avatars.** A tile with the company's first letter. Background `oklch(L C hue)`, letter `oklch(FL FC hue)`, with light L 0.93, C 0.05, FL 0.42, FC 0.12, and dark L 0.32, C 0.06, FL 0.85, FC 0.09. The design hard-codes a hue per demo company (`HUE` in the source). The app takes the hue from a stable hash of the company name, modulo 360 (Decision taken by the agent: any real company needs a hue, and a hash keeps it the same on every screen).
+The canvas writes `active`, `alert` and `tour` as raw values in both themes, and the app names them as tokens like the rest. The names `ringStrong` and `tour` are the agent's (Decision taken by the agent, implied by the canvas). Onboarding and Settings define `ring` as `#D1D1D6` and `#48484E`, while the shell defines it as `#E5E5EA` and `#3A3A3F`, so the app keeps both values under 2 names.
+
+Onboarding defines its dark `rowSel` as `#2E2E33`, and every other component uses `#2A2A2E`. The app uses `#2A2A2E` everywhere, because the shell is the component every screen repeats (Decision taken by the agent, implied by the canvas).
+
+**Flags.** A job's candidate-protection flag ([R6.22][R6.22]) takes 1 of 3 colours, each a background, a text colour and a dot.
+
+| Flag | Light | Dark |
+|---|---|---|
+| Yellow | `#FFF4CC`, `#6B4E00`, `#C99700` | `rgba(255,214,10,.14)`, `#FFD60A`, `#FFD60A` |
+| Orange | `#FFE8D6`, `#9A3F00`, `#E06C00` | `rgba(255,149,0,.16)`, `#FFB060`, `#FF9F0A` |
+| Red | `#FDE8E6`, `#B42318`, `#D92D20` | `rgba(255,69,58,.16)`, `#FF8A80`, `#FF6961` |
+
+**Company avatars.** A tile with the company's first letter. Its background is `oklch(L C hue)` and its letter `oklch(FL FC hue)`, with L 0.93, C 0.05, FL 0.42 and FC 0.12 in light, and L 0.32, C 0.06, FL 0.85 and FC 0.09 in dark. The canvas hard-codes a hue per sample company, so the app takes the hue from a stable hash of the company name, modulo 360 (Decision taken by the agent: a hash gives every real company the same hue on every screen).
 
 ### 3.2 Type
 
-- UI text: Plus Jakarta Sans, weights 400, 500, 600, 700 and 800, with `system-ui, sans-serif` as the fallback.
-- The wordmark: Fredoka 600 at 17 px.
-- Both fonts are SIL OFL 1.1. The app bundles the font files and their license (through `@fontsource` packages, as the old app does for its fonts). The app never loads a font from Google Fonts: that request would tell a third party the app is open (Constraint, [`VALUES.md` item 7][values-items]: private by default).
+- UI text: Plus Jakarta Sans, weights 400 to 800, with `system-ui, sans-serif` as the fallback.
+- The wordmark "finds you jobs." is Fredoka 600 at 17 px, with the period in `accText`.
+- Both fonts are SIL OFL 1.1. The app bundles the font files and their license through `@fontsource` packages. It never loads a font from Google Fonts, because that request would tell a third party the app is open (Constraint, [`VALUES.md` item 7][values-items]).
 
 | Role | Size | Weight | Tracking |
 |---|---|---|---|
-| Screen title (`h1`) | 26 px | 800 | -0.02em |
-| Settings pane title | 28 px | 800 | -0.02em |
+| Screen title: Discover, Applications, Referrals, Usage, Activity, a Settings pane, Questions to answer | 26 px | 800 | -0.02em |
+| Onboarding title | 28 px, line height 1.2 | 800 | -0.02em |
 | Job detail title | 24 px, line height 1.2 | 800 | -0.02em |
-| Section heading ("Why it fits you") | 15 px | 800 | 0 |
-| Body, list title | 14 to 14.5 px | 500 to 600 | 0 |
-| Secondary | 12.5 to 13.5 px | 500 | 0 |
-| Small (counts, times) | 11 to 12 px | 500 to 700 | 0 |
-| Settings group label | 11 to 11.5 px, uppercase | 700 | 0.08 to 0.1em |
+| The Settings nav title | 20 px | 800 | -0.02em |
+| Application detail title | 19 px | 800 | -0.01em |
+| Live view title | 18 px | 800 | -0.01em |
+| Onboarding step title | 17 px | 800 | 0 |
+| Card heading, such as "Fit" and the Casey panel's title | 15 px | 800 | 0 |
+| Settings row title | 14.5 px | 600 | 0 |
+| Body and list titles | 13.5 to 14.5 px | 500 to 600 | 0 |
+| The posting's text, at most 680 px wide | 14.5 px, line height 1.6 | 400 | 0 |
+| Secondary lines | 12 to 13 px | 500 | 0 |
+| Small: counts, times, chips, badges | 10.5 to 12 px | 500 to 700 | 0 |
+| Group label, uppercase | 11 to 11.5 px | 700 | 0.08 to 0.09em |
 
 ### 3.3 Shape and motion
 
-- Radius: 8 px (score badge, segmented control), 9 to 10 px (nav items, inputs, flat buttons), 12 px (job rows, chat threads), 14 px (tracker cards, the My resume card), 16 px (panels, settings groups), 22 px (the Casey window), 999 px (chips, toggles, pills, the composer).
-- Primary button: `acc` background, white text, 0 border. Secondary button: `panel` background with a 1 px `line` ring, `ink` text. Both 38 to 40 px tall.
-- Toggle (small): 32 by 19 px, knob 15 px. Toggle (settings): 46 by 27 px, knob 22 px. On is `good`, off is `segTodo`, the knob is white.
-- Motion: the sidebar and the chat list resize over 0.28 s `cubic-bezier(.3,.9,.4,1)`, with no transition while dragging. The logo hover runs 0.45 s `cubic-bezier(.3,1.7,.5,1)`; the "jobs" word 0.35 s. Switches and segmented controls slide, as the system's own controls do: the knob moves over 0.22 s and the selected segment's pill over 0.26 s, both `cubic-bezier(.3,.7,.3,1)`, and colors fade over 0.18 s (Decision, maintainer, 2026-12-20, the screen review, round 5). With `prefers-reduced-motion`, every transition is off (Requirement).
+- **Radius.** 7 to 8 px for badges and small buttons, 9 to 10 px for nav items, inputs and buttons, 11 to 12 px for rows and status strips, 13 to 14 px for cards, 16 px for the onboarding card and the Fit card, 18 px for modals, 22 px for the Casey panel, and 999 px for chips, pills and switches.
+- **Buttons.** A primary button is `acc` with white text, a secondary button `fill` with `ink` text, and a danger button `badSoft` with `bad` text. Heights run from 30 to 42 px: 38 px in a screen header, 34 px in the live view's header, 31 px inside a step log box.
+- **Switches.** On is `good`, and `acc` in onboarding. Off is `segTodo`, and the knob is white.
+
+| Switch | Track | Knob |
+|---|---|---|
+| A Settings row | 46 by 27 px | 21 px |
+| Applications, "Hide rejected" | 32 by 19 px | 15 px |
+| The Filters popover and onboarding | 30 by 18 px | 14 px |
+
+- **Segmented control.** The selected segment is `segOn` with the shadow `0 1px 2px rgba(0,0,0,.1)` and `ink` text, on a pill that slides. Other segments are `mute` text on `fill`.
+- **Select.** 34 px tall, radius 9, with a down chevron.
+- **Motion.** Every `button`, `select`, `input` and `a` fades its background, shadow, text colour and opacity over 0.18 s `ease`. A pressed button drops to brightness 0.94.
+- A switch's knob slides over 0.22 s `cubic-bezier(.3,.7,.3,1)`, and its track colour fades over 0.22 s `ease`. A segmented control's pill slides over 0.26 s on the same curve (Decision, maintainer, 2026-12-20, the screen review, round 5).
+- A working chat's Casey face pulses its halo from opacity 0.22 at scale 1 to opacity 0.9 at scale 1.08 and back, over 1.6 s `ease-in-out`, without end. A tour's ring pulses a `box-shadow` from `0 0 0 0 rgba(255,214,10,.85)` to `0 0 0 14px rgba(255,214,10,0)` over 1.4 s `ease-out`, without end.
+- With `prefers-reduced-motion`, every transition, the pressed brightness and the tour's pulse are off (Requirement).
 
 ### 3.4 Icons and Casey
 
-- **Icons** are 24-unit line icons: no fill, `currentColor` stroke at 1.9, round caps and joins, drawn at 13 to 20 px. The set: search, briefcase, people, chart, gear, plus, mic, check, x, more, external, doc, trash, bookmark, down, right, up, filter, wave, expand, minus, eye, mail, clock, sidebar, left, spark, sun, info, share, lock, db, stop ([`Icon.dc.html`](https://github.com/findsyoujobs/findsyoujobs-lab/blob/28ab337/coding-agent/design/2026-10-16-claude-design/Icon.dc.html), kept in the lab repo. The canvas draws the full set). The app keeps them as 1 TSX module of inline SVG paths, copied from that file.
-- **Casey** is a leather briefcase with arms, legs, stitching, brass clasps and a ground shadow ([`Mascot.dc.html`](https://github.com/findsyoujobs/findsyoujobs-lab/blob/28ab337/coding-agent/design/2026-10-16-claude-design/Mascot.dc.html), kept in the lab repo). 6 moods, each with its own arm pose: happy (idle, the logo), listen (listening), think (working), joy (done), wink (a nudge), calm (an empty state). The `carry` pose holds a magnifying lens: it's the logo. The design draws 5 body colors: tan (light `#D9955B`, dark `#B06B3A`, handle `#8A4F27`, stitch `#F7DEC0`), slate, sky, rose and olive. Each workspace takes 1 of them, and Casey, the logo and the Dock icon wear the color of the workspace on screen ([design section 13.3][s13.3], Decision, maintainer, 2026-11-04). v0.1 has 1 workspace, so it uses tan. The design calls the drawing a placeholder for an illustrator's final art, so the SVG lives in 1 component that a final drawing replaces whole.
+- **Icons** are line icons on a 24-unit grid: no fill, `currentColor` stroke at 1.9, round caps and joins, `aria-hidden`, drawn at 13 to 20 px. The app keeps them as 1 TSX module of inline SVG paths, copied from the canvas's `Icon` board. The set holds these names:
 
-## 4. Layout
+  search, briefcase, people, chart, gear, plus, mic, check, x, more, external, doc, trash, bookmark, down, right, up, filter, wave, car, help, phone, qr, cursor, bus, money, tool, star, chat, coin, map, expand, minus, eye, mail, clock, sidebar, left, spark, sun, info, share, lock, db, stop, flag, alert, refresh, pause, play, activity, link, pin, shield, undo, inbox, globe, upload, key, terminal, window, moon, cal, sortDown, sortUp.
 
-The window is a CSS grid. The sidebar is the first column on every screen.
+- **Provider marks** come from the `Brand` board: claude, openai, gemini, openrouter, zai, opencode, ollama, key and local.
+- **Casey** is a suitcase with arms, legs, stitching, brass latches and a ground shadow (the `Mascot` board). Its outline is `#1F2328`, its latches `#F2C14E` and its blush `#FF5A4A`. It has 6 moods: happy (the logo), joy (done), listen, think (working), wink (the bubble) and calm (an empty state).
+- The `carry` pose holds a magnifying lens, and it is the logo. The canvas draws 5 bodies: tan (`#D9955B`, dark side `#B06B3A`, handle `#8A4F27`, stitch `#F7DEC0`), slate, sky, rose and olive. v0.1.0 has 1 workspace, so it uses tan ([design section 13.3][s13.3]).
+- The drawing is a placeholder for an illustrator's final art, so the SVG lives in 1 component that a final drawing replaces whole.
+- **A Casey face** marks 1 chat: a 64-unit circle with Casey's eyes and smile, filled `oklch(0.88 0.09 hue)`, with a rim `oklch(0.56 0.15 hue)` and a `#1F2328` outline at 3.2. The 12 hues run from 15 to 345 in steps of 30: coral, amber, wheat, lime, fern, teal, sky, denim, iris, violet, orchid and rose. Each chat keeps 1 face for life.
 
-| Screen | Columns |
+| Face state | What it shows |
 |---|---|
-| Discover | sidebar, list 380 px, detail (the rest) |
-| Applications | sidebar, columns (the rest) |
-| Settings | sidebar, settings nav 236 px, pane (the rest) |
+| Idle | The face alone, for a chat the candidate isn't in ("Resting" on the `CaseyFaces` board). Its tooltip is the chat's name, as [section 4.8][s-casey] says |
+| Open | A 2 px edge ring and a 4 px rim ring, for the chat on screen |
+| Unread | A 10 px rim-coloured dot at the top right, for a reply the candidate hasn't read |
+| Working | The halo pulse of [section 3.3][s-motion] |
 
-The design draws 1280 by 800. The app's minimum window is 1024 by 680 (Decision taken by the agent: the Discover list and a readable detail pane need about 1000 px; below 1180 px the Discover list column shrinks to 320 px).
+### 3.5 Score tones and labels
+
+| Score | Ring | Badge text | Badge background | Label |
+|---|---|---|---|---|
+| 85 to 100 | `good` | `goodInk` | `goodSoft` | "Great fit" |
+| 70 to 84 | `active` | `warnInk` | `warnSoft` | "Good fit" |
+| 0 to 69 | `bad` | `bad` | `badSoft` | "Weak fit" |
+
+- A score under the candidate's minimum adds "Below your 75" under the ring.
+- A job with no score shows `–` on a `fill` badge. On an application the candidate logged, its tooltip reads "Not scored. You logged this one yourself".
+- A badge's tooltip reads "Score 86 of 100, Great fit".
+- A Fit card row reads "Match" at 0.75 or more, "Partly" at 0.5 or more, and "Miss" below. Its mark is a check on `goodSoft`, a `~` on `fill`, or a `!` on `warnSoft`.
+
+## 4. Screens
+
+The boards draw a 1280 by 800 window and its narrowest size, 1024 by 680. The sidebar is the first column on every screen but onboarding.
+
+| Screen | Columns at 1280 | Columns at 1024 |
+|---|---|---|
+| Discover | sidebar 216, list 380, detail | sidebar 68, list 320, detail |
+| Applications, Referrals, Usage, Activity, My resume | sidebar 216, the screen | sidebar 68, the screen |
+| The live view | sidebar 216, the page, the step log 360 | sidebar 68, the page, the step log 300 |
+| Settings | sidebar 216, Settings nav 236, pane | sidebar 68, Settings nav 212, pane |
+| Onboarding | the whole window | not drawn |
 
 ### 4.1 The sidebar
 
-- Width 216 px open, 68 px collapsed. A round 26 px button on its right edge, 26 px from the top, collapses and opens it (chevron rotates 180 degrees). A 10 px drag handle on the right edge resizes it from 68 to 264 px. On release, a width under 140 px snaps to 68 px; anything else snaps to at least 180 px. The width persists per user.
-- Top: the logo (Casey, `carry` pose, 56 px open, 46 px collapsed) and, when open, the wordmark "finds you jobs." with the period in `accText`. On hover the logo tips -9 degrees and rises 2 px, and "jobs" scales to 1.22 and turns `accText`.
-- Top, under the logo: the search field, then the screens. Search is 1 deep search over all app data: jobs, companies, applications, people, Casey chats, documents and activity. It opens no modal and lists no actions. While the box holds a query, the results replace the screen list in this column, and Esc restores the list (Decision, maintainer, 2026-12-14, the screen review).
-- Nav items, 40 px tall, radius 10 px, icon 18 px: Discover (count of jobs on the Discover screen), Applications (count of cards in progress), Referrals (count of people who need the user), My resume, and Activity, which keeps every run ([`02-store-and-runner.md` section 5.9][s2-5.9]). The selected item gets `navSel`, `navSh`, `accText` and weight 700. Collapsed, a badge becomes an 8 px red dot.
-- Bottom: the autopilot card, then the run inbox, then 1 row with Usage, which shows this week's spend, and Settings (Decision, maintainer, 2026-12-15, the screen review, round 2).
-- **The run inbox** holds every run in 2 groups, Working and Done. A run that waits for the candidate stays in Working with a badge saying why, such as "CAPTCHA" or "Sign in", and Casey asks in that application's thread ([`13-chat-agent.md`][chatagentspec] [R13.16][R13.16]). A done run clears after 1 day, and Activity keeps it. v0.1.1 may fold the inbox into Activity (Decision, maintainer, 2026-12-14, the screen review).
-- A run's row opens its live view. While the live view is open, that row is the selected sidebar item, drawn with `navSel` and `navSh`, and no nav item is selected. The live view has no back button (Decision, maintainer, 2026-12-17, the screen review, round 3).
-- The app shows no toast and has no command palette. A run's state lives in the run inbox and on Activity, and Search is the 1 way across the app's own data.
-- v0.1.0 has no sign-in and no account button. From v0.1.1, a managed user's email shows in Settings, and the bottom row gains the workspace's name above Usage. A click on it opens Workspaces, which lists every workspace, its Casey and its name, with "New workspace" at the end. Each row has a "..." menu with Clone and Delete, and Delete asks the candidate to type "delete" (Decision taken by the agent, 2026-12-22, not drawn yet).
-- Every nav item has a tooltip with its label, so the collapsed sidebar stays usable.
-- v0.1.1's workspace row is the only layout change v0.1.1 makes to the sidebar ([design section 13.3][s13.3]). The first build posts its screenshot on the task issue.
+The sidebar holds search, the screens, the autopilot card, the run inbox and a bottom row. It is 216 px wide at 1280 and 68 px at 1024, with a padding of 14, 10 and 12 px. Boards: `Shell`, `ShellDark`, `ShellSearch`, `ShellSearchDark`, `SignInSheet`, and every narrow board for the 68 px form.
 
-### 4.2 Discover
+1. **Logo.** Casey in the `carry` pose, happy, 52 px (44 px narrow), and the wordmark "finds you jobs." beside it at 1280 only.
+2. **Search.** A 34 px field, radius 9, `fill`, with the placeholder "Search" and the accessible name "Search jobs, companies, applications, people, chats, documents and activity". With a query in it, the field gets a 1.5 px `acc` ring and a button that clears the search, named "Clear the search" with the same tooltip. The board labels it "Esc", and the app draws the x icon in its place ([section 6][s-notdrawn]).
+3. **Nav items.** 40 px tall, radius 10, icon 18 px, text 14 px. The items are "Discover" (search icon, the count of jobs), "Applications" (briefcase, the count in progress), "Referrals" (people, the count that needs the candidate), "My resume" (doc) and "Activity" (activity). The selected item is `navSel`, `navSh`, `accText` and weight 700. The rest are `ink2` at 500.
+4. **The autopilot card.** A `panel` card, radius 12, `cardSh`, that opens the Queue. It holds a dot (`good` on, `mute` paused), "Autopilot on" or "Autopilot paused", a second line, and a right chevron. Its name is "Open the queue, 5 jobs", its tooltip "Queue". A 30 px pause button on the card reads "Pause autopilot" or "Resume autopilot", with the pause or play icon.
+5. **The run inbox.** Its groups, each with an uppercase label, a count and a chevron: "Working" (`accText`, open by default) and "Done" (`goodInk`, closed by default). A row has a 15 px icon, a title (13 px, 600), a line (11.5 px) and a badge pill (10.5 px, 700), such as "CAPTCHA" or "Offline". A done run leaves after 1 day, and Activity keeps it.
+6. **The bottom row.** "Usage" (chart icon) with "$4.12 this week" under it, named "Usage: $4.12 this week", then "Settings" (gear). On Usage or Settings, that item is the selected one.
 
-**List column** (`panel`, right border `line`):
+The card's second line takes 4 forms on the `Shell` board: "5 queued", "5 queued · nothing new starts", "Queue empty" and "Nothing new starts". A run that waits for the candidate stays in Working with a badge saying why, and its tooltip ends with "Casey asked you" ([R13.16][R13.16]). The inbox, when empty, reads "Nothing is running. The first scan starts at 9:00."
 
-1. Header: "Discover" and, right-aligned, "Updated 5h ago" (the time since the last finished scan).
-2. A search field (`fill`, 38 px), a Filters button with a count badge (the number of filters on), and a 38 px primary "+" button (add a job by link or by pasting the posting).
-3. The filters that are on, as removable chips (28 px, `fill`), and a segmented control at the right: Best match, Newest.
-4. The job rows: a 40 px company avatar, the title (14 px, 600, 1 line), "Company · Location" and the source the job came from (12.5 px, `ink3`), and "2 mo ago" plus "· New" (`accText`, 700). The score badge on the right: 38 by 28 px, radius 8, tone colors ([section 4.5][s4.5]). The selected row gets `rowSel`. A job the candidate applied to keeps its row here.
-5. The fold "Show older jobs", with its count, ends the list. It holds every job posted more than 14 days ago and every closed job ([`05-discovery.md`][discovery] [R5.29][R5.29]). A row inside the fold that isn't selected shows at 0.6 opacity.
+**Search results.** While the field holds a query, results replace the nav, the autopilot card and the run inbox. A line reads `9 matches for "north", newest first`, then the groups follow, each an uppercase label with its count: "Jobs", "Companies", "Applications", "People", "Casey chats", "Documents" and "Activity". A result row is an icon, a title and a line, and "Clear the search" or the Esc key brings the nav back (Decision, maintainer, 2026-12-14, the screen review).
 
-The list is virtualized (the old app does this with `@tanstack/react-virtual`). Up and Down move the selection, and the detail follows.
+**At 1024 px.** The nav shows icons only, each with its label as a tooltip. The autopilot card becomes a 40 px button with a 9 px dot, and the inbox becomes a button named "Runs: 3 working" with the inbox icon and an 8 px dot.
 
-**Detail pane** (`bg`, padding 28 by 36 px):
+**The banner.** A failure that stops one kind of work raises a banner across the top of the main pane, with `role="alert"`. The `Shell` board draws "**LinkedIn signed you out at 8:12.** Referral asks wait, applications keep going." with "Sign in to LinkedIn" (primary), "Show details" (opens Activity, Risk) and a Dismiss x.
 
-1. A 56 px company avatar; the title; "Company · Location · Hybrid"; the company's rating from Glassdoor and its size from LinkedIn ([`06-scoring.md`][scoring] [R6.23][R6.23]); "Posted Aug 28 on Greenhouse".
-2. The score ring: 72 px, a conic gradient of `good` over `ring` filled to score times 3.6 degrees, the number (22 px, 800) on a 58 px `bg` disc, and the label below ("Great fit", 12 px, 700, `goodInk`). The ring takes its tone color from [section 4.5][s4.5].
-3. Actions: Apply with referral (primary), Apply now (secondary), Open posting (external icon), Follow Company (plus icon), then right-aligned Trash and "…". Either button creates the job's application, puts it on Applications and adds it to the Queue ([`07-tailoring.md`][tailoring] [R7.1][R7.1]). Apply with referral waits up to 2 days for a referral reply. Apply now fills and submits the form at once, whatever the "Apply on its own" switch says, and waits for no reply (Decision, maintainer, 2026-12-15, the screen review, round 2, which replaced Save job and its toggle row).
-4. The Fit card takes the top of the pane's body, where "What autopilot does next" sat. It follows 1 template, 1 row each for location, salary, skills, years, level and visa, and each row says match or miss and names the fact behind it. The salary row carries the pay the posting names, or an estimate with the site it came from when the posting names none ([`06-scoring.md`][scoring] [R6.24][R6.24]). A red or orange flag shows in the card ([R6.22][R6.22]). Under the rows the card holds "Why it fits you" (`panel`, radius 16, `cardSh`), 3 reasons with a green check, a divider, the gaps with an orange "!", and all 7 factors. Nothing opens a modal.
-5. Autopilot's progress is 1 line under the Fit card, and it opens to the 5 steps: tailor the resume, ask 3 people for a referral, wait for replies, fill the form, submit. The line shows only for a job in autopilot's work, which is a job an apply button started or a job at or above the minimum score. Any other job shows no progress at all.
-6. 2 tabs, Posting first, then History (Decision, maintainer, 2026-12-15, the screen review, round 2: the Fit card holds what the Fit tab held).
-7. Posting: "About the role", the description at 14.5 px, line height 1.6, with the `fade` gradient over its cut-off end.
-8. History: what the app did with this job, newest first.
+**The sign-in sheet.** A 440 px dialog with a title, a body, a status line and its buttons. While it waits, the status line has a clock in `mute` and the button is "Cancel". Once signed in, it has a check in `goodInk` and the button is "Done".
 
-### 4.3 Applications
+| Sheet | Body | Waiting | Signed in |
+|---|---|---|---|
+| "Sign in to LinkedIn" | "LinkedIn's sign-in page opened in the app's own Chrome window. Your everyday Chrome stays as it is." | "Waiting for LinkedIn" | "Signed in. 3 referral asks go out again, at the same slow pace." |
+| "Sign in to Gmail" | "Google's sign-in page opened in your browser. Pick asha.raman.jobs@gmail.com and allow reading mail. The app never sends mail." | "Waiting for Google" | "Signed in. The app reads the mail it missed since 6:40." |
 
-1. Header: "Applications", "26 in progress" (`mute`), then right-aligned "Add application" (primary) and "…".
-2. A filter row: Search (240 px), "Priority: All", "Found by: Anyone" (a dropdown each), and a "Hide rejected" toggle.
-3. The columns: 1 column per state, 236 px wide, gap 14 px: Saved, Seeking referral, Applied, Interviewing, Offer, and Rejected when "Hide rejected" is off. The column header shows the name (14 px, 700) and the count.
-4. A card (`panel`, radius 14, padding 12): a 30 px avatar, the title clamped to 2 lines, the company, the score (13 px, 800, tone color); the 4-segment progress bar (4 px tall, gap 3 px); and a footer with the next step (12 px, 700) on the left and "P0 · 41d" on the right (priority in its color, then days since saved).
-5. An empty column shows a dashed `ring` box with Casey (calm, 64 px) and a line: "Your first offer lands here" for Offer.
+The app shows no toast and has no command palette. A finished run shows in Done, and that is its whole report (Decision, maintainer, 2026-12-14, the screen review). v0.1.0 has no sign-in and no account button.
 
-**The 4 segments** stand for resume, cover letter, referrals and apply. Each is done (`good`), active (`#FF9F0A`), failed (`#FF453A`) or to do (`segTodo`). The cover letter segment stays to do until the apply run reads the form: it turns done when the letter is written and attached, and reads "Not asked" in `mute` when the form requires none ([`07-tailoring.md`][tailoring] [R7.2][R7.2]). **The next step** is computed in this order (from `nextStep` in the source):
+From v0.1.1 the workspace's name joins the bottom row above Usage and opens Workspaces, which the `V11Workspaces` board draws ([design section 13.3][s13.3]). It is the only change v0.1.1 makes to the sidebar.
 
-1. The first failed segment gives "Retry resume", "Retry cover letter", "Retry referrals" or "Retry apply", in `bad`.
-2. Else the first active segment gives "Tailoring…", "Writing letter…", "Finding referrals…" or "Applying…", in `warnInk`.
-3. Else, if apply is done, "Applied", in `goodInk`.
-4. Else the first to-do segment gives "Tailor resume", "Find referrals" or "Apply now", in `accText`. A to-do cover letter segment never becomes the next step, because the candidate writes no letter by hand.
+### 4.2 Onboarding
 
-Priority colors: P0 `bad`, P1 `warnInk`, P2 `accText`, P3 `mute`.
+Onboarding fills the window, with no sidebar, before the candidate first sees Discover. A 56 px header holds Casey (happy, `carry`, 44 px), the wordmark, and "Saved as you go" with a check at the right. The main column is at most 760 px wide.
 
-### 4.4 Settings
+Boards: `Onboarding`, `OnbLanguageDark`, `OnbAI`, `OnbAIDark`, `OnbAIKeyBad`, `OnbAIKeyChecked`, `OnbResumeDrop`, `OnbResumeReading`, `OnbResume`, `OnbResumeDark`, `OnbResumeError`, `OnbPrefs`, `OnbPrefsDark`, `OnbChrome`, `OnbChromeDark`, `OnbChromeMissing`, `OnbMailbox`, `OnbMailboxDark`, `OnbMailboxImap`, `OnbLinkedIn`, `OnbLinkedInDark`, `OnbAutopilot`, `OnbAutopilotDark`, `OnbDone`, `OnbDoneDark`, `OnbBuildStart`, `OnbBuildJob`, `OnbBuildEdu`, `OnbBuildReview`, `OnbBuildReviewDark`, `OnbBuildResume`.
 
-Settings is a screen, with the window's own sidebar beside it, and never a modal: a modal can't hold Applicant details, which is 2 tables (Decision, maintainer, 2026-12-14, the screen review).
+The title reads "Set up your job search." with "3 of 8 ready." under it, or "3 of 8 ready, 1 skipped.". All the steps sit in 1 card (radius 16) as 46 px rows. A row has a 24 px circle, the step's name (14 px), an "Optional" pill where it applies, a line, and "Change" on a done step or "Set up" on a skipped one.
 
-**Nav** (236 px, `panel`): the title "Settings", then 3 groups, each with an uppercase label:
+The circle is a check on `goodSoft` when done, a minus on `fill` when skipped, and the step's number in a `ringStrong` ring when to do. The open step's circle is `acc`, or a warning when Chrome is missing. The open step shows its title (17 px, 800), "Step 4 of 8", and its body.
 
-| Group | Items |
+| # | Step | Its line before | Its line when done |
+|---|---|---|---|
+| 1 | "Language and country" | none | "English · India" |
+| 2 | "AI model" | "Found Claude on this Mac, signed in" | "Claude, signed in · Max plan" |
+| 3 | "Your resume" | "PDF, Word, Pages or text, or build one here" | "Asha_Raman_Resume.pdf · 2 pages" |
+| 4 | "What you want" | "Titles, places, pay and job types" | "4 titles · 4 places · all job types" |
+| 5 | "Google Chrome" | none | "Found on this Mac · version 143" |
+| 6 | "Job-search mailbox", optional | "Sign-in codes, receipts and replies" | "asha.raman.jobs@gmail.com · Gmail" |
+| 7 | "LinkedIn", optional | "Referral asks" | "Connected", or "Skipped · no referral asks" |
+| 8 | "Autopilot and schedule" | "Auto-apply, scans and the minimum score" | "Auto-apply on · every 4 hours · 75 or more" |
+
+The AI model comes before the resume, so Build my profile can call the model (FlowBuildProfile). Chrome found when the app started shows as done.
+
+**Step 1, "Language and country".** 2 selects side by side: "The app's language", which lists the languages of [section 7][s-a11y], and "Your country", which lists every country. The line under them reads "Sets currency, dates and job boards. India, the US, Germany and Australia have their own defaults. Every other country gets the general ones. Change any of them in Settings." The button is "Continue".
+
+**Step 2, "AI model".** The line "Your resume goes only to the provider you pick." heads a list of radio rows (radius 12).
+
+| Row | Its line | Its control |
+|---|---|---|
+| Claude (claude mark) | "Signed in as … through claude.ai · Max plan · until 1 Jan" | a "Ready" pill |
+| Codex (openai mark) | "Installed · 0.98.0 · Not signed in" | "Sign in", with the tooltip "Opens Terminal and runs codex login. Come back here when it says you're signed in." |
+| Gemini (gemini mark) | "Not installed on this Mac" | "How to install", with the tooltip "Shows the 1 line to paste in Terminal. The app checks again by itself." |
+| "Add another provider" | the openrouter, zai, opencode, ollama and key marks, with the tooltips "OpenRouter", "Z.ai", "OpenCode", "A model on this computer" and "Any other API key" | a down chevron |
+| "An API key" (key icon) | "OpenRouter, Anthropic, OpenAI, Z.ai, OpenCode, or a model on this computer" | "Add a key" |
+
+- "Add a key" opens a "Provider" select ("OpenRouter", "Anthropic", "OpenAI", "Z.ai", "Z.ai Coding Plan", "OpenCode", "On this computer"), an "API key" field and "Check key".
+- A bad key shows an alert: "OpenRouter says this key isn't valid." and "Nothing was charged.", with "Open OpenRouter keys", "Paste a new key" and "Show details", which turns to "Hide details" and shows the code line `401 Unauthorized · invalid_api_key · checked at 10:42 with 1 call`.
+- A good key shows "The key works.", "claude-haiku-5-5 answered through OpenRouter in 0.8 s. The check cost $0.00002." and "Saved in your Mac's Keychain."
+- A shield card offers "**CAPTCHA solver key**, optional. Without one, autopilot asks you when a form shows one." with "Add key".
+- The buttons are "Continue with Claude" (the picked provider's name) and "Start without AI", over the line "Without a model, jobs get a keyword score. Autopilot applies the day you add one."
+
+**Step 3, "Your resume".** A drop zone (250 px tall, radius 16) holds an upload circle, "Upload your latest resume", "Drag it here. PDF, Word, Pages or text, up to 20 MB." and "Choose a file". Under it come "or", "Fill in my profile by hand", and the lock line "Read on this computer. Only its text goes to your AI model."
+
+| State | What the step shows |
 |---|---|
-| Job search | Job discovery, Scoring, Documents, Applying, Applicant details, Networking |
-| Casey | AI providers, Voice & shortcuts |
-| App | Data, Appearance, About |
+| Reading | A file card "Asha_Raman_Resume.pdf", "186 KB · Reading page 2 of 2", "Cancel", a 4 px bar, and skeleton fields Name, Latest role, Experience and Skills |
+| Read | The file card with "2 pages · read in 1.4 s" and "Replace file". A note "2 things a recruiter would miss". The profile card (You, Jobs, Education and skills, each with "Edit"). A checks box: "It is a resume.", "9 of 12 bullets carry no number. My resume shows which 9." and "No hidden instructions. No white or 0-size text aimed at an AI reader." Then "Continue" |
+| Unreadable | An alert: "Asha_Raman_Scan.pdf has no text the app can read." and "Save it again from Word or Google Docs, or paste the text.", with "Paste the text" and "Show details" over the code `pdf_no_text · 2 pages, 0 words found · 1.1 MB` |
 
-The selected item gets `accSoft` with `accText` text and icon. These follow the old app's real categories (`frontend/src/surfaces/settings/SettingsNav.tsx` there); "Voice & shortcuts" is new. The old app's separate Autopilot category folds into the feature it switches: "Apply on its own" in Applying, the invite and DM switches in Networking (Decision taken by the agent: the design has no Autopilot item, and each switch reads best beside the feature it runs). Applicant details is its own item, after Applying, because 2 tables of answers don't fit a pane of switches ([`11-applier.md` section 5.5][s11-5.5]).
+**Build my profile.** "Fill in my profile by hand" opens 4 pages, with a "Profile pages" row of pills ("You", "Jobs", "Education and skills", "Your resume") and "2 pages left", "1 page left" or "Last page".
 
-**Pane** (padding 34, 120, 34, 44 px): the category title (28 px), a 1-line description (14 px, `ink3`), then sections. A section is an uppercase label and a `panel` card of rows, each row a title (14.5 px, 600), a help line (12.5 px, `ink3`) and a control on the right: a toggle, a key chord shown as key caps (`⌥` and `Space`), a select, or a button. Rows are separated by 1 px `line` borders. The pane's content is at most 720 px wide.
+| Page | Its fields |
+|---|---|
+| You | "Full name", "Email", "Phone", "City" |
+| Jobs, "Your latest job" | "Employer", "Job title", "Started" (a date button that opens the "Pick the start date" calendar), "Ended" with the check box "Currently working here", "Where", "Job type" ("Full time", "Part time", "Contract", "Internship"), "What you did there", then "Add an older job" |
+| Education and skills | "Degree", "School", "Grade, with its scale", "Finished", "Add another degree". Skills as chips with "Add a skill". Languages as chips such as "English, C2" with "Add a language and its level". "GitHub", "Portfolio or website" (optional), "Add a project" |
+| Your resume | The whole profile, then "Write my resume". The written page shows "**Your master resume is written.** 1 page, from 2 jobs and 11 skills." with "Use this resume" and "Save as PDF" |
 
-### 4.5 Score tones and labels
+The buttons on every page are "Back" and "Next".
 
-| Score | Tone | Text | Badge background | Label |
-|---|---|---|---|---|
-| 85 to 100 | good | `goodInk` | `goodSoft` | Great fit |
-| 70 to 84 | ok | `warnInk` | `warnSoft` | Good fit |
-| 0 to 69 | low | `bad` | `badSoft` | Weak fit |
+**Step 4, "What you want".** 2 columns.
 
-The design draws only "Great fit". "Good fit" and "Weak fit" are the agent's wording (Decision taken by the agent, reversible). A job with no score shows a `fill` badge with "–" and the label "Not scored"; a job too short to score shows "No description".
+- **Left.** "Job titles" with "4 suggested from your resume" (spark), chips with a remove x named "Remove Platform engineer", and the field "Add a title" with a suggestion list. The first suggestion is the selected one, and the last reads `Add "Platform eng" as you typed it`. The canvas's "Enter" hint on the first suggestion isn't built ([section 6][s-notdrawn]).
+- "Places", with the field "Add a city, region or Remote" and a list that asks "Which London?", each option with its population, ending `Keep "London" as you typed it`.
+- "Right to work outside India", with a segmented "Allowed to work" or "Needs a visa" per country.
+- **Right.** "Where you work" with toggles "Remote", "Hybrid", "On-site".
+- "Lowest pay you'd take · optional", with a currency select ("INR", "EUR", "AUD", "USD"), an amount, "a year", and the line "Converted at today's rate: about €30,700, A$54,100 or $35,400. Jobs that list no pay stay in."
+- "Job types" with "A job that names no type always stays in." and 8 switches in 4 columns: "Full time", "Part time", "Contract", "Temporary", "Internship", "Volunteer", "Per diem", "Other".
+- The buttons are "Continue" and "More filters: how fresh, companies and words to skip".
 
-### 4.6 Casey
+**Step 5, "Google Chrome".** Found, a card reads "Google Chrome 143.0.7499.110", "/Applications/Google Chrome.app · found when the app started" and "Ready", over "Chrome runs in the background on a profile of its own. Your own windows, tabs and sign-ins stay as they are." Missing, an alert reads "Google Chrome isn't on this Mac." and "Install Chrome, and this step checks itself. Other browsers don't work yet.", with "Download Chrome" and "Check again". Under it come "Scans and applications start once Chrome is found." and "Continue without Chrome for now".
 
-**The bubble.** A 70 px circle at 24 px from the bottom right: `accSoft`, a shadow `0 8px 24px rgba(22,122,144,.28)` and a 3 px `bg` ring, Casey (wink, 50 px) inside. Beside it, a note card (`win`, radius 18 18 6 18, at most 230 px): a 1-line nudge such as "12 new jobs since yesterday. 3 look like great fits." and 2 buttons, "Show me" (primary pill) and "Later". A red badge on the bubble counts the unread threads ([R13.16][R13.16]). Settings hides the note. A note never repeats the same nudge.
+**Step 6, "Job-search mailbox".** The line reads "The app types sign-in codes for you, confirms each application from its receipt, and moves an application when the employer replies. If you skip this step, each application stays Not confirmed until you mark it."
 
-**The window.** 660 by 620 px at 20 px from the bottom right, `win`, radius 22, `winSh`. A click anywhere outside the window collapses it to the bubble. Casey floats over every screen in v0.1.0, the live view included; docking it beside that view is a v0.1.1 question for testers (Decision, maintainer, 2026-12-14, the screen review). Each turn sends Casey what the screen shows: the screen, the selected item, the filters and the visible work ([design section 13.1][chatagent]). 2 columns:
+- A spark card advises "**Best: a new address only for your job search.** The app reads all mail in the mailbox, so keep your personal mail out of it." with "Make a Gmail address".
+- An info line names the resume's address: "Your resume shows **x**. Sign in to that mailbox, so 1 address is used everywhere."
+- The buttons are "Sign in with Google", "Sign in with Microsoft" and "Other mailbox".
+- "Other mailbox" opens "Other mailbox, with an app password" with "Use Google or Microsoft instead", the fields "Email address", "IMAP server", "Port" and "App password", "Connect and check", and the link "Not your normal password. How to make one". An info line follows: "Your resume says **x**. Put this address on your resume, or sign in to that Gmail instead."
+- The footer holds "Skip this step" and "Skip, and you type sign-in codes yourself and move each application by hand."
 
-1. The chat list (`listBg`), 216 px, resizable from 72 to 300 px with the same snap rule as the sidebar (under 130 px snaps to 72; else at least 180). Header "Chats", a "…" button and a collapse button. A "New chat" secondary button. Threads: a 40 px Casey face, the thread name, the time, a 1-line preview, an 8 px `acc` dot when unread, and a 44 px thumbnail of what the chat made, such as a tailored resume, when it made something. A Casey face is a circle holding Casey's eyes and smile in 1 of 12 colour pairs, 1 pair per chat. The open chat's face wears a ring, an unread chat's carries the dot, and a working chat's face animates (Decision, maintainer, 2026-12-14, the screen review). Each thread is 1 piece of agent work, and several run at once. A chat older than 2 days folds under "Show older conversations", with its count, and no click is needed to group it. The faces of the folded chats stay hidden until the candidate opens the fold (Decision, maintainer, 2026-12-15, the screen review, round 2).
-2. The conversation. Header: Casey in a 40 px `accSoft` circle, the chat name, and a status line with a green dot ("Casey · working on 2 things"), then expand and minimize buttons. Messages: Casey's bubbles on the left (`bubble`, radius 6 18 18 18), the user's on the right (`mine`, white text, radius 18 6 18 18), each at most about 320 px wide; a voice message carries "Voice · 0:04" with the wave icon. The composer: a pill (`fill`) reading "Ask Casey to do something…" and a 38 px primary send button. The design's mic button and voice messages wait for v0.2.
+**Step 7, "LinkedIn".** The cards "What the app does with it" and "What it never does" sit side by side.
 
-**The plan card.** Before Casey runs anything that costs money or leaves the machine, it shows a plan ([design section 13.1][chatagent] section 4): "Here's my plan" with "N of M done", then 1 row per step with a state mark (a green check when done, an `acc` progress ring with its percent while running) and a right-hand label ("Done", "60%"). The plan runs at once and the card reports each step, so it carries no Start button and no step asks for an OK ([`13-chat-agent.md`][chatagentspec] [R13.5][R13.5], [R13.6][R13.6]).
+| "What the app does with it", each with a check | "What it never does", each with an x |
+|---|---|
+| "Finds 1 or 2 people at each company you apply to, such as engineers on the team." | "Posts, likes or comments." |
+| "Sends each a connection invite. Once they accept, it sends a short message asking for a referral." | "Messages anyone about anything but a referral for a job you're applying to." |
+| "Waits up to 2 days for a reply before it applies, then applies anyway." | "Sends your LinkedIn sign-in anywhere. It stays on this computer." |
 
-**An action card.** 1 card per action Casey took, in plain words, naming what changed and carrying Undo where undo exists. A started run carries Stop instead (Decision, maintainer, 2026-12-14, the screen review).
+The build shows `RefOff`'s second line in place of "Sends each a connection invite…" ([section 6][s-notdrawn]). A switch reads "Also find jobs people post on LinkedIn", with "They show in Discover like any other job." A shield line reads "**The risk to your account.** LinkedIn's rules don't allow tools like this. The app keeps a slow, human pace and stops on any warning, but LinkedIn could still limit your account. Turn referrals off any time in Settings." The buttons are "Connect LinkedIn" and "Skip this step", with "Skip, and applications go out without a referral ask."
 
-**Voice.** Hold ⌥ Space (the default chord, changeable in Settings, Voice & shortcuts) anywhere in the app to talk to Casey. Voice ships in v0.2 ([design section 18][s18], [Q-VOICE][q-voice]).
+**Step 8, "Autopilot and schedule".** Radio cards, each with its line.
+
+| Card | Its line |
+|---|---|
+| "Yes, apply for me" | "At your minimum score or above it tailors your resume, asks for a referral, and submits. You can stop any job." |
+| "No, only when I press Apply now" | "The app applies to a job only when you press Apply now on it." |
+
+"Look for new jobs" is a segmented control with "Every hour", "Every 4 hours", "Every day" and "On app open", over "The first scan runs right after setup." "Minimum score" shows its badge and "Great fits only", "Good fits and better" or "Weak fits included" above a slider from "Targeted · 95" to "Broad · 50" in steps of 5, over "Jobs below this score still show in Discover." The button is "Finish setup".
+
+**Done.** The title turns to "You're set." with "8 ready, 0 skipped.". A section "What happens next" shows Casey (joy, 96 px) and the rows below. The button "Open Discover" opens Discover in its empty state.
+
+| Row | Its line |
+|---|---|
+| "In 2 minutes" | "The first scan: 19 job sources, for 4 titles in 4 places." |
+| "As jobs arrive" | "Each job gets a score from 0 to 100, and shows in Discover." |
+| "Score 75 or more" | "Autopilot tailors your resume and applies on the employer's own form." |
+| "Every 4 hours" | "A new scan, so a job posted this morning reaches you today." |
+
+The `OnbPath` board draws the same steps as a path of 9 stops. Every step board uses the card list, so the app builds the card list (Decision taken by the agent, implied by the canvas).
+
+### 4.3 Discover
+
+Discover lists every job the scans found, beside the selected job's detail. Boards: `Discover`, `DiscoverDark`, `DiscoverEmpty`, `DiscoverEmptyDark`, `DiscoverLoading`, `DiscoverLoadingDark`, `DiscoverError`, `DiscoverErrorDark`, `DiscoverNarrow`, `DiscoverOlder`, `DiscoverFilters`.
+
+The list column (`panel`, a `line` border on its right) holds, from the top:
+
+1. The title "Discover" and a line that reads "Scanning, 12 of 19 sources" (`accText`, 700) while a scan runs, then "Updated just now" or "Updated 2h ago". Before the first scan it reads "No scan yet". After a failed scan it reads "Scan failed at 11:00" (`warnInk`, 700).
+2. A 38 px search field with the placeholder "Search jobs", a "Filters" button with the filter icon and a count badge, and a 38 px "+" button named "Add a job by link", which opens Add a job ([section 4.14][s-add]).
+3. The filters that are on, as 28 px chips with an x, such as "Last 30 days", "Score 75+", "No Remote", "Commute 30 min or less" and "Lists pay". Each x is named for its filter, such as "Remove filter: commute 30 minutes or less" or "Remove filter: only jobs that list pay". At the right, a "Sort by" select with "Best match", "Newest" and "Salary", and a 30 px flip button named "Highest first", "Lowest first", "Newest first" or "Oldest first".
+4. Tabs named "Job state", each with its count: "All", "New", "Queued", "Applied", "Closed" and "Trashed".
+5. The job rows.
+6. The fold "Show older jobs" with its count, closed by default. Its tooltip reads "Older jobs: posted more than 14 days ago, or closed". The Closed tab folds nothing ([R5.29][R5.29]).
+
+**A job row.** A 40 px avatar (radius 10), the title (14 px, 600), "Company · Place" (12.5 px), and "2d · Greenhouse" (11.5 px) with the row's chips and flag icons in their colours. The score badge sits at the right: at least 38 by 28 px, radius 8, 14 px, 700, in its tone ([section 3.5][s-tones]). The selected row is `rowSel`, and a closed or trashed row that isn't selected shows at 0.6 opacity.
+
+| Chip | Colours |
+|---|---|
+| "New" | `accText` on `accSoft` |
+| "Queued" | `ink2` on `fill` |
+| "Applied" | `goodInk` on `goodSoft` |
+| "Closed", "Trashed", "Duplicate" | `ink3` on `fill` |
+| "Casey asked" | `warnInk` on `warnSoft` |
+| "Applying", "Tailoring" | `accText` text with no background |
+
+The list is virtualized, as the old app's list is with `@tanstack/react-virtual`, and Up and Down move the selection. Sort, filters and search are 1 query, so the list, the tab counts and the fold change together (canvas note, 2026-12-20).
+
+**The Filters popover.** A 320 px dialog, radius 14, titled "Filters" (`DiscoverFilters`).
+
+| Filter | Options |
+|---|---|
+| "Posted within" | "Any", "24 h", "7 days", "30 days" (the default) |
+| "Score at least" | "Any", "60", "75", "85" |
+| "Commute at most" | "Any", "30 min", "45 min", "60 min", over "The faster of car and public transport, arriving 9:30. Remote jobs and jobs in other cities stay in." |
+| "Where you work" | Toggle pills "Remote", "Hybrid", "On-site", each with a check or a plus |
+| "Found on" | Toggle pills "Employer sites", "Job boards", "LinkedIn posts" |
+| "Companies to skip" | Chips such as "Corvid Labs You work here" and "Accenture", the field "Add a company", and "The same list as Settings, Postings to skip. A skipped company's jobs leave every list." |
+| "Only jobs that list pay" | A switch |
+
+The footer reads "18 of 23 jobs show", with "Clear all" and "Done" (primary).
+
+**States.**
+
+| State | What it shows |
+|---|---|
+| Loading | 9 skeleton rows |
+| Empty | Casey (calm, 104 px), "No jobs yet", "Your first scan runs at 9:00 tomorrow." and "Scan now". The detail pane shows "What happens at 9:00" as numbered cards, each a title and a line: "Scan 19 job sources" ("Forward Deployed Engineer, AI Engineer and Backend Engineer, in Bengaluru, Remote India, Berlin, Sydney and San Francisco."), "Score every job against your resume" ("0 to 100, with its fits, its gaps and 3 safety checks."), "Apply to jobs that score 75 or more" ("Tailor the resume, ask 2 people for a referral, then fill and submit the form.") and "Tell you only when something needs you" ("Such as a CAPTCHA. The rest shows in Runs.") |
+| Error | A card above the old list, `role="alert"`, radius 13: "The 11:00 scan failed: no internet" and "The 23 jobs below are from the 7:02 scan. 2 applications wait for the network.", with "Scan now" and "Show details", which opens Activity |
+| Older shown | The fold open, its rows at 0.6 opacity until selected |
+
+### 4.4 Job detail
+
+The detail pane (`bg`, padding 24, 32 and 48 px, gap 16 px) shows the selected job. Boards: `JobDetail`, `JobDetailDark`, `JobSteps`, `JobClosed`, `JobClosedDark`, `JobFlagged`, `JobFlaggedDark`, `JobOutside`, `JobPost`, `ShellRoute`, and `Discover` for the default state.
+
+1. **Header.** A 56 px avatar (radius 14), the title, and "Company · Place · Hybrid". Commute pills follow, with a car and a bus icon, such as "35 min" and "50 min", then "arriving 9:30". Their tooltip reads "Show this route on Google Maps".
+2. **Meta line.** "Posted today on Ashby · ★ 4.1 Glassdoor · 201 to 500 people", or "No Glassdoor rating" ([R6.23][R6.23]). Where the candidate applied before at the company, "Also applied here" links to History.
+3. **The score ring.** 72 px, a conic gradient of the tone's ring colour over `ring`, filled to the score times 3.6 degrees. The number (22 px, 800) sits on a 58 px disc, with the label under it (12 px, 700), per [section 3.5][s-tones].
+4. **Actions,** in a row.
+5. **Poster line.** For a job from a LinkedIn post (`JobPost`), with the people icon: "**Kavya S.**, Engineering Manager at Meridian Freight since 2021" and "The post says: message me your resume. The app sends Kavya 1 LinkedIn message with it, counted with your referral asks."
+6. **The Fit card.**
+7. **Safety checks.**
+8. **Autopilot's progress,** only for a job in autopilot's work.
+9. **Tabs** "Posting" and "History".
+
+| Action | Label and behaviour |
+|---|---|
+| First slot | "Apply with referral" (people icon, primary), with the tooltip "Asks 2 people for a referral, then applies within 2 days". On a job already in work it becomes a label with a check: "Queued for autopilot" or "Autopilot is on it", with the tooltip "Already queued for autopilot", or "Applied", with the tooltip "Already applied" |
+| Second slot | "Apply now" (up icon), with the tooltip "Skips the 2-day referral wait". It is primary on a job in work that isn't applying. While applying it reads "Applying now" with the refresh icon and the tooltip "The form is open now". It hides once applied |
+| Open posting | The external icon, named "Open posting", with the tooltip "Open posting in your browser" |
+| "Ask Casey" | The spark icon. It opens a chat about this job ([section 4.8][s-casey]) |
+| Trash | Named "Move to Trash" |
+| "…" | Named "More: follow company, rescore, add link, delete forever". A 230 px menu: "Follow Northwind Robotics" or "Stop following Northwind Robotics", "Score it again", "Add another link to it", "Delete forever" (`bad`) |
+
+Either apply button creates the job's application, puts it on Applications and adds it to the Queue ([R7.1][R7.1]).
+
+**The Fit card** (radius 16, padding 16 and 18 px). The heading "Fit" (15 px, 800) carries "Scored by Haiku 5.5 · today at 4:52". Each row has a 15 px icon, the name (112 px wide, 13.5 px, 600), the evidence (13 px), and the label with its mark (86 px wide), per [section 3.5][s-tones].
+
+| Row | Icon |
+|---|---|
+| "Location" | pin |
+| "Salary" | money. It shows the posting's pay, or an estimate with its source ([R6.24][R6.24]) |
+| "Skills" | tool |
+| "Years" | cal |
+| "Level" | chart |
+| "Visa and move" | globe |
+| "Language" | chat, only when the posting names a language |
+| "Nice-to-haves" | star |
+
+**Safety checks.** The label "Safety checks" (12 px, 700) and 3 pills (26 px tall): "Recruiter checked" or "Recruiter unverified", "Paid role" or "Looks unpaid", "No fee asked" or "Fee asked". A clear check shows a check in `goodInk`. A raised flag shows its flag icon in its colour ([section 3.1][s-color]), and a box under the pills explains it, such as "**Fee asked.**" and why. A red flag's box carries "Clear this flag", with the tooltip "Autopilot applies once you clear it" ([R6.22][R6.22]).
+
+**Autopilot's progress.** A 30 px pill reads "Autopilot · Tailoring · step 3 of 5" with a chevron (`JobSteps`). Its middle word is the running step ("Tailoring", "Asking for a referral", "Filling the form"), "Casey asked" for a blocked step, "Applied" when all 5 are done, or "Queued".
+
+Open, the pill shows 5 columns: "Found", "Scored", "Resume", "Referral" and "Apply", each with a 4 px bar, a label (12.5 px, 700) and a line (11.5 px). "Add a referrer" sits under Referral ([section 6][s-notdrawn]). A note and at most 1 action button sit under the steps.
+
+| The job's state | Note | Button |
+|---|---|---|
+| Queued | "Behind 2 jobs. Starts around 11:00." | "Don't apply to this job" |
+| Tailoring, before the asks | "Waits up to 2 days for a referral reply, and starts at once if one lands." | "Don't apply to this job" |
+| Filling, after Casey got an answer | "Casey has your notice period from 9:38. The form is going again." | "Stop this application" |
+| Casey asked | "An image CAPTCHA stopped the form. Solve it in the live view and the app finishes." | "Open live view" |
+| Applied | "The confirmation email arrived Dec 8 at 9:41." or "Applied Dec 7 through Workday, with your job-search email." | "Open application" |
+| Stopped | "Stopped before tailoring. Nothing was sent." | none |
+| Not applying | "Never started. The job closed on Dec 2." or "It scored under your 75, so autopilot skips it." | none |
+| Trashed | "Trashed on Dec 11." | "Restore this job" |
+| Held by a red flag | "Held: the posting asks you for money." Once cleared: "You cleared the flag, so autopilot applies when this job's turn comes." | "This flag is wrong", which clears the flag |
+| From a LinkedIn post | The rule of [section 6][s-notdrawn] | none |
+| The tour's practice job | "The practice form runs on this computer. Nothing is sent." | "End the tour" |
+
+| Step state | Bar colour |
+|---|---|
+| Done | `good` |
+| Running | `active` |
+| To do, or skipped | `segTodo` |
+| Blocked | `alert` |
+| Stopped | `ink3` |
+
+**State lines** (radius 12) sit above the Fit card.
+
+| State | Line | Buttons |
+|---|---|---|
+| Closed (clock icon) | "**Closed.** Kestrel Data stopped listing this job on Dec 11." | "Restore listing" |
+| Duplicate (link icon) | "**Duplicate.** The same role at Kestrel Data came from Lever 12 days ago. 93% of the text is the same." | "Show both", "They're different" |
+| Trashed (trash icon) | "**Trashed.** You trashed this job on Dec 11. The next scan will not bring it back.", or "just now" for a job trashed this minute | "Restore this job" |
+
+A job outside autopilot's work (`JobOutside`) shows no progress pill.
+
+**Posting.** Paragraphs at 14.5 px, line height 1.6, at most 680 px wide, then "From Ashby. Read today at 7:02." A brief card follows: "About Northwind Robotics, from the app's brief", the text, and its sources and date. **History** lists each step with a dot, "**Label.** line", and who did it, such as "Autopilot". Other applications at the same company follow, such as "Backend Engineer at Lumen Health: Interviewing".
+
+**The Open posting sheet.** "Open posting" and "The posting opens in your browser, on Ashby.", the link, "Opened in your browser", and "Done".
+
+**The route dialog** (`ShellRoute`, 820 px). The title is "Route by car" or "Route by public transport", with a URL pill (lock, `google.com/maps/dir`) and a close button. A 250 px column at the left holds "Home to Northwind Robotics, Indiranagar", the minutes at 30 px, "Arrive by 9:30 AM, Tuesday", and the note "The live page from the app's own Chrome. Drag to move the map."
+
+### 4.5 Applications and Application detail
+
+Applications is a board of every application by stage. Boards: `Apps`, `AppsDark`, `AppsEmpty`, `AppsEmptyDark`, `AppsLoading`, `AppsLoadingDark`, `AppsError`, `AppsErrorDark`, `AppsNarrow`, `AppDetail`, `AppDetailDark`, `AppDetailManual`, `AppDocs`, `AppDocsDark`, `AppDocsWriting`, `AppDocsFailed`, `AppQ`, `AppQDark`, `AppQEmpty`, `AppQError`.
+
+1. **Header.** "Applications", "5 in progress" or "none yet", "Add application" (plus icon, primary, 38 px), and a 38 px "…" named "More: deleted applications, export".
+2. **Filter row.** A 240 by 36 px search with the placeholder "Search", named "Search applications by title or company". A "Priority" select ("All", "P0", "P1", "P2", "P3"). A "Found by" select ("Anyone", "You", "Casey", "Autopilot"). The switch "Hide rejected", on by default.
+3. **The guesses strip.** A db icon tile, "**3 answers the app guessed** on forms it filled for you." and "Check the answers", which opens Questions to answer.
+4. **Columns,** 236 px wide with a gap of 14 px. The header is the name (14 px, 700) and the count. At 1024 px, a "‹ 2 more" pill marks columns scrolled out of view.
+
+| Column | Its empty line |
+|---|---|
+| "Queued" | "Nothing waiting to go out." |
+| "Seeking referral" | "Nothing waiting on a referral." |
+| "Applied" | "Nothing sent yet." |
+| "Interviewing" | "No interview yet." |
+| "Offer" | "Your first offer lands here.", with Casey (calm, 64 px) |
+| "Rejected", hidden while "Hide rejected" is on | "No rejection yet." |
+
+An empty column is a dashed `ring` box.
+
+**A card** is a button (`panel`, radius 14, padding 12) with a 30 px avatar (radius 9), the title (13.5 px, 600), the company (12 px), and a 34 by 24 px score badge. An optional 22 px badge pill names a state, such as "Casey asked · a CAPTCHA" (`warnInk` on `warnSoft`) or "You logged this one" (`ink3` on `fill`). Then come the 4 segments and a footer with the next step (12 px, 700) and the meta (`mute`), such as "P0 · today", "P2 · sent Dec 7" or "Sent Nov 28".
+
+**The 4 segments** are 4 px bars for "Tailored resume", "Cover letter", "Referral asks" and "Apply". Each one's tooltip reads its name and state, such as "Apply: stopped".
+
+| Segment state | Colour |
+|---|---|
+| "done" | `good` |
+| "running now" | `active` |
+| "stopped" | `alert` |
+| "to do" | `segTodo` |
+| "not needed" | `line` |
+
+**The next step.** The boards draw these lines, and [section 6][s-notdrawn] adds the coding test and "Stopped" (Decision taken by the agent, implied by the canvas, for the order).
+
+1. A run that waits for the candidate gives "Open live view" in `warnInk`, and the badge says why.
+2. Else a running segment gives its work, such as "Tailoring…" or "Applying…", in `warnInk`.
+3. Else a coding test read from mail gives "Coding test, due Dec 23", as [section 6][s-notdrawn] rules.
+4. Else a reply read from mail gives the event and its date, such as "Replied Dec 13" in `goodInk` or "Rejected Dec 9" in `mute`.
+5. Else a done Apply gives "Applied" in `goodInk`.
+6. A stopped segment with no question waiting gives "Stopped", as [section 6][s-notdrawn] rules.
+
+**States.** Empty shows Casey (calm, 104 px), "No applications yet" and "Open Discover". Loading shows skeleton cards in each column. A mailbox that signed out raises the banner "**Gmail signed you out at 6:40.** Replies and rejections aren't read until you sign in." with "Sign in to Gmail", "Show details" and Dismiss.
+
+**Questions to answer.** A view of Applications (`AppQ`), opened from the guesses strip. A 32 px back button named "Back to Applications", the title "Questions to answer", and "3 waiting · 24 on file".
+
+- "Guesses to check · 3", with a dot, is a table with the columns "The question", "The app's answer", "Where it was asked" and an Edit column. A question's line reads "Asked by 4 forms". An answer's line reads "The model guessed it", "No fact on file, …" or "The option that needs no detail".
+- "Edit" turns the answer into a field with "Save" and "Cancel".
+- "Answers every later form reuses · 24" has the columns "The question", "Your answer" and "Where it came from" ("You told Casey", "You typed it here", "Your profile" with "Only you set this one"), and ends with "Show all 24 answers".
+- Empty shows Casey (calm, 96 px) and "Nothing to check", with "0 waiting · 24 on file".
+- A failed save shows "**That answer didn't save.** Macintosh HD has 0 bytes free. Free some space, then press Save." with "Show details".
+
+**Application detail.** A card opens a dialog named "Application", at most 1200 px wide, radius 18, padding 24, over the `scrim`.
+
+- **Header.** A 40 px avatar, the title (19 px, 800), "Lumen Health · Berlin · Hybrid · €70–85k a year · Lever", a stage pill ("Interviewing" on `accSoft`, "Rejected" on `badSoft`), a 40 by 30 px score, "Open posting", a "…" named "More: move to Discover, archive, delete", and Close.
+- **Left column.** A card "What autopilot did" with the next step and the 4 segments, each with its name and line, such as "Dec 8, 7:04" or "1 of 2 said yes".
+- A proof card "Sent and confirmed" with a 148 by 92 px thumbnail "Confirmation page, 9:40", 2 lines, "Open the mail" and "See the form it sent".
+- "What was sent", 1 row per document with a doc icon, its name, a line and "Read it".
+- "Your notes", "Saved 8:05", and a text area.
+- **Right column.** "History", "12 events", "Newest first". A row has a dot, a title, a quoted line, a chip for who did it ("Autopilot", "Casey", "You", "Your mail", "LinkedIn"), the time and the cost ("Free" or a dollar figure). A total closes it: "$0.13 and 11 minutes of autopilot, with no click from you."
+
+An application the candidate logged (`AppDetailManual`) reads "Tideline Systems · Remote India · you logged it on Nov 28", shows `–` for the score with the tooltip "Not scored. There is no posting on file", "You logged this one" for the step card, lists "The files you sent" with "Open", and ends with "No cost. Autopilot never ran on it."
+
+**Documents.** "Read it" opens a dialog named "Documents": an avatar, "Resume for Lumen Health" and its line, Close, and a segmented "Tailored resume" or "Cover letter".
+
+- A sent line reads "Sent to Lumen Health on Dec 8 at 9:40, as Asha Raman Resume.pdf.", "Nothing sent yet.", "Nothing sent. The fact check held this resume back." or "Oakridge's Workday form had no cover letter field."
+- The actions are "Edit", "Export PDF" and "Write it again". While writing, or after a failure, they are "Edit" and "Write it again" (primary).
+- The left column is "Your master resume", "Read-only · version 7". The right column is "Tailored for this job", "Being written", or "The resume it wrote, held back", with the legend "Added", "Moved up" and "Left out".
+- Under them come "What it changed, and why", "Checked in code before it was sent" with its checks, and "Edit changes the document autopilot sends next."
+- No cover letter shows Casey, "No cover letter" and "Write one anyway" (`AppDocsDark`).
+- Writing shows "Writing it now", "Started 40 seconds ago on Sonnet 5.5." and "Stop" (`AppDocsWriting`).
+- A failed fact check shows the alert "The fact check stopped this resume", `It wrote "led a team of 8". Your master resume says you mentored 2 engineers.` and "Nothing went to Northwind Robotics. It rewrote the resume 3 times.", with "Write it again" and "Open your master resume" (`AppDocsFailed`).
+
+### 4.6 The live view and the Queue
+
+The live view streams the form the app is filling, beside its step log. The Queue lists every job autopilot will work. Accounts and codes lists the site accounts the app made and the mail it read.
+
+Boards: `Live`, `LiveDark`, `LiveControl`, `LiveControlDark`, `LiveCode`, `LiveCaptcha`, `LiveBlocked`, `LiveBlockedDark`, `LiveSent`, `LiveUnconfirmed`, `LiveClosed`, `LiveLoading`, `LiveEmpty`, `LiveNarrow`, `Queue`, `QueueDark`, `QueueOpen`, `QueueEmpty`, `QueueLoading`, `QueueError`, `Accounts`, `AccountsDark`, `AccountsReveal`, `AccountsEmpty`, `AccountsError`.
+
+**The sidebar on the live view.** No nav item is selected. The run's row in Working is the selected item, with `navSel` and `navSh`. The live view has no back link (Decision, maintainer, 2026-12-17, the screen review, round 3).
+
+**Header** (padding 12 and 16 px). A 36 px avatar (radius 10), the title "Forward Deployed Engineer, Halcyon Labs" (18 px, 800), and "Greenhouse · Page 4 of 5 · started 9:38:40" (12 px). A 30 px status pill with an 8 px dot follows, then the action buttons (34 px).
+
+| Status pill | Background | Text | Dot |
+|---|---|---|---|
+| "Watching", "Waiting for a code" (`LiveCode`), "Opening the page" (`LiveLoading`) | `accSoft` | `accText` | `acc` |
+| "You have control", "Sent and confirmed" | `goodSoft` | `goodInk` | `good` |
+| "Casey asked", "Blocked by the site", "Not confirmed" | `warnSoft` | `warnInk` | `active` |
+| "The job closed" | `fill` | `ink2` | `mute` |
+
+| State | Header buttons |
+|---|---|
+| Autopilot drives | "Take control" (tooltip "Type into the page yourself. Autopilot waits."), "Stop this application" (tooltip "Close the form and leave it unsent") |
+| The candidate drives | "Hand back" (primary, tooltip "Give the page back to autopilot"), "Stop this application" |
+| Sent | "Open the application" (primary), "Open posting" |
+| The job closed | "Open the application", "Open posting" |
+| Blocked | adds "Try again now" |
+| Not confirmed | adds "Read the page again" |
+
+**Forms open now.** A tab strip named "Forms open now": each tab is at most 280 px, 30 px tall, with a dot and "Halcyon Labs, AI Engineer". Its tooltip reads "The form you are watching" or "Another form open in the same Chrome". The strip ends with "Queue, 4 jobs", which opens the Queue, and the note "1 form at a time".
+
+**The page.** An address bar holds the lock, the URL, and "Live, 28 frames a second" or "You are typing". The frame, named "The page the app is working on", wears `glow` while autopilot drives and `flat` otherwise. With the candidate in control, a pill reads "Your keys and clicks go to this page".
+
+**The status strip** sits under the frame (radius 11): an icon, a bold title, a line and 1 action.
+
+| State | Title and line | Action |
+|---|---|---|
+| Watching | "Autopilot is typing." "19 answers in, 2 to go on this page." | none |
+| In control | "You have control." "Autopilot stopped after the field it was on and kept what you type." | "Hand back" |
+| A code | "Waiting for a code." "Sent to asha.raman.jobs@gmail.com at 9:08:02. The app gives up at 9:11:02." | none |
+| A CAPTCHA | "The app could not pass this one." "Solve it here and hand back. Nothing has been sent." | "Take control" |
+| Blocked | "Cloudflare turned the app away." "Error 1020 came before the form loaded. Nothing was sent." | "Try again now" |
+| Sent | "Sent and confirmed at 9:42:06." "The confirmation page and the receipt mail both proved it." | "Open the application" |
+| Not confirmed | "The click went through. Nothing has proved it yet." "The app never presses Submit a second time." | "Read the page again" |
+| Closed | "Nothing was sent." "Tessera AI took the posting down at 11:03:20." | "Open the job" |
+| Loading | "Opening the form." | none |
+
+A page that went dead shows "No frame since 9:42:08" and "Greenhouse answered nothing after the Submit click and the tab went blank." With no form open (`LiveEmpty`), the title reads "Live application", "Nothing is being filled right now.", and the page area shows Casey (calm, 96 px), "No form is open. Tessera AI starts at 11:00." and "Open the queue".
+
+**The step log** (360 px, 300 px narrow). "What the app did" (14 px, 800), "21 steps", and a copy button named "Copy the step log". Each row has a 10 px timeline dot, the time (11 px), a title (13 px, 700) and a line (12 px).
+
+| Dot | Colour |
+|---|---|
+| Done | `good` |
+| Now | `active` |
+| Stopped | `bad` |
+| Waiting | `accText` |
+| Planned | `segTodo` |
+
+A field box lists each field: its label (11 px), the value (12.5 px, 600), a note (11 px), and a source chip (10 px, 700). The chip is "Your facts" (`acc`), "Your resume" (`good`), "Learned answer" (`fill`), "Model" (warn), "The posting" or "A fixed rule". A field ends with "Read back", "Uploaded" or "Typing now".
+
+- The submit row reads "Pressed Submit. This was the point of no return." Then "Proof 1: the confirmation page" and "Proof 2: the receipt mail".
+- A run the candidate took over adds "You took control", "Autopilot stopped after the field it was typing.", and a box "Autopilot is waiting", "Nothing has been sent.", with "Hand back".
+- A sent run ends in a box "Sent and confirmed", "The application moved to Applied, with the exact files that went out.", with "Open the application" and "See the files that went out".
+- An unconfirmed run ends in "Not confirmed", "Your application may have gone in. The app reads your mailbox every 10 minutes for a receipt and settles this itself.", with "Read the page again" and "I know it went in".
+- A CAPTCHA ends in "This one needs you", "No solver key is set. Take control, solve the puzzle, and hand back. Nothing has been sent.", with "Take control" and "Add a solver key".
+- A blocked run ends in "What happens next", "Autopilot waits 20 minutes, then opens the form again with the signature Chrome itself sends. A second refusal puts this job at the end of the queue for tomorrow. Northwind Robotics started at 9:21.", with "Try again now" and "Open the posting in your browser".
+- A closed job ends in "Nothing was sent", "The job moved to Closed, with this page as the proof. Quokka Systems started at 11:04.", with "Open the job" and "Find jobs like this one".
+- A code box reads "Checked 4 times so far" and "If no code arrives by 9:11:02, the app asks for another." The planned last row reads "Page 5 of 5, then Submit" and names the click as the point of no return.
+- The footer reads "2 minutes 32 seconds · $0.05 · 3 model calls · 19 answers in" and links "Accounts and codes".
+
+**The Queue.** The autopilot card opens it. A back link "Applications" (named "Back to Applications"), the title "Queue", and "5 jobs. Autopilot fills 1 form at a time." A pill reads "Autopilot on" (`good`) or "Autopilot stopped" (warn), beside "Pause autopilot".
+
+- Sections: "Now", "Queue", "Waiting for referral replies" and "Casey asked", each with its count.
+- A row has a chevron ("Show the steps" or "Hide the steps"), an avatar, the title, a line such as "Halcyon Labs · Filling the form, page 4 of 5", and a time such as "2m 32s", "starts 12:00" or "applies 11:00".
+- Its buttons are "Apply next" (tooltip "Move this job to the top of the queue"), "Move up", "Move down", "Watch" (primary) or "Solve it", and an x named "Take this job out of the queue" or "Stop this application and leave it unsent".
+- An open row (`QueueOpen`) lists 4 steps, each marked done, running, waiting or skipped: "Tailor the resume", "Ask 3 people at Lumen Health", "Wait up to 2 days for a reply", "Fill and submit the form".
+- Empty shows Casey, "Nothing in the queue. The next scan runs at 11:00." and "Find jobs". Loading shows 4 skeleton rows.
+- An error reads "Chrome quit at 9:44, so nothing is typing." with "Start Chrome", and the line becomes "5 jobs, none running until Chrome starts."
+
+A job in the Queue reads "Queued for autopilot", and the job being worked reads "Autopilot is on it" (Decision, maintainer, 2026-12-20, the screen review, round 5).
+
+**Accounts and codes.** A back link "Applications", the title "Accounts and codes", "2 accounts. 6 messages read." and "Settings, Applying".
+
+- "Site accounts", "2 accounts", is a table: "Site", "Email", "Password", "State", "Made", "Last used". A site row names its host and its family, such as "Workday, 1 account for each employer". The password shows dots with "Reveal" or "Hide", "Copy", and "Hidden again in 20 seconds." The state is "Active", or "Not verified" with why.
+- Its foot reads "2 accounts for 5 applications. Greenhouse, Lever and Ashby took the form with no account. Each password sits in your Mac keychain, never in the app database." Empty reads "No account yet. The app makes one when a form demands it."
+- "From your job-search mailbox", "6 messages, newest first", with the address, is a table: "When", "From", "Subject", "What it was" (chips "Code", "Interview", "Rejection", "Receipt", "Link") and "What the app did with it". Empty reads "Nothing read yet." and "The app checks every 10 minutes once your mailbox is connected."
+- An error reads "Nothing read since 6:40." and "Sign in to Gmail and the app reads what it missed. Applications that need no code keep going out.", under the banner "**Gmail signed you out at 6:40.** The account it made at 9:07 is still unverified."
+- The footer reads "The app reads only mail from job-application systems and keeps no message text. A code or a link goes once it is used, or after 7 days."
+
+### 4.7 Referrals
+
+Referrals lists the people the app found at each company and every referral ask. Boards: `Ref`, `RefDark`, `RefAsks`, `RefAsksDark`, `RefAsk`, `RefAskDark`, `RefAskPending`, `RefWait`, `RefQuota`, `RefEmpty`, `RefEmptyDark`, `RefLoading`, `RefLoadingDark`, `RefSignedOut`, `RefSignedOutDark`, `RefOff`, `RefRestricted`, `RefRestrictedDark`, `RefNarrow`, `RefCasey`.
+
+1. **Header.** "Referrals" and "10 people at 4 companies · 3 asks go out today · 1 reply waiting on you", or "nobody yet", "LinkedIn is not connected" or "3 asks paused". The buttons are "Read replies" (refresh) and a "…" named "More: archived people, people you never want asked".
+2. **Account strip.** The people icon, "Asha Raman on LinkedIn" and "Free account · replies read 2 hours ago". Signed out, it reads "LinkedIn signed you out" and "Free account · last read 6:12". Restricted, it reads "LinkedIn paused until Dec 20, 21:40" and "Free account · invitations limited".
+3. **3 meters,** each a label, "2 left" or "none left", a bar, and a line. The bar is `good` under 67%, `active` from 67%, and `bad` at 100%. The meters are "Invite notes" ("2 of 3 this month · resets Jan 1"), "Invites" ("6 of 13 today · 21 of 50 this week") and "Messages" ("4 of 17 today · 31 of 83 this week"). A link reads "Where these limits come from".
+4. **Tabs,** a segmented control named "Referrals view": "People" and "Asks".
+5. **Filter row.** "Search people" (named "Search people by name or role"), a "Company" select ("All 4" and each company), and a "State" select ("Any", "Waiting on you", "Waiting on them", "Finished").
+
+With no invite notes left (`RefQuota`), an info line reads "No invite notes left until Jan 1. A free account gets 3 a month. Until Jan 1 every invite goes bare and the ask follows the accept."
+
+**People.** 1 group per job: an avatar, the title, "Northwind Robotics · Bengaluru · Queued, tailoring the resume", the score badge, and a wait pill such as "Applies Dec 17 at 10:05, 2 days after the first ask" with "Apply now". A table follows: "Person", "Years there", "How you connect", "Why the app picked them", and "The ask" (a chip, the next step, and "Read the note"). The group ends with "+ Find 10 more people at Northwind Robotics".
+
+**The wait popover** (`RefWait`). "The 2-day wait", "The resume and the cover letter are written during the wait. A reply ends it early, as Arun M.'s did at 9:50." and "Apply now sends the application at once. Nothing sent can be taken back.", with the tooltip "The form goes to the employer". The buttons are "Apply now", "Keep waiting", and the link "Change the wait in Settings, Referrals".
+
+| Ask chip | Colours |
+|---|---|
+| "Found", "No reply yet", "Declined" | `ink2` on `fill` |
+| "Invite queued", "Replied, needs you", "Not confirmed" | `warnInk` on `warnSoft` |
+| "Invite sent", "Message sent" | `accText` on `accSoft` |
+| "Accepted", "Referred" | `goodInk` on `goodSoft` |
+| "Paused" | `bad` on `badSoft` |
+
+**Asks.** A table: "Person and job", "State" (a chip and when), "What went out" (with "Read the note"), and "Next step" (with its time and "Stop this ask").
+
+**The ask dialog,** named "Referral ask" (`RefAsk`), opens with an avatar, the name, "Backend Engineer, payments · Lumen Health · 6 years there · 2nd degree", the chip, "Open on LinkedIn" and Close. "The exact words that went out" lists each message card with its title, a line, the text and a note. "What happened, oldest first" lists the history with dots.
+
+| Card | Line | Note |
+|---|---|---|
+| "Invite note" | "Dec 8, 8:12 · 161 of 200 characters" | "The last of your 3 notes for December. Every fact in it is on your master resume." |
+| "More detail, after she accepted" | "Dec 8, 9:12 · 207 characters, no limit after an accept" | "The opener comes from a pool. No other profile was read to write it." |
+| "Invite, with no note" (`RefAskPending`), whose text reads "No note. All 3 for December had gone out by Dec 8." | "Dec 8, 8:14 · read back on the Sent list at 8:15" | "The ask goes out as a message the moment Jonas accepts, with no 200-character limit." |
+
+The foot box reads "Nothing is left to do here" (`good`). For a pending invite (`RefAskPending`), it reads "Taking it back is yours to do, in LinkedIn" (warn, undo icon) and "Withdraw opens LinkedIn's own Sent page in your Chrome, where you press Withdraw yourself. LinkedIn then blocks a new invite to Jonas for up to 3 weeks." Its buttons are "Withdraw it in LinkedIn" and "Never ask this person again".
+
+**States.**
+
+| State | What it shows |
+|---|---|
+| Empty | Casey, "Nobody found yet", "Apply with referral on a job starts the first ask." and "Open Discover" |
+| Not connected (`RefOff`) | The people icon, "LinkedIn is not connected", "Applications still go out, with no referral and no 2-day wait.", the 2 lists below, the shield risk line, and "Connect LinkedIn" |
+| Loading | Skeleton groups |
+| Signed out | The banner "**LinkedIn signed you out at 6:12.** It does that when you sign in on another device. Nothing is lost: 3 asks wait, and applications still go out after their 2-day wait." with "Sign in to LinkedIn" and "Show details". A paused row reads "Paused since 6:12. It goes out about 20 minutes after you sign in again." |
+| Restricted | The banner (`bad`, shield) "**LinkedIn limited invitations on your account on Dec 13 at 21:40.** Every LinkedIn action is paused until Dec 20 at 21:40, the week LinkedIn named. After it the daily invite cap is 10, not 13. Applications keep going out." with "Show details" |
+| Narrow | The inbox button reads "Runs: 3 referral asks working" |
+
+`RefOff`'s 2 lists, each line with a check or an x:
+
+| "What the app does with it" | "What it never does" |
+|---|---|
+| "Finds 1 or 2 people at each company you apply to, such as engineers on the team." | "Posts, likes or comments." |
+| "Sends each an invite with the referral ask in its note. With no note left, the ask follows the accept." | "Messages anyone about anything but a referral for a job you are applying to." |
+| "Waits up to 2 days for a reply before it applies, then applies anyway." | "Sends your LinkedIn sign-in anywhere. It stays on this computer." |
+
+`RefCasey` draws Casey over Referrals, saving a referral rule. Its footer line reads "Casey sends invites and referral messages on autopilot. Change it in Settings, Referrals."
+
+### 4.8 Casey
+
+Casey floats at the bottom right of every screen, the live view included. Docking it beside the live view is a v0.1.1 question for testers (Decision, maintainer, 2026-12-14, the screen review). Boards: `Shell`, `CaseyJob`, `CaseyOlder`, `Casey`, `CaseyDark`, `CaseyBig`, `CaseyBigDark`, `CaseyChats`, `CaseyChatsDark`, `CaseyJobChat`, `CaseyJobChatDark`, `CaseyNew`, `CaseyNewDark`, `CaseyRule`, `CaseyRuleDark`, `CaseyAuto`, `CaseyAutoDark`, `CaseyModel`, `CaseyModelDark`, `CaseyWorking`, `CaseyWorkingDark`, `CaseyNeeds`, `CaseyNeedsDark`, `CaseyFailed`, `CaseyFailedDark`, `CaseyNoModel`, `CaseyNoModelDark`, `CaseyLoading`, `CaseyLoadingDark`, `CaseyNarrow`, `CaseyLimit`, `CaseyCode`, `CaseyNotice`, `CaseyHelp`, `Tour`, `TourFirst1` to `TourFirst5`, `TourApply4`, `TourApply5`, `CaseyFaces`.
+
+**The bubble.** A 64 px circle, 22 px from the right and the bottom, `accSoft`, with the shadow `0 8px 24px rgba(22,122,144,.28), 0 0 0 3px` in `bg`. Casey (wink, 46 px) sits inside. A badge of at least 20 px counts the unread chats, named "2 unread Casey chats" or "1 unread Casey chat" ([R13.16][R13.16]).
+
+**The panel.** A dialog named "Casey", 12 px from the top, the right and the bottom, radius 22, `win`, `winSh`. It is 452 px wide with the face rail, 600 px with the chat list, and 916 px expanded. At 1024 px the panel stays at 452 px and has no expand button.
+
+| Part | What it holds |
+|---|---|
+| Face rail (68 px, `listBg`) | "New chat" (a 40 px plus button, radius 12), 1 face per chat (40 px) named by its chat and state, such as "Today, working", "Referral asks, 1 unread", "Forward Deployed Engineer at Northwind Robotics, open", "Resume edits" for an idle chat, or "Berlin search, Dec 11" for an older one, then "Show older" over 2 lines (named "Show older conversations", with the count), the older faces (36 px, opacity 0.75) when shown, and "Help and tours" (help icon) at the bottom. Loading shows 4 skeleton faces |
+| Chat list (216 px, `listBg`, in the 600 px panel) | "Chats", a "…" named "More: rename, delete", a collapse button named "Collapse the chat list" with the tooltip "Collapse the list" (sidebar icon), and "New chat". A row has the face, the title, the time, a line, a tag chip ("Working" with refresh on `accSoft`, or "This job" with briefcase on `fill`), and a thumbnail when the chat made something, such as "Resume edits". "Show older conversations 3" folds the older rows, closed until opened |
+| Header | A 34 px face, the title (15 px, 800), a line with a 7 px dot, "Expand Casey" (expand) or "Shrink Casey back to the side" (minus), and "Minimize Casey" (minus), each 32 px |
+| Messages | The candidate's bubble (`mine`, white text, radius 18, 6, 18, 18), Casey's text (`bubble`, radius 6, 18, 18, 18), 13.5 px |
+| Footer | "Casey sees: Discover, Forward Deployed Engineer at Northwind Robotics" (eye icon), the composer, and the footer line |
+
+A chat about 1 job (`CaseyJob`, `CaseyJobChat`) opens from "Ask Casey". Its header reads "Forward Deployed Engineer" and "Northwind Robotics · a chat about this job". Casey opens it with "This chat is about Forward Deployed Engineer at Northwind Robotics. Ask me for a plan, or for something of your own." and offers the chips "Plan this application", "Who can refer me?" and "Is the pay fair?".
+
+The Help chat's header reads "Help" and "Tours and how-to".
+
+| Header line | When |
+|---|---|
+| "Casey · working on 1 thing" | Work runs |
+| "Casey · nothing running" | Idle |
+| "Casey · working for 6s" | A turn runs |
+| "Casey · 1 rule saved at 10:12" | After a rule |
+| "Casey · waiting for you" (`active` dot) | A question waits |
+| "Casey · waiting for a code" | A code waits |
+| "Casey · paused, the spend limit is reached" | A spend limit stopped the work |
+| "Casey · stopped, the key was refused" (`bad` dot) | The key failed |
+| "Casey · no model set" | No provider |
+| "Casey · opening the chat" | Loading |
+
+**Blocks in a chat.**
+
+- **Work log.** A fold that reads "Worked for 41s · 6 actions", or "Working for 6s · 3 actions" with the live last step in `accText`. Each step is 1 line with an icon.
+- **Action card** (radius 14). A 30 px icon tile, a kicker (12 px), such as "Added to your facts", "Queued, 10:02", "Application started, 10:02", "Setting changed, Scoring", "Rule saved, 10:12", "Referral ask queued for 10:05" or "Application stopped, 10:12". Then the title (13.5 px, 600), a line, and "Undo" (undo icon), "Stop" or "Apply anyway". A card with "Stop" or "Apply anyway" carries its line: "Nothing is sent for 2 days, while it waits for a referral reply." (application started), "Sent from your own LinkedIn account. Stop takes both out of the queue." (referral ask queued) and "Apply anyway starts the form again and leaves the rule in place." (application stopped).
+- **Plan card.** "Here is my plan", "1 of 4 done", 1 row per step (done, running or to do) with its right-hand text. The foot reads "About $0.06 in all, at Sonnet 5.5 prices. Nothing leaves your machine until step 2." with "Stop". The plan runs at once, with no Start button ([R13.5][R13.5]).
+- **Rules card** (`CaseyRule`). A gear, "Where this lives", "Settings, Applying, Your rules", each rule with "Edit" and "Remove", and "Change or remove either one here or in Settings."
+- **Notice card** (`CaseyNotice`). Its fields are these:
+  - "Serving notice now?", Yes or No.
+  - "Last working day", a date button, with "56 days from today. Each form gets the days left on its day."
+  - "Notice period", in days.
+  - "Can you buy it out?", Yes or No.
+  - "Earliest start after buyout", in days.
+  - "Save", which turns to "Saved".
+- **Empty chat** (`CaseyNew`). Casey, "A new chat. Ask me anything about your search." and "I do anything the app's buttons do.", with the chips "Find backend jobs in Bengaluru", "Why did Marlow & Finch score 71?", "Apply to Halcyon Labs now" and "What did this week cost?".
+- A note under a working turn reads "Stop ends the turn. Nothing is sent."
+
+**Alert cards** carry a tone, an icon, a title, a body, buttons and a foot.
+
+| Alert | Title and body | Buttons | Foot |
+|---|---|---|---|
+| A question (`CaseyNeeds`) | "Your turn", "Brightwave shows an image puzzle I cannot pass. Solve it in the live view and I finish the form from there." | "Open the live view", "Stop this application" | "14 of 15 fields are filled and nothing was sent. Your other 2 runs keep going." |
+| Spend limit (`CaseyLimit`) | "Your weekly spend limit is reached", "You set $10 a week for your Anthropic key, and this week used $10.02. Raise the limit, or the work waits until Monday." | "Raise the limit", "Wait until Monday" | "Scans go on, and new jobs get a keyword score. Scoring with a model, tailoring and applying wait. Nothing in the queue is lost." |
+| A code (`CaseyCode`, mail icon) | "Your turn: the code from Workday", "Workday sent a code to the email on your account. Type it below and I finish the form." | "Connect your mailbox" | |
+| Key refused (`CaseyFailed`, `bad`) | "Your Anthropic API key was refused", "The key was deleted or turned off at console.anthropic.com. Nothing was charged. Paste a new key, or answer with the Claude Max plan on this Mac." | "Paste a new key", "Use Claude Max instead", "Show details" | "Autopilot paused 3 runs. They go again once a key works." |
+| No model (`CaseyNoModel`, spark) | "Casey needs a model to answer", "No provider is set. Pick a model and this chat goes on, with what you typed kept." A note follows the card: "The app found the claude command on this Mac. Signing in takes about a minute." | "Pick a model", "Open Settings, AI providers" | "Jobs still get a keyword score. Scoring with a model, tailoring and applying wait for one." |
+
+**The composer** (radius 18) is named "Message Casey". Its placeholder reads "Ask Casey to do something…", "Casey is working. Type to add something.", "Type the answer, or open the live view" or "Type the code from Workday". It holds 2 chips and a 32 px round button.
+
+- The model chip (spark, tooltip "Which model answers in this chat") reads "Sonnet 5.5", "Sonnet 5.5 · API key" with a `bad` ring and dot when the key failed, or "No model" (warn).
+- The autonomy chip (shield, tooltip "What Casey may do without asking") reads "Autopilot", "No sending" or "Read only".
+- The button is "Send" (up icon, grey and off with no model). While a turn runs it is "Stop Casey".
+- The footer line reads "Autopilot submits once every field is filled and read back. Change it in Settings, Applying." With no model, it adds "It waits for a model."
+
+**The autonomy menu** (`CaseyAuto`) is named and titled "What Casey may do without asking". Its radio rows are "Autopilot" ("Everything the app does, submits included."), "No sending" ("Plans, tailors and fills. Sends no invite, message or application, and says so.") and "Read only" ("Reads your data and writes documents. Opens no site."). Its line reads "This changes Casey only. Autopilot keeps its own switches in Settings, Applying and Referrals."
+
+**The model menu** (`CaseyModel`, 356 px, 420 px expanded) is named "Which model answers in this chat". Each provider row has its mark, its name, its state, and a fix button.
+
+| Provider | State | Models or fix |
+|---|---|---|
+| "Claude · your Max plan, through the claude command" | "Ready · signed in, checked with 1 call" | "Sonnet 5.5" ("Answers in about 3s. What Casey uses."), "Opus 5.5" ("Slower, better on long plans."), "Haiku 5.5" ("Fastest, for short questions.") |
+| "An Anthropic API key" | "Key saved · paid per call" | "Sonnet 5.5" ("Paid per call, about $0.01 a turn.") |
+| "Codex · your ChatGPT plan, through the codex command" | "Installed, not signed in." | "Sign in" |
+| "Gemini · your Google plan, through the gemini command" | "Not installed on this Mac." | "How to install" |
+| "OpenRouter" | "Key saved · 320 models, paid per call" | "Choose" |
+| "A model on this computer" | "Not set up. Nothing leaves your machine with one." | "Set up" |
+
+The menu ends with "Scoring, tailoring and form filling pick their own in Settings, AI providers."
+
+**Help and tours** (`CaseyHelp`). A field "Ask how to do something", then "Tours" and "You click the real buttons on a practice job. Nothing leaves this computer." 6 tours follow: "The app in 2 minutes" (5 steps), "Apply to a job and watch it" (5), "Ask for a referral" (4), "When the app needs you" (4), "Change which jobs you get" (4) and "See what it cost" (3). "Or ask Casey" offers chips, and the line reads `In any chat, "show me how" starts the tour that fits.`
+
+**A tour step** (`Tour`) puts a spotlight (radius 12) on the real control and a `tour` ring 4 px outside it (radius 14), which pulses on a step that waits for a click. A card is named "The app in 2 minutes, step 1 of 5: Your best job is on top".
+
+- The card holds "The app in 2 minutes · 1 of 5", the title, the text, and on a click step the action with the cursor icon.
+- Its buttons are "Skip the tour", "Back" from step 2, and "Next", or "Done" on the last step. A read step waits for "Next". A click step waits for the click.
+- 1 progress bar per step: `tour` up to this one, `rgba(255,255,255,.18)` after.
+
+| Board | Title |
+|---|---|
+| `TourFirst1` | "Your best job is on top" |
+| `TourFirst2` | "Why it fits" |
+| `TourFirst3` | "Apply in 1 click" |
+| `TourFirst4` | "Every run shows here" |
+| `TourFirst5` | "Find every tour in Help" |
+| `TourApply4` | "Watch, or take the wheel" |
+| `TourApply5` | "Hand it back" |
+
+### 4.9 Usage
+
+Usage shows what the app's work cost, and sets the spend limits. "Usage" is the selected item in the sidebar's bottom row. Boards: `Usage`, `UsageDark`, `UsageMonth`, `UsageEmpty`, `UsageEmptyDark`, `UsageLoading`, `UsageLoadingDark`, `UsageError`, `UsageErrorDark`, `UsageNarrow`.
+
+1. The title "Usage" and a segmented control named "How to group the spend": "By day", "By week", "By month".
+2. The tiles below (2 columns at 1024 px).
+3. A column chart.
+4. "Where it went, by operation".
+5. "Where it went, by provider and model".
+6. "What your plans covered".
+7. "Your limits".
+
+| Tile | Figure | Line |
+|---|---|---|
+| "Spend" | "$7.78" | "December 1 to 14. $4.12 of it in the last 7 days." |
+| "Model calls" | "1,611" | "1,459 paid, 140 on a plan, 12 with no price." |
+| "Runs" | "1,526" | "Every scan, score, document, application and chat turn." |
+| "An application cost" | "$0.71" | "Everything counted, over the 11 sent in these 14 days." |
+
+**The chart.** "Spend a day, December 1 to 14", "Spend a week, the last 4 weeks" or "Spend a month, since you set the app up", with "$7.78 in all". The y axis reads "$1.00", "$0.50" and "$0". Columns are `acc`, and today's column is `accSoft`.
+
+A column's tip reads "14: $0.56, so far". The axis line reads "Dollars a day. The last column is today and is still filling." The chart's accessible name states its lowest and highest values.
+
+**By operation.** The columns are "Operation", "Runs", "Calls", "Tokens in", "Out" and "Spend". Rows name the operation and its model: "Score a job" (Haiku 5.5, your key, with "12 calls had no price"), "Fill and submit a form", "Tailor a resume or letter", "Write a referral ask", "Casey answered" ("On your plan"), "Find jobs" ("No model call", $0.00) and "Clean up old data". The footer row is "All operations".
+
+**By provider and model.** The columns are "Provider and model", "Calls", "Tokens in", "Out", "Spend" and "Cost from". Rows: "Your Anthropic key" (each model, "The app's price list, checked Dec 1"), "Your Claude Max plan" (Sonnet 5.5, through the claude command, "On your plan", "The plan charges no money per call"), and "OpenRouter" (z-ai/glm-4.6, "Not known", "Nothing priced these"). The footer row is "All providers", with "12 calls of the 1,611 have no price".
+
+**What your plans covered.** A Claude row: "Claude Max, through the claude command", "This week 41% used · resets Sunday 3:40 am" with a bar, "Reported by the claude command at 11:02 today.", "140 calls, about $3.26 at your key's prices. They are not in the $7.78 above." and "About 12,000 of the 16,000 input tokens in a call are the command's own prompt. Straight through your key the same work would be about $2.76." A Codex row: "Codex, your ChatGPT plan. Installed, not signed in." with "Sign in". The line reads "A plan reports a share used, not dollars."
+
+**Your limits.** "Stop the app's own work at" a "$25.00" field "a month" (named "Spend limit a month, in dollars"), with "$7.78 of $25.00 used in December. It resets on January 1." Then "and at" a "$3.00" field "a day", with "$0.56 of $3.00 used today. It resets at midnight where you are." The switch "Tell me at 80% of a limit" reads "1 notification, once per limit per month." The section ends with "At a limit, autopilot stops starting paid model work. Scans, reads and anything you press keep going."
+
+**States.** Empty shows Casey, "Nothing has cost anything yet" and "Scan now". Loading shows 4 skeleton tiles and rows. An error (`bad`) reads "Usage cannot be read. The data folder is gone" and "The disk Jobs SSD is not plugged in. Plug it back in and press Try again.", with "Try again", "Change the data folder" and the code `data_folder_missing · /Volumes/Jobs SSD/findsyoujobs`.
+
+### 4.10 Activity
+
+Activity keeps every run, every send, and each site's risk signals ([step 2 section 5.9][s2-5.9], [design sections 7.8][s7.8] and [7.9][s7.9]). Boards: `Activity`, `ActivityDark`, `ActivityRun`, `ActivityRunDark`, `ActivityFiltered`, `ActivityEmpty`, `ActivityEmptyDark`, `ActivityLoading`, `ActivityLoadingDark`, `ActivityError`, `ActivityNarrow`, `Sends`, `SendsDark`, `SendsOpen`, `SendsEmpty`, `SendsEmptyDark`, `SendsLoading`, `SendsError`, `Risk`, `RiskDark`, `RiskPaused`, `RiskEmpty`, `RiskEmptyDark`, `RiskLoading`, `RiskError`.
+
+The title "Activity" heads the tabs named "What to look at", underlined in `accText`: "Runs" (activity icon, "2,306"), "Sends" (upload, "61") and "Risk" (shield).
+
+**Filters.** Buttons with a down chevron: "Kind: All" and "How it ended: All" on Runs, "Action: All" and "Settled: All" on Sends. An active filter is `accSoft`, and "Clear filters" clears them. A note reads "2,306 runs · kept for 90 days" or "61 actions · all kept".
+
+**Runs.** A table with the columns "What ran" (title and line), "Who started it" ("Autopilot", "You", "A schedule"), "Started", "Took", "Cost" and "How it ended". At 1024 px it keeps "What ran", "Who", "Started", "Cost" and "How it ended". Paging reads "1 to 10 of 2,306" with "Older" and "Newer".
+
+| How it ended | Tone |
+|---|---|
+| "Working" | `acc` |
+| "Stopped", "Interrupted" | `mute` |
+| "Done" | `good` |
+| "Casey asked" | warn |
+| "Failed" | `bad` |
+
+**Sends.** A table with "Action" ("Submit", "Invite with a note", "Invite, no note", "Message"), "Who started it", "When", "Settled" ("Sent" `good`, "Not confirmed" warn, "Not sent" `mute`) and "What proved it".
+
+**The run pane.** A selected row opens a pane at the right, and the list shrinks to 430 px (340 px narrow) with "What ran" and "How it ended".
+
+- The pane, named by its title, holds an icon tile, the title, a line and Close.
+- A facts list follows: "Started by", "Queued", "Started", "Finished", "Waited, then ran", and "Cost" in bold.
+- A note box reads "Sent and confirmed" (`good`), "No step log for this run" (warn, clock) or "Nothing has proved this yet" (warn).
+- The buttons are "Open the application" (primary) and "See what went out", or "Read the page again" and "I know it went in".
+- "Step log" with "8 of 21 steps" lists the timeline, or "What the app has read since" with "5 reads".
+- The foot reads "Step logs are kept for 30 days, the run itself for 90. Change both in Settings, Data."
+
+**Risk.** A banner (shield) reads "Back off after a signal, Safest. A cap drops to 80% of the count that drew the signal, and climbs back 10% a month." with "Change it". 1 card per site: "LinkedIn", "Greenhouse", "Workday" and "Your mailbox".
+
+- A card holds an icon, the name, a line, and a state pill with a dot: "Working · last read 2 hours ago" (`good`) or "Paused to Dec 20, 21:40" (`bad`).
+- "Caps, and where each came from" lists each cap's label, source and value, such as "Invites, a day", "The app's own default." and "6 of 13".
+- "Signals, newest first" lists each signal's dot, title, line, proof and "See it". A clean site reads "No signal in 90 days." with its detail.
+- The footer reads "5 more sites have shown no signal in 90 days: Ashby, Lever, SmartRecruiters, Workable and Teamtailor." with "Show them".
+
+**States.**
+
+| State | Runs | Sends | Risk |
+|---|---|---|---|
+| Empty | "Nothing has run yet", "Scan now" | "Nothing has been sent", "Open Applications" | "No site has pushed back", "See the caps" |
+| Loading | Skeleton rows | Skeleton rows | Skeleton cards |
+| Error | A run older than the 30-day log window opens with "No step log for this run" (`ActivityError`) | "Your mailbox signed out, so the second proof cannot be read", "1 submit is waiting on a receipt mail. Sign in to Gmail and it settles by itself." and "The app never presses Submit a second time.", with "Sign in to Gmail", "Show the waiting action" and the code `mailbox_signed_out · asha.raman.jobs@gmail.com · 11:02`. "Waiting on a proof" rows follow, such as "Quokka Systems, AI Engineer, Agents" with "Submitted 11:09:31. The page gave no answer either" | "The read before LinkedIn resumes has not gone through", "This Mac has no internet, so the read failed. It tries again every 5 minutes." and "Nothing was sent.", with "Try the read now", "Open the risk setting" and the code `network_unreachable · last tried 21:45`. "What the app knows" rows follow: "Pause ended" ("Dec 20, 21:40, the week LinkedIn named"), "Reads tried" ("2, at 21:40 and 21:45. Next at 21:50") and "Cap after the pause" ("10 invites a day, down from 13") |
+
+### 4.11 Settings
+
+<a id="44-settings"></a>
+
+Settings is a screen beside the window's sidebar, never a modal, because a modal can't hold Applicant details' 2 tables (Decision, maintainer, 2026-12-14, the screen review). "Settings" is the selected item in the sidebar's bottom row. Boards: `SetGeneral`, `SetGeneralDark`, `SetModels`, `SetModelsDark`, `SetModelsBad`, `SetSearch`, `SetSearchDark`, `SetSearchSave`, `SetSources`, `SetApplying`, `SetApplyingDark`, `SetRules`, `SetRef`, `SetRefDark`, `SetMail`, `SetMailDark`, `SetBrowser`, `SetBrowserDark`, `SetBrowserGone`, `SetAccounts`, `SetLimits`, `SetLimitsDark`, `SetPrivacy`, `SetPrivacyDark`, `SetPrivacyWindows`, `SetPrivacyLinux`, `SetDelete`, `SetAbout`, `SetAboutDark`, `SetFind`, `SetLoading`, `SetLoadingDark`, `SetNarrow`.
+
+**The Settings nav** (236 px, 212 px narrow, `panel`) is named "Settings sections". It holds the title "Settings" (20 px, 800), a search button named "Find a setting", and the groups below, each with an uppercase label.
+
+| Group | Items, with their icons |
+|---|---|
+| "Start here" | "General" (gear), "AI models" (spark) |
+| "Your job search" | "Job search" (search), "Applying" (briefcase), "Applicant details" (doc), "Referrals" (people), "Mailbox" (mail) |
+| "This Mac" | "Browser" (window), "Accounts and codes" (key), "Limits" (chart), "Privacy and data" (lock), "About" (info) |
+
+The selected item is `accSoft` with `accText` text at 700, and the rest are `ink2` at 600. "This Mac" reads "This PC" on Windows and "This computer" on Linux ([R1.20][R1.20]). "Applicant details" carries a `warnInk` dot while a guess waits for the candidate, the only badge in Settings.
+
+**The pane.** The content is at most 720 px wide, and 920 px for Applicant details. The header holds the section's title (26 px, 800), a line where the section has one, and "Saved as you change it" with a check at the right. Every change saves at once, so no pane has a Save button, and no pane has a button that resets it to its defaults ([R1.19][R1.19]).
+
+A group is an optional uppercase label, a `panel` card of rows, and an optional foot line. A row is a title (14.5 px, 600), an optional line under it (`ink3`), and a control at the right: a switch, a select, a segmented control, a text field, chips or buttons. A row may carry an icon tile or a provider mark at its left, a state pill with a dot, and a reason in its tooltip.
+
+A change that fails to save raises a banner at the top of the pane: an icon, a bold title, a line, the buttons, and the code in mono.
+
+**General.**
+
+| Row | Control | Line or tooltip |
+|---|---|---|
+| "The app's language" | A select of the languages of [section 7][s-a11y] | |
+| "Your country" | A select of every country | "Sets the defaults below. A value you changed stays. A country without its own defaults gets the general ones." |
+| "How it looks" | Segmented "Light" (sun), "System" (gear), "Dark" (moon). System by default | |
+| "Start when I log in" | Switch | Tooltip "The window opens hidden, so the 7:00 scan has run before you sit down." |
+| "Keep running when the window closes" | Switch | "Quit stops everything." |
+
+The group "Set by your country" follows.
+
+| Row | Options | Line |
+|---|---|---|
+| "Pay" | "INR, lakh a year (LPA)", "USD a year", "EUR gross a year", "AUD a year, base plus super", "Your country's currency a year" | "A job in another currency shows its own figure beside it." |
+| "Numbers" | `12,50,000`, `1,250,000`, `1.250.000`, "As your computer shows them" | |
+| "Dates" | `21/12/2026`, `12/21/2026`, `21.12.2026`, "As your computer shows them" | |
+| "Clock" | "12 hour", "24 hour" | |
+| "Phone code" | "+91", "+1", "+49", "+61" | |
+| "Grades" | "CGPA of 10, or percent", "GPA of 4.0", "1.0 (best) to 5.0", "GPA of 7", "As your resume writes it" | "How Build my profile asks a grade." |
+| "Pay and notice on Indian forms" | A doc tile and "Change in Your facts" | "Current CTC 28,00,000 · Expected CTC 30,00,000 · Notice 60 days, buyout to 30. Casey asked each once." |
+
+**AI models.** The group "Providers" ends with "If a provider stops answering, its work waits. The app never moves it to another provider."
+
+| Provider row | Line | Pill and buttons |
+|---|---|---|
+| "Claude" | "Your Max plan, through the claude command 2.1.340." | "Ready", "Test", "Remove" |
+| "An Anthropic API key" | "sk-ant-…4f2a, in your Keychain. $7.78 in December." | "Ready", "Test", "Remove" |
+| "OpenRouter" | "sk-or-v1-…3c7e, in your Keychain. 320 models." | "Ready", "Test", "Remove" |
+| "Codex" | "Your ChatGPT plan, through the codex command 0.98.0." | "Sign in needed" (warn), "Sign in" |
+| "Gemini" | "Your Google plan, through the gemini command." | "Not installed" (`mute`), "How to install" |
+| "A model on this computer" | "No server address set." Tooltip "Nothing leaves your Mac with a model that runs on it." | "Not set up" (`mute`), "Set up" |
+
+A refused key (`SetModelsBad`) reads "Refused 5 calls in a row, so the app stopped calling it.", with the pill "Paused 42 s" (`bad`), "Paste a new key" (primary), "Remove", and the code `auth_failed · 401 invalid x-api-key · 5 calls, 10:19 to 10:21 · sk-ant-…4f2a`. The banner (`bad`, alert icon) reads "Your Anthropic key was refused 5 calls in a row, so paid model work stopped" and "Paste a fresh key and the 3 queued scoring runs and 1 tailor start where they left off. Casey keeps answering on your Max plan.", with "Paste a new key", "Route this work to your Max plan" and the code `auth_failed · 401 invalid x-api-key · 5 calls, 10:19 to 10:21`.
+
+The group "Which model does each job" gives each kind of work 2 selects: the provider, then the model, named like "Scoring jobs, provider" and "Scoring jobs, model". With 1 provider the provider select is off, and the provider "Off" leaves "No model". The group ends with "With scoring off, a job gets a keyword score. With filling off, autopilot stops before the form."
+
+| Work | Line |
+|---|---|
+| "Scoring jobs" | "1 call a job. 1,290 jobs in December, $4.22." |
+| "Tailoring resumes" | "1 call a job. About $0.02 a resume." |
+| "Cover letters" | "3 of your 17 applications asked for one." |
+| "Company briefs" | "1 call a company. 9 companies in December, $0.14." |
+| "Reading your resume" | "Runs on import and on every edit." |
+| "Referral messages" | "About $0.006 each." |
+| "Filling applications" | "About $0.04 a form." |
+| "Casey" | "Every chat turn, covered by your plan." |
+
+The group "A puzzle on a form" holds "CAPTCHA solver key" (warn shield), "Not set. 1 application is waiting on you now.", and "Add a key". The row's tooltip reads "Autopilot asks you when a form shows a puzzle it cannot pass on its own." The group "How AI work waits" holds "Calls at once", a select of "4", "1", "2", "8", "20" and "No limit", with the tooltip "Above 8, your provider may refuse calls, and the app waits."
+
+**Job search.**
+
+| Group | Row | Control and line |
+|---|---|---|
+| "What you want" | "Job titles" | Chips with a remove x, "Add a title", "Suggest from my resume" (spark) |
+| | "Places" | Chips, "Add a city, region or Remote" |
+| | "Where you work" | "Remote", "Hybrid", "On-site", each on or off |
+| | "Expected CTC" | A field "30,00,000" with "INR a year". "The lowest pay Discover shows, and the figure a form gets when it asks. About €30,700, A$54,100 or $35,400 today." Tooltip "A job that lists less is left out. A job that lists no pay stays in." |
+| | "Job types" | Chips of the 8 job types of onboarding's step 4. Tooltip "A job whose source names no type stays in." |
+| "Commute" | "Home address" | A field. "It stays on this computer, encrypted in your keychain. Google Maps sees it only when the app times a trip. No key or account needed." |
+| | "How you get there" | "Car or public transport, whichever is faster", "Car", "Public transport" |
+| | "Arrive by" | "9:30", "8:30", "9:00", "10:00", "11:00". "On the next weekday." |
+| "Where it looks" | "Sources" | A globe tile and "Change the 19". "19 of 30 are on: 11 company board systems, 5 job boards, 2 searches and your 1 RSS feed." |
+| | "Companies you follow" | A bookmark tile and "Change". "6 boards. A new job on any of them reaches you within the hour." |
+| | "Postings to skip" | A minus tile and "Change". "3 companies and 2 words, such as Accenture and no-pay." |
+| | "Also find jobs people post on LinkedIn" | Switch, off by default. Not drawn here, per [section 6][s-notdrawn] |
+| "How often" | "Look for new jobs" | Segmented "Every hour", "Every 4 hours", "Every day", "On app open". "Next scan 15:00. The last one read 19 sources in 7 minutes 24 seconds and found 23 new jobs." |
+| | "Skip a posting older than" | "Any age", "1 day", "3 days", "7 days", "14 days", "30 days". Tooltip "The app reads a posting again just before it applies, in case it closed." |
+
+The group "Commute" ends with "Filters can then leave out an office job over 30, 45 or 60 minutes away. Remote jobs and jobs in other cities stay in." A save that failed (`SetSearchSave`) raises "Every hour did not save: Macintosh HD has 0 bytes free" and "The interval is still Every 4 hours. Free some space and press Save again.", with "Save again", "Reveal the disk in Finder" and the code `disk_full · Macintosh HD · 0 bytes free · 11:16`.
+
+**The Sources modal** (`SetSources`) opens from "Change the 19". It is named "Sources: job boards and their accounts", with a globe, the title "Where the app looks", "Boards come from your countries. Sign in where a board has its own Apply." and Close.
+
+| Board | Countries | Line | State and button |
+|---|---|---|---|
+| LinkedIn | India, Germany, Australia | "Asha Raman, a free account. Also used for referral asks." | "Signed in", "Open" |
+| Naukri | India | "Search works signed out. Naukri's own Apply needs your account." | "Not signed in", "Sign in" |
+| Indeed | India, Germany, Australia | The account's address | "Signed in", "Open" |
+| Seek | Australia | "Search works signed out. Quick apply needs your account." | "Not signed in", "Sign in" |
+| StepStone | Germany | "Refused the scan from this computer on Dec 21. Berlin jobs still come from Xing, Arbeitsagentur and career pages." | "Refused this computer", "Details" |
+
+Under the "JOB BOARDS" group come the counts "11 company board systems", "2 web searches" and "1 RSS feed". The foot reads "Sign in opens the board's own page in a window over the app. The app keeps the sign-in in its Chrome and never sees your password."
+
+**Applying.**
+
+| Group | Row | Control and line |
+|---|---|---|
+| "Autopilot" | "Fill application forms" | Switch. Tooltip "Opens the posting in the app's own Chrome and fills every field it can from your facts." |
+| | "Submit on autopilot" | Switch. "Applications go out under your name with no click." |
+| | "Minimum score" | The score badge, its words ("Great fits only", "Good fits and better", "Weak fits included"), and a slider named "Minimum score, from targeted at 95 to broad at 50", from "Targeted · 95" to "Broad · 50" |
+| | "Applications in 24 hours" | A field "12" with "at most". "11 sent in the last 14 days." |
+| "The documents it sends" | "Tailor a resume for each job" | Switch. "3 checks block an invented number, a title above your level and jobs out of order." |
+| | "Write a cover letter" | Switch. "3 of your 17 applications asked for one." |
+| | "Company briefs" | Switch. "Half a page on each company, from its own site and the news. It feeds the cover letter and the referral ask." |
+| | "Write briefs during scans" | Switch. "Off: a brief waits until the app applies there." |
+| | "The city on your documents" | "Your own city, Bengaluru", "The job's city", "Leave it out" |
+| "Your rules" | 1 row per rule, such as "Never apply to agencies" | A db tile (`acc`), "You told Casey today at 10:12. It stopped the Kestrel Data application the same minute.", "Edit", "Remove" |
+| | "Add a rule" | A plus tile and "Write one". Tooltip "Write it as a sentence, or tell Casey. Both write the same rule." |
+| "The facts a form asks" | "Applicant details" | A warn doc tile and "Open Applicant details". "26 answers on file. 3 guesses are waiting for you to check, from Questions to answer." |
+
+An open rule (`SetRules`) shows a text area named "The rule, in your words", with "Saved as you type. The next scan checks every job against it." and "Remove". Its tooltip reads "An application already running stops if the rule now blocks it."
+
+**Referrals.**
+
+| Group | Row | Control and line |
+|---|---|---|
+| "Your LinkedIn" | "Connected as Asha Raman" | "A free account, read 2 hours ago.", "Working", "Check now", "Disconnect". Tooltip "Your sign-in stays on this Mac." |
+| "What it asks" | "Ask referrals before applying" | Switch |
+| | "What the invite says" | "The invite note carries the ask", "A bare invite, then the ask after they accept". Tooltip "By default the invite note asks for the referral." |
+| | "People per job" | "2", "1", "3", "4". Tooltip "It looks for engineers on the team and for people who held your job there." |
+| | "Wait before applying" | "2 days", "1 day", "3 days", "Don't wait". "Apply now on a job skips the wait." |
+| | "Invite notes a month" | A mail tile and "2 of 3 used". "LinkedIn allows 3 a month on a free account. After 3, an invite goes out with no note and the ask follows the accept." |
+| "The risk to your account" | "Back off after a signal" | A shield tile and "Change it". "A cap drops to 80% of the count that drew the signal and climbs back 10% a month." |
+| | "What each site has shown" | An activity tile and "Open Risk". "LinkedIn paused itself once, on Dec 13, after its invitation restriction screen." |
+
+The risk group ends with "LinkedIn's rules do not allow tools like this. The app keeps a slow, human pace and stops on any warning, and LinkedIn could still limit your account."
+
+**Mailbox.** The line under the title reads "The 1 address your whole job search uses."
+
+| Group | Row | Control and line |
+|---|---|---|
+| "Your mailbox" | The address | "Gmail, signed in Nov 18. Last read today at 11:14. Every job site and every application uses this address.", "Working", "Check now", "Sign out" |
+| "What it reads" | "What it reads" | "All mail", "Only the label findsyoujobs". Tooltip "With all mail, the app finds every receipt, whatever address it comes from." |
+| | "Sign-in codes" | Switch. "16 read from your mailbox and typed in." |
+| | "Receipts and replies" | Switch. "A receipt mail is what confirms a submit." |
+
+The second group ends with "The app never sends mail from your address."
+
+**Browser.**
+
+| Group | Row | Control and line |
+|---|---|---|
+| "Google Chrome" | "Google Chrome 143.0.7499.110" | `/Applications/Google Chrome.app`, "Ready", "Check again" |
+| "The app's own profile" | "Its own Chrome profile" | `~/Library/Application Support/findsyoujobs/chrome · 214 MB`, "Your own Chrome is never touched.", "Reveal in Finder", "Clear it" |
+| | "Sites it is signed in to" | "2 employer sites.", "Open Accounts and codes". Tooltip "Clearing the profile signs them out. The next application signs in again from your Keychain." |
+| | "Watch an application live" | Switch. Tooltip "A job's Open live view streams the page into the window and lets you take over at any point." |
+
+The Chrome group ends with "v0.1.0 drives Google Chrome only." With Chrome gone (`SetBrowserGone`), the row reads "Google Chrome is not on this Mac" and "/Applications/Google Chrome.app is gone. The app looks again every 5 seconds.", with "Not found", "Download Chrome" and "Check again". The banner (`warnInk` on `warnSoft`, alert icon) reads "Google Chrome is gone, so nothing can be read or filled" and "Install it, or drag it back, and the app finds it within 5 seconds. Scans and applications wait until then.", with "Download Chrome" (primary), "Check again" and the code `browser_missing · last seen 143.0.7499.110 at 07:01`.
+
+**Accounts and codes.**
+
+| Row | Line | Button |
+|---|---|---|
+| "2 accounts, 1 for each site that demanded one" | "Workday and Teamtailor." | "Open Accounts and codes" |
+| "Where the passwords live" | "Your Mac's Keychain, never the app's database and never a log." | "Reveal a password" |
+| "Sign-in codes" | "16 read from your mailbox and typed in." | "See the 16" |
+
+**Limits.** The group "Your spend limits" is read-only here, and Usage sets the limits.
+
+| Row | Pill | Line and bar note |
+|---|---|---|
+| "A month" | "31% used" | "$7.78 of $25.00 used in December. It resets on January 1." Bar note "At $25.00 autopilot stops starting paid model work." |
+| "A day" | "19% used" | "$0.56 of $3.00 used today. It resets at midnight where you are." Bar note "The busiest day in December was $0.82, on the 13th." |
+| "Tell me at 80% of a limit" | Switch | "Once per limit per month." |
+| "Change a limit" | "Open Usage" | "Usage shows both limits." |
+
+**Privacy and data.**
+
+| Group | Row | Control and line |
+|---|---|---|
+| "Your data folder" | The folder's path | "1.2 GB. 1,284 jobs, 17 applications, 2,306 runs and 4,180 screenshots.", "Reveal in Finder", "Move it" |
+| | "What leaves this Mac" | "Your resume and each job's text go to the AI provider you picked. Your titles and places go to Brave and DuckDuckGo as web searches. Your home address and each office address go to Google Maps, to time your commute. Each application goes to the employer's own form, and each invite and referral message to LinkedIn. Nothing else: no telemetry, no crash report, no usage figure." |
+| "How long things are kept" | "Step logs" | "30 days", "7 days", "90 days", "For good". Tooltip "A run older than this keeps its time, its cost and how it ended." |
+| | "Runs" | "90 days", "30 days", "1 year", "For good". "2,306 now." |
+| | "Screenshots of a run" | "30 days", "7 days", "90 days", "For good". "4,180 of them, 780 MB." |
+| | "Jobs you trashed" | "7 days", "1 day", "30 days", "For good". Tooltip "The next scan never brings a trashed job back." |
+| "Take it or erase it" | "Export everything" | An upload tile and "Export". "1 zip: the database, your documents, your profile and every screenshot. About 1.2 GB." |
+| | "Delete everything" (`bad`) | A trash tile and "Delete everything" (danger). "Erases the whole data folder. It cannot be undone." |
+
+**The delete dialog** (`SetDelete`) is named "Delete everything". Its title is "Delete everything on this Mac" with a trash icon, over "This erases the data folder: 1,284 jobs, 17 applications, every tailored resume and cover letter, every run and its screenshots, your profile and your master resume. It cannot be undone." These lines say what stays:
+
+- "The 2 site passwords and your API keys stay in your Mac's Keychain. Remove each one there." (key icon)
+- "The 17 applications already sent stay with the employers. This withdraws none of them." (mail icon)
+- "The 9 LinkedIn invites and messages that went out stay on LinkedIn." (people icon)
+
+ The field "Type delete to confirm" arms "Delete everything", beside "Keep my data".
+
+**About.**
+
+| Row | Control | Line |
+|---|---|---|
+| "finds you jobs 0.1.0" | An info tile (`acc`) and "What changed" | "Built Dec 14, 2026. This Mac runs macOS 26.1 on Apple silicon." |
+| "Updates" | A select: "Install them for me", "Tell me, and I decide", "Never check" | "Checked today at 11:02. You are on the newest version." |
+| "Licence" | A doc tile, "Open the source", "Report a bug" | "AGPL-3.0." |
+| "Credits" | A people tile and "All notices" | "Place names from GeoNames and job titles from O*NET, both CC BY 4.0. The 2 fonts are SIL OFL 1.1." |
+
+The group ends with "No sign-in, no account and no server of ours." The "Updates" row and "Open the source" follow [section 6][s-notdrawn].
+
+**Find a setting** (`SetFind`). The pane's title becomes "Find a setting", over a search field of the same name, "4 settings", and the results. A result has its section's icon, the setting's name, its value or line, and where it lives. Results include rows outside Settings, such as "Sends" on Activity.
+
+| Result | Value or line | Where |
+|---|---|---|
+| "Submit on autopilot" | "Applications go out under your name with no click" | "Applying" |
+| "Applications in 24 hours" | "At most 12" | "Applying" |
+| "Sends" | "Every action the app cannot take back, with the read that settled it" | "Activity" |
+| "The city on your documents" | "Your own city, Bengaluru" | "Applying" |
+
+Loading (`SetLoading`) shows 5 skeleton blocks and no words. At 1024 px (`SetNarrow`) the columns are 68, 212 and the pane.
+
+### 4.12 My resume
+
+My resume holds the candidate's profile, which is the source, and the master resume written from it. Its pane sits beside the sidebar with no Settings nav, and "My resume" is the selected nav item. Boards: `Resume`, `ResumeDark`, `ResumeEdit`, `ResumeMaster`, `ResumeMasterDark`, `ResumeMasterError`, `ResumeEmpty`, `ResumeEmptyDark`, `ResumeLoading`, `ResumeNarrow`.
+
+The header holds "My resume" and, on the profile tab, "Import a resume file". 2 tabs follow, named "What to show": "Your profile" (people icon) and "Master resume" (doc icon), underlined in `accText`.
+
+**Your profile.** The pane is at most 720 px wide.
+
+- A profile card: the initials "AR", the name, "Senior Backend Engineer · 6 years · Bengaluru, India", the address and the phone, and "Edit".
+- "Jobs": 1 card per job with the title, "Corvid Labs · Bengaluru, India", "Mar 2022 to now · Full time", the bullet points, and "Edit". "Add a job" ends the list.
+- An open job (`ResumeEdit`) wears a 1.5 px `acc` ring, and "Edit" turns to "Done". It shows "Started" and "Ended" month fields, the check box "Currently working here" (which dims Ended), 1 field per bullet point, "Add a bullet point", and "Saved as you type. The master resume is written again."
+- A bullet point with no number carries a `warnInk` mark and, while open, a 1.5 px `warnInk` ring. Its tooltip reads "The ringed bullet point carries no number."
+- "Education and skills": "B.E. Computer Science PES University, Bengaluru · 2015 to 2019" with "Edit", then "Skills 11" (tooltip "A tailored resume picks from these."), chips with a remove x, and "Add a skill".
+
+**Master resume.** The pane is at most 920 px wide.
+
+- A warn banner reads "3 checks ran on this resume, and 1 of them warns".
+- 3 check rows: "Every job has an employer, a title and dates." ("Newest job first, as employers expect."), "1 of 5 bullet points carries no number." ("It is marked in the page below.", with "Show the 1"), and "No hidden instructions." ("No white text, no 0-size text, no comment aimed at a screener.").
+- "Download the PDF" (doc icon) and "Copy as text".
+- The note "Version 7 · written today at 10:40 · 1 page, A4 · Asha Raman Resume.pdf", then the page itself.
+
+**States.** Empty reads "Your profile has you, and no jobs yet" with "Add your latest job". Loading shows skeleton blocks. A failed PDF (`ResumeMasterError`) reads "The PDF could not be made: Google Chrome is gone" and "Install Chrome and press Download again. Copy as text works without it.", with "Download Chrome", "Copy as text instead" and the code `browser_missing · export_pdf · 11:17`.
+
+### 4.13 Applicant details
+
+Applicant details is a Settings section, after Applying. It holds the facts a form asks that a resume doesn't hold, only for the candidate's country and for questions a form has asked ([R11.1][R11.1], [R11.5][R11.5]). Boards: `Facts`, `FactsDark`, `FactsNew`, `FactsEmpty`, `FactsError`, `FactsNarrow`.
+
+The title "Applicant details" has the line "The facts a form asks that your resume does not hold.", and the pane is at most 920 px wide. An info line reads "A form never waits for you. An answer you change here goes on every later form."
+
+Each group is a table with the columns "The question a form asked", "Your answer" and "Where it came from", and an "Edit" button per row. A question carries "Asked by 4 forms", and an answer may carry a line, such as "No fact was on file." in `warnInk`. "Where it came from" names the source and when: "Questions to answer", "You told Casey", "Your profile", "Your search settings", "You typed it here" or "The app's default", with "Only you set this one" or "Never set by you".
+
+| Group | Its count | Its rows on the board | Its foot |
+|---|---|---|---|
+| "Facts a form asked you for" | "9 of 27 answers · India only" | Office days, notice period, right to work in India, expected CTC, current CTC, a relative at the employer or in a government, PAN, postal address, an agreement that limits where you may work | "Your PAN shows because 2 Indian forms asked for it. A United States form never sees it." |
+| "Voluntary self-identification" | "Asked by 2 United States forms" | "Gender", "Race or ethnicity", "Veteran status", "Disability", each "I don't wish to answer" from "The app's default" in `ink3` | "A form with a decline option gets I don't wish to answer. A form with none gets the nearest true answer, and the question lands in Questions to answer." |
+
+A card under the tables reads "7 more facts no form has asked for yet. Your citizenship, your date of birth and 5 more." with "Show them". Its tooltip reads "They stay on this Mac until a form asks."
+
+"Edit" turns the answer into a field named "Your answer to: Can you work from the office 3 days a week?" with "Saved as you type.", and the button turns to "Done". A correction from Questions to answer (`FactsNew`) highlights its row in `accSoft`, and the info line reads "This change came from Questions to answer. Every later form gets Yes, in Bengaluru only. The 4 forms already sent keep the No they got."
+
+**States.** Empty reads "No form has asked you anything yet" with "Open Applications". A failed save (`FactsError`) reads "That answer did not save: Macintosh HD has 0 bytes free" and "What you typed is still in the box below. Free some space and press Save again.", with "Save again", "Reveal the disk in Finder" and the code `disk_full · Macintosh HD · 0 bytes free · 11:18`.
+
+### 4.14 The 2 add modals
+
+Both are 620 px dialogs (radius 18) with "Cancel" and a primary button. Boards: `AppAddJob`, `AppAddJobError`, `AppAddApp`, `AppAddAppDark`, `AppAddAppError`.
+
+**Add a job** opens from Discover's "+".
+
+- The title "Add a job". "Link to the posting" is a field with the placeholder `https://boards.greenhouse.io/company/jobs/1234`, and "Read it".
+- A read link shows a card: an avatar, "AI Engineer · Halcyon Labs", "Remote India · Greenhouse · posted Dec 12 · ₹38–52 L a year", and "Edit".
+- A link that won't open shows "Dovetail Pay answered 403, so the page did not open. Paste the posting text below." over "Or paste the posting text", a text area with the placeholder "Paste everything the page says about the job."
+- A spark line reads "The job lands in Discover, scored like one the app found itself." The foot reads "The app reads the page in your own Chrome." The buttons are "Cancel" and "Add job".
+
+**Add application** opens from Applications' "Add application".
+
+- The title "Add an application you sent yourself", with "Nothing is sent. This records what you did."
+- "Link to the posting, or paste the text below", then a text area for the pasted text.
+- "Job title", "Company", "Where it stands" ("Applied", "Interviewing", "Offer", "Rejected") and "Date you sent it".
+- "The files you sent, if you still have them": "Resume: Asha_Raman_Resume.pdf" with upload, and "Add a cover letter" with upload, over "PDF or DOCX, up to 20 MB each."
+- "Notes, if any", with the placeholder "What you want to remember about this one."
+- The foot reads "Files stay on your machine." The buttons are "Cancel" and "Log it".
+- With nothing that names the job, the error reads "Nothing here names the job. Add the link, or paste the posting text." `AppAddAppError` draws a date that isn't a date.
 
 ## 5. States every screen shows
 
-Each screen spec names these 6 states, and the Playwright suite takes a screenshot of each, light and dark (Requirement).
+Each screen spec names these states, and the screen tests take a screenshot of each, light and dark (Requirement). [Section 4][s-screens] names the boards that draw each state.
 
-| State | What the user sees |
+| State | What the candidate sees |
 |---|---|
-| Loading | The layout with skeleton rows in `fill`, no spinner over the whole window |
-| Empty | Casey (calm) and 1 line that names the next action, with its button ("No jobs yet. Add your search, then run a scan.") |
-| Partial | The data that arrived, and 1 banner naming what didn't, such as "3 of 19 sources failed. Details" |
-| Failed | What failed, in 1 line (the code's i18n string), then Retry. Never a raw error string ([design section 19.7, coded errors][browser-6]) |
-| Working | The item's own progress (a segment, a ring, "Tailoring…") and the work in the queue panel. The rest of the screen stays usable |
-| Offline | A banner: "You're offline. Scans, scoring and sends wait until you're back." Local actions keep working |
+| Loading | The layout with skeleton blocks in `fill`. No spinner over the window, and no words |
+| Empty | Casey (calm, 96 to 104 px), 1 line and 1 button, such as "No jobs yet" and "Scan now" |
+| Error | A banner or a card, `role="alert"`, that names what failed in 1 line, then the fix as buttons, then "Show details" or the raw code in mono. The data already on screen stays, such as Discover's list from the last scan ([design section 19.7, coded errors][browser-6]) |
+| Working | The item's own progress, such as a segment, a step, "Tailoring…" or "Scanning, 12 of 19 sources". The rest of the screen stays usable |
+| Narrow | The 1024 by 680 window, with the 68 px sidebar |
+| Dark | The dark tokens of [section 3.1][s-color] |
 
-**The words on every screen.** A label that names its control carries no helper line under it. An empty state is 1 line and 1 button. An error names what failed in 1 line, then the action. The text that stays is facts: numbers, times, names, sources, and what the app does next. A reason belongs in a tooltip, or in the canvas notes for the reviewer. 3 lines stay as drawn: the resume suggestions, the mailbox line that names the resume's email, and the LinkedIn step's 2 lists (Decision, maintainer, 2026-12-15, the screen review, round 2).
+**The words on every screen.** A label that names its control carries no line under it. An empty state is 1 line and 1 button, and an error names what failed in 1 line, then the action. The text that stays is facts: numbers, times, names, sources, and what the app does next (Decision, maintainer, 2026-12-15, the screen review, round 2).
 
-## 6. Screens the design doesn't draw
+A reason belongs in a tooltip. A reason that guards the candidate's trust stays on screen, 1 clause each, such as "Applications go out under your name with no click" and "The app never sends mail from your address" (canvas note, Settings, round 2). The words that name the computer follow the running system ([R1.20][R1.20]).
 
-The design draws Discover, Applications, Settings (the Applying pane) and the Casey window. The 2026-12-14 canvas draws the rest, batch by batch, and the maintainer's review of it rules each screen below ([the screen designs plan][screens]). These screens follow the same tokens and components:
+## 6. Not drawn
 
-| Screen | What it holds | Old app source |
+The canvas leaves these out, or draws them 2 ways. Each rule is a Decision taken by the agent, implied by the canvas, unless its row names a maintainer ruling.
+
+| What | The build rule | Why |
 |---|---|---|
-| Referrals | The contacts screen: people found at each company, their connection state, the referral asks and replies | `frontend/src/surfaces/Networking.tsx` |
-| Usage | Spend and tokens per operation, per provider and per model, the plans, and the 2 spend limits. The runs are on Activity | `frontend/src/surfaces/Analytics.tsx` |
-| My resume | 2 tabs: the profile, which the candidate edits as a career page, and the master resume written from it, read in the surface that renders like the PDF ([spec 4 R4.6][R4.6]) | `frontend/src/shell/MarkdownEditor.tsx`, `mdHtml.ts` |
-| Onboarding | 9 steps in order: the language, the resume or Build my profile, the AI model, what you want, Chrome, the mailbox, LinkedIn, autopilot, done ([design section 18][s18], [spec 4][onboarding]) | `frontend/src/surfaces/Onboarding.tsx` |
-| The live view | The live browser streamed into its own screen, with Watching, Take control and a back link to the screen it opened from ([spec 9 section 5.3][s9-5.3]) | `frontend/src/surfaces/BrowserSurface.tsx` |
-| Activity | 3 tabs: Runs, Sends, and Risk, which lists each site and account with its risk signals, newest first, the pause each caused and when it ends, and the caps with their source ([design sections 7.8][s7.8] and [7.9][s7.9]) | None: new |
-| Queue | Autopilot's queue, named Queue on every screen. A job in it reads "Queued for autopilot", and the job being worked reads "Autopilot is on it" (Decision, maintainer, 2026-12-20, the screen review, round 5). The queue: every job autopilot will work, in order, with the job in progress on top. A row opens to its steps: tailor the resume, ask 3 people for a referral, wait for replies, fill the form, submit. It is a screen, not a modal. The autopilot card in the sidebar, above the run inbox, opens it and keeps the pause button (Decision, maintainer, 2026-12-15, the screen review, round 2) | None: new |
-| Notifications | The 1 place where notifications collect, each for something only the candidate can do, fewer than 5 a day ([design section 19.5][s19.5]) | Old app backlog S-C75 |
-| Applicant details | Its own Settings section, after Applying: the facts a form needs that a resume doesn't hold, showing only the candidate's country's facts and those a form has asked ([spec 11 R11.1][R11.1], [R11.5][R11.5]) | `ApplicantDetails.tsx` |
-| Modals | Add a job, Add application, the card detail, find referrals, the document editor, confirm dialogs | `frontend/src/surfaces/jobs/`, `tracker/`, `popups/` |
-
-Modal widths come from 5 named sizes, as in the old app: `sm` 440, `md` 560, `lg` 780, `xl` 1200, `full` 1840 px (old app D45). Each screen gets its design on the canvas, and the maintainer's review of it, before its code ([build flow][screens-flow]).
+| A Notifications screen | No such screen. A notification in v0.1.0 is an unread Casey thread plus an OS notification. The OS notification opens Casey on that thread | The canvas draws no Notifications screen. Anything that needs the candidate is a Casey message ([R13.16][R13.16]), and Usage draws "Tell me at 80% of a limit" as "1 notification" |
+| A confirm dialog | Only "Delete everything" asks to confirm with typed text, as `SetDelete` draws it. "Delete forever" on a job and deleting a Casey chat open a dialog in `SetDelete`'s layout, without the typed field: the title names the action, 1 line says what it erases, and the buttons are the action (danger) and "Keep it". Every other button acts at once, and an action that can be undone carries Undo, as Casey's action cards do | `SetDelete` is the only confirm the canvas draws. The 2 other deletes erase data the app can't restore |
+| The document editor | "Edit" in the Documents modal turns the "Tailored for this job" column into an editable page in place, with "Done" in place of "Edit" and "Saved as you type." under it. The master column stays read-only | The canvas draws Edit with "Edit changes the document autopilot sends next." My resume draws the same pattern for a job: Edit turns to Done, fields open in place, and changes save as the candidate types |
+| The window's title bar | On macOS, an overlay title bar: the traffic lights sit over the sidebar's top left, and the sidebar's top padding grows to clear them. On Windows and Linux, the system's own frame | The boards draw the window's content with no title bar. T3 Code and other macOS desktop apps draw the traffic lights over the sidebar |
+| The main pane in step 1 | The app opens on Settings, General, the only screen step 1 builds | `SetGeneral` draws that pane, and spec 01 builds no other screen in step 1 |
+| The language list | Both language selects list the 13 languages of [section 7][s-a11y], in that order, each in its own name | Onboarding's select lists 13 with Korean and Turkish and without Polish and Russian. General's lists 8. The app ships the old app's 13 translations |
+| The update states | The "Updates" row in About carries 1 "Check for updates" button, and the row's line holds the result, as the canvas draws "Checked today at 11:02. You are on the newest version." A found update puts its version and notes in the line, and the button turns into "Install and restart". On a `.deb` or `.rpm` install, the line reads "A newer version is out" with the release page link, and no install button shows ([R1.14][R1.14]). "Install them for me" and "Tell me, and I decide" aren't built in v0.1.0. "Open the source" appears from v0.2.0 | Maintainer, [step 1 plan ruling 10][plan-rulings], and [section 2][s-values]. The row and its line are drawn |
+| The update error states | A failed check or install raises the Settings failure banner at the top of About: 1 line naming what failed, "Try again", and the code in mono | Every Settings failure the canvas draws uses that banner, such as `SetSearchSave` |
+| The "Press /" tooltip | Find a setting's tooltip reads "Find a setting". No screen shows a keyboard shortcut | [R1.19][R1.19] |
+| The "Esc" button and the "Enter" hint | The sidebar search's clear button shows the x icon in place of the text "Esc", and keeps its name and tooltip "Clear the search". The title suggestions in onboarding's step 4 show no "Enter" hint. The Esc and Enter keys still work | The `Shell` board draws a button named "Clear the search" that clears the query, with the text "Esc", and `OnbPrefs` draws "Enter" on the first title suggestion. Each shows a key on screen ([R1.19][R1.19]). Only the key's text goes, so the button keeps the board's name |
+| The sidebar search's accessible name | "Search jobs, companies, applications, people, chats, documents and activity" on every screen | The `Shell` board draws that name. The other screen components draw "Search your jobs, companies, applications, people, chats, documents and activity". The shell is the component that owns the sidebar |
+| An application that stopped with no question waiting | Its card's next step reads "Stopped" in `bad`, and Application detail's "What autopilot did" gives the reason in the stopped segment's line | The canvas draws no such card. Its next-step tones include `bad`, which no drawn card uses |
+| "Add a referrer" | Under the job's Referral step, it opens a form with a name, an email or phone, the box "They said I may use their name", and "Save". The referrer is kept for this job only. Without the tick, the form's referral question gets No ([R12.26][R12.26]) | The canvas draws the button. FlowReferral step 5 names the fields and the tick |
+| The progress note on a job from a LinkedIn post | "From a LinkedIn post. The app sends the poster 1 LinkedIn message with your resume, as the post asks." | `JobPost`'s note says the app emails the poster from the job-search address. Its own poster line, FlowPostJob step 4 and [R11.21][R11.21] send 1 LinkedIn message, and the app never sends mail from the candidate's address |
+| Mail that matches no application | It becomes an unread Casey thread for the company it came from. Casey names the sender and the subject and offers "Attach to an application". Attaching it moves that application, and later mail from that sender matches. Activity gains no tab | Decision taken by the agent, implied by the canvas. Anything that needs the candidate is an unread Casey thread (Decision, maintainer, 2026-12-21, [R13.16][R13.16]). FlowMail step 5 and [R10.17][R10.17] name a list in Activity, which no board draws. This row wins over R10.17, and step 10's plan rewrites R10.17 to agree |
+| A coding test on a card | The card's next step reads "Coding test, due Dec 23" in `warnInk`, and it comes before a reply's event in the next-step order of [section 4.5][s-apps] ([R10.18][R10.18]) | FlowMail step 4 and `FlowAutopilot` name it. No screen board draws an assessment |
+| The post switch in Settings | Settings, Job search, "Where it looks" ends with the switch "Also find jobs people post on LinkedIn", with onboarding's line "They show in Discover like any other job." | FlowPostJob step 1 turns it on in "Job search, sources", and only onboarding's step 7 draws the switch |
+| Onboarding's second "What the app does with it" line | "Sends each an invite with the referral ask in its note. With no note left, the ask follows the accept.", as `RefOff` draws it | `OnbLinkedIn` draws "Sends each a connection invite. Once they accept, it sends a short message asking for a referral.", which holds only for a bare invite. The default of `SetRef`'s "What the invite says" and FlowReferral step 2 put the ask in the note |
+| Settings names in other text | Text that names a Settings section uses the section's nav label. "Settings, Job discovery" becomes "Settings, Job search". "Settings, AI providers" becomes "Settings, AI models". "Settings, Data" becomes "Settings, Privacy and data". "Change in Your facts" and "in Job discovery" name "Applicant details" and "Job search". Casey's kicker "Setting changed, Job discovery" reads "Setting changed, Job search" | `DiscoverEmpty`, `Casey`, `CaseyNoModel`, `CaseyModel`, the Activity run pane, General's Indian forms row and Applicant details' expected CTC row use names the Settings nav doesn't have. The nav is the 1 place that draws the sections |
+| The autopilot card's second line | The 4 forms of the `Shell` board, listed in [section 4.1][s-shell] | The screen components draw other lines, such as "Applies at 75+ · next scan 9:00". The shell is the component that owns the sidebar |
+| Where the narrow layout starts | Below a window width of 1180 px, every screen uses its 1024 px layout | The canvas draws 1280 and 1024 only. At 1180 px the 216 px sidebar and the 380 px list leave too little for the detail pane |
+| Casey's footer with "Submit on autopilot" off | "Autopilot submits only when you press Apply now. Change it in Settings, Applying." | The canvas draws only the "on" line. The words come from onboarding's "No, only when I press Apply now" |
+| Casey's halo with Reduce Motion | The halo holds still at opacity 0.9 | The canvas stops every transition and the tour's pulse, and leaves the halo running. An endless pulse is the motion Reduce Motion asks to stop |
+| An offline banner | No banner. Each screen shows the failure where the work failed, such as Discover's error card and the inbox's "Offline" badge | The canvas draws the offline case as "The 11:00 scan failed: no internet" |
+| The focus ring | A visible 2 px `acc` ring with a 2 px offset on every control | The canvas draws no focus style, and [section 7][s-a11y] needs one |
+| The app's name at the start of a row | The About row reads "Finds you jobs 0.1.0". The wordmark stays "finds you jobs." | `AGENTS.md` names the app "Finds you jobs", lowercase only inside a sentence. The wordmark is a logo |
 
 ## 7. Accessibility and language
 
-- Every control is a real `button`, `input` or `select` with an accessible name. An icon-only button has an `aria-label` and a tooltip.
-- A visible focus ring on every control: 2 px `acc` with a 2 px offset.
-- The Playwright suite runs axe-core on every screen state and fails on a WCAG 2.2 AA violation (Requirement).
-- 13 UI languages: ar, de, en, es, fr, hi, it, ja, nl, pl, pt, ru, zh. No string is hard-coded in a component. Arabic sets `dir="rtl"`, and every layout uses logical CSS properties (`margin-inline-start`, `inset-inline-end`) so the mirror is free.
+- Every control is a real `button`, `input` or `select` with an accessible name. An icon-only button has an `aria-label` and a tooltip, as the boards draw them.
+- A visible focus ring on every control: 2 px `acc` with a 2 px offset ([section 6][s-notdrawn]).
+- The screen tests run axe-core on every screen state and fail on a WCAG 2.2 AA violation (Requirement).
+- No string is hard-coded in a component. Arabic sets `dir="rtl"`, and every layout uses logical CSS properties (`margin-inline-start`, `inset-inline-end`) so the mirror is free.
 - Every screen works with the keyboard alone.
 
+The app ships 13 UI languages, the old app's locale files in `~/dev/finds-you-jobs/frontend/src/i18n/locales/`. Each select shows a language in its own name, in this order, which follows the canvas's: English first, then by code, then Arabic.
+
+| Code | Name shown |
+|---|---|
+| `en` | English |
+| `de` | Deutsch |
+| `es` | Español |
+| `fr` | Français |
+| `hi` | हिन्दी |
+| `it` | Italiano |
+| `ja` | 日本語 |
+| `nl` | Nederlands |
+| `pl` | Polski |
+| `pt` | Português |
+| `ru` | Русский |
+| `zh` | 中文 |
+| `ar` | العربية |
+
+## 8. User flows
+
+Each flow is numbered steps that name the screens and controls of [section 4][s-screens]. The canvas draws them as the flow boards `FlowFirstRun`, `FlowBuildProfile`, `FlowAutopilot`, `FlowApplyNow`, `FlowNeedsYou`, `FlowReferral`, `FlowMail`, `FlowPostJob`, `FlowCasey`, `FlowCrash` and `FlowBoards`.
+
+### 8.1 First run
+
+1. Onboarding opens on step 1 ([section 4.2][s-onb]). The candidate picks "The app's language" and "Your country", then presses "Continue".
+2. Step 2, "AI model", lists Claude, Codex and Gemini with their state. The candidate presses "Continue with Claude", or adds a key under "An API key" and presses "Check key".
+3. Step 3, "Your resume". The candidate drops a file or presses "Choose a file". The step shows "Reading page 2 of 2", then the profile it read and its 3 checks, and the candidate presses "Continue".
+4. A candidate with no resume presses "Fill in my profile by hand" instead. Build my profile's 4 pages end with "Write my resume", then "Use this resume".
+5. Step 4, "What you want". The candidate sets titles, places, the right to work, "Where you work", the lowest pay and the job types, then presses "Continue".
+6. Step 5, "Google Chrome", shows as done when Chrome was found. Otherwise the candidate presses "Download Chrome", installs it, and the step checks itself.
+7. Step 6, "Job-search mailbox", is optional. The candidate presses "Sign in with Google", "Sign in with Microsoft" or "Other mailbox", or "Skip this step".
+8. Step 7, "LinkedIn", is optional. The candidate presses "Connect LinkedIn" or "Skip this step".
+9. Step 8, "Autopilot and schedule". The candidate picks "Yes, apply for me" or "No, only when I press Apply now", how often to look, and the minimum score, then presses "Finish setup".
+10. "You're set." shows "What happens next". The candidate presses "Open Discover", and the first scan starts ([section 8.2][s-flow-scan]).
+
+If the candidate quits during onboarding, the next launch reopens it at the first unfinished step with the answers kept ([R4.28][R4.28]).
+
+### 8.2 A scan fills Discover
+
+1. A scan starts on its schedule, or from "Scan now" on an empty Discover ([section 4.3][s-disc]).
+2. Discover's header reads "Scanning, 12 of 19 sources", and the sidebar's Working group shows a "Scan" row with "12 of 19 sources" ([section 4.1][s-shell]).
+3. Each new job lands in the list with a "New" chip and its score badge.
+4. A job at or above the minimum score gets "Queued" and joins the Queue. A job below it stays in Discover.
+5. The header turns to "Updated just now", and the scan's row moves to Done.
+6. If the scan fails, the header reads "Scan failed at 11:00", and the error card sits above the old list with "Scan now" and "Show details".
+
+### 8.3 Apply now
+
+1. On Discover, the candidate selects a job. Job detail shows the ring, the Fit card and "Safety checks" ([section 4.4][s-job]).
+2. The candidate presses "Apply now". The job goes to the top of the Queue, and its application lands in Applications' "Queued" column ([section 4.5][s-apps]).
+3. Job detail shows "Autopilot · Tailoring · step 3 of 5" while the resume is tailored, and the card's segments fill.
+4. When the form ahead of it ends, the run starts, and its row shows in Working. The button reads "Applying now".
+5. Autopilot fills the form and reads each answer back, as the live view shows ([section 8.6][s-flow-watch]).
+6. Autopilot presses Submit, the point of no return. The status reads "Sent and confirmed" once the confirmation page and the receipt mail prove it.
+7. The card moves to "Applied", and its next step reads "Applied".
+
+"Apply now" works the same on a job under the minimum score. The score decides only what autopilot picks by itself (FlowApplyNow).
+
+### 8.4 Apply with referral
+
+1. On Job detail, the candidate presses "Apply with referral". The slot turns to "Queued for autopilot".
+2. The application lands in "Seeking referral" on Applications.
+3. Referrals, People, lists the people the app found at the company, with a wait pill such as "Applies Dec 17 at 10:05, 2 days after the first ask" ([section 4.7][s-ref]).
+4. The asks go out as in [section 8.7][s-flow-ask]. The resume and the cover letter are written during the wait.
+5. A yes ends the wait early, and the form names the referrer. With no yes after the wait, the application goes out without a referral.
+6. The candidate can press "Apply now" on the wait pill to skip the wait. The popover says "Apply now sends the application at once. Nothing sent can be taken back."
+7. The application then runs as in [section 8.3][s-flow-now], from step 4.
+
+### 8.5 A question for the candidate
+
+1. The form asks a fact the app doesn't hold, such as the notice period, or shows a puzzle it can't pass. The run stops before it guesses, and its row stays in Working with a badge, such as "CAPTCHA".
+2. The Casey bubble's badge counts 1 more unread chat, and that chat's face carries the rim dot ([section 4.8][s-casey]).
+3. The candidate opens Casey and that chat. Casey shows the question as a card, such as the notice card, or the "Your turn" alert with "Open the live view" and "Stop this application".
+4. The candidate answers in the card and presses "Save". An action card reads "Added to your facts", with Undo.
+5. The answer lands in Applicant details ([section 4.13][s-facts]), and the run resumes on the same page.
+6. For a puzzle, the candidate presses "Open the live view", takes control, solves it, and hands back ([section 8.6][s-flow-watch]).
+7. A guess on a sent form shows in Applications' guesses strip. "Check the answers" opens Questions to answer, where "Edit" corrects it for every later form. The sent form keeps the guess.
+
+### 8.6 Watch and take control
+
+1. The candidate opens a run: its row in Working, "Open live view" on a card or a job, or "Watch" on the Queue ([section 4.6][s-live]).
+2. The live view shows "Watching". The page wears `glow`, and the step log lists each step and each field with its source.
+3. The candidate presses "Take control". The pill turns to "You have control", the page shows "Your keys and clicks go to this page", and autopilot stops after the field it was on.
+4. The candidate types into the page or solves a puzzle.
+5. The candidate presses "Hand back". Autopilot reads the page again and carries on from there.
+6. "Stop this application" closes the form and leaves it unsent.
+
+### 8.7 A referral ask
+
+1. Referrals, People, lists the people at each queued employer, with "Why the app picked them" and "The ask" ([section 4.7][s-ref]).
+2. Autopilot sends each invite with its note. The ask's chip moves from "Found" to "Invite queued", "Invite sent", "Accepted", "Replied, needs you" and "Referred".
+3. The candidate presses "Read the note" to open the "Referral ask" dialog, with "The exact words that went out" and its history.
+4. Asks lists every ask with its state and next step, with "Stop this ask".
+5. With no invite notes left this month, the quota line shows, and each invite goes bare. The ask follows the accept.
+6. A pending invite's dialog offers "Withdraw it in LinkedIn" and "Never ask this person again".
+7. If LinkedIn signs the candidate out, the banner offers "Sign in to LinkedIn", which opens the sign-in sheet. The waiting asks go out again after the sign-in.
+8. If LinkedIn restricts the account, every LinkedIn action pauses until the date LinkedIn named. Applications keep going out without referrals.
+
+"+ Find 10 more people at Northwind Robotics" adds people to a job's group.
+
+### 8.8 Ask Casey
+
+1. The candidate presses the Casey bubble, or "Ask Casey" on Job detail, which opens a chat about that job ([section 4.8][s-casey]).
+2. The candidate types in the composer, or presses a chip such as "Who can refer me?", then presses "Send".
+3. Casey works. The header reads "Casey · working for 6s", the work log grows, and "Stop Casey" replaces "Send".
+4. Before work that spends money, Casey shows its plan card and runs it. Each action shows as an action card with "Undo" or "Stop".
+5. A rule, such as "never apply to staffing agencies", saves as an action card "Rule saved, 10:12" and a rules card that names "Settings, Applying, Your rules".
+6. The model chip picks which model answers this chat. The autonomy chip picks "Autopilot", "No sending" or "Read only" for Casey alone.
+
+### 8.9 Mail changes an application
+
+`FlowMail` draws this flow. The candidate does nothing until step 4.
+
+1. The app reads new mail from senders tied to an application or a sign-in, and lists it in Accounts and codes ([section 4.6][s-live]).
+2. During an apply, the app reads a sign-in code from the mailbox and types it. The live view shows "Waiting for a code", and the app gives up after 3 minutes.
+3. A receipt confirms the application as applied. A rejection moves its card to "Rejected". An interview invite moves it to "Interviewing" and notifies the candidate ([section 4.5][s-apps]).
+4. A coding test becomes the card's next step, "Coding test, due Dec 23", and its notification names the date ([section 6][s-notdrawn]). The candidate takes the test by that date. The app never opens it ([R10.18][R10.18]).
+5. Mail the app can't place becomes an unread Casey thread with "Attach to an application" ([section 6][s-notdrawn]). The candidate presses it and picks the application. The application moves, and later mail from that sender matches. [R10.17][R10.17] puts this list in Activity, and section 6 wins.
+
+### 8.10 A job from a LinkedIn post
+
+`FlowPostJob` draws this flow.
+
+1. The candidate turns on "Also find jobs people post on LinkedIn", which is off by default ([section 6][s-notdrawn]).
+2. Each scan searches LinkedIn posts for the candidate's titles. A post that links a job the app has adds the poster to that job. A post with no link makes a new job ([R12.24][R12.24]).
+3. Discover drops a post that asks for a fee, asks for ID or bank details before an interview, or moves the talk to a chat app. A model check reads the rest.
+4. Job detail shows the poster line: "Kavya S.", "Engineering Manager at Meridian Freight since 2021", and the way the post asks the candidate to apply ([section 4.4][s-job]).
+5. A link in the post sends the Applier to that page. "Message me" sends the poster 1 LinkedIn message with the resume, counted with the referral asks. A post that asks for email gets the same LinkedIn message, because the app never sends mail from the candidate's address ([R11.21][R11.21]).
+
+### 8.11 A crash or lost network mid-apply
+
+`FlowCrash` draws this flow.
+
+1. The live view shows page 4 of 5 half filled, and the app quits or the network drops.
+2. After the restart, the run is still in the Queue at its last confirmed step. The form is gone, so autopilot opens it again and fills from page 1.
+3. If Submit was pressed with no proof yet, the live view shows "Not confirmed" ([section 4.6][s-live]). The app never presses Submit again. It reads the mailbox and the site account first, and the candidate can press "Read the page again" or "I know it went in".
+4. With no mailbox and no site account, the job stays "Not confirmed" and is never submitted twice (Decision, maintainer, 2026-12-20, the screen review, round 6).
+5. In Activity, the candidate opens the run. Its step log shows where it stopped and what the app read after ([section 4.10][s-activity]).
+
+### 8.12 Sign in to a job board
+
+`FlowBoards` draws this flow. It drives the "Sign in" button of the Sources modal.
+
+1. In onboarding's step 1, the candidate picks India as "Your country". That turns on LinkedIn, Naukri and Indeed for India.
+2. In Settings, Job search, "Change the 19" opens the Sources modal ([section 4.11][s-settings]). The candidate presses "Sign in" on Naukri. Naukri's sign-in page opens in the modal browser view, and the sign-in stays in the app's Chrome ([R9.11][R9.11]).
+3. A board job whose only Apply is the board's own form waits while the candidate is signed out. Casey asks in that job's chat ([R13.16][R13.16]), and the candidate signs in from Casey's message or skips the job.
+4. Once signed in, autopilot applies through Naukri's own Apply with the board account, at Easy Apply's pace. It settles by reading Naukri's applied state ([R11.45][R11.45]).
+5. The application joins Applications like any other.
+
 <!-- link targets -->
-[afterthesubmit]: ../out-of-scope/after-the-submit.md
-[chatagentspec]: 13-chat-agent.md
-[decisions]: ../docs/design/README.md#18-decisions-made
-[R4.6]: 04-onboarding.md#r4-6
-[R7.2]: 07-tailoring.md#r7-2
-[R13.5]: 13-chat-agent.md#r13-5
-[R13.6]: 13-chat-agent.md#r13-6
-[s2-5.9]: 02-store-and-runner.md#59-the-ui
-[s9-5.3]: 09-browser.md#53-the-view
-[s11-5.5]: 11-applier.md#55-the-ui
-[screens]: ../plans/2026-12-14-screen-designs.md
-[discovery]: 05-discovery.md
+[canvas]: https://claude.ai/artifact/J7fTrrcW5i7gaza5C2hf1r
+[plan-rulings]: ../plans/2026-12-23-step-01-skeleton.md#rulings
+[adr-0001]: ../adr/0001-desktop-stack.md
+[chatagent]: ../docs/design/product-and-build.md#131-casey-the-chat-agent
+[values]: ../VALUES.md
+[values-items]: ../VALUES.md#what-we-stand-for
+[R1.12]: 01-skeleton.md#r1-12
+[R1.14]: 01-skeleton.md#r1-14
+[R1.19]: 01-skeleton.md#r1-19
+[R1.20]: 01-skeleton.md#r1-20
+[R4.28]: 04-onboarding.md#r4-28
 [R5.29]: 05-discovery.md#r5-29
-[scoring]: 06-scoring.md
 [R6.22]: 06-scoring.md#r6-22
 [R6.23]: 06-scoring.md#r6-23
 [R6.24]: 06-scoring.md#r6-24
 [R7.1]: 07-tailoring.md#r7-1
-[tailoring]: 07-tailoring.md
-[screens-flow]: ../agents/build-flow.md#screens
-[adr-0001]: ../adr/0001-desktop-stack.md
-[browser-6]: ../docs/design/product-and-build.md#1975-coded-errors
-[chatagent]: ../docs/design/product-and-build.md#131-casey-the-chat-agent
-[q-voice]: ../docs/design/README.md#18-decisions-made
-[onboarding]: 04-onboarding.md#55-the-ui
-[s18]: ../docs/design/README.md#18-decisions-made
-[s13.3]: ../docs/design/product-and-build.md#133-workspaces-in-v011
-[s7.8]: ../docs/design/browser-and-safety.md#78-risk-signals-and-pauses
-[s7.9]: ../docs/design/browser-and-safety.md#79-limits-learned-respected-and-shared
-[s19.5]: ../docs/design/product-and-build.md#195-the-ui
+[R9.11]: 09-browser.md#r9-11
+[R10.17]: 10-mail.md#r10-17
+[R10.18]: 10-mail.md#r10-18
 [R11.1]: 11-applier.md#r11-1
 [R11.5]: 11-applier.md#r11-5
-[s4.5]: #45-score-tones-and-labels
-[values]: ../VALUES.md
-[values-items]: ../VALUES.md#what-we-stand-for
+[R11.21]: 11-applier.md#r11-21
+[R11.45]: 11-applier.md#r11-45
+[R12.24]: 12-linkedin-plugin.md#r12-24
+[R12.26]: 12-linkedin-plugin.md#r12-26
+[R13.5]: 13-chat-agent.md#r13-5
 [R13.16]: 13-chat-agent.md#r13-16
-[r7-25-ui]: 07-tailoring.md#r7-25
+[s2-5.9]: 02-store-and-runner.md#59-the-ui
+[s7.8]: ../docs/design/browser-and-safety.md#78-risk-signals-and-pauses
+[s7.9]: ../docs/design/browser-and-safety.md#79-limits-learned-respected-and-shared
+[s13.3]: ../docs/design/product-and-build.md#133-workspaces-in-v011
+[browser-6]: ../docs/design/product-and-build.md#1975-coded-errors
+[s-values]: #2-where-the-design-disagrees-with-the-values
+[s-color]: #31-color
+[s-motion]: #33-shape-and-motion
+[s-tones]: #35-score-tones-and-labels
+[s-screens]: #4-screens
+[s-shell]: #41-the-sidebar
+[s-onb]: #42-onboarding
+[s-disc]: #43-discover
+[s-job]: #44-job-detail
+[s-apps]: #45-applications-and-application-detail
+[s-live]: #46-the-live-view-and-the-queue
+[s-ref]: #47-referrals
+[s-casey]: #48-casey
+[s-activity]: #410-activity
+[s-settings]: #411-settings
+[s-facts]: #413-applicant-details
+[s-add]: #414-the-2-add-modals
+[s-notdrawn]: #6-not-drawn
+[s-a11y]: #7-accessibility-and-language
+[s-flow-scan]: #82-a-scan-fills-discover
+[s-flow-now]: #83-apply-now
+[s-flow-watch]: #86-watch-and-take-control
+[s-flow-ask]: #87-a-referral-ask

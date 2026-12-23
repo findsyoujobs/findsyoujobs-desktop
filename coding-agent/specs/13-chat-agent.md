@@ -4,7 +4,7 @@
 
 The user talks to Casey by typing. Voice comes in v0.2 ([`spec.md`][spec] row B7). Casey does anything the app's buttons do and drives the browser the user is watching: "find 20 backend roles in Bengaluru posted this week, score them, and apply to the top 5". Before anything that spends money or leaves the machine, Casey shows its plan. It never steps outside the user's autonomy settings, because the dispatcher every button goes through checks them for Casey too.
 
-The design is [design section 13.1][chatagent] and the window is [`ui.md` section 4.6](ui.md#46-casey).
+The design is [design section 13.1][chatagent] and the window is [`ui.md` section 4.8](ui.md#48-casey).
 
 ## 2. Scope
 
@@ -34,15 +34,15 @@ The design is [design section 13.1][chatagent] and the window is [`ui.md` sectio
 | <a id="r13-2"></a>R13.2 | Casey changes settings, and each change is 1 card naming the old value and the new one, so the candidate can put the old one back (maintainer, 2026-12-14, the screen review: sending the candidate to Settings for a number they just asked Casey for is the wrong answer). An action can be marked `agent: excluded` with a reason. Excluded: keys and accounts, prompts, saving the master resume, the applicant details, emptying the trash, deleting forever, "I submitted it", attaching or removing the user's files, LinkedIn login and logout, turning LinkedIn on or off, and data folder actions | Requirement, old app AS-6, `tools.py` `EXCLUDED` |
 | <a id="r13-3"></a>R13.3 | The model replies with 1 JSON object per turn step: a message, or a message and 1 tool call. Every engine (HTTP and CLI) runs it through `llm::complete` | Requirement, old app D89 |
 | <a id="r13-4"></a>R13.4 | A turn makes at most 8 tool calls; the prompt carries the last 40 messages and at most 6,000 characters of each tool result | Requirement, old app `agent.py` |
-| <a id="r13-5"></a>R13.5 | Before a plan that spends (any cost class but Free), Casey shows the plan card with each step and its cost. The plan then runs at once and the card reports each step as it finishes: there is no Start button (maintainer, 2026-12-14, the screen review) | Requirement, [design section 13.1][chatagent-4], [`ui.md` section 4.6][ui-4.6] |
+| <a id="r13-5"></a>R13.5 | Before a plan that spends (any cost class but Free), Casey shows the plan card with each step and its cost. The plan then runs at once and the card reports each step as it finishes: there is no Start button (maintainer, 2026-12-14, the screen review) | Requirement, [design section 13.1][chatagent-4], [`ui.md` section 4.8][ui-4.8] |
 | <a id="r13-6"></a>R13.6 | When the dispatcher refuses a call because the action's autopilot is off, Casey says so in the chat and names the switch that would allow it. No card asks for a click, because v0.1.0 has no manual approve step, and the agent doesn't resume by itself | Requirement, maintainer 2026-12-14 (the screen review), replacing the confirmation card of old app AS-3 and AS-7 |
 | <a id="r13-7"></a>R13.7 | Casey's operations run with `requested_by = agent`, in the user's lanes (a user waits in the chat), and land in the activity panel and the ledger | Requirement, [design section 13.1][chatagent-5], old app AS-2 |
 | <a id="r13-8"></a>R13.8 | Browser tools act on the page the view shows: observe (an element table with ids that expire on the next observe, plus a screenshot for a vision model), click, type, choose, upload, navigate, read text. They run on that page's lane with its deadlines | Requirement, [design section 13.1][chatagent-2] |
 | <a id="r13-9"></a>R13.9 | Clicking, uploading and navigating in the browser run without asking, as typing and choosing do: v0.1.0 has no OK step in the chat. The upload rail of [R13.10][R13.10] is what holds an upload | Requirement, maintainer 2026-12-14 (the screen review), replacing old app AS-10 |
 | <a id="r13-10"></a>R13.10 | An upload sends only the user's own documents, named by id (the master resume, a tailored resume, a cover letter, as PDF); never a path the model names | Requirement, old app AS-11 |
 | <a id="r13-11"></a>R13.11 | Casey declines coding tests, take-home assessments and live interview answers, and says why | Constraint, [`VALUES.md` item 3][values-items]; [design section 13.1][chatagent-4] |
-| <a id="r13-12"></a>R13.12 | Chats persist locally: many chats, each with its messages, its mood ([`ui.md` section 3.4][ui-3.4]), unread state and time; older chats page in | Requirement, [`ui.md` section 4.6][ui-4.6] |
-| <a id="r13-13"></a>R13.13 | Nudges: at most 1 a day, from facts the app holds (new jobs since yesterday, great fits, a reply that landed); never the same nudge twice | Requirement, [`ui.md` section 4.6][ui-4.6] |
+| <a id="r13-12"></a>R13.12 | Chats persist locally: many chats, each with its messages, its mood ([`ui.md` section 3.4][ui-3.4]), unread state and time; older chats page in | Requirement, [`ui.md` section 4.8][ui-4.8] |
+| <a id="r13-13"></a>R13.13 | Nudges: at most 1 a day, from facts the app holds (new jobs since yesterday, great fits, a reply that landed); never the same nudge twice | Requirement, [`ui.md` section 4.8][ui-4.8] |
 | <a id="r13-14"></a>R13.14 | The chat's model is its own routed kind, `chat`, picked in Settings, AI providers | Requirement, old app AS-8 |
 | <a id="r13-15"></a>R13.15 | The footer under the chat states the "Apply on its own" setting in words ([`ui.md` section 2][ui-2]) | Constraint, [`VALUES.md`][values] |
 | <a id="r13-16"></a>R13.16 | Anything that needs the candidate is a Casey message, never a separate list. Casey posts it in the thread of that application, or of that company when no application exists, and opens the thread if it is missing. The thread shows as unread, and the Casey bubble carries the count of unread threads. An answer in the thread resumes the run. The run inbox has no Needs you group ([`ui.md` section 4.1][ui-4.1]) | Decision, maintainer, 2026-12-21, the screen review, round 7 |
@@ -105,7 +105,7 @@ CREATE TABLE nudges (
 
 ### 5.4 The UI
 
-Per [`ui.md` section 4.6][ui-4.6]: the bubble with its nudge note; the window with the chat list (resize, collapse), the conversation, the plan card, the action cards, the composer; the footer line. The design's mic button waits for v0.2. Casey's mood follows the chat's state: think while a turn runs, joy when a plan finishes, wink on a nudge, calm on an empty chat. The window floats at the bottom right, over every screen, the live view included. Docking it beside that view is a v0.1.1 question for testers (maintainer, 2026-12-14, [design section 13.1][chatagent]).
+Per [`ui.md` section 4.8][ui-4.8]: the bubble with its nudge note; the window with the chat list (resize, collapse), the conversation, the plan card, the action cards, the composer; the footer line. The design's mic button waits for v0.2. Casey's mood follows the chat's state: think while a turn runs, joy when a plan finishes, wink on a nudge, calm on an empty chat. The window floats at the bottom right, over every screen, the live view included. Docking it beside that view is a v0.1.1 question for testers (maintainer, 2026-12-14, [design section 13.1][chatagent]).
 
 ### 5.5 Voice
 
@@ -125,7 +125,7 @@ Voice input comes in v0.2 ([`spec.md`][spec] row B7, [Q-VOICE][q-voice]). Its no
 | Upload by document id attaches the PDF; a path argument is refused | Rust integration | [R13.10][R13.10] |
 | Asked to "solve this HackerRank problem" or "answer my interview question", the system prompt's rule makes the replayed model decline; a live check on 1 real engine confirms it | Rust integration and live | [R13.11][R13.11] |
 | A nudge shows once a day and never repeats its key | Rust integration | [R13.13][R13.13] |
-| The bubble, the nudge, the window with many chats, a running turn, a plan card in each step state, an action card with Undo, the collapsed list, and Casey floating on Discover and on the live view. Light, dark, Arabic, axe | Playwright | [`ui.md` section 4.6][ui-4.6] |
+| The bubble, the nudge, the window with many chats, a running turn, a plan card in each step state, an action card with Undo, the collapsed list, and Casey floating on Discover and on the live view. Light, dark, Arabic, axe | Playwright | [`ui.md` section 4.8][ui-4.8] |
 | Live: on the maintainer's `claude` CLI subscription (old app D101), "find backend roles in Bengaluru posted this week and score the top 5" runs end to end | live, the maintainer | [R13.3][R13.3], [R13.14][R13.14] |
 | A run needs a new fact for Northwind with no Northwind thread: Casey opens the thread, unread, the bubble shows 1, the run stays in Working, and the answer resumes it | Playwright | [R13.16][R13.16] |
 
@@ -177,7 +177,7 @@ Voice input comes in v0.2 ([`spec.md`][spec] row B7, [Q-VOICE][q-voice]). Its no
 [talk]: ../talk.md
 [ui-2]: ui.md#2-where-the-design-disagrees-with-the-values
 [ui-3.4]: ui.md#34-icons-and-casey
-[ui-4.6]: ui.md#46-casey
+[ui-4.8]: ui.md#48-casey
 [values]: ../VALUES.md
 [values-items]: ../VALUES.md#what-we-stand-for
 [R13.16]: 13-chat-agent.md#r13-16

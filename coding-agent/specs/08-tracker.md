@@ -40,8 +40,8 @@ The user tracks every application on 1 screen: what's saved, what waits on a ref
 
 | # | Requirement | Label, source |
 |---|---|---|
-| <a id="r8-1"></a>R8.1 | The Applications screen shows 1 column per stage: Saved, Seeking referral, Applied, Interviewing, Offer, and Rejected unless "Hide rejected" is on (the default) | Requirement, [`ui.md` section 4.3][ui-4.3] |
-| <a id="r8-2"></a>R8.2 | Each card shows the 4 segments and the next step computed per [`ui.md` section 4.3][ui-4.3] | Requirement, [`ui.md`][ui] |
+| <a id="r8-1"></a>R8.1 | The Applications screen shows 1 column per stage: Saved, Seeking referral, Applied, Interviewing, Offer, and Rejected unless "Hide rejected" is on (the default) | Requirement, [`ui.md` section 4.5][ui-4.5] |
+| <a id="r8-2"></a>R8.2 | Each card shows the 4 segments and the next step computed per [`ui.md` section 4.5][ui-4.5] | Requirement, [`ui.md`][ui] |
 | <a id="r8-3"></a>R8.3 | The filters: search over title and company; Priority (All, P0 to P3); Found by (Anyone, You, Casey, Autopilot), from who saved the card | Requirement, [`ui.md`][ui]; "Found by" values are a Decision taken by the agent |
 | <a id="r8-4"></a>R8.4 | Moving a card writes a stage-change event. The first move into Applied stamps `applied_at` | Requirement, old app `application_events` |
 | <a id="r8-5"></a>R8.5 | Notes save as the user types (debounced 800 ms) and write a notes event at most once per editing session | Requirement, Python notes event |
@@ -174,7 +174,7 @@ Lane `ai_writing`, priority 2. Input: contact id, job id, guidance. The run read
 
 ### 5.4 The UI
 
-- **Applications** (nav item from this step on, with the count of cards not archived and not rejected), per [`ui.md` section 4.3][ui-4.3]: the header with "N in progress" and Add application, the filter row, the 6 columns, drag between columns (keyboard: a card's "…" menu has Move to), empty columns with their line.
+- **Applications** (nav item from this step on, with the count of cards not archived and not rejected), per [`ui.md` section 4.5][ui-4.5]: the header with "N in progress" and Add application, the filter row, the 6 columns, drag between columns (keyboard: a card's "…" menu has Move to), empty columns with their line.
 - **The card detail** (`xl` modal): the job (title, company, score ring, Open posting, closed notice), priority, stage, the 2 documents (opening step 7's document view), uploads, notes, contacts for this job with their ask state and Draft, and Activity.
 - **Add application** (`md`): a link or the posting's text, title, company, stage, notes, 2 file pickers.
 - **Deleted applications** (`md`, from the header's "…").
@@ -188,7 +188,7 @@ Lane `ai_writing`, priority 2. Input: contact id, job id, guidance. The run read
 |---|---|---|
 | 2 earlier applications at northwind.example, 1 through Greenhouse and 1 through the career page host: a new Northwind job shows both in the line, with stage and date, and History lists their steps; a job at another employer shows no line; the apply runs | Rust integration and Playwright | [R8.22][R8.22] |
 | The columns query returns cards in 6 stages, hides rejected by default, and each filter narrows it | Rust integration | [R8.1][R8.1], [R8.3][R8.3] |
-| Next step for each segment combination in [`ui.md` section 4.3][ui-4.3], including a failed referral ask and a cancelled one | Rust unit | [R8.2][R8.2], [R8.11][R8.11] |
+| Next step for each segment combination in [`ui.md` section 4.5][ui-4.5], including a failed referral ask and a cancelled one | Rust unit | [R8.2][R8.2], [R8.11][R8.11] |
 | A move writes 1 event; the first move into Applied stamps `applied_at` and a second one doesn't change it | Rust integration | [R8.4][R8.4] |
 | Activity merges events and operations in time order | Rust integration | [R8.6][R8.6] |
 | Archive, restore, delete forever; a 31-day-old archived card is purged and a 29-day-old one kept | Rust integration, fake clock | [R8.7][R8.7] |
@@ -249,7 +249,7 @@ Lane `ai_writing`, priority 2. Input: contact id, job id, guidance. The run read
 [talk]: ../talk.md
 [ui]: ui.md
 [message]: ../docs/design/linkedin.md#66-the-message-and-the-people-who-receive-it
-[ui-4.3]: ui.md#43-applications
+[ui-4.5]: ui.md#45-applications-and-application-detail
 [tailoring]: 07-tailoring.md
 [R7.1]: 07-tailoring.md#r7-1
 [datamodel-3.3]: ../../../finds-you-jobs/docs/internal/data-model.md#33-networking

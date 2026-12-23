@@ -247,7 +247,7 @@ v0.1 ships the LinkedIn code inside the binary ([section 19.4][s19.4]). If it mo
 
 ### 13.1 Casey, the chat agent
 
-Casey is a chat window that floats at the bottom right of every screen, as design 2a draws it ([`specs/ui.md` section 4.6][ui-4.6]). It can do anything the UI can, and it can drive the browser the candidate is watching. When the candidate opens the browser view, Casey docks beside it, so the chat doesn't cover the page Casey is driving (Decision, maintainer, 2026-11-04). The candidate types "find 20 backend roles in Bengaluru posted this week, score them, and apply to the top 5". On a form open in the view, the candidate types "fill this in" (Requirement, maintainer).
+Casey is a chat window that floats at the bottom right of every screen, as design 2a draws it ([`specs/ui.md` section 4.8][ui-4.8]). It can do anything the UI can, and it can drive the browser the candidate is watching. When the candidate opens the browser view, Casey docks beside it, so the chat doesn't cover the page Casey is driving (Decision, maintainer, 2026-11-04). The candidate types "find 20 backend roles in Bengaluru posted this week, score them, and apply to the top 5". On a form open in the view, the candidate types "fill this in" (Requirement, maintainer).
 
 **How Casey behaves on screen (Decision, maintainer, 2026-11-04).** Design 2a and 2b draw it, and these rules come from them:
 
@@ -793,7 +793,7 @@ The price floor comes from study S7. Sonnet filled 649 submitted forms at a medi
 [ev4-readmemd123doesasepara]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-18-stack-comparison/README.md#123-does-a-separate-plugin-make-the-app-feel-slow
 [s11.1]: #111-the-ui-stacks
 [spec01]: ../../specs/01-skeleton.md
-[ui-4.6]: ../../specs/ui.md#46-casey
+[ui-4.8]: ../../specs/ui.md#48-casey
 [s19.7]: #197-the-browser-host
 [values-items]: ../../VALUES.md#what-we-stand-for
 [spec14]: ../../specs/14-mobile.md

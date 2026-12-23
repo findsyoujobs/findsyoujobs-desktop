@@ -126,8 +126,8 @@ pub async fn dispatch(ctx: Ctx, caller: Caller, name: &str, input: Value) -> Res
 - Fonts from `@fontsource/plus-jakarta-sans` and `@fontsource/fredoka` (both OFL 1.1), bundled. `THIRD_PARTY_NOTICES.md` lists them.
 - The sidebar per [`ui.md` section 4.1][ui-4.1]: logo and wordmark with the hover motion, collapse button, drag handle with the snap rule, and the bottom row with Settings. Usage joins that row in step 3. In step 1 the nav list is empty, and the run inbox and My resume aren't shown (they arrive in steps 2 and 4). v0.1.1 adds the workspace's name to the bottom row ([design section 13.3][ws]).
 - The Casey drawing and the icon set as 2 components ([`ui.md` section 3.4][ui-3.4]).
-- Settings per [`ui.md` section 4.4][ui-4.4], showing the App group with 2 items:
-  - **Appearance**: Theme (Light, System, Dark, per [R1.19][R1.19]) and Language (13, each in its own name).
+- Settings per [`ui.md`, Settings][ui-4.4], showing 2 items in its nav, General under "Start here" and About under "This Mac":
+  - **General**: "The app's language" (13 languages, each in its own name) and "How it looks" (Light, System, Dark, per [R1.19][R1.19]).
   - **About**: the version and build from `app.info`; "Check for updates"; the license line. The link to the source appears from v0.2, when the code goes public ([design section 19.4][s19.4]).
 - i18n: `i18next` with 1 file per language under `ui/src/i18n/locales/`. English is the source; every key exists in all 13 files. Arabic sets `dir="rtl"` on `<html>`, and every style uses logical properties.
 
