@@ -1,6 +1,7 @@
 //! The resume check: what makes a text a resume, and what a recruiter would miss in it.
 
 use findsyoujobs_docs::{Warning, WarningCode, check};
+use unicode_normalization::UnicodeNormalization;
 
 const RESUME: &str = "\
 # Ada Example
@@ -961,5 +962,42 @@ fn r4_5_years_count_in_arabic_persian_devanagari_and_wide_digits() {
     for years in ["٢٠١٩ ٢٠٢١", "۲۰۱۹ ۲۰۲۱", "२०१९ २०२१", "２０１９ ２０２１"]
     {
         assert!(is_resume(&format!("Skills {years}")), "{years}");
+    }
+}
+
+#[test]
+fn r4_5_a_section_name_written_with_combining_marks_counts_like_its_composed_form() {
+    assert_eq!(
+        jobs_under("## Expe\u{301}rience"),
+        [(WarningCode::JobNoDates, Some(7))]
+    );
+    assert!(is_resume("Educacio\u{301}n 2019 2021"));
+    let decomposed = |text: &str| text.nfd().collect::<String>();
+    for word in SECTION_WORDS {
+        let text = format!("{} 2019 2021", decomposed(word));
+        assert!(is_resume(&text), "{text:?}");
+    }
+    for name in JOB_SECTIONS {
+        let heading = format!("## {}", decomposed(name));
+        assert_eq!(
+            jobs_under(&heading),
+            [(WarningCode::JobNoDates, Some(7))],
+            "{heading:?}"
+        );
+    }
+    for noun in SECTION_NOUNS {
+        let section = format!("**{}**", decomposed(noun));
+        assert_eq!(after_the_jobs(&section), [], "{section:?}");
+    }
+}
+
+#[test]
+fn r4_5_a_tab_after_the_hashes_makes_a_heading() {
+    assert_eq!(
+        jobs_under("##\tExperience"),
+        [(WarningCode::JobNoDates, Some(7))]
+    );
+    for mark in ["#\t", "######\t"] {
+        assert!(!is_flat_with(&format!("{mark}Rust")), "{mark:?}");
     }
 }
