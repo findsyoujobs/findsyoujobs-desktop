@@ -1,7 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
+use std::ops::Deref;
 use std::path::PathBuf;
-use std::sync::mpsc;
+use std::sync::{Arc, mpsc};
 use std::time::Duration;
 
 use findsyoujobs::{CORE_EVENT, forward_events, with_core};
@@ -11,13 +12,15 @@ use findsyoujobs_core::dispatch::{
 };
 use findsyoujobs_core::error::CoreError;
 use findsyoujobs_core::identity;
+use findsyoujobs_store::Store;
 use serde_json::{Value, json};
 use tauri::ipc::{CallbackFn, InvokeBody};
 use tauri::test::{
     INVOKE_KEY, MockRuntime, get_ipc_response, mock_builder, mock_context, noop_assets,
 };
 use tauri::webview::InvokeRequest;
-use tauri::{App, Listener, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use tauri::{App, Context, Listener, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use tempfile::TempDir;
 use tokio::sync::broadcast;
 
 type Outcome = Result<(), Box<dyn Error>>;
@@ -35,9 +38,45 @@ const ACL_MANIFESTS: &str = include_str!(concat!(env!("OUT_DIR"), "/acl-manifest
 const LISTEN: &str = "plugin:event|listen";
 const UNLISTEN: &str = "plugin:event|unlisten";
 
-fn app_as_shipped() -> Result<App<MockRuntime>, Box<dyn Error>> {
-    let dispatcher = Dispatcher::start(ACTIONS, || Ctx::new(PathBuf::from("data-dir-under-test")))?;
-    Ok(with_core(mock_builder(), dispatcher).build(tauri::generate_context!(test = true))?)
+struct Running {
+    app: App<MockRuntime>,
+    store: Arc<Store>,
+    _folder: TempDir,
+}
+
+impl Deref for Running {
+    type Target = App<MockRuntime>;
+
+    fn deref(&self) -> &App<MockRuntime> {
+        &self.app
+    }
+}
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        if let Err(error) = self.store.close() {
+            eprintln!("the test's store did not close: {error}");
+        }
+    }
+}
+
+fn start(
+    actions: &'static [ActionSpec],
+    context: Context<MockRuntime>,
+) -> Result<Running, Box<dyn Error>> {
+    let folder = TempDir::new()?;
+    let store = Arc::new(Store::open(folder.path())?);
+    let ctx = Ctx::new(PathBuf::from("data-dir-under-test"), Arc::clone(&store));
+    let dispatcher = Dispatcher::start(actions, || ctx)?;
+    Ok(Running {
+        app: with_core(mock_builder(), dispatcher).build(context)?,
+        store,
+        _folder: folder,
+    })
+}
+
+fn app_as_shipped() -> Result<Running, Box<dyn Error>> {
+    start(ACTIONS, tauri::generate_context!(test = true))
 }
 
 fn shipped_window(app: &App<MockRuntime>) -> Result<WebviewWindow<MockRuntime>, Box<dyn Error>> {
@@ -125,7 +164,7 @@ fn r1_2_the_window_may_call_dispatch_and_no_plugin_command_but_listen_and_unlist
 #[test]
 fn r1_2_no_other_window_may_listen_and_no_remote_page_may_listen_or_dispatch() -> Outcome {
     let app = app_as_shipped()?;
-    let other = WebviewWindowBuilder::new(&app, "other", WebviewUrl::default()).build()?;
+    let other = WebviewWindowBuilder::new(&*app, "other", WebviewUrl::default()).build()?;
     assert!(refused_by_the_acl(&send(
         &other,
         LISTEN,
@@ -161,16 +200,15 @@ static WITH_A_PANICKING_ACTION: &[ActionSpec] = &[ActionSpec {
     call: |ctx, input| json_call(ctx, input, breaks),
 }];
 
-fn app_with_core() -> Result<App<MockRuntime>, Box<dyn Error>> {
+fn app_with_core() -> Result<Running, Box<dyn Error>> {
     app_with(ACTIONS)
 }
 
-fn app_with(actions: &'static [ActionSpec]) -> Result<App<MockRuntime>, Box<dyn Error>> {
-    let dispatcher = Dispatcher::start(actions, || Ctx::new(PathBuf::from("data-dir-under-test")))?;
-    Ok(with_core(mock_builder(), dispatcher).build(mock_context(noop_assets()))?)
+fn app_with(actions: &'static [ActionSpec]) -> Result<Running, Box<dyn Error>> {
+    start(actions, mock_context(noop_assets()))
 }
 
-fn invoke(app: &App<MockRuntime>, body: Value) -> Result<Result<Value, Value>, Box<dyn Error>> {
+fn invoke(app: &Running, body: Value) -> Result<Result<Value, Value>, Box<dyn Error>> {
     call(&main_window(app)?, body)
 }
 

@@ -11,9 +11,14 @@
 //! context only after its check passes, so the context closure asserts that the table holds no
 //! unguarded action, then ends the path.
 //!
+//! Kani 0.69.0's compiler panics on `std::sync::mpsc`, which the store's threads use. So the proof's
+//! actions have their own functions, which nothing calls, and the proof never drops a dispatcher.
+//!
 //! The per-call half of P11 needs the autopilot switches, which step 11 brings with the gate.
 
-use findsyoujobs_core::dispatch::{ACTIONS, ActionSpec, Dispatcher, NoAutonomyRule, Reversibility};
+use std::mem::ManuallyDrop;
+
+use findsyoujobs_core::dispatch::{ActionSpec, Cost, Dispatcher, NoAutonomyRule, Reversibility};
 
 const MAX_ACTIONS: usize = 4;
 const NAMES: [&str; MAX_ACTIONS] = ["a.0", "a.1", "a.2", "a.3"];
@@ -31,9 +36,11 @@ fn any_reversibility() -> Reversibility {
 fn action(name: &'static str, reversibility: Reversibility) -> ActionSpec {
     ActionSpec {
         name,
+        description: "",
+        cost: Cost::Free,
         reversibility,
         autonomy: None,
-        ..ACTIONS[0]
+        call: |_, _| unreachable!(),
     }
 }
 
@@ -51,22 +58,22 @@ fn p11_the_start_refuses_exactly_the_tables_with_an_unguarded_irreversible_actio
     kani::assume(len <= MAX_ACTIONS);
     let actions: &'static [ActionSpec] = &table[..len];
 
-    let verdict = Dispatcher::start(actions, || {
+    let verdict = ManuallyDrop::new(Dispatcher::start(actions, || {
         assert!(
             !actions.iter().any(unguarded),
             "P11: the start goes on only when every irreversible action has an autonomy rule"
         );
         kani::assume(false);
         unreachable!()
-    });
+    }));
 
-    let Err(NoAutonomyRule { action }) = verdict else {
+    let Err(NoAutonomyRule { action }) = &*verdict else {
         unreachable!()
     };
     assert!(
         actions
             .iter()
-            .any(|named| named.name == action && unguarded(named)),
+            .any(|named| named.name == *action && unguarded(named)),
         "P11: the refusal names an irreversible action with no autonomy rule"
     );
 }

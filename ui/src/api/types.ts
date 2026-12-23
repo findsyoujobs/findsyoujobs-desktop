@@ -17,7 +17,18 @@ export type NoOutput = Record<string, never>;
 /**
  * Why an action failed. The UI shows the translation of `error.<code>`.
  */
-export type ErrorCode = "unknown_action" | "invalid_input" | "invalid_output" | "action_panicked";
+export type ErrorCode =
+  | "unknown_action"
+  | "invalid_input"
+  | "invalid_output"
+  | "action_panicked"
+  | "database_too_new"
+  | "database_unreadable"
+  | "data_folder_unwritable"
+  | "backup_failed"
+  | "migration_failed"
+  | "store_panicked"
+  | "store_failed";
 /**
  * A message from the core to the UI, tagged by `type`. Step 2 adds the first, `operation.progress`.
  */
@@ -36,6 +47,14 @@ export interface Contract {
       input: NoInput;
       output: NoOutput;
     };
+    "settings.get": {
+      input: NoInput;
+      output: Settings;
+    };
+    "settings.update": {
+      input: SettingsPatch;
+      output: Settings;
+    };
   };
   error_code: ErrorCode;
   event: Event;
@@ -51,8 +70,22 @@ export interface AppInfo {
   os: string;
   version: string;
 }
+/**
+ * The output of `settings.get` and `settings.update`. `null` keeps things for good.
+ */
+export interface Settings {
+  log_retention_days: 7 | 30 | 90 | null;
+  operations_retention_days: 30 | 90 | 365 | null;
+}
+/**
+ * The input of `settings.update`. A field it leaves out stays as it is.
+ */
+export interface SettingsPatch {
+  log_retention_days?: 7 | 30 | 90 | null;
+  operations_retention_days?: 30 | 90 | 365 | null;
+}
 
-export const errorCodes: readonly ErrorCode[] = ["unknown_action", "invalid_input", "invalid_output", "action_panicked"];
+export const errorCodes: readonly ErrorCode[] = ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed"];
 export const eventChannel: Contract["event_channel"] = "core-event";
 
 /** Called with the field of an answer that breaks the contract, and what the contract wants there. */
@@ -90,7 +123,7 @@ function readInteger(value: unknown, at: string, fail: Fail, minimum: number, ma
     : fail(at, `an integer from ${minimum} to ${maximum}`);
 }
 
-function readOneOf<T extends string>(value: unknown, at: string, fail: Fail, options: readonly T[]): T {
+function readOneOf<const T extends string | number | null>(value: unknown, at: string, fail: Fail, options: readonly T[]): T {
   const found = options.find((option) => option === value);
   return found === undefined ? fail(at, `one of ${options.map((option) => JSON.stringify(option)).join(", ")}`) : found;
 }
@@ -111,7 +144,7 @@ export function readBuild(value: unknown, at: string, fail: Fail): Build {
 }
 
 export function readErrorCode(value: unknown, at: string, fail: Fail): ErrorCode {
-  return readOneOf(value, at, fail, ["unknown_action", "invalid_input", "invalid_output", "action_panicked"]);
+  return readOneOf(value, at, fail, ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed"]);
 }
 
 export function readEvent(value: unknown, at: string, fail: Fail): Event {
@@ -128,8 +161,26 @@ export function readNoOutput(value: unknown, at: string, fail: Fail): NoOutput {
   return {};
 }
 
+export function readSettings(value: unknown, at: string, fail: Fail): Settings {
+  const fields = readFields(value, at, fail, ["log_retention_days", "operations_retention_days"]);
+  return {
+    "log_retention_days": readOneOf(fields["log_retention_days"], child(at, "log_retention_days"), fail, [7, 30, 90, null]),
+    "operations_retention_days": readOneOf(fields["operations_retention_days"], child(at, "operations_retention_days"), fail, [30, 90, 365, null]),
+  };
+}
+
+export function readSettingsPatch(value: unknown, at: string, fail: Fail): SettingsPatch {
+  const fields = readFields(value, at, fail, ["log_retention_days", "operations_retention_days"]);
+  return {
+    ...(fields["log_retention_days"] === undefined ? {} : { "log_retention_days": readOneOf(fields["log_retention_days"], child(at, "log_retention_days"), fail, [7, 30, 90, null]) }),
+    ...(fields["operations_retention_days"] === undefined ? {} : { "operations_retention_days": readOneOf(fields["operations_retention_days"], child(at, "operations_retention_days"), fail, [30, 90, 365, null]) }),
+  };
+}
+
 /** Reads the output of each action, and calls `fail` at the first field that breaks the contract. */
 export const readOutput: { readonly [A in keyof Contract["actions"]]: (value: unknown, fail: Fail) => Contract["actions"][A]["output"] } = {
   "app.info": (value, fail) => readAppInfo(value, "", fail),
   "app.ready": (value, fail) => readNoOutput(value, "", fail),
+  "settings.get": (value, fail) => readSettings(value, "", fail),
+  "settings.update": (value, fail) => readSettings(value, "", fail),
 };

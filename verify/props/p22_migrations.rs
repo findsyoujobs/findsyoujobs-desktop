@@ -1,0 +1,205 @@
+//! P22: from every older schema with random rows, migration keeps every row and its backup, and a
+//! newer schema is refused. Each case draws up to 40 notes, 1 settings row, and an app that closed or
+//! was killed. It then runs every version of the app's own migrations and of 4 later ones.
+
+use std::collections::BTreeMap;
+use std::ffi::OsString;
+use std::fs;
+use std::path::Path;
+
+use findsyoujobs_store::{FILE_NAME, MIGRATIONS, Store, StoreError};
+use proptest::prelude::*;
+use proptest::test_runner::{RngSeed, TestCaseResult};
+use rusqlite::types::Value;
+use rusqlite::{Connection, OpenFlags};
+use tempfile::TempDir;
+
+const LATER: [&str; 4] = [
+    "CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT NOT NULL, weight REAL, file BLOB);",
+    "ALTER TABLE notes ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0;",
+    "CREATE TABLE moved (
+        id INTEGER PRIMARY KEY, body TEXT NOT NULL, weight REAL, file BLOB,
+        pinned INTEGER NOT NULL DEFAULT 0 CHECK (pinned IN (0, 1))
+    );
+    INSERT INTO moved SELECT * FROM notes;
+    DROP TABLE notes;
+    ALTER TABLE moved RENAME TO notes;",
+    "CREATE INDEX notes_by_body ON notes (body);",
+];
+
+type Note = (i64, String, Option<f64>, Option<Vec<u8>>);
+type Rows = BTreeMap<String, Vec<Vec<Value>>>;
+
+#[derive(Debug)]
+struct Drawn {
+    killed: bool,
+    notes: Vec<Note>,
+    days: (Option<i64>, Option<i64>),
+}
+
+fn drawn() -> impl Strategy<Value = Drawn> {
+    let notes = prop::collection::btree_map(
+        any::<i64>(),
+        (
+            any::<String>(),
+            any::<Option<f64>>(),
+            any::<Option<Vec<u8>>>(),
+        ),
+        0..40,
+    );
+    let days = (
+        prop::option::of(prop::sample::select(vec![30, 90, 365])),
+        prop::option::of(prop::sample::select(vec![7, 30, 90])),
+    );
+    (any::<bool>(), notes, days).prop_map(|(killed, notes, days)| Drawn {
+        killed,
+        notes: notes
+            .into_iter()
+            .map(|(id, (body, weight, file))| (id, body, weight, file))
+            .collect(),
+        days,
+    })
+}
+
+fn read_only(path: &Path) -> rusqlite::Result<Connection> {
+    Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)
+}
+
+fn tables(db: &Connection) -> rusqlite::Result<Vec<(String, String)>> {
+    db.prepare(
+        "SELECT schema.name, group_concat(columns.name)
+        FROM sqlite_schema AS schema, pragma_table_info(schema.name) AS columns
+        WHERE schema.type = 'table' GROUP BY schema.name",
+    )?
+    .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+    .collect()
+}
+
+fn rows(db: &Connection, tables: &[(String, String)]) -> rusqlite::Result<Rows> {
+    tables
+        .iter()
+        .map(|(table, columns)| {
+            let mut select = db.prepare(&format!("SELECT {columns} FROM {table} ORDER BY id"))?;
+            let width = select.column_count();
+            let rows = select
+                .query_map([], |row| (0..width).map(|at| row.get(at)).collect())?
+                .collect::<rusqlite::Result<_>>()?;
+            Ok((table.clone(), rows))
+        })
+        .collect()
+}
+
+fn fill(db: &Connection, drawn: &Drawn) -> rusqlite::Result<()> {
+    if db.table_exists(None, "settings")? {
+        db.execute(
+            "UPDATE settings SET operations_retention_days = ?1, log_retention_days = ?2",
+            drawn.days,
+        )?;
+    }
+    if db.table_exists(None, "notes")? {
+        let mut insert =
+            db.prepare("INSERT INTO notes (id, body, weight, file) VALUES (?1, ?2, ?3, ?4)")?;
+        for (id, body, weight, file) in &drawn.notes {
+            insert.execute((id, body, weight, file))?;
+        }
+    }
+    Ok(())
+}
+
+fn files(folder: &Path) -> std::io::Result<BTreeMap<OsString, Vec<u8>>> {
+    fs::read_dir(folder)?
+        .map(|entry| {
+            let entry = entry?;
+            Ok((entry.file_name(), fs::read(entry.path())?))
+        })
+        .collect()
+}
+
+struct Left {
+    folder: TempDir,
+    tables: Vec<(String, String)>,
+    rows: Rows,
+}
+
+fn leave(migrations: &[&str], drawn: &Drawn) -> Result<Left, TestCaseError> {
+    let folder = TempDir::new()?;
+    let db = Connection::open(folder.path().join(FILE_NAME))?;
+    db.execute_batch("PRAGMA synchronous = OFF; PRAGMA journal_mode = WAL; BEGIN;")?;
+    db.execute_batch(&migrations.concat())?;
+    db.pragma_update(None, "user_version", migrations.len() as u32)?;
+    fill(&db, drawn)?;
+    db.execute_batch("COMMIT")?;
+    let tables = tables(&db)?;
+    let rows = rows(&db, &tables)?;
+    let folder = if drawn.killed {
+        let copy = TempDir::new()?;
+        for (name, bytes) in files(folder.path())? {
+            fs::write(copy.path().join(name), bytes)?;
+        }
+        copy
+    } else {
+        folder
+    };
+    db.close().map_err(|(_, error)| error)?;
+    Ok(Left {
+        folder,
+        tables,
+        rows,
+    })
+}
+
+fn refuses(left: &Left, version: usize, schema: &[&str]) -> TestCaseResult {
+    let before = files(left.folder.path())?;
+    for older in 0..version {
+        let refused = Store::open_with(left.folder.path(), &schema[..older]);
+        prop_assert!(
+            matches!(refused, Err(StoreError::TooNew { found, known })
+                if (found as usize, known as usize) == (version, older)),
+            "P22: an app at version {} opened version {}, {:?}",
+            older,
+            version,
+            refused.err()
+        );
+        prop_assert!(
+            files(left.folder.path())? == before,
+            "P22: an app at version {older} changed the bytes of version {version}"
+        );
+    }
+    Ok(())
+}
+
+fn migrates(left: &Left, version: usize, schema: &[&str]) -> TestCaseResult {
+    let folder = left.folder.path();
+    Store::open_with(folder, schema)?.close()?;
+
+    let state = format!("P22: from version {version}");
+    let after = read_only(&folder.join(FILE_NAME))?;
+    prop_assert_eq!(&rows(&after, &left.tables)?, &left.rows, "{}", state);
+    let backup = read_only(&folder.join("backups").join(format!("{version}.sqlite")))?;
+    prop_assert_eq!(&tables(&backup)?, &left.tables, "{}", state);
+    prop_assert_eq!(&rows(&backup, &left.tables)?, &left.rows, "{}", state);
+    Ok(())
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig {
+        cases: ProptestConfig::default().cases / 16,
+        rng_seed: RngSeed::Fixed(22),
+        failure_persistence: None,
+        ..ProptestConfig::default()
+    })]
+
+    #[test]
+    fn p22_migration_keeps_every_row_and_its_backup_and_a_newer_schema_is_refused(
+        drawn in drawn()
+    ) {
+        let schema: Vec<&str> = MIGRATIONS.iter().copied().chain(LATER).collect();
+        for version in 1..=schema.len() {
+            let left = leave(&schema[..version], &drawn)?;
+            refuses(&left, version, &schema)?;
+            if version < schema.len() {
+                migrates(&left, version, &schema)?;
+            }
+        }
+    }
+}

@@ -1,5 +1,9 @@
+mod common;
+
 use std::cell::Cell;
-use std::path::PathBuf;
+use std::error::Error;
+
+use common::{context, start};
 
 use findsyoujobs_core::app::NoInput;
 use findsyoujobs_core::dispatch::{
@@ -9,6 +13,8 @@ use findsyoujobs_core::error::{CoreError, ErrorCode};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
+
+type Outcome = Result<(), Box<dyn Error>>;
 
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -152,18 +158,14 @@ static WITH_AN_UNGUARDED_SEND_LAST_OF_40: [ActionSpec; 40] = {
     table
 };
 
-fn ctx() -> Ctx {
-    Ctx::new(PathBuf::from("data-dir-under-test"))
-}
-
-fn started(actions: &'static [ActionSpec]) -> Result<Dispatcher, NoAutonomyRule> {
-    Dispatcher::start(actions, ctx)
+fn refusal(actions: &'static [ActionSpec]) -> Result<Option<NoAutonomyRule>, Box<dyn Error>> {
+    let (ctx, _folder) = context()?;
+    Ok(Dispatcher::start(actions, || ctx).err())
 }
 
 #[tokio::test]
-async fn r1_2_dispatch_runs_the_named_action_and_returns_its_output_as_json()
--> Result<(), NoAutonomyRule> {
-    let dispatcher = started(TEST_ACTIONS)?;
+async fn r1_2_dispatch_runs_the_named_action_and_returns_its_output_as_json() -> Outcome {
+    let dispatcher = start(TEST_ACTIONS)?;
     assert_eq!(
         dispatcher
             .dispatch("test.echo", json!({ "text": "hello" }))
@@ -174,8 +176,8 @@ async fn r1_2_dispatch_runs_the_named_action_and_returns_its_output_as_json()
 }
 
 #[tokio::test]
-async fn r1_2_an_unknown_action_returns_unknown_action_naming_it() -> Result<(), NoAutonomyRule> {
-    let dispatcher = started(TEST_ACTIONS)?;
+async fn r1_2_an_unknown_action_returns_unknown_action_naming_it() -> Outcome {
+    let dispatcher = start(TEST_ACTIONS)?;
     assert_eq!(
         dispatcher.dispatch("test.nothing", json!({})).await,
         Err(CoreError::new(ErrorCode::UnknownAction, "test.nothing"))
@@ -184,8 +186,8 @@ async fn r1_2_an_unknown_action_returns_unknown_action_naming_it() -> Result<(),
 }
 
 #[tokio::test]
-async fn r1_2_a_name_is_matched_exactly() -> Result<(), NoAutonomyRule> {
-    let dispatcher = started(TEST_ACTIONS)?;
+async fn r1_2_a_name_is_matched_exactly() -> Outcome {
+    let dispatcher = start(TEST_ACTIONS)?;
     for near_miss in ["test.Echo", "test.echo ", "test", "", "echo"] {
         assert_eq!(
             dispatcher
@@ -200,8 +202,8 @@ async fn r1_2_a_name_is_matched_exactly() -> Result<(), NoAutonomyRule> {
 }
 
 #[tokio::test]
-async fn r1_2_malformed_input_returns_invalid_input() -> Result<(), NoAutonomyRule> {
-    let dispatcher = started(TEST_ACTIONS)?;
+async fn r1_2_malformed_input_returns_invalid_input() -> Outcome {
+    let dispatcher = start(TEST_ACTIONS)?;
     for malformed in [
         json!("hello"),
         json!(42),
@@ -223,9 +225,8 @@ async fn r1_2_malformed_input_returns_invalid_input() -> Result<(), NoAutonomyRu
 }
 
 #[tokio::test]
-async fn r1_2_an_input_that_is_not_an_object_is_named_by_its_json_type_and_not_echoed()
--> Result<(), NoAutonomyRule> {
-    let dispatcher = started(TEST_ACTIONS)?;
+async fn r1_2_an_input_that_is_not_an_object_is_named_by_its_json_type_and_not_echoed() -> Outcome {
+    let dispatcher = start(TEST_ACTIONS)?;
     for (malformed, kind) in [
         (json!("x".repeat(100_000)), "a string"),
         (json!(42), "a number"),
@@ -245,9 +246,8 @@ async fn r1_2_an_input_that_is_not_an_object_is_named_by_its_json_type_and_not_e
 }
 
 #[tokio::test]
-async fn r1_2_a_missing_field_returns_invalid_input_naming_the_field() -> Result<(), NoAutonomyRule>
-{
-    let dispatcher = started(TEST_ACTIONS)?;
+async fn r1_2_a_missing_field_returns_invalid_input_naming_the_field() -> Outcome {
+    let dispatcher = start(TEST_ACTIONS)?;
     let refused = dispatcher.dispatch("test.echo", json!({})).await;
     assert_eq!(
         refused.as_ref().map_err(|error| error.code()),
@@ -261,9 +261,9 @@ async fn r1_2_a_missing_field_returns_invalid_input_naming_the_field() -> Result
 }
 
 #[tokio::test]
-async fn r1_5_an_unknown_action_name_of_100_000_characters_is_cut_to_200_in_the_detail()
--> Result<(), NoAutonomyRule> {
-    let dispatcher = started(TEST_ACTIONS)?;
+async fn r1_5_an_unknown_action_name_of_100_000_characters_is_cut_to_200_in_the_detail() -> Outcome
+{
+    let dispatcher = start(TEST_ACTIONS)?;
     assert_eq!(
         dispatcher
             .dispatch(&"x".repeat(100_000), json!({}))
@@ -278,9 +278,8 @@ async fn r1_5_an_unknown_action_name_of_100_000_characters_is_cut_to_200_in_the_
 }
 
 #[tokio::test]
-async fn r1_5_an_unknown_field_name_of_100_000_characters_is_cut_to_200_in_the_detail()
--> Result<(), NoAutonomyRule> {
-    let dispatcher = started(TEST_ACTIONS)?;
+async fn r1_5_an_unknown_field_name_of_100_000_characters_is_cut_to_200_in_the_detail() -> Outcome {
+    let dispatcher = start(TEST_ACTIONS)?;
     let mut input = json!({ "text": "hello" });
     input["y".repeat(100_000).as_str()] = json!(true);
     assert_eq!(
@@ -300,9 +299,8 @@ async fn r1_5_an_unknown_field_name_of_100_000_characters_is_cut_to_200_in_the_d
 }
 
 #[tokio::test]
-async fn r1_2_an_error_the_action_returns_reaches_the_caller_unchanged()
--> Result<(), NoAutonomyRule> {
-    let dispatcher = started(TEST_ACTIONS)?;
+async fn r1_2_an_error_the_action_returns_reaches_the_caller_unchanged() -> Outcome {
+    let dispatcher = start(TEST_ACTIONS)?;
     assert_eq!(
         dispatcher
             .dispatch("test.echo", json!({ "text": "" }))
@@ -313,8 +311,8 @@ async fn r1_2_an_error_the_action_returns_reaches_the_caller_unchanged()
 }
 
 #[tokio::test]
-async fn r1_2_an_output_json_can_not_hold_returns_invalid_output() -> Result<(), NoAutonomyRule> {
-    let dispatcher = started(TEST_ACTIONS)?;
+async fn r1_2_an_output_json_can_not_hold_returns_invalid_output() -> Outcome {
+    let dispatcher = start(TEST_ACTIONS)?;
     assert_eq!(
         dispatcher
             .dispatch("test.huge", json!({}))
@@ -326,9 +324,8 @@ async fn r1_2_an_output_json_can_not_hold_returns_invalid_output() -> Result<(),
 }
 
 #[tokio::test]
-async fn r1_5_a_panic_in_an_action_returns_action_panicked_naming_the_action()
--> Result<(), NoAutonomyRule> {
-    let dispatcher = started(TEST_ACTIONS)?;
+async fn r1_5_a_panic_in_an_action_returns_action_panicked_naming_the_action() -> Outcome {
+    let dispatcher = start(TEST_ACTIONS)?;
     assert_eq!(
         dispatcher.dispatch("test.breaks", json!({})).await,
         Err(CoreError::new(
@@ -340,8 +337,8 @@ async fn r1_5_a_panic_in_an_action_returns_action_panicked_naming_the_action()
 }
 
 #[tokio::test]
-async fn r1_5_a_panic_with_a_formatted_message_keeps_the_message() -> Result<(), NoAutonomyRule> {
-    let dispatcher = started(TEST_ACTIONS)?;
+async fn r1_5_a_panic_with_a_formatted_message_keeps_the_message() -> Outcome {
+    let dispatcher = start(TEST_ACTIONS)?;
     assert_eq!(
         dispatcher
             .dispatch("test.breaks_with", json!({ "text": "a reason" }))
@@ -355,9 +352,8 @@ async fn r1_5_a_panic_with_a_formatted_message_keeps_the_message() -> Result<(),
 }
 
 #[tokio::test]
-async fn r1_5_a_call_that_panics_before_it_returns_a_future_returns_action_panicked()
--> Result<(), NoAutonomyRule> {
-    let dispatcher = started(TEST_ACTIONS)?;
+async fn r1_5_a_call_that_panics_before_it_returns_a_future_returns_action_panicked() -> Outcome {
+    let dispatcher = start(TEST_ACTIONS)?;
     assert_eq!(
         dispatcher.dispatch("test.breaks_at_once", json!({})).await,
         Err(CoreError::new(
@@ -369,9 +365,8 @@ async fn r1_5_a_call_that_panics_before_it_returns_a_future_returns_action_panic
 }
 
 #[tokio::test]
-async fn r1_5_a_panic_whose_payload_is_not_text_still_names_the_action()
--> Result<(), NoAutonomyRule> {
-    let dispatcher = started(TEST_ACTIONS)?;
+async fn r1_5_a_panic_whose_payload_is_not_text_still_names_the_action() -> Outcome {
+    let dispatcher = start(TEST_ACTIONS)?;
     assert_eq!(
         dispatcher.dispatch("test.breaks_oddly", json!({})).await,
         Err(CoreError::new(
@@ -383,9 +378,8 @@ async fn r1_5_a_panic_whose_payload_is_not_text_still_names_the_action()
 }
 
 #[tokio::test]
-async fn r1_5_the_dispatcher_still_answers_after_an_action_panicked() -> Result<(), NoAutonomyRule>
-{
-    let dispatcher = started(TEST_ACTIONS)?;
+async fn r1_5_the_dispatcher_still_answers_after_an_action_panicked() -> Outcome {
+    let dispatcher = start(TEST_ACTIONS)?;
     assert!(dispatcher.dispatch("test.breaks", json!({})).await.is_err());
     assert_eq!(
         dispatcher
@@ -397,76 +391,84 @@ async fn r1_5_the_dispatcher_still_answers_after_an_action_panicked() -> Result<
 }
 
 #[test]
-fn r1_4_an_irreversible_action_with_no_autonomy_rule_stops_the_start_naming_it() {
+fn r1_4_an_irreversible_action_with_no_autonomy_rule_stops_the_start_naming_it() -> Outcome {
     assert_eq!(
-        started(WITH_AN_UNGUARDED_SEND).err(),
+        refusal(WITH_AN_UNGUARDED_SEND)?,
         Some(NoAutonomyRule {
             action: "test.send"
         })
     );
+    Ok(())
 }
 
 #[test]
-fn r1_4_the_refusal_names_the_action_in_its_message() {
+fn r1_4_the_refusal_names_the_action_in_its_message() -> Outcome {
     assert!(
-        started(WITH_AN_UNGUARDED_SEND)
-            .err()
+        refusal(WITH_AN_UNGUARDED_SEND)?
             .is_some_and(|refusal| refusal.to_string().contains("test.send"))
     );
+    Ok(())
 }
 
 #[test]
-fn r1_4_an_irreversible_action_first_in_the_table_stops_the_start() {
+fn r1_4_an_irreversible_action_first_in_the_table_stops_the_start() -> Outcome {
     assert_eq!(
-        started(WITH_AN_UNGUARDED_SEND_FIRST).err(),
+        refusal(WITH_AN_UNGUARDED_SEND_FIRST)?,
         Some(NoAutonomyRule {
             action: "test.send"
         })
     );
+    Ok(())
 }
 
 #[test]
-fn r1_4_an_irreversible_action_6th_in_the_table_stops_the_start() {
+fn r1_4_an_irreversible_action_6th_in_the_table_stops_the_start() -> Outcome {
     assert_eq!(
-        started(WITH_AN_UNGUARDED_SEND_6TH).err(),
+        refusal(WITH_AN_UNGUARDED_SEND_6TH)?,
         Some(NoAutonomyRule {
             action: "test.send"
         })
     );
+    Ok(())
 }
 
 #[test]
-fn r1_4_an_irreversible_action_last_in_a_table_of_40_stops_the_start() {
+fn r1_4_an_irreversible_action_last_in_a_table_of_40_stops_the_start() -> Outcome {
     assert_eq!(
-        started(&WITH_AN_UNGUARDED_SEND_LAST_OF_40).err(),
+        refusal(&WITH_AN_UNGUARDED_SEND_LAST_OF_40)?,
         Some(NoAutonomyRule {
             action: "test.send"
         })
     );
+    Ok(())
 }
 
 #[test]
-fn r1_4_a_refused_start_never_builds_the_context() {
+fn r1_4_a_refused_start_never_builds_the_context() -> Outcome {
+    let (ctx, _folder) = context()?;
     let built = Cell::new(false);
     let refused = Dispatcher::start(WITH_AN_UNGUARDED_SEND, || {
         built.set(true);
-        ctx()
+        ctx
     });
     assert!(refused.is_err());
     assert!(
         !built.get(),
         "the start built the context of a refused table"
     );
+    Ok(())
 }
 
 #[test]
-fn r1_4_a_table_with_no_irreversible_action_starts() {
-    assert!(started(TEST_ACTIONS).is_ok());
+fn r1_4_a_table_with_no_irreversible_action_starts() -> Outcome {
+    assert_eq!(refusal(TEST_ACTIONS)?, None);
+    Ok(())
 }
 
 #[test]
-fn r1_4_the_shipped_table_starts() {
-    assert!(started(ACTIONS).is_ok());
+fn r1_4_the_shipped_table_starts() -> Outcome {
+    assert_eq!(refusal(ACTIONS)?, None);
+    Ok(())
 }
 
 #[test]
@@ -489,6 +491,13 @@ fn r1_5_an_error_crosses_as_a_snake_case_code_and_a_detail() {
         (ErrorCode::InvalidInput, "invalid_input"),
         (ErrorCode::InvalidOutput, "invalid_output"),
         (ErrorCode::ActionPanicked, "action_panicked"),
+        (ErrorCode::DatabaseTooNew, "database_too_new"),
+        (ErrorCode::DatabaseUnreadable, "database_unreadable"),
+        (ErrorCode::DataFolderUnwritable, "data_folder_unwritable"),
+        (ErrorCode::BackupFailed, "backup_failed"),
+        (ErrorCode::MigrationFailed, "migration_failed"),
+        (ErrorCode::StorePanicked, "store_panicked"),
+        (ErrorCode::StoreFailed, "store_failed"),
     ];
     for (code, text) in codes {
         assert_eq!(

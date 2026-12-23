@@ -1,13 +1,16 @@
-use std::collections::BTreeSet;
-use std::path::PathBuf;
+mod common;
 
-use findsyoujobs_core::dispatch::{ACTIONS, Cost, Ctx, Dispatcher, NoAutonomyRule, Reversibility};
+use std::collections::BTreeSet;
+use std::error::Error;
+
+use common::{Started, start};
+use findsyoujobs_core::dispatch::{ACTIONS, Cost, Reversibility};
 use findsyoujobs_core::error::ErrorCode;
 use findsyoujobs_core::identity;
 use serde_json::{Value, json};
 
-fn dispatcher() -> Result<Dispatcher, NoAutonomyRule> {
-    Dispatcher::start(ACTIONS, || Ctx::new(PathBuf::from("data-dir-under-test")))
+fn dispatcher() -> Result<Started, Box<dyn Error>> {
+    start(ACTIONS)
 }
 
 fn keys(object: Option<&Value>) -> BTreeSet<String> {
@@ -30,7 +33,7 @@ fn names(list: Option<&Value>) -> BTreeSet<String> {
 }
 
 #[test]
-fn r1_3_step_1_ships_app_info_and_app_ready_free_and_read_only() {
+fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
     let rows: Vec<_> = ACTIONS
         .iter()
         .map(|action| {
@@ -47,6 +50,13 @@ fn r1_3_step_1_ships_app_info_and_app_ready_free_and_read_only() {
         [
             ("app.info", Cost::Free, Reversibility::Read, true),
             ("app.ready", Cost::Free, Reversibility::Read, true),
+            ("settings.get", Cost::Free, Reversibility::Read, true),
+            (
+                "settings.update",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
         ]
     );
 }
@@ -99,7 +109,7 @@ fn r1_3_every_input_and_output_schema_describes_an_object() -> Result<(), serde_
 
 #[tokio::test]
 async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
--> Result<(), Box<dyn std::error::Error>> {
+-> Result<(), Box<dyn Error>> {
     let dispatcher = dispatcher()?;
     for action in ACTIONS {
         let input = serde_json::to_value((action.input_schema)())?;
@@ -129,7 +139,7 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
 
 #[tokio::test]
 async fn r1_3_app_info_returns_the_version_data_folder_os_arch_and_build()
--> Result<(), Box<dyn std::error::Error>> {
+-> Result<(), Box<dyn Error>> {
     let info = dispatcher()?.dispatch("app.info", json!({})).await?;
     let build = if cfg!(debug_assertions) {
         "debug"
@@ -151,7 +161,7 @@ async fn r1_3_app_info_returns_the_version_data_folder_os_arch_and_build()
 
 #[tokio::test]
 async fn r1_2_app_info_and_app_ready_refuse_an_input_field_they_do_not_take()
--> Result<(), NoAutonomyRule> {
+-> Result<(), Box<dyn Error>> {
     let dispatcher = dispatcher()?;
     for name in ["app.info", "app.ready"] {
         assert_eq!(
@@ -168,7 +178,7 @@ async fn r1_2_app_info_and_app_ready_refuse_an_input_field_they_do_not_take()
 
 #[tokio::test]
 async fn r1_3_app_ready_answers_an_empty_object_each_time_and_changes_nothing()
--> Result<(), Box<dyn std::error::Error>> {
+-> Result<(), Box<dyn Error>> {
     let dispatcher = dispatcher()?;
     let info = dispatcher.dispatch("app.info", json!({})).await?;
     assert_eq!(

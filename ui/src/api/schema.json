@@ -43,7 +43,14 @@
         "unknown_action",
         "invalid_input",
         "invalid_output",
-        "action_panicked"
+        "action_panicked",
+        "database_too_new",
+        "database_unreadable",
+        "data_folder_unwritable",
+        "backup_failed",
+        "migration_failed",
+        "store_panicked",
+        "store_failed"
       ],
       "title": "ErrorCode",
       "type": "string"
@@ -63,6 +70,57 @@
       "additionalProperties": false,
       "description": "The output of an action that returns nothing: `{}`.",
       "title": "NoOutput",
+      "type": "object"
+    },
+    "Settings": {
+      "description": "The output of `settings.get` and `settings.update`. `null` keeps things for good.",
+      "properties": {
+        "log_retention_days": {
+          "enum": [
+            7,
+            30,
+            90,
+            null
+          ]
+        },
+        "operations_retention_days": {
+          "enum": [
+            30,
+            90,
+            365,
+            null
+          ]
+        }
+      },
+      "required": [
+        "operations_retention_days",
+        "log_retention_days"
+      ],
+      "title": "Settings",
+      "type": "object"
+    },
+    "SettingsPatch": {
+      "additionalProperties": false,
+      "description": "The input of `settings.update`. A field it leaves out stays as it is.",
+      "properties": {
+        "log_retention_days": {
+          "enum": [
+            7,
+            30,
+            90,
+            null
+          ]
+        },
+        "operations_retention_days": {
+          "enum": [
+            30,
+            90,
+            365,
+            null
+          ]
+        }
+      },
+      "title": "SettingsPatch",
       "type": "object"
     }
   },
@@ -104,11 +162,45 @@
             "output"
           ],
           "type": "object"
+        },
+        "settings.get": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Settings"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "settings.update": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/SettingsPatch"
+            },
+            "output": {
+              "$ref": "#/$defs/Settings"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
         }
       },
       "required": [
         "app.info",
-        "app.ready"
+        "app.ready",
+        "settings.get",
+        "settings.update"
       ],
       "type": "object"
     },

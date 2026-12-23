@@ -5,8 +5,18 @@ edition.workspace = true
 license.workspace = true
 publish = false
 
+[[test]]
+name = "p22_migrations"
+path = "props/p22_migrations.rs"
+
 [target.'cfg(kani)'.dependencies]
 findsyoujobs-core = { path = "../crates/core" }
+
+[dev-dependencies]
+findsyoujobs-store = { path = "../crates/store" }
+proptest = "1"
+rusqlite = { version = "0.44", default-features = false }
+tempfile = "3"
 
 [lints]
 workspace = true

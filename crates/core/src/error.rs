@@ -1,5 +1,6 @@
 use std::fmt;
 
+use findsyoujobs_store::StoreError;
 use serde::Serialize;
 
 /// Why an action failed. The UI shows the translation of `error.<code>`.
@@ -11,6 +12,13 @@ pub enum ErrorCode {
     InvalidInput,
     InvalidOutput,
     ActionPanicked,
+    DatabaseTooNew,
+    DatabaseUnreadable,
+    DataFolderUnwritable,
+    BackupFailed,
+    MigrationFailed,
+    StorePanicked,
+    StoreFailed,
 }
 
 /// A failure that crosses to the UI. `detail` is for the log, never for a screen.
@@ -61,3 +69,18 @@ impl fmt::Display for CoreError {
 }
 
 impl std::error::Error for CoreError {}
+
+impl From<StoreError> for CoreError {
+    fn from(error: StoreError) -> Self {
+        let code = match error {
+            StoreError::TooNew { .. } => ErrorCode::DatabaseTooNew,
+            StoreError::Unreadable { .. } => ErrorCode::DatabaseUnreadable,
+            StoreError::FolderUnwritable { .. } => ErrorCode::DataFolderUnwritable,
+            StoreError::BackupFailed { .. } => ErrorCode::BackupFailed,
+            StoreError::MigrationFailed { .. } => ErrorCode::MigrationFailed,
+            StoreError::Panicked(_) => ErrorCode::StorePanicked,
+            StoreError::Sqlite(_) => ErrorCode::StoreFailed,
+        };
+        Self::new(code, error.to_string())
+    }
+}

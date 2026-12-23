@@ -44,7 +44,7 @@ function readInteger(value: unknown, at: string, fail: Fail, minimum: number, ma
     : fail(at, \`an integer from \${minimum} to \${maximum}\`);
 }
 
-function readOneOf<T extends string>(value: unknown, at: string, fail: Fail, options: readonly T[]): T {
+function readOneOf<const T extends string | number | null>(value: unknown, at: string, fail: Fail, options: readonly T[]): T {
   const found = options.find((option) => option === value);
   return found === undefined ? fail(at, \`one of \${options.map((option) => JSON.stringify(option)).join(", ")}\`) : found;
 }`;
@@ -169,6 +169,13 @@ function onlyKeywords(schema, read, where) {
   }
 }
 
+function isReadableEnum(schema) {
+  if (!Array.isArray(schema.enum)) return false;
+  return schema.type === undefined
+    ? schema.enum.every((option) => typeof option === "number" || option === null)
+    : schema.type === "string" && schema.enum.every((option) => typeof option === "string");
+}
+
 function readExpression(contract, schema, value, at, where) {
   if (schema.$ref !== undefined) {
     onlyKeywords(schema, ["$ref"], where);
@@ -183,8 +190,8 @@ function readExpression(contract, schema, value, at, where) {
   }
   if (schema.enum !== undefined) {
     onlyKeywords(schema, ["enum", "type"], where);
-    if (schema.type !== "string" || !Array.isArray(schema.enum) || !schema.enum.every((option) => typeof option === "string")) {
-      throw new Error(`${where} has an enum that is not a string enum, and codegen reads only string enums`);
+    if (!isReadableEnum(schema)) {
+      throw new Error(`${where} has an enum codegen can not read. It reads an enum of strings, or one with no type that lists numbers and null`);
     }
     return `readOneOf(${value}, ${at}, fail, ${list(schema.enum)})`;
   }
@@ -219,10 +226,6 @@ function objectBody(contract, schema, where) {
   const properties = schema.properties ?? {};
   const names = Object.keys(properties);
   const required = schema.required ?? [];
-  const optional = names.filter((name) => !required.includes(name));
-  if (optional.length > 0) {
-    throw new Error(`${where} has optional fields ${optional.join(", ")}, and codegen reads only required fields`);
-  }
   const undefinedRequired = required.filter((name) => !names.includes(name));
   if (undefinedRequired.length > 0) {
     throw new Error(`${where} requires ${undefinedRequired.join(", ")}, which it does not define`);
@@ -232,7 +235,8 @@ function objectBody(contract, schema, where) {
   }
   const fields = names.map((name) => {
     const read = readExpression(contract, properties[name], `fields[${JSON.stringify(name)}]`, `child(at, ${JSON.stringify(name)})`, `${where}.properties.${name}`);
-    return `    ${JSON.stringify(name)}: ${read},`;
+    const field = `${JSON.stringify(name)}: ${read}`;
+    return required.includes(name) ? `    ${field},` : `    ...(fields[${JSON.stringify(name)}] === undefined ? {} : { ${field} }),`;
   });
   return `const fields = readFields(value, at, fail, ${list(names)});\n  return {\n${fields.join("\n")}\n  };`;
 }

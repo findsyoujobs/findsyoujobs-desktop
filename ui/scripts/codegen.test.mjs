@@ -106,7 +106,7 @@ test("R1.6: an input with no fields takes no fields, so a wrong input fails tsc"
 test("R1.5: the error codes and the event channel reach the UI as values", async () => {
   const source = await types(contract());
   expect(source).toContain(
-    'export const errorCodes: readonly ErrorCode[] = ["unknown_action", "invalid_input", "invalid_output", "action_panicked"];',
+    'export const errorCodes: readonly ErrorCode[] = ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed"];',
   );
   expect(source).toContain('export const eventChannel: Contract["event_channel"] = "core-event";');
 });
@@ -311,7 +311,10 @@ test.each([
   ["all of 2 schemas", { allOf: [{ $ref: "#/$defs/Build" }] }, "$defs.AppInfo.properties.os has allOf, and codegen reads no such keyword there"],
   ["a reference with a sibling", { $ref: "#/$defs/Build", default: "debug" }, "$defs.AppInfo.properties.os has default, and codegen reads no such keyword there"],
   ["a const that is not text", { const: 5 }, "$defs.AppInfo.properties.os has a const that is not a string, and codegen reads only string consts"],
-  ["an enum that is not text", { type: "integer", enum: [1, 2] }, "$defs.AppInfo.properties.os has an enum that is not a string enum, and codegen reads only string enums"],
+  ["an enum of typed numbers", { type: "integer", enum: [1, 2] }, "$defs.AppInfo.properties.os has an enum codegen can not read. It reads an enum of strings, or one with no type that lists numbers and null"],
+  ["a string enum that lists a number", { type: "string", enum: ["a", 2] }, "$defs.AppInfo.properties.os has an enum codegen can not read"],
+  ["an enum with no type that lists text", { enum: [30, "forever"] }, "$defs.AppInfo.properties.os has an enum codegen can not read"],
+  ["an enum with no type that lists a list", { enum: [30, [90]] }, "$defs.AppInfo.properties.os has an enum codegen can not read"],
   ["any value at all", {}, "$defs.AppInfo.properties.os has no type, and codegen reads no such schema"],
 ])("R1.6: %s in an output stops codegen, so no new shape passes unchecked", async (_shape, schema, message) => {
   const broken = contract();
@@ -369,10 +372,35 @@ test("R1.6: an integer with no format stops codegen, since it has no bounds", as
   );
 });
 
-test("R1.6: an optional field stops codegen until codegen reads optional fields", async () => {
-  const broken = contract();
-  broken.$defs.AppInfo.required = broken.$defs.AppInfo.required.filter((name) => name !== "os");
-  await expect(types(broken)).rejects.toThrow("$defs.AppInfo has optional fields os, and codegen reads only required fields");
+test("R1.6: a field the schema does not require may be absent, and is read by its type when it is there", async () => {
+  const optional = contract();
+  optional.$defs.AppInfo.required = optional.$defs.AppInfo.required.filter((name) => name !== "os");
+  const source = await types(optional);
+  expect(source).toContain("  os?: string;");
+  const { readAppInfo } = run(source);
+  const { os: _os, ...without } = appInfo;
+  expect(Object.keys(readAppInfo(without, "", fail))).not.toContain("os");
+  expect(readAppInfo(appInfo, "", fail)).toEqual(appInfo);
+  for (const os of [5, null]) {
+    expect(broken(() => readAppInfo({ ...appInfo, os }, "", fail))).toEqual({ field: "os", expected: "a string" });
+  }
+});
+
+test("R2.12: a retention window reads as one of the numbers it offers or null, and nothing else", async () => {
+  const source = await types(contract());
+  expect(source).toContain("  operations_retention_days: 30 | 90 | 365 | null;");
+  expect(source).toContain("  log_retention_days?: 7 | 30 | 90 | null;");
+  const { readSettings } = run(source);
+  for (const days of [30, 90, 365, null]) {
+    const settings = { operations_retention_days: days, log_retention_days: 7 };
+    expect(readSettings(settings, "", fail)).toEqual(settings);
+  }
+  for (const days of [31, "30", 0, false, undefined]) {
+    expect(broken(() => readSettings({ operations_retention_days: days, log_retention_days: 7 }, "", fail))).toEqual({
+      field: "operations_retention_days",
+      expected: "one of 30, 90, 365, null",
+    });
+  }
 });
 
 test("R1.6: an object open to more fields stops codegen", async () => {

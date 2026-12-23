@@ -4,8 +4,10 @@ use std::future::{Future, poll_fn};
 use std::panic::{self, AssertUnwindSafe};
 use std::path::PathBuf;
 use std::pin::{Pin, pin};
+use std::sync::Arc;
 use std::task::Poll;
 
+use findsyoujobs_store::Store;
 #[cfg(feature = "schema")]
 use schemars::{JsonSchema, Schema, schema_for};
 use serde::Serialize;
@@ -16,6 +18,7 @@ use tokio::sync::broadcast;
 use crate::app;
 use crate::error::{CoreError, ErrorCode};
 use crate::event::Event;
+use crate::settings;
 
 /// A boxed future that can move between threads.
 pub type BoxFuture<T> = Pin<Box<dyn Future<Output = T> + Send>>;
@@ -82,6 +85,30 @@ pub static ACTIONS: &[ActionSpec] = &[
         output_schema: schema::<app::NoOutput>,
         call: |ctx, input| json_call(ctx, input, app::ready),
     },
+    ActionSpec {
+        name: "settings.get",
+        description: "The settings the core reads, such as how many days it keeps finished runs",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: schema::<settings::Settings>,
+        call: |ctx, input| json_call(ctx, input, settings::get),
+    },
+    ActionSpec {
+        name: "settings.update",
+        description: "Changes the settings it names, leaves the rest, and returns them all. null keeps things for good",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<settings::SettingsPatch>,
+        #[cfg(feature = "schema")]
+        output_schema: schema::<settings::Settings>,
+        call: |ctx, input| json_call(ctx, input, settings::update),
+    },
 ];
 
 const EVENT_CAPACITY: usize = 1024;
@@ -91,13 +118,15 @@ const EVENT_CAPACITY: usize = 1024;
 pub struct Ctx {
     pub events: broadcast::Sender<Event>,
     pub data_dir: PathBuf,
+    pub store: Arc<Store>,
 }
 
 impl Ctx {
-    pub fn new(data_dir: PathBuf) -> Self {
+    pub fn new(data_dir: PathBuf, store: Arc<Store>) -> Self {
         Self {
             events: broadcast::channel(EVENT_CAPACITY).0,
             data_dir,
+            store,
         }
     }
 }

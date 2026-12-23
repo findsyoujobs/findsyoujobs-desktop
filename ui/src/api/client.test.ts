@@ -2,7 +2,7 @@ import { emit } from "@tauri-apps/api/event";
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { call, CoreError, MalformedAnswer, on } from "./client";
-import { type AppInfo, errorCodes, eventChannel } from "./types";
+import { type AppInfo, type Settings, errorCodes, eventChannel } from "./types";
 
 const info: AppInfo = {
   version: "0.1.0",
@@ -64,7 +64,7 @@ test.each(errorCodes)("R1.5: the core's %s arrives as a CoreError with that code
   expect(error).toMatchObject({ action: "app.ready", code, detail: "what went wrong" });
 });
 
-const codes = 'one of "unknown_action", "invalid_input", "invalid_output", "action_panicked"';
+const codes = 'one of "unknown_action", "invalid_input", "invalid_output", "action_panicked", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed"';
 
 test.each([
   ["the ACL's refusal, which is text", "Command dispatch not allowed by ACL", "", "an object"],
@@ -150,6 +150,39 @@ test.each([
   const error = await failure(call("app.ready", {}));
   expect(error).toBeInstanceOf(MalformedAnswer);
   expect(error).toMatchObject({ from: "app.ready", field, expected });
+});
+
+test("R2.12: settings.update sends only the fields it names, null included, and returns the whole row", async () => {
+  const row: Settings = { operations_retention_days: null, log_retention_days: 30 };
+  const sent = fakeCore(() => row);
+  const answer: Settings = await call("settings.update", { operations_retention_days: null });
+  expect(answer).toEqual(row);
+  expect(await call("settings.get", {})).toEqual(row);
+  expect(sent).toEqual([
+    { cmd: "dispatch", payload: { name: "settings.update", input: { operations_retention_days: null } } },
+    { cmd: "dispatch", payload: { name: "settings.get", input: {} } },
+  ]);
+});
+
+test("R2.12: a window the setting does not offer fails tsc and arrives as the core's invalid_input", async () => {
+  const detail = "log_retention_days must be one of [7,30,90,null], not 365";
+  fakeCore(refuses({ code: "invalid_input", detail }));
+  // @ts-expect-error -- step logs keep for 7, 30 or 90 days, or for good
+  const error = await failure(call("settings.update", { log_retention_days: 365 }));
+  expect(error).toBeInstanceOf(CoreError);
+  expect(error).toMatchObject({ action: "settings.update", code: "invalid_input", detail });
+});
+
+test.each([
+  ["a window nobody offers", { operations_retention_days: 31, log_retention_days: 30 }, "operations_retention_days", "one of 30, 90, 365, null"],
+  ["a window as text", { operations_retention_days: 90, log_retention_days: "30" }, "log_retention_days", "one of 7, 30, 90, null"],
+  ["no window", { operations_retention_days: 90 }, "log_retention_days", "one of 7, 30, 90, null"],
+  ["a field the contract lacks", { operations_retention_days: 90, log_retention_days: 30, theme: "dark" }, "theme", "no such field"],
+])("R2.12: settings.get answering with %s fails loud as a MalformedAnswer that names the field", async (_kind, output, field, expected) => {
+  fakeCore(() => output);
+  const error = await failure(call("settings.get", {}));
+  expect(error).toBeInstanceOf(MalformedAnswer);
+  expect(error).toMatchObject({ from: "settings.get", answer: output, field, expected });
 });
 
 test("R1.6: a name the core has no action for fails tsc, and the core's unknown_action arrives as a CoreError", async () => {

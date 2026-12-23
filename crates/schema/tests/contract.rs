@@ -68,7 +68,14 @@ fn r1_6_the_contract_holds_the_error_codes_the_events_and_their_channel() -> Out
             "unknown_action",
             "invalid_input",
             "invalid_output",
-            "action_panicked"
+            "action_panicked",
+            "database_too_new",
+            "database_unreadable",
+            "data_folder_unwritable",
+            "backup_failed",
+            "migration_failed",
+            "store_panicked",
+            "store_failed"
         ]))
     );
     assert_eq!(

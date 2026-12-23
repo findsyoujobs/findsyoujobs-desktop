@@ -1,12 +1,18 @@
+#[cfg(unix)]
+mod signals;
+
 use std::error::Error;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use findsyoujobs_core::dispatch::{ACTIONS, Ctx, Dispatcher};
 use findsyoujobs_core::error::{CoreError, ErrorCode};
 use findsyoujobs_core::identity;
+use findsyoujobs_store::Store;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tauri::ipc::{InvokeBody, Request};
-use tauri::{AppHandle, Builder, Emitter, Runtime, State};
+use tauri::{AppHandle, Builder, Context, Emitter, RunEvent, Runtime, State};
 use tokio::sync::broadcast;
 use tokio::sync::broadcast::error::RecvError;
 
@@ -66,12 +72,49 @@ pub async fn forward_events<R: Runtime, T: Serialize + Clone>(
     }
 }
 
-/// Starts the core, then opens the window. The dispatcher exists before the window does.
-pub fn run() -> Result<(), Box<dyn Error>> {
-    let data_dir = dirs::data_dir()
+/// The app's data folder. A debug build works in `dev` inside it, so a run from the source never
+/// touches the candidate's data.
+pub fn data_folder() -> Result<PathBuf, Box<dyn Error>> {
+    let folder = dirs::data_dir()
         .ok_or("the operating system names no data folder for this user")?
         .join(identity().data_folder);
-    let dispatcher = Dispatcher::start(ACTIONS, || Ctx::new(data_dir))?;
-    with_core(Builder::default(), dispatcher).run(tauri::generate_context!())?;
+    Ok(if cfg!(debug_assertions) {
+        folder.join("dev")
+    } else {
+        folder
+    })
+}
+
+/// Runs the app on its own data folder until it quits.
+pub fn run() -> Result<(), Box<dyn Error>> {
+    start(
+        Builder::default(),
+        tauri::generate_context!(),
+        &data_folder()?,
+    )
+}
+
+/// Opens the store, starts the core, then opens the window. Every way the app quits ends in
+/// [`RunEvent::Exit`], which closes the store.
+pub fn start<R: Runtime>(
+    builder: Builder<R>,
+    context: Context<R>,
+    data_folder: &Path,
+) -> Result<(), Box<dyn Error>> {
+    #[cfg(unix)]
+    let signals = tauri::async_runtime::block_on(async { signals::listen() })?;
+    let store = Arc::new(Store::open(data_folder)?);
+    let ctx = Ctx::new(data_folder.to_owned(), Arc::clone(&store));
+    let dispatcher = Dispatcher::start(ACTIONS, || ctx)?;
+    let app = with_core(builder, dispatcher).build(context)?;
+    #[cfg(unix)]
+    tauri::async_runtime::spawn(signals::quit_on(signals, app.handle().clone()));
+    app.run(move |_, event| {
+        if let RunEvent::Exit = event
+            && let Err(error) = store.close()
+        {
+            eprintln!("the store did not close: {error}");
+        }
+    });
     Ok(())
 }
