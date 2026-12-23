@@ -12,11 +12,11 @@
 
 **Running now.** P1.0 (the specs follow the rulings, and the check holes close) and P1.1 (the workspace and an empty window, with CI on 3 OSes).
 
-**Waits for the maintainer.**
+**Approved by the maintainer on 2026-12-23.** React draws the UI. The canvas wins over `specs/ui.md` and is the source for every user flow and screen. The update check stays manual in v0.1.0. The screens of SRI-15 to SRI-23 are approved as the build's source. Linear SRI-24 syncs `specs/ui.md` to the canvas.
 
-- Rulings 8, 9 and 10 of the plan: React for the UI, the canvas wins over `specs/ui.md`, and the update check stays manual in v0.1.0.
-- The shell and Settings screens of SRI-15 and SRI-22, in "In Review" since 2026-12-16. P1.6 builds them.
-- The open questions of [design section 21](docs/design/README.md#21-open-questions). None blocks step 1.
+**The order of work.** Steps run 1, 2, 3, 9, 4, 5, 6, 7, 8, 10, 11, 12, 13 ([design section 20](docs/design/README.md#20-the-build-order)). Linear holds 1 issue per pull request of step 1 and 1 plan issue per later step.
+
+**Waits for the maintainer.** The open questions of [design section 21](docs/design/README.md#21-open-questions). None blocks steps 1 to 3.
 
 **Conflicts found in later steps.** Linear SRI-30 (steps 2 to 8) and SRI-31 (steps 9 to 14) list each one. A step's plan settles its rows before that step's code starts.
 

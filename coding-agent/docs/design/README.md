@@ -240,7 +240,7 @@ Each row is 1 area of the design. Status is Decision or Open, as defined [at the
 | Area | Options | Status, and the answer | The fact behind it | What would change it |
 |---|---|---|---|---|
 | Product form | Desktop app, hosted service, browser extension, agent skill, MCP server, phone app ([section 10][s10]) | Decision: a desktop app. v0.1.0 has no server of ours. v0.1.1 adds a server we host for managed AI, managed job search and the phone relay, and forms still fill on the candidate's machine. | Of the forms compared, the desktop app alone has real submits with the screen free, and it keeps the data on the machine ([section 10.1][s10.1]) | The maintainer reopens it |
-| Stack | 6 plans ([section 11.6][s11.6]) | Decision ([ADR 0001][adr1], maintainer, 2026-12-14): a Rust core in a Tauri 2 app. Electron is a later option, measured against it, and no part of v0.1.0. ADR 0001 names no UI framework: [spec 01 section 5.1][spec01-tree] builds the UI with React 19, which the maintainer confirms in the step 1 plan ([Q-UI-FRAMEWORK][q-ui-framework]) | Tauri won on size and idle cost, values 3 and 4 of [`VALUES.md`][values] ([ADR 0001][adr1]) | The maintainer reopens it |
+| Stack | 6 plans ([section 11.6][s11.6]) | Decision ([ADR 0001][adr1], maintainer, 2026-12-14): a Rust core in a Tauri 2 app. Electron is a later option, measured against it, and no part of v0.1.0. React 19 with TypeScript, Vite and Tailwind 4 draws the UI ([spec 01 section 5.1][spec01-tree], Decision, maintainer, 2026-12-23) | Tauri won on size and idle cost, values 3 and 4 of [`VALUES.md`][values] ([ADR 0001][adr1]) | The maintainer reopens it |
 | Where an answer comes from | Onboarding up front, a chat, an imported profile, incremental collection ([section 5.4][s5.4]) | Decision: the store, then reasoning on it, then the 1 list, asked once | 112 of 321 Greenhouse jobs needed nothing more after 7 facts (X29b) | The maintainer reopens it |
 | Who presses Submit | H1 to H5 ([section 5.8][s5.8]) | Decision: the app, with auto-apply on by default | 63 of 64 unattended Greenhouse submits ([X36][ev-x36]) | The maintainer reopens it |
 | An unclear submit | Never retry, retry on proof of failure, ask, read the ATS account, read the receipt mail | Decision for v0.1: retry on proof, else ask. Open after v0.1 | [Section 5.7][s5.7] | The pilot's count of `unconfirmed` |
@@ -261,6 +261,8 @@ Each row is 1 area of the design. Status is Decision or Open, as defined [at the
 ## 20. The build order
 
 The build runs in 16 steps, 13 for v0.1.0 and 3 for v0.1.1. Each ends with something the candidate can run, and passes the done bar before the next starts. Specs exist for steps 1 to 14 in [`specs/`](../../specs/README.md), each with its requirements, design, tests and tasks. When a step starts, the coordinator writes its plan from the spec, and the maintainer says go ([build flow][build-flow]).
+
+**The order of work (Decision taken by the coordinator, 2026-12-23, on the maintainer's word to use judgement).** The step numbers stay, because every requirement id carries one. The steps run in this order: 1, 2, 3, 9, 4, 5, 6, 7, 8, 10, 11, 12, 13. The browser moves up because 3 earlier steps need it: onboarding checks Chrome ([spec 04][spec04]), discovery reads boards in Chrome ([spec 05][spec05]), and tailoring prints the PDF through the CDP client ([spec 07][spec07]). After step 3 the work splits into 2 tracks that share no files: the browser (step 9), and the candidate's data (steps 4 to 8). They join at step 10. Each step's plan settles its rows of Linear SRI-30 and SRI-31 before its code starts.
 
 | Step | Ends with |
 |---|---|
@@ -287,7 +289,6 @@ This is the 1 list of open questions. Each waits on the maintainer or on a lab r
 
 | ID | Question | Blocks |
 |---|---|---|
-| Q-UI-FRAMEWORK | Which framework draws the UI inside Tauri's webview. [ADR 0001][adr1] names none. [Spec 01 section 5.1][spec01-tree] builds the UI with Vite, React 19, TypeScript and Tailwind 4, and the lint ban B3 of [`AGENTS.md`](../../AGENTS.md#rules-and-what-enforces-them) is a React rule. Recommendation: React, as spec 01 has it, confirmed in the step 1 plan | Step 1 |
 | Q-COMPANY-FACTS | How the app reads a company's rating on Glassdoor, its size on LinkedIn, and a salary estimate from Glassdoor or AmbitionBox. A lab run settles it, and until then [R6.23 and R6.24][spec06-q] stay unbuilt | Step 6 |
 | Q-PLAN-NAMES | The name of v0.1.1's managed desktop app, where we run the AI and the job search. It can't be "Cloud", because the user still downloads the desktop app. Recommendation: "Bring your own key" for v0.1.0's way and "Managed" for v0.1.1's. With no web version planned, "Managed" no longer reads like a second managed product | Step 15 |
 | Q-MANAGED-PHONE | How the account learns the phone number it ties credits to. (a) A code by text message, which costs per message and needs an SMS provider. (b) The phone number the app writes into every form. A fake number then reaches no employer, so it gains the user nothing. Recommendation: (b), with no text message | Step 15 |
@@ -429,7 +430,6 @@ Each word has 1 meaning in this project.
 [build-flow]: ../../agents/build-flow.md#the-flow-for-a-build-step
 [spec06-q]: ../../specs/06-scoring.md#9-open-questions
 [spec01-tree]: ../../specs/01-skeleton.md#51-the-tree
-[q-ui-framework]: #21-open-questions
 [biz]: product-and-build.md#198-users-journeys-and-screens-in-v010-and-v011
 [r2-19-readme]: ../../specs/02-store-and-runner.md#r2-19
 [q-plan-names]: #21-open-questions
@@ -439,3 +439,6 @@ Each word has 1 meaning in this project.
 [r12-17-readme]: ../../specs/12-linkedin-plugin.md#r12-17
 [test-51]: ../test.md#51-when-the-gate-runs
 [test-52]: ../test.md#52-what-the-gate-runs
+[spec04]: ../../specs/04-onboarding.md
+[spec05]: ../../specs/05-discovery.md
+[spec07]: ../../specs/07-tailoring.md
