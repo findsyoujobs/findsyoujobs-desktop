@@ -1,4 +1,5 @@
 pub mod app;
+pub mod clock;
 pub mod dispatch;
 pub mod error;
 pub mod event;

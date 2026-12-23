@@ -1,6 +1,7 @@
 //! The app's SQLite database. Every SQL statement lives in this crate.
 
 mod backup;
+mod due;
 mod migrate;
 mod open;
 pub mod settings;
@@ -13,6 +14,7 @@ use std::path::{Path, PathBuf};
 use rusqlite::{Connection, TransactionBehavior};
 use uuid::Uuid;
 
+pub use due::DueAt;
 pub use migrate::MIGRATIONS;
 use threads::{Lane, Worker};
 
