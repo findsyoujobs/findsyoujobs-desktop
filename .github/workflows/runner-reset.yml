@@ -1,0 +1,59 @@
+name: Runner reset
+
+on:
+  pull_request:
+    paths:
+      - .github/runners/**
+      - .github/workflows/runner-reset.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  plant:
+    name: A job leaves a fake cargo-kani and a stale target on ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [linux-22.04-1, linux-24.04-1, mac-local]
+    runs-on: [self-hosted, "${{ matrix.runner }}"]
+    steps:
+      - name: Plant a fake cargo-kani, toolchain, Kani bundle and node, and a stale target
+        run: |
+          mkdir -p ~/.cargo/bin ~/.rustup/toolchains/1.100.1-planted/bin ~/.kani/kani-0.69.0/bin "$RUNNER_TOOL_CACHE/node/26.0.0/planted/bin" "$GITHUB_WORKSPACE/target/debug"
+          printf '#!/bin/sh\necho "Kani Rust Verifier 0.69.0 (cargo plugin)"\n' > ~/.cargo/bin/cargo-kani
+          for path in ~/.rustup/toolchains/1.100.1-planted/bin/rustc ~/.kani/kani-0.69.0/bin/kani "$RUNNER_TOOL_CACHE/node/26.0.0/planted/bin/node" "$GITHUB_WORKSPACE/target/debug/app"; do
+            printf '#!/bin/sh\nexit 0\n' > "$path"
+          done
+          chmod +x ~/.cargo/bin/cargo-kani ~/.rustup/toolchains/1.100.1-planted/bin/rustc ~/.kani/kani-0.69.0/bin/kani "$RUNNER_TOOL_CACHE/node/26.0.0/planted/bin/node" "$GITHUB_WORKSPACE/target/debug/app"
+          echo "Planted on $RUNNER_NAME, host $(hostname), run $GITHUB_RUN_ID:"
+          cargo-kani
+          ls -la ~/.cargo/bin "$GITHUB_WORKSPACE/target/debug"
+
+  check:
+    name: The next job on ${{ matrix.runner }} finds none of it
+    needs: plant
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [linux-22.04-1, linux-24.04-1, mac-local]
+    runs-on: [self-hosted, "${{ matrix.runner }}"]
+    steps:
+      - name: Nothing the last job planted is here
+        run: |
+          echo "Checking on $RUNNER_NAME, host $(hostname), with $(rustup --version 2>/dev/null)"
+          survived=0
+          for path in ~/.cargo/bin/cargo-kani ~/.rustup/toolchains/1.100.1-planted ~/.kani/kani-0.69.0 "$RUNNER_TOOL_CACHE/node/26.0.0/planted" "$GITHUB_WORKSPACE/target"; do
+            if [ -e "$path" ]; then
+              echo "::error::$path survived from the last job"
+              survived=1
+            else
+              echo "Gone: $path"
+            fi
+          done
+          if command -v cargo-kani; then
+            echo "::error::a cargo-kani is on the PATH"
+            survived=1
+          fi
+          exit "$survived"

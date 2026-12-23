@@ -178,6 +178,7 @@ pstack's `/correct` keeps this table. When the maintainer corrects an agent, tha
 | Ban B3: no `useEffect` or `useLayoutEffect` in the UI. Derive the value while rendering, or act in the handler. The old app: `ca3607e`, `c241680` | `lint/eslint.bans.mjs` |
 | No `unsafe` Rust, and the core's Clippy lints ([`verify.md` section 5](docs/verify.md#5-rules-that-stop-shortcuts), rule 6) | `Cargo.toml` |
 | Every crate under `crates/`, and every other crate the workspace lists, such as `verify`, has `[lints] workspace = true`, so the bans and the `unsafe` rule reach it | `.github/scripts/crate_lints.py` |
+| The Kani job passes only when Kani verified every `#[kani::proof]` function in `verify/src` and ran no other proof ([`verify.md` section 3](docs/verify.md#3-the-5-kinds-of-proof)) | `.github/scripts/kani_proofs.py` |
 | Every ban fires on the past mistake behind it, kept in `lint/cases/` | `.github/scripts/lint_cases.py` |
 | A product change shows a video, and a screenshot of each changed screen | `.github/scripts/proof_check.py` |
 | Each rule here names what enforces it | `.github/scripts/rules_check.py` |

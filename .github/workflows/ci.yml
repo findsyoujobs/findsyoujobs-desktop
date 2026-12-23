@@ -13,8 +13,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-22.04, macos-15, windows-latest]
-    runs-on: ${{ matrix.os }}
+        include:
+          - os: ubuntu-22.04
+            runner: ${{ vars.RUNNER_UBUNTU_22_04 || '"ubuntu-22.04"' }}
+          - os: macos-15
+            runner: ${{ vars.RUNNER_MACOS_15 || '"macos-15"' }}
+          - os: windows-latest
+            runner: ${{ vars.RUNNER_WINDOWS_LATEST || '"windows-latest"' }}
+    runs-on: ${{ fromJSON(matrix.runner) }}
     steps:
       - uses: actions/checkout@v7
       - name: The Rust toolchain that rust-toolchain.toml pins
@@ -35,14 +41,6 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libsoup-3.0-dev
-      - name: Cache cargo
-        uses: actions/cache@v6
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            target
-          key: cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
       - name: cargo clippy
         run: cargo clippy --workspace --exclude lint-cases --all-targets -- -D warnings
       - name: cargo test
@@ -50,7 +48,7 @@ jobs:
 
   ui:
     name: UI
-    runs-on: ubuntu-22.04
+    runs-on: ${{ fromJSON(vars.RUNNER_UBUNTU_22_04 || '"ubuntu-22.04"') }}
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -69,7 +67,7 @@ jobs:
 
   kani:
     name: Kani
-    runs-on: ubuntu-22.04
+    runs-on: ${{ fromJSON(vars.RUNNER_UBUNTU_22_04 || '"ubuntu-22.04"') }}
     env:
       KANI_VERSION: 0.69.0
     steps:
@@ -77,9 +75,19 @@ jobs:
       - name: The Rust toolchain that rust-toolchain.toml pins
         run: rustup toolchain install
       - name: Kani ${{ env.KANI_VERSION }}
-        run: cargo install --locked kani-verifier --version "$KANI_VERSION" && cargo kani setup
+        run: |
+          cargo install --locked --force kani-verifier --version "$KANI_VERSION"
+          cargo kani setup
+          version=$(cargo kani --version | head -n 1)
+          if [ "$version" != "Kani Rust Verifier $KANI_VERSION (cargo plugin)" ]; then
+            echo "::error::cargo kani --version printed '$version', not Kani $KANI_VERSION"
+            exit 1
+          fi
       - name: The proofs hold
-        run: cargo kani -p findsyoujobs-verify
+        run: |
+          set -o pipefail
+          cargo kani -p findsyoujobs-verify | tee kani.log
+          python3 .github/scripts/kani_proofs.py kani.log
       - name: Each seeded defect turns its proof red
         run: |
           for seed in verify/seeds/*.patch; do

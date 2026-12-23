@@ -12,7 +12,7 @@ permissions:
 jobs:
   docs:
     name: Doc lint
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.RUNNER_UBUNTU_LATEST || '"ubuntu-latest"') }}
     steps:
       - uses: actions/checkout@v4
       - name: Doc lint tests
@@ -28,7 +28,7 @@ jobs:
 
   comments:
     name: No comments outside the keep list
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.RUNNER_UBUNTU_LATEST || '"ubuntu-latest"') }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -46,7 +46,7 @@ jobs:
 
   bans:
     name: Every ban fires on its past mistake
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.RUNNER_UBUNTU_LATEST || '"ubuntu-latest"') }}
     steps:
       - uses: actions/checkout@v4
       - name: Rust with Clippy
@@ -60,7 +60,7 @@ jobs:
   proof:
     name: Proof in the pull request
     if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.RUNNER_UBUNTU_LATEST || '"ubuntu-latest"') }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -72,7 +72,7 @@ jobs:
 
   tdd:
     name: Code changes carry tests
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.RUNNER_UBUNTU_LATEST || '"ubuntu-latest"') }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -90,7 +90,7 @@ jobs:
 
   license:
     name: License record
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.RUNNER_UBUNTU_LATEST || '"ubuntu-latest"') }}
     steps:
       - uses: actions/checkout@v4
       - name: The AGPL text is present
@@ -98,7 +98,7 @@ jobs:
 
   dco:
     name: Developer Certificate of Origin
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.RUNNER_UBUNTU_LATEST || '"ubuntu-latest"') }}
     steps:
       - uses: actions/checkout@v4
         with:
