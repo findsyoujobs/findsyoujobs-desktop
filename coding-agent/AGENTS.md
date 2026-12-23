@@ -187,7 +187,7 @@ pstack's `/correct` keeps this table. When the maintainer corrects an agent, tha
 | A product change shows a video, and a screenshot of each changed screen | `.github/scripts/proof_check.py` |
 | After a pull request changes its base branch, every check runs again before it passes | `.github/scripts/base_check.py` |
 | No agent makes a paid call or reads a key without the maintainer's word in chat. On 2026-12-23 an agent read the OpenRouter key and made paid calls. The hook runs only in Claude Code, so every delegate brief also carries the line "Make no paid call and read no key" | `.claude/hooks/no_paid_calls.py` |
-| A pull request adds at most 800 lines of hand-written product code. Test files don't count, product code loads no test file, and a Rust file that is not a test adds no `#[path]` and no `include!`. On 2026-12-23, 7 verified pull requests of 4,000 to 16,000 lines could not merge | `.github/scripts/size_check.py` |
+| A pull request adds at most 800 lines of hand-written product code. Test files don't count, product code loads no test file, a Rust file that is not a test adds no `#[path]` and no `include!`, and no pull request adds a symlink. On 2026-12-23, 7 verified pull requests of 4,000 to 16,000 lines could not merge | `.github/scripts/size_check.py` |
 | A CI job skips its work only when the change can't affect it. A path that `scope.py` does not list runs every job | `.github/scripts/scope.py`, `.github/workflows/ci.yml` |
 | Each rule here names what enforces it | `.github/scripts/rules_check.py` |
 | Every commit carries a DCO sign-off | `.github/workflows/repo.yml` |
