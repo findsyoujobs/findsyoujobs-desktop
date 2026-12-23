@@ -42,9 +42,11 @@ The maintainer authorized on 2026-12-14 every development submit, with no ask pe
 
 ## CI
 
-CI runs on each push to a pull request and on each push to `main`. A newer push to the same pull request cancels the older run. Only the `Proof` workflow reruns when the body changes, because only `proof_check.py` reads the body. After a pull request changes its base branch, `base_check.py` fails `Proof` until a push, or closing and reopening the pull request, runs every check on the new base.
+CI runs on each push to a pull request, on each merge group and on each push to `main`. A merge group is the commit that GitHub's merge queue builds for a queued pull request: `main`, the pull requests ahead of it, and its own change. The slow checks, mutation testing and the Kani proofs, run on a merge group and on `main`. To run them on a pull request, add the label `slow-checks`. A job that a change can't affect skips its work and passes ([`scope.py`](../../.github/scripts/scope.py)). A pull request that adds more than 800 lines of code fails ([`size_check.py`](../../.github/scripts/size_check.py)).
 
-A pull request fails when a mutant in its changed code survives. A mutant is a small change that cargo-mutants or StrykerJS makes to the code, such as `true` for `false`, and a test should then fail. On Linux, the `Rust (ubuntu-22.04)` job runs cargo-mutants 27.1.0 on the Rust lines the diff changes. The `UI` job runs StrykerJS on the changed files under `ui/src`. Then `mutation_check.py` reads each mutant's outcome. It fails a timeout, an ignored mutant and a run that skipped a changed file.
+A newer push to the same pull request cancels the older run. Only the `Proof` workflow reruns when the body changes, because only `proof_check.py` reads the body. After a pull request changes its base branch, `base_check.py` fails `Proof` until a push, or closing and reopening the pull request, runs every check on the new base.
+
+A merge group fails, and its pull request leaves the queue, when a mutant in the changed code survives. A mutant is a small change that cargo-mutants or StrykerJS makes to the code, such as `true` for `false`, and a test should then fail. On Linux, the `Rust (ubuntu-22.04)` job runs cargo-mutants 27.1.0 on the Rust lines the diff changes. The `UI` job runs StrykerJS on the changed files under `ui/src`. Then `mutation_check.py` reads each mutant's outcome. It fails a timeout, an ignored mutant and a run that skipped a changed file.
 
 Run both in bash before a push:
 

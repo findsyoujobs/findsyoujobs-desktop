@@ -2,15 +2,19 @@ name: Repository checks
 
 on:
   pull_request:
+  merge_group:
   push:
     branches: [main]
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
+
+env:
+  BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
 
 jobs:
   docs:
@@ -37,15 +41,7 @@ jobs:
         with:
           fetch-depth: 0
       - name: A change adds no comment to code
-        env:
-          EVENT: ${{ github.event_name }}
-          BASE: ${{ github.event.pull_request.base.sha }}
-          BEFORE: ${{ github.event.before }}
-        run: |
-          if [ "$EVENT" = "pull_request" ]; then range="$BASE..HEAD"
-          elif [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then range="HEAD~1..HEAD"
-          else range="$BEFORE..HEAD"; fi
-          python3 .github/scripts/comment_check.py "$range"
+        run: python3 .github/scripts/comment_check.py "$BASE..HEAD"
 
   bans:
     name: Every ban fires on its past mistake
@@ -68,15 +64,23 @@ jobs:
         with:
           fetch-depth: 0
       - name: A change that edits code also edits a test
-        env:
-          EVENT: ${{ github.event_name }}
-          BASE: ${{ github.event.pull_request.base.sha }}
-          BEFORE: ${{ github.event.before }}
-        run: |
-          if [ "$EVENT" = "pull_request" ]; then range="$BASE..HEAD"
-          elif [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then range="HEAD~1..HEAD"
-          else range="$BEFORE..HEAD"; fi
-          python3 .github/scripts/tdd_check.py "$range"
+        run: python3 .github/scripts/tdd_check.py "$BASE..HEAD"
+
+  size:
+    name: The pull request is small enough to review
+    if: github.event_name != 'push'
+    runs-on: ${{ fromJSON(vars.RUNNER_UBUNTU_LATEST || '"ubuntu-latest"') }}
+    steps:
+      - name: In the merge queue this passes, since each pull request's own size passed it
+        if: github.event_name == 'merge_group'
+        run: echo "A merge group holds several pull requests, and each was judged on its own"
+      - uses: actions/checkout@v4
+        if: github.event_name != 'merge_group'
+        with:
+          fetch-depth: 0
+      - name: The change adds no more lines of code than the limit in size_check.py
+        if: github.event_name != 'merge_group'
+        run: python3 .github/scripts/size_check.py "$BASE..HEAD"
 
   license:
     name: License record
@@ -90,19 +94,17 @@ jobs:
     name: Developer Certificate of Origin
     runs-on: ${{ fromJSON(vars.RUNNER_UBUNTU_LATEST || '"ubuntu-latest"') }}
     steps:
+      - name: In the merge queue this passes, since each pull request's own commits passed it
+        if: github.event_name == 'merge_group'
+        run: echo "The queue squashes each pull request into 1 commit that GitHub writes"
       - uses: actions/checkout@v4
+        if: github.event_name != 'merge_group'
         with:
           fetch-depth: 0
       - name: Every commit is signed off
-        env:
-          EVENT: ${{ github.event_name }}
-          BASE: ${{ github.event.pull_request.base.sha }}
-          BEFORE: ${{ github.event.before }}
+        if: github.event_name != 'merge_group'
         run: |
-          if [ "$EVENT" = "pull_request" ]; then range="$BASE..HEAD"
-          elif [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then range="HEAD"
-          else range="$BEFORE..HEAD"; fi
-          for commit in $(git rev-list --no-merges "$range"); do
+          for commit in $(git rev-list --no-merges "$BASE..HEAD"); do
             grep -Eq '^Signed-off-by: .+ <.+>$' <<< "$(git show -s --format=%B "$commit")" || {
               echo "Missing DCO sign-off: $commit"; exit 1; }
           done

@@ -24,7 +24,7 @@ A job must never see a file that an earlier job left. A fake `cargo-kani` in `~/
 
 **What CI keeps between jobs.** Only the pnpm store, through `actions/setup-node`. pnpm checks each file in it against its hash. CI caches no `target` folder, no `~/.cargo` and no toolchain. A test in `test_workflows.py` fails a workflow that adds a cache.
 
-**What proves it.** `.github/workflows/runner-reset.yml` runs on each pull request that changes this folder. On `linux-22.04-1`, `linux-24.04-1` and `mac-local`, 1 job plants a fake `cargo-kani`, a fake toolchain, a fake Kani bundle, a fake node in the tool cache and a stale `target` folder. The next job on the same runner fails if it finds any of them. The Kani job also reinstalls Kani every run, checks its version, and passes only when Kani verified every `#[kani::proof]` function in `verify/src` (`.github/scripts/kani_proofs.py`).
+**What proves it.** `.github/workflows/runner-reset.yml` runs on each pull request that changes this folder. On `linux-22.04-1`, `linux-24.04-1` and `mac-local`, 1 job plants a fake `cargo-kani`, a fake toolchain, a fake Kani bundle, a fake node in the tool cache and a stale `target` folder. The next job on the same runner fails if it finds any of them. When a change needs the proofs, the Kani job also reinstalls Kani, checks its version, and passes only when Kani verified every `#[kani::proof]` function in `verify/src` (`.github/scripts/kani_proofs.py`).
 
 ## The risk on mac-local
 
