@@ -6,7 +6,13 @@
   "settings": {
     "sections": "Sections des réglages",
     "start_here": "Pour commencer",
+    "computer": {
+      "macos": "Ce Mac",
+      "windows": "Ce PC",
+      "linux": "Cet ordinateur"
+    },
     "general": "Général",
+    "about": "À propos",
     "saved": "Enregistré à chaque changement"
   },
   "general": {
@@ -20,6 +26,23 @@
     "title": "{{value}} n'a pas été enregistré",
     "still": "L'app utilise toujours {{value}}.",
     "retry": "Enregistrer à nouveau"
+  },
+  "about": {
+    "version": "Finds you jobs {{version}}",
+    "build": {
+      "release": "Version publiée.",
+      "debug": "Version de développement."
+    },
+    "system": {
+      "macos": "Ce Mac utilise macOS sur {{chip}}.",
+      "windows": "Ce PC utilise Windows sur {{chip}}.",
+      "linux": "Cet ordinateur utilise Linux sur {{chip}}."
+    },
+    "licence": "Licence",
+    "licence_name": "AGPL-3.0.",
+    "credits": "Crédits",
+    "fonts": "Les 2 polices sont sous licence SIL OFL 1.1.",
+    "no_server": "Pas de connexion, pas de compte et aucun serveur à nous."
   },
   "failed": {
     "title": "L'app n'a pas pu démarrer",

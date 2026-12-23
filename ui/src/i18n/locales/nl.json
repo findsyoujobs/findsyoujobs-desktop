@@ -6,7 +6,13 @@
   "settings": {
     "sections": "Onderdelen van instellingen",
     "start_here": "Begin hier",
+    "computer": {
+      "macos": "Deze Mac",
+      "windows": "Deze pc",
+      "linux": "Deze computer"
+    },
     "general": "Algemeen",
+    "about": "Over de app",
     "saved": "Wordt meteen bewaard"
   },
   "general": {
@@ -20,6 +26,23 @@
     "title": "{{value}} is niet bewaard",
     "still": "De app gebruikt nog steeds {{value}}.",
     "retry": "Opnieuw bewaren"
+  },
+  "about": {
+    "version": "Finds you jobs {{version}}",
+    "build": {
+      "release": "Releaseversie.",
+      "debug": "Ontwikkelversie."
+    },
+    "system": {
+      "macos": "Deze Mac draait macOS op {{chip}}.",
+      "windows": "Deze pc draait Windows op {{chip}}.",
+      "linux": "Deze computer draait Linux op {{chip}}."
+    },
+    "licence": "Licentie",
+    "licence_name": "AGPL-3.0.",
+    "credits": "Dankbetuigingen",
+    "fonts": "De 2 lettertypen vallen onder SIL OFL 1.1.",
+    "no_server": "Geen login, geen account en geen server van ons."
   },
   "failed": {
     "title": "De app kon niet starten",

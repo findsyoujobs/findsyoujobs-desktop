@@ -6,7 +6,13 @@
   "settings": {
     "sections": "Settings sections",
     "start_here": "Start here",
+    "computer": {
+      "macos": "This Mac",
+      "windows": "This PC",
+      "linux": "This computer"
+    },
     "general": "General",
+    "about": "About",
     "saved": "Saved as you change it"
   },
   "general": {
@@ -20,6 +26,23 @@
     "title": "{{value}} did not save",
     "still": "The app still uses {{value}}.",
     "retry": "Save again"
+  },
+  "about": {
+    "version": "Finds you jobs {{version}}",
+    "build": {
+      "release": "Release build.",
+      "debug": "Development build."
+    },
+    "system": {
+      "macos": "This Mac runs macOS on {{chip}}.",
+      "windows": "This PC runs Windows on {{chip}}.",
+      "linux": "This computer runs Linux on {{chip}}."
+    },
+    "licence": "Licence",
+    "licence_name": "AGPL-3.0.",
+    "credits": "Credits",
+    "fonts": "The 2 fonts are SIL OFL 1.1.",
+    "no_server": "No sign-in, no account and no server of ours."
   },
   "failed": {
     "title": "The app could not start",

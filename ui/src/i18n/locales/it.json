@@ -6,7 +6,13 @@
   "settings": {
     "sections": "Sezioni delle impostazioni",
     "start_here": "Inizia da qui",
+    "computer": {
+      "macos": "Questo Mac",
+      "windows": "Questo PC",
+      "linux": "Questo computer"
+    },
     "general": "Generali",
+    "about": "Informazioni",
     "saved": "Salvato a ogni modifica"
   },
   "general": {
@@ -20,6 +26,23 @@
     "title": "{{value}} non è stato salvato",
     "still": "L'app usa ancora {{value}}.",
     "retry": "Salva di nuovo"
+  },
+  "about": {
+    "version": "Finds you jobs {{version}}",
+    "build": {
+      "release": "Versione di rilascio.",
+      "debug": "Versione di sviluppo."
+    },
+    "system": {
+      "macos": "Questo Mac usa macOS su {{chip}}.",
+      "windows": "Questo PC usa Windows su {{chip}}.",
+      "linux": "Questo computer usa Linux su {{chip}}."
+    },
+    "licence": "Licenza",
+    "licence_name": "AGPL-3.0.",
+    "credits": "Riconoscimenti",
+    "fonts": "I 2 font sono sotto licenza SIL OFL 1.1.",
+    "no_server": "Nessun accesso, nessun account e nessun server nostro."
   },
   "failed": {
     "title": "L'app non è riuscita ad avviarsi",
