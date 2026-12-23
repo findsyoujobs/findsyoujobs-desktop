@@ -4,9 +4,13 @@
 On 2026-12-23 an agent read the maintainer's OpenRouter key and made paid calls
 to prove an LLM client. The hook reads a shell command the way a shell does,
 with its quotes, variables, substitutions, pipes and heredocs, and judges each
-program that would run. It blocks a read from a key store, a paid model API host
-and a provider's key in an environment variable. Words given to a program that
-only handles text, such as `grep` or `git commit`, are text.
+program that would run. It blocks a read from a key store or a secrets file, a
+dump of the whole environment, and a provider's key in an environment variable.
+
+A paid model API host anywhere in a command blocks it, unless every program in it
+only handles text, such as `grep` or `git commit`, and every file it writes is a
+text file under the repo or a scratch folder. A host written to any other file
+could be read back by a later command.
 
 No variable, flag or file turns the hook off. It cannot see inside a script file
 or a compiled program that the command runs.
@@ -16,6 +20,7 @@ from __future__ import annotations
 
 import json
 import os
+import posixpath
 import re
 import sys
 from dataclasses import dataclass, field
@@ -39,6 +44,10 @@ TEXT_PROGRAMS = set(
     "grep head jq less ls man mkdir more mv nl paste pwd realpath rg rm sed shasum sort stat tail tee test touch tr tree "
     "true type uniq unset wc which xxd yq printf".split()
 )
+GIT_TEXT = {"add", "commit", "diff", "grep", "log", "ls-files", "push", "show", "status", "tag"}
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")).replace(os.sep, "/")
+FILE_READERS = set(". awk bat cat egrep fgrep grep head less more rg sed source tail".split())
+PATTERN_FIRST = {"awk", "egrep", "fgrep", "grep", "rg", "sed"}
 SHELLS = {"bash", "dash", "fish", "ksh", "sh", "zsh"}
 WRAPPERS = {
     "builtin": set(),
@@ -73,6 +82,17 @@ _KEY = re.compile(
     rf"(?<!\w)(?:\w+_)?(?:{'|'.join(stem for stems in PROVIDERS.values() for stem in stems)})_API_KEY(?!\w)",
     re.IGNORECASE,
 )
+_ADJACENT_LITERALS = re.compile(r"""["'][ \t\r\n]*["']""")
+_SCRATCH = re.compile(r"(?:/private)?/tmp/claude-\d+/.+/scratchpad/")
+_TEXT_FILE = re.compile(r"\.(?:md|txt|json|py|rs|ts|tsx|toml|yml)$")
+_SECRET_FILE = re.compile(
+    r"(?:^|/)(?:\.env(?!\.(?:example|sample|template)$)(?:[.*][^/]*)?|\.netrc|\.aws/credentials|\.config/[^/]+/key[^/]*)$"
+    r"|/Library/Keychains/"
+)
+_ENVIRONMENT = re.compile(
+    r"(?<!env=)os\.environb?(?!\w)(?!\s*\[|\.(?:get|pop|setdefault|update)\b)"
+    r"|process\.env(?!\w)(?!\s*\[|\??\.[\w\[])"
+)
 _ASSIGNMENT = re.compile(r"^([A-Za-z_]\w*)\+?=")
 _ANSI_QUOTED = re.compile(r"((?:\\.|[^'\\])*)'", re.DOTALL)
 _NAME = re.compile(r"[A-Za-z_]\w*")
@@ -92,6 +112,25 @@ def key_use(name: str) -> Blocked:
     return Blocked(f"uses the API key in {name.upper()}")
 
 
+def environment_dump() -> Blocked:
+    return Blocked("prints the whole environment, which holds any key in it")
+
+
+def search(pattern: re.Pattern, text: str) -> re.Match | None:
+    """Also matches across adjacent string literals, which Python joins into 1 string."""
+    return pattern.search(text) or pattern.search(_ADJACENT_LITERALS.sub("", text))
+
+
+def only_handles_text(program: str, arguments: list[str]) -> bool:
+    if program == "git":
+        while arguments[:1] == ["-C"]:
+            arguments = arguments[2:]
+        return bool(arguments) and arguments[0] in GIT_TEXT
+    if program == "gh":
+        return arguments[:1] in (["pr"], ["issue"])
+    return program == "codegraph" or program in TEXT_PROGRAMS
+
+
 @dataclass
 class Word:
     parts: list = field(default_factory=list)
@@ -101,6 +140,7 @@ class Word:
 class Command:
     words: list = field(default_factory=list)
     stdin: list = field(default_factory=list)
+    inputs: list = field(default_factory=list)
     targets: list = field(default_factory=list)
 
 
@@ -127,7 +167,7 @@ class Lexer:
 
         def end_command():
             nonlocal command
-            if command.words or command.stdin or command.targets:
+            if command.words or command.stdin or command.inputs or command.targets:
                 pipeline.append(command)
                 command = Command()
 
@@ -168,9 +208,11 @@ class Lexer:
             elif self.take("<(") or self.take(">("):
                 command.words.append(Word([("sub", self.script(")"))]))
             elif self.peek("<") or self.peek(">") or self.peek("&>"):
+                start = self.at
                 self.take_while("<>&|")
+                files = command.inputs if self.source[start : self.at] in ("<", "<&") else command.targets
                 self.take_while(" \t")
-                command.targets.append(self.word())
+                files.append(self.word())
             elif self.take("&"):
                 end_pipeline()
             elif self.take("("):
@@ -304,9 +346,32 @@ class Lexer:
 class Judge:
     """Runs no command. Follows what a shell would run and raises `Blocked` at the first one that may not."""
 
-    def __init__(self):
+    def __init__(self, cwd: str):
+        self.cwd = cwd.replace(os.sep, "/")
         self.variables: dict[str, str] = {}
         self.exported: dict[str, str] = {}
+        self.texts: list[str] = []
+        self.only_text = True
+
+    def check(self, command: str) -> None:
+        self.source(command)
+        host = search(_HOST, "\n".join([command, *self.texts]))
+        if host and not self.only_text:
+            raise Blocked(f"names the paid model API host {host.group(0).lower()}")
+
+    def path(self, name: str) -> str:
+        return posixpath.normpath(posixpath.join(self.cwd, posixpath.expanduser(name)))
+
+    def keeps_text(self, target: str) -> bool:
+        """Whether a host written to this file stays out of reach of an ordinary later command."""
+        if target == "/dev/null" or target == "-" or target.isdigit():
+            return True
+        path = self.path(target)
+        return bool((path.startswith(ROOT + "/") or _SCRATCH.match(path)) and _TEXT_FILE.search(path))
+
+    def read_file(self, name: str) -> None:
+        if _SECRET_FILE.search(self.path(name)):
+            raise Blocked(f"reads a secrets file ({name})")
 
     def source(self, text: str) -> str:
         return self.run(Lexer(text).script())
@@ -315,17 +380,14 @@ class Judge:
         """Returns the text the commands print, as far as `echo`, `printf` and heredocs tell."""
         printed = []
         for pipeline in pipelines:
-            piped, environment_listed = "", False
+            piped = ""
             for command in pipeline:
                 words = [(word, self.expand(word)) for word in command.words]
                 stdin = "\n".join(self.expand(word) for word in command.stdin) or piped
+                for file in command.inputs:
+                    self.read_file(self.expand(file))
                 for target in command.targets:
-                    self.expand(target)
-                if environment_listed:
-                    named = _KEY.search(" ".join(value for _, value in words))
-                    if named:
-                        raise key_use(named.group(0))
-                environment_listed = environment_listed or [value for _, value in words] in (["env"], ["printenv"], ["set"])
+                    self.only_text &= self.keeps_text(self.expand(target))
                 piped = self.command(words, stdin, [])
             printed.append(piped)
         return " ".join(filter(None, printed))
@@ -341,7 +403,8 @@ class Judge:
                 values.append(self.run(value))
             else:
                 values.append(value)
-        return "".join(values)
+        self.texts.append("".join(values))
+        return self.texts[-1]
 
     def assign(self, word: Word, value: str) -> tuple[str, str] | None:
         kind, first = word.parts[0] if word.parts else ("", "")
@@ -368,7 +431,18 @@ class Judge:
         if program == "for" and len(arguments) > 1:
             self.variables[arguments[0]] = " ".join(arguments[2:])
             return ""
+        if program == "cd":
+            folder = arguments[-1] if arguments else ""
+            self.cwd = self.path(folder) if folder else "/"
+        if program in FILE_READERS:
+            operands = [a for a in arguments if not a.startswith("-")]
+            for name in operands[1 if program in PATTERN_FIRST else 0 :]:
+                self.read_file(name)
+        if (program == "printenv" and all(a.startswith("-") for a in arguments)) or (program == "set" and not arguments):
+            raise environment_dump()
         if program in DECLARERS:
+            if program in ("declare", "export", "typeset") and all(re.fullmatch("-[px]+", a) for a in arguments):
+                raise environment_dump()
             return self.declare(words[1:])
         if program in WRAPPERS:
             return self.wrapped(program, words[1:], stdin, environment)
@@ -380,6 +454,9 @@ class Judge:
                 return self.source(script)
         if program == "find":
             return self.find(words[1:])
+        self.only_text &= only_handles_text(program, arguments)
+        if program == "tee":
+            self.only_text &= all(self.keeps_text(a) for a in arguments if not a.startswith("-"))
         if program in TEXT_PROGRAMS:
             if program in ("echo", "printf"):
                 return " ".join(arguments)
@@ -408,6 +485,8 @@ class Judge:
         if program in ("timeout", "gtimeout"):
             at += 1
         rest = words[at:]
+        if program == "env" and all(_ASSIGNMENT.match(value) for _, value in rest):
+            raise environment_dump()
         if program == "xargs" and stdin:
             rest, stdin = [*rest, (Word(), stdin)], ""
         return self.command(rest, stdin, environment)
@@ -434,12 +513,11 @@ class Judge:
     def judge(self, text: str) -> None:
         if _SECRET.search(text):
             raise secret_read()
-        host = _HOST.search(text)
-        if host:
-            raise Blocked(f"names the paid model API host {host.group(0).lower()}")
-        key = _KEY.search(text)
+        key = search(_KEY, text)
         if key:
             raise key_use(key.group(0))
+        if _ENVIRONMENT.search(text):
+            raise environment_dump()
 
 
 def main() -> int:
@@ -447,7 +525,7 @@ def main() -> int:
         event = json.load(sys.stdin)
         if event.get("tool_name") not in TOOLS:
             return 0
-        Judge().source((event.get("tool_input") or {}).get("command") or "")
+        Judge(event.get("cwd") or ROOT).check((event.get("tool_input") or {}).get("command") or "")
         return 0
     except Blocked as blocked:
         reason = f"this command {blocked}"

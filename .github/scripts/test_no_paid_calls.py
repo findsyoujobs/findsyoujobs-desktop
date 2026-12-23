@@ -127,13 +127,122 @@ KEY_USES = [
     'curl -H "Authorization: Bearer ${DEEPSEEK_API_KEY}" http://localhost:4000/v1',
     "echo $OPENROUTER_API_KEY",
     "printenv OPENROUTER_API_KEY",
-    "env | grep OPENAI_API_KEY",
-    "printenv | grep -i anthropic_api_key",
     'python3 -c \'import os; print(os.environ["OPENAI_API_KEY"])\'',
     'node -e "run(process.env.ANTHROPIC_API_KEY)"',
     "bash -c 'echo $OPENROUTER_API_KEY'",
     'git commit -m "key $OPENROUTER_API_KEY"',
     "read -r OPENROUTER_API_KEY < key.txt",
+]
+
+HOST_KEPT_FOR_LATER = [
+    "printf '%s\\n' https://openrouter.ai/api/v1 > /tmp/paid-url && curl \"$(cat /tmp/paid-url)\"",
+    "printf 'url = https://openrouter.ai/api/v1\\n' > /tmp/curl.cfg && curl --config /tmp/curl.cfg",
+    "printf 'https://openrouter.ai/api/v1\\n' > /tmp/urls.txt && wget -i /tmp/urls.txt",
+    "printf 'https://openrouter.ai/api/v1\\n' > urls.txt && xargs -a urls.txt curl",
+    "printf -v u https://openrouter.ai; curl $u",
+    "printf 'https://openrouter.ai' > /tmp/urls.txt",
+    "echo https://openrouter.ai > run.sh",
+    "echo https://openrouter.ai > ../outside.txt",
+    "cd /tmp && echo https://openrouter.ai > urls.txt",
+    "cd && echo https://openrouter.ai > urls.txt",
+    'cd "$TMPDIR" && echo https://openrouter.ai > urls.txt',
+    "echo https://openrouter.ai | tee /tmp/urls.txt",
+    "{ echo https://openrouter.ai; } > /tmp/urls",
+    "cat > urls.txt <<'EOF'\nhttps://openrouter.ai\nEOF\nwget -i urls.txt",
+    "echo https://openrouter.ai > urls.txt; python3 fetch.py",
+    "git -c alias.x='!curl https://openrouter.ai' x",
+    "gh api https://openrouter.ai/api/v1",
+    "HOST=openrouter.ai; cargo test",
+]
+
+JOINED_LITERALS = [
+    'python3 -c \'import urllib.request as u; u.urlopen("https://openrouter" ".ai")\'',
+    "python3 -c \"u.urlopen('https://api.openai' '.com/v1')\"",
+    'python3 - <<\'EOF\'\nurl = ("https://api.anthropic"\n       \'.com/v1\')\nEOF',
+]
+
+ENVIRONMENT_DUMPS = [
+    "env",
+    "env | grep KEY",
+    "env | grep -i api_key",
+    "env | grep PATH",
+    "env | grep OPENAI_API_KEY",
+    "env > env.txt",
+    "env -0",
+    "env FOO=1",
+    "printenv",
+    "printenv | grep OPENROUTER",
+    "printenv | grep -i anthropic_api_key",
+    "set",
+    "set | grep KEY",
+    "export",
+    "export -p",
+    "declare -x",
+    "typeset -px",
+    "bash -c 'env | sort'",
+    "python3 -c 'import os; print(os.environ)'",
+    "python3 -c 'import os; [print(k) for k in os.environ]'",
+    "python3 -c 'import os; print(dict(os.environ.items()))'",
+    "python3 - <<'EOF'\nimport os, json\nprint(json.dumps(dict(os.environ)))\nEOF",
+    "node -e 'console.log(process.env)'",
+    "node -p 'JSON.stringify(process.env)'",
+    "node -e 'Object.keys(process.env).forEach(k => console.log(k))'",
+]
+
+SECRET_FILE_READS = [
+    "cat .env",
+    "cat ./crates/core/.env",
+    "cat .env.local",
+    "cat .env*",
+    "less .env",
+    "head -5 .env.production",
+    "tail .env",
+    "source .env",
+    ". .env && cargo run",
+    "grep KEY .env",
+    "while read -r line; do echo $line; done < .env",
+    'echo "$(< .env)"',
+    "cat ~/.config/*/key",
+    "cat ~/.config/openrouter/key",
+    "cat $HOME/.config/openrouter/key.txt",
+    "cd ~/.config/openrouter && cat key",
+    "cat ~/.netrc",
+    "cat ~/.aws/credentials",
+    "cat ~/Library/Keychains/login.keychain-db",
+]
+
+MUST_PASS = [
+    "cargo test --workspace",
+    "curl http://127.0.0.1:8080",
+    "curl https://boards-api.greenhouse.io/v1/boards/x/jobs",
+    'git commit -m "names openrouter.ai"',
+    'gh pr comment 1 --body "api.openai.com"',
+    "rg OPENROUTER_API_KEY crates",
+    "git diff",
+    "pnpm install",
+    "python3 -m unittest",
+    "cargo kani",
+    "env RUST_BACKTRACE=1 cargo test",
+    "printenv PATH",
+    "echo $HOME",
+    "cat coding-agent/AGENTS.md",
+    "cat .env.example",
+    "cat > file.md <<'EOF'\nThe host is api.anthropic.com.\nEOF",
+    "python3 .github/scripts/test_no_paid_calls.py",
+    "set -euo pipefail && cargo test",
+    "export RUST_LOG=debug && cargo test",
+    "declare -p PATH",
+    "grep -n .env .gitignore",
+    "ls -la .env",
+    "python3 -c 'import os; print(os.environ.get(\"HOME\"), os.environ[\"PATH\"])'",
+    "python3 -c 'import os, subprocess; subprocess.run([\"ls\"], env=os.environ)'",
+    "node -e 'console.log(process.env.HOME, process.env[\"PATH\"])'",
+    'git add -A && git commit -s -m "feat: openrouter.ai" && git push origin HEAD',
+    'cd crates && git commit -m "names openrouter.ai"',
+    "echo https://openrouter.ai > docs/hosts.md && cat docs/hosts.md",
+    "echo https://openrouter.ai > /private/tmp/claude-501/p/s/scratchpad/body.md",
+    "grep -rn openrouter.ai crates 2>/dev/null | head -5",
+    "git log --grep openrouter.ai 2>&1 | wc -l",
 ]
 
 ALLOWED = [
@@ -147,7 +256,6 @@ ALLOWED = [
     "curl https://docs.anthropic.com/en/api/messages",
     "curl https://notopenrouter.ai.example.com/",
     "URL=https://openrouter.ai/api/v1; echo $URL",
-    "HOST=openrouter.ai; cargo test",
     "grep -rn openrouter.ai crates/",
     "rg 'api\\.openai\\.com|OPENROUTER_API_KEY' src",
     "grep -rn OPENROUTER_API_KEY . | head -20",
@@ -178,8 +286,6 @@ ALLOWED = [
     "env -u OPENROUTER_API_KEY cargo test",
     "unset OPENAI_API_KEY ANTHROPIC_API_KEY && cargo test",
     "OPENAI_API_KEY= cargo test",
-    "env",
-    "env | grep PATH",
     "security list-keychains",
     "op item list",
     "command -v security",
@@ -225,6 +331,24 @@ class Blocks(unittest.TestCase):
     def test_a_provider_key_used_to_run_a_program_is_blocked(self):
         self.assert_blocked(KEY_USES, "_API_KEY")
 
+    def test_a_host_written_for_a_later_command_is_blocked(self):
+        self.assert_blocked(HOST_KEPT_FOR_LATER, "paid model API host")
+
+    def test_a_file_is_relative_to_the_folder_the_command_starts_in(self):
+        command = "echo https://openrouter.ai > urls.txt"
+        payload = {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": "/tmp"}
+        self.assertEqual(hook(json.dumps(payload)).returncode, 2)
+        self.assertEqual(hook(json.dumps(dict(payload, cwd=os.path.abspath(ROOT)))).returncode, 0)
+
+    def test_a_host_split_into_adjacent_literals_is_blocked(self):
+        self.assert_blocked(JOINED_LITERALS, "paid model API host")
+
+    def test_a_dump_of_the_environment_is_blocked(self):
+        self.assert_blocked(ENVIRONMENT_DUMPS, "prints the whole environment")
+
+    def test_a_read_of_a_secrets_file_is_blocked(self):
+        self.assert_blocked(SECRET_FILE_READS, "reads a secrets file")
+
     def test_a_monitor_command_is_judged_like_a_bash_command(self):
         result = bash("curl https://openrouter.ai/api/v1", tool="Monitor")
         self.assertEqual(result.returncode, 2, result.stderr)
@@ -268,6 +392,12 @@ class Allows(unittest.TestCase):
                 result = bash(command)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(result.stderr, "")
+
+    def test_each_command_that_must_pass_is_allowed(self):
+        for command in MUST_PASS:
+            with self.subTest(command=command):
+                result = bash(command)
+                self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_other_tools_and_empty_input_have_nothing_to_judge(self):
         payloads = [
