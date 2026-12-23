@@ -19,6 +19,22 @@ pub enum ErrorCode {
     MigrationFailed,
     StorePanicked,
     StoreFailed,
+    AuthFailed,
+    KeyLimit,
+    CreditsOut,
+    RefusedContent,
+    QuotaExceeded,
+    RateLimited,
+    ProviderError,
+    Timeout,
+    EmptyReply,
+    Network,
+    ReplyCut,
+    ReplyTooLarge,
+    ModelUnavailable,
+    BadRequest,
+    UnknownReply,
+    Cancelled,
 }
 
 /// A failure that crosses to the UI. `detail` is for the log, never for a screen.

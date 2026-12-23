@@ -105,9 +105,9 @@ test("R1.6: an input with no fields takes no fields, so a wrong input fails tsc"
 
 test("R1.5: the error codes and the event channel reach the UI as values", async () => {
   const source = await types(contract());
-  expect(source).toContain(
-    'export const errorCodes: readonly ErrorCode[] = ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed"];',
-  );
+  const { enum: codes } = contract().$defs.ErrorCode;
+  expect(codes).toContain("store_failed");
+  expect(source).toContain(`export const errorCodes: readonly ErrorCode[] = ["${codes.join('", "')}"];`);
   expect(source).toContain('export const eventChannel: Contract["event_channel"] = "core-event";');
 });
 

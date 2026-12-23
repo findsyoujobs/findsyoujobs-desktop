@@ -498,6 +498,22 @@ fn r1_5_an_error_crosses_as_a_snake_case_code_and_a_detail() {
         (ErrorCode::MigrationFailed, "migration_failed"),
         (ErrorCode::StorePanicked, "store_panicked"),
         (ErrorCode::StoreFailed, "store_failed"),
+        (ErrorCode::AuthFailed, "auth_failed"),
+        (ErrorCode::KeyLimit, "key_limit"),
+        (ErrorCode::CreditsOut, "credits_out"),
+        (ErrorCode::RefusedContent, "refused_content"),
+        (ErrorCode::QuotaExceeded, "quota_exceeded"),
+        (ErrorCode::RateLimited, "rate_limited"),
+        (ErrorCode::ProviderError, "provider_error"),
+        (ErrorCode::Timeout, "timeout"),
+        (ErrorCode::EmptyReply, "empty_reply"),
+        (ErrorCode::Network, "network"),
+        (ErrorCode::ReplyCut, "reply_cut"),
+        (ErrorCode::ReplyTooLarge, "reply_too_large"),
+        (ErrorCode::ModelUnavailable, "model_unavailable"),
+        (ErrorCode::BadRequest, "bad_request"),
+        (ErrorCode::UnknownReply, "unknown_reply"),
+        (ErrorCode::Cancelled, "cancelled"),
     ];
     for (code, text) in codes {
         assert_eq!(
