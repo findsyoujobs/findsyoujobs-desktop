@@ -494,7 +494,7 @@ impl Job {
 
 fn title(line: &str) -> Option<(usize, bool)> {
     let level = line.len() - line.trim_start_matches('#').len();
-    if (1..=6).contains(&level) && line[level..].starts_with(' ') {
+    if (1..=6).contains(&level) && line[level..].starts_with([' ', '\t']) {
         return Some((level, true));
     }
     is_section_title(line.trim_matches('*')).then_some((2, false))
