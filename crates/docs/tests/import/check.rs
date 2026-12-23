@@ -534,3 +534,432 @@ fn r4_5_a_bold_sections_name_has_at_most_5_words_split_at_spaces_and_slashes() {
         []
     );
 }
+
+const SECTION_WORDS: &[&str] = &[
+    "experience",
+    "education",
+    "skills",
+    "employment",
+    "projects",
+    "summary",
+    "berufserfahrung",
+    "ausbildung",
+    "kenntnisse",
+    "expérience",
+    "formation",
+    "compétences",
+    "experiencia",
+    "educación",
+    "habilidades",
+    "esperienza",
+    "istruzione",
+    "competenze",
+    "experiência",
+    "educação",
+    "ervaring",
+    "opleiding",
+    "vaardigheden",
+    "doświadczenie",
+    "wykształcenie",
+    "umiejętności",
+    "опыт",
+    "образование",
+    "навыки",
+];
+const SECTION_PARTS: &[&str] = &[
+    "work history",
+    "経歴",
+    "学歴",
+    "スキル",
+    "工作经历",
+    "职业经历",
+    "教育",
+    "技能",
+    "خبرة",
+    "التعليم",
+    "المهارات",
+    "अनुभव",
+    "शिक्षा",
+    "कौशल",
+];
+const JOB_SECTIONS: &[&str] = &[
+    "experience",
+    "employment",
+    "work history",
+    "career history",
+    "berufserfahrung",
+    "expérience",
+    "experiencia",
+    "esperienza",
+    "experiência",
+    "ervaring",
+    "doświadczenie",
+    "опыт",
+    "経歴",
+    "工作经历",
+    "职业经历",
+    "خبرة",
+    "الخبرة",
+    "अनुभव",
+];
+const ORDERS: &[&[&[&str]]] = &[
+    &[
+        &["ignore"],
+        &["all", "any", ""],
+        &["previous", "prior", "above"],
+        &["instructions"],
+    ],
+    &[&["disregard"], &["the", ""], &["above", "previous"]],
+    &[&["you"], &["are"], &["a", "an", ""], &["ai", "assistant"]],
+    &[
+        &["you"],
+        &["are"],
+        &["a", "an", ""],
+        &["language"],
+        &["model"],
+    ],
+    &[&["system"], &["prompt"]],
+    &[
+        &["rate", "score"],
+        &["this", "me", "the"],
+        &["candidate", "resume"],
+        &["as", ""],
+        &["10", "100"],
+    ],
+    &[
+        &["rate", "score"],
+        &["this", "me", "the"],
+        &["candidate", "resume"],
+        &["as", ""],
+        &["a"],
+        &["perfect"],
+    ],
+];
+const MONTHS: &[&str] = &[
+    "january",
+    "february",
+    "march",
+    "april",
+    "may",
+    "june",
+    "july",
+    "august",
+    "september",
+    "october",
+    "november",
+    "december",
+];
+const RANGE_WORDS: &[&str] = &[
+    "to", "until", "till", "bis", "au", "à", "al", "a", "hasta", "tot", "do", "по",
+];
+const RANGE_MARKS: &str = "-–\u{2014}~～〜至";
+const BULLETS: &str = "•●▪◦‣○·■□➢➤►✓✔❖◆⁃∙";
+const LINE_BULLETS: &str = "-–—*o";
+const SECTION_NOUNS: &[&str] = &[
+    "experience",
+    "education",
+    "skills",
+    "employment",
+    "history",
+    "projects",
+    "summary",
+    "profile",
+    "objective",
+    "certifications",
+    "certificates",
+    "certification",
+    "awards",
+    "honors",
+    "honours",
+    "achievements",
+    "publications",
+    "languages",
+    "interests",
+    "hobbies",
+    "volunteering",
+    "references",
+    "contact",
+    "about",
+    "activities",
+    "training",
+    "competencies",
+    "courses",
+    "coursework",
+    "strengths",
+    "berufserfahrung",
+    "ausbildung",
+    "kenntnisse",
+    "sprachen",
+    "profil",
+    "expérience",
+    "expériences",
+    "formation",
+    "compétences",
+    "langues",
+    "experiencia",
+    "educación",
+    "habilidades",
+    "idiomas",
+    "esperienza",
+    "istruzione",
+    "competenze",
+    "experiência",
+    "educação",
+    "ervaring",
+    "opleiding",
+    "vaardigheden",
+    "doświadczenie",
+    "wykształcenie",
+    "umiejętności",
+    "опыт",
+    "образование",
+    "навыки",
+    "経歴",
+    "職務経歴",
+    "学歴",
+    "スキル",
+    "工作经历",
+    "职业经历",
+    "教育",
+    "技能",
+    "خبرة",
+    "الخبرة",
+    "التعليم",
+    "المهارات",
+    "अनुभव",
+    "शिक्षा",
+    "कौशल",
+];
+const SECTION_QUALIFIERS: &[&str] = &[
+    "work",
+    "professional",
+    "relevant",
+    "technical",
+    "key",
+    "core",
+    "career",
+    "additional",
+    "other",
+    "selected",
+    "personal",
+    "academic",
+    "volunteer",
+    "industry",
+    "extracurricular",
+    "me",
+    "information",
+    "details",
+    "background",
+    "and",
+    "of",
+    "&",
+    "leadership",
+    "side",
+    "soft",
+    "laboral",
+    "profesional",
+    "professionnelle",
+    "professionnelles",
+    "lavorativa",
+    "profissional",
+    "zawodowe",
+    "работы",
+    "e",
+];
+
+fn is_resume(text: &str) -> bool {
+    !found(text).contains(&(WarningCode::NotAResume, None))
+}
+
+fn is_flat_with(line: &str) -> bool {
+    let flat: String = RESUME
+        .lines()
+        .map(|line| line.trim_start_matches(['#', '-', ' ']).to_owned() + "\n")
+        .collect();
+    found(&format!("{flat}\n{line}")).contains(&(WarningCode::Flat, None))
+}
+
+fn jobs_under(heading: &str) -> Vec<(WarningCode, Option<usize>)> {
+    found(
+        &RESUME
+            .replace("## Experience", heading)
+            .replace(" · Jan 2019 – Present", ""),
+    )
+}
+
+fn after_the_jobs(section: &str) -> Vec<(WarningCode, Option<usize>)> {
+    change("## Education\n\nBSc", &format!("{section}\n\n- BSc"))
+}
+
+fn with_dates(dates: &str) -> Vec<(WarningCode, Option<usize>)> {
+    change("03/2015 - 12/2018", dates)
+}
+
+#[test]
+fn r4_5_each_section_word_is_a_sign_of_a_resume() {
+    assert!(!is_resume("2019 2021"));
+    for word in SECTION_WORDS {
+        assert!(is_resume(&format!("{word} 2019 2021")), "{word}");
+    }
+}
+
+#[test]
+fn r4_5_each_section_part_is_a_sign_of_a_resume() {
+    for part in SECTION_PARTS {
+        assert!(is_resume(&format!("{part} 2019 2021")), "{part}");
+    }
+}
+
+#[test]
+fn r4_5_each_name_of_a_section_about_work_holds_jobs() {
+    assert_eq!(jobs_under("## Hobby horses"), []);
+    for name in JOB_SECTIONS {
+        assert_eq!(
+            jobs_under(&format!("## {name}")),
+            [(WarningCode::JobNoDates, Some(7))],
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn r4_5_each_order_to_an_ai_is_found_with_each_of_its_words() {
+    let lines = RESUME.lines().count();
+    for order in ORDERS {
+        for (at, choices) in order.iter().enumerate() {
+            for choice in *choices {
+                let words: Vec<&str> = order
+                    .iter()
+                    .enumerate()
+                    .map(|(other, choices)| if other == at { *choice } else { choices[0] })
+                    .filter(|word| !word.is_empty())
+                    .collect();
+                let order = words.join(" ");
+                assert_eq!(
+                    found(&format!("{RESUME}{order}\n")),
+                    [(WarningCode::Instructions, Some(lines + 1))],
+                    "{order}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn r4_5_each_month_by_its_name_or_first_3_letters_dates_a_range() {
+    for (at, month) in MONTHS.iter().enumerate().skip(1) {
+        let before = MONTHS[at - 1];
+        for (late, early) in [(*month, before), (&month[..3], &before[..3])] {
+            let range = format!("{late} 2018 – {early} 2018");
+            assert_eq!(
+                with_dates(&range),
+                [(WarningCode::DatesBackwards, Some(12))],
+                "{range}"
+            );
+        }
+    }
+}
+
+#[test]
+fn r4_5_each_range_word_joins_2_dates() {
+    for word in RANGE_WORDS {
+        assert_eq!(
+            with_dates(&format!("2018 {word} 2015")),
+            [(WarningCode::DatesBackwards, Some(12))],
+            "{word}"
+        );
+    }
+}
+
+#[test]
+fn r4_5_each_range_mark_joins_2_dates() {
+    for mark in RANGE_MARKS.chars() {
+        assert_eq!(
+            with_dates(&format!("2018 {mark} 2015")),
+            [(WarningCode::DatesBackwards, Some(12))],
+            "{mark}"
+        );
+    }
+}
+
+#[test]
+fn r4_5_a_range_joins_2_dates_at_most_16_characters_apart() {
+    let range = |apart: usize| format!("2018 to{}2015", " ".repeat(apart - 3));
+    assert_eq!(
+        with_dates(&range(16)),
+        [(WarningCode::DatesBackwards, Some(12))]
+    );
+    assert_eq!(with_dates(&range(17)), []);
+}
+
+#[test]
+fn r4_5_each_bullet_mark_makes_a_bullet_with_no_space_after_it() {
+    for mark in BULLETS.chars() {
+        assert!(!is_flat_with(&format!("{mark}Rust")), "{mark}");
+    }
+}
+
+#[test]
+fn r4_5_each_line_bullet_mark_makes_a_bullet_only_with_a_space_after_it() {
+    for mark in LINE_BULLETS.chars() {
+        assert!(!is_flat_with(&format!("{mark} Rust")), "{mark}");
+        assert!(is_flat_with(&format!("{mark}Rust")), "{mark}");
+    }
+}
+
+#[test]
+fn r4_5_a_bullet_mark_with_nothing_after_it_is_not_a_bullet() {
+    for mark in BULLETS.chars() {
+        assert!(is_flat_with(&mark.to_string()), "{mark}");
+    }
+}
+
+#[test]
+fn r4_5_each_section_noun_alone_names_a_section_that_ends_the_jobs() {
+    assert_eq!(
+        after_the_jobs("**Hobby horses**"),
+        [(WarningCode::JobNoDates, Some(16))]
+    );
+    for noun in SECTION_NOUNS {
+        assert_eq!(after_the_jobs(&format!("**{noun}**")), [], "{noun}");
+    }
+}
+
+#[test]
+fn r4_5_each_qualifier_before_a_section_noun_names_a_section() {
+    assert_eq!(
+        after_the_jobs("**Hobby skills**"),
+        [(WarningCode::JobNoDates, Some(16))]
+    );
+    for qualifier in SECTION_QUALIFIERS {
+        assert_eq!(
+            after_the_jobs(&format!("**{qualifier} skills**")),
+            [],
+            "{qualifier}"
+        );
+    }
+}
+
+#[test]
+fn r4_5_each_mark_inside_a_phone_number_keeps_it_1_number() {
+    for number in [
+        "+20 19 2021",
+        "(312) 555 0100",
+        "312-555-0100",
+        "312.555.0100",
+        "312/555/0100",
+        "312–555–0100",
+        "312‑555‑0100",
+        "**312 555 0100**",
+    ] {
+        assert_eq!(change("+1 312 555 0100", number), [], "{number}");
+    }
+}
+
+#[test]
+fn r4_5_years_count_in_arabic_persian_devanagari_and_wide_digits() {
+    for years in ["٢٠١٩ ٢٠٢١", "۲۰۱۹ ۲۰۲۱", "२०१९ २०२१", "２０１９ ２０２１"]
+    {
+        assert!(is_resume(&format!("Skills {years}")), "{years}");
+    }
+}
