@@ -2,15 +2,21 @@ name: CI
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
+  merge_group:
   push:
     branches: [main]
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
+
+env:
+  BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+  SLOW: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'slow-checks') }}
 
 jobs:
   rust:
@@ -28,45 +34,49 @@ jobs:
     runs-on: ${{ fromJSON(matrix.runner) }}
     steps:
       - uses: actions/checkout@v7
+      - name: The jobs this change can affect
+        id: scope
+        shell: bash
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE"
+          python3 .github/scripts/scope.py "$BASE" >> "$GITHUB_OUTPUT"
       - name: The Rust toolchain that rust-toolchain.toml pins
+        if: steps.scope.outputs.rust == 'true'
         run: rustup toolchain install
       - name: Python for the crate lints check
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && steps.scope.outputs.rust == 'true'
         uses: actions/setup-python@v7
         with:
           python-version: "3.13"
       - name: Every crate takes the workspace lints
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && steps.scope.outputs.rust == 'true'
         run: python3 .github/scripts/crate_lints.py
       - name: cargo fmt
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && steps.scope.outputs.rust == 'true'
         run: cargo fmt --all --check
       - name: The WebKitGTK packages Tauri links against
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && steps.scope.outputs.rust == 'true'
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libsoup-3.0-dev
       - name: cargo clippy
+        if: steps.scope.outputs.rust == 'true'
         run: cargo clippy --workspace --exclude lint-cases --all-targets -- -D warnings
       - name: cargo clippy on the app as it ships, so a type that forgets its cfg_attr fails
+        if: steps.scope.outputs.rust == 'true'
         run: cargo clippy -p findsyoujobs -- -D warnings
       - name: cargo test
+        if: steps.scope.outputs.rust == 'true'
         run: cargo test --workspace
       - name: Each assertion in a changed Rust test runs
-        if: runner.os == 'Linux' && github.event_name == 'pull_request'
-        env:
-          BASE: ${{ github.event.pull_request.base.sha }}
-        run: |
-          git fetch --no-tags --depth=1 origin "$BASE"
-          python3 .github/scripts/reach_check.py rust "$BASE"
+        if: runner.os == 'Linux' && steps.scope.outputs.rust == 'true'
+        run: python3 .github/scripts/reach_check.py rust "$BASE"
       - name: No mutant in the changed Rust survives
-        if: runner.os == 'Linux' && github.event_name == 'pull_request'
+        if: runner.os == 'Linux' && env.SLOW == 'true' && steps.scope.outputs.rust == 'true'
         shell: bash
         env:
-          BASE: ${{ github.event.pull_request.base.sha }}
           MUTANTS_VERSION: 27.1.0
         run: |
-          git fetch --no-tags --depth=1 origin "$BASE"
           git diff "$BASE" HEAD -- '*.rs' > "$RUNNER_TEMP/rust.diff"
           if [ ! -s "$RUNNER_TEMP/rust.diff" ]; then echo "No Rust file changed, so cargo-mutants has nothing to mutate"; exit 0; fi
           cargo install --locked --force cargo-mutants --version "$MUTANTS_VERSION"
@@ -88,21 +98,32 @@ jobs:
     runs-on: ${{ fromJSON(matrix.runner) }}
     steps:
       - uses: actions/checkout@v7
+      - name: The jobs this change can affect
+        id: scope
+        shell: bash
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE"
+          python3 .github/scripts/scope.py "$BASE" >> "$GITHUB_OUTPUT"
       - uses: pnpm/action-setup@v6
+        if: steps.scope.outputs.ui == 'true'
       - uses: actions/setup-node@v7
+        if: steps.scope.outputs.ui == 'true'
         with:
           node-version: 26
           cache: pnpm
       - name: Python for the reach check
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && steps.scope.outputs.ui == 'true'
         uses: actions/setup-python@v7
         with:
           python-version: "3.13"
       - name: Install
+        if: steps.scope.outputs.ui == 'true'
         run: pnpm install --frozen-lockfile
       - name: The Rust toolchain that rust-toolchain.toml pins, for codegen
+        if: steps.scope.outputs.ui == 'true'
         run: rustup toolchain install
       - name: The committed schema.json and types.ts match a fresh codegen
+        if: steps.scope.outputs.ui == 'true'
         shell: bash
         run: |
           pnpm codegen
@@ -110,25 +131,21 @@ jobs:
           git diff --exit-code
           test -z "$(git status --porcelain)"
       - name: ESLint with the bans
+        if: steps.scope.outputs.ui == 'true'
         run: pnpm exec eslint ui
       - name: tsc
+        if: steps.scope.outputs.ui == 'true'
         run: pnpm exec tsc --noEmit -p ui
       - name: vitest
+        if: steps.scope.outputs.ui == 'true'
         run: pnpm exec vitest run --root ui
       - name: Each assertion in a changed UI test runs
-        if: runner.os == 'Linux' && github.event_name == 'pull_request'
-        env:
-          BASE: ${{ github.event.pull_request.base.sha }}
-        run: |
-          git fetch --no-tags --depth=1 origin "$BASE"
-          python3 .github/scripts/reach_check.py ui "$BASE"
+        if: runner.os == 'Linux' && steps.scope.outputs.ui == 'true'
+        run: python3 .github/scripts/reach_check.py ui "$BASE"
       - name: No mutant in the changed UI code survives
-        if: runner.os == 'Linux' && github.event_name == 'pull_request'
+        if: runner.os == 'Linux' && env.SLOW == 'true' && steps.scope.outputs.ui == 'true'
         shell: bash
-        env:
-          BASE: ${{ github.event.pull_request.base.sha }}
         run: |
-          git fetch --no-tags --depth=1 origin "$BASE"
           MUTATE="$(git diff --name-only --diff-filter=d "$BASE" HEAD -- 'ui/src/*.ts' 'ui/src/*.tsx' ':!ui/src/*.test.ts' ':!ui/src/*.test.tsx' | tr '\n' ' ')"
           if [ -z "$MUTATE" ]; then echo "No source file under ui/src changed, so StrykerJS has nothing to mutate"; exit 0; fi
           MUTATE="$MUTATE" pnpm exec stryker run .github/stryker.config.mjs | tee "$RUNNER_TEMP/stryker.log"
@@ -136,14 +153,23 @@ jobs:
 
   kani:
     name: Kani
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'slow-checks')
     runs-on: ${{ fromJSON(vars.RUNNER_UBUNTU_22_04 || '"ubuntu-22.04"') }}
     env:
       KANI_VERSION: 0.69.0
     steps:
       - uses: actions/checkout@v7
+      - name: The jobs this change can affect
+        id: scope
+        shell: bash
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE"
+          python3 .github/scripts/scope.py "$BASE" >> "$GITHUB_OUTPUT"
       - name: The Rust toolchain that rust-toolchain.toml pins
+        if: steps.scope.outputs.kani == 'true'
         run: rustup toolchain install
       - name: Kani ${{ env.KANI_VERSION }}
+        if: steps.scope.outputs.kani == 'true'
         run: |
           cargo install --locked --force kani-verifier --version "$KANI_VERSION"
           cargo kani setup
@@ -153,11 +179,13 @@ jobs:
             exit 1
           fi
       - name: The proofs hold
+        if: steps.scope.outputs.kani == 'true'
         run: |
           set -o pipefail
           cargo kani -p findsyoujobs-verify | tee kani.log
           python3 .github/scripts/kani_proofs.py kani.log
       - name: Each seeded defect turns its proof red
+        if: steps.scope.outputs.kani == 'true'
         run: |
           for seed in verify/seeds/*.patch; do
             property=$(basename "$seed" | cut -d_ -f1 | tr '[:lower:]' '[:upper:]')

@@ -127,11 +127,16 @@ class TheWorkflows(unittest.TestCase):
     def test_a_push_and_a_reopen_start_each_workflow_the_check_reads(self):
         for workflow in base_check.WORKFLOWS:
             with self.subTest(workflow=workflow):
-                self.assertIn("\non:\n  pull_request:\n  push:\n    branches: [main]\n", self._read(workflow))
+                self.assertRegex(
+                    self._read(workflow),
+                    r"\non:\n  pull_request:\n(    types: \[opened, synchronize, reopened, labeled\]\n)?"
+                    r"  merge_group:\n  push:\n    branches: \[main\]\n",
+                )
 
     def test_the_check_runs_when_the_proof_check_before_it_fails(self):
         self.assertIn(
-            "      - name: Every other check ran on the base this pull request has now\n        if: ${{ !cancelled() }}\n",
+            "      - name: Every other check ran on the base this pull request has now\n"
+            "        if: ${{ !cancelled() && github.event_name != 'merge_group' }}\n",
             self._read("proof.yml"),
         )
 

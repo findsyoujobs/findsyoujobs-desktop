@@ -3,10 +3,11 @@ name: Proof
 on:
   pull_request:
     types: [opened, synchronize, reopened, edited]
+  merge_group:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   actions: read
@@ -18,15 +19,20 @@ jobs:
     name: Proof in the pull request
     runs-on: ${{ fromJSON(vars.RUNNER_UBUNTU_LATEST || '"ubuntu-latest"') }}
     steps:
+      - name: In the merge queue this passes, since each pull request's body passed it
+        if: github.event_name == 'merge_group'
+        run: echo "A merge group has no body and no base branch of its own to judge"
       - uses: actions/checkout@v4
+        if: github.event_name != 'merge_group'
         with:
           fetch-depth: 0
       - name: A product change links its video and screenshots, and a check change is countersigned
+        if: github.event_name != 'merge_group'
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: python3 .github/scripts/proof_check.py "$BASE..HEAD" "$GITHUB_EVENT_PATH"
       - name: Every other check ran on the base this pull request has now
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && github.event_name != 'merge_group' }}
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: python3 .github/scripts/base_check.py "$GITHUB_EVENT_PATH"
