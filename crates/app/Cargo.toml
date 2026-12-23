@@ -9,6 +9,10 @@ publish = false
 name = "quit"
 harness = false
 
+[[test]]
+name = "leave"
+harness = false
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
