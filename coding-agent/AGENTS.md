@@ -187,6 +187,7 @@ pstack's `/correct` keeps this table. When the maintainer corrects an agent, tha
 | A product change shows a video, and a screenshot of each changed screen | `.github/scripts/proof_check.py` |
 | After a pull request changes its base branch, every check runs again before it passes | `.github/scripts/base_check.py` |
 | No agent makes a paid call or reads a key without the maintainer's word in chat. On 2026-12-23 an agent read the OpenRouter key and made paid calls. The hook runs only in Claude Code, so every delegate brief also carries the line "Make no paid call and read no key" | `.claude/hooks/no_paid_calls.py` |
+| An agent's command leaves other agents' processes, files and git state alone. It kills no process by name, port or group, and it deletes or overwrites nothing outside its worktree, its scratch folder and its `mktemp -d` folders. On 2026-12-23 a `pkill -f` pattern from 1 agent matched every agent's test run. On 2026-12-24 an agent deleted a folder named `old` in the shared temporary folder that another session owned. The hook runs only in Claude Code | `.claude/hooks/own_checkout_only.py` |
 | A pull request adds at most 800 lines of hand-written code and tests. On 2026-12-23, 7 verified pull requests of 4,000 to 16,000 lines could not merge | `.github/scripts/size_check.py` |
 | A CI job skips its work only when the change can't affect it. A path that `scope.py` does not list runs every job | `.github/scripts/scope.py`, `.github/workflows/ci.yml` |
 | Each rule here names what enforces it | `.github/scripts/rules_check.py` |
