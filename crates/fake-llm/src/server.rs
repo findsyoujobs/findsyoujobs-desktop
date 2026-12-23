@@ -115,7 +115,7 @@ impl State {
             return reply;
         }
         let asked = match request.json() {
-            Ok(asked) => sha256_of(asked),
+            Ok(asked) => sha256_of(&asked),
             Err(error) => {
                 return Reply::new(599, &[]).chunk(format!("the request is not JSON: {error}"));
             }

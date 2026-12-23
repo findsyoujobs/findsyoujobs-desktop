@@ -35,8 +35,7 @@ pub fn recorded_folder() -> PathBuf {
 }
 
 /// The hash that names a request, the same for any order of its fields.
-pub(crate) fn sha256_of(mut request: Value) -> String {
-    request.sort_all_objects();
+pub(crate) fn sha256_of(request: &Value) -> String {
     let digest = Sha256::digest(request.to_string());
     digest.iter().map(|byte| format!("{byte:02x}")).collect()
 }
@@ -91,7 +90,7 @@ impl Recording {
         let mut recordings = HashMap::new();
         for entry in fs::read_dir(folder)? {
             let recording: Self = serde_json::from_slice(&fs::read(entry?.path())?)?;
-            recordings.insert(sha256_of(recording.request.clone()), recording);
+            recordings.insert(sha256_of(&recording.request), recording);
         }
         Ok(recordings)
     }
