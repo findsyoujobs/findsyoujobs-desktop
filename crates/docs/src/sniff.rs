@@ -1,0 +1,54 @@
+use crate::ImportError;
+
+const OLE_MARK: &[u8] = &[0xd0, 0xcf, 0x11, 0xe0];
+const BYTE_ORDER_MARK: char = '\u{feff}';
+
+pub(crate) enum Content {
+    Markdown(String),
+    Text(String),
+}
+
+pub(crate) fn content(bytes: Vec<u8>, filename: &str) -> Result<Content, ImportError> {
+    if bytes.starts_with(OLE_MARK) {
+        let encrypted: Vec<u8> = "EncryptedPackage"
+            .encode_utf16()
+            .flat_map(u16::to_le_bytes)
+            .collect();
+        Err(if holds(&bytes, &encrypted) {
+            ImportError::DocPasswordProtected
+        } else {
+            ImportError::DocFormatUnsupported
+        })
+    } else {
+        text(bytes, filename)
+    }
+}
+
+pub(crate) fn holds(bytes: &[u8], word: &[u8]) -> bool {
+    bytes.windows(word.len()).any(|window| window == word)
+}
+
+fn text(bytes: Vec<u8>, filename: &str) -> Result<Content, ImportError> {
+    if bytes.starts_with(&[0xff, 0xfe]) || bytes.starts_with(&[0xfe, 0xff]) {
+        return Err(ImportError::TextNotUtf8);
+    }
+    let extension = filename
+        .rsplit_once('.')
+        .map(|(_, extension)| extension.to_lowercase());
+    let markdown = matches!(extension.as_deref(), Some("md" | "markdown"));
+    if bytes.contains(&0)
+        || !(markdown || matches!(extension.as_deref(), None | Some("txt" | "text")))
+    {
+        return Err(ImportError::DocFormatUnsupported);
+    }
+    let text = String::from_utf8(bytes).map_err(|_| ImportError::TextNotUtf8)?;
+    let text = text
+        .trim_start_matches(BYTE_ORDER_MARK)
+        .replace("\r\n", "\n")
+        .replace('\r', "\n");
+    Ok(if markdown {
+        Content::Markdown(text)
+    } else {
+        Content::Text(text)
+    })
+}
