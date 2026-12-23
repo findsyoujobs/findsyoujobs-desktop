@@ -51,8 +51,8 @@ On the candidate's machine, the browser costs CPU and memory, and no money. Per 
 | Cost | Desktop app | Hosted service |
 |---|---|---|
 | The model | The candidate's key or subscription | Ours, unless the candidate brings a key |
-| The browser | The candidate's machine | $0.02 to $0.12 per browser-hour [[56]][r56]. [X12][x12]'s agents took 2 to 10 minutes a form, so 1,000 applications at 5 minutes take about 83 browser-hours: $1.66 to $10 a candidate (Estimate). An earlier version said 30 browser-hours and $0.60 to $3.60, which is 1.8 minutes a form, below every measured fill |
-| A clean IP | The candidate's home IP | $2.75 to $20 a month for a static residential IP [[57]][r57]. An earlier version said $1.40 to $4, which the page doesn't show |
+| The browser | The candidate's machine | $0.02 to $0.12 per browser-hour [[56]][r56]. [X12][x12]'s agents took 2 to 10 minutes a form, so 1,000 applications at 5 minutes take about 83 browser-hours: $1.66 to $10 a candidate (Estimate) |
+| A clean IP | The candidate's home IP | $2.75 to $20 a month for a static residential IP [[57]][r57] |
 | A real machine | The candidate's | A Mac host bills per second, with a 24-hour minimum [[58]][r58] |
 | Us | $0 a candidate | The sum above, every month, for every candidate |
 
@@ -77,9 +77,9 @@ A candidate sends 50 to 5,000 applications, and 500 to 1,000 is typical ([`VALUE
 What the table shows:
 
 - **Referrals run out first.** 1 free account sends 645 to 1,290 invites in 90 days. Above about 100 applications, most jobs get fewer than 10 asks. So asks go to the best-scored jobs, then to channels with no invite budget: 1st-degree messages and Open Profile members ([section 6.1][s6.1]).
-- **The pending cap comes in 2 to 6.5 months.** At 215 to 430 invites a month and 21% to 50% accepted, 110 to 340 invites stay pending each month. LinkedIn users report a cap near 700 pending, and 700 divided by 340 to 110 is 2.1 to 6.4 months. An earlier version said "2 to 4.5 months", which the same inputs don't give. Spec 12 doesn't withdraw invites, so autopilot stops there unless a rule withdraws the oldest pending invites, with a 3-week block on re-inviting each person.
+- **The pending cap comes in 2 to 6.5 months.** At 215 to 430 invites a month and 21% to 50% accepted, 110 to 340 invites stay pending each month. LinkedIn users report a cap near 700 pending, and 700 divided by 340 to 110 is 2.1 to 6.4 months. Spec 12 doesn't withdraw invites, so autopilot stops there unless a rule withdraws the oldest pending invites, with a 3-week block on re-inviting each person.
 - **Machine time is never the limit.** Even 5,000 applications need 4.6 hours of typing a day, 1 form at a time ([section 8.5][s8.5]).
-- **Accounts pile up.** 5,000 applications mean about 800 Workday accounts. Each account adds 1 password to the OS keychain, and its sign-in cookies sit in the 1 browser profile ([section 13.3][s13.3]). An earlier version said each account also gets "a Chrome profile under [spec 9 R9.1]". That was wrong, because each Workday tenant has its own host name, such as `nvidia.wd5.myworkdayjobs.com`, and a browser keeps each host's cookies apart in 1 profile.
+- **Accounts pile up.** 5,000 applications mean about 800 Workday accounts. Each account adds 1 password to the OS keychain, and its sign-in cookies sit in the 1 browser profile ([section 13.3][s13.3]). Each Workday tenant has its own host name, such as `nvidia.wd5.myworkdayjobs.com`, and a browser keeps each host's cookies apart in 1 profile.
 - **Job supply may cap the top of the range.** [X27][x27]'s 16 queries found 76 new LinkedIn jobs a day. At 10 jobs scored per application, that is about 8 applications a day from those queries. 56 a day needs many more titles, places and sources.
 - **Discovery reads only new jobs.** 568 of day 2's 644 jobs were also on day 1's list ([section 15.9][s15.9]). Reading only job IDs the app hasn't stored cuts those page reads by about 88%.
 
@@ -113,11 +113,11 @@ A product form is the shape the candidate installs or opens. It decides where th
 
 **What the table says.** The desktop app is the only form measured to meet [N4][n4], [N6][n6], [N7][n7], [N8][n8] and [N10][n10] at once, so [AS31][as31] held where it was tested. [N1][n1] is the need it serves worst: it reads jobs only while the machine is awake. A hosted service is the only form that runs while the candidate's machine sleeps ([section 10.4][s10.4]). It costs money per candidate every month and puts the candidate's sessions on our servers. It also submits from IPs that ATS vendors score as risky. An agent skill reaches only people who already run an agent, which is how career-ops reaches its users [[16]][r16]. Some of them already apply to jobs through it ([X34][x34], [section 13.4][s13.4]).
 
-**The form (Decision, maintainer).** The app is a desktop app, and forms always fill on the candidate's machine. v0.1.0 has no server of ours, no telemetry, no accounts and no payments. v0.1.1 adds a server we host, for managed AI, managed job search and the phone relay ([section 18][s18], [section 19.8][s19.8]). v0.1.1 may add opt-in telemetry (maintainer, 2026-11-18). Until 2026-12-21 this paragraph said "The app is a desktop app that needs no server of ours". The 5 needs the desktop form alone meets are the reason. The phone app is a companion ([section 13.2][s13.2]).
+**The form (Decision, maintainer).** The app is a desktop app, and forms always fill on the candidate's machine. v0.1.0 has no server of ours, no telemetry, no accounts and no payments. v0.1.1 adds a server we host, for managed AI, managed job search and the phone relay ([section 18][s18], [section 19.8][s19.8]). v0.1.1 may add opt-in telemetry (maintainer, 2026-11-18). The 5 needs the desktop form alone meets are the reason. The phone app is a companion ([section 13.2][s13.2]).
 
 ### 10.2 What a hosted version would need
 
-No fully managed web version is planned (maintainer, 2026-12-22). Earlier that day it was planned for v0.1.2 as Cloud. If one comes, it may leave LinkedIn out. The managed desktop app of v0.1.1 runs only the job search on our server: employers' career pages publish their jobs as public JSON feeds, which a server reads with no browser. A browser on our servers would need 4 things:
+No fully managed web version is planned (maintainer, 2026-12-22). If one comes, it may leave LinkedIn out. The managed desktop app of v0.1.1 runs only the job search on our server: employers' career pages publish their jobs as public JSON feeds, which a server reads with no browser. A browser on our servers would need 4 things:
 
 1. A real machine per candidate, with a GPU and real fonts. A default Linux container shows software WebGL, Linux fonts and no media devices ([X9][x9], [L11][l11]).
 2. A residential IP per candidate, fixed, in the candidate's region. A commercial VPN exit drew Cloudflare challenges at 6 to 8 job boards that loaded from home ([L13][l13]). A rented residential IP can route the candidate's applications through a stranger's hacked device: 1 study found about 6 million residential proxy IPs, many on compromised hosts [[52]][r52].
@@ -142,7 +142,7 @@ A middle path keeps the browser home: a hosted service that drives a helper on t
 
 **One core, several doors.** Every form above calls the same small set of actions: scan, score, tailor, apply, ask, track. The UI's buttons, Casey, an MCP tool, a skill and the phone sync are doors onto those actions. The old app put every action behind its own HTTP route ([section 3.2][s3.2]). Its local API trusted a `user_initiated` flag that every route set to true. So any program that called the API counted as the candidate's click (audit finding AUD-5 [[E1]][ev1]). The rule that follows (Requirement): every door calls 1 dispatcher, and the dispatcher enforces the candidate's autonomy settings. Any local program can call an MCP door on the candidate's machine, so that door gets no more rights than Casey.
 
-**The MCP door, in v0.1.1 (maintainer, 2026-12-20).** MCP, the Model Context Protocol, is how Claude Desktop, ChatGPT Desktop and coding agents call tools that a program on the same computer offers. The app ships a second small program, `findsyoujobs-mcp`, which an agent starts over stdio. The build starts with a 1-hour prototype: an `rmcp` server with 1 tool, `list_jobs`, called from Claude Desktop and ChatGPT Desktop, with a screenshot of each. Until this section, the decision table said "The MCP door and agent skills come in v0.3". The maintainer moved the door to v0.1.1 on 2026-12-20. Agent skills stay in v0.3.
+**The MCP door, in v0.1.1 (maintainer, 2026-12-20).** MCP, the Model Context Protocol, is how Claude Desktop, ChatGPT Desktop and coding agents call tools that a program on the same computer offers. The app ships a second small program, `findsyoujobs-mcp`, which an agent starts over stdio. The build starts with a 1-hour prototype: an `rmcp` server with 1 tool, `list_jobs`, called from Claude Desktop and ChatGPT Desktop, with a screenshot of each. Agent skills come in v0.3.
 
 1. The candidate asks Claude Desktop: "I applied to Acme today, record it."
 2. Claude Desktop calls `record_application` on `findsyoujobs-mcp`.
@@ -166,7 +166,7 @@ The door is small because the actions exist: Casey calls every UI action through
 These 4 facts make it harder:
 
 - **ChatGPT Desktop.** An open bug says its local stdio tools are found and then not offered in chat ([openai/codex #38162][u-codex-bug]). ChatGPT support is unproven until it closes.
-- **Remote doors.** ChatGPT on the web and the Claude and ChatGPT phone apps reach only remote MCP servers. The maintainer decided on 2026-12-22 that the app is agents first, so a remote door comes too. It starts in v0.1.1 with a secret connector link per machine, and a managed user connects through their sign-in instead ([decision][u-decisions]). A managed user's data already passes through our server. Until 2026-12-22 this bullet said "the door stays local".
+- **Remote doors.** ChatGPT on the web and the Claude and ChatGPT phone apps reach only remote MCP servers. The maintainer decided on 2026-12-22 that the app is agents first, so a remote door comes too. It starts in v0.1.1 with a secret connector link per machine, and a managed user connects through their sign-in instead ([decision][u-decisions]). A managed user's data already passes through our server.
 - **Prompt injection.** An outside agent reads pages and mail the app never sees, and any of them can tell it to call a tool. So every tool that sends or submits obeys the same switches as Casey, and Activity names the caller on every row.
 - **A new dependency.** `rmcp` is a new crate, so it needs a plan in a spec and a "go".
 
@@ -192,7 +192,7 @@ Study S8 found that Claude Code and Hermes Agent start a local MCP server today 
 3. **Sleep is a pause, never a failure.** On wake, the app waits for the network before it resumes. Every failure on [X27][x27]'s day 2 came from the local network ([section 15.9][s15.9]). A deadline counts only time awake. A form open across a sleep reads its page again before it types, because the site's session may have ended. A submit that was in flight at sleep is settled by reading ([section 5.7][s5.7]).
 4. **A scheduled wake, later and opt-in.** A setting "Wake the computer for scheduled work" asks once for the admin password. It ships after a test of a closed lid on a laptop.
 
-What the app can't do is run while the computer is off, or asleep with no scheduled wake. The phone companion keeps triage going in that time ([section 13.2][s13.2]). A hosted runner would remove the gap. It would also fill forms off the candidate's machine, which even v0.1.1's managed version doesn't do ([section 10.2][s10.2]).
+What the app can't do is run while the computer is off, or asleep with no scheduled wake. From v0.1.1, the phone companion keeps triage going in that time ([section 13.2][s13.2]). A hosted runner would remove the gap. It would also fill forms off the candidate's machine, which even v0.1.1's managed version doesn't do ([section 10.2][s10.2]).
 
 ## 11. The stack, measured
 
@@ -211,7 +211,7 @@ The same screen, the same script, 1 Mac (Apple M4 Pro, macOS 26.6). "First frame
 
 SwiftUI, Slint and Qt Quick drew a first frame in 300 ms or less, and Tauri took 478 ms on a trivial page. Tauri and Slint shipped under 10 MB, and Electron and Qt WebEngine shipped over 280 MB. A prototype ran the real launch path: it opened the store, read every job's list columns and drew the Discover list. Tauri showed the list with data in a median of 418 to 482 ms, at 1,000 and at 10,000 jobs. That needs a covering index on the list columns. Without the index, 10,000 jobs took 1,529 ms. About 340 ms passes before the page can ask for data, so Tauri can't reach 300 ms by tuning the store. Idle, the app used 104 to 122 MB and 0.0% CPU ([launch and usage](https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-29-launch-and-usage/README.md)).
 
-**No fixed targets (Decision, maintainer, [Q-LAUNCH][q-launch]).** The app has no launch, size or memory target. A number chosen before any measurement only rules stacks in or out. It could also cut a feature the candidate needs, to meet a guess. The architecture step compares the measured speed, memory and size of each candidate stack that does every job the app needs, and picks the best trade. From then on, CI records each number on every build and fails a build that is more than 20% worse than the last release ([section 19.2][s19.2]).
+**No fixed targets (Decision, maintainer, [Q-LAUNCH][q-launch]).** The app has no launch, size or memory target. A number chosen before any measurement only rules stacks in or out. It could also cut a feature the candidate needs, to meet a guess. [ADR 0001][adr-0001] picked the stack on these measurements. From then on, CI records each number on every build and fails a build that is more than 20% worse than the last release ([section 19.2][s19.2]).
 
 ### 11.2 The browser engines
 
@@ -225,7 +225,7 @@ Each setup opened the same 6 pages on a fresh profile (Fact (lab) [[E4]][ev4-rea
 
 ### 11.3 Chrome, its version and its updates
 
-No Chrome version avoids detection by itself. **The decision (maintainer, [Q-CHROME-ONLY][q-chrome-only]).** v0.1 requires Google Chrome, reads its version at start, and asks the candidate to update below a minimum. v0.2 adds every Chromium browser, such as Edge, Brave, Arc, Opera and Vivaldi, because they speak the same CDP. From v0.2, the app uses the candidate's default browser. If the default browser isn't Chromium, the app asks the candidate to install Chrome, and waits. This rests on 1 Hypothesis: the browser driver works only on Chromium. **X40 tested the other half on 2026-11-04 (Fact (lab) [[E41]][ev41]).** The lab's own CDP client drove Brave 151, Edge 156, Opera 155 and Vivaldi 8.2 as it drives Chrome 156, on a fresh profile and a local page. On all 5, it read the page in an isolated world, typed "Ab3#" with trusted events and read it back, set a file on a file input, turned on focus emulation and took a screenshot. `navigator.webdriver` read false on all 5. Arc 156 failed: on a fresh profile it opens no window until the candidate signs in to an Arc account, and its `Target.createTarget` timed out. Edge's first launch after install did not open its debugging port in time, and its second launch opened it in 4 s. Chrome ships a new stable version every 2 weeks since Chrome 153 [[24]][r24], so the driver's tests run on each release. Chrome had 66.98% of desktop browsing worldwide in October 2026 [[25]][r25]. Chrome 136 and later ignore the remote-debugging switches on Chrome's default profile folder [[18]][r18], and Chrome 155 crashed in 4 of 8 fresh-profile launches without `--no-first-run` ([L16][l16]).
+No Chrome version avoids detection by itself. **The decision (maintainer, [Q-CHROME-ONLY][q-chrome-only]).** v0.1 requires Google Chrome, reads its version at start, and asks the candidate to update below a minimum. v0.2 adds every Chromium browser, such as Edge, Brave, Arc, Opera and Vivaldi, because they speak the same CDP. From v0.2, the app uses the candidate's default browser. If the default browser isn't Chromium, the app asks the candidate to install Chrome, and waits. This rests on 1 Hypothesis: the browser driver works only on Chromium. X40 drove Brave, Edge, Opera and Vivaldi with the lab's CDP client as it drives Chrome, and Arc failed to open a window on a fresh profile (Fact (lab) [[E41]][ev41]). Chrome ships a new stable version every 2 weeks since Chrome 153 [[24]][r24], so the driver's tests run on each release. Chrome had 66.98% of desktop browsing worldwide in October 2026 [[25]][r25]. Chrome 136 and later ignore the remote-debugging switches on Chrome's default profile folder [[18]][r18], and Chrome 155 crashed in 4 of 8 fresh-profile launches without `--no-first-run` ([L16][l16]).
 
 ### 11.4 VPNs
 
@@ -239,99 +239,15 @@ v0.1 ships the LinkedIn code inside the binary ([section 19.4][s19.4]). If it mo
 
 ### 11.6 The plans
 
-A plan is 1 whole stack: what draws the UI, where the core runs, and how the 2 talk. Every plan drives the candidate's Chrome over CDP for LinkedIn, because LinkedIn ended the session in Electron and WKWebView within 10 s ([section 7.4][s7.4]). Every plan but "Electron fills forms in its own Chromium" and "fyj-browser" drives Chrome for the employers' forms too. No plan is chosen (Decision, maintainer). The docs name a library only under the plan it belongs to.
+[ADR 0001][adr-0001] chose the stack on 2026-12-14: a Rust core in a Tauri 2 app, with a React and TypeScript UI in the system webview ([section 19.3][s19.3]). The Applier drives headless Google Chrome over CDP, on a profile of the app's own, and the app draws Chrome's screencast frames in its own window. An Electron build is a later option, measured against this one. The comparison of the plans, the 13-language test of the Rust toolkits and the shapes for where a form fills are in [this file's last full copy in the lab][lab-pb-11].
 
-| Plan | UI | Core | UI to core | Measured so far |
-|---|---|---|---|---|
-| "Tauri + React + Rust" | React and TypeScript in the system webview | Rust, in the same process as the Tauri shell | Tauri commands and events | First frame 410 to 478 ms on a trivial page, 104 to 122 MB idle, 4.4 MB binary ([section 11.1][s11.1]). The specs were drafted for this plan. The old app, also a Tauri shell, raised macOS dialogs for Photos and Apple Music on its first scan. Its Python backend raised none when run alone, so WKWebView is the leading suspect (Hypothesis, old app S-C51 [[E1]][ev1]) |
-| "Tauri + sidecar" | As above | A separate process, in Rust or another language | A local channel, such as stdin and stdout or a socket | The old app's shape, with a Python sidecar: 237 MB of backend and about 23,000 lines of seam ([section 3.2][s3.2]) |
-| "Electron" | React and TypeScript in Electron's own Chromium | Node.js in Electron's main process, or a Rust library loaded into it | Electron's IPC | 289 MB `.app`, 103 to 107 MB after 8 s ([section 11.1][s11.1]) |
-| "Electron fills forms in its own Chromium" | As "Electron" | As "Electron", and the employer's forms open in Electron's own browser windows, not the candidate's Chrome. LinkedIn still goes through Chrome | Electron's IPC | No form run. Electron is 1 TLS extension short of Chrome and carries "Chromium" brands ([section 11.2][s11.2]), so a site sees a browser that isn't Chrome |
-| "Complete Rust, drawn" | A Rust toolkit that draws its own pixels: Slint, iced, egui, GPUI or Xilem | Rust, 1 process | Plain function calls | No toolkit drew all 13 languages and also had a screen reader interface ([section 11.7][s11.7]) |
-| "Complete Rust, webview" | Rust that renders HTML in the system webview, through Dioxus or Leptos | Rust, 1 process | Plain function calls, or Tauri's | Not prototyped. Dioxus desktop opens its window with wry and tao, the same 2 crates Tauri uses (Fact, `packages/desktop/Cargo.toml` at Dioxus v0.7.10), so its text, languages and screen reader support are the webview's, as in "Tauri + React + Rust". Leptos compiles to WebAssembly and runs on the desktop inside Tauri |
-| "Native per OS" | SwiftUI on macOS, and a native toolkit per other OS | Rust, as a library | A foreign function interface | SwiftUI: 176 ms first frame, 20 MB ([section 11.1][s11.1]). 3 UI codebases |
-| "fyj-browser" | The browser's own pages, or an extension the browser ships and trusts | Rust, built into the browser, run as WebAssembly in the extension, or a helper process the browser starts | Plain calls, extension messages or a local port | Not built. The maintainer proposed it on 2026-11-24. BrowserOS, an AGPL Chromium fork, is 396 MB on disk with 425 patch files ([section 8.3][s8.3]). Forms run in the fork's own windows, so the site sees the fork, not the candidate's Chrome ([AR14][ar14]) |
-
-**What each plan costs and buys.** The numbers come from [section 11.1][s11.1] and [section 3.2][s3.2]. Who drives the forms is the same for every plan but 1: the core drives the candidate's Chrome over CDP, so the site sees the same browser under each plan.
-
-| Plan | Size and memory | Languages to build in | What it buys | What it costs |
-|---|---|---|---|---|
-| "Tauri + React + Rust" | 4.4 MB binary, 82 to 122 MB idle, first frame 410 to 478 ms | Rust and TypeScript | 1 UI for 3 OSes, the React ecosystem, a core in 1 process with the shell | 2 languages and a type bridge between them. WKWebView may raise macOS permission dialogs (Hypothesis, the old app's S-C51) |
-| "Tauri + sidecar", Rust | As above, plus a second process | Rust and TypeScript | A crash in the browser code can't take down the UI | A local channel to guard, and 2 processes to start, stop and update |
-| "Tauri + sidecar", Python | The old app's backend was 237 MB | Rust, TypeScript and Python | Python's browser and model libraries | The old app's shape: about 23,000 lines of seam, and its Applier sent 0 of 8 real forms |
-| "Electron" | 289 MB `.app`, 103 to 107 MB idle, first frame 288 to 675 ms | TypeScript, or Rust loaded into Node | A Chromium the app controls, the same on every OS | The largest download measured, and every update ships a Chromium |
-| "Electron fills forms in its own Chromium" | As "Electron" | As "Electron" | No dependency on the candidate's Chrome for forms | A browser a site can tell from Chrome, and no aged profile. Unmeasured on any form |
-| "Complete Rust, drawn" | Slint: 7.5 MB, 82 to 121 MB, 132 ms | Rust | 1 language, the fastest first frame measured | No toolkit drew all 13 languages and had a screen reader interface ([section 11.7][s11.7]) |
-| "Complete Rust, webview" | Close to Tauri's, unmeasured | Rust | 1 language on the same webview | Fewer UI parts to reuse. Not prototyped |
-| "Native per OS" | SwiftUI: 88 KB, 20 MB, 176 ms | Rust and 1 UI language per OS | The smallest and fastest UI measured | 3 UI codebases |
-| "fyj-browser" | BrowserOS's size, about 400 MB, unmeasured for ours | Rust, TypeScript, and C++ patches to Chromium | 1 install and 1 codebase for app and browser. The candidate's Chrome and screen stay untouched. The fork's TLS is Chrome's when it follows each release | A Chromium rebuild and release every 4 weeks on 3 OSes. A new browser profile with no aged cookies. It reopens the v0.1 Decision that forms run in Google Chrome ([section 11.3][s11.3]) |
-
-**What "Complete Rust, webview" changes against "Tauri + React + Rust" (Estimate).** Both draw in the same system webview, so the window, the text, the languages and the macOS permission dialogs are the same. 3 things differ:
-
-1. **1 language.** The UI is Rust, so the core's types reach the UI with no generated TypeScript, and the toolchain has no Node or npm. That removes [spec 1][spec01]'s codegen step.
-2. **Fewer UI parts to reuse.** The resume editor ([spec 4 T4.5][spec04]) and the old app's round-trip tests are TypeScript. Under Dioxus or Leptos the app either calls a JavaScript editor from Rust or writes one.
-3. **Where the UI code runs.** Dioxus desktop runs the UI's Rust natively and sends each change of the page to the webview as a message. Leptos runs it as WebAssembly inside the page, which adds the size and load time of the WebAssembly file. Neither has been measured on the Discover list.
-
-So the Rust webview plans trade the React ecosystem for 1 language, with the same webview underneath. They don't fix any defect the webview has.
-
-**Lean.** "Tauri + React + Rust" 50%, "Complete Rust, webview" 20%, "Native per OS" 10%, "fyj-browser" 5%, "Tauri + sidecar" 5%, "Electron" 5%, "Complete Rust, drawn" 5%. "fyj-browser" takes 5% from "Tauri + React + Rust" until the lab runs our loop in BrowserOS ([the submit methods doc, experiment 2][sm-11]). The 5% for "Electron" splits as 4% when it drives Chrome and 1% when its own Chromium fills the forms. That 1% rested on "no form has run in it", which no longer holds: the Electron applier app sent 20 of 25 forms by 2026-12-02. [Section 11.8][s11.8] weighs where the form fills, and these Leans get re-weighed after stage 1 of the submit plan.
-
-### 11.7 A UI drawn in Rust, and the 13 languages
-
-The maintainer asked on 2026-11-04 whether plan "Complete Rust, drawn" can carry the 13 languages. A webview gets Arabic's right-to-left order, Hindi's vowel signs and CJK fonts from the operating system. A toolkit that draws its own text has only its own text code. The lab drew the same 13 lines and 1 mixed Arabic and English field in 5 toolkits, and read the Arabic back with macOS Vision against Chrome 156 (Fact (lab) [[E38]][ev38]):
-
-| Toolkit | Wrong or missing | Screen reader (AccessKit) | Text field |
-|---|---|---|---|
-| Slint 1.18.1, both renderers | Hindi's vowel sign "ि" drawn after the consonant. "Ś" and "Ó" lost their accents | Yes | Yes |
-| iced 0.14.0 | A right-aligned Arabic line drew nothing, and drew correctly inside a right-aligned container | No | Yes |
-| egui 0.37.0 | Arabic words in source order from left to right, so every Arabic line reads backwards | Yes | Yes |
-| GPUI 0.2.2 | Nothing wrong in the 13 lines | No | No, built by hand |
-| Xilem 0.4.0 | Japanese lost its kanji, Chinese drew nothing, and "88" drew as boxes inside Arabic | Yes | Yes |
-
-**Outside reports.** Each toolkit's own issue tracker holds the same defect for egui, iced and Xilem. egui's bidirectional text request has been open since 2021, iced's accessibility request since 2020, and Xilem's blank Chinese and Japanese on macOS was closed in 2025 as an upstream font defect, before 0.4.0 shipped. Zed's own GPUI has accessibility work that the crates.io release 0.2.2 may lack. No report matches Slint's Hindi and accent defects ([[E40]][ev40] section 1).
-
-**What it means (Estimate).** No toolkit passed every check. iced draws every language with 1 workaround and lacks a screen reader interface. Slint has the interface and draws Hindi and Polish wrongly. So plan "Complete Rust, drawn" costs either a fix in a toolkit's text code or a gap in accessibility. Beyond text, it rebuilds the Daylight design's HTML and CSS screens in toolkit code, and writes a rich text editor for the resume ([spec 4 T4.5][spec04]), because no toolkit above ships one. Plan "Complete Rust, webview" keeps the webview's text, and was not prototyped. The test covered 1 machine and macOS only, and typed nothing into the fields.
-
-### 11.8 Where the form fills, against the applying findings
-
-The plans of [section 11.6][s11.6] differ most in where the employer's form fills. 4 findings of 2026-12-02 bear on it, and none settles it yet:
-
-1. **The form should fill in the app's own window** (maintainer, 2026-12-02). A window that comes to the front takes the screen, even while code fills it and the cursor stays free. A separate browser window does not show that findsyoujobs opened it, or whether the loop controls it now or waits on purpose ([the app's own window][sm-window]).
-2. **findsyoujobs may be a harness, not only a skill.** If Haiku with the full loop matches Opus, the loop itself is the product, and the candidate's own agent calls it over MCP ([X73][sm-x73]). The loop then lives in a core that every shell and every agent can call, apart from any window. <!-- voice-ok -->
-3. **LinkedIn ended sessions in Electron and WKWebView within 10 s, and copies in Chrome kept working** ([section 7.4][s7.4]). Headless Chrome is Chrome, so F5 is the shape expected to hold the LinkedIn session (Hypothesis until the runs). Every shape in the runs is tested on LinkedIn too, and a session that ends is a result row ([X74][sm-x74]).
-4. **Polar is a native shell around a bundled Chromium.** Its SwiftUI app starts a helper app that holds Chromium 150.0.7871.24, and talks to it through Mojo, Chromium's message system ([submit methods, X72][sm-x72]). No plan in section 11.6 had that shape.
-
-The shapes for the form, side by side. The sends come from [`attempts.csv`][attempts-csv] on 2026-12-02. The hosts ran different job mixes: 13 of the Electron app's 25 attempts were Workable forms, for example. So the sends compare job mixes, not hosts, until stage 1 of the submit plan runs them on matched jobs ([X72][sm-x72]).
-
-| Shape | Plans it fits | The form's window | Sent of tried | Against it |
-|---|---|---|---|---|
-| F1. The candidate's Chrome over CDP, on the app's own profile | "Tauri + React + Rust", both "Complete Rust" plans, "Native per OS" | A second window, Chrome's, with no panel. Moved off screen to x = -2400, it still came to the front for about 1 s at each launch ([X26][x26]) | Chrome 156 under x44: 362 of 571. The Rust app, step 1: 10 of 12 | Fails finding 1 |
-| F2. Electron's own Chromium, a view in the app's window | "Electron fills forms in its own Chromium" | Inside the app, beside its panel | The Electron applier app: 20 of 25 | A 289 MB app. 1 TLS extension short of Chrome, with "Chromium" brands ([section 11.2][s11.2]). Every update ships a Chromium |
-| F3. The system webview, a view in the app's window | "Tauri + React + Rust", "Complete Rust, webview" | Inside the app | WKWebView in the Rust app: 8 of 15 | Safari at every layer, with no CDP. A file input's events reach the page as untrusted. Each OS has a different webview |
-| F4. A bundled Chromium in a helper process, drawn in a native or Tauri window | None yet. Polar's shape. CEF, the Chromium Embedded Framework, is the known library for it (Hypothesis: not measured here) | Inside the app | Not run | Polar's whole app is 412 MB. A Chromium to update every 4 weeks. Embedding it is new work under any plan |
-| F5. Headless Chrome, its frames shown in the app on request (M3b) | Any plan. [Spec 09][spec09] is this shape in a Tauri app | No window. The app shows frames when the candidate opens the view | Headless Chrome with headed Chrome's user agent: 2 of 3. No run has used frames in a Tauri window | 3 runs only. Stock headless was blocked at Indeed, Glassdoor and SmartRecruiters ([section 11.2][s11.2]). The candidate cannot edit the page mid-fill. Spec 09's take-over and the maintainer's nudge are both unbuilt |
-| F6. fyj-browser, the app inside a Chromium fork | "fyj-browser" | The fork's window is the app's window | Not run. BrowserOS neo under Claude Code stands in: 36 of 46 | A Chromium rebuild every 4 weeks on 3 OSes ([AR14][ar14]) |
-
-**The core under every shape.** Finding 2 holds whichever shape wins. The loop, the ATS code and skills, the facts and the ledger live in 1 Rust core with 1 path per action ([section 19.1][s19.1]). The window calls the core in process. An MCP server exposes the same actions to the candidate's agent. The same core runs with no window on a cloud agent's machine (V4). Between shapes, only the form's host changes, and the loop already reaches every host through the same 23 CDP calls: the Electron app passes them through `webContents.debugger`, and the WKWebView host answers them itself ([X70][sm-11]).
-
-**What would settle it.**
-
-1. [X74][sm-x74]: F2, the Electron applier app, against F5 in a Tauri window, on matched jobs, by the 3 ranks. It covers every ATS family and job board the lab has named, LinkedIn included, in India, Australia, Germany and the United States, at 10 sends per host per stratum. The F5 host is unbuilt.
-2. Stage 1 of the submit plan: Chrome, the Electron app and the Rust app's headed Chrome on matched jobs, by the 3 ranks. That is a different question from X74.
-3. A record in each run's row of whether the form's window ever came to the front. No run records it yet.
-4. A prototype of F4: a Tauri or native window that holds a bundled Chromium view, driven by x44's CDP calls. It gets deleted after the measurement.
-
-**The maintainer's lean, 2026-12-03: F5 in a Tauri app.** The reason is LinkedIn: a blocked LinkedIn account costs the candidate the most, and signed out, LinkedIn hides the employer's apply URL ([section 4.3][s4.3]). F2 and F5 both stay in X74 at the same coverage, and no shape is deleted.
-
-The 2 shapes differ in how the candidate corrects a fill. In F2 the form is a live page, so a person can click into it mid-fill, though the Electron app does not pause its loop for that. In F5 the candidate sees frames, and the maintainer's proposed correction is a nudge: a short note from the candidate that the running loop takes and acts on. The nudge is unbuilt ([submit methods, section 4][sm-lean]).
-
-**The agent's lean of 2026-12-02, for where the form fills.** F2 30%, F4 25%, F1 20%, F3 10%, F5 10%, F6 5%. F2 led as the only shape inside the app with sends on real forms, and F4 gives F2's window without Electron's UI runtime. This line predates the maintainer's lean and its LinkedIn reason, and X74's numbers replace it.
+1 risk from the old app carries over. The old app's Tauri shell raised macOS dialogs for Photos and Apple Music on its first scan, and its Python backend raised none when run alone. So WKWebView is the leading suspect (Hypothesis, old app S-C51 [[E1]][ev1]).
 
 ## 13. Casey, the phone and workspaces
 
 ### 13.1 Casey, the chat agent
 
-Casey is a chat window that floats at the bottom right of every screen, as design 2a draws it ([`specs/ui.md` section 4.6][ui-4.6]). It can do anything the UI can, and it can drive the browser the candidate is watching. When the candidate opens the browser view, Casey docks beside it, so the chat doesn't cover the page Casey is driving (Decision, maintainer, 2026-11-04). An earlier version said "a chat panel docked beside the browser view", which the design never drew. The candidate types "find 20 backend roles in Bengaluru posted this week, score them, and apply to the top 5". On a form open in the view, the candidate types "fill this in" (Requirement, maintainer).
+Casey is a chat window that floats at the bottom right of every screen, as design 2a draws it ([`specs/ui.md` section 4.6][ui-4.6]). It can do anything the UI can, and it can drive the browser the candidate is watching. When the candidate opens the browser view, Casey docks beside it, so the chat doesn't cover the page Casey is driving (Decision, maintainer, 2026-11-04). The candidate types "find 20 backend roles in Bengaluru posted this week, score them, and apply to the top 5". On a form open in the view, the candidate types "fill this in" (Requirement, maintainer).
 
 **How Casey behaves on screen (Decision, maintainer, 2026-11-04).** Design 2a and 2b draw it, and these rules come from them:
 
@@ -353,12 +269,10 @@ Casey is a chat window that floats at the bottom right of every screen, as desig
 
 The candidate triages jobs by swipe away from the desk: keep or skip, offline, synced back to the desktop. The phone records decisions, and the desktop does the work and stays the only source of truth ([spec 14][spec14]). The phone needs the desktop only to sync. It keeps a copy of the job list and records swipes offline.
 
-**The decision (maintainer, [Q-MOBILE-SYNC][q-mobile-sync], changed 2026-12-14).** v0.1.0 has no phone app and no sync. v0.1.1 adds the phone app with 2 sync routes:
+**The decision (maintainer, [Q-MOBILE-SYNC][q-mobile-sync], 2026-12-14).** v0.1.0 has no phone app and no sync. v0.1.1 adds the phone app with 2 sync routes:
 
 1. **The same network, with QR pairing.** The desktop shows a QR code that holds its local address, its port and its certificate fingerprint ([R14.3][u-r14-3]). Only a scan pairs, so no typed code exists. While both devices are on 1 network and the app runs, a swipe reaches the desktop in seconds.
 2. **Our sync server, optional ([R14.14][u-r14-14]).** It relays only data that is end to end encrypted, so it can't read the candidate's data. It syncs away from home. In v0.1.1 it stores nothing: it passes a record only while both devices are connected, and a swipe made while the desktop is off waits on the phone (maintainer, 2026-12-22).
-
-Until 2026-12-14 this section said "v0.1 has 2 sync routes", the second "a folder in the candidate's Google Drive". The maintainer replaced Drive with our relay when v0.1.1 got a server.
 
 The design handles these cases (Requirement):
 
@@ -375,21 +289,19 @@ The phone sorts jobs only: keep runs Apply with referral, and skip trashes the j
 
 **The model (Decision, maintainer, 2026-11-03).** A workspace is 1 job search: its master resume, titles, places, salary, score bar, facts, answer memory ([section 5.4][s5.4]), sources and scan schedules, settings, LLM providers and models, accounts, mailbox, jobs and applications. All workspaces belong to 1 person, who may run a Backend search and a Data search side by side. The app holds at most 5 workspaces at a time. The word is "workspace" because "profile" already means a Chrome profile in this doc ([section 22][s22]).
 
-**1 person per install (Decision, maintainer, 2026-11-04).** The app serves 1 person. If 2 people share 1 computer, each signs in to their own OS user account, and each account has its own app data. The app keeps its data in the OS's per-user app data folder: `~/Library/Application Support` on macOS, `%APPDATA%` on Windows, and `$XDG_DATA_HOME` (by default `~/.local/share`) on Linux. Step 1's framework names the folder inside it. On macOS and Windows, another OS user can't read that folder by default. On Linux, that depends on the home folder's permissions, so the app creates its folder with mode `0700`, readable only by its owner. That is 1 call when the folder is made, and Windows needs nothing (Decision, maintainer, 2026-11-04). This replaces the earlier model, in which 2 people shared 1 install with 1 workspace each.
+**1 person per install (Decision, maintainer, 2026-11-04).** The app serves 1 person. If 2 people share 1 computer, each signs in to their own OS user account, and each account has its own app data. The app keeps its data in the OS's per-user app data folder: `~/Library/Application Support` on macOS, `%APPDATA%` on Windows, and `$XDG_DATA_HOME` (by default `~/.local/share`) on Linux. Step 1's framework names the folder inside it. On macOS and Windows, another OS user can't read that folder by default. On Linux, that depends on the home folder's permissions, so the app creates its folder with mode `0700`, readable only by its owner. That is 1 call when the folder is made, and Windows needs nothing (Decision, maintainer, 2026-11-04).
 
 **What independent means.** A workspace's data is its own, and no workspace reads another's. Each workspace runs its own sources and scans, and has its own settings screen. A job saved or applied to in 1 workspace still shows in another workspace that finds it. All workspaces use 1 browser profile, as "1 browser profile for every workspace" below says.
 
-This replaces 2 earlier models. The first had workspaces share facts, with 7 conflict rules and a "save in the other profile" button. The second scored each job against several resumes inside 1 workspace. The maintainer rejected both as more than the need.
+**Where the candidate switches (Decision, maintainer, 2026-12-15, the screen review, round 2).** The sidebar's bottom row holds Usage and Settings. From v0.1.1 the workspace's Casey and name join that row, and a click opens Workspaces. Workspaces lists every workspace with a "New workspace" button. Each row has a "..." menu with Clone and Delete. The logo at the top of the sidebar opens nothing.
 
-**Where the candidate switches (Decision, maintainer, 2026-11-04, changed by the canvas of round 2).** The sidebar's bottom row holds Usage and Settings. From v0.1.1 the workspace's Casey and name join that row, and a click opens Workspaces. Workspaces lists every workspace with a "New workspace" button. Each row has a "..." menu with Clone and Delete. The logo at the top of the sidebar opens nothing. Until 2026-12-22 this paragraph described an account button whose menu held Settings, Usage and Workspaces.
-
-**Names and colors (Decision, maintainer, 2026-11-04).** A new workspace's name defaults to its first title and place, such as "Backend engineer, Bengaluru", and the candidate edits it at the end of the onboarding. A clone is named "Clone of " and the first workspace's name. Each of the up to 5 workspaces gets 1 of Casey's 5 body colors: tan, slate, sky, rose and olive (`Mascot.dc.html`). The logo, the account button, Casey's bubble and the app's Dock icon all take the color of the workspace on screen. On macOS an app sets its Dock icon while it runs through `NSApplication.applicationIconImage` (Fact [[76]][r76]). How Windows and Linux show it is open.
+**Names and colors (Decision, maintainer, 2026-11-04).** A new workspace's name defaults to its first title and place, such as "Backend engineer, Bengaluru", and the candidate edits it at the end of the onboarding. A clone is named "Clone of " and the first workspace's name. Each of the up to 5 workspaces gets 1 of Casey's 5 body colors: tan, slate, sky, rose and olive ([`Mascot.dc.html`](https://github.com/findsyoujobs/findsyoujobs-lab/blob/28ab337/coding-agent/design/2026-10-16-claude-design/Mascot.dc.html), kept in the lab repo). The logo, Casey's bubble and the app's Dock icon all take the color of the workspace on screen. On macOS an app sets its Dock icon while it runs through `NSApplication.applicationIconImage` (Fact [[76]][r76]). How Windows and Linux show it is open.
 
 **Switching workspaces.** A switch works like a change of signed-in user (maintainer). The app closes every screen of the current workspace and opens the other workspace's own screens. A switch asks for no password, because each person uses their own OS user account ([Q-WORKSPACE-LOCK][q-workspace-lock], maintainer, 2026-11-04). Every workspace's scans and autopilot keep running, whichever workspace is on screen ([Q-PROFILE-RUN][q-profile-run]). An export holds 1 workspace ([section 19.6][s19.6]).
 
 **Create or clone (Decision, maintainer, changed 2026-11-04).** A new workspace starts as a fresh install does. The app runs the whole onboarding again ([section 4.8][s4.8]): LLM providers and models, master resume, titles, places, filters, mailbox and every setting, each at its first-run value. So each experiment, such as another model or another master resume, gets a clean workspace. A clone copies the master resume, facts, answer memory, settings, LLM providers, models and keys, sources, schedules, accounts, mailbox and the scanned jobs not yet saved. The candidate then changes what differs. A cloned job that fails the new workspace's filters, such as its places or titles, stays stored and hidden. The app deletes it only through the usual job lifecycle, as the old app does with old unsaved jobs. A clone doesn't copy saved jobs, applications, tailored documents or history, because those belong to the first search. After the clone, the 2 workspaces change apart.
 
-**1 browser profile for every workspace (Decision, maintainer, 2026-11-04).** Every workspace, new or cloned, uses the candidate's 1 aged browser profile. An aged profile is one with months of history and live sign-ins. The sites then see 1 person with 1 history, which is the truth. Which profile that is, the candidate's daily one or one of the app's own, is open in [section 12.6][s12.6]. The app shares the profile and never copies it. A copy is a second client with the same session cookies, and LinkedIn ended sessions copied into other engines ([L7][l7]). Workspaces that run at once take turns on the profile, as 2 flows on 1 profile do ([section 19.1][s19.1], rule 5). An aged profile also scores better at an invisible captcha. On a production reCAPTCHA v3 key, profiles with the aged lab profile's cookies scored 0.9 in 8 of 8 checks, and a fresh profile never did ([AS38][as38]). This replaces the agent's proposal that a clone start with a fresh profile and sign in again.
+**1 browser profile for every workspace (Decision, maintainer, 2026-11-04).** Every workspace, new or cloned, uses the app's 1 browser profile, the profile of its own that [ADR 0001][adr-0001] makes at install. The sites then see 1 person with 1 history, which is the truth. The app shares the profile and never copies it. A copy is a second client with the same session cookies, and LinkedIn ended sessions copied into other engines ([L7][l7]). Workspaces that run at once take turns on the profile, as 2 flows on 1 profile do ([section 19.1][s19.1], rule 5). A profile with months of history and live sign-ins also scores better at an invisible captcha. On a production reCAPTCHA v3 key, profiles with the aged lab profile's cookies scored 0.9 in 8 of 8 checks, and a fresh profile never did ([AS38][as38]).
 
 **The 1 thing workspaces share: outside limits (Decision, maintainer).** All workspaces reach LinkedIn through 1 browser profile and 1 account, so LinkedIn counts every workspace's invites against 1 account limit ([section 6.1][s6.1]). So the app keeps the limit counts of [section 7.9][s7.9] outside every workspace, 1 ledger per outside account. It keys each ledger by the account's own ID, read from the signed-in session. Every workspace's sends count against that 1 ledger, and the workspace screen says that all workspaces split the account's invites. All workspaces also run from 1 home IP, so a cap a site applies per IP counts the work of every workspace. The ledgers hold counts and times only, never another workspace's jobs or people.
 
@@ -398,7 +310,7 @@ This replaces 2 earlier models. The first had workspaces share facts, with 7 con
 1. **A folder per workspace (Decision, maintainer, 2026-11-04).** Each workspace keeps its data in a folder of its own: its database, documents and logs. The browser profile and the limit ledgers sit in the app data folder, outside every workspace. No row carries a workspace key, and no query can join 2 workspaces. A clone copies files from 1 folder to a new one. v0.1's data becomes workspace 1's folder, with no migration. The storage engine itself stays open ([section 11][s11]).
 2. **"Already applied" is a settled outcome (Requirement).** Both workspaces may apply to the same job. If both use 1 email, the ATS sees a second application from that email, and some ATSs then show "already applied" (maintainer). So the app records that page as "Already applied, outside this workspace", never as a failure to retry (Requirement, [section 5.7][s5.7]). Hypothesis, not measured: some ATSs accept the second application and keep it next to the first, or replace the first. The lab reads what Greenhouse, Lever and Ashby do on a second application from 1 email before v0.2 ships.
 
-**Delete a workspace (Decision, maintainer).** The candidate can delete a workspace and all its data, permanently. The app first stops that workspace's scans and autopilot. Then it deletes the workspace's folder, its keychain items and mailbox tokens, and its phone files in the Drive folder ([section 13.2][s13.2]). The candidate confirms by typing "delete" (Decision, maintainer, 2026-11-04). An earlier version asked for the workspace's name. The app offers an export first ([section 19.6][s19.6]). Accounts on outside sites, such as a Greenhouse or LinkedIn account, stay, because the app can't delete them. The confirm screen lists them. The limit ledgers stay, because the outside account still counts the sends it made. The browser profile and its sign-ins stay, because the other workspaces use them.
+**Delete a workspace (Decision, maintainer).** The candidate can delete a workspace and all its data, permanently. The app first stops that workspace's scans and autopilot. Then it deletes the workspace's folder, its keychain items and its mailbox tokens. The candidate confirms by typing "delete" (Decision, maintainer, 2026-11-04). The app offers an export first ([section 19.6][s19.6]). Accounts on outside sites, such as a Greenhouse or LinkedIn account, stay, because the app can't delete them. The confirm screen lists them. The limit ledgers stay, because the outside account still counts the sends it made. The browser profile and its sign-ins stay, because the other workspaces use them.
 
 **When workspaces come (Decision, maintainer, 2026-11-18).** Workspaces come in v0.1.1, not v0.2. The v0.1 series reaches every feature the maintainer wants on its own. v0.2 only splits the modules and makes them open source for good.
 
@@ -406,7 +318,7 @@ This replaces 2 earlier models. The first had workspaces share facts, with 7 con
 
 ### 13.4 Casey on any job board, with a general browser loop
 
-**The feature (Decision, maintainer, v0.2, confirmed 2026-11-04).** The candidate clicks 1 button, such as "Indeed auto-apply", and the app applies on that job board to every job that meets a set bar, with the right documents and details. No job is scraped into the app first. Casey can start the same run. People already point general agents, such as OpenClaw and Hermes Agent, at their signed-in LinkedIn, Indeed, Naukri and Seek, and let them apply. Some setups tailor a resume per job and some don't, and few keep a record that settles each submit ([X34][x34], below). The idea is that Casey does the same on any job board, with the app's tailored documents, and every application lands in the app's tracker with its state. [AS34][as34] is the assumption this tests.
+**The feature (Decision, maintainer, 2026-11-04).** The candidate clicks 1 button, such as "Indeed auto-apply", and the app applies on that job board to every job that meets a set bar, with the right documents and details. No job is scraped into the app first. Casey can start the same run. People already point general agents, such as OpenClaw and Hermes Agent, at their signed-in LinkedIn, Indeed, Naukri and Seek, and let them apply. Some setups tailor a resume per job and some don't, and few keep a record that settles each submit ([X34][x34], below). The idea is that Casey does the same on any job board, with the app's tailored documents, and every application lands in the app's tracker with its state. [AS34][as34] is the assumption this tests.
 
 **The premise behind the per-board plan.** The discovery plan of [section 4][s4] reads each job board with code written for it, because a program reading the job boards was expected to get blocked ([AS1][as1]). [X27][x27] and [X30][x30] narrowed that: real Chrome read LinkedIn's signed-out tier and 4 job boards with 0 blocks (sections [4.3][s4.3] and [4.4][s4.4]). So detection no longer forces per-board code. Cost per page, reliability, settling each submit and the record still decide it.
 
@@ -511,17 +423,17 @@ A step is done when all of these pass (Requirement):
 
 ### 19.3 Options for a desktop build
 
-Each row is an Option under plan "Tauri + React + Rust" ([section 11.6][s11.6]), the plan the specs were drafted for. It is 1 technical choice for its area, compared against the alternatives in its build step and settled by an ADR. No plan is chosen. The positions are from the maintainer, unless a row says otherwise.
+Each row is the choice for its area under [ADR 0001][adr-0001]. A build step that changes a row settles the change with an ADR. The positions are from the maintainer, unless a row says otherwise.
 
 | Area | Option | Why it leads, and what it costs |
 |---|---|---|
 | Language | Rust for everything outside the UI | Small binaries, no runtime to ship. Step 1 measures the real workloads |
 | Process model | 1 app process: the shell and the core in 1 binary | Removes the old backend process and its 1,300 lines of supervision |
 | UI to core | Tauri commands and events. No HTTP server, no port | No port to guard, no token, no startup race |
-| UI stack | Tauri 2 with a React and TypeScript UI in the system webview (maintainer) | 1 UI codebase for 3 OSes and the phone. Costs about 60 to 130 MB more idle memory than SwiftUI, and takes 478 ms to a first frame against SwiftUI's 176 ms on a trivial page ([section 11.1][s11.1]) |
+| UI stack | Tauri 2 with a React and TypeScript UI in the system webview (maintainer) | 1 UI codebase for 3 OSes, and for the phone app of v0.1.1. Costs about 60 to 130 MB more idle memory than SwiftUI, and takes 478 ms to a first frame against SwiftUI's 176 ms on a trivial page ([section 11.1][s11.1]) |
 | Async | tokio, with blocking work on its own threads | |
 | Database | SQLite through rusqlite, on 1 thread, with numbered `.sql` migrations | |
-| Browser | The app's own CDP client driving the candidate's installed Chrome. No Playwright, no chromiumoxide | chromiumoxide, the main Rust CDP library, sends `Runtime.enable` on every page with no option to skip it ([[E5] section 4][ev5-4]), and that command is what [L2][l2]'s check catches. Estimate: 1,500 to 2,500 lines, against a fork's 15,000 |
+| Browser | The app's own CDP client driving headless Google Chrome on a profile of the app's own ([ADR 0001][adr-0001]). No Playwright, no chromiumoxide | chromiumoxide, the main Rust CDP library, sends `Runtime.enable` on every page with no option to skip it ([[E5] section 4][ev5-4]), and that command is what [L2][l2]'s check catches. Estimate: 1,500 to 2,500 lines, against a fork's 15,000 |
 | LLM access | The app's own HTTP client for 2 wire formats, plus the candidate's CLIs as subprocesses. No vendor SDK | [Section 10.3][s10.3] |
 | LinkedIn code | 1 crate, `linkedin`, inside the app's binary, run only after opt-in (maintainer) | [Section 19.4][s19.4] |
 | Updates | Signed, installed only after the candidate says yes. macOS builds signed and notarized | |
@@ -532,11 +444,11 @@ Each row is an Option under plan "Tauri + React + Rust" ([section 11.6][s11.6]),
 
 **v0.1's code is private, and its binary holds the LinkedIn code (Decision, maintainer, [Q-PLUGIN-FORMAT][q-plugin-format], 2026-10-30).** v0.1 is the complete app, kept lean. Its repo stays private, and its signed builds go only to beta testers (Decision, maintainer, 2026-11-04). The LinkedIn code is the job search, finding people, the referral asks and contact sync. In v0.1 it lives in 1 crate, `linkedin`, inside the app's binary.
 
-**v0.2 splits it out, and the app goes public (Decision, maintainer).** At v0.2 the LinkedIn crate moves to its own public repo as a separate program. The app's code goes public at the same release, in the old app's repo or a new one (maintainer, 2026-11-03), and the public app holds no LinkedIn code, name, captured page or logo. The candidate installs the LinkedIn program as an opt-in download. The auto-apply code, the Applier that fills and submits an employer's form, leaves the public core the same way, to its own public repo (Decision, maintainer, 2026-11-05). **Changed (maintainer, 2026-12-23):** the app's repo goes public after v0.1.1, when the enterprise trial that keeps it private ends. The LinkedIn crate is inside the app until v0.2, so its code is public from that date too.
+**v0.2 splits it out, and the app goes public (Decision, maintainer).** At v0.2 the LinkedIn crate moves to its own public repo as a separate program. The app's code goes public at the same release, in the old app's repo or a new one (maintainer, 2026-11-03), and the public app holds no LinkedIn code, name, captured page or logo. The candidate installs the LinkedIn program as an opt-in download. The auto-apply code, the Applier that fills and submits an employer's form, leaves the public core the same way, to its own public repo (Decision, maintainer, 2026-11-05). The app's repo stays private until after v0.1.1, while an enterprise trial runs (maintainer, 2026-12-23). The LinkedIn crate is inside the app until v0.2, so its code is public from that date too.
 
 **Why the split.** A takedown notice reaches the repo that holds the code it names. `tomquirk/linkedin-api`, a LinkedIn client library, answers 404 on GitHub, and a takedown is 1 possible cause (Hypothesis). In v0.1 the source is private, so a notice has no public source to name. The v0.1 binary still carries the LinkedIn code, so a notice can name the download files or their host (Hypothesis). The maintainer accepts that risk for v0.1 (2026-11-03). After the split, a notice reaches only the LinkedIn program's repo, and the app keeps working without it.
 
-**The copyleft code in v0.1 (Decision, maintainer, 2026-11-04, Q-LICENSE closed).** The v0.1 binary carries code translated from 2 copyleft projects: the LinkedIn module from OpenOutreach, under GPL-3.0-only ([spec 12][spec12]), and the Applier's page observation from Skyvern, under AGPL-3.0 ([spec 11][spec11]). GPL-3.0 section 6 gives everyone who receives a binary the right to its corresponding source, beta testers included. The maintainer ruled that this needs no extra step: v0.1 goes only to beta testers, and all of the app's code goes public after v0.1. If a beta tester asks for the source of those parts before then, the project sends it (not legal advice).
+**The copyleft code in v0.1 (Decision, maintainer, 2026-11-04, Q-LICENSE closed).** The v0.1 binary carries code translated from 2 copyleft projects: the LinkedIn module from OpenOutreach, under GPL-3.0-only ([spec 12][spec12]), and the Applier's page observation from Skyvern, under AGPL-3.0 ([spec 11][spec11]). GPL-3.0 section 6 gives everyone who receives a binary the right to its corresponding source, beta testers included. The maintainer ruled that this needs no extra step: v0.1 goes only to beta testers, and all of the app's code goes public after v0.1.1. If a beta tester asks for the source of those parts before then, the project sends it (not legal advice).
 
 **How v0.1 ships (Decision, maintainer, [Q-TEST-BUILDS][q-test-builds], 2026-11-03, audience changed 2026-11-04).** v0.1 has a normal release pipeline with private code, and its builds go only to beta testers. [Spec 01][spec01]'s updater reads a manifest with no sign-in, and a private repo's GitHub Releases refuse that read. So CI in the private repo builds and signs each release, then publishes the installers and the manifest as GitHub Releases of a second, public repo, `findsyoujobs-releases`. That repo holds only release files and a README, never code (Decision, maintainer, who left the choice to the usual practice, 2026-11-04). It is the usual setup for a closed app with a stock updater: Tauri's updater docs give `https://github.com/user/repo/releases/latest/download/latest.json` as a static endpoint [[75]][r75]. The updater reads that address with no sign-in, and the hosting costs nothing. The maintainer sends beta testers the link to the latest release, and findsyoujobs.com lists no download in v0.1. Anyone who has the link can still download the build, because the updater needs an address it reads with no sign-in. The app works without the site.
 
@@ -576,7 +488,7 @@ The UI is built fresh from the maintainer's Daylight design: 2a light by default
 4. A card shows its next step, with a 4-part progress bar: resume, cover letter, referrals, apply.
 5. Casey, drawn as a briefcase mascot, is the chat agent.
 
-The navigation is Discover, Applications, Referrals, My resume and Activity. The sidebar's bottom holds the autopilot card, the run inbox, and 1 row with Usage and Settings (Decision, maintainer, 2026-12-15, the screen review, round 2). From v0.1.1 the workspace's name joins that row and opens Workspaces ([`ui.md` section 4.1][ui-41-pb]). Until 2026-12-22 this paragraph said People and an account button, the decision of 2026-11-04 that round 2 replaced. Every screen has 6 states: loading, empty, partial, failed, working and offline. The end-to-end suite screenshots each one in light, dark and Arabic, and runs the axe-core accessibility check. There are 13 languages and no hard-coded string. Notifications collect in 1 place, for what only the candidate can do, fewer than 5 a day ([N12][n12]). Where the design mock disagrees with [`VALUES.md`][values], the values win.
+The navigation is Discover, Applications, Referrals, My resume and Activity. The sidebar's bottom holds the autopilot card, the run inbox, and 1 row with Usage and Settings (Decision, maintainer, 2026-12-15, the screen review, round 2). From v0.1.1 the workspace's name joins that row and opens Workspaces ([`ui.md` section 4.1][ui-41-pb]). Every screen has 6 states: loading, empty, partial, failed, working and offline. The end-to-end suite screenshots each one in light, dark and Arabic, and runs the axe-core accessibility check. There are 13 languages and no hard-coded string. Notifications collect in 1 place, for what only the candidate can do, fewer than 5 a day ([N12][n12]). Where the design mock disagrees with [`VALUES.md`][values], the values win.
 
 ### 19.6 Export and import
 
@@ -594,13 +506,13 @@ Secrets stay out: no ATS password, LLM key or browser session. LinkedIn's sessio
 
 ### 19.7 The browser host
 
-The browser host is the part of the core that launches and drives Chrome. Its rules come from the old app's design of 2026-10-14 for its Rust rebuild, which measured each defect it names in the old app [[E39]][ev39]. Section 19.1's rules 5 to 11 state them in short. This section keeps the detail the specs build on. The crate names follow plan "Tauri + React + Rust" ([section 11.6][s11.6]). The host below drives Chrome over CDP, so it applies under [AR1][ar1] to [AR3][ar3]. Which architecture ships is Open ([section 18.2][s18.2]).
+The browser host is the part of the core that launches and drives Chrome. Its rules come from the old app's design of 2026-10-14 for its Rust rebuild, which measured each defect it names in the old app [[E39]][ev39]. Section 19.1's rules 5 to 11 state them in short. This section keeps the detail the specs build on. The crate names follow [ADR 0001][adr-0001], which chose this host: headless Google Chrome over CDP, on a profile of the app's own.
 
 <a id="1971-the-cdp-client"></a>**The CDP client (Requirement).** The app speaks CDP with a client of its own, about 30 methods with hand-written types (Estimate: 1,500 to 2,500 lines). chromiumoxide 0.9.1, the main Rust CDP library, sends `Runtime.enable`, `Network.enable`, `Performance.enable` and `Log.enable` on every page in a fixed start-up chain, with no option to skip any of them. A fork would carry about 15,000 lines of handler code and a 5.6 MB generated protocol crate. The client:
 
 - never sends `Runtime.enable`. `Runtime.evaluate` works without it, in an isolated world made with `Page.createIsolatedWorld`.
 - launches Chrome with no automation flags, because those flags set `navigator.webdriver`.
-- never fires input events from page script. Whether clicks and keys go through CDP's `Input.dispatchMouseEvent`, `Input.dispatchKeyEvent` and `Input.insertText`, which Chrome marks trusted, or through OS input, is Open (Q-INPUT, [section 5.8][s5.8]).
+- never fires input events from page script. Clicks and keys go through CDP's `Input.dispatchMouseEvent`, `Input.dispatchKeyEvent` and `Input.insertText`, which Chrome marks trusted ([ADR 0001][adr-0001]).
 - keeps a list of methods it refuses to send, with a test that proves each refusal. The LinkedIn module's traffic goes through the same check.
 - connects over a pipe (`--remote-debugging-pipe`), so no port is open to other local programs, and falls back to `--remote-debugging-port=0` if the pipe fails on Windows.
 
@@ -719,7 +631,7 @@ Flows 4 to 10 are the same for every user: [Apply now][u-flow4], [Casey asks][u-
 - **Notice customs.** India runs 30 to 90 days, often with a buyout. German contracts often end on the last day of a month or a quarter. A laid-off person and a student have no notice.
 - **Scam risk.** It is highest for new graduates, who get "pay a training fee" offers.
 
-<a id="198-rules-stay-simple"></a>**Rules stay simple (maintainer, 2026-12-21).** A rule earns its place only if it changes an outcome the candidate cares about. The answers' language is the posting's language, or the master resume's when the posting's is unclear ([R7.22][u-r7-22]). An earlier recommendation, "write in German only when the profile lists German at C1 or native", added a rule and changed no outcome, so the maintainer dropped it. A choice that belongs to the candidate, such as an optional talent-pool box, goes to Casey once per kind of box ([R11.44][u-r11-44]).
+<a id="198-rules-stay-simple"></a>**Rules stay simple (maintainer, 2026-12-21).** A rule earns its place only if it changes an outcome the candidate cares about. The answers' language is the posting's language, or the master resume's when the posting's is unclear ([R7.22][u-r7-22]). A choice that belongs to the candidate, such as an optional talent-pool box, goes to Casey once per kind of box ([R11.44][u-r11-44]).
 
 **The personas.** Each persona tests the 10 stories in 1 country. The rule column names the spec row that answers each form question.
 
@@ -751,9 +663,9 @@ Flows 4 to 10 are the same for every user: [Apply now][u-flow4], [Casey asks][u-
 - A user who sends us feedback, in the app or by a short call, gets 10 more applications, once. A public rating or review earns nothing, because Google Play forbids rewards for ratings and Apple removes apps that collect incentivized reviews.
 - Each user has 1 invite link. For each friend who joins through it and whose 10th application is submitted, the user gets 10 more, from at most 5 friends. Only applications to different jobs count, and only from a friend whose email and phone differ from every earlier account's. Whether the friend also gets 10 more is open ([Q-REFERRAL-FRIEND][u-q-referral-friend]).
 - The app shows the invite link once, after the user's first interview mail, and keeps it in Settings. It sends no reminders.
-- No fully managed web version is planned. Until the second answers of 2026-12-22, this list said credits belong to the machine with no sign-in, and that v0.1.2 adds a fully managed Cloud version.
+- No fully managed web version is planned.
 
-What a machine is stays a Hypothesis, now only for the second check. The app would read the operating system's machine id (`IOPlatformUUID` on macOS, `MachineGuid` on Windows, `/etc/machine-id` on Linux) and send our server only a salted hash of it. These ids survive an app reinstall. An operating system reinstall, a new virtual machine or a changed Linux machine id gives a new id. No run has tested it.
+What a machine is stays a Hypothesis, for the second check. The app would read the operating system's machine id (`IOPlatformUUID` on macOS, `MachineGuid` on Windows, `/etc/machine-id` on Linux) and send our server only a salted hash of it. These ids survive an app reinstall. An operating system reinstall, a new virtual machine or a changed Linux machine id gives a new id. No run has tested it.
 
 The price floor comes from study S7. Sonnet filled 649 submitted forms at a median of $0.20 each, and $0.51 per submitted application once failed attempts count ([cost per application][u-s7]). At that rate, the 10 free applications cost us about $5 per user, and a tier of 100 applications a month costs about $51 a month. S7's dollars are the Claude CLI's `total_cost_usd`, which prices tokens at API list rates though the lab ran on a subscription. The tier sizes and prices are set when the v0.1.1 launch is planned, maybe low at first ([Q-PRICE][u-q-price]).
 
@@ -793,7 +705,7 @@ The price floor comes from study S7. Sonnet filled 649 submitted forms at a medi
 [r17]: https://www.anthropic.com/pricing
 [s5.5]: applying.md#55-ways-to-fill-the-form
 [ev-x42]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-04-ats-loop/README.md
-[as29]: evidence.md#as29
+[as29]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/docs/design/evidence.md#as29
 [ev23]: ../../../../finds-you-jobs/docs/internal/evidence/2026-10-15-tailor-format
 [ev1]: https://github.com/SrinivasRavi/finds-you-jobs/tree/v0.5.9-beta
 [ev4-readmemd71measuredunit]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-18-stack-comparison/README.md#71-measured-unit-costs
@@ -807,8 +719,8 @@ The price floor comes from study S7. Sonnet filled 649 submitted forms at a medi
 [s9.1]: #91-the-model-is-the-main-cost
 [s8.5]: browser-and-safety.md#85-many-forms-at-once-in-1-profile
 [s13.3]: #133-workspaces-in-v011
-[x27]: evidence.md#159-x27-signed-out-job-search-at-the-products-volume
-[s15.9]: evidence.md#159-x27-signed-out-job-search-at-the-products-volume
+[x27]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/docs/design/evidence.md#159-x27-signed-out-job-search-at-the-products-volume
+[s15.9]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/docs/design/evidence.md#159-x27-signed-out-job-search-at-the-products-volume
 [ev8]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-18-stack-comparison/browser-agents.md#10-every-job-search-tool-we-found-ranked-by-mentions
 [r16]: https://github.com/career-ops-hq/career-ops
 [r14]: https://agentskills.io/
@@ -820,7 +732,7 @@ The price floor comes from study S7. Sonnet filled 649 submitted forms at a medi
 [r22]: https://developer.chrome.com/docs/extensions/develop/concepts/service-workers/lifecycle
 [n4]: README.md#n4
 [x26]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x26-own-path-submits.md
-[l11]: evidence.md#l11
+[l11]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/docs/design/evidence.md#l11
 [r44]: https://support.greenhouse.io/hc/en-us/articles/45397259312027-Fraud-Detection-and-Spam-Blocklist-Security-Privacy-FAQ
 [x21b]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x21b-content-script.md
 [x21]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x21-extension.md
@@ -835,7 +747,7 @@ The price floor comes from study S7. Sonnet filled 649 submitted forms at a medi
 [n10]: README.md#n10
 [n11]: README.md#n11
 [s19.1]: #191-rules-that-hold-under-any-architecture
-[as31]: evidence.md#as31
+[as31]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/docs/design/evidence.md#as31
 [s10.4]: #104-when-the-computer-sleeps
 [x34]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-30-board-agents/README.md
 [s13.4]: #134-casey-on-any-job-board-with-a-general-browser-loop
@@ -844,19 +756,19 @@ The price floor comes from study S7. Sonnet filled 649 submitted forms at a medi
 [s18]: README.md#18-decisions-made
 [s13.2]: #132-the-phone-companion
 [x9]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-19-browser-detection-lab/lab-report.md#68-a-cloud-browsers-machine-run-locally-x9
-[l13]: evidence.md#l13
+[l13]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/docs/design/evidence.md#l13
 [r52]: https://cse.buffalo.edu/faculty/xmi/publication/resi_sp/
 [ev6]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-19-browser-detection-lab/lab-report.md
 [s4.7]: finding-jobs.md#47-putting-the-right-jobs-first
 [ev32-careeropsmd]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-29-competitor-analysis/career-ops.md
 [ev31]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/archive/evidence/codex/design.md
-[s3.2]: evidence.md#32-its-modules
+[s3.2]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/docs/design/evidence.md#32-its-modules
 [s10.1]: #101-each-form-against-the-candidates-needs
 [ev32-careeropsdiscordmd]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-29-competitor-analysis/career-ops-discord.md
-[arm-r2f]: evidence.md#142-the-arms
-[arm-r1fe]: evidence.md#142-the-arms
+[arm-r2f]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/docs/design/evidence.md#142-the-arms
+[arm-r1fe]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/docs/design/evidence.md#142-the-arms
 [ev17]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x5-full-screen.md
-[s15.10]: evidence.md#1510-x5-under-the-screen-lock-rerun
+[s15.10]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/docs/design/evidence.md#1510-x5-under-the-screen-lock-rerun
 [r68]: https://developer.apple.com/library/mac/documentation/MacOSX/Conceptual/BPSystemStartup/Chapters/ScheduledJobs.html
 [r69]: https://developer.apple.com/forums/thread/851231
 [q-sleep]: README.md#18-decisions-made
@@ -868,25 +780,19 @@ The price floor comes from study S7. Sonnet filled 649 submitted forms at a medi
 [q-launch]: README.md#18-decisions-made
 [s19.2]: #192-budgets-and-the-done-bar
 [ev4-readmemd4thebrowsermea]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-18-stack-comparison/README.md#4-the-browser-measured
-[l4]: evidence.md#l4
+[l4]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/docs/design/evidence.md#l4
 [q-chrome-only]: README.md#18-decisions-made
 [ev41]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-04-profile-routes/README.md
 [r24]: https://developer.chrome.com/blog/chrome-two-week-release
 [r25]: https://gs.statcounter.com/browser-market-share/desktop/worldwide/
 [r18]: https://developer.chrome.com/blog/remote-debugging-port
-[l16]: evidence.md#l16
-[l15]: evidence.md#l15
+[l16]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/docs/design/evidence.md#l16
+[l15]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/docs/design/evidence.md#l15
 [r51]: https://doi.org/10.1145/3278532.3278570
 [s19.4]: #194-the-linkedin-module
 [ev4-readmemd123doesasepara]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-18-stack-comparison/README.md#123-does-a-separate-plugin-make-the-app-feel-slow
-[s7.4]: browser-and-safety.md#74-what-linkedin-did-to-engines-other-than-chrome
 [s11.1]: #111-the-ui-stacks
-[s11.2]: #112-the-browser-engines
-[s11.7]: #117-a-ui-drawn-in-rust-and-the-13-languages
 [spec01]: ../../specs/01-skeleton.md
-[spec04]: ../../specs/04-onboarding.md
-[ev38]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-04-rust-ui/README.md
-[ev40]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-04-outside-checks/README.md
 [ui-4.6]: ../../specs/ui.md#46-casey
 [s19.7]: #197-the-browser-host
 [values-items]: ../../VALUES.md#what-we-stand-for
@@ -900,13 +806,12 @@ The price floor comes from study S7. Sonnet filled 649 submitted forms at a medi
 [q-profile-run]: README.md#18-decisions-made
 [s19.6]: #196-export-and-import
 [s4.8]: finding-jobs.md#48-titles-and-job-types
-[s12.6]: browser-and-safety.md#126-which-profile-the-app-drives
-[l7]: evidence.md#l7
-[as38]: evidence.md#as38
+[l7]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/docs/design/evidence.md#l7
+[as38]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/docs/design/evidence.md#as38
 [s7.9]: browser-and-safety.md#79-limits-learned-respected-and-shared
-[as34]: evidence.md#as34
+[as34]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/docs/design/evidence.md#as34
 [s4]: finding-jobs.md#4-finding-every-job
-[as1]: evidence.md#as1
+[as1]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/docs/design/evidence.md#as1
 [x30]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x30-walled-boards.md
 [s4.3]: finding-jobs.md#43-linkedin-as-a-source
 [s4.4]: finding-jobs.md#44-the-large-job-boards
@@ -914,7 +819,7 @@ The price floor comes from study S7. Sonnet filled 649 submitted forms at a medi
 [r74]: https://github.com/umerkha2007/Linkedin-easy-apply-skill
 [ev5]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-18-stack-comparison/browser-agents.md
 [ev34]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-30-board-agents/README.md
-[as32]: evidence.md#as32
+[as32]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/docs/design/evidence.md#as32
 [s5]: applying.md#5-submitting-the-employers-form
 [s7]: browser-and-safety.md#7-keeping-the-candidate-safe
 [ev25-roadmapmd64phase3model]: ../../../../finds-you-jobs/docs/internal/applier/roadmap.md#64-phase-3-model-rung-measured-the-vision-loop
@@ -925,10 +830,8 @@ The price floor comes from study S7. Sonnet filled 649 submitted forms at a medi
 [s21]: README.md#21-open-questions
 [s8.4]: browser-and-safety.md#84-when-the-candidate-touches-a-run
 [q-replace]: README.md#18-decisions-made
-[s11.6]: #116-the-plans
-[s11.8]: #118-where-the-form-fills-against-the-applying-findings
 [ev5-4]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-18-stack-comparison/browser-agents.md#4-tools-we-can-use-inside-the-app
-[l2]: evidence.md#l2
+[l2]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/docs/design/evidence.md#l2
 [q-plugin-format]: README.md#18-decisions-made
 [spec12]: ../../specs/12-linkedin-plugin.md
 [spec11]: ../../specs/11-applier.md
@@ -936,26 +839,13 @@ The price floor comes from study S7. Sonnet filled 649 submitted forms at a medi
 [r75]: https://v2.tauri.app/plugin/updater/
 [ar4]: browser-and-safety.md#ar4
 [ar6]: browser-and-safety.md#ar6
-[s15.4]: evidence.md#154-x21-x21p-and-x21b-extensions
+[s15.4]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/docs/design/evidence.md#154-x21-x21p-and-x21b-extensions
 [ev39]: ../../../../finds-you-jobs/docs/internal/rust-rebuild/docs/browser.md
 [ui]: ../../specs/ui.md
 [n12]: README.md#n12
 [q-export]: README.md#18-decisions-made
 [r72]: https://jsonresume.org/schema
 [s6.5]: linkedin.md#65-what-the-app-stores
-[s18.2]: README.md#182-open-areas-and-the-options-in-each
-[ar3]: browser-and-safety.md#ar3
-[s5.8]: applying.md#58-how-other-agents-see-a-form-and-act-on-it
-[ar14]: browser-and-safety.md#ar14
-[sm-11]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-22-form-submit-methods/submit-methods.md#11-next-experiments
-[sm-window]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-22-form-submit-methods/submit-methods.md#why-the-form-belongs-in-the-apps-own-window
-[sm-x73]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-22-form-submit-methods/submit-methods.md#x73-how-much-guidance-a-model-needs
-[sm-x72]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-22-form-submit-methods/submit-methods.md#x72-which-tools-work-alike-and-the-plan
-[sm-x74]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-22-form-submit-methods/submit-methods.md#x74-electron-against-headless-chrome-in-tauri
-[sm-lean]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-22-form-submit-methods/submit-methods.md#the-maintainers-lean-2026-12-03-headless-chrome-in-a-tauri-app
-[spec09]: ../../specs/09-browser.md
-[attempts-csv]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-22-form-submit-methods/attempts.csv
-[s11.3]: #113-chrome-its-version-and-its-updates
 [u-canvas]: https://claude.ai/artifact/J7fTrrcW5i7gaza5C2hf1r
 [u-flowmanaged]: https://claude.ai/artifact/J7fTrrcW5i7gaza5C2hf1r#artboard-FlowManaged
 [u-setsources]: https://claude.ai/artifact/J7fTrrcW5i7gaza5C2hf1r#artboard-SetSources
@@ -1059,3 +949,6 @@ The price floor comes from study S7. Sonnet filled 649 submitted forms at a medi
 [ui-41-pb]: ../../specs/ui.md#41-the-sidebar
 [test-61]: ../test.md#61-the-test-contract
 [test-5]: ../test.md#5-the-applier-gate-and-the-other-live-gates
+[adr-0001]: ../../adr/0001-desktop-stack.md
+[s19.3]: #193-options-for-a-desktop-build
+[lab-pb-11]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/28ab337/coding-agent/docs/design/product-and-build.md#116-the-plans

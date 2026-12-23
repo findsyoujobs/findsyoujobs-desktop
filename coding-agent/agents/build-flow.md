@@ -34,7 +34,7 @@ pstack names 2 skills from `cursor-team-kit`, `deslop` and `control-ui`. That pl
 
 ## Screens
 
-Every screen gets a design before its code. The design follows the 2a and 2b language of [the design artifact][design-artifact], with T3 Code and other desktop apps as the reference where the artifact draws nothing. Screen designs live in Claude Design canvases, which the maintainer opens, clicks through and comments on. Each screen design is 1 Linear issue in state "In Review", with a short test script: what to click and what to see. Only the maintainer moves it out. No code for a screen starts before that.
+Every screen gets a design before its code. The design follows the 2a and 2b language of [the design artifact][design-artifact], with T3 Code and other desktop apps as the reference where the artifact draws nothing. Screen designs live in Claude Design canvases, which the maintainer opens, clicks through and comments on. Each batch of screens is 1 Linear issue in state "In Review", with a short test script: what to click and what to see. SRI-15 to SRI-22 are the batches, and SRI-23 is the clickable mockup. Only the maintainer moves it out. No code for a screen starts before that.
 
 ## Live submits during the build
 

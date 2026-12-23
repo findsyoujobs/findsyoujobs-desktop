@@ -43,7 +43,7 @@ The app scans the job sources in its sources registry on a schedule the user pic
 
 | # | Requirement | Label, source |
 |---|---|---|
-| <a id="r5-1"></a>R5.1 | 19 sources ship ([section 5.2][s5.2]). Each returns normalized postings with a description, either in its list call or from a detail call | Requirement, [design section 19][brief]; old app D22 |
+| <a id="r5-1"></a>R5.1 | Every source in the table of [section 5.2][s5.2] ships. Each returns normalized postings with a description, either in its list call or from a detail call | Requirement, [design section 19][brief]; old app D22 |
 | <a id="r5-2"></a>R5.2 | A posting with a description under 200 characters after the detail fetch is dropped, and its URL lands in the scan's per-source report | Requirement, old app D23 |
 | <a id="r5-3"></a>R5.3 | A scan fetches up to 100 detail pages per source | Requirement, old app D24 |
 | <a id="r5-4"></a>R5.4 | A scan fetches at most 8 sources at once, with a 20 s timeout and a 20 MB cap per request, and a 0.3 to 0.9 s jittered pause between pages of 1 source | Requirement, old app `http.py` |
@@ -56,20 +56,20 @@ The app scans the job sources in its sources registry on a schedule the user pic
 | <a id="r5-11"></a>R5.11 | The salary filter hides a posting only when its stated annual maximum, in the user's currency, is under the floor. Another currency passes | Requirement, old app `salary.py` |
 | <a id="r5-12"></a>R5.12 | Each posting records its workplace: remote, hybrid, on-site, or unknown. A source's own field wins; else the location and title text decide; else unknown | Requirement, new ([`ui.md` section 4.2][ui-4.2]) |
 | <a id="r5-13"></a>R5.13 | Trust flags annotate and never drop | Requirement, old app `quality.py` |
-| <a id="r5-14"></a>R5.14 | Delete forever writes a tombstone for a scanned job's URL; no later scan brings it back. A pasted job's text is never tombstoned. Whether a tombstone also keeps the job's fingerprint, so a cross-listing of a deleted job stays out, is open: the maintainer asked for it on 2026-10-13 (old app S-C74), and step 5's grilling decides it | Requirement, [`url-less-jobs.md`][urllessjobs] 8.2 |
+| <a id="r5-14"></a>R5.14 | Delete forever writes a tombstone for a scanned job's URL; no later scan brings it back. A pasted job's text is never tombstoned. Whether a tombstone also keeps the job's fingerprint, so a cross-listing of a deleted job stays out, is an open point for step 5's plan: the maintainer asked for it on 2026-10-13 (old app S-C74) | Requirement, [`url-less-jobs.md`][urllessjobs] 8.2 |
 | <a id="r5-15"></a>R5.15 | The daily maintenance purges trashed jobs after 7 days, marks a job "Older listing" after 14 days on the Discover screen, and deletes an older listing 30 days later. A job with an application, or added by hand, never ages out. The 3 windows are settings | Requirement, old app lifecycle defaults, [`url-less-jobs.md`][urllessjobs] 5.6 |
 | <a id="r5-16"></a>R5.16 | When a scan reads an ATS board completely, an active job from that ATS board that it no longer lists gets `closed_at`. A job on no board gets its page read at most once a day, at most 60 a scan | Requirement, Python liveness |
 | <a id="r5-17"></a>R5.17 | The user adds a job by pasting a link or the posting's text. A link from a known source is read through that source; else the page's JSON-LD `JobPosting`; else the user fills the fields | Requirement, [`url-less-jobs.md`][urllessjobs] 5.8 |
 | <a id="r5-18"></a>R5.18 | Adding a link to a URL-less job checks the match in 4 steps (same text: accept; same company, title and 90% similar: accept; else show both and let the user confirm; unreadable link: accept on the user's word). A link already on another job writes nothing and names that job | Requirement, [`url-less-jobs.md`][urllessjobs] 5.4, 5.5 |
 | <a id="r5-19"></a>R5.19 | Following a company adds its bare ATS board URL (no query string) to the sources, marked followed. An ATS board that looks wrong gets a warning, and the follow still happens | Requirement, [`watch-company.md` section 3][watchcompany-3] |
-| <a id="r5-20"></a>R5.20 | The scan runs on the interval the candidate picks in onboarding: every hour, every 4 hours, every day (the default), or on each app open. Each choice names its number on screen. "On each app open" leaves the schedule off and queues 1 scan at launch. An earlier version of this row said "manual, every 6, 12 or 24 hours" | Requirement, [design section 18][decisions] (maintainer, 2026-11-18) |
+| <a id="r5-20"></a>R5.20 | The scan runs on the interval the candidate picks in onboarding: every hour, every 4 hours, every day (the default), or on each app open. Each choice names its number on screen. "On each app open" leaves the schedule off and queues 1 scan at launch | Requirement, [design section 18][decisions] (maintainer, 2026-11-18) |
 | <a id="r5-21"></a>R5.21 | The keyed sources' keys live in the keychain (`source/brave`, `source/apify`); a scan never writes a key into an operation's input or result | Requirement, old app F-P6 |
 | <a id="r5-22"></a>R5.22 | A scan writes jobs in transactions of at most 200 rows, so the database thread never holds a write for more than about 50 ms | Requirement, [`AGENTS.md`][agents] async-first |
 | <a id="r5-23"></a>R5.23 | A row with no description never counts in discovery numbers as a 0 | Requirement, old app D31 |
 | <a id="r5-24"></a>R5.24 | A Brave result is a posting URL; the scan reads that posting through its own ATS source to get the full description. The search snippet is never stored as the description | Decision taken by the agent. Fact: the old app stored the snippet (`brave.py` line 120), which is usually under 200 characters, so D23 drops it |
 | <a id="r5-26"></a>R5.26 | Job boards are rows of 1 table, `crates/sources/data/boards.toml` ([section 5.7][s5.7]). Each row names the board, the countries it serves, whether reading needs a signed-in account, and where its apply button leads. Every board is read in real Chrome through step 9's browser host, never by plain HTTP, which got 403 on every job page. A job is opened by a click on its result, never by its address, and only links drawn on screen are opened. A board that refuses the computer, such as StepStone's 403 from an address in India, becomes an Activity row with the board and the status code, and the scan goes on with the other boards. A new board is 1 row, plus code only for a quirk the row cannot describe. The quirks today: Indeed is read signed in, because signed out it shows 1 results page a search; Indeed's hidden patterned links are never opened; Naukri's "Apply on company site" is followed only for a job the candidate means to apply to, because Naukri records the click as an application; Cloudflare's box is clicked with human-shaped input | Decision, maintainer, [design section 4.4][boards] and section 18 |
 | <a id="r5-27"></a>R5.27 | The scanner caches each DNS answer for 5 minutes, caps lookups at 400 a minute, and gives each ATS board its own connection pool, closed when that board finishes | Requirement, [design section 4.1][where]: career-ops lost 60% to 86% of iCIMS boards to idle sockets |
-| <a id="r5-28"></a>R5.28 | Each week, for the candidate's own titles and places, the app samples jobs from LinkedIn's signed-out search and Google's job results, and reports the share it already holds, and the source of each miss | Proposal, [design section 4.6][coverage], to grill when step 5 starts |
+| <a id="r5-28"></a>R5.28 | Each week, for the candidate's own titles and places, the app samples jobs from LinkedIn's signed-out search and Google's job results, and reports the share it already holds, and the source of each miss | Proposal, [design section 4.6][coverage]. Whether it ships is an open point for step 5's plan |
 | <a id="r5-25"></a>R5.25 | Brave stops for the month after 2,000 queries (its free tier), counted in a ledger that resets each calendar month; the user can raise the budget in Settings | Requirement, old app `persistence.py` `BRAVE_MONTHLY_BUDGET` |
 | <a id="r5-29"></a>R5.29 | The Discover list ends with the fold "Show older jobs", with its count. The fold holds every job posted more than 14 days ago and every closed job. A job the candidate applied to keeps its row above the fold. The fold reads the posting's date; the "Older listing" mark of [R5.15][R5.15], which counts days on the Discover screen, still drives the 30-day delete | Decision, maintainer, 2026-12-15, the screen review, round 2 |
 | <a id="r5-30"></a>R5.30 | Each scan reads employers' own pages first. It runs boolean web searches for the candidate's titles and places, limited to ATS hosts and career pages, such as `site:boards.greenhouse.io ("AI Engineer" OR "ML Engineer") Bengaluru`, through Brave's API and DuckDuckGo. Then it reads the job boards of [R5.26][R5.26]. A job a board lists is joined to the employer's page when a search finds it. Search engines are the index of career pages: v0.1.0 keeps no job database and runs no server of ours. A server with a job database is a v0.1.1 question (maintainer, round 6) | Decision, maintainer, 2026-12-20, the screen review, round 4. Fact: a recruiter reads the employer's own ATS first, and a job has the fewest applicants before boards copy it |
@@ -80,7 +80,9 @@ The app scans the job sources in its sources registry on a schedule the user pic
 | <a id="r5-35"></a>R5.35 | Filters opens a panel: posted within (24 hours, 7 days, 30 days or any time), score at least, where you work (remote, hybrid, on-site), found on (employer sites, job boards, LinkedIn posts), only jobs that list pay, commute at most ([R5.38][R5.38]), and companies to skip. Companies to skip is the same list as Settings, Postings to skip, and onboarding's More filters ([`04-onboarding.md`][04onboarding] [R4.17][R4.17]): each company shows as a removable name, and a typed name adds one. Each filter that is on shows under the search box with an x that turns it off, and the panel names how many jobs pass. The filters narrow the list, the tab counts and the fold together ([R5.33][R5.33]) | Decision, maintainer, 2026-12-20, the screen review, round 5 |
 | <a id="r5-36"></a>R5.36 | The employer of the job marked "Currently working here" joins Companies to skip, with the reason "You work here" beside its name. The candidate removes it with its x in Discover's Filters or in Settings ([R5.35][R5.35]) | Requirement, [personas, round 6][personas] |
 | <a id="r5-37"></a>R5.37 | A remote job limited to named US states, or to named countries, passes the place filter only when the candidate's home state or country is named. The Fit card's Location row names the list, such as "Remote in TX, CA, NY. You are in TX" | Requirement, [personas, round 6][personas] |
-| <a id="r5-38"></a>R5.38 | The commute is a search preference, beside salary. It works only after the candidate enters a home address, in onboarding's search preferences or in Settings. Under the field the app says: "Your home address stays on this computer, encrypted in the system keychain. Google Maps sees it only when the app asks for a route." The home address lives in the OS keychain ([R2.19][R2.19]), never in the database. For each on-site or hybrid job in the home metro with an office address, the app reads 2 times, by car and by public transport, arriving at the candidate's start time (9:30 unless changed) on the next weekday. It reads them from Google Maps' directions page in the app's own Chrome, in a profile with no sign-in, 1 page at a time. It reads each mode's time from that mode's own view, never from another view's tab label. If Google shows its consent page first, the app clicks "Reject all". Times are kept per office address and cleared when the home address changes. A job's detail shows a car icon and a public transport icon, each with its time. A click on either opens the modal browser view ([R9.11][R9.11]) on Google's route for that mode, the page the time came from. The candidate picks car, public transport, or whichever is faster, and Filters offers "Commute at most" 30, 45 or 60 minutes. A job outside the home metro, a remote job, or a job with no office address passes the limit, and its detail says why. A failed read leaves that job's commute empty, names the error in Activity, and the job passes. If the tab crashes, the app opens a new tab, reads that job again once, and writes the crash to Activity. The app never puts a straight line in place of a route. Settings, Privacy, "What leaves this Mac" names Google Maps and what it gets: the home address and each office address | Decision, maintainer, 2026-12-21: no key from the candidate, the commute is a search preference, and a click shows Google's route. Decision taken by the agent, 2026-12-22: Google's page on every system, so the time and the route shown come from 1 source. 297 of 300 reads in a row answered, and 4 exits answered ([4 exits][gmaps-exit]). Until 2026-12-22 macOS asked Apple's MapKit ([commute with no key][commute-nokey], [commute routing][commute]) |
+| <a id="r5-38"></a>R5.38 | The commute is a search preference, beside salary. It works only after the candidate enters a home address, in onboarding's search preferences or in Settings. Under the field the app says: "Your home address stays on this computer, encrypted in the system keychain. Google Maps sees it only when the app asks for a route." The home address lives in the OS keychain ([R2.19][R2.19]), never in the database. For each on-site or hybrid job in the home metro with an office address, the app reads 2 times, by car and by public transport, arriving at the candidate's start time (9:30 unless changed) on the next weekday. It reads them from Google Maps' directions page in the app's own Chrome, in a profile with no sign-in, 1 page at a time. It reads each mode's time from that mode's own view, never from another view's tab label. If Google shows its consent page first, the app clicks "Reject all". Times are kept per office address and cleared when the home address changes. A job's detail shows a car icon and a public transport icon, each with its time. A click on either opens the modal browser view ([R9.11][R9.11]) on Google's route for that mode, the page the time came from. The candidate picks car, public transport, or whichever is faster, and Filters offers "Commute at most" 30, 45 or 60 minutes. A job outside the home metro, a remote job, or a job with no office address passes the limit, and its detail says why. A failed read leaves that job's commute empty, names the error in Activity, and the job passes. If the tab crashes, the app opens a new tab, reads that job again once, and writes the crash to Activity. The app never puts a straight line in place of a route. Settings, Privacy, "What leaves this Mac" names Google Maps and what it gets: the home address and each office address | Decision, maintainer, 2026-12-21: no key from the candidate, the commute is a search preference, and a click shows Google's route. Decision taken by the agent, 2026-12-22: Google's page on every system, so the time and the route shown come from 1 source. 297 of 300 reads in a row answered, and 4 exits answered ([4 exits][gmaps-exit], [commute with no key][commute-nokey]) |
+
+**A gap in [R5.9][R5.9] for step 5's plan.** No rule ties a duplicate's apply to its twin, so the app could apply to 1 job twice, such as through LinkedIn Easy Apply and through the employer's ATS. The lab lists this as assumption [AS42][as42], untested.
 
 ## 5. Design
 
@@ -226,7 +228,7 @@ INSERT INTO schedules (id, kind, interval_minutes, next_due_at, enabled)
 VALUES ('<a fixed UUIDv7 written in the file>', 'scan', 1440, 0, 0);   -- every day, R5.20; onboarding sets the interval and turns it on
 ```
 
-The CHECK keeps the url-less rule: a scanned row has a URL, a pasted row has a hash, and a promoted row keeps its hash beside its new URL. The registry's 315 boards (`portals-all.toml`, carried with provenance) seed `sources` in the same migration as `origin = 'registry'`; all 19 families start enabled.
+The CHECK keeps the url-less rule: a scanned row has a URL, a pasted row has a hash, and a promoted row keeps its hash beside its new URL. The registry's 315 boards (`portals-all.toml`, carried with provenance) seed `sources` in the same migration as `origin = 'registry'`; every family starts enabled.
 
 ### 5.4 The scan
 
@@ -239,7 +241,7 @@ Kind `scan`, lane `scan` (cap 1), priority 9.
 5. Close what complete ATS boards stopped listing ([R5.16][R5.16]). Then read up to 60 job pages that no ATS board lists and whose `liveness_checked_at` is over a day old.
 6. Write the per-source report to the operation's result: fetched, kept, inserted, duplicates, tombstoned, dropped for no description (with URLs), errors (codes), latency, HTTP calls.
 
-Progress: 1 `operation.changed` per finished source ("12 of 19 sources").
+Progress: 1 `operation.changed` per finished source, naming the finished count and the total of enabled sources.
 
 ### 5.5 Actions
 
@@ -266,7 +268,7 @@ Progress: 1 `operation.changed` per finished source ("12 of 19 sources").
   - The list ends with the "Show older jobs" fold ([R5.29][R5.29]).
   - A job with a duplicate shows a chip on its row and a notice in its pane naming the other job, with "They're different".
   - A closed job shows "Closed" in its row and its pane.
-  - "Updated 5h ago" is the time since the last finished scan; while a scan runs it reads "Scanning, 12 of 19 sources", with the registry's own counts.
+  - "Updated 5h ago" is the time since the last finished scan; while a scan runs it reads "Scanning, <finished> of <total> sources", with the registry's own counts.
 - **Filters** opens the panel of [R5.35][R5.35] under its button. Each filter that is on shows under the search box with an x that turns it off, and the list redraws at once ([R5.33][R5.33]).
 - **The "+" button** opens Add a job (`md`): a link field with Preview, or "Paste the posting instead" with title, company, location and the text.
 - **Settings, Job discovery**: the scan interval; each source family in the registry as a toggle with its kind; the boards of [section 5.7][s5.7], each with its toggle and its last read; the registry's ATS boards (searchable, each with a toggle); followed companies with the link each follows and Unfollow; "Add a board or feed"; Brave and Apify keys; the 3 lifecycle windows; Trash with "Empty trash".
@@ -351,16 +353,16 @@ CREATE TABLE company_facts (
 | Each row of `boards.toml` loads; a board whose fixture page answers 403 writes 1 Activity row with the board and `403`, and the scan finishes the other boards; Step 1's country turns on exactly the rows that list it or every country | Rust integration | [R5.26][R5.26] |
 | Commute: with no home address the limit is off; the home address is written to the keychain and never to the database; a hybrid job in the home metro gets 2 times from a fake directions page, kept per office address, and a second scan asks nothing; a new home address clears the kept times; a consent page is answered with "Reject all"; each time comes from its own mode's view; a failed read leaves the commute empty, writes an Activity row and the job passes; a crashed tab gets 1 new tab and 1 more read; a remote job, a job in another city and a job with no office address pass a 30-minute limit; "whichever is faster" uses the smaller time; reads go 1 at a time | Rust integration, fake pages and fake clock | [R5.38][R5.38] |
 | Commute, live: the Google page read on macOS and on Windows returns a car and a public-transport time for 1 Bengaluru and 1 London trip, and the click opens the modal browser view on that route | live, recorded in evidence | [R5.38][R5.38] |
-| Live: 1 scan of the full registry on the maintainer's machine with their real preferences; its report compared with the old app's last scan on the same day | live, recorded on the comparison sheet | [R5.1][R5.1] to [R5.4][R5.4] |
+| Live: 1 scan of the full registry on the maintainer's machine with their real preferences; its report compared with the old app's last scan on the same day | live, recorded in the step's pull request | [R5.1][R5.1] to [R5.4][R5.4] |
 
 ## 7. Tasks
 
 | # | Outcome | Depends on | Done check |
 |---|---|---|---|
 | T5.1 | `crates/sources`: `Http` with the timeout, cap, user agents, SSRF guard, cool-down, page pause | Step 4 | The HTTP and SSRF tests pass |
-| T5.2 | Record live fixtures for Workday, Brave and Apify (the maintainer's keys for the 2 keyed ones), redacted, with provenance | T5.1; `ready-for-human` for keys | Fixtures committed; no key in any file |
-| T5.3 | The 11 ATS sources, each with its fixture test | T5.1 | 11 fixture tests pass |
-| T5.4 | The 5 open job boards, RSS, Brave, Apify | T5.2 | 8 fixture tests pass |
+| T5.2 | Record live fixtures for Workday, Brave and Apify (the maintainer's keys for the 2 keyed ones), redacted, with provenance | T5.1; the maintainer for keys | Fixtures committed; no key in any file |
+| T5.3 | The ATS board sources of [section 5.2][s5.2], each with its fixture test | T5.1 | Each ATS source's fixture test passes |
+| T5.4 | The open boards of [section 5.2][s5.2], RSS, Brave, Apify | T5.2 | Each source's fixture test passes |
 | T5.5 | Canonicalization, text hash, fingerprint, trust flags, salary parsing, workplace detection, filters | T5.1 | The unit tests pass |
 | T5.6 | Migration 0004 with the registry seed; the scan operation; the scan schedule | T5.3 to T5.5 | The scan, dedupe and batch-size tests pass |
 | T5.7 | Lifecycle in maintenance; liveness in the scan | T5.6 | The lifecycle and liveness tests pass |
@@ -368,14 +370,14 @@ CREATE TABLE company_facts (
 | T5.9 | Discover, Filters, Add a job, Settings, Job discovery, Usage, Discovery, the onboarding scan interval; 13 languages | T5.6 to T5.8 | Screenshots of every state, looked at, axe clean |
 | T5.11 | `boards.toml` and the board reader in real Chrome ([R5.26][R5.26], [section 5.7][s5.7]), with fixture pages for the hidden link, Naukri's click and a 403 | Step 9 | Fixture tests pass; a live read of each row recorded, StepStone from a German address included |
 | T5.12 | The commute: home address in the keychain, the Google directions page read, the cache per office address, the car and public transport icons with the modal browser view, the Filters choice ([R5.38][R5.38]) | T5.6, T9.6 | The commute tests pass; the live commute test recorded on macOS and Windows |
-| T5.10 | The live scan and its row on the comparison sheet | T5.9; `ready-for-human` | The comparison sheet row in [`talk.md`][talk] |
+| T5.10 | The live scan and its comparison row | T5.9; the maintainer | The comparison row in the step's pull request |
 
 ## 8. Exit check
 
 1. [Section 6][s6] passes on CI.
-2. The live scan is on the comparison sheet.
+2. The live scan's comparison row is in the step's pull request.
 3. Budgets hold during a scan of 315 ATS boards (idle memory after the scan returns within 10 MB of before).
-4. `/ponytail-review` findings fixed.
+4. A fresh agent passed the step's pull requests in the Shipping step of the [build flow][build-flow].
 5. [`talk.md`][talk] names step 6, task T6.1, as next.
 
 <!-- link targets -->
@@ -430,7 +432,6 @@ CREATE TABLE company_facts (
 [personas]: ../docs/design/product-and-build.md#198-users-journeys-and-screens-in-v010-and-v011
 [R5.38]: 05-discovery.md#r5-38
 [s5.7]: #57-the-boards-table
-[commute]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-21-commute-routing/README.md
 [commute-nokey]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-21-commute-no-key/README.md
 [boardreads]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-21-board-reads/README.md
 [boardmatrix]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-21-board-matrix/README.md
@@ -440,3 +441,5 @@ CREATE TABLE company_facts (
 [gmaps-exit]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-21-gmaps-by-exit/README.md
 [R2.19]: 02-store-and-runner.md#r2-19
 [R9.11]: 09-browser.md#r9-11
+[build-flow]: ../agents/build-flow.md#the-flow-for-a-build-step
+[as42]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/docs/design/evidence.md#as42

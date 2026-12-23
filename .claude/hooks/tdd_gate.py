@@ -6,9 +6,6 @@ hook reads the session transcript in order. A cycle opens when a test file is
 edited and the tests then run, red for new behaviour or green for a refactor
 pin. Code edits are allowed while a cycle is open. A green run after a code
 edit closes the cycle, so the next change needs a new test first.
-
-Design exports and the mockup tools are not product code, so their folder is not
-gated.
 """
 
 from __future__ import annotations
@@ -20,7 +17,6 @@ import sys
 
 GATED_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
 CODE_EXT = {".py", ".rs", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".swift", ".kt", ".sh"}
-UNGATED_DIRS = ("coding-agent/design/",)
 
 _TEST_NAME = re.compile(r"(^test_.*\.py$|_test\.(py|rs)$|\.(test|spec)\.[cm]?[jt]sx?$)")
 _TEST_RUN = re.compile(
@@ -37,7 +33,7 @@ def is_test(rel: str) -> bool:
 
 
 def is_gated_code(rel: str | None) -> bool:
-    if rel is None or rel.startswith(UNGATED_DIRS) or is_test(rel):
+    if rel is None or is_test(rel):
         return False
     return os.path.splitext(rel)[1] in CODE_EXT
 

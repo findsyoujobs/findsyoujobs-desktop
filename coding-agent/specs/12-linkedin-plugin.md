@@ -1,6 +1,6 @@
 # Step 12: LinkedIn, in 1 crate inside the app
 
-> v0.1 ships the LinkedIn code inside the app's binary, as the crate `linkedin`, with no plugin host and no download ([design section 19.4][s19.4], [Q-PLUGIN-FORMAT][q-plugin-format]). v0.2 moves the code to its own public repo as a separate program, and the host, the signing and the release work go with that move ([`spec.md`][spec] row B10). This spec gets re-grilled when step 12 starts.
+> v0.1 ships the LinkedIn code inside the app's binary, as the crate `linkedin`, with no plugin host and no download ([design section 19.4][s19.4], [Q-PLUGIN-FORMAT][q-plugin-format]). v0.2 moves the code to its own public repo as a separate program, and the host, the signing and the release work go with that move ([`spec.md`][spec] row B10). Open point for step 12's plan: check every requirement below against the design again before code starts.
 
 ## 1. Outcome
 
@@ -43,7 +43,7 @@ Design requirements are [design section 19.4][linkedinplugin] (install, protocol
 | <a id="r12-4"></a>R12.4 | Job search runs logged out by default, 10 results a page (136 of 136 search pages in [X27][x27]), a snapshot and a cursor for "Next page" (12 hours), metered at 7 pages an hour ([R12.5][R12.5]). The logged-in search is a separate opt-in that shows its own risk line | Requirement, linkedin-addon section 6.8, Finding 1 |
 | <a id="r12-5"></a>R12.5 | Caps resolve from 3 stored choices: membership (free, premium, Sales Navigator, Recruiter Lite), risk percent (10 to 100, default 100: LinkedIn's own estimated limit, so the app never throttles below it; maintainer 2026-10-18) and per-meter overrides. At free and 100%: invites 13 a day and 50 a week; DMs 17 a day and 83 a week; notes 3 per 31 days, 200 characters each (free only. LinkedIn help article 46662, read 2026-10-24, says 3 a month. The old app had 5); profile views 42 a day; searches 250 per 31 days; job-search pages 7 an hour; Easy Apply 30 a day. All windows roll on each action's own timestamp | Requirement, linkedin-addon section 6.2, 6.3 |
 | <a id="r12-6"></a>R12.6 | Each send is charged before the browser acts and refunded only on proof it didn't land (LinkedIn's limit dialog, or a verify read showing nothing) | Requirement, [design section 19.4][linkedinplugin] rule 4 |
-| <a id="r12-7"></a>R12.7 | Each LinkedIn signal pauses work by the rule of [design section 7.8][s7.8] and step 2 [R2.28][R2.28]: a 429 or 999 pauses all LinkedIn work, 1 hour doubled on each repeat up to 24 hours; a limit dialog pauses that kind of send for the time LinkedIn names, else 7 days; an "unusual activity" screen or an invitation restriction pauses every operation on the account for the time LinkedIn names, else 7 days, doubled on a repeat within 30 days, up to 30 days. A checkpoint stops sends until the session check reads the session as working and the candidate answers 1 prompt, "Continue sending on LinkedIn?", with Continue (maintainer, 2026-11-26). A restriction LinkedIn states as permanent stops that kind of work, and no timer lifts it. After each pause, caps follow step 2 [R2.29][R2.29] and the candidate's risk setting. The 24-hour and 30-day doubling applies in the Safest and Moderate positions only. No pause ends before LinkedIn's own stated time | Requirement, [design section 7.8][s7.8]. An earlier version ended a limit dialog's pause after 6 hours, against LinkedIn's "typically lasts one week" |
+| <a id="r12-7"></a>R12.7 | Each LinkedIn signal pauses work by the rule of [design section 7.8][s7.8] and step 2 [R2.28][R2.28]: a 429 or 999 pauses all LinkedIn work, 1 hour doubled on each repeat up to 24 hours; a limit dialog pauses that kind of send for the time LinkedIn names, else 7 days; an "unusual activity" screen or an invitation restriction pauses every operation on the account for the time LinkedIn names, else 7 days, doubled on a repeat within 30 days, up to 30 days. A checkpoint stops sends until the session check reads the session as working and the candidate answers 1 prompt, "Continue sending on LinkedIn?", with Continue (maintainer, 2026-11-26). A restriction LinkedIn states as permanent stops that kind of work, and no timer lifts it. After each pause, caps follow step 2 [R2.29][R2.29] and the candidate's risk setting. The 24-hour and 30-day doubling applies in the Safest and Moderate positions only. No pause ends before LinkedIn's own stated time | Requirement, [design section 7.8][s7.8] |
 | <a id="r12-8"></a>R12.8 | A 503 or other transient error retries 3 times (2 s, then 4 s) and never enters backoff; a 401 marks the session expired; a 403 or 404 on a profile skips that person | Requirement, linkedin-addon section 6.6 |
 | <a id="r12-9"></a>R12.9 | Every flow is a sequence of short lane actions; pauses between profiles (6 to 10 s) are crate-side waits, never inside a lane action. Each typing action carries the deadline its typing plan predicts | Requirement, [design section 19.4][linkedinplugin] rules 1, 2 |
 | <a id="r12-10"></a>R12.10 | A connection note's point of no return is the Connect click; its verify read is the profile showing Pending or Connected. A DM's point of no return is the compose box opening; its verify read is the thread's last message being ours and newer than the attempt. Each settles to `sent`, `not_sent` or `unconfirmed` ([design section 19.7, settle by reading][browser-5]), stored on `messages.state` | Requirement, [design section 19.4][linkedinplugin] rule 3 |
@@ -89,6 +89,15 @@ Design requirements are [design section 19.4][linkedinplugin] (install, protocol
 | `pacing` | Meters, windows, the pauses, charge and refund, on the core's limit ledger for the account (step 2 [R2.30][R2.30]), so 1 ledger holds every count | `pacing.py` |
 | `human` | Typing plans, mouse paths, scroll wheel | `typing_dynamics.py`, `mouse_dynamics.py`, `scroll_dynamics.py` |
 | `router` | [R12.20][R12.20] | Old app `exception_router.py` |
+
+The `send` module follows the rules the lab's sends taught ([design section 6.4][s6.4], Fact (lab) [[E28]][ev28], [X37][x37]):
+
+- The click alone completes a send. With the driver and Chrome killed 300 ms after the Connect click, the invite still reached the Sent list. So a send stays `sending` until a read of the Sent list settles it.
+- Some members accept an invite only from someone who knows their email. Their form asks for the email and disables "Send without a note", as 1 of 5 members did. `send` reads the form before the send, records the gate, and moves on.
+- The profile is the main route. 0 of 5 members, all 3rd-degree or further, offered Connect on a search card, and 4 of 5 profiles hid Connect in the "..." menu.
+- `send` clicks only an element labelled "Invite NAME to connect", or an item in the menu it just opened, and only an element drawn at its own centre. The profile's side list offers Connect for other members, and a hidden sticky header copies the profile's buttons.
+- A message step closes every open chat window before it opens a composer, and confirms the send by reading the thread. In X37, 3 of 4 asks typed into a second chat box were never sent.
+- A LinkedIn name is never split on its first space. X37's runner greeted "G Arun Kumar" as "Hi G,".
 
 Every translated file carries an `SPDX-License-Identifier: GPL-3.0-only` header and a provenance line naming its upstream file and the OpenOutreach pin from `provenance.md`.
 
@@ -198,7 +207,7 @@ All on the 1 browser profile, and LinkedIn admits 1 operation at a time (step 9 
 | Labels on 4 recorded replies with the fake engine: 2 yeses give 2 History rows, each with its quote; a "send me the link" is other; a reply the engine fails on is other with its quote | Rust integration | [R12.23][R12.23] |
 | The router: each rule's fixture; an unknown page reaches the model fallback (fake engine) and shows its label | Rust integration | [R12.20][R12.20] |
 | Settings, Networking with each state; People with each message outcome; the banner. Light, dark, Arabic, axe | Playwright | [`ui.md`][ui] |
-| Live, on the maintainer's logged-in account, per old app D99: find people at 1 company; 1 DM over 500 characters and 1 invite to the maintainer's test profile; a forced kill mid-DM settles by reading; a logged-out job search page | live, `ready-for-human` | [design section 19][brief] done bar |
+| Live, on the maintainer's logged-in account, per old app D99: find people at 1 company; 1 DM over 500 characters and 1 invite to the maintainer's test profile; a forced kill mid-DM settles by reading; a logged-out job search page | live, the maintainer | [design section 19][brief] done bar |
 
 ## 7. Tasks
 
@@ -215,14 +224,14 @@ All on the 1 browser profile, and LinkedIn admits 1 operation at a time (step 9 
 | T12.10 | Crate: Easy Apply on the 2 fill passes | T12.9 | The Easy Apply fixture test passes |
 | T12.11 | The tick's outreach half and the autonomy rules | T12.6 | The tick tests pass |
 | T12.12 | Settings, Networking, People's LinkedIn parts, Discover's LinkedIn source; 13 languages | T12.3 to T12.11 | Screenshots, axe clean |
-| T12.13 | The live runs | T12.12; `ready-for-human` | Each run recorded on its issue |
+| T12.13 | The live runs | T12.12; the maintainer | Each run recorded on its issue |
 
 ## 8. Exit check
 
 1. [Section 6][s6] passes on CI.
 2. The live runs are recorded.
 3. The feature-off build holds no LinkedIn string.
-4. `/ponytail-review` findings fixed.
+4. A fresh agent passed the step's pull requests in the Shipping step of the [build flow][build-flow].
 5. [`talk.md`][talk] names step 13, task T13.1, as next.
 
 <!-- link targets -->
@@ -252,7 +261,7 @@ All on the 1 browser profile, and LinkedIn admits 1 operation at a time (step 9 
 [R2.30]: 02-store-and-runner.md#r2-30
 [s7.8]: ../docs/design/browser-and-safety.md#78-risk-signals-and-pauses
 [s6.6]: ../docs/design/linkedin.md#66-the-message-and-the-people-who-receive-it
-[x27]: ../docs/design/evidence.md#159-x27-signed-out-job-search-at-the-products-volume
+[x27]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/docs/design/evidence.md#159-x27-signed-out-job-search-at-the-products-volume
 [audit20261014-4.2]: ../../../finds-you-jobs/docs/internal/audit-2026-10-14.md#42-aud-3-and-aud-7-a-stuck-browser
 [audit20261014-8.12]: ../../../finds-you-jobs/docs/internal/audit-2026-10-14.md#812-the-complete-build-from-0510-to-the-goal
 [brief]: ../docs/design/product-and-build.md#19-the-build
@@ -272,3 +281,7 @@ All on the 1 browser profile, and LinkedIn admits 1 operation at a time (step 9 
 [linkedinaddon-6]: ../../../finds-you-jobs/docs/internal/linkedin-addon.md#6-caps-pacing-and-accounting
 [linkedinaddon-2]: ../../../finds-you-jobs/docs/internal/linkedin-addon.md#2-why-linkedin-detection-works-the-way-it-does
 [R11.38]: 11-applier.md#r11-38
+[s6.4]: ../docs/design/linkedin.md#64-ways-to-send-the-ask
+[ev28]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/invites-send-paths.md
+[x37]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-03-limits-and-facts/README.md#x37-invites-kept-and-the-referral-ask
+[build-flow]: ../agents/build-flow.md#the-flow-for-a-build-step

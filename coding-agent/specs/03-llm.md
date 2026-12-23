@@ -42,7 +42,7 @@ The user connects the LLM they already pay for (a logged-in `claude`, `codex` or
 |---|---|---|
 | <a id="r3-1"></a>R3.1 | The `llm` crate exposes 1 call: `complete(request) -> Result<Reply, LlmError>`, where a request carries the kind, the system prompt, the messages, an optional image, and the operation id | Requirement, [design section 19][brief] |
 | <a id="r3-2"></a>R3.2 | 2 HTTP wire formats: Anthropic Messages, and OpenAI-style `/chat/completions`. No provider SDK | Requirement, [design section 19][brief] |
-| <a id="r3-3"></a>R3.3 | 10 providers ship: 7 HTTP presets (anthropic, openrouter, openai, local, zai, zai-coding, opencode) and 3 CLI engines (claude, codex, agy; agy marked experimental) | Requirement, old app `engine_config.py` |
+| <a id="r3-3"></a>R3.3 | The HTTP presets anthropic, openrouter, openai, local, zai, zai-coding and opencode ship, with the CLI engines claude, codex and agy. The app marks agy experimental | Requirement, old app `engine_config.py` |
 | <a id="r3-4"></a>R3.4 | A CLI engine runs in a new empty temp folder, with the provider's API-key variables removed from its environment, its whole process tree killed on timeout or cancel | Requirement, [design section 19][brief], old app F-L9 |
 | <a id="r3-5"></a>R3.5 | Every call, success or failure, writes 1 row to `llm_calls` with its operation id, provider, model, tokens in and out, cache tokens, cost, latency and outcome | Requirement, [design section 19][brief] |
 | <a id="r3-6"></a>R3.6 | Cost comes from the provider when it reports one (OpenRouter's `usage.cost`, the claude CLI's `total_cost_usd`). Else from the price table. Else it's stored as unknown (NULL), never guessed, and the Usage screen counts unknown-cost calls separately | Requirement, [design section 19][brief]; Python price map |
@@ -145,7 +145,7 @@ CREATE INDEX ix_llm_calls_model_created ON llm_calls (model, created_at);
 ALTER TABLE settings ADD COLUMN llm_concurrency INTEGER NOT NULL DEFAULT 4;  -- 0 means unlimited
 ```
 
-`llm_calls` is never pruned by maintenance: at about 200 bytes a row, 1 million calls is about 200 MB, and the ledger is the user's spend history (Decision taken by the agent; the issue "Deferred: prune the llm_calls ledger" (#125) covers pruning, triggered when any install's ledger passes 1 million rows).
+`llm_calls` is never pruned by maintenance: at about 200 bytes a row, 1 million calls is about 200 MB, and the ledger is the user's spend history (Decision taken by the agent). Row D125 of [`spec.md`][spec] covers pruning, due when any install's ledger passes 1 million rows.
 
 ### 5.4 Retries and the circuit
 
@@ -170,7 +170,7 @@ ALTER TABLE settings ADD COLUMN llm_concurrency INTEGER NOT NULL DEFAULT 4;  -- 
 **Settings, AI providers** (Casey group). Sections:
 
 1. **Connected.** 1 row per connected provider: its name, "Logged in as …" for a CLI or the key hint, the default model, a circuit badge when open ("Paused for 42 s after 5 failures: <error>"), and Test and Remove.
-2. **Add a provider.** The 10 providers as rows. A CLI row says whether its binary is on the PATH and logged in, and how to install or log in when not. A key row opens a dialog (`sm`) for the key, and the base URL for local. Saving runs Test.
+2. **Add a provider.** Every provider of [R3.3][R3.3] as a row. A CLI row says whether its binary is on the PATH and logged in, and how to install or log in when not. A key row opens a dialog (`sm`) for the key, and the base URL for local. Saving runs Test.
 3. **Which model does what.** 1 row per routed kind with a plain-words name ("Scoring jobs", "Tailoring resumes", "Cover letters", "Reading your resume", "Referral messages", "Filling applications", "Casey"), a provider and model select, and "Off". A row for a kind whose step hasn't landed doesn't show.
 4. **How AI work waits.** "Parallel AI calls" (1 to 20, or Unlimited) and the queue choice (per kind, the default, or 1 queue), each with the trade-off line from [`queueing.md` section 5][queueing-5].
 
@@ -202,20 +202,24 @@ The fake engine for CI is a provider preset that only `devbridge` and tests can 
 | T3.2 | The 3 CLI engines with process-tree kill and cancel | T3.1 | The CLI tests pass on all 3 CI legs |
 | T3.3 | Migration 0002, the ledger writes, cost resolution, `providers.toml` and `prices.toml` checked live on the task's day | T3.1 | The ledger tests pass; the closing comment lists each model and price with its source |
 | T3.4 | Retries, the circuit, routing, the AI lanes and the 2 settings | T3.3 | The circuit, route and lane tests pass |
-| T3.5 | The 7 actions and their events | T3.4 | `pnpm codegen` clean; dispatcher tests for each action |
+| T3.5 | The actions of [section 5.5][s5.5] and their events | T3.4 | `pnpm codegen` clean; dispatcher tests for each action |
 | T3.6 | Settings, AI providers and the Usage screen, in 13 languages | T3.5 | Screenshots of every state, looked at, axe clean |
-| T3.7 | The live check on the maintainer's machine | T3.6; `ready-for-human` | The ledger rows match the provider consoles |
+| T3.7 | The live check on the maintainer's machine | T3.6; the maintainer | The ledger rows match the provider consoles |
 
 ## 8. Exit check
 
 1. [Section 6][s6] passes on CI, the CLI tests on all 3 OSes.
 2. The live check is recorded on T3.7.
 3. The release workflow's freshness check is in place.
-4. Budgets hold. `/ponytail-review` findings fixed.
+4. Budgets hold. A fresh agent passed the step's pull requests in the Shipping step of the [build flow][build-flow].
 5. [`talk.md`][talk] names step 4, task T4.1, as next.
 
 <!-- link targets -->
 [R3.10]: 03-llm.md#r3-10
+[R3.3]: 03-llm.md#r3-3
+[s5.5]: #55-actions
+[spec]: ../docs/spec.md
+[build-flow]: ../agents/build-flow.md#the-flow-for-a-build-step
 [R3.17]: 03-llm.md#r3-17
 [R3.18]: 03-llm.md#r3-18
 [s10.3]: ../docs/design/product-and-build.md#103-the-candidates-own-key-subscription-agent-and-workflow

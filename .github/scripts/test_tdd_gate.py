@@ -121,10 +121,8 @@ class Allows(unittest.TestCase):
         for path in ["coding-agent/docs/design/README.md", "Cargo.toml", ".github/workflows/repo.yml", "package.json"]:
             self.assertEqual(_gate([], path).returncode, 0, path)
 
-    def test_design_exports_and_mockup_tools_are_not_gated(self):
-        for path in ["coding-agent/design/mockup-tools/prove.py",
-                     "coding-agent/design/2026-10-16-claude-design/app.js"]:
-            self.assertEqual(_gate([], path).returncode, 0, path)
+    def test_no_folder_of_code_is_exempt(self):
+        self.assertEqual(_gate([], "coding-agent/design/mockup-tools/prove.py").returncode, 2)
 
     def test_files_outside_the_repo_are_not_gated(self):
         self.assertEqual(_gate([], "/private/tmp/scratch/seek.mjs").returncode, 0)

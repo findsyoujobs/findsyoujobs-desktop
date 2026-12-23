@@ -1,12 +1,14 @@
 # The UI
 
-This is the spec for the app's screens: the design tokens, the layout, every drawn screen, the states each screen shows, and the rules for screens the design doesn't draw. The source is the maintainer's Claude Design project, [FYJ Design Directions](https://claude.ai/design/p/ef352743-8e95-43a5-9b56-f1f6afbe2070?file=FYJ+Design+Directions.dc.html) (published bundle: https://claude.ai/artifact/DcfXUTPX7gXcvp1rQstpcv), saved in [`../design/2026-10-16-claude-design/`](../design/2026-10-16-claude-design/). The maintainer picked 2a (Daylight, light, the default) and 2b (Daylight, dark) on 2026-10-16. Both are 1 React component, `FYJ App.dc.html`, rendered with `theme="light"` and `theme="dark"`; every value below comes from that file unless a line says otherwise.
+This is the spec for the app's screens: the design tokens, the layout, every drawn screen, the states each screen shows, and the rules for screens the design doesn't draw. The source is the Claude Design canvas that [the build flow][screens-flow] links under "Screens". It follows 2a (Daylight, light, the default) and 2b (Daylight, dark), which the maintainer picked on 2026-10-16. Every value below comes from that design unless a line says otherwise.
 
-The design file is design input. Read it; never import it. Its runtime (`support.js`, the `dc-import` tags, the `{{ }}` templates) is the design tool's, and the app is built fresh. This spec is written for plan "Tauri + React + Rust", where React and TypeScript draw the UI. No plan is chosen ([design section 11.6][plans]). Under another plan, the tokens, screens and states stay, and the component names change.
+Where this file and the canvas disagree, the build waits for the maintainer's ruling, tracked in Linear SRI-24.
+
+The canvas is design input. Read it, and never import it: the app is built fresh. Spec 01 draws the UI with React and TypeScript, which the maintainer confirms in the step 1 plan (Q-UI-FRAMEWORK), in the Tauri 2 app of [ADR 0001][adr-0001].
 
 ## 1. What changes from the old app
 
-These 5 come from the design's own notes (`canvas.html`, section t1). Each is a Requirement.
+These 5 come from the design's own notes. Each is a Requirement.
 
 1. **1 header button per screen.** My resume moves to the sidebar. Preferences sit behind the Filters button. Deleted items go into a "…" menu.
 2. **Filters collapse.** The old app's 22 always-visible filter chips become 1 Filters button. Only the filters that are on show, as removable chips.
@@ -99,8 +101,8 @@ The app defines every value below once, as a CSS custom property on `:root` (lig
 
 ### 3.4 Icons and Casey
 
-- **Icons** are 24-unit line icons: no fill, `currentColor` stroke at 1.9, round caps and joins, drawn at 13 to 20 px. The set: search, briefcase, people, chart, gear, plus, mic, check, x, more, external, doc, trash, bookmark, down, right, up, filter, wave, expand, minus, eye, mail, clock, sidebar, left, spark, sun, info, share, lock, db, stop (`Icon.dc.html`). The app keeps them as 1 TSX module of inline SVG paths, copied from that file.
-- **Casey** is a leather briefcase with arms, legs, stitching, brass clasps and a ground shadow (`Mascot.dc.html`). 6 moods, each with its own arm pose: happy (idle, the logo), listen (listening), think (working), joy (done), wink (a nudge), calm (an empty state). The `carry` pose holds a magnifying lens: it's the logo. The design draws 5 body colors: tan (light `#D9955B`, dark `#B06B3A`, handle `#8A4F27`, stitch `#F7DEC0`), slate, sky, rose and olive. Each workspace takes 1 of them, and Casey, the logo, the account button and the Dock icon wear the color of the workspace on screen ([design section 13.3][s13.3], Decision, maintainer, 2026-11-04). v0.1 has 1 workspace, so it uses tan. The design calls the drawing a placeholder for an illustrator's final art, so the SVG lives in 1 component that a final drawing replaces whole.
+- **Icons** are 24-unit line icons: no fill, `currentColor` stroke at 1.9, round caps and joins, drawn at 13 to 20 px. The set: search, briefcase, people, chart, gear, plus, mic, check, x, more, external, doc, trash, bookmark, down, right, up, filter, wave, expand, minus, eye, mail, clock, sidebar, left, spark, sun, info, share, lock, db, stop ([`Icon.dc.html`](https://github.com/findsyoujobs/findsyoujobs-lab/blob/28ab337/coding-agent/design/2026-10-16-claude-design/Icon.dc.html), kept in the lab repo. The canvas draws the full set). The app keeps them as 1 TSX module of inline SVG paths, copied from that file.
+- **Casey** is a leather briefcase with arms, legs, stitching, brass clasps and a ground shadow ([`Mascot.dc.html`](https://github.com/findsyoujobs/findsyoujobs-lab/blob/28ab337/coding-agent/design/2026-10-16-claude-design/Mascot.dc.html), kept in the lab repo). 6 moods, each with its own arm pose: happy (idle, the logo), listen (listening), think (working), joy (done), wink (a nudge), calm (an empty state). The `carry` pose holds a magnifying lens: it's the logo. The design draws 5 body colors: tan (light `#D9955B`, dark `#B06B3A`, handle `#8A4F27`, stitch `#F7DEC0`), slate, sky, rose and olive. Each workspace takes 1 of them, and Casey, the logo and the Dock icon wear the color of the workspace on screen ([design section 13.3][s13.3], Decision, maintainer, 2026-11-04). v0.1 has 1 workspace, so it uses tan. The design calls the drawing a placeholder for an illustrator's final art, so the SVG lives in 1 component that a final drawing replaces whole.
 
 ## 4. Layout
 
@@ -119,12 +121,12 @@ The design draws 1280 by 800. The app's minimum window is 1024 by 680 (Decision 
 - Width 216 px open, 68 px collapsed. A round 26 px button on its right edge, 26 px from the top, collapses and opens it (chevron rotates 180 degrees). A 10 px drag handle on the right edge resizes it from 68 to 264 px. On release, a width under 140 px snaps to 68 px; anything else snaps to at least 180 px. The width persists per user.
 - Top: the logo (Casey, `carry` pose, 56 px open, 46 px collapsed) and, when open, the wordmark "finds you jobs." with the period in `accText`. On hover the logo tips -9 degrees and rises 2 px, and "jobs" scales to 1.22 and turns `accText`.
 - Top, under the logo: the search field, then the screens. Search is 1 deep search over all app data: jobs, companies, applications, people, Casey chats, documents and activity. It opens no modal and lists no actions. While the box holds a query, the results replace the screen list in this column, and Esc restores the list (Decision, maintainer, 2026-12-14, the screen review).
-- Nav items, 40 px tall, radius 10 px, icon 18 px: Discover (count of jobs on the Discover screen), Applications (count of cards in progress), Referrals (count of people who need the user), My resume, and Activity, which keeps every run ([`02-store-and-runner.md` section 5.9][s2-5.9]). Until 2026-12-22 this list said People, with My resume as a card at the bottom. The canvas the maintainer reviewed in round 2 draws Referrals and My resume as nav items. The selected item gets `navSel`, `navSh`, `accText` and weight 700. Collapsed, a badge becomes an 8 px red dot.
+- Nav items, 40 px tall, radius 10 px, icon 18 px: Discover (count of jobs on the Discover screen), Applications (count of cards in progress), Referrals (count of people who need the user), My resume, and Activity, which keeps every run ([`02-store-and-runner.md` section 5.9][s2-5.9]). The selected item gets `navSel`, `navSh`, `accText` and weight 700. Collapsed, a badge becomes an 8 px red dot.
 - Bottom: the autopilot card, then the run inbox, then 1 row with Usage, which shows this week's spend, and Settings (Decision, maintainer, 2026-12-15, the screen review, round 2).
-- **The run inbox** holds every run in 2 groups, Working and Done. A run that waits for the candidate stays in Working with a badge saying why, such as "CAPTCHA" or "Sign in", and Casey asks in that application's thread ([`13-chat-agent.md`][chatagentspec] [R13.16][R13.16]). A done run clears after 1 day, and Activity keeps it. v0.1.1 may fold the inbox into Activity (Decision, maintainer, 2026-12-14, the screen review). An earlier version had a 3rd group, Needs you. The maintainer replaced it with Casey threads on 2026-12-21.
+- **The run inbox** holds every run in 2 groups, Working and Done. A run that waits for the candidate stays in Working with a badge saying why, such as "CAPTCHA" or "Sign in", and Casey asks in that application's thread ([`13-chat-agent.md`][chatagentspec] [R13.16][R13.16]). A done run clears after 1 day, and Activity keeps it. v0.1.1 may fold the inbox into Activity (Decision, maintainer, 2026-12-14, the screen review).
 - A run's row opens its live view. While the live view is open, that row is the selected sidebar item, drawn with `navSel` and `navSh`, and no nav item is selected. The live view has no back button (Decision, maintainer, 2026-12-17, the screen review, round 3).
 - The app shows no toast and has no command palette. A run's state lives in the run inbox and on Activity, and Search is the 1 way across the app's own data.
-- v0.1.0 has no sign-in and no account button. Until 2026-12-22 this item described an account button whose menu held Usage, Settings and Workspaces. The round 2 decision put Usage and Settings in the bottom row instead. From v0.1.1, a managed user's email shows in Settings, and the bottom row gains the workspace's name above Usage. A click on it opens Workspaces, which lists every workspace, its Casey and its name, with "New workspace" at the end. Each row has a "..." menu with Clone and Delete, and Delete asks the candidate to type "delete" (Decision taken by the agent, 2026-12-22, not drawn yet).
+- v0.1.0 has no sign-in and no account button. From v0.1.1, a managed user's email shows in Settings, and the bottom row gains the workspace's name above Usage. A click on it opens Workspaces, which lists every workspace, its Casey and its name, with "New workspace" at the end. Each row has a "..." menu with Clone and Delete, and Delete asks the candidate to type "delete" (Decision taken by the agent, 2026-12-22, not drawn yet).
 - Every nav item has a tooltip with its label, so the collapsed sidebar stays usable.
 - v0.1.1's workspace row is the only layout change v0.1.1 makes to the sidebar ([design section 13.3][s13.3]). The first build posts its screenshot on the task issue.
 
@@ -230,7 +232,7 @@ The design draws Discover, Applications, Settings (the Applying pane) and the Ca
 
 | Screen | What it holds | Old app source |
 |---|---|---|
-| People | The contacts screen: people found at each company, their connection state, the referral asks and replies | `frontend/src/surfaces/Networking.tsx` |
+| Referrals | The contacts screen: people found at each company, their connection state, the referral asks and replies | `frontend/src/surfaces/Networking.tsx` |
 | Usage | Spend and tokens per operation, per provider and per model, the plans, and the 2 spend limits. The runs are on Activity | `frontend/src/surfaces/Analytics.tsx` |
 | My resume | 2 tabs: the profile, which the candidate edits as a career page, and the master resume written from it, read in the surface that renders like the PDF ([spec 4 R4.6][R4.6]) | `frontend/src/shell/MarkdownEditor.tsx`, `mdHtml.ts` |
 | Onboarding | 9 steps in order: the language, the resume or Build my profile, the AI model, what you want, Chrome, the mailbox, LinkedIn, autopilot, done ([design section 18][s18], [spec 4][onboarding]) | `frontend/src/surfaces/Onboarding.tsx` |
@@ -241,7 +243,7 @@ The design draws Discover, Applications, Settings (the Applying pane) and the Ca
 | Applicant details | Its own Settings section, after Applying: the facts a form needs that a resume doesn't hold, showing only the candidate's country's facts and those a form has asked ([spec 11 R11.1][R11.1], [R11.5][R11.5]) | `ApplicantDetails.tsx` |
 | Modals | Add a job, Add application, the card detail, find referrals, the document editor, confirm dialogs | `frontend/src/surfaces/jobs/`, `tracker/`, `popups/` |
 
-Modal widths come from 5 named sizes, as in the old app: `sm` 440, `md` 560, `lg` 780, `xl` 1200, `full` 1840 px (old app D45). The first build of each undrawn screen posts its light and dark screenshots on its task issue, and the maintainer's comment there is the design review.
+Modal widths come from 5 named sizes, as in the old app: `sm` 440, `md` 560, `lg` 780, `xl` 1200, `full` 1840 px (old app D45). Each screen gets its design on the canvas, and the maintainer's review of it, before its code ([build flow][screens-flow]).
 
 ## 7. Accessibility and language
 
@@ -271,7 +273,8 @@ Modal widths come from 5 named sizes, as in the old app: `sm` 440, `md` 560, `lg
 [R6.24]: 06-scoring.md#r6-24
 [R7.1]: 07-tailoring.md#r7-1
 [tailoring]: 07-tailoring.md
-[plans]: ../docs/design/product-and-build.md#116-the-plans
+[screens-flow]: ../agents/build-flow.md#screens
+[adr-0001]: ../adr/0001-desktop-stack.md
 [browser-6]: ../docs/design/product-and-build.md#1975-coded-errors
 [chatagent]: ../docs/design/product-and-build.md#131-casey-the-chat-agent
 [q-voice]: ../docs/design/README.md#18-decisions-made

@@ -52,7 +52,7 @@ Every job on the Discover screen carries a score from 0 to 100 that reads as wor
 | <a id="r6-13"></a>R6.13 | "Why it fits you" shows the 3 strongest fits and every gap, computed on read: a fit is a graded factor at 0.75 or more, a gap is a factor under 0.5 or a logistics blocker; each line is the factor's evidence. The Fit card shows all 7 factors under its template rows: the reasons, the breakdown markdown and the factor bars. v0.1.0 has no Full breakdown modal and no Fit tab (maintainer, 2026-12-15, the screen review, round 2) | Decision taken by the agent: the design draws fits and gaps; factors exist for every method, while LLM reasons mix both |
 | <a id="r6-14"></a>R6.14 | Keyword scoring's reasons and factor evidence are codes with arguments, shown in the user's language; LLM and Jev text shows as written | Requirement, old app `scoreText.ts` |
 | <a id="r6-15"></a>R6.15 | Jev's request is 1 call: the state (resume, posting, preferences), 5 graded questions with the old app's bands, 2 yes-or-no questions; the total is our arithmetic | Requirement, old app D43 |
-| <a id="r6-16"></a>R6.16 | Before Jev becomes anyone's default, its shipped 5-plus-2 shape is benchmarked on the old repo's 114-posting bench and the result is in [`scoring.md`][scoring] | Requirement, [`docs/scoring.md` section 1][scoring-1] |
+| <a id="r6-16"></a>R6.16 | Before Jev becomes anyone's default, its shipped 5-plus-2 shape is benchmarked on the old repo's 114-posting bench, and the result goes in a dated folder of the lab repo's [`coding-agent/evidence/`][lab-evidence], linked by URL | Requirement, [`docs/scoring.md` section 1][scoring-1] |
 | <a id="r6-17"></a>R6.17 | The scoring prompt is editable in Settings, Prompts, with Test (a real call on 1 job, shown before saving) and Reset | Requirement, old app prompt overrides |
 | <a id="r6-19"></a>R6.19 | The LLM scoring prompt builds a two-pass match table: each requirement's importance from the posting alone, in 5 bands, then its match against the resume, in 3 evidence tiers, at most 12 rows | Decision, maintainer ([Q-PROMPTS][q-prompts], [design section 4.7][scoring-design]) |
 | <a id="r6-20"></a>R6.20 | Work authorization is read in tiers, and only "no sponsorship" for a candidate who needs it counts against the job. It has no effect on the score itself | Decision, maintainer ([Q-PROMPTS][q-prompts]) |
@@ -61,7 +61,7 @@ Every job on the Discover screen carries a score from 0 to 100 that reads as wor
 | <a id="r6-18"></a>R6.18 | The comparison sheet's "Score quality" row runs from this step: Spearman of each method against the bench's reference ranking | Requirement, [design section 19][brief] "Running both apps" |
 | <a id="r6-23"></a>R6.23 | The job detail's header shows the company's rating from Glassdoor and its size from LinkedIn, each with the date the app read it. How the app reads those 2 sites is open ([section 9][s9]) | Decision, maintainer, 2026-12-15, the screen review, round 2 |
 | <a id="r6-24"></a>R6.24 | The Fit card's salary row shows the pay the posting names. When the posting names none, the row shows an estimate with the site it came from, Glassdoor or AmbitionBox, and never as the posting's own figure. How the app reads those 2 sites is open ([section 9][s9]) | Decision, maintainer, 2026-12-15, the screen review, round 2 |
-| <a id="r6-25"></a>R6.25 | The Fit card has a Language row: the posting's language and every language it requires, against the profile's languages ([R4.27][R4.27]). A required language missing from the profile is a gap with the weight of a missing must-have skill. The row compares no levels. A posting written in German that requires no German shows "Posting in German, English is the working language". An earlier version also made a level under the one asked a gap. The maintainer removed level logic on 2026-12-21 | Requirement, [personas, round 6][personas]; simplified, maintainer, 2026-12-21 |
+| <a id="r6-25"></a>R6.25 | The Fit card has a Language row: the posting's language and every language it requires, against the profile's languages ([R4.27][R4.27]). A required language missing from the profile is a gap with the weight of a missing must-have skill. The row compares no levels. A posting written in German that requires no German shows "Posting in German, English is the working language" | Requirement, [personas, round 6][personas]; simplified, maintainer, 2026-12-21 |
 
 ## 5. Design
 
@@ -70,7 +70,7 @@ Every job on the Discover screen carries a score from 0 to 100 that reads as wor
 Scoring lives in `crates/core/src/scoring/` (the brief has no scoring crate, and 1 module per method fits in `core`).
 
 - `keyword.rs`: a port of `deterministic.py` and `level.rs` of `level.py`, pure functions.
-- `llm.rs`: builds the prompt from the routed `score` prompt (default text per [`talk.md`][talk] [Q-PROMPTS][q-prompts]), calls `llm::complete`, parses the 4 blocks. A reply that misses `===SCORE===` or gives a value outside 0 to 100 is `score_unparseable`, counted as a reached failure.
+- `llm.rs`: builds the prompt from the routed `score` prompt (default text per the [Q-PROMPTS][q-prompts] decision), calls `llm::complete`, parses the 4 blocks. A reply that misses `===SCORE===` or gives a value outside 0 to 100 is `score_unparseable`, counted as a reached failure.
 - `jev.rs`: the decisions client (1 POST through the `llm` crate's HTTP client, so it lands in `llm_calls` with OpenRouter's reported cost) and the request builder with the bands and questions carried verbatim ([Q-PROMPTS][q-prompts]).
 - `weights.rs`: the method tables, the presets, `total(factors, weights, location_penalty)`.
 - `fits.rs`: [R6.13][R6.13].
@@ -156,28 +156,28 @@ The stale mark is computed on read: `score_method <> 'keyword' AND scored_resume
 | A user Rescore starts while 200 automatic scores are queued | Rust integration | [R6.12][R6.12] |
 | Prompts: set, test without saving, reset | Rust integration with the fake engine | [R6.17][R6.17] |
 | Discover with each score state, the Fit card, Settings, Scoring with each prerequisite missing, Settings, Prompts. Light, dark, Arabic, axe | Playwright | [`ui.md`][ui], [R6.10][R6.10] |
-| The bench: keyword, Jev (5 plus 2) and LLM scoring over the 114 postings; Spearman against the reference written to [`scoring.md` section 1][scoring-1] and the comparison sheet | live, maintainer's keys (about $0.05 for Jev) | [R6.16][R6.16], [R6.18][R6.18] |
+| The bench: keyword, Jev (5 plus 2) and LLM scoring over the 114 postings; Spearman against the reference written to a dated folder of the lab repo's [`coding-agent/evidence/`][lab-evidence] and linked from the step's pull request | live, maintainer's keys (about $0.05 for Jev) | [R6.16][R6.16], [R6.18][R6.18] |
 
 ## 7. Tasks
 
 | # | Outcome | Depends on | Done check |
 |---|---|---|---|
-| T6.1 | [`talk.md`][talk] [Q-PROMPTS][q-prompts] answered; the scoring prompt and Jev text carried with provenance (career-ops `8369b40`, MIT, for the parts it marks) | Step 5 ([Q-PROMPTS][q-prompts] is answered) | Provenance lines in `THIRD_PARTY_NOTICES.md` |
+| T6.1 | The scoring prompt and Jev text, per the [Q-PROMPTS][q-prompts] decision, carried with provenance (career-ops `8369b40`, MIT, for the parts it marks) | Step 5 | Provenance lines in `THIRD_PARTY_NOTICES.md` |
 | T6.2 | Keyword scoring and its parity test | Step 5 | The keyword tests pass |
 | T6.3 | LLM scoring and its parser; Jev's client and builder | T6.1 | The parser and Jev tests pass |
 | T6.4 | Migration 0005, the `score` kind, the planner, precedence, attempts, the major-edit rule | T6.2, T6.3 | The precedence, attempts and major-edit tests pass |
 | T6.5 | Weights, presets, fits and gaps, `scoring.explain_cost` | T6.4 | The weights and fits tests pass |
 | T6.6 | The prompts actions and Settings, Prompts | T6.4 | The prompts tests pass |
 | T6.7 | The Discover score parts, the Fit card, Settings, Scoring, the onboarding question; 13 languages | T6.5, T6.6 | Screenshots of every state, looked at, axe clean |
-| T6.8 | The bench run and its numbers in [`scoring.md`][scoring] and on the comparison sheet | T6.7; `ready-for-human` | The numbers committed with their run date |
+| T6.8 | The bench run, its numbers in a dated folder of the lab repo's [`coding-agent/evidence/`][lab-evidence], linked from the step's pull request | T6.7; the maintainer | The numbers in the lab with their run date |
 
 ## 8. Exit check
 
 1. [Section 6][s6] passes on CI.
-2. The bench numbers are committed.
-3. The "Deferred: Laya scoring" issue (#123) exists with L1 as its trigger.
+2. The bench numbers are in the lab, linked from the step's pull request.
+3. The Linear issue "Deferred: Laya scoring" exists with L1 as its trigger.
 4. Q-COMPANY-FACTS is answered with a lab run, or [R6.23][R6.23] and [R6.24][R6.24] are recorded as unbuilt.
-5. Budgets hold. `/ponytail-review` findings fixed.
+5. Budgets hold. A fresh agent passed the step's pull requests in the Shipping step of the [build flow][build-flow].
 6. [`talk.md`][talk] names step 7, task T7.1, as next.
 
 ## 9. Open questions
@@ -217,7 +217,7 @@ The read method is not decided here. Until the run answers it, [R6.23][R6.23] an
 [scoring-design]: ../docs/design/finding-jobs.md#47-putting-the-right-jobs-first
 [brief]: ../docs/design/product-and-build.md#19-the-build
 [datamodel]: ../../../finds-you-jobs/docs/internal/data-model.md
-[q-prompts]: ../docs/design/README.md#18-decisions-made
+[q-prompts]: ../docs/design/README.md#181-decisions-the-maintainer-made
 [s6]: #6-tests
 [scorestorage]: ../../../finds-you-jobs/docs/internal/score-storage.md
 [scorestorage-2]: ../../../finds-you-jobs/docs/internal/score-storage.md#2-the-maintainers-position-2026-10-13
@@ -230,3 +230,5 @@ The read method is not decided here. Until the run answers it, [R6.23][R6.23] an
 [ui-4.5]: ui.md#45-score-tones-and-labels
 [R4.27]: 04-onboarding.md#r4-27
 [personas]: ../docs/design/product-and-build.md#198-users-journeys-and-screens-in-v010-and-v011
+[build-flow]: ../agents/build-flow.md#the-flow-for-a-build-step
+[lab-evidence]: https://github.com/findsyoujobs/findsyoujobs-lab/tree/main/coding-agent/evidence

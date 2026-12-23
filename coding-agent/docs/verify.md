@@ -1,6 +1,6 @@
 # Verification: how each requirement is proved
 
-This file says how each requirement of v0.1.0 and v0.1.1 is proved, and which file holds the proof. The end-to-end tests stay in [`test.md`][testplan]. This file adds the formal checks, the rules that stop a coding agent from skipping work, and 1 list of the app's requirements grouped by what the candidate can do.
+This file says how each requirement of v0.1.0 and v0.1.1 is proved, and which file holds the proof. The end-to-end tests stay in [`test.md`][testplan]. This file adds the formal checks and the rules that stop a coding agent from skipping work. [`test.md` section 2.1][t21] lists every part of the app with its requirements, properties and J tests.
 
 A **requirement** is a numbered row such as R5.7 in [`specs/`][specs]. A **J test** drives the built app through its screen ([`test.md` section 11][t11]). A **property** is a P row in [section 4][v4]: a statement that holds for every input, checked by a tool that tries all inputs up to a bound or every order of events in a model.
 
@@ -20,29 +20,20 @@ A **requirement** is a numbered row such as R5.7 in [`specs/`][specs]. A **J tes
 
 **Why the app can't use them now.** Each reason is a quote from the repo, read on 2026-12-20.
 
-- "Rattle only supports x86-64 Linux" ([Rattle's README][rattle-readme]). The app ships on macOS first, on Apple silicon and Intel.
+- "We currently only support x86-64 Linux with no glibc" ([Rattle's README][rattle-readme], read on 2026-12-22). The app ships on macOS, Windows and Linux with glibc.
 - "Research preview. Not maintained and not accepting contributions", and "Please do not use either for production use cases" ([the Rattle repo][rattle]).
 - It has no package manager: "We also don't have procedural macros, build scripts or a package manager" ([the Rattle guide][rattle-guide]). The app needs Tauri, SQLite and a CDP client from crates.io.
 - Foreign code enters as an axiom: "one false axiom voids every guarantee, including memory safety" ([the threat model][rattle-threat]). The app's core calls SQLite, the OS keychain and Chrome.
 
-**What the app takes from them.** A property is written before the code, as a contract a tool checks, and the coding agent can't merge code that breaks it. [Section 3][v3] gets that from tools that run on the app's own Rust today. Rattle itself runs as 1 experiment only, a proved copy of the link check P20 compared with the Rust function, and proves nothing about the shipped code ([`test.md` section 1.3][t13]). The README, read again on 2026-12-22, says "We currently only support x86-64 Linux with no glibc".
+**What the app takes from them.** A property is written before the code, as a contract a tool checks, and the coding agent can't merge code that breaks it. [Section 3][v3] gets that from tools that run on the app's own Rust today.
+
+**1 Rattle experiment, not a required layer.** The code agent writes a Rattle copy of the link check, [P20][p20], proves it, and compares it with the Rust function on 100,000 random inputs on a hosted Linux runner. The run records its build time and Actions minutes. It answers whether Rattle can serve as a proved reference in this project's CI. It proves nothing about the shipped code, so no pull request waits on it.
 
 **When to look again (Hypothesis).** The v0.1.1 sync server is small, runs on Linux and only relays encrypted records. If Rattle leaves research preview and can open a socket, that server is the first part worth writing in it. Its guide says the library "can't start a process" and lists only "some system calls" ([the Rattle guide][rattle-guide]).
 
 ## 2. What exists, and what this file adds
 
-Counts on 2026-12-20, from `python3 .github/scripts/testmap.py` and a count of rows:
-
-- 315 requirement rows in specs 1 to 14.
-- 301 J test rows in [`test.md`][testplan]. 17 more requirements are left to module tests in [its section 12][t12].
-- [`test.md` section 3][t3] already locks the tests in a private repo, keeps the test author apart from the code author, seeds broken builds, and lints test code. [Design section 19.2][d192] runs mutation testing on changed code.
-
-What was missing, and what this file adds:
-
-1. **19 requirements had no proof**, mostly the screen review's new rows, such as R4.25's date picker and R12.23's reply labels. Each now has a J test row (J1.16, J4.17 to J4.20, J5.24 to J5.27, J7.18, J8.17, J11.31, J12.16 to J12.18).
-2. **No check kept the links whole.** [`testmap.py`][testmap] now fails CI when a requirement has no proof, when a test or a property cites a requirement no spec holds, or when an id is listed twice. Its `--code` mode, for the test repo, fails when a J or P id has no test code or test code carries an id no doc lists.
-3. **No formal checks.** [Section 4][v4] lists 27 properties, each with its tool and its file.
-4. **Spec 14 still synced through Google Drive**, which the maintainer replaced with the sync server on 2026-12-14. Its rows R14.14 to R14.17 and the J14 rows now name the server.
+[`test.md`][testplan] holds the J tests, the rig and the 16 rules that keep a test honest ([`test.md` section 3][t3]). This file adds the P properties of [section 4][v4] and the CI rules of [section 5][v5]. [`testmap.py`][testmap] fails CI when a requirement has no proof, when a test or a property cites a requirement no spec holds, or when an id is listed twice.
 
 ## 3. The 5 kinds of proof
 
@@ -100,40 +91,18 @@ Each property holds for every input in its domain. The file column names the fil
 
 Each rule is a check that fails a pull request. None depends on an agent choosing to follow it.
 
-1. **The test map.** [`testmap.py`][testmap] runs in the app repo's CI on every pull request. It also runs with `--code`, so a documented test with no code, or test code with no row, fails.
+1. **The test map.** [`testmap.py`][testmap] runs in the app repo's CI on every pull request, without `--code` today, because no test code exists yet. Step 1's first product code adds the `--code` run to CI. Then a documented test with no code, or test code with no row, fails.
 2. **Named test changes.** A commit that changes an existing J test, proof, model or property test names the requirement and the reason, and merges only with the verifier's countersign ([`test.md` section 3][t3], rules 1 and 2).
 3. **Stated bounds.** Each proof's input domain and bound sit in its first comment, and the test lint fails a proof whose `kani::assume` lines differ from that comment. So a bound can't shrink in passing.
 4. **No surviving mutant.** `cargo-mutants` runs on every file that a P property covers. A mutant that no test kills fails the build, with no exception. Other files keep the rule of [design section 19.2][d192].
 5. **1 seeded defect per property.** The rig's broken builds ([J0.2][tj0]) gain 1 build per P row, such as a submit that clicks twice after a crash. Each must turn its property red.
-6. **Lints in the core.** The core's crates set `#![forbid(unsafe_code)]` and deny these Clippy lints: `unwrap_used`, `expect_used`, `panic`, `todo`, `unimplemented`, `dbg_macro`, `let_underscore_must_use` and `allow_attributes_without_reason`. A silent fallback needs an `unwrap_or` or a swallowed error, and these lints make each one an error. They live in the root `Cargo.toml`, under `[workspace.lints]`, which every crate inherits.
+6. **Lints in the core.** The core's crates set `#![forbid(unsafe_code)]` and deny these Clippy lints: `unwrap_used`, `expect_used`, `panic`, `todo`, `unimplemented`, `dbg_macro`, `let_underscore_must_use` and `allow_attributes_without_reason`. A silent fallback needs an `unwrap_or` or a swallowed error, and these lints make each one an error. They live in the root `Cargo.toml`, under `[workspace.lints]`. A crate inherits them only when its own `Cargo.toml` holds `[lints] workspace = true`, so CI must fail each product crate whose `Cargo.toml` lacks that line. Step 1 adds that check.
 7. **No skipped test.** The test lint fails a skip, an `#[ignore]` or a retry of a failed test ([`test.md` section 3][t3], rule 7).
 8. **A step closes only when all its proofs pass.** A step's exit check ([`specs/README.md`][specs]) adds: every J test and every P property citing the step's requirements passes in CI, and the live proof ran ([`AGENTS.md` "Done means verified"][done]).
 
 ## 6. The requirements, by capability
 
-This list groups the 315 requirement rows by what the candidate can do. Each row's J tests are in [`test.md` section 11][t11], under the step of the same number. The text of each requirement lives only in its spec.
-
-| Capability | Version | Requirements | Properties |
-|---|---|---|---|
-| The window, the theme, updates, links and accessibility | v0.1.0 | R1.1 to R1.19 | P11, P20 |
-| The store, operations, lanes, schedules and sleep | v0.1.0 | R2.1 to R2.18, R2.31 to R2.34 | P7, P8, P22, P23 |
-| Secrets, logs, export and import | v0.1.0 | R2.19 to R2.25 | P12 |
-| Risk signals and limits | v0.1.0 | R2.26 to R2.30 | P10 |
-| AI providers and their costs | v0.1.0 | R3.1 to R3.18 | P13, P14 |
-| Onboarding, the profile and what the candidate wants | v0.1.0 | R4.1 to R4.26 | P20, P21 |
-| Finding jobs: sources, duplicates, filters and lifetimes | v0.1.0 | R5.1 to R5.29 | P1 to P4 |
-| Finding jobs: employer pages first, company facts, the list query and sort | v0.1.0 | R5.30 to R5.34 | P5, P6 |
-| Scoring and fit | v0.1.0 | R6.1 to R6.24 | None. Its J tests and the score-quality sheet prove it |
-| Tailored resumes and cover letters | v0.1.0 | R7.1 to R7.21 | P15, P16 |
-| Applications, notes, history and contacts | v0.1.0 | R8.1 to R8.21 | None |
-| The browser host and the settle step | v0.1.0 | R9.1 to R9.10 | P9 |
-| Mail | v0.1.0 | R10.1 to R10.16 | P24 |
-| Applicant details and answers | v0.1.0 | R11.1 to R11.5, R11.29 to R11.37 | P17, P18 |
-| Filling and submitting forms | v0.1.0 | R11.6 to R11.21, R11.26 to R11.28 | P9, P19 |
-| Autopilot and notifications | v0.1.0 | R11.22 to R11.25 | P11 |
-| LinkedIn referrals and posts | v0.1.0 | R12.1 to R12.24 | P10, P25 |
-| Casey | v0.1.0 | R13.1 to R13.15 | P11 |
-| The phone app and the sync server | v0.1.1 | R14.1 to R14.17 | P26, P27 |
+[`test.md` section 2.1][t21] groups the requirement rows by part of the app, with each part's properties and J tests. The text of each requirement lives only in its spec.
 
 **Decided for v0.1.1, with no requirement row yet.** Each needs rows, J tests and, where it fits, a property when v0.1.1's specs are grilled:
 
@@ -155,7 +124,8 @@ This list groups the 315 requirement rows by what the candidate can do. Each row
 [testplan]: test.md
 [t3]: test.md#3-what-keeps-a-test-honest
 [t11]: test.md#11-the-catalogue
-[t12]: test.md#12-left-to-module-tests
+[t21]: test.md#21-the-parts
+[p20]: #p20
 [tj0]: test.md#110-j0-the-rig
 [d192]: design/product-and-build.md#192-budgets-and-the-done-bar
 [specs]: ../specs/README.md
@@ -240,4 +210,3 @@ This list groups the 315 requirement rows by what the candidate can do. Each row
 [sp14-10]: ../specs/14-mobile.md#r14-10
 [sp14-16]: ../specs/14-mobile.md#r14-16
 [sp14-17]: ../specs/14-mobile.md#r14-17
-[t13]: test.md#13-formal-verification-of-the-shipped-code

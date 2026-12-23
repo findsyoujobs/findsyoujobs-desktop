@@ -19,9 +19,12 @@ class Untested(unittest.TestCase):
     def test_code_with_a_test_change_passes(self):
         self.assertEqual(untested(["src/core/score.rs", "src/core/score_test.rs"]), [])
 
-    def test_docs_config_and_design_tools_alone_pass(self):
-        paths = ["coding-agent/talk.md", "Cargo.toml", "coding-agent/design/mockup-tools/prove.py"]
-        self.assertEqual(untested(paths), [])
+    def test_docs_and_config_alone_pass(self):
+        self.assertEqual(untested(["coding-agent/talk.md", "Cargo.toml"]), [])
+
+    def test_no_folder_of_code_is_exempt(self):
+        self.assertEqual(untested(["coding-agent/design/mockup-tools/prove.py"]),
+                         ["coding-agent/design/mockup-tools/prove.py"])
 
     def test_an_empty_change_passes(self):
         self.assertEqual(untested([]), [])

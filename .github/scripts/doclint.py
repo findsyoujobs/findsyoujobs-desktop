@@ -51,7 +51,6 @@ BANNED_PHRASES = [
 ]
 
 SKIP_FILES = {"LICENSE", ".claude/skills/unslop/SKILL.md"}
-SKIP_DIRS = (".claude/skills/scientific-critical-thinking/",)
 
 _WORD_RE = re.compile(
     r"(?<![\w-])(" + "|".join(re.escape(w) for w in BANNED_WORDS) + r")(?![\w-])",
@@ -104,7 +103,7 @@ def main(argv: list[str]) -> int:
     paths = argv or _tracked_markdown()
     failures = 0
     for path in paths:
-        if path in SKIP_FILES or path.startswith(SKIP_DIRS):
+        if path in SKIP_FILES:
             continue
         with open(path, encoding="utf-8") as handle:
             for number, problem in lint_text(handle.read()):

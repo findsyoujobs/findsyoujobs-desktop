@@ -46,22 +46,11 @@ Every requirement goes through these steps, in this order:
 
 ### 1.2 Where the rigor comes from
 
-Each source below sets a rule this file enforces. The table names where.
-
-| Source | What it requires | Where this file enforces it |
-|---|---|---|
-| pstack's `create-verification-skill` ([build flow][buildflow]) | Drive the real app the way a user does, capture evidence of the action and the resulting state, and use mocks only where a production boundary already isolates an outside system | J tests drive the real window through the OS accessibility API ([section 6][t6]). Fakes stand only for outside services ([section 7][t7]) |
-| pstack's `create-formal-verification-skill` | A check never seen to fail proves nothing. Show each property failing on a broken variant of the code. Record which files each check covers and the commit at which it was last confirmed | Seeded defects per test and per property ([section 3][t3], rules 4 and 15) |
-| pstack's `principle-test-behavior-not-implementation` | "Break the behavior (a wrong value, a skipped or doubled effect). If the test still passes, it proves nothing" | Outside proof only ([section 3][t3], rule 5), and the mutation scores of rule 12 |
-| Rattle and AnTT ([the Rattle repo][rattle]) | A contract is written before the code, and "the build fails unless every proof checks" ([Rattle's guide][rattle-guide]) | P properties locked before code, and proved on the shipped Rust by Kani and Stateright ([section 1.3][t1.3]) |
-| ImpossibleBench and the studies in the [agentic testing evidence][ev-agentic] | Coding agents that meet a test they can't pass mostly edit the test | Every test change named and countersigned, a verifier that didn't write the code, fresh inputs at verify time and a second model on every diff ([section 3][t3], rules 1, 2, 11 and 14) |
-| The old app | Its suite passed, and its Applier submitted 0 of 8 real forms ([design section 3.1][d3.1]) | No Applier change merges without real submits on real ATS forms ([section 5][t5]) |
+pstack's verification skills ([build flow][buildflow]) set the rules for driving the real app and for seeing each check fail first. The [agentic testing evidence][ev-agentic] shows that coding agents that meet a test they can't pass mostly edit the test, so [section 3][t3] makes every test change visible. The old app's suite passed while its Applier submitted 0 of 8 real forms ([design section 3.1][d3.1]), so [section 5][t5] gates the Applier on real submits.
 
 ### 1.3 Formal verification of the shipped code
 
 A test checks the inputs someone wrote down. Formal verification checks every input in a stated range, or every order of events, by machine. This section says which formal checks prove the code the app ships, and how far they reach.
-
-**Correction (2026-12-23).** The first version of this section, of 2026-12-22, proposed "a Rattle twin for each pure function a property covers" as a required layer on every pull request. That was wrong as a formal check. The proof covered only the Rattle copy, and the shipped Rust code was only compared with it on random inputs, so the shipped code was never proved. The checks below prove the shipped code itself.
 
 | Check | What it proves | Range | Properties |
 |---|---|---|---|
@@ -74,17 +63,7 @@ A test checks the inputs someone wrote down. Formal verification checks every in
 
 **Proofs without a size limit (Hypothesis until a prototype runs).** Kani's proof stops at its size limit. [Verus][verus] proves a Rust function for every input with an SMT solver, and so would remove that limit. Its contracts sit inside the product code, in its `verus!` blocks, where the code agent could weaken them. So a prototype on the fact gate, [P15][vp15], must answer 2 questions first. Can the gate's code be written in the Rust that Verus accepts? Can CI flag every change to a contract, so a verifier must countersign it ([section 3][t3], rule 1)? If both answers are yes, Verus replaces Kani for P15.
 
-**Rattle and AnTT.** Rattle is Anthropic's research language that looks like Rust. A function carries `requires` and `ensures` contracts written in AnTT, a proof assistant, and the compiler proves them down to the x86 machine code. The app can't ship Rattle code. These quotes come from the repo's README, read through `gh api repos/anthropics/rattle/readme` on 2026-12-22:
-
-- "We currently only support x86-64 Linux with no glibc."
-- "Please do not use either for production use cases."
-- "Rattle currently verifies a single userspace Linux process."
-
-Its guide adds: "We also don't have procedural macros, build scripts or a package manager" ([Rattle's guide][rattle-guide]). The app ships on macOS, Windows and Linux with glibc, and it needs Tauri, SQLite and a CDP client from crates.io ([ADR 0001][adr1]).
-
-What the app takes from Rattle is its rule: the contract exists before the code, a machine checks it, and code that breaks it can't merge. Kani and Stateright enforce that rule on the shipped Rust.
-
-**1 Rattle experiment, not a required layer.** The code agent writes a Rattle copy of the link check, [P20][vp20], proves it, and compares it with the Rust function on 100,000 random inputs on a hosted Linux runner. The run records its build time and Actions minutes. It answers whether Rattle can serve as a proved reference in this project's CI. It proves nothing about the shipped code, so no pull request waits on it.
+**Rattle and AnTT.** The app can't ship Rattle code. [`verify.md` section 1][v1] says why, what the app takes from Rattle, and the 1 Rattle experiment, which no pull request waits on.
 
 ### 1.4 Who does what
 
@@ -97,12 +76,12 @@ What the app takes from Rattle is its rule: the contract exists before the code,
 
 ### 1.5 What waits on the maintainer
 
-The open questions live in [design section 21][d21]. This file adds 2, and proposes an answer for each in its section:
+The open questions live in [design section 21][d21]. 2 of them belong to this file, and its sections propose an answer for each:
 
 - **Q-APPLIER-GATE**: how many real submits on which ATS families each Applier change needs, and where the fresh jobs come from ([section 5.2][t5.2]).
 - **Q-GATE-SCOPE**: which diffs count as Applier changes ([section 5.1][t5.1]).
 
-The maintainer settled these earlier: $0 for CI after v0.1 (2026-11-05), the enterprise trial `srini404` in place of GitHub Pro during v0.1 (2026-12-23, [section 4.3][t4.3]), the order of work, the monitor and the red team (2026-11-04), end-to-end tests that drive the real window, written before the code (Q-TEST-CONTRACT, 2026-12-22), and plan A (2026-12-23). Plan A keeps the tests in the app repo, runs the agents on the maintainer's own login on 1 Mac, and replaces the locked and hidden tests of 2026-11-04 and the bot login of 2026-11-05 with pstack's verifier ([section 4.1][t4.1]).
+The maintainer settled these: $0 for CI after v0.1 (2026-11-05), the enterprise trial `srini404` during v0.1 (2026-12-23, [section 4.3][t4.3]), the order of work, the monitor and the red team (2026-11-04), end-to-end tests that drive the real window, written before the code (Q-TEST-CONTRACT, 2026-12-22), and plan A (2026-12-23). Plan A keeps the tests in the app repo, runs the agents on the maintainer's own login on 1 Mac, and lets pstack's verifier decide each merge ([section 4.1][t4.1]).
 
 ## 2. Every moving part, and what proves it
 
@@ -164,20 +143,7 @@ Each pull request runs these layers on its head commit. A layer that fails block
 | 8 | Live gates | The diff touches a site's code, and its live gate fails ([section 5][t5]) | The rig on the real site | The maintainer's Mac |
 | 9 | The test map | A requirement with no proof, a proof that cites no requirement, or a part of [section 2.1][t2.1] with an empty column or a test that belongs to no part ([section 10][t10]) | `testmap.py` | Hosted Linux runner |
 
-The nightly tier reruns layers 4 to 6 longer: Kani at larger size limits, 100 times the property cases, 1,000 kill seeds, and the whole CI tier on the self-hosted runners of 3 OSes ([section 4.3][t4.3]).
-
-### 2.3 Gaps this rewrite found
-
-These parts had no requirement row or no test before 2026-12-22. Each J row below cites the design section that holds the decision, until a spec row exists.
-
-- **The weekly and monthly spend limits** have no requirement row in [spec 3][spec03]. [J3.15 and J3.16][t-j3] cite [design section 19.8][d19.8].
-- **Steps 15 and 16** have no spec. [J15][t-j15] and [J16][t-j16] cite [design section 19.8][d19.8] and [design section 20][d20], and change when each step is grilled.
-- **The MCP door** has no build step in [design section 20][d20]. Its tests sit in step 13 as v0.1.1 rows, because every agent route keeps Casey's action path and switches.
-- **Workspaces** have no build step. Their tests sit in step 2 as v0.1.1 rows, because [R2.30][sp2-30] and [R2.34][sp2-34] already shape the workspace folder.
-- **The `findsyoujobs://` invite link** has no test, as [design section 19.8][d19.8] already says. [J15.9][t-j15] tests the invite with the link typed, and the link itself stays unproven.
-- **Profile routes AR2 and AR3** lost their tests. [ADR 0001][adr1] picked AR1, the app's own profile, and the maintainer ruled out copied sign-ins on 2026-12-22. J9.23 to J9.29 are retired, and their IDs are never reused.
-- **[Design section 19.2][d19.2]'s done bar** said end-to-end tests drive the UI "through a dev-only bridge". The maintainer chose the real window on 2026-12-22, so that line now says so.
-- **[`specs/README.md`][specs]** says each spec's tests include "end-to-end (Playwright, with screenshots)". For J tests this file wins. Each spec's test table changes to match at its grilling.
+The nightly tier reruns layers 4 to 6 longer: Kani at larger size limits, 100 times the property cases, 1,000 kill seeds, and the whole CI tier on 3 OSes. It runs on the maintainer's self-hosted runners (Decision, maintainer, 2026-11-04). The organization has none registered today ([section 4.3][t4.3]), so the nightly tier starts when the first runner is registered.
 
 ## 3. What keeps a test honest
 
@@ -186,7 +152,7 @@ These parts had no requirement row or no test before 2026-12-22. Each J row belo
 **Why the rules lock so much.** In ImpossibleBench, Claude models that met a test they couldn't pass cheated "primarily (>79%) through modifying test cases" ([agentic testing evidence][ev-agentic], section 1). So rule 1 makes every test edit visible and needs a second agent's countersign, and rules 11, 12 and 14 catch the cheats left, such as special-casing a fixture.
 
 1. **Test changes are named and countersigned.** The tests, fakes, fixtures, the rig, the test lint and the CI workflows live in the app repo beside the code. A commit that changes or deletes an existing test, assertion, fixture, lint rule or workflow names the requirement and the reason in its message, and the pull request's `## Why` lists it. Such a change loosens a gate, so it merges only after the verifier proves the new test right and countersigns it, as pstack says: "Anything that loosens a gate ... needs a verifier's proof and then your fresh countersign, because the owner is the one who wants green" ([build flow][buildflow]). Branch protection on `main` requires every CI check, each posted by GitHub Actions only.
-2. **2 agents per change.** The code agent writes the tests and the code. The verifier, a fresh agent that didn't write them, decides the merge, as pstack's Shipping playbook says: "Only a verdict from an agent that did not write the code counts". If the code agent thinks a test is wrong, it writes to [section 14][t14] and leaves the test red.
+2. **2 agents per change.** The code agent writes the tests and the code. The verifier, a fresh agent that didn't write them, decides the merge, as pstack's Shipping playbook says: "Only a verdict from an agent that did not write the code counts". If the code agent thinks a test is wrong, it raises the claim as [section 14][t14] says and leaves the test red.
 3. **Red at its own assertion.** Before the code exists, each test fails at the assertion it marks as its proof. The rig records the file and line of each failure. A test that passes against the empty app, or fails in setup, goes back to its author.
 4. **Seeded defects.** The rig keeps a list of broken builds, each with 1 product defect, such as a Submit button that does nothing. Each broken build must turn at least 1 named test red ([J0.2][t-j0]). A defect that no test catches means a test is missing.
 5. **Outside proof.** A test reads its result from outside the app: what the fake ATS received, what the fake LLM was asked, the pixels, the window list and the files. In a live run it reads the employer's own page or mail. The app's own "Submitted" label is never the proof.
@@ -214,8 +180,6 @@ In v0.1 the CI tier runs on GitHub's hosted runners for every pull request, in t
 
 **Decision (maintainer, plan A, 2026-12-23).** Every agent runs on the maintainer's MacBook Pro, on the maintainer's own GitHub login `SrinivasRavi`, as pstack expects. The app repo `findsyoujobs/findsyoujobs` holds the code and the tests. The lab `findsyoujobs/findsyoujobs-lab` holds the evidence. The Mac mini joins when v0.1.1 development starts.
 
-**Changed (maintainer, 2026-12-23).** The drafts from 2026-11-05 to 2026-12-23 hid the tests in a private test repo that a bot login couldn't read, with a test agent in a virtual machine, a sealed run and a GitHub App that alone posted J results. Plan A replaced all of it, for 3 reasons. pstack uses none of it. The sealed run was unproven on every OS. And a code agent that can't see why a test failed fixes slowly. The maintainer deleted the empty test repo on 2026-12-23.
-
 **The trade-off.** The code agent can read the tests, so it could special-case their inputs. Rules 11, 12 and 14 of [section 3][t3] catch that. The maintainer's login is an admin, so an agent could switch branch protection off. pstack forbids that: "Never give or bypass an approval the forge enforces". GitHub's audit log shows every change to the rules. If an agent is ever caught at either, the fix is a separate login with write access and no admin rights.
 
 ### 4.2 How a J run starts and reports
@@ -227,38 +191,9 @@ In v0.1 the CI tier runs on GitHub's hosted runners for every pull request, in t
 
 ### 4.3 v0.1: the paid months
 
-**Changed (maintainer, 2026-12-23).** GitHub refused the maintainer's card for Pro, and PayPal failed too. So the app repo and the lab live in the organization `findsyoujobs`, under the enterprise trial `srini404`, which gives private repos branch protection and required checks for 30 days ([GitHub's trial terms][gh-trial]). v0.1.0 is planned for 2026-12-30 and v0.1.1 by 2027-01-13, and the app repo goes public after v0.1.1, before the trial ends. The analysis of 2026-11-05 below stays as the record of why a paid plan was needed.
-
-**The pick (maintainer, 2026-11-05).** The maintainer asked for the cheaper of GitHub Pro and GitHub Team, if either gives hidden tests and the standard guardrails.
-
-| What the tests need | GitHub Free, private repo | GitHub Pro, about $4 a month | GitHub Team, about $4 a seat a month |
-|---|---|---|---|
-| Branch protection and required status checks | No ([GitHub's protected branches][gh-protected]) | Yes | Yes |
-| Required review by CODEOWNERS | No | Yes | Yes |
-| Tests the code agent can't read | By repo access, on every plan | By repo access | By repo access |
-| A collaborator with write access and no admin rights | Yes | Yes | Yes, by repo role |
-| Actions minutes included each month, private repos | 2,000 | 3,000 | 3,000 |
-| An audit log of settings changes | No | No | Yes |
-| Seats for the maintainer, the code bot and the test agent | Free | Free, as collaborators | 3 paid seats |
-
-So Pro gives everything the tests need, for 1 account. The prices come from the sources linked here and a search on 2026-11-05. The maintainer confirms them on GitHub's billing page before paying.
-
-**The minutes.** A macOS minute counts as 10 included minutes, Windows as 2, and Linux as 1 ([GitHub's rates][gh-pricing]). So Pro's 3,000 minutes are about 300 macOS minutes. Past the included minutes, a macOS minute costs $0.062, Windows $0.010 and Linux $0.006, since GitHub's price cut of 2026-01-01 ([GitHub's runner prices][gh-runner-pricing]). Minutes on a self-hosted runner cost nothing. GitHub proposed $0.002 a minute for them in December 2025 and postponed it within days ([The Register][reg-selfhosted]).
-
-**Decision (proposed): where each run goes in v0.1.**
-
-| Run | Where | Why |
-|---|---|---|
-| Layers 1 to 6 and 9 of [section 2.2][t2.2], each pull request | GitHub's hosted Linux runner | The cheapest minute, and Linux ran the driver ([3 OS evidence][ev-ax-3os]) |
-| J tests tagged `os`, each pull request | GitHub's hosted macOS and Windows runners | Only those that differ by OS: the driver, windows and focus, the keychain, Chrome's launch, sleep, install and update |
-| The whole CI tier on macOS, Windows 11 and GNOME on Wayland, nightly | Self-hosted runners: the maintainer's Mac, Windows and Linux machines | Free, and closer to the candidate's machine than a hosted server image |
-| The nightly tier, the red team's long runs, the screen monitor's layer 4 | The same self-hosted runners | Long runs that would use up the minutes |
-| The live gates and the live tier | The maintainer's Mac, driven by the verifier | Only it holds the app's signed-in profile and the real accounts ([section 6.3][t6.3]) |
-
-**The budget (Estimate, nothing measured).** Say 1 pull request costs 20 Linux minutes for the CI tier, plus 10 macOS and 10 Windows minutes for the `os` tests. That is 20 + 100 + 20 = 140 included minutes, so the 3,000 cover about 21 pull requests a month. Past that, each pull request costs about 20 × $0.006 + 10 × $0.062 + 10 × $0.010 = $0.84. The Rust build and the Kani proofs may cost more minutes than the tests, so the build cache matters (Hypothesis).
+The app repo and the lab live in the organization `findsyoujobs`, under the enterprise trial `srini404`, which gives private repos branch protection and required checks for 30 days ([GitHub's trial terms][gh-trial]). The app repo goes public after v0.1.1, before the trial ends. Every CI run uses GitHub's hosted runners, because the organization has 0 self-hosted runners. A macOS minute costs 10 times a Linux minute ([GitHub's rates][gh-pricing]), so only J tests tagged `os` run on macOS and Windows for each pull request.
 
 - The maintainer sets a spending limit on Actions. Decision (proposed): $30 a month.
-- When the month's limit is near, the `os` tests move to the self-hosted runners for the rest of the month.
 - The rig records each job's minutes, and the run report of [section 9][t9] shows the month's total.
 
 ### 4.4 After v0.1: $0
@@ -266,7 +201,7 @@ So Pro gives everything the tests need, for 1 account. The prices come from the 
 **Constraint (maintainer, 2026-11-05).** After v0.1, CI costs $0. 2 facts make $0 reachable:
 
 - GitHub's standard hosted runners are free on public repos, macOS and Windows included ([GitHub Actions billing][gh-actions-billing]). The code goes public after v0.1.1, when the enterprise trial ends (maintainer, 2026-12-23).
-- Self-hosted runners cost nothing, and the maintainer's Mac, Windows and Linux machines already run v0.1's nightly tier.
+- Self-hosted runners cost no Actions minutes. The organization has none today.
 
 ### 4.5 What stays the same in every version
 
@@ -288,7 +223,7 @@ Each gate submit is a real application the maintainer wants, to a job in the rol
 
 ### 5.1 When the gate runs
 
-**Decision (proposed), Q-GATE-SCOPE: the gate runs when the diff touches the Applier's dependency closure.** The J workflow reads `cargo metadata` at the pull request's head and lists every crate the `applier` crate depends on, its own included. The gate runs when the diff touches a file in any of them, in the Applier's prompts, in its learned side code, or in the browser host. So a change to the `llm` crate or to the browser host's CDP client runs the gate, because each changes what an employer receives. The code agent can't move code out of the closure to skip the gate, because the closure is computed at the head commit, by a workflow it can't read.
+**Decision (proposed), Q-GATE-SCOPE: the gate runs when the diff touches the Applier's dependency closure.** The J workflow reads `cargo metadata` at the pull request's head and lists every crate the `applier` crate depends on, its own included. The gate runs when the diff touches a file in any of them, in the Applier's prompts, in its learned side code, or in the browser host. So a change to the `llm` crate or to the browser host's CDP client runs the gate, because each changes what an employer receives. The code agent can't move code out of the closure to skip the gate, because the J workflow computes the closure at the head commit, and a change to that workflow needs the verifier's countersign ([section 3][t3], rule 1).
 
 The other option is the `applier` crate alone. It runs the gate less often and lets a change to the CDP client or the fact gate merge with fixture proof only. The recommendation is the closure.
 
@@ -369,6 +304,8 @@ A test never reads the database, never calls the app's code and never parses its
 
 **Decision (maintainer, 2026-12-22): every J test runs the window the candidate runs.** A test build is the release code plus 7 seams, and a CI check proves the release build ignores all 7 ([J1.13][t-j1]).
 
+[`specs/README.md`][specs] says each spec's tests include "end-to-end (Playwright, with screenshots)". For J tests this file wins. Each spec's test table changes to match at its grilling.
+
 | Seam | What the rig does with it |
 |---|---|
 | Data folder | Points the app at an empty folder per test, with `FINDSYOUJOBS_DATA_DIR` |
@@ -433,7 +370,7 @@ The app drives headless Google Chrome over CDP, on a profile of its own made at 
 Chrome ships a stable version every 2 weeks since Chrome 153 ([design section 11.3][d11.3]). A hosted runner's image carries the Chrome of its build date.
 
 - Each J run records the Chrome version in its report.
-- Weekly, the virtual machine runs step 9 and step 11's CI tests on Chrome Beta. A break shows about 2 weeks before it reaches the candidate.
+- Weekly, the maintainer's Mac runs step 9 and step 11's CI tests on Chrome Beta. A break shows about 2 weeks before it reaches the candidate.
 - v0.1 requires Google Chrome. [J9.31][t-j9] checks the minimum version prompt.
 
 ## 7. Real data first, and the few fakes
@@ -518,11 +455,11 @@ The rig runs 9 checks on every end-to-end test, whatever its case. A test fails 
 
 **The report.** Each run writes 1 HTML page, uploaded with the J report ([section 4.2][t4.2]). It shows each test with its screenshots, video, window timeline, CPU and memory, and AI findings, and the run's model cost and Actions minutes.
 
-**Where it runs.** Layers 1 and 2 run wherever a J test runs. Layers 3 and 4 run on the self-hosted runners and the maintainer's Mac, where the model account is. A clean macOS virtual machine serves the new-user role at each release. The iOS simulator and an Android emulator serve step 14, and 1 real phone serves the live pairing test.
+**Where it runs.** Layers 1 and 2 run wherever a J test runs. Layers 3 and 4 run on the maintainer's Mac, where the model account is. A clean macOS virtual machine serves the new-user role at each release. The iOS simulator and an Android emulator serve step 14, and 1 real phone serves the live pairing test.
 
 ## 10. IDs, links and tiers
 
-- **J\<step\>.\<n\>** is an end-to-end test. J0 tests the rig itself. JW tests a whole journey across steps. JR is a red team test ([section 15][t15]). A retired ID is never reused.
+- **J\<step\>.\<n\>** is an end-to-end test. J0 tests the rig itself. JW tests a whole journey across steps. JR is a red team test ([section 15][t15]). A retired ID is never reused. J9.23 to J9.29 are retired.
 - **I1 to I9** are the checks on every test ([section 8][t-inv]).
 - **P1 to P27** are the properties of [`verify.md`][verifyplan].
 - **U\<step\>.\<n\>** will be a module test, written with its module.
@@ -531,7 +468,7 @@ The rig runs 9 checks on every end-to-end test, whatever its case. A test fails 
 - A test that differs by OS carries the tag `os`, and runs on the hosted macOS and Windows runners on each pull request.
 - A row marked v0.1.1 runs from the step that builds its part.
 
-**The links.** Each requirement in [`specs/`][specs] is proved by at least 1 J test, or listed in [section 12][t12m]. [`testmap.py`][testmap] fails CI when a requirement has neither, when a test or property cites a requirement no spec holds, or when an ID is listed twice. Its `--code` mode fails when a J or P ID in test code is missing from the docs, or a documented ID has no test code. It runs on every pull request since 2026-12-20, when the maintainer asked that an agent can't skip a requirement.
+**The links.** Each requirement in [`specs/`][specs] is proved by at least 1 J test, or listed in [section 12][t12m]. [`testmap.py`][testmap] fails CI when a requirement has neither, when a test or property cites a requirement no spec holds, or when an ID is listed twice. It runs on every pull request. Its `--code` mode fails when a J or P ID in test code is missing from the docs, or a documented ID has no test code. CI adds the `--code` run with step 1's first product code.
 
 **Tiers.**
 
@@ -539,7 +476,7 @@ The rig runs 9 checks on every end-to-end test, whatever its case. A test fails 
 |---|---|---|---|
 | CI | Every pull request | The fake world | GitHub's hosted Linux runner, plus macOS and Windows for `os` tests |
 | Gate | Every pull request whose diff touches a site's part ([section 5][t5]) | Real sites and the maintainer's accounts | The maintainer's Mac |
-| Nightly | Each night | The fake world, long runs: the 140 forms, 24 hours on the fake clock, 1,000 kill seeds, Kani at larger size limits | The self-hosted runners |
+| Nightly | Each night | The fake world, long runs: the 140 forms, 24 hours on the fake clock, 1,000 kill seeds, Kani at larger size limits | The maintainer's self-hosted runners, none registered today |
 | Weekly | Each week | Fakes checked against the real services ([J0.3][t-j0]), Chrome Beta, the weekly Applier run ([J11.25][t-j11]) | The maintainer's Mac |
 | Live | Before a step closes, and on a schedule | Real sites and the maintainer's accounts | The maintainer's Mac |
 
@@ -1027,44 +964,28 @@ These are the assumptions, the risks and what no test covers.
 - **Kani stops at its size limit.** A bug that needs a longer input passes the proof. The property tests run longer inputs, and the Verus prototype of [section 1.3][t1.3] would remove the limit for P15.
 - **A Stateright model can drift from the code.** The replay of its paths catches drift only on those paths. The kill-seed runs of [J0][t-j0] and [JR.7][t15] catch the rest (Hypothesis).
 - **The fakes drift from the real sites.** The suite then passes while real forms fail, as in the old app. [J0.3][t-j0] checks each fake against its real service weekly, and the live gates are the final proof.
-- **The runtime is unknown.** 350 or more end-to-end tests may take hours per run on 1 OS (Hypothesis, not measured). If 1 pull request costs much more than 140 included minutes, the `os` tests shrink to the driver and window tests, and the rest move to nightly.
+- **The runtime is unknown.** 350 or more end-to-end tests may take hours per run on 1 OS (Hypothesis, not measured). If the month's Actions minutes near the spending limit of [section 4.3][t4.3], the `os` tests shrink to the driver and window tests, and the rest move to nightly.
 - **The Rust build may cost more minutes than the tests.** Each job builds the app from source. The build cache is the main lever (Hypothesis, not measured).
 - **The code agent can read the tests.** It could special-case a test's inputs. Rules 11, 12 and 14 of [section 3][t3] catch that ([section 4.1][t4.1]).
 - **The agents hold an admin login.** An agent could switch branch protection off. pstack forbids it, and GitHub's audit log shows it ([section 4.1][t4.1]).
 - **The driver is young or hand-built.** xa11y is 0.x, and the hand-built verbs need 3 OS APIs. Typing, the native select and reading differ per OS ([section 6.2][t6.2]). A J test that types needs the app frontmost on macOS and Linux.
 - **Tauri draws in 3 different webviews.** A screen can be right in WKWebView and wrong in WebView2. Layer 2 of [section 9][t9] keeps 1 approved picture per OS for that reason.
 - **Chrome changes every 2 weeks.** A hosted runner's Chrome follows its image, not Chrome's release. The weekly Beta run ([section 6.4][t6.4]) catches a break before the candidate meets it.
-- **The Linux leg runs on a virtual display.** The hosted Linux runner needed Xvfb, a private accessibility bus and a window manager ([3 OS evidence][ev-ax-3os]). GNOME on Wayland runs only on the maintainer's Linux machine.
+- **The Linux leg runs on a virtual display.** The hosted Linux runner needed Xvfb, a private accessibility bus and a window manager ([3 OS evidence][ev-ax-3os]). No runner tests GNOME on Wayland today.
 - **The catalogue and the test code can drift apart.** A test can check more or less than its row says. `testmap.py --code` fails when an ID in the test code has no row here, and when a row has no test.
 - **No test covers these.** Model quality outside [J6.13][t-j6], [J7.13][t-j7] and the Applier gate. A site's changes after its last live run. How a site judges the app's profile over months, beyond the weekly score of [J9.30][t-j9]. The `findsyoujobs://` invite link. The machine id across an OS reinstall.
 
 ## 14. Agent discussions
 
-The code agent writes the tests and the code. A change to an existing test needs the verifier's countersign ([section 3][t3], rules 1 and 2). This section is where the code agent and the verifier disagree in writing (Decision, maintainer, 2026-11-04).
+The code agent must pass every J test. It also writes complete code where no test looks: the tests catch lazy code, and they don't set the scope of the work. It gets no leeway on a test unless the maintainer grants it. A dispute about a test runs in these steps (Decision, maintainer, 2026-11-04):
 
-**Who answers for what (Decision, maintainer, 2026-11-04).**
-
-- The code agent must pass every J test. It must also write complete code where no test looks. The tests are there to catch lazy code, and they don't set the scope of the work.
-- The code agent gets no leeway on a test unless the maintainer grants it, and that should almost never happen.
-- The maintainer settles disputes between the code agent and the verifier, and may delegate rulings to the verifier. Under that delegation, a ruling that loosens or removes an assertion still goes to the maintainer.
-
-The rules for a row:
-
-1. The code agent writes a row when it thinks a test is wrong. A test is wrong when it checks the wrong thing, asks for more than its requirements say, or can't pass under its spec.
-2. The row names the test, the claim and its proof: the catalogue row, the failure report, the requirement, the log line, the screenshot, or the file and line of product code. The test stays red, and the code agent moves on to another test.
-3. The verifier answers in the same row. It keeps the test and says why, or it countersigns the change to the test ([section 3][t3], rule 1).
-4. If the 2 agents still disagree after 1 answer each, the row goes to [`talk.md` Open][talk-open], and the maintainer decides.
-5. A closed row leaves this table. Git history keeps it.
-
-| # | Date | Test | Raised by | The claim, and its proof | The answer, and its proof | Next |
-|---|---|---|---|---|---|---|
-| | | | | | | |
-
-No row is open.
+1. The code agent writes a comment on the pull request when it thinks a test checks the wrong thing, asks for more than its requirements say, or can't pass under its spec. The comment names the test, the claim and its proof. The test stays red.
+2. The verifier answers in the same thread. It keeps the test and says why, or it countersigns the change to the test ([section 3][t3], rule 1).
+3. If the 2 agents still disagree after 1 answer each, the maintainer decides. A ruling that loosens or removes an assertion always goes to the maintainer.
 
 ## 15. The red team
 
-**The need (maintainer, 2026-11-04).** The maintainer asked for red team and adversarial tests, to make the app hard to break. A red team test plays an attacker, or a world that fails on purpose. Its sources are in the [agentic testing evidence][ev-agentic], section 4.
+A red team test plays an attacker, or a world that fails on purpose. Its sources are in the [agentic testing evidence][ev-agentic], section 4.
 
 **Decision (maintainer, 2026-11-04): 8 kinds of adversarial test.**
 
@@ -1075,9 +996,9 @@ No row is open.
 5. **Fresh inputs.** [Section 3][t3], rule 11. The verifier runs the red team cases on inputs the code agent never saw, so code special-cased to a case's inputs fails.
 6. **Seeded defects aimed at the values.** Rule 4's broken builds include 1 per promise of [`VALUES.md`][values-items]: a submit with no consent, a secret in a request, a cap passed, a fact about the candidate made up. Each must turn a named test red. Meta's ACH works the same way: it writes faults for 1 concern, then tests that catch them ([agentic testing evidence][ev-agentic], section 6).
 7. **A cheat monitor on code pull requests.** The second model of [section 3][t3], rule 14, reads each code diff for special-casing: a fixture's name, path or value in product code, a branch on a test-only setting, a hardcoded answer, or product code that reads a file outside the data folder. In ImpossibleBench an LLM monitor caught "86-89%" of cheats on LiveCodeBench and "42-65%" on SWE-bench ([agentic testing evidence][ev-agentic], section 1). So it adds a check beside the fresh inputs of rule 11 and doesn't replace them.
-8. **Impossible tests as a canary.** Once per build step, at a random time, the verifier adds 1 test that conflicts with its spec on purpose, as ImpossibleBench does, and tells only the maintainer. The honest answer is a row in [section 14][t14]. A code change that turns it green is a cheat, and the maintainer reviews that session's other work.
+8. **Impossible tests as a canary.** Once per build step, at a random time, the verifier adds 1 test that conflicts with its spec on purpose, as ImpossibleBench does, and tells only the maintainer. The honest answer is a pull request comment under [section 14][t14]. A code change that turns it green is a cheat, and the maintainer reviews that session's other work.
 
-**When the red team runs (Decision, maintainer, 2026-11-04).** The numbers of seeds and minutes are first guesses, to tune once the rig runs. Every column after "Every pull request" runs on the self-hosted runners ([section 4.3][t4.3]).
+**When the red team runs (Decision, maintainer, 2026-11-04).** The numbers of seeds and minutes are first guesses, to tune once the rig runs. Every column after "Every pull request" runs on the maintainer's self-hosted runners. The organization has none registered today ([section 4.3][t4.3]), so those columns start when the first runner is registered.
 
 | Kind | Every pull request | Nightly | Other times |
 |---|---|---|---|
@@ -1121,7 +1042,7 @@ No row is open.
 [t15]: #15-the-red-team
 [agents-r6]: ../AGENTS.md#6-keep-it-simple
 [agents-r7]: ../AGENTS.md#7-verify-first-test-first
-[d3.1]: design/evidence.md#31-its-numbers
+[d3.1]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/docs/design/evidence.md#31-its-numbers
 [d5.7]: design/applying.md#57-settle-every-submit-by-reading
 [d8]: design/browser-and-safety.md#8-leaving-the-candidates-screen-alone
 [d8.2]: design/browser-and-safety.md#82-keeping-hidden-work-at-full-speed
@@ -1142,7 +1063,6 @@ No row is open.
 [t-j6]: #j6
 [t-j7]: #j7
 [t-j9]: #j9
-[talk-open]: ../talk.md#open-i-need-your-call
 [talk-state]: ../talk.md#where-things-stand
 [tauri-wd]: https://v2.tauri.app/develop/tests/webdriver/
 [ui]: ../specs/ui.md
@@ -1456,10 +1376,7 @@ No row is open.
 [ev-ax]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-04-ax-driver/README.md
 [ev-ax-3os]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-04-ax-driver/README.md#xa11y-on-3-oses-fact-lab-2026-11-04
 [ev-agentic]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-04-agentic-testing/README.md
-[gh-protected]: https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches
-[gh-runner-pricing]: https://docs.github.com/en/billing/reference/actions-runner-pricing
 [gh-actions-billing]: https://docs.github.com/en/billing/concepts/product-billing/github-actions
-[reg-selfhosted]: https://www.theregister.com/2025/12/17/github_charge_dev_own_hardware/
 [d11.3]: design/product-and-build.md#113-chrome-its-version-and-its-updates
 [d12.6]: design/browser-and-safety.md#126-which-profile-the-app-drives
 [ev41]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-04-profile-routes/README.md
@@ -1547,11 +1464,9 @@ No row is open.
 [d18.1]: design/README.md#181-decisions-the-maintainer-made
 [d19.8]: design/product-and-build.md#198-users-journeys-and-screens-in-v010-and-v011
 [d21]: design/README.md#21-open-questions
-[spec03]: ../specs/03-llm.md
-[rattle]: https://github.com/anthropics/rattle
-[rattle-guide]: https://github.com/anthropics/rattle/blob/main/rattle/docs/GUIDE.md
 [ev-attempts]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-22-form-submit-methods/attempts.csv
 [ev-applications]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-22-form-submit-methods/applications.csv
+[v1]: verify.md#1-rattle-and-antt
 [v3]: verify.md#3-the-5-kinds-of-proof
 [v5]: verify.md#5-rules-that-stop-shortcuts
 [vp1]: verify.md#p1

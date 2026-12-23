@@ -59,7 +59,7 @@ The profile is the source. The master resume is written from the profile, and ev
 | <a id="r4-16"></a>R4.16 | Freshness: a posting older than N days is skipped; 0 means no limit, the default | Requirement, old app `freshness_days` |
 | <a id="r4-17"></a>R4.17 | Excludes: company names and keywords. A posting from an excluded company, or with an excluded keyword in its description, is skipped. A posting with no description passes the keyword check | Requirement, old app `hard_excludes` (`sidecar/app/api/jobs.py` line 140 feeds keywords to the content block) |
 | <a id="r4-18"></a>R4.18 | The onboarding wizard keeps its draft across a quit and resumes at the step the user left. Onboarding needs a resume or a built profile, and no step offers "Look around first". The AI step has no Skip: Continue stays enabled, and with no provider connected the app runs with AI off, where jobs get keyword scores and applying waits for a model | Requirement, old app `Onboarding.tsx`, S-C60; maintainer 2026-12-14 (the screen review) |
-| <a id="r4-20"></a>R4.20 | Step 1 asks the app's language and the candidate's country, both preset from the computer's settings. The country picker lists every country in ISO 3166-1, named in the app's language. A country with its own row in the countries table ([section 5.6][s5.6]) gets that row's defaults, and every other country gets the Other defaults. The country sets defaults only ([R4.30][R4.30]): each value it sets is a setting the candidate can change, and no screen or code path differs by country. The app shows every job the way the country's defaults say, a job abroad included. Home is the city on the profile, from the resume or Build my profile, and the target countries are the countries of the places in What you want. The 2 answers can differ without harm, because the step 1 country decides only defaults. For each target country other than home, What you want asks 1 question: the right to work there, "Allowed to work" or "Needs a visa". Removing a place removes its question, and the answer stays stored for a later place in that country. The place picker ranks places in the step 1 country first, so "bangalore" leads to Bengaluru. Round 4 removed the country from step 1 on 2026-12-20, because 2 answers to 1 fact can disagree. The maintainer brought it back on 2026-12-21 as the source of defaults, not of location | Decision, maintainer, 2026-12-21, the screen review, round 7 |
+| <a id="r4-20"></a>R4.20 | Step 1 asks the app's language and the candidate's country, both preset from the computer's settings. The country picker lists every country in ISO 3166-1, named in the app's language. A country with its own row in the countries table ([section 5.6][s5.6]) gets that row's defaults, and every other country gets the Other defaults. The country sets defaults only ([R4.30][R4.30]): each value it sets is a setting the candidate can change, and no screen or code path differs by country. The app shows every job the way the country's defaults say, a job abroad included. Home is the city on the profile, from the resume or Build my profile, and the target countries are the countries of the places in What you want. The 2 answers can differ without harm, because the step 1 country decides only defaults. For each target country other than home, What you want asks 1 question: the right to work there, "Allowed to work" or "Needs a visa". Removing a place removes its question, and the answer stays stored for a later place in that country. The place picker ranks places in the step 1 country first, so "bangalore" leads to Bengaluru. | Decision, maintainer, 2026-12-21, the screen review, round 7 |
 | <a id="r4-21"></a>R4.21 | Once the resume is in and a provider is connected, 1 LLM call returns the titles the resume fits, and the app adds them to the titles at once. The user removes, edits or adds any. The preferences keep a Suggest button that opens the same list, and a tap adds a title. With no provider connected, the suggestion runs when one is first connected | Decision, maintainer ([design section 4.8][titles], Q-ROLE-SUGGEST) |
 | <a id="r4-22"></a>R4.22 | Job types: 1 toggle each for full time, part time, contract, temporary, internship, volunteer, per diem and other, all on by default. A job whose source states no type passes every type filter | Decision, maintainer ([design section 4.8][titles]) |
 | <a id="r4-23"></a>R4.23 | Onboarding tells the candidate to use 1 job-search email address on every job board account, ATS account and application, and why: the app reads only that mailbox. It recommends a new address made only for the job search, with a link to make a Gmail address, because the app reads all mail in the mailbox it gets. It accepts any address | Requirement, maintainer ([design section 4.9][mailbox]); the new-address advice: maintainer, 2026-12-17, the screen review, round 3 |
@@ -201,26 +201,26 @@ Career pages come first in every country ([R5.30][R5.30]). The boards live in th
 | Fixture outputs of `claude auth status` and a fixture `auth.json`: the AI step shows each account; with neither, it shows no account | Rust unit | [R4.31][R4.31] |
 | After import with the fake LLM engine, the suggested titles land in the titles; a removed one stays removed; with no provider connected, connecting one later runs the suggestion once | Rust integration | [R4.21][R4.21] |
 | 8 job-type toggles, all on; a job with no type passes every filter | Rust unit | [R4.22][R4.22] |
-| Live: the maintainer imports their own resume (the real file, kept out of the repo) and edits it; the warnings and the markdown read right to them | live, `ready-for-human` | [R4.3][R4.3], [R4.6][R4.6] |
+| Live: the maintainer imports their own resume (the real file, kept out of the repo) and edits it; the warnings and the markdown read right to them | live, the maintainer | [R4.3][R4.3], [R4.6][R4.6] |
 
 ## 7. Tasks
 
 | # | Outcome | Depends on | Done check |
 |---|---|---|---|
-| T4.1 | Spike: the PDF extractor. Build `fixtures/resumes/`: 20 resumes for fictional people, rendered by 5 tools (LaTeX `moderncv`, Word through LibreOffice, Google Docs export, a 2-column HTML print from Chrome, Pages), 4 each, with gold markdown written by hand. Score pure-Rust candidates (word positions and font sizes) and `pdfium-render` on heading, bullet and bold-line recall | Step 3 | `evidence/<date>-pdf-extractor/README.md` with the table; the choice recorded in [`talk.md`][talk] Decided |
+| T4.1 | Spike: the PDF extractor. Build `fixtures/resumes/`: 20 resumes for fictional people, rendered by 5 tools (LaTeX `moderncv`, Word through LibreOffice, Google Docs export, a 2-column HTML print from Chrome, Pages), 4 each, with gold markdown written by hand. Score pure-Rust candidates (word positions and font sizes) and `pdfium-render` on heading, bullet and bold-line recall | Step 3 | `evidence/<date>-pdf-extractor/README.md` with the table; the choice recorded in [design section 18.1][s18.1] |
 | T4.2 | `crates/docs`: the 7 import paths, the safety limits, the PDF heuristics, the resume check | T4.1 | The import and check tests pass |
 | T4.3 | Migration 0003, the resume and prefs actions | T4.2 | The store and action tests pass |
 | T4.4 | The pickers: data carried with provenance, the index, metros, `contains`, the 2 suggest actions | Step 3 | The picker tests and the memory and latency test pass |
 | T4.5 | The editor component and `resume.css`, ported with their round-trip tests | Step 3 | The vitest round-trip suite passes |
-| T4.6 | My resume's 2 tabs, the onboarding wizard (language, resume or Build my profile, AI model, what you want, Chrome, mailbox, LinkedIn, autopilot, done), suggested titles, job types, About's data credits; 13 languages | T4.3 to T4.5 | Screenshots of every state, looked at, axe clean |
-| T4.7 | The live import of the maintainer's resume | T4.6; `ready-for-human` | The maintainer's comment on the issue |
+| T4.6 | My resume's 2 tabs, the onboarding wizard in the order of [R4.29][R4.29] (language, AI model, resume or Build my profile, what you want, Chrome, mailbox, LinkedIn, autopilot, done), suggested titles, job types, About's data credits; 13 languages | T4.3 to T4.5 | Screenshots of every state, looked at, axe clean |
+| T4.7 | The live import of the maintainer's resume | T4.6; the maintainer | The maintainer's comment on the issue |
 
 ## 8. Exit check
 
 1. [Section 6][s6] passes on CI.
-2. T4.1's evidence is committed and its choice is in [`talk.md`][talk] Decided.
+2. T4.1's evidence is committed and its choice is in [design section 18.1][s18.1].
 3. The live check is recorded.
-4. Budgets hold, the picker memory included. `/ponytail-review` findings fixed.
+4. Budgets hold, the picker memory included. A fresh agent passed the step's pull requests in the Shipping step of the [build flow][build-flow].
 5. [`talk.md`][talk] names step 5, task T5.1, as next.
 
 <!-- link targets -->
@@ -276,6 +276,8 @@ Career pages come first in every country ([R5.30][R5.30]). The boards live in th
 [ui-5]: ui.md#5-states-every-screen-shows
 [values-items]: ../VALUES.md#what-we-stand-for
 [R4.29]: 04-onboarding.md#r4-29
+[s18.1]: ../docs/design/README.md#181-decisions-the-maintainer-made
+[build-flow]: ../agents/build-flow.md#the-flow-for-a-build-step
 [personas]: ../docs/design/product-and-build.md#198-users-journeys-and-screens-in-v010-and-v011
 [R4.30]: 04-onboarding.md#r4-30
 [R4.31]: 04-onboarding.md#r4-31

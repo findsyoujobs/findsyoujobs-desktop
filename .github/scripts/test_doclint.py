@@ -81,11 +81,6 @@ class CarriedText(unittest.TestCase):
         """The skill names every banned word, so a lint of it can only fail."""
         self.assertEqual(main([".claude/skills/unslop/SKILL.md"]), 0)
 
-    def test_the_carried_research_skill_is_skipped(self):
-        """K-Dense's text is carried unchanged (THIRD_PARTY_NOTICES.md), so its words are not ours to fix."""
-        self.assertEqual(main([".claude/skills/scientific-critical-thinking/SKILL.md",
-                               ".claude/skills/scientific-critical-thinking/references/core_capabilities.md"]), 0)
-
 
 if __name__ == "__main__":
     unittest.main()

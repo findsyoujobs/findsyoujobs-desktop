@@ -18,7 +18,7 @@ import sys
 
 SLASH = {".rs", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".swift", ".kt", ".css"}
 HASH = {".py", ".sh"}
-UNCHECKED = ("coding-agent/design/", "lint/cases/")
+UNCHECKED = ("lint/cases/",)
 FIX = "delete it. If the code needs it, rename, extract or type it so the code says it (pstack Comment Sicko)"
 
 _STRING = re.compile(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|`(?:\\.|[^`\\])*`')

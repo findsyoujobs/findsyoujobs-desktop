@@ -79,8 +79,10 @@ class CommentCheck(unittest.TestCase):
     def test_python_docstring_passes(self):
         self.assertEqual(check_diff(diff("tools/a.py", '"""Print the test map."""')), [])
 
-    def test_design_tools_lint_cases_and_docs_are_not_checked(self):
-        self.assertEqual(check_diff(diff("coding-agent/design/mockup-tools/x.py", "# note")), [])
+    def test_no_folder_of_code_is_exempt(self):
+        self.assertNotEqual(check_diff(diff("coding-agent/design/mockup-tools/x.py", "# note")), [])
+
+    def test_lint_cases_and_docs_are_not_checked(self):
         self.assertEqual(check_diff(diff("lint/cases/use-effect.tsx", "// note")), [])
         self.assertEqual(check_diff(diff("coding-agent/docs/test.md", "# A heading")), [])
 

@@ -17,7 +17,6 @@ import sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 HEADING = "## Rules and what enforces them"
-NOT_CHECKS = {".github/scripts/board.py"}
 _PATH = re.compile(r"`([^`\s]+\.[a-z]+)`")
 
 
@@ -36,7 +35,7 @@ def _rows(text: str) -> list[tuple[str, list[str]]]:
 def _checks(root: str) -> list[str]:
     found = glob.glob(os.path.join(root, ".claude/hooks/*")) + glob.glob(os.path.join(root, ".github/scripts/*.py"))
     paths = sorted(os.path.relpath(p, root) for p in found if os.path.isfile(p))
-    return [p for p in paths if not os.path.basename(p).startswith("test_") and p not in NOT_CHECKS]
+    return [p for p in paths if not os.path.basename(p).startswith("test_")]
 
 
 def check(root: str = REPO) -> list[str]:

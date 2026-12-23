@@ -1,6 +1,6 @@
 # Analyse every problem the same way
 
-Moved word for word from rule 5 of [`AGENTS.md`](../AGENTS.md#5-analyse-every-problem-the-same-way). Every bug and every defect gets these 7 steps.
+Every bug and every defect gets these 7 steps.
 
 1. **Problem.** 1 sentence: what goes wrong, for whom.
 2. **Proof.** The log line, measurement, failing test or `file:line`, each labelled Fact or Hypothesis.

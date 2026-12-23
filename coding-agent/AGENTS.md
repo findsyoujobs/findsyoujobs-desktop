@@ -35,7 +35,7 @@ Before a technical choice, an ADR, or a UI or phone change, read [`agents/design
 3. [`specs/README.md`](specs/README.md), then the spec for your step.
 4. The ADRs in `coding-agent/adr/` and the files in `coding-agent/out-of-scope/` that touch your area.
 5. The proof for your area, in the lab repo's `coding-agent/evidence/`. The lab repo, `findsyoujobs/findsyoujobs-lab`, is private and checked out at `~/dev/findsyoujobs-lab`. It holds every experiment, the submit ledger and the stale docs, with their full history.
-6. [`docs/spec.md`](docs/spec.md): the temporary list of every task. Read only your step's section. Linear issues are the permanent home of tasks ([build flow](agents/build-flow.md)).
+6. [`docs/spec.md`](docs/spec.md): later work that has no Linear issue yet. Linear issues hold every other task ([build flow](agents/build-flow.md)).
 
 Stale docs live in the lab repo's `archive/` folder. Read them only when the maintainer's message asks you to, and carry the fact you need into the design file for its area in the same pass. Research and measurements go in the lab repo's `coding-agent/evidence/`, 1 dated folder each, and this repo links them by URL.
 
@@ -180,7 +180,6 @@ pstack's `/correct` keeps this table. When the maintainer corrects an agent, tha
 | Every ban fires on the past mistake behind it, kept in `lint/cases/` | `.github/scripts/lint_cases.py` |
 | A product change shows a video, and a screenshot of each changed screen | `.github/scripts/proof_check.py` |
 | Each rule here names what enforces it | `.github/scripts/rules_check.py` |
-| The research skill loads before the submit methods doc | `.claude/hooks/research_gate.py` |
 | Every commit carries a DCO sign-off | `.github/workflows/repo.yml` |
 
 ## Stop and ask when

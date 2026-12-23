@@ -1,6 +1,6 @@
 # The old app, writing and licenses
 
-Moved word for word from [`AGENTS.md`](../AGENTS.md). Read it before you read the old app, carry outside text or code, or write a spec or design doc.
+Read this file before you read the old app, carry outside text or code, or write a spec or design doc.
 
 ## The old app
 
@@ -15,7 +15,7 @@ The old app's tests are evidence. Sort each one:
 | A product rule the user needs | A spec requirement and a fresh test |
 | A useful example | Copy its input as a fixture, with a provenance line |
 | A test of how the Python code was built | Leave it behind |
-| A test that pins a known or suspected bug | A question in [`talk.md`](../talk.md) Open |
+| A test that pins a known or suspected bug | A question in [design section 21](../docs/design/README.md#21-open-questions) |
 
 ## Writing and licenses
 

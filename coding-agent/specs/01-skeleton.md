@@ -124,16 +124,16 @@ pub async fn dispatch(ctx: Ctx, caller: Caller, name: &str, input: Value) -> Res
 
 - Tokens exactly as [`ui.md` section 3][ui-3], as CSS variables on `:root` and `:root[data-theme="dark"]`, mapped into Tailwind 4's `@theme`. No component writes a raw color.
 - Fonts from `@fontsource/plus-jakarta-sans` and `@fontsource/fredoka` (both OFL 1.1), bundled. `THIRD_PARTY_NOTICES.md` lists them.
-- The sidebar per [`ui.md` section 4.1][ui-4.1]: logo and wordmark with the hover motion, collapse button, drag handle with the snap rule, and the bottom row with Settings. Usage joins that row in step 3. In step 1 the nav list is empty, and the run inbox and My resume aren't shown (they arrive in steps 2 and 4). v0.1.1 adds the workspace's name to the bottom row ([design section 13.3][ws]). Until 2026-12-22 this item described an account button, which the screen review's round 2 replaced.
+- The sidebar per [`ui.md` section 4.1][ui-4.1]: logo and wordmark with the hover motion, collapse button, drag handle with the snap rule, and the bottom row with Settings. Usage joins that row in step 3. In step 1 the nav list is empty, and the run inbox and My resume aren't shown (they arrive in steps 2 and 4). v0.1.1 adds the workspace's name to the bottom row ([design section 13.3][ws]).
 - The Casey drawing and the icon set as 2 components ([`ui.md` section 3.4][ui-3.4]).
 - Settings per [`ui.md` section 4.4][ui-4.4], showing the App group with 2 items:
-  - **Appearance**: Theme (Light, Dark, System) and Language (13, each in its own name).
+  - **Appearance**: Theme (Light, System, Dark, per [R1.19][R1.19]) and Language (13, each in its own name).
   - **About**: the version and build from `app.info`; "Check for updates"; the license line. The link to the source appears from v0.2, when the code goes public ([design section 19.4][s19.4]).
 - i18n: `i18next` with 1 file per language under `ui/src/i18n/locales/`. English is the source; every key exists in all 13 files. Arabic sets `dir="rtl"` on `<html>`, and every style uses logical properties.
 
 ### 5.6 The updater
 
-1. "Check for updates" calls the updater plugin's check against the manifest URL in this repo's GitHub Releases. The repo will be public, so no login is needed (maintainer, 2026-10-20). Changed 2026-10-30: the repo stays private through v0.1 ([design.md section 19.4][s19.4]), so this anonymous check gets no manifest until v0.2. Changed 2026-11-03: v0.1's builds are public and its code private. CI publishes the installers and this manifest to a public place that holds no code, and the check reads it there ([Q-TEST-BUILDS][q-test-builds]). The place is the public repo `findsyoujobs-releases`, which holds release files and a README, never code (Decision, maintainer, 2026-11-04, [design.md section 19.4][s19.4]).
+1. "Check for updates" calls the updater plugin's check against the manifest in the GitHub Releases of the public repo `findsyoujobs-releases`, with no sign-in. That repo holds the installers, the manifest and a README, never code (Decision, maintainer, 2026-11-04, [design section 19.4][s19.4]).
 2. If a newer version exists, the pane shows its version and notes and an "Install and restart" button.
 3. Only that click downloads, verifies the signature, installs and restarts.
 4. A `.deb` or `.rpm` install shows "A newer version is out" and the release page link ([R1.14][R1.14]). The app learns its package type from a build-time constant set by each bundle target.
@@ -162,7 +162,7 @@ The repository checks in `repo.yml` (doc lint, license, DCO) stay as they are.
 2. after 30 s idle, reads the physical footprint of the app process and of each WebKit process it started (macOS: `footprint`; Linux: `/proc/<pid>/smaps_rollup`; Windows: the working set);
 3. reads idle CPU over those 30 s.
 
-It writes the median of the 4 warm runs to `budget.json` and compares each number with the last release's `budget.json`. A number more than 20% worse fails the build. No measure has a fixed target ([design.md section 11.1][s11.1], [Q-LAUNCH][q-launch]). The first measurement (T1.7) goes to [`talk.md`][talk] as the first baseline.
+It writes the median of the 4 warm runs to `budget.json` and compares each number with the last release's `budget.json`. A number more than 20% worse fails the build. No measure has a fixed target ([design section 11.1][s11.1], [Q-LAUNCH][q-launch]). The first measurement (T1.7) is the first baseline. CI uploads it as `budget.json`, and T1.7's pull request states its 4 numbers.
 
 `app.ready` is a real action (cost Free, Read). It does nothing but the stamp when `FYJ_MEASURE` is unset, and it's how the e2e suite knows the UI has painted.
 
@@ -211,7 +211,7 @@ Secrets (the maintainer sets them; same names as the old repo): `APPLE_CERTIFICA
 | T1.4 | The UI shell: tokens, fonts, Casey and icons, the sidebar, Settings with Appearance and About, 13 locales, RTL | T1.3 | vitest locale tests pass; screenshots in light, dark and Arabic match [`ui.md`][ui] side by side with the design file |
 | T1.5 | `crates/devbridge`, `pnpm dev:web`, the Playwright setup with screenshots and axe | T1.3 | `pnpm e2e` passes locally and its screenshots are looked at |
 | T1.6 | CI per [section 5.7][s5.7] | T1.5 | All jobs green on a push; a deliberate fmt error turns `rust` red |
-| T1.7 | The budget tool and its CI job; the first measurement written to [`talk.md`][talk] | T1.6 | `budget.json` uploaded, and the first baseline recorded |
+| T1.7 | The budget tool and its CI job; the first measurement as the baseline `budget.json` | T1.6 | `budget.json` uploaded, and its 4 numbers stated in the pull request |
 | T1.8 | Single-instance, `open_external`, the CSP | T1.2 | The [section 6][s6] tests for [R1.8][R1.8] to [R1.11][R1.11] pass |
 | T1.9 | The release pipeline, the updater keypair, the manifest builder, the About update flow | T1.6; maintainer sets 8 secrets | A tagged release produces a signed, notarized macOS build and the other 3 legs; the live update test passes on the maintainer's Mac |
 
@@ -221,7 +221,7 @@ Secrets (the maintainer sets them; same names as the old repo): `APPLE_CERTIFICA
 2. CI is green on all 3 OSes, with the release-tree check.
 3. `budget.json` exists, and CI compares each build with the baseline.
 4. A signed, notarized macOS build opens on a Mac that never ran a dev build, and it updates to the next release only after the user's yes.
-5. `/ponytail-review` has run over the step's diff, with its findings fixed.
+5. A fresh agent passed each of the step's pull requests in the Shipping step of the [build flow][buildflow].
 6. [`talk.md`][talk] "Where things stand" names step 2, task T2.1, as next.
 
 <!-- link targets -->
@@ -256,12 +256,13 @@ Secrets (the maintainer sets them; same names as the old repo): `APPLE_CERTIFICA
 [chatagent-1]: ../docs/design/product-and-build.md#131-casey-the-chat-agent
 [chatagent-3]: ../docs/design/product-and-build.md#131-casey-the-chat-agent
 [q-launch]: ../docs/design/README.md#18-decisions-made
-[q-test-builds]: ../docs/design/product-and-build.md#194-the-linkedin-module
 [s11.1]: ../docs/design/product-and-build.md#111-the-ui-stacks
 [s19.4]: ../docs/design/product-and-build.md#194-the-linkedin-module
 [s5.7]: #57-ci
 [s6]: #6-tests
-[talk]: ../talk.md
+[talk]: ../talk.md#where-things-stand
+[buildflow]: ../agents/build-flow.md
+[R1.19]: 01-skeleton.md#r1-19
 [ui]: ui.md
 [ui-3]: ui.md#3-tokens
 [ui-3.2]: ui.md#32-type

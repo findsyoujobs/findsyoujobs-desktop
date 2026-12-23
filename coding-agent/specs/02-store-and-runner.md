@@ -52,7 +52,7 @@ The app keeps its data in 1 SQLite file that migrates itself, keeps secrets in t
 | <a id="r2-12"></a>R2.12 | A daily maintenance operation deletes finished operations older than the retention window (default 90 days) and log files older than theirs (default 30 days) | Requirement, old app S-C22, observability defaults |
 | <a id="r2-13"></a>R2.13 | The runner picks the next operation by: the user's and the agent's requests first, then the kind's priority, then the oldest | Requirement, old app D50, [`queueing.md` section 4][queueing-4] |
 | <a id="r2-14"></a>R2.14 | Each kind belongs to 1 lane, and a lane caps how many of its operations run at once. A lane's cap is never borrowed by another lane | Requirement, old app D50 to D52, D73 |
-| <a id="r2-15"></a>R2.15 | A browser operation declares the origin and the account it touches. The runner admits 1 operation per origin, 1 per outside account such as LinkedIn, and at most 1 that types at a time ([step 9 R9.2][R9.2]) | Decision, maintainer, 2026-11-04. An earlier version said "1 admission group of 1" per profile, which [design section 8.5][parallel] replaced |
+| <a id="r2-15"></a>R2.15 | A browser operation declares the origin and the account it touches. The runner admits 1 operation per origin, 1 per outside account such as LinkedIn, and at most 1 that types at a time ([step 9 R9.2][R9.2]) | Decision, maintainer, 2026-11-04, [design section 8.5][parallel] |
 | <a id="r2-16"></a>R2.16 | Each change of an operation's state or progress reaches the UI as an `operation.changed` event within 100 ms | Requirement |
 | <a id="r2-17"></a>R2.17 | The scheduler ticks every 60 s and queues each due schedule's work with `requested_by = schedule`. It never queues a kind already queued for the same subject | Requirement, Python scheduler |
 | <a id="r2-18"></a>R2.18 | When 3 runs in a row end without a clean exit, and none ran 60 s healthy, the next run starts with the scheduler off and shows the degraded-boot banner with a Resume button | Requirement, old app D27, D40 |
@@ -157,7 +157,7 @@ Later steps add columns to `settings` in their own migrations, 1 real column per
   ```
 
   The `CASE` is generated from the registered kinds, so the priority table lives only in Rust ([R2.13][R2.13], [`AGENTS.md`][agents] 1 source of truth).
-- For each row, it starts the operation if its lane has room and, for a browser kind, its profile's admission group is free. Starting sets `running` and `started_at` and spawns a tokio task.
+- For each row, it starts the operation if its lane has room and, for a browser kind, the admission rule of [R2.15][R2.15] lets it start: its origin and its account are free, and it doesn't type while another operation types. Starting sets `running` and `started_at` and spawns a tokio task.
 - Lanes in this step: `maintenance` (cap 1). Each later step adds its kinds and lanes in its own spec. The AI lanes and their caps (old app D50, D51, D73) come in step 3: `ai_requests` 4, `ai_writing` 4, `scoring` (Parallel AI calls: 1 to 20, or unlimited; default 4). Step 11 adds `extract` (cap 1) with its kind.
 - A run ends `succeeded` with its result, `failed` with an error code, or `cancelled`. Every end writes `finished_at` and emits `operation.changed`.
 - `cancel(id)`: a queued row becomes `cancelled` in 1 statement. A running one gets its token cancelled; every `run` selects on the token at each await, and the runner marks it `cancelled` when the task returns. If the task hasn't returned 2 s after the cancel, the runner aborts it, marks it `cancelled` with `error_code = cancel_forced`, and logs that kind as a defect to fix ([R2.9][R2.9]).
@@ -267,8 +267,8 @@ Event: `operation.changed { id, kind, state, progress, progress_note, error_code
 | T2.5 | Secrets on the keychain, the protected-file fallback, the 3-OS CI test with `gnome-keyring` on Linux | T2.1 | The secrets test passes on all 3 CI legs |
 | T2.6 | The flight recorder, redaction, `operations.timeline` | T2.2 | The log tests pass |
 | T2.7 | The run inbox, Activity's Runs tab, Settings, Data, the newer-database screen, all strings in 13 languages | T2.2 to T2.6 | Playwright screenshots of every state, looked at, axe clean |
-| T2.8 | Export and import, with their screens | T2.7 | The export and import tests pass (#134) |
-| T2.9 | The `risk_signals` table, `risk.record`, `risk.list`, Activity's Risk tab | T2.7 | The risk tests pass; screenshots looked at, axe clean (#135) |
+| T2.8 | Export and import, with their screens | T2.7 | The export and import tests pass |
+| T2.9 | The `risk_signals` table, `risk.record`, `risk.list`, Activity's Risk tab | T2.7 | The risk tests pass; screenshots looked at, axe clean |
 | T2.10 | Pauses, learned caps and the limit ledgers ([R2.28][R2.28] to [R2.30][R2.30]) | T2.9 | Their tests pass |
 | T2.11 | The idle-sleep block, the status line and Stop, catch-up on wake, sleep as a pause, the data folder ([R2.31][R2.31] to [R2.34][R2.34]) | T2.2 | Their tests pass, the macOS live check recorded |
 
@@ -277,7 +277,7 @@ Event: `operation.changed { id, kind, state, progress, progress_note, error_code
 1. Every test in [section 6][s6] passes on CI, the secrets test on all 3 OSes.
 2. The live force-quit test is recorded in T2.4's closing comment.
 3. The budgets still hold (step 1's CI job).
-4. `/ponytail-review` over the step's diff, findings fixed.
+4. A fresh agent passed each of the step's pull requests in the Shipping step of the [build flow][buildflow].
 5. [`talk.md`][talk] names step 3, task T3.1, as next.
 
 <!-- link targets -->
@@ -330,7 +330,9 @@ Event: `operation.changed { id, kind, state, progress, progress_note, error_code
 [s10.4]: ../docs/design/product-and-build.md#104-when-the-computer-sleeps
 [ws]: ../docs/design/product-and-build.md#133-workspaces-in-v011
 [parallel]: ../docs/design/browser-and-safety.md#85-many-forms-at-once-in-1-profile
-[talk]: ../talk.md
+[talk]: ../talk.md#where-things-stand
+[buildflow]: ../agents/build-flow.md
+[R2.15]: 02-store-and-runner.md#r2-15
 [ui-4.1]: ui.md#41-the-sidebar
 [ui-5]: ui.md#5-states-every-screen-shows
 [chat-r13-16]: 13-chat-agent.md#r13-16

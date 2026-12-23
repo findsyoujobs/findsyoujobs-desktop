@@ -2,11 +2,11 @@
 
 ## 1. Outcome
 
-The user tracks every application on 1 screen: what's saved, what waits on a referral, what's applied, what's interviewing, what's an offer. Each card shows its next step. The user logs an application made outside the app, with the files they sent. They keep the people they know at each company on the People screen, and the app drafts a referral ask for each, in the right tone for who that person is, ready to copy and send. The LinkedIn plugin (step 12) later finds people and sends for them; the board and the drafts are this step's.
+The user tracks every application on 1 screen: what's saved, what waits on a referral, what's applied, what's interviewing, what's an offer. Each card shows its next step. The user logs an application made outside the app, with the files they sent. They keep the people they know at each company on the Referrals screen, and the app drafts a referral ask for each, in the right tone for who that person is, ready to copy and send. The LinkedIn plugin (step 12) later finds people and sends for them; the board and the drafts are this step's.
 
 ## 2. Scope
 
-**In.** The Applications screen with its filters, cards, next step, drag between stages, notes, activity, archive and Deleted applications. Add application (a manual one, with uploaded files). Move back to Discover. Contacts added by hand, audience tags, the People screen with its 6 stages, aging into Ghosted, stage templates. Referral candidates per job. The `draft` operation and its audience playbooks. The drafts Apply with referral starts.
+**In.** The Applications screen with its filters, cards, next step, drag between stages, notes, activity, archive and Deleted applications. Add application (a manual one, with uploaded files). Move back to Discover. Contacts added by hand, audience tags, the Referrals screen with its 6 stages, aging into Ghosted, stage templates. Referral candidates per job. The `draft` operation and its audience playbooks. The drafts Apply with referral starts.
 
 **Out.**
 
@@ -53,12 +53,12 @@ The user tracks every application on 1 screen: what's saved, what waits on a ref
 | <a id="r8-11"></a>R8.11 | The referrals segment is done when an ask to at least 1 contact for the job was sent, active while a draft or send runs, failed when the last attempt failed, and to do otherwise. A cancelled ask counts as not sent | Requirement; fixes old app S-C1 |
 | <a id="r8-12"></a>R8.12 | A contact is a person: name, title, company, headline, LinkedIn URL (unique when present), connection degree (unknown allowed). Contacts are reused across every job at their company | Requirement, old app `contacts` |
 | <a id="r8-13"></a>R8.13 | The audience tag comes from the title and headline by the old app's rules, and the user can change it | Requirement, old app `playbooks.py` |
-| <a id="r8-14"></a>R8.14 | The People screen has 6 stages: Sent, Accepted, We owe a reply, They owe a reply, Ghosted, Converted. A contact found but not yet asked is a candidate and isn't on the People screen | Requirement, old app D33 |
+| <a id="r8-14"></a>R8.14 | The Referrals screen has 6 stages: Sent, Accepted, We owe a reply, They owe a reply, Ghosted, Converted. A contact found but not yet asked is a candidate and isn't on the Referrals screen | Requirement, old app D33 |
 | <a id="r8-15"></a>R8.15 | Daily maintenance moves a contact in "They owe a reply" for 14 days, or in Sent or Accepted for 21 days, to Ghosted. "We owe a reply" never ages. A contact the user moved by hand in the last 3 days isn't moved | Requirement, old app D34, lifecycle |
-| <a id="r8-16"></a>R8.16 | The `draft` operation writes 1 message for 1 contact and 1 job from the maintainer's template: "Hi {x}, I would like to get a referral for the role of {y} at {z}. I have relevant experience in {a} at {b}." The LLM sees only the master resume and the job, and picks {a} and {b}. The app fills {x} after the LLM returns, so the LLM sees no other member's data. Each draft draws its opener from a pool of similar openers. It invents no shared tie and no seeker fact. A connection note fits 200 characters, a free account's limit, and a longer one is shortened at {a} | Decision, maintainer ([design section 6.6][message], section 18). An earlier version gave the LLM the contact's public fields and allowed 300 characters |
+| <a id="r8-16"></a>R8.16 | The `draft` operation writes 1 message for 1 contact and 1 job from the maintainer's template: "Hi {x}, I would like to get a referral for the role of {y} at {z}. I have relevant experience in {a} at {b}." The LLM sees only the master resume and the job, and picks {a} and {b}. The app fills {x} after the LLM returns, so the LLM sees no other member's data. Each draft draws its opener from a pool of similar openers. It invents no shared tie and no seeker fact. A connection note fits 200 characters, a free account's limit, and a longer one is shortened at {a} | Decision, maintainer ([design section 6.6][message], section 18) |
 | <a id="r8-18"></a>R8.18 | The composer offers the stage templates for the contact's stage, personalized with their first name and company | Requirement, old app D35, `stageTemplates.ts` |
 | <a id="r8-19"></a>R8.19 | `draft` runs in the `ai_writing` lane at priority 2, and its prompt is editable in Settings, Prompts | Requirement, old app D50, `policy.py` |
-| <a id="r8-20"></a>R8.20 | Apply with referral marks the job's company contacts as candidates for the job and queues a draft for each, up to 3 people per job (a setting). Apply now queues no draft and waits for no reply. An earlier version of this row read a "Referrals" toggle on the Discover save row and capped the drafts at 2 | Requirement, [`ui.md`][ui] 4.2; maintainer, 2026-12-15, the screen review, round 2. The old app's `autopilot_contacts_per_job` capped it at 2 |
+| <a id="r8-20"></a>R8.20 | Apply with referral marks the job's company contacts as candidates for the job and queues a draft for each, up to 3 people per job (a setting). Apply now queues no draft and waits for no reply | Requirement, [`ui.md`][ui] 4.2; maintainer, 2026-12-15, the screen review, round 2. The old app's `autopilot_contacts_per_job` capped it at 2 |
 | <a id="r8-21"></a>R8.21 | Each application card has a History tab: every stage change, newest first, with the old and new stage, the time, who made it (the app or the candidate), and a link to the mail behind it. The mail body stays in the mailbox, linked by its message ID | Requirement, maintainer 2026-11-09, [design section 4.9][brief-s4.9] |
 | <a id="r8-22"></a>R8.22 | A job from an employer the candidate applied to before shows 1 line under its title: "Also applied here: Backend Engineer (Interviewing, applied Dec 2, 2026) and Software Engineer, IAM (Rejected, applied Jan 4, 2026)". Each earlier application's stage and date sit in brackets, so a title with a comma stays whole. The line opens the job's History tab, which lists each earlier application at that employer below this job's own steps, with that application's steps and times, newest first. The employer matches by its web domain, the key of company facts ([`05-discovery.md`][05discovery] [R5.32][R5.32]), or by the host of its career page. The line never blocks an apply, and the Discover list row shows nothing of it | Decision, maintainer, 2026-12-21, the screen review, round 9 |
 
@@ -146,7 +146,7 @@ ALTER TABLE settings ADD COLUMN sent_ghost_days INTEGER NOT NULL DEFAULT 21;
 ALTER TABLE settings ADD COLUMN referrals_per_job INTEGER NOT NULL DEFAULT 3;
 ```
 
-`messages.state` holds the plugin's settle outcomes from step 12 (`sending`, `sent`, `not_sent`, `unconfirmed`) beside this step's `draft` and `cancelled`, so 1 table records every ask ([design section 19.7, settle by reading][browser-5]). The segment and the People stage are computed from `messages` and `contacts.stage`.
+`messages.state` holds the plugin's settle outcomes from step 12 (`sending`, `sent`, `not_sent`, `unconfirmed`) beside this step's `draft` and `cancelled`, so 1 table records every ask ([design section 19.7, settle by reading][browser-5]). The segment and the Referrals stage are computed from `messages` and `contacts.stage`.
 
 ### 5.2 Actions
 
@@ -170,7 +170,7 @@ No action here sends an ask. A drafted ask leaves the machine only through step 
 
 ### 5.3 The `draft` operation
 
-Lane `ai_writing`, priority 2. Input: contact id, job id, guidance. The run reads the contact, the job, the master resume, the playbook for the contact's audience (carried per [`talk.md`][talk] [Q-PROMPTS][q-prompts]), computes warmth and channel from the degree (unknown degree: connection note, the safer length), calls `llm::complete`, parses `===MESSAGE===` and `===NOTES===`, and checks the length: a connection note over 300 characters gets 1 retry with the overflow named, then fails with `draft_too_long`.
+Lane `ai_writing`, priority 2. Input: contact id, job id, guidance. The run reads the contact, the job, the master resume, the playbook for the contact's audience (carried per [Q-PROMPTS][q-prompts]), computes warmth and channel from the degree (unknown degree: connection note, the safer length), calls `llm::complete`, parses `===MESSAGE===` and `===NOTES===`, and checks the length: a connection note over 300 characters gets 1 retry with the overflow named, then fails with `draft_too_long`.
 
 ### 5.4 The UI
 
@@ -178,7 +178,7 @@ Lane `ai_writing`, priority 2. Input: contact id, job id, guidance. The run read
 - **The card detail** (`xl` modal): the job (title, company, score ring, Open posting, closed notice), priority, stage, the 2 documents (opening step 7's document view), uploads, notes, contacts for this job with their ask state and Draft, and Activity.
 - **Add application** (`md`): a link or the posting's text, title, company, stage, notes, 2 file pickers.
 - **Deleted applications** (`md`, from the header's "…").
-- **People** (nav item from this step on, with a red badge counting "We owe a reply"): 1 column per stage, 6 in all, each card with the person's name, title, company, audience tag, time in stage, and their latest message. Add a contact (`md`). A contact opens the composer (`lg`): the jobs they're a candidate for, the stage templates, Draft with the playbook, and the draft's notes. The composer has no Send button.
+- **Referrals** (nav item from this step on, with a red badge counting "We owe a reply"): 1 column per stage, 6 in all, each card with the person's name, title, company, audience tag, time in stage, and their latest message. Add a contact (`md`). A contact opens the composer (`lg`): the jobs they're a candidate for, the stage templates, Draft with the playbook, and the draft's notes. The composer has no Send button.
 - **Discover**: Apply with referral queues the job's referral drafts ([R8.20][R8.20]), and the button itself is step 7's ([`07-tailoring.md`][tailoring] [R7.1][R7.1]).
 - **Settings, Networking**: referrals per job, the 4 aging windows (ghosting, purges), and, from step 12, the LinkedIn sections.
 
@@ -199,8 +199,8 @@ Lane `ai_writing`, priority 2. Input: contact id, job id, guidance. The run read
 | The draft parser on recorded replies; an over-long note retries once, then fails `draft_too_long` | Rust unit and integration with the fake engine | [R8.16][R8.16] |
 | A sent ask moves the job's referral segment to done, and a cancelled one leaves it to do | Rust integration | [R8.11][R8.11] |
 | Apply with referral picks 3 candidates at a company with 5 contacts and queues 3 drafts; Apply now on the same job queues none | Rust integration | [R8.20][R8.20] |
-| Applications in every state (each next-step colour, empty columns), the card detail, Add application, Deleted applications, People with each stage, the composer, Settings, Networking. Light, dark, Arabic, axe; the board's keyboard path | Playwright | [`ui.md`][ui] |
-| Live: the maintainer logs 3 applications from their real search and drafts 2 real referral asks; they read right and invent nothing | live, `ready-for-human` | [R8.8][R8.8], [R8.16][R8.16] |
+| Applications in every state (each next-step colour, empty columns), the card detail, Add application, Deleted applications, Referrals with each stage, the composer, Settings, Networking. Light, dark, Arabic, axe; the board's keyboard path | Playwright | [`ui.md`][ui] |
+| Live: the maintainer logs 3 applications from their real search and drafts 2 real referral asks; they read right and invent nothing | live, the maintainer | [R8.8][R8.8], [R8.16][R8.16] |
 
 ## 7. Tasks
 
@@ -208,21 +208,22 @@ Lane `ai_writing`, priority 2. Input: contact id, job id, guidance. The run read
 |---|---|---|---|
 | T8.1 | Migration 0007; the applications actions, events, archive, purge, unsave | Step 7 | The application tests pass |
 | T8.2 | Add application with uploads; content-addressed storage | T8.1 | The upload tests pass |
-| T8.3 | Contacts, audience tags, the People stages, aging, referral candidates | T8.1 | The contact and aging tests pass |
+| T8.3 | Contacts, audience tags, the Referrals stages, aging, referral candidates | T8.1 | The contact and aging tests pass |
 | T8.4 | The draft prompt and playbooks carried per [Q-PROMPTS][q-prompts]; the `draft` operation; messages and templates | T8.3, step 6's T6.1 | The draft and message tests pass |
 | T8.5 | The Applications screen, the card detail, Add application, Deleted applications | T8.1, T8.2 | Screenshots of every state, looked at, axe clean |
-| T8.6 | The People screen, the composer, Settings, Networking, the drafts Apply with referral starts; 13 languages | T8.3, T8.4 | Screenshots of every state, looked at, axe clean |
-| T8.7 | The live check | T8.5, T8.6; `ready-for-human` | The maintainer's comment on the issue |
+| T8.6 | The Referrals screen, the composer, Settings, Networking, the drafts Apply with referral starts; 13 languages | T8.3, T8.4 | Screenshots of every state, looked at, axe clean |
+| T8.7 | The live check | T8.5, T8.6; the maintainer | The maintainer's comment on the issue |
 
 ## 8. Exit check
 
 1. [Section 6][s6] passes on CI.
 2. The live check is recorded.
 3. Budgets hold with 500 cards and 2,000 contacts in a fixture database: the columns query under 30 ms.
-4. `/ponytail-review` findings fixed.
+4. A fresh agent passed the step's pull requests in the Shipping step of the [build flow][build-flow].
 5. [`talk.md`][talk] names step 9, task T9.1, as next.
 
 <!-- link targets -->
+[build-flow]: ../agents/build-flow.md#the-flow-for-a-build-step
 [R8.1]: 08-tracker.md#r8-1
 [R8.10]: 08-tracker.md#r8-10
 [R8.11]: 08-tracker.md#r8-11

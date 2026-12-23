@@ -2,7 +2,7 @@
 
 ## 1. Outcome
 
-The app drives the user's Google Chrome for every job that needs a real page (v0.1 needs Google Chrome, [design section 11.3][chrome]), and the user watches it live inside the app window, and can take over with 1 click. A stuck page, a crashed browser, a closed tab, a dead DNS name or a 600-character message never wedges the app, never leaves a mystery error, and never sends anything twice. Steps 11, 12 and 13 build on this host.
+The app drives headless Google Chrome, on a profile of the app's own, for every job that needs a real page ([ADR 0001][adr1], [design section 11.3][chrome]). The user watches it live inside the app window, and can take over with 1 click. A stuck page, a crashed browser, a closed tab, a dead DNS name or a 600-character message never wedges the app, never leaves a mystery error, and never sends anything twice. Steps 11, 12 and 13 build on this host.
 
 The design is [design section 19.7][browser]. This spec turns it into code, tests and tasks, and doesn't repeat it.
 
@@ -33,8 +33,8 @@ The design's requirements are in [design section 19.7][browser]. This step adds:
 
 | # | Requirement | Label, source |
 |---|---|---|
-| <a id="r9-1"></a>R9.1 | 1 browser profile holds every site's sign-ins: LinkedIn, every job board and every ATS account, Workday's 1 per employer tenant included. Each tenant has its own host, so its cookies stay apart inside the profile. PDF export keeps its own headless profile, which visits no site ([step 7][tailoring]). Which profile folder that is, the candidate's daily one or one of the app's own, waits for [Q-PROFILE][q-profile] | Decision, maintainer, 2026-11-04 ([design section 13.3][ws]). An earlier version had a profile per purpose and per Workday tenant |
-| <a id="r9-2"></a>R9.2 | Each Applier run is 1 tab in the profile's own context, so it carries the profile's sign-ins, with its own lane. Up to 10 tabs are open, at most 1 per origin, and in v0.1 only 1 receives typed input at a time. LinkedIn work admits 1 operation at a time | Decision, maintainer, 2026-11-03 and 2026-11-04 ([Q-APPLY-PARALLEL][q-apply-parallel], [design section 8.5][parallel]). An earlier version gave each run a private browser context and let 10 type at once |
+| <a id="r9-1"></a>R9.1 | 1 browser profile holds every site's sign-ins: LinkedIn, every job board and every ATS account, Workday's 1 per employer tenant included. Each tenant has its own host, so its cookies stay apart inside the profile. PDF export keeps its own headless profile, which visits no site ([step 7][tailoring]). The profile is the app's own, fresh at install ([ADR 0001][adr1]) | Decision, maintainer, 2026-11-04 ([design section 13.3][ws]) and 2026-12-14 ([ADR 0001][adr1]) |
+| <a id="r9-2"></a>R9.2 | Each Applier run is 1 tab in the profile's own context, so it carries the profile's sign-ins, with its own lane. Up to 10 tabs are open, at most 1 per origin, and in v0.1 only 1 receives typed input at a time. LinkedIn work admits 1 operation at a time | Decision, maintainer, 2026-11-03 and 2026-11-04 ([Q-APPLY-PARALLEL][q-apply-parallel], [design section 8.5][parallel]) |
 | <a id="r9-3"></a>R9.3 | Headless Chrome launches with a browser-level `--user-agent` equal to the installed browser's own headed user agent, and with no viewport override: the window size, screen size and device pixel ratio are 1 coherent set | Requirement, Python headless-parity evidence |
 | <a id="r9-4"></a>R9.4 | The view shows 1 page at a time, picked by the user from the live pages. While shown, the page's screencast runs; when nothing shows it, no screencast runs | Requirement, [design section 19.7, idle cost][browser-7] |
 | <a id="r9-5"></a>R9.5 | "Take over" in the view pauses the page's lane after its current action, forwards the user's mouse and keys to the page as trusted input, and "Hand back" resumes the lane. A run waiting on the user (a parked CAPTCHA, a login) opens the view on its page | Requirement, the PDF strategy's handoff, Python CAPTCHA wait |
@@ -42,14 +42,14 @@ The design's requirements are in [design section 19.7][browser]. This step adds:
 | <a id="r9-7"></a>R9.7 | Every irreversible action in steps 11 to 13 uses 1 primitive, `settle`, which takes the point of no return and the verify read, and returns `sent`, `not_sent` or `unconfirmed` per [design section 19.7, settle by reading][browser-5] | Requirement, [design section 19.7, settle by reading][browser-5] |
 | <a id="r9-8"></a>R9.8 | An `unconfirmed` outcome is stored with what would verify it, and the next attempt at the same action runs the verify read first | Requirement, [design section 19.7, settle by reading][browser-5] |
 | <a id="r9-9"></a>R9.9 | When Google Chrome is missing or below the minimum version, every feature that needs it shows 1 state: what is missing, a link to install or update Chrome, and a Check again button. v0.1.0 drives Google Chrome alone. v0.1.1 may accept any Chromium browser on the computer, Chrome first, and let the candidate pick when several are found, after a run checks that each one submits (maintainer, 2026-12-16, the canvas thread on Chrome: not found) | Requirement, [design section 19.7][browser] F7 |
-| <a id="r9-10"></a>R9.10 | If the app drives a profile of its own, its folder lives under `<data>/browser/`, and deleting it in Settings closes its Chrome first. If [Q-PROFILE][q-profile] picks the daily profile, the app never deletes it | Requirement |
+| <a id="r9-10"></a>R9.10 | The app's profile folder lives under `<data>/browser/`, and deleting it in Settings closes its Chrome first | Requirement, [ADR 0001][adr1] |
 | <a id="r9-11"></a>R9.11 | The modal browser view shows 1 page for 1 answer the candidate asked to see, such as a commute route ([R5.38][R5.38]). It opens over the current screen as a modal with the page's title, a Close button and Esc, and streams that page's screencast while open. The candidate's mouse and keys reach the page, so the map pans and zooms. Closing it closes the tab. Runs, scans, LinkedIn and forms stay in the live view ([R9.4][R9.4]) | Decision, maintainer, 2026-12-21: "on click is when we show the map... maybe make it a popup modal type thing for the browser view" |
 
 ## 5. Design
 
 ### 5.1 `cdp` additions
 
-From [design section 19.7, the CDP client][browser-1], beyond step 7's slice: `Target.setDiscoverTargets`, `Target.createTarget` with `background: true`; `Page.startScreencast`, `Page.screencastFrame`, `Page.screencastFrameAck`, `Page.stopScreencast`; `Page.captureScreenshot`; `Page.createIsolatedWorld` and `Runtime.evaluate` in that context (never `Runtime.enable`); `DOM.getDocument`, `DOM.querySelector`, `DOM.querySelectorAll`, `DOM.getBoxModel`, `DOM.describeNode`, `DOM.setFileInputFiles`, `DOM.focus`; `Input.dispatchMouseEvent`, `Input.dispatchKeyEvent`, `Input.insertText`; `Inspector.targetCrashed`, `Target.detachedFromTarget`, `Target.targetDestroyed`; `Network.enable` only on a page that needs a response status (navigation), and `Page.lifecycleEvent` for load waits.
+From [design section 19.7, the CDP client][browser-1], beyond step 7's slice: `Target.setDiscoverTargets`, `Target.createTarget` with `background: true`; `Page.startScreencast`, `Page.screencastFrame`, `Page.screencastFrameAck`, `Page.stopScreencast`; `Page.captureScreenshot`; `Page.createIsolatedWorld` and `Runtime.evaluate` in that context (never `Runtime.enable`); `DOM.getDocument`, `DOM.querySelector`, `DOM.querySelectorAll`, `DOM.getBoxModel`, `DOM.describeNode`, `DOM.setFileInputFiles`, `DOM.focus`; `Accessibility.getFullAXTree`, because the Applier reads each form through its accessibility tree ([ADR 0001][adr1]); `Emulation.setFocusEmulationEnabled` on each tab, because without it only the front tab of several fills ([design section 8.5][parallel]); `Input.dispatchMouseEvent`, `Input.dispatchKeyEvent`, `Input.insertText`; `Inspector.targetCrashed`, `Target.detachedFromTarget`, `Target.targetDestroyed`; `Network.enable` only on a page that needs a response status (navigation), and `Page.lifecycleEvent` for load waits.
 
 Helpers on top (in `cdp`): `wait_for(selector, deadline)`, `click(node)` by its box centre with a human-like move, `type_text(node, text, typing_plan)` through `Input.insertText` and key events at a planned cadence, `upload(node, path)`, `text_of(node)`, `screenshot()`.
 
@@ -126,7 +126,7 @@ The failure suite is the heart of this step. Each test runs against a real headl
 
 | # | Outcome | Depends on | Done check |
 |---|---|---|---|
-| T9.1 | [`talk.md`][talk] [Q-STACK][q-stack] and [Q-PROFILE][q-profile] answered | Step 8 | Both in design section 18 |
+| T9.1 | Q-STACK and Q-PROFILE answered | Step 8 | Done: [ADR 0001][adr1] closed both on 2026-12-14 |
 | T9.2 | `cdp`: the commands and helpers in [section 5.1][s5.1], with unit tests against recorded protocol traffic | Step 8 | Unit tests pass |
 | T9.3 | The host: profiles, contexts, lanes, deadlines, crash events, the reaper, coded errors, admission | T9.2 | F1, F2, F5, F6, F8, F9 pass |
 | T9.4 | The launch: browser discovery, the user agent fix, coherent window geometry, the pipe and the Windows fallback | T9.2 | The [R9.3][R9.3] test passes on 3 OSes |
@@ -139,7 +139,7 @@ The failure suite is the heart of this step. Each test runs against a real headl
 
 1. F1 to F11 pass on CI against real Chrome, on macOS and Linux.
 2. The idle budget holds in CI.
-3. `/ponytail-review` findings fixed.
+3. A fresh agent passed the step's pull requests in the Shipping step of the [build flow][build-flow].
 4. [`talk.md`][talk] names step 10, task T10.1, as next.
 
 <!-- link targets -->
@@ -160,8 +160,8 @@ The failure suite is the heart of this step. Each test runs against a real headl
 [browser-7]: ../docs/design/product-and-build.md#1976-idle-cost
 [browser-8]: ../docs/design/product-and-build.md#1977-the-failure-suite
 [q-apply-parallel]: ../docs/design/README.md#18-decisions-made
-[q-stack]: ../docs/design/README.md#21-open-questions
-[q-profile]: ../docs/design/browser-and-safety.md#126-which-profile-the-app-drives
+[adr1]: ../adr/0001-desktop-stack.md
+[build-flow]: ../agents/build-flow.md#the-flow-for-a-build-step
 [chrome]: ../docs/design/product-and-build.md#113-chrome-its-version-and-its-updates
 [ws]: ../docs/design/product-and-build.md#133-workspaces-in-v011
 [tailoring]: 07-tailoring.md#53-the-first-slice-of-cdp-and-browser

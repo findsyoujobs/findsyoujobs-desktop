@@ -66,43 +66,24 @@ What the lab found (Fact (lab), [X15][x15] to [X20][x20] [[E9]][ev9-10] [[E20]][
 | P2. A name search from LinkedIn's top box | Signed in, 1 name at a time | Creates search attribution ([X16][x16]). Doesn't count toward the limit [[34]][r34] | Whether the right person comes first |
 | P3. The posts search | People who posted "hiring" | Each post's author with a link ([X18][x18]) | How many posts name a referral path |
 | P4. A search engine, then P2 | Google's results give name, title, company and city | 12 to 13 people per company. 0 to 4 of them in P1's list. Bing challenged 2 of 3 queries and DuckDuckGo refused all ([X28][x28] [[E16]][ev16]) | Google at volume |
-| P5. An extension's content script | Reads P1's page in the candidate's own Chrome | 12 links and 9 Connect buttons read ([X21b][x21b] [[E12]][ev12]) | Nothing sent through it |
 
-P1 and P4 found mostly different people, so P4 adds people as well as saving search budget.
+P1 and P4 found mostly different people, so P4 adds people as well as saving search budget. [ADR 0001][adr1] closed P5, a browser extension's content script in the candidate's own Chrome. The app reads pages in its own Chrome profile.
 
-**Lean.** As the main way, P1 40%, P4 25%, P2 15%, P3 10%, P5 10%.
+**Lean.** As the main way, P1 40%, P4 25%, P2 15%, P3 10%. P5 held the other 10%.
 
 ### 6.4 Ways to send the ask
 
-Every send is irreversible, so the app settles each send by reading LinkedIn's Sent list.
+Every send is irreversible, so the app settles each send by reading LinkedIn's Sent list. [ADR 0001][adr1] sets the input: CDP clicks with human-shaped mouse paths. That closed S3, OS input into a background Chrome, and S4, untrusted clicks from a content script.
 
-| Way | What it is | Measured | Open |
-|---|---|---|---|
-| S1. A CDP click on Connect | [AR1][ar1], human-shaped input | 3 invites sent, each settled by reading and withdrawn: 1 from a search card, 1 with a 56-character note, 1 with the driver killed 300 ms after the click [[E18]][ev18] [[E28]][ev28] | None |
-| S2. The same from the profile, after a plain click on the member's name | Attribution with no new tab ([X15][x15], [X25d][x25d]) | 1 invite sent through the profile's "..." menu, settled and withdrawn [[E28]][ev28] | None |
-| S3. OS input into a background Chrome | [AR7][ar7] | 10 of 10 clicks arrived on a fixture page ([X4p][x4p]). The 1 LinkedIn try reached a member who requires their email, so nothing was sent [[E28]][ev28] | 1 invite to a member with no email gate |
-| S4. Untrusted clicks from a content script | [AR5][ar5] | 1 invite sent, settled and withdrawn. LinkedIn accepted clicks whose events all had `isTrusted` false, so S4 overturns [AS14][as14] for 1 invite [[E28]][ev28] | Whether LinkedIn treats such invites differently later |
-| S5. A message to a 1st-degree connection | Needs no invite | [X37][ev-x37]: 1 referral ask reached a member who had accepted, and 3 were lost to a second chat box | Replies over weeks |
+| Way | What it is | Measured |
+|---|---|---|
+| S1. A CDP click on Connect | [AR1][ar1], human-shaped input | 3 invites sent, each settled by reading and withdrawn: 1 from a search card, 1 with a 56-character note, 1 with the driver killed 300 ms after the click [[E18]][ev18] [[E28]][ev28] |
+| S2. The same from the profile, after a plain click on the member's name | Attribution with no new tab ([X15][x15], [X25d][x25d]) | 1 invite sent through the profile's "..." menu, settled and withdrawn [[E28]][ev28] |
+| S5. A message to a 1st-degree connection | Needs no invite | [X37][ev-x37]: 10 invites with no note, 4 accepted within 21 hours, 0 restrictions. 1 referral ask reached its member, and 3 were lost to a second chat box |
 
-**Lean.** S1 35%, S2 30%, S3 15%, S5 15%, S4 5%.
+**Lean.** S1 35%, S2 30%, S5 15%. S3 and S4 held the other 20%.
 
-What the sends changed (Fact (lab) [[E28]][ev28]):
-
-- **The click alone completes a send ([AS13][as13] overturned).** With the driver and Chrome killed 300 ms after the click, the invite still reached the Sent list. So a send stays `Sending` until a read of the Sent list settles it, and the app never clicks again after a crash.
-- **Some members accept invites only from people who know their email ([AS16][as16] narrowed).** The form says "To verify this member knows you, please enter their email to connect" and disables "Send without a note". 1 of 5 members did this. The app reads the form before the send, records the gate, and moves on.
-- **The profile is the main route ([AS12][as12] narrowed).** 0 of 5 members, all 3rd-degree or further, offered Connect on a search card. 4 of 5 profiles hid Connect in the "..." menu.
-- **A loose match can invite the wrong person.** The profile's side list offers Connect for other members, and LinkedIn keeps a hidden copy of the profile's buttons in a sticky header. The app's send matches only LinkedIn's label "Invite NAME to connect", or an item in the menu just opened, and only an element drawn at its own centre.
-
-**Invites kept, and the ask after the accept (X37, Fact (lab), 2026-11-03 and 2026-11-04).** [X37][ev-x37] sent 10 invites with no note from the test account, 1 to a member at each employer [X36][ev-x36] had applied to, 6 to 15 minutes apart, and withdrew none. Each invite was confirmed on LinkedIn's Sent page:
-
-| Measure | Result |
-|---|---|
-| Accepted within 21 hours | 4 of 10 |
-| Referral asks that reached the member's thread | 1 of 4 |
-| Asks that did not go out | 3, to the members at Everpure, InMobi and BitGo. Each was typed into a second chat box, beside the window left open from the first send, and its Send click didn't send it |
-| Restrictions, limit messages or sign-outs | 0 |
-
-The runner writes an intent row before each ask and skips any member who has one, so no ask went twice, and the 3 lost asks wait for the maintainer ([Q-X37-RESEND][q-x37-resend]). 2 more faults showed. The Everpure ask opens "Hi G," because the runner took the first word of "G Arun Kumar" as the first name. So a message step closes every open chat window before it opens a composer, confirms the send by reading the thread, and never splits a LinkedIn name on its first space. S5 in the table above, a message to a 1st-degree connection, is the step X37's ask used.
+The rules these sends taught the `send` module are in [spec 12 section 5.2][spec12-send] (Fact (lab) [[E28]][ev28], [X37][ev-x37]).
 
 ### 6.5 What the app stores
 
@@ -118,12 +99,6 @@ No failure may leave the app broken. So every result, pick and send is a databas
 
 The app doesn't store search attribution, because it exists only at the click. The rows store what the app needs to make the click again.
 
-**The closest public case (Fact (user report), r/GTMbuilders, August 2026 [[E9]][ev9-4.4]).** 1 user drove their own LinkedIn session from their own machine with a Playwright script: 601 requests in 3 weeks, 299 accepted (49.8%), 35 replies, no ban. They stopped after 3 problems.
-
-They sent 1 request twice, because they wrote "sent" only after the send. Their rhythm was one no person produces: exactly 40 a day, exactly 30 minutes apart. They also hit 1 verification wall.
-
-Their own fix was "write 'sending' before you act and confirm after", which is the Sending state above.
-
 ### 6.6 The message, and the people who receive it
 
 **The message (Fact [[E9]][ev9-12.1]).** The maintainer's template is "Hi {x}, I would like to get a referral for the role of {y} at {z}. I have relevant experience in {a} at {b}." It has 93 fixed characters, and 180 to 222 characters once filled. A free account's note holds 200 characters ([section 6.1][s6.1]), so a filled note over 200 is shortened at {a} before it is sent, and a message after the accept has no such limit. No field needs another member's profile.
@@ -136,7 +111,7 @@ If an LLM picks {a}, the app fills {x} after the LLM returns, so the LLM sees no
 2. Draw at random among the eligible people.
 3. Draw each opener from a pool.
 4. Cap asks per company per week, and never ask 1 person twice.
-5. Keep a shared registry of who was asked. It needs a server, so it is out of v0.1.
+5. Keep a shared registry of who was asked. It needs our server, which comes in v0.1.1, so it is out of v0.1.0.
 
 **Lean.** Fixes 1 to 4 all ship in v0.1 70%, a subset of them 30%.
 
@@ -177,7 +152,7 @@ LinkedIn's User Agreement section 8.2 names "bots or other unauthorized automate
 [r30]: https://www.linkedin.com/help/linkedin/answer/a550555
 [ev9-4.4]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-22-linkedin-automation-tools/linkedin-automation-tools.md#44-behaviour-caps-warm-up-hours
 [r29]: https://www.linkedin.com/help/linkedin/answer/46662
-[s15.5]: evidence.md#155-q-connect-test-and-the-5-invites
+[s15.5]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/docs/design/evidence.md#155-q-connect-test-and-the-5-invites
 [r31]: https://www.linkedin.com/help/linkedin/answer/a551012/types-of-restrictions-for-sending-invitations
 [r32]: https://www.linkedin.com/help/linkedin/answer/a541643
 [r35]: https://www.linkedin.com/help/linkedin/answer/a548094
@@ -200,18 +175,9 @@ LinkedIn's User Agreement section 8.2 names "bots or other unauthorized automate
 [x18b]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x18-posts-and-post-links.md
 [x28]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x28-people-search-engines.md
 [ev16]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x28-people-search-engines.md
-[x21b]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x21b-content-script.md
-[ev12]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x21b-content-script.md
 [ar1]: browser-and-safety.md#ar1
 [ev18]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/connect-test-and-withdraw.md
 [x25d]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/x25d-same-tab.md
-[ar7]: browser-and-safety.md#ar7
-[x4p]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-26-pending-tests/data/ar7-primer.json
-[ar5]: browser-and-safety.md#ar5
-[as14]: evidence.md#as14
-[as13]: evidence.md#as13
-[as16]: evidence.md#as16
-[as12]: evidence.md#as12
 [ev9-12.1]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-22-linkedin-automation-tools/linkedin-automation-tools.md#121-what-the-llm-gets
 [s6.1]: #61-what-1-account-allows
 [ev9-16]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-22-linkedin-automation-tools/linkedin-automation-tools.md#16-many-users-asking-the-same-people
@@ -221,5 +187,5 @@ LinkedIn's User Agreement section 8.2 names "bots or other unauthorized automate
 [R12.14]: ../../specs/12-linkedin-plugin.md#r12-14
 [R12.3]: ../../specs/12-linkedin-plugin.md#r12-3
 [ev-x37]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-03-limits-and-facts/README.md#x37-invites-kept-and-the-referral-ask
-[ev-x36]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-03-limits-and-facts/README.md#x36-the-unattended-batch-on-greenhouse
-[q-x37-resend]: README.md#21-open-questions
+[adr1]: ../../adr/0001-desktop-stack.md
+[spec12-send]: ../../specs/12-linkedin-plugin.md#52-the-crate

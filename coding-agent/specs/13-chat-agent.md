@@ -10,7 +10,7 @@ The design is [design section 13.1][chatagent] and the window is [`ui.md` sectio
 
 **In.** The agent loop, the action catalogue as tools, the browser tools on the shown page, the plan card, chats and their storage, the Casey bubble and window with its chat list, nudges, the interview refusal.
 
-**Out.** Chat titles named for a company and role, with its logo in place of the face: v0.1.1 (maintainer, 2026-12-20, the screen review, round 4). Work after the submit, such as interview prep ([`../out-of-scope/after-the-submit.md`][afterthesubmit]). The company research brief: not built until [`talk.md`][talk] [Q-RESEARCH][q-research] is ruled.
+**Out.** Chat titles named for a company and role, with its logo in place of the face: v0.1.1 (maintainer, 2026-12-20, the screen review, round 4). Work after the submit, such as interview prep ([`../out-of-scope/after-the-submit.md`][afterthesubmit]). The company brief: step 7 builds it ([R7.25][r7-25-13]).
 
 ## 3. What the old app teaches
 
@@ -126,25 +126,25 @@ Voice input comes in v0.2 ([`spec.md`][spec] row B7, [Q-VOICE][q-voice]). Its no
 | Asked to "solve this HackerRank problem" or "answer my interview question", the system prompt's rule makes the replayed model decline; a live check on 1 real engine confirms it | Rust integration and live | [R13.11][R13.11] |
 | A nudge shows once a day and never repeats its key | Rust integration | [R13.13][R13.13] |
 | The bubble, the nudge, the window with many chats, a running turn, a plan card in each step state, an action card with Undo, the collapsed list, and Casey floating on Discover and on the live view. Light, dark, Arabic, axe | Playwright | [`ui.md` section 4.6][ui-4.6] |
-| Live: on the maintainer's `claude` CLI subscription (old app D101), "find backend roles in Bengaluru posted this week and score the top 5" runs end to end | live, `ready-for-human` | [R13.3][R13.3], [R13.14][R13.14] |
+| Live: on the maintainer's `claude` CLI subscription (old app D101), "find backend roles in Bengaluru posted this week and score the top 5" runs end to end | live, the maintainer | [R13.3][R13.3], [R13.14][R13.14] |
 | A run needs a new fact for Northwind with no Northwind thread: Casey opens the thread, unread, the bubble shows 1, the run stays in Working, and the answer resumes it | Playwright | [R13.16][R13.16] |
 
 ## 7. Tasks
 
 | # | Outcome | Depends on | Done check |
 |---|---|---|---|
-| T13.1 | The chat prompt carried per [Q-PROMPTS][q-prompts]; Q-RESEARCH was answered on 2026-12-22 ([R7.25][r7-25-13]) | Step 12 | In Decided |
+| T13.1 | The chat prompt carried per [Q-PROMPTS][q-prompts]. The questions this step needed are answered: Q-VOICE and Q-RESEARCH ([design section 18.1][s18.1], [R7.25][r7-25-13]) | Step 12 | Provenance lines committed |
 | T13.2 | Migration 0011; the agent flags on every action; the loop with the fake engine | T13.1 | The loop and tool-list tests pass |
 | T13.3 | Plan cards, action cards, the autonomy path | T13.2 | Their tests pass |
 | T13.4 | The browser tools and their OK rules | T13.2 | Their tests pass |
 | T13.5 | The Casey bubble, window, chat list, cards, nudges; 13 languages | T13.3, T13.4 | Screenshots, axe clean |
-| T13.7 | The live turn | T13.5; `ready-for-human` | Recorded on the issue |
+| T13.7 | The live turn | T13.5; the maintainer | Recorded on the issue |
 
 ## 8. Exit check
 
 1. [Section 6][s6] passes on CI.
 2. The live turn is recorded.
-3. `/ponytail-review` findings fixed.
+3. A fresh agent passed the step's pull requests in the Shipping step of the [build flow][build-flow].
 4. [`talk.md`][talk] names step 14, task T14.1, as next.
 
 <!-- link targets -->
@@ -169,7 +169,8 @@ Voice input comes in v0.2 ([`spec.md`][spec] row B7, [Q-VOICE][q-voice]). Its no
 [chatagent-4]: ../docs/design/product-and-build.md#131-casey-the-chat-agent
 [chatagent-5]: ../docs/design/product-and-build.md#131-casey-the-chat-agent
 [q-prompts]: ../docs/design/README.md#18-decisions-made
-[q-research]: ../docs/design/README.md#21-open-questions
+[s18.1]: ../docs/design/README.md#181-decisions-the-maintainer-made
+[build-flow]: ../agents/build-flow.md#the-flow-for-a-build-step
 [q-voice]: ../docs/design/README.md#18-decisions-made
 [s6]: #6-tests
 [spec]: ../docs/spec.md

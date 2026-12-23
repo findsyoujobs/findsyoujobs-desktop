@@ -1,14 +1,16 @@
 # Step 14: the phone companion
 
+Step 14 is v0.1.1 work. v0.1.0 has no phone app and no sync ([design section 18.1][s18.1]).
+
 ## 1. Outcome
 
-The user pairs their phone with the desktop by scanning a QR code once. On the phone they swipe through new scored jobs as cards, keep or skip, with no network if need be. When the phone and the desktop share a Wi-Fi network, or about 1 minute after a sync through the optional sync server, the decisions reach the desktop: a kept job starts its application the way Apply with referral does, a skipped one goes to Trash. The desktop stays the only source of truth.
+The user pairs their phone with the desktop by scanning a QR code once. On the phone they swipe through new scored jobs as cards, keep or skip, with no network if need be. When the phone and the desktop share a Wi-Fi network, or while both are connected to the optional sync server ([R14.14][R14.14]), the decisions reach the desktop: a kept job starts its application the way Apply with referral does, a skipped one goes to Trash. The desktop stays the only source of truth.
 
 ## 2. Scope
 
 **In.** The desktop's companion listener (off by default), QR pairing with a pinned TLS certificate, mDNS discovery, 1 paired device with Revoke, the sync call, sync through the optional sync server, the protocol crate, and the phone app: pairing, the deck, the detail view, the offline queue, the sync report, a demo mode for store review.
 
-**Out.** Per [design section 19][brief], the companion is swipe triage only. The old app design's settings sync both ways, the up-swipe to "Seeking referral", undo after generation starts, push notifications, and applying on swipe ([`docs/internal/mobile-companion.md` sections 6.3][mobilecompanion-6.3], 5.1, 9) are not carried. Each is a "Deferred:" issue (#128 to #132) with its trigger: a user asks for it after using the deck.
+**Out.** Per [design section 19][brief], the companion is swipe triage only. The old app design's settings sync both ways, the up-swipe to "Seeking referral", undo after generation starts, push notifications, and applying on swipe ([`docs/internal/mobile-companion.md` sections 6.3][mobilecompanion-6.3], 5.1, 9) are not carried. Each is a row of [`spec.md`][spec], D128 to D132, due when a user asks for it after using the deck.
 
 ## 3. What the old app teaches
 
@@ -17,7 +19,7 @@ The user pairs their phone with the desktop by scanning a QR code once. On the p
 | [`docs/internal/mobile-companion.md` sections 4][mobilecompanion-4] to 6, 8, 11 | The listener as its own API (MC-R3, MC-R4); QR pairing with a self-signed certificate, its SHA-256 fingerprint, a 2-minute pairing code and a long-lived device token stored only as a hash (MC-R5, MC-R6); mDNS as `_findsyoujobs._tcp` and the platform permissions (MC-C2); the deck of the top 200 active jobs by score (MC-R9); the phone never sends generate flags (MC-R8); store review needs a demo mode (MC-C3); Apache-2.0 for the phone app because GPL-family licenses and the App Store terms conflict (MC-R18, the VLC precedent) |
 | [design section 19][brief] "Mobile companion" | The narrower first version: cards to the phone, an append-only list of keep or skip decisions back, the desktop's own earlier action wins |
 
-The phone app lives in its own repo, [`findsyoujobs-mobile`](https://github.com/SrinivasRavi/findsyoujobs-mobile), Apache-2.0 (maintainer, 2026-10-18; renamed from `finds-you-jobs-mobile` the same day, and GitHub redirects the old URL). It holds only a license, a README and docs (Fact, `gh api`, 2026-10-18).
+The phone app lives in its own repo, [`findsyoujobs-mobile`](https://github.com/SrinivasRavi/findsyoujobs-mobile), Apache-2.0 (maintainer, 2026-10-18). It holds only a license, a README and docs (Fact, `gh api`, 2026-10-18).
 
 ## 4. Requirements
 
@@ -36,7 +38,7 @@ The phone app lives in its own repo, [`findsyoujobs-mobile`](https://github.com/
 | <a id="r14-11"></a>R14.11 | A demo mode with a fixture deck, reachable from the pairing screen, exercises every gesture and screen without a desktop | Requirement, MC-C3 |
 | <a id="r14-12"></a>R14.12 | The phone app ships in the 13 desktop languages | Decision taken by the agent: the strings are few, and the desktop's translation files already exist (Python MC-D6 left it open) |
 | <a id="r14-13"></a>R14.13 | The phone app's code lives in `findsyoujobs-mobile`, Apache-2.0, sharing only the MIT `companion_protocol` crate with this repo | Decision, maintainer 2026-10-18 |
-| <a id="r14-14"></a>R14.14 | Away from the desktop's Wi-Fi, the phone and the desktop sync through the optional sync server. Each device keeps 1 connection to the server while it runs. The server stores no record: it passes a record only while both devices are connected, and a swipe made while the desktop is off waits on the phone until the desktop connects (maintainer, 2026-12-22). Until 2026-12-22 this row said "Each device asks the server for new records every 60 s". Pairing on the same Wi-Fi works without the server. An earlier version of this row synced through a folder in the candidate's Google Drive, which the maintainer replaced on 2026-12-14 | Decision, maintainer, 2026-12-14 ([design section 18][q-mobile-sync]) |
+| <a id="r14-14"></a>R14.14 | Away from the desktop's Wi-Fi, the phone and the desktop sync through the optional sync server. Each device keeps 1 connection to the server while it runs. The server stores no record: it passes a record only while both devices are connected, and a swipe made while the desktop is off waits on the phone until the desktop connects (maintainer, 2026-12-22). Pairing on the same Wi-Fi works without the server | Decision, maintainer, 2026-12-14 ([design section 18][q-mobile-sync]) |
 | <a id="r14-15"></a>R14.15 | Each device writes only its own records: the phone appends swipe records, and the desktop writes the job list | Requirement, [design section 13.2][s13.2] |
 | <a id="r14-16"></a>R14.16 | Each swipe record has a unique id, and the desktop applies an id once, over both routes and after a retry. A swipe on a closed job is marked stale on the phone | Requirement, [design section 13.2][s13.2] |
 | <a id="r14-17"></a>R14.17 | Every record the server relays is encrypted end to end with the pairing key, so the server stores nothing it can read | Decision, maintainer, 2026-12-14 ([design section 18][q-mobile-sync]) |
@@ -108,26 +110,26 @@ Settings, Data gains "Phone companion": the switch with 1 line on the firewall p
 | The phone app: pairing, the deck, a swipe each way, offline queueing, the report, demo mode, Arabic; screenshots on an iOS simulator and an Android emulator | Tauri mobile tests in CI (macOS runner for iOS) | [R14.7][R14.7], [R14.11][R14.11], [R14.12][R14.12] |
 | Server sync against a local sync server: 1 swipe sent over both routes applies once; a retry applies once; a swipe on a closed job goes stale; a corrupt or truncated record is skipped and reported; the server's stored bytes hold no plain job text; a revoked device reads nothing new | Rust integration | [R14.14][R14.14] to [R14.17][R14.17] |
 | The desktop is off while the phone swipes: the server stores nothing, the phone keeps the swipes, and they apply once when the desktop connects | Rust integration with a local sync server | [R14.14][R14.14] |
-| Live: the maintainer's phone pairs on their home Wi-Fi, swipes 20 jobs offline, syncs, and the desktop's Discover and Applications match | live, `ready-for-human` | [design section 19][brief] |
+| Live: the maintainer's phone pairs on their home Wi-Fi, swipes 20 jobs offline, syncs, and the desktop's Discover and Applications match | live, the maintainer | [design section 19][brief] |
 
 ## 7. Tasks
 
 | # | Outcome | Depends on | Done check |
 |---|---|---|---|
-| T14.1 | [`talk.md`][talk] [Q-MOBILE-SYNC][q-mobile-sync] answered | Step 13 | In Decided |
+| T14.1 | [Q-MOBILE-SYNC][q-mobile-sync] is answered: QR pairing on the same Wi-Fi, and the end to end encrypted sync server ([R14.14][R14.14]) | Step 13 | The answer is in [design section 18.1][s18.1] |
 | T14.2 | `crates/companion_protocol` (MIT) | T14.1 | Types compile in both licences' builds |
 | T14.3 | `crates/companion`: listener, certificate, mDNS, pairing, sync; migration 0012 | T14.2 | The desktop tests pass |
 | T14.4 | Settings, Data's Phone companion; 13 languages | T14.3 | Screenshots, axe clean |
 | T14.5 | The phone app in `findsyoujobs-mobile`: pairing, deck, offline queue, report, demo mode | T14.2 | The mobile tests pass on both simulators |
-| T14.6 | TestFlight and an APK on the release host | T14.5; `ready-for-human` (Apple and Google accounts) | Installable builds |
-| T14.7 | The live sync on the maintainer's phone; the "Deferred:" issues for the old app design's other parts (#128 to #132) updated with what the live use found | T14.6; `ready-for-human` | Recorded; #128 to #132 current |
-| T14.8 | Sync through the sync server, on both the desktop and the phone | T14.3, T14.5 | The server sync tests pass; a live sync away from home is recorded (#137) |
+| T14.6 | TestFlight and an APK on the release host | T14.5; the maintainer's Apple and Google accounts | Installable builds |
+| T14.7 | The live sync on the maintainer's phone; rows D128 to D132 of [`spec.md`][spec] updated with what the live use found | T14.6; the maintainer | Recorded; D128 to D132 current |
+| T14.8 | Sync through the sync server, on both the desktop and the phone | T14.3, T14.5 | The server sync tests pass; a live sync away from home is recorded |
 
 ## 8. Exit check
 
 1. [Section 6][s6] passes on CI.
 2. The live syncs, on the home network and through the sync server, are recorded.
-3. `/ponytail-review` findings fixed.
+3. A fresh agent passed the step's pull requests in the Shipping step of the [build flow][build-flow].
 4. [`talk.md`][talk] names the first release candidate ([design section 19][brief] done bar, "Running both apps") as next.
 
 <!-- link targets -->
@@ -149,7 +151,10 @@ Settings, Data gains "Phone companion": the switch with 1 line on the firewall p
 [brief]: ../docs/design/product-and-build.md#19-the-build
 [mobilecompanion-4]: ../../../finds-you-jobs/docs/internal/mobile-companion.md#4-pairing-and-transport
 [mobilecompanion-6.3]: ../../../finds-you-jobs/docs/internal/mobile-companion.md#63-settings
-[q-mobile-sync]: ../docs/design/README.md#18-decisions-made
+[q-mobile-sync]: ../docs/design/README.md#181-decisions-the-maintainer-made
+[s18.1]: ../docs/design/README.md#181-decisions-the-maintainer-made
+[spec]: ../docs/spec.md
+[build-flow]: ../agents/build-flow.md#the-flow-for-a-build-step
 [s13.2]: ../docs/design/product-and-build.md#132-the-phone-companion
 [s6]: #6-tests
 [talk]: ../talk.md

@@ -32,9 +32,9 @@ After the user turns it on and says yes to a plain consent screen, the app reads
 | <a id="r10-1"></a>R10.1 | Mail access is read-only: each driver uses a read-only scope or `BODY.PEEK`, and never sends, stores flags, moves, deletes or expunges | Requirement, [`mail-access.md` section 1][mailaccess-1] |
 | <a id="r10-2"></a>R10.2 | Mail is off by default. Turning it on shows the consent screen ([section 5.4][s5.4]); the app reads nothing until the user agrees, and `mail_ack_at` records when | Constraint, [`VALUES.md` item 7][values-items]; [`mail-access.md` section 6][mailaccess-6] |
 | <a id="r10-3"></a>R10.3 | When mail is off, the app makes no connection to any mail server. Every mail operation re-checks the switch when it starts | Requirement, [`mail-access.md` section 6][mailaccess-6] |
-| <a id="r10-4"></a>R10.4 | The candidate signs in through the provider's OAuth for Google and Microsoft. Any other provider, or a candidate who prefers it, uses IMAP with an app password. The refresh token or app password lives in the keychain (`mail/<provider>`). The database holds the address and a masked hint | Decision, maintainer, [Q-MAIL-ACCESS][q-mail-access], as changed 2026-10-31 |
+| <a id="r10-4"></a>R10.4 | The candidate signs in through the provider's OAuth for Google and Microsoft. Any other provider, or a candidate who prefers it, uses IMAP with an app password. The refresh token or app password lives in the keychain (`mail/<provider>`). The database holds the address and a masked hint | Decision, maintainer, [Q-MAIL-ACCESS][q-mail-access], 2026-10-31 |
 | <a id="r10-4b"></a>R10.4b | A setting picks all mail (the default), 1 folder or 1 label. The app reads nothing outside it | Decision, maintainer, [design section 4.9][s4.9] |
-| <a id="r10-4a"></a>R10.4a | The consent screen suggests a fresh mailbox made only for the job search ([section 5.4][s5.4] item 5). A candidate who connects another mailbox picks a folder or a label ([R10.4b][R10.4b]) | Decision, maintainer 2026-10-19, [design section 4.9][s4.9]. An earlier version said "never the primary one", which design 4.9 doesn't hold |
+| <a id="r10-4a"></a>R10.4a | The consent screen suggests a fresh mailbox made only for the job search ([section 5.4][s5.4] item 5). A candidate who connects another mailbox picks a folder or a label ([R10.4b][R10.4b]) | Decision, maintainer 2026-10-19, [design section 4.9][s4.9] |
 | <a id="r10-5"></a>R10.5 | Inside the scope, the app reads mail since its last cursor: Gmail's history id, Microsoft Graph's delta token, or for IMAP the last UID per folder, reset when UIDVALIDITY changes. A Gmail scope of all mail includes Spam | Requirement, `inbox.py`, G5 |
 | <a id="r10-6"></a>R10.6 | It fetches headers first and the body only of mail whose sender domain or subject matches the ATS list ([section 5.3][s5.3]). It never stores a body | Requirement, [`mail-access.md` section 5][mailaccess-5] |
 | <a id="r10-7"></a>R10.7 | Each matched message becomes 1 signal: sender, sender domain, subject, received time, kind, the extracted link or code, and the matched application or apply run with the rule that matched | Requirement, G5 |
@@ -130,7 +130,7 @@ Settings, Data, Mail (and the same screen from the Applier's first account wall 
 2. Where it goes: the sender, subject, a link or code and a status guess, stored on this machine. No server of ours.
 3. What leaves: the connection to the user's mail provider. With LLM classification on (a separate switch), the sender, subject and first 2,000 characters of matched mail go to the user's LLM provider, on their key.
 4. Turning it off stops all reading at once. Disconnect deletes the token or password and every signal.
-5. Which mailbox: use a fresh address made only for the job search, never the primary one. The app reads every ATS mail in it, and the ATS accounts it creates (step 11) use it as their identity. A separate mailbox keeps the user's personal mail out of reach.
+5. Which mailbox: the screen suggests a fresh address made only for the job search. The app reads every ATS mail in it, and the ATS accounts it creates (step 11) use it as their identity. A separate mailbox keeps the user's personal mail out of reach. A candidate who connects another mailbox picks a folder or a label ([R10.4b][R10.4b]).
 
 Then the connect form: Sign in with Google, Sign in with Microsoft, or Use another mailbox (address, host, port, app password and a link to the provider's app-password page). The app then shows the read setting of R10.4b, and runs 1 check to show what it found.
 
@@ -172,27 +172,27 @@ Then the connect form: Sign in with Google, Sign in with Microsoft, or Use anoth
 | OAuth against a local fake provider: a denied consent, an expired refresh token (status `auth_failed`, polling stops), and a Google and a Microsoft check that read only inside the read setting | Rust integration | [R10.4][R10.4], R10.4b |
 | An alert with 3 job links, 1 already stored, adds 2 jobs. A malformed alert keeps its signal and adds no job | Rust integration | R10.12a |
 | The consent screen, connect, each account status, the card's mail section with a mail-moved card. Light, dark, Arabic, axe | Playwright | [`ui.md`][ui] |
-| Live: on the maintainer's inbox, read-only, the last 30 days of ATS mail land as signals with the right applications | live, `ready-for-human` | G5's exit |
+| Live: on the maintainer's inbox, read-only, the last 30 days of ATS mail land as signals with the right applications | live, needs the maintainer | G5's exit |
 
 ## 7. Tasks
 
 | # | Outcome | Depends on | Done check |
 |---|---|---|---|
-| T10.1 | Pick the OAuth, IMAP and MIME crates with their dependency notes; `crates/mail` connects to GreenMail in CI, and Google and Microsoft sign-in work (#126, #127) | Step 9 | A CI test logs in and lists folders; the OAuth tests pass |
-| T10.2 | Record 20 ATS mails from the maintainer's inbox (Workday activation, Greenhouse, Lever and Ashby receipts, rejections, interview invites, 1 offer, 3 non-English), with names, addresses and links replaced; committed as `fixtures/mail/*.eml` with provenance | T10.1; `ready-for-human` | Fixtures committed; a grep finds no real address |
+| T10.1 | Pick the OAuth, IMAP and MIME crates with their dependency notes; `crates/mail` connects to GreenMail in CI, and Google and Microsoft sign-in work | Step 9 | A CI test logs in and lists folders; the OAuth tests pass |
+| T10.2 | Record 20 ATS mails from the maintainer's inbox (Workday activation, Greenhouse, Lever and Ashby receipts, rejections, interview invites, 1 offer, 3 non-English), with names, addresses and links replaced; committed as `fixtures/mail/*.eml` with provenance | T10.1; needs the maintainer | Fixtures committed; a grep finds no real address |
 | T10.3 | Migration 0008, the check with high-water marks, extraction, the kinds tables, the purge | T10.2 | The check, extraction and purge tests pass |
 | T10.4 | Correlation, stage moves from mail, receipt settling | T10.3 | The correlation and settle tests pass |
 | T10.5 | `wait_for_verification` | T10.3 | The wait test passes |
 | T10.6 | LLM classification behind its switch; redaction | T10.3 | Their tests pass |
 | T10.7 | Settings, Data, Mail, the consent screen, the card's mail section; 13 languages | T10.4 | Screenshots, axe clean |
-| T10.8 | The live 30-day read on the maintainer's inbox | T10.7; `ready-for-human` | The maintainer's comment |
-| T10.9 | Job alert mails as a source | T10.4 | The alert tests pass (#136) |
+| T10.8 | The live 30-day read on the maintainer's inbox | T10.7; needs the maintainer | The maintainer's comment |
+| T10.9 | Job alert mails as a source | T10.4 | The alert tests pass |
 
 ## 8. Exit check
 
 1. [Section 6][s6] passes on CI, GreenMail included.
 2. The live read is recorded.
-3. `/ponytail-review` findings fixed.
+3. A fresh agent passed the step's pull requests in the Shipping step of the [build flow][build-flow].
 4. [`talk.md`][talk] names step 11, task T11.1, as next.
 
 <!-- link targets -->
@@ -231,3 +231,4 @@ Then the connect form: Sign in with Google, Sign in with Microsoft, or Use anoth
 [ui]: ui.md
 [values-items]: ../VALUES.md#what-we-stand-for
 [personas]: ../docs/design/product-and-build.md#198-users-journeys-and-screens-in-v010-and-v011
+[build-flow]: ../agents/build-flow.md#the-flow-for-a-build-step
