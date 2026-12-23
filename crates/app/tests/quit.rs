@@ -1,6 +1,8 @@
 //! Each quit path runs in a child process on the real event loop, because the loop takes the main
 //! thread and ends the process. The child's window stays hidden.
 
+mod real_window;
+
 use std::collections::BTreeSet;
 use std::error::Error;
 use std::ffi::OsString;
@@ -12,8 +14,9 @@ use std::time::{Duration, Instant};
 use std::{env, fs, io, process, thread};
 
 use findsyoujobs_store::{FILE_NAME, Store};
+use real_window::{Helper, Screen, keep_out_of_the_dock, unseen_context};
 use tauri::plugin::{self, TauriPlugin};
-use tauri::{App, AppHandle, Builder, Manager, RunEvent, Wry};
+use tauri::{AppHandle, Builder, Manager, RunEvent, Wry};
 use tempfile::TempDir;
 
 type Outcome = Result<(), Box<dyn Error>>;
@@ -30,18 +33,13 @@ fn main() -> Outcome {
 }
 
 fn app(folder: OsString) -> Outcome {
-    let mut context = tauri::generate_context!(test = true);
-    for window in &mut context.config_mut().app.windows {
-        window.visible = false;
-        window.focus = false;
-    }
     let builder = Builder::default().plugin(closer());
-    findsyoujobs::start(builder, context, Path::new(&folder), keep_out_of_the_dock)
-}
-
-fn keep_out_of_the_dock(_app: &mut App) {
-    #[cfg(target_os = "macos")]
-    _app.set_activation_policy(tauri::ActivationPolicy::Prohibited);
+    findsyoujobs::start(
+        builder,
+        unseen_context(),
+        Path::new(&folder),
+        keep_out_of_the_dock,
+    )
 }
 
 fn closer() -> TauriPlugin<Wry> {
@@ -197,42 +195,6 @@ fn run(command: &mut Command) -> Outcome {
         String::from_utf8_lossy(&output.stderr)
     )
     .into())
-}
-
-struct Helper(Child);
-
-impl Drop for Helper {
-    fn drop(&mut self) {
-        if let Err(error) = self.0.kill().and_then(|()| self.0.wait()) {
-            eprintln!("a helper process still runs: {error}");
-        }
-    }
-}
-
-/// On Linux the child draws on its own X server, so the test needs no desktop.
-struct Screen(Option<(Helper, String)>);
-
-impl Screen {
-    fn start() -> Result<Self, Box<dyn Error>> {
-        if !cfg!(target_os = "linux") {
-            return Ok(Self(None));
-        }
-        let mut server = Helper(
-            Command::new("Xvfb")
-                .args(["-displayfd", "1"])
-                .stdout(Stdio::piped())
-                .spawn()
-                .map_err(|error| format!("Xvfb did not start: {error}"))?,
-        );
-        let mut number = String::new();
-        let output = server.0.stdout.take().ok_or("Xvfb has no stdout")?;
-        BufReader::new(output).read_line(&mut number)?;
-        Ok(Self(Some((server, format!(":{}", number.trim())))))
-    }
-
-    fn display(&self) -> Option<(&str, &str)> {
-        self.0.as_ref().map(|(_, name)| ("DISPLAY", name.as_str()))
-    }
 }
 
 struct Dock(Option<(Helper, mpsc::Receiver<io::Result<String>>)>);
