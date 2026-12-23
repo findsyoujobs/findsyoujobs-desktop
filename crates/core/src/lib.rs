@@ -1,3 +1,8 @@
+pub mod app;
+pub mod dispatch;
+pub mod error;
+pub mod event;
+
 pub struct Identity {
     pub name: &'static str,
     pub identifier: &'static str,

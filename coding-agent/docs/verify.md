@@ -95,7 +95,7 @@ Each rule is a check that fails a pull request. None depends on an agent choosin
 2. **Named test changes.** A commit that changes an existing J test, proof, model or property test names the requirement and the reason, and merges only with the verifier's countersign ([`test.md` section 3][t3], rules 1 and 2). [`proof_check.py`][proofcheck] fails a pull request that changes a workflow, a CI script, a hook or `.claude/settings.json` until its body has a line that starts with `Countersigned by the verifier:` and a URL.
 3. **Stated bounds.** Each proof's input domain and bound sit in its first comment, and the test lint fails a proof whose `kani::assume` lines differ from that comment. So a bound can't shrink in passing.
 4. **No surviving mutant.** `cargo-mutants` runs on every file that a P property covers. A mutant that no test kills fails the build, with no exception. Other files keep the rule of [design section 19.2][d192].
-5. **1 seeded defect per property.** The rig's broken builds ([J0.2][tj0]) gain 1 build per P row, such as a submit that clicks twice after a crash. Each must turn its property red.
+5. **At least 1 seeded defect per property.** Each P row has at least 1 seeded defect, such as a submit that clicks twice after a crash, and each defect must turn its property red. Kani checks the source code, not a built app, so a proof's defect is a patch in `verify/seeds/`, and its file name starts with its property, such as `p11_`. Each assertion in a proof starts its message with the property, such as `P11:`. The Kani job in [`ci.yml`][ci-kani] applies each patch, and it passes only if the proof then fails on assertions of that property and on no other check. The other P rows take their defect from the rig's broken builds ([J0.2][tj0]).
 6. **Lints in the core.** The core's crates set `#![forbid(unsafe_code)]` and deny these Clippy lints: `unwrap_used`, `expect_used`, `panic`, `todo`, `unimplemented`, `dbg_macro`, `let_underscore_must_use` and `allow_attributes_without_reason`. A silent fallback needs an `unwrap_or` or a swallowed error, and these lints make each one an error. They live in the root `Cargo.toml`, under `[workspace.lints]`. A crate inherits them only when its own `Cargo.toml` holds `[lints] workspace = true`, so CI must fail each product crate whose `Cargo.toml` lacks that line. Step 1 adds that check.
 7. **No skipped test.** The test lint fails a skip, an `#[ignore]` or a retry of a failed test ([`test.md` section 3][t3], rule 7).
 8. **A step closes only when all its proofs pass.** A step's exit check ([`specs/README.md`][specs]) adds: every J test and every P property citing the step's requirements passes in CI, and the live proof ran ([`AGENTS.md` "Done means verified"][done]).
@@ -116,8 +116,8 @@ Each rule is a check that fails a pull request. None depends on an agent choosin
 ## 7. What breaks this plan
 
 - **A model drifts from the code.** A Stateright model proves the model. The trace replay of [section 3][v3] catches drift only on the traces the checker found. Hypothesis: the J kill-seed runs of [`test.md`][testplan] catch the rest.
-- **Kani's bound.** A proof covers inputs up to its bound, such as 64-byte strings. A bug that needs a longer input passes the proof. The property tests run longer inputs.
-- **Kani on Apple silicon is unconfirmed.** Its install guide lists Linux and macOS, and the copies read on 2026-12-20 disagree on Apple silicon ([Kani's install guide][kani-install]). The proofs run on the Linux CI runner, so this matters only for a local run.
+- **Kani's bound.** A proof covers inputs up to its bound, such as 64-byte strings. A bug that needs a longer input passes the proof. The property tests run longer inputs. For P11, the R1.4 unit tests cover tables longer than its bound of 4 actions, with the unguarded irreversible action 6th and last of 40.
+- **A Kani release can break a proof run.** Kani 0.68.0 crashed inside its own compiler on P11, at the `catch_unwind` intrinsic ([Kani issue 4813][kani-4813]). Kani 0.69.0 fixed it, so CI pins 0.69.0 and installs it as [Kani's install guide][kani-install] says. Kani 0.69.0 also proved P11 on an Apple silicon Mac on 2026-12-23 ([the lab run][lab-p13]).
 - **The sync server has no requirement for its own hosting**, such as who runs it, how long it keeps records and how a phone signs in. R14.14 and R14.17 cover only what it relays.
 - **27 properties cover 64 of 315 requirements.** The other 251 depend on J tests alone, because they are about screens, sites or wording, where a proof has nothing to hold.
 - **The TDD hook sees a code write only through Claude Code's edit tools.** [`tdd_gate.py`][tddgate] blocks an Edit, Write, MultiEdit or NotebookEdit of code until a test file was edited and the tests ran. Each gap below names the gate that catches it:
@@ -147,6 +147,9 @@ Each rule is a check that fails a pull request. None depends on an agent choosin
 [rattle-threat]: https://github.com/anthropics/rattle/blob/main/rattle/docs/THREAT_MODEL.md
 [kani]: https://model-checking.github.io/kani/
 [kani-install]: https://model-checking.github.io/kani/install-guide.html
+[kani-4813]: https://github.com/model-checking/kani/issues/4813
+[ci-kani]: ../../.github/workflows/ci.yml
+[lab-p13]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-23-p1-3-dispatcher/README.md
 [stateright]: https://docs.rs/stateright
 [v1]: #1-rattle-and-antt
 [v2]: #2-what-exists-and-what-this-file-adds

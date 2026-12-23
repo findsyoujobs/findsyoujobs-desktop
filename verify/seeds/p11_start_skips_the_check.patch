@@ -1,0 +1,10 @@
+--- a/crates/core/src/dispatch.rs
++++ b/crates/core/src/dispatch.rs
+@@ -140,7 +140,6 @@
+         actions: &'static [ActionSpec],
+         ctx: impl FnOnce() -> Ctx,
+     ) -> Result<Self, NoAutonomyRule> {
+-        check_autonomy_rules(actions)?;
+         Ok(Self {
+             actions,
+             ctx: ctx(),

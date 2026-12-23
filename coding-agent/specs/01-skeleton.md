@@ -88,26 +88,30 @@ pub struct ActionSpec {
     pub description: &'static str,          // the chat agent's tool description
     pub cost: Cost,                         // Free | LlmSpend | LinkedInMeter | Application
     pub reversibility: Reversibility,       // Read | ReversibleWrite | Irreversible
+    pub autonomy: Option<AutonomyRule>,     // the autopilot switch an irreversible action needs
     pub input_schema: fn() -> schemars::Schema,
     pub output_schema: fn() -> schemars::Schema,
-    pub call: fn(Ctx, serde_json::Value) -> BoxFuture<'static, Result<serde_json::Value, CoreError>>,
+    pub call: fn(Ctx, serde_json::Value) -> BoxFuture<Result<serde_json::Value, CoreError>>,
 }
 
 pub static ACTIONS: &[ActionSpec] = &[ /* 1 entry per action, kept sorted by name */ ];
 
-pub enum Caller { User, Agent, Schedule }
-
-pub async fn dispatch(ctx: Ctx, caller: Caller, name: &str, input: Value) -> Result<Value, CoreError>;
+impl Dispatcher {
+    pub fn start(actions: &'static [ActionSpec], ctx: impl FnOnce() -> Ctx) -> Result<Self, NoAutonomyRule>;
+    pub async fn dispatch(&self, name: &str, input: Value) -> Result<Value, CoreError>;
+}
 ```
 
-- `dispatch` looks the name up, checks autonomy for the caller (from step 11 on; the startup check [R1.4][R1.4] runs from today), deserializes the input, runs the call, and serializes the output. An unknown name is `CoreError { code: UnknownAction }`.
-- `Ctx` carries the handles later steps add (the store, the runner, the event sender). In step 1 it holds the event sender and the app's version and data folder.
+- `Dispatcher::start` fails when an irreversible action's `autonomy` is `None`, and the error names that action ([R1.4][R1.4]). The app shows no window then. `start` calls `ctx` only after the check passes, so a refused start builds no context. P11 proves the check through `start` itself ([`verify.md`][verify-p11]). Kani can't build a `Ctx`, because the event channel takes a std mutex. So the proof's `ctx` closure asserts that the table passed, then ends the path.
+- `dispatch` looks the name up, deserializes the input, runs the call and serializes the output. An unknown name is `UnknownAction`. An input that is not a JSON object, lacks a field or adds one is `InvalidInput`. The Tauri command reads the call's raw body, so a call with no `name` or no `input`, or a body that is not a JSON object, is `InvalidInput` too.
+- Step 11 adds `Caller { User, Agent, Schedule }` to `dispatch`, and the check of each call against its caller's autopilot switch. `AutonomyRule` gets its first variant then.
+- `Ctx` carries the handles later steps add, such as the store and the runner. In step 1 it holds the event sender, the data folder and `app.ready`'s stamp.
 - Plain function pointers in a static table: 1 dispatcher, no trait ([`AGENTS.md`][agents] rule 6).
-- `CoreError { code: ErrorCode, detail: String }`. `ErrorCode` is an enum serialized in snake_case; `detail` goes to the log, never to a screen. The UI shows `t("error." + code)`.
+- `CoreError { code: ErrorCode, detail: String }`. `ErrorCode` is an enum serialized in snake_case. Step 1 has 5 codes: `unknown_action`, `invalid_input`, `invalid_output`, `bad_clock` and `action_panicked`. `dispatch` catches a panic in an action and returns `action_panicked` with the action's name and the panic message, so the window gets an answer. `CoreError::new` keeps the first 200 characters of a longer detail and adds how many it had, so a detail never echoes a long name whole. `detail` goes to the log, never to a screen. The UI shows `t("error." + code)`.
 
-**Step 1's 2 actions:** `app.info` and `app.ready`, both cost Free, reversibility Read. `app.info`'s output is `{ version, data_dir, os, arch, build: "release" | "debug" }`, and the About pane renders it. `app.ready` stamps the first frame for the budget tool ([section 5.8][s5.8]).
+**Step 1's 2 actions:** `app.info` and `app.ready`, both cost Free, reversibility Read, and both take `{}`. `app.info`'s output is `{ version, data_dir, os, arch, build: "release" | "debug" }`, and the About pane renders it. `app.ready` stamps the first frame for the budget tool ([section 5.8][s5.8]). Its first call stamps the wall clock in milliseconds since 1970 and returns `{ first_frame_epoch_ms }`. Each later call returns the same stamp.
 
-**Events.** `core` owns 1 `tokio::sync::broadcast::Sender<Event>`. `Event` is a serde enum tagged `type` (`operation.progress` from step 2). `app` forwards each event to the window with `emit`.
+**Events.** `core` owns 1 `tokio::sync::broadcast::Sender<Event>`. `Event` is a serde enum tagged `type` (`operation.progress` from step 2). `app` forwards each event to the window with `emit`. The capability `crates/app/capabilities/main.json` grants the window `main` only `core:event:allow-listen` and `core:event:allow-unlisten`. A local page calls `dispatch` with no grant, and a remote page can call nothing.
 
 ### 5.3 The type contract
 
@@ -290,3 +294,4 @@ Each task names the pull request of [the step 1 plan][plan] that builds it.
 [ui-6]: ui.md#6-not-drawn
 [ui-7]: ui.md#7-accessibility-and-language
 [values-items]: ../VALUES.md#what-we-stand-for
+[verify-p11]: ../docs/verify.md#p11

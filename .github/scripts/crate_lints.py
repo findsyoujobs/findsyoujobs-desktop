@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""CI check: the root Cargo.toml sets the required lints, and every crate under crates/ takes them.
+"""CI check: the root Cargo.toml sets the required lints, and every workspace crate takes them.
 
 The root Cargo.toml's `[workspace.lints]` holds the bans and the `unsafe` rule.
 REQUIRED_LINTS lists them: coding-agent/docs/verify.md section 5 rule 6, and
 bans B1 and B2 of the rule table in coding-agent/AGENTS.md. A lint missing from
 the root, or set at a weaker level, fails the check. A crate gets the lints only
 through `[lints] workspace = true`, and a crate without that line skips every
-ban with no warning.
+ban with no warning. The check reads every crate under crates/ and every crate
+the root's `members` names, such as `verify`, the crate of the Kani proofs.
 
 Run: python3 .github/scripts/crate_lints.py
 """
@@ -57,12 +58,17 @@ def _workspace_problems(workspace: dict) -> list[str]:
 def check(root: str = REPO) -> list[str]:
     problems: list[str] = []
     workspace = _manifest(root, os.path.join(root, "Cargo.toml"), problems)
+    members = []
     if workspace is not None:
         problems += _workspace_problems(workspace)
-    manifests = sorted(glob.glob(os.path.join(root, "crates", "*", "Cargo.toml")))
-    if not manifests:
+        members = workspace.get("workspace", {}).get("members", [])
+    crates = glob.glob(os.path.join(root, "crates", "*", "Cargo.toml"))
+    if not crates:
         problems.append("No crate under crates/ has a Cargo.toml")
-    for path in manifests:
+    manifests = set(crates)
+    for member in members:
+        manifests.update(glob.glob(os.path.join(root, member, "Cargo.toml")))
+    for path in sorted(manifests):
         crate = _manifest(root, path, problems)
         if crate is not None and crate.get("lints") != {"workspace": True}:
             problems.append(f"{os.path.relpath(path, root)} lacks [lints] workspace = true")

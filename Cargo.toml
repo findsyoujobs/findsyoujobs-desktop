@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/*", "lint/cases/rust"]
+members = ["crates/*", "lint/cases/rust", "verify"]
 
 [workspace.package]
 version = "0.1.0"
@@ -9,6 +9,7 @@ license = "AGPL-3.0-only"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(kani)"] }
 unused_must_use = "deny"
 
 [workspace.lints.clippy]

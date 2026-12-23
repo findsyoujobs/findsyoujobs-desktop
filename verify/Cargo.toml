@@ -1,0 +1,12 @@
+[package]
+name = "findsyoujobs-verify"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[target.'cfg(kani)'.dependencies]
+findsyoujobs-core = { path = "../crates/core" }
+
+[lints]
+workspace = true

@@ -1,0 +1,11 @@
+--- a/crates/core/src/dispatch.rs
++++ b/crates/core/src/dispatch.rs
+@@ -117,7 +117,7 @@
+ 
+ /// Fails with the first irreversible action in `actions` that has no autonomy rule.
+ fn check_autonomy_rules(actions: &[ActionSpec]) -> Result<(), NoAutonomyRule> {
+-    match actions.iter().find(|action| {
++    match actions.iter().skip(1).find(|action| {
+         action.reversibility == Reversibility::Irreversible && action.autonomy.is_none()
+     }) {
+         Some(action) => Err(NoAutonomyRule {

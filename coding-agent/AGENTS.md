@@ -177,7 +177,7 @@ pstack's `/correct` keeps this table. When the maintainer corrects an agent, tha
 | Ban B2: no sleep or timer as a wait. Wait on the event. The old app: `2685b00`, `6a78b5a`, `82a0be2`, `be32fb5`, `7dd20b4` | `clippy.toml`, `lint/eslint.bans.mjs` |
 | Ban B3: no `useEffect` or `useLayoutEffect` in the UI. Derive the value while rendering, or act in the handler. The old app: `ca3607e`, `c241680` | `lint/eslint.bans.mjs` |
 | No `unsafe` Rust, and the core's Clippy lints ([`verify.md` section 5](docs/verify.md#5-rules-that-stop-shortcuts), rule 6) | `Cargo.toml` |
-| Every crate under `crates/` has `[lints] workspace = true`, so the bans and the `unsafe` rule reach it | `.github/scripts/crate_lints.py` |
+| Every crate under `crates/`, and every other crate the workspace lists, such as `verify`, has `[lints] workspace = true`, so the bans and the `unsafe` rule reach it | `.github/scripts/crate_lints.py` |
 | Every ban fires on the past mistake behind it, kept in `lint/cases/` | `.github/scripts/lint_cases.py` |
 | A product change shows a video, and a screenshot of each changed screen | `.github/scripts/proof_check.py` |
 | Each rule here names what enforces it | `.github/scripts/rules_check.py` |

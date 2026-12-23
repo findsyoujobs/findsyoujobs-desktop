@@ -13,8 +13,8 @@ PACKAGE = '[package]\nname = "{name}"\nversion = "0.1.0"\n'
 WORKSPACE_LINTS = "\n[lints]\nworkspace = true\n"
 
 
-def workspace_manifest(lints):
-    lines = ["[workspace]", 'members = ["crates/*"]']
+def workspace_manifest(lints, members=("crates/*",)):
+    lines = ["[workspace]", "members = [" + ", ".join(f'"{member}"' for member in members) + "]"]
     for table, levels in lints.items():
         lines += ["", f"[workspace.lints.{table}]"]
         lines += [f'{lint} = "{level}"' for lint, level in levels.items()]
@@ -41,7 +41,10 @@ class CrateLints(unittest.TestCase):
             handle.write(text)
 
     def crate(self, name, text):
-        folder = os.path.join(self.root, "crates", name)
+        self.member(os.path.join("crates", name), text)
+
+    def member(self, path, text):
+        folder = os.path.join(self.root, path)
         os.makedirs(folder, exist_ok=True)
         with open(os.path.join(folder, "Cargo.toml"), "w", encoding="utf-8") as handle:
             handle.write(text)
@@ -87,6 +90,25 @@ class CrateLints(unittest.TestCase):
         problems = check(self.root)
         self.assertEqual(len(problems), 1)
         self.assertTrue(problems[0].startswith("crates/app/Cargo.toml is not valid TOML: "), problems[0])
+
+    def test_a_workspace_member_outside_crates_without_the_lints_fails(self):
+        self.workspace(workspace_manifest(REQUIRED_LINTS, members=["crates/*", "verify"]))
+        self.crate("core", PACKAGE.format(name="core") + WORKSPACE_LINTS)
+        self.member("verify", PACKAGE.format(name="verify"))
+        self.assertEqual(check(self.root), ["verify/Cargo.toml lacks [lints] workspace = true"])
+
+    def test_a_workspace_member_outside_crates_with_the_lints_passes(self):
+        self.workspace(workspace_manifest(REQUIRED_LINTS, members=["crates/*", "lint/cases/rust", "verify"]))
+        self.crate("core", PACKAGE.format(name="core") + WORKSPACE_LINTS)
+        self.member("lint/cases/rust", PACKAGE.format(name="lint-cases") + WORKSPACE_LINTS)
+        self.member("verify", PACKAGE.format(name="verify") + WORKSPACE_LINTS)
+        self.assertEqual(check(self.root), [])
+
+    def test_a_member_glob_checks_each_crate_it_matches(self):
+        self.workspace(workspace_manifest(REQUIRED_LINTS, members=["crates/*", "tools/*"]))
+        self.crate("core", PACKAGE.format(name="core") + WORKSPACE_LINTS)
+        self.member("tools/budget", PACKAGE.format(name="budget"))
+        self.assertEqual(check(self.root), ["tools/budget/Cargo.toml lacks [lints] workspace = true"])
 
     def test_no_crate_at_all_fails(self):
         self.assertEqual(check(self.root), ["No crate under crates/ has a Cargo.toml"])

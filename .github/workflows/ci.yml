@@ -17,8 +17,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
-      - name: Rust with rustfmt and Clippy
-        run: rustup toolchain install stable --profile minimal --component rustfmt,clippy && rustup default stable
+      - name: The Rust toolchain that rust-toolchain.toml pins
+        run: rustup toolchain install
       - name: Python for the crate lints check
         if: runner.os == 'Linux'
         uses: actions/setup-python@v7
@@ -66,3 +66,35 @@ jobs:
         run: pnpm exec tsc --noEmit -p ui
       - name: vitest
         run: pnpm exec vitest run --root ui
+
+  kani:
+    name: Kani
+    runs-on: ubuntu-22.04
+    env:
+      KANI_VERSION: 0.69.0
+    steps:
+      - uses: actions/checkout@v7
+      - name: The Rust toolchain that rust-toolchain.toml pins
+        run: rustup toolchain install
+      - name: Kani ${{ env.KANI_VERSION }}
+        run: cargo install --locked kani-verifier --version "$KANI_VERSION" && cargo kani setup
+      - name: The proofs hold
+        run: cargo kani -p findsyoujobs-verify
+      - name: Each seeded defect turns its proof red
+        run: |
+          for seed in verify/seeds/*.patch; do
+            property=$(basename "$seed" | cut -d_ -f1 | tr '[:lower:]' '[:upper:]')
+            git apply "$seed"
+            if cargo kani -p findsyoujobs-verify -Z concrete-playback --concrete-playback=print > seed.log 2>&1; then
+              cat seed.log
+              echo "::error::Kani passed with the seeded defect $seed"
+              exit 1
+            fi
+            cat seed.log
+            grep -q "^Failed Checks: \"$property: " seed.log || { echo "::error::$seed failed no assertion of $property"; exit 1; }
+            if grep "^Failed Checks: " seed.log | grep -v "^Failed Checks: \"$property: "; then
+              echo "::error::$seed failed a check that is not an assertion of $property"
+              exit 1
+            fi
+            git apply -R "$seed"
+          done
