@@ -505,15 +505,19 @@ def check(diff: str, allowed: Sequence[dict[str, str]] = ()) -> list[str]:
     return problems
 
 
-def main() -> int:
-    diff = subprocess.run(
+def whole_file_diff(revisions: str) -> str:
+    """The `git diff` of a range that `parse` reads, with each changed file whole."""
+    return subprocess.run(
         [
             "git", "-c", "core.quotePath=false", "diff", "--find-renames", "--unified=1000000000", "--no-color", "--no-ext-diff",
-            "--src-prefix=a/", "--dst-prefix=b/", sys.argv[1],
+            "--src-prefix=a/", "--dst-prefix=b/", revisions,
         ],
         check=True, capture_output=True, text=True, encoding="utf-8", errors="replace",
     ).stdout
-    problems = check(diff, allowed_skips())
+
+
+def main() -> int:
+    problems = check(whole_file_diff(sys.argv[1]), allowed_skips())
     print("\n".join(problems))
     return 1 if problems else 0
 
