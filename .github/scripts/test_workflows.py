@@ -36,6 +36,14 @@ def variable_for(hosted: str) -> str:
 
 
 RUNNER_RESET = "runner-reset.yml"
+EVENTS = ("pull_request", "merge_group", "push")
+MATRIX_JOBS = ("Rust (${{ matrix.os }})", "UI (${{ matrix.os }})")
+SCOPED_JOBS = {MATRIX_JOBS[0]: "rust", MATRIX_JOBS[1]: "ui", "Kani": "kani"}
+SLOW_STEPS = {
+    MATRIX_JOBS[0]: {"No mutant in the changed Rust survives"},
+    MATRIX_JOBS[1]: {"No mutant in the changed UI code survives"},
+    "Kani": {"The proofs hold", "Each seeded defect turns its proof red"},
+}
 
 
 def jobs(include_runner_reset: bool = False) -> list[tuple[str, str]]:
@@ -57,6 +65,56 @@ def field(block: str, name: str) -> str:
 
 def matrix(block: str) -> list[tuple[str, str]]:
     return re.findall(r"^\s+- os: (\S+)\n\s+runner: (.+)$", block, re.M)
+
+
+def workflows() -> dict[str, str]:
+    found = {}
+    for path in glob.glob(os.path.join(REPO, ".github", "workflows", "*.yml")):
+        with open(path, encoding="utf-8") as handle:
+            found[os.path.basename(path)] = handle.read()
+    return found
+
+
+def job(name: str) -> str:
+    return next(block for _, block in jobs() if field(block, "name") == name)
+
+
+def steps(block: str) -> list[tuple[str, str]]:
+    """Each step's name, or the action it uses, with its text."""
+    found = re.split(r"^      - ", block, flags=re.M)[1:]
+    return [(re.match(r"(?:name|uses): (.+)", step).group(1), step) for step in found]
+
+
+def condition(text: str, indent: int) -> str:
+    found = re.search(rf"^ {{{indent}}}if: (.+)$", text, re.M)
+    return found.group(1) if found else "true"
+
+
+def evaluate(expression: str, event: str, os_name: str = "Linux", labels: tuple[str, ...] = (), scope: str = "true"):
+    """The value of a GitHub expression that these workflows use, for 1 event."""
+    fields = {
+        "pull_request": {"github.event.pull_request.base.sha": "pr-base", "github.event.pull_request.number": "7"},
+        "merge_group": {"github.event.merge_group.base_sha": "queue-base"},
+        "push": {"github.event.before": "main-before"},
+    }[event]
+    fields |= {"github.event_name": event, "github.workflow": "W", "github.sha": "head", "runner.os": os_name}
+    text = re.sub(r"^\$\{\{ | \}\}$", "", expression)
+    if "env.SLOW" in text:
+        slow = re.search(r"^  SLOW: (.+)$", workflows()["ci.yml"], re.M).group(1)
+        text = text.replace("env.SLOW", repr(str(evaluate(slow, event, os_name, labels)).lower()))
+    text = re.sub(r"contains\(github\.event\.pull_request\.labels\.\*\.name, '([\w-]+)'\)", lambda m: str(m[1] in labels), text)
+    text = re.sub(r"steps\.scope\.outputs\.\w+", repr(scope), text)
+    text = re.sub(r"(?<!['\w])(github|runner)\.[\w.]+", lambda m: repr(fields.get(m[0], "")), text)
+    text = text.replace("!cancelled()", "true").replace("&&", " and ").replace("||", " or ")
+    return eval(text, {"__builtins__": {}}, {"true": True})
+
+
+def running(name: str, event: str, **state) -> list[str]:
+    """The steps of 1 job that run on `event`."""
+    block = job(name)
+    if not evaluate(condition(block, 4), event, **state):
+        return []
+    return [step for step, text in steps(block) if evaluate(condition(text, 8), event, **state)]
 
 
 def matrix_os(block: str) -> list[str]:
@@ -128,6 +186,60 @@ class Workflows(unittest.TestCase):
         self.assertEqual(variable_for("ubuntu-22.04"), "RUNNER_UBUNTU_22_04")
         self.assertEqual(variable_for("macos-15"), "RUNNER_MACOS_15")
         self.assertEqual(variable_for("ubuntu-latest"), "RUNNER_UBUNTU_LATEST")
+
+    def test_every_workflow_with_a_required_check_runs_on_a_pull_request_and_in_the_merge_queue(self):
+        for name in {workflow for workflow, _ in jobs()}:
+            triggers = workflows()[name].split("\non:\n", 1)[1].split("\n\n", 1)[0]
+            self.assertRegex(triggers, r"(?m)^  pull_request:$", name)
+            self.assertRegex(triggers, r"(?m)^  merge_group:$", name)
+
+    def test_a_job_with_a_matrix_has_no_condition_since_a_skipped_matrix_reports_no_name_per_os(self):
+        for name in MATRIX_JOBS:
+            self.assertEqual(condition(job(name), 4), "true", name)
+
+    def test_the_base_of_a_change_is_right_for_each_event(self):
+        for name in ("ci.yml", "repo.yml"):
+            base = re.search(r"^  BASE: (.+)$", workflows()[name], re.M).group(1)
+            self.assertEqual([evaluate(base, event) for event in EVENTS], ["pr-base", "queue-base", "main-before"])
+            self.assertEqual(workflows()[name].count("base.sha"), 1, f"{name}: a step reads a base of its own")
+
+    def test_no_run_waits_for_or_cancels_the_run_of_another_event(self):
+        for name in ("ci.yml", "repo.yml", "proof.yml"):
+            group = re.search(r"^  group: (.+)$", workflows()[name], re.M).group(1)
+            keys = [re.sub(r"\$\{\{ .+? \}\}", lambda m: evaluate(m[0], event), group) for event in EVENTS]
+            self.assertEqual(keys, ["W-pull_request-7", "W-merge_group-head", "W-push-head"], name)
+            self.assertIn("  cancel-in-progress: ${{ github.event_name == 'pull_request' }}\n", workflows()[name])
+
+    def test_the_slow_checks_run_in_the_queue_on_main_and_on_a_labelled_pull_request(self):
+        self.assertIn("types: [opened, synchronize, reopened, labeled]", workflows()["ci.yml"])
+        for name, slow in SLOW_STEPS.items():
+            self.assertEqual(slow & set(running(name, "pull_request")), set(), name)
+            self.assertEqual(slow & set(running(name, "pull_request", labels=("bug",))), set(), name)
+            self.assertLessEqual(slow, set(running(name, "pull_request", labels=("slow-checks",))), name)
+            self.assertLessEqual(slow, set(running(name, "merge_group")), name)
+            self.assertLessEqual(slow, set(running(name, "push")), name)
+
+    def test_every_other_step_of_the_builds_runs_on_every_event(self):
+        for name in MATRIX_JOBS:
+            every = [step for step, _ in steps(job(name)) if step not in SLOW_STEPS[name]]
+            for event in EVENTS:
+                self.assertEqual([step for step in running(name, event) if step not in SLOW_STEPS[name]], every, name)
+
+    def test_a_job_that_the_change_cannot_affect_runs_no_step_after_it_reads_the_scope(self):
+        for name, output in SCOPED_JOBS.items():
+            block = job(name)
+            self.assertEqual(running(name, "merge_group", scope="false"), ["actions/checkout@v7", "The jobs this change can affect"])
+            self.assertIn('python3 .github/scripts/scope.py "$BASE" >> "$GITHUB_OUTPUT"', block)
+            self.assertEqual(set(re.findall(r"steps\.scope\.outputs\.(\w+)", block)), {output}, name)
+        for name in ("Doc lint", "License record", "Every ban fires on its past mistake", "Code changes carry tests"):
+            self.assertNotIn("steps.scope", job(name))
+
+    def test_a_check_of_1_pull_request_passes_in_the_queue_in_1_named_step(self):
+        for name in ("Proof in the pull request", "Developer Certificate of Origin"):
+            passes = [step for step, _ in steps(job(name)) if step.startswith("In the merge queue this passes")]
+            self.assertEqual(len(passes), 1, name)
+            self.assertEqual(running(name, "merge_group"), passes)
+            self.assertEqual(running(name, "pull_request"), [step for step, _ in steps(job(name)) if step not in passes])
 
 
 if __name__ == "__main__":

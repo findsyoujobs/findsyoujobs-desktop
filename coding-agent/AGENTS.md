@@ -186,6 +186,7 @@ pstack's `/correct` keeps this table. When the maintainer corrects an agent, tha
 | Every ban fires on the past mistake behind it, kept in `lint/cases/` | `.github/scripts/lint_cases.py` |
 | A product change shows a video, and a screenshot of each changed screen | `.github/scripts/proof_check.py` |
 | After a pull request changes its base branch, every check runs again before it passes | `.github/scripts/base_check.py` |
+| A CI job skips its work only when the change can't affect it. A path that `scope.py` does not list runs every job | `.github/scripts/scope.py`, `.github/workflows/ci.yml` |
 | Each rule here names what enforces it | `.github/scripts/rules_check.py` |
 | Every commit carries a DCO sign-off | `.github/workflows/repo.yml` |
 
