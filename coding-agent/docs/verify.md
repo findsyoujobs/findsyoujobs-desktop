@@ -65,9 +65,9 @@ Each property holds for every input in its domain. The file column names the fil
 | <a id="p4"></a>P4 | The salary filter hides a posting only when its stated yearly maximum, converted, is under the floor. A posting with no pay always passes | [R5.10][sp5-10], [R5.11][sp5-11] | Proof | `verify/src/p04_salary_filter.rs` |
 | <a id="p5"></a>P5 | Each sort keeps the same jobs, is the same on every run for the same input, and flipping it reverses every job that has a value. Jobs with no value stay last in both orders | [R5.34][sp5-34] | Property test | `verify/props/p05_sort.rs` |
 | <a id="p6"></a>P6 | For every filter, sort and search text, the list, the tab counts and the fold equal a plain SQL read of the same database | [R5.29][sp5-29], [R5.33][sp5-33] | Property test against SQLite | `verify/props/p06_list_query.rs` |
-| <a id="p7"></a>P7 | With a crash at any step, every operation ends in exactly 1 of done, failed, cancelled or interrupted. None runs twice at once, and a retry is a new row | [R2.7][sp2-7], [R2.9][sp2-9], [R2.10][sp2-10], [R2.11][sp2-11] | Model check | `verify/models/p07_runner.rs` |
+| <a id="p7"></a>P7 | With a crash at any step, every operation ends in exactly 1 of done, failed, cancelled or interrupted, or from step 11 rests in Not confirmed until a read or the candidate settles it. None runs twice at once, and a retry is a new row | [R2.7][sp2-7], [R2.9][sp2-9], [R2.10][sp2-10], [R2.11][sp2-11] | Model check | `verify/models/p07_runner.rs` |
 | <a id="p8"></a>P8 | A request from the candidate or Casey never waits behind the app's own backlog, and no lane runs more than its cap | [R2.13][sp2-13], [R2.14][sp2-14], [R3.14][sp3-14] | Model check | `verify/models/p08_lanes.rs` |
-| <a id="p9"></a>P9 | With a crash between the submit click and its verify read, network loss, a retry or 2 tabs, the submit click happens at most once per application. An unconfirmed run verifies before any new click | [R9.7][sp9-7], [R9.8][sp9-8], [R11.16][sp11-16], [R11.28][sp11-28], [R11.31][sp11-31] | Model check | `verify/models/p09_submit_once.rs` |
+| <a id="p9"></a>P9 | With a crash between the submit click and its verify read, network loss, a retry, 2 tabs, 2 requesters for 1 job, or maintenance, the submit lands at most once per application, and a second click follows only a read that proved the first did not land. An unconfirmed run verifies before any new click. The model holds no rule outside the tables, and with the act key's index taken out it finds a double submit | [R2.41][sp2-41], [R2.43][sp2-43], [R2.12][sp2-12], [R9.7][sp9-7], [R9.8][sp9-8], [R11.16][sp11-16], [R11.28][sp11-28], [R11.31][sp11-31] | Model check | `verify/models/p09_submit_once.rs` |
 | <a id="p10"></a>P10 | Each send is charged before the browser acts, the ledger never passes any cap per hour, day or week, and a refund needs proof the send did not land | [R2.29][sp2-29], [R2.30][sp2-30], [R12.5][sp12-5], [R12.6][sp12-6], [R12.10][sp12-10] | Model check | `verify/models/p10_send_caps.rs` |
 | <a id="p11"></a>P11 | For every action, setting and requester, an irreversible action whose autopilot is off is refused unless the candidate asked. The dispatcher refuses to start when an irreversible action has no setting | [R1.4][sp1-4], [R11.23][sp11-23], [R12.17][sp12-17], [R13.6][sp13-6] | Proof over every combination | `verify/src/p11_autonomy.rs` |
 | <a id="p12"></a>P12 | A secret can't be printed, serialized or written: its type has no `Debug`, `Display` or `Serialize` that shows the value. After a full J run, the data folder and the logs hold no secret's bytes | [R2.19][sp2-19], [R3.12][sp3-12], [R5.21][sp5-21] | Type rule, and a property test over the data folder | `verify/props/p12_secrets.rs` |
@@ -167,6 +167,7 @@ Each rule is a check that fails a pull request. None depends on an agent choosin
 [sp2-9]: ../specs/02-store-and-runner.md#r2-9
 [sp2-10]: ../specs/02-store-and-runner.md#r2-10
 [sp2-11]: ../specs/02-store-and-runner.md#r2-11
+[sp2-12]: ../specs/02-store-and-runner.md#r2-12
 [sp2-13]: ../specs/02-store-and-runner.md#r2-13
 [sp2-14]: ../specs/02-store-and-runner.md#r2-14
 [sp2-19]: ../specs/02-store-and-runner.md#r2-19
@@ -174,6 +175,8 @@ Each rule is a check that fails a pull request. None depends on an agent choosin
 [sp2-30]: ../specs/02-store-and-runner.md#r2-30
 [sp2-32]: ../specs/02-store-and-runner.md#r2-32
 [sp2-33]: ../specs/02-store-and-runner.md#r2-33
+[sp2-41]: ../specs/02-store-and-runner.md#r2-41
+[sp2-43]: ../specs/02-store-and-runner.md#r2-43
 [sp3-5]: ../specs/03-llm.md#r3-5
 [sp3-6]: ../specs/03-llm.md#r3-6
 [sp3-8]: ../specs/03-llm.md#r3-8

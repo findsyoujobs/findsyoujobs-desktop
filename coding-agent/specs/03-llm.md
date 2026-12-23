@@ -158,7 +158,7 @@ ALTER TABLE settings ADD COLUMN llm_concurrency INTEGER NOT NULL DEFAULT 4;  -- 
 | Action | Cost, reversibility | What it does |
 |---|---|---|
 | `llm.providers.list` | Free, Read | Every provider: preset or CLI, connected or not, the key hint, the circuit state, and for a CLI whether it's installed and logged in |
-| `llm.providers.connect` | Free, ReversibleWrite | Saves the provider row; the key goes to `secrets.set` |
+| `llm.providers.connect` | Free, ReversibleWrite | Saves the provider row, and the key goes to the internal function `secrets::set` |
 | `llm.providers.disconnect` | Free, ReversibleWrite | Deletes the row and the key; routes to it become off |
 | `llm.providers.test` | LlmSpend, Read | [R3.10][R3.10], as an operation of kind `llm_test` in the `ai_requests` lane |
 | `llm.routes.get`, `llm.routes.set` | Free, Read / ReversibleWrite | The kind-to-model table |

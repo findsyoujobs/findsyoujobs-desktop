@@ -432,13 +432,13 @@ Each row is the choice for its area under [ADR 0001][adr-0001]. A build step tha
 | UI to core | Tauri commands and events. No HTTP server, no port | No port to guard, no token, no startup race |
 | UI stack | Tauri 2 with a React and TypeScript UI in the system webview (maintainer) | 1 UI codebase for 3 OSes, and for the phone app of v0.1.1. Costs about 60 to 130 MB more idle memory than SwiftUI, and takes 478 ms to a first frame against SwiftUI's 176 ms on a trivial page ([section 11.1][s11.1]) |
 | Async | tokio, with blocking work on its own threads | |
-| Database | SQLite through rusqlite, on 1 thread, with numbered `.sql` migrations | |
+| Database | SQLite through rusqlite, with 1 writer thread and 1 read-only reader thread, and numbered `.sql` migrations | [ADR 0003][adr-0003] measured the crate and the reader thread |
 | Browser | The app's own CDP client driving headless Google Chrome on a profile of the app's own ([ADR 0001][adr-0001]). No Playwright, no chromiumoxide | chromiumoxide, the main Rust CDP library, sends `Runtime.enable` on every page with no option to skip it ([[E5] section 4][ev5-4]), and that command is what [L2][l2]'s check catches. Estimate: 1,500 to 2,500 lines, against a fork's 15,000 |
 | LLM access | The app's own HTTP client for 2 wire formats, plus the candidate's CLIs as subprocesses. No vendor SDK | [Section 10.3][s10.3] |
 | LinkedIn code | 1 crate, `linkedin`, inside the app's binary, run only after opt-in (maintainer) | [Section 19.4][s19.4] |
 | Updates | Signed, installed only after the candidate says yes. macOS builds signed and notarized | |
 
-**The crates.** A crate is 1 Rust library or program. `app` is the thin Tauri binary. `core` holds the domain types, the dispatcher, settings and secrets. `store` holds the SQLite thread and every query. `runner` is the durable queue. `sources` has 1 module per job source behind 1 `Source` interface. `llm` holds the HTTP and CLI engines, Jev and the cost ledger. `cdp` is the protocol client, and `browser` the host on it: profiles, deadlines, settle by reading, coded errors. `docs` turns a resume into markdown and markdown into PDF. `linkedin` holds every LinkedIn flow.
+**The crates.** A crate is 1 Rust library or program. `app` is the thin Tauri binary. `core` holds the domain types, the dispatcher, settings and secrets. `store` holds the writer and reader threads and every query. The durable queue, the runner, is a module of `core`, because kinds, actions and errors live there. `sources` has 1 module per job source behind 1 `Source` interface. `llm` holds the HTTP and CLI engines, Jev and the cost ledger. `cdp` is the protocol client, and `browser` the host on it: profiles, deadlines, settle by reading, coded errors. `docs` turns a resume into markdown and markdown into PDF. `linkedin` holds every LinkedIn flow.
 
 ### 19.4 The LinkedIn module
 
@@ -950,5 +950,6 @@ The price floor comes from study S7. Sonnet filled 649 submitted forms at a medi
 [test-61]: ../test.md#61-the-test-contract
 [test-5]: ../test.md#5-the-applier-gate-and-the-other-live-gates
 [adr-0001]: ../../adr/0001-desktop-stack.md
+[adr-0003]: ../../adr/0003-store-and-keychain.md
 [s19.3]: #193-options-for-a-desktop-build
 [lab-pb-11]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/28ab337/coding-agent/docs/design/product-and-build.md#116-the-plans

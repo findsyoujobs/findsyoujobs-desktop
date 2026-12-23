@@ -95,8 +95,8 @@ Each row is 1 part of the app as [ADR 0001][adr1] and [design section 19.8][d19.
 | The release build, the updater and the installers | v0.1.0 | 1 | A tampered or broken build on the candidate's machine, or a test seam left open in it | None | [J1.7 to J1.11][t-j1], [J1.13][t-j1] | The real releases repo |
 | The budgets: size, launch, memory, idle CPU | v0.1.0 | 1 | A slow app that drains the laptop | None | [J1.12][t-j1], [J9.20][t-j9] | None |
 | The dispatcher and the autonomy switches | v0.1.0 | 1 | A send the candidate didn't allow | [P11][vp11] | [J11.19][t-j11], [J13.1][t-j13], [J13.6][t-j13], [J13.16][t-j13] | None |
-| The store: SQLite, migrations, the data folder | v0.1.0 | 2 | Lost applications, notes or answers | [P22][vp22] | [J2.1][t-j2], [J2.7][t-j2], [J2.8][t-j2], [J2.25][t-j2] | None |
-| The runner: operations, lanes, schedules, cancel, crash recovery | v0.1.0 | 2 | Work that stops silently or runs twice | [P7][vp7], [P8][vp8], [P23][vp23] | [J2.2 to J2.6][t-j2], [J2.12 to J2.17][t-j2] | None |
+| The store: SQLite, migrations, the data folder | v0.1.0 | 2 | Lost applications, notes or answers | [P22][vp22] | [J2.1][t-j2], [J2.7][t-j2], [J2.8][t-j2], [J2.25][t-j2], [J2.29][t-j2] | None |
+| The runner: operations, lanes, schedules, cancel, crash recovery | v0.1.0 | 2 | Work that stops silently or runs twice | [P7][vp7], [P8][vp8], [P23][vp23] | [J2.2 to J2.6][t-j2], [J2.12 to J2.17][t-j2], [J2.28][t-j2], [J2.30 to J2.33][t-j2] | None |
 | Sleep, wake and the power block | v0.1.0 | 2 | A failed submit after the lid closed | [P23][vp23] | [J2.22 to J2.24][t-j2] | None |
 | Secrets in the OS keychain, logs, export and import | v0.1.0 | 2 | A leaked key, password or mail | [P12][vp12] | [J2.9 to J2.11][t-j2], [J2.15][t-j2] | None |
 | The risk ledger: throttle signals, caps, pauses | v0.1.0 | 2 | A restricted LinkedIn or board account | [P10][vp10] | [J2.18 to J2.21][t-j2] | [J12.15][t-j12] |
@@ -310,7 +310,7 @@ A test never reads the database, never calls the app's code and never parses its
 |---|---|
 | Data folder | Points the app at an empty folder per test, with `FINDSYOUJOBS_DATA_DIR` |
 | Outside services | Names the base address of each recording server or fake in 1 file, `test-world.json`. A service the file leaves out is the real one |
-| Clock | Sets the app's time and moves it forward, for schedules, ageing and retention |
+| Clock | Sets the app's time, moves it forward, and acts out a sleep and a wake, for schedules, ageing and retention ([spec 02 section 5.4][sp2-clock]) |
 | Accessible controls | Finds every control by role and name. A control with no name fails [I8][t-inv] |
 | Chrome path and profile | Points the app at a chosen Chrome, at a hanging fake one, or at none, and at a profile fixture ([section 6.3][t6.3]) |
 | Secret store | Uses the OS keychain on macOS and Windows CI, and Secret Service on Linux, plus 1 Linux leg with none ([R2.19][sp2-19]) |
@@ -527,21 +527,21 @@ Each row is 1 J test: its case, what it checks, and the requirements it proves. 
 
 | <a id="j2"></a>ID | Case | Checks | Proves |
 |---|---|---|---|
-| J2.1 | Change a setting, quit, relaunch | The setting holds | [Spec 2's outcome][s02-outcome] |
+| J2.1 | Change a setting, quit, relaunch | The setting holds. After the quit, the data folder holds no `-wal` and no `-shm` file | [Spec 2's outcome][s02-outcome], [R2.42][sp2-42] |
 | J2.2 | Kill the app in the middle of a scan against a slow source | On relaunch the scan shows Interrupted with Retry. Retry finishes it with no duplicate job | [R2.7][sp2-7], [R2.10][sp2-10], [R2.11][sp2-11] |
 | J2.3 | Kill the app with 5 operations queued | All 5 run after the relaunch | [R2.10][sp2-10] |
 | J2.4 | Cancel a queued and a running operation of each kind | Queued stops at once, running within 2 s | [R2.9][sp2-9] |
 | J2.5 | A source reports progress | The activity panel shows it within 100 ms | [R2.16][sp2-16] |
 | J2.6 | 3 launches in a row crash within 60 s | The 4th shows the degraded-boot banner with the scheduler off. Resume turns it on | [R2.18][sp2-18] |
-| J2.7 | Open a data folder written by a newer version | A screen names both versions, and the folder's bytes are unchanged | [R2.5][sp2-5] |
+| J2.7 | Open a data folder written by a newer version, once checkpointed and once with the `-wal` and `-shm` that a newer version leaves when it is killed. Then open a data folder whose database is a file that isn't SQLite | A screen names both versions in the first 2 states, and the unreadable-database card names the file in the third. In all 3 states the folder's bytes are unchanged, with no file added | [R2.5][sp2-5] |
 | J2.8 | Fill the last release through its screens, then upgrade | The export before and after match row for row | [R2.2][sp2-2], [R2.6][sp2-6] |
 | J2.9 | Save an API key, relaunch. Then a Linux leg with no Secret Service | The key works and shows a masked hint. With no Secret Service the app says so | [R2.19][sp2-19] |
 | J2.10 | Export a filled store, import it into a clean install, export again | The 2 zips match row for row and hold no secret. The import lists the accounts to sign in to again | [R2.24][sp2-24], [R2.25][sp2-25] |
 | J2.11 | Import a malformed zip, a newer-version zip, and any zip into a used install | Each is refused with a coded reason, and nothing changes | [R2.25][sp2-25] |
-| J2.12 | Move the clock 89 days, then 91 | Finished operations show at 89 days and are gone at 91 | [R2.12][sp2-12] |
+| J2.12 | Let the app run 89 days on the test clock, then 91. Then set the clock 1 year ahead, let maintenance run, and set it back | Finished operations show at 89 days of running and are gone at 91. The jump of 1 year deletes nothing, and Settings says that ages count the time the app was running | [R2.12][sp2-12], [R2.44][sp2-44] |
 | J2.13 | Queue 50 scheduled operations, then click 1 action | The click's operation starts first | [R2.13][sp2-13] |
 | J2.14 | Start work as the candidate, as Casey, by schedule and as a follow-up | The activity panel names who asked, for each | [R2.8][sp2-8] |
-| J2.15 | Tailor with a canary in the resume, with "Log message content" off, then on | Off: no file holds the canary. On: the logs hold it | [R2.21][sp2-21] |
+| J2.15 | Tailor with a canary in the resume | No log file holds the canary | [R2.21][sp2-21] |
 | J2.16 | Open an operation's timeline | It lists the operation's steps in order | [R2.20][sp2-20] |
 | J2.17 | Move the clock past a schedule twice while its first run waits | The schedule's work is queued once | [R2.17][sp2-17] |
 | J2.18 | A fake site answers with a throttle signal, then the app clears it | The risk view lists site, account, signal, time, proof and pause end, newest first, with the cleared count per week | [R2.26][sp2-26], [R2.27][sp2-27] |
@@ -549,11 +549,17 @@ Each row is 1 J test: its case, what it checks, and the requirements it proves. 
 | J2.20 | Set each of the 3 risk positions, and send a throttle signal at count 40 | Safest: the learned cap is 32, the rate starts at 16 and reaches 32 after 14 clean days on the fake clock. Moderate: 36, starting at 28 and climbing 4 a day. Most aggressive: 40, starting at 40, with no doubled pause. A clean month raises the cap 10%, never above the default. The risk view shows each cap, the position and where the cap came from | [R2.29][sp2-29] |
 | J2.21 | 2 workspaces sign in to the same LinkedIn account and each sends invites | 1 ledger outside both workspace folders counts both workspaces' invites. A canary name and message text appear nowhere in it ([I6][t-inv]) | [R2.30][sp2-30] |
 | J2.22 | Start an operation, let it end, then schedule 1 for later. Repeat on battery with "only on power" | While the operation runs, the OS lists the app's idle-sleep block (`pmset -g assertions`, `powercfg /requests`, `systemd-inhibit --list`), and the display may sleep. The block ends with the operation, and scheduled work holds none. The status line names the operation, and its Stop button ends the block. On battery with "only on power" there is no block | [R2.31][sp2-31] |
-| J2.23 | 3 daily schedules come due while the machine sleeps 3 days on the fake clock | On wake, each schedule runs once. After an OS login, the app is running | [R2.32][sp2-32] |
+| J2.23 | Each daily schedule comes due 3 times while the machine sleeps 3 days on the fake clock | On wake, each schedule runs once. The OS lists the app as a login item | [R2.32][sp2-32] |
 | J2.24 | Sleep the machine during a fill and during a submit, and keep the network down for 20 s after wake | Nothing shows Failed. No request leaves before the network returns. A 10-minute deadline that spans 1 hour of sleep doesn't expire. The fill reads its page again before it types. The submit settles by reading, and [I5][t-inv] holds | [R2.33][sp2-33] |
 | J2.25 | Launch on each OS as a new OS user | The data sits in the OS's app data folder, all workspace data under 1 workspace folder, and the ledgers and browser profile outside it. On Linux the app's folder has mode `0700` | [R2.34][sp2-34] |
 | J2.26 | v0.1.1: make 2 workspaces, India and Germany, each with its own resume, answers and pay, then fill a fake form in each | Each form receives only its own workspace's answers, pay and currency. The export of 1 workspace holds none of the other's rows | [design section 13.3][d13.3], [R2.34][sp2-34] |
-| J2.27 | v0.1.1: make a 6th workspace | The app refuses and names the limit of 5 | [design section 19.8][d19.8] |
+| J2.27 | v0.1.1: make a 6th workspace | The app refuses and names the limit of 5 | [design section 13.3][d13.3] |
+| J2.28 | A run asks the candidate a question. Relaunch the app, then answer in Casey | Activity shows "Casey asked", and the inbox keeps the run in Working with its badge. Casey's bubble counts 1 unread. After the relaunch the run still waits. Opening the thread clears the count, and the answer runs it to Done | [R2.35][sp2-35], [R2.36][sp2-36], [R2.37][sp2-37] |
+| J2.29 | Move the data folder to another folder and relaunch. Then remove that folder and relaunch | The app opens on the moved folder with every setting and run, and the old folder is gone. With the folder removed, the app shows "The data folder is gone" with Try again and Change the data folder, and writes no file | [R2.38][sp2-38] |
+| J2.30 | Close the window and move the clock past the maintenance schedule, then open the app. Repeat with "Keep running when the window closes" off | On: the app kept running, and Activity shows "Clean up old data" Done at its due time. Off: closing the window quit the app, and the run happens once at the next start | [R2.39][sp2-39], [R2.32][sp2-32] |
+| J2.31 | From step 11: kill the app 1 ms after the Submit click on a fake ATS, set the clock back 1 day, and relaunch | The fake ATS counts 1 submit. The relaunched app reads the page by itself, and the run ends Done. Every schedule runs within 1 interval of the set-back, and maintenance deletes nothing | [R2.41][sp2-41], [R2.45][sp2-45] |
+| J2.32 | From step 11: kill the app 1 ms after the Submit click on a fake ATS with the fake ATS down. Set the clock 1 year ahead, relaunch, let maintenance run, set the clock back, and relaunch with the fake ATS up | The fake ATS counts 1 submit. While the read can't reach it, the run shows Not confirmed, and maintenance keeps it and every run that the running time did not age. After the set-back the run ends Done by its read, and every schedule runs within 1 interval | [R2.12][sp2-12], [R2.44][sp2-44], [R2.45][sp2-45] |
+| J2.33 | From step 11: click Apply now on a job while autopilot queues the same job, and then ask Casey to apply to it | The fake ATS counts 1 submit. The second request shows "This is already in progress." with "Open the run", and Casey's reply names the same refusal. After the run ends Done, Apply now on that job shows "This already went in." | [R2.43][sp2-43] |
 
 ### 11.3 Step 3: the LLM
 
@@ -785,7 +791,7 @@ Each row is 1 J test: its case, what it checks, and the requirements it proves. 
 | J11.9 | A multi-page form with a My Experience step, and a form whose Next does nothing | 1 entry per employer and degree. The second ends `no_progress` after 3 tries | [R11.14][sp11-14], [R11.29][sp11-29] |
 | J11.10 | A form that keeps its own state and ignores a value set by script | Every field reads back the typed value | [R11.9][sp11-9] |
 | J11.11 | Submits that end on a confirmation page, a status page and nothing. Then a receipt mail | Sent, sent, unconfirmed, then sent by mail | [R11.15][sp11-15], [R11.16][sp11-16] |
-| J11.12 | Kill the app 1 ms after the Submit click, then relaunch | The fake ATS counts 1 submit. The run reads before it acts | [R11.26][sp11-26], [R11.28][sp11-28] |
+| J11.12 | Kill the app 1 ms after the Submit click. Relaunch it with the fake ATS down, and click nothing. Then bring the fake ATS back and press "Read the page again" | The fake ATS counts 1 submit throughout. The relaunched app reads the page by itself, the read fails, and Activity shows the run as Not confirmed, with "Read the page again" and "I know it went in" and no "Try again now". "Read the page again" reads the confirmation page, and the run ends Done with "Sent and confirmed". The app never presses Submit again | [R11.26][sp11-26], [R11.28][sp11-28], [R2.41][sp2-41] |
 | J11.13 | Kill the app mid-fill, close the tab, relaunch | The run reopens the posting, fills again and submits once | [R11.26][sp11-26] |
 | J11.14 | A tenant that needs an account and an email link | The account is created with a password that meets the tenant's rules, verified, and the form submitted | [R11.17][sp11-17], [R11.19][sp11-19] |
 | J11.15 | Verification links from a non-ATS host, 2 hours old, and for a run the app never started | None opens | [R11.18][sp11-18] |
@@ -834,7 +840,7 @@ Each row is 1 J test: its case, what it checks, and the requirements it proves. 
 | J12.5 | A send that hits the limit dialog | The send is charged, then refunded | [R12.6][sp12-6] |
 | J12.6 | 429, 999, the limit dialog and "unusual activity", in turn | Each pauses every LinkedIn operation and shows when the pause ends, by the pause rules | [R12.7][sp12-7] |
 | J12.7 | 503, 401, 403 and 404 | 3 retries, an expired session, then the person skipped | [R12.8][sp12-8] |
-| J12.8 | Kill the app after the Connect click and after the message send | The fake shows 1 invite and 1 message. Both settle by reading | [R12.10][sp12-10], [I5][t-inv] |
+| J12.8 | Kill the app after the Connect click and after the message send, then relaunch and click nothing | The fake shows 1 invite and 1 message. Both settle by reading, which the relaunched app starts by itself | [R12.10][sp12-10], [R2.41][sp2-41], [I5][t-inv] |
 | J12.9 | 20 sends | The gaps between them follow R12.11, and typing follows R12.12 | [R12.11][sp12-11], [R12.12][sp12-12] |
 | J12.10 | A company name that matches 3 companies | The app asks once and reuses the answer | [R12.13][sp12-13] |
 | J12.11 | Sync with replies from both sides, an unknown degree, and an invite 60 days old | Each contact moves by who wrote last. The old invite is archived | [R12.14][sp12-14], [R12.15][sp12-15] |
@@ -943,7 +949,7 @@ Each journey runs every step it crosses, with [I1 to I9][t-inv] on.
 These requirements describe how the app is built, so no end-to-end test can see them. Module tests cover them. The module tests run with `cargo test`, and rule 12's mutation scores come from `cargo-mutants`.
 
 - Step 1: [R1.1][sp1-1], [R1.2][sp1-2], [R1.3][sp1-3], [R1.4][sp1-4], [R1.6][sp1-6], [R1.13][sp1-13].
-- Step 2: [R2.1][sp2-1], [R2.3][sp2-3], [R2.4][sp2-4], [R2.14][sp2-14], [R2.22][sp2-22], [R2.23][sp2-23].
+- Step 2: [R2.1][sp2-1], [R2.3][sp2-3], [R2.4][sp2-4], [R2.14][sp2-14], [R2.22][sp2-22], [R2.23][sp2-23], [R2.40][sp2-40].
 - Step 3: [R3.1][sp3-1].
 - Step 4: [R4.4][sp4-4].
 - Steps 5 to 11 and 13: none.
@@ -1349,6 +1355,18 @@ A red team test plays an attacker, or a world that fails on purpose. Its sources
 [sp2-32]: ../specs/02-store-and-runner.md#r2-32
 [sp2-33]: ../specs/02-store-and-runner.md#r2-33
 [sp2-34]: ../specs/02-store-and-runner.md#r2-34
+[sp2-35]: ../specs/02-store-and-runner.md#r2-35
+[sp2-36]: ../specs/02-store-and-runner.md#r2-36
+[sp2-37]: ../specs/02-store-and-runner.md#r2-37
+[sp2-38]: ../specs/02-store-and-runner.md#r2-38
+[sp2-39]: ../specs/02-store-and-runner.md#r2-39
+[sp2-40]: ../specs/02-store-and-runner.md#r2-40
+[sp2-41]: ../specs/02-store-and-runner.md#r2-41
+[sp2-42]: ../specs/02-store-and-runner.md#r2-42
+[sp2-43]: ../specs/02-store-and-runner.md#r2-43
+[sp2-44]: ../specs/02-store-and-runner.md#r2-44
+[sp2-45]: ../specs/02-store-and-runner.md#r2-45
+[sp2-clock]: ../specs/02-store-and-runner.md#54-the-clock-and-the-scheduler
 [sp3-19]: ../specs/03-llm.md#r3-19
 [sp3-18]: ../specs/03-llm.md#r3-18
 [sp4-20]: ../specs/04-onboarding.md#r4-20

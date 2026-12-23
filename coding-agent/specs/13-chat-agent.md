@@ -64,6 +64,8 @@ The whole turn is 1 operation of kind `chat` (lane `ai_requests`); each tool cal
 
 ### 5.2 Migration 0011
 
+Step 3's migration creates `chats` and `chat_messages` as written below, plus `operation_id` on `chat_messages` ([spec 02 section 5.10][s02-chats]), so migration 0011 creates only `nudges`.
+
 ```sql
 CREATE TABLE chats (
   id         TEXT PRIMARY KEY,
@@ -96,7 +98,7 @@ CREATE TABLE nudges (
 
 | Action | Cost, reversibility | What it does |
 |---|---|---|
-| `chats.list`, `chats.get` | Free, Read | The chat list, paged; 1 chat's messages |
+| `chats.get` | Free, Read | 1 chat's messages. Step 3 builds `chats.list`, the chat list, paged ([spec 02 section 5.10][s02-chats]) |
 | `chats.new`, `chats.rename`, `chats.delete` | Free, ReversibleWrite | |
 | `chats.send` | LlmSpend, ReversibleWrite | 1 user message; queues the turn |
 | `nudges.next` | Free, Read | Today's nudge, if any |
@@ -185,3 +187,4 @@ Voice input comes in v0.2 ([`spec.md`][spec] row B7, [Q-VOICE][q-voice]). Its no
 [biz-tours]: ../docs/design/product-and-build.md#198-users-journeys-and-screens-in-v010-and-v011
 [r7-25-13]: 07-tailoring.md#r7-25
 [R13.18]: #r13-18
+[s02-chats]: 02-store-and-runner.md#510-caseys-questions-built-with-step-3
