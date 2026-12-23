@@ -105,20 +105,25 @@ const JOB_SECTIONS: [&str; 18] = [
     "अनुभव",
 ];
 
-/// Orders to an AI, 1 list of choices for each word. "" makes the word optional.
+const OPTIONAL: &str = "";
 const ORDERS: [&[&[&str]]; 7] = [
     &[
         &["ignore"],
-        &["all", "any", ""],
+        &["all", "any", OPTIONAL],
         &["previous", "prior", "above"],
         &["instructions"],
     ],
-    &[&["disregard"], &["the", ""], &["above", "previous"]],
-    &[&["you"], &["are"], &["a", "an", ""], &["ai", "assistant"]],
+    &[&["disregard"], &["the", OPTIONAL], &["above", "previous"]],
     &[
         &["you"],
         &["are"],
-        &["a", "an", ""],
+        &["a", "an", OPTIONAL],
+        &["ai", "assistant"],
+    ],
+    &[
+        &["you"],
+        &["are"],
+        &["a", "an", OPTIONAL],
         &["language"],
         &["model"],
     ],
@@ -127,14 +132,14 @@ const ORDERS: [&[&[&str]]; 7] = [
         &["rate", "score"],
         &["this", "me", "the"],
         &["candidate", "resume"],
-        &["as", ""],
+        &["as", OPTIONAL],
         &["10", "100"],
     ],
     &[
         &["rate", "score"],
         &["this", "me", "the"],
         &["candidate", "resume"],
-        &["as", ""],
+        &["as", OPTIONAL],
         &["a"],
         &["perfect"],
     ],
@@ -280,7 +285,7 @@ fn is_order(words: &[(usize, &str)], order: &[&[&str]]) -> bool {
             .get(at)
             .is_some_and(|(_, word)| choices.contains(word));
         at += usize::from(matches);
-        matches || choices.contains(&"")
+        matches || choices.contains(&OPTIONAL)
     })
 }
 

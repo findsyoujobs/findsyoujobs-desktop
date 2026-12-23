@@ -1,7 +1,6 @@
 pub(crate) const BULLETS: &str = "•●▪◦‣○·■□➢➤►✓✔❖◆⁃∙";
 const LINE_BULLETS: &str = "-–—*o";
 
-/// Starts from the 13 languages of the old app's `resume_check.py`, commit `b8d05a4`.
 const SECTION_NOUNS: [&str; 73] = [
     "experience",
     "education",
