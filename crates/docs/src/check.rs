@@ -1,4 +1,5 @@
 use serde::Serialize;
+use unicode_normalization::UnicodeNormalization;
 
 use crate::markdown::{after_bullet, is_section_title};
 
@@ -162,7 +163,8 @@ const RANGE_MARKS: &str = "-–\u{2014}~～〜至";
 ///
 /// The rules for the first 3 codes are those of the old app's `resume_check.py`, commit `b8d05a4`.
 pub fn check(markdown: &str) -> Vec<Warning> {
-    let lines: Vec<String> = markdown.lines().map(with_plain_digits).collect();
+    let composed: String = markdown.nfc().collect();
+    let lines: Vec<String> = composed.lines().map(with_plain_digits).collect();
     let whole = |code| Warning { code, line: None };
     let each = |code, found: Vec<usize>| {
         found.into_iter().map(move |line| Warning {
