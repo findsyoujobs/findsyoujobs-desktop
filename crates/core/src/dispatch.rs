@@ -87,7 +87,7 @@ pub static ACTIONS: &[ActionSpec] = &[
     },
     ActionSpec {
         name: "settings.get",
-        description: "The settings the core reads, such as how many days it keeps finished runs",
+        description: "The app's language and theme, and how many days it keeps finished runs and step logs",
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
@@ -99,7 +99,7 @@ pub static ACTIONS: &[ActionSpec] = &[
     },
     ActionSpec {
         name: "settings.update",
-        description: "Changes the settings it names, leaves the rest, and returns them all. null keeps things for good",
+        description: "Changes the settings it names, leaves the rest, and returns them all. A retention of null keeps things for good",
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,

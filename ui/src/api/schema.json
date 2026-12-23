@@ -60,6 +60,25 @@
       "not": {},
       "title": "Event"
     },
+    "Language": {
+      "description": "A language of the UI, by its ISO 639-1 code.",
+      "enum": [
+        "en",
+        "de",
+        "es",
+        "fr",
+        "hi",
+        "it",
+        "ja",
+        "nl",
+        "pl",
+        "pt",
+        "ru",
+        "zh",
+        "ar"
+      ],
+      "type": "string"
+    },
     "NoInput": {
       "additionalProperties": false,
       "description": "The input of an action that takes none: `{}`.",
@@ -73,8 +92,11 @@
       "type": "object"
     },
     "Settings": {
-      "description": "The output of `settings.get` and `settings.update`. `null` keeps things for good.",
+      "description": "The output of `settings.get` and `settings.update`. A retention of `null` keeps things for good.",
       "properties": {
+        "language": {
+          "$ref": "#/$defs/Language"
+        },
         "log_retention_days": {
           "enum": [
             7,
@@ -90,9 +112,14 @@
             365,
             null
           ]
+        },
+        "theme": {
+          "$ref": "#/$defs/Theme"
         }
       },
       "required": [
+        "language",
+        "theme",
         "operations_retention_days",
         "log_retention_days"
       ],
@@ -103,6 +130,9 @@
       "additionalProperties": false,
       "description": "The input of `settings.update`. A field it leaves out stays as it is.",
       "properties": {
+        "language": {
+          "$ref": "#/$defs/Language"
+        },
         "log_retention_days": {
           "enum": [
             7,
@@ -118,10 +148,22 @@
             365,
             null
           ]
+        },
+        "theme": {
+          "$ref": "#/$defs/Theme"
         }
       },
       "title": "SettingsPatch",
       "type": "object"
+    },
+    "Theme": {
+      "description": "How the app looks. `system` follows the operating system's own theme.",
+      "enum": [
+        "light",
+        "system",
+        "dark"
+      ],
+      "type": "string"
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
