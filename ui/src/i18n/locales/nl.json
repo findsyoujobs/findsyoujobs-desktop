@@ -1,0 +1,40 @@
+{
+  "nav": {
+    "screens": "Schermen",
+    "settings": "Instellingen"
+  },
+  "failed": {
+    "title": "De app kon niet starten",
+    "retry": "Opnieuw proberen"
+  },
+  "error": {
+    "unknown_action": "Deze versie van de app kent die actie niet.",
+    "invalid_input": "De app stuurde iets dat hij niet kon lezen.",
+    "invalid_output": "De app kon zijn eigen antwoord niet doorgeven.",
+    "action_panicked": "Er is iets stukgegaan in de app.",
+    "database_too_new": "Een nieuwere versie van de app heeft deze gegevens geschreven.",
+    "database_unreadable": "De app kon zijn gegevensbestand niet lezen.",
+    "data_folder_unwritable": "De app kon niet naar zijn gegevensmap schrijven.",
+    "backup_failed": "De app kon geen back-up van je gegevens maken.",
+    "migration_failed": "De app kon je gegevens niet bijwerken voor deze versie.",
+    "store_panicked": "Er is iets stukgegaan terwijl de app je gegevens las of opsloeg.",
+    "store_failed": "De app kon je gegevens niet lezen of opslaan.",
+    "auth_failed": "De AI-aanbieder weigerde je sleutel.",
+    "key_limit": "Je sleutel heeft zijn eigen limiet bij de AI-aanbieder bereikt.",
+    "credits_out": "Je tegoed bij de AI-aanbieder is op.",
+    "refused_content": "De AI-aanbieder weigerde dit verzoek.",
+    "quota_exceeded": "Je abonnement bij de AI-aanbieder is voor nu opgebruikt.",
+    "rate_limited": "De AI-aanbieder kreeg te veel verzoeken tegelijk.",
+    "provider_error": "Er is iets stukgegaan bij de AI-aanbieder.",
+    "timeout": "Het antwoord duurde te lang.",
+    "empty_reply": "Het AI-model stuurde een leeg antwoord.",
+    "network": "De app kon geen verbinding maken met het netwerk.",
+    "reply_cut": "Het antwoord van het AI-model werd afgekapt.",
+    "reply_too_large": "Het antwoord van het AI-model was te lang.",
+    "model_unavailable": "Dit AI-model is niet beschikbaar.",
+    "bad_request": "De AI-aanbieder kon niets met wat de app stuurde.",
+    "unknown_reply": "De AI-aanbieder stuurde een antwoord dat de app niet kent.",
+    "cancelled": "Dit is geannuleerd.",
+    "unexpected": "De app kreeg een antwoord dat hij niet verwachtte."
+  }
+}
