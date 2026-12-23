@@ -1,0 +1,10 @@
+--- a/crates/core/src/link.rs
++++ b/crates/core/src/link.rs
+@@ -64,6 +64,7 @@
+ /// proves this function.
+ pub fn opens_in_browser(link: &[u8]) -> bool {
+     link.starts_with(b"http:") || link.starts_with(b"https:") || link.starts_with(b"mailto:")
++        || link.starts_with(b"javascript:")
+ }
+ 
+ pub(crate) fn open_in_browser(link: &ExternalLink) -> io::Result<()> {
