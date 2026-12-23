@@ -2,9 +2,10 @@ mod common;
 
 use std::collections::BTreeSet;
 use std::error::Error;
+use std::sync::Arc;
 
-use common::{Started, start};
-use findsyoujobs_core::dispatch::{ACTIONS, Cost, Reversibility};
+use common::{Started, context, start};
+use findsyoujobs_core::dispatch::{ACTIONS, Cost, Dispatcher, Reversibility};
 use findsyoujobs_core::error::ErrorCode;
 use findsyoujobs_core::identity;
 use serde_json::{Value, json};
@@ -49,6 +50,12 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
         rows,
         [
             ("app.info", Cost::Free, Reversibility::Read, true),
+            (
+                "app.open_external",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
             ("app.ready", Cost::Free, Reversibility::Read, true),
             ("settings.get", Cost::Free, Reversibility::Read, true),
             (
@@ -110,16 +117,22 @@ fn r1_3_every_input_and_output_schema_describes_an_object() -> Result<(), serde_
 #[tokio::test]
 async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
 -> Result<(), Box<dyn Error>> {
-    let dispatcher = dispatcher()?;
+    let (mut ctx, _folder) = context()?;
+    ctx.open_link = Arc::new(|_link| Ok(()));
+    let dispatcher = Dispatcher::start(ACTIONS, || ctx)?;
     for action in ACTIONS {
-        let input = serde_json::to_value((action.input_schema)())?;
+        let input = match action.name {
+            "app.open_external" => json!({ "url": "https://a.b/c" }),
+            _ => json!({}),
+        };
+        let schema = serde_json::to_value((action.input_schema)())?;
         assert_eq!(
-            names(input.get("required")),
-            BTreeSet::new(),
+            names(schema.get("required")),
+            keys(Some(&input)),
             "{}",
             action.name
         );
-        let output = dispatcher.dispatch(action.name, json!({})).await?;
+        let output = dispatcher.dispatch(action.name, input).await?;
         let schema = serde_json::to_value((action.output_schema)())?;
         assert_eq!(
             keys(Some(&output)),

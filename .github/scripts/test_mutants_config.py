@@ -121,7 +121,7 @@ class NothingThatShipsIsHidden(unittest.TestCase):
     def test_the_repo_lists_shipped_and_covered_files(self):
         self.assertIn("crates/app/src/lib.rs", shipped())
         self.assertNotIn("crates/app/tests/start.rs", shipped())
-        self.assertEqual(covered(), ["crates/core/src/dispatch.rs"])
+        self.assertEqual(covered(), ["crates/core/src/dispatch.rs", "crates/core/src/link.rs"])
 
     def test_a_file_a_p_property_covers_is_refused_by_name(self):
         text = "exclude_globs = [\n    'dispatch.rs', # slow\n]\n"
