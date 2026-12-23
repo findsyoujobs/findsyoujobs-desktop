@@ -1,0 +1,28 @@
+{
+  "name": "findsyoujobs",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@9.15.9",
+  "scripts": {
+    "dev": "tauri dev",
+    "tauri": "tauri",
+    "test": "cargo test --workspace && vitest run --root ui",
+    "lint": "cargo fmt --all --check && cargo clippy --workspace --exclude lint-cases --all-targets -- -D warnings && eslint ui && tsc --noEmit -p ui"
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "4.3.5",
+    "@tauri-apps/cli": "2.13.1",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "eslint": "9.39.5",
+    "tailwindcss": "4.3.5",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.77.0",
+    "vite": "8.4.5",
+    "vitest": "5.1.2"
+  }
+}

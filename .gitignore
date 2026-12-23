@@ -15,6 +15,7 @@
 
 # Build and test outputs
 target/
+crates/app/gen/
 node_modules/
 dist/
 coverage/
