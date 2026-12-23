@@ -12,7 +12,7 @@ use findsyoujobs_store::Store;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tauri::ipc::{InvokeBody, Request};
-use tauri::{AppHandle, Builder, Context, Emitter, RunEvent, Runtime, State};
+use tauri::{App, AppHandle, Builder, Context, Emitter, RunEvent, Runtime, State};
 use tokio::sync::broadcast;
 use tokio::sync::broadcast::error::RecvError;
 
@@ -91,22 +91,26 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         Builder::default(),
         tauri::generate_context!(),
         &data_folder()?,
+        |_| {},
     )
 }
 
 /// Opens the store, starts the core, then opens the window. Every way the app quits ends in
-/// [`RunEvent::Exit`], which closes the store.
+/// [`RunEvent::Exit`], which closes the store. `before_launch` gets the built app before the event
+/// loop starts, the last point where a macOS activation policy holds through the launch.
 pub fn start<R: Runtime>(
     builder: Builder<R>,
     context: Context<R>,
     data_folder: &Path,
+    before_launch: impl FnOnce(&mut App<R>),
 ) -> Result<(), Box<dyn Error>> {
     #[cfg(unix)]
     let signals = tauri::async_runtime::block_on(async { signals::listen() })?;
     let store = Arc::new(Store::open(data_folder)?);
     let ctx = Ctx::new(data_folder.to_owned(), Arc::clone(&store));
     let dispatcher = Dispatcher::start(ACTIONS, || ctx)?;
-    let app = with_core(builder, dispatcher).build(context)?;
+    let mut app = with_core(builder, dispatcher).build(context)?;
+    before_launch(&mut app);
     #[cfg(unix)]
     tauri::async_runtime::spawn(signals::quit_on(signals, app.handle().clone()));
     app.run(move |_, event| {
