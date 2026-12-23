@@ -53,6 +53,8 @@
     "invalid_input": "De app stuurde iets dat hij niet kon lezen.",
     "invalid_output": "De app kon zijn eigen antwoord niet doorgeven.",
     "action_panicked": "Er is iets stukgegaan in de app.",
+    "link_refused": "De app opent deze link niet.",
+    "link_not_opened": "De app kon deze link niet openen.",
     "database_too_new": "Een nieuwere versie van de app heeft deze gegevens geschreven.",
     "database_unreadable": "De app kon zijn gegevensbestand niet lezen.",
     "data_folder_unwritable": "De app kon niet naar zijn gegevensmap schrijven.",

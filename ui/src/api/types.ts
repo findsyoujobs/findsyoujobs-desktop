@@ -30,6 +30,8 @@ export type ErrorCode =
   | "invalid_input"
   | "invalid_output"
   | "action_panicked"
+  | "link_refused"
+  | "link_not_opened"
   | "database_too_new"
   | "database_unreadable"
   | "data_folder_unwritable"
@@ -67,6 +69,10 @@ export interface Contract {
       input: NoInput;
       output: AppInfo;
     };
+    "app.open_external": {
+      input: OpenExternal;
+      output: OpenedLink;
+    };
     "app.ready": {
       input: NoInput;
       output: NoOutput;
@@ -95,6 +101,18 @@ export interface AppInfo {
   version: string;
 }
 /**
+ * The input of `app.open_external`.
+ */
+export interface OpenExternal {
+  url: string;
+}
+/**
+ * The output of `app.open_external`: the link as the browser got it.
+ */
+export interface OpenedLink {
+  url: string;
+}
+/**
  * The output of `settings.get` and `settings.update`. A retention of `null` keeps things for good.
  */
 export interface Settings {
@@ -113,7 +131,7 @@ export interface SettingsPatch {
   theme?: Theme;
 }
 
-export const errorCodes: readonly ErrorCode[] = ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled"];
+export const errorCodes: readonly ErrorCode[] = ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled"];
 export const eventChannel: Contract["event_channel"] = "core-event";
 
 /** Called with the field of an answer that breaks the contract, and what the contract wants there. */
@@ -167,7 +185,7 @@ export function readBuild(value: unknown, at: string, fail: Fail): Build {
 }
 
 export function readErrorCode(value: unknown, at: string, fail: Fail): ErrorCode {
-  return readOneOf(value, at, fail, ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled"]);
+  return readOneOf(value, at, fail, ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled"]);
 }
 
 export function readEvent(value: unknown, at: string, fail: Fail): Event {
@@ -184,6 +202,20 @@ export function readNoInput(value: unknown, at: string, fail: Fail): NoInput {
 
 export function readNoOutput(value: unknown, at: string, fail: Fail): NoOutput {
   return readEmpty(value, at, fail);
+}
+
+export function readOpenExternal(value: unknown, at: string, fail: Fail): OpenExternal {
+  const fields = readFields(value, at, fail, ["url"]);
+  return {
+    "url": readString(fields["url"], child(at, "url"), fail),
+  };
+}
+
+export function readOpenedLink(value: unknown, at: string, fail: Fail): OpenedLink {
+  const fields = readFields(value, at, fail, ["url"]);
+  return {
+    "url": readString(fields["url"], child(at, "url"), fail),
+  };
 }
 
 export function readSettings(value: unknown, at: string, fail: Fail): Settings {
@@ -213,6 +245,7 @@ export function readTheme(value: unknown, at: string, fail: Fail): Theme {
 /** Reads the output of each action, and calls `fail` at the first field that breaks the contract. */
 export const readOutput: { readonly [A in keyof Contract["actions"]]: (value: unknown, fail: Fail) => Contract["actions"][A]["output"] } = {
   "app.info": (value, fail) => readAppInfo(value, "", fail),
+  "app.open_external": (value, fail) => readOpenedLink(value, "", fail),
   "app.ready": (value, fail) => readNoOutput(value, "", fail),
   "settings.get": (value, fail) => readSettings(value, "", fail),
   "settings.update": (value, fail) => readSettings(value, "", fail),

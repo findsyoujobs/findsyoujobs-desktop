@@ -53,6 +53,8 @@
     "invalid_input": "The app sent something it could not read.",
     "invalid_output": "The app could not pass on its own answer.",
     "action_panicked": "Something in the app broke.",
+    "link_refused": "The app does not open this link.",
+    "link_not_opened": "The app could not open this link.",
     "database_too_new": "A newer version of the app wrote this data.",
     "database_unreadable": "The app could not read its data file.",
     "data_folder_unwritable": "The app could not write to its data folder.",

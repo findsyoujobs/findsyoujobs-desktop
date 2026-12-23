@@ -53,6 +53,8 @@
     "invalid_input": "La app envió algo que no pudo leer.",
     "invalid_output": "La app no pudo transmitir su propia respuesta.",
     "action_panicked": "Algo se rompió en la app.",
+    "link_refused": "La app no abre este enlace.",
+    "link_not_opened": "La app no pudo abrir este enlace.",
     "database_too_new": "Una versión más nueva de la app escribió estos datos.",
     "database_unreadable": "La app no pudo leer su archivo de datos.",
     "data_folder_unwritable": "La app no pudo escribir en su carpeta de datos.",
