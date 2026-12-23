@@ -89,7 +89,9 @@ pub struct ActionSpec {
     pub cost: Cost,                         // Free | LlmSpend | LinkedInMeter | Application
     pub reversibility: Reversibility,       // Read | ReversibleWrite | Irreversible
     pub autonomy: Option<AutonomyRule>,     // the autopilot switch an irreversible action needs
+    #[cfg(feature = "schema")]
     pub input_schema: fn() -> schemars::Schema,
+    #[cfg(feature = "schema")]
     pub output_schema: fn() -> schemars::Schema,
     pub call: fn(Ctx, serde_json::Value) -> BoxFuture<Result<serde_json::Value, CoreError>>,
 }
@@ -105,21 +107,25 @@ impl Dispatcher {
 - `Dispatcher::start` fails when an irreversible action's `autonomy` is `None`, and the error names that action ([R1.4][R1.4]). The app shows no window then. `start` calls `ctx` only after the check passes, so a refused start builds no context. P11 proves the check through `start` itself ([`verify.md`][verify-p11]). Kani can't build a `Ctx`, because the event channel takes a std mutex. So the proof's `ctx` closure asserts that the table passed, then ends the path.
 - `dispatch` looks the name up, deserializes the input, runs the call and serializes the output. An unknown name is `UnknownAction`. An input that is not a JSON object, lacks a field or adds one is `InvalidInput`. The Tauri command reads the call's raw body, so a call with no `name` or no `input`, or a body that is not a JSON object, is `InvalidInput` too.
 - Step 11 adds `Caller { User, Agent, Schedule }` to `dispatch`, and the check of each call against its caller's autopilot switch. `AutonomyRule` gets its first variant then.
-- `Ctx` carries the handles later steps add, such as the store and the runner. In step 1 it holds the event sender, the data folder and `app.ready`'s stamp.
+- `Ctx` carries the handles later steps add, such as the store and the runner. In step 1 it holds the event sender and the data folder.
 - Plain function pointers in a static table: 1 dispatcher, no trait ([`AGENTS.md`][agents] rule 6).
-- `CoreError { code: ErrorCode, detail: String }`. `ErrorCode` is an enum serialized in snake_case. Step 1 has 5 codes: `unknown_action`, `invalid_input`, `invalid_output`, `bad_clock` and `action_panicked`. `dispatch` catches a panic in an action and returns `action_panicked` with the action's name and the panic message, so the window gets an answer. `CoreError::new` keeps the first 200 characters of a longer detail and adds how many it had, so a detail never echoes a long name whole. `detail` goes to the log, never to a screen. The UI shows `t("error." + code)`.
+- `CoreError { code: ErrorCode, detail: String }`. Its fields are private, so only `CoreError::new` builds one. `ErrorCode` is an enum serialized in snake_case. Step 1 has 4 codes: `unknown_action`, `invalid_input`, `invalid_output` and `action_panicked`. `dispatch` catches a panic in an action and returns `action_panicked` with the action's name and the panic message, so the window gets an answer. `CoreError::new` keeps the first 200 characters of a longer detail and adds how many it had, so a detail never echoes a long name whole. `detail` goes to the log, never to a screen. The UI shows `t("error." + code)`.
 
-**Step 1's 2 actions:** `app.info` and `app.ready`, both cost Free, reversibility Read, and both take `{}`. `app.info`'s output is `{ version, data_dir, os, arch, build: "release" | "debug" }`, and the About pane renders it. `app.ready` stamps the first frame for the budget tool ([section 5.8][s5.8]). Its first call stamps the wall clock in milliseconds since 1970 and returns `{ first_frame_epoch_ms }`. Each later call returns the same stamp.
+**Step 1's 2 actions:** `app.info` and `app.ready`, both cost Free, reversibility Read, and both take `{}`. `app.info`'s output is `{ version, data_dir, os, arch, build: "release" | "debug" }`, and the About pane renders it. `app.ready` means the UI has mounted its first screen. The UI sends it once, from the ref callback of its root element when React attaches that element, with no observer and no timer. The app does not try to detect paint. The budget tool measures the time to the first frame from outside the app ([section 5.8][s5.8]). `app.ready` keeps nothing and returns `{}`.
 
 **Events.** `core` owns 1 `tokio::sync::broadcast::Sender<Event>`. `Event` is a serde enum tagged `type` (`operation.progress` from step 2). `app` forwards each event to the window with `emit`. The capability `crates/app/capabilities/main.json` grants the window `main` only `core:event:allow-listen` and `core:event:allow-unlisten`. A local page calls `dispatch` with no grant, and a remote page can call nothing.
 
 ### 5.3 The type contract
 
-1. `crates/schema` collects `ACTIONS`, writes `ui/src/api/schema.json` (each action's name and input and output schemas) and the `Event` and `ErrorCode` schemas.
-2. `json-schema-to-typescript` turns it into `ui/src/api/types.ts`.
-3. `ui/src/api/client.ts` exposes `call<A extends ActionName>(name: A, input: Input<A>): Promise<Output<A>>` and `on(eventType, handler)`.
-4. The client has 1 transport, Tauri's: `invoke("dispatch")` for each call and `listen` for events.
-5. CI runs `pnpm codegen` and fails on any diff.
+1. `crates/schema` reads `ACTIONS` and writes 1 JSON Schema document, `ui/src/api/schema.json`. It holds each action's input and output, `ErrorCode`, `Event` and `CORE_EVENT`, the Tauri event that carries events. Each type sits once in `$defs`. 2 different types with 1 name stop it with an error.
+   - The core's `schema` feature derives `JsonSchema` on each contract type and adds the 2 schema fields to `ActionSpec`. Only `crates/schema` and the tests turn it on, so the app as shipped links no schemars.
+   - A Rust test fails when `cargo tree` lists schemars among the app's normal dependencies. CI and `pnpm lint` run Clippy on the app alone, so a type that derives `JsonSchema` without the feature fails there.
+   - Step 13 gives the chat agent each action's input schema at run time. That step either turns the feature on in the app or reads `schema.json`.
+2. `ui/scripts/codegen.mjs` turns it into `ui/src/api/types.ts` with `json-schema-to-typescript`. An input with no fields becomes `Record<string, never>`, because `{}` in TypeScript takes any value. `Event` becomes a union tagged by `type`, or `never` while the core sends no event. The file also holds the error codes and the event channel as values. Each doc comment on a Rust type, field or variant reaches `types.ts` as a doc comment above what it describes.
+3. In the same pass, codegen writes a reader for each type into `types.ts`. A reader returns a value of its type, or names the first field that breaks the schema. `tsc` checks each reader against its type, so the readers cannot drift from the types. An object takes exactly its listed fields. An integer takes exactly the values its Rust type holds, within the schema's `minimum` and `maximum`. A JSON number holds every integer only up to 2^53, so an integer crosses as a number only when its Rust type has 32 bits or fewer. Codegen throws on an `i64`, `u64`, `i128`, `u128`, `isize` or `usize` field and names it, and the core sends such a value as a string. Codegen throws on a schema keyword or shape it does not read, so a new shape fails at codegen and never passes unchecked.
+4. `ui/src/api/client.ts` exposes `call<A extends ActionName>(name: A, input: Input<A>): Promise<Output<A>>` and `on(eventType, handler)`. It reads every answer and every event through the readers. A refusal with a known code arrives as a `CoreError`. Any other answer or event that breaks the contract throws a `MalformedAnswer` that names the action, or the event channel, and the field. Nothing gets a default value.
+5. The client has 1 transport, Tauri's: `invoke("dispatch")` for each call and `listen` for events. Ban B4 fails ESLint on any import of `@tauri-apps/api` outside the client and test files, by its name or by a path into `node_modules`, and on `__TAURI__` or `__TAURI_INTERNALS__` outside the client. It also fails `require`, an `import()` whose name is not a string literal, `import.meta.glob`, and a file that imports a test file but is not a test file ([`AGENTS.md`][agents-rules]). Outside the client and test files, it fails `window`, `globalThis` and `self` anywhere but before a dot or a string literal key, so a key built at run time fails. `comment_check.py` fails an ESLint directive that turns a ban off, even with a reason.
+6. CI runs `pnpm codegen` and fails on any diff. A Rust test fails when the committed `schema.json` differs from the core's types.
 
 ### 5.4 The rig
 
@@ -169,13 +175,13 @@ The repository checks in `repo.yml` (doc lint, license, DCO) stay as they are.
 
 `tools/budget` launches the release binary 5 times and, on each run:
 
-1. records the launch time, then reads the first-frame stamp the app writes to stdout when started with `FYJ_MEASURE=1` (the UI calls `app.ready` on its second animation frame; the core prints `READY_EPOCH_MS`);
+1. records the launch time, then measures the time to the window's first frame from outside the app. It reads the recorders of [the test plan's section 9][t9], which sample the window list every 100 ms and record the screen. The app never reports its own paint. `app.ready` says only that the UI mounted its first screen ([section 5.2][s5.2]);
 2. after 30 s idle, reads the physical footprint of the app process and of each WebKit process it started (macOS: `footprint`; Linux: `/proc/<pid>/smaps_rollup`; Windows: the working set);
 3. reads idle CPU over those 30 s.
 
 It writes the median of the 4 warm runs to `budget.json` and compares each number with the last release's `budget.json`. A number more than 20% worse fails the build. No measure has a fixed target ([design section 11.1][s11.1], [Q-LAUNCH][q-launch]). The first measurement (T1.7) is the first baseline. CI uploads it as `budget.json`, and T1.7's pull request states its 4 numbers.
 
-`app.ready` is a real action (cost Free, Read). It does nothing but the stamp when `FYJ_MEASURE` is unset, and the budget tool reads its stamp as the first frame.
+`app.ready` is a real action (cost Free, Read) that keeps nothing and returns `{}`. No tool reads a time from it, since a J test never calls the app's code ([the test plan's section 6][t6]).
 
 ### 5.9 The release pipeline
 
@@ -200,6 +206,11 @@ Secrets (the maintainer sets them; same names as the old repo): `APPLE_CERTIFICA
 | Every `ErrorCode` variant has a key in all 13 locale files | vitest | [R1.5][R1.5] |
 | Every UI string key exists in all 13 locale files, and no component holds a literal user-facing string (a lint over JSX text nodes) | vitest | [R1.5][R1.5], [`ui.md` section 7][ui-7] |
 | `pnpm codegen` produces no diff | CI | [R1.6][R1.6] |
+| The committed `schema.json` is what the core's types write now, and every action in `ACTIONS` has an input and an output schema | Rust unit | [R1.6][R1.6] |
+| The app's normal dependencies hold no schemars, and Clippy on the app alone fails a type that derives `JsonSchema` without the feature | Rust integration, CI | [R1.6][R1.6] |
+| A wrong action name or input fails `tsc`. Each error code arrives as a `CoreError`. A malformed answer and an undeclared event throw a `MalformedAnswer` that names the field | vitest, `tsc` | [R1.2][R1.2], [R1.5][R1.5], [R1.6][R1.6] |
+| Codegen throws on each schema keyword and shape it does not read. A fixture of 2 events with payloads, held equal to what schemars writes, becomes 1 union, its reader names the field that breaks it, and `on` is typed per event. A second fixture of types with doc comments, held equal the same way, keeps each one in `types.ts` | vitest, `tsc`, Rust unit | [R1.6][R1.6] |
+| The UI sends `app.ready` once, when React first attaches its root element, and once under strict mode's double mount. Nothing sends it before that, and a refusal reaches the console | vitest | [R1.17][R1.17] |
 | The release build, started with every test seam set, ignores all 7 | [J1.13][j1] | [R1.7][R1.7] |
 | `open_external` accepts `https://a.b/c` and `mailto:x@y.z`; refuses `javascript:`, `file:`, a URL with spaces, and an empty string | Rust unit | [R1.9][R1.9] |
 | The built app's CSP has no remote source. No request leaves for a font host while every step 1 screen renders, by the network shaper's record | Rust unit, [J1.6][j1] | [R1.10][R1.10], [R1.11][R1.11] |
@@ -273,11 +284,14 @@ Each task names the pull request of [the step 1 plan][plan] that builds it.
 [s11.1]: ../docs/design/product-and-build.md#111-the-ui-stacks
 [s19.4]: ../docs/design/product-and-build.md#194-the-linkedin-module
 [s5.7]: #57-ci
+[s5.2]: #52-the-dispatcher
 [s5.4]: #54-the-rig
 [s5.8]: #58-the-budget-tool
 [j0]: ../docs/test.md#110-j0-the-rig
 [j1]: ../docs/test.md#111-step-1-the-skeleton
+[t6]: ../docs/test.md#6-the-black-box
 [t61]: ../docs/test.md#61-the-test-contract
+[t9]: ../docs/test.md#9-the-screen-monitor
 [t62]: ../docs/test.md#62-the-driver
 [plan]: ../plans/2026-12-23-step-01-skeleton.md#pull-requests-in-landing-order
 [rulings]: ../plans/2026-12-23-step-01-skeleton.md#rulings
@@ -295,3 +309,4 @@ Each task names the pull request of [the step 1 plan][plan] that builds it.
 [ui-7]: ui.md#7-accessibility-and-language
 [values-items]: ../VALUES.md#what-we-stand-for
 [verify-p11]: ../docs/verify.md#p11
+[agents-rules]: ../AGENTS.md#rules-and-what-enforces-them

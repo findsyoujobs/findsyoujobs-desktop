@@ -1,0 +1,133 @@
+{
+  "$defs": {
+    "AppInfo": {
+      "description": "The output of `app.info`.",
+      "properties": {
+        "arch": {
+          "type": "string"
+        },
+        "build": {
+          "$ref": "#/$defs/Build"
+        },
+        "data_dir": {
+          "type": "string"
+        },
+        "os": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "version",
+        "data_dir",
+        "os",
+        "arch",
+        "build"
+      ],
+      "title": "AppInfo",
+      "type": "object"
+    },
+    "Build": {
+      "description": "How the running binary was built.",
+      "enum": [
+        "release",
+        "debug"
+      ],
+      "type": "string"
+    },
+    "ErrorCode": {
+      "description": "Why an action failed. The UI shows the translation of `error.<code>`.",
+      "enum": [
+        "unknown_action",
+        "invalid_input",
+        "invalid_output",
+        "action_panicked"
+      ],
+      "title": "ErrorCode",
+      "type": "string"
+    },
+    "Event": {
+      "description": "A message from the core to the UI, tagged by `type`. Step 2 adds the first, `operation.progress`.",
+      "not": {},
+      "title": "Event"
+    },
+    "NoInput": {
+      "additionalProperties": false,
+      "description": "The input of an action that takes none: `{}`.",
+      "title": "NoInput",
+      "type": "object"
+    },
+    "NoOutput": {
+      "additionalProperties": false,
+      "description": "The output of an action that returns nothing: `{}`.",
+      "title": "NoOutput",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "What the UI and the core send each other. crates/schema writes it from the core's types.",
+  "properties": {
+    "actions": {
+      "additionalProperties": false,
+      "properties": {
+        "app.info": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/AppInfo"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "app.ready": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/NoOutput"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "app.info",
+        "app.ready"
+      ],
+      "type": "object"
+    },
+    "error_code": {
+      "$ref": "#/$defs/ErrorCode"
+    },
+    "event": {
+      "$ref": "#/$defs/Event"
+    },
+    "event_channel": {
+      "const": "core-event"
+    }
+  },
+  "required": [
+    "actions",
+    "error_code",
+    "event",
+    "event_channel"
+  ],
+  "title": "Contract",
+  "type": "object"
+}

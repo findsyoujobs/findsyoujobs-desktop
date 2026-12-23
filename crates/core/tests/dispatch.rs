@@ -191,7 +191,7 @@ async fn r1_2_a_name_is_matched_exactly() -> Result<(), NoAutonomyRule> {
             dispatcher
                 .dispatch(near_miss, json!({ "text": "hello" }))
                 .await
-                .map_err(|error| error.code),
+                .map_err(|error| error.code()),
             Err(ErrorCode::UnknownAction),
             "{near_miss:?}"
         );
@@ -214,7 +214,7 @@ async fn r1_2_malformed_input_returns_invalid_input() -> Result<(), NoAutonomyRu
             dispatcher
                 .dispatch("test.echo", malformed.clone())
                 .await
-                .map_err(|error| error.code),
+                .map_err(|error| error.code()),
             Err(ErrorCode::InvalidInput),
             "{malformed}"
         );
@@ -250,11 +250,11 @@ async fn r1_2_a_missing_field_returns_invalid_input_naming_the_field() -> Result
     let dispatcher = started(TEST_ACTIONS)?;
     let refused = dispatcher.dispatch("test.echo", json!({})).await;
     assert_eq!(
-        refused.as_ref().map_err(|error| error.code),
+        refused.as_ref().map_err(|error| error.code()),
         Err(ErrorCode::InvalidInput)
     );
     assert!(
-        refused.is_err_and(|error| error.detail.contains("`text`")),
+        refused.is_err_and(|error| error.detail().contains("`text`")),
         "the detail names the missing field"
     );
     Ok(())
@@ -268,7 +268,7 @@ async fn r1_5_an_unknown_action_name_of_100_000_characters_is_cut_to_200_in_the_
         dispatcher
             .dispatch(&"x".repeat(100_000), json!({}))
             .await
-            .map_err(|error| (error.code, error.detail)),
+            .map_err(|error| (error.code(), error.detail().to_owned())),
         Err((
             ErrorCode::UnknownAction,
             format!("{}... (cut from 100000 characters)", "x".repeat(200))
@@ -287,7 +287,7 @@ async fn r1_5_an_unknown_field_name_of_100_000_characters_is_cut_to_200_in_the_d
         dispatcher
             .dispatch("test.echo", input)
             .await
-            .map_err(|error| (error.code, error.detail)),
+            .map_err(|error| (error.code(), error.detail().to_owned())),
         Err((
             ErrorCode::InvalidInput,
             format!(
@@ -319,7 +319,7 @@ async fn r1_2_an_output_json_can_not_hold_returns_invalid_output() -> Result<(),
         dispatcher
             .dispatch("test.huge", json!({}))
             .await
-            .map_err(|error| error.code),
+            .map_err(|error| error.code()),
         Err(ErrorCode::InvalidOutput)
     );
     Ok(())
@@ -473,11 +473,11 @@ fn r1_4_the_shipped_table_starts() {
 fn r1_5_a_detail_of_200_characters_stays_whole_and_a_longer_one_is_cut_to_200() {
     let at_the_limit = "€".repeat(200);
     assert_eq!(
-        CoreError::new(ErrorCode::InvalidInput, at_the_limit.clone()).detail,
+        CoreError::new(ErrorCode::InvalidInput, at_the_limit.clone()).detail(),
         at_the_limit
     );
     assert_eq!(
-        CoreError::new(ErrorCode::InvalidInput, "€".repeat(201)).detail,
+        CoreError::new(ErrorCode::InvalidInput, "€".repeat(201)).detail(),
         format!("{at_the_limit}... (cut from 201 characters)")
     );
 }
@@ -488,7 +488,6 @@ fn r1_5_an_error_crosses_as_a_snake_case_code_and_a_detail() {
         (ErrorCode::UnknownAction, "unknown_action"),
         (ErrorCode::InvalidInput, "invalid_input"),
         (ErrorCode::InvalidOutput, "invalid_output"),
-        (ErrorCode::BadClock, "bad_clock"),
         (ErrorCode::ActionPanicked, "action_panicked"),
     ];
     for (code, text) in codes {

@@ -4,8 +4,12 @@
 Kept: license headers (SPDX anywhere, "Copyright" only in a file's first 5
 lines), doc comments (`///`, `//!`, `/** */`, Python docstrings),
 a comment that links an outside constraint, a lint suppression that gives its
-reason after ` -- `, `prettier-ignore` and a shebang. A kept line keeps only
-itself: the rest of a `/*` block it opens still fails. Only added lines count,
+reason after ` -- `, a comment in a test file that opens with
+`@ts-expect-error -- ` and a reason, `prettier-ignore` and a shebang. A product
+file that needs `@ts-expect-error` has a hole in its types, so it fails. An
+ESLint directive that turns off a rule of lint/eslint.bans.mjs, or every rule,
+fails even with a reason, since it is a way around a ban. A kept
+line keeps only itself: the rest of a `/*` block it opens still fails. Only added lines count,
 so comments already in the tree fail nothing. The diff shows each changed file
 whole, so an added line inside a `/*` block that opens on an older line fails.
 
@@ -31,6 +35,13 @@ _KEEP = re.compile(
     r"SPDX-License-Identifier|https?://|prettier-ignore|^#!|"
     r"(eslint-disable(-next-line|-line)?|noqa|type: ignore)\S*.* -- \S"
 )
+BAN_RULES = {"no-restricted-globals", "no-restricted-imports", "no-restricted-properties", "no-restricted-syntax"}
+BAN_FIX = "Fix the code the ban names (coding-agent/AGENTS.md, the rule table)"
+_DIRECTIVE = re.compile(r"^(?://|/\*)\s*(eslint-disable(?:-next-line|-line)?|eslint)(?=\s|\*/|$)(.*)")
+_REASON = re.compile(r"\s-{2,}\s")
+_CONFIGURED = re.compile(r"([\w@/-]+)\s*:")
+_TYPE_TEST = re.compile(r"^(//|/\*)\s*@ts-expect-error -- \S")
+_TEST_FILE = re.compile(r"\.test\.[cm]?[jt]sx?$")
 
 
 def _comment(code: str, ext: str) -> str | None:
@@ -57,15 +68,32 @@ def _check_file(path: str, lines: list[tuple[int, str, bool]]) -> list[str]:
         opens = comment.startswith("/*")
         if opens:
             block, doc = "*/" not in comment, comment.startswith("/**")
-        if not added or (opens and doc) or _kept(comment, number):
+        if added and _turns_off_a_ban(comment):
+            problems.append(f"{path}:{number}: {comment.strip()!r} turns off a ban, and no reason allows that. {BAN_FIX}")
+            continue
+        if not added or (opens and doc) or _kept(path, comment, number):
             continue
         problems.append(f"{path}:{number}: comment {comment.strip()!r}, {FIX}")
     return problems
 
 
-def _kept(comment: str, number: int) -> bool:
+def _turns_off_a_ban(comment: str) -> bool:
+    found = _DIRECTIVE.match(comment)
+    if found is None:
+        return False
+    directive, rest = found.groups()
+    named = _REASON.split(rest.split("*/")[0], maxsplit=1)[0]
+    if directive == "eslint":
+        return any(rule in BAN_RULES for rule in _CONFIGURED.findall(named))
+    rules = [rule.strip() for rule in named.split(",") if rule.strip()]
+    return not rules or any(rule in BAN_RULES for rule in rules)
+
+
+def _kept(path: str, comment: str, number: int) -> bool:
     if _KEEP.search(comment) or comment.startswith(("///", "//!")):
         return True
+    if _TYPE_TEST.search(comment):
+        return bool(_TEST_FILE.search(path))
     return "Copyright" in comment and number <= HEADER_LINES
 
 

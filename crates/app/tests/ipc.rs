@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
 use std::path::PathBuf;
 use std::sync::mpsc;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
 use findsyoujobs::{CORE_EVENT, forward_events, with_core};
 use findsyoujobs_core::app::NoInput;
@@ -243,24 +243,13 @@ fn r1_2_the_window_calls_app_info_through_the_1_dispatch_command() -> Outcome {
 }
 
 #[test]
-fn r1_3_every_call_from_the_window_reaches_the_1_dispatcher_the_app_manages() -> Outcome {
+fn r1_3_the_window_calls_app_ready_and_gets_an_empty_object() -> Outcome {
     let app = app_with_core()?;
     let window = main_window(&app)?;
     let ready = json!({ "name": "app.ready", "input": {} });
-    let first = call(&window, ready.clone())?;
-    let stamp = first
-        .as_ref()
-        .ok()
-        .and_then(|ready| ready.get("first_frame_epoch_ms"))
-        .and_then(Value::as_u64)
-        .ok_or("app.ready returned no stamp")?;
-    while now_ms()? <= u128::from(stamp) {}
-    assert_eq!(call(&window, ready)?, first);
+    assert_eq!(call(&window, ready.clone())?, Ok(json!({})));
+    assert_eq!(call(&window, ready)?, Ok(json!({})));
     Ok(())
-}
-
-fn now_ms() -> Result<u128, Box<dyn Error>> {
-    Ok(SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis())
 }
 
 #[test]

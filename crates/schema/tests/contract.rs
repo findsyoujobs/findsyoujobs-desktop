@@ -1,0 +1,330 @@
+use std::collections::BTreeSet;
+use std::error::Error;
+use std::path::Path;
+
+use findsyoujobs_core::app::NoInput;
+use findsyoujobs_core::dispatch::{
+    ACTIONS, ActionSpec, Cost, Ctx, Reversibility, json_call, schema,
+};
+use findsyoujobs_core::error::CoreError;
+use findsyoujobs_core::event::CORE_EVENT;
+use findsyoujobs_schema::{ContractError, contract};
+use schemars::JsonSchema;
+use serde::Serialize;
+use serde_json::{Value, json};
+
+type Outcome = Result<(), Box<dyn Error>>;
+
+const COMMITTED: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../ui/src/api/schema.json");
+
+fn keys(object: &Value) -> BTreeSet<&str> {
+    object
+        .as_object()
+        .map(|map| map.keys().map(String::as_str).collect())
+        .unwrap_or_default()
+}
+
+fn target<'a>(contract: &'a Value, reference: &Value) -> Option<&'a Value> {
+    let name = reference.get("$ref")?.as_str()?.strip_prefix("#/$defs/")?;
+    contract.get("$defs")?.get(name)
+}
+
+#[test]
+fn r1_6_every_action_in_the_table_has_an_input_and_an_output_schema() -> Outcome {
+    let contract = contract(ACTIONS)?;
+    let actions = &contract["properties"]["actions"];
+    assert_eq!(
+        keys(&actions["properties"]),
+        ACTIONS.iter().map(|action| action.name).collect()
+    );
+    for action in ACTIONS {
+        let call = &actions["properties"][action.name]["properties"];
+        for side in ["input", "output"] {
+            let schema = target(&contract, &call[side])
+                .ok_or(format!("{}'s {side} names no schema", action.name))?;
+            assert_eq!(schema["type"], json!("object"), "{} {side}", action.name);
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn r1_6_the_committed_schema_json_is_what_the_core_writes_now() -> Outcome {
+    let committed: Value = serde_json::from_str(&std::fs::read_to_string(Path::new(COMMITTED))?)?;
+    assert!(
+        committed == contract(ACTIONS)?,
+        "ui/src/api/schema.json differs from the core's types. Run `pnpm codegen` and commit the result"
+    );
+    Ok(())
+}
+
+#[test]
+fn r1_6_the_contract_holds_the_error_codes_the_events_and_their_channel() -> Outcome {
+    let contract = contract(ACTIONS)?;
+    let properties = &contract["properties"];
+    assert_eq!(
+        target(&contract, &properties["error_code"]).map(|codes| &codes["enum"]),
+        Some(&json!([
+            "unknown_action",
+            "invalid_input",
+            "invalid_output",
+            "action_panicked"
+        ]))
+    );
+    assert_eq!(
+        target(&contract, &properties["event"]).map(|event| &event["not"]),
+        Some(&json!({}))
+    );
+    assert_eq!(properties["event_channel"], json!({ "const": CORE_EVENT }));
+    Ok(())
+}
+
+const TWO_EVENTS: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../ui/scripts/fixtures/two-events.json"
+);
+
+#[derive(Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+enum Verdict {
+    Done,
+    Failed,
+}
+
+#[derive(Serialize, JsonSchema)]
+#[serde(tag = "type")]
+#[schemars(rename = "Event")]
+enum TwoEvents {
+    #[serde(rename = "operation.progress")]
+    Progress {
+        operation_id: String,
+        done: u32,
+        total: u32,
+    },
+    #[serde(rename = "operation.finished")]
+    Finished {
+        operation_id: String,
+        verdict: Verdict,
+    },
+}
+
+#[test]
+fn r1_6_the_codegen_fixture_holds_the_schema_schemars_writes_for_2_events_with_payloads() -> Outcome
+{
+    let fixture: Value = serde_json::from_str(&std::fs::read_to_string(Path::new(TWO_EVENTS))?)?;
+    let written = schema::<TwoEvents>().to_value();
+    assert!(
+        fixture == written,
+        "ui/scripts/fixtures/two-events.json differs from what schemars writes for 2 events now:\n{}",
+        serde_json::to_string_pretty(&written)?
+    );
+    Ok(())
+}
+
+const DESCRIBED: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../ui/scripts/fixtures/described.json"
+);
+
+/// Why a step stopped.
+#[derive(Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+enum Reason {
+    /// The candidate stopped it.
+    Stopped,
+    TimedOut,
+    /// The site refused it.
+    ///
+    /// The site's page named no cause.
+    Refused,
+}
+
+/// A message about a step, tagged by `type`.
+#[derive(Serialize, JsonSchema)]
+#[serde(tag = "type")]
+#[schemars(rename = "Event")]
+enum DescribedEvents {
+    /// A step ended.
+    #[serde(rename = "step.ended")]
+    Ended {
+        /// The step's id.
+        step_id: String,
+        /// Why the step ended.
+        reason: Reason,
+    },
+    /// A step started on the pages that match `jobs/*/apply`.
+    #[serde(rename = "step.started")]
+    Started {
+        /// The step's id, as `step/*/id`.
+        step_id: String,
+    },
+}
+
+#[test]
+fn r1_6_the_codegen_fixture_holds_the_schema_schemars_writes_for_described_types() -> Outcome {
+    let fixture: Value = serde_json::from_str(&std::fs::read_to_string(Path::new(DESCRIBED))?)?;
+    let written = schema::<DescribedEvents>().to_value();
+    assert!(
+        fixture == written,
+        "ui/scripts/fixtures/described.json differs from what schemars writes for described types now:\n{}",
+        serde_json::to_string_pretty(&written)?
+    );
+    Ok(())
+}
+
+#[test]
+fn r1_6_the_described_fixture_events_serialize_as_objects_tagged_by_type() -> Outcome {
+    let events = [
+        DescribedEvents::Ended {
+            step_id: "step-1".into(),
+            reason: Reason::Refused,
+        },
+        DescribedEvents::Ended {
+            step_id: "step-2".into(),
+            reason: Reason::TimedOut,
+        },
+        DescribedEvents::Ended {
+            step_id: "step-3".into(),
+            reason: Reason::Stopped,
+        },
+        DescribedEvents::Started {
+            step_id: "step-4".into(),
+        },
+    ];
+    let written = events
+        .iter()
+        .map(serde_json::to_value)
+        .collect::<Result<Vec<_>, _>>()?;
+    assert_eq!(
+        written,
+        [
+            json!({ "type": "step.ended", "step_id": "step-1", "reason": "refused" }),
+            json!({ "type": "step.ended", "step_id": "step-2", "reason": "timed_out" }),
+            json!({ "type": "step.ended", "step_id": "step-3", "reason": "stopped" }),
+            json!({ "type": "step.started", "step_id": "step-4" }),
+        ]
+    );
+    Ok(())
+}
+
+#[test]
+fn r1_6_the_2_fixture_events_serialize_as_objects_tagged_by_type() -> Outcome {
+    let events = [
+        TwoEvents::Progress {
+            operation_id: "op-1".into(),
+            done: 2,
+            total: 5,
+        },
+        TwoEvents::Finished {
+            operation_id: "op-1".into(),
+            verdict: Verdict::Done,
+        },
+        TwoEvents::Finished {
+            operation_id: "op-2".into(),
+            verdict: Verdict::Failed,
+        },
+    ];
+    let written = events
+        .iter()
+        .map(serde_json::to_value)
+        .collect::<Result<Vec<_>, _>>()?;
+    assert_eq!(
+        written,
+        [
+            json!({ "type": "operation.progress", "operation_id": "op-1", "done": 2, "total": 5 }),
+            json!({ "type": "operation.finished", "operation_id": "op-1", "verdict": "done" }),
+            json!({ "type": "operation.finished", "operation_id": "op-2", "verdict": "failed" }),
+        ]
+    );
+    Ok(())
+}
+
+#[test]
+fn r1_6_a_nested_type_keeps_its_own_name_in_the_contract() -> Outcome {
+    let contract = contract(ACTIONS)?;
+    assert_eq!(
+        contract["$defs"]["AppInfo"]["properties"]["build"],
+        json!({ "$ref": "#/$defs/Build" })
+    );
+    assert_eq!(
+        contract["$defs"]["Build"]["enum"],
+        json!(["release", "debug"])
+    );
+    Ok(())
+}
+
+mod first {
+    use super::{JsonSchema, Serialize};
+
+    #[derive(Serialize, JsonSchema)]
+    pub struct Same {
+        pub text: String,
+    }
+}
+
+mod second {
+    use super::{JsonSchema, Serialize};
+
+    #[derive(Serialize, JsonSchema)]
+    pub struct Same {
+        pub count: u32,
+    }
+}
+
+async fn first_same(_ctx: Ctx, _input: NoInput) -> Result<first::Same, CoreError> {
+    Ok(first::Same { text: "a".into() })
+}
+
+async fn second_same(_ctx: Ctx, _input: NoInput) -> Result<second::Same, CoreError> {
+    Ok(second::Same { count: 1 })
+}
+
+static TWO_TYPES_ONE_NAME: &[ActionSpec] = &[
+    ActionSpec {
+        name: "test.first",
+        description: "Returns the first type named Same",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        input_schema: schema::<NoInput>,
+        output_schema: schema::<first::Same>,
+        call: |ctx, input| json_call(ctx, input, first_same),
+    },
+    ActionSpec {
+        name: "test.second",
+        description: "Returns the second type named Same",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        input_schema: schema::<NoInput>,
+        output_schema: schema::<second::Same>,
+        call: |ctx, input| json_call(ctx, input, second_same),
+    },
+];
+
+#[test]
+fn r1_6_2_different_types_with_1_name_stop_the_contract_naming_it() {
+    assert_eq!(
+        contract(TWO_TYPES_ONE_NAME).err(),
+        Some(ContractError::TwoSchemasOneName("Same".into()))
+    );
+}
+
+static AN_UNTITLED_OUTPUT: &[ActionSpec] = &[ActionSpec {
+    name: "test.untitled",
+    description: "Returns a schema with no title",
+    cost: Cost::Free,
+    reversibility: Reversibility::Read,
+    autonomy: None,
+    input_schema: schema::<NoInput>,
+    output_schema: || schemars::Schema::from(true),
+    call: |ctx, input| json_call(ctx, input, first_same),
+}];
+
+#[test]
+fn r1_6_a_schema_with_no_title_stops_the_contract_naming_its_action() {
+    assert_eq!(
+        contract(AN_UNTITLED_OUTPUT).err(),
+        Some(ContractError::Untitled("test.untitled".into()))
+    );
+}

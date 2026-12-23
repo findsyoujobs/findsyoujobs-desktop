@@ -4,9 +4,9 @@ use std::future::{Future, poll_fn};
 use std::panic::{self, AssertUnwindSafe};
 use std::path::PathBuf;
 use std::pin::{Pin, pin};
-use std::sync::{Arc, OnceLock};
 use std::task::Poll;
 
+#[cfg(feature = "schema")]
 use schemars::{JsonSchema, Schema, schema_for};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -48,7 +48,10 @@ pub struct ActionSpec {
     pub cost: Cost,
     pub reversibility: Reversibility,
     pub autonomy: Option<AutonomyRule>,
+    /// Only `crates/schema` turns on the `schema` feature, so the app links no schemars.
+    #[cfg(feature = "schema")]
     pub input_schema: fn() -> Schema,
+    #[cfg(feature = "schema")]
     pub output_schema: fn() -> Schema,
     pub call: fn(Ctx, Value) -> BoxFuture<Result<Value, CoreError>>,
 }
@@ -61,18 +64,22 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
         output_schema: schema::<app::AppInfo>,
         call: |ctx, input| json_call(ctx, input, app::info),
     },
     ActionSpec {
         name: "app.ready",
-        description: "Records the window's first painted frame, once, and returns when it was",
+        description: "The UI sends it once, when it has mounted its first screen. It keeps nothing and returns {}",
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
+        #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
-        output_schema: schema::<app::Ready>,
+        #[cfg(feature = "schema")]
+        output_schema: schema::<app::NoOutput>,
         call: |ctx, input| json_call(ctx, input, app::ready),
     },
 ];
@@ -84,7 +91,6 @@ const EVENT_CAPACITY: usize = 1024;
 pub struct Ctx {
     pub events: broadcast::Sender<Event>,
     pub data_dir: PathBuf,
-    pub(crate) first_frame: Arc<OnceLock<u128>>,
 }
 
 impl Ctx {
@@ -92,7 +98,6 @@ impl Ctx {
         Self {
             events: broadcast::channel(EVENT_CAPACITY).0,
             data_dir,
-            first_frame: Arc::default(),
         }
     }
 }
@@ -220,6 +225,7 @@ where
 }
 
 /// The JSON Schema of `T`.
+#[cfg(feature = "schema")]
 pub fn schema<T: JsonSchema>() -> Schema {
     schema_for!(T)
 }

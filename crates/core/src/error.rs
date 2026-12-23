@@ -4,25 +4,41 @@ use serde::Serialize;
 
 /// Why an action failed. The UI shows the translation of `error.<code>`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum ErrorCode {
     UnknownAction,
     InvalidInput,
     InvalidOutput,
-    BadClock,
     ActionPanicked,
 }
 
 /// A failure that crosses to the UI. `detail` is for the log, never for a screen.
+///
+/// Only [`CoreError::new`] builds one, so every detail is cut to 200 characters:
+///
+/// ```compile_fail
+/// use findsyoujobs_core::error::{CoreError, ErrorCode};
+///
+/// CoreError { code: ErrorCode::InvalidInput, detail: "x".repeat(100_000) };
+/// ```
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct CoreError {
-    pub code: ErrorCode,
-    pub detail: String,
+    code: ErrorCode,
+    detail: String,
 }
 
 const DETAIL_LIMIT: usize = 200;
 
 impl CoreError {
+    pub fn code(&self) -> ErrorCode {
+        self.code
+    }
+
+    pub fn detail(&self) -> &str {
+        &self.detail
+    }
+
     /// Keeps the first 200 characters of a longer detail, so a detail never echoes a long name whole.
     pub fn new(code: ErrorCode, detail: impl Into<String>) -> Self {
         let detail = detail.into();

@@ -6,10 +6,12 @@
   "scripts": {
     "dev": "tauri dev",
     "tauri": "tauri",
+    "codegen": "cargo run --quiet -p findsyoujobs-schema -- ui/src/api/schema.json && node ui/scripts/codegen.mjs",
     "test": "cargo test --workspace && vitest run --root ui",
-    "lint": "cargo fmt --all --check && cargo clippy --workspace --exclude lint-cases --all-targets -- -D warnings && eslint ui && tsc --noEmit -p ui"
+    "lint": "cargo fmt --all --check && cargo clippy --workspace --exclude lint-cases --all-targets -- -D warnings && cargo clippy -p findsyoujobs -- -D warnings && eslint ui && tsc --noEmit -p ui"
   },
   "dependencies": {
+    "@tauri-apps/api": "2.13.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
@@ -19,6 +21,7 @@
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "eslint": "9.39.5",
+    "json-schema-to-typescript": "16.0.0",
     "tailwindcss": "4.3.5",
     "typescript": "5.9.3",
     "typescript-eslint": "8.77.0",

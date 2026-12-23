@@ -1,0 +1,63 @@
+{
+  "$defs": {
+    "Verdict": {
+      "enum": [
+        "done",
+        "failed"
+      ],
+      "type": "string"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "oneOf": [
+    {
+      "properties": {
+        "done": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "operation_id": {
+          "type": "string"
+        },
+        "total": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "type": {
+          "const": "operation.progress",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "operation_id",
+        "done",
+        "total"
+      ],
+      "type": "object"
+    },
+    {
+      "properties": {
+        "operation_id": {
+          "type": "string"
+        },
+        "type": {
+          "const": "operation.finished",
+          "type": "string"
+        },
+        "verdict": {
+          "$ref": "#/$defs/Verdict"
+        }
+      },
+      "required": [
+        "type",
+        "operation_id",
+        "verdict"
+      ],
+      "type": "object"
+    }
+  ],
+  "title": "Event"
+}

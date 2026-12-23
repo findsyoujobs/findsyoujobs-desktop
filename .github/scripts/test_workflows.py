@@ -23,7 +23,8 @@ REQUIRED = {
     "Rust (ubuntu-22.04)",
     "Rust (macos-15)",
     "Rust (windows-latest)",
-    "UI",
+    "UI (ubuntu-22.04)",
+    "UI (macos-15)",
     "Kani",
 }
 _FROM_VARIABLE = re.compile(r"""^\$\{\{ fromJSON\(vars\.(\w+) \|\| '"([\w.-]+)"'\) \}\}$""")

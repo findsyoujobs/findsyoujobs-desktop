@@ -17,6 +17,7 @@ tauri = { version = "2", features = [] }
 tokio = { version = "1", features = ["sync"] }
 
 [dev-dependencies]
+findsyoujobs-core = { path = "../core", features = ["schema"] }
 tauri = { version = "2", features = ["test"] }
 
 [lints]

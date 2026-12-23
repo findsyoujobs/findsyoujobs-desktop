@@ -1,0 +1,71 @@
+{
+  "$defs": {
+    "Reason": {
+      "description": "Why a step stopped.",
+      "oneOf": [
+        {
+          "enum": [
+            "timed_out"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "stopped",
+          "description": "The candidate stopped it.",
+          "type": "string"
+        },
+        {
+          "const": "refused",
+          "description": "The site refused it.\n\nThe site's page named no cause.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A message about a step, tagged by `type`.",
+  "oneOf": [
+    {
+      "description": "A step ended.",
+      "properties": {
+        "reason": {
+          "$ref": "#/$defs/Reason",
+          "description": "Why the step ended."
+        },
+        "step_id": {
+          "description": "The step's id.",
+          "type": "string"
+        },
+        "type": {
+          "const": "step.ended",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "step_id",
+        "reason"
+      ],
+      "type": "object"
+    },
+    {
+      "description": "A step started on the pages that match `jobs/*/apply`.",
+      "properties": {
+        "step_id": {
+          "description": "The step's id, as `step/*/id`.",
+          "type": "string"
+        },
+        "type": {
+          "const": "step.started",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "step_id"
+      ],
+      "type": "object"
+    }
+  ],
+  "title": "Event"
+}

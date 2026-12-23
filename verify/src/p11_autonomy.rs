@@ -29,16 +29,11 @@ fn any_reversibility() -> Reversibility {
 }
 
 fn action(name: &'static str, reversibility: Reversibility) -> ActionSpec {
-    let shipped = &ACTIONS[0];
     ActionSpec {
         name,
-        description: shipped.description,
-        cost: shipped.cost,
         reversibility,
         autonomy: None,
-        input_schema: shipped.input_schema,
-        output_schema: shipped.output_schema,
-        call: shipped.call,
+        ..ACTIONS[0]
     }
 }
 

@@ -1,13 +1,14 @@
 """Tests for comment_check.py. Run: python3 -m unittest discover .github/scripts"""
 
 import os
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
 
-from comment_check import check_diff
+from comment_check import BAN_RULES, check_diff
 
 SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "comment_check.py")
 
@@ -98,6 +99,90 @@ class CommentCheck(unittest.TestCase):
         bad = diff("ui/src/a.ts", "// eslint-disable-next-line no-console")
         self.assertEqual(check_diff(ok), [])
         self.assertEqual(len(check_diff(bad)), 1)
+
+    def test_turning_off_a_ban_rule_fails_even_with_a_reason(self):
+        for path, line in [
+            ("ui/src/a.ts", "// eslint-disable-next-line no-restricted-syntax -- the client is not ready yet"),
+            ("ui/src/a.ts", "// eslint-disable-next-line no-restricted-syntax"),
+            ("ui/src/a.ts", "import x from 'y'; // eslint-disable-line no-console, no-restricted-imports -- x"),
+            ("ui/src/a.ts", "/* eslint-disable no-restricted-globals */"),
+            ("ui/src/a.ts", "/*eslint-disable no-restricted-properties*/"),
+            ("ui/src/a.tsx", "{/* eslint-disable-line no-restricted-syntax -- a JSX child */}"),
+            ("ui/src/a.test.ts", "// eslint-disable-next-line no-restricted-syntax -- a test may"),
+            ("ui/scripts/codegen.mjs", "// eslint-disable-next-line no-restricted-globals -- codegen waits"),
+        ]:
+            problems = check_diff(diff(path, line))
+            self.assertEqual(len(problems), 1, line)
+            self.assertIn("turns off a ban, and no reason allows that. Fix the code the ban names (coding-agent/AGENTS.md", problems[0])
+
+    def test_turning_off_every_rule_fails_since_that_turns_off_the_bans(self):
+        for line in [
+            "/* eslint-disable */",
+            "// eslint-disable-next-line",
+            "// eslint-disable-next-line -- the CLI prints to stdout",
+            "let x = 1; // eslint-disable-line -- because",
+        ]:
+            problems = check_diff(diff("ui/src/a.ts", line))
+            self.assertEqual(len(problems), 1, line)
+            self.assertIn("turns off a ban", problems[0])
+
+    def test_an_inline_config_of_a_ban_rule_fails(self):
+        for line in [
+            '/* eslint no-restricted-syntax: "off" */',
+            '/* eslint no-restricted-syntax: ["error"] */',
+            "/* eslint no-console: 2, no-restricted-globals: 0 */",
+        ]:
+            problems = check_diff(diff("ui/src/a.ts", line))
+            self.assertEqual(len(problems), 1, line)
+            self.assertIn("turns off a ban", problems[0])
+
+    def test_text_that_only_mentions_a_directive_is_not_one(self):
+        for line in [
+            "/** Never write eslint-disable no-restricted-syntax here. */",
+            "// eslint-enable no-restricted-syntax -- the bans are back on",
+            "/* eslint-env browser */",
+        ]:
+            self.assertFalse(any("turns off a ban" in problem for problem in check_diff(diff("ui/src/a.ts", line))), line)
+
+    def test_the_ban_rules_are_the_rules_the_eslint_bans_configure(self):
+        with open(os.path.join(os.path.dirname(SCRIPT), "../../lint/eslint.bans.mjs"), encoding="utf-8") as handle:
+            configured = set(re.findall(r'"([\w-]+)": \[\s*"error"', handle.read()))
+        self.assertEqual(BAN_RULES, configured)
+
+    def test_a_type_test_line_with_a_reason_passes_and_without_fails(self):
+        ok = diff("ui/src/a.test.ts", '  // @ts-expect-error -- app.nothing is no action', '  call("app.nothing", {});')
+        bare = diff("ui/src/a.test.ts", "  // @ts-expect-error")
+        unmarked = diff("ui/src/a.test.ts", "  // @ts-expect-error app.nothing is no action")
+        self.assertEqual(check_diff(ok), [])
+        self.assertEqual(len(check_diff(bare)), 1)
+        self.assertEqual(len(check_diff(unmarked)), 1)
+
+    def test_a_type_test_directive_with_text_before_it_fails(self):
+        for line in [
+            "// keep this workaround @ts-expect-error -- because tsc",
+            "let x = 1; // keep this workaround @ts-expect-error -- because tsc",
+            "/* keep this workaround @ts-expect-error -- because tsc */",
+        ]:
+            self.assertEqual(len(check_diff(diff("ui/src/a.ts", line))), 1, line)
+
+    def test_a_type_test_directive_must_be_followed_by_its_reason(self):
+        for line in [
+            "// @ts-expect-error app.nothing -- is no action",
+            "// @ts-expect-errorx -- is no action",
+        ]:
+            self.assertEqual(len(check_diff(diff("ui/src/a.test.ts", line))), 1, line)
+        self.assertEqual(check_diff(diff("ui/src/a.test.ts", "    //   @ts-expect-error -- is no action")), [])
+        self.assertEqual(check_diff(diff("ui/src/a.test.tsx", "{/* @ts-expect-error -- is no prop */}")), [])
+
+    def test_a_type_test_directive_with_its_reason_fails_in_a_product_file(self):
+        line = "// @ts-expect-error -- the contract lacks this field"
+        for path in ["ui/src/App.tsx", "ui/src/api/client.ts", "ui/scripts/codegen.mjs", "ui/src/a.test.ts.orig.ts"]:
+            self.assertEqual(len(check_diff(diff(path, line))), 1, path)
+        for path in ["ui/src/App.test.tsx", "ui/scripts/codegen.test.mjs", "lint/x.test.js", "ui/src/api/client.test.ts"]:
+            self.assertEqual(check_diff(diff(path, line)), [], path)
+
+    def test_a_ts_ignore_fails_even_with_a_reason(self):
+        self.assertEqual(len(check_diff(diff("ui/src/a.ts", "// @ts-ignore -- it compiles anyway"))), 1)
 
     def test_prettier_ignore_and_shebang_pass(self):
         self.assertEqual(check_diff(diff("ui/src/a.ts", "// prettier-ignore")), [])

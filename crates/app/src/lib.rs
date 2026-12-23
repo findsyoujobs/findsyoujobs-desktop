@@ -10,8 +10,7 @@ use tauri::{AppHandle, Builder, Emitter, Runtime, State};
 use tokio::sync::broadcast;
 use tokio::sync::broadcast::error::RecvError;
 
-/// The Tauri event that carries every core event to the window.
-pub const CORE_EVENT: &str = "core-event";
+pub use findsyoujobs_core::event::CORE_EVENT;
 
 #[derive(Deserialize)]
 struct Call {

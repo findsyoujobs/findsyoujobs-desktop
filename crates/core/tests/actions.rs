@@ -1,6 +1,5 @@
 use std::collections::BTreeSet;
 use std::path::PathBuf;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use findsyoujobs_core::dispatch::{ACTIONS, Cost, Ctx, Dispatcher, NoAutonomyRule, Reversibility};
 use findsyoujobs_core::error::ErrorCode;
@@ -27,21 +26,6 @@ fn names(list: Option<&Value>) -> BTreeSet<String> {
                 .map(str::to_owned)
                 .collect()
         })
-        .unwrap_or_default()
-}
-
-fn first_frame(ready: &Value) -> u128 {
-    ready
-        .get("first_frame_epoch_ms")
-        .and_then(Value::as_u64)
-        .map(u128::from)
-        .unwrap_or_default()
-}
-
-fn now_ms() -> u128 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|since| since.as_millis())
         .unwrap_or_default()
 }
 
@@ -72,6 +56,20 @@ fn r1_3_every_action_has_a_description() {
     for action in ACTIONS {
         assert!(!action.description.trim().is_empty(), "{}", action.name);
     }
+}
+
+#[test]
+fn r1_3_app_ready_says_the_ui_mounted_its_first_screen_and_claims_no_paint() {
+    let description = ACTIONS
+        .iter()
+        .find(|action| action.name == "app.ready")
+        .map(|action| action.description);
+    assert_eq!(
+        description,
+        Some(
+            "The UI sends it once, when it has mounted its first screen. It keeps nothing and returns {}"
+        )
+    );
 }
 
 #[test]
@@ -160,7 +158,7 @@ async fn r1_2_app_info_and_app_ready_refuse_an_input_field_they_do_not_take()
             dispatcher
                 .dispatch(name, json!({ "verbose": true }))
                 .await
-                .map_err(|error| error.code),
+                .map_err(|error| error.code()),
             Err(ErrorCode::InvalidInput),
             "{name}"
         );
@@ -169,53 +167,18 @@ async fn r1_2_app_info_and_app_ready_refuse_an_input_field_they_do_not_take()
 }
 
 #[tokio::test]
-async fn r1_3_app_ready_stamps_the_first_frame_with_the_wall_clock()
+async fn r1_3_app_ready_answers_an_empty_object_each_time_and_changes_nothing()
 -> Result<(), Box<dyn std::error::Error>> {
-    let before = now_ms();
-    let ready = dispatcher()?.dispatch("app.ready", json!({})).await?;
-    let after = now_ms();
-    let stamp = first_frame(&ready);
-    assert!(
-        before <= stamp && stamp <= after,
-        "{before} <= {ready} <= {after}"
+    let dispatcher = dispatcher()?;
+    let info = dispatcher.dispatch("app.info", json!({})).await?;
+    assert_eq!(
+        dispatcher.dispatch("app.ready", json!({})).await?,
+        json!({})
     );
-    Ok(())
-}
-
-#[tokio::test]
-async fn r1_3_app_ready_called_twice_keeps_the_first_stamp()
--> Result<(), Box<dyn std::error::Error>> {
-    let dispatcher = dispatcher()?;
-    let first = dispatcher.dispatch("app.ready", json!({})).await?;
-    let stamp = first_frame(&first);
-    while now_ms() <= stamp {}
-    let second = dispatcher.dispatch("app.ready", json!({})).await?;
-    assert_eq!(second, first);
-    Ok(())
-}
-
-#[tokio::test]
-async fn r1_3_app_ready_out_of_order_with_app_info_changes_neither()
--> Result<(), Box<dyn std::error::Error>> {
-    let dispatcher = dispatcher()?;
-    let info_before = dispatcher.dispatch("app.info", json!({})).await?;
-    let ready = dispatcher.dispatch("app.ready", json!({})).await?;
-    let stamp = first_frame(&ready);
-    while now_ms() <= stamp {}
-    let info_after = dispatcher.dispatch("app.info", json!({})).await?;
-    let ready_again = dispatcher.dispatch("app.ready", json!({})).await?;
-    assert_eq!(info_after, info_before);
-    assert_eq!(ready_again, ready);
-    Ok(())
-}
-
-#[tokio::test]
-async fn r1_3_each_dispatcher_keeps_its_own_first_frame() -> Result<(), Box<dyn std::error::Error>>
-{
-    let earlier = dispatcher()?.dispatch("app.ready", json!({})).await?;
-    let stamp = first_frame(&earlier);
-    while now_ms() <= stamp {}
-    let later = dispatcher()?.dispatch("app.ready", json!({})).await?;
-    assert!(first_frame(&later) > stamp, "{later} after {earlier}");
+    assert_eq!(
+        dispatcher.dispatch("app.ready", json!({})).await?,
+        json!({})
+    );
+    assert_eq!(dispatcher.dispatch("app.info", json!({})).await?, info);
     Ok(())
 }

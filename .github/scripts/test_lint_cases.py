@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import unittest
 
 from lint_cases import CASES, REPO, clippy_found, eslint_found, missing
@@ -15,6 +16,27 @@ class LintCases(unittest.TestCase):
     def test_every_case_names_a_ban(self):
         for _, rule, ban in CASES:
             self.assertRegex(ban, r"^B\d+$", rule)
+
+    def test_every_ban_in_the_rule_table_has_a_case(self):
+        with open(os.path.join(REPO, "coding-agent/AGENTS.md"), encoding="utf-8") as handle:
+            table = re.findall(r"^\| Ban (B\d+):", handle.read(), re.M)
+        self.assertTrue(table)
+        self.assertEqual(sorted(set(table) - {ban for _, _, ban in CASES}), [])
+
+    def test_ban_b4_has_a_case_for_each_way_around_the_client(self):
+        b4 = {path for path, _, ban in CASES if ban == "B4"}
+        ways = {
+            "lint/cases/ts/built_global_pr10.ts",
+            "lint/cases/ts/glob_pr10.ts",
+            "lint/cases/ts/import_spec_pr10.ts",
+            "lint/cases/ts/node_modules_path_pr10.ts",
+            "lint/cases/ts/locale_coverage_0a2e5f5.test.ts",
+            "lint/cases/ts/require_pr10.ts",
+            "lint/cases/ts/sidecar_764f6e2.ts",
+            "lint/cases/ts/tauri_global_pr10.ts",
+            "lint/cases/ts/uses_hide_pr10.ts",
+        }
+        self.assertEqual(sorted(ways - b4), [])
 
     def test_a_case_that_fires_its_ban_passes(self):
         found = {("lint/cases/ts/a.ts", "no-restricted-globals", "ban B2: a timer hides a race")}

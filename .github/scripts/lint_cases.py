@@ -2,7 +2,8 @@
 """CI check: every ban fires on the real past mistake that caused it.
 
 Each case under lint/cases/ is code from a commit that made the mistake, named
-in its file name. The check runs Clippy and ESLint on the cases and fails when
+in its file name. A name that ends in `_pr<n>` holds code from the review of
+pull request n, which found a way around the ban. The check runs Clippy and ESLint on the cases and fails when
 a case does not raise its rule. A rule we configure must also carry its ban's
 id in the message, and a built-in lint keeps its own message. A ban that
 stops firing protects nothing, so this check runs on every pull request.
@@ -28,6 +29,17 @@ CASES = [
     ("lint/cases/ts/place_box_82a0be2.ts", "no-restricted-globals", "B2"),
     ("lint/cases/ts/url_bar_ca3607e.tsx", "no-restricted-imports", "B3"),
     ("lint/cases/ts/tracker_menu_c241680.tsx", "no-restricted-syntax", "B3"),
+    ("lint/cases/ts/open_external_808cf34.ts", "no-restricted-syntax", "B4"),
+    ("lint/cases/ts/app_version_9bbb4dd.ts", "no-restricted-syntax", "B4"),
+    ("lint/cases/ts/built_global_pr10.ts", "no-restricted-syntax", "B4"),
+    ("lint/cases/ts/glob_pr10.ts", "no-restricted-syntax", "B4"),
+    ("lint/cases/ts/import_spec_pr10.ts", "no-restricted-syntax", "B4"),
+    ("lint/cases/ts/locale_coverage_0a2e5f5.test.ts", "no-restricted-syntax", "B4"),
+    ("lint/cases/ts/node_modules_path_pr10.ts", "no-restricted-syntax", "B4"),
+    ("lint/cases/ts/require_pr10.ts", "no-restricted-globals", "B4"),
+    ("lint/cases/ts/sidecar_764f6e2.ts", "no-restricted-syntax", "B4"),
+    ("lint/cases/ts/tauri_global_pr10.ts", "no-restricted-syntax", "B4"),
+    ("lint/cases/ts/uses_hide_pr10.ts", "no-restricted-syntax", "B4"),
 ]
 
 
