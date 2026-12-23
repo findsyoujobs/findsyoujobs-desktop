@@ -21,7 +21,7 @@ afterEach(() => {
 test("main renders the app into the element with the id root and sends app.ready once", async () => {
   document.body.innerHTML = '<div id="root"></div>';
   await import("./main");
-  await vi.waitFor(() => expect(document.querySelector("#root nav")?.getAttribute("aria-label")).toBe("Screens"));
+  await vi.waitFor(() => expect(document.querySelector("#root h1")?.textContent).toBe("Settings"));
   expect(core.sent).toEqual(["settings.get", "app.ready"].map((name) => ({ name, input: {} })));
 });
 

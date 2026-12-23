@@ -1,6 +1,6 @@
 import { vi } from "vitest";
 import html from "../../index.html?raw";
-import type { Settings } from "../api/types";
+import type { Settings, SettingsPatch } from "../api/types";
 
 type Sent = { name: string; input: unknown };
 
@@ -8,17 +8,32 @@ export function fakeCore(kept: { settings?: Partial<Settings> } = {}) {
   const sent: Sent[] = [];
   const reported: unknown[] = [];
   const refusals = new Map<string, unknown>();
+  const answers = new Map<string, unknown>();
   const holds = new Map<string, Promise<void>>();
-  const settings: Settings = { language: "en", theme: "system", operations_retention_days: 90, log_retention_days: 30, ...kept.settings };
+  let settings: Settings = { language: "en", theme: "system", operations_retention_days: 90, log_retention_days: 30, ...kept.settings };
   vi.stubGlobal("reportError", (error: unknown) => {
     reported.push(error);
   });
+
+  function run({ name, input }: Sent): unknown {
+    switch (name) {
+      case "settings.get":
+      case "settings.update":
+        settings = { ...settings, ...(input as SettingsPatch) };
+        return settings;
+      default:
+        return {};
+    }
+  }
 
   return {
     sent,
     reported,
     refusals,
+    answers,
     holds,
+    settings: () => settings,
+    updates: () => sent.filter(({ name }) => name === "settings.update").map(({ input }) => input),
     async answer(_command: string, payload: unknown): Promise<unknown> {
       const call = payload as Sent;
       sent.push({ name: call.name, input: call.input });
@@ -26,7 +41,7 @@ export function fakeCore(kept: { settings?: Partial<Settings> } = {}) {
       if (refusals.has(call.name)) {
         throw refusals.get(call.name);
       }
-      return call.name === "settings.get" ? settings : {};
+      return answers.has(call.name) ? answers.get(call.name) : run(call);
     },
   };
 }

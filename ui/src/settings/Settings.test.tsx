@@ -1,0 +1,299 @@
+/** @vitest-environment jsdom */
+import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
+import { screen, within } from "@testing-library/dom";
+import { userEvent } from "@testing-library/user-event";
+import { afterEach, expect, test, vi } from "vitest";
+import type { Language, Theme } from "../api/types";
+import type de from "../i18n/locales/de.json";
+import { type FakeCore, fakeCore, fakeDisplay, openPage } from "../tests/fakes";
+
+const refusal = { code: "action_panicked", detail: "settings.update panicked: the core broke" };
+
+const languages: readonly [Language, string, "ltr" | "rtl", string, string, string][] = [
+  ["en", "English", "ltr", "Settings", "General", "Dark"],
+  ["de", "Deutsch", "ltr", "Einstellungen", "Allgemein", "Dunkel"],
+  ["es", "Español", "ltr", "Ajustes", "General", "Oscuro"],
+  ["fr", "Français", "ltr", "Réglages", "Général", "Sombre"],
+  ["hi", "हिन्दी", "ltr", "सेटिंग", "सामान्य", "डार्क"],
+  ["it", "Italiano", "ltr", "Impostazioni", "Generali", "Scuro"],
+  ["ja", "日本語", "ltr", "設定", "一般", "ダーク"],
+  ["nl", "Nederlands", "ltr", "Instellingen", "Algemeen", "Donker"],
+  ["pl", "Polski", "ltr", "Ustawienia", "Ogólne", "Ciemny"],
+  ["pt", "Português", "ltr", "Configurações", "Geral", "Escuro"],
+  ["ru", "Русский", "ltr", "Настройки", "Основные", "Тёмная"],
+  ["zh", "中文", "ltr", "设置", "通用", "深色"],
+  ["ar", "العربية", "rtl", "الإعدادات", "عام", "داكن"],
+];
+
+async function launch(core: FakeCore = fakeCore(), display = fakeDisplay()) {
+  mockIPC(core.answer);
+  await openPage();
+  await screen.findByRole("heading", { level: 2 });
+  return { core, display, user: userEvent.setup() };
+}
+
+function picker(): HTMLSelectElement {
+  return screen.getByRole<HTMLSelectElement>("combobox");
+}
+
+function chosenTheme(): string | undefined {
+  return screen.getAllByRole<HTMLInputElement>("radio").find((radio) => radio.checked)?.value;
+}
+
+function shownTheme(): string | undefined {
+  return document.documentElement.dataset["theme"];
+}
+
+function holdNextSave(core: FakeCore): () => void {
+  let release = (): void => undefined;
+  core.holds.set(
+    "settings.update",
+    new Promise((resolve) => {
+      release = resolve;
+    }),
+  );
+  return () => release();
+}
+
+afterEach(() => {
+  vi.doUnmock("../i18n/locales/de.json");
+  clearMocks();
+  vi.unstubAllGlobals();
+});
+
+test("the language list shows the 13 languages in order, each in its own name and marked as that language", async () => {
+  await launch();
+  expect([...picker().options].map((option) => [option.lang, option.text])).toEqual(languages.map(([code, name]) => [code, name]));
+});
+
+test.each(languages)("picking %s turns the whole window to %s, %s, and the core keeps it", async (code, name, dir, settings, general, dark) => {
+  const { core, user } = await launch(fakeCore({ settings: { language: code === "en" ? "ar" : "en" } }));
+  const list = picker();
+  await user.selectOptions(list, name);
+  expect(await screen.findByRole("heading", { name: settings, level: 1 })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: general, level: 2 })).toBeTruthy();
+  expect(screen.getByRole("radio", { name: dark })).toBeTruthy();
+  expect(document.documentElement).toMatchObject({ lang: code, dir });
+  expect(core.settings()).toMatchObject({ language: code, theme: "system" });
+  expect(picker()).toBe(list);
+  expect(document.activeElement).toBe(list);
+});
+
+test.each(languages)("a launch with %s kept opens in %s, %s", async (code, name, dir, settings) => {
+  await launch(fakeCore({ settings: { language: code } }));
+  expect(screen.getByRole("heading", { name: settings, level: 1 })).toBeTruthy();
+  expect(picker().selectedOptions[0]?.text).toBe(name);
+  expect(document.documentElement).toMatchObject({ lang: code, dir });
+});
+
+test("R1.19: the theme picker reads Light, System, Dark, and no text names a key", async () => {
+  await launch();
+  const themes = within(screen.getByRole("radiogroup", { name: "How it looks" })).getAllByRole("radio");
+  expect(themes.map((radio) => (radio as HTMLInputElement).labels?.[0]?.textContent)).toEqual(["Light", "System", "Dark"]);
+  expect(document.body.textContent).not.toMatch(/⌘|⌥|Ctrl|Shift|Enter|Esc|Reset/i);
+});
+
+test.each<[string, Theme, boolean, string]>([
+  ["Light", "light", true, "light"],
+  ["Dark", "dark", false, "dark"],
+])("picking %s keeps %s in the core and shows it over the system's own theme", async (label, theme, dark, shown) => {
+  const { core, display, user } = await launch(fakeCore(), fakeDisplay({ dark }));
+  await user.click(screen.getByRole("radio", { name: label }));
+  await vi.waitFor(() => expect(shownTheme()).toBe(shown));
+  expect(chosenTheme()).toBe(theme);
+  expect(core.updates()).toEqual([{ theme }]);
+
+  display.change({ dark: !dark });
+  display.change({ dark });
+  expect(shownTheme()).toBe(shown);
+});
+
+test("with System chosen, the window follows the system's theme while the app runs", async () => {
+  const { display, user } = await launch(fakeCore({ settings: { theme: "light" } }));
+  display.change({ dark: true });
+  expect(shownTheme()).toBe("light");
+  await user.click(screen.getByRole("radio", { name: "System" }));
+  await vi.waitFor(() => expect(shownTheme()).toBe("dark"));
+  display.change({ dark: false });
+  expect(shownTheme()).toBe("light");
+  display.change({ dark: true });
+  expect(shownTheme()).toBe("dark");
+});
+
+test("a launch with Dark kept is dark on a light system", async () => {
+  await launch(fakeCore({ settings: { theme: "dark" } }));
+  expect(shownTheme()).toBe("dark");
+  expect(chosenTheme()).toBe("dark");
+});
+
+test("the arrow keys move the theme", async () => {
+  const { core, user } = await launch();
+  screen.getByRole("radio", { name: "System" }).focus();
+  await user.keyboard("{ArrowRight}");
+  await vi.waitFor(() => expect(shownTheme()).toBe("dark"));
+  expect(document.activeElement).toBe(screen.getByRole("radio", { name: "Dark" }));
+  expect(core.settings().theme).toBe("dark");
+  await user.keyboard("{ArrowRight}");
+  await vi.waitFor(() => expect(core.settings().theme).toBe("light"));
+  expect(document.activeElement).toBe(screen.getByRole("radio", { name: "Light" }));
+  await user.keyboard("{ArrowRight}{ArrowRight}{ArrowLeft}");
+  await vi.waitFor(() => expect(core.updates()).toHaveLength(5));
+  await vi.waitFor(() => expect(chosenTheme()).toBe("system"));
+  expect(document.activeElement).toBe(screen.getByRole("radio", { name: "System" }));
+});
+
+test("a pick shows in its control at once, and the window follows when the core has kept it", async () => {
+  const { core, user } = await launch();
+  const themeSaves = holdNextSave(core);
+  await user.click(screen.getByRole("radio", { name: "Dark" }));
+  expect(chosenTheme()).toBe("dark");
+  expect(shownTheme()).toBe("light");
+  await vi.waitFor(() => expect(core.updates()).toHaveLength(1));
+
+  const languageSaves = holdNextSave(core);
+  await user.selectOptions(picker(), "Deutsch");
+  expect(picker().value).toBe("de");
+  themeSaves();
+  await vi.waitFor(() => expect(shownTheme()).toBe("dark"));
+  expect(picker().value).toBe("de");
+  expect(document.documentElement.lang).toBe("en");
+
+  languageSaves();
+  await screen.findByRole("heading", { name: "Einstellungen" });
+  expect(picker().value).toBe("de");
+  expect(chosenTheme()).toBe("dark");
+});
+
+test("a theme and a language picked at once are both kept", async () => {
+  const { core, user } = await launch();
+  const saves = holdNextSave(core);
+  await user.click(screen.getByRole("radio", { name: "Dark" }));
+  await user.selectOptions(picker(), "Deutsch");
+  saves();
+  await screen.findByRole("heading", { name: "Einstellungen" });
+  expect(core.settings()).toMatchObject({ language: "de", theme: "dark" });
+  expect(shownTheme()).toBe("dark");
+  expect(chosenTheme()).toBe("dark");
+});
+
+test("when the core refuses a theme, the window keeps the old one, says so, and Save again saves it", async () => {
+  const { core, user } = await launch();
+  core.refusals.set("settings.update", refusal);
+  await user.click(screen.getByRole("radio", { name: "Dark" }));
+  const alert = await screen.findByRole("alert");
+  expect(within(alert).getByRole("heading", { name: "Dark did not save" })).toBeTruthy();
+  expect(alert.textContent).toContain("The app still uses System.");
+  expect(alert.textContent).toContain("Something in the app broke.");
+  expect(alert.textContent).toContain("action_panicked");
+  expect(alert.textContent).not.toContain("the core broke");
+  expect(core.reported).toEqual([expect.objectContaining({ action: "settings.update", code: "action_panicked" })]);
+  expect(chosenTheme()).toBe("system");
+  expect(shownTheme()).toBe("light");
+
+  await user.click(within(alert).getByRole("button", { name: "Save again" }));
+  await vi.waitFor(() => expect(core.updates()).toHaveLength(2));
+  expect(screen.getByRole("alert")).toBeTruthy();
+
+  core.refusals.clear();
+  await user.click(screen.getByRole("button", { name: "Save again" }));
+  await vi.waitFor(() => expect(shownTheme()).toBe("dark"));
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(core.settings().theme).toBe("dark");
+});
+
+test("when the core refuses a language, the window stays in the old one and names both languages", async () => {
+  const { core, user } = await launch();
+  core.refusals.set("settings.update", refusal);
+  await user.selectOptions(picker(), "العربية");
+  const alert = await screen.findByRole("alert");
+  expect(within(alert).getByRole("heading", { name: "العربية did not save" })).toBeTruthy();
+  expect(alert.textContent).toContain("The app still uses English.");
+  expect(picker().value).toBe("en");
+  expect(document.documentElement).toMatchObject({ lang: "en", dir: "ltr" });
+});
+
+test("in Arabic an error code reads from the left, and its line starts at the right like the rest", async () => {
+  const { core, user } = await launch(fakeCore({ settings: { language: "ar" } }));
+  core.refusals.set("settings.update", refusal);
+  await user.click(screen.getByRole("radio", { name: "داكن" }));
+  const code = within(await screen.findByRole("alert")).getByText("action_panicked");
+  expect(code.dir).toBe("ltr");
+  expect(code.closest("p")?.dir).toBe("");
+});
+
+test("the window shows what the core kept, not what was asked for", async () => {
+  const core = fakeCore();
+  core.answers.set("settings.update", { ...core.settings(), language: "de", theme: "light" });
+  const { user } = await launch(core, fakeDisplay({ dark: true }));
+  await user.click(screen.getByRole("radio", { name: "Dark" }));
+  await vi.waitFor(() => expect(chosenTheme()).toBe("light"));
+  expect(shownTheme()).toBe("light");
+  expect(picker().value).toBe("de");
+  expect(document.documentElement.lang).toBe("de");
+  expect(screen.getByRole("heading", { name: "Einstellungen" })).toBeTruthy();
+});
+
+test("the saved pill goes away while the failure banner shows, and comes back with the next save that works", async () => {
+  const { core, user } = await launch();
+  expect(screen.getByText("Saved as you change it")).toBeTruthy();
+  core.refusals.set("settings.update", refusal);
+  await user.click(screen.getByRole("radio", { name: "Dark" }));
+  await screen.findByRole("alert");
+  expect(screen.queryByText("Saved as you change it")).toBeNull();
+
+  core.refusals.clear();
+  await user.click(screen.getByRole("button", { name: "Save again" }));
+  await vi.waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  expect(screen.getByText("Saved as you change it")).toBeTruthy();
+});
+
+test("a pick sends only the setting it changes, so a retention set elsewhere meanwhile stays", async () => {
+  const { core, user } = await launch();
+  await core.answer("dispatch", { name: "settings.update", input: { log_retention_days: 7 } });
+  await user.click(screen.getByRole("radio", { name: "Dark" }));
+  await vi.waitFor(() => expect(shownTheme()).toBe("dark"));
+  expect(core.settings()).toEqual({ language: "en", theme: "dark", operations_retention_days: 90, log_retention_days: 7 });
+});
+
+test("a language whose words do not load is not saved, and the window says so in the old language", async () => {
+  const { core, user } = await launch();
+  vi.doMock("../i18n/locales/de.json", () => {
+    throw new Error("the file is gone");
+  });
+  await user.selectOptions(picker(), "Deutsch");
+  const alert = await screen.findByRole("alert");
+  expect(within(alert).getByRole("heading", { name: "Deutsch did not save" })).toBeTruthy();
+  expect(alert.textContent).toContain("The app got an answer it did not expect.");
+  expect(core.updates()).toEqual([]);
+  expect(core.reported).toHaveLength(1);
+  expect(document.documentElement.lang).toBe("en");
+});
+
+test("a missing key shows as the key, never as the English words", async () => {
+  const { user } = await launch();
+  vi.doMock("../i18n/locales/de.json", async (importOriginal) => {
+    const { default: words } = await importOriginal<{ default: typeof de }>();
+    const { general: _missing, ...settings } = words.settings;
+    return { default: { ...words, settings } };
+  });
+  await user.selectOptions(picker(), "Deutsch");
+  await screen.findByRole("heading", { name: "Einstellungen" });
+  expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("settings.general");
+});
+
+test("labels 4 times as long as German's stay whole, on screen and in each control's name", async () => {
+  const { user } = await launch();
+  function long(text: string): string {
+    return Array.from({ length: 4 }, () => text).join(" ");
+  }
+  vi.doMock("../i18n/locales/de.json", async (importOriginal) => {
+    const { default: words } = await importOriginal<{ default: typeof de }>();
+    return JSON.parse(JSON.stringify({ default: words }), (_key, value: unknown) => (typeof value === "string" ? long(value) : value));
+  });
+  await user.selectOptions(picker(), "Deutsch");
+  await screen.findByRole("heading", { name: long("Einstellungen") });
+  expect(screen.getByRole("button", { name: long("Einstellungen") }).textContent).toBe(long("Einstellungen"));
+  expect(screen.getByRole("button", { name: long("Allgemein") }).textContent).toBe(long("Allgemein"));
+  expect(screen.getByRole("combobox", { name: long("Sprache der App") })).toBe(picker());
+  expect(screen.getByRole<HTMLInputElement>("radio", { name: long("Dunkel") }).labels?.[0]?.textContent).toBe(long("Dunkel"));
+});
