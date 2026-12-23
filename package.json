@@ -11,6 +11,8 @@
     "lint": "cargo fmt --all --check && cargo clippy --workspace --exclude lint-cases --all-targets -- -D warnings && cargo clippy -p findsyoujobs -- -D warnings && eslint ui && tsc --noEmit -p ui"
   },
   "dependencies": {
+    "@fontsource/fredoka": "5.3.1",
+    "@fontsource/plus-jakarta-sans": "5.3.1",
     "@tauri-apps/api": "2.13.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
