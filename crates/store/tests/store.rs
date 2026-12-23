@@ -220,6 +220,31 @@ fn r2_2_version_1_holds_1_settings_row_and_refuses_any_other_value_or_row() -> O
     Ok(())
 }
 
+#[test]
+fn r1_16_version_2_adds_english_and_system_to_the_row_and_refuses_an_unknown_word() -> Outcome {
+    let folder = TempDir::new()?;
+    Store::open_with(folder.path(), &MIGRATIONS[..1])?.close()?;
+    Store::open_with(folder.path(), &MIGRATIONS[..2])?.close()?;
+    let db = Connection::open(database(folder.path()))?;
+    let words = || {
+        db.query_row("SELECT language, theme FROM settings", [], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+        })
+    };
+    assert_eq!(words()?, ("en".to_owned(), "system".to_owned()));
+    for column in ["language", "theme"] {
+        for refused in ["'xx'", "'EN'", "'Dark'", "''", "1", "NULL"] {
+            assert!(
+                db.execute(&format!("UPDATE settings SET {column} = {refused}"), [])
+                    .is_err(),
+                "{column} = {refused}"
+            );
+        }
+    }
+    assert_eq!(words()?, ("en".to_owned(), "system".to_owned()));
+    Ok(())
+}
+
 fn first_statement_that_fails(db: &Connection) -> Option<String> {
     STATEMENTS
         .iter()
@@ -1329,9 +1354,11 @@ async fn r2_40_a_settings_write_that_panics_before_its_commit_keeps_the_old_valu
         .write(|db| -> Result<(), StoreError> {
             settings::set(
                 db,
-                settings::Settings {
+                &settings::Settings {
                     operations_retention_days: None,
                     log_retention_days: None,
+                    language: "ar".to_owned(),
+                    theme: "dark".to_owned(),
                 },
             )?;
             panic!("broke before the commit")
@@ -1343,17 +1370,22 @@ async fn r2_40_a_settings_write_that_panics_before_its_commit_keeps_the_old_valu
 }
 
 #[tokio::test]
-async fn r2_12_the_windows_a_job_sets_read_back_and_null_means_for_good() -> Outcome {
+async fn r2_12_the_settings_a_job_sets_read_back_and_null_means_for_good() -> Outcome {
     let folder = TempDir::new()?;
     let store = Store::open(folder.path())?;
-    for (operations_retention_days, log_retention_days) in
-        [(Some(30), None), (None, Some(7)), (Some(365), Some(90))]
-    {
+    for (operations_retention_days, log_retention_days, language, theme) in [
+        (Some(30), None, "ar", "dark"),
+        (None, Some(7), "zh", "light"),
+        (Some(365), Some(90), "en", "system"),
+    ] {
         let asked = settings::Settings {
             operations_retention_days,
             log_retention_days,
+            language: language.to_owned(),
+            theme: theme.to_owned(),
         };
-        store.write(move |db| settings::set(db, asked)).await?;
+        let sent = asked.clone();
+        store.write(move |db| settings::set(db, &sent)).await?;
         assert_eq!(store.read(settings::get).await?, asked);
     }
     Ok(())

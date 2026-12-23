@@ -8,7 +8,7 @@ use std::time::Duration;
 use common::{context, start};
 use findsyoujobs_core::dispatch::{ACTIONS, ActionSpec, Ctx, Dispatcher};
 use findsyoujobs_core::error::{CoreError, ErrorCode};
-use findsyoujobs_store::{Store, StoreError};
+use findsyoujobs_store::{MIGRATIONS, Store, StoreError};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 use tokio::sync::oneshot;
@@ -17,11 +17,33 @@ type Outcome = Result<(), Box<dyn Error>>;
 
 const WAIT: Duration = Duration::from_secs(5);
 
+const LANGUAGES: [&str; 13] = [
+    "en", "de", "es", "fr", "hi", "it", "ja", "nl", "pl", "pt", "ru", "zh", "ar",
+];
+const THEMES: [&str; 3] = ["light", "system", "dark"];
+
 fn row(operations: impl Into<Value>, logs: impl Into<Value>) -> Value {
     json!({
+        "language": "en",
+        "theme": "system",
         "operations_retention_days": operations.into(),
         "log_retention_days": logs.into(),
     })
+}
+
+fn arabic_and_dark() -> Value {
+    json!({
+        "language": "ar",
+        "theme": "dark",
+        "operations_retention_days": 365,
+        "log_retention_days": 7,
+    })
+}
+
+fn open(folder: &TempDir) -> Result<(Arc<Store>, Dispatcher), Box<dyn Error>> {
+    let store = Arc::new(Store::open(folder.path())?);
+    let ctx = Ctx::new(PathBuf::new(), Arc::clone(&store));
+    Ok((store, Dispatcher::start(ACTIONS, || ctx)?))
 }
 
 fn action(name: &str) -> Result<&'static ActionSpec, Box<dyn Error>> {
@@ -176,9 +198,193 @@ async fn r2_12_an_update_holds_after_a_restart() -> Outcome {
         (json!({ "log_retention_days": 90 }), row(90, 90)),
         (json!({}), row(90, 90)),
     ] {
-        let store = Arc::new(Store::open(folder.path())?);
-        let dispatcher = Dispatcher::start(ACTIONS, || Ctx::new(PathBuf::new(), store))?;
+        let (_store, dispatcher) = open(&folder)?;
         assert_eq!(dispatcher.dispatch("settings.update", input).await?, after);
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn r1_16_every_language_with_every_theme_is_kept_and_no_other_setting_moves() -> Outcome {
+    let dispatcher = start(ACTIONS)?;
+    dispatcher
+        .dispatch("settings.update", arabic_and_dark())
+        .await?;
+    let mut wanted = arabic_and_dark();
+    for language in LANGUAGES {
+        for theme in THEMES {
+            for (field, pick) in [("language", language), ("theme", theme)] {
+                wanted[field] = pick.into();
+                assert_eq!(
+                    dispatcher
+                        .dispatch("settings.update", json!({ field: pick }))
+                        .await?,
+                    wanted
+                );
+            }
+            assert_eq!(
+                dispatcher.dispatch("settings.get", json!({})).await?,
+                wanted
+            );
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn r1_16_the_contract_offers_these_13_languages_and_3_themes_in_the_pickers_order() -> Outcome {
+    for schema in [
+        action("settings.update")?.input_schema,
+        action("settings.update")?.output_schema,
+        action("settings.get")?.output_schema,
+    ] {
+        let schema = serde_json::to_value(schema())?;
+        for (field, name, words) in [
+            ("language", "Language", json!(LANGUAGES)),
+            ("theme", "Theme", json!(THEMES)),
+        ] {
+            assert_eq!(
+                schema["properties"][field],
+                json!({ "$ref": format!("#/$defs/{name}") })
+            );
+            assert_eq!(schema["$defs"][name]["enum"], words);
+        }
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn r1_16_a_theme_and_a_language_are_read_back_after_the_store_closed_and_reopened() -> Outcome
+{
+    let folder = TempDir::new()?;
+    let (store, dispatcher) = open(&folder)?;
+    dispatcher
+        .dispatch("settings.update", arabic_and_dark())
+        .await?;
+    store.close()?;
+
+    let (_store, dispatcher) = open(&folder)?;
+    assert_eq!(
+        dispatcher.dispatch("settings.get", json!({})).await?,
+        arabic_and_dark()
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn r1_16_an_unknown_language_or_theme_is_invalid_input_and_the_stored_row_stays() -> Outcome {
+    let folder = TempDir::new()?;
+    let (store, dispatcher) = open(&folder)?;
+    dispatcher
+        .dispatch("settings.update", arabic_and_dark())
+        .await?;
+    for refused in [
+        json!({ "language": "xx" }),
+        json!({ "language": "DE" }),
+        json!({ "language": "" }),
+        json!({ "language": null }),
+        json!({ "language": 1 }),
+        json!({ "theme": "sepia" }),
+        json!({ "theme": null }),
+        json!({ "language": "xx", "theme": "light" }),
+        json!({ "language": "de", "theme": "sepia" }),
+        json!({ "theme": "light", "log_retention_days": 8 }),
+        json!({ "theme": "light", "country": "IN" }),
+    ] {
+        assert_eq!(
+            dispatcher
+                .dispatch("settings.update", refused.clone())
+                .await
+                .map_err(|error| error.code()),
+            Err(ErrorCode::InvalidInput),
+            "{refused}"
+        );
+        assert_eq!(
+            dispatcher.dispatch("settings.get", json!({})).await?,
+            arabic_and_dark(),
+            "{refused}"
+        );
+    }
+    store.close()?;
+    let (_store, dispatcher) = open(&folder)?;
+    assert_eq!(
+        dispatcher.dispatch("settings.get", json!({})).await?,
+        arabic_and_dark()
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn r1_16_a_database_from_before_the_theme_and_the_language_opens_in_english_and_system()
+-> Outcome {
+    let folder = TempDir::new()?;
+    let old = Store::open_with(folder.path(), &MIGRATIONS[..1])?;
+    old.write(|db| {
+        Ok(db.execute_batch(
+            "UPDATE settings SET operations_retention_days = 365, log_retention_days = NULL",
+        )?)
+    })
+    .await?;
+    old.close()?;
+
+    let (_store, dispatcher) = open(&folder)?;
+    assert_eq!(
+        dispatcher.dispatch("settings.get", json!({})).await?,
+        row(365, Value::Null)
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn r1_16_a_stored_word_the_app_does_not_know_is_store_failed_until_a_pick_replaces_it()
+-> Outcome {
+    for (field, stored, other, pick) in [
+        (
+            "language",
+            "xx",
+            json!({ "theme": "dark" }),
+            json!({ "language": "ar" }),
+        ),
+        (
+            "theme",
+            "sepia",
+            json!({ "language": "ar" }),
+            json!({ "theme": "dark" }),
+        ),
+    ] {
+        let folder = TempDir::new()?;
+        let (store, dispatcher) = open(&folder)?;
+        store
+            .write(move |db| {
+                Ok(db.execute_batch(&format!(
+                    "PRAGMA ignore_check_constraints = ON;
+                    UPDATE settings SET {field} = '{stored}';
+                    PRAGMA ignore_check_constraints = OFF;"
+                ))?)
+            })
+            .await?;
+
+        let read = dispatcher.dispatch("settings.get", json!({})).await;
+        let error = read.err().ok_or("the unknown word was read")?;
+        assert_eq!(error.code(), ErrorCode::StoreFailed);
+        let named = format!("the stored {field} is broken: unknown variant `{stored}`");
+        assert!(error.detail().starts_with(&named), "{error}");
+
+        assert_eq!(
+            dispatcher
+                .dispatch("settings.update", other)
+                .await
+                .map_err(|error| error.code()),
+            Err(ErrorCode::StoreFailed)
+        );
+        assert_eq!(
+            dispatcher.dispatch("settings.get", json!({})).await,
+            Err(error)
+        );
+
+        let mut healed = row(90, 30);
+        healed[field] = pick[field].clone();
+        assert_eq!(dispatcher.dispatch("settings.update", pick).await?, healed);
     }
     Ok(())
 }
