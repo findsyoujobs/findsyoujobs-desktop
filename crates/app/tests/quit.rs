@@ -264,6 +264,10 @@ impl Dock {
                 }
             }
         });
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "the wait is on lsappinfo's first line, and a silent lsappinfo fails the test after 5 s instead of hanging it"
+        )]
         while !records.recv_timeout(WAIT)??.contains("sessionID=") {}
         Ok(Self(Some((listener, records))))
     }
@@ -276,6 +280,10 @@ impl Dock {
         let end = Instant::now() + WAIT;
         let mut app = None;
         loop {
+            #[expect(
+                clippy::disallowed_methods,
+                reason = "the wait is on macOS's next record, and a record that never comes fails the test after 5 s instead of hanging it"
+            )]
             let record = records
                 .recv_timeout(end.saturating_duration_since(Instant::now()))
                 .map_err(|error| {
