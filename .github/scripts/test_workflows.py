@@ -37,6 +37,7 @@ def variable_for(hosted: str) -> str:
 
 RUNNER_RESET = "runner-reset.yml"
 EVENTS = ("pull_request", "merge_group", "push")
+SIZE_JOB = "The pull request is small enough to review"
 MATRIX_JOBS = ("Rust (${{ matrix.os }})", "UI (${{ matrix.os }})")
 SCOPED_JOBS = {MATRIX_JOBS[0]: "rust", MATRIX_JOBS[1]: "ui", "Kani": "kani"}
 SLOW_STEPS = {
@@ -235,19 +236,16 @@ class Workflows(unittest.TestCase):
             self.assertNotIn("steps.scope", job(name))
 
     def test_a_check_of_1_pull_request_passes_in_the_queue_in_1_named_step(self):
-        for name in ("Proof in the pull request", "Developer Certificate of Origin"):
+        for name in ("Proof in the pull request", "Developer Certificate of Origin", SIZE_JOB):
             passes = [step for step, _ in steps(job(name)) if step.startswith("In the merge queue this passes")]
             self.assertEqual(len(passes), 1, name)
             self.assertEqual(running(name, "merge_group"), passes)
             self.assertEqual(running(name, "pull_request"), [step for step, _ in steps(job(name)) if step not in passes])
 
-    def test_the_size_of_a_pull_request_is_read_on_a_pull_request_only(self):
-        name = "The pull request is small enough to review"
-        self.assertEqual(len(running(name, "pull_request")), 2)
-        self.assertEqual([running(name, event) for event in ("merge_group", "push")], [[], []])
-        self.assertIn("          HEAD_REF: ${{ github.head_ref }}\n", job(name))
-        self.assertIn('run: python3 .github/scripts/size_check.py "$BASE..HEAD" "$HEAD_REF"', job(name))
-
+    def test_the_size_check_reads_only_the_diff_and_not_on_a_push_to_main(self):
+        self.assertEqual(running(SIZE_JOB, "push"), [])
+        self.assertEqual(re.findall(r"github\.(?!event_name\b)[\w.]+", job(SIZE_JOB)), [])
+        self.assertIn('        run: python3 .github/scripts/size_check.py "$BASE..HEAD"\n', job(SIZE_JOB))
 
 if __name__ == "__main__":
     unittest.main()

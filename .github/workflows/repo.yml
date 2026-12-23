@@ -68,16 +68,19 @@ jobs:
 
   size:
     name: The pull request is small enough to review
-    if: github.event_name == 'pull_request'
+    if: github.event_name != 'push'
     runs-on: ${{ fromJSON(vars.RUNNER_UBUNTU_LATEST || '"ubuntu-latest"') }}
     steps:
+      - name: In the merge queue this passes, since each pull request's own size passed it
+        if: github.event_name == 'merge_group'
+        run: echo "A merge group holds several pull requests, and each was judged on its own"
       - uses: actions/checkout@v4
+        if: github.event_name != 'merge_group'
         with:
           fetch-depth: 0
       - name: The change adds no more lines of code than the limit in size_check.py
-        env:
-          HEAD_REF: ${{ github.head_ref }}
-        run: python3 .github/scripts/size_check.py "$BASE..HEAD" "$HEAD_REF"
+        if: github.event_name != 'merge_group'
+        run: python3 .github/scripts/size_check.py "$BASE..HEAD"
 
   license:
     name: License record

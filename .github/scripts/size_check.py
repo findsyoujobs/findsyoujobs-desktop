@@ -4,43 +4,41 @@
 On 2026-12-23, 7 verified pull requests of 4,000 to 16,000 lines could not
 merge. A small one is reviewed, tested and merged on its own.
 
-Every added line counts, except in a file that nobody wrote by hand or that is
-not code: the generated types and their schema, a lock file, a snapshot, a doc,
-and recorded data in a `fixtures` or `recorded` folder. A code file in such a
-folder counts. A moved file counts only the lines added to it.
+Every added line counts, except in 3 kinds of file: a generated file or a lock
+file that _UNCOUNTED names by its path, a `.md` doc, and recorded data, which is
+a data file in a `fixtures` or `snapshots` folder. A moved file counts only the
+lines added to it.
 
-No label, flag or branch name turns this off, with 1 exception: a branch that
-GitHub's merge queue made holds several pull requests, and each was judged.
+A binary file has no lines. git also calls a file binary when it holds a NUL byte
+or .gitattributes says so, which would hide code, so the check fails on such a
+file unless _BINARY names its ending.
 
-Run in CI: python3 .github/scripts/size_check.py <git range> <head branch>
+No label, title, body or branch name changes what this does.
+
+Run in CI: python3 .github/scripts/size_check.py <git range>
 """
 
 from __future__ import annotations
 
-import os
 import re
 import subprocess
 import sys
 
-from scope import DOCS
-
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", ".claude", "hooks"))
-tdd_gate = __import__("tdd_gate")
-
 LIMIT = 800
-QUEUE_BRANCH = "gh-readonly-queue/"
-_UNCOUNTED = re.compile(r"ui/src/api/(types\.ts|schema\.json)$|(.*/)?(Cargo\.lock|pnpm-lock\.yaml|package-lock\.json)$|.*\.(snap|md)$")
-_RECORDED = re.compile(r"(.*/)?(fixtures|recorded)/")
+_UNCOUNTED = re.compile(
+    r"ui/src/api/(types\.ts|schema\.json)|Cargo\.lock|pnpm-lock\.yaml|lint/package-lock\.json"
+    r"|.*\.md"
+    r"|(.*/)?(fixtures|snapshots)/.*\.(json|html|htm|xml|txt|csv|har|snap)"
+)
+_BINARY = re.compile(r".*\.(png|jpg|jpeg|gif|webp|ico|icns|woff|woff2|pdf)")
 
 
 def counts(path: str) -> bool:
-    if DOCS.match(path) or _UNCOUNTED.match(path):
-        return False
-    return not _RECORDED.match(path) or os.path.splitext(path)[1] in tdd_gate.CODE_EXT
+    return not _UNCOUNTED.fullmatch(path)
 
 
-def added_lines(numstat: str) -> dict[str, int]:
-    """The added lines of each file in `git diff --numstat -z`, where a moved file's 2 paths follow an empty one."""
+def added_lines(numstat: str) -> dict[str, int | None]:
+    """The added lines of each file in `git diff --numstat -z`, or None for a binary one. A moved file's 2 paths follow an empty one."""
     fields = iter(numstat.split("\0")[:-1])
     added = {}
     for entry in fields:
@@ -48,17 +46,20 @@ def added_lines(numstat: str) -> dict[str, int]:
         if not path:
             next(fields)
             path = next(fields)
-        added[path] = 0 if count == "-" else int(count)
+        added[path] = None if count == "-" else int(count)
     return added
 
 
 def main() -> int:
-    if sys.argv[2].startswith(QUEUE_BRANCH):
-        print(f"The merge queue made {sys.argv[2]}, and each pull request in it was judged on its own")
-        return 0
-    command = ["git", "diff", "--numstat", "--find-renames", "-z", sys.argv[1]]
+    command = ["git", "diff", "--numstat", "--find-renames", "--diff-filter=d", "-z", sys.argv[1]]
     numstat = subprocess.run(command, check=True, stdout=subprocess.PIPE).stdout.decode("utf-8")
-    added = {path: count for path, count in added_lines(numstat).items() if counts(path)}
+    judged = {path: count for path, count in added_lines(numstat).items() if counts(path)}
+    hidden = [path for path, count in judged.items() if count is None and not _BINARY.fullmatch(path)]
+    for path in hidden:
+        print(f"git shows {path} as binary, so its lines cannot be counted. Remove its NUL bytes or its .gitattributes mark, or add a real binary format's ending to size_check.py")
+    if hidden:
+        return 1
+    added = {path: count or 0 for path, count in judged.items()}
     total = sum(added.values())
     print(f"The pull request adds {total} lines of code, and the limit is {LIMIT}")
     if total <= LIMIT:
