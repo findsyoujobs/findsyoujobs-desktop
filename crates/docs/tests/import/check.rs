@@ -501,3 +501,36 @@ fn r4_5_the_9_codes_have_the_names_the_spec_gives_them() -> Result<(), serde_jso
     );
     Ok(())
 }
+
+#[test]
+fn r4_5_a_range_over_2_years_runs_forward_whatever_its_months() {
+    for dates in ["Sept 2015 – Mar 2018", "12/2015 - 03/2018"] {
+        assert_eq!(change("03/2015 - 12/2018", dates), [], "{dates}");
+    }
+}
+
+#[test]
+fn r4_5_a_bold_sections_name_has_at_most_5_words_split_at_spaces_and_slashes() {
+    let jobs = |section: &str| {
+        found(
+            &RESUME
+                .replace("## Experience", section)
+                .replace(" · Jan 2019 – Present", ""),
+        )
+    };
+    for section in [
+        "**Work experience**",
+        "**Experience/Projects**",
+        "**Work experience and other activities**",
+    ] {
+        assert_eq!(
+            jobs(section),
+            [(WarningCode::JobNoDates, Some(7))],
+            "{section}"
+        );
+    }
+    assert_eq!(
+        jobs("**Work experience and other professional activities**"),
+        []
+    );
+}
