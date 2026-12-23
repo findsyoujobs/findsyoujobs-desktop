@@ -51,20 +51,20 @@ Each requirement gets the strongest kind that fits it. A requirement with a P ro
 | Kind | What it proves | Tool | Where its files live | When it runs |
 |---|---|---|---|---|
 | Type rule | A wrong program does not compile, such as code that logs a secret | The Rust compiler, and Clippy with the lints of [section 5][v5] | The app repo | Every build |
-| Proof | A pure function is right for every input up to a stated size | [Kani][kani], a bounded model checker for Rust | `verify/src/pNN_*.rs` in the test repo | Each pull request, on the Linux runner |
-| Model check | A protocol is right in every order of events: crashes, retries, duplicates, 2 routes | [Stateright][stateright], a model checker for Rust state machines | `verify/models/pNN_*.rs` in the test repo | Each pull request |
-| Property test | Code with a database or a parser holds a rule over thousands of random inputs | `proptest` | `verify/props/pNN_*.rs` in the test repo | Each pull request, and 100 times more cases nightly |
-| J test and live proof | The built app does it, read from outside the app | [`test.md`][testplan]'s rig, then the real site | `j/NN-<area>.spec.ts` in the test repo | Each pull request, and live before a feature counts as done |
+| Proof | A pure function is right for every input up to a stated size | [Kani][kani], a bounded model checker for Rust | `verify/src/pNN_*.rs` | Each pull request, on the Linux runner |
+| Model check | A protocol is right in every order of events: crashes, retries, duplicates, 2 routes | [Stateright][stateright], a model checker for Rust state machines | `verify/models/pNN_*.rs` | Each pull request |
+| Property test | Code with a database or a parser holds a rule over thousands of random inputs | `proptest` | `verify/props/pNN_*.rs` | Each pull request, and 100 times more cases nightly |
+| J test and live proof | The built app does it, read from outside the app | [`test.md`][testplan]'s rig, then the real site | `j/NN-<area>.spec.ts` | Each pull request, and live before a feature counts as done |
 
 **Why the model checks run on models.** A model is a small copy of a protocol, so the checker can try every order of events. A model can drift from the code. So each model check also records its traces, and a property test replays them against the real code in the same file.
 
-**Why proofs and models live in the test repo.** The coding agent can't read or edit the test repo ([`test.md` section 3][t3], rule 1). So it can't weaken a proof's bound or delete a model's invariant to get a pull request through.
+**Why a proof can't be weakened in passing.** Proofs and models live in the app repo beside the code. A change to an existing proof, bound or invariant loosens a gate, so it needs the verifier's countersign ([`test.md` section 3][t3], rule 1). Rule 3 below also fails a bound that shrinks without its comment.
 
 **Dependencies.** Each is a dev dependency, never shipped in the app. Kani: without it, a property test samples inputs and can miss the 1 address or salary that breaks a rule. Stateright: without it, the crash and retry orders would be hand-written cases, and an untried order is the bug. `proptest`: without it, each data path needs hand-written cases for every malformed input.
 
 ## 4. The properties
 
-Each property holds for every input in its domain. The file column names the file in the test repo. A property marked v0.1.1 ships with the phone app.
+Each property holds for every input in its domain. The file column names the file in the app repo. A property marked v0.1.1 ships with the phone app.
 
 | ID | Property | Requirements | Method | File |
 |---|---|---|---|---|
@@ -100,8 +100,8 @@ Each property holds for every input in its domain. The file column names the fil
 
 Each rule is a check that fails a pull request. None depends on an agent choosing to follow it.
 
-1. **The test map.** [`testmap.py`][testmap] runs in the app repo's CI on every pull request. The test repo runs it with `--code`, so a documented test with no code, or test code with no row, fails.
-2. **Locked tests, proofs and models.** Every J test, proof, model and property test lives in the test repo, which the coding agent's login can't read ([`test.md` section 3][t3], rules 1 and 2). A test changes only in its own pull request, which names the requirement that changed.
+1. **The test map.** [`testmap.py`][testmap] runs in the app repo's CI on every pull request. It also runs with `--code`, so a documented test with no code, or test code with no row, fails.
+2. **Named test changes.** A commit that changes an existing J test, proof, model or property test names the requirement and the reason, and merges only with the verifier's countersign ([`test.md` section 3][t3], rules 1 and 2).
 3. **Stated bounds.** Each proof's input domain and bound sit in its first comment, and the test lint fails a proof whose `kani::assume` lines differ from that comment. So a bound can't shrink in passing.
 4. **No surviving mutant.** `cargo-mutants` runs on every file that a P property covers. A mutant that no test kills fails the build, with no exception. Other files keep the rule of [design section 19.2][d192].
 5. **1 seeded defect per property.** The rig's broken builds ([J0.2][tj0]) gain 1 build per P row, such as a submit that clicks twice after a crash. Each must turn its property red.
