@@ -18,6 +18,8 @@ use tokio::sync::broadcast::error::RecvError;
 
 pub use findsyoujobs_core::event::CORE_EVENT;
 
+pub mod navigation;
+
 #[derive(Deserialize)]
 struct Call {
     name: String,
@@ -40,7 +42,7 @@ async fn dispatch(
     dispatcher.dispatch(&call.name, call.input).await
 }
 
-/// Adds the dispatcher, its 1 command and the event bridge to `builder`.
+/// Adds the dispatcher, its 1 command, the event bridge and the app's windows to `builder`.
 pub fn with_core<R: Runtime>(builder: Builder<R>, dispatcher: Dispatcher) -> Builder<R> {
     let events = dispatcher.subscribe();
     builder
@@ -48,7 +50,7 @@ pub fn with_core<R: Runtime>(builder: Builder<R>, dispatcher: Dispatcher) -> Bui
         .invoke_handler(tauri::generate_handler![dispatch])
         .setup(move |app| {
             tauri::async_runtime::spawn(forward_events(app.handle().clone(), events));
-            Ok(())
+            navigation::open_windows(app)
         })
 }
 
