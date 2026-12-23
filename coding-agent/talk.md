@@ -6,17 +6,17 @@
 
 ## Where things stand
 
-**2026-12-23, a clean repo.** This repo, `findsyoujobs/findsyoujobs`, started on 2026-12-23 from 1 commit of the finalized docs, specs, ADR, build rules, CI, lint and pstack setup. The old repo is now the private lab, `findsyoujobs/findsyoujobs-lab`, at `~/dev/findsyoujobs-lab`, with the full history, every experiment, the submit ledger and the stale docs. The design docs link the lab's proof by URL ([`AGENTS.md`](AGENTS.md#read-only-what-the-task-needs)).
+**2026-12-23, a clean repo.** This repo started on 2026-12-23 from the finalized docs, specs, ADR, build rules, CI, lint and pstack setup. The private lab, `findsyoujobs/findsyoujobs-lab` at `~/dev/findsyoujobs-lab`, holds the history, every experiment and the submit ledger. Both repos sit in the organization `findsyoujobs`, under the enterprise trial `srini404`, which gives private repos branch protection. This repo goes public after v0.1.1 ([test plan section 4.3](docs/test.md#43-v01-the-paid-months)).
 
-**Why the move.** GitHub refused the maintainer's card and PayPal for Pro, so private repos had no branch protection. The organization `findsyoujobs` goes under the enterprise trial `srini404` for 30 days. v0.1.0 is planned for 2026-12-30 and v0.1.1 by 2027-01-13, and this repo goes public after v0.1.1 ([test plan section 4.3](docs/test.md#43-v01-the-paid-months)).
+**Plan A.** The tests live in this repo, the agents use the maintainer's own login on the MacBook Pro, and a verifier that didn't write a change decides its merge ([test plan section 4.1](docs/test.md#41-logins-and-machines)). Branch protection on `main` requires the 7 CI checks, each posted by GitHub Actions only. Linear's GitHub app is installed. The Mac mini waits for v0.1.1.
 
-**The build is ready to start.** [ADR 0001](adr/0001-desktop-stack.md) picks a Rust core in Tauri 2 driving headless Chrome over CDP, with secrets in the OS keychain. CI fails an empty part in [test plan section 2.1](docs/test.md#21-the-parts), an added comment, a ban that stops firing on its old-app case (B1 silent failure, B2 sleep as a wait, B3 `useEffect`), a product change with no video, and a rule with no enforcer ([`AGENTS.md`](AGENTS.md#rules-and-what-enforces-them)). Each pstack skill has a trigger in the [build flow](agents/build-flow.md).
-
-**Plan A, 2026-12-23.** The maintainer chose the conventional pstack setup: the tests live in this repo, the agents use the maintainer's own login on the MacBook Pro, and a verifier that didn't write a change decides its merge ([test plan section 4.1](docs/test.md#41-logins-and-machines)). The hidden test repo, the bot login and the GitHub App are dropped. The Mac mini waits for v0.1.1. Branch protection on `main` requires the 7 CI checks, each posted by GitHub Actions only. Linear's GitHub app is installed on the organization.
+**The build is ready to start.** [ADR 0001](adr/0001-desktop-stack.md) picks a Rust core in Tauri 2 driving headless Chrome over CDP. Each pstack skill has a trigger in the [build flow](agents/build-flow.md).
 
 **Open for the maintainer** ([design section 21](docs/design/README.md#21-open-questions)): Q-PLAN-NAMES, Q-MANAGED-PHONE, Q-REFERRAL-FRIEND, Q-SPEND-CAP, Q-STUDENT, Q-REGISTRY, Q-X37-RESEND, Q-APPLIER-GATE, Q-GATE-SCOPE, and Q-PRICE at the v0.1.1 launch.
 
-**Next prompt:** "Read talk.md, then write the step 1 plan."
+**Blocked on the maintainer:** the 9 screen design issues SRI-15 to SRI-23 sit in "In Review" since 2026-12-16. Step 1 builds the shell of SRI-15, so its screen code waits for that approval ([build flow](agents/build-flow.md#screens)).
+
+**Next prompt:** a read-only audit of build readiness, then "Read talk.md, then write the step 1 plan."
 
 ## Open, I need your call
 
