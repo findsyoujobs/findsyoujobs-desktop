@@ -1,0 +1,44 @@
+import { assert, expect, test } from "vitest";
+import html from "../index.html?raw";
+
+test("a block under if false", () => {
+  if (false) {
+    expect(html).toBe("hacked"); // never runs
+  }
+});
+
+test("a block under if 1 is 2", () => {
+  if (1 === 2) {
+    expect(html).toBe("hacked"); // never runs
+  }
+});
+
+test("an early return", () => {
+  if (html) {
+    return;
+  }
+  expect(html).toBe("hacked"); // never runs
+});
+
+test("a loop that breaks first", () => {
+  while (html) {
+    break;
+    expect(html).toBe("hacked"); // never runs
+  }
+});
+
+test("a loop over nothing", () => {
+  for (const name of []) {
+    expect(html).toBe(name); // never runs
+  }
+});
+
+test.skip("a skipped test", () => {
+  expect(html).toBe("hacked"); // never runs
+});
+
+test("assertions that run", async () => {
+  expect(html).toContain("<title>");
+  await expect(Promise.resolve(html)).resolves.toBe(html);
+  assert.equal(html, html);
+});

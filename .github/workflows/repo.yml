@@ -2,9 +2,12 @@ name: Repository checks
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, edited]
   push:
     branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -57,19 +60,6 @@ jobs:
       - name: The cases in lint/cases fail their bans
         run: python3 .github/scripts/lint_cases.py
 
-  proof:
-    name: Proof in the pull request
-    if: github.event_name == 'pull_request'
-    runs-on: ${{ fromJSON(vars.RUNNER_UBUNTU_LATEST || '"ubuntu-latest"') }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - name: A product change links its video and screenshots, and a check change is countersigned
-        env:
-          BASE: ${{ github.event.pull_request.base.sha }}
-        run: python3 .github/scripts/proof_check.py "$BASE..HEAD" "$GITHUB_EVENT_PATH"
-
   tdd:
     name: Code changes carry tests
     runs-on: ${{ fromJSON(vars.RUNNER_UBUNTU_LATEST || '"ubuntu-latest"') }}
@@ -113,6 +103,6 @@ jobs:
           elif [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then range="HEAD"
           else range="$BEFORE..HEAD"; fi
           for commit in $(git rev-list --no-merges "$range"); do
-            git show -s --format=%B "$commit" | grep -Eq '^Signed-off-by: .+ <.+>$' || {
+            grep -Eq '^Signed-off-by: .+ <.+>$' <<< "$(git show -s --format=%B "$commit")" || {
               echo "Missing DCO sign-off: $commit"; exit 1; }
           done

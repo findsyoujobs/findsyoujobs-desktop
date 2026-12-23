@@ -1,0 +1,12 @@
+use findsyoujobs_core::score;
+
+#[cfg(any())]
+#[test]
+fn the_score_is_1() {
+    assert_eq!(score(), 1);
+}
+
+#[test]
+fn the_score_is_not_0() {
+    assert_ne!(score(), 0);
+}

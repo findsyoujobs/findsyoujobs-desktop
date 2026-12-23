@@ -335,3 +335,15 @@ fn r1_6_a_schema_with_no_title_stops_the_contract_naming_its_action() {
         Some(ContractError::Untitled("test.untitled".into()))
     );
 }
+
+#[test]
+fn r1_6_each_contract_error_says_which_schema_stops_it() {
+    assert_eq!(
+        ContractError::Untitled("test.untitled".into()).to_string(),
+        "a schema of test.untitled has no title"
+    );
+    assert_eq!(
+        ContractError::TwoSchemasOneName("Same".into()).to_string(),
+        "2 different schemas are both named Same"
+    );
+}

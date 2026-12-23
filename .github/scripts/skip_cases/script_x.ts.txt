@@ -1,0 +1,10 @@
+import { expect, it } from "vitest";
+import { score } from "./score";
+
+xit("scores 1", () => {
+  expect(score()).toBe(1);
+});
+
+it("scores a number", () => {
+  expect(typeof score()).toBe("number");
+});

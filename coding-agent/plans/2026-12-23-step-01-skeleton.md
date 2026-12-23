@@ -36,7 +36,7 @@ Each pull request is 1 Linear issue and 1 worker in its own worktree. P1.0 and P
 | P1.6 | T1.4. The shell: tokens, fonts, icons, Casey, the sidebar, Settings, 13 languages, right-to-left. J1.1 to J1.3, J1.14 to J1.17, and screen monitor layers 1 and 2 | P1.2, P1.4 | No. It also waits for SRI-24, the sync of `specs/ui.md` to the canvas |
 | P1.7 | T1.7. The budget tool, its CI job and the first `budget.json`. J1.12 | P1.2 | No |
 | P1.8 | T1.9. The release pipeline, the updater, the About update flow. J1.7 to J1.11, J1.13 | P1.6, P1.7 | No. The coordinator sets the 8 secrets from the Developer ID certificate in this Mac's keychain and creates the public repo `findsyoujobs-releases` |
-| P1.9 | Mutation testing with cargo-mutants and StrykerJS, the coverage records with J0.14, `testmap.py --code`, and `/create-verification-skill` | P1.6 | No |
+| P1.9 | cargo-mutants on every file a P property covers, changed or not, in each pull request ([test plan section 3][t3-rule12], rule 12). The coverage records with J0.14, `testmap.py --code`, and `/create-verification-skill`. SRI-54 already runs cargo-mutants and StrykerJS on the code each pull request changes | P1.6 | No |
 
 ## The boxes each pull request ticks
 
@@ -69,6 +69,7 @@ A pull request merges only with all of these ticked in its `## Verification`:
 [spec01]: ../specs/01-skeleton.md
 [j1]: ../docs/test.md#111-step-1-the-skeleton
 [t61]: ../docs/test.md#61-the-test-contract
+[t3-rule12]: ../docs/test.md#3-what-keeps-a-test-honest
 [r1-15]: ../specs/01-skeleton.md#r1-15
 [r1-20]: ../specs/01-skeleton.md#r1-20
 [values]: ../VALUES.md#what-we-stand-for

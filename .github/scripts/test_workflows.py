@@ -100,6 +100,17 @@ class Workflows(unittest.TestCase):
             self.assertNotIn("actions/cache", block, workflow)
             self.assertEqual(set(re.findall(r"^\s+cache: (.+)$", block, re.M)) - {"pnpm"}, set(), workflow)
 
+    def test_python_is_installed_on_linux_only_since_the_macos_installer_needs_sudo_that_mac_local_lacks(self):
+        steps = [
+            step
+            for _, block in jobs()
+            for step in re.split(r"^      - ", block, flags=re.M)[1:]
+            if "actions/setup-python" in step or "reach_check.py" in step
+        ]
+        self.assertEqual(len(steps), 4)
+        for step in steps:
+            self.assertRegex(step, r"(?m)^        if: runner\.os == 'Linux'")
+
     def test_the_kani_job_reinstalls_kani_checks_its_version_and_checks_every_proof_ran(self):
         kani = next(block for _, block in jobs() if field(block, "name") == "Kani")
         self.assertIn('cargo install --locked --force kani-verifier --version "$KANI_VERSION"', kani)

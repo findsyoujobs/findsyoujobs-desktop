@@ -1,0 +1,32 @@
+name: Proof
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  actions: read
+  contents: read
+  pull-requests: read
+
+jobs:
+  proof:
+    name: Proof in the pull request
+    runs-on: ${{ fromJSON(vars.RUNNER_UBUNTU_LATEST || '"ubuntu-latest"') }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: A product change links its video and screenshots, and a check change is countersigned
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: python3 .github/scripts/proof_check.py "$BASE..HEAD" "$GITHUB_EVENT_PATH"
+      - name: Every other check ran on the base this pull request has now
+        if: ${{ !cancelled() }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/base_check.py "$GITHUB_EVENT_PATH"

@@ -14,6 +14,7 @@ unused_must_use = "deny"
 
 [workspace.lints.clippy]
 allow_attributes_without_reason = "deny"
+assertions_on_constants = "deny"
 dbg_macro = "deny"
 disallowed_methods = "deny"
 expect_used = "deny"

@@ -1,8 +1,13 @@
 name: CI
 
 on:
-  push:
   pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -47,6 +52,26 @@ jobs:
         run: cargo clippy -p findsyoujobs -- -D warnings
       - name: cargo test
         run: cargo test --workspace
+      - name: Each assertion in a changed Rust test runs
+        if: runner.os == 'Linux' && github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE"
+          python3 .github/scripts/reach_check.py rust "$BASE"
+      - name: No mutant in the changed Rust survives
+        if: runner.os == 'Linux' && github.event_name == 'pull_request'
+        shell: bash
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          MUTANTS_VERSION: 27.1.0
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE"
+          git diff "$BASE" HEAD -- '*.rs' > "$RUNNER_TEMP/rust.diff"
+          if [ ! -s "$RUNNER_TEMP/rust.diff" ]; then echo "No Rust file changed, so cargo-mutants has nothing to mutate"; exit 0; fi
+          cargo install --locked --force cargo-mutants --version "$MUTANTS_VERSION"
+          cargo mutants --in-diff "$RUNNER_TEMP/rust.diff" --in-place --output "$RUNNER_TEMP" 2>&1 | tee "$RUNNER_TEMP/cargo-mutants.log"
+          python3 .github/scripts/mutation_check.py cargo "$RUNNER_TEMP" "$RUNNER_TEMP/cargo-mutants.log" "$BASE"
 
   ui:
     name: UI (${{ matrix.os }})
@@ -68,6 +93,11 @@ jobs:
         with:
           node-version: 26
           cache: pnpm
+      - name: Python for the reach check
+        if: runner.os == 'Linux'
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
       - name: Install
         run: pnpm install --frozen-lockfile
       - name: The Rust toolchain that rust-toolchain.toml pins, for codegen
@@ -85,6 +115,24 @@ jobs:
         run: pnpm exec tsc --noEmit -p ui
       - name: vitest
         run: pnpm exec vitest run --root ui
+      - name: Each assertion in a changed UI test runs
+        if: runner.os == 'Linux' && github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE"
+          python3 .github/scripts/reach_check.py ui "$BASE"
+      - name: No mutant in the changed UI code survives
+        if: runner.os == 'Linux' && github.event_name == 'pull_request'
+        shell: bash
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE"
+          MUTATE="$(git diff --name-only --diff-filter=d "$BASE" HEAD -- 'ui/src/*.ts' 'ui/src/*.tsx' ':!ui/src/*.test.ts' ':!ui/src/*.test.tsx' | tr '\n' ' ')"
+          if [ -z "$MUTATE" ]; then echo "No source file under ui/src changed, so StrykerJS has nothing to mutate"; exit 0; fi
+          MUTATE="$MUTATE" pnpm exec stryker run .github/stryker.config.mjs | tee "$RUNNER_TEMP/stryker.log"
+          python3 .github/scripts/mutation_check.py stryker reports/mutation/mutation.json "$RUNNER_TEMP/stryker.log" "$MUTATE"
 
   kani:
     name: Kani

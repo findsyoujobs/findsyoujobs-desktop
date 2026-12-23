@@ -1,0 +1,6 @@
+import pytest
+
+
+@pytest.mark.skip(reason="flaky")
+def test_the_score_is_1():
+    assert score() == 1

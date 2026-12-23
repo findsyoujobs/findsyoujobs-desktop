@@ -8,8 +8,10 @@ reason after ` -- `, a comment in a test file that opens with
 `@ts-expect-error -- ` and a reason, `prettier-ignore` and a shebang. A product
 file that needs `@ts-expect-error` has a hole in its types, so it fails. An
 ESLint directive that turns off a rule of lint/eslint.bans.mjs, or every rule,
-fails even with a reason, since it is a way around a ban. A kept
-line keeps only itself: the rest of a `/*` block it opens still fails. Only added lines count,
+fails even with a reason, since it is a way around a ban. A kept line keeps only
+itself: the rest of a `/*` block it opens still fails. In TypeScript and
+JavaScript the check reads a template string across lines and through its
+`${}` parts, so a `/*` inside one is text. Only added lines count,
 so comments already in the tree fail nothing. The diff shows each changed file
 whole, so an added line inside a `/*` block that opens on an older line fails.
 
@@ -23,7 +25,8 @@ import re
 import subprocess
 import sys
 
-SLASH = {".rs", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".swift", ".kt", ".css"}
+SCRIPT = {".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"}
+SLASH = {".rs", ".swift", ".kt", ".css", *SCRIPT}
 HASH = {".py", ".sh"}
 UNCHECKED = ("lint/cases/",)
 HEADER_LINES = 5
@@ -44,8 +47,43 @@ _TYPE_TEST = re.compile(r"^(//|/\*)\s*@ts-expect-error -- \S")
 _TEST_FILE = re.compile(r"\.test\.[cm]?[jt]sx?$")
 
 
-def _comment(code: str, ext: str) -> str | None:
-    bare = _STRING.sub('""', code)
+def _blank_script(code: str, open_spans: list[str]) -> str:
+    """`code` with its strings and template text blanked. `open_spans` holds the templates and `${` parts
+    still open from the lines before, and the function leaves in it those still open after this line."""
+    out, at = [], 0
+    while at < len(code):
+        char = code[at]
+        if open_spans and open_spans[-1] == "`":
+            if code.startswith("${", at):
+                open_spans.append("{")
+                out.append("  ")
+                at += 2
+                continue
+            if char == "`":
+                open_spans.pop()
+            out.append(" " * len(code[at : at + 2]) if char == "\\" else " ")
+            at += 2 if char == "\\" else 1
+            continue
+        if code.startswith(("//", "/*"), at):
+            out.append(code[at:])
+            break
+        if char in "\"'":
+            end = at + 1
+            while end < len(code) and code[end] != char:
+                end += 2 if code[end] == "\\" else 1
+            out.append('""')
+            at = end + 1
+            continue
+        if char == "`" or (char == "{" and open_spans):
+            open_spans.append(char)
+        elif char == "}" and open_spans:
+            open_spans.pop()
+        out.append(" " if char == "`" else char)
+        at += 1
+    return "".join(out)
+
+
+def _comment(bare: str, ext: str) -> str | None:
     if ext in HASH:
         at = bare.find("#")
         return bare[at:] if at >= 0 else None
@@ -55,14 +93,15 @@ def _comment(code: str, ext: str) -> str | None:
 
 def _check_file(path: str, lines: list[tuple[int, str, bool]]) -> list[str]:
     ext = os.path.splitext(path)[1]
-    problems, block, doc = [], False, False
+    problems, block, doc, open_spans = [], False, False, []
     for number, code, added in lines:
         if block:
             if added and not doc:
                 problems.append(f"{path}:{number}: block comment, {FIX}")
             block = "*/" not in code
             continue
-        comment = _comment(code, ext)
+        bare = _blank_script(code, open_spans) if ext in SCRIPT else _STRING.sub('""', code)
+        comment = _comment(bare, ext)
         if comment is None:
             continue
         opens = comment.startswith("/*")

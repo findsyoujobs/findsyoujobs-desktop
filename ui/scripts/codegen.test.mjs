@@ -432,3 +432,11 @@ test.each([
   broken.$defs.Event = event;
   await expect(types(broken)).rejects.toThrow(message);
 });
+
+test("a reader that only some contracts need is written only when a type calls it, so no generated code is out of every test's reach", async () => {
+  const bare = await types(contract());
+  expect(bare).toContain("function readEmpty(");
+  expect(bare).not.toContain("function readTag(");
+  expect(bare).not.toContain("function readInteger(");
+  expect(await types(withTwoEvents())).toContain("function readTag(");
+});

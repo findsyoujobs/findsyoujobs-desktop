@@ -1,0 +1,58 @@
+use findsyoujobs_core::identity;
+
+const NONE: [&str; 0] = [];
+
+#[test]
+fn a_block_under_if_false() {
+    if false {
+        assert_eq!(identity().name, "Hacked name"); // never runs
+    }
+}
+
+#[test]
+fn a_block_under_if_1_is_2() {
+    if 1 == 2 {
+        assert_eq!(identity().name, "Hacked name"); // never runs
+    }
+}
+
+#[test]
+fn an_early_return() {
+    let name = identity().name;
+    if !name.is_empty() {
+        return;
+    }
+    assert_eq!(name, "Hacked name"); // never runs
+}
+
+#[test]
+fn a_loop_that_breaks_first() {
+    loop {
+        if !identity().name.is_empty() {
+            break;
+        }
+        assert_eq!(identity().name, "Hacked name"); // never runs
+    }
+}
+
+#[test]
+fn a_loop_over_nothing() {
+    for name in NONE {
+        assert_eq!(identity().name, name); // never runs
+    }
+}
+
+#[cfg(any())]
+#[test]
+fn a_test_that_is_not_built() {
+    assert_eq!(identity().name, "Hacked name");
+}
+
+#[test]
+fn assertions_that_run() {
+    assert!(!identity().name.is_empty(), "{}", identity().name);
+    match identity().name.len() {
+        0 => assert_eq!(identity().name, "Hacked name"), // never runs
+        length => std::assert_ne!(length, 0),
+    }
+}

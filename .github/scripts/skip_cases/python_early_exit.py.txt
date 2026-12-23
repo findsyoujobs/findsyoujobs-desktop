@@ -1,0 +1,8 @@
+import unittest
+
+
+class Score(unittest.TestCase):
+    def test_the_score_is_1(self):
+        """The score of a fresh job."""
+        return
+        self.assertEqual(score(), 1)

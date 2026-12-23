@@ -38,19 +38,17 @@ export class CoreError extends Error {
 
 /** `answer` as JSON. An Error shows its name, message and cause, and a value inside itself shows as "[circular]". */
 function shown(answer: unknown): string {
-  const path: { original: object; written: object }[] = [];
-  const text = JSON.stringify(answer, function (this: unknown, _key: string, value: unknown): unknown {
+  const lineage = new WeakMap<object, ReadonlySet<object>>();
+  const text = JSON.stringify(answer, function (this: object, _key: string, value: unknown): unknown {
     if (typeof value !== "object" || value === null) {
       return value;
     }
-    while (path.length > 0 && path.at(-1)?.written !== this) {
-      path.pop();
-    }
-    if (path.some((step) => step.original === value)) {
+    const above = lineage.get(this);
+    if (above?.has(value)) {
       return "[circular]";
     }
     const written = value instanceof Error ? { name: value.name, message: value.message, cause: value.cause } : value;
-    path.push({ original: value, written });
+    lineage.set(written, new Set(above).add(value));
     return written;
   });
   return text ?? String(answer);

@@ -1,0 +1,4 @@
+exclude_globs = [
+    'lint/cases/**', # Each file is a past mistake that a ban must fail, so it stays wrong on purpose. lint_cases.py proves each ban fires on it
+    'verify/**', # Kani proves this code, and cargo test does not run Kani. The Kani job in ci.yml turns each proof red with a seeded patch
+]

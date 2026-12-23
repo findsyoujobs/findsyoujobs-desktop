@@ -40,6 +40,30 @@ Every screen gets a design before its code. The design follows the 2a and 2b lan
 
 The maintainer authorized on 2026-12-14 every development submit, with no ask per run. The scope is Forward Deployed Engineer, AI Engineer, Software Engineer with AI and similar roles, in the USA, India, Germany and Australia. Each submit uses the candidate facts and the applications mailbox of the lab, and each lands as 1 row in the [submit ledger](https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-11-22-form-submit-methods/attempts.csv).
 
+## CI
+
+CI runs on each push to a pull request and on each push to `main`. A newer push to the same pull request cancels the older run. Only the `Proof` workflow reruns when the body changes, because only `proof_check.py` reads the body. After a pull request changes its base branch, `base_check.py` fails `Proof` until a push, or closing and reopening the pull request, runs every check on the new base.
+
+A pull request fails when a mutant in its changed code survives. A mutant is a small change that cargo-mutants or StrykerJS makes to the code, such as `true` for `false`, and a test should then fail. On Linux, the `Rust (ubuntu-22.04)` job runs cargo-mutants 27.1.0 on the Rust lines the diff changes. The `UI` job runs StrykerJS on the changed files under `ui/src`. Then `mutation_check.py` reads each mutant's outcome. It fails a timeout, an ignored mutant and a run that skipped a changed file.
+
+Run both in bash before a push:
+
+```bash
+set -o pipefail
+out=$(mktemp -d)
+git diff origin/main... -- '*.rs' > "$out/rust.diff"
+cargo mutants --in-diff "$out/rust.diff" --output "$out" 2>&1 | tee "$out/rust.log"
+python3 .github/scripts/mutation_check.py cargo "$out" "$out/rust.log" "$(git merge-base origin/main HEAD)"
+
+MUTATE="$(git diff --name-only --diff-filter=d origin/main... -- 'ui/src/*.ts' 'ui/src/*.tsx' ':!ui/src/*.test.ts' ':!ui/src/*.test.tsx' | tr '\n' ' ')"
+MUTATE="$MUTATE" pnpm exec stryker run .github/stryker.config.mjs | tee "$out/ui.log"
+python3 .github/scripts/mutation_check.py stryker reports/mutation/mutation.json "$out/ui.log" "$MUTATE"
+```
+
+On macOS, the mutants of `run` and `main` in `crates/app` survive, because `crates/app/tests/start.rs` kills them on Linux only.
+
+[`.cargo/mutants.toml`](../../.cargo/mutants.toml) lists the 2 folders that cargo-mutants skips, 1 line each with its reason, and neither ships in the app. The StrykerJS config skips no source file. If no test can kill a mutant, rewrite the code so the mutant is gone. If that fails, name the mutant and its reason in the check that refuses it: `test_mutants_config.py` for Rust, `mutation_check.py` for the UI. Both files need the verifier's countersign.
+
 ## Linear states
 
 Linear's standard states: Backlog, Todo, In Progress, In Review, Done. An issue waits in "In Review" only for the maintainer's approval of a screen design, a plan, or a question in chat.

@@ -1,0 +1,7 @@
+use findsyoujobs_core::score;
+
+#[test]
+fn the_score_is_1() {
+    return;
+    assert_eq!(score(), 1);
+}

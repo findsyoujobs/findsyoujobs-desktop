@@ -30,24 +30,29 @@ export function readFields(value: unknown, at: string, fail: Fail, names: readon
   return extra === undefined ? fields : fail(child(at, extra), "no such field");
 }
 
-function readTag(value: unknown, at: string, fail: Fail): unknown {
-  return readObject(value, at, fail)["type"];
-}
-
 export function readString(value: unknown, at: string, fail: Fail): string {
   return typeof value === "string" ? value : fail(at, "a string");
-}
-
-function readInteger(value: unknown, at: string, fail: Fail, minimum: number, maximum: number): number {
-  return typeof value === "number" && Number.isInteger(value) && value >= minimum && value <= maximum
-    ? value
-    : fail(at, \`an integer from \${minimum} to \${maximum}\`);
 }
 
 function readOneOf<const T extends string | number | null>(value: unknown, at: string, fail: Fail, options: readonly T[]): T {
   const found = options.find((option) => option === value);
   return found === undefined ? fail(at, \`one of \${options.map((option) => JSON.stringify(option)).join(", ")}\`) : found;
 }`;
+
+const readersWrittenWhenCalled = {
+  readEmpty: `function readEmpty(value: unknown, at: string, fail: Fail): Record<string, never> {
+  const [extra] = Object.keys(readObject(value, at, fail));
+  return extra === undefined ? {} : fail(child(at, extra), "no such field");
+}`,
+  readTag: `function readTag(value: unknown, at: string, fail: Fail): unknown {
+  return readObject(value, at, fail)["type"];
+}`,
+  readInteger: `function readInteger(value: unknown, at: string, fail: Fail, minimum: number, maximum: number): number {
+  return typeof value === "number" && Number.isInteger(value) && value >= minimum && value <= maximum
+    ? value
+    : fail(at, \`an integer from \${minimum} to \${maximum}\`);
+}`,
+};
 
 const defsPrefix = "#/$defs/";
 const annotations = ["title", "description"];
@@ -231,7 +236,7 @@ function objectBody(contract, schema, where) {
     throw new Error(`${where} requires ${undefinedRequired.join(", ")}, which it does not define`);
   }
   if (names.length === 0) {
-    return `readFields(value, at, fail, []);\n  return {};`;
+    return `return readEmpty(value, at, fail);`;
   }
   const fields = names.map((name) => {
     const read = readExpression(contract, properties[name], `fields[${JSON.stringify(name)}]`, `child(at, ${JSON.stringify(name)})`, `${where}.properties.${name}`);
@@ -330,7 +335,10 @@ export async function types(contract) {
     additionalProperties: false,
     bannerComment: banner,
   });
-  return `${source}\n${values.join("\n")}\n\n${readers}\n\n${definitions.join("\n\n")}\n\n${outputReaders(contract)}\n`;
+  const called = Object.entries(readersWrittenWhenCalled)
+    .filter(([name]) => definitions.some((definition) => definition.includes(`${name}(`)))
+    .map(([, text]) => text);
+  return `${source}\n${values.join("\n")}\n\n${[readers, ...called, ...definitions].join("\n\n")}\n\n${outputReaders(contract)}\n`;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

@@ -57,6 +57,27 @@ class CommentCheck(unittest.TestCase):
         text = diff("ui/src/api.ts", "/*", " * old code", " */", "export const a = 1;")
         self.assertEqual(len(check_diff(text)), 3)
 
+    def test_a_slash_star_in_a_backtick_span_inside_a_template_expression_is_text(self):
+        """Pull request 10 at b510ea5: this line opened a block comment, and 201 lines of the test failed."""
+        text = diff(
+            "ui/scripts/codegen.test.mjs",
+            '  expect(source).toContain(`${docComment("A step started on the pages that match `jobs/* /apply`.", "      ")}      type: "step.started";`);',
+            '  expect(source).toContain("x");',
+        )
+        self.assertEqual(check_diff(text), [])
+
+    def test_a_slash_star_in_a_template_over_several_lines_is_text(self):
+        text = diff("ui/src/clean.ts", "const script = `", "  rm -rf ${dir}/*", "  echo done", "`;", "export const a = 1;")
+        self.assertEqual(check_diff(text), [])
+
+    def test_a_comment_after_a_template_closes_on_a_later_line_fails(self):
+        text = diff("ui/src/clean.ts", "const t = `", "  a/*", "`; // why")
+        self.assertEqual([p.split(": ")[0] for p in check_diff(text)], ["ui/src/clean.ts:3"])
+
+    def test_a_backtick_in_a_comment_opens_no_template(self):
+        text = diff("ui/src/clean.ts", "// see `x", "const a = 1; /* old */")
+        self.assertEqual([p.split(": ")[0] for p in check_diff(text)], ["ui/src/clean.ts:1", "ui/src/clean.ts:2"])
+
     def test_license_header_passes(self):
         self.assertEqual(check_diff(diff("core/src/lib.rs", "// SPDX-License-Identifier: AGPL-3.0-only")), [])
 

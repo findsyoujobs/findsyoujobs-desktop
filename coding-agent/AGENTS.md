@@ -170,7 +170,10 @@ pstack's `/correct` keeps this table. When the maintainer corrects an agent, tha
 |---|---|
 | Rule 1: the writing standard, in every doc and reply | `.claude/hooks/unslop.sh`, `.claude/hooks/unslop_stop.py`, `.github/scripts/doclint.py` |
 | Rule 1: every reference links to its exact target | `.github/scripts/linkcheck.py` |
-| Rule 7: a code change carries a test, written first | `.claude/hooks/tdd_gate.py`, `.github/scripts/tdd_check.py` |
+| Rule 7: a code change carries a test, written first. A renamed or empty test file, a helper with no test, and a test that loses assertions are not a test change. Deleting a test or an assertion with no code change fails. A test that keeps no assertion that can fail also fails, and so does a new skip that `skips.toml` does not name with its reason. An assertion that can never fail counts as none | `.claude/hooks/tdd_gate.py`, `.github/scripts/tdd_check.py`, `.github/scripts/skips.toml` |
+| Rule 7: each assertion in a changed test runs. One under `if false` or after an early `return` never runs, so the test stays green whatever the code does | `.github/scripts/reach_check.py` |
+| Ban B5: no constant condition in TypeScript, such as `if (false)`, and no Rust assertion on a constant, such as `assert!(true)`. [Pull request 17's second review](https://github.com/findsyoujobs/findsyoujobs/pull/17#issuecomment-7995213955) switched a test off with each | `Cargo.toml`, `lint/eslint.bans.mjs` |
+| No mutant survives in the code a pull request changes ([test plan section 3](docs/test.md#3-what-keeps-a-test-honest), rule 12). No exclusion hides a file that ships, and a run that skips a changed file fails | `.github/workflows/ci.yml`, `.github/scripts/mutation_check.py`, `.cargo/mutants.toml`, `.github/stryker.config.mjs`, `.github/scripts/test_mutants_config.py`, `ui/stryker.config.test.ts` |
 | Every requirement has a proof, and every part of the app names its harm, properties, J tests and live gate ([test plan section 2.1](docs/test.md#21-the-parts)) | `.github/scripts/testmap.py` |
 | No comments outside Comment Sicko's keep list. No ESLint directive turns off a ban rule or every rule, even with a reason | `.github/scripts/comment_check.py` |
 | Ban B1: no silent failure. A result is used or returned, and a catch reads its error. The old app: `173aa7a`, `c241680`, `34b9ccd` | `Cargo.toml`, `lint/eslint.bans.mjs` |
@@ -182,6 +185,7 @@ pstack's `/correct` keeps this table. When the maintainer corrects an agent, tha
 | The Kani job passes only when Kani verified every `#[kani::proof]` function in `verify/src` and ran no other proof ([`verify.md` section 3](docs/verify.md#3-the-5-kinds-of-proof)) | `.github/scripts/kani_proofs.py` |
 | Every ban fires on the past mistake behind it, kept in `lint/cases/` | `.github/scripts/lint_cases.py` |
 | A product change shows a video, and a screenshot of each changed screen | `.github/scripts/proof_check.py` |
+| After a pull request changes its base branch, every check runs again before it passes | `.github/scripts/base_check.py` |
 | Each rule here names what enforces it | `.github/scripts/rules_check.py` |
 | Every commit carries a DCO sign-off | `.github/workflows/repo.yml` |
 

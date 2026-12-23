@@ -109,23 +109,18 @@ export function readFields(value: unknown, at: string, fail: Fail, names: readon
   return extra === undefined ? fields : fail(child(at, extra), "no such field");
 }
 
-function readTag(value: unknown, at: string, fail: Fail): unknown {
-  return readObject(value, at, fail)["type"];
-}
-
 export function readString(value: unknown, at: string, fail: Fail): string {
   return typeof value === "string" ? value : fail(at, "a string");
-}
-
-function readInteger(value: unknown, at: string, fail: Fail, minimum: number, maximum: number): number {
-  return typeof value === "number" && Number.isInteger(value) && value >= minimum && value <= maximum
-    ? value
-    : fail(at, `an integer from ${minimum} to ${maximum}`);
 }
 
 function readOneOf<const T extends string | number | null>(value: unknown, at: string, fail: Fail, options: readonly T[]): T {
   const found = options.find((option) => option === value);
   return found === undefined ? fail(at, `one of ${options.map((option) => JSON.stringify(option)).join(", ")}`) : found;
+}
+
+function readEmpty(value: unknown, at: string, fail: Fail): Record<string, never> {
+  const [extra] = Object.keys(readObject(value, at, fail));
+  return extra === undefined ? {} : fail(child(at, extra), "no such field");
 }
 
 export function readAppInfo(value: unknown, at: string, fail: Fail): AppInfo {
@@ -152,13 +147,11 @@ export function readEvent(value: unknown, at: string, fail: Fail): Event {
 }
 
 export function readNoInput(value: unknown, at: string, fail: Fail): NoInput {
-  readFields(value, at, fail, []);
-  return {};
+  return readEmpty(value, at, fail);
 }
 
 export function readNoOutput(value: unknown, at: string, fail: Fail): NoOutput {
-  readFields(value, at, fail, []);
-  return {};
+  return readEmpty(value, at, fail);
 }
 
 export function readSettings(value: unknown, at: string, fail: Fail): Settings {

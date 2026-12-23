@@ -22,3 +22,6 @@ coverage/
 playwright-report/
 test-results/
 __pycache__/
+mutants.out*/
+.stryker-tmp/
+reports/mutation/

@@ -24,6 +24,8 @@ CASES = [
     ("lint/cases/rust/src/emit_173aa7a.rs", "clippy::let_underscore_must_use", "B1"),
     ("lint/cases/ts/get_job_c241680.ts", "no-restricted-syntax", "B1"),
     ("lint/cases/ts/promise_34b9ccd.ts", "no-restricted-syntax", "B1"),
+    ("lint/cases/rust/src/identity_pr17.rs", "clippy::assertions_on_constants", "B5"),
+    ("lint/cases/ts/app_test_pr17.tsx", "no-constant-condition", "B5"),
     ("lint/cases/rust/src/boot_grace_2685b00.rs", "clippy::disallowed_methods", "B2"),
     ("lint/cases/ts/handshake_6a78b5a.ts", "no-restricted-globals", "B2"),
     ("lint/cases/ts/place_box_82a0be2.ts", "no-restricted-globals", "B2"),
@@ -43,7 +45,7 @@ CASES = [
 ]
 
 
-BUILT_IN = {"clippy::let_underscore_must_use"}
+BUILT_IN = {"clippy::assertions_on_constants", "clippy::let_underscore_must_use", "no-constant-condition"}
 
 
 def missing(cases, found: set[tuple[str, str, str]]) -> list[str]:

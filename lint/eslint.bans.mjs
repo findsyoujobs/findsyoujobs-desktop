@@ -44,6 +44,7 @@ export default [
   {
     files: ["**/*.{ts,tsx,js,jsx,mjs,cjs}"],
     rules: {
+      "no-constant-condition": "error",
       "no-restricted-imports": [
         "error",
         { paths: [{ name: "react", importNames: ["useEffect", "useLayoutEffect"], message: effect }] },

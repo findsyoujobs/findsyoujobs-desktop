@@ -18,7 +18,7 @@ import sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 MAIN_DOCS = re.compile(
-    r"coding-agent/((AGENTS|VALUES|talk)\.md|docs/(dream|spec|test|verify)\.md|docs/design/[^/]+\.md|specs/[^/]+\.md|out-of-scope/[^/]+\.md)$"
+    r"coding-agent/((AGENTS|VALUES|talk)\.md|docs/(dream|spec|test|verify)\.md|docs/design/[^/]+\.md|specs/[^/]+\.md|out-of-scope/[^/]+\.md|agents/[^/]+\.md)$"
 )
 
 _FENCE = re.compile(r"^```.*?^```[^\n]*$", re.M | re.S)

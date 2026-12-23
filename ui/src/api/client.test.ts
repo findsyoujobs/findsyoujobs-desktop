@@ -178,11 +178,13 @@ test.each([
   ["a window as text", { operations_retention_days: 90, log_retention_days: "30" }, "log_retention_days", "one of 7, 30, 90, null"],
   ["no window", { operations_retention_days: 90 }, "log_retention_days", "one of 7, 30, 90, null"],
   ["a field the contract lacks", { operations_retention_days: 90, log_retention_days: 30, theme: "dark" }, "theme", "no such field"],
-])("R2.12: settings.get answering with %s fails loud as a MalformedAnswer that names the field", async (_kind, output, field, expected) => {
+])("R2.12: settings.get and settings.update answering with %s fail loud as a MalformedAnswer that names the field", async (_kind, output, field, expected) => {
   fakeCore(() => output);
-  const error = await failure(call("settings.get", {}));
-  expect(error).toBeInstanceOf(MalformedAnswer);
-  expect(error).toMatchObject({ from: "settings.get", answer: output, field, expected });
+  for (const name of ["settings.get", "settings.update"] as const) {
+    const error = await failure(call(name, {}));
+    expect(error).toBeInstanceOf(MalformedAnswer);
+    expect(error).toMatchObject({ from: name, answer: output, field, expected });
+  }
 });
 
 test("R1.6: a name the core has no action for fails tsc, and the core's unknown_action arrives as a CoreError", async () => {
@@ -243,4 +245,32 @@ test("R1.2: an event the core does not declare fails loud as a MalformedAnswer, 
   }
   expect(heard).not.toHaveBeenCalled();
   await stop();
+});
+
+test("R1.5: a CoreError's name and message say which action failed, with what code and detail", async () => {
+  fakeCore(refuses({ code: "invalid_input", detail: "what went wrong" }));
+  const error = await failure(call("app.info", {}));
+  expect(error).toMatchObject({ name: "CoreError", message: "app.info failed with invalid_input: what went wrong" });
+});
+
+test.each([
+  ["the answer as a whole", null, "the answer itself, which wants an object: null"],
+  ["1 field", { ...info, version: null }, `version, which wants a string: ${JSON.stringify({ ...info, version: null })}`],
+])("R1.5: a MalformedAnswer's message says where %s breaks the contract", async (_where, output, rest) => {
+  fakeCore(() => output);
+  const error = await failure(call("app.info", {}));
+  expect(error).toMatchObject({
+    name: "MalformedAnswer",
+    message: `app.info got an answer that breaks the contract in types.ts at ${rest}`,
+  });
+});
+
+test("R1.5: an object that sits in 2 places, and not inside itself, is written in both", async () => {
+  const twice = { at: 1 };
+  fakeCore(refuses({ first: { inner: twice }, second: twice, list: [twice, twice] }));
+  const error = await failure(call("app.info", {}));
+  expect(error).toHaveProperty(
+    "message",
+    expect.stringContaining('{"first":{"inner":{"at":1}},"second":{"at":1},"list":[{"at":1},{"at":1}]}'),
+  );
 });

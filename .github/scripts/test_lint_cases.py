@@ -77,6 +77,10 @@ class LintCases(unittest.TestCase):
         }])
         self.assertEqual(eslint_found(report), {("lint/cases/ts/a.ts", "no-restricted-globals", "ban B2: x")})
 
+    def test_a_constant_assertion_and_a_constant_condition_have_a_case_each(self):
+        """Grok's second review of pull request 17: `assert!(true)` and `if false` each switched the name test off."""
+        self.assertEqual({rule for _, rule, ban in CASES if ban == "B5"}, {"clippy::assertions_on_constants", "no-constant-condition"})
+
 
 if __name__ == "__main__":
     unittest.main()

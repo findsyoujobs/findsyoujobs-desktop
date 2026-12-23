@@ -116,6 +116,12 @@ class Main(unittest.TestCase):
         self.assertTrue(MAIN_DOCS.search("coding-agent/docs/test.md"))
         self.assertFalse(MAIN_DOCS.search("coding-agent/spec.md"))
 
+    def test_every_agent_rule_file_is_a_main_doc(self):
+        """The audit of 2026-12-23 checked the build flow's links by hand, because this check skipped the folder."""
+        self.assertTrue(MAIN_DOCS.search("coding-agent/agents/build-flow.md"))
+        self.assertTrue(MAIN_DOCS.search("coding-agent/agents/design-rules.md"))
+        self.assertFalse(MAIN_DOCS.search("coding-agent/agents/old/x.md"))
+
 
 if __name__ == "__main__":
     unittest.main()
