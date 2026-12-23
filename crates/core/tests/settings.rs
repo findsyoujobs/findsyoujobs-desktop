@@ -6,6 +6,7 @@ use std::sync::{Arc, mpsc};
 use std::time::Duration;
 
 use common::{context, start};
+use findsyoujobs_core::clock::Clock;
 use findsyoujobs_core::dispatch::{ACTIONS, ActionSpec, Ctx, Dispatcher};
 use findsyoujobs_core::error::{CoreError, ErrorCode};
 use findsyoujobs_store::{MIGRATIONS, Store, StoreError};
@@ -50,7 +51,11 @@ fn arabic_and_dark() -> Value {
 
 fn open(folder: &TempDir) -> Result<(Arc<Store>, Dispatcher), Box<dyn Error>> {
     let store = Arc::new(Store::open(folder.path())?);
-    let ctx = Ctx::new(PathBuf::new(), Arc::clone(&store));
+    let ctx = Ctx::new(
+        PathBuf::new(),
+        Arc::clone(&store),
+        Arc::new(Clock::start(0)),
+    );
     Ok((store, Dispatcher::start(ACTIONS, || ctx)?))
 }
 
