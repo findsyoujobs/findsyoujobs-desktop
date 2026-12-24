@@ -831,6 +831,7 @@ name = "findsyoujobs"
 version = "0.1.0"
 dependencies = [
  "dirs",
+ "findsyoujobs",
  "findsyoujobs-core",
  "findsyoujobs-store",
  "serde",
