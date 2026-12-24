@@ -1,0 +1,30 @@
+application 'findsyoujobs'
+  frame 'Finds you jobs'
+    filler ''
+      filler ''
+        filler ''
+          scroll pane ''
+            document text 'Finds you jobs'
+              article 'الشاشات' tag:nav;xml-roles:navigation
+                push button 'الإعدادات' current:page;tag:button
+              article '' tag:main;xml-roles:main
+                article 'أقسام الإعدادات' tag:nav;xml-roles:navigation
+                  document frame 'الإعدادات' tag:h1
+                  footer '' tag:p
+                  list 'ابدأ من هنا' tag:ul
+                    list item '' tag:li
+                      push button 'عام' tag:button
+                  footer '' tag:p
+                  list 'هذا الكمبيوتر' tag:ul
+                    list item '' tag:li
+                      push button 'حول التطبيق' current:page;tag:button
+                article 'حول التطبيق' tag:section;xml-roles:region
+                  document frame 'حول التطبيق' tag:h2
+                  footer '' tag:p
+                  footer '' tag:p
+                  footer '' tag:p
+                  footer '' tag:p
+                  footer '' tag:p
+                  footer '' tag:p
+                  footer '' tag:p
+                  footer '' tag:p

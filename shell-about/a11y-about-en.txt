@@ -1,0 +1,30 @@
+application 'findsyoujobs'
+  frame 'Finds you jobs'
+    filler ''
+      filler ''
+        filler ''
+          scroll pane ''
+            document text 'Finds you jobs'
+              article 'Screens' tag:nav;xml-roles:navigation
+                push button 'Settings' current:page;tag:button
+              article '' tag:main;xml-roles:main
+                article 'Settings sections' tag:nav;xml-roles:navigation
+                  document frame 'Settings' tag:h1
+                  footer '' tag:p
+                  list 'Start here' tag:ul
+                    list item '' tag:li
+                      push button 'General' tag:button
+                  footer '' tag:p
+                  list 'This computer' tag:ul
+                    list item '' tag:li
+                      push button 'About' current:page;tag:button
+                article 'About' tag:section;xml-roles:region
+                  document frame 'About' tag:h2
+                  footer '' tag:p
+                  footer '' tag:p
+                  footer '' tag:p
+                  footer '' tag:p
+                  footer '' tag:p
+                  footer '' tag:p
+                  footer '' tag:p
+                  footer '' tag:p
