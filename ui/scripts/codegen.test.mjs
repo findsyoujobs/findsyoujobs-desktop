@@ -300,14 +300,19 @@ test("R1.6: a reference outside $defs stops codegen, even when $defs has a type 
 
 test.each([
   ["a boolean", { type: "boolean" }, "$defs.AppInfo.properties.os has type boolean, and codegen reads no such type"],
-  ["a number that may be a fraction", { type: "number" }, "$defs.AppInfo.properties.os has type number, and codegen reads no such type"],
-  ["a list", { type: "array", items: { type: "string" } }, "$defs.AppInfo.properties.os has type array, and codegen reads no such type"],
-  ["a value that may be null", { type: ["string", "null"] }, '$defs.AppInfo.properties.os has type ["string","null"], and codegen reads no such type'],
+  ["a number with a bound", { type: "number", minimum: 0 }, "$defs.AppInfo.properties.os has minimum, and codegen reads no such keyword there"],
+  ["a list of anything", { type: "array" }, "$defs.AppInfo.properties.os has no items, and codegen reads only a list whose items it can read"],
+  ["a list of booleans", { type: "array", items: { type: "boolean" } }, "$defs.AppInfo.properties.os.items has type boolean, and codegen reads no such type"],
+  ["a list with a length", { type: "array", items: { type: "string" }, maxItems: 5 }, "$defs.AppInfo.properties.os has maxItems, and codegen reads no such keyword there"],
+  ["a boolean that may be null", { type: ["boolean", "null"] }, "$defs.AppInfo.properties.os has type boolean, and codegen reads no such type"],
+  ["a value of 2 types", { type: ["string", "integer"] }, '$defs.AppInfo.properties.os has type ["string","integer"], and codegen reads no such type'],
   ["a string with a pattern", { type: "string", pattern: "^mac" }, "$defs.AppInfo.properties.os has pattern, and codegen reads no such keyword there"],
   ["a string with a format", { type: "string", format: "uri" }, "$defs.AppInfo.properties.os has format, and codegen reads no such keyword there"],
   ["an integer with a format that is no integer's", { type: "integer", format: "double" }, "$defs.AppInfo.properties.os has format double, and codegen reads only integers of 32 bits or fewer"],
   ["an object written inline", { type: "object", properties: {} }, "$defs.AppInfo.properties.os is an object written inline, and codegen reads an object only as a type of its own in $defs or as an event"],
-  ["any of 2 schemas", { anyOf: [{ type: "string" }, { type: "integer" }] }, "$defs.AppInfo.properties.os has anyOf, and codegen reads no such keyword there"],
+  ["any of 2 schemas", { anyOf: [{ type: "string" }, { type: "integer" }] }, "$defs.AppInfo.properties.os has an anyOf codegen can not read. It reads one of a schema and null"],
+  ["any of 3 schemas", { anyOf: [{ type: "string" }, { type: "integer" }, { type: "null" }] }, "$defs.AppInfo.properties.os has an anyOf codegen can not read. It reads one of a schema and null"],
+  ["an anyOf with a sibling", { anyOf: [{ $ref: "#/$defs/Build" }, { type: "null" }], default: null }, "$defs.AppInfo.properties.os has default, and codegen reads no such keyword there"],
   ["all of 2 schemas", { allOf: [{ $ref: "#/$defs/Build" }] }, "$defs.AppInfo.properties.os has allOf, and codegen reads no such keyword there"],
   ["a reference with a sibling", { $ref: "#/$defs/Build", default: "debug" }, "$defs.AppInfo.properties.os has default, and codegen reads no such keyword there"],
   ["a const that is not text", { const: 5 }, "$defs.AppInfo.properties.os has a const that is not a string, and codegen reads only string consts"],
@@ -370,6 +375,46 @@ test("R1.6: an integer with no format stops codegen, since it has no bounds", as
   await expect(types(unbounded)).rejects.toThrow(
     "$defs.AppInfo.properties.os has format undefined, and codegen reads only integers of 32 bits or fewer",
   );
+});
+
+test.each([
+  ["an i64 bounded to the integers a JSON number holds whole", { type: "integer", format: "int64", minimum: -9007199254740991, maximum: 9007199254740991 }, -9007199254740991, 9007199254740991],
+  ["a u64 bounded to a million", { type: "integer", format: "uint64", minimum: 0, maximum: 1000000 }, 0, 1000000],
+])("R2.16: %s is read", async (_type, schema, lowest, highest) => {
+  const read = await readOs(schema);
+  expect([read(lowest).os, read(highest).os]).toEqual([lowest, highest]);
+  for (const os of [lowest - 1, highest + 1, 0.5, "0"]) {
+    expect(broken(() => read(os))).toEqual({ field: "os", expected: `an integer from ${lowest} to ${highest}` });
+  }
+});
+
+test.each([
+  ["2^53", { type: "integer", format: "int64", minimum: 0, maximum: 9007199254740992 }],
+  ["no lowest value", { type: "integer", format: "int64", maximum: 5 }],
+])("R2.16: a 64-bit integer with %s stops codegen", async (_bound, schema) => {
+  const wide = contract();
+  wide.$defs.AppInfo.properties.os = schema;
+  await expect(types(wide)).rejects.toThrow("$defs.AppInfo.properties.os has format int64, and codegen reads only integers of 32 bits or fewer");
+});
+
+test("R2.16: a number, a list and a value that may be null read as their types", async () => {
+  for (const [schema, whole, wrong, field, expected] of [
+    [{ type: "number", format: "float" }, [0, -0.5, 1e300], ["1", null], "os", "a number"],
+    [{ type: ["integer", "null"], format: "uint8", minimum: 0, maximum: 255 }, [null, 0, 255], [256, "1"], "os", "an integer from 0 to 255"],
+    [{ type: ["string", "null"] }, [null, ""], [7], "os", "a string"],
+    [{ anyOf: [{ $ref: "#/$defs/Build" }, { type: "null" }] }, [null, "debug"], ["dev"], "os", 'one of "release", "debug"'],
+    [{ type: ["array", "null"], items: { type: "string" } }, [null, [], ["a", "b"]], ["a"], "os", "a list"],
+    [{ type: "array", items: { type: ["string", "null"] } }, [["a", null]], [["a", null, 7]], "os[2]", "a string"],
+    [{ type: "array", items: { type: "array", items: { type: "string" } } }, [[["a"], []]], [[["a"], ["b", 7]]], "os[1][1]", "a string"],
+  ]) {
+    const read = await readOs(schema);
+    for (const os of whole) {
+      expect(read(os).os).toEqual(os);
+    }
+    for (const os of wrong) {
+      expect(broken(() => read(os))).toEqual({ field, expected });
+    }
+  }
 });
 
 test("R1.6: a field the schema does not require may be absent, and is read by its type when it is there", async () => {
