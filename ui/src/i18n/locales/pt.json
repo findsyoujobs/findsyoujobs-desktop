@@ -115,6 +115,11 @@
     "text_not_utf8": "O app não conseguiu ler as letras deste arquivo de texto. Salve-o como UTF-8.",
     "pages_no_preview": "Este arquivo do Pages não tem prévia. Exporte-o do Pages como PDF.",
     "pdf_no_text": "Este PDF tem imagens de texto, não texto. Exporte-o de novo no programa em que foi criado.",
+    "board_unknown": "O app não consegue ler um site de vagas neste link.",
+    "board_closed": "Este site de vagas está fechado ou não existe.",
+    "board_unreachable": "O app não conseguiu acessar este site de vagas.",
+    "board_busy": "Este site de vagas pediu que o app esperasse. Tente de novo mais tarde.",
+    "board_unreadable": "O app não conseguiu ler o que este site de vagas enviou.",
     "unexpected": "O app recebeu uma resposta que não esperava."
   }
 }

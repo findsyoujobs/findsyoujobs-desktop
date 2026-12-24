@@ -115,6 +115,11 @@
     "text_not_utf8": "Die App konnte die Buchstaben dieser Textdatei nicht lesen. Speichere sie als UTF-8.",
     "pages_no_preview": "Diese Pages-Datei enthält keine Vorschau. Exportiere sie in Pages als PDF.",
     "pdf_no_text": "Dieses PDF enthält Bilder von Text, keinen Text. Exportiere es noch einmal aus dem Programm, mit dem es erstellt wurde.",
+    "board_unknown": "Die App kann unter diesem Link keine Jobbörse lesen.",
+    "board_closed": "Diese Jobbörse ist geschlossen, oder es gibt sie nicht.",
+    "board_unreachable": "Die App konnte diese Jobbörse nicht erreichen.",
+    "board_busy": "Diese Jobbörse hat die App gebeten zu warten. Versuche es später noch einmal.",
+    "board_unreadable": "Die App konnte nicht lesen, was diese Jobbörse gesendet hat.",
     "unexpected": "Die App hat eine unerwartete Antwort bekommen."
   }
 }

@@ -111,7 +111,7 @@ async fn r2_22_every_action_reads_the_same_clock() -> Outcome {
     let folder = TempDir::new()?;
     let store = Arc::new(Store::open(folder.path())?);
     let (clock, seam) = Clock::seam(START, 7);
-    let ctx = Ctx::new(PathBuf::new(), store, Arc::new(clock));
+    let ctx = Ctx::new(PathBuf::new(), store, Arc::new(clock))?;
     let dispatcher = Dispatcher::start(TIMES, || ctx)?;
     for run in 0..2 {
         assert_eq!(

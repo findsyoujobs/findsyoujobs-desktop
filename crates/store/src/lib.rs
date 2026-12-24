@@ -2,11 +2,13 @@
 
 mod backup;
 mod due;
+pub mod jobs;
 mod migrate;
 mod open;
 pub mod ops;
 pub mod resume;
 pub mod settings;
+pub mod sources;
 mod threads;
 mod version;
 
@@ -26,7 +28,13 @@ use threads::{Lane, Worker};
 pub const FILE_NAME: &str = "findsyoujobs.sqlite";
 
 /// Every SQL statement a query runs, by module. A test prepares each against the latest schema.
-pub const STATEMENTS: &[&[&str]] = &[ops::STATEMENTS, resume::STATEMENTS, settings::STATEMENTS];
+pub const STATEMENTS: &[&[&str]] = &[
+    jobs::STATEMENTS,
+    ops::STATEMENTS,
+    resume::STATEMENTS,
+    settings::STATEMENTS,
+    sources::STATEMENTS,
+];
 
 /// Why the store could not open, or a job could not finish.
 #[derive(Debug)]

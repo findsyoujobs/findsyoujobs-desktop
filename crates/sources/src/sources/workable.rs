@@ -14,6 +14,7 @@ pub(crate) const SOURCE: Source = Source {
     read,
     listing_limit: None,
     detail: None,
+    unknown_board: None,
 };
 
 #[derive(Deserialize)]

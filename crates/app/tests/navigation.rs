@@ -61,7 +61,7 @@ fn dispatcher() -> Result<StandIn<Dispatcher>, Box<dyn Error>> {
         PathBuf::from("data-dir-under-test"),
         store,
         Arc::new(Clock::start(0)),
-    );
+    )?;
     ctx.open_link = Arc::new(move |link| {
         opened
             .send(link.as_str().to_owned())

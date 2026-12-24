@@ -10,7 +10,7 @@ use tokio::time::Instant;
 
 use crate::Checked;
 use crate::boards::{HOSTS, Read, Site, fixture, list, site};
-use crate::server::{Answer, Request, Server, ok, reply};
+use crate::server::{Answer, Request, Server, ok, redirect, reply};
 
 struct Shape {
     source: &'static str,
@@ -223,7 +223,9 @@ async fn an_empty_board_is_complete_and_has_no_job() -> Checked {
         if let Some(total) = shape.total {
             body[total] = json!(0);
         }
-        let listing = read(shape.board, shape.api, &body.to_string()).await??;
+        let own_page = shape.board.trim_start_matches("https://");
+        let site = site(&[(shape.api, body.to_string()), (own_page, String::new())]).await?;
+        let listing = list(shape.board, &site.http).await??;
         assert_eq!(
             (listing.postings.len(), listing.is_complete()),
             (0, true),
@@ -247,6 +249,26 @@ async fn an_empty_board_is_complete_and_has_no_job() -> Checked {
             "{source}"
         );
     }
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_company_smartrecruiters_does_not_know_is_not_an_empty_board() -> Checked {
+    let server = Server::tls(HOSTS, |request| {
+        match (request.host.as_str(), request.path.as_str()) {
+            ("api.smartrecruiters.com", _) => ok(r#"{"totalFound": 0, "content": []}"#),
+            ("jobs.smartrecruiters.com", "/") => ok("the home page"),
+            _ => redirect("https://jobs.smartrecruiters.com/"),
+        }
+    })
+    .await?;
+    let unknown = "https://jobs.smartrecruiters.com/no-such-company";
+    assert_eq!(
+        list(unknown, &server.http()?).await?,
+        Err(SourceError::BoardClosed {
+            url: unknown.to_string()
+        })
+    );
     Ok(())
 }
 
@@ -1237,8 +1259,9 @@ fn a_link_that_is_no_board_is_refused() {
 }
 
 #[tokio::test]
-async fn a_european_board_is_read_from_the_european_server() -> Checked {
-    let greenhouse = "boards-api.eu.greenhouse.io/v1/boards/acme/jobs?content=true";
+async fn a_european_board_is_read_from_the_1_greenhouse_server_and_from_levers_european_one()
+-> Checked {
+    let greenhouse = "boards-api.greenhouse.io/v1/boards/acme/jobs?content=true";
     let lever = "api.eu.lever.co/v0/postings/acme?mode=json";
     let Site { http, .. } = site(&[
         (greenhouse, fixture("greenhouse.json")?),
@@ -1264,7 +1287,7 @@ fn a_board_failure_reads_as_a_sentence() {
         ),
         (
             SourceError::BoardClosed { url: url.clone() },
-            "https://jobs.lever.co/acme is closed",
+            "https://jobs.lever.co/acme is closed or does not exist",
         ),
         (
             SourceError::BadReply {

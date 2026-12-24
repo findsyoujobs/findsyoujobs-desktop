@@ -12,8 +12,11 @@ use findsyoujobs_sources::http::Http;
 async fn main() -> Result<(), Box<dyn Error>> {
     let http = Http::new()?;
     for link in std::env::args().skip(1) {
-        let board = Board::find(&link)?;
-        let listing = board.list(&http).await?;
+        let board = Board::find(&link).map_err(|broken| broken.to_string())?;
+        let listing = board
+            .list(&http)
+            .await
+            .map_err(|broken| broken.to_string())?;
         println!(
             "{}: {} jobs, {} not read, complete: {}",
             board.url,

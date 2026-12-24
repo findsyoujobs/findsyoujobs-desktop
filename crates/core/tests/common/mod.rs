@@ -30,7 +30,7 @@ pub fn context() -> Result<(Ctx, TempDir), Box<dyn Error>> {
             PathBuf::from("data-dir-under-test"),
             store,
             Arc::new(Clock::start(0)),
-        ),
+        )?,
         folder,
     ))
 }

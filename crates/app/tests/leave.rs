@@ -78,7 +78,7 @@ fn app() -> Outcome {
         folder.path().into(),
         Arc::new(Store::open(folder.path())?),
         Arc::new(Clock::start(0)),
-    );
+    )?;
     let opened = see.clone();
     ctx.open_link = Arc::new(move |link| {
         opened

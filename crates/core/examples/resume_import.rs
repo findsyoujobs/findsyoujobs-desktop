@@ -21,9 +21,8 @@ async fn main() -> Result<(), Box<dyn Error>> {
     let filename = Path::new(&path).file_name().and_then(|name| name.to_str());
     let folder = tempfile::tempdir()?;
     let store = Arc::new(Store::open(folder.path())?);
-    let core = Dispatcher::start(ACTIONS, || {
-        Ctx::new(folder.path().into(), store, Arc::new(Clock::start(0)))
-    })?;
+    let ctx = Ctx::new(folder.path().into(), store, Arc::new(Clock::start(0)))?;
+    let core = Dispatcher::start(ACTIONS, || ctx)?;
     let input = json!({ "filename": filename, "bytes": bytes });
     match core.dispatch("resume.import", input).await {
         Ok(resume) => println!("{resume:#}"),

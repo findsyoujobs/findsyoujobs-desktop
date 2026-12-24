@@ -256,7 +256,7 @@ struct Lab {
 fn core(folder: &Path, now_ms: i64, held_ms: i64) -> Result<(Ctx, Seam), Box<dyn Error>> {
     let store = Arc::new(Store::open(folder)?);
     let (clock, seam) = Clock::seam(now_ms, held_ms);
-    let ctx = Ctx::new(folder.to_owned(), store, Arc::new(clock));
+    let ctx = Ctx::new(folder.to_owned(), store, Arc::new(clock))?;
     let runner = Runner::new(
         TEST_KINDS,
         TEST_LANES,

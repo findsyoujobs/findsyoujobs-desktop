@@ -185,7 +185,7 @@ CREATE TABLE app_clock (
 );
 INSERT INTO app_clock (id, running_ms) VALUES (1, 0);
 
--- 0004, with the scheduler
+-- the next free number, with the scheduler
 CREATE TABLE schedules (
   id                TEXT PRIMARY KEY,
   kind              TEXT NOT NULL UNIQUE,

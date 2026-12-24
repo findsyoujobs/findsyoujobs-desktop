@@ -118,11 +118,11 @@ This table seeds the sources registry. A new source is 1 registry row, plus a re
 
 | Source | Kind | List endpoint | Description |
 |---|---|---|---|
-| Greenhouse | ATS board | `boards-api.greenhouse.io/v1/boards/{slug}/jobs?content=true` (EU region host supported) | in the list |
+| Greenhouse | ATS board | `boards-api.greenhouse.io/v1/boards/{slug}/jobs?content=true`, which lists the boards of the EU region too | in the list |
 | Lever | ATS board | `api.lever.co/v0/postings/{slug}` (EU region host supported) | in the list |
 | Ashby | ATS board | `api.ashbyhq.com/posting-api/job-board/{org}` | in the list |
 | Workday | ATS board | `{host}/wday/cxs/{tenant}/{site}/jobs` | detail call |
-| SmartRecruiters | ATS board | `api.smartrecruiters.com/v1/companies/{slug}/postings` | detail call |
+| SmartRecruiters | ATS board | `api.smartrecruiters.com/v1/companies/{slug}/postings`. It answers 0 jobs for a company it does not know, and the site sends that company's page to `jobs.smartrecruiters.com/` | detail call |
 | Workable | ATS board | `apply.workable.com/api/v1/widget/accounts/{slug}` | in the list |
 | BambooHR | ATS board | `{tenant}.bamboohr.com/careers/list` | detail call |
 | Breezy | ATS board | `{tenant}.breezy.hr/json` | detail call |
@@ -140,7 +140,9 @@ This table seeds the sources registry. A new source is 1 registry row, plus a re
 
 Each source's mapping (which field holds the location, the workplace, the salary, the posted date) is read from its Python adapter when that source is built, and pinned by a fixture test.
 
-### 5.3 Migration 0004
+### 5.3 Migration 0005
+
+It creates the tables `sources` and `jobs`, without the column `sources.company` and the index `ix_sources_origin`. The other tables, the `settings` columns and the registry's rows each get a later migration, with the code that uses them.
 
 ```sql
 CREATE TABLE sources (
@@ -365,7 +367,7 @@ CREATE TABLE company_facts (
 | T5.3 | The ATS board sources of [section 5.2][s5.2], each with its fixture test | T5.1 | Each ATS source's fixture test passes |
 | T5.4 | The open boards of [section 5.2][s5.2], RSS, Brave, Apify | T5.2 | Each source's fixture test passes |
 | T5.5 | Canonicalization, text hash, fingerprint, trust flags, salary parsing, workplace detection, filters | T5.1 | The unit tests pass |
-| T5.6 | Migration 0004 with the registry seed; the scan operation; the scan schedule | T5.3 to T5.5 | The scan, dedupe and batch-size tests pass |
+| T5.6 | Migration 0005 with the registry seed; the scan operation; the scan schedule | T5.3 to T5.5 | The scan, dedupe and batch-size tests pass |
 | T5.7 | Lifecycle in maintenance; liveness in the scan | T5.6 | The lifecycle and liveness tests pass |
 | T5.8 | Add a job, add a link, duplicates, follow, delete forever | T5.6 | Their tests pass |
 | T5.9 | Discover, Filters, Add a job, Settings, Job discovery, Usage, Discovery, the onboarding scan interval; 13 languages | T5.6 to T5.8 | Screenshots of every state, looked at, axe clean |
