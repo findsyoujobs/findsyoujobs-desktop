@@ -1,7 +1,18 @@
+use std::collections::HashMap;
+
+use unicode_normalization::UnicodeNormalization;
+
 pub(crate) const BULLETS: &str = "•●▪◦‣○·■□➢➤►✓✔❖◆⁃∙";
+const SYMBOL_BULLETS: &str =
+    "\u{f0b7}\u{f0a7}\u{f0d8}\u{f076}\u{f0fc}\u{f06e}\u{f071}\u{f0e8}\u{f0a8}";
 pub(crate) const CELL_SEPARATOR: &str = " · ";
 const LINE_BULLETS: &str = "-–—*o";
 pub(crate) const MAX_LEVEL: usize = 3;
+const MAX_HEADING_CHARS: usize = 100;
+/// From the old app's `pdf_markdown.py`, commit `b8d05a4`, like the 0.75, 1.6 and 15 words of the
+/// PDF path.
+const TITLE_RATIO: f64 = 1.45;
+const HEADING_RATIO: f64 = 1.12;
 
 const SECTION_NOUNS: [&str; 73] = [
     "experience",
@@ -118,11 +129,17 @@ const SECTION_QUALIFIERS: [&str; 34] = [
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct Run {
     pub text: String,
+    pub bold: bool,
+    pub italic: bool,
 }
 
 impl Run {
-    pub fn new(text: impl Into<String>) -> Self {
-        Self { text: text.into() }
+    pub fn new(text: impl Into<String>, bold: bool) -> Self {
+        Self {
+            text: text.into(),
+            bold,
+            italic: false,
+        }
     }
 }
 
@@ -131,6 +148,21 @@ pub(crate) enum Block {
     Heading(usize, String),
     Bullet(Vec<Run>),
     Paragraph(Vec<Vec<Run>>),
+}
+
+pub(crate) fn readable(text: &str) -> String {
+    let mut out = String::new();
+    for c in text.chars() {
+        match c {
+            _ if SYMBOL_BULLETS.contains(c) => out.push('•'),
+            '\u{e000}'..='\u{f8ff}' | '\u{f0000}'..='\u{10ffff}' | '\u{200b}' | '\u{feff}' => {}
+            '\u{fb00}'..='\u{fdff}' | '\u{fe70}'..='\u{fefc}' => out.extend(c.nfkc()),
+            _ if c.is_whitespace() => out.push(' '),
+            _ if c.is_control() => {}
+            _ => out.push(c),
+        }
+    }
+    out
 }
 
 pub(crate) fn plain(runs: &[Run]) -> String {
@@ -142,19 +174,49 @@ pub(crate) fn plain(runs: &[Run]) -> String {
         .join(" ")
 }
 
+fn inline(runs: &[Run]) -> String {
+    let mut merged: Vec<Run> = Vec::new();
+    for run in runs {
+        let blank = run.text.trim().is_empty();
+        match merged.last_mut() {
+            Some(last) if (last.bold, last.italic) == (run.bold, run.italic) || blank => {
+                last.text.push_str(&run.text)
+            }
+            _ => merged.push(run.clone()),
+        }
+    }
+    let mut out = String::new();
+    for run in merged {
+        let text = run.text.trim();
+        let mark = match (run.bold, run.italic) {
+            _ if text.is_empty() => "",
+            (true, _) => "**",
+            (false, true) => "*",
+            (false, false) => "",
+        };
+        let (lead, rest) = run
+            .text
+            .split_at(run.text.len() - run.text.trim_start().len());
+        let tail = &rest[text.len()..];
+        out.push_str(&format!("{lead}{mark}{text}{mark}{tail}"));
+    }
+    plain(&[Run::new(out, false)])
+}
+
 pub(crate) fn render(blocks: &[Block]) -> String {
     let mut out = String::new();
     let mut in_list = false;
     for block in blocks {
         let (mark, text) = match block {
-            Block::Heading(level, text) => {
-                ("#".repeat(*level) + " ", plain(&[Run::new(text.as_str())]))
-            }
-            Block::Bullet(runs) => ("- ".to_owned(), plain(runs)),
+            Block::Heading(level, text) => (
+                "#".repeat(*level) + " ",
+                plain(&[Run::new(text.as_str(), false)]),
+            ),
+            Block::Bullet(runs) => ("- ".to_owned(), inline(runs)),
             Block::Paragraph(cells) => {
                 let cells: Vec<String> = cells
                     .iter()
-                    .map(|cell| plain(cell))
+                    .map(|cell| inline(cell))
                     .filter(|cell| !cell.is_empty())
                     .collect();
                 (String::new(), cells.join(CELL_SEPARATOR))
@@ -201,4 +263,31 @@ pub(crate) fn is_section_title(line: &str) -> bool {
         && words
             .iter()
             .all(|word| noun(word) || SECTION_QUALIFIERS.contains(word))
+}
+
+pub(crate) fn heading(level: usize, text: String) -> Block {
+    if text.chars().count() > MAX_HEADING_CHARS {
+        Block::Paragraph(vec![vec![Run::new(text, false)]])
+    } else {
+        Block::Heading(level.min(MAX_LEVEL), text)
+    }
+}
+
+pub(crate) fn level_by_size(size: f64, body: f64, largest: f64) -> Option<usize> {
+    if size >= TITLE_RATIO * body && size >= largest {
+        Some(1)
+    } else {
+        (size >= HEADING_RATIO * body).then_some(2)
+    }
+}
+
+pub(crate) fn common_size(sizes: impl Iterator<Item = (f64, usize)>) -> f64 {
+    let mut counts: HashMap<i64, usize> = HashMap::new();
+    for (size, chars) in sizes {
+        *counts.entry((size * 10.0).round() as i64).or_default() += chars;
+    }
+    counts
+        .into_iter()
+        .max_by_key(|(size, chars)| (*chars, *size))
+        .map_or(1.0, |(size, _)| size as f64 / 10.0)
 }

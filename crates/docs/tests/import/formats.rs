@@ -2,7 +2,7 @@
 
 use findsyoujobs_docs::{Format, ImportError};
 
-use crate::build::{Outcome, fixture, markdown};
+use crate::build::{Outcome, fixture, gold, markdown, odt, read, zip};
 
 #[test]
 fn r4_1_the_7_formats_have_the_names_the_store_keeps() -> Outcome {
@@ -33,6 +33,54 @@ fn r4_1_a_doc_file_is_refused_and_the_message_names_docx_and_pdf() -> Outcome {
         message.contains(".docx") && message.contains("PDF"),
         "{message}"
     );
+    Ok(())
+}
+
+#[test]
+fn r4_1_the_content_tells_the_format_when_the_name_lies() -> Outcome {
+    let gold = gold("libreoffice/marguerite-oyelaran.md")?;
+    let cases = [
+        ("formats/marguerite-oyelaran.odt", "resume", Format::Odt),
+        ("formats/marguerite-oyelaran.odt", "resume.txt", Format::Odt),
+    ];
+    for (file, name, format) in cases {
+        let imported = read(fixture(file)?, name)?;
+        assert_eq!(
+            (imported.markdown.as_str(), imported.format),
+            (gold.as_str(), format),
+            "{file} as {name}"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn r4_1_a_file_of_another_kind_is_refused_whatever_its_name() -> Outcome {
+    let png = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR".to_vec();
+    let sheet = zip(&[("[Content_Types].xml", b"<Types><Override ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/></Types>")])?;
+    let slides = zip(&[
+        (
+            "mimetype",
+            b"application/vnd.oasis.opendocument.presentation",
+        ),
+        ("content.xml", b"<a/>"),
+    ])?;
+    let other = zip(&[("photo.jpg", b"x")])?;
+    let html = b"<html><body>Ada Example</body></html>".to_vec();
+    for (bytes, name) in [
+        (png.clone(), "resume.pdf"),
+        (png, "resume.txt"),
+        (sheet, "resume.docx"),
+        (slides, "resume.odt"),
+        (other, "resume.pages"),
+        (html, "resume.doc"),
+    ] {
+        assert_eq!(
+            markdown(bytes, name),
+            Err(ImportError::DocFormatUnsupported),
+            "{name}"
+        );
+    }
     Ok(())
 }
 
@@ -93,7 +141,11 @@ fn r4_1_plain_text_turns_section_names_list_marks_and_a_name_into_markdown() {
 }
 
 #[test]
-fn r4_1_a_text_or_markdown_file_with_no_text_says_so() {
+fn r4_1_a_file_with_no_text_says_so() -> Outcome {
+    assert_eq!(
+        markdown(odt("", "<text:p/>")?, "resume.odt"),
+        Err(ImportError::DocNoText)
+    );
     assert_eq!(
         markdown(" \n\t\n".into(), "resume.txt"),
         Err(ImportError::DocNoText)
@@ -102,6 +154,7 @@ fn r4_1_a_text_or_markdown_file_with_no_text_says_so() {
         markdown(" \n\n".into(), "resume.md"),
         Err(ImportError::DocNoText)
     );
+    Ok(())
 }
 
 #[test]
@@ -126,4 +179,83 @@ fn r4_1_the_first_line_of_a_text_file_is_a_title_only_when_it_can_be_a_name() {
         markdown("Skills\nRust\n#Go\n####### C".into(), "resume.txt").as_deref(),
         Ok("## Skills\n\nRust\n\n#Go\n\n####### C\n")
     );
+}
+
+#[test]
+fn r4_1_a_line_break_inside_xml_text_is_a_space_and_a_ligature_is_its_letters() -> Outcome {
+    let text = "Ada\n\tExample, ef\u{fb01}cient \u{f0e0}";
+    let gold = "Ada Example, efficient\n";
+    let paragraph = format!("<text:p>{text}</text:p>");
+    assert_eq!(markdown(odt("", &paragraph)?, "resume.odt")?, gold);
+    Ok(())
+}
+
+#[test]
+fn r4_1_odt_maps_styles_spans_lists_and_table_cells() -> Outcome {
+    let styles = r#"
+        <style:style style:name="P1" style:family="paragraph" style:parent-style-name="Title"/>
+        <style:style style:name="Title" style:family="paragraph" style:display-name="Title"/>
+        <style:style style:name="T1" style:family="text"><style:text-properties fo:font-weight="bold"/></style:style>
+        <style:style style:name="T2" style:family="text"><style:text-properties fo:font-style="italic" fo:font-weight="400"/></style:style>
+        <style:style style:name="T3" style:family="text"><style:text-properties fo:font-weight="700"/></style:style>"#;
+    let text = r#"
+        <text:tracked-changes><text:p>Old job</text:p></text:tracked-changes>
+        <text:p text:style-name="P1">Ada<text:s text:c="2"/>Example</text:p>
+        <text:h text:outline-level="1">Experience</text:h>
+        <text:p><text:span text:style-name="T1">Engineer,</text:span> <text:span text:style-name="T2">Acme</text:span><text:tab/><text:span text:style-name="T3">2019</text:span></text:p>
+        <text:list><text:list-item><text:p>Built it</text:p><text:list><text:list-item><text:p>Twice</text:p></text:list-item></text:list></text:list-item></text:list>
+        <text:p>One<text:line-break/>Two<svg:title>A photo &amp; <text:tab/>me</svg:title></text:p>
+        <table:table><table:table-row><table:table-cell><text:p>Rust</text:p></table:table-cell><table:table-cell><text:p>9 years</text:p></table:table-cell></table:table-row></table:table>"#;
+    let gold = "# Ada Example\n\n## Experience\n\n**Engineer,** *Acme* · **2019**\n\n- Built it\n- Twice\n\nOne\n\nTwo\n\nRust · 9 years\n";
+    assert_eq!(markdown(odt(styles, text)?, "resume.odt")?, gold);
+    Ok(())
+}
+
+#[test]
+fn r4_1_odt_a_text_of_the_files_own_size_is_no_heading() -> Outcome {
+    let styles = r#"
+        <style:default-style style:family="graphic"><style:text-properties fo:font-size="10pt"/></style:default-style>
+        <style:default-style style:family="paragraph"><style:text-properties fo:font-size="16pt"/></style:default-style>
+        <text:list-level-style-bullet><style:text-properties fo:font-size="10pt"/></text:list-level-style-bullet>
+        <style:style style:name="P" style:family="paragraph"><style:text-properties fo:font-size="16pt"/></style:style>"#;
+    let text = r#"<text:p>I built engines for 9 years</text:p><text:p text:style-name="P">Written at sea</text:p>"#;
+    let plain = "I built engines for 9 years\n\nWritten at sea\n";
+    assert_eq!(markdown(odt(styles, text)?, "resume.odt")?, plain);
+    Ok(())
+}
+
+#[test]
+fn r4_1_odt_from_a_mac_opens_although_its_manifest_names_a_document_type() -> Outcome {
+    let manifest = b"<!DOCTYPE manifest:manifest PUBLIC \"-//OpenOffice.org//DTD Manifest 1.0//EN\" \"Manifest.dtd\"><m/>";
+    let content = r#"<o:document-content xmlns:o="o" xmlns:t="t"><o:body><o:text><t:p>Ada Example</t:p></o:text></o:body></o:document-content>"#;
+    let file = zip(&[
+        ("mimetype", b"application/vnd.oasis.opendocument.text"),
+        ("content.xml", content.as_bytes()),
+        ("META-INF/manifest.xml", manifest),
+    ])?;
+    assert_eq!(markdown(file, "resume.odt")?, "Ada Example\n");
+    Ok(())
+}
+
+#[test]
+fn r4_1_odt_reads_text_however_the_xml_writes_it() -> Outcome {
+    for (text, gold) in [
+        ("<![CDATA[Ada & Co]]>", "Ada & Co\n"),
+        (
+            "Ada &#233; &#x4e2d; &amp; &lt;b&gt;",
+            "Ada \u{e9} \u{4e2d} & <b>\n",
+        ),
+        (
+            "See <text:a xlink:href=\"https://example.com\">my site</text:a>",
+            "See my site\n",
+        ),
+        (
+            r#"Ada<text:bookmark text:name="a"/> Lovelace"#,
+            "Ada Lovelace\n",
+        ),
+    ] {
+        let file = odt("", &format!("<text:p>{text}</text:p>"))?;
+        assert_eq!(markdown(file, "resume.odt")?, gold, "{text}");
+    }
+    Ok(())
 }
