@@ -1337,13 +1337,17 @@ async fn r2_1_a_read_finishes_while_a_100_000_row_write_still_holds_its_transact
 }
 
 #[tokio::test]
-async fn r2_16_what_follows_a_commit_runs_before_the_next_job_and_before_the_caller_hears()
+async fn r2_16_what_follows_a_commit_sees_it_and_runs_before_the_next_job_and_before_the_caller_hears()
 -> Outcome {
-    let (_folder, store) = notebook()?;
+    let (folder, store) = notebook()?;
+    let file = folder.path().join(FILE_NAME);
     let (told, heard) = mpsc::channel();
     let follows = |note: &'static str| {
-        let told = told.clone();
-        move |rows: &i64| assert_eq!(told.send(format!("{note} at {rows}")), Ok(()))
+        let (told, file) = (told.clone(), file.clone());
+        move |_: &i64| {
+            let seen = Connection::open(&file).map(|other| count(&other));
+            assert_eq!(told.send(format!("{note}, then {seen:?}")), Ok(()));
+        }
     };
     let job = |note: &'static str| {
         let told = told.clone();
@@ -1360,7 +1364,12 @@ async fn r2_16_what_follows_a_commit_runs_before_the_next_job_and_before_the_cal
     assert_eq!((first?, second?), (1, 2));
     assert_eq!(
         heard.try_iter().collect::<Vec<_>>(),
-        ["first runs", "first at 1", "second runs", "second at 2"]
+        [
+            "first runs",
+            "first, then Ok(Ok(1))",
+            "second runs",
+            "second, then Ok(Ok(2))"
+        ]
     );
     Ok(())
 }
