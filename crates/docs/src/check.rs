@@ -478,7 +478,7 @@ struct Job {
     line: usize,
     year_span: Option<(u32, u32)>,
     bullets: bool,
-    headed: bool,
+    titled: bool,
 }
 
 impl Job {
@@ -503,6 +503,12 @@ fn title(line: &str) -> Option<(usize, bool)> {
         return Some((level, true));
     }
     is_section_title(line.trim_matches('*')).then_some((2, false))
+}
+
+fn is_bold_title(line: &str) -> bool {
+    line.strip_prefix("**")
+        .and_then(|rest| rest.strip_suffix("**"))
+        .is_some_and(|title| !title.contains("**") && !title.ends_with(':'))
 }
 
 fn jobs(lines: &[String]) -> Vec<Job> {
@@ -545,13 +551,13 @@ fn jobs(lines: &[String]) -> Vec<Job> {
                         line: at + 1,
                         year_span,
                         bullets: false,
-                        headed: heading.is_some(),
+                        titled: heading.is_some() || is_bold_title(line),
                     });
                     open = true;
                 }
             }
         }
     }
-    jobs.retain(|job| job.headed || job.bullets || job.year_span.is_some());
+    jobs.retain(|job| job.titled || job.bullets || job.year_span.is_some());
     jobs
 }
