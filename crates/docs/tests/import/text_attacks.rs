@@ -7,15 +7,17 @@ use crate::build::read;
 
 const NAMES: [&str; 2] = ["resume.txt", "resume.md"];
 
+type Written = Result<(Format, String), ImportError>;
+
 fn refusal(bytes: &[u8], filename: &str) -> Option<ImportError> {
     read(bytes.to_vec(), filename).err()
 }
 
-fn kept(text: &str) -> Result<(Format, String), ImportError> {
+fn kept(text: &str) -> Written {
     read(text.into(), "resume.md").map(|imported| (imported.format, imported.markdown))
 }
 
-fn text(text: &str) -> Result<(Format, String), ImportError> {
+fn text(text: &str) -> Written {
     read(text.into(), "resume.txt").map(|imported| (imported.format, imported.markdown))
 }
 
@@ -39,20 +41,38 @@ fn r4_2_a_file_over_20_mib_or_1_million_characters_is_refused_under_either_name(
 }
 
 #[test]
-fn r4_1_a_pdf_a_zip_file_an_rtf_file_and_a_picture_are_refused_under_a_text_name() {
+fn r4_1_a_files_bytes_and_never_its_name_choose_the_reader() {
     let png = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01";
-    let files: [(&[u8], &str); 6] = [
-        (b"%PDF-1.4\n", "3"),
-        (b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1", "4"),
-        (b"PK\x03\x04\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0", "5"),
-        (b"PK\x03\x04 and then text with no zero byte", "5"),
-        (png, "6"),
-        (br"{\rtf1\ansi Ada}", "18"),
+    let read_as = |bytes: &[u8], name: &str| {
+        read(bytes.to_vec(), name).map(|imported| (imported.format, imported.markdown))
+    };
+    let files: [(&[u8], Written, &str); 6] = [
+        (b"%PDF-1.4\n", Err(ImportError::DocFormatUnsupported), "3"),
+        (
+            b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1",
+            Err(ImportError::DocFormatUnsupported),
+            "4",
+        ),
+        (
+            b"PK\x03\x04\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0",
+            Err(ImportError::DocUnreadable),
+            "5",
+        ),
+        (
+            b"PK\x03\x04 and then text with no zero byte",
+            Err(ImportError::DocUnreadable),
+            "5",
+        ),
+        (png, Err(ImportError::DocFormatUnsupported), "6"),
+        (
+            br"{\rtf1\ansi Ada}",
+            Err(ImportError::DocFormatUnsupported),
+            "18",
+        ),
     ];
-    let unsupported = Some(ImportError::DocFormatUnsupported);
-    for (bytes, attack) in files {
+    for (bytes, expected, attack) in files {
         for name in ["resume.txt", "resume.md", "resume", "resume.doc"] {
-            assert_eq!(refusal(bytes, name), unsupported, "{attack} as {name}");
+            assert_eq!(read_as(bytes, name), expected, "{attack} as {name}");
         }
     }
 }
