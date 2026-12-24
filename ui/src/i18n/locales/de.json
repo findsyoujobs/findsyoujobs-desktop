@@ -3,6 +3,24 @@
     "screens": "Ansichten",
     "settings": "Einstellungen"
   },
+  "settings": {
+    "sections": "Bereiche der Einstellungen",
+    "start_here": "Hier anfangen",
+    "general": "Allgemein",
+    "saved": "Wird sofort gespeichert"
+  },
+  "general": {
+    "language": "Sprache der App",
+    "theme": "Aussehen",
+    "light": "Hell",
+    "system": "System",
+    "dark": "Dunkel"
+  },
+  "unsaved": {
+    "title": "{{value}} wurde nicht gespeichert",
+    "still": "Die App verwendet weiterhin {{value}}.",
+    "retry": "Erneut speichern"
+  },
   "failed": {
     "title": "Die App konnte nicht starten",
     "retry": "Erneut versuchen"

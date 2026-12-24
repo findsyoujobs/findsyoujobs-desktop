@@ -16,6 +16,14 @@ test("the fake core answers settings.get and app.ready with whole answers the co
   expect(await call("app.ready", {})).toEqual({});
 });
 
+test("the fake core keeps what settings.update names, and lists only the updates it was sent", async () => {
+  const core = fakeCore();
+  mockIPC(core.answer);
+  expect(await call("settings.update", { theme: "dark" })).toEqual({ language: "en", theme: "dark", operations_retention_days: 90, log_retention_days: 30 });
+  expect(await call("settings.get", {})).toEqual(core.settings());
+  expect(core.updates()).toEqual([{ theme: "dark" }]);
+});
+
 test.each(["print", "print and (min-width: 1px)", "(min-width: 1px) and print"])("the fake display refuses the query %s, which it cannot answer", (media) => {
   fakeDisplay();
   expect(() => matchMedia(media).matches).toThrow(`the fake display cannot answer the media query ${media}`);

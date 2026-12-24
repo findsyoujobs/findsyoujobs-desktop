@@ -3,6 +3,24 @@
     "screens": "Ekrany",
     "settings": "Ustawienia"
   },
+  "settings": {
+    "sections": "Sekcje ustawień",
+    "start_here": "Zacznij tutaj",
+    "general": "Ogólne",
+    "saved": "Zapisuje się od razu"
+  },
+  "general": {
+    "language": "Język aplikacji",
+    "theme": "Wygląd",
+    "light": "Jasny",
+    "system": "Systemowy",
+    "dark": "Ciemny"
+  },
+  "unsaved": {
+    "title": "Nie zapisano: {{value}}",
+    "still": "Aplikacja nadal używa: {{value}}.",
+    "retry": "Zapisz ponownie"
+  },
   "failed": {
     "title": "Nie udało się uruchomić aplikacji",
     "retry": "Spróbuj ponownie"

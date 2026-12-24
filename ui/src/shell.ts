@@ -5,7 +5,15 @@ import { languages, type Translate, translator } from "./i18n/i18n";
 type Picks = Pick<Settings, "language" | "theme">;
 type Waiting = { phase: "waiting" };
 type Failed = { phase: "failed"; t: Translate; error: unknown; retry: () => void };
-export type Ready = { phase: "ready"; t: Translate; settings: Settings };
+export type Unsaved = { change: Partial<Picks>; error: unknown; retry: () => void };
+export type Ready = {
+  phase: "ready";
+  t: Translate;
+  settings: Settings;
+  picked: Settings;
+  unsaved: Unsaved | undefined;
+  save: (change: Partial<Picks>) => void;
+};
 export type Shell = Waiting | Failed | Ready;
 export type ShellStore = { read: () => Shell; subscribe: (changed: () => void) => () => void };
 
@@ -33,11 +41,43 @@ export function startShell(): ShellStore {
     }
   }
 
+  function run(t: Translate, settings: Settings): void {
+    let now: Ready = { phase: "ready", t, settings, picked: settings, unsaved: undefined, save };
+    let saves = Promise.resolve();
+    let queued = 0;
+
+    function save(change: Partial<Picks>): void {
+      queued += 1;
+      saves = saves.then(() => keep(change));
+      now = { ...now, picked: { ...now.picked, ...change } };
+      show(now);
+    }
+
+    async function keep(change: Partial<Picks>): Promise<void> {
+      try {
+        await languages[change.language ?? now.settings.language].load();
+        const kept = await call("settings.update", change);
+        const words = await translator(kept.language);
+        now = { ...now, t: words, settings: kept, unsaved: undefined };
+      } catch (error: unknown) {
+        reportError(error);
+        now = { ...now, unsaved: { change, error, retry: () => save(change) } };
+      }
+      queued -= 1;
+      if (queued === 0) {
+        now = { ...now, picked: now.settings };
+      }
+      show(now);
+    }
+
+    show(now);
+  }
+
   async function open(): Promise<void> {
     show({ phase: "waiting" });
     try {
       const settings = await call("settings.get", {});
-      show({ phase: "ready", t: await translator(settings.language), settings });
+      run(await translator(settings.language), settings);
     } catch (error: unknown) {
       reportError(error);
       show({ phase: "failed", t: await translator(untilTheCoreAnswers.language), error, retry: () => void open() });
