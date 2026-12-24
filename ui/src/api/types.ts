@@ -244,13 +244,13 @@ function readEmpty(value: unknown, at: string, fail: Fail): Record<string, never
 }
 
 function readInteger(value: unknown, at: string, fail: Fail, minimum: number, maximum: number): number {
-  return typeof value === "number" && Number.isInteger(value) && value >= minimum && value <= maximum
+  return typeof value === "number" && value % 1 === 0 && value >= minimum && value <= maximum
     ? value
     : fail(at, `an integer from ${minimum} to ${maximum}`);
 }
 
-function readList<T>(value: unknown, at: string, fail: Fail, read: (item: unknown, at: string) => T): T[] {
-  return Array.isArray(value) ? value.map((item: unknown, index) => read(item, `${at}[${index}]`)) : fail(at, "a list");
+function readList<T>(value: unknown, at: string, fail: Fail, readItem: (item: unknown, at: string) => T): T[] {
+  return Array.isArray(value) ? value.map((item: unknown, index) => readItem(item, `${at}[${index}]`)) : fail(at, "a list");
 }
 
 export function readAppInfo(value: unknown, at: string, fail: Fail): AppInfo {
@@ -281,7 +281,7 @@ export function readImportedResume(value: unknown, at: string, fail: Fail): Impo
   return {
     "format": readResumeFormat(fields["format"], child(at, "format"), fail),
     "markdown": readString(fields["markdown"], child(at, "markdown"), fail),
-    "warnings": readList(fields["warnings"], child(at, "warnings"), fail, (item, place) => readResumeWarning(item, place, fail)),
+    "warnings": readList(fields["warnings"], child(at, "warnings"), fail, (item, at) => readResumeWarning(item, at, fail)),
   };
 }
 
@@ -327,7 +327,7 @@ export function readResumeWarning(value: unknown, at: string, fail: Fail): Resum
   const fields = readFields(value, at, fail, ["code", "line"]);
   return {
     "code": readResumeWarningCode(fields["code"], child(at, "code"), fail),
-    "line": fields["line"] === null ? null : readInteger(fields["line"], child(at, "line"), fail, 0, 4294967295),
+    "line": (fields["line"] === null ? null : readInteger(fields["line"], child(at, "line"), fail, 0, 4294967295)),
   };
 }
 
