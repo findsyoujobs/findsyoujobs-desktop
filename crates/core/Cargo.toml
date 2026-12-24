@@ -12,6 +12,7 @@ test-seams = ["findsyoujobs-store/test-seams"]
 [dependencies]
 open = { version = "5.4.5", features = ["shellexecute-on-windows"] }
 findsyoujobs-store = { path = "../store" }
+httpdate = "1"
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 schemars = { version = "1", optional = true }
