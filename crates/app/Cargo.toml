@@ -9,6 +9,10 @@ publish = false
 test-seams = ["findsyoujobs-core/test-seams"]
 
 [[test]]
+name = "qa"
+harness = false
+
+[[test]]
 name = "quit"
 harness = false
 
