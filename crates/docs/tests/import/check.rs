@@ -1001,3 +1001,18 @@ fn r4_5_a_tab_after_the_hashes_makes_a_heading() {
         assert!(!is_flat_with(&format!("{mark}Rust")), "{mark:?}");
     }
 }
+
+#[test]
+fn r4_5_bold_labels_without_dates_or_bullets_are_not_jobs() {
+    let standalone = change(
+        "**Senior engineer, Analytical Co.** · Jan 2019 – Present\n\n- Built the billing pipeline in Rust and cut its slowest answers from 900 ms to 80 ms\n- Led a team of 4 through 2 launches with no night of downtime",
+        "**Senior engineer, Analytical Co.**",
+    );
+    assert_eq!(standalone, []);
+
+    let label = RESUME.replace(
+        "## Education",
+        "**Tools:** Rust\n\n## Education",
+    );
+    assert_eq!(found(&label), []);
+}
