@@ -11,7 +11,7 @@ const TAG_ROLES = {
   progress: "progressbar", select: "combobox", table: "table", td: "cell", textarea: "textbox", th: "columnheader", tr: "row", ul: "list",
 };
 const INPUT_ROLES = {
-  button: "button", checkbox: "checkbox", image: "button", number: "spinbutton", radio: "radio",
+  button: "button", checkbox: "checkbox", file: "button", image: "button", number: "spinbutton", radio: "radio",
   range: "slider", reset: "button", search: "searchbox", submit: "button",
 };
 const NAMED_BY_CONTENT = new Set(
@@ -46,7 +46,8 @@ function seen(el) {
   if (UNREAD.has(el.localName) || el.getAttribute("aria-hidden") === "true") {
     return false;
   }
-  return el.localName === "option" || el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true });
+  const drawnByItsLabel = el.localName === "input" && el.type === "file";
+  return el.localName === "option" || el.checkVisibility({ checkOpacity: !drawnByItsLabel, checkVisibilityCSS: true });
 }
 
 function squeezed(text) {
@@ -292,6 +293,19 @@ function select(args) {
   el.dispatchEvent(new Event("change", { bubbles: true }));
 }
 
+/** Hands a file to a file picker, as the system's own dialog does. The dialog itself is outside the page. */
+function upload(args) {
+  if (find(args.role, args.name).type !== "file") {
+    refuse(`${called(args)} picks no file`);
+  }
+  const { el } = reach(args);
+  const picked = new DataTransfer();
+  picked.items.add(new File([Uint8Array.from(atob(args.bytes), (letter) => letter.charCodeAt(0))], args.filename));
+  el.files = picked.files;
+  el.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+  el.dispatchEvent(new Event("change", { bubbles: true }));
+}
+
 function press(args) {
   const target = document.activeElement ?? document.body;
   for (const type of ["keydown", "keyup"]) {
@@ -337,7 +351,7 @@ function info(args) {
 }
 
 function run(verb, args) {
-  const verbs = { click, fill, info, press, select, snapshot: () => undefined, state };
+  const verbs = { click, fill, info, press, select, snapshot: () => undefined, state, upload };
   if (!Object.hasOwn(verbs, verb)) {
     return { ok: false, error: `the driver has no verb ${JSON.stringify(verb)}` };
   }

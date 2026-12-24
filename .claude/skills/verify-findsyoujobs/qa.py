@@ -15,6 +15,7 @@ Run: python3 .claude/skills/verify-findsyoujobs/qa.py <command> --help
 from __future__ import annotations
 
 import argparse
+import base64
 import contextlib
 import hashlib
 import json
@@ -257,11 +258,20 @@ def _log_step(run: Path, verb: str, args: dict, outcome: str) -> None:
         steps.write(f"{now} {verb} {json.dumps(args, ensure_ascii=False)} {outcome}\n")
 
 
+def _picked(args: argparse.Namespace) -> dict:
+    if args.verb != "upload":
+        return {}
+    try:
+        return {"filename": args.file.name, "bytes": base64.b64encode(args.file.read_bytes()).decode("ascii")}
+    except OSError as error:
+        raise Failed(f"the file did not open: {error}") from None
+
+
 def step(args: argparse.Namespace) -> None:
     run, state = _state(args)
-    sent = {name: getattr(args, name) for name in ("role", "name", "value", "option", "key") if hasattr(args, name)}
+    sent = {name: str(getattr(args, name)) for name in ("role", "name", "value", "option", "key", "file") if hasattr(args, name)}
     try:
-        _drive(state["port"], args.verb, sent)
+        _drive(state["port"], args.verb, {**sent, **_picked(args)})
         page = _drive(state["port"], "snapshot", {})["snapshot"]
     except Failed as failure:
         _log_step(run, args.verb, sent, f"FAILED: {failure}")
@@ -369,7 +379,7 @@ def _parser() -> argparse.ArgumentParser:
 
     on_a_run("doctor", doctor, "check that the run's app is worth driving. It changes nothing")
     on_a_run("snapshot", step, "print the page as roles and names")
-    for name, text in (("click", "click a control"), ("fill", "type text into a field"), ("select", "pick an option of a select element")):
+    for name, text in (("click", "click a control"), ("fill", "type text into a field"), ("select", "pick an option of a select element"), ("upload", "hand a file to a file picker")):
         command = on_a_run(name, step, text)
         command.add_argument("--role", required=True)
         command.add_argument("--name", required=True)
@@ -377,6 +387,8 @@ def _parser() -> argparse.ArgumentParser:
             command.add_argument("--value", required=True)
         if name == "select":
             command.add_argument("--option", required=True)
+        if name == "upload":
+            command.add_argument("--file", required=True, type=Path)
     on_a_run("press", step, "send a key to the focused control").add_argument("--key", required=True)
     waits = on_a_run("wait", wait, "wait until a line of the snapshot starts with some text")
     waits.add_argument("--line", required=True, help='the start of a snapshot line, such as: heading "General"')

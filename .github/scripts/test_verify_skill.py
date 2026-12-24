@@ -68,6 +68,8 @@ while True:
     if verb == "info":
         where = "/another/instance" if mode == "stranger" else folder
         answer["info"] = {"value": {"data_dir": where, "version": "0.1.0", "build": "debug"}}
+    if verb == "upload":
+        screen = f"{json.loads(args)['filename']} {json.loads(args)['bytes']}"
     if verb == "click" and json.loads(args)["name"] == "Missing":
         answer = {"ok": False, "error": 'no element is a button named "Missing"'}
     if verb == "click" and json.loads(args)["name"] == "Break":
@@ -263,6 +265,23 @@ class QaTest(unittest.TestCase):
         self.assertIn('no element is a button named "Missing"', said)
         steps = (Path(run) / "evidence" / "steps.log").read_text(encoding="utf-8")
         self.assertIn('FAILED: no element is a button named "Missing"', steps)
+
+    def test_an_upload_sends_the_files_name_and_bytes_and_logs_only_its_path(self) -> None:
+        run = self.launched()
+        file = self.home / "asha.pdf"
+        file.write_bytes(b"\x00\xff")
+        code, said = self.qa("upload", "--run", run, "--role", "button", "--name", "Choose a file", "--file", str(file))
+        self.assertEqual(code, 0, said)
+        self.assertIn('button "asha.pdf AP8="', said)
+        steps = (Path(run) / "evidence" / "steps.log").read_text(encoding="utf-8")
+        self.assertIn(str(file), steps)
+        self.assertNotIn("AP8=", steps)
+
+    def test_an_upload_of_a_file_that_is_not_there_fails(self) -> None:
+        run = self.launched()
+        code, said = self.qa("upload", "--run", run, "--role", "button", "--name", "Choose a file", "--file", str(self.home / "gone.pdf"))
+        self.assertEqual(code, 1)
+        self.assertIn("the file did not open", said)
 
     def test_a_wait_ends_when_the_page_has_the_line(self) -> None:
         run = self.launched()
