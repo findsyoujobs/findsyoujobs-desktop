@@ -121,7 +121,8 @@ fn try_to_leave(app: &AppHandle, own: &Url, outside: &Url, seen: &mpsc::Receiver
             }
         }
     };
-    next("the app starts", Seen::Loaded(own.to_string()))?;
+    let start = own.join("index.html?language=en&theme=system")?;
+    next("the app starts", Seen::Loaded(start.to_string()))?;
     let window = app.get_webview_window("main").ok_or("no main window")?;
     for (tried, script) in [
         ("a navigation", "location.href = "),
@@ -131,7 +132,7 @@ fn try_to_leave(app: &AppHandle, own: &Url, outside: &Url, seen: &mpsc::Receiver
         window.eval(format!("{script}('{link}')"))?;
         next(tried, Seen::Opened(link.into()))?;
         let at = window.url()?;
-        if at != *own {
+        if at != start {
             return Err(format!("{tried}: the window left for {at}").into());
         }
     }

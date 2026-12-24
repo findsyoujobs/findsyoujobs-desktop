@@ -17,8 +17,8 @@ use uuid::Uuid;
 
 pub use due::DueAt;
 pub use migrate::MIGRATIONS;
-use ops::RequestedBy;
 pub use open::make_folder;
+use ops::RequestedBy;
 use threads::{Lane, Worker};
 
 /// The database's file name inside the data folder.
