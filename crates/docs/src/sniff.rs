@@ -1,5 +1,9 @@
+use std::ffi::OsStr;
+use std::path::Path;
+
 use crate::ImportError;
 
+const PDF_MARK_WITHIN: usize = 1024;
 const OLE_MARK: &[u8] = &[0xd0, 0xcf, 0x11, 0xe0];
 const BYTE_ORDER_MARK: char = '\u{feff}';
 
@@ -9,7 +13,10 @@ pub(crate) enum Content {
 }
 
 pub(crate) fn content(bytes: Vec<u8>, filename: &str) -> Result<Content, ImportError> {
-    if bytes.starts_with(OLE_MARK) {
+    let start = &bytes[..bytes.len().min(PDF_MARK_WITHIN)];
+    if holds(start, b"%PDF-") || bytes.starts_with(b"PK") || bytes.starts_with(br"{\rtf") {
+        Err(ImportError::DocFormatUnsupported)
+    } else if bytes.starts_with(OLE_MARK) {
         let encrypted: Vec<u8> = "EncryptedPackage"
             .encode_utf16()
             .flat_map(u16::to_le_bytes)
@@ -32,9 +39,10 @@ fn text(bytes: Vec<u8>, filename: &str) -> Result<Content, ImportError> {
     if bytes.starts_with(&[0xff, 0xfe]) || bytes.starts_with(&[0xfe, 0xff]) {
         return Err(ImportError::TextNotUtf8);
     }
-    let extension = filename
-        .rsplit_once('.')
-        .map(|(_, extension)| extension.to_lowercase());
+    let extension = Path::new(filename)
+        .extension()
+        .and_then(OsStr::to_str)
+        .map(str::to_lowercase);
     let markdown = matches!(extension.as_deref(), Some("md" | "markdown"));
     if bytes.contains(&0)
         || !(markdown || matches!(extension.as_deref(), None | Some("txt" | "text")))
