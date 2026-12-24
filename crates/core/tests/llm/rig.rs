@@ -3,6 +3,7 @@ use std::fs;
 use std::pin::pin;
 use std::time::Duration;
 
+use findsyoujobs_core::error::ErrorCode;
 use findsyoujobs_core::llm::{
     Call, Client, Engine, Failure, Kind, Message, Progress, Provider, Reply, Request, Role, Url,
     Usage,
@@ -216,6 +217,33 @@ pub fn failed(outcome: Result<Reply, Box<Failure>>) -> Result<Box<Failure>, Box<
         Ok(reply) => Err(format!("a reply of {} characters", reply.text.len()).into()),
         Err(failure) => Ok(failure),
     }
+}
+
+pub fn code_named(name: &str) -> Result<ErrorCode, Box<dyn Error>> {
+    const CODES: [ErrorCode; 16] = [
+        ErrorCode::AuthFailed,
+        ErrorCode::KeyLimit,
+        ErrorCode::CreditsOut,
+        ErrorCode::RefusedContent,
+        ErrorCode::QuotaExceeded,
+        ErrorCode::RateLimited,
+        ErrorCode::ProviderError,
+        ErrorCode::Timeout,
+        ErrorCode::EmptyReply,
+        ErrorCode::Network,
+        ErrorCode::ReplyCut,
+        ErrorCode::ReplyTooLarge,
+        ErrorCode::ModelUnavailable,
+        ErrorCode::BadRequest,
+        ErrorCode::UnknownReply,
+        ErrorCode::Cancelled,
+    ];
+    for code in CODES {
+        if serde_json::to_value(code)? == name {
+            return Ok(code);
+        }
+    }
+    Err(format!("no error code reads {name}").into())
 }
 
 /// The usage a row of a fixture expects.

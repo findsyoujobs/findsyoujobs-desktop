@@ -1,6 +1,7 @@
 //! A call to a model at a provider that the candidate connected (`coding-agent/specs/03-llm.md`,
 //! `coding-agent/adr/0005-the-model-client.md`).
 
+mod errors;
 mod http;
 mod sse;
 
@@ -9,7 +10,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::error::CoreError;
 
-/// Who serves the model of a call.
+/// Whose rows of the error tables sort a reply.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Provider {
     OpenRouter,
@@ -43,6 +44,22 @@ pub enum Kind {
     Apply,
     Chat,
     LlmTest,
+}
+
+impl Kind {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Score => "score",
+            Self::Tailor => "tailor",
+            Self::Cover => "cover",
+            Self::Research => "research",
+            Self::Extract => "extract",
+            Self::Draft => "draft",
+            Self::Apply => "apply",
+            Self::Chat => "chat",
+            Self::LlmTest => "llm_test",
+        }
+    }
 }
 
 /// What the app asks a model. It has no `Debug`, so no log line can print a prompt:
