@@ -961,12 +961,16 @@ name = "findsyoujobs-core"
 version = "0.1.0"
 dependencies = [
  "findsyoujobs-core",
+ "findsyoujobs-fake-llm",
  "findsyoujobs-store",
+ "reqwest",
+ "rustls",
  "schemars 1.2.3",
  "serde",
  "serde_json",
  "tempfile",
  "tokio",
+ "tokio-util",
 ]
 
 [[package]]
