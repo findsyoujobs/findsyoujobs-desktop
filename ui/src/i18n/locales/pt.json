@@ -6,7 +6,13 @@
   "settings": {
     "sections": "Seções das configurações",
     "start_here": "Comece aqui",
+    "computer": {
+      "macos": "Este Mac",
+      "windows": "Este PC",
+      "linux": "Este computador"
+    },
     "general": "Geral",
+    "about": "Sobre o app",
     "saved": "Salvo a cada mudança"
   },
   "general": {
@@ -21,6 +27,23 @@
     "still": "O app ainda usa {{value}}.",
     "retry": "Salvar de novo"
   },
+  "about": {
+    "version": "Finds you jobs {{version}}",
+    "build": {
+      "release": "Versão de lançamento.",
+      "debug": "Versão de desenvolvimento."
+    },
+    "system": {
+      "macos": "Este Mac usa macOS em {{chip}}.",
+      "windows": "Este PC usa Windows em {{chip}}.",
+      "linux": "Este computador usa Linux em {{chip}}."
+    },
+    "licence": "Licença",
+    "licence_name": "AGPL-3.0.",
+    "credits": "Créditos",
+    "fonts": "As 2 fontes usam a licença SIL OFL 1.1.",
+    "no_server": "Sem login, sem conta e sem servidor nosso."
+  },
   "failed": {
     "title": "O app não conseguiu abrir",
     "retry": "Tentar de novo"
@@ -30,6 +53,8 @@
     "invalid_input": "O app enviou algo que não conseguiu ler.",
     "invalid_output": "O app não conseguiu repassar a própria resposta.",
     "action_panicked": "Algo quebrou no app.",
+    "link_refused": "O app não abre este link.",
+    "link_not_opened": "O app não conseguiu abrir este link.",
     "database_too_new": "Uma versão mais nova do app gravou estes dados.",
     "database_unreadable": "O app não conseguiu ler seu arquivo de dados.",
     "data_folder_unwritable": "O app não conseguiu gravar em sua pasta de dados.",

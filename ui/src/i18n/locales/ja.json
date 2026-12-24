@@ -6,7 +6,13 @@
   "settings": {
     "sections": "設定の項目",
     "start_here": "はじめに",
+    "computer": {
+      "macos": "このMac",
+      "windows": "このPC",
+      "linux": "このコンピュータ"
+    },
     "general": "一般",
+    "about": "このアプリについて",
     "saved": "変更はすぐに保存されます"
   },
   "general": {
@@ -21,6 +27,23 @@
     "still": "アプリは引き続き{{value}}を使っています。",
     "retry": "もう一度保存"
   },
+  "about": {
+    "version": "Finds you jobs {{version}}",
+    "build": {
+      "release": "リリースビルドです。",
+      "debug": "開発ビルドです。"
+    },
+    "system": {
+      "macos": "このMacは{{chip}}でmacOSを実行しています。",
+      "windows": "このPCは{{chip}}でWindowsを実行しています。",
+      "linux": "このコンピュータは{{chip}}でLinuxを実行しています。"
+    },
+    "licence": "ライセンス",
+    "licence_name": "AGPL-3.0.",
+    "credits": "クレジット",
+    "fonts": "2つのフォントのライセンスはSIL OFL 1.1です。",
+    "no_server": "サインインもアカウントも、私たちのサーバーもありません。"
+  },
   "failed": {
     "title": "アプリを起動できませんでした",
     "retry": "もう一度試す"
@@ -30,6 +53,8 @@
     "invalid_input": "アプリが送った内容を、アプリ自身が読み取れませんでした。",
     "invalid_output": "アプリが自分の応答を渡せませんでした。",
     "action_panicked": "アプリの中で問題が起きました。",
+    "link_refused": "アプリはこのリンクを開きません。",
+    "link_not_opened": "アプリがこのリンクを開けませんでした。",
     "database_too_new": "このデータは、より新しいバージョンのアプリが書き込んだものです。",
     "database_unreadable": "アプリがデータファイルを読み取れませんでした。",
     "data_folder_unwritable": "アプリがデータフォルダに書き込めませんでした。",

@@ -491,6 +491,8 @@ fn r1_5_an_error_crosses_as_a_snake_case_code_and_a_detail() {
         (ErrorCode::InvalidInput, "invalid_input"),
         (ErrorCode::InvalidOutput, "invalid_output"),
         (ErrorCode::ActionPanicked, "action_panicked"),
+        (ErrorCode::LinkRefused, "link_refused"),
+        (ErrorCode::LinkNotOpened, "link_not_opened"),
         (ErrorCode::DatabaseTooNew, "database_too_new"),
         (ErrorCode::DatabaseUnreadable, "database_unreadable"),
         (ErrorCode::DataFolderUnwritable, "data_folder_unwritable"),
@@ -521,4 +523,12 @@ fn r1_5_an_error_crosses_as_a_snake_case_code_and_a_detail() {
             Some(json!({ "code": text, "detail": "what went wrong" }))
         );
     }
+}
+
+#[test]
+fn r1_5_an_error_in_the_log_names_its_code_and_its_detail() {
+    assert_eq!(
+        CoreError::new(ErrorCode::LinkRefused, "what went wrong").to_string(),
+        "LinkRefused: what went wrong"
+    );
 }

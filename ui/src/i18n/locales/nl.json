@@ -6,7 +6,13 @@
   "settings": {
     "sections": "Onderdelen van instellingen",
     "start_here": "Begin hier",
+    "computer": {
+      "macos": "Deze Mac",
+      "windows": "Deze pc",
+      "linux": "Deze computer"
+    },
     "general": "Algemeen",
+    "about": "Over de app",
     "saved": "Wordt meteen bewaard"
   },
   "general": {
@@ -21,6 +27,23 @@
     "still": "De app gebruikt nog steeds {{value}}.",
     "retry": "Opnieuw bewaren"
   },
+  "about": {
+    "version": "Finds you jobs {{version}}",
+    "build": {
+      "release": "Releaseversie.",
+      "debug": "Ontwikkelversie."
+    },
+    "system": {
+      "macos": "Deze Mac draait macOS op {{chip}}.",
+      "windows": "Deze pc draait Windows op {{chip}}.",
+      "linux": "Deze computer draait Linux op {{chip}}."
+    },
+    "licence": "Licentie",
+    "licence_name": "AGPL-3.0.",
+    "credits": "Dankbetuigingen",
+    "fonts": "De 2 lettertypen vallen onder SIL OFL 1.1.",
+    "no_server": "Geen login, geen account en geen server van ons."
+  },
   "failed": {
     "title": "De app kon niet starten",
     "retry": "Opnieuw proberen"
@@ -30,6 +53,8 @@
     "invalid_input": "De app stuurde iets dat hij niet kon lezen.",
     "invalid_output": "De app kon zijn eigen antwoord niet doorgeven.",
     "action_panicked": "Er is iets stukgegaan in de app.",
+    "link_refused": "De app opent deze link niet.",
+    "link_not_opened": "De app kon deze link niet openen.",
     "database_too_new": "Een nieuwere versie van de app heeft deze gegevens geschreven.",
     "database_unreadable": "De app kon zijn gegevensbestand niet lezen.",
     "data_folder_unwritable": "De app kon niet naar zijn gegevensmap schrijven.",

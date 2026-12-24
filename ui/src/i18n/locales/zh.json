@@ -6,7 +6,13 @@
   "settings": {
     "sections": "设置分类",
     "start_here": "从这里开始",
+    "computer": {
+      "macos": "这台 Mac",
+      "windows": "这台 PC",
+      "linux": "这台计算机"
+    },
     "general": "通用",
+    "about": "关于",
     "saved": "更改后立即保存"
   },
   "general": {
@@ -21,6 +27,23 @@
     "still": "应用仍在使用{{value}}。",
     "retry": "再次保存"
   },
+  "about": {
+    "version": "Finds you jobs {{version}}",
+    "build": {
+      "release": "正式版本。",
+      "debug": "开发版本。"
+    },
+    "system": {
+      "macos": "这台 Mac 在 {{chip}} 上运行 macOS。",
+      "windows": "这台 PC 在 {{chip}} 上运行 Windows。",
+      "linux": "这台计算机在 {{chip}} 上运行 Linux。"
+    },
+    "licence": "许可证",
+    "licence_name": "AGPL-3.0.",
+    "credits": "致谢",
+    "fonts": "2 款字体均采用 SIL OFL 1.1 许可。",
+    "no_server": "无需登录，无需账号，也没有我们的服务器。"
+  },
   "failed": {
     "title": "应用无法启动",
     "retry": "重试"
@@ -30,6 +53,8 @@
     "invalid_input": "应用发送了自己无法读取的内容。",
     "invalid_output": "应用无法传回自己的结果。",
     "action_panicked": "应用内部出错了。",
+    "link_refused": "应用不会打开此链接。",
+    "link_not_opened": "应用无法打开此链接。",
     "database_too_new": "这些数据由更新版本的应用写入。",
     "database_unreadable": "应用无法读取自己的数据文件。",
     "data_folder_unwritable": "应用无法写入自己的数据文件夹。",

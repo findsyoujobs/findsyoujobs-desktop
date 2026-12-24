@@ -6,7 +6,13 @@
   "settings": {
     "sections": "أقسام الإعدادات",
     "start_here": "ابدأ من هنا",
+    "computer": {
+      "macos": "جهاز Mac هذا",
+      "windows": "جهاز PC هذا",
+      "linux": "هذا الكمبيوتر"
+    },
     "general": "عام",
+    "about": "حول التطبيق",
     "saved": "يُحفظ فور تغييره"
   },
   "general": {
@@ -21,6 +27,23 @@
     "still": "ما زال التطبيق يستخدم {{value}}.",
     "retry": "احفظ مرة أخرى"
   },
+  "about": {
+    "version": "Finds you jobs {{version}}",
+    "build": {
+      "release": "إصدار نهائي.",
+      "debug": "إصدار للتطوير."
+    },
+    "system": {
+      "macos": "يعمل جهاز Mac هذا بنظام macOS على {{chip}}.",
+      "windows": "يعمل جهاز PC هذا بنظام Windows على {{chip}}.",
+      "linux": "يعمل هذا الكمبيوتر بنظام Linux على {{chip}}."
+    },
+    "licence": "الترخيص",
+    "licence_name": "AGPL-3.0.",
+    "credits": "شكر وتقدير",
+    "fonts": "الخطان مرخّصان بموجب SIL OFL 1.1.",
+    "no_server": "لا تسجيل دخول ولا حساب ولا خادم تابع لنا."
+  },
   "failed": {
     "title": "تعذّر تشغيل التطبيق",
     "retry": "أعد المحاولة"
@@ -30,6 +53,8 @@
     "invalid_input": "أرسل التطبيق شيئًا لم يستطع قراءته.",
     "invalid_output": "لم يستطع التطبيق تمرير ردّه.",
     "action_panicked": "تعطّل شيء داخل التطبيق.",
+    "link_refused": "لا يفتح التطبيق هذا الرابط.",
+    "link_not_opened": "لم يستطع التطبيق فتح هذا الرابط.",
     "database_too_new": "كتب إصدار أحدث من التطبيق هذه البيانات.",
     "database_unreadable": "لم يستطع التطبيق قراءة ملف بياناته.",
     "data_folder_unwritable": "لم يستطع التطبيق الكتابة في مجلد بياناته.",

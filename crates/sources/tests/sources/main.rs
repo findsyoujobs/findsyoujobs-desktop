@@ -9,6 +9,7 @@ mod identity;
 mod public_address;
 mod salary;
 mod server;
+mod text;
 mod trust;
 mod workplace;
 

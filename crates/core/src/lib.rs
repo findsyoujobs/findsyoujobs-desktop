@@ -2,6 +2,8 @@ pub mod app;
 pub mod dispatch;
 pub mod error;
 pub mod event;
+pub mod link;
+pub mod llm;
 pub mod settings;
 
 pub struct Identity {

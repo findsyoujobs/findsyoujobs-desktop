@@ -6,7 +6,13 @@
   "settings": {
     "sections": "Sezioni delle impostazioni",
     "start_here": "Inizia da qui",
+    "computer": {
+      "macos": "Questo Mac",
+      "windows": "Questo PC",
+      "linux": "Questo computer"
+    },
     "general": "Generali",
+    "about": "Informazioni",
     "saved": "Salvato a ogni modifica"
   },
   "general": {
@@ -21,6 +27,23 @@
     "still": "L'app usa ancora {{value}}.",
     "retry": "Salva di nuovo"
   },
+  "about": {
+    "version": "Finds you jobs {{version}}",
+    "build": {
+      "release": "Versione di rilascio.",
+      "debug": "Versione di sviluppo."
+    },
+    "system": {
+      "macos": "Questo Mac usa macOS su {{chip}}.",
+      "windows": "Questo PC usa Windows su {{chip}}.",
+      "linux": "Questo computer usa Linux su {{chip}}."
+    },
+    "licence": "Licenza",
+    "licence_name": "AGPL-3.0.",
+    "credits": "Riconoscimenti",
+    "fonts": "I 2 font sono sotto licenza SIL OFL 1.1.",
+    "no_server": "Nessun accesso, nessun account e nessun server nostro."
+  },
   "failed": {
     "title": "L'app non è riuscita ad avviarsi",
     "retry": "Riprova"
@@ -30,6 +53,8 @@
     "invalid_input": "L'app ha inviato qualcosa che non è riuscita a leggere.",
     "invalid_output": "L'app non è riuscita a trasmettere la propria risposta.",
     "action_panicked": "Qualcosa si è rotto nell'app.",
+    "link_refused": "L'app non apre questo link.",
+    "link_not_opened": "L'app non è riuscita ad aprire questo link.",
     "database_too_new": "Una versione più recente dell'app ha scritto questi dati.",
     "database_unreadable": "L'app non è riuscita a leggere il suo file di dati.",
     "data_folder_unwritable": "L'app non è riuscita a scrivere nella sua cartella dei dati.",

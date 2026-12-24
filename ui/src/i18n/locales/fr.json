@@ -6,7 +6,13 @@
   "settings": {
     "sections": "Sections des réglages",
     "start_here": "Pour commencer",
+    "computer": {
+      "macos": "Ce Mac",
+      "windows": "Ce PC",
+      "linux": "Cet ordinateur"
+    },
     "general": "Général",
+    "about": "À propos",
     "saved": "Enregistré à chaque changement"
   },
   "general": {
@@ -21,6 +27,23 @@
     "still": "L'app utilise toujours {{value}}.",
     "retry": "Enregistrer à nouveau"
   },
+  "about": {
+    "version": "Finds you jobs {{version}}",
+    "build": {
+      "release": "Version publiée.",
+      "debug": "Version de développement."
+    },
+    "system": {
+      "macos": "Ce Mac utilise macOS sur {{chip}}.",
+      "windows": "Ce PC utilise Windows sur {{chip}}.",
+      "linux": "Cet ordinateur utilise Linux sur {{chip}}."
+    },
+    "licence": "Licence",
+    "licence_name": "AGPL-3.0.",
+    "credits": "Crédits",
+    "fonts": "Les 2 polices sont sous licence SIL OFL 1.1.",
+    "no_server": "Pas de connexion, pas de compte et aucun serveur à nous."
+  },
   "failed": {
     "title": "L'app n'a pas pu démarrer",
     "retry": "Réessayer"
@@ -30,6 +53,8 @@
     "invalid_input": "L'app a envoyé quelque chose qu'elle n'a pas pu lire.",
     "invalid_output": "L'app n'a pas pu transmettre sa propre réponse.",
     "action_panicked": "Quelque chose s'est cassé dans l'app.",
+    "link_refused": "L'app n'ouvre pas ce lien.",
+    "link_not_opened": "L'app n'a pas pu ouvrir ce lien.",
     "database_too_new": "Une version plus récente de l'app a écrit ces données.",
     "database_unreadable": "L'app n'a pas pu lire son fichier de données.",
     "data_folder_unwritable": "L'app n'a pas pu écrire dans son dossier de données.",

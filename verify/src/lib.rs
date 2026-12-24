@@ -3,3 +3,6 @@
 
 #[cfg(kani)]
 mod p11_autonomy;
+
+#[cfg(kani)]
+mod p20_links;

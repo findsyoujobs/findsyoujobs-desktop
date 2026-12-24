@@ -6,7 +6,13 @@
   "settings": {
     "sections": "Sekcje ustawień",
     "start_here": "Zacznij tutaj",
+    "computer": {
+      "macos": "Ten Mac",
+      "windows": "Ten PC",
+      "linux": "Ten komputer"
+    },
     "general": "Ogólne",
+    "about": "O aplikacji",
     "saved": "Zapisuje się od razu"
   },
   "general": {
@@ -21,6 +27,23 @@
     "still": "Aplikacja nadal używa: {{value}}.",
     "retry": "Zapisz ponownie"
   },
+  "about": {
+    "version": "Finds you jobs {{version}}",
+    "build": {
+      "release": "Wersja wydana.",
+      "debug": "Wersja deweloperska."
+    },
+    "system": {
+      "macos": "Ten Mac działa z systemem macOS na {{chip}}.",
+      "windows": "Ten PC działa z systemem Windows na {{chip}}.",
+      "linux": "Ten komputer działa z systemem Linux na {{chip}}."
+    },
+    "licence": "Licencja",
+    "licence_name": "AGPL-3.0.",
+    "credits": "Podziękowania",
+    "fonts": "Oba kroje pisma są na licencji SIL OFL 1.1.",
+    "no_server": "Bez logowania, bez konta i bez naszego serwera."
+  },
   "failed": {
     "title": "Nie udało się uruchomić aplikacji",
     "retry": "Spróbuj ponownie"
@@ -30,6 +53,8 @@
     "invalid_input": "Aplikacja wysłała coś, czego nie umiała odczytać.",
     "invalid_output": "Aplikacja nie mogła przekazać własnej odpowiedzi.",
     "action_panicked": "Coś zepsuło się w aplikacji.",
+    "link_refused": "Aplikacja nie otwiera tego linku.",
+    "link_not_opened": "Aplikacja nie mogła otworzyć tego linku.",
     "database_too_new": "Te dane zapisała nowsza wersja aplikacji.",
     "database_unreadable": "Aplikacja nie mogła odczytać swojego pliku danych.",
     "data_folder_unwritable": "Aplikacja nie mogła zapisać w swoim folderze danych.",

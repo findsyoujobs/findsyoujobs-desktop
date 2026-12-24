@@ -35,5 +35,6 @@ export async function translator(language: Language): Promise<Translate> {
   return createInstance().init({
     lng: language,
     resources: { [language]: { translation } },
+    interpolation: { escapeValue: false },
   });
 }

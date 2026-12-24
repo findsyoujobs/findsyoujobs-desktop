@@ -10,8 +10,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-test("the fake core answers settings.get and app.ready with whole answers the contract takes", async () => {
+test("the fake core answers app.info, settings.get and app.ready with whole answers the contract takes", async () => {
   mockIPC(fakeCore().answer);
+  expect(await call("app.info", {})).toEqual({ version: "0.1.0", data_dir: "/data", os: "macos", arch: "aarch64", build: "release" });
   expect(await call("settings.get", {})).toEqual({ language: "en", theme: "system", operations_retention_days: 90, log_retention_days: 30 });
   expect(await call("app.ready", {})).toEqual({});
 });

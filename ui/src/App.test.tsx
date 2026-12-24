@@ -81,26 +81,26 @@ test("on a dark system the window is dark before the core has answered", async (
 test("R1.17: the UI sends app.ready once, when its first screen stands, and not while it waits for the core", async () => {
   const core = fakeCore();
   const { wait, open } = gate();
-  core.holds.set("settings.get", wait);
-  await launch(core);
+  core.holds.set("app.info", wait);
+  const { user } = await launch(core);
   await screen.findByRole("main");
-  await vi.waitFor(() => expect(core.sent.map(({ name }) => name)).toEqual(["settings.get"]));
+  await vi.waitFor(() => expect(core.sent.map(({ name }) => name)).toContain("app.info"));
   expect(readies(core)).toEqual([]);
   open();
-  await screen.findByRole("heading", { name: "General", level: 2 });
+  await user.click(await screen.findByRole("button", { name: "About" }));
   expect(readies(core)).toEqual([{ name: "app.ready", input: {} }]);
 });
 
-test("when settings.get fails at launch, the window says so and Try again opens the app", async () => {
+test.each(["settings.get", "app.info"])("when %s fails at launch, the window says so and Try again opens the app", async (action) => {
   const core = fakeCore();
-  core.refusals.set("settings.get", panicked);
+  core.refusals.set(action, panicked);
   const { user } = await launch(core);
   const alert = await screen.findByRole("alert");
   expect(within(alert).getByRole("heading", { name: "The app could not start" })).toBeTruthy();
   expect(alert.textContent).toContain("Something in the app broke.");
   expect(alert.textContent).toContain("action_panicked");
   expect(alert.textContent).not.toContain("the core broke");
-  expect(core.reported).toEqual([expect.objectContaining({ action: "settings.get", code: "action_panicked" })]);
+  expect(core.reported).toEqual([expect.objectContaining({ action, code: "action_panicked" })]);
   expect(readies(core)).toHaveLength(1);
 
   core.refusals.clear();
@@ -117,6 +117,15 @@ test("a failure names its code from the left, in a line of its own under its sen
   const code = within(await screen.findByRole("alert")).getByText("action_panicked");
   expect(code.dir).toBe("ltr");
   expect(code.closest("p")?.textContent).toBe("action_panicked");
+});
+
+test("a launch that fails after the core named Arabic says so in Arabic, from the right", async () => {
+  const core = fakeCore({ settings: { language: "ar", theme: "dark" } });
+  core.refusals.set("app.info", panicked);
+  await launch(core);
+  const alert = await screen.findByRole("alert");
+  expect(within(alert).getByRole("heading", { name: "تعذّر تشغيل التطبيق" })).toBeTruthy();
+  expect(document.documentElement).toMatchObject({ lang: "ar", dir: "rtl", dataset: { theme: "dark" } });
 });
 
 test("a launch whose language has no words left says so in English, with no code", async () => {
@@ -172,9 +181,32 @@ test("Tab reaches every control in reading order, and nothing else", async () =>
   expect(focused).toEqual([
     screen.getByRole("button", { name: "Settings" }),
     screen.getByRole("button", { name: "General" }),
+    screen.getByRole("button", { name: "About" }),
     screen.getByRole("combobox", { name: "The app's language" }),
     screen.getByRole("radio", { name: "System" }),
   ]);
+});
+
+test("a keyboard alone opens About and comes back to General", async () => {
+  const { user } = await launch();
+  await screen.findByRole("heading", { name: "General" });
+  await user.tab();
+  await user.tab();
+  await user.tab();
+  await user.keyboard("{Enter}");
+  expect(await screen.findByRole("heading", { name: "About", level: 2 })).toBeTruthy();
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "About", current: "page" }));
+  await user.tab({ shift: true });
+  await user.keyboard(" ");
+  expect(await screen.findByRole("heading", { name: "General", level: 2 })).toBeTruthy();
+});
+
+test("the Settings button in the sidebar brings General back from About", async () => {
+  const { user } = await launch();
+  await user.click(await screen.findByRole("button", { name: "About" }));
+  await screen.findByRole("heading", { name: "About" });
+  await user.click(screen.getByRole("button", { name: "Settings" }));
+  expect(await screen.findByRole("heading", { name: "General" })).toBeTruthy();
 });
 
 test("a screen reader finds 2 named navigations and 1 main, with the open screen and section marked", async () => {
@@ -182,8 +214,10 @@ test("a screen reader finds 2 named navigations and 1 main, with the open screen
   const sections = await screen.findByRole("navigation", { name: "Settings sections" });
   expect(screen.getAllByRole("navigation")).toHaveLength(2);
   expect(within(screen.getByRole("main")).getByRole("region", { name: "General" })).toBeTruthy();
-  expect(within(sections).getAllByRole("button")).toEqual([within(sections).getByRole("button", { name: "General", current: "page" })]);
+  expect(within(sections).getByRole("button", { name: "General", current: "page" })).toBeTruthy();
+  expect(within(sections).getByRole("button", { name: "About" }).getAttribute("aria-current")).toBeNull();
   expect(within(screen.getByRole("list", { name: "Start here" })).getByRole("button", { name: "General" })).toBeTruthy();
+  expect(within(screen.getByRole("list", { name: "This Mac" })).getByRole("button", { name: "About" })).toBeTruthy();
   expect(screen.getByRole("radiogroup", { name: "How it looks" })).toBeTruthy();
 });
 
@@ -196,11 +230,16 @@ test.each(["en", "ar"] as const)("R1.18: axe finds no WCAG 2.2 AA violation on a
   expect(await violations()).toEqual([]);
 
   open();
-  await screen.findByRole("heading", { level: 2 });
+  const [, general, about] = await screen.findAllByRole("button");
+  expect(await violations()).toEqual([]);
+
+  await user.click(about as HTMLElement);
+  await vi.waitFor(() => expect(about?.getAttribute("aria-current")).toBe("page"));
   expect(await violations()).toEqual([]);
 
   core.refusals.set("settings.update", panicked);
-  await user.click(screen.getAllByRole("radio")[2] as HTMLElement);
+  await user.click(general as HTMLElement);
+  await user.click((await screen.findAllByRole("radio"))[2] as HTMLElement);
   await screen.findByRole("alert");
   expect(await violations()).toEqual([]);
 });

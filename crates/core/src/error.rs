@@ -12,6 +12,8 @@ pub enum ErrorCode {
     InvalidInput,
     InvalidOutput,
     ActionPanicked,
+    LinkRefused,
+    LinkNotOpened,
     DatabaseTooNew,
     DatabaseUnreadable,
     DataFolderUnwritable,

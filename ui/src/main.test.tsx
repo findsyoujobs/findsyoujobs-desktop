@@ -22,7 +22,7 @@ test("main renders the app into the element with the id root and sends app.ready
   document.body.innerHTML = '<div id="root"></div>';
   await import("./main");
   await vi.waitFor(() => expect(document.querySelector("#root h1")?.textContent).toBe("Settings"));
-  expect(core.sent).toEqual(["settings.get", "app.ready"].map((name) => ({ name, input: {} })));
+  expect(core.sent).toEqual(["settings.get", "app.info", "app.ready"].map((name) => ({ name, input: {} })));
 });
 
 test("with no element with the id root, main fails and names the page", async () => {
