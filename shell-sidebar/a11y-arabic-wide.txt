@@ -1,0 +1,10 @@
+application 'findsyoujobs'
+  frame 'Finds you jobs'
+    filler ''
+      filler ''
+        filler ''
+          scroll pane ''
+            document text 'Finds you jobs'
+              article 'الشاشات' tag:nav;xml-roles:navigation
+                push button 'الإعدادات' current:page;tag:button
+              article '' tag:main;xml-roles:main

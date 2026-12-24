@@ -1,0 +1,14 @@
+application 'findsyoujobs'
+  frame 'Finds you jobs'
+    filler ''
+      filler ''
+        filler ''
+          scroll pane ''
+            document text 'Finds you jobs'
+              article '' tag:main;xml-roles:main
+                image map '' tag:div;xml-roles:alert
+                  document frame 'The app could not start' tag:h2
+                  footer '' tag:p
+                  page ''
+                    push button 'Try again' tag:button
+                  footer '' tag:p
