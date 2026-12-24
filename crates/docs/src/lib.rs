@@ -6,6 +6,7 @@
 mod archive;
 mod check;
 mod document;
+mod docx;
 mod error;
 mod limits;
 mod markdown;
@@ -77,6 +78,7 @@ fn read(bytes: Vec<u8>, filename: &str, deadline: &Deadline) -> Result<Imported,
     }
     at_most(MAX_FILE_BYTES, bytes.len(), ImportError::DocTooLarge)?;
     let (format, blocks) = match sniff::content(bytes, filename)? {
+        Content::Docx(archive) => (Format::Docx, docx::read(archive, deadline)?),
         Content::Odt(archive) => (Format::Odt, odt::read(archive, deadline)?),
         Content::Text(text) => (Format::Txt, text::blocks(&text)),
         Content::Markdown(text) => return imported(Format::Md, text),

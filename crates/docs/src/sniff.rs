@@ -10,6 +10,7 @@ const OLE_MARK: &[u8] = &[0xd0, 0xcf, 0x11, 0xe0];
 const BYTE_ORDER_MARK: char = '\u{feff}';
 
 pub(crate) enum Content {
+    Docx(Archive),
     Odt(Archive),
     Markdown(String),
     Text(String),
@@ -47,6 +48,14 @@ pub(crate) fn holds(bytes: &[u8], word: &[u8]) -> bool {
 }
 
 fn zipped(mut archive: Archive) -> Result<Content, ImportError> {
+    if archive.has("[Content_Types].xml") {
+        let types = archive.xml("[Content_Types].xml")?;
+        return if types.contains("wordprocessingml") || types.contains("ms-word") {
+            Ok(Content::Docx(archive))
+        } else {
+            Err(ImportError::DocFormatUnsupported)
+        };
+    }
     let text = archive.has("mimetype")
         && archive
             .read("mimetype")?

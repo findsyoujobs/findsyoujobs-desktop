@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use findsyoujobs_docs::{ImportError, import_within};
 
-use crate::build::{Outcome, fixture, markdown, odt, zip};
+use crate::build::{Outcome, docx, docx_with, fixture, markdown, odt, word, zip};
 
 const MIB: usize = 1024 * 1024;
 
@@ -101,6 +101,7 @@ fn r4_2_a_zip_member_may_hold_40_mib_and_not_1_byte_more_and_all_together_64_mib
 fn r4_2_no_format_gives_more_than_1_million_characters() -> Outcome {
     let text = "Ada ".repeat(250_001);
     for (file, name) in [
+        (docx(&word(&text))?, "resume.docx"),
         (odt("", &format!("<text:p>{text}</text:p>"))?, "resume.odt"),
         (text.clone().into(), "resume.txt"),
     ] {
@@ -202,6 +203,17 @@ fn r4_2_a_document_type_or_an_entity_in_any_part_that_is_parsed_is_refused() -> 
             Err(ImportError::DocUnsafe),
             "{attack}"
         );
+        for word_file in [
+            docx(attack)?,
+            docx_with(&word("Ada"), &[("styles", attack)])?,
+            docx_with(&word("Ada"), &[("header", attack)])?,
+        ] {
+            assert_eq!(
+                markdown(word_file, "resume.docx"),
+                Err(ImportError::DocUnsafe),
+                "{attack}"
+            );
+        }
         let styled = zip(&[
             ("mimetype", b"application/vnd.oasis.opendocument.text"),
             ("styles.xml", attack.as_bytes()),
@@ -216,6 +228,42 @@ fn r4_2_a_document_type_or_an_entity_in_any_part_that_is_parsed_is_refused() -> 
     assert_eq!(
         markdown(odt("", "<text:p>&lol;</text:p>")?, "resume.odt"),
         Err(ImportError::DocUnreadable)
+    );
+    Ok(())
+}
+
+#[test]
+fn r4_2_a_word_file_with_macros_and_outside_links_gives_its_text_only() -> Outcome {
+    let types = br#"<Types><Override PartName="/word/document.xml" ContentType="application/vnd.ms-word.document.macroEnabled.main+xml"/><Override PartName="/word/vbaProject.bin" ContentType="application/vnd.ms-office.vbaProject"/></Types>"#;
+    let links = br#"<Relationships><Relationship Id="r1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/attachedTemplate" Target="http://evil.example/t.dotm" TargetMode="External"/></Relationships>"#;
+    let body = r#"<w:document xmlns:w="w" xmlns:r="r"><w:body><w:p><w:hyperlink r:id="r1"><w:r><w:t>My work</w:t></w:r></w:hyperlink></w:p></w:body></w:document>"#;
+    let file = zip(&[
+        ("[Content_Types].xml", types),
+        ("word/document.xml", body.as_bytes()),
+        ("word/_rels/document.xml.rels", links),
+        ("word/vbaProject.bin", b"\xd0\xcf\x11\xe0Sub AutoOpen()"),
+    ])?;
+    assert_eq!(markdown(file, "resume.docm")?, "My work\n");
+    Ok(())
+}
+
+#[test]
+fn r4_2_a_word_file_without_its_main_part_is_unreadable() -> Outcome {
+    let types = br#"<Types><Override PartName="/word/gone.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>"#;
+    assert_eq!(
+        markdown(zip(&[("[Content_Types].xml", types)])?, "resume.docx"),
+        Err(ImportError::DocUnreadable)
+    );
+    Ok(())
+}
+
+#[test]
+fn r4_2_styles_that_inherit_from_each_other_in_a_circle_end() -> Outcome {
+    let circle = r#"<w:style w:type="paragraph" w:styleId="A"><w:basedOn w:val="B"/></w:style><w:style w:type="paragraph" w:styleId="B"><w:basedOn w:val="A"/></w:style>"#;
+    let body = r#"<w:p><w:pPr><w:pStyle w:val="A"/></w:pPr><w:r><w:t>Ada</w:t></w:r></w:p>"#;
+    assert_eq!(
+        markdown(docx_with(body, &[("styles", circle)])?, "resume.docx")?,
+        "Ada\n"
     );
     Ok(())
 }
@@ -241,12 +289,18 @@ fn r4_2_a_word_or_odt_file_with_a_password_says_so() -> Outcome {
 
 #[test]
 fn r4_2_a_file_cut_in_half_is_never_imported_in_part() -> Outcome {
-    let mut bytes = fixture("formats/marguerite-oyelaran.odt")?;
-    bytes.truncate(bytes.len() / 2);
-    assert_eq!(
-        markdown(bytes, "resume.odt"),
-        Err(ImportError::DocUnreadable)
-    );
+    for (file, name) in [
+        ("libreoffice/marguerite-oyelaran.docx", "resume.docx"),
+        ("formats/marguerite-oyelaran.odt", "resume.odt"),
+    ] {
+        let mut bytes = fixture(file)?;
+        bytes.truncate(bytes.len() / 2);
+        assert_eq!(
+            markdown(bytes, name),
+            Err(ImportError::DocUnreadable),
+            "{file}"
+        );
+    }
     assert_eq!(
         markdown(b"PK\x03\x04 and nothing else".to_vec(), "resume.odt"),
         Err(ImportError::DocUnreadable)
