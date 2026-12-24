@@ -1,0 +1,335 @@
+//! The operations: the queue, the claim, each end, and the pages of the list.
+
+use std::fmt;
+
+use rusqlite::types::{FromSql, FromSqlError, FromSqlResult, ValueRef};
+use rusqlite::{Connection, OptionalExtension, Row};
+use serde::de::IntoDeserializer;
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+
+use crate::StoreError;
+
+macro_rules! columns {
+    () => {
+        "id, kind, state, requested_by, job_id, application_id, contact_id, error_code, created_at,
+        started_at, finished_at, (SELECT retry.id FROM operations AS retry
+            WHERE retry.retry_of = operations.id ORDER BY retry.rowid DESC LIMIT 1) AS retried_as"
+    };
+}
+
+macro_rules! filtered {
+    () => {
+        "FROM operations WHERE (?1 IS NULL OR kind = ?1)
+        AND (?2 IS NULL OR state IN (SELECT value FROM json_each(?2)))"
+    };
+}
+
+const ENQUEUE: &str = "INSERT INTO operations
+    (id, kind, state, requested_by, job_id, application_id, contact_id, input, retry_of, created_at)
+    SELECT ?1, kind, 'queued', requested_by, ?4, ?5, ?6, ?7, ?8, ?9
+    FROM kind_lanes WHERE kind = ?2 AND requested_by = ?3";
+const NEXT: &str =
+    "SELECT o.id FROM operations AS o JOIN kind_lanes AS l USING (kind, requested_by)
+    LEFT JOIN json_each(?2) AS p ON p.key = o.kind
+    WHERE o.state = 'queued' AND l.lane = ?1
+    ORDER BY o.requested_by IN ('user', 'agent') DESC, p.value, o.rowid LIMIT 1";
+const CLAIM: &str = "UPDATE operations SET state = 'running', started_at = ?2
+    WHERE id = ?1 AND state = 'queued' RETURNING id, kind, input";
+const END: &str = "UPDATE operations SET state = ?3, result = ?4, error_code = ?5,
+    error_detail = ?6, finished_at = ?7, finished_running_ms = ?8
+    WHERE id = ?1 AND state = ?2 RETURNING id, kind, state";
+const RECOVER: &str = "UPDATE operations SET state = 'interrupted', finished_at = ?1,
+    finished_running_ms = ?2 WHERE state = 'running'";
+const INPUT: &str = "SELECT input FROM operations WHERE id = ?1";
+const SET_RUNNING_MS: &str = "UPDATE app_clock SET running_ms = ?1";
+const RUNNING_MS: &str = "SELECT running_ms FROM app_clock";
+const GET: &str = concat!("SELECT ", columns!(), " FROM operations WHERE id = ?1");
+const COUNT: &str = concat!("SELECT count(*) ", filtered!());
+const LIST: &str = concat!(
+    "SELECT ",
+    columns!(),
+    " ",
+    filtered!(),
+    " ORDER BY finished_at IS NOT NULL, finished_running_ms DESC, state = 'queued', rowid DESC
+    LIMIT ?3 OFFSET ?4"
+);
+
+pub(crate) const STATEMENTS: &[&str] = &[
+    ENQUEUE,
+    NEXT,
+    CLAIM,
+    END,
+    RECOVER,
+    INPUT,
+    SET_RUNNING_MS,
+    RUNNING_MS,
+    GET,
+    COUNT,
+    LIST,
+];
+
+/// Where an operation is, from the queue to its end.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(
+    feature = "schema",
+    derive(schemars::JsonSchema),
+    schemars(rename = "OperationState")
+)]
+#[serde(rename_all = "snake_case")]
+pub enum State {
+    Queued,
+    Running,
+    Waiting,
+    Unconfirmed,
+    Succeeded,
+    Failed,
+    Cancelled,
+    Interrupted,
+}
+
+/// Who asked for an operation: the candidate, Casey, a schedule, or the app itself.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum RequestedBy {
+    User,
+    Agent,
+    Schedule,
+    App,
+}
+
+impl fmt::Display for State {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.serialize(formatter)
+    }
+}
+
+impl fmt::Display for RequestedBy {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.serialize(formatter)
+    }
+}
+
+impl FromSql for State {
+    fn column_result(value: ValueRef<'_>) -> FromSqlResult<Self> {
+        named(value)
+    }
+}
+
+impl FromSql for RequestedBy {
+    fn column_result(value: ValueRef<'_>) -> FromSqlResult<Self> {
+        named(value)
+    }
+}
+
+fn named<'a, T: Deserialize<'a>>(value: ValueRef<'a>) -> FromSqlResult<T> {
+    T::deserialize(value.as_str()?.into_deserializer())
+        .map_err(|error: serde::de::value::Error| FromSqlError::other(error))
+}
+
+/// What an operation is about.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Subject {
+    pub job_id: Option<String>,
+    pub application_id: Option<String>,
+    pub contact_id: Option<String>,
+}
+
+/// An operation to put in the queue.
+pub struct New {
+    pub id: String,
+    pub kind: String,
+    pub requested_by: RequestedBy,
+    pub subject: Subject,
+    pub input: Value,
+    /// The operation that this one runs again.
+    pub retry_of: Option<String>,
+    pub created_at: i64,
+}
+
+/// A row as the lists read it.
+pub struct Operation {
+    pub id: String,
+    pub kind: String,
+    pub state: State,
+    pub requested_by: RequestedBy,
+    pub subject: Subject,
+    pub error_code: Option<String>,
+    pub created_at: i64,
+    pub started_at: Option<i64>,
+    pub finished_at: Option<i64>,
+    /// The newest row that retries this one.
+    pub retried_as: Option<String>,
+}
+
+/// A run that may start, because its row says `running`.
+pub struct Claimed {
+    pub id: String,
+    pub kind: String,
+    pub input: Value,
+}
+
+/// How an operation ends.
+pub enum End {
+    Succeeded(Value),
+    Failed {
+        code: String,
+        detail: String,
+    },
+    /// The candidate stopped it. The code says why a run had to be dropped.
+    Cancelled {
+        code: Option<String>,
+    },
+}
+
+/// A row that just got its final state.
+pub struct Ended {
+    pub id: String,
+    pub kind: String,
+    pub state: State,
+}
+
+/// The operations a list asks for. `None` asks for all.
+pub struct Filter {
+    pub kind: Option<String>,
+    pub states: Option<Vec<State>>,
+}
+
+/// Adds a `queued` row. A kind with no lane for whoever asks is refused.
+pub fn enqueue(db: &Connection, new: &New) -> Result<(), StoreError> {
+    let added = db.prepare_cached(ENQUEUE)?.execute((
+        &new.id,
+        &new.kind,
+        new.requested_by.to_string(),
+        &new.subject.job_id,
+        &new.subject.application_id,
+        &new.subject.contact_id,
+        new.input.to_string(),
+        &new.retry_of,
+        new.created_at,
+    ))?;
+    if added == 0 {
+        return Err(StoreError::NoLane {
+            kind: new.kind.clone(),
+            requested_by: new.requested_by,
+        });
+    }
+    Ok(())
+}
+
+/// The id of the queued operation that starts next in `lane`: the candidate's and Casey's first,
+/// then by `priorities`, a JSON object of each kind's number with the lowest first, then the oldest.
+/// The order of the rows says which is oldest, because a clock set back gives a newer row an older
+/// `created_at`.
+pub fn next(db: &Connection, lane: &str, priorities: &str) -> Result<Option<String>, StoreError> {
+    let mut next = db.prepare_cached(NEXT)?;
+    Ok(next
+        .query_row((lane, priorities), |row| row.get(0))
+        .optional()?)
+}
+
+/// Marks a queued operation `running`. Any other row is an error, so no operation runs twice.
+pub fn claim(db: &Connection, id: &str, now_ms: i64) -> Result<Claimed, StoreError> {
+    Ok(db.query_row(CLAIM, (id, now_ms), |row| {
+        Ok(Claimed {
+            id: row.get(0)?,
+            kind: row.get(1)?,
+            input: row.get(2)?,
+        })
+    })?)
+}
+
+/// Gives an operation in the state `from` its final state, and keeps the app's running time. A row
+/// in any other state is an error, so no end is written over another.
+pub fn end(
+    db: &Connection,
+    id: &str,
+    from: State,
+    end: &End,
+    now_ms: i64,
+    running_ms: i64,
+) -> Result<Ended, StoreError> {
+    let (state, result, code, detail) = match end {
+        End::Succeeded(result) => (State::Succeeded, Some(result.to_string()), None, None),
+        End::Failed { code, detail } => (State::Failed, None, Some(code), Some(detail)),
+        End::Cancelled { code } => (State::Cancelled, None, code.as_ref(), None),
+    };
+    let row = (
+        id,
+        from.to_string(),
+        state.to_string(),
+        result,
+        code,
+        detail,
+        now_ms,
+        running_ms,
+    );
+    let ended = db.query_row(END, row, |row| {
+        Ok(Ended {
+            id: row.get(0)?,
+            kind: row.get(1)?,
+            state: row.get(2)?,
+        })
+    })?;
+    db.execute(SET_RUNNING_MS, [running_ms])?;
+    Ok(ended)
+}
+
+/// Marks every `running` row `interrupted`. It runs before the app starts any operation, so each such
+/// row is of a run that ended with an app before this one.
+pub fn recover(db: &Connection, now_ms: i64, running_ms: i64) -> Result<(), StoreError> {
+    db.execute(RECOVER, [now_ms, running_ms])?;
+    Ok(())
+}
+
+/// What an operation was asked.
+pub fn input(db: &Connection, id: &str) -> Result<Value, StoreError> {
+    Ok(db.query_row(INPUT, [id], |row| row.get(0))?)
+}
+
+/// The app's running time at the last end, in milliseconds.
+pub fn running_ms(db: &Connection) -> Result<i64, StoreError> {
+    Ok(db.query_row(RUNNING_MS, [], |row| row.get(0))?)
+}
+
+pub fn get(db: &Connection, id: &str) -> Result<Option<Operation>, StoreError> {
+    Ok(db.query_row(GET, [id], operation).optional()?)
+}
+
+/// How many operations match `filter`, and 1 page of them: those that run or wait for an answer,
+/// then the queued ones, then the finished ones, each newest first.
+pub fn list(
+    db: &Connection,
+    filter: &Filter,
+    offset: u32,
+    limit: u8,
+) -> Result<(u32, Vec<Operation>), StoreError> {
+    let states = filter.states.as_ref();
+    let states = states.map(|states| json!(states).to_string());
+    let total = db.query_row(COUNT, (&filter.kind, &states), |row| row.get(0))?;
+    let page = db
+        .prepare(LIST)?
+        .query_map((&filter.kind, &states, limit, offset), operation)?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok((total, page))
+}
+
+fn operation(row: &Row<'_>) -> rusqlite::Result<Operation> {
+    Ok(Operation {
+        id: row.get("id")?,
+        kind: row.get("kind")?,
+        state: row.get("state")?,
+        requested_by: row.get("requested_by")?,
+        subject: Subject {
+            job_id: row.get("job_id")?,
+            application_id: row.get("application_id")?,
+            contact_id: row.get("contact_id")?,
+        },
+        error_code: row.get("error_code")?,
+        created_at: row.get("created_at")?,
+        started_at: row.get("started_at")?,
+        finished_at: row.get("finished_at")?,
+        retried_as: row.get("retried_as")?,
+    })
+}

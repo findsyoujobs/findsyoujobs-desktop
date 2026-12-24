@@ -5,6 +5,7 @@ pub mod error;
 pub mod event;
 pub mod link;
 pub mod llm;
+pub mod runner;
 pub mod settings;
 
 pub struct Identity {
@@ -21,4 +22,10 @@ pub fn identity() -> Identity {
         data_folder: "findsyoujobs",
         version: env!("CARGO_PKG_VERSION"),
     }
+}
+
+/// The names of the environment variables behind the test seams of `coding-agent/docs/test.md`
+/// section 6.1. The app reads them only in a build with the `test-seams` feature.
+pub mod seams {
+    pub const CLOCK: &str = "FINDSYOUJOBS_CLOCK";
 }

@@ -4,6 +4,7 @@ mod backup;
 mod due;
 mod migrate;
 mod open;
+pub mod ops;
 pub mod settings;
 mod threads;
 mod version;
@@ -16,22 +17,42 @@ use uuid::Uuid;
 
 pub use due::DueAt;
 pub use migrate::MIGRATIONS;
+use ops::RequestedBy;
 use threads::{Lane, Worker};
 
 /// The database's file name inside the data folder.
 pub const FILE_NAME: &str = "findsyoujobs.sqlite";
 
 /// Every SQL statement a query runs, by module. A test prepares each against the latest schema.
-pub const STATEMENTS: &[&[&str]] = &[settings::STATEMENTS];
+pub const STATEMENTS: &[&[&str]] = &[settings::STATEMENTS, ops::STATEMENTS];
 
 /// Why the store could not open, or a job could not finish.
 #[derive(Debug)]
 pub enum StoreError {
-    TooNew { found: u32, known: u32 },
-    Unreadable { path: PathBuf, reason: String },
-    FolderUnwritable { path: PathBuf, reason: String },
-    BackupFailed { needed_bytes: u64, reason: String },
-    MigrationFailed { version: u32, reason: String },
+    TooNew {
+        found: u32,
+        known: u32,
+    },
+    Unreadable {
+        path: PathBuf,
+        reason: String,
+    },
+    FolderUnwritable {
+        path: PathBuf,
+        reason: String,
+    },
+    BackupFailed {
+        needed_bytes: u64,
+        reason: String,
+    },
+    MigrationFailed {
+        version: u32,
+        reason: String,
+    },
+    NoLane {
+        kind: String,
+        requested_by: RequestedBy,
+    },
     Panicked(String),
     Sqlite(rusqlite::Error),
 }
@@ -65,6 +86,12 @@ impl fmt::Display for StoreError {
             Self::MigrationFailed { version, reason } => {
                 write!(formatter, "migration {version} failed: {reason}")
             }
+            Self::NoLane { kind, requested_by } => {
+                write!(
+                    formatter,
+                    "the kind {kind} has no lane when {requested_by} asks"
+                )
+            }
             Self::Panicked(detail) => write!(formatter, "the store job stopped: {detail}"),
             Self::Sqlite(error) => write!(formatter, "{error}"),
         }
@@ -94,12 +121,16 @@ impl Store {
                 connection: Some(writer),
                 connect: open::writer,
                 transaction: TransactionBehavior::Immediate,
+                #[cfg(feature = "test-seams")]
+                before_commit: None,
             }),
             reader: Worker::start(Lane {
                 folder: folder.to_owned(),
                 connection: Some(reader),
                 connect: open::reader,
                 transaction: TransactionBehavior::Deferred,
+                #[cfg(feature = "test-seams")]
+                before_commit: None,
             }),
         })
     }
@@ -109,7 +140,29 @@ impl Store {
         &self,
         job: impl FnOnce(&Connection) -> Result<T, StoreError> + Send + 'static,
     ) -> Result<T, StoreError> {
-        self.writer.call(job).await
+        self.writer.call(job, |_| ()).await
+    }
+
+    /// [`Store::write`], then `committed` on the writer thread, before the next job runs. It runs
+    /// after every commit, also when the caller left, and never after a rollback. It must not hold
+    /// this store, because a store that drops on its own writer thread waits for itself.
+    pub async fn write_then<T: Send + 'static>(
+        &self,
+        job: impl FnOnce(&Connection) -> Result<T, StoreError> + Send + 'static,
+        committed: impl FnOnce(&T) + Send + 'static,
+    ) -> Result<T, StoreError> {
+        self.writer.call(job, committed).await
+    }
+
+    /// Runs `check` inside every later write, after its job and before its commit, so a Rust test
+    /// can break a job from outside.
+    #[cfg(feature = "test-seams")]
+    pub fn before_commit(
+        &self,
+        check: impl Fn(&Connection) + Send + 'static,
+    ) -> Result<(), StoreError> {
+        self.writer
+            .run(Box::new(|lane| lane.before_commit = Some(Box::new(check))))
     }
 
     /// Runs `job` on the read-only connection, where it sees 1 state of the database.
@@ -117,7 +170,7 @@ impl Store {
         &self,
         job: impl FnOnce(&Connection) -> Result<T, StoreError> + Send + 'static,
     ) -> Result<T, StoreError> {
-        self.reader.call(job).await
+        self.reader.call(job, |_| ()).await
     }
 
     /// Finishes the jobs already asked, then closes both connections. The reader goes first, because

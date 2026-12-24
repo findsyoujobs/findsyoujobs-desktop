@@ -35,6 +35,7 @@
         "release",
         "debug"
       ],
+      "title": "Build",
       "type": "string"
     },
     "ErrorCode": {
@@ -46,6 +47,13 @@
         "action_panicked",
         "link_refused",
         "link_not_opened",
+        "unknown_kind",
+        "no_lane",
+        "unknown_operation",
+        "not_retryable",
+        "retry_from_surface",
+        "run_panicked",
+        "cancel_forced",
         "database_too_new",
         "database_unreadable",
         "data_folder_unwritable",
@@ -74,8 +82,60 @@
       "type": "string"
     },
     "Event": {
-      "description": "A message from the core to the UI, tagged by `type`. Step 2 adds the first, `operation.progress`.",
-      "not": {},
+      "description": "A message from the core to the UI, tagged by `type`.",
+      "oneOf": [
+        {
+          "description": "An operation is in a new state, or its run reports how far it is, from 0 to 1.",
+          "properties": {
+            "error_code": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ErrorCode"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string"
+            },
+            "progress": {
+              "format": "float",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "progress_note": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "state": {
+              "$ref": "#/$defs/OperationState"
+            },
+            "type": {
+              "const": "operation.changed",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "kind",
+            "state",
+            "progress",
+            "progress_note",
+            "error_code"
+          ],
+          "type": "object"
+        }
+      ],
       "title": "Event"
     },
     "Language": {
@@ -95,7 +155,50 @@
         "zh",
         "ar"
       ],
+      "title": "Language",
       "type": "string"
+    },
+    "ListInput": {
+      "additionalProperties": false,
+      "description": "The input of `operations.list`. A field it leaves out filters nothing.",
+      "properties": {
+        "kind": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "limit": {
+          "description": "The most operations to return, 50 when it is left out.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "offset": {
+          "description": "How many operations to skip, 0 when it is left out.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "states": {
+          "items": {
+            "$ref": "#/$defs/OperationState"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "title": "ListInput",
+      "type": "object"
     },
     "NoInput": {
       "additionalProperties": false,
@@ -135,6 +238,177 @@
       ],
       "title": "OpenedLink",
       "type": "object"
+    },
+    "Operation": {
+      "description": "1 operation. A time is in milliseconds since 1970, UTC.",
+      "properties": {
+        "application_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "contact_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "created_at": {
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": "integer"
+        },
+        "error_code": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorCode"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "finished_at": {
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "job_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kind": {
+          "type": "string"
+        },
+        "progress": {
+          "description": "How far a run is, from 0 to 1. It is null until the run reports it, and after the run's end.",
+          "format": "float",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "progress_note": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "requested_by": {
+          "$ref": "#/$defs/RequestedBy"
+        },
+        "retried_as": {
+          "description": "The newest operation that retries this one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "started_at": {
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "state": {
+          "$ref": "#/$defs/OperationState"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "state",
+        "requested_by",
+        "job_id",
+        "application_id",
+        "contact_id",
+        "progress",
+        "progress_note",
+        "error_code",
+        "created_at",
+        "started_at",
+        "finished_at",
+        "retried_as"
+      ],
+      "title": "Operation",
+      "type": "object"
+    },
+    "OperationInput": {
+      "additionalProperties": false,
+      "description": "The operation that `operations.get`, `operations.cancel` or `operations.retry` is about.",
+      "properties": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "OperationInput",
+      "type": "object"
+    },
+    "OperationState": {
+      "description": "Where an operation is, from the queue to its end.",
+      "enum": [
+        "queued",
+        "running",
+        "waiting",
+        "unconfirmed",
+        "succeeded",
+        "failed",
+        "cancelled",
+        "interrupted"
+      ],
+      "title": "OperationState",
+      "type": "string"
+    },
+    "Operations": {
+      "description": "1 page of operations.",
+      "properties": {
+        "operations": {
+          "items": {
+            "$ref": "#/$defs/Operation"
+          },
+          "type": "array"
+        },
+        "total": {
+          "description": "How many operations match, on every page together.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "total",
+        "operations"
+      ],
+      "title": "Operations",
+      "type": "object"
+    },
+    "RequestedBy": {
+      "description": "Who asked for an operation: the candidate, Casey, a schedule, or the app itself.",
+      "enum": [
+        "user",
+        "agent",
+        "schedule",
+        "app"
+      ],
+      "title": "RequestedBy",
+      "type": "string"
     },
     "Settings": {
       "description": "The output of `settings.get` and `settings.update`. A retention of `null` keeps things for good.",
@@ -208,6 +482,7 @@
         "system",
         "dark"
       ],
+      "title": "Theme",
       "type": "string"
     }
   },
@@ -266,6 +541,70 @@
           ],
           "type": "object"
         },
+        "operations.cancel": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/OperationInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Operation"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "operations.get": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/OperationInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Operation"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "operations.list": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ListInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Operations"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "operations.retry": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/OperationInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Operation"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
         "settings.get": {
           "additionalProperties": false,
           "properties": {
@@ -303,6 +642,10 @@
         "app.info",
         "app.open_external",
         "app.ready",
+        "operations.cancel",
+        "operations.get",
+        "operations.list",
+        "operations.retry",
         "settings.get",
         "settings.update"
       ],

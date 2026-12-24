@@ -111,12 +111,59 @@ test("R1.5: the error codes and the event channel reach the UI as values", async
   expect(source).toContain('export const eventChannel: Contract["event_channel"] = "core-event";');
 });
 
-test("R1.6: step 1's core sends no event, so Event is never and its reader refuses every payload", async () => {
+const queued = {
+  id: "op-1",
+  kind: "data_export",
+  state: "queued",
+  requested_by: "user",
+  job_id: null,
+  application_id: null,
+  contact_id: null,
+  progress: null,
+  progress_note: null,
+  error_code: null,
+  created_at: 1766448000000,
+  started_at: null,
+  finished_at: null,
+  retried_as: null,
+};
+const failed = { ...queued, id: "op-2", state: "failed", error_code: "store_panicked", started_at: 1766448000001, finished_at: -1 };
+
+test("R2.16: operation.changed is read whole, with a null in each field the core leaves empty", async () => {
+  const { readEvent } = run(await types(contract()));
+  const start = { type: "operation.changed", id: "op-1", kind: "data_export", state: "running", progress: null, progress_note: null, error_code: null };
+  for (const event of [start, { ...start, progress: 0.25, progress_note: "1 of 4 tables" }, { ...start, state: "failed", error_code: "no_lane" }]) {
+    expect(readEvent(event, "", fail)).toEqual(event);
+  }
+  for (const [field, value, expected] of [
+    ["state", "done", 'one of "queued", "running", "waiting", "unconfirmed", "succeeded", "failed", "cancelled", "interrupted"'],
+    ["state", null, 'one of "queued", "running", "waiting", "unconfirmed", "succeeded", "failed", "cancelled", "interrupted"'],
+    ["progress", "0.25", "a number"],
+    ["progress", undefined, "a number"],
+    ["progress_note", 4, "a string"],
+  ]) {
+    expect(broken(() => readEvent({ ...start, [field]: value }, "", fail))).toEqual({ field, expected });
+  }
+  expect(broken(() => readEvent({ ...start, error_code: "no_such_code" }, "", fail)).field).toBe("error_code");
+});
+
+test("R2.16: a page of operations is read whole, and a broken one is named by its place in the page", async () => {
   const source = await types(contract());
-  expect(source).toContain("export type Event = never;");
-  const { readEvent } = run(source);
-  for (const payload of [{ type: "operation.progress" }, {}, "operation.progress", null]) {
-    expect(broken(() => readEvent(payload, "", fail))).toEqual({ field: "", expected: "no value, since the contract allows none" });
+  expect(source).toContain("  operations: Operation[];");
+  expect(source).toContain("  error_code: ErrorCode | null;");
+  const { readOutput } = run(source);
+  const read = readOutput["operations.list"];
+  const page = { total: 2, operations: [queued, failed] };
+  expect(read(page, fail)).toEqual(page);
+  expect(read({ total: 0, operations: [] }, fail)).toEqual({ total: 0, operations: [] });
+  for (const [operations, field, expected] of [
+    [null, "operations", "a list"],
+    [{ 0: queued }, "operations", "a list"],
+    [[queued, "op-2"], "operations[1]", "an object"],
+    [[queued, { ...failed, created_at: "today" }], "operations[1].created_at", "an integer from -9007199254740991 to 9007199254740991"],
+    [[queued, { ...failed, finished_at: 2 ** 53 }], "operations[1].finished_at", "an integer from -9007199254740991 to 9007199254740991"],
+  ]) {
+    expect(broken(() => read({ total: 2, operations }, fail))).toEqual({ field, expected });
   }
 });
 
@@ -140,10 +187,20 @@ export async function listen(): Promise<void> {
   expect(typeErrors(await types(withTwoEvents()), probe)).toEqual([]);
 });
 
-test("R1.6: the client type-checks against step 1's contract too, where no event exists", async () => {
-  const probe = `import { call } from "./client";
+test("R1.6: the client type-checks against the core's own contract", async () => {
+  const probe = `import { call, on } from "./client";
 
 export async function ready(): Promise<Record<string, never>> {
+  await on("operation.changed", (event) => {
+    const done: number | null = event.progress;
+    // @ts-expect-error -- progress is null until the run reports it
+    const always: number = event.progress;
+    return [done, always];
+  });
+  const { operations } = await call("operations.list", { states: ["queued"] });
+  // @ts-expect-error -- no operation is in a state named done
+  await call("operations.list", { states: ["done"] });
+  await call("operations.get", { id: operations[0]?.id ?? "" });
   return call("app.ready", {});
 }
 `;
@@ -300,14 +357,19 @@ test("R1.6: a reference outside $defs stops codegen, even when $defs has a type 
 
 test.each([
   ["a boolean", { type: "boolean" }, "$defs.AppInfo.properties.os has type boolean, and codegen reads no such type"],
-  ["a number that may be a fraction", { type: "number" }, "$defs.AppInfo.properties.os has type number, and codegen reads no such type"],
-  ["a list", { type: "array", items: { type: "string" } }, "$defs.AppInfo.properties.os has type array, and codegen reads no such type"],
-  ["a value that may be null", { type: ["string", "null"] }, '$defs.AppInfo.properties.os has type ["string","null"], and codegen reads no such type'],
+  ["a number with a bound", { type: "number", minimum: 0 }, "$defs.AppInfo.properties.os has minimum, and codegen reads no such keyword there"],
+  ["a list of anything", { type: "array" }, "$defs.AppInfo.properties.os has no items, and codegen reads only a list whose items it can read"],
+  ["a list of booleans", { type: "array", items: { type: "boolean" } }, "$defs.AppInfo.properties.os.items has type boolean, and codegen reads no such type"],
+  ["a list with a length", { type: "array", items: { type: "string" }, maxItems: 5 }, "$defs.AppInfo.properties.os has maxItems, and codegen reads no such keyword there"],
+  ["a boolean that may be null", { type: ["boolean", "null"] }, "$defs.AppInfo.properties.os has type boolean, and codegen reads no such type"],
+  ["a value of 2 types", { type: ["string", "integer"] }, '$defs.AppInfo.properties.os has type ["string","integer"], and codegen reads no such type'],
   ["a string with a pattern", { type: "string", pattern: "^mac" }, "$defs.AppInfo.properties.os has pattern, and codegen reads no such keyword there"],
   ["a string with a format", { type: "string", format: "uri" }, "$defs.AppInfo.properties.os has format, and codegen reads no such keyword there"],
   ["an integer with a format that is no integer's", { type: "integer", format: "double" }, "$defs.AppInfo.properties.os has format double, and codegen reads only integers of 32 bits or fewer"],
   ["an object written inline", { type: "object", properties: {} }, "$defs.AppInfo.properties.os is an object written inline, and codegen reads an object only as a type of its own in $defs or as an event"],
-  ["any of 2 schemas", { anyOf: [{ type: "string" }, { type: "integer" }] }, "$defs.AppInfo.properties.os has anyOf, and codegen reads no such keyword there"],
+  ["any of 2 schemas", { anyOf: [{ type: "string" }, { type: "integer" }] }, "$defs.AppInfo.properties.os has an anyOf codegen can not read. It reads one of a schema and null"],
+  ["any of 3 schemas", { anyOf: [{ type: "string" }, { type: "integer" }, { type: "null" }] }, "$defs.AppInfo.properties.os has an anyOf codegen can not read. It reads one of a schema and null"],
+  ["an anyOf with a sibling", { anyOf: [{ $ref: "#/$defs/Build" }, { type: "null" }], default: null }, "$defs.AppInfo.properties.os has default, and codegen reads no such keyword there"],
   ["all of 2 schemas", { allOf: [{ $ref: "#/$defs/Build" }] }, "$defs.AppInfo.properties.os has allOf, and codegen reads no such keyword there"],
   ["a reference with a sibling", { $ref: "#/$defs/Build", default: "debug" }, "$defs.AppInfo.properties.os has default, and codegen reads no such keyword there"],
   ["a const that is not text", { const: 5 }, "$defs.AppInfo.properties.os has a const that is not a string, and codegen reads only string consts"],
@@ -372,6 +434,46 @@ test("R1.6: an integer with no format stops codegen, since it has no bounds", as
   );
 });
 
+test.each([
+  ["an i64 bounded to the integers a JSON number holds whole", { type: "integer", format: "int64", minimum: -9007199254740991, maximum: 9007199254740991 }, -9007199254740991, 9007199254740991],
+  ["a u64 bounded to a million", { type: "integer", format: "uint64", minimum: 0, maximum: 1000000 }, 0, 1000000],
+])("R2.16: %s is read", async (_type, schema, lowest, highest) => {
+  const read = await readOs(schema);
+  expect([read(lowest).os, read(highest).os]).toEqual([lowest, highest]);
+  for (const os of [lowest - 1, highest + 1, 0.5, "0"]) {
+    expect(broken(() => read(os))).toEqual({ field: "os", expected: `an integer from ${lowest} to ${highest}` });
+  }
+});
+
+test.each([
+  ["2^53", { type: "integer", format: "int64", minimum: 0, maximum: 9007199254740992 }],
+  ["no lowest value", { type: "integer", format: "int64", maximum: 5 }],
+])("R2.16: a 64-bit integer with %s stops codegen", async (_bound, schema) => {
+  const wide = contract();
+  wide.$defs.AppInfo.properties.os = schema;
+  await expect(types(wide)).rejects.toThrow("$defs.AppInfo.properties.os has format int64, and codegen reads only integers of 32 bits or fewer");
+});
+
+test("R2.16: a number, a list and a value that may be null read as their types", async () => {
+  for (const [schema, whole, wrong, field, expected] of [
+    [{ type: "number", format: "float" }, [0, -0.5, 1e300], ["1", null], "os", "a number"],
+    [{ type: ["integer", "null"], format: "uint8", minimum: 0, maximum: 255 }, [null, 0, 255], [256, "1"], "os", "an integer from 0 to 255"],
+    [{ type: ["string", "null"] }, [null, ""], [7], "os", "a string"],
+    [{ anyOf: [{ $ref: "#/$defs/Build" }, { type: "null" }] }, [null, "debug"], ["dev"], "os", 'one of "release", "debug"'],
+    [{ type: ["array", "null"], items: { type: "string" } }, [null, [], ["a", "b"]], ["a"], "os", "a list"],
+    [{ type: "array", items: { type: ["string", "null"] } }, [["a", null]], [["a", null, 7]], "os[2]", "a string"],
+    [{ type: "array", items: { type: "array", items: { type: "string" } } }, [[["a"], []]], [[["a"], ["b", 7]]], "os[1][1]", "a string"],
+  ]) {
+    const read = await readOs(schema);
+    for (const os of whole) {
+      expect(read(os).os).toEqual(os);
+    }
+    for (const os of wrong) {
+      expect(broken(() => read(os))).toEqual({ field, expected });
+    }
+  }
+});
+
 test("R1.6: a field the schema does not require may be absent, and is read by its type when it is there", async () => {
   const optional = contract();
   optional.$defs.AppInfo.required = optional.$defs.AppInfo.required.filter((name) => name !== "os");
@@ -411,7 +513,8 @@ test("R1.6: an object open to more fields stops codegen", async () => {
 });
 
 test.each([
-  ["a string", { title: "Event", type: "string" }, "Event in schema.json is neither empty nor a union tagged by type"],
+  ["a string", { title: "Event", type: "string" }, "Event in schema.json is not a union tagged by type"],
+  ["nothing", { title: "Event", not: {} }, "Event in schema.json is not a union tagged by type"],
   [
     "a variant with no type const",
     { title: "Event", oneOf: [{ type: "object", properties: { kind: { const: "x.y" } }, required: ["kind"] }] },
@@ -428,6 +531,11 @@ test.each([
     },
     "$defs.Event has 2 variants tagged x.y",
   ],
+  [
+    "a variant whose type has a rule codegen does not read",
+    { title: "Event", oneOf: [{ type: "object", properties: { type: { type: "string", const: "x.y", maxLength: 2 } }, required: ["type"] }] },
+    "$defs.Event.oneOf[0].properties.type has maxLength, and codegen reads no such keyword there",
+  ],
 ])("R1.6: an Event that is %s stops codegen", async (_shape, event, message) => {
   const broken = contract();
   broken.$defs.Event = event;
@@ -435,9 +543,17 @@ test.each([
 });
 
 test("a reader that only some contracts need is written only when a type calls it, so no generated code is out of every test's reach", async () => {
-  const bare = await types(contract());
-  expect(bare).toContain("function readEmpty(");
-  expect(bare).not.toContain("function readTag(");
-  expect(bare).not.toContain("function readInteger(");
-  expect(await types(withTwoEvents())).toContain("function readTag(");
+  const bare = withDescribed();
+  for (const title of ["Operation", "Operations", "ListInput"]) {
+    bare.$defs[title] = { ...bare.$defs.NoOutput, title };
+  }
+  const written = await types(bare);
+  expect(written).toContain("function readEmpty(");
+  expect(written).not.toContain("function readInteger(");
+  expect(written).not.toContain("function readNumber(");
+  expect(written).not.toContain("function readList<");
+  const full = await types(contract());
+  expect(full).toContain("function readInteger(");
+  expect(full).toContain("function readNumber(");
+  expect(full).toContain("function readList<");
 });

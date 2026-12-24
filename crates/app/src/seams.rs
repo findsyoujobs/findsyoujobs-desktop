@@ -1,0 +1,84 @@
+//! The test seams of `coding-agent/docs/test.md` section 6.1. They compile only under the
+//! `test-seams` feature, so a release build holds none of this code.
+
+use std::ffi::OsString;
+use std::io::{self, BufRead};
+use std::time::Duration;
+use std::{fmt, process, thread};
+
+use findsyoujobs_core::clock::{Clock, Seam};
+
+pub use findsyoujobs_core::seams::CLOCK;
+
+#[derive(Debug)]
+pub enum SeamError {
+    NotATime(OsString),
+    NotAClockLine(String),
+    UnreadableLine(io::Error),
+}
+
+impl fmt::Display for SeamError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NotATime(value) => write!(
+                f,
+                "{CLOCK} is {value:?}, which is not a whole number of ms since 1970"
+            ),
+            Self::NotAClockLine(line) => write!(
+                f,
+                "{line:?} is no clock line, which is move, run or sleep and a number of ms"
+            ),
+            Self::UnreadableLine(error) => {
+                write!(f, "a clock line could not be read: {error}")
+            }
+        }
+    }
+}
+
+impl std::error::Error for SeamError {}
+
+/// The clock seam. `start` is the value of `FINDSYOUJOBS_CLOCK`: the wall time in ms since 1970
+/// that the app's clock stands at until a line of `lines` moves it. When the variable is unset,
+/// the app keeps `real`. A wrong line ends the app, because the test that sent it means nothing.
+pub fn clock(
+    real: Clock,
+    start: Option<OsString>,
+    lines: impl BufRead + Send + 'static,
+) -> Result<Clock, SeamError> {
+    let Some(start) = start else {
+        return Ok(real);
+    };
+    let Some(now_ms) = start.to_str().and_then(|ms| ms.parse().ok()) else {
+        return Err(SeamError::NotATime(start));
+    };
+    let (clock, seam) = Clock::seam(now_ms, real.running());
+    thread::spawn(move || {
+        if let Err(error) = follow(&seam, lines) {
+            eprintln!("{error}");
+            process::exit(1);
+        }
+    });
+    Ok(clock)
+}
+
+/// Moves the clock by each line until the lines end: `move <ms>`, `run <ms>` or `sleep <ms>`.
+pub fn follow(seam: &Seam, lines: impl BufRead) -> Result<(), SeamError> {
+    for line in lines.lines() {
+        let line = line.map_err(SeamError::UnreadableLine)?;
+        if apply(seam, &line).is_none() {
+            return Err(SeamError::NotAClockLine(line));
+        }
+    }
+    Ok(())
+}
+
+fn apply(seam: &Seam, line: &str) -> Option<()> {
+    let (verb, ms) = line.split_once(' ')?;
+    match verb {
+        "move" => seam.move_wall(ms.parse().ok()?),
+        "run" => seam.run(Duration::from_millis(ms.parse().ok()?)),
+        "sleep" => seam.sleep(Duration::from_millis(ms.parse().ok()?)),
+        _ => return None,
+    }
+    Some(())
+}

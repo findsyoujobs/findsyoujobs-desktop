@@ -9,7 +9,9 @@ use tokio::sync::oneshot;
 
 use crate::StoreError;
 
-type Job = Box<dyn FnOnce(&mut Lane) + Send>;
+pub(crate) type Job = Box<dyn FnOnce(&mut Lane) + Send>;
+#[cfg(feature = "test-seams")]
+type Check = Box<dyn Fn(&Connection) + Send>;
 
 enum Message {
     Run(Job),
@@ -22,6 +24,8 @@ pub(crate) struct Lane {
     pub connection: Option<Connection>,
     pub connect: fn(&Path) -> rusqlite::Result<Connection>,
     pub transaction: TransactionBehavior,
+    #[cfg(feature = "test-seams")]
+    pub before_commit: Option<Check>,
 }
 
 /// 1 thread that owns 1 connection and runs its jobs in the order they were asked.
@@ -47,15 +51,19 @@ impl Worker {
     pub async fn call<T: Send + 'static>(
         &self,
         job: impl FnOnce(&Connection) -> Result<T, StoreError> + Send + 'static,
+        committed: impl FnOnce(&T) + Send + 'static,
     ) -> Result<T, StoreError> {
         let (reply, answer) = oneshot::channel();
-        let job: Job = Box::new(move |lane| {
-            if let Err(Err(error)) = reply.send(lane.run(job)) {
+        self.run(Box::new(move |lane| {
+            if let Err(Err(error)) = reply.send(lane.run(job, committed)) {
                 eprintln!("a store job failed after its caller left: {error}");
             }
-        });
-        self.jobs.send(Message::Run(job)).map_err(|_| closed())?;
+        }))?;
         answer.await.map_err(|_| closed())?
+    }
+
+    pub fn run(&self, job: Job) -> Result<(), StoreError> {
+        self.jobs.send(Message::Run(job)).map_err(|_| closed())
     }
 
     pub fn close(&self) -> Result<(), StoreError> {
@@ -72,6 +80,7 @@ impl Lane {
     fn run<T>(
         &mut self,
         job: impl FnOnce(&Connection) -> Result<T, StoreError>,
+        committed: impl FnOnce(&T),
     ) -> Result<T, StoreError> {
         let mut db = match self.connection.take() {
             Some(db) => db,
@@ -80,7 +89,12 @@ impl Lane {
         let answer = catch_unwind(AssertUnwindSafe(|| {
             let transaction = db.transaction_with_behavior(self.transaction)?;
             let answer = job(&transaction)?;
+            #[cfg(feature = "test-seams")]
+            if let Some(check) = &self.before_commit {
+                check(&transaction);
+            }
             transaction.commit()?;
+            committed(&answer);
             Ok(answer)
         }));
         match answer {
@@ -129,7 +143,7 @@ mod tests {
             jobs,
             thread: Mutex::new(None),
         };
-        let (answer, ()) = tokio::join!(worker.call(|_| Ok(())), async {
+        let (answer, ()) = tokio::join!(worker.call(|_| Ok(()), |()| ()), async {
             assert!(matches!(asked.try_recv(), Ok(Message::Run(_))));
         });
         assert!(matches!(answer, Err(StoreError::Panicked(_))));
