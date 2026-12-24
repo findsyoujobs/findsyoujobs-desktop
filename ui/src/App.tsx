@@ -1,6 +1,8 @@
 import { useState, useSyncExternalStore } from "react";
 import { Failure } from "./Failure";
 import { sendReady } from "./ready";
+import { Blocks, MyResume } from "./resume/MyResume";
+import type { ResumeStore } from "./resume/resume";
 import { type Section, Settings } from "./settings/Settings";
 import type { Ready, ShellStore } from "./shell";
 import { Sidebar } from "./Sidebar";
@@ -14,28 +16,24 @@ function Waiting({ wide }: { wide: boolean }) {
   return (
     <div className={columns(wide)}>
       <div className="border-e border-line" />
-      <main aria-busy="true" className={`grid ${wide ? "grid-cols-[236px_minmax(0,1fr)]" : "grid-cols-[212px_minmax(0,1fr)]"}`}>
-        <div className="border-e border-line bg-panel" />
-        <div className="flex max-w-[776px] flex-col gap-4 px-7 pt-[66px]">
-          <div className="h-[132px] rounded-2xl bg-fill" />
-          <div className="h-[92px] rounded-2xl bg-fill" />
-        </div>
+      <main aria-busy="true" className="flex max-w-[976px] flex-col gap-4 px-7 pt-[68px]">
+        <Blocks />
       </main>
     </div>
   );
 }
 
-function Screens({ shell, wide }: { shell: Ready; wide: boolean }) {
-  const [section, setSection] = useState<Section>("general");
+function Screens({ shell, resume, wide }: { shell: Ready; resume: ResumeStore; wide: boolean }) {
+  const [place, setPlace] = useState<"resume" | Section>("resume");
   return (
     <div ref={sendReady} className={columns(wide)}>
-      <Sidebar t={shell.t} wide={wide} openSettings={() => setSection("general")} />
-      <Settings shell={shell} wide={wide} section={section} open={setSection} />
+      <Sidebar t={shell.t} wide={wide} open={place === "resume" ? "resume" : "settings"} go={(screen) => setPlace(screen === "resume" ? "resume" : "general")} />
+      {place === "resume" ? <MyResume shell={shell} store={resume} /> : <Settings shell={shell} wide={wide} section={place} open={setPlace} />}
     </div>
   );
 }
 
-export function App({ store }: { store: ShellStore }) {
+export function App({ store, resume }: { store: ShellStore; resume: ResumeStore }) {
   const shell = useSyncExternalStore(store.subscribe, store.read);
   const wide = useWide();
   switch (shell.phase) {
@@ -48,6 +46,6 @@ export function App({ store }: { store: ShellStore }) {
         </main>
       );
     case "ready":
-      return <Screens shell={shell} wide={wide} />;
+      return <Screens shell={shell} resume={resume} wide={wide} />;
   }
 }

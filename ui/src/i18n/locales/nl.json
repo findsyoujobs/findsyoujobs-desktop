@@ -1,7 +1,24 @@
 {
   "nav": {
     "screens": "Schermen",
+    "resume": "Mijn cv",
     "settings": "Instellingen"
+  },
+  "resume": {
+    "import": "Een cv importeren",
+    "upload": "Upload je nieuwste cv",
+    "choose": "Kies een bestand",
+    "limits": "{{formats}}, tot {{size}}.",
+    "local": "De app leest en bewaart het op deze computer.",
+    "reading": "Bezig met lezen",
+    "cancel": "Annuleren",
+    "unread": "De app kon {{file}} niet lezen",
+    "unopened": "Je cv ging niet open",
+    "version": "Versie {{version}}",
+    "read": "De app heeft {{file}} gelezen",
+    "replaces": "Het vervangt versie {{version}} als je het gebruikt.",
+    "use": "Dit cv gebruiken",
+    "keep": "Het oude houden"
   },
   "settings": {
     "sections": "Onderdelen van instellingen",

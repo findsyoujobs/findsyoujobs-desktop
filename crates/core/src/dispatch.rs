@@ -158,6 +158,18 @@ pub static ACTIONS: &[ActionSpec] = &[
         call: |ctx, input| json_call(ctx, input, runner::retry),
     },
     ActionSpec {
+        name: "resume.get",
+        description: "The user's resume as markdown, with its version, the file it came from and what its check found, or null before the first save",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<resume::KeptResume>,
+        call: |ctx, input| json_call(ctx, input, resume::get),
+    },
+    ActionSpec {
         name: "resume.import",
         description: "Reads a resume file into markdown, and lists what a recruiter would miss in it. Takes the file's name and its bytes in base64, and saves nothing",
         cost: Cost::Free,
@@ -168,6 +180,18 @@ pub static ACTIONS: &[ActionSpec] = &[
         #[cfg(feature = "schema")]
         output_schema: output_schema::<findsyoujobs_docs::Imported>,
         call: |ctx, input| json_call(ctx, input, resume::import),
+    },
+    ActionSpec {
+        name: "resume.save",
+        description: "Replaces the user's resume, raises its version by 1 and returns it with what its check found. A finding never stops a save",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<resume::SaveResume>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<resume::Resume>,
+        call: |ctx, input| json_call(ctx, input, resume::save),
     },
     ActionSpec {
         name: "scoring.score",

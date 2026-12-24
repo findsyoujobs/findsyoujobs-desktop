@@ -1,7 +1,24 @@
 {
   "nav": {
     "screens": "Screens",
+    "resume": "My resume",
     "settings": "Settings"
+  },
+  "resume": {
+    "import": "Import a resume file",
+    "upload": "Upload your latest resume",
+    "choose": "Choose a file",
+    "limits": "{{formats}}, up to {{size}}.",
+    "local": "The app reads and keeps it on this computer.",
+    "reading": "Reading",
+    "cancel": "Cancel",
+    "unread": "The app could not read {{file}}",
+    "unopened": "Your resume did not open",
+    "version": "Version {{version}}",
+    "read": "The app read {{file}}",
+    "replaces": "It replaces version {{version}} when you use it.",
+    "use": "Use this resume",
+    "keep": "Keep the old one"
   },
   "settings": {
     "sections": "Settings sections",

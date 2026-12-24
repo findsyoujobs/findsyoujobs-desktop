@@ -42,7 +42,12 @@ fn r1_6_every_action_in_the_table_has_an_input_and_an_output_schema() -> Outcome
         for side in ["input", "output"] {
             let schema = target(&contract, &call[side])
                 .ok_or(format!("{}'s {side} names no schema", action.name))?;
-            assert_eq!(schema["type"], json!("object"), "{} {side}", action.name);
+            let object = match &schema["anyOf"][0] {
+                Value::Null => schema,
+                or_null => target(&contract, or_null)
+                    .ok_or(format!("{}'s {side} names no schema", action.name))?,
+            };
+            assert_eq!(object["type"], json!("object"), "{} {side}", action.name);
         }
     }
     Ok(())

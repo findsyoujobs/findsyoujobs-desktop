@@ -22,7 +22,8 @@ use serde::Serialize;
 
 pub use check::{Warning, WarningCode, check};
 pub use error::ImportError;
-use limits::{Deadline, MAX_FILE_BYTES, MAX_TEXT_BYTES, MAX_TIME, at_most};
+pub use limits::MAX_TEXT_BYTES;
+use limits::{Deadline, MAX_FILE_BYTES, MAX_TIME, at_most};
 use sniff::Content;
 
 /// The kind of file a resume came from. The file's content decides it. Its name only tells

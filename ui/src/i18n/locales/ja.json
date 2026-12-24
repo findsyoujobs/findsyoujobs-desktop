@@ -1,7 +1,24 @@
 {
   "nav": {
     "screens": "画面",
+    "resume": "マイ履歴書",
     "settings": "設定"
+  },
+  "resume": {
+    "import": "履歴書ファイルを読み込む",
+    "upload": "最新の履歴書をアップロード",
+    "choose": "ファイルを選ぶ",
+    "limits": "{{formats}}、{{size}}まで。",
+    "local": "アプリはこのコンピューターの中だけで読み取り、保存します。",
+    "reading": "読み取り中",
+    "cancel": "キャンセル",
+    "unread": "{{file}}を読み取れませんでした",
+    "unopened": "履歴書を開けませんでした",
+    "version": "バージョン{{version}}",
+    "read": "{{file}}を読み取りました",
+    "replaces": "使うとバージョン{{version}}と入れ替わります。",
+    "use": "この履歴書を使う",
+    "keep": "前の履歴書を残す"
   },
   "settings": {
     "sections": "設定の項目",

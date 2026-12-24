@@ -1,7 +1,24 @@
 {
   "nav": {
     "screens": "Ekrany",
+    "resume": "Moje CV",
     "settings": "Ustawienia"
+  },
+  "resume": {
+    "import": "Importuj plik CV",
+    "upload": "Prześlij swoje najnowsze CV",
+    "choose": "Wybierz plik",
+    "limits": "{{formats}}, do {{size}}.",
+    "local": "Aplikacja odczytuje je i przechowuje na tym komputerze.",
+    "reading": "Trwa odczyt",
+    "cancel": "Anuluj",
+    "unread": "Aplikacja nie mogła odczytać pliku {{file}}",
+    "unopened": "Nie udało się otworzyć Twojego CV",
+    "version": "Wersja {{version}}",
+    "read": "Aplikacja odczytała plik {{file}}",
+    "replaces": "Zastąpi wersję {{version}}, gdy go użyjesz.",
+    "use": "Użyj tego CV",
+    "keep": "Zachowaj stare"
   },
   "settings": {
     "sections": "Sekcje ustawień",

@@ -75,7 +75,14 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
                 Reversibility::ReversibleWrite,
                 true
             ),
+            ("resume.get", Cost::Free, Reversibility::Read, true),
             ("resume.import", Cost::Free, Reversibility::Read, true),
+            (
+                "resume.save",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
             ("scoring.score", Cost::LlmSpend, Reversibility::Read, true),
             ("settings.get", Cost::Free, Reversibility::Read, true),
             (
@@ -119,16 +126,19 @@ fn r1_3_names_are_unique_and_sorted() {
 }
 
 #[test]
-fn r1_3_every_input_and_output_schema_describes_an_object() -> Result<(), serde_json::Error> {
+fn r1_3_every_input_and_output_schema_describes_an_object_and_only_the_kept_resume_may_be_null()
+-> Result<(), serde_json::Error> {
     for action in ACTIONS {
-        for schema in [(action.input_schema)(), (action.output_schema)()] {
-            let schema = serde_json::to_value(schema)?;
+        let input = serde_json::to_value((action.input_schema)())?;
+        assert_eq!(input["type"], "object", "{}", action.name);
+        let output = serde_json::to_value((action.output_schema)())?;
+        if action.name == "resume.get" {
             assert_eq!(
-                schema.get("type"),
-                Some(&json!("object")),
-                "{}",
-                action.name
+                output["anyOf"],
+                json!([{ "$ref": "#/$defs/Resume" }, { "type": "null" }])
             );
+        } else {
+            assert_eq!(output["type"], "object", "{}", action.name);
         }
     }
     Ok(())
@@ -166,6 +176,7 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
                 "resume": "a resume",
                 "posting": { "title": "a title", "description": "a".repeat(200) },
             }),
+            "resume.save" => json!({ "markdown": "# Asha Raman", "source_format": "typed" }),
             _ => json!({}),
         };
         let schema = serde_json::to_value((action.input_schema)())?;

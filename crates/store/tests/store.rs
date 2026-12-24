@@ -195,7 +195,13 @@ fn r2_3_every_table_of_the_latest_schema_has_a_writer() -> Outcome {
     Store::open(folder.path())?.close()?;
     assert_eq!(
         tables(&read_only(&database(folder.path()))?)?,
-        ["app_clock", "kind_lanes", "operations", "settings"]
+        [
+            "app_clock",
+            "kind_lanes",
+            "operations",
+            "resume",
+            "settings"
+        ]
     );
     Ok(())
 }

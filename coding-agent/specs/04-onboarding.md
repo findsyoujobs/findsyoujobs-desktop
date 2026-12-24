@@ -88,16 +88,18 @@ The profile is the source. The master resume is written from the profile, and ev
 - PDF: the extractor from T4.1 yields words with position, size and font name; `pdf_markdown` logic is ported as pure functions over those words.
 - `check(markdown) -> Vec<Warning>`: the codes of [R4.5][R4.5] that code can find in the markdown. The first 3 keep the old app's rules and its 13-language section words.
 
-### 5.2 Migration 0003
+### 5.2 Migration 0004
+
+It creates the `resume` table. `search_prefs` gets its own migration, with the actions that use it.
 
 ```sql
 CREATE TABLE resume (
   id              INTEGER PRIMARY KEY CHECK (id = 1),
   markdown        TEXT NOT NULL,
-  version         INTEGER NOT NULL DEFAULT 1,
-  source_format   TEXT,                   -- pdf | docx | odt | rtf | pages | md | txt | typed
-  source_filename TEXT,
-  updated_at      INTEGER NOT NULL
+  version         INTEGER NOT NULL,
+  source_format   TEXT NOT NULL CHECK (source_format IN ('pdf', 'docx', 'odt', 'rtf', 'pages', 'md', 'txt', 'typed')),
+  source_filename TEXT,                   -- null when the user typed the resume
+  updated_at      INTEGER NOT NULL        -- milliseconds since 1970, UTC
 );
 
 CREATE TABLE search_prefs (
@@ -135,8 +137,8 @@ The lists are JSON because the core reads them whole and filters jobs in Rust; S
 | Action | Cost, reversibility | What it does |
 |---|---|---|
 | `resume.import` | Free, Read | `{ filename, bytes }` in, the bytes in base64. `{ markdown, format, warnings: [{ code, line }] }` out, where `line` counts from 1 in the markdown and is `null` for a finding about the whole text. Each `ImportError` of `crates/docs` is an error code of the core. Nothing is saved yet |
-| `resume.get` | Free, Read | The saved resume, its version and `updated_at` |
-| `resume.save` | Free, ReversibleWrite | Saves the markdown, bumps the version, returns the warnings |
+| `resume.get` | Free, Read | The saved resume, its version, the file it came from, `updated_at` and the warnings. Null before the first save |
+| `resume.save` | Free, ReversibleWrite | Saves the markdown, bumps the version, returns what `resume.get` returns. It refuses a resume with no text or over 1,000,000 bytes, and keeps the one it has |
 | `prefs.get`, `prefs.save` | Free, Read / ReversibleWrite | The `search_prefs` row |
 | `places.suggest` | Free, Read | Up to 8 suggestions for a prefix |
 | `titles.suggest` | Free, Read | Up to 8 suggestions for a prefix |
@@ -209,7 +211,7 @@ Career pages come first in every country ([R5.30][R5.30]). The boards live in th
 |---|---|---|---|
 | T4.1 | Spike: the PDF extractor. Build `crates/docs/tests/fixtures/resumes/`: 20 resumes for fictional people, rendered by 5 tools (LaTeX `moderncv`, Word through LibreOffice, Google Docs export, a 2-column HTML print from Chrome, Pages), 4 each, with gold markdown written by hand. Score pure-Rust candidates (word positions and font sizes) and `pdfium-render` on heading, bullet and bold-line recall | Step 3 | `evidence/<date>-pdf-extractor/README.md` with the table; the choice recorded in [design section 18.1][s18.1] |
 | T4.2 | `crates/docs`: the 7 import paths, the safety limits, the PDF heuristics, the resume check | T4.1 | The import and check tests pass |
-| T4.3 | Migration 0003, the resume and prefs actions | T4.2 | The store and action tests pass |
+| T4.3 | Migration 0004, the resume and prefs actions | T4.2 | The store and action tests pass |
 | T4.4 | The pickers: data carried with provenance, the index, metros, `contains`, the 2 suggest actions | Step 3 | The picker tests and the memory and latency test pass |
 | T4.5 | The editor component and `resume.css`, ported with their round-trip tests | Step 3 | The vitest round-trip suite passes |
 | T4.6 | My resume's 2 tabs, the onboarding wizard in the order of [R4.29][R4.29] (language, AI model, resume or Build my profile, what you want, Chrome, mailbox, LinkedIn, autopilot, done), suggested titles, job types, About's data credits; 13 languages | T4.3 to T4.5 | Screenshots of every state, looked at, axe clean |

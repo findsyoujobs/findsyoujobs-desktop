@@ -266,6 +266,18 @@
       "title": "JobScore",
       "type": "object"
     },
+    "KeptResume": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Resume"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The output of `resume.get`: `null` before the first save.",
+      "title": "KeptResume"
+    },
     "Language": {
       "description": "A language of the UI, by its ISO 639-1 code.",
       "enum": [
@@ -570,6 +582,51 @@
       "title": "RequestedBy",
       "type": "string"
     },
+    "Resume": {
+      "description": "The user's resume. Its version goes up by 1 with each save.",
+      "properties": {
+        "markdown": {
+          "type": "string"
+        },
+        "source_filename": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source_format": {
+          "$ref": "#/$defs/SourceFormat"
+        },
+        "updated_at": {
+          "description": "Milliseconds since 1970, UTC.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "version": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "warnings": {
+          "items": {
+            "$ref": "#/$defs/ResumeWarning"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "markdown",
+        "version",
+        "source_format",
+        "source_filename",
+        "updated_at",
+        "warnings"
+      ],
+      "title": "Resume",
+      "type": "object"
+    },
     "ResumeFile": {
       "additionalProperties": false,
       "description": "The input of `resume.import`: a file's name, and its bytes in base64.",
@@ -671,6 +728,30 @@
       ],
       "title": "ResumeWarningCode"
     },
+    "SaveResume": {
+      "additionalProperties": false,
+      "description": "The input of `resume.save`. A typed resume has no file name.",
+      "properties": {
+        "markdown": {
+          "type": "string"
+        },
+        "source_filename": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source_format": {
+          "$ref": "#/$defs/SourceFormat"
+        }
+      },
+      "required": [
+        "markdown",
+        "source_format"
+      ],
+      "title": "SaveResume",
+      "type": "object"
+    },
     "ScoreInput": {
       "additionalProperties": false,
       "description": "The input of `scoring.score`: 1 job and the resume it is judged against, as text.",
@@ -758,6 +839,21 @@
       },
       "title": "SettingsPatch",
       "type": "object"
+    },
+    "SourceFormat": {
+      "description": "Where the text of a resume came from: a file of 1 of these kinds, or the user's own typing.",
+      "enum": [
+        "pdf",
+        "docx",
+        "odt",
+        "rtf",
+        "pages",
+        "md",
+        "txt",
+        "typed"
+      ],
+      "title": "SourceFormat",
+      "type": "string"
     },
     "Theme": {
       "description": "How the app looks. `system` follows the operating system's own theme.",
@@ -889,6 +985,22 @@
           ],
           "type": "object"
         },
+        "resume.get": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/KeptResume"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
         "resume.import": {
           "additionalProperties": false,
           "properties": {
@@ -897,6 +1009,22 @@
             },
             "output": {
               "$ref": "#/$defs/ImportedResume"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "resume.save": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/SaveResume"
+            },
+            "output": {
+              "$ref": "#/$defs/Resume"
             }
           },
           "required": [
@@ -962,7 +1090,9 @@
         "operations.get",
         "operations.list",
         "operations.retry",
+        "resume.get",
         "resume.import",
+        "resume.save",
         "scoring.score",
         "settings.get",
         "settings.update"
