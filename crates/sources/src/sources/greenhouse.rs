@@ -17,6 +17,7 @@ pub(crate) const SOURCE: Source = Source {
     page: whole,
     read,
     detail: None,
+    unknown_board: None,
 };
 
 #[derive(Deserialize)]
@@ -67,9 +68,7 @@ fn address(url: &Url) -> Option<Address> {
     };
     Some(Address {
         board: format!("https://boards.{region}greenhouse.io/{company}"),
-        api: format!(
-            "https://boards-api.{region}greenhouse.io/v1/boards/{company}/jobs?content=true"
-        ),
+        api: format!("https://boards-api.greenhouse.io/v1/boards/{company}/jobs?content=true"),
         company,
     })
 }

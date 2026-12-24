@@ -118,11 +118,11 @@ This table seeds the sources registry. A new source is 1 registry row, plus a re
 
 | Source | Kind | List endpoint | Description |
 |---|---|---|---|
-| Greenhouse | ATS board | `boards-api.greenhouse.io/v1/boards/{slug}/jobs?content=true` (EU region host supported) | in the list |
+| Greenhouse | ATS board | `boards-api.greenhouse.io/v1/boards/{slug}/jobs?content=true`, which lists the boards of the EU region too | in the list |
 | Lever | ATS board | `api.lever.co/v0/postings/{slug}` (EU region host supported) | in the list |
 | Ashby | ATS board | `api.ashbyhq.com/posting-api/job-board/{org}` | in the list |
 | Workday | ATS board | `{host}/wday/cxs/{tenant}/{site}/jobs` | detail call |
-| SmartRecruiters | ATS board | `api.smartrecruiters.com/v1/companies/{slug}/postings` | detail call |
+| SmartRecruiters | ATS board | `api.smartrecruiters.com/v1/companies/{slug}/postings`. It answers 0 jobs for a company it does not know, and the site sends that company's page to `jobs.smartrecruiters.com/` | detail call |
 | Workable | ATS board | `apply.workable.com/api/v1/widget/accounts/{slug}` | in the list |
 | BambooHR | ATS board | `{tenant}.bamboohr.com/careers/list` | detail call |
 | Breezy | ATS board | `{tenant}.breezy.hr/json` | detail call |

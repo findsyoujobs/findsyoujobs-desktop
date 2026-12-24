@@ -18,6 +18,7 @@ pub(crate) const SOURCE: Source = Source {
         address: job_address,
         read: read_job,
     }),
+    unknown_board: Some("https://jobs.smartrecruiters.com/"),
 };
 
 #[derive(Deserialize)]

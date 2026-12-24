@@ -14,8 +14,8 @@ use crate::{Checked, within};
 
 pub const HOSTS: &[&str] = &[
     "boards-api.greenhouse.io",
-    "boards-api.eu.greenhouse.io",
     "api.smartrecruiters.com",
+    "jobs.smartrecruiters.com",
 ];
 
 pub fn fixture(name: &str) -> Result<String, std::io::Error> {

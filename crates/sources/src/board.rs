@@ -20,6 +20,8 @@ pub struct Source {
     pub(crate) page: fn(&Address, usize) -> Request,
     pub(crate) read: fn(&Address, &Reply) -> Result<Page, SourceError>,
     pub(crate) detail: Option<Detail>,
+    /// Where the site sends the link of a board it does not know, for a source that lists such a board as empty.
+    pub(crate) unknown_board: Option<&'static str>,
 }
 
 /// Every kind of job board the app reads. A new kind is a row here and a module that reads it.
@@ -113,6 +115,14 @@ impl Board {
             .page(http, 0)
             .await
             .map_err(|broken| self.closed(broken))?;
+        if let Some(elsewhere) = self.source.unknown_board
+            && page.total == Some(0)
+            && http.get(&self.url, Agent::App).await?.url.as_str() == elsewhere
+        {
+            return Err(SourceError::BoardClosed {
+                url: self.url.clone(),
+            });
+        }
         let total = page.total.unwrap_or_default();
         let mut read = 0;
         loop {
