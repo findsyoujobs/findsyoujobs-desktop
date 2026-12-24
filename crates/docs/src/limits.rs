@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use crate::ImportError;
 
@@ -11,4 +11,21 @@ pub(crate) const MAX_TIME: Duration = Duration::from_secs(10);
 
 pub(crate) fn at_most(limit: usize, size: usize, refusal: ImportError) -> Result<(), ImportError> {
     if size > limit { Err(refusal) } else { Ok(()) }
+}
+
+/// The moment a parse has to stop. A parser's loops check it, because a blocked thread can't be
+/// stopped from outside.
+pub(crate) struct Deadline(Instant);
+
+impl Deadline {
+    pub fn after(time: Duration) -> Self {
+        Self(Instant::now() + time)
+    }
+
+    pub fn check(&self) -> Result<(), ImportError> {
+        match self.0.checked_duration_since(Instant::now()) {
+            Some(_) => Ok(()),
+            None => Err(ImportError::DocTimedOut),
+        }
+    }
 }

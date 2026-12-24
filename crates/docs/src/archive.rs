@@ -7,7 +7,7 @@ use zip::ZipArchive;
 use zip::result::ZipError;
 
 use crate::ImportError;
-use crate::limits::{MAX_PART_BYTES, MAX_TEXT_BYTES, MAX_ZIP_BYTES, at_most};
+use crate::limits::{Deadline, MAX_PART_BYTES, MAX_TEXT_BYTES, MAX_ZIP_BYTES, at_most};
 
 const MAX_XML_DEPTH: usize = 256;
 
@@ -84,12 +84,14 @@ pub(crate) trait Visitor {
 pub(crate) fn walk(
     xml: &str,
     skipped: &[&str],
+    deadline: &Deadline,
     visitor: &mut impl Visitor,
 ) -> Result<(), ImportError> {
     let mut reader = Reader::from_str(xml);
     let mut depth = 0_usize;
     let mut skip = None;
     loop {
+        deadline.check()?;
         at_most(MAX_TEXT_BYTES, visitor.size(), ImportError::DocTooLarge)?;
         let event = reader
             .read_event()

@@ -13,11 +13,13 @@ mod odt;
 mod sniff;
 mod text;
 
+use std::time::Duration;
+
 use serde::Serialize;
 
 pub use check::{Warning, WarningCode, check};
 pub use error::ImportError;
-use limits::{MAX_FILE_BYTES, MAX_TEXT_BYTES, MAX_TIME, at_most};
+use limits::{Deadline, MAX_FILE_BYTES, MAX_TEXT_BYTES, MAX_TIME, at_most};
 use sniff::Content;
 
 /// The kind of file a resume came from. The file's content decides it. Its name only tells
@@ -52,11 +54,11 @@ pub struct Imported {
 )]
 pub async fn import(bytes: Vec<u8>, filename: &str) -> Result<Imported, ImportError> {
     let filename = filename.to_owned();
-    let work = tokio::task::spawn_blocking(move || read(bytes, &filename));
+    let work = tokio::task::spawn_blocking(move || import_within(bytes, &filename, MAX_TIME));
     match tokio::time::timeout(MAX_TIME, work).await {
         Ok(Ok(imported)) => imported,
         Ok(Err(_stopped)) => Err(ImportError::DocUnreadable),
-        Err(_elapsed) => Err(ImportError::DocTimedOut),
+        Err(_late) => Err(ImportError::DocTimedOut),
     }
 }
 
@@ -64,18 +66,18 @@ pub async fn import(bytes: Vec<u8>, filename: &str) -> Result<Imported, ImportEr
 pub fn import_within(
     bytes: Vec<u8>,
     filename: &str,
-    _time: std::time::Duration,
+    time: Duration,
 ) -> Result<Imported, ImportError> {
-    read(bytes, filename)
+    read(bytes, filename, &Deadline::after(time))
 }
 
-fn read(bytes: Vec<u8>, filename: &str) -> Result<Imported, ImportError> {
+fn read(bytes: Vec<u8>, filename: &str, deadline: &Deadline) -> Result<Imported, ImportError> {
     if bytes.is_empty() {
         return Err(ImportError::DocEmpty);
     }
     at_most(MAX_FILE_BYTES, bytes.len(), ImportError::DocTooLarge)?;
     let (format, blocks) = match sniff::content(bytes, filename)? {
-        Content::Odt(archive) => (Format::Odt, odt::read(archive)?),
+        Content::Odt(archive) => (Format::Odt, odt::read(archive, deadline)?),
         Content::Text(text) => (Format::Txt, text::blocks(&text)),
         Content::Markdown(text) => return imported(Format::Md, text),
     };
