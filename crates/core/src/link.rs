@@ -81,13 +81,23 @@ pub async fn open_external(ctx: Ctx, input: OpenExternal) -> Result<OpenedLink, 
     });
     told.await
         .map_err(|error| not_opened(format!("the call to the browser broke: {error}")))?
-        .map_err(not_opened)
+        .map_err(|error| not_opened(reason_without_the_link(&error)))
+}
+
+/// The `open` crate puts the whole command, link included, in the text of its own errors. An error
+/// of the OS never names the link. <https://docs.rs/open/5.4.5/src/open/lib.rs.html#476>
+fn reason_without_the_link(error: &io::Error) -> String {
+    if error.get_ref().is_some() {
+        "the program that opens links failed".into()
+    } else {
+        error.to_string()
+    }
 }
 
 fn refused(reason: impl Into<String>) -> CoreError {
     CoreError::new(ErrorCode::LinkRefused, reason)
 }
 
-fn not_opened(error: impl ToString) -> CoreError {
-    CoreError::new(ErrorCode::LinkNotOpened, error.to_string())
+fn not_opened(reason: String) -> CoreError {
+    CoreError::new(ErrorCode::LinkNotOpened, reason)
 }
