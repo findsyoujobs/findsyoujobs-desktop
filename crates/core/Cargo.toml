@@ -10,15 +10,19 @@ schema = ["dep:schemars"]
 
 [dependencies]
 findsyoujobs-store = { path = "../store" }
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 schemars = { version = "1", optional = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-tokio = { version = "1", features = ["sync"] }
+tokio = { version = "1", features = ["macros", "sync"] }
+tokio-util = "0.7"
 
 [dev-dependencies]
 findsyoujobs-core = { path = ".", features = ["schema"] }
+findsyoujobs-fake-llm = { path = "../fake-llm" }
 tempfile = "3"
-tokio = { version = "1", features = ["macros", "rt"] }
+tokio = { version = "1", features = ["macros", "net", "rt", "time"] }
 
 [lints]
 workspace = true
