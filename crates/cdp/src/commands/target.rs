@@ -1,0 +1,141 @@
+use serde::{Deserialize, Serialize};
+
+use crate::client::{Command, EventKind, SessionId};
+use crate::commands::browser::Done;
+
+/// A tab, an iframe from another site, a worker, or another thing Chrome runs.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct TargetId(pub String);
+
+/// A cookie jar and its tabs, apart from the profile's own.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BrowserContextId(pub String);
+
+/// What Chrome says about a target.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TargetInfo {
+    pub target_id: TargetId,
+    /// `page`, `iframe`, `worker` or another kind.
+    #[serde(rename = "type")]
+    pub kind: String,
+    pub url: String,
+}
+
+/// Turns [`TargetCreated`] and [`TargetDestroyed`] on for every target.
+#[derive(Serialize)]
+pub struct SetDiscoverTargets {
+    pub discover: bool,
+}
+
+impl Command for SetDiscoverTargets {
+    const METHOD: &'static str = "Target.setDiscoverTargets";
+    type Reply = Done;
+}
+
+/// Opens a tab in the background.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateTarget {
+    url: String,
+    background: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    browser_context_id: Option<BrowserContextId>,
+}
+
+impl CreateTarget {
+    /// A tab in `context`, or in the profile's own context when that is `None`.
+    pub fn new(url: impl Into<String>, context: Option<BrowserContextId>) -> Self {
+        Self {
+            url: url.into(),
+            background: true,
+            browser_context_id: context,
+        }
+    }
+}
+
+/// The answer to [`CreateTarget`].
+#[derive(Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreatedTarget {
+    pub target_id: TargetId,
+}
+
+impl Command for CreateTarget {
+    const METHOD: &'static str = "Target.createTarget";
+    type Reply = CreatedTarget;
+}
+
+/// Opens a session on a target. Its calls and events share the 1 pipe.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AttachToTarget {
+    target_id: TargetId,
+    flatten: bool,
+}
+
+impl AttachToTarget {
+    pub fn new(target_id: TargetId) -> Self {
+        Self {
+            target_id,
+            flatten: true,
+        }
+    }
+}
+
+/// The answer to [`AttachToTarget`].
+#[derive(Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OpenedSession {
+    pub session_id: SessionId,
+}
+
+impl Command for AttachToTarget {
+    const METHOD: &'static str = "Target.attachToTarget";
+    type Reply = OpenedSession;
+}
+
+/// A target appeared.
+#[derive(Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TargetCreated {
+    pub target_info: TargetInfo,
+}
+
+impl EventKind for TargetCreated {
+    const METHOD: &'static str = "Target.targetCreated";
+}
+
+/// A target is gone.
+#[derive(Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TargetDestroyed {
+    pub target_id: TargetId,
+}
+
+impl EventKind for TargetDestroyed {
+    const METHOD: &'static str = "Target.targetDestroyed";
+}
+
+/// A session opened, by [`AttachToTarget`] or by Chrome itself, for an iframe from another site or a worker.
+#[derive(Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AttachedToTarget {
+    pub session_id: SessionId,
+    pub target_info: TargetInfo,
+}
+
+impl EventKind for AttachedToTarget {
+    const METHOD: &'static str = "Target.attachedToTarget";
+}
+
+/// A session ended.
+#[derive(Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DetachedFromTarget {
+    pub session_id: SessionId,
+}
+
+impl EventKind for DetachedFromTarget {
+    const METHOD: &'static str = "Target.detachedFromTarget";
+}
