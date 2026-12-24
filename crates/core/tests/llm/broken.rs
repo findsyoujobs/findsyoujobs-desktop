@@ -393,7 +393,7 @@ async fn r3_15_the_client_leaves_a_reply_that_passed_the_cap() -> Outcome {
     let (endless, _reached, _open) = endless.hold();
     rig.fake.script(endless);
     let ask = rig.ask(Preset::Openrouter, Wire::Chat)?;
-    let failure = failed(rig.run(&ask).await)?;
+    let failure = failed(soon(rig.run(&ask)).await?)?;
     assert_eq!(failure.error.code(), ErrorCode::ReplyTooLarge);
     soon(rig.fake.until_a_client_left()).await??;
     Ok(())
