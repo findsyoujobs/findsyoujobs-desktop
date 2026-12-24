@@ -27,7 +27,7 @@ async fn import_edit_and_reopen(filename: &str, bytes: &[u8]) -> Result<Value, B
     let folder = TempDir::new()?;
     let open = || -> Result<Dispatcher, Box<dyn Error>> {
         let store = Arc::new(Store::open(folder.path())?);
-        let ctx = Ctx::new(PathBuf::new(), store, Arc::new(Clock::start(0)));
+        let ctx = Ctx::new(PathBuf::new(), store, Arc::new(Clock::start(0)))?;
         Ok(Dispatcher::start(ACTIONS, || ctx)?)
     };
     let dispatcher = open()?;
