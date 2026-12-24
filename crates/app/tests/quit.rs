@@ -284,13 +284,10 @@ impl Dock {
                 clippy::disallowed_methods,
                 reason = "the wait is on macOS's next record, and a record that never comes fails the test after 5 s instead of hanging it"
             )]
-            let record = records
-                .recv_timeout(end.saturating_duration_since(Instant::now()))
-                .map_err(|error| {
-                    format!(
-                        "macOS never said app {id} started in the background and ended: {error}"
-                    )
-                })??;
+            let waited = records.recv_timeout(end.saturating_duration_since(Instant::now()));
+            let record = waited.map_err(|error| {
+                format!("macOS never said app {id} started in the background and ended: {error}")
+            })??;
             let Some(name) = record
                 .split(", ")
                 .find(|field| field.starts_with("\"LSASN\"="))
