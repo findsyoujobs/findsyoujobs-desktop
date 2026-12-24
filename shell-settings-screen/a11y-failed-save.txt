@@ -1,0 +1,52 @@
+application 'findsyoujobs'
+  frame 'Finds you jobs'
+    filler ''
+      filler ''
+        filler ''
+          scroll pane ''
+            document text 'Finds you jobs'
+              article 'Screens' tag:nav;xml-roles:navigation
+                push button 'Settings' current:page;tag:button
+              article '' tag:main;xml-roles:main
+                article 'Settings sections' tag:nav;xml-roles:navigation
+                  document frame 'Settings' tag:h1
+                  footer '' tag:p
+                  list 'Start here' tag:ul
+                    list item '' tag:li
+                      push button 'General' current:page;tag:button
+                article 'General' tag:section;xml-roles:region
+                  document frame 'General' tag:h2
+                  image map '' tag:div;xml-roles:alert
+                    document frame 'Dark did not save' tag:h2
+                    footer '' tag:p
+                    page ''
+                      push button 'Save again' tag:button
+                    footer '' tag:p
+                  footer '' tag:p
+                  page '' tag:div
+                    combo box "The app's language" tag:select
+                      menu ''
+                        menu item 'English' tag:option
+                        menu item 'Deutsch' tag:option
+                        menu item 'Español' tag:option
+                        menu item 'Français' tag:option
+                        menu item 'हिन्दी' tag:option
+                        menu item 'Italiano' tag:option
+                        menu item '日本語' tag:option
+                        menu item 'Nederlands' tag:option
+                        menu item 'Polski' tag:option
+                        menu item 'Português' tag:option
+                        menu item 'Русский' tag:option
+                        menu item '中文' tag:option
+                        menu item 'العربية' tag:option
+                  footer '' tag:p
+                  panel 'How it looks' tag:div;xml-roles:radiogroup
+                    label '' tag:label
+                      radio button 'Light' tag:input
+                      page ''
+                    label '' tag:label
+                      radio button 'System' tag:input
+                      page ''
+                    label '' tag:label
+                      radio button 'Dark' tag:input
+                      page ''

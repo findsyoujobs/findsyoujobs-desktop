@@ -1,0 +1,47 @@
+application 'findsyoujobs'
+  frame 'Finds you jobs'
+    filler ''
+      filler ''
+        filler ''
+          scroll pane ''
+            document text 'Finds you jobs'
+              article 'الشاشات' tag:nav;xml-roles:navigation
+                push button 'الإعدادات' current:page;tag:button
+              article '' tag:main;xml-roles:main
+                article 'أقسام الإعدادات' tag:nav;xml-roles:navigation
+                  document frame 'الإعدادات' tag:h1
+                  footer '' tag:p
+                  list 'ابدأ من هنا' tag:ul
+                    list item '' tag:li
+                      push button 'عام' current:page;tag:button
+                article 'عام' tag:section;xml-roles:region
+                  document frame 'عام' tag:h2
+                  footer '' tag:p
+                  footer '' tag:p
+                  page '' tag:div
+                    combo box 'لغة التطبيق' tag:select
+                      menu ''
+                        menu item 'English' tag:option
+                        menu item 'Deutsch' tag:option
+                        menu item 'Español' tag:option
+                        menu item 'Français' tag:option
+                        menu item 'हिन्दी' tag:option
+                        menu item 'Italiano' tag:option
+                        menu item '日本語' tag:option
+                        menu item 'Nederlands' tag:option
+                        menu item 'Polski' tag:option
+                        menu item 'Português' tag:option
+                        menu item 'Русский' tag:option
+                        menu item '中文' tag:option
+                        menu item 'العربية' tag:option
+                  footer '' tag:p
+                  panel 'المظهر' tag:div;xml-roles:radiogroup
+                    label '' tag:label
+                      radio button 'فاتح' tag:input
+                      page ''
+                    label '' tag:label
+                      radio button 'النظام' tag:input
+                      page ''
+                    label '' tag:label
+                      radio button 'داكن' tag:input
+                      page ''
