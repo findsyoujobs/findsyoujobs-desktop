@@ -55,6 +55,7 @@
     "action_panicked": "Quelque chose s'est cassé dans l'app.",
     "link_refused": "L'app n'ouvre pas ce lien.",
     "link_not_opened": "L'app n'a pas pu ouvrir ce lien.",
+    "no_lane": "L'app ne peut pas exécuter ce type de travail.",
     "database_too_new": "Une version plus récente de l'app a écrit ces données.",
     "database_unreadable": "L'app n'a pas pu lire son fichier de données.",
     "data_folder_unwritable": "L'app n'a pas pu écrire dans son dossier de données.",

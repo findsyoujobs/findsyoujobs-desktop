@@ -55,6 +55,7 @@
     "action_panicked": "Er is iets stukgegaan in de app.",
     "link_refused": "De app opent deze link niet.",
     "link_not_opened": "De app kon deze link niet openen.",
+    "no_lane": "De app kan dit soort werk niet uitvoeren.",
     "database_too_new": "Een nieuwere versie van de app heeft deze gegevens geschreven.",
     "database_unreadable": "De app kon zijn gegevensbestand niet lezen.",
     "data_folder_unwritable": "De app kon niet naar zijn gegevensmap schrijven.",

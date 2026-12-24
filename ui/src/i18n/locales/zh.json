@@ -55,6 +55,7 @@
     "action_panicked": "应用内部出错了。",
     "link_refused": "应用不会打开此链接。",
     "link_not_opened": "应用无法打开此链接。",
+    "no_lane": "应用无法运行这类工作。",
     "database_too_new": "这些数据由更新版本的应用写入。",
     "database_unreadable": "应用无法读取自己的数据文件。",
     "data_folder_unwritable": "应用无法写入自己的数据文件夹。",

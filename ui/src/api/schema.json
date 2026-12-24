@@ -46,6 +46,7 @@
         "action_panicked",
         "link_refused",
         "link_not_opened",
+        "no_lane",
         "database_too_new",
         "database_unreadable",
         "data_folder_unwritable",

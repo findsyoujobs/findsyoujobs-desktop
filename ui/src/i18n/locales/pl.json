@@ -55,6 +55,7 @@
     "action_panicked": "Coś zepsuło się w aplikacji.",
     "link_refused": "Aplikacja nie otwiera tego linku.",
     "link_not_opened": "Aplikacja nie mogła otworzyć tego linku.",
+    "no_lane": "Aplikacja nie może wykonać tego rodzaju pracy.",
     "database_too_new": "Te dane zapisała nowsza wersja aplikacji.",
     "database_unreadable": "Aplikacja nie mogła odczytać swojego pliku danych.",
     "data_folder_unwritable": "Aplikacja nie mogła zapisać w swoim folderze danych.",

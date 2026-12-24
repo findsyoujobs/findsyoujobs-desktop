@@ -14,6 +14,7 @@ pub enum ErrorCode {
     ActionPanicked,
     LinkRefused,
     LinkNotOpened,
+    NoLane,
     DatabaseTooNew,
     DatabaseUnreadable,
     DataFolderUnwritable,
@@ -96,6 +97,7 @@ impl From<StoreError> for CoreError {
             StoreError::FolderUnwritable { .. } => ErrorCode::DataFolderUnwritable,
             StoreError::BackupFailed { .. } => ErrorCode::BackupFailed,
             StoreError::MigrationFailed { .. } => ErrorCode::MigrationFailed,
+            StoreError::NoLane { .. } => ErrorCode::NoLane,
             StoreError::Panicked(_) => ErrorCode::StorePanicked,
             StoreError::Sqlite(_) => ErrorCode::StoreFailed,
         };
