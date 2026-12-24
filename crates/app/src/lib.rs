@@ -5,6 +5,7 @@ use std::error::Error;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use findsyoujobs_core::clock::Clock;
 use findsyoujobs_core::dispatch::{ACTIONS, Ctx, Dispatcher};
 use findsyoujobs_core::error::{CoreError, ErrorCode};
 use findsyoujobs_core::identity;
@@ -107,7 +108,8 @@ pub fn start<R: Runtime>(
     #[cfg(unix)]
     let signals = tauri::async_runtime::block_on(async { signals::listen() })?;
     let store = Arc::new(Store::open(data_folder)?);
-    let ctx = Ctx::new(data_folder.to_owned(), Arc::clone(&store));
+    let clock = Arc::new(Clock::start(0));
+    let ctx = Ctx::new(data_folder.to_owned(), Arc::clone(&store), clock);
     let dispatcher = Dispatcher::start(ACTIONS, || ctx)?;
     let mut app = with_core(builder, dispatcher).build(context)?;
     before_launch(&mut app);

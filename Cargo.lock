@@ -1032,6 +1032,7 @@ dependencies = [
 name = "findsyoujobs-store"
 version = "0.1.0"
 dependencies = [
+ "findsyoujobs-store",
  "rusqlite",
  "tempfile",
  "tokio",
