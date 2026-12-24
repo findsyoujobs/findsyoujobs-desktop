@@ -10,6 +10,7 @@ const OLE_MARK: &[u8] = &[0xd0, 0xcf, 0x11, 0xe0];
 const BYTE_ORDER_MARK: char = '\u{feff}';
 
 pub(crate) enum Content {
+    Pdf(Vec<u8>),
     Docx(Archive),
     Odt(Archive),
     Markdown(String),
@@ -18,10 +19,12 @@ pub(crate) enum Content {
 
 pub(crate) fn content(bytes: Vec<u8>, filename: &str) -> Result<Content, ImportError> {
     let start = &bytes[..bytes.len().min(PDF_MARK_WITHIN)];
-    if has_pdf_mark(start) || bytes.starts_with(br"{\rtf") {
-        Err(ImportError::DocFormatUnsupported)
+    if has_pdf_mark(start) {
+        Ok(Content::Pdf(bytes))
     } else if bytes.starts_with(ZIP_MARK) {
         zipped(Archive::open(bytes)?)
+    } else if bytes.starts_with(br"{\rtf") {
+        Err(ImportError::DocFormatUnsupported)
     } else if bytes.starts_with(OLE_MARK) {
         let encrypted: Vec<u8> = "EncryptedPackage"
             .encode_utf16()

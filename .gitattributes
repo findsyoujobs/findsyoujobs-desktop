@@ -1,3 +1,4 @@
 ui/src/api/schema.json text eol=lf
 ui/src/api/types.ts text eol=lf
 crates/docs/tests/fixtures/** -text
+*.pdf binary
