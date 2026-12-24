@@ -211,14 +211,16 @@ class Workflows(unittest.TestCase):
             self.assertEqual(keys, ["W-pull_request-7", "W-merge_group-head", "W-push-head"], name)
             self.assertIn("  cancel-in-progress: ${{ github.event_name == 'pull_request' }}\n", workflows()[name])
 
-    def test_the_slow_checks_run_in_the_queue_on_main_and_on_a_labelled_pull_request(self):
+    def test_the_proofs_run_in_the_queue_and_the_mutants_run_only_on_a_labelled_pull_request(self):
         self.assertIn("types: [opened, synchronize, reopened, labeled]", workflows()["ci.yml"])
         for name, slow in SLOW_STEPS.items():
             self.assertEqual(slow & set(running(name, "pull_request")), set(), name)
             self.assertEqual(slow & set(running(name, "pull_request", labels=("bug",))), set(), name)
             self.assertLessEqual(slow, set(running(name, "pull_request", labels=("slow-checks",))), name)
-            self.assertLessEqual(slow, set(running(name, "merge_group")), name)
-            self.assertLessEqual(slow, set(running(name, "push")), name)
+        for event in ("merge_group", "push"):
+            self.assertLessEqual(SLOW_STEPS["Kani"], set(running("Kani", event)), event)
+            for name in MATRIX_JOBS:
+                self.assertEqual(SLOW_STEPS[name] & set(running(name, event)), set(), f"{name} on {event}")
 
     def test_every_other_step_of_the_builds_runs_on_every_event(self):
         for name in MATRIX_JOBS:
