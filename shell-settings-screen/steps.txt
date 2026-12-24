@@ -1,25 +1,25 @@
 0.0 s  launch: the first launch, so English and System on a light system
-4.5 s  screenshot 01-general-light
-6.6 s  the window is 1024 by 680
+4.3 s  screenshot 01-general-light
+6.7 s  the window is 1024 by 680
 6.7 s  screenshot 02-general-light-narrow
-8.7 s  the window is 1280 by 800
+8.8 s  the window is 1280 by 800
 10.0 s  key Tab
-11.2 s  key Tab
-12.4 s  key Tab
+11.3 s  key Tab
+12.5 s  key Tab
 13.7 s  key Tab
-13.7 s  screenshot 03-keyboard-on-system
-14.9 s  key Right
+13.8 s  screenshot 03-keyboard-on-system
+15.0 s  key Right
 16.0 s  screenshot 04-keyboard-picked-dark
-16.0 s  click combo box 'The app's language' at 1125,96
+16.1 s  click combo box 'The app's language' at 1125,96
 19.0 s  screenshot 05-language-list
-20.2 s  key End
+20.3 s  key End
 21.5 s  key Return
 23.0 s  screenshot 06-general-arabic-dark
 23.2 s  click radio button 'فاتح' at 313,155
 26.1 s  screenshot 07-general-arabic-light
 26.2 s  click combo box 'لغة التطبيق' at 154,96
 30.3 s  key Home
-31.5 s  key Return
+31.6 s  key Return
 33.1 s  screenshot 08-general-english-light
 33.1 s  a second process holds the store's write lock for 12 s
 34.2 s  click radio button 'Dark' at 1138,155
@@ -29,5 +29,5 @@
 49.2 s  screenshot 10-saved-again
 49.2 s  the app quit
 50.2 s  launch: the second launch, with what the store kept
-54.4 s  screenshot 11-relaunched
+54.5 s  screenshot 11-relaunched
 54.5 s  the app quit
