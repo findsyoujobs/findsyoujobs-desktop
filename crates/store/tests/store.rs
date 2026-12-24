@@ -880,6 +880,17 @@ mod unix {
     }
 
     #[test]
+    fn r2_34_a_data_folder_that_others_could_read_closes_to_them_at_the_next_start() -> Outcome {
+        let home = TempDir::new()?;
+        let folder = home.path().join("findsyoujobs");
+        fs::create_dir(&folder)?;
+        set_mode(&folder, 0o755)?;
+        Store::open_with(&folder, WITH_NOTES)?.close()?;
+        assert_eq!(mode(&folder)?, 0o700);
+        Ok(())
+    }
+
+    #[test]
     fn r2_1_a_read_only_place_is_named_and_gets_no_folder() -> Outcome {
         let home = TempDir::new()?;
         set_mode(home.path(), 0o555)?;
