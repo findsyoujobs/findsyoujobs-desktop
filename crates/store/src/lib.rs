@@ -14,6 +14,7 @@ use rusqlite::{Connection, TransactionBehavior};
 use uuid::Uuid;
 
 pub use migrate::MIGRATIONS;
+pub use open::make_folder;
 use threads::{Lane, Worker};
 
 /// The database's file name inside the data folder.

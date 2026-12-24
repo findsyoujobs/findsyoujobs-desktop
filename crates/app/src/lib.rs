@@ -18,6 +18,7 @@ use tokio::sync::broadcast::error::RecvError;
 
 pub use findsyoujobs_core::event::CORE_EVENT;
 
+pub mod instance;
 pub mod navigation;
 
 #[derive(Deserialize)]
@@ -87,14 +88,15 @@ pub fn data_folder() -> Result<PathBuf, Box<dyn Error>> {
     })
 }
 
-/// Runs the app on its own data folder until it quits.
+/// Runs the app on its own data folder until it quits. If the app already runs, brings its window
+/// forward and starts nothing.
 pub fn run() -> Result<(), Box<dyn Error>> {
-    start(
-        Builder::default(),
-        tauri::generate_context!(),
-        &data_folder()?,
-        |_| {},
-    )
+    let data_folder = data_folder()?;
+    let Some(builder) = instance::single(Builder::default(), &data_folder)? else {
+        eprintln!("the app already runs, so this launch ends");
+        return Ok(());
+    };
+    start(builder, tauri::generate_context!(), &data_folder, |_| {})
 }
 
 /// Opens the store, starts the core, then opens the window. Every way the app quits ends in
