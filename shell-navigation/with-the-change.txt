@@ -2,27 +2,27 @@
 ## the page is the app, its fonts loaded, no policy violation at start
    ran Ok(()) | window at Ok("tauri://localhost/")
    outside site got: nothing
-   app said: ['BROWSER GETS https://report.test/?{"buttons":["Settings","General"],"fonts":["Plus Jakarta Sans 500","Plus Jakarta Sans 600","Plus Jakarta Sans 700","Plus Jakarta Sans 800","Fredoka 600"],"radius":"10px"}']
+   app said: ['BROWSER GETS https://report.test/?{"buttons":["Settings","General","About"],"fonts":["Plus Jakarta Sans 500","Plus Jakarta Sans 600","Plus Jakarta Sans 700","Plus Jakarta Sans 800","Fredoka 600"],"radius":"10px"}']
 
 ## location.href to another site
    ran Ok(()) | window at Ok("tauri://localhost/")
    outside site got: nothing
-   app said: ['BROWSER GETS http://127.0.0.1:56282/location']
+   app said: ['BROWSER GETS http://127.0.0.1:54768/location']
 
 ## window.open
    ran Ok(()) | window at Ok("tauri://localhost/")
    outside site got: nothing
-   app said: ['BROWSER GETS http://127.0.0.1:56282/open']
+   app said: ['BROWSER GETS http://127.0.0.1:54768/open']
 
 ## a click on a plain link
    ran Ok(()) | window at Ok("tauri://localhost/")
    outside site got: nothing
-   app said: ['BROWSER GETS http://127.0.0.1:56282/link']
+   app said: ['BROWSER GETS http://127.0.0.1:54768/link']
 
 ## a click on a link with target _blank
    ran Ok(()) | window at Ok("tauri://localhost/")
    outside site got: nothing
-   app said: ['BROWSER GETS http://127.0.0.1:56282/blank']
+   app said: ['BROWSER GETS http://127.0.0.1:54768/blank']
 
 ## a mailto link
    ran Ok(()) | window at Ok("tauri://localhost/")
@@ -92,12 +92,12 @@
 ## a meta refresh
    ran Ok(()) | window at Ok("tauri://localhost/")
    outside site got: nothing
-   app said: ['BROWSER GETS http://127.0.0.1:56282/refresh']
+   app said: ['BROWSER GETS http://127.0.0.1:54768/refresh']
 
 ## what the policy blocked, and whether a script ran
    ran Ok(()) | window at Ok("tauri://localhost/")
    outside site got: nothing
-   app said: ['BROWSER GETS https://report.test/?{"V":["script-src-elem inline","form-action http://127.0.0.1:56282/form","frame-src http://127.0.0.1:56282","script-src-elem inline","script-src-elem http://127.0.0.1:56282/script.js","img-src http://127.0.0.1:56282/pixel.png","style-src-elem http://127.0.0.1:56282/s.css","connect-src http://127.0.0.1:56282/fetch","font-src http://127.0.0.1:56282/font.woff2"],"inline":"did not run","remote":"did not run"}']
+   app said: ['BROWSER GETS https://report.test/?{"V":["script-src-elem inline","form-action http://127.0.0.1:54768/form","frame-src http://127.0.0.1:54768","script-src-elem inline","script-src-elem http://127.0.0.1:54768/script.js","img-src http://127.0.0.1:54768/pixel.png","style-src-elem http://127.0.0.1:54768/s.css","connect-src http://127.0.0.1:54768/fetch","font-src http://127.0.0.1:54768/font.woff2"],"inline":"did not run","remote":"did not run"}']
 
 ## the app still answers: pick Light
    ran Ok(()) | window at Ok("tauri://localhost/")
