@@ -181,6 +181,7 @@ test.each([
   ["no window", { ...picks, operations_retention_days: 90 }, "log_retention_days", "one of 7, 30, 90, null"],
   ["a field the contract lacks", { ...picks, operations_retention_days: 90, log_retention_days: 30, country: "IN" }, "country", "no such field"],
   ["a theme nobody offers", { ...picks, theme: "sepia", operations_retention_days: 90, log_retention_days: 30 }, "theme", 'one of "light", "system", "dark"'],
+  ["a language nobody offers", { ...picks, language: "ko", operations_retention_days: 90, log_retention_days: 30 }, "language", 'one of "en", "de", "es", "fr", "hi", "it", "ja", "nl", "pl", "pt", "ru", "zh", "ar"'],
 ])("R2.12: settings.get and settings.update answering with %s fail loud as a MalformedAnswer that names the field", async (_kind, output, field, expected) => {
   fakeCore(() => output);
   for (const name of ["settings.get", "settings.update"] as const) {
