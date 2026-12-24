@@ -1,6 +1,7 @@
 use std::any::Any;
 use std::fmt;
 use std::future::{Future, poll_fn};
+use std::io;
 use std::panic::{self, AssertUnwindSafe};
 use std::path::PathBuf;
 use std::pin::{Pin, pin};
@@ -18,6 +19,8 @@ use tokio::sync::broadcast;
 use crate::app;
 use crate::error::{CoreError, ErrorCode};
 use crate::event::Event;
+use crate::link;
+use crate::link::ExternalLink;
 use crate::settings;
 
 /// A boxed future that can move between threads.
@@ -74,6 +77,18 @@ pub static ACTIONS: &[ActionSpec] = &[
         call: |ctx, input| json_call(ctx, input, app::info),
     },
     ActionSpec {
+        name: "app.open_external",
+        description: "Opens an http, https or mailto link in the user's own browser or mail app, and returns the link as it opened. Refuses every other link",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<link::OpenExternal>,
+        #[cfg(feature = "schema")]
+        output_schema: schema::<link::OpenedLink>,
+        call: |ctx, input| json_call(ctx, input, link::open_external),
+    },
+    ActionSpec {
         name: "app.ready",
         description: "The UI sends it once, when it has mounted its first screen. It keeps nothing and returns {}",
         cost: Cost::Free,
@@ -113,11 +128,15 @@ pub static ACTIONS: &[ActionSpec] = &[
 
 const EVENT_CAPACITY: usize = 1024;
 
+/// Hands a checked link to the operating system, which opens it in the user's browser or mail app.
+pub type OpenLink = Arc<dyn Fn(&ExternalLink) -> io::Result<()> + Send + Sync>;
+
 /// The handles every action receives.
 #[derive(Clone)]
 pub struct Ctx {
     pub events: broadcast::Sender<Event>,
     pub data_dir: PathBuf,
+    pub open_link: OpenLink,
     pub store: Arc<Store>,
 }
 
@@ -126,6 +145,7 @@ impl Ctx {
         Self {
             events: broadcast::channel(EVENT_CAPACITY).0,
             data_dir,
+            open_link: Arc::new(link::open_in_browser),
             store,
         }
     }

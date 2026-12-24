@@ -53,6 +53,8 @@
     "invalid_input": "アプリが送った内容を、アプリ自身が読み取れませんでした。",
     "invalid_output": "アプリが自分の応答を渡せませんでした。",
     "action_panicked": "アプリの中で問題が起きました。",
+    "link_refused": "アプリはこのリンクを開きません。",
+    "link_not_opened": "アプリがこのリンクを開けませんでした。",
     "database_too_new": "このデータは、より新しいバージョンのアプリが書き込んだものです。",
     "database_unreadable": "アプリがデータファイルを読み取れませんでした。",
     "data_folder_unwritable": "アプリがデータフォルダに書き込めませんでした。",

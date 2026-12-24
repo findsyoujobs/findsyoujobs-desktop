@@ -44,6 +44,8 @@
         "invalid_input",
         "invalid_output",
         "action_panicked",
+        "link_refused",
+        "link_not_opened",
         "database_too_new",
         "database_unreadable",
         "data_folder_unwritable",
@@ -105,6 +107,33 @@
       "additionalProperties": false,
       "description": "The output of an action that returns nothing: `{}`.",
       "title": "NoOutput",
+      "type": "object"
+    },
+    "OpenExternal": {
+      "additionalProperties": false,
+      "description": "The input of `app.open_external`.",
+      "properties": {
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "url"
+      ],
+      "title": "OpenExternal",
+      "type": "object"
+    },
+    "OpenedLink": {
+      "description": "The output of `app.open_external`: the link as the browser got it.",
+      "properties": {
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "url"
+      ],
+      "title": "OpenedLink",
       "type": "object"
     },
     "Settings": {
@@ -205,6 +234,22 @@
           ],
           "type": "object"
         },
+        "app.open_external": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/OpenExternal"
+            },
+            "output": {
+              "$ref": "#/$defs/OpenedLink"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
         "app.ready": {
           "additionalProperties": false,
           "properties": {
@@ -256,6 +301,7 @@
       },
       "required": [
         "app.info",
+        "app.open_external",
         "app.ready",
         "settings.get",
         "settings.update"

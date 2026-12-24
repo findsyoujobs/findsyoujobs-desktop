@@ -89,10 +89,11 @@ class Main(unittest.TestCase):
         return subprocess.run([sys.executable, SCRIPT, handle.name], capture_output=True, text=True)
 
     def test_it_passes_on_a_log_that_verified_every_real_proof(self):
-        log = harness_log(*[(name, "SUCCESSFUL") for name in sorted(kani_proofs.expected(kani_proofs.VERIFY_SRC))])
+        names = sorted(kani_proofs.expected(kani_proofs.VERIFY_SRC))
+        log = harness_log(*[(name, "SUCCESSFUL") for name in names])
         result = self.run_on(log)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn(f"Kani verified the 1 proofs of verify/src: {P11}", result.stdout)
+        self.assertIn(f"Kani verified the {len(names)} proofs of verify/src: {', '.join(names)}", result.stdout)
 
     def test_it_fails_on_an_empty_log(self):
         result = self.run_on("")

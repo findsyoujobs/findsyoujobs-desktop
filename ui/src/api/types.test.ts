@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { errorCodes, eventChannel, readErrorCode, readFields, readNoInput, readNoOutput, readSettingsPatch } from "./types";
+import { errorCodes, eventChannel, readErrorCode, readFields, readNoInput, readNoOutput, readOpenedLink, readOpenExternal, readOutput, readSettingsPatch } from "./types";
 
 function fail(field: string, expected: string): never {
   throw new Error(`${field}: ${expected}`);
@@ -11,6 +11,8 @@ test("R1.5: the UI holds each of the core's error codes, and reads each", () => 
     "invalid_input",
     "invalid_output",
     "action_panicked",
+    "link_refused",
+    "link_not_opened",
     "database_too_new",
     "database_unreadable",
     "data_folder_unwritable",
@@ -78,4 +80,18 @@ test.each([
   ["a theme nobody offers", { theme: "sepia" }, 'input.theme: one of "light", "system", "dark"'],
 ])("R2.12: a settings patch with %s is refused by the field's name", (_kind, patch, refused) => {
   expect(() => readSettingsPatch(patch, "input", fail)).toThrow(refused);
+});
+
+test.each([
+  ["the input of app.open_external", readOpenExternal],
+  ["the output of app.open_external", readOpenedLink],
+])("R1.9: %s holds a link, and is refused by the field's name when it holds no text", (_kind, read) => {
+  expect(read({ url: "https://a.b/c" }, "link", fail)).toStrictEqual({ url: "https://a.b/c" });
+  expect(() => read({ url: 1 }, "link", fail)).toThrow("link.url: a string");
+});
+
+test("R1.9: an answer of app.open_external is read as the opened link, with its fields named from the top", () => {
+  const read = readOutput["app.open_external"];
+  expect(read({ url: "https://a.b/c" }, fail)).toStrictEqual({ url: "https://a.b/c" });
+  expect(() => read({}, fail)).toThrow(/^url: a string$/);
 });
