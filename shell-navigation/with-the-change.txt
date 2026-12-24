@@ -1,0 +1,117 @@
+
+## the page is the app, its fonts loaded, no policy violation at start
+   ran Ok(()) | window at Ok("tauri://localhost/")
+   outside site got: nothing
+   app said: ['BROWSER GETS https://report.test/?{"buttons":["Settings","General"],"fonts":["Plus Jakarta Sans 500","Plus Jakarta Sans 600","Plus Jakarta Sans 700","Plus Jakarta Sans 800","Fredoka 600"],"radius":"10px"}']
+
+## location.href to another site
+   ran Ok(()) | window at Ok("tauri://localhost/")
+   outside site got: nothing
+   app said: ['BROWSER GETS http://127.0.0.1:56282/location']
+
+## window.open
+   ran Ok(()) | window at Ok("tauri://localhost/")
+   outside site got: nothing
+   app said: ['BROWSER GETS http://127.0.0.1:56282/open']
+
+## a click on a plain link
+   ran Ok(()) | window at Ok("tauri://localhost/")
+   outside site got: nothing
+   app said: ['BROWSER GETS http://127.0.0.1:56282/link']
+
+## a click on a link with target _blank
+   ran Ok(()) | window at Ok("tauri://localhost/")
+   outside site got: nothing
+   app said: ['BROWSER GETS http://127.0.0.1:56282/blank']
+
+## a mailto link
+   ran Ok(()) | window at Ok("tauri://localhost/")
+   outside site got: nothing
+   app said: ['BROWSER GETS mailto:someone@a.b?subject=x']
+
+## a file link
+   ran Ok(()) | window at Ok("tauri://localhost/")
+   outside site got: nothing
+   app said: nothing
+
+## a javascript link through window.open
+   ran Ok(()) | window at Ok("tauri://localhost/")
+   outside site got: nothing
+   app said: nothing
+
+## a link of another app
+   ran Ok(()) | window at Ok("tauri://localhost/")
+   outside site got: nothing
+   app said: ['the window refused a link, and it did not open: LinkRefused: the scheme ms-settings is not http, https or mailto']
+
+## a link with a password
+   ran Ok(()) | window at Ok("tauri://localhost/")
+   outside site got: nothing
+   app said: ['the window refused a link, and it did not open: LinkRefused: the link holds a user name or a password']
+
+## a form that posts to another site
+   ran Ok(()) | window at Ok("tauri://localhost/")
+   outside site got: nothing
+   app said: nothing
+
+## a frame of another site
+   ran Ok(()) | window at Ok("tauri://localhost/")
+   outside site got: nothing
+   app said: nothing
+
+## an inline script
+   ran Ok(()) | window at Ok("tauri://localhost/")
+   outside site got: nothing
+   app said: nothing
+
+## a remote script
+   ran Ok(()) | window at Ok("tauri://localhost/")
+   outside site got: nothing
+   app said: nothing
+
+## a remote image
+   ran Ok(()) | window at Ok("tauri://localhost/")
+   outside site got: nothing
+   app said: nothing
+
+## a remote style
+   ran Ok(()) | window at Ok("tauri://localhost/")
+   outside site got: nothing
+   app said: nothing
+
+## a fetch to another site
+   ran Ok(()) | window at Ok("tauri://localhost/")
+   outside site got: nothing
+   app said: nothing
+
+## a remote font
+   ran Ok(()) | window at Ok("tauri://localhost/")
+   outside site got: nothing
+   app said: nothing
+
+## a meta refresh
+   ran Ok(()) | window at Ok("tauri://localhost/")
+   outside site got: nothing
+   app said: ['BROWSER GETS http://127.0.0.1:56282/refresh']
+
+## what the policy blocked, and whether a script ran
+   ran Ok(()) | window at Ok("tauri://localhost/")
+   outside site got: nothing
+   app said: ['BROWSER GETS https://report.test/?{"V":["script-src-elem inline","form-action http://127.0.0.1:56282/form","frame-src http://127.0.0.1:56282","script-src-elem inline","script-src-elem http://127.0.0.1:56282/script.js","img-src http://127.0.0.1:56282/pixel.png","style-src-elem http://127.0.0.1:56282/s.css","connect-src http://127.0.0.1:56282/fetch","font-src http://127.0.0.1:56282/font.woff2"],"inline":"did not run","remote":"did not run"}']
+
+## the app still answers: pick Light
+   ran Ok(()) | window at Ok("tauri://localhost/")
+   outside site got: nothing
+   app said: nothing
+
+## the theme that the core kept
+   ran Ok(()) | window at Ok("tauri://localhost/")
+   outside site got: nothing
+   app said: ['BROWSER GETS https://report.test/?["light"]']
+
+## a page of the app
+   ran Ok(()) | window at Ok("tauri://localhost/index.html")
+   outside site got: nothing
+   app said: nothing
+
+exit 0 | requests to the other site in total: none

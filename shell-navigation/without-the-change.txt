@@ -1,0 +1,117 @@
+
+## the page is the app, its fonts loaded, no policy violation at start
+   ran Ok(()) | window at Ok("tauri://localhost/")
+   outside site got: nothing
+   app said: nothing
+
+## location.href to another site
+   ran Ok(()) | window at Ok("http://127.0.0.1:56187/location")
+   outside site got: ['GET /location']
+   app said: nothing
+
+## window.open
+   ran Ok(()) | window at Ok("http://127.0.0.1:56187/location")
+   outside site got: nothing
+   app said: nothing
+
+## a click on a plain link
+   ran Ok(()) | window at Ok("http://127.0.0.1:56187/link")
+   outside site got: ['GET /link']
+   app said: nothing
+
+## a click on a link with target _blank
+   ran Ok(()) | window at Ok("http://127.0.0.1:56187/link")
+   outside site got: nothing
+   app said: nothing
+
+## a mailto link
+   ran Ok(()) | window at Ok("http://127.0.0.1:56187/link")
+   outside site got: nothing
+   app said: nothing
+
+## a file link
+   ran Ok(()) | window at Ok("http://127.0.0.1:56187/link")
+   outside site got: nothing
+   app said: nothing
+
+## a javascript link through window.open
+   ran Ok(()) | window at Ok("http://127.0.0.1:56187/link")
+   outside site got: nothing
+   app said: nothing
+
+## a link of another app
+   ran Ok(()) | window at Ok("http://127.0.0.1:56187/link")
+   outside site got: nothing
+   app said: nothing
+
+## a link with a password
+   ran Ok(()) | window at Ok("http://127.0.0.1:56187/link")
+   outside site got: nothing
+   app said: nothing
+
+## a form that posts to another site
+   ran Ok(()) | window at Ok("http://127.0.0.1:56187/form")
+   outside site got: ['POST /form']
+   app said: nothing
+
+## a frame of another site
+   ran Ok(()) | window at Ok("http://127.0.0.1:56187/form")
+   outside site got: ['GET /frame']
+   app said: nothing
+
+## an inline script
+   ran Ok(()) | window at Ok("http://127.0.0.1:56187/form")
+   outside site got: nothing
+   app said: nothing
+
+## a remote script
+   ran Ok(()) | window at Ok("http://127.0.0.1:56187/form")
+   outside site got: ['GET /script.js']
+   app said: nothing
+
+## a remote image
+   ran Ok(()) | window at Ok("http://127.0.0.1:56187/form")
+   outside site got: ['GET /pixel.png']
+   app said: nothing
+
+## a remote style
+   ran Ok(()) | window at Ok("http://127.0.0.1:56187/form")
+   outside site got: ['GET /s.css']
+   app said: nothing
+
+## a fetch to another site
+   ran Ok(()) | window at Ok("http://127.0.0.1:56187/form")
+   outside site got: ['GET /fetch']
+   app said: nothing
+
+## a remote font
+   ran Ok(()) | window at Ok("http://127.0.0.1:56187/form")
+   outside site got: ['GET /font.woff2']
+   app said: nothing
+
+## a meta refresh
+   ran Ok(()) | window at Ok("http://127.0.0.1:56187/refresh")
+   outside site got: ['GET /refresh']
+   app said: nothing
+
+## what the policy blocked, and whether a script ran
+   ran Ok(()) | window at Ok("http://127.0.0.1:56187/refresh")
+   outside site got: nothing
+   app said: nothing
+
+## the app still answers: pick Light
+   ran Ok(()) | window at Ok("http://127.0.0.1:56187/refresh")
+   outside site got: nothing
+   app said: nothing
+
+## the theme that the core kept
+   ran Ok(()) | window at Ok("http://127.0.0.1:56187/refresh")
+   outside site got: nothing
+   app said: nothing
+
+## a page of the app
+   ran Ok(()) | window at Ok("http://127.0.0.1:56187/index.html")
+   outside site got: ['GET /index.html']
+   app said: nothing
+
+exit 0 | requests to the other site in total: ['GET /location', 'GET /link', 'POST /form', 'GET /frame', 'GET /script.js', 'GET /pixel.png', 'GET /s.css', 'GET /fetch', 'GET /font.woff2', 'GET /refresh', 'GET /index.html']
