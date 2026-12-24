@@ -28,7 +28,23 @@ export type ErrorCode =
   | "backup_failed"
   | "migration_failed"
   | "store_panicked"
-  | "store_failed";
+  | "store_failed"
+  | "auth_failed"
+  | "key_limit"
+  | "credits_out"
+  | "refused_content"
+  | "quota_exceeded"
+  | "rate_limited"
+  | "provider_error"
+  | "timeout"
+  | "empty_reply"
+  | "network"
+  | "reply_cut"
+  | "reply_too_large"
+  | "model_unavailable"
+  | "bad_request"
+  | "unknown_reply"
+  | "cancelled";
 /**
  * A message from the core to the UI, tagged by `type`. Step 2 adds the first, `operation.progress`.
  */
@@ -85,7 +101,7 @@ export interface SettingsPatch {
   operations_retention_days?: 30 | 90 | 365 | null;
 }
 
-export const errorCodes: readonly ErrorCode[] = ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed"];
+export const errorCodes: readonly ErrorCode[] = ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled"];
 export const eventChannel: Contract["event_channel"] = "core-event";
 
 /** Called with the field of an answer that breaks the contract, and what the contract wants there. */
@@ -139,7 +155,7 @@ export function readBuild(value: unknown, at: string, fail: Fail): Build {
 }
 
 export function readErrorCode(value: unknown, at: string, fail: Fail): ErrorCode {
-  return readOneOf(value, at, fail, ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed"]);
+  return readOneOf(value, at, fail, ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled"]);
 }
 
 export function readEvent(value: unknown, at: string, fail: Fail): Event {

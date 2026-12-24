@@ -18,6 +18,22 @@ test("R1.5: the UI holds each of the core's error codes, and reads each", () => 
     "migration_failed",
     "store_panicked",
     "store_failed",
+    "auth_failed",
+    "key_limit",
+    "credits_out",
+    "refused_content",
+    "quota_exceeded",
+    "rate_limited",
+    "provider_error",
+    "timeout",
+    "empty_reply",
+    "network",
+    "reply_cut",
+    "reply_too_large",
+    "model_unavailable",
+    "bad_request",
+    "unknown_reply",
+    "cancelled",
   ]);
   expect(errorCodes.map((code) => readErrorCode(code, "code", fail))).toEqual(errorCodes);
 });

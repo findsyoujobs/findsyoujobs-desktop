@@ -64,7 +64,7 @@ test.each(errorCodes)("R1.5: the core's %s arrives as a CoreError with that code
   expect(error).toMatchObject({ action: "app.ready", code, detail: "what went wrong" });
 });
 
-const codes = 'one of "unknown_action", "invalid_input", "invalid_output", "action_panicked", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed"';
+const codes = `one of ${errorCodes.map((code) => `"${code}"`).join(", ")}`;
 
 test.each([
   ["the ACL's refusal, which is text", "Command dispatch not allowed by ACL", "", "an object"],
