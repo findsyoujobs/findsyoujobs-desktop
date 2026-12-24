@@ -4,6 +4,22 @@ use findsyoujobs_docs::{Format, ImportError};
 
 use crate::build::{Outcome, fixture, gold, markdown, odt, read, zip};
 
+#[tokio::test]
+async fn r4_1_import_reads_a_file_on_a_blocking_thread_and_returns_what_an_action_stores() -> Outcome
+{
+    let imported =
+        findsyoujobs_docs::import(fixture("formats/marguerite-oyelaran.odt")?, "resume.odt")
+            .await?;
+    assert_eq!(
+        imported.markdown,
+        gold("libreoffice/marguerite-oyelaran.md")?
+    );
+    let json = serde_json::to_value(&imported)?;
+    assert_eq!(json["format"], "odt");
+    assert_eq!(json["warnings"], serde_json::json!([]));
+    Ok(())
+}
+
 #[test]
 fn r4_1_the_7_formats_have_the_names_the_store_keeps() -> Outcome {
     let formats = [
@@ -221,6 +237,35 @@ fn r4_1_odt_a_text_of_the_files_own_size_is_no_heading() -> Outcome {
     let text = r#"<text:p>I built engines for 9 years</text:p><text:p text:style-name="P">Written at sea</text:p>"#;
     let plain = "I built engines for 9 years\n\nWritten at sea\n";
     assert_eq!(markdown(odt(styles, text)?, "resume.odt")?, plain);
+    Ok(())
+}
+
+#[test]
+fn r4_1_odt_keeps_a_header_once_and_drops_the_page_number() -> Outcome {
+    let imported = markdown(fixture("formats/desmond-achterberg.odt")?, "resume.odt")?;
+    assert_eq!(imported, gold("libreoffice/desmond-achterberg.md")?);
+    Ok(())
+}
+
+#[test]
+fn r4_1_odt_puts_headers_first_and_footers_last() -> Outcome {
+    let names = r#"xmlns:o="o" xmlns:t="t" xmlns:s="s""#;
+    let styles = format!(
+        "<o:styles {names}><s:master-page>
+            <s:header><t:p>ada@example.com</t:p></s:header><s:header-first><t:p>ada@example.com</t:p></s:header-first>
+            <s:footer><t:p>Written in May</t:p></s:footer><s:footer-first><t:p>Written at sea</t:p></s:footer-first>
+        </s:master-page></o:styles>"
+    );
+    let content = format!("<o:text {names}><t:p>Ada Example</t:p></o:text>");
+    let file = zip(&[
+        ("mimetype", b"application/vnd.oasis.opendocument.text"),
+        ("styles.xml", styles.as_bytes()),
+        ("content.xml", content.as_bytes()),
+    ])?;
+    assert_eq!(
+        markdown(file, "resume.odt")?,
+        "ada@example.com\n\nAda Example\n\nWritten in May\n\nWritten at sea\n"
+    );
     Ok(())
 }
 

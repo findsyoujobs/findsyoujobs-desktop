@@ -1,6 +1,8 @@
 //! Files built to break their reader, and files that are broken. Each gets its own error, in time.
 
-use findsyoujobs_docs::ImportError;
+use std::time::Duration;
+
+use findsyoujobs_docs::{ImportError, import_within};
 
 use crate::build::{Outcome, fixture, markdown, odt, zip};
 
@@ -248,6 +250,16 @@ fn r4_2_a_file_cut_in_half_is_never_imported_in_part() -> Outcome {
     assert_eq!(
         markdown(b"PK\x03\x04 and nothing else".to_vec(), "resume.odt"),
         Err(ImportError::DocUnreadable)
+    );
+    Ok(())
+}
+
+#[test]
+fn r4_2_a_file_that_is_not_read_in_its_time_says_so() -> Outcome {
+    let file = fixture("formats/marguerite-oyelaran.odt")?;
+    assert_eq!(
+        import_within(file, "resume.odt", Duration::ZERO),
+        Err(ImportError::DocTimedOut)
     );
     Ok(())
 }

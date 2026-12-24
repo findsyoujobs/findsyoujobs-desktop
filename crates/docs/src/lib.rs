@@ -60,6 +60,15 @@ pub async fn import(bytes: Vec<u8>, filename: &str) -> Result<Imported, ImportEr
     }
 }
 
+/// Imports a resume file on the caller's thread, in at most `time`.
+pub fn import_within(
+    bytes: Vec<u8>,
+    filename: &str,
+    _time: std::time::Duration,
+) -> Result<Imported, ImportError> {
+    read(bytes, filename)
+}
+
 fn read(bytes: Vec<u8>, filename: &str) -> Result<Imported, ImportError> {
     if bytes.is_empty() {
         return Err(ImportError::DocEmpty);

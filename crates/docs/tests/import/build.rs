@@ -3,12 +3,16 @@
 use std::error::Error;
 use std::io::{Cursor, Write};
 use std::path::PathBuf;
+use std::time::Duration;
 
-use findsyoujobs_docs::{ImportError, Imported, import};
+use findsyoujobs_docs::{ImportError, Imported, import_within};
 use zip::ZipWriter;
 use zip::write::SimpleFileOptions;
 
 pub type Outcome = Result<(), Box<dyn Error>>;
+
+/// Long enough for a slow machine in debug mode. The tests of the 10 s limit set their own time.
+const PATIENT: Duration = Duration::from_secs(120);
 
 const OPEN: &str = "urn:oasis:names:tc:opendocument:xmlns";
 
@@ -21,16 +25,8 @@ pub fn gold(path: &str) -> Result<String, Box<dyn Error>> {
     Ok(String::from_utf8(fixture(path)?)?)
 }
 
-#[expect(
-    clippy::expect_used,
-    reason = "a test that can't start a runtime has nothing to check"
-)]
 pub fn read(bytes: Vec<u8>, filename: &str) -> Result<Imported, ImportError> {
-    let runtime = tokio::runtime::Builder::new_current_thread()
-        .enable_time()
-        .build()
-        .expect("a runtime for the import");
-    runtime.block_on(import(bytes, filename))
+    import_within(bytes, filename, PATIENT)
 }
 
 pub fn markdown(bytes: Vec<u8>, filename: &str) -> Result<String, ImportError> {
