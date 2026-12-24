@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import { startShell } from "./shell";
 import "./index.css";
 
 const root = document.getElementById("root");
@@ -9,6 +10,6 @@ if (!root) {
 }
 createRoot(root).render(
   <StrictMode>
-    <App />
+    <App store={startShell()} />
   </StrictMode>,
 );
