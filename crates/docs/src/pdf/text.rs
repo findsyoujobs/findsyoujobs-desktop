@@ -17,6 +17,10 @@ use crate::markdown::BULLETS;
 
 const MAX_FORM_DEPTH: usize = 16;
 const MAX_STATE_DEPTH: usize = 512;
+const BOLD_WEIGHT: u32 = 600;
+const BOLD_NAMES: [&str; 11] = [
+    "bold", "black", "heavy", "demi", "-w6", "-w7", "cmbx", "cmssbx", "sfbx", "sfsx", "sfrb",
+];
 const ICON_FONTS: [&str; 5] = [
     "awesome",
     "marvosym",
@@ -34,11 +38,23 @@ pub(crate) struct Glyph {
     pub x1: f64,
     pub y: f64,
     pub size: f64,
+    pub bold: bool,
+}
+
+/// The box of a drawn shape. Chrome draws a list's bullets as shapes.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Dot {
+    pub x0: f64,
+    pub x1: f64,
+    pub y0: f64,
+    pub y1: f64,
 }
 
 #[derive(Default)]
 pub(crate) struct PageText {
+    pub height: f64,
     pub glyphs: Vec<Glyph>,
+    pub dots: Vec<Dot>,
     pub image: bool,
 }
 
@@ -70,8 +86,12 @@ impl<'a> Reader<'a> {
             deadline,
             state: State::new(Affine::new(page.initial_transform(true).as_coeffs())),
             saved: Vec::new(),
+            path: None,
             spans: Vec::new(),
-            out: PageText::default(),
+            out: PageText {
+                height: f64::from(page.render_dimensions().1),
+                ..PageText::default()
+            },
         };
         let raw = page.raw();
         let streams: Vec<Stream<'a>> = match raw.get::<Stream<'a>>(keys::CONTENTS) {
@@ -111,6 +131,7 @@ fn decoded(stream: &Stream<'_>) -> Result<Vec<u8>, ImportError> {
 #[derive(Clone)]
 struct Face<'a> {
     font: Option<Font<'a>>,
+    bold: bool,
     icon: bool,
 }
 
@@ -155,6 +176,7 @@ struct Walk<'r, 'a> {
     deadline: &'r Deadline,
     state: State<'a>,
     saved: Vec<State<'a>>,
+    path: Option<Dot>,
     spans: Vec<Option<(String, usize)>>,
     out: PageText,
 }
@@ -255,6 +277,31 @@ impl<'a> Walk<'_, 'a> {
                         self.replace(text, start);
                     }
                 }
+                TypedInstruction::MoveTo(p) => self.outline(p.0.as_f64(), p.1.as_f64()),
+                TypedInstruction::LineTo(p) => self.outline(p.0.as_f64(), p.1.as_f64()),
+                TypedInstruction::CubicTo(p) => {
+                    self.outline(p.0.as_f64(), p.1.as_f64());
+                    self.outline(p.2.as_f64(), p.3.as_f64());
+                    self.outline(p.4.as_f64(), p.5.as_f64());
+                }
+                TypedInstruction::RectPath(r) => {
+                    let (x, y) = (r.0.as_f64(), r.1.as_f64());
+                    self.outline(x, y);
+                    self.outline(x + r.2.as_f64(), y + r.3.as_f64());
+                }
+                TypedInstruction::EndPath(_) => self.path = None,
+                TypedInstruction::FillPathNonZero(_)
+                | TypedInstruction::FillPathNonZeroCompatibility(_)
+                | TypedInstruction::FillPathEvenOdd(_)
+                | TypedInstruction::StrokePath(_)
+                | TypedInstruction::CloseAndStrokePath(_)
+                | TypedInstruction::FillAndStrokeNonZero(_)
+                | TypedInstruction::FillAndStrokeEvenOdd(_)
+                | TypedInstruction::CloseFillAndStrokeNonZero(_)
+                | TypedInstruction::CloseFillAndStrokeEvenOdd(_) => {
+                    self.reader.spend(1)?;
+                    self.out.dots.extend(self.path.take());
+                }
                 TypedInstruction::InlineImage(_) => self.out.image = true,
                 TypedInstruction::XObject(object) => {
                     if let Some(form) = resources.get_x_object(object.0) {
@@ -301,15 +348,29 @@ impl<'a> Walk<'_, 'a> {
         let Some(dict) = dict else {
             return Face {
                 font: None,
+                bold: false,
                 icon: false,
             };
         };
-        let name = dict
-            .get::<Name<'_>>(keys::BASE_FONT)
-            .or_else(|| dict.get(keys::NAME))
-            .map(|name| name.as_str().to_lowercase())
-            .unwrap_or_default();
+        let base = |dict: &Dict<'a>| {
+            let name = dict
+                .get::<Name<'_>>(keys::BASE_FONT)
+                .or_else(|| dict.get(keys::NAME));
+            name.map(|name| name.as_str().to_lowercase())
+                .unwrap_or_default()
+        };
+        let descendant = dict
+            .get::<Array<'a>>(keys::DESCENDANT_FONTS)
+            .and_then(|fonts| fonts.filter_iter::<Dict<'a>>().next());
+        let descriptor = descendant
+            .as_ref()
+            .unwrap_or(&dict)
+            .get::<Dict<'a>>(keys::FONT_DESC);
+        let weight = descriptor.and_then(|descriptor| descriptor.get::<u32>(keys::FONT_WEIGHT));
+        let name = base(&dict);
         Face {
+            bold: weight.is_some_and(|weight| weight >= BOLD_WEIGHT)
+                || BOLD_NAMES.iter().any(|bold| name.contains(bold)),
             icon: ICON_FONTS.iter().any(|icon| name.contains(icon)),
             font: self.reader.fonts.font(
                 &dict,
@@ -357,7 +418,7 @@ impl<'a> Walk<'_, 'a> {
             self.reader.spend(text.len().max(1))?;
             let width = width * self.state.size * self.state.scale;
             if !face.icon || text.contains(|c| BULLETS.contains(c)) {
-                self.draw(text, width);
+                self.draw(text, width, face.bold);
             }
             self.advance(width + (self.state.char_space + step.1) * self.state.scale);
             rest = rest.get(step.0..).unwrap_or_default();
@@ -365,7 +426,7 @@ impl<'a> Walk<'_, 'a> {
         Ok(())
     }
 
-    fn draw(&mut self, text: String, width: f64) {
+    fn draw(&mut self, text: String, width: f64, bold: bool) {
         let matrix = self.state.ctm * self.state.text;
         let start = matrix * Point::new(0.0, self.state.rise);
         let end = matrix * Point::new(width, self.state.rise);
@@ -376,6 +437,7 @@ impl<'a> Walk<'_, 'a> {
             x1: start.x.max(end.x),
             y: start.y,
             size: self.state.size.abs() * c.hypot(d),
+            bold,
         });
     }
 
@@ -390,6 +452,20 @@ impl<'a> Walk<'_, 'a> {
         }
         whole.text = text;
         self.out.glyphs.push(whole);
+    }
+
+    fn outline(&mut self, x: f64, y: f64) {
+        let Point { x, y } = self.state.ctm * Point::new(x, y);
+        let path = self.path.get_or_insert(Dot {
+            x0: x,
+            x1: x,
+            y0: y,
+            y1: y,
+        });
+        path.x0 = path.x0.min(x);
+        path.x1 = path.x1.max(x);
+        path.y0 = path.y0.min(y);
+        path.y1 = path.y1.max(y);
     }
 }
 

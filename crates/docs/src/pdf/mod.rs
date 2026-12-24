@@ -7,7 +7,6 @@ use hayro_syntax::{DecryptionError, LoadPdfError, Pdf};
 use crate::ImportError;
 use crate::limits::Deadline;
 use crate::markdown::Block;
-use crate::text::blocks;
 
 const MIN_PAGE_WORDS: usize = 15;
 
@@ -26,8 +25,13 @@ pub(crate) fn read(bytes: Vec<u8>, deadline: &Deadline) -> Result<Read, ImportEr
         _ => ImportError::DocUnreadable,
     })?;
     bounds::check_streams(&pdf, deadline)?;
+    let hyphenated = pdf.metadata().producer.as_deref().is_some_and(|producer| {
+        producer
+            .windows(3)
+            .any(|word| word.eq_ignore_ascii_case(b"tex"))
+    });
     let reader = text::Reader::new();
-    let mut text = String::new();
+    let mut layout = layout::Layout::new();
     let (mut readable, mut unread_page) = (false, false);
     for page in pdf.pages().iter() {
         let page = reader.read(page, deadline)?;
@@ -36,9 +40,7 @@ pub(crate) fn read(bytes: Vec<u8>, deadline: &Deadline) -> Result<Read, ImportEr
                 .glyphs
                 .iter()
                 .any(|glyph| glyph.text.contains(char::REPLACEMENT_CHARACTER));
-        let lines = layout::lines(page.glyphs, deadline)?;
-        let words = lines.iter().map(|line| layout::words(line)).sum::<usize>();
-        text.extend(lines.iter().flat_map(|line| [line, "\n"]));
+        let words = layout.page(page, deadline)?;
         readable |= words >= MIN_PAGE_WORDS;
         unread_page |= words < MIN_PAGE_WORDS && hidden;
     }
@@ -46,7 +48,7 @@ pub(crate) fn read(bytes: Vec<u8>, deadline: &Deadline) -> Result<Read, ImportEr
         return Err(ImportError::PdfNoText);
     }
     Ok(Read {
-        blocks: blocks(&text),
+        blocks: layout.blocks(hyphenated),
         unread_page,
     })
 }
