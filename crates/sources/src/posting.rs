@@ -1,0 +1,97 @@
+use crate::salary::Salary;
+use crate::words::words;
+
+/// Where the work happens.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Workplace {
+    Remote,
+    Hybrid,
+    Onsite,
+    #[default]
+    Unknown,
+}
+
+impl Workplace {
+    /// The workplace a posting's own words name, for a source with no field for it.
+    ///
+    /// The location decides, then a part of the title that says nothing else, such as "(Remote)". A title such as
+    /// "Remote Sensing Engineer" names a skill. A text that names 2 workplaces names none.
+    pub fn from_text(location: &str, title: &str) -> Workplace {
+        let place = words(location, &[]);
+        let mut named = every_workplace(&place);
+        if named.is_empty() {
+            named = title
+                .split([
+                    '(', ')', '[', ']', '|', ',', '/', ':', '\u{2013}', '\u{2014}',
+                ])
+                .flat_map(|part| part.split(" - "))
+                .map(|part| words(part, &[]))
+                .filter(|part| {
+                    part.iter()
+                        .all(|word| WORKPLACE_WORDS.contains(&word.as_str()))
+                })
+                .flat_map(|part| every_workplace(&part))
+                .collect();
+        }
+        named.dedup();
+        match named[..] {
+            [only] => only,
+            _ => Workplace::Unknown,
+        }
+    }
+}
+
+const PHRASES: &[(&[&str], Workplace)] = &[
+    (&["remote"], Workplace::Remote),
+    (&["hybrid"], Workplace::Hybrid),
+    (&["onsite"], Workplace::Onsite),
+    (&["on", "site"], Workplace::Onsite),
+    (&["in", "office"], Workplace::Onsite),
+    (&["in", "person"], Workplace::Onsite),
+];
+const WORKPLACE_WORDS: &[&str] = &[
+    "remote", "hybrid", "onsite", "on", "site", "in", "office", "person", "fully", "100", "only",
+];
+const NEGATIONS: &[&str] = &["no", "not", "non"];
+const ARTICLES: &[&str] = &["a", "an", "the"];
+
+fn every_workplace(text: &[String]) -> Vec<Workplace> {
+    PHRASES
+        .iter()
+        .filter(|(phrase, _)| {
+            text.windows(phrase.len())
+                .enumerate()
+                .any(|(start, run)| run == *phrase && !is_negated(&text[..start]))
+        })
+        .map(|(_, workplace)| *workplace)
+        .collect()
+}
+
+fn is_negated(before: &[String]) -> bool {
+    before
+        .iter()
+        .rev()
+        .find(|word| !ARTICLES.contains(&word.as_str()))
+        .is_some_and(|word| NEGATIONS.contains(&word.as_str()))
+}
+
+/// 1 job as a source lists it.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Posting {
+    /// The canonical link. A posting without 1 is keyed by its [content hash](crate::identity::content_hash).
+    pub url: Option<String>,
+    pub title: String,
+    pub company: String,
+    pub location_text: String,
+    pub workplace: Workplace,
+    pub description: String,
+    /// Milliseconds since the Unix epoch.
+    pub posted_at: Option<i64>,
+    /// The date in the source's own words.
+    pub posted_text: String,
+    pub salary_text: String,
+    pub salary: Option<Salary>,
+    /// The name of the source that listed it.
+    pub source: &'static str,
+    pub board_url: Option<String>,
+}
