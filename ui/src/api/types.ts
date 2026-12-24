@@ -15,10 +15,13 @@ export type Build = "release" | "debug";
  */
 export type NoOutput = Record<string, never>;
 /**
- * The kind of file a resume came from. The file's content decides it. Its name only tells
- * markdown from plain text.
+ * The output of `resume.get`: `null` before the first save.
  */
-export type ResumeFormat = "pdf" | "docx" | "odt" | "rtf" | "pages" | "md" | "txt";
+export type KeptResume = Resume | null;
+/**
+ * Where the text of a resume came from: a file of 1 of these kinds, or the user's own typing.
+ */
+export type SourceFormat = "pdf" | "docx" | "odt" | "rtf" | "pages" | "md" | "txt" | "typed";
 export type ResumeWarningCode =
   | "no_email"
   | "no_phone"
@@ -50,6 +53,11 @@ export type ResumeWarningCode =
    * The line has a letter the file gives no meaning to, or a page is a picture.
    */
   | "unreadable";
+/**
+ * The kind of file a resume came from. The file's content decides it. Its name only tells
+ * markdown from plain text.
+ */
+export type ResumeFormat = "pdf" | "docx" | "odt" | "rtf" | "pages" | "md" | "txt";
 /**
  * A language of the UI, by its ISO 639-1 code.
  */
@@ -124,9 +132,17 @@ export interface Contract {
       input: NoInput;
       output: NoOutput;
     };
+    "resume.get": {
+      input: NoInput;
+      output: KeptResume;
+    };
     "resume.import": {
       input: ResumeFile;
       output: ImportedResume;
+    };
+    "resume.save": {
+      input: SaveResume;
+      output: Resume;
     };
     "settings.get": {
       input: NoInput;
@@ -164,6 +180,28 @@ export interface OpenedLink {
   url: string;
 }
 /**
+ * The user's resume. Its version goes up by 1 with each save.
+ */
+export interface Resume {
+  markdown: string;
+  source_filename: string | null;
+  source_format: SourceFormat;
+  /**
+   * Milliseconds since 1970, UTC.
+   */
+  updated_at: number;
+  version: number;
+  warnings: ResumeWarning[];
+}
+/**
+ * What the resume check found. `line` counts from 1 in the markdown, and is empty when the
+ * finding is about the whole text.
+ */
+export interface ResumeWarning {
+  code: ResumeWarningCode;
+  line: number | null;
+}
+/**
  * The input of `resume.import`: a file's name, and its bytes in base64.
  */
 export interface ResumeFile {
@@ -179,12 +217,12 @@ export interface ImportedResume {
   warnings: ResumeWarning[];
 }
 /**
- * What the resume check found. `line` counts from 1 in the markdown, and is empty when the
- * finding is about the whole text.
+ * The input of `resume.save`. A typed resume has no file name.
  */
-export interface ResumeWarning {
-  code: ResumeWarningCode;
-  line: number | null;
+export interface SaveResume {
+  markdown: string;
+  source_filename?: string | null;
+  source_format: SourceFormat;
 }
 /**
  * The output of `settings.get` and `settings.update`. A retention of `null` keeps things for good.
@@ -285,6 +323,10 @@ export function readImportedResume(value: unknown, at: string, fail: Fail): Impo
   };
 }
 
+export function readKeptResume(value: unknown, at: string, fail: Fail): KeptResume {
+  return (value === null ? null : readResume(value, at, fail));
+}
+
 export function readLanguage(value: unknown, at: string, fail: Fail): Language {
   return readOneOf(value, at, fail, ["en", "de", "es", "fr", "hi", "it", "ja", "nl", "pl", "pt", "ru", "zh", "ar"]);
 }
@@ -308,6 +350,18 @@ export function readOpenedLink(value: unknown, at: string, fail: Fail): OpenedLi
   const fields = readFields(value, at, fail, ["url"]);
   return {
     "url": readString(fields["url"], child(at, "url"), fail),
+  };
+}
+
+export function readResume(value: unknown, at: string, fail: Fail): Resume {
+  const fields = readFields(value, at, fail, ["markdown", "source_filename", "source_format", "updated_at", "version", "warnings"]);
+  return {
+    "markdown": readString(fields["markdown"], child(at, "markdown"), fail),
+    "source_filename": (fields["source_filename"] === null ? null : readString(fields["source_filename"], child(at, "source_filename"), fail)),
+    "source_format": readSourceFormat(fields["source_format"], child(at, "source_format"), fail),
+    "updated_at": readInteger(fields["updated_at"], child(at, "updated_at"), fail, 0, 9007199254740991),
+    "version": readInteger(fields["version"], child(at, "version"), fail, 0, 4294967295),
+    "warnings": readList(fields["warnings"], child(at, "warnings"), fail, (item, at) => readResumeWarning(item, at, fail)),
   };
 }
 
@@ -335,6 +389,15 @@ export function readResumeWarningCode(value: unknown, at: string, fail: Fail): R
   return readOneOf(value, at, fail, ["no_email", "no_phone", "not_a_resume", "flat", "instructions", "job_no_dates", "dates_backwards", "job_no_bullets", "unreadable"]);
 }
 
+export function readSaveResume(value: unknown, at: string, fail: Fail): SaveResume {
+  const fields = readFields(value, at, fail, ["markdown", "source_filename", "source_format"]);
+  return {
+    "markdown": readString(fields["markdown"], child(at, "markdown"), fail),
+    ...(fields["source_filename"] === undefined ? {} : { "source_filename": (fields["source_filename"] === null ? null : readString(fields["source_filename"], child(at, "source_filename"), fail)) }),
+    "source_format": readSourceFormat(fields["source_format"], child(at, "source_format"), fail),
+  };
+}
+
 export function readSettings(value: unknown, at: string, fail: Fail): Settings {
   const fields = readFields(value, at, fail, ["language", "log_retention_days", "operations_retention_days", "theme"]);
   return {
@@ -355,6 +418,10 @@ export function readSettingsPatch(value: unknown, at: string, fail: Fail): Setti
   };
 }
 
+export function readSourceFormat(value: unknown, at: string, fail: Fail): SourceFormat {
+  return readOneOf(value, at, fail, ["pdf", "docx", "odt", "rtf", "pages", "md", "txt", "typed"]);
+}
+
 export function readTheme(value: unknown, at: string, fail: Fail): Theme {
   return readOneOf(value, at, fail, ["light", "system", "dark"]);
 }
@@ -364,7 +431,9 @@ export const readOutput: { readonly [A in keyof Contract["actions"]]: (value: un
   "app.info": (value, fail) => readAppInfo(value, "", fail),
   "app.open_external": (value, fail) => readOpenedLink(value, "", fail),
   "app.ready": (value, fail) => readNoOutput(value, "", fail),
+  "resume.get": (value, fail) => readKeptResume(value, "", fail),
   "resume.import": (value, fail) => readImportedResume(value, "", fail),
+  "resume.save": (value, fail) => readResume(value, "", fail),
   "settings.get": (value, fail) => readSettings(value, "", fail),
   "settings.update": (value, fail) => readSettings(value, "", fail),
 };

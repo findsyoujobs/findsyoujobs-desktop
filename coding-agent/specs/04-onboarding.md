@@ -90,14 +90,16 @@ The profile is the source. The master resume is written from the profile, and ev
 
 ### 5.2 Migration 0003
 
+It creates the `resume` table. `search_prefs` gets its own migration, with the actions that use it.
+
 ```sql
 CREATE TABLE resume (
   id              INTEGER PRIMARY KEY CHECK (id = 1),
   markdown        TEXT NOT NULL,
-  version         INTEGER NOT NULL DEFAULT 1,
-  source_format   TEXT,                   -- pdf | docx | odt | rtf | pages | md | txt | typed
-  source_filename TEXT,
-  updated_at      INTEGER NOT NULL
+  version         INTEGER NOT NULL,
+  source_format   TEXT NOT NULL CHECK (source_format IN ('pdf', 'docx', 'odt', 'rtf', 'pages', 'md', 'txt', 'typed')),
+  source_filename TEXT,                   -- null when the user typed the resume
+  updated_at      INTEGER NOT NULL        -- milliseconds since 1970, UTC
 );
 
 CREATE TABLE search_prefs (
@@ -135,8 +137,8 @@ The lists are JSON because the core reads them whole and filters jobs in Rust; S
 | Action | Cost, reversibility | What it does |
 |---|---|---|
 | `resume.import` | Free, Read | `{ filename, bytes }` in, the bytes in base64. `{ markdown, format, warnings: [{ code, line }] }` out, where `line` counts from 1 in the markdown and is `null` for a finding about the whole text. Each `ImportError` of `crates/docs` is an error code of the core. Nothing is saved yet |
-| `resume.get` | Free, Read | The saved resume, its version and `updated_at` |
-| `resume.save` | Free, ReversibleWrite | Saves the markdown, bumps the version, returns the warnings |
+| `resume.get` | Free, Read | The saved resume, its version, the file it came from, `updated_at` and the warnings. Null before the first save |
+| `resume.save` | Free, ReversibleWrite | Saves the markdown, bumps the version, returns what `resume.get` returns. It refuses a resume with no text or over 1,000,000 bytes, and keeps the one it has |
 | `prefs.get`, `prefs.save` | Free, Read / ReversibleWrite | The `search_prefs` row |
 | `places.suggest` | Free, Read | Up to 8 suggestions for a prefix |
 | `titles.suggest` | Free, Read | Up to 8 suggestions for a prefix |

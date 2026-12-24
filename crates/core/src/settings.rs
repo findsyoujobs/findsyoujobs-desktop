@@ -119,7 +119,10 @@ impl TryFrom<Row> for Settings {
     }
 }
 
-fn known<'de, T: Deserialize<'de>>(column: &str, stored: &'de str) -> Result<T, CoreError> {
+pub(crate) fn known<'de, T: Deserialize<'de>>(
+    column: &str,
+    stored: &'de str,
+) -> Result<T, CoreError> {
     T::deserialize(stored.into_deserializer()).map_err(|error: UnknownWord| {
         CoreError::new(
             ErrorCode::StoreFailed,

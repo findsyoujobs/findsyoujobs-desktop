@@ -1,6 +1,6 @@
 use std::fmt;
 
-use findsyoujobs_core::dispatch::{ActionSpec, schema};
+use findsyoujobs_core::dispatch::{ActionSpec, output_schema};
 use findsyoujobs_core::error::ErrorCode;
 use findsyoujobs_core::event::{CORE_EVENT, Event};
 use serde_json::{Map, Value, json};
@@ -46,8 +46,8 @@ pub fn contract(actions: &[ActionSpec]) -> Result<Value, ContractError> {
         );
     }
     let names: Vec<&str> = actions.iter().map(|action| action.name).collect();
-    let error_code = hoist(schema::<ErrorCode>(), "ErrorCode", &mut defs)?;
-    let event = hoist(schema::<Event>(), "Event", &mut defs)?;
+    let error_code = hoist(output_schema::<ErrorCode>(), "ErrorCode", &mut defs)?;
+    let event = hoist(output_schema::<Event>(), "Event", &mut defs)?;
     Ok(json!({
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "title": "Contract",
@@ -83,7 +83,10 @@ fn hoist(
     };
     root.remove("$schema");
     if let Some(Value::Object(nested)) = root.remove("$defs") {
-        for (name, nested) in nested {
+        for (name, mut nested) in nested {
+            if let Some(nested) = nested.as_object_mut() {
+                nested.insert("title".to_owned(), json!(name));
+            }
             define(defs, name, nested)?;
         }
     }

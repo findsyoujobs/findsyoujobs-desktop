@@ -10,6 +10,8 @@ use std::task::Poll;
 
 use findsyoujobs_store::Store;
 #[cfg(feature = "schema")]
+use schemars::generate::SchemaSettings;
+#[cfg(feature = "schema")]
 use schemars::{JsonSchema, Schema, schema_for};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -75,7 +77,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
-        output_schema: schema::<app::AppInfo>,
+        output_schema: output_schema::<app::AppInfo>,
         call: |ctx, input| json_call(ctx, input, app::info),
     },
     ActionSpec {
@@ -87,7 +89,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         #[cfg(feature = "schema")]
         input_schema: schema::<link::OpenExternal>,
         #[cfg(feature = "schema")]
-        output_schema: schema::<link::OpenedLink>,
+        output_schema: output_schema::<link::OpenedLink>,
         call: |ctx, input| json_call(ctx, input, link::open_external),
     },
     ActionSpec {
@@ -99,8 +101,20 @@ pub static ACTIONS: &[ActionSpec] = &[
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
-        output_schema: schema::<app::NoOutput>,
+        output_schema: output_schema::<app::NoOutput>,
         call: |ctx, input| json_call(ctx, input, app::ready),
+    },
+    ActionSpec {
+        name: "resume.get",
+        description: "The user's resume as markdown, with its version, the file it came from and what its check found, or null before the first save",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<resume::KeptResume>,
+        call: |ctx, input| json_call(ctx, input, resume::get),
     },
     ActionSpec {
         name: "resume.import",
@@ -111,8 +125,20 @@ pub static ACTIONS: &[ActionSpec] = &[
         #[cfg(feature = "schema")]
         input_schema: schema::<resume::ResumeFile>,
         #[cfg(feature = "schema")]
-        output_schema: schema::<findsyoujobs_docs::Imported>,
+        output_schema: output_schema::<findsyoujobs_docs::Imported>,
         call: |ctx, input| json_call(ctx, input, resume::import),
+    },
+    ActionSpec {
+        name: "resume.save",
+        description: "Replaces the user's resume, raises its version by 1 and returns it with what its check found. A finding never stops a save",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<resume::SaveResume>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<resume::Resume>,
+        call: |ctx, input| json_call(ctx, input, resume::save),
     },
     ActionSpec {
         name: "settings.get",
@@ -123,7 +149,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
-        output_schema: schema::<settings::Settings>,
+        output_schema: output_schema::<settings::Settings>,
         call: |ctx, input| json_call(ctx, input, settings::get),
     },
     ActionSpec {
@@ -135,7 +161,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         #[cfg(feature = "schema")]
         input_schema: schema::<settings::SettingsPatch>,
         #[cfg(feature = "schema")]
-        output_schema: schema::<settings::Settings>,
+        output_schema: output_schema::<settings::Settings>,
         call: |ctx, input| json_call(ctx, input, settings::update),
     },
 ];
@@ -289,8 +315,17 @@ where
     })
 }
 
-/// The JSON Schema of `T`.
+/// The JSON Schema of `T` as an input, which may leave out a field that can be empty.
 #[cfg(feature = "schema")]
 pub fn schema<T: JsonSchema>() -> Schema {
     schema_for!(T)
+}
+
+/// The JSON Schema of `T` as the core sends it, with every field there and null in an empty one.
+#[cfg(feature = "schema")]
+pub fn output_schema<T: JsonSchema>() -> Schema {
+    SchemaSettings::default()
+        .for_serialize()
+        .into_generator()
+        .into_root_schema_for::<T>()
 }
