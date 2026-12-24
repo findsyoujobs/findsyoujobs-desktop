@@ -7,7 +7,8 @@ use std::time::Duration;
 use findsyoujobs_cdp::commands::browser::{Close, GetVersion};
 use findsyoujobs_cdp::commands::runtime::{Evaluate, Evaluated, ExecutionContextId};
 use findsyoujobs_cdp::commands::target::{
-    AttachToTarget, CreateTarget, SetDiscoverTargets, TargetCreated, TargetDestroyed, TargetId,
+    AttachToTarget, AttachedToTarget, BrowserContextId, CreateTarget, DetachedFromTarget,
+    SetDiscoverTargets, TargetCreated, TargetDestroyed, TargetId,
 };
 use findsyoujobs_cdp::{CdpError, Client, Command, Event, EventKind, SessionId};
 use serde::{Deserialize, Serialize};
@@ -488,6 +489,94 @@ async fn a_destroyed_target_ends_the_calls_of_its_sessions() -> Outcome {
         the_end_of_the_third_tab(&["Target.targetDestroyed"]).await?,
         CdpError::TargetDestroyed
     );
+    Ok(())
+}
+
+async fn a_session_chrome_opens(
+    wire: &mut Wire,
+    events: &mut Receiver<Event>,
+    step: &str,
+    under: &SessionId,
+) -> Result<SessionId, Failure> {
+    let raw = event_in(step, "Target.attachedToTarget")?;
+    let on_the_wire: Value = serde_json::from_str(&raw)?;
+    assert_eq!(on_the_wire["sessionId"], json!(under));
+    wire.send(&raw).await?;
+    let attached: AttachedToTarget = heard(events).await?;
+    assert_eq!(
+        on_the_wire["params"]["sessionId"],
+        json!(attached.session_id)
+    );
+    assert_eq!(attached.target_info.kind, "worker");
+    Ok(attached.session_id)
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_detached_tab_ends_the_calls_of_the_sessions_below_it() -> Outcome {
+    let (client, mut wire) = connect(ROOMY);
+    let (_, tab) = open_tab(&client, &mut wire, "the tab with workers").await?;
+    let (_, neighbour) = open_tab(&client, &mut wire, "the first tab").await?;
+    let mut events = client.events()?;
+    let below_the_tab = "auto-attach below the tab";
+    let worker = a_session_chrome_opens(&mut wire, &mut events, below_the_tab, &tab).await?;
+    let below_the_worker = "auto-attach below the worker";
+    let nested = a_session_chrome_opens(&mut wire, &mut events, below_the_worker, &worker).await?;
+    let started = Instant::now();
+    let command = evaluate("6*7");
+    let (on_the_worker, on_the_nested, on_the_neighbour, wired) = join!(
+        failure(client.call(Some(&worker), &command)),
+        failure(client.call(Some(&nested), &command)),
+        answer(client.call(Some(&neighbour), &command)),
+        async {
+            wire.next_call().await?;
+            wire.next_call().await?;
+            let neighbour = wire.next_call().await?;
+            let detach = "detach the tab with workers";
+            assert_eq!(
+                recorded(detach)?
+                    .iter()
+                    .filter(|raw| raw.contains("Target.detachedFromTarget"))
+                    .count(),
+                1,
+                "Chrome names only the tab's session when it detaches a tab"
+            );
+            wire.send(&event_in(detach, "Target.detachedFromTarget")?)
+                .await?;
+            wire.send(&reply_in("6*7", &neighbour)?).await
+        }
+    );
+    wired?;
+    assert_eq!(on_the_worker?, CdpError::TargetDetached);
+    assert_eq!(on_the_nested?, CdpError::TargetDetached);
+    assert_eq!(on_the_neighbour?.into_value()?, json!(42));
+    let detached: DetachedFromTarget = heard(&mut events).await?;
+    assert_eq!(detached.session_id, tab);
+    assert!(started.elapsed() < AT_ONCE);
+    Ok(())
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_tab_in_a_context_names_the_context() -> Outcome {
+    let (client, mut wire) = connect(ROOMY);
+    let context = BrowserContextId("F0D6D3C655693BEA9491EBE35DD26DA0".into());
+    let create = CreateTarget::new("about:blank", Some(context));
+    let (created, call) = join!(
+        answer(client.call(None, &create)),
+        wire.answer("create the tab with workers")
+    );
+    assert_eq!(
+        call?,
+        json!({
+            "id": 1,
+            "method": "Target.createTarget",
+            "params": {
+                "url": "about:blank",
+                "background": true,
+                "browserContextId": "F0D6D3C655693BEA9491EBE35DD26DA0",
+            },
+        })
+    );
+    assert_eq!(created?.target_id.0, "970468B5BE0C12CEEDEA6D82A1605FD9");
     Ok(())
 }
 
