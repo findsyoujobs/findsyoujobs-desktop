@@ -27,6 +27,10 @@ export type ErrorCode =
   | "unknown_kind"
   | "no_lane"
   | "unknown_operation"
+  | "not_retryable"
+  | "retry_from_surface"
+  | "run_panicked"
+  | "cancel_forced"
   | "database_too_new"
   | "database_unreadable"
   | "data_folder_unwritable"
@@ -100,13 +104,21 @@ export interface Contract {
       input: NoInput;
       output: NoOutput;
     };
+    "operations.cancel": {
+      input: OperationInput;
+      output: Operation;
+    };
     "operations.get": {
-      input: GetInput;
+      input: OperationInput;
       output: Operation;
     };
     "operations.list": {
       input: ListInput;
       output: Operations;
+    };
+    "operations.retry": {
+      input: OperationInput;
+      output: Operation;
     };
     "settings.get": {
       input: NoInput;
@@ -144,9 +156,9 @@ export interface OpenedLink {
   url: string;
 }
 /**
- * The input of `operations.get`.
+ * The operation that `operations.get`, `operations.cancel` or `operations.retry` is about.
  */
-export interface GetInput {
+export interface OperationInput {
   id: string;
 }
 /**
@@ -167,6 +179,10 @@ export interface Operation {
   progress: number | null;
   progress_note: string | null;
   requested_by: RequestedBy;
+  /**
+   * The newest operation that retries this one.
+   */
+  retried_as: string | null;
   started_at: number | null;
   state: OperationState;
 }
@@ -214,7 +230,7 @@ export interface SettingsPatch {
   theme?: Theme;
 }
 
-export const errorCodes: readonly ErrorCode[] = ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled"];
+export const errorCodes: readonly ErrorCode[] = ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled"];
 export const eventChannel: Contract["event_channel"] = "core-event";
 
 /** Called with the field of an answer that breaks the contract, and what the contract wants there. */
@@ -286,7 +302,7 @@ export function readBuild(value: unknown, at: string, fail: Fail): Build {
 }
 
 export function readErrorCode(value: unknown, at: string, fail: Fail): ErrorCode {
-  return readOneOf(value, at, fail, ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled"]);
+  return readOneOf(value, at, fail, ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled"]);
 }
 
 export function readEvent(value: unknown, at: string, fail: Fail): Event {
@@ -306,13 +322,6 @@ export function readEvent(value: unknown, at: string, fail: Fail): Event {
     default:
       return fail(child(at, "type"), "one of \"operation.changed\"");
   }
-}
-
-export function readGetInput(value: unknown, at: string, fail: Fail): GetInput {
-  const fields = readFields(value, at, fail, ["id"]);
-  return {
-    "id": readString(fields["id"], child(at, "id"), fail),
-  };
 }
 
 export function readLanguage(value: unknown, at: string, fail: Fail): Language {
@@ -352,7 +361,7 @@ export function readOpenedLink(value: unknown, at: string, fail: Fail): OpenedLi
 }
 
 export function readOperation(value: unknown, at: string, fail: Fail): Operation {
-  const fields = readFields(value, at, fail, ["application_id", "contact_id", "created_at", "error_code", "finished_at", "id", "job_id", "kind", "progress", "progress_note", "requested_by", "started_at", "state"]);
+  const fields = readFields(value, at, fail, ["application_id", "contact_id", "created_at", "error_code", "finished_at", "id", "job_id", "kind", "progress", "progress_note", "requested_by", "retried_as", "started_at", "state"]);
   return {
     "application_id": (fields["application_id"] === null ? null : readString(fields["application_id"], child(at, "application_id"), fail)),
     "contact_id": (fields["contact_id"] === null ? null : readString(fields["contact_id"], child(at, "contact_id"), fail)),
@@ -365,8 +374,16 @@ export function readOperation(value: unknown, at: string, fail: Fail): Operation
     "progress": (fields["progress"] === null ? null : readNumber(fields["progress"], child(at, "progress"), fail)),
     "progress_note": (fields["progress_note"] === null ? null : readString(fields["progress_note"], child(at, "progress_note"), fail)),
     "requested_by": readRequestedBy(fields["requested_by"], child(at, "requested_by"), fail),
+    "retried_as": (fields["retried_as"] === null ? null : readString(fields["retried_as"], child(at, "retried_as"), fail)),
     "started_at": (fields["started_at"] === null ? null : readInteger(fields["started_at"], child(at, "started_at"), fail, -9007199254740991, 9007199254740991)),
     "state": readOperationState(fields["state"], child(at, "state"), fail),
+  };
+}
+
+export function readOperationInput(value: unknown, at: string, fail: Fail): OperationInput {
+  const fields = readFields(value, at, fail, ["id"]);
+  return {
+    "id": readString(fields["id"], child(at, "id"), fail),
   };
 }
 
@@ -415,8 +432,10 @@ export const readOutput: { readonly [A in keyof Contract["actions"]]: (value: un
   "app.info": (value, fail) => readAppInfo(value, "", fail),
   "app.open_external": (value, fail) => readOpenedLink(value, "", fail),
   "app.ready": (value, fail) => readNoOutput(value, "", fail),
+  "operations.cancel": (value, fail) => readOperation(value, "", fail),
   "operations.get": (value, fail) => readOperation(value, "", fail),
   "operations.list": (value, fail) => readOperations(value, "", fail),
+  "operations.retry": (value, fail) => readOperation(value, "", fail),
   "settings.get": (value, fail) => readSettings(value, "", fail),
   "settings.update": (value, fail) => readSettings(value, "", fail),
 };

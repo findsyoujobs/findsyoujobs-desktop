@@ -50,6 +50,10 @@
         "unknown_kind",
         "no_lane",
         "unknown_operation",
+        "not_retryable",
+        "retry_from_surface",
+        "run_panicked",
+        "cancel_forced",
         "database_too_new",
         "database_unreadable",
         "data_folder_unwritable",
@@ -133,20 +137,6 @@
         }
       ],
       "title": "Event"
-    },
-    "GetInput": {
-      "additionalProperties": false,
-      "description": "The input of `operations.get`.",
-      "properties": {
-        "id": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "id"
-      ],
-      "title": "GetInput",
-      "type": "object"
     },
     "Language": {
       "description": "A language of the UI, by its ISO 639-1 code.",
@@ -318,6 +308,13 @@
         "requested_by": {
           "$ref": "#/$defs/RequestedBy"
         },
+        "retried_as": {
+          "description": "The newest operation that retries this one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "started_at": {
           "format": "int64",
           "maximum": 9007199254740991,
@@ -344,9 +341,24 @@
         "error_code",
         "created_at",
         "started_at",
-        "finished_at"
+        "finished_at",
+        "retried_as"
       ],
       "title": "Operation",
+      "type": "object"
+    },
+    "OperationInput": {
+      "additionalProperties": false,
+      "description": "The operation that `operations.get`, `operations.cancel` or `operations.retry` is about.",
+      "properties": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "OperationInput",
       "type": "object"
     },
     "OperationState": {
@@ -529,11 +541,27 @@
           ],
           "type": "object"
         },
+        "operations.cancel": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/OperationInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Operation"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
         "operations.get": {
           "additionalProperties": false,
           "properties": {
             "input": {
-              "$ref": "#/$defs/GetInput"
+              "$ref": "#/$defs/OperationInput"
             },
             "output": {
               "$ref": "#/$defs/Operation"
@@ -553,6 +581,22 @@
             },
             "output": {
               "$ref": "#/$defs/Operations"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "operations.retry": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/OperationInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Operation"
             }
           },
           "required": [
@@ -598,8 +642,10 @@
         "app.info",
         "app.open_external",
         "app.ready",
+        "operations.cancel",
         "operations.get",
         "operations.list",
+        "operations.retry",
         "settings.get",
         "settings.update"
       ],

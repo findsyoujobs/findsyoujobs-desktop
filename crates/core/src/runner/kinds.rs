@@ -1,4 +1,5 @@
 use serde_json::Value;
+use tokio_util::sync::CancellationToken;
 
 use super::OperationId;
 use crate::dispatch::{BoxFuture, Ctx};
@@ -14,8 +15,18 @@ pub struct KindSpec {
     pub priority: u8,
     /// Whether its runs need the network, so they wait for it after the computer wakes.
     pub network: bool,
+    pub retry: Retry,
     /// [`crate::dispatch::json_call`] wraps a typed function as one.
     pub run: Run,
+}
+
+/// Where an operation of a kind can be retried.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Retry {
+    /// Anywhere, from the same input.
+    Generic,
+    /// Only on its own screen, which this key of the app's words names.
+    FromSurface(&'static str),
 }
 
 /// Every kind the app can run. Step 2's P2.6 adds the first, `maintenance`.
@@ -26,6 +37,9 @@ pub static KINDS: &[KindSpec] = &[];
 pub struct OpCtx {
     pub id: OperationId,
     pub kind: &'static str,
+    /// The candidate stopped the run. Each wait of a run also waits on it, because the runner drops
+    /// a run that goes on for 2 s after it.
+    pub cancel: CancellationToken,
     pub core: Ctx,
 }
 

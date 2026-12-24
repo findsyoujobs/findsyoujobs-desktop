@@ -99,10 +99,10 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     )
 }
 
-/// Opens the store, starts the core, opens the window, then runs the queue. Every way the app
-/// quits ends in [`RunEvent::Exit`], which closes the store. `before_launch` gets the built app
-/// before the event loop starts, the last point where a macOS activation policy holds through the
-/// launch.
+/// Opens the store, starts the core, opens the window, then marks what the last app left running
+/// and runs the queue. Every way the app quits ends in [`RunEvent::Exit`], which closes the store.
+/// `before_launch` gets the built app before the event loop starts, the last point where a macOS
+/// activation policy holds through the launch.
 pub fn start<R: Runtime>(
     builder: Builder<R>,
     context: Context<R>,
@@ -124,6 +124,7 @@ pub fn start<R: Runtime>(
     let dispatcher = Dispatcher::start(ACTIONS, || ctx.clone())?;
     let mut app = with_core(builder, dispatcher).build(context)?;
     before_launch(&mut app);
+    tauri::async_runtime::block_on(ctx.runner.recover())?;
     tauri::async_runtime::spawn(dispatch_loop(ctx));
     #[cfg(unix)]
     tauri::async_runtime::spawn(signals::quit_on(signals, app.handle().clone()));

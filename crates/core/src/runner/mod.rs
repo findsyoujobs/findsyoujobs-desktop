@@ -8,7 +8,7 @@ pub mod lanes;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use findsyoujobs_store::ops::{self, Claimed, Ended, New, RequestedBy, State, Subject};
+use findsyoujobs_store::ops::{self, Claimed, End, Ended, New, RequestedBy, State, Subject};
 use findsyoujobs_store::{Store, new_id};
 #[cfg(feature = "schema")]
 use schemars::JsonSchema;
@@ -16,6 +16,7 @@ use serde::de::IntoDeserializer;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use tokio::sync::{Notify, broadcast, watch};
+use tokio_util::sync::CancellationToken;
 
 use crate::clock::Clock;
 use crate::dispatch::Ctx;
@@ -23,7 +24,7 @@ use crate::error::{CoreError, ErrorCode};
 use crate::event::Event;
 
 pub use dispatch_loop::dispatch_loop;
-use kinds::KindSpec;
+use kinds::{KindSpec, Retry};
 use lanes::Lane;
 
 pub type OperationId = String;
@@ -98,6 +99,80 @@ impl Runner {
         Ok(ids)
     }
 
+    /// Marks each operation that an earlier app left `running` as `interrupted`. The app calls it
+    /// once, before its [`dispatch_loop`] starts, and starts no loop if it fails.
+    pub async fn recover(&self) -> Result<(), CoreError> {
+        let (now_ms, running_ms) = (self.clock.now(), self.clock.running());
+        let recovered = self
+            .store
+            .write(move |db| ops::recover(db, now_ms, running_ms));
+        Ok(recovered.await?)
+    }
+
+    /// Stops a queued operation at once, and tells a running one to stop. The runner drops a run
+    /// that goes on for 2 s. An operation that has ended stays as it is.
+    pub async fn cancel(&self, id: &str) -> Result<(), CoreError> {
+        if self.news.cancel(id) {
+            return Ok(());
+        }
+        let (now_ms, running_ms) = (self.clock.now(), self.clock.running());
+        let (asked, id) = (id.to_owned(), id.to_owned());
+        let news = Arc::clone(&self.news);
+        self.store
+            .write_then(
+                move |db| match ops::get(db, &asked)?.map(|row| row.state) {
+                    Some(state @ (State::Queued | State::Waiting)) => {
+                        let end = End::Cancelled { code: None };
+                        ops::end(db, &asked, state, &end, now_ms, running_ms).map(Some)
+                    }
+                    _ => Ok(None),
+                },
+                move |ended| match ended {
+                    Some(ended) => news.ended(ended, None),
+                    None => {
+                        news.cancel(&id);
+                    }
+                },
+            )
+            .await?;
+        Ok(())
+    }
+
+    /// Queues a failed, cancelled or interrupted operation again, as a new one that asks the same.
+    pub async fn retry(
+        &self,
+        id: &str,
+        requested_by: RequestedBy,
+    ) -> Result<OperationId, CoreError> {
+        let asked = id.to_owned();
+        let old = self.store.read(move |db| {
+            let Some(row) = ops::get(db, &asked)? else {
+                return Ok(None);
+            };
+            Ok(Some((row, ops::input(db, &asked)?)))
+        });
+        let Some((old, input)) = old.await? else {
+            return Err(CoreError::new(ErrorCode::UnknownOperation, id));
+        };
+        if !matches!(
+            old.state,
+            State::Failed | State::Cancelled | State::Interrupted
+        ) {
+            let detail = format!("operation {id} is {}", old.state);
+            return Err(CoreError::new(ErrorCode::NotRetryable, detail));
+        }
+        if let Retry::FromSurface(surface) = self.kind(&old.kind)?.retry {
+            return Err(CoreError::new(ErrorCode::RetryFromSurface, surface));
+        }
+        let retry = New {
+            retry_of: Some(old.id),
+            ..self.new_operation(&old.kind, requested_by, old.subject, input)?
+        };
+        let id = retry.id.clone();
+        self.enqueue(vec![retry]).await?;
+        Ok(id)
+    }
+
     fn new_operation(
         &self,
         kind: &str,
@@ -143,7 +218,12 @@ impl Runner {
 struct News {
     events: broadcast::Sender<Event>,
     wake: Notify,
-    running: watch::Sender<HashMap<OperationId, Option<Progress>>>,
+    running: watch::Sender<HashMap<OperationId, Running>>,
+}
+
+struct Running {
+    cancel: CancellationToken,
+    progress: Option<Progress>,
 }
 
 #[derive(Clone)]
@@ -160,20 +240,24 @@ impl News {
         self.wake.notify_one();
     }
 
-    fn started(&self, run: &Claimed) {
+    fn started(&self, run: &Claimed, cancel: CancellationToken) {
         self.running.send_modify(|running| {
-            running.insert(run.id.clone(), None);
+            let started = Running {
+                cancel,
+                progress: None,
+            };
+            running.insert(run.id.clone(), started);
         });
         self.changed(&run.id, &run.kind, State::Running, None, None);
     }
 
     fn progress(&self, id: &str, kind: &str, done: f32, note: String) {
         self.running.send_if_modified(|running| {
-            let Some(progress) = running.get_mut(id) else {
+            let Some(run) = running.get_mut(id) else {
                 return false;
             };
             let now = Progress { done, note };
-            *progress = Some(now.clone());
+            run.progress = Some(now.clone());
             self.changed(id, kind, State::Running, Some(now), None);
             true
         });
@@ -186,8 +270,15 @@ impl News {
         self.changed(&ended.id, &ended.kind, ended.state, None, error_code);
     }
 
+    /// Tells a run to stop. `false` says that no run has this id.
+    fn cancel(&self, id: &str) -> bool {
+        let running = self.running.borrow();
+        let run = running.get(id);
+        run.inspect(|run| run.cancel.cancel()).is_some()
+    }
+
     fn progress_of(&self, id: &str) -> Option<Progress> {
-        self.running.borrow().get(id).cloned().flatten()
+        self.running.borrow().get(id)?.progress.clone()
     }
 
     fn changed(
@@ -240,6 +331,8 @@ pub struct Operation {
     pub started_at: Option<i64>,
     #[cfg_attr(feature = "schema", schemars(range(min = LEAST_MS, max = MOST_MS)))]
     pub finished_at: Option<i64>,
+    /// The newest operation that retries this one.
+    pub retried_as: Option<OperationId>,
 }
 
 #[cfg(feature = "schema")]
@@ -272,6 +365,7 @@ impl Operation {
             created_at: row.created_at,
             started_at: row.started_at,
             finished_at: row.finished_at,
+            retried_as: row.retried_as,
         })
     }
 }
@@ -313,15 +407,25 @@ pub async fn list(ctx: Ctx, input: ListInput) -> Result<Operations, CoreError> {
     Ok(Operations { total, operations })
 }
 
-/// The input of `operations.get`.
+/// The operation that `operations.get`, `operations.cancel` or `operations.retry` is about.
 #[derive(Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(deny_unknown_fields)]
-pub struct GetInput {
+pub struct OperationInput {
     pub id: OperationId,
 }
 
-pub async fn get(ctx: Ctx, input: GetInput) -> Result<Operation, CoreError> {
+pub async fn cancel(ctx: Ctx, input: OperationInput) -> Result<Operation, CoreError> {
+    ctx.runner.cancel(&input.id).await?;
+    get(ctx, input).await
+}
+
+pub async fn retry(ctx: Ctx, input: OperationInput) -> Result<Operation, CoreError> {
+    let id = ctx.runner.retry(&input.id, RequestedBy::User).await?;
+    get(ctx, OperationInput { id }).await
+}
+
+pub async fn get(ctx: Ctx, input: OperationInput) -> Result<Operation, CoreError> {
     let id = input.id.clone();
     match ctx.store.read(move |db| ops::get(db, &id)).await? {
         Some(row) => Operation::of(row, &ctx.runner.news),

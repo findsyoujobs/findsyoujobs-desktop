@@ -107,13 +107,25 @@ pub static ACTIONS: &[ActionSpec] = &[
         call: |ctx, input| json_call(ctx, input, app::ready),
     },
     ActionSpec {
+        name: "operations.cancel",
+        description: "Stops 1 operation by its id: a queued one at once, a running one within 2 seconds. An ended one stays as it is",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<runner::OperationInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<runner::Operation>,
+        call: |ctx, input| json_call(ctx, input, runner::cancel),
+    },
+    ActionSpec {
         name: "operations.get",
         description: "1 operation by its id, such as a scan or an export: its state, who asked, how far it is and why it failed",
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
         #[cfg(feature = "schema")]
-        input_schema: schema::<runner::GetInput>,
+        input_schema: schema::<runner::OperationInput>,
         #[cfg(feature = "schema")]
         output_schema: output_schema::<runner::Operation>,
         call: |ctx, input| json_call(ctx, input, runner::get),
@@ -129,6 +141,18 @@ pub static ACTIONS: &[ActionSpec] = &[
         #[cfg(feature = "schema")]
         output_schema: output_schema::<runner::Operations>,
         call: |ctx, input| json_call(ctx, input, runner::list),
+    },
+    ActionSpec {
+        name: "operations.retry",
+        description: "Queues a failed, stopped or interrupted operation again, as a new one with the same input, and returns the new one",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<runner::OperationInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<runner::Operation>,
+        call: |ctx, input| json_call(ctx, input, runner::retry),
     },
     ActionSpec {
         name: "settings.get",
