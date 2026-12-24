@@ -3,7 +3,7 @@ import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { screen, within } from "@testing-library/dom";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
-import type { Language, Theme } from "../api/types";
+import type { AppInfo, Language, Theme } from "../api/types";
 import type de from "../i18n/locales/de.json";
 import { type FakeCore, fakeCore, fakeDisplay, openPage } from "../tests/fakes";
 
@@ -233,12 +233,31 @@ test("the window shows what the core kept, not what was asked for", async () => 
   expect(screen.getByRole("heading", { name: "Einstellungen" })).toBeTruthy();
 });
 
+test("a failed save shows on About too, and the next change that saves clears it", async () => {
+  const { core, user } = await launch();
+  core.refusals.set("settings.update", refusal);
+  await user.click(screen.getByRole("radio", { name: "Dark" }));
+  await screen.findByRole("alert");
+  await user.click(screen.getByRole("button", { name: "About" }));
+  await screen.findByRole("heading", { name: "About" });
+  expect(screen.getByRole("alert")).toBeTruthy();
+
+  core.refusals.clear();
+  await user.click(screen.getByRole("button", { name: "General" }));
+  await user.click(await screen.findByRole("radio", { name: "Light" }));
+  await vi.waitFor(() => expect(core.settings().theme).toBe("light"));
+  await vi.waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+});
+
 test("the saved pill goes away while the failure banner shows, and comes back with the next save that works", async () => {
   const { core, user } = await launch();
   expect(screen.getByText("Saved as you change it")).toBeTruthy();
   core.refusals.set("settings.update", refusal);
   await user.click(screen.getByRole("radio", { name: "Dark" }));
   await screen.findByRole("alert");
+  expect(screen.queryByText("Saved as you change it")).toBeNull();
+  await user.click(screen.getByRole("button", { name: "About" }));
+  await screen.findByRole("heading", { name: "About" });
   expect(screen.queryByText("Saved as you change it")).toBeNull();
 
   core.refusals.clear();
@@ -294,6 +313,7 @@ test("labels 4 times as long as German's stay whole, on screen and in each contr
   await screen.findByRole("heading", { name: long("Einstellungen") });
   expect(screen.getByRole("button", { name: long("Einstellungen") }).textContent).toBe(long("Einstellungen"));
   expect(screen.getByRole("button", { name: long("Allgemein") }).textContent).toBe(long("Allgemein"));
+  expect(screen.getByRole("button", { name: long("Über die App") }).textContent).toBe(long("Über die App"));
   expect(screen.getByRole("combobox", { name: long("Sprache der App") })).toBe(picker());
   expect(screen.getByRole<HTMLInputElement>("radio", { name: long("Dunkel") }).labels?.[0]?.textContent).toBe(long("Dunkel"));
 });
@@ -358,7 +378,7 @@ test.each<[string, (core: FakeCore) => unknown, string]>([
 
 test("General saves each change at once, so it has no Save button and nothing that resets it", async () => {
   await launch();
-  expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["Settings", "General"]);
+  expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["Settings", "General", "About"]);
 });
 
 test("R1.16: a theme and a language picked leave nothing in the browser's storage", async () => {
@@ -368,4 +388,53 @@ test("R1.16: a theme and a language picked leave nothing in the browser's storag
   await user.selectOptions(picker(), "Deutsch");
   await screen.findByRole("heading", { name: "Einstellungen" });
   expect([localStorage.length, sessionStorage.length, document.cookie]).toEqual([0, 0, ""]);
+});
+
+test("a value stands in its sentence as the core wrote it, with no HTML escapes", async () => {
+  const { user } = await launch(fakeCore({ info: { version: "0.1.0-rc.1+<a&b>" } }));
+  await user.click(screen.getByRole("button", { name: "About" }));
+  expect(await screen.findByText("Finds you jobs 0.1.0-rc.1+<a&b>")).toBeTruthy();
+});
+
+test.each([
+  ["macos", "aarch64", "release", "This Mac", "Release build. This Mac runs macOS on Apple silicon."],
+  ["windows", "x86_64", "release", "This PC", "Release build. This PC runs Windows on x86_64."],
+  ["macos", "x86_64", "release", "This Mac", "Release build. This Mac runs macOS on x86_64."],
+  ["linux", "aarch64", "debug", "This computer", "Development build. This computer runs Linux on aarch64."],
+] as const)("R1.20: About on %s, %s, %s names the computer as that system does", async (os, arch, build, computer, line) => {
+  const { user } = await launch(fakeCore({ info: { os, arch, build, version: "0.1.7" } }));
+  expect(screen.getByRole("list", { name: computer })).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "About" }));
+  const about = within(await screen.findByRole("region", { name: "About" }));
+  expect(about.getByText("Finds you jobs 0.1.7")).toBeTruthy();
+  expect(about.getByText(line)).toBeTruthy();
+  expect(about.getByText("Licence")).toBeTruthy();
+  expect(about.getByText("AGPL-3.0.")).toBeTruthy();
+  expect(about.getByText("Credits")).toBeTruthy();
+  expect(about.getByText("The 2 fonts are SIL OFL 1.1.")).toBeTruthy();
+  expect(about.getByText("No sign-in, no account and no server of ours.")).toBeTruthy();
+  if (os !== "macos") {
+    expect(document.body.textContent).not.toMatch(/Mac/);
+  }
+});
+
+test.each(["plan9", ""])("a core that names the OS %j, which the app does not ship for, stops the launch", async (os) => {
+  const core = fakeCore({ info: { os } });
+  mockIPC(core.answer);
+  fakeDisplay();
+  await openPage();
+  expect((await screen.findByRole("alert")).textContent).toContain("The app could not start");
+  expect(core.reported).toEqual([expect.objectContaining({ message: `app.info names the OS ${os}, and the app ships for macos, windows, linux` })]);
+});
+
+test.each<[string, Partial<AppInfo>, string]>([
+  ["a build the app does not know", { build: "nightly" as "debug" }, "build"],
+  ["no version", { version: undefined as unknown as string }, "version"],
+])("a core that answers app.info with %s stops the launch, with no code on screen", async (_what, info, field) => {
+  const core = fakeCore({ info });
+  mockIPC(core.answer);
+  fakeDisplay();
+  await openPage();
+  expect(lines(await screen.findByRole("alert"))).toEqual(["The app got an answer it did not expect."]);
+  expect(core.reported).toEqual([expect.objectContaining({ name: "MalformedAnswer", field })]);
 });

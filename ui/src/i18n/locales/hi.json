@@ -6,7 +6,13 @@
   "settings": {
     "sections": "सेटिंग के हिस्से",
     "start_here": "यहाँ से शुरू करें",
+    "computer": {
+      "macos": "यह Mac",
+      "windows": "यह PC",
+      "linux": "यह कंप्यूटर"
+    },
     "general": "सामान्य",
+    "about": "ऐप के बारे में",
     "saved": "बदलते ही सेव होता है"
   },
   "general": {
@@ -20,6 +26,23 @@
     "title": "{{value}} सेव नहीं हुआ",
     "still": "ऐप अब भी {{value}} इस्तेमाल कर रहा है।",
     "retry": "फिर से सेव करें"
+  },
+  "about": {
+    "version": "Finds you jobs {{version}}",
+    "build": {
+      "release": "रिलीज़ बिल्ड।",
+      "debug": "डेवलपमेंट बिल्ड।"
+    },
+    "system": {
+      "macos": "यह Mac {{chip}} पर macOS चलाता है।",
+      "windows": "यह PC {{chip}} पर Windows चलाता है।",
+      "linux": "यह कंप्यूटर {{chip}} पर Linux चलाता है।"
+    },
+    "licence": "लाइसेंस",
+    "licence_name": "AGPL-3.0.",
+    "credits": "श्रेय",
+    "fonts": "दोनों फ़ॉन्ट SIL OFL 1.1 के तहत हैं।",
+    "no_server": "न साइन-इन, न खाता और न हमारा कोई सर्वर।"
   },
   "failed": {
     "title": "ऐप शुरू नहीं हो सका",

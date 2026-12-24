@@ -6,7 +6,13 @@
   "settings": {
     "sections": "Secciones de ajustes",
     "start_here": "Empieza aquí",
+    "computer": {
+      "macos": "Este Mac",
+      "windows": "Este PC",
+      "linux": "Este equipo"
+    },
     "general": "General",
+    "about": "Acerca de la app",
     "saved": "Se guarda al cambiarlo"
   },
   "general": {
@@ -20,6 +26,23 @@
     "title": "{{value}} no se guardó",
     "still": "La app sigue usando {{value}}.",
     "retry": "Guardar de nuevo"
+  },
+  "about": {
+    "version": "Finds you jobs {{version}}",
+    "build": {
+      "release": "Versión de lanzamiento.",
+      "debug": "Versión de desarrollo."
+    },
+    "system": {
+      "macos": "Este Mac usa macOS en {{chip}}.",
+      "windows": "Este PC usa Windows en {{chip}}.",
+      "linux": "Este equipo usa Linux en {{chip}}."
+    },
+    "licence": "Licencia",
+    "licence_name": "AGPL-3.0.",
+    "credits": "Créditos",
+    "fonts": "Las 2 fuentes usan la licencia SIL OFL 1.1.",
+    "no_server": "Sin inicio de sesión, sin cuenta y sin servidor nuestro."
   },
   "failed": {
     "title": "La app no pudo arrancar",

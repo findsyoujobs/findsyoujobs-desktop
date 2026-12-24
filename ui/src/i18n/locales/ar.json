@@ -6,7 +6,13 @@
   "settings": {
     "sections": "أقسام الإعدادات",
     "start_here": "ابدأ من هنا",
+    "computer": {
+      "macos": "جهاز Mac هذا",
+      "windows": "جهاز PC هذا",
+      "linux": "هذا الكمبيوتر"
+    },
     "general": "عام",
+    "about": "حول التطبيق",
     "saved": "يُحفظ فور تغييره"
   },
   "general": {
@@ -20,6 +26,23 @@
     "title": "لم يُحفظ: {{value}}",
     "still": "ما زال التطبيق يستخدم {{value}}.",
     "retry": "احفظ مرة أخرى"
+  },
+  "about": {
+    "version": "Finds you jobs {{version}}",
+    "build": {
+      "release": "إصدار نهائي.",
+      "debug": "إصدار للتطوير."
+    },
+    "system": {
+      "macos": "يعمل جهاز Mac هذا بنظام macOS على {{chip}}.",
+      "windows": "يعمل جهاز PC هذا بنظام Windows على {{chip}}.",
+      "linux": "يعمل هذا الكمبيوتر بنظام Linux على {{chip}}."
+    },
+    "licence": "الترخيص",
+    "licence_name": "AGPL-3.0.",
+    "credits": "شكر وتقدير",
+    "fonts": "الخطان مرخّصان بموجب SIL OFL 1.1.",
+    "no_server": "لا تسجيل دخول ولا حساب ولا خادم تابع لنا."
   },
   "failed": {
     "title": "تعذّر تشغيل التطبيق",

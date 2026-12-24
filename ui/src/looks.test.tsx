@@ -1,6 +1,7 @@
 /** @vitest-environment jsdom */
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { screen, within } from "@testing-library/dom";
+import { userEvent } from "@testing-library/user-event";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, expect, test, vi } from "vitest";
 import { Icon, type IconName } from "./icons";
@@ -10,7 +11,7 @@ async function launch(core: FakeCore = fakeCore(), display = fakeDisplay()) {
   mockIPC(core.answer);
   await openPage();
   await screen.findByRole("heading", { name: "General", level: 2 });
-  return { core };
+  return { core, user: userEvent.setup() };
 }
 
 function classes(element: Element | null | undefined): string[] {
@@ -93,18 +94,30 @@ test.each([
   }
 });
 
-test("the theme picker draws a sun, a gear and a moon, and the Settings nav a gear", async () => {
+test("the theme picker draws a sun, a gear and a moon, and the Settings nav a gear and an i", async () => {
   await launch();
   const themes = screen.getByRole("radiogroup", { name: "How it looks" });
   expect([...themes.querySelectorAll("label svg")].map((icon) => icon.outerHTML)).toEqual([drawn("sun", 14), drawn("gear", 14), drawn("moon", 14)]);
   const sections = screen.getByRole("navigation", { name: "Settings sections" });
-  expect([...sections.querySelectorAll("svg")].map((icon) => icon.outerHTML)).toEqual([drawn("gear", 16)]);
+  expect([...sections.querySelectorAll("svg")].map((icon) => icon.outerHTML)).toEqual([drawn("gear", 16), drawn("info", 16)]);
 });
 
-test("ui.md section 3.1: the chosen Settings section is the 1 on accSoft", async () => {
-  await launch();
-  const general = within(screen.getByRole("navigation", { name: "Settings sections" })).getByRole("button", { name: "General" });
-  expect(classes(general)).toEqual(expect.arrayContaining(["flex", "bg-accSoft", "font-bold", "text-accText"]));
+test("ui.md section 3.1: the chosen Settings section is the 1 on accSoft, and moves with the choice", async () => {
+  const { user } = await launch();
+  const nav = within(screen.getByRole("navigation", { name: "Settings sections" }));
+  const general = nav.getByRole("button", { name: "General" });
+  const about = nav.getByRole("button", { name: "About" });
+  const chosen = ["flex", "bg-accSoft", "font-bold", "text-accText"];
+  const other = ["flex", "font-semibold", "text-ink2"];
+  expect(classes(general)).toEqual(expect.arrayContaining(chosen));
+  expect(classes(about)).toEqual(expect.arrayContaining(other));
+  expect(classes(about)).not.toContain("bg-accSoft");
+
+  await user.click(about);
+  await screen.findByRole("heading", { name: "About", level: 2 });
+  expect(classes(about)).toEqual(expect.arrayContaining(chosen));
+  expect(classes(general)).toEqual(expect.arrayContaining(other));
+  expect(classes(general)).not.toContain("bg-accSoft");
 });
 
 test("a row without an icon or a second line draws neither", async () => {
@@ -114,4 +127,19 @@ test("a row without an icon or a second line draws neither", async () => {
     expect(words.parentElement?.previousElementSibling).toBeNull();
     expect(words.parentElement?.childElementCount).toBe(1);
   }
+});
+
+test("About draws each row's icon, and accents only the version's", async () => {
+  const { user } = await launch();
+  await user.click(screen.getByRole("button", { name: "About" }));
+  const about = within(await screen.findByRole("region", { name: "About" }));
+  const rows = ["Finds you jobs 0.1.0", "Licence", "Credits"].map((title) => about.getByText(title).parentElement);
+  const boxes = rows.map((words) => words?.previousElementSibling);
+  expect(boxes.map((box) => box?.innerHTML)).toEqual([drawn("info", 16), drawn("doc", 16), drawn("people", 16)]);
+  expect(classes(boxes[0])).toEqual(expect.arrayContaining(["grid", "bg-accSoft", "text-accText"]));
+  for (const box of boxes.slice(1)) {
+    expect(classes(box)).toEqual(expect.arrayContaining(["grid", "bg-fill", "text-ink3"]));
+    expect(classes(box)).not.toContain("bg-accSoft");
+  }
+  expect(rows.map((words) => words?.lastElementChild?.tagName)).toEqual(["P", "P", "P"]);
 });

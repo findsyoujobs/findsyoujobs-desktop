@@ -6,7 +6,13 @@
   "settings": {
     "sections": "设置分类",
     "start_here": "从这里开始",
+    "computer": {
+      "macos": "这台 Mac",
+      "windows": "这台 PC",
+      "linux": "这台计算机"
+    },
     "general": "通用",
+    "about": "关于",
     "saved": "更改后立即保存"
   },
   "general": {
@@ -20,6 +26,23 @@
     "title": "{{value}}未保存",
     "still": "应用仍在使用{{value}}。",
     "retry": "再次保存"
+  },
+  "about": {
+    "version": "Finds you jobs {{version}}",
+    "build": {
+      "release": "正式版本。",
+      "debug": "开发版本。"
+    },
+    "system": {
+      "macos": "这台 Mac 在 {{chip}} 上运行 macOS。",
+      "windows": "这台 PC 在 {{chip}} 上运行 Windows。",
+      "linux": "这台计算机在 {{chip}} 上运行 Linux。"
+    },
+    "licence": "许可证",
+    "licence_name": "AGPL-3.0.",
+    "credits": "致谢",
+    "fonts": "2 款字体均采用 SIL OFL 1.1 许可。",
+    "no_server": "无需登录，无需账号，也没有我们的服务器。"
   },
   "failed": {
     "title": "应用无法启动",
