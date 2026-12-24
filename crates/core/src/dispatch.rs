@@ -10,6 +10,8 @@ use std::task::Poll;
 
 use findsyoujobs_store::Store;
 #[cfg(feature = "schema")]
+use schemars::generate::SchemaSettings;
+#[cfg(feature = "schema")]
 use schemars::{JsonSchema, Schema, schema_for};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -22,6 +24,9 @@ use crate::error::{CoreError, ErrorCode};
 use crate::event::Event;
 use crate::link;
 use crate::link::ExternalLink;
+use crate::runner::kinds::KINDS;
+use crate::runner::lanes::LANES;
+use crate::runner::{self, Runner};
 use crate::settings;
 
 /// A boxed future that can move between threads.
@@ -74,7 +79,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
-        output_schema: schema::<app::AppInfo>,
+        output_schema: output_schema::<app::AppInfo>,
         call: |ctx, input| json_call(ctx, input, app::info),
     },
     ActionSpec {
@@ -86,7 +91,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         #[cfg(feature = "schema")]
         input_schema: schema::<link::OpenExternal>,
         #[cfg(feature = "schema")]
-        output_schema: schema::<link::OpenedLink>,
+        output_schema: output_schema::<link::OpenedLink>,
         call: |ctx, input| json_call(ctx, input, link::open_external),
     },
     ActionSpec {
@@ -98,8 +103,32 @@ pub static ACTIONS: &[ActionSpec] = &[
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
-        output_schema: schema::<app::NoOutput>,
+        output_schema: output_schema::<app::NoOutput>,
         call: |ctx, input| json_call(ctx, input, app::ready),
+    },
+    ActionSpec {
+        name: "operations.get",
+        description: "1 operation by its id, such as a scan or an export: its state, who asked, how far it is and why it failed",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<runner::GetInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<runner::Operation>,
+        call: |ctx, input| json_call(ctx, input, runner::get),
+    },
+    ActionSpec {
+        name: "operations.list",
+        description: "The operations by page: those that run, then the queued ones, then the finished ones, each newest first",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<runner::ListInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<runner::Operations>,
+        call: |ctx, input| json_call(ctx, input, runner::list),
     },
     ActionSpec {
         name: "settings.get",
@@ -110,7 +139,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
-        output_schema: schema::<settings::Settings>,
+        output_schema: output_schema::<settings::Settings>,
         call: |ctx, input| json_call(ctx, input, settings::get),
     },
     ActionSpec {
@@ -122,7 +151,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         #[cfg(feature = "schema")]
         input_schema: schema::<settings::SettingsPatch>,
         #[cfg(feature = "schema")]
-        output_schema: schema::<settings::Settings>,
+        output_schema: output_schema::<settings::Settings>,
         call: |ctx, input| json_call(ctx, input, settings::update),
     },
 ];
@@ -140,16 +169,26 @@ pub struct Ctx {
     pub open_link: OpenLink,
     pub store: Arc<Store>,
     pub clock: Arc<Clock>,
+    pub runner: Arc<Runner>,
 }
 
 impl Ctx {
     pub fn new(data_dir: PathBuf, store: Arc<Store>, clock: Arc<Clock>) -> Self {
+        let events = broadcast::channel(EVENT_CAPACITY).0;
+        let runner = Runner::new(
+            KINDS,
+            LANES,
+            Arc::clone(&store),
+            Arc::clone(&clock),
+            events.clone(),
+        );
         Self {
-            events: broadcast::channel(EVENT_CAPACITY).0,
+            events,
             data_dir,
             open_link: Arc::new(link::open_in_browser),
             store,
             clock,
+            runner: Arc::new(runner),
         }
     }
 }
@@ -242,13 +281,15 @@ fn panicked(action: &str, payload: &(dyn Any + Send)) -> String {
     }
 }
 
-/// Wraps a typed action as an [`ActionSpec::call`]: JSON in, JSON out.
-pub fn json_call<I, O, F>(
-    ctx: Ctx,
+/// Wraps a typed action as an [`ActionSpec::call`], or the typed work of a kind as its run: JSON in,
+/// JSON out.
+pub fn json_call<C, I, O, F>(
+    ctx: C,
     input: Value,
-    action: fn(Ctx, I) -> F,
+    action: fn(C, I) -> F,
 ) -> BoxFuture<Result<Value, CoreError>>
 where
+    C: Send + 'static,
     I: DeserializeOwned + 'static,
     O: Serialize,
     F: Future<Output = Result<O, CoreError>> + Send + 'static,
@@ -276,8 +317,17 @@ where
     })
 }
 
-/// The JSON Schema of `T`.
+/// The JSON Schema of `T` as an input, which may leave out a field that can be empty.
 #[cfg(feature = "schema")]
 pub fn schema<T: JsonSchema>() -> Schema {
     schema_for!(T)
+}
+
+/// The JSON Schema of `T` as the core sends it, with every field there and null in an empty one.
+#[cfg(feature = "schema")]
+pub fn output_schema<T: JsonSchema>() -> Schema {
+    SchemaSettings::default()
+        .for_serialize()
+        .into_generator()
+        .into_root_schema_for::<T>()
 }

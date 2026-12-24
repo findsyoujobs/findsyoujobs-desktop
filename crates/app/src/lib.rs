@@ -11,7 +11,8 @@ use findsyoujobs_core::clock::Clock;
 use findsyoujobs_core::dispatch::{ACTIONS, Ctx, Dispatcher};
 use findsyoujobs_core::error::{CoreError, ErrorCode};
 use findsyoujobs_core::identity;
-use findsyoujobs_store::Store;
+use findsyoujobs_core::runner::dispatch_loop;
+use findsyoujobs_store::{Store, ops};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tauri::ipc::{InvokeBody, Request};
@@ -98,9 +99,10 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     )
 }
 
-/// Opens the store, starts the core, then opens the window. Every way the app quits ends in
-/// [`RunEvent::Exit`], which closes the store. `before_launch` gets the built app before the event
-/// loop starts, the last point where a macOS activation policy holds through the launch.
+/// Opens the store, starts the core, opens the window, then runs the queue. Every way the app
+/// quits ends in [`RunEvent::Exit`], which closes the store. `before_launch` gets the built app
+/// before the event loop starts, the last point where a macOS activation policy holds through the
+/// launch.
 pub fn start<R: Runtime>(
     builder: Builder<R>,
     context: Context<R>,
@@ -110,7 +112,8 @@ pub fn start<R: Runtime>(
     #[cfg(unix)]
     let signals = tauri::async_runtime::block_on(async { signals::listen() })?;
     let store = Arc::new(Store::open(data_folder)?);
-    let clock = Clock::start(0);
+    let held_ms = tauri::async_runtime::block_on(store.read(ops::running_ms))?;
+    let clock = Clock::start(held_ms);
     #[cfg(feature = "test-seams")]
     let clock = seams::clock(
         clock,
@@ -118,9 +121,10 @@ pub fn start<R: Runtime>(
         std::io::BufReader::new(std::io::stdin()),
     )?;
     let ctx = Ctx::new(data_folder.to_owned(), Arc::clone(&store), Arc::new(clock));
-    let dispatcher = Dispatcher::start(ACTIONS, || ctx)?;
+    let dispatcher = Dispatcher::start(ACTIONS, || ctx.clone())?;
     let mut app = with_core(builder, dispatcher).build(context)?;
     before_launch(&mut app);
+    tauri::async_runtime::spawn(dispatch_loop(ctx));
     #[cfg(unix)]
     tauri::async_runtime::spawn(signals::quit_on(signals, app.handle().clone()));
     app.run(move |_, event| {

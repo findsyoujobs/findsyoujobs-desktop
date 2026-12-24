@@ -1,10 +1,10 @@
 use std::fmt;
 
 use findsyoujobs_store::StoreError;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 /// Why an action failed. The UI shows the translation of `error.<code>`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum ErrorCode {
@@ -14,7 +14,9 @@ pub enum ErrorCode {
     ActionPanicked,
     LinkRefused,
     LinkNotOpened,
+    UnknownKind,
     NoLane,
+    UnknownOperation,
     DatabaseTooNew,
     DatabaseUnreadable,
     DataFolderUnwritable,
@@ -38,6 +40,12 @@ pub enum ErrorCode {
     BadRequest,
     UnknownReply,
     Cancelled,
+}
+
+impl fmt::Display for ErrorCode {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.serialize(formatter)
+    }
 }
 
 /// A failure that crosses to the UI. `detail` is for the log, never for a screen.
