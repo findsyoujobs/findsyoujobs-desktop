@@ -42,6 +42,10 @@ pub struct Imported {
 /// Imports a resume file on a blocking thread, so the caller's thread stays free.
 ///
 /// It takes at most 20 MB and 1 million bytes of text, and gives up after 10 s.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the wait is on the parse, and the 10 s limit of R4.2 ends an import that a hostile file holds up"
+)]
 pub async fn import(bytes: Vec<u8>, filename: &str) -> Result<Imported, ImportError> {
     let filename = filename.to_owned();
     let work = tokio::task::spawn_blocking(move || read(bytes, &filename));
