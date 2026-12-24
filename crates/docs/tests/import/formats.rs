@@ -236,3 +236,26 @@ fn r4_1_odt_from_a_mac_opens_although_its_manifest_names_a_document_type() -> Ou
     assert_eq!(markdown(file, "resume.odt")?, "Ada Example\n");
     Ok(())
 }
+
+#[test]
+fn r4_1_odt_reads_text_however_the_xml_writes_it() -> Outcome {
+    for (text, gold) in [
+        ("<![CDATA[Ada & Co]]>", "Ada & Co\n"),
+        (
+            "Ada &#233; &#x4e2d; &amp; &lt;b&gt;",
+            "Ada \u{e9} \u{4e2d} & <b>\n",
+        ),
+        (
+            "See <text:a xlink:href=\"https://example.com\">my site</text:a>",
+            "See my site\n",
+        ),
+        (
+            r#"Ada<text:bookmark text:name="a"/> Lovelace"#,
+            "Ada Lovelace\n",
+        ),
+    ] {
+        let file = odt("", &format!("<text:p>{text}</text:p>"))?;
+        assert_eq!(markdown(file, "resume.odt")?, gold, "{text}");
+    }
+    Ok(())
+}
