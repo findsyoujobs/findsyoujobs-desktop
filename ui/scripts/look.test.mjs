@@ -6,6 +6,7 @@ import { expect, test } from "vitest";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const drawings = ["ui/src/Casey.tsx"];
+const wordmark = ["finds you jobs", "."];
 const spokenAttributes = ["alt", "aria-description", "aria-label", "aria-roledescription", "aria-valuetext", "label", "placeholder", "title"];
 
 function read(file) {
@@ -129,7 +130,9 @@ test.each([
 });
 
 test("no component holds a word a user reads or hears", () => {
-  expect(components().flatMap((file) => literals(file).map((text) => ({ file, text })))).toEqual([]);
+  const found = components().flatMap((file) => literals(file).map((text) => ({ file, text })));
+  expect(found.filter(({ file, text }) => file !== "ui/src/Sidebar.tsx" || !wordmark.includes(text))).toEqual([]);
+  expect(found.map(({ text }) => text)).toEqual(wordmark);
 });
 
 test("no component writes a raw colour, outside the drawing of Casey", () => {
