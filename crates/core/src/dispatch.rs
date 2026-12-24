@@ -21,6 +21,7 @@ use crate::error::{CoreError, ErrorCode};
 use crate::event::Event;
 use crate::link;
 use crate::link::ExternalLink;
+use crate::resume;
 use crate::settings;
 
 /// A boxed future that can move between threads.
@@ -99,6 +100,18 @@ pub static ACTIONS: &[ActionSpec] = &[
         #[cfg(feature = "schema")]
         output_schema: schema::<app::NoOutput>,
         call: |ctx, input| json_call(ctx, input, app::ready),
+    },
+    ActionSpec {
+        name: "resume.import",
+        description: "Reads a resume file into markdown, and lists what a recruiter would miss in it. Takes the file's name and its bytes in base64, and saves nothing",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<resume::ResumeFile>,
+        #[cfg(feature = "schema")]
+        output_schema: schema::<findsyoujobs_docs::Imported>,
+        call: |ctx, input| json_call(ctx, input, resume::import),
     },
     ActionSpec {
         name: "settings.get",

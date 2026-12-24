@@ -516,6 +516,17 @@ fn r1_5_an_error_crosses_as_a_snake_case_code_and_a_detail() {
         (ErrorCode::BadRequest, "bad_request"),
         (ErrorCode::UnknownReply, "unknown_reply"),
         (ErrorCode::Cancelled, "cancelled"),
+        (ErrorCode::DocFormatUnsupported, "doc_format_unsupported"),
+        (ErrorCode::DocTooLarge, "doc_too_large"),
+        (ErrorCode::DocEmpty, "doc_empty"),
+        (ErrorCode::DocNoText, "doc_no_text"),
+        (ErrorCode::DocUnreadable, "doc_unreadable"),
+        (ErrorCode::DocUnsafe, "doc_unsafe"),
+        (ErrorCode::DocPasswordProtected, "doc_password_protected"),
+        (ErrorCode::DocTimedOut, "doc_timed_out"),
+        (ErrorCode::TextNotUtf8, "text_not_utf8"),
+        (ErrorCode::PagesNoPreview, "pages_no_preview"),
+        (ErrorCode::PdfNoText, "pdf_no_text"),
     ];
     for (code, text) in codes {
         assert_eq!(

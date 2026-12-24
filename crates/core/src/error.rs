@@ -37,6 +37,17 @@ pub enum ErrorCode {
     BadRequest,
     UnknownReply,
     Cancelled,
+    DocFormatUnsupported,
+    DocTooLarge,
+    DocEmpty,
+    DocNoText,
+    DocUnreadable,
+    DocUnsafe,
+    DocPasswordProtected,
+    DocTimedOut,
+    TextNotUtf8,
+    PagesNoPreview,
+    PdfNoText,
 }
 
 /// A failure that crosses to the UI. `detail` is for the log, never for a screen.

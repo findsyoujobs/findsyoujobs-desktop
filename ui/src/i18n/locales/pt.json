@@ -78,6 +78,17 @@
     "bad_request": "O provedor de IA não conseguiu usar o que o app enviou.",
     "unknown_reply": "O provedor de IA enviou uma resposta que o app não conhece.",
     "cancelled": "Isto foi cancelado.",
+    "doc_format_unsupported": "O app não lê este tipo de arquivo. Salve-o como .docx ou PDF.",
+    "doc_too_large": "O arquivo é grande demais ou tem mais texto do que um currículo.",
+    "doc_empty": "O arquivo está vazio.",
+    "doc_no_text": "O arquivo não tem texto.",
+    "doc_unreadable": "O arquivo está danificado. Salve-o de novo e tente outra vez.",
+    "doc_unsafe": "O app não abre este arquivo, porque uma parte dele não é segura. Salve-o como PDF.",
+    "doc_password_protected": "O arquivo tem senha. Salve uma cópia sem senha.",
+    "doc_timed_out": "O app não conseguiu ler este arquivo até o fim.",
+    "text_not_utf8": "O app não conseguiu ler as letras deste arquivo de texto. Salve-o como UTF-8.",
+    "pages_no_preview": "Este arquivo do Pages não tem prévia. Exporte-o do Pages como PDF.",
+    "pdf_no_text": "Este PDF tem imagens de texto, não texto. Exporte-o de novo no programa em que foi criado.",
     "unexpected": "O app recebeu uma resposta que não esperava."
   }
 }

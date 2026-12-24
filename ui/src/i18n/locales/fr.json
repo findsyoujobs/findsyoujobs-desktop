@@ -78,6 +78,17 @@
     "bad_request": "Le fournisseur d'IA n'a pas pu utiliser ce que l'app a envoyé.",
     "unknown_reply": "Le fournisseur d'IA a envoyé une réponse que l'app ne connaît pas.",
     "cancelled": "Cela a été annulé.",
+    "doc_format_unsupported": "L'app ne lit pas ce type de fichier. Enregistre-le en .docx ou en PDF.",
+    "doc_too_large": "Le fichier est trop gros, ou il contient plus de texte qu'un CV.",
+    "doc_empty": "Le fichier est vide.",
+    "doc_no_text": "Le fichier ne contient pas de texte.",
+    "doc_unreadable": "Le fichier est endommagé. Enregistre-le à nouveau et réessaie.",
+    "doc_unsafe": "L'app n'ouvre pas ce fichier, car une partie n'est pas sûre. Enregistre-le en PDF.",
+    "doc_password_protected": "Le fichier a un mot de passe. Enregistre une copie sans mot de passe.",
+    "doc_timed_out": "L'app n'a pas pu lire ce fichier jusqu'au bout.",
+    "text_not_utf8": "L'app n'a pas pu lire les lettres de ce fichier texte. Enregistre-le en UTF-8.",
+    "pages_no_preview": "Ce fichier Pages ne contient pas d'aperçu. Exporte-le en PDF depuis Pages.",
+    "pdf_no_text": "Ce PDF contient des images de texte, pas du texte. Exporte-le à nouveau depuis le logiciel qui l'a créé.",
     "unexpected": "L'app a reçu une réponse inattendue."
   }
 }

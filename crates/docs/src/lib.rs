@@ -20,6 +20,11 @@ use sniff::Content;
 /// The kind of file a resume came from. The file's content decides it. Its name only tells
 /// markdown from plain text.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(
+    feature = "schema",
+    derive(schemars::JsonSchema),
+    schemars(rename = "ResumeFormat")
+)]
 #[serde(rename_all = "snake_case")]
 pub enum Format {
     Pdf,
@@ -33,6 +38,11 @@ pub enum Format {
 
 /// A resume as markdown, ready to store.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(
+    feature = "schema",
+    derive(schemars::JsonSchema),
+    schemars(rename = "ImportedResume")
+)]
 pub struct Imported {
     pub markdown: String,
     pub format: Format,

@@ -93,7 +93,18 @@ fn r1_6_the_contract_holds_the_error_codes_the_events_and_their_channel() -> Out
             "model_unavailable",
             "bad_request",
             "unknown_reply",
-            "cancelled"
+            "cancelled",
+            "doc_format_unsupported",
+            "doc_too_large",
+            "doc_empty",
+            "doc_no_text",
+            "doc_unreadable",
+            "doc_unsafe",
+            "doc_password_protected",
+            "doc_timed_out",
+            "text_not_utf8",
+            "pages_no_preview",
+            "pdf_no_text",
         ]))
     );
     assert_eq!(
