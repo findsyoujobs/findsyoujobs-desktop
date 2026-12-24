@@ -5,10 +5,13 @@ use std::error::Error;
 
 use findsyoujobs_core::dispatch::Dispatcher;
 use findsyoujobs_core::error::CoreError;
+use findsyoujobs_core::settings::Theme;
 use serde_json::{Value, json};
 use tauri::utils::config::Config;
 use tauri::webview::NewWindowResponse;
-use tauri::{App, AppHandle, Manager, Runtime, Url, WebviewWindowBuilder};
+use tauri::{App, AppHandle, Manager, Runtime, Url, WebviewUrl, WebviewWindowBuilder};
+
+use crate::look;
 
 const BUNDLED_PAGE: &str = if cfg!(windows) {
     "http://tauri.localhost/"
@@ -16,13 +19,20 @@ const BUNDLED_PAGE: &str = if cfg!(windows) {
     "tauri://localhost/"
 };
 
-/// Opens each window of `tauri.conf.json`. A window opened another way has no rule for its links.
+/// Opens each window of `tauri.conf.json` in the kept language and theme. A window opened another
+/// way has no rule for its links.
 pub(crate) fn open_windows<R: Runtime>(app: &App<R>) -> Result<(), Box<dyn Error>> {
     let own = own_page(app.config(), tauri::is_dev())?;
+    let (page, theme) = look::kept(&app.state::<Dispatcher>()).unwrap_or_else(|error| {
+        eprintln!("the kept settings did not load, and the page says so: {error}");
+        ("index.html".into(), Theme::System)
+    });
     for config in &app.config().app.windows {
+        let mut config = config.clone();
+        config.url = WebviewUrl::App(page.clone());
         let (own, handle) = (own.clone(), app.handle().clone());
         let may_load = move |url: &Url| follow(&handle, &own, url);
-        WebviewWindowBuilder::from_config(app, config)?
+        let window = WebviewWindowBuilder::from_config(app, &config)?
             .on_navigation(may_load.clone())
             .on_new_window(move |url, _features| {
                 if may_load(&url) {
@@ -31,6 +41,7 @@ pub(crate) fn open_windows<R: Runtime>(app: &App<R>) -> Result<(), Box<dyn Error
                 NewWindowResponse::Deny
             })
             .build()?;
+        window.set_background_color(Some(look::background(theme, window.theme()?)))?;
     }
     Ok(())
 }

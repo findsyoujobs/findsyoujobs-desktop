@@ -1,5 +1,5 @@
 import { call } from "./api/client";
-import type { AppInfo, Settings } from "./api/types";
+import type { AppInfo, Language, Settings } from "./api/types";
 import { languages, type Translate, translator } from "./i18n/i18n";
 
 const systems = ["macos", "windows", "linux"] as const;
@@ -22,7 +22,15 @@ export type Ready = {
 export type Shell = Waiting | Failed | Ready;
 export type ShellStore = { read: () => Shell; subscribe: (changed: () => void) => () => void };
 
-const untilTheCoreAnswers: Picks = { language: "en", theme: "system" };
+const themes = ["light", "system", "dark"] as const;
+
+/** The kept language and theme, which the core writes in the page's address so that the first paint has them. */
+function picksInTheAddress(): Picks {
+  const address = new URLSearchParams(location.search);
+  const language = (Object.keys(languages) as Language[]).find((code) => code === address.get("language"));
+  const theme = themes.find((name) => name === address.get("theme"));
+  return { language: language ?? "en", theme: theme ?? "system" };
+}
 
 function systemOf(info: AppInfo): System {
   const system = systems.find((name) => name === info.os);
@@ -36,6 +44,7 @@ function systemOf(info: AppInfo): System {
 export function startShell(): ShellStore {
   const darkSystem = matchMedia("(prefers-color-scheme: dark)");
   const watchers = new Set<() => void>();
+  const untilTheCoreAnswers = picksInTheAddress();
   let shell: Shell;
 
   function paint(): void {
@@ -88,7 +97,7 @@ export function startShell(): ShellStore {
 
   async function open(): Promise<void> {
     show({ phase: "waiting" });
-    let settings: Picks = untilTheCoreAnswers;
+    let settings: Picks = { ...untilTheCoreAnswers, language: "en" };
     try {
       const kept = await call("settings.get", {});
       const t = await translator(kept.language);

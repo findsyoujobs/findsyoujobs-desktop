@@ -19,6 +19,7 @@ use tokio::sync::broadcast::error::RecvError;
 pub use findsyoujobs_core::event::CORE_EVENT;
 
 pub mod instance;
+pub mod look;
 pub mod navigation;
 
 #[derive(Deserialize)]
