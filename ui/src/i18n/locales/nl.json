@@ -18,7 +18,25 @@
     "read": "De app heeft {{file}} gelezen",
     "replaces": "Het vervangt versie {{version}} als je het gebruikt.",
     "use": "Dit cv gebruiken",
-    "keep": "Het oude houden"
+    "keep": "Het oude houden",
+    "unkept": "De app bewaart het als je het gebruikt.",
+    "edit": "Bewerken",
+    "save": "Bewaren",
+    "text": "De tekst van je cv, in Markdown",
+    "check": {
+      "title": "Controleer dit in je cv",
+      "clean": "De cv-controle vond niets om te verbeteren.",
+      "not_a_resume": "Dit leest niet als een cv.",
+      "flat": "Het heeft geen koppen en geen opsommingstekens.",
+      "instructions": "Deze regel geeft opdrachten aan een AI.",
+      "no_email": "Er staat geen e-mailadres in.",
+      "no_phone": "Er staat geen telefoonnummer in.",
+      "job_no_dates": "Deze baan heeft geen datums.",
+      "dates_backwards": "Deze periode eindigt voordat ze begint.",
+      "job_no_bullets": "Bij deze baan staat niets over het werk.",
+      "unreadable": "De app kon niet elke letter van deze regel lezen.",
+      "picture": "Een pagina van de pdf is een afbeelding, dus de tekst ervan ontbreekt."
+    }
   },
   "settings": {
     "sections": "Onderdelen van instellingen",

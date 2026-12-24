@@ -18,7 +18,25 @@
     "read": "O app leu {{file}}",
     "replaces": "Ele substitui a versão {{version}} quando você o usa.",
     "use": "Usar este currículo",
-    "keep": "Manter o antigo"
+    "keep": "Manter o antigo",
+    "unkept": "O app guarda o currículo quando você o usa.",
+    "edit": "Editar",
+    "save": "Salvar",
+    "text": "O texto do seu currículo, em Markdown",
+    "check": {
+      "title": "Confira isto no seu currículo",
+      "clean": "A verificação do currículo não encontrou nada para corrigir.",
+      "not_a_resume": "Isto não parece um currículo.",
+      "flat": "Ele não tem títulos nem marcadores.",
+      "instructions": "Esta linha dá ordens a uma IA.",
+      "no_email": "Ele não tem endereço de e-mail.",
+      "no_phone": "Ele não tem número de telefone.",
+      "job_no_dates": "Este emprego não tem datas.",
+      "dates_backwards": "Estas datas terminam antes de começar.",
+      "job_no_bullets": "Este emprego não diz nada sobre o trabalho.",
+      "unreadable": "O app não conseguiu ler todas as letras desta linha.",
+      "picture": "Uma página do PDF é uma imagem, então falta o texto dela."
+    }
   },
   "settings": {
     "sections": "Seções das configurações",

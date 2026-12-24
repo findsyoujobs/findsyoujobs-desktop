@@ -18,7 +18,25 @@
     "read": "Die App hat {{file}} gelesen",
     "replaces": "Er ersetzt Fassung {{version}}, wenn du ihn verwendest.",
     "use": "Diesen Lebenslauf verwenden",
-    "keep": "Den alten behalten"
+    "keep": "Den alten behalten",
+    "unkept": "Die App behält ihn, wenn du ihn verwendest.",
+    "edit": "Bearbeiten",
+    "save": "Speichern",
+    "text": "Der Text deines Lebenslaufs in Markdown",
+    "check": {
+      "title": "Prüfe das in deinem Lebenslauf",
+      "clean": "Die Prüfung des Lebenslaufs hat nichts gefunden.",
+      "not_a_resume": "Das liest sich nicht wie ein Lebenslauf.",
+      "flat": "Er hat keine Überschriften und keine Aufzählungspunkte.",
+      "instructions": "Diese Zeile gibt einer KI Anweisungen.",
+      "no_email": "Er enthält keine E-Mail-Adresse.",
+      "no_phone": "Er enthält keine Telefonnummer.",
+      "job_no_dates": "Bei dieser Stelle fehlen die Daten.",
+      "dates_backwards": "Dieser Zeitraum endet, bevor er beginnt.",
+      "job_no_bullets": "Bei dieser Stelle steht nichts über die Arbeit.",
+      "unreadable": "Die App konnte nicht jeden Buchstaben dieser Zeile lesen.",
+      "picture": "Eine Seite der PDF ist ein Bild, deshalb fehlt ihr Text."
+    }
   },
   "settings": {
     "sections": "Bereiche der Einstellungen",

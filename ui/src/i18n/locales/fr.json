@@ -18,7 +18,25 @@
     "read": "L'app a lu {{file}}",
     "replaces": "Il remplace la version {{version}} quand vous l'utilisez.",
     "use": "Utiliser ce CV",
-    "keep": "Garder l'ancien"
+    "keep": "Garder l'ancien",
+    "unkept": "L'app le garde quand vous l'utilisez.",
+    "edit": "Modifier",
+    "save": "Enregistrer",
+    "text": "Le texte de votre CV, en Markdown",
+    "check": {
+      "title": "Vérifiez ces points dans votre CV",
+      "clean": "La vérification du CV n'a rien trouvé à corriger.",
+      "not_a_resume": "Ce texte ne ressemble pas à un CV.",
+      "flat": "Il n'a ni titres ni puces.",
+      "instructions": "Cette ligne donne des ordres à une IA.",
+      "no_email": "Il n'a pas d'adresse e-mail.",
+      "no_phone": "Il n'a pas de numéro de téléphone.",
+      "job_no_dates": "Cet emploi n'a pas de dates.",
+      "dates_backwards": "Ces dates finissent avant de commencer.",
+      "job_no_bullets": "Cet emploi ne dit rien du travail.",
+      "unreadable": "L'app n'a pas pu lire toutes les lettres de cette ligne.",
+      "picture": "Une page du PDF est une image, donc son texte manque."
+    }
   },
   "settings": {
     "sections": "Sections des réglages",

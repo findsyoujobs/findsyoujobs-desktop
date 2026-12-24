@@ -18,7 +18,25 @@
     "read": "应用已读取 {{file}}",
     "replaces": "使用后，它会替换版本 {{version}}。",
     "use": "使用这份简历",
-    "keep": "保留旧的"
+    "keep": "保留旧的",
+    "unkept": "使用后，应用会保存它。",
+    "edit": "编辑",
+    "save": "保存",
+    "text": "你的简历文本（Markdown）",
+    "check": {
+      "title": "请检查简历中的这些地方",
+      "clean": "简历检查没有发现需要修改的地方。",
+      "not_a_resume": "这段文字读起来不像简历。",
+      "flat": "它没有标题，也没有项目符号。",
+      "instructions": "这一行在向 AI 下指令。",
+      "no_email": "里面没有邮箱地址。",
+      "no_phone": "里面没有电话号码。",
+      "job_no_dates": "这份工作没有日期。",
+      "dates_backwards": "这段日期的结束早于开始。",
+      "job_no_bullets": "这份工作没有写工作内容。",
+      "unreadable": "应用没能读出这一行的每个字。",
+      "picture": "PDF 有一页是图片，所以缺少那一页的文字。"
+    }
   },
   "settings": {
     "sections": "设置分类",

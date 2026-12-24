@@ -18,7 +18,25 @@
     "read": "Aplikacja odczytała plik {{file}}",
     "replaces": "Zastąpi wersję {{version}}, gdy go użyjesz.",
     "use": "Użyj tego CV",
-    "keep": "Zachowaj stare"
+    "keep": "Zachowaj stare",
+    "unkept": "Aplikacja zachowa je, gdy go użyjesz.",
+    "edit": "Edytuj",
+    "save": "Zapisz",
+    "text": "Tekst Twojego CV w formacie Markdown",
+    "check": {
+      "title": "Sprawdź to w swoim CV",
+      "clean": "Sprawdzanie CV nie znalazło nic do poprawy.",
+      "not_a_resume": "To nie wygląda na CV.",
+      "flat": "Nie ma nagłówków ani punktów listy.",
+      "instructions": "Ten wiersz wydaje polecenia AI.",
+      "no_email": "Nie ma adresu e-mail.",
+      "no_phone": "Nie ma numeru telefonu.",
+      "job_no_dates": "Ta praca nie ma dat.",
+      "dates_backwards": "Ten okres kończy się, zanim się zaczyna.",
+      "job_no_bullets": "Przy tej pracy nie ma nic o obowiązkach.",
+      "unreadable": "Aplikacja nie odczytała wszystkich liter tego wiersza.",
+      "picture": "Jedna strona pliku PDF jest obrazem, więc brakuje jej tekstu."
+    }
   },
   "settings": {
     "sections": "Sekcje ustawień",

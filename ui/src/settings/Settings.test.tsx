@@ -5,7 +5,7 @@ import { userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import type { AppInfo, Language, Theme } from "../api/types";
 import type de from "../i18n/locales/de.json";
-import { type FakeCore, fakeCore, fakeDisplay, openPage } from "../tests/fakes";
+import { type FakeCore, fakeCore, fakeDisplay, openPage, openSettings } from "../tests/fakes";
 
 const refusal = { code: "action_panicked", detail: "settings.update panicked: the core broke" };
 
@@ -28,8 +28,9 @@ const languages: readonly [Language, string, "ltr" | "rtl", string, string, stri
 async function launch(core: FakeCore = fakeCore(), display = fakeDisplay()) {
   mockIPC(core.answer);
   await openPage();
-  await screen.findByRole("heading", { level: 2 });
-  return { core, display, user: userEvent.setup() };
+  const user = userEvent.setup();
+  await openSettings(user);
+  return { core, display, user };
 }
 
 function picker(): HTMLSelectElement {
@@ -378,7 +379,7 @@ test.each<[string, (core: FakeCore) => unknown, string]>([
 
 test("General saves each change at once, so it has no Save button and nothing that resets it", async () => {
   await launch();
-  expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["Settings", "General", "About"]);
+  expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["My resume", "Settings", "General", "About"]);
 });
 
 test("R1.16: a theme and a language picked leave nothing in the browser's storage", async () => {
