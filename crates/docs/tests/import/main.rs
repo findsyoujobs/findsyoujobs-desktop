@@ -5,3 +5,4 @@ mod check;
 mod corpus;
 mod formats;
 mod hostile;
+mod text_attacks;
