@@ -9,11 +9,13 @@ const drawings = ["ui/src/Casey.tsx"];
 const spokenAttributes = ["alt", "aria-description", "aria-label", "aria-roledescription", "aria-valuetext", "label", "placeholder", "title"];
 
 function read(file) {
-  return readFileSync(path.join(root, file), "utf8");
+  return readFileSync(path.join(root, file), "utf8").replaceAll("\r\n", "\n");
 }
 
 function components() {
-  return globSync("ui/src/**/*.tsx", { cwd: root }).filter((file) => !file.endsWith(".test.tsx"));
+  return globSync("ui/src/**/*.tsx", { cwd: root })
+    .map((file) => file.replaceAll("\\", "/"))
+    .filter((file) => !file.endsWith(".test.tsx"));
 }
 
 function specTokens() {
