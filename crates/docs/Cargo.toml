@@ -5,12 +5,16 @@ edition.workspace = true
 license.workspace = true
 publish = false
 
+[features]
+schema = ["dep:schemars"]
+
 [dependencies]
 flate2 = "1"
 hayro-font = "0.6"
 hayro-syntax = { version = "0.10", default-features = false, features = ["std"] }
 kurbo = { version = "0.13", default-features = false, features = ["std"] }
 quick-xml = "0.42"
+schemars = { version = "1", optional = true }
 serde = { version = "1", features = ["derive"] }
 tokio = { version = "1", features = ["rt", "time"] }
 unicode-normalization = "0.1"

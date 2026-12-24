@@ -75,6 +75,7 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
                 Reversibility::ReversibleWrite,
                 true
             ),
+            ("resume.import", Cost::Free, Reversibility::Read, true),
             ("scoring.score", Cost::LlmSpend, Reversibility::Read, true),
             ("settings.get", Cost::Free, Reversibility::Read, true),
             (
@@ -157,6 +158,7 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
     for action in ACTIONS {
         let input = match action.name {
             "app.open_external" => json!({ "url": "https://a.b/c" }),
+            "resume.import" => json!({ "filename": "resume.txt", "bytes": "QWRh" }),
             "operations.cancel" | "operations.get" | "operations.retry" => {
                 json!({ "id": "operation-1" })
             }

@@ -102,7 +102,18 @@ fn r1_6_the_contract_holds_the_error_codes_the_events_and_their_channel() -> Out
             "unknown_reply",
             "cancelled",
             "no_model",
-            "score_unparseable"
+            "score_unparseable",
+            "doc_format_unsupported",
+            "doc_too_large",
+            "doc_empty",
+            "doc_no_text",
+            "doc_unreadable",
+            "doc_unsafe",
+            "doc_password_protected",
+            "doc_timed_out",
+            "text_not_utf8",
+            "pages_no_preview",
+            "pdf_no_text"
         ]))
     );
     let events = target(&contract, &properties["event"]).ok_or("the event names no schema")?;

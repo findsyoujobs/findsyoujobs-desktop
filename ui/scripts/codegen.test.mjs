@@ -444,6 +444,23 @@ test.each([
   );
 });
 
+test("R1.6: a list is read item by item, and a bad item is named by its place", async () => {
+  const read = await readOs({ type: "array", items: { $ref: "#/$defs/Build" } });
+  for (const os of [[], ["debug", "release"]]) {
+    expect(read(os).os).toEqual(os);
+  }
+  expect(broken(() => read(["debug", "beta"]))).toEqual({ field: "os[1]", expected: 'one of "release", "debug"' });
+  expect(broken(() => read("debug"))).toEqual({ field: "os", expected: "a list" });
+});
+
+test("R1.6: a value that may be null is read as null or by its type", async () => {
+  const read = await readOs({ type: ["integer", "null"], format: "uint32", minimum: 0 });
+  for (const os of [null, 0, 7]) {
+    expect(read(os).os).toBe(os);
+  }
+  expect(broken(() => read("7"))).toEqual({ field: "os", expected: "an integer from 0 to 4294967295" });
+});
+
 test("R1.6: an integer with no format stops codegen, since it has no bounds", async () => {
   const unbounded = contract();
   unbounded.$defs.AppInfo.properties.os = { type: "integer", minimum: 0 };

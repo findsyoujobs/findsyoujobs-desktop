@@ -87,6 +87,17 @@
     "cancelled": "Das wurde abgebrochen.",
     "no_model": "Es ist kein KI-Modell verbunden.",
     "score_unparseable": "Die Antwort des KI-Modells enthielt keine Bewertung, die die App lesen kann.",
+    "doc_format_unsupported": "Die App liest diese Art von Datei nicht. Speichere sie als .docx oder PDF.",
+    "doc_too_large": "Die Datei ist zu groß, oder sie enthält mehr Text als ein Lebenslauf.",
+    "doc_empty": "Die Datei ist leer.",
+    "doc_no_text": "Die Datei enthält keinen Text.",
+    "doc_unreadable": "Die Datei ist beschädigt. Speichere sie neu und versuche es noch einmal.",
+    "doc_unsafe": "Die App öffnet diese Datei nicht, weil ein Teil davon nicht sicher ist. Speichere sie als PDF.",
+    "doc_password_protected": "Die Datei hat ein Passwort. Speichere eine Kopie ohne Passwort.",
+    "doc_timed_out": "Die App konnte diese Datei nicht zu Ende lesen.",
+    "text_not_utf8": "Die App konnte die Buchstaben dieser Textdatei nicht lesen. Speichere sie als UTF-8.",
+    "pages_no_preview": "Diese Pages-Datei enthält keine Vorschau. Exportiere sie in Pages als PDF.",
+    "pdf_no_text": "Dieses PDF enthält Bilder von Text, keinen Text. Exportiere es noch einmal aus dem Programm, mit dem es erstellt wurde.",
     "unexpected": "Die App hat eine unerwartete Antwort bekommen."
   }
 }

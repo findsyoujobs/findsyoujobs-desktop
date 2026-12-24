@@ -87,6 +87,17 @@
     "cancelled": "此操作已取消。",
     "no_model": "尚未连接 AI 模型。",
     "score_unparseable": "AI 模型的响应中没有应用可读取的评分。",
+    "doc_format_unsupported": "应用不能读取这种文件。请把它保存为 .docx 或 PDF。",
+    "doc_too_large": "文件太大，或者文字比一份简历多得多。",
+    "doc_empty": "文件是空的。",
+    "doc_no_text": "文件里没有文字。",
+    "doc_unreadable": "文件已损坏。请重新保存后再试。",
+    "doc_unsafe": "文件的一部分不安全，所以应用不会打开它。请把它保存为 PDF。",
+    "doc_password_protected": "文件有密码。请保存一份没有密码的副本。",
+    "doc_timed_out": "应用没能读完这个文件。",
+    "text_not_utf8": "应用无法读取这个文本文件里的文字。请把它保存为 UTF-8。",
+    "pages_no_preview": "这个 Pages 文件里没有预览。请从 Pages 导出为 PDF。",
+    "pdf_no_text": "这个 PDF 里是文字的图片，不是文字。请用制作它的软件重新导出。",
     "unexpected": "应用收到了意外的响应。"
   }
 }

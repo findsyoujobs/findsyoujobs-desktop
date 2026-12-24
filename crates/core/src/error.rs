@@ -46,6 +46,17 @@ pub enum ErrorCode {
     Cancelled,
     NoModel,
     ScoreUnparseable,
+    DocFormatUnsupported,
+    DocTooLarge,
+    DocEmpty,
+    DocNoText,
+    DocUnreadable,
+    DocUnsafe,
+    DocPasswordProtected,
+    DocTimedOut,
+    TextNotUtf8,
+    PagesNoPreview,
+    PdfNoText,
 }
 
 impl fmt::Display for ErrorCode {

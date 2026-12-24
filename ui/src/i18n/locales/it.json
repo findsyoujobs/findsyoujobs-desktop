@@ -87,6 +87,17 @@
     "cancelled": "L'operazione è stata annullata.",
     "no_model": "Nessun modello di IA è collegato.",
     "score_unparseable": "La risposta del modello di IA non conteneva un punteggio leggibile dall'app.",
+    "doc_format_unsupported": "L'app non legge questo tipo di file. Salvalo come .docx o PDF.",
+    "doc_too_large": "Il file è troppo grande, o contiene più testo di un curriculum.",
+    "doc_empty": "Il file è vuoto.",
+    "doc_no_text": "Il file non contiene testo.",
+    "doc_unreadable": "Il file è danneggiato. Salvalo di nuovo e riprova.",
+    "doc_unsafe": "L'app non apre questo file, perché una sua parte non è sicura. Salvalo come PDF.",
+    "doc_password_protected": "Il file ha una password. Salva una copia senza password.",
+    "doc_timed_out": "L'app non è riuscita a leggere tutto il file.",
+    "text_not_utf8": "L'app non è riuscita a leggere le lettere di questo file di testo. Salvalo come UTF-8.",
+    "pages_no_preview": "Questo file di Pages non contiene un'anteprima. Esportalo da Pages come PDF.",
+    "pdf_no_text": "Questo PDF contiene immagini di testo, non testo. Esportalo di nuovo dal programma con cui è stato creato.",
     "unexpected": "L'app ha ricevuto una risposta inattesa."
   }
 }

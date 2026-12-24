@@ -91,7 +91,18 @@
         "unknown_reply",
         "cancelled",
         "no_model",
-        "score_unparseable"
+        "score_unparseable",
+        "doc_format_unsupported",
+        "doc_too_large",
+        "doc_empty",
+        "doc_no_text",
+        "doc_unreadable",
+        "doc_unsafe",
+        "doc_password_protected",
+        "doc_timed_out",
+        "text_not_utf8",
+        "pages_no_preview",
+        "pdf_no_text"
       ],
       "title": "ErrorCode",
       "type": "string"
@@ -174,6 +185,30 @@
         "evidence"
       ],
       "title": "Factor",
+      "type": "object"
+    },
+    "ImportedResume": {
+      "description": "A resume as markdown, ready to store.",
+      "properties": {
+        "format": {
+          "$ref": "#/$defs/ResumeFormat"
+        },
+        "markdown": {
+          "type": "string"
+        },
+        "warnings": {
+          "items": {
+            "$ref": "#/$defs/ResumeWarning"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "markdown",
+        "format",
+        "warnings"
+      ],
+      "title": "ImportedResume",
       "type": "object"
     },
     "JobScore": {
@@ -535,6 +570,107 @@
       "title": "RequestedBy",
       "type": "string"
     },
+    "ResumeFile": {
+      "additionalProperties": false,
+      "description": "The input of `resume.import`: a file's name, and its bytes in base64.",
+      "properties": {
+        "bytes": {
+          "type": "string"
+        },
+        "filename": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "filename",
+        "bytes"
+      ],
+      "title": "ResumeFile",
+      "type": "object"
+    },
+    "ResumeFormat": {
+      "description": "The kind of file a resume came from. The file's content decides it. Its name only tells\nmarkdown from plain text.",
+      "enum": [
+        "pdf",
+        "docx",
+        "odt",
+        "rtf",
+        "pages",
+        "md",
+        "txt"
+      ],
+      "title": "ResumeFormat",
+      "type": "string"
+    },
+    "ResumeWarning": {
+      "description": "What the resume check found. `line` counts from 1 in the markdown, and is empty when the\nfinding is about the whole text.",
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/ResumeWarningCode"
+        },
+        "line": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "code",
+        "line"
+      ],
+      "title": "ResumeWarning",
+      "type": "object"
+    },
+    "ResumeWarningCode": {
+      "oneOf": [
+        {
+          "enum": [
+            "no_email",
+            "no_phone"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "not_a_resume",
+          "description": "The text does not read like a resume.",
+          "type": "string"
+        },
+        {
+          "const": "flat",
+          "description": "The text has no heading and no bullet.",
+          "type": "string"
+        },
+        {
+          "const": "instructions",
+          "description": "The text gives orders to an AI.",
+          "type": "string"
+        },
+        {
+          "const": "job_no_dates",
+          "description": "A job does not say when it was.",
+          "type": "string"
+        },
+        {
+          "const": "dates_backwards",
+          "description": "A job ends before it starts.",
+          "type": "string"
+        },
+        {
+          "const": "job_no_bullets",
+          "description": "A job says nothing about the work.",
+          "type": "string"
+        },
+        {
+          "const": "unreadable",
+          "description": "The line has a letter the file gives no meaning to, or a page is a picture.",
+          "type": "string"
+        }
+      ],
+      "title": "ResumeWarningCode"
+    },
     "ScoreInput": {
       "additionalProperties": false,
       "description": "The input of `scoring.score`: 1 job and the resume it is judged against, as text.",
@@ -753,6 +889,22 @@
           ],
           "type": "object"
         },
+        "resume.import": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ResumeFile"
+            },
+            "output": {
+              "$ref": "#/$defs/ImportedResume"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
         "scoring.score": {
           "additionalProperties": false,
           "properties": {
@@ -810,6 +962,7 @@
         "operations.get",
         "operations.list",
         "operations.retry",
+        "resume.import",
         "scoring.score",
         "settings.get",
         "settings.update"

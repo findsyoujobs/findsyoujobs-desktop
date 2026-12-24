@@ -87,6 +87,17 @@
     "cancelled": "Dit is geannuleerd.",
     "no_model": "Er is geen AI-model verbonden.",
     "score_unparseable": "Het antwoord van het AI-model bevatte geen score die de app kan lezen.",
+    "doc_format_unsupported": "De app leest dit soort bestand niet. Sla het op als .docx of PDF.",
+    "doc_too_large": "Het bestand is te groot, of er staat meer tekst in dan in een cv.",
+    "doc_empty": "Het bestand is leeg.",
+    "doc_no_text": "Er staat geen tekst in het bestand.",
+    "doc_unreadable": "Het bestand is beschadigd. Sla het opnieuw op en probeer het nog eens.",
+    "doc_unsafe": "De app opent dit bestand niet, omdat een deel ervan niet veilig is. Sla het op als PDF.",
+    "doc_password_protected": "Het bestand heeft een wachtwoord. Sla een kopie zonder wachtwoord op.",
+    "doc_timed_out": "De app kon dit bestand niet helemaal lezen.",
+    "text_not_utf8": "De app kon de letters van dit tekstbestand niet lezen. Sla het op als UTF-8.",
+    "pages_no_preview": "Dit Pages-bestand heeft geen voorvertoning. Exporteer het vanuit Pages als PDF.",
+    "pdf_no_text": "Deze PDF bevat afbeeldingen van tekst, geen tekst. Exporteer hem opnieuw vanuit het programma waarmee hij is gemaakt.",
     "unexpected": "De app kreeg een antwoord dat hij niet verwachtte."
   }
 }

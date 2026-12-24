@@ -63,6 +63,17 @@ test("R1.5: the UI holds each of the core's error codes, and reads each", () => 
     "cancelled",
     "no_model",
     "score_unparseable",
+    "doc_format_unsupported",
+    "doc_too_large",
+    "doc_empty",
+    "doc_no_text",
+    "doc_unreadable",
+    "doc_unsafe",
+    "doc_password_protected",
+    "doc_timed_out",
+    "text_not_utf8",
+    "pages_no_preview",
+    "pdf_no_text",
   ]);
   expect(errorCodes.map((code) => readErrorCode(code, "code", fail))).toEqual(errorCodes);
 });
@@ -251,4 +262,13 @@ test("R2.16: each of the 8 states and the 4 requesters reads back", () => {
   for (const requester of ["user", "agent", "schedule", "app"]) {
     expect(readRequestedBy(requester, "", fail)).toBe(requester);
   }
+});
+
+test("R4.1: an imported resume is read with its warnings, and a bad warning is named by its place", () => {
+  const read = readOutput["resume.import"];
+  const warnings = [{ code: "no_phone", line: null }, { code: "job_no_dates", line: 11 }];
+  const resume = { markdown: "# Ada Example\n", format: "txt", warnings };
+  expect(read(resume, fail)).toStrictEqual(resume);
+  expect(() => read({ ...resume, warnings: [...warnings, { code: "no_phone" }] }, fail)).toThrow("warnings[2].line: an integer");
+  expect(() => read({ ...resume, warnings: null }, fail)).toThrow("warnings: a list");
 });

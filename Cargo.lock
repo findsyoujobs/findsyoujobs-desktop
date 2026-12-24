@@ -1165,7 +1165,9 @@ dependencies = [
 name = "findsyoujobs-core"
 version = "0.1.0"
 dependencies = [
+ "base64 0.23.1",
  "findsyoujobs-core",
+ "findsyoujobs-docs",
  "findsyoujobs-fake-llm",
  "findsyoujobs-store",
  "httpdate",
@@ -1190,6 +1192,7 @@ dependencies = [
  "hayro-syntax",
  "kurbo",
  "quick-xml",
+ "schemars 1.2.3",
  "serde",
  "serde_json",
  "tokio",

@@ -5,6 +5,7 @@ pub mod error;
 pub mod event;
 pub mod link;
 pub mod llm;
+pub mod resume;
 pub mod runner;
 pub mod scoring;
 pub mod settings;

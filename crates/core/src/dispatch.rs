@@ -25,6 +25,7 @@ use crate::event::Event;
 use crate::link;
 use crate::link::ExternalLink;
 use crate::llm::Connection;
+use crate::resume;
 use crate::runner::kinds::KINDS;
 use crate::runner::lanes::LANES;
 use crate::runner::{self, Runner};
@@ -155,6 +156,18 @@ pub static ACTIONS: &[ActionSpec] = &[
         #[cfg(feature = "schema")]
         output_schema: output_schema::<runner::Operation>,
         call: |ctx, input| json_call(ctx, input, runner::retry),
+    },
+    ActionSpec {
+        name: "resume.import",
+        description: "Reads a resume file into markdown, and lists what a recruiter would miss in it. Takes the file's name and its bytes in base64, and saves nothing",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<resume::ResumeFile>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<findsyoujobs_docs::Imported>,
+        call: |ctx, input| json_call(ctx, input, resume::import),
     },
     ActionSpec {
         name: "scoring.score",

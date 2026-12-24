@@ -87,6 +87,17 @@
     "cancelled": "Esto se canceló.",
     "no_model": "No hay ningún modelo de IA conectado.",
     "score_unparseable": "La respuesta del modelo de IA no tenía una puntuación que la app pueda leer.",
+    "doc_format_unsupported": "La app no lee este tipo de archivo. Guárdalo como .docx o PDF.",
+    "doc_too_large": "El archivo es demasiado grande o tiene más texto que un currículum.",
+    "doc_empty": "El archivo está vacío.",
+    "doc_no_text": "El archivo no tiene texto.",
+    "doc_unreadable": "El archivo está dañado. Guárdalo de nuevo y vuelve a intentarlo.",
+    "doc_unsafe": "La app no abre este archivo porque una parte no es segura. Guárdalo como PDF.",
+    "doc_password_protected": "El archivo tiene contraseña. Guarda una copia sin ella.",
+    "doc_timed_out": "La app no pudo terminar de leer este archivo.",
+    "text_not_utf8": "La app no pudo leer las letras de este archivo de texto. Guárdalo como UTF-8.",
+    "pages_no_preview": "Este archivo de Pages no tiene vista previa. Expórtalo desde Pages como PDF.",
+    "pdf_no_text": "Este PDF tiene imágenes de texto, no texto. Expórtalo de nuevo desde el programa con el que se creó.",
     "unexpected": "La app recibió una respuesta que no esperaba."
   }
 }
