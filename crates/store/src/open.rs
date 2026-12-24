@@ -1,5 +1,9 @@
+#[cfg(unix)]
+use std::fs;
 use std::fs::{DirBuilder, File};
 use std::io;
+#[cfg(unix)]
+use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::path::Path;
 
 use rusqlite::{Connection, ErrorCode, OpenFlags};
@@ -75,10 +79,18 @@ fn named(folder: &Path, error: rusqlite::Error) -> StoreError {
     }
 }
 
-pub(crate) fn make_folder(folder: &Path) -> io::Result<()> {
+/// Makes `folder` and its parents, for its user alone on macOS and Linux. A `folder` that already
+/// exists keeps its owner's rights and closes to everyone else.
+pub fn make_folder(folder: &Path) -> io::Result<()> {
     let mut builder = DirBuilder::new();
     builder.recursive(true);
     #[cfg(unix)]
-    std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
-    builder.create(folder)
+    builder.mode(0o700);
+    builder.create(folder)?;
+    #[cfg(unix)]
+    {
+        let owners = fs::metadata(folder)?.permissions().mode() & 0o700;
+        fs::set_permissions(folder, fs::Permissions::from_mode(owners))?;
+    }
+    Ok(())
 }
