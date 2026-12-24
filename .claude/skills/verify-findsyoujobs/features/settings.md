@@ -14,8 +14,7 @@ Settings opens on its section General. It lets a user pick the app's language fr
 
 ## How to get to it (user POV)
 
-- Start the app. Settings is the first screen.
-- Choose the button "Settings" at the bottom of the sidebar. It opens General from any section.
+- Choose the button "Settings" at the bottom of the sidebar. It opens General from any screen and any section.
 - Choose "General" in the list of sections.
 
 ## Driving it with qa.py
@@ -24,6 +23,7 @@ Preconditions:
 
 - A fresh launch, so the language is English and the theme is System.
 - `qa.py doctor --run <run>` prints no `FAIL` line.
+- Settings is open: `qa.py click --run <run> --role button --name "Settings"`. Do this again after each launch, because the app starts on My resume.
 
 - **Read the screen.** Look at Settings. Run `qa.py shot --run <run> settings-before`. The snapshot has `- button "General" [current=page]`, `- heading "General" [level=2]`, `- text "Saved as you change it"`, `- combobox "The app's language" [value="English"]` with 13 options, and `- radio "System" [checked]`.
 - **Pick a theme.** Choose Light. Run `qa.py click --run <run> --role radio --name "Light"`. The snapshot has `- radio "Light" [checked]`. Run `qa.py shot --run <run> settings-light`. The `.txt` file says `"theme": "light"` and the picture has a light background.

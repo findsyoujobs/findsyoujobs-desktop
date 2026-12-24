@@ -1,13 +1,13 @@
 # The window and the sidebar
 
-The app opens 1 window titled "Finds you jobs". Its first screen has a sidebar on the left, with the mascot, the wordmark "finds you jobs." and the button for Settings, and the Settings screen on the right.
+The app opens 1 window titled "Finds you jobs". Its first screen has a sidebar on the left, with the mascot, the wordmark "finds you jobs." and the buttons for My resume and Settings, and the My resume screen on the right.
 
 ## Sub-features
 
 - `window-open` opens 1 window, 1280 by 800 points, titled "Finds you jobs".
 - `window-first-screen` mounts the first screen with no busy part and no failure message.
 - `sidebar-wordmark` shows the mascot and the wordmark "finds you jobs." at the top of the sidebar.
-- `sidebar-settings` shows the button "Settings" at the bottom of the sidebar, marked as the current page.
+- `sidebar-screens` shows the buttons "My resume" and "Settings", and marks the open screen as the current page.
 - `window-could-not-start` shows "The app could not start", the reason and the button "Try again" when the app can't read its data.
 - `sidebar-narrow` hides the sidebar's words in a window narrower than 1180 points.
 
@@ -23,10 +23,10 @@ Preconditions:
 
 - **Open the window.** Start the app. Run `qa.py launch`. The command ends with the run's folder, which proves the first screen mounted.
 - **Read the first screen.** Look at the window. Run `qa.py shot --run <run> window-first-screen`. The picture is 2560 by 1600 pixels on a Retina screen and shows the title "Finds you jobs". The `.txt` file says `"title": "Finds you jobs"`, `"mounted": true` and `"busy": false`, and its snapshot has no line that starts with `- alert`.
-- **Read the sidebar.** Look at the left column. Run `qa.py snapshot --run <run>`. The first 3 lines are `- navigation "Screens"`, `- text "finds you jobs."` and `- button "Settings" [current=page]`. The picture shows the mascot beside the wordmark.
-- **Choose Settings.** Click the button. Run `qa.py click --run <run> --role button --name "Settings"`. The step succeeds, and the snapshot still has `- heading "General" [level=2]`, since Settings is the only screen.
+- **Read the sidebar.** Look at the left column. Run `qa.py snapshot --run <run>`. The first 4 lines are `- navigation "Screens"`, `- text "finds you jobs."`, `- button "My resume" [current=page]` and `- button "Settings"`. The picture shows the mascot beside the wordmark.
+- **Choose Settings.** Click the button. Run `qa.py click --run <run> --role button --name "Settings"`. The snapshot has `- button "Settings" [current=page]` and `- heading "General" [level=2]`.
 - **Break the data.** Quit and put a language the app doesn't know into its settings. Run `qa.py quit --run <run>`, then `sqlite3 <run>/data/findsyoujobs.sqlite "PRAGMA ignore_check_constraints = 1; UPDATE settings SET language = 'xx'"`. Run `qa.py launch --run <run> --expect-alert`, then `qa.py shot --run <run> window-could-not-start`. The snapshot has `- heading "The app could not start" [level=2]`, `- text "The app could not read or save your data."` and `- button "Try again"`, and no sidebar.
-- **Try again.** Repair the value and choose the button. Run `sqlite3 <run>/data/findsyoujobs.sqlite "UPDATE settings SET language = 'en'"`, then `qa.py click --run <run> --role button --name "Try again"` and `qa.py wait --run <run> --line 'heading "General"'`. The first screen shows, and `qa.py wait --run <run> --line alert --gone` passes.
+- **Try again.** Repair the value and choose the button. Run `sqlite3 <run>/data/findsyoujobs.sqlite "UPDATE settings SET language = 'en'"`, then `qa.py click --run <run> --role button --name "Try again"` and `qa.py wait --run <run> --line 'heading "My resume"'`. The first screen shows, and `qa.py wait --run <run> --line alert --gone` passes.
 
 ## Gotchas
 
