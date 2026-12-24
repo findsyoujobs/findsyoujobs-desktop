@@ -603,6 +603,30 @@ async fn a_program_that_never_answers_is_killed_when_its_caller_gives_up() -> Ou
     Ok(())
 }
 
+#[tokio::test]
+async fn a_chrome_that_ends_is_seen_at_once_while_a_helper_it_started_lives_on() -> Outcome {
+    let (profile, stderr) = Profile::new()?;
+    let program = profile.folder.join("leaves a helper");
+    let helper = profile.folder.join("helper");
+    let script = format!(
+        "#!/bin/sh\ntail -f /dev/null 3<&- 4>&- &\necho $! > '{}'\nexit 3\n",
+        helper.display()
+    );
+    fs::write(&program, script)?;
+    fs::set_permissions(&program, fs::Permissions::from_mode(0o700))?;
+    let launched = within(MINUTE, launch(&program, &profile.flags(), stderr)).await;
+    let helper = fs::read_to_string(&helper)?;
+    let killed = process::Command::new("kill").arg(helper.trim()).status()?;
+    assert!(killed.success(), "the helper had ended: {killed}");
+    let Err(LaunchError::Exited(status)) = launched? else {
+        return Err("a program that exits started".into());
+    };
+    assert_eq!(status.code(), Some(3));
+    profile.wait_until_every_process_is_gone()?;
+    fs::remove_dir_all(&profile.folder)?;
+    Ok(())
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 14)]
 async fn no_chrome_inherits_the_pipe_of_a_chrome_that_starts_at_the_same_time() -> Outcome {
     let (profile, stderr) = Profile::new()?;
