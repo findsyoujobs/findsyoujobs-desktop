@@ -250,3 +250,79 @@ test("R1.18: axe finds no WCAG 2.2 AA violation when the launch fails", async ()
   await screen.findByRole("alert");
   expect(await violations()).toEqual([]);
 });
+
+const unexpected = ["The app got an answer it did not expect."];
+
+function lines(alert: HTMLElement): (string | null)[] {
+  return [...alert.querySelectorAll("p")].map((line) => line.textContent);
+}
+
+function asked(core: FakeCore) {
+  return core.sent.filter(({ name }) => name === "settings.get");
+}
+
+test.each([
+  ["no language", { language: undefined as unknown as Language }, "language"],
+  ["a theme the app does not know", { theme: "auto" as "dark" }, "theme"],
+])("a core that answers settings.get with %s stops the launch, with no code on screen", async (_what, settings, field) => {
+  const core = fakeCore({ settings });
+  await launch(core);
+  expect(lines(await screen.findByRole("alert"))).toEqual(unexpected);
+  expect(core.reported).toEqual([expect.objectContaining({ name: "MalformedAnswer", field })]);
+});
+
+test("a refusal with a code the app does not know shows no code and none of its detail", async () => {
+  const core = fakeCore();
+  core.refusals.set("settings.get", { code: "disk_full", detail: "the disk at data is full" });
+  await launch(core);
+  const alert = await screen.findByRole("alert");
+  expect(lines(alert)).toEqual(unexpected);
+  expect(alert.textContent).not.toContain("disk");
+  expect(core.reported).toEqual([expect.objectContaining({ name: "MalformedAnswer", field: "code" })]);
+});
+
+test("R1.16: the window keeps no theme and no language in the browser's storage", async () => {
+  const { display } = await launch(fakeCore({ settings: { language: "ar", theme: "system" } }));
+  await screen.findByRole("navigation");
+  display.change({ dark: true });
+  expect(shownTheme()).toBe("dark");
+  expect([localStorage.length, sessionStorage.length, document.cookie]).toEqual([0, 0, ""]);
+});
+
+test.each([
+  [1179, ""],
+  [1180, "Settings"],
+  [1181, "Settings"],
+])("a window %d px wide opens with the Settings button reading %j", async (width, words) => {
+  await launch(fakeCore(), fakeDisplay({ width }));
+  expect((await screen.findByRole("button", { name: "Settings" })).textContent).toBe(words);
+});
+
+test.each([1179, 1180])("at %d px the busy screen keeps the columns the sidebar takes, so nothing jumps when the core answers", async (width) => {
+  const core = fakeCore();
+  const { wait, open } = gate();
+  core.holds.set("settings.get", wait);
+  await launch(core, fakeDisplay({ width }));
+  const busy = (await screen.findByRole("main")).parentElement?.className;
+  open();
+  const sidebar = await screen.findByRole("navigation", { name: "Screens" });
+  expect(sidebar.parentElement?.className).toBe(busy);
+  expect(busy).toContain(width < 1180 ? "68px" : "216px");
+});
+
+test("Try again pressed twice asks the core once more, and the busy screen takes the button away", async () => {
+  const core = fakeCore();
+  core.refusals.set("settings.get", panicked);
+  const { user } = await launch(core);
+  const again = within(await screen.findByRole("alert")).getByRole("button", { name: "Try again" });
+  const { wait, open } = gate();
+  core.holds.set("settings.get", wait);
+  core.refusals.clear();
+  await user.dblClick(again);
+  expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  expect(screen.getByRole("main").getAttribute("aria-busy")).toBe("true");
+  await vi.waitFor(() => expect(asked(core)).toHaveLength(2));
+  open();
+  expect(await screen.findByRole("navigation", { name: "Screens" })).toBeTruthy();
+  expect(asked(core)).toHaveLength(2);
+});
