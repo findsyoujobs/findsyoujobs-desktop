@@ -1010,9 +1010,6 @@ fn r4_5_bold_labels_without_dates_or_bullets_are_not_jobs() {
     );
     assert_eq!(standalone, []);
 
-    let label = RESUME.replace(
-        "## Education",
-        "**Tools:** Rust\n\n## Education",
-    );
+    let label = RESUME.replace("## Education", "**Tools:** Rust\n\n## Education");
     assert_eq!(found(&label), []);
 }
