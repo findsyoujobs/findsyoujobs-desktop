@@ -1,0 +1,47 @@
+# Finds you jobs verification map
+
+This folder is the maintained source for verifying what a user can see and do in Finds you jobs. Read this index before you drive the app, then use the matching feature file as the recipe. [`SKILL.md`](../SKILL.md) explains each command.
+
+## Baseline preconditions
+
+- Run every command from the repo root. `qa.py` means `python3 .claude/skills/verify-findsyoujobs/qa.py`.
+- Start from `qa.py launch`, which gives the run a new empty data folder. `<run>` is the folder it prints.
+- Require `qa.py doctor --run <run>` to print no `FAIL` line.
+- Drive only a run you launched in this session.
+
+## Driving conventions
+
+- Start every recipe from a fresh launch unless its preconditions say otherwise.
+- Name each control by the role and the name that `qa.py snapshot` shows.
+- Treat every command as literal. Keep quoted names unchanged.
+- A fresh launch shows English. After a language change, the names in a recipe change with it, and the recipe says which language it expects.
+- Use `qa.py wait` for a result that arrives later.
+- Run `qa.py cleanup --run <run>` at the end, after a failure too.
+
+## Proof and skip reporting
+
+- Capture the action and the state that follows: `qa.py shot` before the step and after it.
+- Look at each picture. The `.txt` file beside it holds the page's language, direction, theme and snapshot.
+- A change the app saves needs a second view: quit, launch on the same run, and read the value again.
+- Record the feature ID with every file you cite, such as `settings-language`.
+- Report a path you could not drive with the command you tried and what stopped it.
+- Never report a skipped path as verified through another path.
+
+## Feature entry contract
+
+Each feature file starts with an H1 title and 1 paragraph on what the user sees. It then has exactly 4 H2 sections in this order:
+
+1. `Sub-features` lists short IDs with 1 line for each behaviour.
+2. `How to get to it (user POV)` lists every way a user reaches it.
+3. `Driving it with qa.py` starts with `Preconditions:` and pairs each user action with an exact command and the result to observe.
+4. `Gotchas` lists traps that waste or spoil a run.
+
+Keep how the code works out of the map. Name only user paths, stable names, required state, commands and what proves the result.
+
+## Features
+
+Each file covers 1 part of the app, named as in [the test plan's list of parts](../../../../coding-agent/docs/test.md#21-the-parts). Add a file when a part gains its first screen.
+
+- [The window and the sidebar](./window.md) covers the launch, the window's title and size, the first screen and the sidebar.
+- [Settings: the language and the theme](./settings.md) covers the 13 languages, the 3 themes, the text direction and what a restart keeps.
+- [The data folder](./data-folder.md) covers the files the app writes while it runs and what a quit leaves.

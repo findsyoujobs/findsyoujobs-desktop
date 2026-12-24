@@ -6,6 +6,10 @@ license.workspace = true
 publish = false
 
 [[test]]
+name = "qa"
+harness = false
+
+[[test]]
 name = "quit"
 harness = false
 

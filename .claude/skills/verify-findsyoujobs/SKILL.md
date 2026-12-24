@@ -1,0 +1,139 @@
+---
+name: verify-findsyoujobs
+description: "Launch the real Finds you jobs desktop app (Tauri 2, macOS) on its own empty data folder, drive its window by role and name, and save screenshots as proof. Use it to verify a finished feature end to end, to answer 'does this work in the real app', or to run QA on a commit."
+---
+
+# Verify Finds you jobs
+
+This skill starts the real app, drives its window the way a user does, and keeps proof. You read it cold, so follow the sections in order: Launch, Doctor, Drive, Evidence, Cleanup. The [feature map](features/README.md) holds 1 recipe per feature.
+
+Run every command from the repo root. `qa.py` below means `python3 .claude/skills/verify-findsyoujobs/qa.py`.
+
+## How it works
+
+The app has 1 surface, a desktop window that shows a web page. 3 files do the work:
+
+- **The QA launcher**, [`crates/app/tests/qa.rs`](../../../crates/app/tests/qa.rs). It runs the app through `findsyoujobs::start`, the function the shipped binary calls, on the data folder you give it. It opens a door: a port on this machine that runs 1 script in the window's page per connection.
+- **The page driver**, [`driver.js`](driver.js). It finds a control by its role and its name, and sends the events a mouse and a keyboard send.
+- **The helper**, [`qa.py`](qa.py). It builds, launches, sends the driver through the door, takes screenshots and cleans up.
+
+The drive does not use the operating system's accessibility interface. An agent's session often lacks that permission, and macOS grants it only by hand.
+
+## What the launcher changes
+
+The launcher is a stand-in for the shipped binary. A run with this skill proves none of the steps below, since the launcher does them differently:
+
+- **The data folder.** The launcher takes it from `FINDSYOUJOBS_QA_FOLDER`. The shipped binary computes it from the operating system. The test `crates/app/tests/data_folder.rs` covers that.
+- **Focus, the Dock and the window's place.** The launcher takes no focus and no Dock icon. It puts all of the window but a 2 point strip past the right edge of the screen, above other windows and on every Space. A window with nothing on screen counts as hidden, and a hidden page stops its animations.
+- **The build.** It is a debug build with the UI embedded, as `tauri build` embeds it. It is not a signed release, a bundle or an installer.
+- **Input.** The driver builds its events in the page. A native menu, a system shortcut, the Tab key's move, a drag, a hover style and a window resize are outside it. Name them as not driven in your report.
+
+## Launch
+
+1. Run `qa.py launch`. It installs the UI's packages, builds the UI and the launcher, starts the app on a new empty data folder, and waits.
+2. Read the last line it prints. That line is the run's folder, such as `~/.findsyoujobs-qa/runs/20261224T081337Z-c70e38d6-xyzb_z7g`. Pass it as `--run` to every later command.
+
+Launch is done only when the app's first screen is mounted and no part of the page is busy. A process that runs is not enough. Launch fails, stops the app and prints the end of the app's log in each of these cases:
+
+- The app ends before it opens its door.
+- The app opens no door in 60 s. The door opens when the page has loaded.
+- The first screen is not mounted, or stays busy, for 30 s.
+- The door gives no answer in 15 s.
+
+A failed launch prints the cleanup command for its run. A first build took 48 s on an M-series Mac, and a later launch took 11 s.
+
+To test what the app keeps across a restart, run `qa.py quit --run <run>` and then `qa.py launch --run <run>`. The app starts again on the same data folder.
+
+2 runs never share a data folder, since each launch makes its own. 2 runs at the same time both work.
+
+## Doctor
+
+Run `qa.py doctor --run <run>` before the first drive step, and again when a step fails in a way you can't explain. It changes nothing. It prints 1 line per check and exits 1 if any line starts with `FAIL`:
+
+- The process of the run is alive and is the launcher this run started.
+- The page is visible. If it is hidden, something covers the window's strip at the right edge of the screen, or the screen is locked or asleep.
+- The first screen is mounted and not busy.
+- The core answers `app.info`, and its data folder is this run's `data` folder.
+- The build is a debug build.
+- The app was built from the commit this checkout is at.
+
+Never drive a run the doctor fails. Clean it up and launch a new one.
+
+## Drive
+
+Each drive command acts on 1 control, prints the page afterwards, and exits 1 with the reason if the step can't be done.
+
+| Command | What it does |
+|---|---|
+| `qa.py snapshot --run <run>` | Prints the page as lines of role, name and state |
+| `qa.py click --run <run> --role button --name "Settings"` | Clicks the control |
+| `qa.py fill --run <run> --role textbox --name "Name" --value "Asha"` | Clicks the field, selects its text and types the value |
+| `qa.py select --run <run> --role combobox --name "The app's language" --option "Deutsch"` | Picks an option of a `select` element |
+| `qa.py press --run <run> --key Escape` | Sends the key to the focused control |
+| `qa.py wait --run <run> --line 'heading "General"'` | Waits up to 10 s until a snapshot line starts with the text. `--gone` waits until none does. `--seconds` sets the deadline |
+
+A snapshot looks like this:
+
+```
+- navigation "Screens"
+  - text "finds you jobs."
+  - button "Settings" [current=page]
+- main
+  - heading "General" [level=2]
+  - combobox "The app's language" [value="English"]
+```
+
+Rules for a drive:
+
+- Name a control by the role and the name the snapshot shows. The name is the control's accessible name, in the app's current language.
+- A step fails when no control or more than 1 control matches, when the control is disabled, and when another element covers its centre. Report that failure. Never work around it.
+- After a step whose result arrives later, use `wait`. Never sleep.
+- `press` sends `keydown` and `keyup` only. The browser's own reaction to a key, such as Tab moving the focus, does not happen.
+- The driver has no verb that calls the core or sets the app's state. Reach every state through the window.
+
+## Evidence
+
+Run `qa.py shot --run <run> <name>` after each step a proof needs. It waits up to 5 s for running animations to end, then saves 2 files in the run's `evidence` folder:
+
+- `<name>.png`, a picture of the window.
+- `<name>.txt`, the page's state (language, direction, theme, size, visibility) and its snapshot.
+
+The helper also appends every drive step and its outcome to `evidence/steps.log`. The app's output is in the run's `app.log`.
+
+Evidence lives under `~/.findsyoujobs-qa/runs/`, outside git. Set `FINDSYOUJOBS_QA_HOME` to move it. Never commit a run's folder, and never paste a home folder path into a public pull request.
+
+A proof meets these standards:
+
+- It drives the real path a user takes. It uses no test endpoint and no direct call to the core.
+- It shows the action and the state that follows: a shot before, the step, a shot after.
+- It checks the side effect too. For a saved setting, quit, launch on the same run and read the setting again. `qa.py quit` lists the files the app left in its data folder.
+- Look at each picture you cite. A snapshot can pass while the screen looks wrong.
+- When a recipe in the feature map can't run, report the failure and its cause. Never report another path as proof of that recipe.
+
+`shot` needs macOS and the Screen Recording permission for the app that runs your session. Without it, `shot` fails and says so.
+
+## Cleanup
+
+Run `qa.py cleanup --run <run>` for every run you launched, after a failure too. It ends the app with SIGTERM, the signal a quit sends, and deletes the run's `data` folder and `state.json`. It keeps `evidence` and `app.log`.
+
+- The helper stops only the process it started, by its process id, after it checks that the process is this run's launcher. Never stop the app by name.
+- If the app outlives SIGTERM by 10 s, the helper kills it and exits 1. Report that as a defect of the app.
+- After cleanup, check that the run's `evidence` folder still holds your files.
+
+## Helpers
+
+| File | Run it with | What it is |
+|---|---|---|
+| [`qa.py`](qa.py) | `python3 .claude/skills/verify-findsyoujobs/qa.py <command> --help` | Every command above |
+| [`driver.js`](driver.js) | Sent by `qa.py`. Never run by hand | The page driver |
+| [`window_id.swift`](window_id.swift) | `swift .claude/skills/verify-findsyoujobs/window_id.swift <process id>` | Prints the window id that `screencapture -l` needs. `qa.py shot` calls it |
+| [`crates/app/tests/qa.rs`](../../../crates/app/tests/qa.rs) | Built and started by `qa.py launch` | The QA launcher |
+
+2 test files cover the helpers. Run both after you change one:
+
+- `cargo test -p findsyoujobs --test qa` starts the launcher and runs `driver.js` in a real webview, on a page the test builds.
+- `python3 -m unittest discover -s .github/scripts -p test_verify_skill.py` runs `qa.py` against a stand-in launcher. It covers an app that never opens its door, a first screen that never mounts, a door that never answers, and a cleanup after each.
+
+## Keeping the map current
+
+When a feature with a screen or a visible effect merges, add its file to the [feature map](features/README.md) in the same pass, then drive it. pstack's `/maintain-verification-skill` does the same check on the whole map.
