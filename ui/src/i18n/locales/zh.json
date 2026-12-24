@@ -1,7 +1,24 @@
 {
   "nav": {
     "screens": "页面",
+    "resume": "我的简历",
     "settings": "设置"
+  },
+  "resume": {
+    "import": "导入简历文件",
+    "upload": "上传你最新的简历",
+    "choose": "选择文件",
+    "limits": "{{formats}}，最大 {{size}}。",
+    "local": "应用只在这台电脑上读取和保存它。",
+    "reading": "正在读取",
+    "cancel": "取消",
+    "unread": "应用无法读取 {{file}}",
+    "unopened": "你的简历没有打开",
+    "version": "版本 {{version}}",
+    "read": "应用已读取 {{file}}",
+    "replaces": "使用后，它会替换版本 {{version}}。",
+    "use": "使用这份简历",
+    "keep": "保留旧的"
   },
   "settings": {
     "sections": "设置分类",

@@ -1,7 +1,24 @@
 {
   "nav": {
     "screens": "Telas",
+    "resume": "Meu currículo",
     "settings": "Configurações"
+  },
+  "resume": {
+    "import": "Importar um currículo",
+    "upload": "Envie seu currículo mais recente",
+    "choose": "Escolher um arquivo",
+    "limits": "{{formats}}, até {{size}}.",
+    "local": "O app lê e guarda o currículo neste computador.",
+    "reading": "Lendo",
+    "cancel": "Cancelar",
+    "unread": "O app não conseguiu ler {{file}}",
+    "unopened": "Seu currículo não abriu",
+    "version": "Versão {{version}}",
+    "read": "O app leu {{file}}",
+    "replaces": "Ele substitui a versão {{version}} quando você o usa.",
+    "use": "Usar este currículo",
+    "keep": "Manter o antigo"
   },
   "settings": {
     "sections": "Seções das configurações",

@@ -1,7 +1,24 @@
 {
   "nav": {
     "screens": "Écrans",
+    "resume": "Mon CV",
     "settings": "Réglages"
+  },
+  "resume": {
+    "import": "Importer un CV",
+    "upload": "Importez votre CV le plus récent",
+    "choose": "Choisir un fichier",
+    "limits": "{{formats}}, jusqu'à {{size}}.",
+    "local": "L'app le lit et le garde sur cet ordinateur.",
+    "reading": "Lecture en cours",
+    "cancel": "Annuler",
+    "unread": "L'app n'a pas pu lire {{file}}",
+    "unopened": "Votre CV ne s'est pas ouvert",
+    "version": "Version n° {{version}}",
+    "read": "L'app a lu {{file}}",
+    "replaces": "Il remplace la version {{version}} quand vous l'utilisez.",
+    "use": "Utiliser ce CV",
+    "keep": "Garder l'ancien"
   },
   "settings": {
     "sections": "Sections des réglages",

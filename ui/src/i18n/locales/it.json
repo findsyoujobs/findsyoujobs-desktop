@@ -1,7 +1,24 @@
 {
   "nav": {
     "screens": "Schermate",
+    "resume": "Il mio curriculum",
     "settings": "Impostazioni"
+  },
+  "resume": {
+    "import": "Importa un curriculum",
+    "upload": "Carica il tuo curriculum più recente",
+    "choose": "Scegli un file",
+    "limits": "{{formats}}, fino a {{size}}.",
+    "local": "L'app lo legge e lo conserva su questo computer.",
+    "reading": "Lettura in corso",
+    "cancel": "Annulla",
+    "unread": "L'app non è riuscita a leggere {{file}}",
+    "unopened": "Il tuo curriculum non si è aperto",
+    "version": "Versione {{version}}",
+    "read": "L'app ha letto {{file}}",
+    "replaces": "Sostituisce la versione {{version}} quando lo usi.",
+    "use": "Usa questo curriculum",
+    "keep": "Tieni quello vecchio"
   },
   "settings": {
     "sections": "Sezioni delle impostazioni",

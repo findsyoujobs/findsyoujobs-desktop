@@ -2,7 +2,7 @@ import { CoreError } from "./api/client";
 import type { Translate } from "./i18n/i18n";
 import { Icon } from "./icons";
 
-type Props = { t: Translate; title: string; holds?: string; error: unknown; again: string; retry: () => void };
+type Props = { t: Translate; title: string; holds?: string; error: unknown; again?: string; retry?: () => void };
 
 export function Failure({ t, title, holds, error, again, retry }: Props) {
   const code = error instanceof CoreError ? error.code : undefined;
@@ -14,9 +14,11 @@ export function Failure({ t, title, holds, error, again, retry }: Props) {
         {title}
       </h2>
       <p className="mt-1.5 text-[13.5px] leading-[1.55]">{holds === undefined ? sentence : `${holds} ${sentence}`}</p>
-      <button type="button" onClick={retry} className="mt-2.5 min-h-[34px] rounded-[9px] bg-acc px-3.5 text-[13px] font-bold text-white">
-        {again}
-      </button>
+      {retry && (
+        <button type="button" onClick={retry} className="mt-2.5 min-h-[34px] rounded-[9px] bg-acc px-3.5 text-[13px] font-bold text-white">
+          {again}
+        </button>
+      )}
       {code && (
         <p className="mt-2.5 font-mono text-[11.5px] text-ink2">
           <span dir="ltr">{code}</span>

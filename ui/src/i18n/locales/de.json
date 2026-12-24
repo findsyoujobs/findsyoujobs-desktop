@@ -1,7 +1,24 @@
 {
   "nav": {
     "screens": "Ansichten",
+    "resume": "Mein Lebenslauf",
     "settings": "Einstellungen"
+  },
+  "resume": {
+    "import": "Lebenslauf importieren",
+    "upload": "Lade deinen aktuellen Lebenslauf hoch",
+    "choose": "Datei auswählen",
+    "limits": "{{formats}}, bis {{size}}.",
+    "local": "Die App liest und speichert ihn auf diesem Computer.",
+    "reading": "Wird gelesen",
+    "cancel": "Abbrechen",
+    "unread": "Die App konnte {{file}} nicht lesen",
+    "unopened": "Dein Lebenslauf ließ sich nicht öffnen",
+    "version": "Fassung {{version}}",
+    "read": "Die App hat {{file}} gelesen",
+    "replaces": "Er ersetzt Fassung {{version}}, wenn du ihn verwendest.",
+    "use": "Diesen Lebenslauf verwenden",
+    "keep": "Den alten behalten"
   },
   "settings": {
     "sections": "Bereiche der Einstellungen",
