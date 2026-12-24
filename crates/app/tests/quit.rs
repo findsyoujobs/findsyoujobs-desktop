@@ -154,7 +154,12 @@ fn ended(mut app: Child) -> Result<ExitStatus, Box<dyn Error>> {
     let id = app.id();
     let (done, waiting) = mpsc::channel();
     thread::spawn(move || done.send(app.wait()));
-    match waiting.recv_timeout(WAIT) {
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the wait is on the app's end, and an app that does not quit fails the test after 5 s instead of hanging it"
+    )]
+    let waited = waiting.recv_timeout(WAIT);
+    match waited {
         Ok(status) => Ok(status?),
         Err(_) => {
             run(&mut kill("-KILL", id))?;
@@ -259,6 +264,10 @@ impl Dock {
                 }
             }
         });
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "the wait is on lsappinfo's first line, and a silent lsappinfo fails the test after 5 s instead of hanging it"
+        )]
         while !records.recv_timeout(WAIT)??.contains("sessionID=") {}
         Ok(Self(Some((listener, records))))
     }
@@ -271,13 +280,14 @@ impl Dock {
         let end = Instant::now() + WAIT;
         let mut app = None;
         loop {
-            let record = records
-                .recv_timeout(end.saturating_duration_since(Instant::now()))
-                .map_err(|error| {
-                    format!(
-                        "macOS never said app {id} started in the background and ended: {error}"
-                    )
-                })??;
+            #[expect(
+                clippy::disallowed_methods,
+                reason = "the wait is on macOS's next record, and a record that never comes fails the test after 5 s instead of hanging it"
+            )]
+            let waited = records.recv_timeout(end.saturating_duration_since(Instant::now()));
+            let record = waited.map_err(|error| {
+                format!("macOS never said app {id} started in the background and ended: {error}")
+            })??;
             let Some(name) = record
                 .split(", ")
                 .find(|field| field.starts_with("\"LSASN\"="))
