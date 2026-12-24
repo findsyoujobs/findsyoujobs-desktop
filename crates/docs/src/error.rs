@@ -34,7 +34,7 @@ impl fmt::Display for ImportError {
     fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
         out.write_str(match self {
             Self::DocFormatUnsupported => "The app can't read this kind of file. Save it as .docx or PDF.",
-            Self::DocTooLarge => "The file is too big. The limits are 20 MB and 1 million characters of text.",
+            Self::DocTooLarge => "The file is too big. The limits are 20 MB and 1 million bytes of text.",
             Self::DocEmpty => "The file is empty.",
             Self::DocNoText => "The file holds no text.",
             Self::DocUnreadable => "The file is damaged. Save it again and retry.",

@@ -58,13 +58,13 @@ fn r4_1_a_pdf_a_zip_file_an_rtf_file_and_a_picture_are_refused_under_a_text_name
 }
 
 #[test]
-fn r4_1_a_pdf_mark_counts_only_within_the_first_1024_bytes() {
+fn r4_1_a_pdf_mark_and_its_first_digit_count_only_within_the_first_1024_bytes() {
     let after = |junk: usize| [vec![b'a'; junk], b"%PDF-1.4 text".to_vec()].concat();
     assert_eq!(
-        refusal(&after(1019), "resume.txt"),
+        refusal(&after(1018), "resume.txt"),
         Some(ImportError::DocFormatUnsupported)
     );
-    assert_eq!(refusal(&after(1020), "resume.txt"), None);
+    assert_eq!(refusal(&after(1019), "resume.txt"), None);
 }
 
 #[test]

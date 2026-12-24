@@ -4,6 +4,7 @@ use std::path::Path;
 use crate::ImportError;
 
 const PDF_MARK_WITHIN: usize = 1024;
+const ZIP_MARK: &[u8] = b"PK\x03\x04";
 const OLE_MARK: &[u8] = &[0xd0, 0xcf, 0x11, 0xe0];
 const BYTE_ORDER_MARK: char = '\u{feff}';
 
@@ -14,7 +15,7 @@ pub(crate) enum Content {
 
 pub(crate) fn content(bytes: Vec<u8>, filename: &str) -> Result<Content, ImportError> {
     let start = &bytes[..bytes.len().min(PDF_MARK_WITHIN)];
-    if holds(start, b"%PDF-") || bytes.starts_with(b"PK") || bytes.starts_with(br"{\rtf") {
+    if has_pdf_mark(start) || bytes.starts_with(ZIP_MARK) || bytes.starts_with(br"{\rtf") {
         Err(ImportError::DocFormatUnsupported)
     } else if bytes.starts_with(OLE_MARK) {
         let encrypted: Vec<u8> = "EncryptedPackage"
@@ -29,6 +30,12 @@ pub(crate) fn content(bytes: Vec<u8>, filename: &str) -> Result<Content, ImportE
     } else {
         text(bytes, filename)
     }
+}
+
+fn has_pdf_mark(start: &[u8]) -> bool {
+    start
+        .windows(6)
+        .any(|window| matches!(window, [b'%', b'P', b'D', b'F', b'-', b'0'..=b'9']))
 }
 
 pub(crate) fn holds(bytes: &[u8], word: &[u8]) -> bool {

@@ -17,7 +17,8 @@ pub use error::ImportError;
 use limits::{MAX_FILE_BYTES, MAX_TEXT_BYTES, MAX_TIME, at_most};
 use sniff::Content;
 
-/// The kind of file a resume came from. The file's content decides it, never its name.
+/// The kind of file a resume came from. The file's content decides it. Its name only tells
+/// markdown from plain text.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Format {
@@ -40,7 +41,7 @@ pub struct Imported {
 
 /// Imports a resume file on a blocking thread, so the caller's thread stays free.
 ///
-/// It takes at most 20 MB and 1 million characters of text, and gives up after 10 s.
+/// It takes at most 20 MB and 1 million bytes of text, and gives up after 10 s.
 pub async fn import(bytes: Vec<u8>, filename: &str) -> Result<Imported, ImportError> {
     let filename = filename.to_owned();
     let work = tokio::task::spawn_blocking(move || read(bytes, &filename));
