@@ -1,15 +1,17 @@
 #![cfg(feature = "test-seams")]
 
 use std::error::Error;
-use std::io::{self, Cursor, Write};
-use std::process::Command;
+use std::io::{self, Cursor, Read, Write};
+use std::process::{Command, Stdio};
 use std::time::Duration;
-use std::{env, future};
+use std::{env, future, thread};
 
 use findsyoujobs::seams::{self, SeamError};
 use findsyoujobs_core::clock::{Clock, Deadline};
 use findsyoujobs_store::DueAt;
 use tauri::async_runtime::block_on;
+use tempfile::TempDir;
+use tokio::sync::oneshot;
 
 type Outcome = Result<(), Box<dyn Error>>;
 
@@ -160,5 +162,32 @@ fn r2_45_a_wrong_line_ends_the_app_with_its_name() -> Outcome {
     let said = String::from_utf8(child.stderr)?;
     assert_eq!(child.status.code(), Some(1), "{said}");
     assert!(said.contains("\"jump 5\" is no clock line"), "{said}");
+    Ok(())
+}
+
+#[test]
+fn r2_45_the_app_itself_refuses_a_start_that_is_no_time() -> Outcome {
+    let home = TempDir::new()?;
+    let mut app = Command::new(env!("CARGO_BIN_EXE_findsyoujobs"))
+        .env("HOME", home.path())
+        .env_remove("XDG_DATA_HOME")
+        .env(seams::CLOCK, "soon")
+        .stdin(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()?;
+    let mut stderr = app.stderr.take().ok_or("the app has no stderr")?;
+    let (done, ended) = oneshot::channel();
+    thread::spawn(move || {
+        let mut said = String::new();
+        done.send(stderr.read_to_string(&mut said).map(|_| said))
+    });
+    let Ok(said) = block_on(Clock::start(0).within(BROKEN, ended)) else {
+        app.kill()?;
+        app.wait()?;
+        return Err("the app started as if FINDSYOUJOBS_CLOCK were unset".into());
+    };
+    let said = said??;
+    assert_eq!(app.wait()?.code(), Some(1), "{said}");
+    assert!(said.contains("NotATime(\"soon\")"), "{said}");
     Ok(())
 }
