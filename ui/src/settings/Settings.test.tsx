@@ -297,3 +297,75 @@ test("labels 4 times as long as German's stay whole, on screen and in each contr
   expect(screen.getByRole("combobox", { name: long("Sprache der App") })).toBe(picker());
   expect(screen.getByRole<HTMLInputElement>("radio", { name: long("Dunkel") }).labels?.[0]?.textContent).toBe(long("Dunkel"));
 });
+
+function lines(alert: HTMLElement): (string | null)[] {
+  return [...alert.querySelectorAll("p")].map((line) => line.textContent);
+}
+
+test("Dark then Light picked before the first save returns are saved in that order, and the window ends on Light", async () => {
+  const { core, user } = await launch(fakeCore(), fakeDisplay({ dark: true }));
+  const saves = holdNextSave(core);
+  await user.click(screen.getByRole("radio", { name: "Dark" }));
+  await user.click(screen.getByRole("radio", { name: "Light" }));
+  expect(chosenTheme()).toBe("light");
+  saves();
+  await vi.waitFor(() => expect(shownTheme()).toBe("light"));
+  expect(core.updates()).toEqual([{ theme: "dark" }, { theme: "light" }]);
+  expect([chosenTheme(), core.settings().theme]).toEqual(["light", "light"]);
+});
+
+test("System picked while a Dark save is out ends on System, and the window then follows the system", async () => {
+  const { core, display, user } = await launch(fakeCore({ settings: { theme: "light" } }));
+  const saves = holdNextSave(core);
+  await user.click(screen.getByRole("radio", { name: "Dark" }));
+  await user.click(screen.getByRole("radio", { name: "System" }));
+  display.change({ dark: true });
+  expect(shownTheme()).toBe("light");
+  saves();
+  await vi.waitFor(() => expect(core.settings().theme).toBe("system"));
+  await vi.waitFor(() => expect(shownTheme()).toBe("dark"));
+  expect(chosenTheme()).toBe("system");
+  display.change({ dark: false });
+  expect(shownTheme()).toBe("light");
+});
+
+test.each<[Theme, string]>([
+  ["light", "light"],
+  ["system", "dark"],
+])("with %s kept and a failed Dark save on screen, a system that turns dark leaves the window %s", async (theme, shown) => {
+  const { core, display, user } = await launch(fakeCore({ settings: { theme } }));
+  core.refusals.set("settings.update", refusal);
+  await user.click(screen.getByRole("radio", { name: "Dark" }));
+  await screen.findByRole("alert");
+  display.change({ dark: true });
+  expect([chosenTheme(), shownTheme()]).toEqual([theme, shown]);
+});
+
+test.each<[string, (core: FakeCore) => unknown, string]>([
+  ["answers with a theme the app does not know", (core) => core.answers.set("settings.update", { ...core.settings(), theme: "auto" }), "theme"],
+  ["answers with no language", (core) => core.answers.set("settings.update", { ...core.settings(), language: undefined }), "language"],
+  ["refuses with a code the app does not know", (core) => core.refusals.set("settings.update", { code: "disk_full", detail: "the disk is full" }), "code"],
+])("when the core %s, Dark did not save, with no code on screen and the old theme in use", async (_what, breakCore, field) => {
+  const { core, user } = await launch();
+  breakCore(core);
+  await user.click(screen.getByRole("radio", { name: "Dark" }));
+  const alert = await screen.findByRole("alert");
+  expect(within(alert).getByRole("heading", { name: "Dark did not save" })).toBeTruthy();
+  expect(lines(alert)).toEqual(["The app still uses System. The app got an answer it did not expect."]);
+  expect(core.reported).toEqual([expect.objectContaining({ name: "MalformedAnswer", field })]);
+  expect([chosenTheme(), shownTheme()]).toEqual(["system", "light"]);
+});
+
+test("General saves each change at once, so it has no Save button and nothing that resets it", async () => {
+  await launch();
+  expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["Settings", "General"]);
+});
+
+test("R1.16: a theme and a language picked leave nothing in the browser's storage", async () => {
+  const { user } = await launch();
+  await user.click(screen.getByRole("radio", { name: "Dark" }));
+  await vi.waitFor(() => expect(shownTheme()).toBe("dark"));
+  await user.selectOptions(picker(), "Deutsch");
+  await screen.findByRole("heading", { name: "Einstellungen" });
+  expect([localStorage.length, sessionStorage.length, document.cookie]).toEqual([0, 0, ""]);
+});
