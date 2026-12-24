@@ -8,6 +8,7 @@ The app opens 1 window titled "Finds you jobs". Its first screen has a sidebar o
 - `window-first-screen` mounts the first screen with no busy part and no failure message.
 - `sidebar-wordmark` shows the mascot and the wordmark "finds you jobs." at the top of the sidebar.
 - `sidebar-settings` shows the button "Settings" at the bottom of the sidebar, marked as the current page.
+- `window-could-not-start` shows "The app could not start", the reason and the button "Try again" when the app can't read its data.
 - `sidebar-narrow` hides the sidebar's words in a window narrower than 1180 points.
 
 ## How to get to it (user POV)
@@ -24,6 +25,8 @@ Preconditions:
 - **Read the first screen.** Look at the window. Run `qa.py shot --run <run> window-first-screen`. The picture is 2560 by 1600 pixels on a Retina screen and shows the title "Finds you jobs". The `.txt` file says `"title": "Finds you jobs"`, `"mounted": true` and `"busy": false`, and its snapshot has no line that starts with `- alert`.
 - **Read the sidebar.** Look at the left column. Run `qa.py snapshot --run <run>`. The first 3 lines are `- navigation "Screens"`, `- text "finds you jobs."` and `- button "Settings" [current=page]`. The picture shows the mascot beside the wordmark.
 - **Choose Settings.** Click the button. Run `qa.py click --run <run> --role button --name "Settings"`. The step succeeds, and the snapshot still has `- heading "General" [level=2]`, since Settings is the only screen.
+- **Break the data.** Quit and put a language the app doesn't know into its settings. Run `qa.py quit --run <run>`, then `sqlite3 <run>/data/findsyoujobs.sqlite "PRAGMA ignore_check_constraints = 1; UPDATE settings SET language = 'xx'"`. Run `qa.py launch --run <run> --expect-alert`, then `qa.py shot --run <run> window-could-not-start`. The snapshot has `- heading "The app could not start" [level=2]`, `- text "The app could not read or save your data."` and `- button "Try again"`, and no sidebar.
+- **Try again.** Repair the value and choose the button. Run `sqlite3 <run>/data/findsyoujobs.sqlite "UPDATE settings SET language = 'en'"`, then `qa.py click --run <run> --role button --name "Try again"` and `qa.py wait --run <run> --line 'heading "General"'`. The first screen shows, and `qa.py wait --run <run> --line alert --gone` passes.
 
 ## Gotchas
 
@@ -31,4 +34,4 @@ Preconditions:
 - The window's own buttons, its menu bar and its minimum size of 1024 by 680 points are outside the driver.
 - The `.txt` file's `height` is the page's height, 768 points. The window's 800 points include the title bar.
 - The launcher parks the window at the right edge of the screen, so the window's place on screen proves nothing about the shipped app.
-- A snapshot line that starts with `- alert` means the app showed its failure message. Save a shot and report it as a defect.
+- A launch that fails with `the first screen shows an alert` on a data folder you did not break is a defect. Launch the run again with `--expect-alert`, save a shot and report it.

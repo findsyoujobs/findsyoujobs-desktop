@@ -26,6 +26,7 @@ STAND_IN = r'''
 import json, os, re, socket, sys, time
 
 mode = os.environ["STAND_IN"]
+screen = "Settings"
 folder = os.environ["FINDSYOUJOBS_QA_FOLDER"]
 with open(os.path.join(os.path.dirname(folder), "stand-in.pid"), "w") as told:
     told.write(str(os.getpid()))
@@ -54,7 +55,7 @@ while True:
     verb, args = re.search(r'run\("(\w+)", (.*)\)\);\n\}\)\(\)$', script.decode()).groups()
     if mode == "no answer":
         time.sleep(600)
-    answer = {"ok": True, "snapshot": '- button "Settings" [current=page]\n'}
+    answer = {"ok": True, "snapshot": f'- button "{screen}" [current=page]\n'}
     if verb == "state":
         answer["state"] = {
             "visibility": "hidden" if mode == "hidden" else "visible",
@@ -71,6 +72,8 @@ while True:
         answer = {"ok": False, "error": 'no element is a button named "Missing"'}
     if verb == "click" and json.loads(args)["name"] == "Break":
         mode = "alert"
+    if verb == "click" and json.loads(args)["name"] == "About":
+        screen = "About"
     visitor.sendall(json.dumps(json.dumps(answer)).encode())
     visitor.close()
 '''
@@ -247,6 +250,11 @@ class QaTest(unittest.TestCase):
         self.assertIn('- button "Settings" [current=page]', said)
         steps = (Path(run) / "evidence" / "steps.log").read_text(encoding="utf-8")
         self.assertRegex(steps, r'click \{"role": "button", "name": "Settings"\} ok\n$')
+
+    def test_a_step_prints_the_page_as_it_is_once_the_step_has_run(self) -> None:
+        run = self.launched()
+        code, said = self.qa("click", "--run", run, "--role", "button", "--name", "About")
+        self.assertEqual((code, said), (0, '- button "About" [current=page]\n'))
 
     def test_a_refused_step_fails_and_logs_why(self) -> None:
         run = self.launched()

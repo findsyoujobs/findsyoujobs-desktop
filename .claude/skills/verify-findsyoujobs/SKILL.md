@@ -33,14 +33,17 @@ The launcher is a stand-in for the shipped binary. A run with this skill proves 
 1. Run `qa.py launch`. It installs the UI's packages, builds the UI and the launcher, starts the app on a new empty data folder, and waits.
 2. Read the last line it prints. That line is the run's folder, such as `~/.findsyoujobs-qa/runs/20261224T081337Z-c70e38d6-xyzb_z7g`. Pass it as `--run` to every later command.
 
-Launch is done only when the app's first screen is mounted and no part of the page is busy. A process that runs is not enough. Launch fails, stops the app and prints the end of the app's log in each of these cases:
+Launch is done only when the app's first screen is mounted, no part of the page is busy and no alert shows. A process that runs is not enough. Launch fails, stops the app and prints the end of the app's log in each of these cases:
 
 - The app ends before it opens its door.
 - The app opens no door in 60 s. The door opens when the page has loaded.
 - The first screen is not mounted, or stays busy, for 30 s.
+- The first screen shows an alert, such as "The app could not start". The launch prints its text.
 - The door gives no answer in 15 s.
 
 A failed launch prints the cleanup command for its run. A first build took 48 s on an M-series Mac, and a later launch took 11 s.
+
+To drive a failure screen on purpose, add `--expect-alert`. Launch then passes only when the first screen shows an alert.
 
 To test what the app keeps across a restart, run `qa.py quit --run <run>` and then `qa.py launch --run <run>`. The app starts again on the same data folder.
 
@@ -53,9 +56,10 @@ Run `qa.py doctor --run <run>` before the first drive step, and again when a ste
 - The process of the run is alive and is the launcher this run started.
 - The page is visible. If it is hidden, something covers the window's strip at the right edge of the screen, or the screen is locked or asleep.
 - The first screen is mounted and not busy.
+- The page shows no alert. After `--expect-alert` it must show one.
 - The core answers `app.info`, and its data folder is this run's `data` folder.
 - The build is a debug build.
-- The app was built from the commit this checkout is at.
+- The app was built from the code this checkout holds now: the same commit and the same uncommitted edits. Edits under `.claude`, `.github` and `coding-agent` don't count, since the app is not built from them.
 
 Never drive a run the doctor fails. Clean it up and launch a new one.
 
@@ -86,7 +90,7 @@ A snapshot looks like this:
 Rules for a drive:
 
 - Name a control by the role and the name the snapshot shows. The name is the control's accessible name, in the app's current language.
-- A step fails when no control or more than 1 control matches, when the control is disabled, and when another element covers its centre. Report that failure. Never work around it.
+- A step fails when a user could not do it: no control or more than 1 control matches, the control or its group is disabled, another element covers its centre, or it lies in a box that no user can scroll. Report that failure. Never work around it.
 - After a step whose result arrives later, use `wait`. Never sleep.
 - `press` sends `keydown` and `keyup` only. The browser's own reaction to a key, such as Tab moving the focus, does not happen.
 - The driver has no verb that calls the core or sets the app's state. Reach every state through the window.
@@ -106,7 +110,7 @@ A proof meets these standards:
 
 - It drives the real path a user takes. It uses no test endpoint and no direct call to the core.
 - It shows the action and the state that follows: a shot before, the step, a shot after.
-- It checks the side effect too. For a saved setting, quit, launch on the same run and read the setting again. `qa.py quit` lists the files the app left in its data folder.
+- It checks the side effect too. For a saved setting, quit, launch on the same run and read the setting again. `qa.py quit` lists the files the app left in its data folder. It fails, with the end of the log, when the app had already ended by itself.
 - Look at each picture you cite. A snapshot can pass while the screen looks wrong.
 - When a recipe in the feature map can't run, report the failure and its cause. Never report another path as proof of that recipe.
 
@@ -132,7 +136,7 @@ Run `qa.py cleanup --run <run>` for every run you launched, after a failure too.
 2 test files cover the helpers. Run both after you change one:
 
 - `cargo test -p findsyoujobs --test qa` starts the launcher and runs `driver.js` in a real webview, on a page the test builds.
-- `python3 -m unittest discover -s .github/scripts -p test_verify_skill.py` runs `qa.py` against a stand-in launcher. It covers an app that never opens its door, a first screen that never mounts, a door that never answers, and a cleanup after each.
+- `python3 -m unittest discover -s .github/scripts -p test_verify_skill.py` runs `qa.py` against a stand-in launcher. It covers an app that never opens its door, a first screen that never mounts or shows an alert, a door that never answers, an app that crashed before a quit, and a cleanup after a failed launch.
 
 ## Keeping the map current
 

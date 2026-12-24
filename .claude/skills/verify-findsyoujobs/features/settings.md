@@ -1,10 +1,10 @@
 # Settings: the language and the theme
 
-Settings has 1 section, General. It lets a user pick the app's language from 13 and how the app looks from 3 themes. The app applies each pick at once, saves it with no save button, and keeps it across a restart.
+Settings opens on its section General. It lets a user pick the app's language from 13 and how the app looks from 3 themes. The app applies each pick at once, saves it with no save button, and keeps it across a restart.
 
 ## Sub-features
 
-- `settings-sections` lists the sections under the heading "Settings", with "General" marked as the current page.
+- `settings-sections` lists the sections under the heading "Settings": "General" under "Start here", and [About](./about.md) under "This Mac". The open section is marked as the current page.
 - `settings-saved` shows the note "Saved as you change it" beside the heading "General".
 - `settings-language` changes every word on screen to the picked language.
 - `settings-direction` lays the screen out from right to left in Arabic.
@@ -15,7 +15,8 @@ Settings has 1 section, General. It lets a user pick the app's language from 13 
 ## How to get to it (user POV)
 
 - Start the app. Settings is the first screen.
-- Choose the button "Settings" at the bottom of the sidebar.
+- Choose the button "Settings" at the bottom of the sidebar. It opens General from any section.
+- Choose "General" in the list of sections.
 
 ## Driving it with qa.py
 

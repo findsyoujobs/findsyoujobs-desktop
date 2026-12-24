@@ -89,7 +89,7 @@ def build() -> str:
 def _source() -> str:
     """Names the code the app is built from: the commit, and a mark of the edits on top of it."""
     head = _ran(["git", "rev-parse", "--short=8", "HEAD"]).strip()
-    built = ["--", ".", ":!.claude", ":!coding-agent"]
+    built = ["--", ".", ":!.claude", ":!.github", ":!coding-agent"]
     edits = _ran(["git", "diff", "HEAD", *built]).encode("utf-8")
     for name in _ran(["git", "ls-files", "-z", "--others", "--exclude-standard", *built]).split("\0")[:-1]:
         edits += name.encode("utf-8") + (REPO / name).read_bytes()
@@ -261,12 +261,13 @@ def step(args: argparse.Namespace) -> None:
     run, state = _state(args)
     sent = {name: getattr(args, name) for name in ("role", "name", "value", "option", "key") if hasattr(args, name)}
     try:
-        said = _drive(state["port"], args.verb, sent)
+        _drive(state["port"], args.verb, sent)
+        page = _drive(state["port"], "snapshot", {})["snapshot"]
     except Failed as failure:
         _log_step(run, args.verb, sent, f"FAILED: {failure}")
         raise
     _log_step(run, args.verb, sent, "ok")
-    print(said["snapshot"], end="")
+    print(page, end="")
 
 
 def _has(snapshot: str, start: str) -> bool:
