@@ -84,8 +84,8 @@ class LintCases(unittest.TestCase):
         self.assertIn(("lint/cases/rust/src/b2_pending_reexport.rs", "clippy::disallowed_methods", "B2"), CASES)
         self.assertNotIn("futures::future::pending", WAITS)
 
-    def test_the_old_waits_and_a_channel_s_timed_send_are_banned(self):
-        for path in ("std::thread::sleep_ms", "std::thread::park_timeout_ms", "tokio::sync::mpsc::Sender::send_timeout"):
+    def test_the_old_waits_a_channel_s_timed_send_and_a_runtime_s_timed_shutdown_are_banned(self):
+        for path in ("std::thread::sleep_ms", "std::thread::park_timeout_ms", "tokio::sync::mpsc::Sender::send_timeout", "tokio::runtime::Runtime::shutdown_timeout"):
             self.assertIn(path, WAITS)
 
     def test_a_wait_must_fire_in_b2_waits_and_not_in_another_case(self):

@@ -3,6 +3,7 @@ use std::sync::{Condvar, LockResult, MutexGuard};
 use std::thread;
 use std::time::Duration;
 
+use tokio::runtime::Runtime;
 use tokio::sync::mpsc::Sender;
 use tokio::time::Instant;
 
@@ -60,6 +61,10 @@ pub fn parks_for_500_ms() {
 
 pub async fn sends_for_half_a_second(news: &Sender<()>) -> bool {
     news.send_timeout((), HALF_A_SECOND).await.is_ok()
+}
+
+pub fn shuts_down_within_half_a_second(runtime: Runtime) {
+    runtime.shutdown_timeout(HALF_A_SECOND);
 }
 
 pub fn listens_for_half_a_second(news: &Receiver<()>) -> bool {

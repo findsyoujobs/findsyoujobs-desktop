@@ -70,6 +70,7 @@ WAITS = [
     "std::thread::park_timeout_ms",
     "std::sync::mpsc::Receiver::recv_timeout",
     "tokio::sync::mpsc::Sender::send_timeout",
+    "tokio::runtime::Runtime::shutdown_timeout",
     "std::sync::Condvar::wait_timeout",
     "std::sync::Condvar::wait_timeout_while",
     "std::sync::Condvar::wait_timeout_ms",
