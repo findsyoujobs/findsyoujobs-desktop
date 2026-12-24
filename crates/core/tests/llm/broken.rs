@@ -442,3 +442,16 @@ async fn r3_21_a_moderators_reasons_are_in_the_detail_and_what_it_flagged_is_not
     }
     Ok(())
 }
+
+#[tokio::test]
+async fn r3_21_a_named_error_with_no_message_keeps_the_prompt_out_of_the_detail() -> Outcome {
+    let rig = Rig::start().await?;
+    let body = json!({ "error": { "code": 403, "metadata": { "error_type": "refusal", "flagged_input": PROMPT } } });
+    rig.fake
+        .script(Reply::new(403, &[]).chunk(body.to_string()));
+    let ask = rig.ask(Preset::Openrouter, Wire::Chat)?;
+    let failure = failed(rig.run(&ask).await)?;
+    assert_eq!(failure.error.code(), ErrorCode::RefusedContent);
+    assert_eq!(failure.error.detail(), "403 refusal with no message");
+    Ok(())
+}

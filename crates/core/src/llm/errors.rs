@@ -18,7 +18,10 @@ pub(super) fn before_a_stream(call: &Call<'_>, status: u16, body: &[u8]) -> Core
         Provider::Local => None,
     };
     let code = named.unwrap_or_else(|| any(call.model, status, &error));
-    let words = words(&error).unwrap_or_else(|| String::from_utf8_lossy(body).into_owned());
+    let words = match error {
+        Value::Null => String::from_utf8_lossy(body).into_owned(),
+        error => words(&error),
+    };
     failure(call, code, &format!("{status} {words}"))
 }
 
@@ -56,8 +59,7 @@ pub(super) fn inside_a_stream(call: &Call<'_>, error: &Value) -> CoreError {
         },
         _ => ErrorCode::UnknownReply,
     };
-    let words = words(error).unwrap_or_else(|| "an error with no message".to_owned());
-    failure(call, code, &format!("inside the stream: {words}"))
+    failure(call, code, &format!("inside the stream: {}", words(error)))
 }
 
 /// The error behind a stop reason that the tables name.
@@ -195,16 +197,16 @@ fn error_type(error: &Value) -> Option<&str> {
 
 /// The provider's names for the error, its message and a moderator's reasons. The other fields stay
 /// out, because `flagged_input` and `patterns` can quote the prompt.
-fn words(error: &Value) -> Option<String> {
+fn words(error: &Value) -> String {
     let mut words = Vec::new();
     words.extend(error["code"].as_str());
     words.extend(error["type"].as_str());
     words.extend(error_type(error));
-    words.push(message(error)?);
+    words.push(message(error).unwrap_or("with no message"));
     if let Some(reasons) = error["metadata"]["reasons"].as_array() {
         words.extend(reasons.iter().filter_map(Value::as_str));
     }
-    Some(words.join(" "))
+    words.join(" ")
 }
 
 /// Hides the key, because a provider can repeat it in its message.
