@@ -57,6 +57,8 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
                 true
             ),
             ("app.ready", Cost::Free, Reversibility::Read, true),
+            ("operations.get", Cost::Free, Reversibility::Read, true),
+            ("operations.list", Cost::Free, Reversibility::Read, true),
             ("settings.get", Cost::Free, Reversibility::Read, true),
             (
                 "settings.update",
@@ -119,10 +121,21 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
 -> Result<(), Box<dyn Error>> {
     let (mut ctx, _folder) = context()?;
     ctx.open_link = Arc::new(|_link| Ok(()));
+    ctx.store
+        .write(|db| {
+            db.execute(
+                "INSERT INTO operations (id, kind, state, requested_by, created_at)
+                VALUES ('operation-1', 'maintenance', 'queued', 'app', 0)",
+                [],
+            )?;
+            Ok(())
+        })
+        .await?;
     let dispatcher = Dispatcher::start(ACTIONS, || ctx)?;
     for action in ACTIONS {
         let input = match action.name {
             "app.open_external" => json!({ "url": "https://a.b/c" }),
+            "operations.get" => json!({ "id": "operation-1" }),
             _ => json!({}),
         };
         let schema = serde_json::to_value((action.input_schema)())?;

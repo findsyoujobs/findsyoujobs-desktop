@@ -240,12 +240,16 @@ test("R1.6: an output is typed per action, so reading a field the action does no
 test("R1.2: an event the core does not declare fails loud as a MalformedAnswer, and no handler hears it", async () => {
   fakeCore(() => null);
   const heard = vi.fn();
-  // @ts-expect-error -- step 1's core declares no event, so no event type exists
-  const stop = await on("test.happened", heard);
-  for (const payload of [{ type: "test.happened" }, { kind: "test.happened" }, "test.happened", null]) {
+  const stop = await on("operation.changed", heard);
+  for (const [payload, field, expected] of [
+    [{ type: "test.happened" }, "type", 'one of "operation.changed"'],
+    [{ kind: "test.happened" }, "type", 'one of "operation.changed"'],
+    ["test.happened", "", "an object"],
+    [null, "", "an object"],
+  ]) {
     const error = await failure(emit(eventChannel, payload));
     expect(error).toBeInstanceOf(MalformedAnswer);
-    expect(error).toMatchObject({ from: eventChannel, answer: payload, field: "", expected: "no value, since the contract allows none" });
+    expect(error).toMatchObject({ from: eventChannel, answer: payload, field, expected });
   }
   expect(heard).not.toHaveBeenCalled();
   await stop();
@@ -277,4 +281,30 @@ test("R1.5: an object that sits in 2 places, and not inside itself, is written i
     "message",
     expect.stringContaining('{"first":{"inner":{"at":1}},"second":{"at":1},"list":[{"at":1},{"at":1}]}'),
   );
+});
+
+test("R2.16: operation.changed reaches its handler whole, until the handler stops", async () => {
+  fakeCore(() => null);
+  const heard = vi.fn();
+  const stop = await on("operation.changed", heard);
+  const event = { type: "operation.changed", id: "op-1", kind: "data_export", state: "running", progress: 0.5, progress_note: "2 of 4 tables", error_code: null };
+  await emit(eventChannel, event);
+  expect(heard).toHaveBeenCalledExactlyOnceWith(event);
+  await stop();
+  await emit(eventChannel, event);
+  expect(heard).toHaveBeenCalledOnce();
+});
+
+test("R2.16: operations.get and operations.list answer whole, and a broken answer is a MalformedAnswer that names the field", async () => {
+  const operation = {
+    id: "op-1", kind: "data_export", state: "queued", requested_by: "user", job_id: null, application_id: null, contact_id: null,
+    progress: null, progress_note: null, error_code: null, created_at: 1, started_at: null, finished_at: null,
+  };
+  fakeCore(() => operation);
+  expect(await call("operations.get", { id: "op-1" })).toEqual(operation);
+  expect(await failure(call("operations.list", {}))).toMatchObject({ from: "operations.list", field: "id", expected: "no such field" });
+  const page = { total: 1, operations: [operation] };
+  fakeCore(() => page);
+  expect(await call("operations.list", { states: ["queued"] })).toEqual(page);
+  expect(await failure(call("operations.get", { id: "op-1" }))).toMatchObject({ from: "operations.get", field: "total", expected: "no such field" });
 });

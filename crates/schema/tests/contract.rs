@@ -71,7 +71,9 @@ fn r1_6_the_contract_holds_the_error_codes_the_events_and_their_channel() -> Out
             "action_panicked",
             "link_refused",
             "link_not_opened",
+            "unknown_kind",
             "no_lane",
+            "unknown_operation",
             "database_too_new",
             "database_unreadable",
             "data_folder_unwritable",
@@ -97,9 +99,30 @@ fn r1_6_the_contract_holds_the_error_codes_the_events_and_their_channel() -> Out
             "cancelled"
         ]))
     );
+    let events = target(&contract, &properties["event"]).ok_or("the event names no schema")?;
+    let changed = &events["oneOf"][0];
+    assert_eq!(events["oneOf"].as_array().map(Vec::len), Some(1));
     assert_eq!(
-        target(&contract, &properties["event"]).map(|event| &event["not"]),
-        Some(&json!({}))
+        changed["properties"]["type"]["const"],
+        json!("operation.changed")
+    );
+    let fields = BTreeSet::from([
+        "type",
+        "id",
+        "kind",
+        "state",
+        "progress",
+        "progress_note",
+        "error_code",
+    ]);
+    assert_eq!(keys(&changed["properties"]), fields);
+    let required = changed["required"].as_array().ok_or("no required list")?;
+    assert_eq!(
+        required
+            .iter()
+            .filter_map(Value::as_str)
+            .collect::<BTreeSet<_>>(),
+        fields
     );
     assert_eq!(properties["event_channel"], json!({ "const": CORE_EVENT }));
     Ok(())
