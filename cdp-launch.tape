@@ -3,6 +3,7 @@ Output "cdp-launch.mp4"
 Set Shell "bash"
 Set FontSize 22
 Set Width 1700
+Set Framerate 10
 Set Height 900
 Set TypingSpeed 8ms
 Set WaitTimeout 300s
@@ -10,7 +11,7 @@ Hide
 Type "export PS1='$ ' CARGO_TARGET_DIR=$PWD/target && cargo test -q -p findsyoujobs-cdp --no-run && clear" Enter
 Wait+Line /^\$$/
 Show
-Type "# 1. The 17 tests that launch a real headless Chrome pass" Enter
+Type "# 1. The 18 tests that launch a real headless Chrome pass" Enter
 Type "cargo test -p findsyoujobs-cdp --test real_chrome 2>&1 | grep -E '^test |^running'" Enter
 Wait+Screen /test result: /
 Sleep 3s
