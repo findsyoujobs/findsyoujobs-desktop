@@ -50,7 +50,23 @@
         "backup_failed",
         "migration_failed",
         "store_panicked",
-        "store_failed"
+        "store_failed",
+        "auth_failed",
+        "key_limit",
+        "credits_out",
+        "refused_content",
+        "quota_exceeded",
+        "rate_limited",
+        "provider_error",
+        "timeout",
+        "empty_reply",
+        "network",
+        "reply_cut",
+        "reply_too_large",
+        "model_unavailable",
+        "bad_request",
+        "unknown_reply",
+        "cancelled"
       ],
       "title": "ErrorCode",
       "type": "string"
@@ -59,6 +75,25 @@
       "description": "A message from the core to the UI, tagged by `type`. Step 2 adds the first, `operation.progress`.",
       "not": {},
       "title": "Event"
+    },
+    "Language": {
+      "description": "A language of the UI, by its ISO 639-1 code.",
+      "enum": [
+        "en",
+        "de",
+        "es",
+        "fr",
+        "hi",
+        "it",
+        "ja",
+        "nl",
+        "pl",
+        "pt",
+        "ru",
+        "zh",
+        "ar"
+      ],
+      "type": "string"
     },
     "NoInput": {
       "additionalProperties": false,
@@ -73,8 +108,11 @@
       "type": "object"
     },
     "Settings": {
-      "description": "The output of `settings.get` and `settings.update`. `null` keeps things for good.",
+      "description": "The output of `settings.get` and `settings.update`. A retention of `null` keeps things for good.",
       "properties": {
+        "language": {
+          "$ref": "#/$defs/Language"
+        },
         "log_retention_days": {
           "enum": [
             7,
@@ -90,9 +128,14 @@
             365,
             null
           ]
+        },
+        "theme": {
+          "$ref": "#/$defs/Theme"
         }
       },
       "required": [
+        "language",
+        "theme",
         "operations_retention_days",
         "log_retention_days"
       ],
@@ -103,6 +146,9 @@
       "additionalProperties": false,
       "description": "The input of `settings.update`. A field it leaves out stays as it is.",
       "properties": {
+        "language": {
+          "$ref": "#/$defs/Language"
+        },
         "log_retention_days": {
           "enum": [
             7,
@@ -118,10 +164,22 @@
             365,
             null
           ]
+        },
+        "theme": {
+          "$ref": "#/$defs/Theme"
         }
       },
       "title": "SettingsPatch",
       "type": "object"
+    },
+    "Theme": {
+      "description": "How the app looks. `system` follows the operating system's own theme.",
+      "enum": [
+        "light",
+        "system",
+        "dark"
+      ],
+      "type": "string"
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",

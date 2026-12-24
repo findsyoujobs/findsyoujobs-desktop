@@ -44,16 +44,16 @@ The app defines every value below once, as a CSS custom property on `:root` for 
 | `mute` | `#76767B` | `#8E8E93` | Times, counts, placeholders, card meta and a paused dot |
 | `line` | `#E5E5EA` | `#2E2E33` | Borders, dividers and a segment that isn't needed |
 | `fill` | `#EFEFF2` | `#2A2A2E` | Search fields, chips, secondary buttons and the composer |
-| `acc` | `#167A90` | `#1F8EA5` | Primary buttons, the filter count badge, onboarding's switches and radios |
+| `acc` | `#167A90` | `#1B8096` | Primary buttons, the filter count badge, onboarding's switches and radios |
 | `accSoft` | `#E3F4F7` | `rgba(63,182,204,.16)` | The selected Settings item, the Casey bubble, the "Watching" pill and an active filter |
-| `accText` | `#167A90` | `#6CCFE0` | Selected nav text, links, the wordmark's period, the "New" chip and the Working group label |
+| `accText` | `#15778C` | `#6CCFE0` | Selected nav text, links, the wordmark's period, the "New" chip and the Working group label |
 | `navSel` | `#FFFFFF` | `#2A2A2E` | The selected sidebar item |
 | `navSh` | `0 1px 2px rgba(0,0,0,.08)` | `none` | The selected sidebar item's shadow |
 | `rowSel` | `#EFEFF2` | `#2A2A2E` | The selected job row |
 | `segOn` | `#FFFFFF` | `#3A3A3F` | The selected segment of a segmented control |
 | `good` | `#34C759` | `#30D158` | A switch that is on, a done segment and the score ring at 85 or more |
 | `goodSoft` | `#E3F5EA` | `rgba(48,209,88,.15)` | "Great fit" badges, Match, "Applied" and "Sent and confirmed" |
-| `goodInk` | `#1E7F45` | `#5EDB7F` | Text on `goodSoft` and the Done group label |
+| `goodInk` | `#1D7D44` | `#5EDB7F` | Text on `goodSoft` and the Done group label |
 | `warnSoft` | `#FFF1DC` | `rgba(255,159,10,.16)` | "Good fit" badges, "Casey asked" and warnings |
 | `warnInk` | `#9A5B00` | `#FFB340` | Text on `warnSoft` and the Applicant details dot |
 | `bad` | `#B42318` | `#FF6961` | "Weak fit", failures, the score ring under 70 and "Delete everything" |

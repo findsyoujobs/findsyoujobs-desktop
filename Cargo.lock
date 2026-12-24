@@ -840,6 +840,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "findsyoujobs-fake-llm"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
 name = "findsyoujobs-schema"
 version = "0.1.0"
 dependencies = [

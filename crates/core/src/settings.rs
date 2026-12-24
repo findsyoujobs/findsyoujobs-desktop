@@ -1,6 +1,10 @@
+use std::fmt;
+
 use findsyoujobs_store::settings::{self, Settings as Row};
 #[cfg(feature = "schema")]
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
+use serde::de::IntoDeserializer;
+use serde::de::value::Error as UnknownWord;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::json;
 
@@ -13,10 +17,54 @@ type Days = Option<u16>;
 const OPERATIONS_RETENTION: [Days; 4] = [Some(30), Some(90), Some(365), None];
 const LOG_RETENTION: [Days; 4] = [Some(7), Some(30), Some(90), None];
 
-/// The output of `settings.get` and `settings.update`. `null` keeps things for good.
+/// A language of the UI, by its ISO 639-1 code.
+#[derive(Clone, Copy, Deserialize, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum Language {
+    En,
+    De,
+    Es,
+    Fr,
+    Hi,
+    It,
+    Ja,
+    Nl,
+    Pl,
+    Pt,
+    Ru,
+    Zh,
+    Ar,
+}
+
+impl fmt::Display for Language {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.serialize(formatter)
+    }
+}
+
+/// How the app looks. `system` follows the operating system's own theme.
+#[derive(Clone, Copy, Deserialize, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum Theme {
+    Light,
+    System,
+    Dark,
+}
+
+impl fmt::Display for Theme {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.serialize(formatter)
+    }
+}
+
+/// The output of `settings.get` and `settings.update`. A retention of `null` keeps things for good.
 #[derive(Serialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct Settings {
+    pub language: Language,
+    pub theme: Theme,
     #[cfg_attr(feature = "schema", schemars(schema_with = "operations_retention"))]
     pub operations_retention_days: Days,
     #[cfg_attr(feature = "schema", schemars(schema_with = "log_retention"))]
@@ -33,6 +81,20 @@ pub struct SettingsPatch {
         deserialize_with = "named",
         skip_serializing_if = "Option::is_none"
     )]
+    #[cfg_attr(feature = "schema", schemars(with = "Language"))]
+    pub language: Option<Language>,
+    #[serde(
+        default,
+        deserialize_with = "named",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[cfg_attr(feature = "schema", schemars(with = "Theme"))]
+    pub theme: Option<Theme>,
+    #[serde(
+        default,
+        deserialize_with = "named",
+        skip_serializing_if = "Option::is_none"
+    )]
     #[cfg_attr(feature = "schema", schemars(schema_with = "operations_retention"))]
     pub operations_retention_days: Option<Days>,
     #[serde(
@@ -44,17 +106,30 @@ pub struct SettingsPatch {
     pub log_retention_days: Option<Days>,
 }
 
-impl From<Row> for Settings {
-    fn from(row: Row) -> Self {
-        Self {
+impl TryFrom<Row> for Settings {
+    type Error = CoreError;
+
+    fn try_from(row: Row) -> Result<Self, CoreError> {
+        Ok(Self {
+            language: known("language", &row.language)?,
+            theme: known("theme", &row.theme)?,
             operations_retention_days: row.operations_retention_days,
             log_retention_days: row.log_retention_days,
-        }
+        })
     }
 }
 
+fn known<'de, T: Deserialize<'de>>(column: &str, stored: &'de str) -> Result<T, CoreError> {
+    T::deserialize(stored.into_deserializer()).map_err(|error: UnknownWord| {
+        CoreError::new(
+            ErrorCode::StoreFailed,
+            format!("the stored {column} is broken: {error}"),
+        )
+    })
+}
+
 pub async fn get(ctx: Ctx, _input: NoInput) -> Result<Settings, CoreError> {
-    Ok(ctx.store.read(settings::get).await?.into())
+    ctx.store.read(settings::get).await?.try_into()
 }
 
 pub async fn update(ctx: Ctx, patch: SettingsPatch) -> Result<Settings, CoreError> {
@@ -71,11 +146,15 @@ pub async fn update(ctx: Ctx, patch: SettingsPatch) -> Result<Settings, CoreErro
         let new = Row {
             operations_retention_days: operations.unwrap_or(old.operations_retention_days),
             log_retention_days: logs.unwrap_or(old.log_retention_days),
+            language: patch
+                .language
+                .map_or(old.language, |language| language.to_string()),
+            theme: patch.theme.map_or(old.theme, |theme| theme.to_string()),
         };
-        settings::set(db, new)?;
+        settings::set(db, &new)?;
         Ok(new)
     });
-    Ok(row.await?.into())
+    row.await?.try_into()
 }
 
 fn offered(field: &str, asked: Option<Days>, windows: [Days; 4]) -> Result<(), CoreError> {
@@ -92,8 +171,8 @@ fn offered(field: &str, asked: Option<Days>, windows: [Days; 4]) -> Result<(), C
     }
 }
 
-fn named<'de, D: Deserializer<'de>>(field: D) -> Result<Option<Days>, D::Error> {
-    Days::deserialize(field).map(Some)
+fn named<'de, D: Deserializer<'de>, T: Deserialize<'de>>(field: D) -> Result<Option<T>, D::Error> {
+    T::deserialize(field).map(Some)
 }
 
 #[cfg(feature = "schema")]

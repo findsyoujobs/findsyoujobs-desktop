@@ -134,7 +134,11 @@ CREATE TABLE settings (
 );
 INSERT INTO settings (id) VALUES (1);
 
--- 0002, with the runner
+-- 0002, with the shell: the theme and the language
+ALTER TABLE settings ADD COLUMN language TEXT NOT NULL DEFAULT 'en' CHECK (language IN ('en', 'de', 'es', 'fr', 'hi', 'it', 'ja', 'nl', 'pl', 'pt', 'ru', 'zh', 'ar'));
+ALTER TABLE settings ADD COLUMN theme TEXT NOT NULL DEFAULT 'system' CHECK (theme IN ('light', 'system', 'dark'));
+
+-- 0003, with the runner
 CREATE TABLE operations (
   id             TEXT PRIMARY KEY,
   kind           TEXT NOT NULL,
@@ -181,7 +185,7 @@ CREATE TABLE app_clock (
 );
 INSERT INTO app_clock (id, running_ms) VALUES (1, 0);
 
--- 0003, with the scheduler
+-- 0004, with the scheduler
 CREATE TABLE schedules (
   id                TEXT PRIMARY KEY,
   kind              TEXT NOT NULL UNIQUE,
@@ -198,13 +202,13 @@ CREATE TABLE kept_files (
   running_ms INTEGER NOT NULL
 );
 
--- 0004, with the idle-sleep block
+-- 0005, with the idle-sleep block
 ALTER TABLE settings ADD COLUMN keep_awake TEXT NOT NULL DEFAULT 'always' CHECK (keep_awake IN ('always','on_power','never'));
 
--- 0005, with the app's life
+-- 0006, with the app's life
 ALTER TABLE settings ADD COLUMN keep_running_when_closed INTEGER NOT NULL DEFAULT 1 CHECK (keep_running_when_closed IN (0,1));
 
--- 0006, with the network wait
+-- 0007, with the network wait
 CREATE TABLE network_wait (
   id            INTEGER PRIMARY KEY CHECK (id = 1),
   host          TEXT NOT NULL,
@@ -221,7 +225,7 @@ CREATE UNIQUE INDEX ux_operations_act_key ON operations (act_key)
 
 A `NULL` retention means "For good". `operations` has no foreign keys, because the record outlives its subjects (old app [`data-model.md` section 6.1][datamodel-6.1]). The state check lists `waiting` and `unconfirmed` from the start, because SQLite changes a check only by rebuilding the table. Step 3 writes the first `waiting` row, and step 11 the first `unconfirmed` one, with `act_key`, `step` and their index as written above ([R2.43][R2.43]). `finished_running_ms`, `app_clock` and `kept_files` hold the app's running time ([R2.44][R2.44]). `kind_lanes` maps each kind and each requester to its lane, and each later step inserts its kinds' rows in its own migration ([R2.14][R2.14]). `network_wait` holds 1 row while the network wait is open ([R2.33][R2.33]). "Start when I log in" has no column, because the OS's login item is its 1 source of truth.
 
-Later steps add columns to `settings` in their own migrations, 1 real column per setting the core reads, such as step 3's `ai_queue_mode`. A UI-only preference stays in local storage ([`01-skeleton.md`][01skeleton] [R1.16][R1.16]).
+Later steps add columns to `settings` in their own migrations, 1 real column per setting the core reads, such as step 3's `ai_queue_mode`. The language and the theme have a column each ([`01-skeleton.md`][01skeleton] [R1.16][R1.16]). A stored word that the core doesn't know returns `store_failed`, never a default.
 
 ### 5.3 The runner
 
@@ -454,7 +458,7 @@ An `unconfirmed` run's pane lists "What the app has read since" with its count o
 | After 10,000 writes and reads, `Store::close` leaves only the main file, with no `-wal` and no `-shm`. Quit from the menu, the last window's close with "Keep running when the window closes" off, and SIGTERM on macOS and Linux each leave the same | Rust integration, `crates/app/tests/quit.rs`, 3-OS CI | [R2.42][R2.42] |
 | Migrating writes `backups/<old version>.sqlite` through a `.partial` file and a rename, and the copy opens and holds the old rows. A migration that fails leaves its backup, and the next open makes a fresh backup over it and migrates. A leftover `.partial` and its `-journal` are deleted first. A 4th backup keeps the newest 3. On a disk image too small for the copy, the open returns `backup_failed` with the bytes needed, deletes both partial files, migrates nothing, and leaves the main file's hash unchanged | Rust integration, the disk image on macOS and Linux CI | [R2.6][R2.6] |
 | A debug build's data folder ends in `dev` | Rust unit | [R2.4][R2.4] |
-| 1,000 concurrent `store.write` and `store.read` calls from 50 tasks finish with no `database is locked` error. While a 100,000-row write runs, a read through `store.read` returns in under 10 ms at p99 | Rust integration | [R2.1][R2.1] |
+| 1,000 concurrent `store.write` and `store.read` calls from 50 tasks finish with no `database is locked` error. While a 100,000-row write holds its transaction, a read through `store.read` finishes and sees none of its rows | Rust integration | [R2.1][R2.1] |
 | A test kind panics inside a store transaction: its row is absent, the run ends `failed` with `store_panicked`, and the next store call succeeds. A read job that panics answers `store_panicked`, and the next read succeeds. A caller whose reply channel closes gets `store_panicked`. A test kind panics in its own code: the run ends `failed` with `run_panicked`, and the next queued run in its lane starts. Each row of the plan's [panic table][plan-panics] has its test in its pull request | Rust integration, test kinds behind `cfg(test)` | [R2.40][R2.40] |
 | Lanes: 10 queued `test.sleep` operations in a lane of cap 2 never run more than 2 at once, by a probe's count. A test kind with 2 `kind_lanes` rows runs in lane A when the candidate asks and in lane B when a schedule asks. Every registered kind has its 4 rows, every lane in `kind_lanes` has a cap in `lanes.rs`, and a submit with no row returns `no_lane` | Rust integration, test kinds behind `cfg(test)` | [R2.14][R2.14] |
 | Priority: a `user` operation submitted after 5 queued `schedule` operations in the same lane starts first | Rust integration | [R2.13][R2.13] |
@@ -499,8 +503,8 @@ An `unconfirmed` run's pane lists "What the app has read since" with its count o
 | # | Outcome | Depends on | Done check |
 |---|---|---|---|
 | T2.1 | `crates/store`: the writer and reader threads, `write` and `read`, the open order with the version read from the files' bytes, `database_unreadable`, `Store::close` on every quit path, migrations, backups under a temporary name, the statement test, `store_panicked`, the debug data folder, the newer-database refusal, migration 0001, and `settings.get`, `settings.update` | Step 1 | The store tests in [section 6][s6] pass, each seen failing first |
-| T2.2 | The runner in `crates/core`: submit, lanes with `kind_lanes`, priority, cancel with the 2 s abort, recover, retry, `run_panicked`, events, the running time at each end, and migration 0002 | T2.1, T2.12 | The runner tests in [section 6][s6] pass, and the P7 and P8 models hold |
-| T2.3 | The scheduler with its clamp after a clock set back, and the `maintenance` kind with its planner, which deletes by running time, keeps what the keep rule names, and also deletes old backups. Migration 0003 | T2.2 | The scheduler, maintenance and clock tests pass, and the P23 proof holds |
+| T2.2 | The runner in `crates/core`: submit, lanes with `kind_lanes`, priority, cancel with the 2 s abort, recover, retry, `run_panicked`, events, the running time at each end, and migration 0003 | T2.1, T2.12 | The runner tests in [section 6][s6] pass, and the P7 and P8 models hold |
+| T2.3 | The scheduler with its clamp after a clock set back, and the `maintenance` kind with its planner, which deletes by running time, keeps what the keep rule names, and also deletes old backups. Migration 0004 | T2.2 | The scheduler, maintenance and clock tests pass, and the P23 proof holds |
 | T2.4 | The degraded boot: boot history, the latch, `scheduler.status`, `scheduler.resume`, the banner | T2.3 | The boot-history test passes, and the live force-quit test is recorded |
 | T2.5 | Secrets on `keyring-core`, the `Secret` type, `keychain_unavailable` with its causes, and the 3-OS CI test with a Linux leg that has no session bus | T2.1 | The secrets test passes on all 3 CI legs |
 | T2.6 | The flight recorder, redaction, `operations.timeline` | T2.2 | The log tests pass |
@@ -508,11 +512,11 @@ An `unconfirmed` run's pane lists "What the app has read since" with its count o
 | T2.8 | Export and the import action. Import's entry comes with step 4 | T2.2 | The export and import tests pass |
 | T2.9 | The `risk_signals` table, `risk::record`, `risk.list`, Activity's Risk tab, with step 9 | Step 9's first site read | The risk tests pass, and the screenshots are looked at and axe clean |
 | T2.10 | Pauses, learned caps and the limit ledgers ([R2.28][R2.28] to [R2.30][R2.30]), with step 9 | T2.9 | Their tests pass |
-| T2.11 | The idle-sleep block and its line, the wake source of each OS from [ADR 0004][adr4], catch-up on wake, "Start when I log in", "Keep running when the window closes", and migrations 0004 and 0005 | T2.3, T2.7 | Their tests pass, and the live sleeps on the Mac and the Windows laptop are recorded, each with its work started within 60 s of its wake |
+| T2.11 | The idle-sleep block and its line, the wake source of each OS from [ADR 0004][adr4], catch-up on wake, "Start when I log in", "Keep running when the window closes", and migrations 0005 and 0006 | T2.3, T2.7 | Their tests pass, and the live sleeps on the Mac and the Windows laptop are recorded, each with its work started within 60 s of its wake |
 | T2.12 | The clock: `Clock::now`, `Clock::running`, `Clock::until` with `DueAt` and its span, `Clock::within` with `Deadline` and its restart after a sleep, the clock seam with `move`, `run` and `sleep`, and ban B2's added paths with their lint cases | Step 1's rig, T2.1 | The clock tests and the lint case pass, and J1.13 covers the seam |
 | T2.13 | Casey's questions: `waiting`, the 2 chat tables, the `chats` actions, Casey's unread count, with step 3 | Step 3's first question | The question tests pass, and J2.28 passes |
 | T2.14 | Moving the data folder and the missing-folder card | T2.7 | The move tests pass, and J2.25 and J2.29 pass |
-| T2.15 | The network wait after a wake: the `network` flag on a kind, the probe, `network_wait` and migration 0006, and `network.back` | T2.11 | The network wait test passes |
+| T2.15 | The network wait after a wake: the `network` flag on a kind, the probe, `network_wait` and migration 0007, and `network.back` | T2.11 | The network wait test passes |
 
 ## 8. Exit check
 

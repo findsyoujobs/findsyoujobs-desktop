@@ -1,1 +1,95 @@
-@import "tailwindcss";
+@import "tailwindcss" source("..");
+@import "@fontsource/plus-jakarta-sans/500.css";
+@import "@fontsource/plus-jakarta-sans/600.css";
+@import "@fontsource/plus-jakarta-sans/700.css";
+@import "@fontsource/plus-jakarta-sans/800.css";
+@import "@fontsource/fredoka/600.css";
+@import "./tokens.css";
+
+@theme inline {
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-ink: var(--ink);
+  --color-ink2: var(--ink2);
+  --color-ink3: var(--ink3);
+  --color-mute: var(--mute);
+  --color-line: var(--line);
+  --color-fill: var(--fill);
+  --color-acc: var(--acc);
+  --color-accSoft: var(--accSoft);
+  --color-accText: var(--accText);
+  --color-navSel: var(--navSel);
+  --color-rowSel: var(--rowSel);
+  --color-segOn: var(--segOn);
+  --color-good: var(--good);
+  --color-goodSoft: var(--goodSoft);
+  --color-goodInk: var(--goodInk);
+  --color-warnSoft: var(--warnSoft);
+  --color-warnInk: var(--warnInk);
+  --color-bad: var(--bad);
+  --color-badSoft: var(--badSoft);
+  --color-win: var(--win);
+  --color-bubble: var(--bubble);
+  --color-mine: var(--mine);
+  --color-ring: var(--ring);
+  --color-ringStrong: var(--ringStrong);
+  --color-listBg: var(--listBg);
+  --color-avBg: var(--avBg);
+  --color-segTodo: var(--segTodo);
+  --color-scrim: var(--scrim);
+  --color-active: var(--active);
+  --color-alert: var(--alert);
+  --color-tour: var(--tour);
+  --shadow-*: initial;
+  --shadow-seg: 0 1px 2px rgba(0, 0, 0, .1);
+  --shadow-navSh: var(--navSh);
+  --shadow-winSh: var(--winSh);
+  --shadow-cardSh: var(--cardSh);
+  --shadow-glow: var(--glow);
+  --shadow-flat: var(--flat);
+  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-wordmark: "Fredoka", system-ui, sans-serif;
+  --ease-slide: cubic-bezier(.3, .7, .3, 1);
+}
+
+@layer base {
+  html {
+    background: var(--bg);
+    color: var(--ink);
+    font-weight: 500;
+    line-height: normal;
+  }
+
+  :lang(ar),
+  :lang(hi) {
+    letter-spacing: 0 !important;
+  }
+
+  button,
+  select,
+  input,
+  a {
+    transition: background-color .18s ease, box-shadow .18s ease, color .18s ease, opacity .18s ease;
+  }
+
+  button:active {
+    filter: brightness(.94);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--acc);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      transition: none !important;
+    }
+
+    button:active {
+      filter: none;
+    }
+  }
+}
