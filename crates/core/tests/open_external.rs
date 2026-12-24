@@ -28,7 +28,7 @@ fn with_browser(
 ) -> Result<(TempDir, Dispatcher), Box<dyn Error>> {
     let folder = TempDir::new()?;
     let store = Arc::new(Store::open(folder.path())?);
-    let mut ctx = Ctx::new(PathBuf::from("data-dir-under-test"), store);
+    let mut ctx = Ctx::new(PathBuf::from("data-dir-under-test"), store)?;
     ctx.open_link = Arc::new(browser);
     Ok((folder, Dispatcher::start(ACTIONS, || ctx)?))
 }
@@ -293,7 +293,7 @@ async fn r1_9_the_app_hands_the_link_to_the_browser_the_os_picks() -> Outcome {
     const OPENED: &str = "FINDSYOUJOBS_OPENED_LINK";
     if std::env::var_os(OPENED).is_some() {
         let folder = TempDir::new()?;
-        let ctx = Ctx::new(folder.path().into(), Arc::new(Store::open(folder.path())?));
+        let ctx = Ctx::new(folder.path().into(), Arc::new(Store::open(folder.path())?))?;
         let dispatcher = Dispatcher::start(ACTIONS, || ctx)?;
         let opened = open(&dispatcher, json!({ "url": "https://a.b/c" })).await;
         assert_eq!(opened, Ok(json!({ "url": "https://a.b/c" })));

@@ -8,20 +8,23 @@ use std::pin::{Pin, pin};
 use std::sync::Arc;
 use std::task::Poll;
 
+use findsyoujobs_sources::http::Http;
 use findsyoujobs_store::Store;
 #[cfg(feature = "schema")]
 use schemars::{JsonSchema, Schema, schema_for};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
-use tokio::sync::broadcast;
+use tokio::sync::{Mutex, broadcast};
 
 use crate::app;
 use crate::error::{CoreError, ErrorCode};
 use crate::event::Event;
 use crate::link;
 use crate::link::ExternalLink;
+use crate::scan;
 use crate::settings;
+use crate::sources;
 
 /// A boxed future that can move between threads.
 pub type BoxFuture<T> = Pin<Box<dyn Future<Output = T> + Send>>;
@@ -101,6 +104,18 @@ pub static ACTIONS: &[ActionSpec] = &[
         call: |ctx, input| json_call(ctx, input, app::ready),
     },
     ActionSpec {
+        name: "scan.run",
+        description: "Reads every job board the candidate follows, keeps the new jobs, closes the jobs a board no longer lists, and returns what it did with each board. A board that fails does not stop the others",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: schema::<scan::ScanReport>,
+        call: |ctx, input| json_call(ctx, input, scan::run),
+    },
+    ActionSpec {
         name: "settings.get",
         description: "The app's language and theme, and how many days it keeps finished runs and step logs",
         cost: Cost::Free,
@@ -124,6 +139,18 @@ pub static ACTIONS: &[ActionSpec] = &[
         output_schema: schema::<settings::Settings>,
         call: |ctx, input| json_call(ctx, input, settings::update),
     },
+    ActionSpec {
+        name: "sources.follow",
+        description: "Adds the job board a link leads into, so every scan reads it. Any link into the board works, such as a link to 1 of its jobs",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<sources::Follow>,
+        #[cfg(feature = "schema")]
+        output_schema: schema::<sources::FollowedBoard>,
+        call: |ctx, input| json_call(ctx, input, sources::follow),
+    },
 ];
 
 const EVENT_CAPACITY: usize = 1024;
@@ -138,16 +165,22 @@ pub struct Ctx {
     pub data_dir: PathBuf,
     pub open_link: OpenLink,
     pub store: Arc<Store>,
+    /// Reads every job board. It remembers which hosts asked the app to wait.
+    pub http: Arc<Http>,
+    /// Held by the 1 scan that runs.
+    pub scanning: Arc<Mutex<()>>,
 }
 
 impl Ctx {
-    pub fn new(data_dir: PathBuf, store: Arc<Store>) -> Self {
-        Self {
+    pub fn new(data_dir: PathBuf, store: Arc<Store>) -> Result<Self, CoreError> {
+        Ok(Self {
             events: broadcast::channel(EVENT_CAPACITY).0,
             data_dir,
             open_link: Arc::new(link::open_in_browser),
             store,
-        }
+            http: Arc::new(Http::new()?),
+            scanning: Arc::default(),
+        })
     }
 }
 

@@ -107,7 +107,7 @@ pub fn start<R: Runtime>(
     #[cfg(unix)]
     let signals = tauri::async_runtime::block_on(async { signals::listen() })?;
     let store = Arc::new(Store::open(data_folder)?);
-    let ctx = Ctx::new(data_folder.to_owned(), Arc::clone(&store));
+    let ctx = Ctx::new(data_folder.to_owned(), Arc::clone(&store))?;
     let dispatcher = Dispatcher::start(ACTIONS, || ctx)?;
     let mut app = with_core(builder, dispatcher).build(context)?;
     before_launch(&mut app);

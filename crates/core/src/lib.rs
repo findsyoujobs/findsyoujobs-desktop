@@ -4,7 +4,9 @@ pub mod error;
 pub mod event;
 pub mod link;
 pub mod llm;
+pub mod scan;
 pub mod settings;
+pub mod sources;
 
 pub struct Identity {
     pub name: &'static str,

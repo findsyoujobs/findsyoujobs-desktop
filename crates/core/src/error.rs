@@ -1,5 +1,6 @@
 use std::fmt;
 
+use findsyoujobs_sources::http::SourceError;
 use findsyoujobs_store::StoreError;
 use serde::Serialize;
 
@@ -37,6 +38,11 @@ pub enum ErrorCode {
     BadRequest,
     UnknownReply,
     Cancelled,
+    BoardUnknown,
+    BoardClosed,
+    BoardUnreachable,
+    BoardBusy,
+    BoardUnreadable,
 }
 
 /// A failure that crosses to the UI. `detail` is for the log, never for a screen.
@@ -98,6 +104,30 @@ impl From<StoreError> for CoreError {
             StoreError::MigrationFailed { .. } => ErrorCode::MigrationFailed,
             StoreError::Panicked(_) => ErrorCode::StorePanicked,
             StoreError::Sqlite(_) => ErrorCode::StoreFailed,
+        };
+        Self::new(code, error.to_string())
+    }
+}
+
+impl From<SourceError> for CoreError {
+    fn from(error: SourceError) -> Self {
+        let code = match error {
+            SourceError::BadUrl { .. } | SourceError::UnknownBoard { .. } => {
+                ErrorCode::BoardUnknown
+            }
+            SourceError::BoardClosed { .. } => ErrorCode::BoardClosed,
+            SourceError::NotPublic { .. }
+            | SourceError::Timeout { .. }
+            | SourceError::Unreachable { .. } => ErrorCode::BoardUnreachable,
+            SourceError::RateLimited { .. } | SourceError::CoolingDown { .. } => {
+                ErrorCode::BoardBusy
+            }
+            SourceError::TooManyRedirects { .. }
+            | SourceError::TooLarge { .. }
+            | SourceError::NotText { .. }
+            | SourceError::Status { .. }
+            | SourceError::BadReply { .. }
+            | SourceError::Incomplete { .. } => ErrorCode::BoardUnreadable,
         };
         Self::new(code, error.to_string())
     }

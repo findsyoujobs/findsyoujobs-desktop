@@ -1,9 +1,11 @@
 //! The app's SQLite database. Every SQL statement lives in this crate.
 
 mod backup;
+pub mod jobs;
 mod migrate;
 mod open;
 pub mod settings;
+pub mod sources;
 mod threads;
 mod version;
 
@@ -20,7 +22,7 @@ use threads::{Lane, Worker};
 pub const FILE_NAME: &str = "findsyoujobs.sqlite";
 
 /// Every SQL statement a query runs, by module. A test prepares each against the latest schema.
-pub const STATEMENTS: &[&[&str]] = &[settings::STATEMENTS];
+pub const STATEMENTS: &[&[&str]] = &[jobs::STATEMENTS, settings::STATEMENTS, sources::STATEMENTS];
 
 /// Why the store could not open, or a job could not finish.
 #[derive(Debug)]

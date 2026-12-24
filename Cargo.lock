@@ -962,7 +962,9 @@ version = "0.1.0"
 dependencies = [
  "findsyoujobs-core",
  "findsyoujobs-fake-llm",
+ "findsyoujobs-sources",
  "findsyoujobs-store",
+ "futures-util",
  "open",
  "reqwest",
  "rustls",

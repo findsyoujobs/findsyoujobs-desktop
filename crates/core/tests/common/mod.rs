@@ -25,7 +25,7 @@ pub fn context() -> Result<(Ctx, TempDir), Box<dyn Error>> {
     let folder = TempDir::new()?;
     let store = Arc::new(Store::open(folder.path())?);
     Ok((
-        Ctx::new(PathBuf::from("data-dir-under-test"), store),
+        Ctx::new(PathBuf::from("data-dir-under-test"), store)?,
         folder,
     ))
 }

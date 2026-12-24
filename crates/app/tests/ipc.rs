@@ -74,7 +74,7 @@ fn start(
 ) -> Result<Running, Box<dyn Error>> {
     let folder = TempDir::new()?;
     let store = Arc::new(Store::open(folder.path())?);
-    let ctx = Ctx::new(PathBuf::from("data-dir-under-test"), Arc::clone(&store));
+    let ctx = Ctx::new(PathBuf::from("data-dir-under-test"), Arc::clone(&store))?;
     let dispatcher = Dispatcher::start(actions, || ctx)?;
     Ok(Running {
         app: with_core(mock_builder(), dispatcher).build(context)?,

@@ -10,7 +10,9 @@ schema = ["dep:schemars"]
 
 [dependencies]
 open = { version = "5.4.5", features = ["shellexecute-on-windows"] }
+findsyoujobs-sources = { path = "../sources" }
 findsyoujobs-store = { path = "../store" }
+futures-util = { version = "0.3", default-features = false, features = ["alloc"] }
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 schemars = { version = "1", optional = true }

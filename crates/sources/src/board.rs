@@ -169,6 +169,7 @@ impl Board {
                 url: link,
                 reason: format!("it is not a job on {}", self.url),
             })?;
+        http.page_pause().await;
         let reply = http.get(&address, Agent::App).await?;
         Ok(with_workplace((detail.read)(&reply, posting)?))
     }

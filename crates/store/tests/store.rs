@@ -193,7 +193,10 @@ fn r2_2_the_migrations_before_the_one_that_fails_stay_applied() -> Outcome {
 fn r2_3_every_table_of_the_latest_schema_has_a_writer() -> Outcome {
     let folder = TempDir::new()?;
     Store::open(folder.path())?.close()?;
-    assert_eq!(tables(&read_only(&database(folder.path()))?)?, ["settings"]);
+    assert_eq!(
+        tables(&read_only(&database(folder.path()))?)?,
+        ["jobs", "settings", "sources"]
+    );
     Ok(())
 }
 

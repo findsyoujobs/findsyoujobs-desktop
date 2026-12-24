@@ -50,7 +50,7 @@ fn arabic_and_dark() -> Value {
 
 fn open(folder: &TempDir) -> Result<(Arc<Store>, Dispatcher), Box<dyn Error>> {
     let store = Arc::new(Store::open(folder.path())?);
-    let ctx = Ctx::new(PathBuf::new(), Arc::clone(&store));
+    let ctx = Ctx::new(PathBuf::new(), Arc::clone(&store))?;
     Ok((store, Dispatcher::start(ACTIONS, || ctx)?))
 }
 
