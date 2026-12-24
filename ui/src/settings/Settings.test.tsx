@@ -3,7 +3,7 @@ import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { screen, within } from "@testing-library/dom";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
-import type { Language, Theme } from "../api/types";
+import type { AppInfo, Language, Theme } from "../api/types";
 import type de from "../i18n/locales/de.json";
 import { type FakeCore, fakeCore, fakeDisplay, openPage } from "../tests/fakes";
 
@@ -418,11 +418,23 @@ test.each([
   }
 });
 
-test("a core that names an OS the app does not ship for stops the launch", async () => {
-  const core = fakeCore({ info: { os: "plan9" } });
+test.each(["plan9", ""])("a core that names the OS %j, which the app does not ship for, stops the launch", async (os) => {
+  const core = fakeCore({ info: { os } });
   mockIPC(core.answer);
   fakeDisplay();
   await openPage();
   expect((await screen.findByRole("alert")).textContent).toContain("The app could not start");
-  expect(core.reported).toEqual([expect.objectContaining({ message: "app.info names the OS plan9, and the app ships for macos, windows, linux" })]);
+  expect(core.reported).toEqual([expect.objectContaining({ message: `app.info names the OS ${os}, and the app ships for macos, windows, linux` })]);
+});
+
+test.each<[string, Partial<AppInfo>, string]>([
+  ["a build the app does not know", { build: "nightly" as "debug" }, "build"],
+  ["no version", { version: undefined as unknown as string }, "version"],
+])("a core that answers app.info with %s stops the launch, with no code on screen", async (_what, info, field) => {
+  const core = fakeCore({ info });
+  mockIPC(core.answer);
+  fakeDisplay();
+  await openPage();
+  expect(lines(await screen.findByRole("alert"))).toEqual(["The app got an answer it did not expect."]);
+  expect(core.reported).toEqual([expect.objectContaining({ name: "MalformedAnswer", field })]);
 });
