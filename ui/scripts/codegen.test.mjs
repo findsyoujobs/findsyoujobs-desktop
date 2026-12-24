@@ -384,6 +384,24 @@ test.each([
   await expect(types(broken)).rejects.toThrow(message);
 });
 
+test("R6.2: a score is read whole, and a broken one is named by the place that breaks", async () => {
+  const read = run(await types(contract())).readOutput["scoring.score"];
+  const factor = { axis: "core_stack", value: 0.7, evidence: "Python and PostgreSQL" };
+  const score = { score: 78, method: "llm", reasons: ["Missing: Go"], breakdown_md: "| Go |", factors: [factor], model: "a-model", cost_usd: 0.0042 };
+  for (const whole of [score, { ...score, factors: [], cost_usd: null }]) {
+    expect(read(whole, fail)).toEqual(whole);
+  }
+  for (const [wrong, field, expected] of [
+    [{ score: 101 }, "score", "an integer from 0 to 100"],
+    [{ reasons: "Missing: Go" }, "reasons", "a list"],
+    [{ reasons: ["Missing: Go", null] }, "reasons[1]", "a string"],
+    [{ factors: [factor, { ...factor, value: "0.7" }] }, "factors[1].value", "a number"],
+    [{ cost_usd: undefined }, "cost_usd", "a number"],
+  ]) {
+    expect(broken(() => read({ ...score, ...wrong }, fail))).toEqual({ field, expected });
+  }
+});
+
 const appInfo = { version: "0.1.0", data_dir: "/data", os: "macos", arch: "aarch64", build: "debug" };
 
 async function readOs(schema) {
@@ -544,8 +562,8 @@ test.each([
 
 test("a reader that only some contracts need is written only when a type calls it, so no generated code is out of every test's reach", async () => {
   const bare = withDescribed();
-  for (const title of ["Operation", "Operations", "ListInput"]) {
-    bare.$defs[title] = { ...bare.$defs.NoOutput, title };
+  for (const [title, schema] of Object.entries(bare.$defs)) {
+    if (/"(integer|number|array)"/.test(JSON.stringify(schema))) bare.$defs[title] = { ...bare.$defs.NoOutput, title };
   }
   const written = await types(bare);
   expect(written).toContain("function readEmpty(");

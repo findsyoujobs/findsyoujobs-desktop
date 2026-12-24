@@ -85,6 +85,8 @@
     "bad_request": "De AI-aanbieder kon niets met wat de app stuurde.",
     "unknown_reply": "De AI-aanbieder stuurde een antwoord dat de app niet kent.",
     "cancelled": "Dit is geannuleerd.",
+    "no_model": "Er is geen AI-model verbonden.",
+    "score_unparseable": "Het antwoord van het AI-model bevatte geen score die de app kan lezen.",
     "unexpected": "De app kreeg een antwoord dat hij niet verwachtte."
   }
 }

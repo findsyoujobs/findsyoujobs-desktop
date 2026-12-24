@@ -19,3 +19,9 @@ Core is AGPL-3.0-only. This file records carried material, with its license and 
 - **Carried:** in `crates/docs/src/markdown.rs`, `SECTION_NOUNS` starts from the section names of `sidecar/app/resume_check.py`. In `crates/docs/src/check.rs`, `not_a_resume`, `flat` and `instructions` keep the rules of `resume_check.py`. 1 test text, the lease, comes from `sidecar/tests/app/test_resume_check.py`.
 - **Source:** the old app, commit `b8d05a4`.
 - **License:** AGPL-3.0, the same owner.
+
+## career-ops: the scoring prompt
+
+- **Carried:** in `crates/core/src/scoring/score.md`, the rules on evidence and gaps, the location conflict check, the score bands and the level change. They come through the old app's `sidecar/modules/scorer/score-job-skill.md` at `v0.5.9-beta`, rewritten in our words. The 2-pass match table, its 5 importance bands and 3 kinds of basis, the work authorization states and the rule on text aimed at an AI follow the later version of `modes/oferta.md` at commit `46fb5ac`.
+- **Source:** [santifer/career-ops](https://github.com/santifer/career-ops), `modes/oferta.md` and `modes/_shared.md`, commit `8369b40`.
+- **License:** MIT, copyright 2026 Santiago Fernández de Valderrama. The full text is in `crates/core/src/scoring/career-ops-LICENSE`.

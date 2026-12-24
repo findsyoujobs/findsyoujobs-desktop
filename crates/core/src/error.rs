@@ -44,6 +44,8 @@ pub enum ErrorCode {
     BadRequest,
     UnknownReply,
     Cancelled,
+    NoModel,
+    ScoreUnparseable,
 }
 
 impl fmt::Display for ErrorCode {

@@ -100,7 +100,9 @@ fn r1_6_the_contract_holds_the_error_codes_the_events_and_their_channel() -> Out
             "model_unavailable",
             "bad_request",
             "unknown_reply",
-            "cancelled"
+            "cancelled",
+            "no_model",
+            "score_unparseable"
         ]))
     );
     let events = target(&contract, &properties["event"]).ok_or("the event names no schema")?;
