@@ -71,6 +71,7 @@ fn r1_6_the_contract_holds_the_error_codes_the_events_and_their_channel() -> Out
             "action_panicked",
             "link_refused",
             "link_not_opened",
+            "no_lane",
             "database_too_new",
             "database_unreadable",
             "data_folder_unwritable",

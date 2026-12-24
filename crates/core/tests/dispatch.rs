@@ -493,6 +493,7 @@ fn r1_5_an_error_crosses_as_a_snake_case_code_and_a_detail() {
         (ErrorCode::ActionPanicked, "action_panicked"),
         (ErrorCode::LinkRefused, "link_refused"),
         (ErrorCode::LinkNotOpened, "link_not_opened"),
+        (ErrorCode::NoLane, "no_lane"),
         (ErrorCode::DatabaseTooNew, "database_too_new"),
         (ErrorCode::DatabaseUnreadable, "database_unreadable"),
         (ErrorCode::DataFolderUnwritable, "data_folder_unwritable"),

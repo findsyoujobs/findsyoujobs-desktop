@@ -193,7 +193,10 @@ fn r2_2_the_migrations_before_the_one_that_fails_stay_applied() -> Outcome {
 fn r2_3_every_table_of_the_latest_schema_has_a_writer() -> Outcome {
     let folder = TempDir::new()?;
     Store::open(folder.path())?.close()?;
-    assert_eq!(tables(&read_only(&database(folder.path()))?)?, ["settings"]);
+    assert_eq!(
+        tables(&read_only(&database(folder.path()))?)?,
+        ["app_clock", "kind_lanes", "operations", "settings"]
+    );
     Ok(())
 }
 
@@ -250,6 +253,88 @@ fn r1_16_version_2_adds_english_and_system_to_the_row_and_refuses_an_unknown_wor
         }
     }
     assert_eq!(words()?, ("en".to_owned(), "system".to_owned()));
+    Ok(())
+}
+
+const STATES: [&str; 8] = [
+    "queued",
+    "running",
+    "waiting",
+    "unconfirmed",
+    "succeeded",
+    "failed",
+    "cancelled",
+    "interrupted",
+];
+const REQUESTERS: [&str; 4] = ["user", "agent", "schedule", "app"];
+
+#[test]
+fn r2_7_an_operation_takes_only_a_known_state_and_a_known_requester() -> Outcome {
+    let folder = TempDir::new()?;
+    Store::open(folder.path())?.close()?;
+    let db = Connection::open(database(folder.path()))?;
+    let insert = |state: &str, requested_by: &str| {
+        db.execute(
+            "INSERT INTO operations (id, kind, state, requested_by, created_at)
+            VALUES (?1, 'data_export', ?2, ?3, 0)",
+            [new_id().as_str(), state, requested_by],
+        )
+    };
+    for state in STATES {
+        for requested_by in REQUESTERS {
+            assert_eq!(insert(state, requested_by)?, 1, "{state} {requested_by}");
+        }
+    }
+    for (state, requested_by) in [("done", "user"), ("", "user"), ("queued", "casey")] {
+        assert!(
+            insert(state, requested_by).is_err(),
+            "{state} {requested_by}"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn r2_14_version_3_gives_step_2_s_kinds_1_lane_for_each_requester() -> Outcome {
+    let folder = TempDir::new()?;
+    Store::open_with(folder.path(), &MIGRATIONS[..3])?.close()?;
+    let db = Connection::open(database(folder.path()))?;
+    let rows: BTreeSet<(String, String, String)> = db
+        .prepare("SELECT kind, requested_by, lane FROM kind_lanes")?
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?
+        .collect::<rusqlite::Result<_>>()?;
+    let expected = [
+        ("maintenance", "maintenance"),
+        ("data_export", "data"),
+        ("data_import", "data"),
+        ("data_move", "data"),
+    ]
+    .into_iter()
+    .flat_map(|(kind, lane)| {
+        REQUESTERS.map(|requested_by| (kind.into(), requested_by.into(), lane.into()))
+    })
+    .collect();
+    assert_eq!(rows, expected);
+    let again = "INSERT INTO kind_lanes (kind, requested_by, lane) VALUES (?1, ?2, 'other')";
+    assert!(db.execute(again, ["maintenance", "user"]).is_err());
+    assert!(db.execute(again, ["scan", "casey"]).is_err());
+    assert_eq!(db.execute(again, ["scan", "user"])?, 1);
+    Ok(())
+}
+
+#[test]
+fn r2_44_version_3_starts_1_running_time_at_0_and_refuses_a_second() -> Outcome {
+    let folder = TempDir::new()?;
+    Store::open_with(folder.path(), &MIGRATIONS[..3])?.close()?;
+    let db = Connection::open(database(folder.path()))?;
+    let row: (i64, i64) = db.query_row("SELECT id, running_ms FROM app_clock", [], |row| {
+        Ok((row.get(0)?, row.get(1)?))
+    })?;
+    assert_eq!(row, (1, 0));
+    assert!(
+        db.execute("INSERT INTO app_clock (id, running_ms) VALUES (2, 0)", [])
+            .is_err()
+    );
     Ok(())
 }
 
@@ -1248,6 +1333,91 @@ async fn r2_1_a_read_finishes_while_a_100_000_row_write_still_holds_its_transact
     let (wrote, seen) = tokio::join!(write, read);
     assert_eq!((seen?, wrote?), (0, 100_000));
     assert_eq!(store.read(count).await?, 100_000);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r2_16_what_follows_a_commit_runs_before_the_next_job_and_before_the_caller_hears()
+-> Outcome {
+    let (_folder, store) = notebook()?;
+    let (told, heard) = mpsc::channel();
+    let follows = |note: &'static str| {
+        let told = told.clone();
+        move |rows: &i64| assert_eq!(told.send(format!("{note} at {rows}")), Ok(()))
+    };
+    let job = |note: &'static str| {
+        let told = told.clone();
+        move |db: &Connection| {
+            add(db, note)?;
+            assert_eq!(told.send(format!("{note} runs")), Ok(()));
+            count(db)
+        }
+    };
+    let (first, second) = tokio::join!(
+        store.write_then(job("first"), follows("first")),
+        store.write_then(job("second"), follows("second"))
+    );
+    assert_eq!((first?, second?), (1, 2));
+    assert_eq!(
+        heard.try_iter().collect::<Vec<_>>(),
+        ["first runs", "first at 1", "second runs", "second at 2"]
+    );
+    Ok(())
+}
+
+#[tokio::test]
+#[expect(clippy::panic, reason = "the test needs a job that panics")]
+async fn r2_16_nothing_follows_a_job_that_rolled_back() -> Outcome {
+    let (_folder, store) = notebook()?;
+    let (told, heard) = mpsc::channel();
+    let follows = || {
+        let told = told.clone();
+        move |(): &()| assert_eq!(told.send(()), Ok(()))
+    };
+    let refused = store
+        .write_then(|db| Ok(db.execute_batch("SELECT nothing")?), follows())
+        .await;
+    assert!(matches!(refused, Err(StoreError::Sqlite(_))));
+    let broke = store
+        .write_then(
+            |_| -> Result<(), StoreError> { panic!("the job broke") },
+            follows(),
+        )
+        .await;
+    assert!(matches!(broke, Err(StoreError::Panicked(_))));
+    store.write_then(|_| Ok(()), follows()).await?;
+    assert_eq!(heard.try_iter().count(), 1);
+    Ok(())
+}
+
+#[tokio::test]
+#[expect(clippy::panic, reason = "the check breaks each job that added a note")]
+async fn r2_40_a_check_before_the_commit_sees_the_job_s_rows_and_can_break_it() -> Outcome {
+    let (_folder, store) = notebook()?;
+    store.before_commit(|db| {
+        if !matches!(count(db), Ok(0)) {
+            panic!("the check broke");
+        }
+    })?;
+    store.write(|_| Ok(())).await?;
+    let broken = store.write(|db| add(db, "lost")).await;
+    assert!(matches!(broken, Err(StoreError::Panicked(_))));
+    assert_eq!(store.read(count).await?, 0);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r2_16_what_follows_a_commit_runs_when_its_caller_left() -> Outcome {
+    let (_folder, store) = notebook()?;
+    let (told, heard) = mpsc::channel();
+    let write = store.write_then(count, move |_| assert_eq!(told.send(()), Ok(())));
+    tokio::select! {
+        biased;
+        answer = write => return Err(format!("the write ended first: {answer:?}").into()),
+        () = std::future::ready(()) => {}
+    }
+    store.write(count).await?;
+    assert_eq!(heard.try_iter().count(), 1);
     Ok(())
 }
 
