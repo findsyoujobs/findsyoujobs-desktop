@@ -1012,6 +1012,7 @@ dependencies = [
  "fastrand",
  "flate2",
  "icu_normalizer",
+ "quick-xml",
  "rcgen",
  "regex",
  "reqwest",
