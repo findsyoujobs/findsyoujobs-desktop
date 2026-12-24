@@ -78,6 +78,8 @@
     "bad_request": "Der KI-Anbieter konnte mit der Anfrage der App nichts anfangen.",
     "unknown_reply": "Der KI-Anbieter hat eine Antwort gesendet, die die App nicht kennt.",
     "cancelled": "Das wurde abgebrochen.",
+    "no_model": "Es ist kein KI-Modell verbunden.",
+    "score_unparseable": "Die Antwort des KI-Modells enthielt keine Bewertung, die die App lesen kann.",
     "unexpected": "Die App hat eine unerwartete Antwort bekommen."
   }
 }

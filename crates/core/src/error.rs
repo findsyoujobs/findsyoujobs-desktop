@@ -37,6 +37,8 @@ pub enum ErrorCode {
     BadRequest,
     UnknownReply,
     Cancelled,
+    NoModel,
+    ScoreUnparseable,
 }
 
 /// A failure that crosses to the UI. `detail` is for the log, never for a screen.

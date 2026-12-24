@@ -8,7 +8,8 @@ mod sse;
 pub use reqwest::Url;
 use tokio_util::sync::CancellationToken;
 
-use crate::error::CoreError;
+use crate::dispatch::Ctx;
+use crate::error::{CoreError, ErrorCode};
 
 /// Whose rows of the error tables sort a reply.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -160,4 +161,36 @@ impl Client {
     ) -> Result<Reply, Box<Failure>> {
         http::run(&self.http, call, cancel, report).await
     }
+}
+
+/// The model that the candidate connected, and how to reach it. It holds their key, so it has no
+/// `Debug`.
+pub struct Connection {
+    pub client: Client,
+    pub provider: Provider,
+    pub engine: Engine,
+    pub model: String,
+    pub key: Option<String>,
+}
+
+/// Asks the connected model. Every action that needs a model calls this 1 function.
+pub async fn complete(ctx: &Ctx, request: &Request) -> Result<Reply, CoreError> {
+    let Some(connection) = &ctx.model else {
+        return Err(CoreError::new(
+            ErrorCode::NoModel,
+            format!("no model is connected for {}", request.kind.name()),
+        ));
+    };
+    let call = Call {
+        provider: connection.provider,
+        engine: &connection.engine,
+        model: &connection.model,
+        key: connection.key.as_deref(),
+        request,
+    };
+    connection
+        .client
+        .run(call, &CancellationToken::new(), |_progress| {})
+        .await
+        .map_err(|failure| failure.error)
 }

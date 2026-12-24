@@ -52,6 +52,12 @@ const readersWrittenWhenCalled = {
     ? value
     : fail(at, \`an integer from \${minimum} to \${maximum}\`);
 }`,
+  readNumber: `function readNumber(value: unknown, at: string, fail: Fail): number {
+  return typeof value === "number" ? value : fail(at, "a number");
+}`,
+  readList: `function readList<T>(value: unknown, at: string, fail: Fail, readItem: (item: unknown, at: string) => T): T[] {
+  return Array.isArray(value) ? value.map((item: unknown, index) => readItem(item, \`\${at}[\${index}]\`)) : fail(at, "a list");
+}`,
 };
 
 const defsPrefix = "#/$defs/";
@@ -181,7 +187,17 @@ function isReadableEnum(schema) {
     : schema.type === "string" && schema.enum.every((option) => typeof option === "string");
 }
 
+function withoutNull(schema) {
+  return Array.isArray(schema.type) && schema.type.length === 2 && schema.type.includes("null")
+    ? { ...schema, type: schema.type.find((type) => type !== "null") }
+    : undefined;
+}
+
 function readExpression(contract, schema, value, at, where) {
+  const present = withoutNull(schema);
+  if (present !== undefined) {
+    return `(${value} === null ? null : ${readExpression(contract, present, value, at, where)})`;
+  }
   if (schema.$ref !== undefined) {
     onlyKeywords(schema, ["$ref"], where);
     return `read${definitionName(contract, schema)}(${value}, ${at}, fail)`;
@@ -213,6 +229,15 @@ function readExpression(contract, schema, value, at, where) {
       }
       const [lowest, highest] = integerBounds[schema.format];
       return `readInteger(${value}, ${at}, fail, ${Math.max(lowest, schema.minimum ?? lowest)}, ${Math.min(highest, schema.maximum ?? highest)})`;
+    case "number":
+      onlyKeywords(schema, ["type", "format"], where);
+      return `readNumber(${value}, ${at}, fail)`;
+    case "array":
+      onlyKeywords(schema, ["type", "items"], where);
+      if (schema.items === undefined) {
+        throw new Error(`${where} has no items, and codegen reads only a list whose items it can read`);
+      }
+      return `readList(${value}, ${at}, fail, (item, at) => ${readExpression(contract, schema.items, "item", "at", `${where}.items`)})`;
     case "object":
       throw new Error(`${where} is an object written inline, and codegen reads an object only as a type of its own in $defs or as an event`);
     case undefined:

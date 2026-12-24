@@ -78,6 +78,8 @@
     "bad_request": "The AI provider could not use what the app sent.",
     "unknown_reply": "The AI provider sent an answer the app does not know.",
     "cancelled": "This was cancelled.",
+    "no_model": "No AI model is connected.",
+    "score_unparseable": "The AI model's answer held no score the app can read.",
     "unexpected": "The app got an answer it did not expect."
   }
 }

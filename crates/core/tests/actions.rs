@@ -1,4 +1,6 @@
 mod common;
+#[path = "common/model.rs"]
+mod model;
 
 use std::collections::BTreeSet;
 use std::error::Error;
@@ -8,6 +10,8 @@ use common::{Started, context, start};
 use findsyoujobs_core::dispatch::{ACTIONS, Cost, Dispatcher, Reversibility};
 use findsyoujobs_core::error::ErrorCode;
 use findsyoujobs_core::identity;
+use findsyoujobs_fake_llm::FakeLlm;
+use model::{connected_to, streamed};
 use serde_json::{Value, json};
 
 fn dispatcher() -> Result<Started, Box<dyn Error>> {
@@ -57,6 +61,7 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
                 true
             ),
             ("app.ready", Cost::Free, Reversibility::Read, true),
+            ("scoring.score", Cost::LlmSpend, Reversibility::Read, true),
             ("settings.get", Cost::Free, Reversibility::Read, true),
             (
                 "settings.update",
@@ -119,10 +124,19 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
 -> Result<(), Box<dyn Error>> {
     let (mut ctx, _folder) = context()?;
     ctx.open_link = Arc::new(|_link| Ok(()));
+    let fake = FakeLlm::start().await?;
+    fake.script(streamed(
+        "===SCORE===\n78\n===REASONS===\n- a reason\n===BREAKDOWN===\na table",
+    ));
+    ctx.model = Some(connected_to(&fake)?);
     let dispatcher = Dispatcher::start(ACTIONS, || ctx)?;
     for action in ACTIONS {
         let input = match action.name {
             "app.open_external" => json!({ "url": "https://a.b/c" }),
+            "scoring.score" => json!({
+                "resume": "a resume",
+                "posting": { "title": "a title", "description": "a".repeat(200) },
+            }),
             _ => json!({}),
         };
         let schema = serde_json::to_value((action.input_schema)())?;

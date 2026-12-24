@@ -29,6 +29,18 @@
       "title": "AppInfo",
       "type": "object"
     },
+    "Axis": {
+      "enum": [
+        "hard_requirements",
+        "core_stack",
+        "years",
+        "level",
+        "location_preference",
+        "logistics",
+        "nice_to_haves"
+      ],
+      "type": "string"
+    },
     "Build": {
       "description": "How the running binary was built.",
       "enum": [
@@ -68,7 +80,9 @@
         "model_unavailable",
         "bad_request",
         "unknown_reply",
-        "cancelled"
+        "cancelled",
+        "no_model",
+        "score_unparseable"
       ],
       "title": "ErrorCode",
       "type": "string"
@@ -77,6 +91,83 @@
       "description": "A message from the core to the UI, tagged by `type`. Step 2 adds the first, `operation.progress`.",
       "not": {},
       "title": "Event"
+    },
+    "Factor": {
+      "description": "1 axis of a score.",
+      "properties": {
+        "axis": {
+          "$ref": "#/$defs/Axis"
+        },
+        "evidence": {
+          "type": "string"
+        },
+        "value": {
+          "description": "From 0 to 1, where 1 is a full match.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "axis",
+        "value",
+        "evidence"
+      ],
+      "type": "object"
+    },
+    "JobScore": {
+      "description": "How well 1 job fits the candidate.",
+      "properties": {
+        "breakdown_md": {
+          "description": "The match table, the gaps and what changed the score, in markdown.",
+          "type": "string"
+        },
+        "cost_usd": {
+          "description": "What the call cost in US dollars, or null when the provider does not say.",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "factors": {
+          "description": "The axes the method could judge. One it could not judge is absent.",
+          "items": {
+            "$ref": "#/$defs/Factor"
+          },
+          "type": "array"
+        },
+        "method": {
+          "$ref": "#/$defs/Method"
+        },
+        "model": {
+          "description": "The model that answered, by the provider's name for it.",
+          "type": "string"
+        },
+        "reasons": {
+          "description": "1 to 4 lines, the most useful first.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "score": {
+          "description": "From 0 to 100.",
+          "format": "uint8",
+          "maximum": 100,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "score",
+        "method",
+        "reasons",
+        "breakdown_md",
+        "factors",
+        "model",
+        "cost_usd"
+      ],
+      "title": "JobScore",
+      "type": "object"
     },
     "Language": {
       "description": "A language of the UI, by its ISO 639-1 code.",
@@ -94,6 +185,13 @@
         "ru",
         "zh",
         "ar"
+      ],
+      "type": "string"
+    },
+    "Method": {
+      "description": "How a score was made.",
+      "enum": [
+        "llm"
       ],
       "type": "string"
     },
@@ -134,6 +232,52 @@
         "url"
       ],
       "title": "OpenedLink",
+      "type": "object"
+    },
+    "PostingText": {
+      "additionalProperties": false,
+      "description": "A job as its posting words it.",
+      "properties": {
+        "company": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "location": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "description"
+      ],
+      "type": "object"
+    },
+    "ScoreInput": {
+      "additionalProperties": false,
+      "description": "The input of `scoring.score`: 1 job and the resume it is judged against, as text.",
+      "properties": {
+        "posting": {
+          "$ref": "#/$defs/PostingText"
+        },
+        "preferences": {
+          "description": "What the candidate wants, in their own words: locations, roles, work authorization.",
+          "type": "string"
+        },
+        "resume": {
+          "description": "The resume, in markdown.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "resume",
+        "posting"
+      ],
+      "title": "ScoreInput",
       "type": "object"
     },
     "Settings": {
@@ -266,6 +410,22 @@
           ],
           "type": "object"
         },
+        "scoring.score": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ScoreInput"
+            },
+            "output": {
+              "$ref": "#/$defs/JobScore"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
         "settings.get": {
           "additionalProperties": false,
           "properties": {
@@ -303,6 +463,7 @@
         "app.info",
         "app.open_external",
         "app.ready",
+        "scoring.score",
         "settings.get",
         "settings.update"
       ],

@@ -78,6 +78,8 @@
     "bad_request": "El proveedor de IA no pudo usar lo que envió la app.",
     "unknown_reply": "El proveedor de IA envió una respuesta que la app no conoce.",
     "cancelled": "Esto se canceló.",
+    "no_model": "No hay ningún modelo de IA conectado.",
+    "score_unparseable": "La respuesta del modelo de IA no tenía una puntuación que la app pueda leer.",
     "unexpected": "La app recibió una respuesta que no esperaba."
   }
 }

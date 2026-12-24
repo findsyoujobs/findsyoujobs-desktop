@@ -78,6 +78,8 @@
     "bad_request": "AI 服务商无法使用应用发送的内容。",
     "unknown_reply": "AI 服务商返回了应用不认识的响应。",
     "cancelled": "此操作已取消。",
+    "no_model": "尚未连接 AI 模型。",
+    "score_unparseable": "AI 模型的响应中没有应用可读取的评分。",
     "unexpected": "应用收到了意外的响应。"
   }
 }

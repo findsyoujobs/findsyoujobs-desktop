@@ -21,6 +21,8 @@ use crate::error::{CoreError, ErrorCode};
 use crate::event::Event;
 use crate::link;
 use crate::link::ExternalLink;
+use crate::llm::Connection;
+use crate::scoring;
 use crate::settings;
 
 /// A boxed future that can move between threads.
@@ -101,6 +103,18 @@ pub static ACTIONS: &[ActionSpec] = &[
         call: |ctx, input| json_call(ctx, input, app::ready),
     },
     ActionSpec {
+        name: "scoring.score",
+        description: "Scores how well 1 job fits a resume, with the connected AI model: a score from 0 to 100, the reasons, a breakdown and the factors. It takes the resume and the posting as text, and stores nothing",
+        cost: Cost::LlmSpend,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<scoring::ScoreInput>,
+        #[cfg(feature = "schema")]
+        output_schema: schema::<scoring::JobScore>,
+        call: |ctx, input| json_call(ctx, input, scoring::score),
+    },
+    ActionSpec {
         name: "settings.get",
         description: "The app's language and theme, and how many days it keeps finished runs and step logs",
         cost: Cost::Free,
@@ -136,6 +150,8 @@ pub type OpenLink = Arc<dyn Fn(&ExternalLink) -> io::Result<()> + Send + Sync>;
 pub struct Ctx {
     pub events: broadcast::Sender<Event>,
     pub data_dir: PathBuf,
+    /// The model that every AI action asks, once the candidate has connected one.
+    pub model: Option<Arc<Connection>>,
     pub open_link: OpenLink,
     pub store: Arc<Store>,
 }
@@ -145,6 +161,7 @@ impl Ctx {
         Self {
             events: broadcast::channel(EVENT_CAPACITY).0,
             data_dir,
+            model: None,
             open_link: Arc::new(link::open_in_browser),
             store,
         }

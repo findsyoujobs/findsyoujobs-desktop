@@ -78,6 +78,8 @@
     "bad_request": "Dostawca AI nie mógł użyć tego, co wysłała aplikacja.",
     "unknown_reply": "Dostawca AI wysłał odpowiedź, której aplikacja nie zna.",
     "cancelled": "To zostało anulowane.",
+    "no_model": "Żaden model AI nie jest połączony.",
+    "score_unparseable": "Odpowiedź modelu AI nie zawierała oceny, którą aplikacja może odczytać.",
     "unexpected": "Aplikacja dostała nieoczekiwaną odpowiedź."
   }
 }

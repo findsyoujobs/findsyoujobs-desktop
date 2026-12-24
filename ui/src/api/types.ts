@@ -14,6 +14,12 @@ export type Build = "release" | "debug";
  * The output of an action that returns nothing: `{}`.
  */
 export type NoOutput = Record<string, never>;
+export type Axis =
+  "hard_requirements" | "core_stack" | "years" | "level" | "location_preference" | "logistics" | "nice_to_haves";
+/**
+ * How a score was made.
+ */
+export type Method = "llm";
 /**
  * A language of the UI, by its ISO 639-1 code.
  */
@@ -54,7 +60,9 @@ export type ErrorCode =
   | "model_unavailable"
   | "bad_request"
   | "unknown_reply"
-  | "cancelled";
+  | "cancelled"
+  | "no_model"
+  | "score_unparseable";
 /**
  * A message from the core to the UI, tagged by `type`. Step 2 adds the first, `operation.progress`.
  */
@@ -76,6 +84,10 @@ export interface Contract {
     "app.ready": {
       input: NoInput;
       output: NoOutput;
+    };
+    "scoring.score": {
+      input: ScoreInput;
+      output: JobScore;
     };
     "settings.get": {
       input: NoInput;
@@ -113,6 +125,70 @@ export interface OpenedLink {
   url: string;
 }
 /**
+ * The input of `scoring.score`: 1 job and the resume it is judged against, as text.
+ */
+export interface ScoreInput {
+  posting: PostingText;
+  /**
+   * What the candidate wants, in their own words: locations, roles, work authorization.
+   */
+  preferences?: string;
+  /**
+   * The resume, in markdown.
+   */
+  resume: string;
+}
+/**
+ * A job as its posting words it.
+ */
+export interface PostingText {
+  company?: string;
+  description: string;
+  location?: string;
+  title: string;
+}
+/**
+ * How well 1 job fits the candidate.
+ */
+export interface JobScore {
+  /**
+   * The match table, the gaps and what changed the score, in markdown.
+   */
+  breakdown_md: string;
+  /**
+   * What the call cost in US dollars, or null when the provider does not say.
+   */
+  cost_usd: number | null;
+  /**
+   * The axes the method could judge. One it could not judge is absent.
+   */
+  factors: Factor[];
+  method: Method;
+  /**
+   * The model that answered, by the provider's name for it.
+   */
+  model: string;
+  /**
+   * 1 to 4 lines, the most useful first.
+   */
+  reasons: string[];
+  /**
+   * From 0 to 100.
+   */
+  score: number;
+}
+/**
+ * 1 axis of a score.
+ */
+export interface Factor {
+  axis: Axis;
+  evidence: string;
+  /**
+   * From 0 to 1, where 1 is a full match.
+   */
+  value: number;
+}
+/**
  * The output of `settings.get` and `settings.update`. A retention of `null` keeps things for good.
  */
 export interface Settings {
@@ -131,7 +207,7 @@ export interface SettingsPatch {
   theme?: Theme;
 }
 
-export const errorCodes: readonly ErrorCode[] = ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled"];
+export const errorCodes: readonly ErrorCode[] = ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "score_unparseable"];
 export const eventChannel: Contract["event_channel"] = "core-event";
 
 /** Called with the field of an answer that breaks the contract, and what the contract wants there. */
@@ -169,6 +245,20 @@ function readEmpty(value: unknown, at: string, fail: Fail): Record<string, never
   return extra === undefined ? {} : fail(child(at, extra), "no such field");
 }
 
+function readInteger(value: unknown, at: string, fail: Fail, minimum: number, maximum: number): number {
+  return typeof value === "number" && Number.isInteger(value) && value >= minimum && value <= maximum
+    ? value
+    : fail(at, `an integer from ${minimum} to ${maximum}`);
+}
+
+function readNumber(value: unknown, at: string, fail: Fail): number {
+  return typeof value === "number" ? value : fail(at, "a number");
+}
+
+function readList<T>(value: unknown, at: string, fail: Fail, readItem: (item: unknown, at: string) => T): T[] {
+  return Array.isArray(value) ? value.map((item: unknown, index) => readItem(item, `${at}[${index}]`)) : fail(at, "a list");
+}
+
 export function readAppInfo(value: unknown, at: string, fail: Fail): AppInfo {
   const fields = readFields(value, at, fail, ["arch", "build", "data_dir", "os", "version"]);
   return {
@@ -180,20 +270,50 @@ export function readAppInfo(value: unknown, at: string, fail: Fail): AppInfo {
   };
 }
 
+export function readAxis(value: unknown, at: string, fail: Fail): Axis {
+  return readOneOf(value, at, fail, ["hard_requirements", "core_stack", "years", "level", "location_preference", "logistics", "nice_to_haves"]);
+}
+
 export function readBuild(value: unknown, at: string, fail: Fail): Build {
   return readOneOf(value, at, fail, ["release", "debug"]);
 }
 
 export function readErrorCode(value: unknown, at: string, fail: Fail): ErrorCode {
-  return readOneOf(value, at, fail, ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled"]);
+  return readOneOf(value, at, fail, ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "score_unparseable"]);
 }
 
 export function readEvent(value: unknown, at: string, fail: Fail): Event {
   return fail(at, "no value, since the contract allows none");
 }
 
+export function readFactor(value: unknown, at: string, fail: Fail): Factor {
+  const fields = readFields(value, at, fail, ["axis", "evidence", "value"]);
+  return {
+    "axis": readAxis(fields["axis"], child(at, "axis"), fail),
+    "evidence": readString(fields["evidence"], child(at, "evidence"), fail),
+    "value": readNumber(fields["value"], child(at, "value"), fail),
+  };
+}
+
+export function readJobScore(value: unknown, at: string, fail: Fail): JobScore {
+  const fields = readFields(value, at, fail, ["breakdown_md", "cost_usd", "factors", "method", "model", "reasons", "score"]);
+  return {
+    "breakdown_md": readString(fields["breakdown_md"], child(at, "breakdown_md"), fail),
+    "cost_usd": (fields["cost_usd"] === null ? null : readNumber(fields["cost_usd"], child(at, "cost_usd"), fail)),
+    "factors": readList(fields["factors"], child(at, "factors"), fail, (item, at) => readFactor(item, at, fail)),
+    "method": readMethod(fields["method"], child(at, "method"), fail),
+    "model": readString(fields["model"], child(at, "model"), fail),
+    "reasons": readList(fields["reasons"], child(at, "reasons"), fail, (item, at) => readString(item, at, fail)),
+    "score": readInteger(fields["score"], child(at, "score"), fail, 0, 100),
+  };
+}
+
 export function readLanguage(value: unknown, at: string, fail: Fail): Language {
   return readOneOf(value, at, fail, ["en", "de", "es", "fr", "hi", "it", "ja", "nl", "pl", "pt", "ru", "zh", "ar"]);
+}
+
+export function readMethod(value: unknown, at: string, fail: Fail): Method {
+  return readOneOf(value, at, fail, ["llm"]);
 }
 
 export function readNoInput(value: unknown, at: string, fail: Fail): NoInput {
@@ -215,6 +335,25 @@ export function readOpenedLink(value: unknown, at: string, fail: Fail): OpenedLi
   const fields = readFields(value, at, fail, ["url"]);
   return {
     "url": readString(fields["url"], child(at, "url"), fail),
+  };
+}
+
+export function readPostingText(value: unknown, at: string, fail: Fail): PostingText {
+  const fields = readFields(value, at, fail, ["company", "description", "location", "title"]);
+  return {
+    ...(fields["company"] === undefined ? {} : { "company": readString(fields["company"], child(at, "company"), fail) }),
+    "description": readString(fields["description"], child(at, "description"), fail),
+    ...(fields["location"] === undefined ? {} : { "location": readString(fields["location"], child(at, "location"), fail) }),
+    "title": readString(fields["title"], child(at, "title"), fail),
+  };
+}
+
+export function readScoreInput(value: unknown, at: string, fail: Fail): ScoreInput {
+  const fields = readFields(value, at, fail, ["posting", "preferences", "resume"]);
+  return {
+    "posting": readPostingText(fields["posting"], child(at, "posting"), fail),
+    ...(fields["preferences"] === undefined ? {} : { "preferences": readString(fields["preferences"], child(at, "preferences"), fail) }),
+    "resume": readString(fields["resume"], child(at, "resume"), fail),
   };
 }
 
@@ -247,6 +386,7 @@ export const readOutput: { readonly [A in keyof Contract["actions"]]: (value: un
   "app.info": (value, fail) => readAppInfo(value, "", fail),
   "app.open_external": (value, fail) => readOpenedLink(value, "", fail),
   "app.ready": (value, fail) => readNoOutput(value, "", fail),
+  "scoring.score": (value, fail) => readJobScore(value, "", fail),
   "settings.get": (value, fail) => readSettings(value, "", fail),
   "settings.update": (value, fail) => readSettings(value, "", fail),
 };

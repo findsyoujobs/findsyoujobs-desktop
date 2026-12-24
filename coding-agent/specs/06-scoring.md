@@ -70,7 +70,7 @@ Every job on the Discover screen carries a score from 0 to 100 that reads as wor
 Scoring lives in `crates/core/src/scoring/` (the brief has no scoring crate, and 1 module per method fits in `core`).
 
 - `keyword.rs`: a port of `deterministic.py` and `level.rs` of `level.py`, pure functions.
-- `llm.rs`: builds the prompt from the routed `score` prompt (default text per the [Q-PROMPTS][q-prompts] decision), calls `llm::complete`, parses the 4 blocks. A reply that misses `===SCORE===` or gives a value outside 0 to 100 is `score_unparseable`, counted as a reached failure.
+- `llm.rs`: builds the prompt from the routed `score` prompt (default text per the [Q-PROMPTS][q-prompts] decision), calls `llm::complete`, parses the 4 blocks. The posting is the last text of the prompt, so no line in it can end its block. A reply with no whole score from 0 to 100, no reason or no breakdown is `score_unparseable`, counted as a reached failure. A 5th reason and a 13th table row are cut. A factor line with no known axis or no value from 0 to 1 is left out, so that axis shows as not assessed.
 - `jev.rs`: the decisions client (1 POST through the `llm` crate's HTTP client, so it lands in `llm_calls` with OpenRouter's reported cost) and the request builder with the bands and questions carried verbatim ([Q-PROMPTS][q-prompts]).
 - `weights.rs`: the method tables, the presets, `total(factors, weights, location_penalty)`.
 - `fits.rs`: [R6.13][R6.13].
@@ -120,6 +120,7 @@ The stale mark is computed on read: `score_method <> 'keyword' AND scored_resume
 
 | Action | Cost, reversibility | What it does |
 |---|---|---|
+| `scoring.score` | LlmSpend, Read | Scores 1 posting against 1 resume, both given as text, with the connected model. It stores nothing, so it needs no job and no saved resume. `scoring.rescore` and `scoring.explain` run the same call and store its result |
 | `scoring.rescore` | LlmSpend or Free, ReversibleWrite | 1 job, the method in Settings, `requested_by` the caller |
 | `scoring.explain` | LlmSpend, ReversibleWrite | [R6.4][R6.4] |
 | `scoring.retry_failed` | LlmSpend, ReversibleWrite | Resets the attempts of failed jobs and queues them |

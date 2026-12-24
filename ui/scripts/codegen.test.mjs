@@ -300,9 +300,11 @@ test("R1.6: a reference outside $defs stops codegen, even when $defs has a type 
 
 test.each([
   ["a boolean", { type: "boolean" }, "$defs.AppInfo.properties.os has type boolean, and codegen reads no such type"],
-  ["a number that may be a fraction", { type: "number" }, "$defs.AppInfo.properties.os has type number, and codegen reads no such type"],
-  ["a list", { type: "array", items: { type: "string" } }, "$defs.AppInfo.properties.os has type array, and codegen reads no such type"],
-  ["a value that may be null", { type: ["string", "null"] }, '$defs.AppInfo.properties.os has type ["string","null"], and codegen reads no such type'],
+  ["a number with a bound", { type: "number", minimum: 0 }, "$defs.AppInfo.properties.os has minimum, and codegen reads no such keyword there"],
+  ["a list of anything", { type: "array" }, "$defs.AppInfo.properties.os has no items, and codegen reads only a list whose items it can read"],
+  ["a list of booleans", { type: "array", items: { type: "boolean" } }, "$defs.AppInfo.properties.os.items has type boolean, and codegen reads no such type"],
+  ["a boolean that may be null", { type: ["boolean", "null"] }, "$defs.AppInfo.properties.os has type boolean, and codegen reads no such type"],
+  ["a value of 2 types", { type: ["string", "integer"] }, '$defs.AppInfo.properties.os has type ["string","integer"], and codegen reads no such type'],
   ["a string with a pattern", { type: "string", pattern: "^mac" }, "$defs.AppInfo.properties.os has pattern, and codegen reads no such keyword there"],
   ["a string with a format", { type: "string", format: "uri" }, "$defs.AppInfo.properties.os has format, and codegen reads no such keyword there"],
   ["an integer with a format that is no integer's", { type: "integer", format: "double" }, "$defs.AppInfo.properties.os has format double, and codegen reads only integers of 32 bits or fewer"],
@@ -320,6 +322,24 @@ test.each([
   const broken = contract();
   broken.$defs.AppInfo.properties.os = schema;
   await expect(types(broken)).rejects.toThrow(message);
+});
+
+test("R6.2: a score is read whole, and a broken one is named by the place that breaks", async () => {
+  const read = run(await types(contract())).readOutput["scoring.score"];
+  const factor = { axis: "core_stack", value: 0.7, evidence: "Python and PostgreSQL" };
+  const score = { score: 78, method: "llm", reasons: ["Missing: Go"], breakdown_md: "| Go |", factors: [factor], model: "a-model", cost_usd: 0.0042 };
+  for (const whole of [score, { ...score, factors: [], cost_usd: null }]) {
+    expect(read(whole, fail)).toEqual(whole);
+  }
+  for (const [wrong, field, expected] of [
+    [{ score: 101 }, "score", "an integer from 0 to 100"],
+    [{ reasons: "Missing: Go" }, "reasons", "a list"],
+    [{ reasons: ["Missing: Go", null] }, "reasons[1]", "a string"],
+    [{ factors: [factor, { ...factor, value: "0.7" }] }, "factors[1].value", "a number"],
+    [{ cost_usd: undefined }, "cost_usd", "a number"],
+  ]) {
+    expect(broken(() => read({ ...score, ...wrong }, fail))).toEqual({ field, expected });
+  }
 });
 
 const appInfo = { version: "0.1.0", data_dir: "/data", os: "macos", arch: "aarch64", build: "debug" };
@@ -438,6 +458,5 @@ test("a reader that only some contracts need is written only when a type calls i
   const bare = await types(contract());
   expect(bare).toContain("function readEmpty(");
   expect(bare).not.toContain("function readTag(");
-  expect(bare).not.toContain("function readInteger(");
   expect(await types(withTwoEvents())).toContain("function readTag(");
 });
