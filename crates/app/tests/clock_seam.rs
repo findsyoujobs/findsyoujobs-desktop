@@ -1,7 +1,6 @@
 #![cfg(feature = "test-seams")]
 
 use std::error::Error;
-use std::ffi::OsString;
 use std::io::{self, Cursor, Write};
 use std::process::Command;
 use std::time::Duration;
@@ -62,7 +61,7 @@ fn r2_45_a_start_that_is_no_whole_number_of_ms_is_refused_by_name() {
 #[cfg(unix)]
 #[test]
 fn r2_45_a_start_that_is_no_text_is_refused() {
-    let value: OsString = std::os::unix::ffi::OsStringExt::from_vec(vec![b'1', 0xff]);
+    let value: std::ffi::OsString = std::os::unix::ffi::OsStringExt::from_vec(vec![b'1', 0xff]);
     let refused = seams::clock(Clock::start(0), Some(value.clone()), Cursor::new(""));
     assert!(matches!(refused, Err(SeamError::NotATime(named)) if named == value));
 }
