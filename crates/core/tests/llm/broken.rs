@@ -390,6 +390,7 @@ async fn r3_15_the_client_leaves_a_reply_that_passed_the_cap() -> Outcome {
     let rig = Rig::start().await?;
     let endless = Reply::stream().chunk(chat_piece("OK"));
     let endless = endless.chunk(vec![b'x'; CAP]).chunk(vec![b'x'; CAP]);
+    let (endless, _reached, _open) = endless.hold();
     rig.fake.script(endless);
     let ask = rig.ask(Preset::Openrouter, Wire::Chat)?;
     let failure = failed(rig.run(&ask).await)?;
