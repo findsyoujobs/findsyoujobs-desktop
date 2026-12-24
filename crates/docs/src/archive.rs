@@ -128,6 +128,7 @@ pub(crate) fn walk(
                 depth = depth.saturating_sub(1);
             }
             Event::Text(text) if skip.is_none() => visitor.text(&text.xml10_content()),
+            Event::CData(text) if skip.is_none() => visitor.text(&text.xml10_content()),
             Event::GeneralRef(reference) if skip.is_none() => {
                 let character = reference
                     .resolve_char_ref()
