@@ -3,7 +3,10 @@ use rusqlite::Connection;
 use crate::StoreError;
 
 /// The app's migrations in order. The database's `user_version` is the count of those applied.
-pub const MIGRATIONS: &[&str] = &[include_str!("../migrations/0001_settings.sql")];
+pub const MIGRATIONS: &[&str] = &[
+    include_str!("../migrations/0001_settings.sql"),
+    include_str!("../migrations/0002_theme_and_language.sql"),
+];
 
 pub(crate) fn migrate(db: &mut Connection, from: u32, pending: &[&str]) -> Result<(), StoreError> {
     for (version, sql) in (from + 1..).zip(pending) {

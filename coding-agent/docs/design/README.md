@@ -34,7 +34,7 @@ A number in square brackets, such as [[12]][r12], is an outside source in [secti
 
 - A **Constraint** is fixed by [`VALUES.md`][values], the law or physics.
 - A **Requirement** is a firm want, which new facts can revise.
-- A **Decision** is the maintainer's call. It names the date, and it holds until the maintainer reopens it. [Section 18.1][s18.1] lists each one, and [section 18.2][s18.2] names the alternatives in its area.
+- A **Decision** is the maintainer's call. It names the date, and it holds until the maintainer reopens it. [Section 18.1][s18.1] lists each one, and [section 18.2][s18.2] names the alternatives in its area. A Decision the build coordinator took, under the maintainer's word of 2026-12-23 to use judgement, says so in its label, and [section 18.4][s18.4] lists each one.
 - **Open** marks a question with no Decision. The design lists every option side by side, each with what was measured for it and against it. Only the maintainer converges an Open area, by a Decision (maintainer, 2026-11-14).
 - A **Lean** follows the options of each Open area, in 1 line. It gives each option the chance, in percent, that the design converges on it, as the agent estimates from the measurements listed. An area's percentages sum to 100. A Lean is an Estimate, never a Decision, and the next measurement moves it (maintainer, 2026-11-15).
 
@@ -126,7 +126,7 @@ A soft bar, such as "5+ years of Kafka?", gets the answer that keeps the candida
 
 The only work the app declines is set in [`VALUES.md`][values]: help after the submit (item 3) and a false fact in a document (item 4). An absolute word such as "never" in this doc protects the candidate. A technical choice is a Decision with its reason, or it stays Open with its options listed, and the app keeps a second way in when the first way would turn a candidate away. The mailbox sign-in is the example: OAuth first, IMAP with an app password for the rest.
 
-**How a choice stays open.** Before a "must", "only", "never" or "from the start" goes into this doc, the writer answers 5 questions. Which candidate need does it serve? Is it a value or a mechanism? Which alternatives meet the same need? Which fact rules each alternative out? Which fact would reopen it? A mechanism stays Open, with its alternatives beside it, and only the maintainer turns it into a Decision. The ADR that settles it names the options it beat ([`AGENTS.md`](../../AGENTS.md)).
+**How a choice stays open.** Before a "must", "only", "never" or "from the start" goes into this doc, the writer answers 5 questions. Which candidate need does it serve? Is it a value or a mechanism? Which alternatives meet the same need? Which fact rules each alternative out? Which fact would reopen it? A mechanism stays Open, with its alternatives beside it, and only the maintainer turns it into a Decision, or the coordinator under the maintainer's word to use judgement ([section 18.4][s18.4]). The ADR that settles it names the options it beat ([`AGENTS.md`](../../AGENTS.md)).
 
 ### 18.1 Decisions the maintainer made
 
@@ -258,6 +258,14 @@ Each row is 1 area of the design. Status is Decision or Open, as defined [at the
 
 [ADR 0001][adr1] closed the comparison of ways to fill a form. The lab's matrix of every dimension, with the real submits per combination, is in [the submit methods doc][sm2].
 
+### 18.4 Decisions the coordinator took
+
+On 2026-12-23 the maintainer told the build coordinator to use judgement and not to stop to ask. Each row here is a ruling the coordinator took under that word, and the maintainer can overturn any of them. The order of work in [section 20][s20] is 1 more.
+
+| Decision | Label |
+|---|---|
+| The Applier gate runs on every change inside the `applier` crate's dependency closure, which the J workflow reads from `cargo metadata` at the head commit, and on the Applier's prompts and learned side code. The closure holds the browser host, the CDP client and the `llm` crate, so a change to any of them meets real forms before it merges. The other option, the `applier` crate alone, lost on 2 facts: fixtures missed all 8 of the old app's failures on real forms, and real submit rates differ by ATS, from 3 of 31 on Workday to 97 of 140 on Greenhouse ([`test.md` section 5.1][test-51]) | Decision taken by the coordinator, 2026-12-23, on the maintainer's word to use judgement (Q-GATE-SCOPE) |
+
 ## 20. The build order
 
 The build runs in 16 steps, 13 for v0.1.0 and 3 for v0.1.1. Each ends with something the candidate can run, and passes the done bar before the next starts. Specs exist for steps 1 to 14 in [`specs/`](../../specs/README.md), each with its requirements, design, tests and tasks. When a step starts, the coordinator writes its plan from the spec, and the maintainer says go ([build flow][build-flow]).
@@ -285,7 +293,7 @@ The build runs in 16 steps, 13 for v0.1.0 and 3 for v0.1.1. Each ends with somet
 
 ## 21. Open questions
 
-This is the 1 list of open questions. Each waits on the maintainer or on a lab run, with its context, a recommendation and the build step it blocks. An answered question becomes a row in [section 18.1][s18.1]. [ADR 0001][adr1] closed Q-STACK, Q-WINDOW, Q-PROFILE, Q-VIEW, Q-INPUT and Q-EXTENSION. Q-DATASETS is part of Q-REGISTRY.
+This is the 1 list of open questions. Each waits on the maintainer or on a lab run, with its context, a recommendation and the build step it blocks. An answered question becomes a row in [section 18.1][s18.1], or in [section 18.4][s18.4] when the coordinator answered it. [ADR 0001][adr1] closed Q-STACK, Q-WINDOW, Q-PROFILE, Q-VIEW, Q-INPUT and Q-EXTENSION. Q-DATASETS is part of Q-REGISTRY.
 
 | ID | Question | Blocks |
 |---|---|---|
@@ -299,7 +307,6 @@ This is the 1 list of open questions. Each waits on the maintainer or on a lab r
 | Q-REGISTRY | Which public GitHub repo holds the employer list. The first search found [ats-career-boards][reg-atsboards], 488 boards on 8 application systems under CC BY 4.0, which says each board had open roles in late November 2026. No repo found yet takes writes from agents. Recommendation: our own public repo, seeded from such lists. Installs propose rows through our server, and CI accepts a row only when its host is a known application system and its feed returns jobs, so a row can't carry a link to anything else. The research pass checks each candidate repo in a browser first | Step 5 |
 | Q-X37-RESEND | This is about LinkedIn referral messages, not app invite links. On 2026-11-04 the lab's LinkedIn test account sent 1 referral ask to each of 4 people who had accepted its connection request. 3 of the 4 messages never sent, because an open chat window hid the message box ([X37][ev-x37]). Should the lab send those 3 now? Recommendation: no. The lab queues stopped on 2026-12-14, and the app's own message step gets its own test in step 12 | Step 12 |
 | Q-APPLIER-GATE | How many real submits each Applier change needs before it merges, and where the fresh jobs come from. Each gate submit is a real application in the authorized roles and countries, never reused. Recommendation: 5 fresh jobs on each of Greenhouse, Lever, Ashby, Workable, SmartRecruiters and Workday, with a per-family floor from `main`'s rate. That is about 30 jobs, 128 minutes and $7 of model calls per gate, from the lab's mean of 4.26 minutes and $0.24 per attempt ([`test.md` section 5.2][test-52]) | Step 11 |
-| Q-GATE-SCOPE | Which diffs run the Applier gate. (a) Any file in the `applier` crate's dependency closure, its prompts, its learned side code and the browser host. (b) The `applier` crate alone. Recommendation: (a), because a change to the CDP client or the `llm` crate changes what an employer receives ([`test.md` section 5.1][test-51]) | Step 9 |
 | Q-BOARD-AGENT | A button per job board, such as "Indeed auto-apply", applies to every job above the score bar on that board, possibly in v0.1.1. Which way builds it: code per board, a general AI browser loop, the user's own agent, or code first and the loop for the rest ([section 13.4][s13.4])? Experiment [X33][x33] compares them first, so no answer is needed now | No build step. Only the 1-click button, which may come in v0.1.1 |
 
 ## 22. Terms
@@ -372,6 +379,7 @@ Each word has 1 meaning in this project.
 [ev6]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-19-browser-detection-lab/lab-report.md
 [s23.2]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/docs/design/evidence.md#232-evidence-in-this-repo-and-the-old-repo
 [s18.1]: #181-decisions-the-maintainer-made
+[s18.4]: #184-decisions-the-coordinator-took
 [ev21]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-19-browser-detection-lab/runner/py/x27.py
 [s4.7]: finding-jobs.md#47-putting-the-right-jobs-first
 [s5.6]: applying.md#56-the-documents
