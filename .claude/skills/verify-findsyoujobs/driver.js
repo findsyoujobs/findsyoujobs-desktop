@@ -6,63 +6,17 @@
  * The events are built in the page. So a native menu, a system shortcut and the Tab key's move are outside it.
  */
 const TAG_ROLES = {
-  a: "link",
-  article: "article",
-  aside: "complementary",
-  button: "button",
-  dialog: "dialog",
-  fieldset: "group",
-  form: "form",
-  h1: "heading",
-  h2: "heading",
-  h3: "heading",
-  h4: "heading",
-  h5: "heading",
-  h6: "heading",
-  img: "img",
-  li: "listitem",
-  main: "main",
-  nav: "navigation",
-  ol: "list",
-  option: "option",
-  output: "status",
-  progress: "progressbar",
-  select: "combobox",
-  table: "table",
-  td: "cell",
-  textarea: "textbox",
-  th: "columnheader",
-  tr: "row",
-  ul: "list",
+  a: "link", article: "article", aside: "complementary", button: "button", dialog: "dialog", fieldset: "group", form: "form",
+  img: "img", li: "listitem", main: "main", nav: "navigation", ol: "list", option: "option", output: "status",
+  progress: "progressbar", select: "combobox", table: "table", td: "cell", textarea: "textbox", th: "columnheader", tr: "row", ul: "list",
 };
 const INPUT_ROLES = {
-  button: "button",
-  checkbox: "checkbox",
-  image: "button",
-  number: "spinbutton",
-  radio: "radio",
-  range: "slider",
-  reset: "button",
-  search: "searchbox",
-  submit: "button",
+  button: "button", checkbox: "checkbox", image: "button", number: "spinbutton", radio: "radio",
+  range: "slider", reset: "button", search: "searchbox", submit: "button",
 };
-const NAMED_BY_CONTENT = new Set([
-  "button",
-  "cell",
-  "checkbox",
-  "columnheader",
-  "heading",
-  "link",
-  "menuitem",
-  "menuitemcheckbox",
-  "menuitemradio",
-  "option",
-  "radio",
-  "switch",
-  "tab",
-  "tooltip",
-  "treeitem",
-]);
+const NAMED_BY_CONTENT = new Set(
+  "button cell checkbox columnheader heading link menuitem menuitemcheckbox menuitemradio option radio switch tab tooltip treeitem".split(" "),
+);
 const VALUED = new Set(["combobox", "searchbox", "slider", "spinbutton", "textbox"]);
 const TAKES_NO_TEXT = new Set(["button", "checkbox", "color", "file", "hidden", "image", "radio", "range", "reset", "submit"]);
 const UNREAD = new Set(["script", "style", "template", "noscript"]);
@@ -85,7 +39,7 @@ function roleOf(el) {
   if (el.localName === "a" && !el.hasAttribute("href")) {
     return null;
   }
-  return TAG_ROLES[el.localName] ?? null;
+  return /^h[1-6]$/.test(el.localName) ? "heading" : (TAG_ROLES[el.localName] ?? null);
 }
 
 function seen(el) {
@@ -138,7 +92,7 @@ function nameOf(el, role) {
 }
 
 function isOff(el) {
-  return el.disabled === true || el.getAttribute("aria-disabled") === "true";
+  return el.matches(":disabled") || el.getAttribute("aria-disabled") === "true";
 }
 
 function valueOf(el) {
@@ -242,23 +196,52 @@ function shown(el) {
   return `<${el.localName}${id}${classes}>`;
 }
 
-function click(args) {
-  const el = find(args.role, args.name);
-  const called = `the ${args.role} ${JSON.stringify(args.name)}`;
-  if (isOff(el)) {
-    refuse(`${called} is disabled`);
+function called(args) {
+  return `the ${args.role} ${JSON.stringify(args.name)}`;
+}
+
+/** The boxes around `el` that a script can scroll and a user can't, each with its offsets. */
+function locked(el) {
+  const page = document.documentElement;
+  const found = [];
+  for (let box = el.parentElement; box !== null; box = box.parentElement) {
+    const styles = [box, ...(box === page ? [document.body] : [])].map((each) => getComputedStyle(each));
+    const [x, y] = ["overflowX", "overflowY"].map((axis) => styles.some((style) => style[axis] === "hidden"));
+    if (x || y) {
+      found.push({ box, left: x ? box.scrollLeft : null, top: y ? box.scrollTop : null });
+    }
   }
-  el.scrollIntoView({ block: "center", inline: "center" });
+  return found;
+}
+
+function putBack({ box, left, top }) {
+  const moved = (left !== null && box.scrollLeft !== left) || (top !== null && box.scrollTop !== top);
+  box.scrollTo({ left: left ?? box.scrollLeft, top: top ?? box.scrollTop, behavior: "instant" });
+  return moved;
+}
+
+/** Brings a control under the mouse the way a user can, or refuses. */
+function reach(args) {
+  const el = find(args.role, args.name);
+  if (isOff(el)) {
+    refuse(`${called(args)} is disabled`);
+  }
+  const boxes = locked(el);
+  el.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
+  const forced = boxes.map(putBack).includes(true);
   const box = el.getBoundingClientRect();
   const x = box.left + box.width / 2;
   const y = box.top + box.height / 2;
   const hit = document.elementFromPoint(x, y);
-  if (hit === null) {
-    refuse(`${called} lies outside the window, at ${Math.round(x)}, ${Math.round(y)}`);
+  if (hit === null || !el.contains(hit)) {
+    const why = hit === null ? `lies outside the window, at ${Math.round(x)}, ${Math.round(y)}` : `is covered by ${shown(hit)}`;
+    refuse(`${called(args)} ${forced ? "lies where no user can scroll to" : why}`);
   }
-  if (!el.contains(hit)) {
-    refuse(`${called} is covered by ${shown(hit)}`);
-  }
+  return { el, hit, x, y };
+}
+
+function click(args) {
+  const { el, hit, x, y } = reach(args);
   const at = { bubbles: true, cancelable: true, composed: true, view: window, clientX: x, clientY: y, button: 0 };
   const pointer = { ...at, pointerId: 1, pointerType: "mouse", isPrimary: true };
   hit.dispatchEvent(new PointerEvent("pointerdown", { ...pointer, buttons: 1 }));
@@ -278,9 +261,8 @@ function takesText(el) {
 }
 
 function fill(args) {
-  const called = `the ${args.role} ${JSON.stringify(args.name)}`;
   if (!takesText(find(args.role, args.name))) {
-    refuse(`${called} takes no text`);
+    refuse(`${called(args)} takes no text`);
   }
   const el = click(args);
   if (el.isContentEditable) {
@@ -290,23 +272,19 @@ function fill(args) {
   }
   document.execCommand(args.value === "" ? "delete" : "insertText", false, args.value);
   if (valueOf(el) !== args.value) {
-    refuse(`${called} holds ${JSON.stringify(valueOf(el))} after the fill, and the fill typed ${JSON.stringify(args.value)}`);
+    refuse(`${called(args)} holds ${JSON.stringify(valueOf(el))} after the fill, and the fill typed ${JSON.stringify(args.value)}`);
   }
 }
 
 function select(args) {
-  const el = find(args.role, args.name);
-  const called = `the ${args.role} ${JSON.stringify(args.name)}`;
-  if (el.localName !== "select") {
-    refuse(`${called} is no select element. Click it, then click the option`);
+  if (find(args.role, args.name).localName !== "select") {
+    refuse(`${called(args)} is no select element. Click it, then click the option`);
   }
-  if (isOff(el)) {
-    refuse(`${called} is disabled`);
-  }
+  const { el } = reach(args);
   const options = [...el.options];
   const wanted = options.filter((option) => squeezed(option.label) === args.option && !option.disabled);
   if (wanted.length !== 1) {
-    refuse(`${called} has no option ${JSON.stringify(args.option)}. It has ${options.map((option) => JSON.stringify(squeezed(option.label))).join(", ")}`);
+    refuse(`${called(args)} has no option ${JSON.stringify(args.option)}. It has ${options.map((option) => JSON.stringify(squeezed(option.label))).join(", ")}`);
   }
   el.focus();
   wanted[0].selected = true;
@@ -324,11 +302,13 @@ function press(args) {
 function state() {
   const page = document.documentElement;
   const root = document.getElementById("root");
+  const alert = [...document.querySelectorAll('[role="alert"]')].find(seen);
   return {
     state: {
       visibility: document.visibilityState,
       mounted: root !== null && root.childElementCount > 0,
       busy: document.querySelector('[aria-busy="true"]') !== null,
+      alert: alert === undefined ? null : squeezed(textOf(alert, false)),
       moving: document.getAnimations().filter((each) => each.playState === "running" && Number.isFinite(each.effect.getComputedTiming().endTime)).length,
       title: document.title,
       url: location.href,

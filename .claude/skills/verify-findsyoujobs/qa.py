@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import hashlib
 import json
 import os
 import shutil
@@ -85,6 +86,16 @@ def build() -> str:
     raise Failed("cargo built no executable for the test target qa")
 
 
+def _source() -> str:
+    """Names the code the app is built from: the commit, and a mark of the edits on top of it."""
+    head = _ran(["git", "rev-parse", "--short=8", "HEAD"]).strip()
+    built = ["--", ".", ":!.claude", ":!coding-agent"]
+    edits = _ran(["git", "diff", "HEAD", *built]).encode("utf-8")
+    for name in _ran(["git", "ls-files", "-z", "--others", "--exclude-standard", *built]).split("\0")[:-1]:
+        edits += name.encode("utf-8") + (REPO / name).read_bytes()
+    return f"{head}-edited-{hashlib.sha256(edits).hexdigest()[:8]}" if edits else head
+
+
 def _ask(port: int, script: str) -> str:
     try:
         with socket.create_connection(("127.0.0.1", port), timeout=ANSWER_WAIT) as door:
@@ -129,11 +140,11 @@ def _gone(pid: int) -> bool:
     return _command_of(pid) is None
 
 
-def _stop(state: dict) -> None:
-    """Ends the run's app with the signal a quit sends. Kills it only if it outlives the deadline."""
+def _stop(state: dict) -> bool:
+    """Ends the run's app with the signal a quit sends, and tells if it still ran. Kills it only past the deadline."""
     pid = state["pid"]
     if _gone(pid):
-        return
+        return False
     if not _is_the_app(state):
         raise Failed(f"process {pid} is not this run's app, so nothing was stopped: {_command_of(pid)}")
     os.kill(pid, signal.SIGTERM)
@@ -142,6 +153,7 @@ def _stop(state: dict) -> None:
     except Failed:
         os.kill(pid, signal.SIGKILL)
         raise Failed(f"the app still ran {QUIT_WAIT} s after SIGTERM, so it was killed") from None
+    return True
 
 
 def _tail(log: Path) -> str:
@@ -154,18 +166,22 @@ def _door_of(app: subprocess.Popen, log: Path, logged: int) -> int | None:
     if doors:
         return int(doors[0][len(DOOR) :])
     if app.poll() is not None:
-        raise Failed(f"the app ended with code {app.returncode} before it opened a door. {_tail(log)}")
+        raise Failed(f"the app ended with code {app.returncode} before it opened a door")
     return None
 
 
-def _mounted(port: int) -> bool:
-    state = _drive(port, "state", {})["state"]
-    return state["mounted"] and not state["busy"]
+def _ready(state: dict) -> bool:
+    page = _drive(state["port"], "state", {})["state"]
+    if not page["mounted"] or page["busy"]:
+        return False
+    if page["alert"] and not state["expects_alert"]:
+        raise Failed(f"the first screen shows an alert: {page['alert']}")
+    return bool(page["alert"]) == state["expects_alert"]
 
 
 def launch(args: argparse.Namespace) -> None:
+    source = _source()
     binary = build()
-    commit = _ran(["git", "rev-parse", "--short=8", "HEAD"]).strip()
     if args.run:
         run, ended = _state(args)
         if not _gone(ended["pid"]):
@@ -173,7 +189,7 @@ def launch(args: argparse.Namespace) -> None:
     else:
         stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
         (_home() / "runs").mkdir(parents=True, exist_ok=True)
-        run = Path(tempfile.mkdtemp(prefix=f"{stamp}-{commit}-", dir=_home() / "runs"))
+        run = Path(tempfile.mkdtemp(prefix=f"{stamp}-{source}-", dir=_home() / "runs"))
         (run / "evidence").mkdir()
     log = run / "app.log"
     logged = len(log.read_text(encoding="utf-8")) if log.exists() else 0
@@ -186,14 +202,15 @@ def launch(args: argparse.Namespace) -> None:
             stderr=subprocess.STDOUT,
             start_new_session=True,
         )
-    state = {"pid": app.pid, "binary": binary, "commit": commit, "port": None}
+    state = {"pid": app.pid, "binary": binary, "source": source, "expects_alert": args.expect_alert, "port": None}
     (run / "state.json").write_text(json.dumps(state), encoding="utf-8")
+    screen = f"first screen{' with an alert' if args.expect_alert else ''}"
     try:
-        state["port"] = _until(DOOR_WAIT, lambda: _door_of(app, log, logged), lambda: f"the app opened no door in {DOOR_WAIT} s. {_tail(log)}")
-        _until(READY_WAIT, lambda: _mounted(state["port"]), lambda: f"the app mounted no first screen in {READY_WAIT} s. {_tail(log)}")
+        state["port"] = _until(DOOR_WAIT, lambda: _door_of(app, log, logged), lambda: f"the app opened no door in {DOOR_WAIT} s")
+        _until(READY_WAIT, lambda: _ready(state), lambda: f"the app mounted no {screen} in {READY_WAIT} s")
     except Failed as failure:
         _stop(state)
-        raise Failed(f"{failure}\nThe app is stopped. Its data stays until: qa.py cleanup --run {run}") from None
+        raise Failed(f"{failure}\n{_tail(log)}\nThe app is stopped. Its data stays until: qa.py cleanup --run {run}") from None
     (run / "state.json").write_text(json.dumps(state), encoding="utf-8")
     print(run)
 
@@ -216,12 +233,13 @@ def doctor(args: argparse.Namespace) -> None:
         checks += [
             (page["visibility"] == "visible", "the page is visible" if page["visibility"] == "visible" else HIDDEN),
             (page["mounted"] and not page["busy"], f"the first screen is mounted: {page['mounted']}, busy: {page['busy']}"),
+            (bool(page["alert"]) == state["expects_alert"], f"the page shows {'an alert: ' + page['alert'] if page['alert'] else 'no alert'}"),
             ("value" in told, f"the core answers app.info: {told.get('error', 'yes')}"),
             (info.get("data_dir") == str(run / "data"), f"the app works on {info.get('data_dir')}"),
             (info.get("build") == "debug", f"the build is {info.get('build')}, version {info.get('version')}"),
         ]
-    head = _ran(["git", "rev-parse", "--short=8", "HEAD"]).strip()
-    checks.append((head == state["commit"], f"the app is built from {state['commit']}, and this checkout is at {head}"))
+    now = _source()
+    checks.append((now == state["source"], f"the app is built from {state['source']}, and this checkout is at {now}"))
     for passed, what in checks:
         print(f"{'ok  ' if passed else 'FAIL'}  {what}")
     if not all(passed for passed, _ in checks):
@@ -298,9 +316,9 @@ def _settled(port: int) -> dict:
 
 def shot(args: argparse.Namespace) -> None:
     run, state = _state(args)
+    said = _settled(state["port"])
     if sys.platform != "darwin":
         raise Failed("a shot needs macOS")
-    said = _settled(state["port"])
     picture = run / "evidence" / f"{args.name}.png"
     window = _window_of(state["pid"])
     _ran(["screencapture", "-x", "-o", "-l", window, str(picture)])
@@ -313,12 +331,14 @@ def shot(args: argparse.Namespace) -> None:
 
 
 def _left(run: Path) -> str:
-    return ", ".join(sorted(entry.name for entry in (run / "data").iterdir())) or "nothing"
+    return ", ".join(sorted(entry.name for entry in (run / "data").glob("*"))) or "nothing"
 
 
 def quit_app(args: argparse.Namespace) -> None:
     run, state = _state(args)
-    _stop(state)
+    if not _stop(state):
+        _log_step(run, "quit", {}, "FAILED: the app had already ended")
+        raise Failed(f"the app had already ended before this quit. {_tail(run / 'app.log')}")
     _log_step(run, "quit", {}, f"ok, the data folder holds: {_left(run)}")
     print(f"the app ended. the data folder holds: {_left(run)}")
 
@@ -326,7 +346,8 @@ def quit_app(args: argparse.Namespace) -> None:
 def cleanup(args: argparse.Namespace) -> None:
     run, state = _state(args)
     _stop(state)
-    shutil.rmtree(run / "data")
+    if (run / "data").exists():
+        shutil.rmtree(run / "data")
     (run / "state.json").unlink()
     print(f"the app ended and its data folder is gone. The proof stays in {run / 'evidence'} and {run / 'app.log'}")
 
@@ -336,6 +357,7 @@ def _parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", required=True)
     launches = commands.add_parser("launch", help="build the app, start it on a new data folder, wait for its first screen")
     launches.add_argument("--run", help="start the app again on the data folder of this run, after a quit")
+    launches.add_argument("--expect-alert", action="store_true", help="the first screen must show an alert. Without it an alert fails the launch")
     launches.set_defaults(run_it=launch)
 
     def on_a_run(name: str, action, text: str) -> argparse.ArgumentParser:

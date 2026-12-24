@@ -20,7 +20,7 @@ use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::sync::{Once, mpsc};
 use std::time::Duration;
-use std::{env, process, thread};
+use std::{env, io, process, thread};
 
 use serde_json::{Value, json};
 use tauri::plugin::{self, TauriPlugin};
@@ -75,6 +75,7 @@ fn door() -> TauriPlugin<Wry> {
     let opened = Once::new();
     plugin::Builder::new("qa-door")
         .on_page_load(move |webview, load| {
+            eprintln!("the page {} {:?}", load.url(), load.event());
             if load.event() == PageLoadEvent::Finished {
                 let app = webview.app_handle().clone();
                 opened.call_once(|| {
@@ -180,16 +181,24 @@ fn serve_an_empty_page() -> Result<String, Box<dyn Error>> {
     let address = format!("http://{}/", listener.local_addr()?);
     thread::spawn(move || {
         for reader in listener.incoming() {
-            let sent = reader.and_then(|mut reader| {
-                BufReader::new(&reader).read_line(&mut String::new())?;
-                reader.write_all(EMPTY_PAGE.as_bytes())
+            thread::spawn(move || {
+                if let Err(error) = reader.and_then(send_the_empty_page) {
+                    eprintln!("the test could not serve its empty page: {error}");
+                }
             });
-            if let Err(error) = sent {
-                eprintln!("the test could not serve its empty page: {error}");
-            }
         }
     });
     Ok(address)
+}
+
+fn send_the_empty_page(mut reader: TcpStream) -> io::Result<()> {
+    let mut lines = BufReader::new(&reader).lines();
+    while lines
+        .next()
+        .transpose()?
+        .is_some_and(|line| !line.is_empty())
+    {}
+    reader.write_all(EMPTY_PAGE.as_bytes())
 }
 
 fn ask(port: u16, script: &str) -> Result<Value, Box<dyn Error>> {
@@ -228,10 +237,18 @@ document.body.innerHTML = `
       <button>Under</button>
       <div style="position: absolute; inset: 0"></div>
     </div>
+    <div style="position: relative; width: 120px">
+      <label>Shade <select><option>Blue</option><option>Red</option></select></label>
+      <div style="position: absolute; inset: 0"></div>
+    </div>
+    <fieldset disabled><button>Locked</button></fieldset>
+    <div style="overflow: hidden; height: 20px"><div style="height: 3000px"></div><button>Deep</button></div>
     <button style="display: none">Unseen</button>
     <button>Twin</button> <button>Twin</button>
     <p id="echo"></p>
+    <div id="root" aria-busy="true"><i></i></div>
   </main>`;
+const root = document.getElementById("root");
 const echo = document.getElementById("echo");
 let clicks = 0;
 document.getElementById("count").addEventListener("click", (event) => {
@@ -248,6 +265,12 @@ document.body.animate([{ opacity: 1 }], { duration: 1000, iterations: Infinity }
 document.body.animate([{ opacity: 1 }], { duration: 1000000 });
 document.addEventListener("keydown", (event) => {
   echo.textContent = `pressed ${event.key}`;
+  if (event.key === "F2") {
+    echo.setAttribute("role", "alert");
+    root.removeAttribute("aria-busy");
+    root.replaceChildren();
+    Object.defineProperty(document, "visibilityState", { value: "hidden" });
+  }
 });
 "built"
 "#;
@@ -266,6 +289,13 @@ const FIRST_SNAPSHOT: &str = r#"- navigation "Screens"
   - button "Count"
   - button "Off" [disabled]
   - button "Under"
+  - text "Shade"
+  - combobox "Shade" [value="Blue"]
+    - option "Blue" [selected]
+    - option "Red"
+  - group [disabled]
+    - button "Locked" [disabled]
+  - button "Deep"
   - button "Twin"
   - button "Twin"
 "#;
@@ -307,6 +337,24 @@ fn cases() -> Vec<Case> {
             "a_click_on_a_covered_button_fails_and_names_the_cover",
             "click",
             json!({"role": "button", "name": "Under"}),
+            |answer| fails_with(answer, "is covered by <div"),
+        ),
+        (
+            "a_click_on_a_button_in_a_disabled_group_fails",
+            "click",
+            json!({"role": "button", "name": "Locked"}),
+            |answer| fails_with(answer, "is disabled"),
+        ),
+        (
+            "a_click_on_a_button_no_user_can_scroll_to_fails",
+            "click",
+            json!({"role": "button", "name": "Deep"}),
+            |answer| fails_with(answer, "lies where no user can scroll to"),
+        ),
+        (
+            "a_select_on_a_covered_list_fails_and_names_the_cover",
+            "select",
+            json!({"role": "combobox", "name": "Shade", "option": "Red"}),
             |answer| fails_with(answer, "is covered by <div"),
         ),
         (
@@ -363,10 +411,34 @@ fn cases() -> Vec<Case> {
             |answer| snapshot_has(answer, "- text \"pressed Escape\"\n"),
         ),
         (
-            "the_state_counts_the_animations_that_will_end",
+            "the_state_says_the_page_is_mounted_and_busy_and_counts_the_animations_that_will_end",
             "state",
             json!({}),
-            |answer| answer["state"]["moving"] == 1,
+            |answer| {
+                let state = &answer["state"];
+                state["mounted"] == true
+                    && state["busy"] == true
+                    && state["alert"].is_null()
+                    && state["moving"] == 1
+            },
+        ),
+        (
+            "a_press_can_change_the_page",
+            "press",
+            json!({"key": "F2"}),
+            |answer| snapshot_has(answer, "- alert\n"),
+        ),
+        (
+            "the_state_follows_the_page_and_quotes_its_alert",
+            "state",
+            json!({}),
+            |answer| {
+                let state = &answer["state"];
+                state["visibility"] == "hidden"
+                    && state["mounted"] == false
+                    && state["busy"] == false
+                    && state["alert"] == "pressed F2"
+            },
         ),
         (
             "a_verb_the_driver_lacks_fails",

@@ -27,10 +27,13 @@ import json, os, re, socket, sys, time
 
 mode = os.environ["STAND_IN"]
 folder = os.environ["FINDSYOUJOBS_QA_FOLDER"]
+with open(os.path.join(os.path.dirname(folder), "stand-in.pid"), "w") as told:
+    told.write(str(os.getpid()))
+if mode == "dies at once":
+    sys.exit(4)
 os.makedirs(folder, exist_ok=True)
 open(os.path.join(folder, "findsyoujobs.sqlite"), "w").close()
-with open(os.path.join(folder, "..", "stand-in.pid"), "w") as told:
-    told.write(str(os.getpid()))
+print("the store opened", flush=True)
 if mode == "dies":
     print("the store did not open", file=sys.stderr)
     sys.exit(3)
@@ -57,6 +60,7 @@ while True:
             "visibility": "hidden" if mode == "hidden" else "visible",
             "mounted": mode != "never mounts",
             "busy": mode == "stays busy",
+            "alert": "The app could not start" if mode == "alert" else None,
             "moving": 1 if mode == "never settles" else 0,
             "title": "Finds you jobs",
         }
@@ -65,6 +69,8 @@ while True:
         answer["info"] = {"value": {"data_dir": where, "version": "0.1.0", "build": "debug"}}
     if verb == "click" and json.loads(args)["name"] == "Missing":
         answer = {"ok": False, "error": 'no element is a button named "Missing"'}
+    if verb == "click" and json.loads(args)["name"] == "Break":
+        mode = "alert"
     visitor.sendall(json.dumps(json.dumps(answer)).encode())
     visitor.close()
 '''
@@ -113,8 +119,8 @@ class QaTest(unittest.TestCase):
             code = qa.main(list(words))
         return code, said.getvalue()
 
-    def launched(self, mode: str = "ready") -> str:
-        code, said = self.qa("launch", mode=mode)
+    def launched(self, *flags: str, mode: str = "ready") -> str:
+        code, said = self.qa("launch", *flags, mode=mode)
         self.assertEqual(code, 0, said)
         return next(line for line in said.splitlines() if line.startswith(str(self.home / "runs")))
 
@@ -131,6 +137,7 @@ class QaTest(unittest.TestCase):
             code, said = self.qa("launch", mode="no door")
         self.assertEqual(code, 1)
         self.assertIn("opened no door in 2.0 s", said)
+        self.assertEqual(said.count("the store opened"), 1, said)
         self.assertFalse(alive(self.started[0]))
 
     def test_a_launch_fails_and_stops_an_app_whose_first_screen_never_mounts(self) -> None:
@@ -155,6 +162,25 @@ class QaTest(unittest.TestCase):
         code, said = self.qa("launch", mode="no answer")
         self.assertEqual(code, 1)
         self.assertIn("gave no answer in 1.0 s", said)
+        self.assertEqual(said.count("the store opened"), 1, said)
+        self.assertFalse(alive(self.started[0]))
+
+    def test_a_launch_fails_and_stops_an_app_whose_first_screen_is_an_alert(self) -> None:
+        code, said = self.qa("launch", mode="alert")
+        self.assertEqual(code, 1)
+        self.assertIn("the first screen shows an alert: The app could not start", said)
+        self.assertFalse(alive(self.started[0]))
+
+    def test_a_launch_that_expects_an_alert_leaves_that_screen_to_drive(self) -> None:
+        run = self.launched("--expect-alert", mode="alert")
+        code, said = self.qa("doctor", "--run", run)
+        self.assertEqual(code, 0, said)
+        self.assertIn("ok    the page shows an alert: The app could not start", said)
+
+    def test_a_launch_that_expects_an_alert_fails_when_none_shows(self) -> None:
+        code, said = self.qa("launch", "--expect-alert")
+        self.assertEqual(code, 1)
+        self.assertIn("mounted no first screen with an alert in 1.0 s", said)
         self.assertFalse(alive(self.started[0]))
 
     def test_the_doctor_passes_a_ready_app_on_its_own_data_folder(self) -> None:
@@ -176,6 +202,35 @@ class QaTest(unittest.TestCase):
         code, said = self.qa("doctor", "--run", run)
         self.assertEqual(code, 1)
         self.assertIn("FAIL  the page is hidden, so its animations stand still", said)
+
+    def test_the_doctor_fails_an_app_that_shows_an_alert(self) -> None:
+        run = self.launched()
+        self.qa("click", "--run", run, "--role", "button", "--name", "Break")
+        code, said = self.qa("doctor", "--run", run)
+        self.assertEqual(code, 1)
+        self.assertIn("FAIL  the page shows an alert: The app could not start", said)
+
+    def test_the_doctor_fails_an_app_whose_source_changed_since_its_launch(self) -> None:
+        repo = self.home / "repo"
+        repo.mkdir()
+        for name in ("tracked.rs", "notes.md"):
+            (repo / name).write_text("before\n", encoding="utf-8")
+        for words in (["init", "-q"], ["add", "."], ["-c", "user.name=QA", "-c", "user.email=qa@example.com", "commit", "-qm", "first"]):
+            subprocess.run(["git", "-C", str(repo), *words], check=True)
+        with mock.patch.object(qa, "REPO", repo):
+            run = self.launched()
+            self.assertEqual(self.qa("doctor", "--run", run)[0], 0)
+            for name in ("tracked.rs", "new.rs"):
+                with self.subTest(name):
+                    (repo / name).write_text("after\n", encoding="utf-8")
+                    code, said = self.qa("doctor", "--run", run)
+                    self.assertEqual(code, 1, said)
+                    self.assertRegex(said, r"FAIL  the app is built from [0-9a-f]{8}, and this checkout is at [0-9a-f]{8}-edited-[0-9a-f]{8}\n")
+                    subprocess.run(["git", "-C", str(repo), "checkout", "-q", "."], check=True)
+            edited = self.launched()
+            self.assertEqual(self.qa("doctor", "--run", edited)[0], 0)
+            (repo / "new.rs").write_text("again\n", encoding="utf-8")
+            self.assertEqual(self.qa("doctor", "--run", edited)[0], 1)
 
     def test_the_doctor_fails_an_app_that_ended(self) -> None:
         run = self.launched()
@@ -241,6 +296,14 @@ class QaTest(unittest.TestCase):
         self.assertFalse(alive(self.started[0]))
         self.assertIn("the data folder holds: findsyoujobs.sqlite", said)
 
+    def test_quit_fails_with_the_log_of_an_app_that_ended_before_it(self) -> None:
+        run = self.launched()
+        os.kill(self.started[0], 9)
+        code, said = self.qa("quit", "--run", run)
+        self.assertEqual(code, 1)
+        self.assertIn("the app had already ended before this quit", said)
+        self.assertIn("the store opened", said)
+
     def test_quit_refuses_a_process_that_is_not_its_app(self) -> None:
         run = Path(self.launched())
         other = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(600)"])
@@ -290,6 +353,15 @@ class QaTest(unittest.TestCase):
         self.assertEqual(code, 0, said)
         self.assertFalse((run / "data").exists())
         self.assertTrue((run / "app.log").exists())
+
+    def test_cleanup_clears_a_run_whose_app_died_before_it_made_its_data_folder(self) -> None:
+        code, said = self.qa("launch", mode="dies at once")
+        self.assertEqual(code, 1)
+        self.assertIn("ended with code 4", said)
+        (run,) = (self.home / "runs").iterdir()
+        code, said = self.qa("cleanup", "--run", str(run))
+        self.assertEqual(code, 0, said)
+        self.assertFalse((run / "state.json").exists())
 
     def test_a_relative_run_path_names_the_same_run(self) -> None:
         run = self.launched()
