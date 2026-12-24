@@ -8,6 +8,10 @@ pub mod commands {
     pub mod target;
 }
 mod error;
+#[cfg(unix)]
+mod transport;
 
 pub use client::{Client, Command, Event, EventKind, SessionId};
 pub use error::CdpError;
+#[cfg(unix)]
+pub use transport::{Chrome, LaunchError, launch};

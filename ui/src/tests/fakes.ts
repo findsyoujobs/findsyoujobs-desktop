@@ -1,10 +1,12 @@
 import { vi } from "vitest";
 import html from "../../index.html?raw";
-import type { Settings, SettingsPatch } from "../api/types";
+import type { AppInfo, Settings, SettingsPatch } from "../api/types";
 
 type Sent = { name: string; input: unknown };
 
-export function fakeCore(kept: { settings?: Partial<Settings> } = {}) {
+const info: AppInfo = { version: "0.1.0", data_dir: "/data", os: "macos", arch: "aarch64", build: "release" };
+
+export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<AppInfo> } = {}) {
   const sent: Sent[] = [];
   const reported: unknown[] = [];
   const refusals = new Map<string, unknown>();
@@ -17,6 +19,8 @@ export function fakeCore(kept: { settings?: Partial<Settings> } = {}) {
 
   function run({ name, input }: Sent): unknown {
     switch (name) {
+      case "app.info":
+        return { ...info, ...kept.info };
       case "settings.get":
       case "settings.update":
         settings = { ...settings, ...(input as SettingsPatch) };

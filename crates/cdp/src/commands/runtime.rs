@@ -4,9 +4,33 @@ use serde_json::Value;
 use crate::client::Command;
 use crate::error::CdpError;
 
+/// A frame of a page.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FrameId(pub String);
+
 /// A place an expression runs in. It ends when its frame navigates.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ExecutionContextId(pub i64);
+
+/// Makes a JavaScript world of the app's own in a frame. It shares the frame's DOM and none of its scripts.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateIsolatedWorld {
+    pub frame_id: FrameId,
+    pub world_name: &'static str,
+}
+
+/// The answer to [`CreateIsolatedWorld`].
+#[derive(Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct IsolatedWorld {
+    pub execution_context_id: ExecutionContextId,
+}
+
+impl Command for CreateIsolatedWorld {
+    const METHOD: &'static str = "Page.createIsolatedWorld";
+    type Reply = IsolatedWorld;
+}
 
 /// Runs an expression in an isolated world, and waits for its promise if it gives one.
 #[derive(Serialize)]

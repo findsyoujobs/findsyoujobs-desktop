@@ -1,16 +1,21 @@
 import { call } from "./api/client";
-import type { Settings } from "./api/types";
+import type { AppInfo, Settings } from "./api/types";
 import { languages, type Translate, translator } from "./i18n/i18n";
+
+const systems = ["macos", "windows", "linux"] as const;
+export type System = (typeof systems)[number];
 
 type Picks = Pick<Settings, "language" | "theme">;
 type Waiting = { phase: "waiting" };
-type Failed = { phase: "failed"; t: Translate; error: unknown; retry: () => void };
+type Failed = { phase: "failed"; t: Translate; settings: Picks; error: unknown; retry: () => void };
 export type Unsaved = { change: Partial<Picks>; error: unknown; retry: () => void };
 export type Ready = {
   phase: "ready";
   t: Translate;
   settings: Settings;
   picked: Settings;
+  info: AppInfo;
+  system: System;
   unsaved: Unsaved | undefined;
   save: (change: Partial<Picks>) => void;
 };
@@ -19,14 +24,22 @@ export type ShellStore = { read: () => Shell; subscribe: (changed: () => void) =
 
 const untilTheCoreAnswers: Picks = { language: "en", theme: "system" };
 
-/** Asks the core for the settings, and keeps the page's language, direction and theme in step with them. */
+function systemOf(info: AppInfo): System {
+  const system = systems.find((name) => name === info.os);
+  if (system === undefined) {
+    throw new Error(`app.info names the OS ${info.os}, and the app ships for ${systems.join(", ")}`);
+  }
+  return system;
+}
+
+/** Asks the core for the settings and the app's info, and keeps the page's language, direction and theme in step with them. */
 export function startShell(): ShellStore {
   const darkSystem = matchMedia("(prefers-color-scheme: dark)");
   const watchers = new Set<() => void>();
   let shell: Shell;
 
   function paint(): void {
-    const { language, theme } = shell.phase === "ready" ? shell.settings : untilTheCoreAnswers;
+    const { language, theme } = shell.phase === "waiting" ? untilTheCoreAnswers : shell.settings;
     const page = document.documentElement;
     page.lang = language;
     page.dir = languages[language].dir;
@@ -41,8 +54,8 @@ export function startShell(): ShellStore {
     }
   }
 
-  function run(t: Translate, settings: Settings): void {
-    let now: Ready = { phase: "ready", t, settings, picked: settings, unsaved: undefined, save };
+  function run(t: Translate, settings: Settings, info: AppInfo): void {
+    let now: Ready = { phase: "ready", t, settings, picked: settings, info, system: systemOf(info), unsaved: undefined, save };
     let saves = Promise.resolve();
     let queued = 0;
 
@@ -75,12 +88,15 @@ export function startShell(): ShellStore {
 
   async function open(): Promise<void> {
     show({ phase: "waiting" });
+    let settings: Picks = untilTheCoreAnswers;
     try {
-      const settings = await call("settings.get", {});
-      run(await translator(settings.language), settings);
+      const kept = await call("settings.get", {});
+      const t = await translator(kept.language);
+      settings = kept;
+      run(t, kept, await call("app.info", {}));
     } catch (error: unknown) {
       reportError(error);
-      show({ phase: "failed", t: await translator(untilTheCoreAnswers.language), error, retry: () => void open() });
+      show({ phase: "failed", t: await translator(settings.language), settings, error, retry: () => void open() });
     }
   }
 

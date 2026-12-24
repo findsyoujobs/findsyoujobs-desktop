@@ -2,9 +2,9 @@ import { Casey } from "./Casey";
 import type { Translate } from "./i18n/i18n";
 import { Icon } from "./icons";
 
-type Props = { t: Translate; wide: boolean };
+type Props = { t: Translate; wide: boolean; openSettings: () => void };
 
-export function Sidebar({ t, wide }: Props) {
+export function Sidebar({ t, wide, openSettings }: Props) {
   const settings = t("nav.settings");
   return (
     <nav aria-label={t("nav.screens")} className="flex min-h-0 flex-col border-e border-line px-2.5 pt-3.5 pb-3">
@@ -22,6 +22,7 @@ export function Sidebar({ t, wide }: Props) {
           aria-label={settings}
           aria-current="page"
           title={settings}
+          onClick={openSettings}
           className={`flex min-h-[38px] w-full items-center gap-2.5 rounded-[10px] bg-navSel px-2.5 text-start text-[13.5px] font-bold text-accText shadow-navSh ${wide ? "justify-start" : "justify-center"}`}
         >
           <Icon name="gear" size={17} />
