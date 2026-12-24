@@ -1003,13 +1003,38 @@ fn r4_5_a_tab_after_the_hashes_makes_a_heading() {
 }
 
 #[test]
-fn r4_5_bold_labels_without_dates_or_bullets_are_not_jobs() {
-    let standalone = change(
-        "**Senior engineer, Analytical Co.** · Jan 2019 – Present\n\n- Built the billing pipeline in Rust and cut its slowest answers from 900 ms to 80 ms\n- Led a team of 4 through 2 launches with no night of downtime",
-        "**Senior engineer, Analytical Co.**",
-    );
-    assert_eq!(standalone, []);
+fn r4_5_a_line_that_is_all_bold_is_a_job_and_a_bold_label_or_plain_line_is_not() {
+    const JOBS: &str = "**Senior engineer, Analytical Co.** · Jan 2019 – Present
 
-    let label = RESUME.replace("## Education", "**Tools:** Rust\n\n## Education");
-    assert_eq!(found(&label), []);
+- Built the billing pipeline in Rust and cut its slowest answers from 900 ms to 80 ms
+- Led a team of 4 through 2 launches with no night of downtime
+
+**Engineer, Difference Ltd.** · 03/2015 - 12/2018
+
+- Ran the database of 40 shops";
+    let only = |line: &str| {
+        assert!(RESUME.contains(JOBS));
+        found(
+            &RESUME
+                .replace(JOBS, line)
+                .replace(", 2015", ", 2011 – 2015"),
+        )
+    };
+    let named = [
+        (WarningCode::JobNoDates, Some(7)),
+        (WarningCode::JobNoBullets, Some(7)),
+    ];
+    assert_eq!(only("**Senior engineer, Analytical Co.**"), named);
+    assert_eq!(only("***Senior engineer, Analytical Co.***"), named);
+    assert_eq!(only("### Senior engineer, Analytical Co."), named);
+    for line in [
+        "**Tools:** Rust",
+        "**Tools:**",
+        "**Rust** and **Go**",
+        "References on request",
+    ] {
+        assert_eq!(only(line), [], "{line}");
+        let after = RESUME.replace("## Education", &format!("{line}\n\n## Education"));
+        assert_eq!(found(&after), [], "{line}");
+    }
 }
