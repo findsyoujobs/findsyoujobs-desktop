@@ -7,6 +7,7 @@ use std::time::Duration;
 
 use findsyoujobs::{CORE_EVENT, forward_events, with_core};
 use findsyoujobs_core::app::NoInput;
+use findsyoujobs_core::clock::Clock;
 use findsyoujobs_core::dispatch::{
     ACTIONS, ActionSpec, Cost, Ctx, Dispatcher, Reversibility, json_call, schema,
 };
@@ -74,7 +75,11 @@ fn start(
 ) -> Result<Running, Box<dyn Error>> {
     let folder = TempDir::new()?;
     let store = Arc::new(Store::open(folder.path())?);
-    let ctx = Ctx::new(PathBuf::from("data-dir-under-test"), Arc::clone(&store));
+    let ctx = Ctx::new(
+        PathBuf::from("data-dir-under-test"),
+        Arc::clone(&store),
+        Arc::new(Clock::start(0)),
+    );
     let dispatcher = Dispatcher::start(actions, || ctx)?;
     Ok(Running {
         app: with_core(mock_builder(), dispatcher).build(context)?,

@@ -7,6 +7,7 @@ publish = false
 
 [features]
 schema = ["dep:schemars"]
+test-seams = ["findsyoujobs-store/test-seams"]
 
 [dependencies]
 open = { version = "5.4.5", features = ["shellexecute-on-windows"] }
@@ -16,15 +17,15 @@ rustls = { version = "0.23", default-features = false, features = ["ring", "std"
 schemars = { version = "1", optional = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-tokio = { version = "1", features = ["macros", "sync"] }
+tokio = { version = "1", features = ["macros", "sync", "time"] }
 tokio-util = "0.7"
 url = "2"
 
 [dev-dependencies]
-findsyoujobs-core = { path = ".", features = ["schema"] }
+findsyoujobs-core = { path = ".", features = ["schema", "test-seams"] }
 findsyoujobs-fake-llm = { path = "../fake-llm" }
 tempfile = "3"
-tokio = { version = "1", features = ["macros", "net", "rt", "time"] }
+tokio = { version = "1", features = ["macros", "net", "rt", "test-util"] }
 
 [lints]
 workspace = true

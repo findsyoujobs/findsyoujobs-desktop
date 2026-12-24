@@ -1,0 +1,212 @@
+//! The app's only clock, and the only 2 ways to wait on time: [`Clock::until`] a due time, and
+//! [`Clock::within`] a deadline (`coding-agent/adr/0004-the-clock-across-a-sleep.md`).
+
+#[cfg(feature = "test-seams")]
+mod seam;
+
+use std::fmt;
+use std::pin::pin;
+use std::sync::Arc;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use findsyoujobs_store::DueAt;
+use tokio::sync::Notify;
+use tokio::sync::futures::Notified;
+use tokio::time::Instant;
+
+#[cfg(feature = "test-seams")]
+pub use seam::Seam;
+
+const TIMER_SLACK: Duration = Duration::from_secs(1);
+
+/// How long a wait on an event may last, in time awake. Each one is named here, with its reason.
+///
+/// ```compile_fail,E0423
+/// let unnamed = findsyoujobs_core::clock::Deadline(std::time::Duration::from_millis(500));
+/// ```
+#[derive(Clone, Copy, Debug)]
+pub struct Deadline(Duration);
+
+impl Deadline {
+    /// A cancelled run gets this long to stop by itself before the runner aborts it.
+    pub const CANCEL_ABORT: Self = Self(Duration::from_secs(2));
+
+    /// A deadline for a Rust test.
+    #[cfg(feature = "test-seams")]
+    pub const fn lasting(span: Duration) -> Self {
+        Self(span)
+    }
+}
+
+/// The deadline passed before the event.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TimedOut;
+
+impl fmt::Display for TimedOut {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("the deadline passed before the event")
+    }
+}
+
+impl std::error::Error for TimedOut {}
+
+/// The wall time, the app's running time, and every wait on either.
+pub struct Clock {
+    source: Source,
+    held_ms: i64,
+    wake: Arc<Notify>,
+}
+
+impl Clock {
+    /// The computer's clock. `held_ms` is the running time the store held when it opened.
+    pub fn start(held_ms: i64) -> Self {
+        Self {
+            source: Source::Computer {
+                started: Instant::now(),
+            },
+            held_ms,
+            wake: Arc::default(),
+        }
+    }
+
+    /// The wall time in milliseconds since 1970, UTC. It can move both ways, because the candidate
+    /// or the OS can set the clock.
+    pub fn now(&self) -> i64 {
+        self.source.read().wall_ms
+    }
+
+    /// The app's running time in milliseconds: the value the store held, plus the time `Instant`
+    /// measured since. A clock set by hand never moves it. It stands still while the computer
+    /// sleeps on macOS and Linux, and on Windows it counts the sleep.
+    pub fn running(&self) -> i64 {
+        self.held_ms + ms(self.source.read().awake)
+    }
+
+    /// Fires the wake signal: the computer woke, or the wall clock may have passed a due time.
+    pub fn wake(&self) {
+        self.wake.notify_waiters();
+    }
+
+    /// Ends at the first wake signal after this call. Take it before you look at a due time, so a
+    /// signal that comes during the look still counts.
+    pub fn woken(&self) -> Notified<'_> {
+        self.wake.notified()
+    }
+
+    /// Ends once [`Clock::now`] reaches `due`. A timer or the wake signal only tells it to look
+    /// again. If the clock is set back during the wait, it ends after the span of `due`, awake.
+    pub async fn until(&self, due: DueAt) {
+        let began = self.source.read().awake;
+        loop {
+            let woken = self.woken();
+            let Reading { wall_ms, awake } = self.source.read();
+            let remaining = due.remaining(wall_ms, awake - began);
+            if remaining.is_zero() {
+                return;
+            }
+            tokio::select! {
+                _ = self.source.reaches(awake + remaining) => {}
+                () = woken => {}
+            }
+        }
+    }
+
+    /// The output of `event`, or [`TimedOut`] once `limit` passes first. Only time awake counts:
+    /// after a sleep inside the wait, `limit` starts again at its full length.
+    pub async fn within<T>(
+        &self,
+        limit: Deadline,
+        event: impl Future<Output = T>,
+    ) -> Result<T, TimedOut> {
+        let mut event = pin!(event);
+        let mut began = self.source.read();
+        loop {
+            let ended = tokio::select! {
+                biased;
+                output = &mut event => return Ok(output),
+                ended = self.source.reaches(began.awake + limit.0) => ended,
+            };
+            if !self.slept(limit, began.wall_ms, ended.wall_ms) {
+                return Err(TimedOut);
+            }
+            began = ended;
+        }
+    }
+
+    fn slept(&self, limit: Deadline, began_ms: i64, ended_ms: i64) -> bool {
+        let latest = began_ms.saturating_add(ms(limit.0 + TIMER_SLACK));
+        let woke_inside = |woke_ms| began_ms < woke_ms && woke_ms <= ended_ms;
+        ended_ms > latest || self.source.last_wake_ms().is_some_and(woke_inside)
+    }
+}
+
+struct Reading {
+    wall_ms: i64,
+    awake: Duration,
+}
+
+enum Source {
+    Computer {
+        started: Instant,
+    },
+    #[cfg(feature = "test-seams")]
+    Seam(Arc<seam::Time>),
+}
+
+impl Source {
+    fn read(&self) -> Reading {
+        match self {
+            Self::Computer { started } => Reading {
+                wall_ms: epoch_ms(SystemTime::now()),
+                awake: started.elapsed(),
+            },
+            #[cfg(feature = "test-seams")]
+            Self::Seam(time) => time.read(),
+        }
+    }
+
+    async fn reaches(&self, awake: Duration) -> Reading {
+        match self {
+            Self::Computer { started } => {
+                #[expect(
+                    clippy::disallowed_methods,
+                    reason = "ban B2: the app's 1 timer. It fires at a recorded due time or a named deadline"
+                )]
+                tokio::time::sleep_until(*started + awake).await;
+                self.read()
+            }
+            #[cfg(feature = "test-seams")]
+            Self::Seam(time) => time.reaches(awake).await,
+        }
+    }
+
+    fn last_wake_ms(&self) -> Option<i64> {
+        match self {
+            Self::Computer { .. } => None,
+            #[cfg(feature = "test-seams")]
+            Self::Seam(time) => time.last_wake_ms(),
+        }
+    }
+}
+
+fn ms(span: Duration) -> i64 {
+    i64::try_from(span.as_millis()).unwrap_or(i64::MAX)
+}
+
+fn epoch_ms(time: SystemTime) -> i64 {
+    match time.duration_since(UNIX_EPOCH) {
+        Ok(after) => ms(after),
+        Err(before) => -ms(before.duration()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn r2_22_a_computer_set_before_1970_reads_a_negative_time() {
+        let before = UNIX_EPOCH - Duration::from_millis(1_500);
+        assert_eq!(epoch_ms(before), -1_500);
+    }
+}

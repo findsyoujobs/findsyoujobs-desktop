@@ -5,12 +5,16 @@ edition.workspace = true
 license.workspace = true
 publish = false
 
+[features]
+test-seams = []
+
 [dependencies]
 rusqlite = { version = "0.44", default-features = false, features = ["bundled", "cache"] }
 tokio = { version = "1", features = ["sync"] }
 uuid = { version = "1", features = ["v7"] }
 
 [dev-dependencies]
+findsyoujobs-store = { path = ".", features = ["test-seams"] }
 tempfile = "3"
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 
