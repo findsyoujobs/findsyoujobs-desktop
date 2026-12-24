@@ -8,10 +8,10 @@ pub(crate) fn blocks(text: &str) -> Vec<Block> {
         let name = blocks.is_empty() && is_name(line);
         blocks.push(match (written_heading(line), after_bullet(line)) {
             (Some(heading), _) => heading,
-            (None, Some(rest)) => Block::Bullet(vec![Run::new(rest)]),
+            (None, Some(rest)) => Block::Bullet(vec![Run::new(rest, false)]),
             (None, None) if name => Block::Heading(1, line.to_owned()),
             (None, None) if is_section_title(line) => Block::Heading(2, line.to_owned()),
-            (None, None) => Block::Paragraph(vec![vec![Run::new(line)]]),
+            (None, None) => Block::Paragraph(vec![vec![Run::new(line, false)]]),
         });
     }
     blocks

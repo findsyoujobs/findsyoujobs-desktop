@@ -3,10 +3,13 @@
 //!
 //! Every file counts as hostile. The limits are in [`import`].
 
+mod archive;
 mod check;
+mod document;
 mod error;
 mod limits;
 mod markdown;
+mod odt;
 mod sniff;
 mod text;
 
@@ -41,7 +44,8 @@ pub struct Imported {
 
 /// Imports a resume file on a blocking thread, so the caller's thread stays free.
 ///
-/// It takes at most 20 MB and 1 million bytes of text, and gives up after 10 s.
+/// It takes at most 20 MB and 1 million bytes of text, unpacks at most 40 MiB from 1 part of
+/// the file, and gives up after 10 s.
 #[expect(
     clippy::disallowed_methods,
     reason = "the wait is on the parse, and the 10 s limit of R4.2 ends an import that a hostile file holds up"
@@ -62,6 +66,7 @@ fn read(bytes: Vec<u8>, filename: &str) -> Result<Imported, ImportError> {
     }
     at_most(MAX_FILE_BYTES, bytes.len(), ImportError::DocTooLarge)?;
     let (format, blocks) = match sniff::content(bytes, filename)? {
+        Content::Odt(archive) => (Format::Odt, odt::read(archive)?),
         Content::Text(text) => (Format::Txt, text::blocks(&text)),
         Content::Markdown(text) => return imported(Format::Md, text),
     };
