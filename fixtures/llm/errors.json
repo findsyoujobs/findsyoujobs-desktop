@@ -1,0 +1,1035 @@
+[
+  {
+    "provider": "openrouter",
+    "engine": "chat",
+    "status": 401,
+    "body": "{\"error\":{\"message\":\"User not found.\",\"code\":401}}",
+    "code": "auth_failed",
+    "says": "User not found.",
+    "source": "https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-23-step-03-prototypes/out/errors/badkey-openrouter-chat.json"
+  },
+  {
+    "provider": "openrouter",
+    "engine": "messages",
+    "status": 401,
+    "body": "{\"type\":\"error\",\"error\":{\"type\":\"authentication_error\",\"message\":\"User not found.\",\"error_type\":\"authentication\"},\"request_id\":null}",
+    "code": "auth_failed",
+    "says": "User not found.",
+    "source": "https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-23-step-03-prototypes/out/errors/badkey-openrouter-messages.json"
+  },
+  {
+    "provider": "openrouter",
+    "engine": "chat",
+    "status": 402,
+    "body": "{\"error\":{\"message\":\"This request requires more credits, or fewer max_tokens. You requested up to 900000 tokens, but can only afford 509967. To increase, visit https://openrouter.ai/workspaces/default/keys/redacted-1 and adjust the key's total limit\",\"code\":402,\"metadata\":{\"limit_source\":\"openrouter_key_limit\",\"remedy_hint\":\"Raise or remove this API key's usage limit at https://openrouter.ai/workspaces/default/keys/redacted-1, or use a key without a limit.\",\"scope\":\"key_limit\",\"manage_url\":\"https://openrouter.ai/workspaces/default/keys/redacted-1\",\"provider_name\":null}},\"user_id\":\"redacted-2\"}",
+    "code": "key_limit",
+    "says": "can only afford 509967",
+    "source": "https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-23-step-03-prototypes/out/errors/over-key-limit.json"
+  },
+  {
+    "provider": "openrouter",
+    "engine": "chat",
+    "status": 403,
+    "body": "{\"error\":{\"code\":403,\"message\":\"Budget limit exceeded (weekly limit). Contact your org admin. $52.00 of $50.00 used; resets 2026-10-12T00:00:00.000Z.\",\"metadata\":{\"limit_source\":\"openrouter_guardrail_budget\",\"remedy_hint\":\"Wait for the budget window to reset (see metadata.resets_at), or ask your org admin to raise the guardrail budget.\",\"scope\":\"workspace_default_member\",\"limit_usd\":50,\"spend_usd\":52,\"resets_at\":\"2026-10-12T00:00:00.000Z\"}}}",
+    "code": "key_limit",
+    "says": "Budget limit exceeded (weekly limit)",
+    "source": "https://openrouter.ai/docs/api_reference/errors-and-debugging"
+  },
+  {
+    "provider": "openrouter",
+    "engine": "chat",
+    "status": 403,
+    "body": "{\"error\":{\"code\":403,\"message\":\"Budget limit exceeded (weekly limit). Contact your org admin. $52.00 of $50.00 used; resets 2026-10-12T00:00:00.000Z.\",\"metadata\":{\"limit_source\":\"openrouter_workspace_budget\",\"remedy_hint\":\"Wait for the budget window to reset (see metadata.resets_at), or ask your org admin to raise the guardrail budget.\",\"scope\":\"workspace_default_member\",\"limit_usd\":50,\"spend_usd\":52,\"resets_at\":\"2026-10-12T00:00:00.000Z\"}}}",
+    "code": "key_limit",
+    "says": "Budget limit exceeded",
+    "source": "https://openrouter.ai/docs/api_reference/errors-and-debugging",
+    "built": "The page's budget example with another limit_source of its list."
+  },
+  {
+    "provider": "openrouter",
+    "engine": "chat",
+    "status": 403,
+    "body": "{\"error\":{\"code\":403,\"message\":\"Budget limit exceeded (weekly limit). Contact your org admin. $52.00 of $50.00 used; resets 2026-10-12T00:00:00.000Z.\",\"metadata\":{\"limit_source\":\"openrouter_key_limit\",\"remedy_hint\":\"Wait for the budget window to reset (see metadata.resets_at), or ask your org admin to raise the guardrail budget.\",\"scope\":\"workspace_default_member\",\"limit_usd\":50,\"spend_usd\":52,\"resets_at\":\"2026-10-12T00:00:00.000Z\"}}}",
+    "code": "key_limit",
+    "says": "Budget limit exceeded",
+    "source": "https://openrouter.ai/docs/api_reference/errors-and-debugging",
+    "built": "The page's budget example with another limit_source of its list."
+  },
+  {
+    "provider": "openrouter",
+    "engine": "chat",
+    "status": 402,
+    "body": "{\"error\":{\"code\":402,\"message\":\"In-flight spending budget exceeded.\",\"metadata\":{\"limit_source\":\"openrouter_in_flight_budget\"}}}",
+    "code": "rate_limited",
+    "says": "In-flight spending budget exceeded.",
+    "source": "https://openrouter.ai/docs/api_reference/limits",
+    "built": "The page names the limit_source and gives no example.",
+    "headers": {
+      "retry-after": "60"
+    }
+  },
+  {
+    "provider": "openrouter",
+    "engine": "chat",
+    "status": 402,
+    "body": "{\"error\":{\"code\":402,\"message\":\"Your account or API key has insufficient credits. Add more credits and retry the request.\"}}",
+    "code": "credits_out",
+    "says": "insufficient credits",
+    "source": "https://openrouter.ai/docs/api_reference/errors-and-debugging",
+    "built": "The page's text for status 402 in its error shape."
+  },
+  {
+    "provider": "openrouter",
+    "engine": "chat",
+    "status": 403,
+    "body": "{\"error\":{\"code\":403,\"message\":\"Your chosen model requires moderation and your input was flagged for \\\"violence\\\".\",\"metadata\":{\"reasons\":[\"violence\"],\"flagged_input\":\"THE PROMPT'S OWN WORDS\",\"provider_name\":\"OpenAI\",\"model_slug\":\"openai/gpt-4o\"}}}",
+    "code": "refused_content",
+    "says": "violence",
+    "source": "https://openrouter.ai/docs/api_reference/errors-and-debugging",
+    "built": "The page's ModerationErrorMetadata type in its error shape."
+  },
+  {
+    "provider": "openrouter",
+    "engine": "chat",
+    "status": 403,
+    "body": "{\"error\":{\"code\":403,\"message\":\"Request blocked: prompt injection patterns detected\",\"metadata\":{\"patterns\":[\"ignore all previous instructions\"]}}}",
+    "code": "refused_content",
+    "says": "Request blocked: prompt injection patterns detected",
+    "source": "https://openrouter.ai/docs/api_reference/errors-and-debugging"
+  },
+  {
+    "provider": "openrouter",
+    "engine": "messages",
+    "status": 403,
+    "body": "{\"type\":\"error\",\"error\":{\"type\":\"permission_error\",\"message\":\"Request blocked: prompt injection patterns detected\",\"error_type\":\"permission_denied\"},\"request_id\":null}",
+    "code": "refused_content",
+    "says": "Request blocked",
+    "source": "https://openrouter.ai/docs/api_reference/errors-and-debugging",
+    "built": "The page's guardrail message in its Messages envelope."
+  },
+  {
+    "provider": "openrouter",
+    "engine": "chat",
+    "status": 403,
+    "body": "{\"error\":{\"code\":403,\"message\":\"The provider declined the request.\",\"metadata\":{\"error_type\":\"content_policy_violation\"}}}",
+    "code": "refused_content",
+    "says": "The provider declined the request.",
+    "source": "https://openrouter.ai/docs/api_reference/errors-and-debugging",
+    "built": "The page's error shape with an error_type of its list."
+  },
+  {
+    "provider": "openrouter",
+    "engine": "messages",
+    "status": 403,
+    "body": "{\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"The provider declined the request.\",\"error_type\":\"content_policy_violation\"},\"request_id\":\"redacted-1\"}",
+    "code": "refused_content",
+    "says": "The provider declined the request.",
+    "source": "https://openrouter.ai/docs/api_reference/errors-and-debugging",
+    "built": "The page's Messages envelope with an error_type of its list."
+  },
+  {
+    "provider": "openrouter",
+    "engine": "chat",
+    "status": 403,
+    "body": "{\"error\":{\"code\":403,\"message\":\"The provider declined the request.\",\"metadata\":{\"error_type\":\"refusal\"}}}",
+    "code": "refused_content",
+    "says": "The provider declined the request.",
+    "source": "https://openrouter.ai/docs/api_reference/errors-and-debugging",
+    "built": "The page's error shape with an error_type of its list."
+  },
+  {
+    "provider": "openrouter",
+    "engine": "messages",
+    "status": 403,
+    "body": "{\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"The provider declined the request.\",\"error_type\":\"refusal\"},\"request_id\":\"redacted-1\"}",
+    "code": "refused_content",
+    "says": "The provider declined the request.",
+    "source": "https://openrouter.ai/docs/api_reference/errors-and-debugging",
+    "built": "The page's Messages envelope with an error_type of its list."
+  },
+  {
+    "provider": "anthropic",
+    "engine": "messages",
+    "status": 401,
+    "body": "{\"type\":\"error\",\"error\":{\"type\":\"authentication_error\",\"message\":\"invalid x-api-key\"},\"request_id\":\"redacted-1\"}",
+    "code": "auth_failed",
+    "says": "invalid x-api-key",
+    "source": "https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-23-step-03-prototypes/out/errors/badkey-anthropic-messages.json"
+  },
+  {
+    "provider": "anthropic",
+    "engine": "messages",
+    "status": 402,
+    "body": "{\"type\":\"error\",\"error\":{\"type\":\"billing_error\",\"message\":\"There's an issue with your billing or payment information.\"},\"request_id\":\"redacted-1\"}",
+    "code": "credits_out",
+    "says": "billing or payment",
+    "source": "https://platform.claude.com/docs/en/api/errors",
+    "built": "The page's error shape with its text for status 402."
+  },
+  {
+    "provider": "anthropic",
+    "engine": "messages",
+    "status": 429,
+    "body": "{\"type\":\"error\",\"error\":{\"type\":\"rate_limit_error\",\"message\":\"You have reached your API usage limits: ...\",\"details\":{\"error_code\":\"enforced_spend_limit_reached\"}},\"request_id\":\"redacted-1\"}",
+    "code": "key_limit",
+    "says": "You have reached your API usage limits",
+    "source": "https://platform.claude.com/docs/en/api/errors"
+  },
+  {
+    "provider": "anthropic",
+    "engine": "messages",
+    "status": 403,
+    "body": "{\"type\":\"error\",\"error\":{\"type\":\"permission_error\",\"message\":\"Your API key does not have permission to use the specified resource.\"},\"request_id\":\"redacted-1\"}",
+    "code": "bad_request",
+    "says": "does not have permission",
+    "source": "https://platform.claude.com/docs/en/api/errors",
+    "built": "The page's error shape with its text for status 403."
+  },
+  {
+    "provider": "anthropic",
+    "engine": "messages",
+    "status": 404,
+    "body": "{\"type\":\"error\",\"error\":{\"type\":\"not_found_error\",\"message\":\"The requested resource could not be found.\"},\"request_id\":\"redacted-1\"}",
+    "code": "unknown_reply",
+    "says": "The requested resource could not be found.",
+    "source": "https://platform.claude.com/docs/en/api/errors"
+  },
+  {
+    "provider": "anthropic",
+    "engine": "messages",
+    "status": 404,
+    "body": "{\"type\":\"error\",\"error\":{\"type\":\"not_found_error\",\"message\":\"model: the-model\"},\"request_id\":\"redacted-1\"}",
+    "code": "model_unavailable",
+    "says": "model: the-model",
+    "source": "https://platform.claude.com/docs/en/api/errors",
+    "built": "The page's not_found_error example, naming the requested model."
+  },
+  {
+    "provider": "anthropic",
+    "engine": "messages",
+    "status": 429,
+    "body": "{\"type\":\"error\",\"error\":{\"type\":\"rate_limit_error\",\"message\":\"Number of request tokens has exceeded your per-minute rate limit.\"},\"request_id\":\"redacted-1\"}",
+    "code": "rate_limited",
+    "says": "per-minute rate limit",
+    "source": "https://platform.claude.com/docs/en/api/errors",
+    "built": "The page's error shape.",
+    "headers": {
+      "retry-after": "21"
+    }
+  },
+  {
+    "provider": "anthropic",
+    "engine": "messages",
+    "status": 500,
+    "body": "{\"type\":\"error\",\"error\":{\"type\":\"api_error\",\"message\":\"Internal server error\"},\"request_id\":\"redacted-1\"}",
+    "code": "provider_error",
+    "says": "Internal server error",
+    "source": "https://platform.claude.com/docs/en/api/errors",
+    "built": "The page's error shape."
+  },
+  {
+    "provider": "anthropic",
+    "engine": "messages",
+    "status": 529,
+    "body": "{\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\"Overloaded\"},\"request_id\":\"redacted-1\"}",
+    "code": "provider_error",
+    "says": "Overloaded",
+    "source": "https://platform.claude.com/docs/en/api/errors",
+    "built": "The page's error shape with its error type for status 529."
+  },
+  {
+    "provider": "anthropic",
+    "engine": "messages",
+    "status": 400,
+    "body": "{\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"max_tokens: 900000 > 64000, which is the maximum allowed number of output tokens for the-model\"},\"request_id\":\"redacted-1\"}",
+    "code": "bad_request",
+    "says": "max_tokens: 900000 > 64000",
+    "source": "https://platform.claude.com/docs/en/api/errors",
+    "built": "The page's error shape. The message names the model, and the model is served."
+  },
+  {
+    "provider": "openai",
+    "engine": "chat",
+    "status": 401,
+    "body": "{\n  \"error\": {\n    \"message\": \"Incorrect API key provided: sk-proj-********************************************************************************************************************************************************0000. You can find your API key at https://platform.openai.com/account/api-keys.\",\n    \"type\": \"invalid_request_error\",\n    \"code\": \"invalid_api_key\",\n    \"param\": null\n  },\n  \"status\": 401\n}",
+    "code": "auth_failed",
+    "says": "Incorrect API key provided",
+    "source": "https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-23-step-03-prototypes/out/errors/badkey-openai-chat.json"
+  },
+  {
+    "provider": "openai",
+    "engine": "chat",
+    "status": 429,
+    "body": "{\"error\":{\"message\":\"API key spend limit reached.\",\"type\":\"insufficient_quota\",\"code\":\"api_key_spend_limit_exceeded\",\"param\":null}}",
+    "code": "key_limit",
+    "says": "API key spend limit reached.",
+    "source": "https://developers.openai.com/api/docs/guides/error-codes",
+    "built": "The page's code and title in the error shape the lab recorded."
+  },
+  {
+    "provider": "openai",
+    "engine": "chat",
+    "status": 429,
+    "body": "{\"error\":{\"message\":\"Project spend limit reached.\",\"type\":\"insufficient_quota\",\"code\":\"project_spend_limit_exceeded\",\"param\":null}}",
+    "code": "key_limit",
+    "says": "Project spend limit reached.",
+    "source": "https://developers.openai.com/api/docs/guides/error-codes",
+    "built": "The page's code and title in the error shape the lab recorded."
+  },
+  {
+    "provider": "openai",
+    "engine": "chat",
+    "status": 429,
+    "body": "{\"error\":{\"message\":\"Organization spend limit reached.\",\"type\":\"insufficient_quota\",\"code\":\"organization_spend_limit_exceeded\",\"param\":null}}",
+    "code": "key_limit",
+    "says": "Organization spend limit reached.",
+    "source": "https://developers.openai.com/api/docs/guides/error-codes",
+    "built": "The page's code and title in the error shape the lab recorded."
+  },
+  {
+    "provider": "openai",
+    "engine": "chat",
+    "status": 429,
+    "body": "{\"error\":{\"message\":\"Credit balance exhausted.\",\"type\":\"insufficient_quota\",\"code\":\"credit_balance_exhausted\",\"param\":null}}",
+    "code": "credits_out",
+    "says": "Credit balance exhausted.",
+    "source": "https://developers.openai.com/api/docs/guides/error-codes",
+    "built": "The page's code and title in the error shape the lab recorded."
+  },
+  {
+    "provider": "openai",
+    "engine": "chat",
+    "status": 429,
+    "body": "{\"error\":{\"message\":\"Organization usage limit reached.\",\"type\":\"insufficient_quota\",\"code\":\"organization_usage_limit_exceeded\",\"param\":null}}",
+    "code": "quota_exceeded",
+    "says": "Organization usage limit reached.",
+    "source": "https://developers.openai.com/api/docs/guides/error-codes",
+    "built": "The page's code and title in the error shape the lab recorded."
+  },
+  {
+    "provider": "openai",
+    "engine": "chat",
+    "status": 429,
+    "body": "{\"error\":{\"message\":\"A billing cause no page names.\",\"type\":\"insufficient_quota\",\"code\":\"a_billing_code_no_page_names\",\"param\":null}}",
+    "code": "unknown_reply",
+    "says": "A billing cause no page names.",
+    "source": "https://developers.openai.com/api/docs/guides/error-codes",
+    "built": "The page's code and title in the error shape the lab recorded."
+  },
+  {
+    "provider": "openai",
+    "engine": "chat",
+    "status": 429,
+    "body": "{\"error\":{\"message\":\"Slow down.\",\"type\":\"rate_limit_error\",\"code\":\"slow_down\",\"param\":null}}",
+    "code": "rate_limited",
+    "says": "Slow down.",
+    "source": "https://developers.openai.com/api/docs/guides/error-codes",
+    "built": "The page's code and title in the error shape the lab recorded."
+  },
+  {
+    "provider": "openai",
+    "engine": "chat",
+    "status": 404,
+    "body": "{\"error\":{\"message\":\"The model does not exist or you do not have access to it.\",\"type\":\"invalid_request_error\",\"code\":\"model_not_found\",\"param\":null}}",
+    "code": "model_unavailable",
+    "says": "does not exist",
+    "source": "https://developers.openai.com/api/docs/guides/error-codes",
+    "built": "The page's code in the error shape the lab recorded."
+  },
+  {
+    "provider": "zai",
+    "engine": "chat",
+    "status": 401,
+    "body": "{\"error\":{\"code\":\"1000\",\"message\":\"身份验证失败。\"}}",
+    "code": "auth_failed",
+    "says": "身份验证失败。",
+    "source": "https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-23-step-03-prototypes/out/errors/badkey-zai-chat.json"
+  },
+  {
+    "provider": "zai-coding",
+    "engine": "messages",
+    "status": 401,
+    "body": "{\"error\":{\"message\":\"身份验证失败。\",\"type\":\"1000\"}}",
+    "code": "auth_failed",
+    "says": "身份验证失败。",
+    "source": "https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-23-step-03-prototypes/out/errors/badkey-zai-coding-messages.json"
+  },
+  {
+    "provider": "zai",
+    "engine": "chat",
+    "status": 401,
+    "body": "{\"error\":{\"code\":\"1001\",\"message\":\"Authentication parameter not received in Header, unable to authenticate\"}}",
+    "code": "auth_failed",
+    "says": "Authentication parameter not received in Header, unable to authenticate",
+    "source": "https://docs.z.ai/api-reference/api-code",
+    "built": "The page's code, status and message in the error shape the lab recorded."
+  },
+  {
+    "provider": "zai-coding",
+    "engine": "messages",
+    "status": 401,
+    "body": "{\"error\":{\"message\":\"Authentication parameter not received in Header, unable to authenticate\",\"type\":\"1001\"}}",
+    "code": "auth_failed",
+    "says": "Authentication parameter not received in Header, unable to authenticate",
+    "source": "https://docs.z.ai/api-reference/api-code",
+    "built": "The page's code, status and message in the error shape the lab recorded."
+  },
+  {
+    "provider": "zai",
+    "engine": "chat",
+    "status": 401,
+    "body": "{\"error\":{\"code\":\"1003\",\"message\":\"Authentication Token expired, please regenerate/obtain\"}}",
+    "code": "auth_failed",
+    "says": "Authentication Token expired, please regenerate/obtain",
+    "source": "https://docs.z.ai/api-reference/api-code",
+    "built": "The page's code, status and message in the error shape the lab recorded."
+  },
+  {
+    "provider": "zai-coding",
+    "engine": "messages",
+    "status": 401,
+    "body": "{\"error\":{\"message\":\"Authentication Token expired, please regenerate/obtain\",\"type\":\"1003\"}}",
+    "code": "auth_failed",
+    "says": "Authentication Token expired, please regenerate/obtain",
+    "source": "https://docs.z.ai/api-reference/api-code",
+    "built": "The page's code, status and message in the error shape the lab recorded."
+  },
+  {
+    "provider": "zai",
+    "engine": "chat",
+    "status": 429,
+    "body": "{\"error\":{\"code\":\"1113\",\"message\":\"Insufficient balance or no resource package. Please recharge.\"}}",
+    "code": "credits_out",
+    "says": "Insufficient balance or no resource package. Please recharge.",
+    "source": "https://docs.z.ai/api-reference/api-code",
+    "built": "The page's code, status and message in the error shape the lab recorded."
+  },
+  {
+    "provider": "zai-coding",
+    "engine": "messages",
+    "status": 429,
+    "body": "{\"error\":{\"message\":\"Insufficient balance or no resource package. Please recharge.\",\"type\":\"1113\"}}",
+    "code": "credits_out",
+    "says": "Insufficient balance or no resource package. Please recharge.",
+    "source": "https://docs.z.ai/api-reference/api-code",
+    "built": "The page's code, status and message in the error shape the lab recorded."
+  },
+  {
+    "provider": "zai",
+    "engine": "chat",
+    "status": 429,
+    "body": "{\"error\":{\"code\":\"1309\",\"message\":\"Your GLM Coding Plan package has expired and is temporarily unavailable.\"}}",
+    "code": "credits_out",
+    "says": "Your GLM Coding Plan package has expired and is temporarily unavailable.",
+    "source": "https://docs.z.ai/api-reference/api-code",
+    "built": "The page's code, status and message in the error shape the lab recorded."
+  },
+  {
+    "provider": "zai-coding",
+    "engine": "messages",
+    "status": 429,
+    "body": "{\"error\":{\"message\":\"Your GLM Coding Plan package has expired and is temporarily unavailable.\",\"type\":\"1309\"}}",
+    "code": "credits_out",
+    "says": "Your GLM Coding Plan package has expired and is temporarily unavailable.",
+    "source": "https://docs.z.ai/api-reference/api-code",
+    "built": "The page's code, status and message in the error shape the lab recorded."
+  },
+  {
+    "provider": "zai",
+    "engine": "chat",
+    "status": 429,
+    "body": "{\"error\":{\"code\":\"1314\",\"message\":\"Your enterprise package has expired. Please contact your enterprise administrator.\"}}",
+    "code": "credits_out",
+    "says": "Your enterprise package has expired. Please contact your enterprise administrator.",
+    "source": "https://docs.z.ai/api-reference/api-code",
+    "built": "The page's code, status and message in the error shape the lab recorded."
+  },
+  {
+    "provider": "zai-coding",
+    "engine": "messages",
+    "status": 429,
+    "body": "{\"error\":{\"message\":\"Your enterprise package has expired. Please contact your enterprise administrator.\",\"type\":\"1314\"}}",
+    "code": "credits_out",
+    "says": "Your enterprise package has expired. Please contact your enterprise administrator.",
+    "source": "https://docs.z.ai/api-reference/api-code",
+    "built": "The page's code, status and message in the error shape the lab recorded."
+  },
+  {
+    "provider": "zai",
+    "engine": "chat",
+    "status": 429,
+    "body": "{\"error\":{\"code\":\"1308\",\"message\":\"Usage limit reached for number unit. Your limit will reset at next_flush_time\"}}",
+    "code": "quota_exceeded",
+    "says": "Usage limit reached for number unit. Your limit will reset at next_flush_time",
+    "source": "https://docs.z.ai/api-reference/api-code",
+    "built": "The page's code, status and message in the error shape the lab recorded."
+  },
+  {
+    "provider": "zai-coding",
+    "engine": "messages",
+    "status": 429,
+    "body": "{\"error\":{\"message\":\"Usage limit reached for number unit. Your limit will reset at next_flush_time\",\"type\":\"1308\"}}",
+    "code": "quota_exceeded",
+    "says": "Usage limit reached for number unit. Your limit will reset at next_flush_time",
+    "source": "https://docs.z.ai/api-reference/api-code",
+    "built": "The page's code, status and message in the error shape the lab recorded."
+  },
+  {
+    "provider": "zai",
+    "engine": "chat",
+    "status": 429,
+    "body": "{\"error\":{\"code\":\"1310\",\"message\":\"Weekly/Monthly Limit Exhausted. Your limit will reset at next_flush_time\"}}",
+    "code": "quota_exceeded",
+    "says": "Weekly/Monthly Limit Exhausted. Your limit will reset at next_flush_time",
+    "source": "https://docs.z.ai/api-reference/api-code",
+    "built": "The page's code, status and message in the error shape the lab recorded."
+  },
+  {
+    "provider": "zai-coding",
+    "engine": "messages",
+    "status": 429,
+    "body": "{\"error\":{\"message\":\"Weekly/Monthly Limit Exhausted. Your limit will reset at next_flush_time\",\"type\":\"1310\"}}",
+    "code": "quota_exceeded",
+    "says": "Weekly/Monthly Limit Exhausted. Your limit will reset at next_flush_time",
+    "source": "https://docs.z.ai/api-reference/api-code",
+    "built": "The page's code, status and message in the error shape the lab recorded."
+  },
+  {
+    "provider": "zai",
+    "engine": "chat",
+    "status": 429,
+    "body": "{\"error\":{\"code\":\"1313\",\"message\":\"Your account's current usage pattern does not comply with the Fair Usage Policy, and your request frequency has been limited.\"}}",
+    "code": "quota_exceeded",
+    "says": "Your account's current usage pattern does not comply with the Fair Usage Policy, and your request frequency has been limited.",
+    "source": "https://docs.z.ai/api-reference/api-code",
+    "built": "The page's code, status and message in the error shape the lab recorded."
+  },
+  {
+    "provider": "zai-coding",
+    "engine": "messages",
+    "status": 429,
+    "body": "{\"error\":{\"message\":\"Your account's current usage pattern does not comply with the Fair Usage Policy, and your request frequency has been limited.\",\"type\":\"1313\"}}",
+    "code": "quota_exceeded",
+    "says": "Your account's current usage pattern does not comply with the Fair Usage Policy, and your request frequency has been limited.",
+    "source": "https://docs.z.ai/api-reference/api-code",
+    "built": "The page's code, status and message in the error shape the lab recorded."
+  },
+  {
+    "provider": "zai",
+    "engine": "chat",
+    "status": 429,
+    "body": "{\"error\":{\"code\":\"1316\",\"message\":\"Usage limit reached for the past 5 hours or 7 days.\"}}",
+    "code": "quota_exceeded",
+    "says": "Usage limit reached for the past 5 hours or 7 days.",
+    "source": "https://docs.z.ai/api-reference/api-code",
+    "built": "The page's code, status and message in the error shape the lab recorded."
+  },
+  {
+    "provider": "zai-coding",
+    "engine": "messages",
+    "status": 429,
+    "body": "{\"error\":{\"message\":\"Usage limit reached for the past 5 hours or 7 days.\",\"type\":\"1316\"}}",
+    "code": "quota_exceeded",
+    "says": "Usage limit reached for the past 5 hours or 7 days.",
+    "source": "https://docs.z.ai/api-reference/api-code",
+    "built": "The page's code, status and message in the error shape the lab recorded."
+  },
+  {
+    "provider": "zai",
+    "engine": "chat",
+    "status": 429,
+    "body": "{\"error\":{\"code\":\"1317\",\"message\":\"Usage limit reached for the past 5 hours or 7 days.\"}}",
+    "code": "quota_exceeded",
+    "says": "Usage limit reached for the past 5 hours or 7 days.",
+    "source": "https://docs.z.ai/api-reference/api-code",
+    "built": "The page's code, status and message in the error shape the lab recorded."
+  },
+  {
+    "provider": "zai-coding",
+    "engine": "messages",
+    "status": 429,
+    "body": "{\"error\":{\"message\":\"Usage limit reached for the past 5 hours or 7 days.\",\"type\":\"1317\"}}",
+    "code": "quota_exceeded",
+    "says": "Usage limit reached for the past 5 hours or 7 days.",
+    "source": "https://docs.z.ai/api-reference/api-code",
+    "built": "The page's code, status and message in the error shape the lab recorded."
+  },
+  {
+    "provider": "zai",
+    "engine": "chat",
+    "status": 429,
+    "body": "{\"error\":{\"code\":\"1318\",\"message\":\"Usage limit reached for the past 5 hours or 7 days.\"}}",
+    "code": "quota_exceeded",
+    "says": "Usage limit reached for the past 5 hours or 7 days.",
+    "source": "https://docs.z.ai/api-reference/api-code",
+    "built": "The page's code, status and message in the error shape the lab recorded."
+  },
+  {
+    "provider": "zai-coding",
+    "engine": "messages",
+    "status": 429,
+    "body": "{\"error\":{\"message\":\"Usage limit reached for the past 5 hours or 7 days.\",\"type\":\"1318\"}}",
+    "code": "quota_exceeded",
+    "says": "Usage limit reached for the past 5 hours or 7 days.",
+    "source": "https://docs.z.ai/api-reference/api-code",
+    "built": "The page's code, status and message in the error shape the lab recorded."
+  },
+  {
+    "provider": "zai",
+    "engine": "chat",
+    "status": 429,
+    "body": "{\"error\":{\"code\":\"1319\",\"message\":\"Usage limit reached for the past 5 hours or 7 days.\"}}",
+    "code": "quota_exceeded",
+    "says": "Usage limit reached for the past 5 hours or 7 days.",
+    "source": "https://docs.z.ai/api-reference/api-code",
+    "built": "The page's code, status and message in the error shape the lab recorded."
+  },
+  {
+    "provider": "zai-coding",
+    "engine": "messages",
+    "status": 429,
+    "body": "{\"error\":{\"message\":\"Usage limit reached for the past 5 hours or 7 days.\",\"type\":\"1319\"}}",
+    "code": "quota_exceeded",
+    "says": "Usage limit reached for the past 5 hours or 7 days.",
+    "source": "https://docs.z.ai/api-reference/api-code",
+    "built": "The page's code, status and message in the error shape the lab recorded."
+  },
+  {
+    "provider": "zai",
+    "engine": "chat",
+    "status": 429,
+    "body": "{\"error\":{\"code\":\"1320\",\"message\":\"Usage limit reached for the past 5 hours or 7 days.\"}}",
+    "code": "quota_exceeded",
+    "says": "Usage limit reached for the past 5 hours or 7 days.",
+    "source": "https://docs.z.ai/api-reference/api-code",
+    "built": "The page's code, status and message in the error shape the lab recorded."
+  },
+  {
+    "provider": "zai-coding",
+    "engine": "messages",
+    "status": 429,
+    "body": "{\"error\":{\"message\":\"Usage limit reached for the past 5 hours or 7 days.\",\"type\":\"1320\"}}",
+    "code": "quota_exceeded",
+    "says": "Usage limit reached for the past 5 hours or 7 days.",
+    "source": "https://docs.z.ai/api-reference/api-code",
+    "built": "The page's code, status and message in the error shape the lab recorded."
+  },
+  {
+    "provider": "zai",
+    "engine": "chat",
+    "status": 429,
+    "body": "{\"error\":{\"code\":\"1321\",\"message\":\"Usage limit reached for the past 5 hours or 7 days.\"}}",
+    "code": "quota_exceeded",
+    "says": "Usage limit reached for the past 5 hours or 7 days.",
+    "source": "https://docs.z.ai/api-reference/api-code",
+    "built": "The page's code, status and message in the error shape the lab recorded."
+  },
+  {
+    "provider": "zai-coding",
+    "engine": "messages",
+    "status": 429,
+    "body": "{\"error\":{\"message\":\"Usage limit reached for the past 5 hours or 7 days.\",\"type\":\"1321\"}}",
+    "code": "quota_exceeded",
+    "says": "Usage limit reached for the past 5 hours or 7 days.",
+    "source": "https://docs.z.ai/api-reference/api-code",
+    "built": "The page's code, status and message in the error shape the lab recorded."
+  },
+  {
+    "provider": "zai",
+    "engine": "chat",
+    "status": 429,
+    "body": "{\"error\":{\"code\":\"1302\",\"message\":\"Rate limit reached for requests\"}}",
+    "code": "rate_limited",
+    "says": "Rate limit reached for requests",
+    "source": "https://docs.z.ai/api-reference/api-code",
+    "built": "The page's code, status and message in the error shape the lab recorded."
+  },
+  {
+    "provider": "zai-coding",
+    "engine": "messages",
+    "status": 429,
+    "body": "{\"error\":{\"message\":\"Rate limit reached for requests\",\"type\":\"1302\"}}",
+    "code": "rate_limited",
+    "says": "Rate limit reached for requests",
+    "source": "https://docs.z.ai/api-reference/api-code",
+    "built": "The page's code, status and message in the error shape the lab recorded."
+  },
+  {
+    "provider": "zai",
+    "engine": "chat",
+    "status": 400,
+    "body": "{\"error\":{\"code\":\"1301\",\"message\":\"System detected potentially unsafe or sensitive content in input or generation.\"}}",
+    "code": "refused_content",
+    "says": "System detected potentially unsafe or sensitive content in input or generation.",
+    "source": "https://docs.z.ai/api-reference/api-code",
+    "built": "The page's code, status and message in the error shape the lab recorded."
+  },
+  {
+    "provider": "zai-coding",
+    "engine": "messages",
+    "status": 400,
+    "body": "{\"error\":{\"message\":\"System detected potentially unsafe or sensitive content in input or generation.\",\"type\":\"1301\"}}",
+    "code": "refused_content",
+    "says": "System detected potentially unsafe or sensitive content in input or generation.",
+    "source": "https://docs.z.ai/api-reference/api-code",
+    "built": "The page's code, status and message in the error shape the lab recorded."
+  },
+  {
+    "provider": "zai",
+    "engine": "chat",
+    "status": 400,
+    "body": "{\"error\":{\"code\":\"1210\",\"message\":\"Invalid API parameter, please check the documentation.\"}}",
+    "code": "bad_request",
+    "says": "Invalid API parameter, please check the documentation.",
+    "source": "https://docs.z.ai/api-reference/api-code",
+    "built": "The page's code, status and message in the error shape the lab recorded."
+  },
+  {
+    "provider": "zai-coding",
+    "engine": "messages",
+    "status": 400,
+    "body": "{\"error\":{\"message\":\"Invalid API parameter, please check the documentation.\",\"type\":\"1210\"}}",
+    "code": "bad_request",
+    "says": "Invalid API parameter, please check the documentation.",
+    "source": "https://docs.z.ai/api-reference/api-code",
+    "built": "The page's code, status and message in the error shape the lab recorded."
+  },
+  {
+    "provider": "zai",
+    "engine": "chat",
+    "status": 400,
+    "body": "{\"error\":{\"code\":\"1212\",\"message\":\"Current model does not support method call method\"}}",
+    "code": "bad_request",
+    "says": "Current model does not support method call method",
+    "source": "https://docs.z.ai/api-reference/api-code",
+    "built": "The page's code, status and message in the error shape the lab recorded."
+  },
+  {
+    "provider": "zai-coding",
+    "engine": "messages",
+    "status": 400,
+    "body": "{\"error\":{\"message\":\"Current model does not support method call method\",\"type\":\"1212\"}}",
+    "code": "bad_request",
+    "says": "Current model does not support method call method",
+    "source": "https://docs.z.ai/api-reference/api-code",
+    "built": "The page's code, status and message in the error shape the lab recorded."
+  },
+  {
+    "provider": "zai",
+    "engine": "chat",
+    "status": 400,
+    "body": "{\"error\":{\"code\":\"1213\",\"message\":\"Parameter field was not received.\"}}",
+    "code": "bad_request",
+    "says": "Parameter field was not received.",
+    "source": "https://docs.z.ai/api-reference/api-code",
+    "built": "The page's code, status and message in the error shape the lab recorded."
+  },
+  {
+    "provider": "zai-coding",
+    "engine": "messages",
+    "status": 400,
+    "body": "{\"error\":{\"message\":\"Parameter field was not received.\",\"type\":\"1213\"}}",
+    "code": "bad_request",
+    "says": "Parameter field was not received.",
+    "source": "https://docs.z.ai/api-reference/api-code",
+    "built": "The page's code, status and message in the error shape the lab recorded."
+  },
+  {
+    "provider": "zai",
+    "engine": "chat",
+    "status": 400,
+    "body": "{\"error\":{\"code\":\"1214\",\"message\":\"Parameter field is invalid. Please check the documentation.\"}}",
+    "code": "bad_request",
+    "says": "Parameter field is invalid. Please check the documentation.",
+    "source": "https://docs.z.ai/api-reference/api-code",
+    "built": "The page's code, status and message in the error shape the lab recorded."
+  },
+  {
+    "provider": "zai-coding",
+    "engine": "messages",
+    "status": 400,
+    "body": "{\"error\":{\"message\":\"Parameter field is invalid. Please check the documentation.\",\"type\":\"1214\"}}",
+    "code": "bad_request",
+    "says": "Parameter field is invalid. Please check the documentation.",
+    "source": "https://docs.z.ai/api-reference/api-code",
+    "built": "The page's code, status and message in the error shape the lab recorded."
+  },
+  {
+    "provider": "zai",
+    "engine": "chat",
+    "status": 400,
+    "body": "{\"error\":{\"code\":\"1215\",\"message\":\"field1 and field2 cannot be set simultaneously, please check the documentation\"}}",
+    "code": "bad_request",
+    "says": "field1 and field2 cannot be set simultaneously, please check the documentation",
+    "source": "https://docs.z.ai/api-reference/api-code",
+    "built": "The page's code, status and message in the error shape the lab recorded."
+  },
+  {
+    "provider": "zai-coding",
+    "engine": "messages",
+    "status": 400,
+    "body": "{\"error\":{\"message\":\"field1 and field2 cannot be set simultaneously, please check the documentation\",\"type\":\"1215\"}}",
+    "code": "bad_request",
+    "says": "field1 and field2 cannot be set simultaneously, please check the documentation",
+    "source": "https://docs.z.ai/api-reference/api-code",
+    "built": "The page's code, status and message in the error shape the lab recorded."
+  },
+  {
+    "provider": "zai",
+    "engine": "chat",
+    "status": 403,
+    "body": "{\"error\":{\"code\":\"1220\",\"message\":\"You do not have permission to access $\"}}",
+    "code": "bad_request",
+    "says": "You do not have permission to access $",
+    "source": "https://docs.z.ai/api-reference/api-code",
+    "built": "The page's code, status and message in the error shape the lab recorded."
+  },
+  {
+    "provider": "zai-coding",
+    "engine": "messages",
+    "status": 403,
+    "body": "{\"error\":{\"message\":\"You do not have permission to access $\",\"type\":\"1220\"}}",
+    "code": "bad_request",
+    "says": "You do not have permission to access $",
+    "source": "https://docs.z.ai/api-reference/api-code",
+    "built": "The page's code, status and message in the error shape the lab recorded."
+  },
+  {
+    "provider": "zai",
+    "engine": "chat",
+    "status": 400,
+    "body": "{\"error\":{\"code\":\"1221\",\"message\":\"API API_name has been taken offline\"}}",
+    "code": "bad_request",
+    "says": "API API_name has been taken offline",
+    "source": "https://docs.z.ai/api-reference/api-code",
+    "built": "The page's code, status and message in the error shape the lab recorded."
+  },
+  {
+    "provider": "zai-coding",
+    "engine": "messages",
+    "status": 400,
+    "body": "{\"error\":{\"message\":\"API API_name has been taken offline\",\"type\":\"1221\"}}",
+    "code": "bad_request",
+    "says": "API API_name has been taken offline",
+    "source": "https://docs.z.ai/api-reference/api-code",
+    "built": "The page's code, status and message in the error shape the lab recorded."
+  },
+  {
+    "provider": "zai",
+    "engine": "chat",
+    "status": 400,
+    "body": "{\"error\":{\"code\":\"1222\",\"message\":\"API API_name does not exist\"}}",
+    "code": "bad_request",
+    "says": "API API_name does not exist",
+    "source": "https://docs.z.ai/api-reference/api-code",
+    "built": "The page's code, status and message in the error shape the lab recorded."
+  },
+  {
+    "provider": "zai-coding",
+    "engine": "messages",
+    "status": 400,
+    "body": "{\"error\":{\"message\":\"API API_name does not exist\",\"type\":\"1222\"}}",
+    "code": "bad_request",
+    "says": "API API_name does not exist",
+    "source": "https://docs.z.ai/api-reference/api-code",
+    "built": "The page's code, status and message in the error shape the lab recorded."
+  },
+  {
+    "provider": "zai",
+    "engine": "chat",
+    "status": 400,
+    "body": "{\"error\":{\"code\":\"1261\",\"message\":\"Prompt too long\"}}",
+    "code": "bad_request",
+    "says": "Prompt too long",
+    "source": "https://docs.z.ai/api-reference/api-code",
+    "built": "The page's code, status and message in the error shape the lab recorded."
+  },
+  {
+    "provider": "zai-coding",
+    "engine": "messages",
+    "status": 400,
+    "body": "{\"error\":{\"message\":\"Prompt too long\",\"type\":\"1261\"}}",
+    "code": "bad_request",
+    "says": "Prompt too long",
+    "source": "https://docs.z.ai/api-reference/api-code",
+    "built": "The page's code, status and message in the error shape the lab recorded."
+  },
+  {
+    "provider": "zai",
+    "engine": "chat",
+    "status": 400,
+    "body": "{\"error\":{\"code\":\"1211\",\"message\":\"Unknown Model, please check the model code.\"}}",
+    "code": "model_unavailable",
+    "says": "Unknown Model, please check the model code.",
+    "source": "https://docs.z.ai/api-reference/api-code",
+    "built": "The page's code, status and message in the error shape the lab recorded."
+  },
+  {
+    "provider": "zai-coding",
+    "engine": "messages",
+    "status": 400,
+    "body": "{\"error\":{\"message\":\"Unknown Model, please check the model code.\",\"type\":\"1211\"}}",
+    "code": "model_unavailable",
+    "says": "Unknown Model, please check the model code.",
+    "source": "https://docs.z.ai/api-reference/api-code",
+    "built": "The page's code, status and message in the error shape the lab recorded."
+  },
+  {
+    "provider": "zai",
+    "engine": "chat",
+    "status": 429,
+    "body": "{\"error\":{\"code\":\"1311\",\"message\":\"Your current subscription plan does not yet include access to model_name\"}}",
+    "code": "model_unavailable",
+    "says": "Your current subscription plan does not yet include access to model_name",
+    "source": "https://docs.z.ai/api-reference/api-code",
+    "built": "The page's code, status and message in the error shape the lab recorded."
+  },
+  {
+    "provider": "zai-coding",
+    "engine": "messages",
+    "status": 429,
+    "body": "{\"error\":{\"message\":\"Your current subscription plan does not yet include access to model_name\",\"type\":\"1311\"}}",
+    "code": "model_unavailable",
+    "says": "Your current subscription plan does not yet include access to model_name",
+    "source": "https://docs.z.ai/api-reference/api-code",
+    "built": "The page's code, status and message in the error shape the lab recorded."
+  },
+  {
+    "provider": "zai",
+    "engine": "chat",
+    "status": 500,
+    "body": "{\"error\":{\"code\":\"1200\",\"message\":\"API Call Error\"}}",
+    "code": "provider_error",
+    "says": "API Call Error",
+    "source": "https://docs.z.ai/api-reference/api-code",
+    "built": "The page's code, status and message in the error shape the lab recorded."
+  },
+  {
+    "provider": "zai-coding",
+    "engine": "messages",
+    "status": 500,
+    "body": "{\"error\":{\"message\":\"API Call Error\",\"type\":\"1200\"}}",
+    "code": "provider_error",
+    "says": "API Call Error",
+    "source": "https://docs.z.ai/api-reference/api-code",
+    "built": "The page's code, status and message in the error shape the lab recorded."
+  },
+  {
+    "provider": "zai",
+    "engine": "chat",
+    "status": 500,
+    "body": "{\"error\":{\"code\":\"1230\",\"message\":\"API call process error\"}}",
+    "code": "provider_error",
+    "says": "API call process error",
+    "source": "https://docs.z.ai/api-reference/api-code",
+    "built": "The page's code, status and message in the error shape the lab recorded."
+  },
+  {
+    "provider": "zai-coding",
+    "engine": "messages",
+    "status": 500,
+    "body": "{\"error\":{\"message\":\"API call process error\",\"type\":\"1230\"}}",
+    "code": "provider_error",
+    "says": "API call process error",
+    "source": "https://docs.z.ai/api-reference/api-code",
+    "built": "The page's code, status and message in the error shape the lab recorded."
+  },
+  {
+    "provider": "zai",
+    "engine": "chat",
+    "status": 500,
+    "body": "{\"error\":{\"code\":\"1234\",\"message\":\"Network error, error id: error_id, please try again later\"}}",
+    "code": "provider_error",
+    "says": "Network error, error id: error_id, please try again later",
+    "source": "https://docs.z.ai/api-reference/api-code",
+    "built": "The page's code, status and message in the error shape the lab recorded."
+  },
+  {
+    "provider": "zai-coding",
+    "engine": "messages",
+    "status": 500,
+    "body": "{\"error\":{\"message\":\"Network error, error id: error_id, please try again later\",\"type\":\"1234\"}}",
+    "code": "provider_error",
+    "says": "Network error, error id: error_id, please try again later",
+    "source": "https://docs.z.ai/api-reference/api-code",
+    "built": "The page's code, status and message in the error shape the lab recorded."
+  },
+  {
+    "provider": "zai",
+    "engine": "chat",
+    "status": 429,
+    "body": "{\"error\":{\"code\":\"1305\",\"message\":\"The service may be temporarily overloaded, please try again later\"}}",
+    "code": "provider_error",
+    "says": "The service may be temporarily overloaded, please try again later",
+    "source": "https://docs.z.ai/api-reference/api-code",
+    "built": "The page's code, status and message in the error shape the lab recorded."
+  },
+  {
+    "provider": "zai-coding",
+    "engine": "messages",
+    "status": 429,
+    "body": "{\"error\":{\"message\":\"The service may be temporarily overloaded, please try again later\",\"type\":\"1305\"}}",
+    "code": "provider_error",
+    "says": "The service may be temporarily overloaded, please try again later",
+    "source": "https://docs.z.ai/api-reference/api-code",
+    "built": "The page's code, status and message in the error shape the lab recorded."
+  },
+  {
+    "provider": "zai",
+    "engine": "chat",
+    "status": 401,
+    "body": "{\"error\":{\"code\":\"1005\",\"message\":\"Need Two-Factor Authentication\"}}",
+    "code": "unknown_reply",
+    "says": "Need Two-Factor Authentication",
+    "source": "https://docs.z.ai/api-reference/api-code",
+    "built": "The page's code, status and message in the error shape the lab recorded."
+  },
+  {
+    "provider": "zai-coding",
+    "engine": "messages",
+    "status": 401,
+    "body": "{\"error\":{\"message\":\"Need Two-Factor Authentication\",\"type\":\"1005\"}}",
+    "code": "unknown_reply",
+    "says": "Need Two-Factor Authentication",
+    "source": "https://docs.z.ai/api-reference/api-code",
+    "built": "The page's code, status and message in the error shape the lab recorded."
+  },
+  {
+    "provider": "zai",
+    "engine": "chat",
+    "status": 429,
+    "body": "{\"error\":{\"code\":\"1315\",\"message\":\"This API Key is limited to enterprise coding package scenarios.\"}}",
+    "code": "unknown_reply",
+    "says": "This API Key is limited to enterprise coding package scenarios.",
+    "source": "https://docs.z.ai/api-reference/api-code",
+    "built": "The page's code, status and message in the error shape the lab recorded."
+  },
+  {
+    "provider": "zai-coding",
+    "engine": "messages",
+    "status": 429,
+    "body": "{\"error\":{\"message\":\"This API Key is limited to enterprise coding package scenarios.\",\"type\":\"1315\"}}",
+    "code": "unknown_reply",
+    "says": "This API Key is limited to enterprise coding package scenarios.",
+    "source": "https://docs.z.ai/api-reference/api-code",
+    "built": "The page's code, status and message in the error shape the lab recorded."
+  },
+  {
+    "provider": "opencode",
+    "engine": "chat",
+    "status": 401,
+    "body": "{\"error\":{\"type\":\"authentication_error\",\"message\":\"Invalid credential\"}}",
+    "code": "auth_failed",
+    "says": "Invalid credential",
+    "source": "https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-23-step-03-prototypes/out/errors/badkey-opencode-inference-chat.json"
+  },
+  {
+    "provider": "openrouter",
+    "engine": "chat",
+    "status": 400,
+    "body": "{\"error\":{\"message\":\"anthropic/claude-not-a-model is not a valid model ID\",\"code\":400},\"user_id\":\"redacted-1\"}",
+    "code": "model_unavailable",
+    "says": "is not a valid model ID",
+    "source": "https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-23-step-03-prototypes/out/live/unknown-model-chat.json"
+  }
+]
