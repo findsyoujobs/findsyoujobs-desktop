@@ -91,23 +91,24 @@ The app scans the job sources in its sources registry on a schedule the user pic
 `crates/sources`:
 
 ```rust
-pub enum Source { Greenhouse, Lever, Ashby, Workday, SmartRecruiters, Workable, BambooHr, Breezy,
-                  Personio, Recruitee, Teamtailor, RemoteOk, Remotive, Arbeitnow, TheMuse, HackerNews,
-                  Rss, Brave, Apify }
+pub static SOURCES: &[Source];                  // 1 row per kind of source
 
 pub struct Posting { url: Option<String>, title, company, location_text, workplace: Workplace,
                      description, posted_at: Option<i64>, posted_text: String, salary_text: String,
-                     salary: Option<Salary>, source: Source, board_key: Option<String> }
+                     salary: Option<Salary>, source: &'static str, board_url: Option<String> }
 
-impl Source {
-    pub fn detect(url: &Url) -> Option<(Source, BoardKey)>;
-    pub async fn list(&self, board: &BoardKey, http: &Http) -> Result<Listing, SourceError>;
-    pub async fn detail(&self, posting_url: &Url, http: &Http) -> Result<String, SourceError>;  // the 5 detail sources
-    pub async fn search(&self, prefs: &SearchPrefs, key: &str, http: &Http) -> Result<Listing, SourceError>;  // Brave, Apify
+pub struct Listing { postings: Vec<Posting>, rejected: Vec<Rejected>, stopped_by: Option<SourceError> }
+
+impl Board {
+    pub fn find(url: &str) -> Result<Board, SourceError>;
+    pub async fn list(&self, http: &Http) -> Result<Listing, SourceError>;
+    pub async fn detail(&self, posting: Posting, http: &Http) -> Result<Posting, SourceError>;  // the sources with a detail call
 }
+
+pub async fn search(prefs: &SearchPrefs, key: &str, http: &Http) -> Result<Listing, SourceError>;  // Brave, Apify
 ```
 
-1 enum, 1 module per source, 1 `match` in each method: the brief's "1 `Source` trait" becomes an enum because each source has exactly 1 implementation ([`AGENTS.md`][agents] rule 6). `Listing { postings, complete: bool }`: `complete` is true when the source returned every posting on the board, which liveness needs.
+Each source is 1 module and 1 row of `SOURCES`. A row holds the functions that differ between sources: they find the board in a link, build the request for a page and read a reply. The brief's "1 `Source` trait" becomes this table because each source has exactly 1 implementation ([`AGENTS.md`][agents] rule 6), and a new source adds a row and changes no `match`. `Listing::is_complete()` is true when the source returned every posting on the board and the app read each one, which liveness needs. `rejected` names each posting the app couldn't read, and `stopped_by` says why a read ended early.
 
 `Http` wraps 1 shared `reqwest::Client` with the timeout, the cap, the user agent policy, the SSRF guard (a custom DNS resolver that refuses the bad ranges, plus a redirect policy that re-checks), the per-host cool-down map and the page pause.
 

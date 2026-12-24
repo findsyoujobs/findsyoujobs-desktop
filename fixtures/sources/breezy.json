@@ -1,0 +1,1088 @@
+[
+ {
+  "id": "c0a25d121e98",
+  "friendly_id": "c0a25d121e98-ai-strategist-2026-us-col",
+  "name": "AI Strategist 2026- US, COL",
+  "url": "https://aimpoint-digital.breezy.hr/p/c0a25d121e98-ai-strategist-2026-us-col",
+  "published_date": "2026-10-27T15:36:59.651Z",
+  "type": {
+   "id": "fullTime",
+   "name": "Full-Time"
+  },
+  "location": {
+   "id": "ef421daa7c5b",
+   "country": {
+    "name": "United States",
+    "id": "US"
+   },
+   "primary": true,
+   "is_remote": true,
+   "remote_details": {
+    "value": "remote-location",
+    "label": "Fully remote, within chosen location(s)"
+   },
+   "name": "United States"
+  },
+  "department": "Analytics Strategy",
+  "salary": "",
+  "company": {
+   "name": "Aimpoint Digital",
+   "logo_url": null,
+   "friendly_id": "aimpoint-digital",
+   "isMultipleLocationsEnabled": true
+  },
+  "locations": [
+   {
+    "id": "ef421daa7c5b",
+    "country": {
+     "name": "United States",
+     "id": "US"
+    },
+    "primary": true,
+    "is_remote": true,
+    "remote_details": {
+     "value": "remote-location",
+     "label": "Fully remote, within chosen location(s)"
+    },
+    "name": "United States"
+   },
+   {
+    "id": "cb5c8228eca4",
+    "country": {
+     "name": "Colombia",
+     "id": "CO"
+    },
+    "primary": false,
+    "is_remote": true,
+    "remote_details": {
+     "value": "remote-location",
+     "label": "Fully remote, within chosen location(s)"
+    },
+    "name": "Colombia"
+   }
+  ]
+ },
+ {
+  "id": "cfa265e3e172",
+  "friendly_id": "cfa265e3e172-anthropic-gtm-director-2026-us",
+  "name": "Anthropic GTM Director 2026 - US",
+  "url": "https://aimpoint-digital.breezy.hr/p/cfa265e3e172-anthropic-gtm-director-2026-us",
+  "published_date": "2026-11-23T17:47:46.393Z",
+  "type": {
+   "id": "fullTime",
+   "name": "Full-Time"
+  },
+  "location": {
+   "id": "e01591df7145",
+   "country": {
+    "name": "United States",
+    "id": "US"
+   },
+   "state": {
+    "id": "GA",
+    "name": "Georgia"
+   },
+   "city": "Atlanta",
+   "primary": true,
+   "is_remote": true,
+   "remote_details": {
+    "value": "remote",
+    "label": "Fully remote, no location restrictions"
+   },
+   "name": "Atlanta, GA"
+  },
+  "department": "Internal Operations",
+  "salary": "",
+  "company": {
+   "name": "Aimpoint Digital",
+   "logo_url": null,
+   "friendly_id": "aimpoint-digital",
+   "isMultipleLocationsEnabled": true
+  },
+  "locations": [
+   {
+    "id": "e01591df7145",
+    "country": {
+     "name": "United States",
+     "id": "US"
+    },
+    "state": {
+     "id": "GA",
+     "name": "Georgia"
+    },
+    "city": "Atlanta",
+    "primary": true,
+    "is_remote": true,
+    "remote_details": {
+     "value": "remote",
+     "label": "Fully remote, no location restrictions"
+    },
+    "name": "Atlanta, GA"
+   }
+  ]
+ },
+ {
+  "id": "59f60959fcf6",
+  "friendly_id": "59f60959fcf6-databricks-solutions-architect-2026-us",
+  "name": "Databricks Solutions Architect 2026 - US",
+  "url": "https://aimpoint-digital.breezy.hr/p/59f60959fcf6-databricks-solutions-architect-2026-us",
+  "published_date": "2026-11-10T20:41:29.440Z",
+  "type": {
+   "id": "fullTime",
+   "name": "Full-Time"
+  },
+  "location": {
+   "id": "564d21946735",
+   "country": {
+    "name": "United States",
+    "id": "US"
+   },
+   "state": {
+    "id": "GA",
+    "name": "Georgia"
+   },
+   "city": "Atlanta",
+   "primary": true,
+   "is_remote": true,
+   "remote_details": {
+    "value": "remote",
+    "label": "Fully remote, no location restrictions"
+   },
+   "name": "Atlanta, GA"
+  },
+  "department": "Data Engineering and Infrastructure",
+  "salary": "",
+  "company": {
+   "name": "Aimpoint Digital",
+   "logo_url": null,
+   "friendly_id": "aimpoint-digital",
+   "isMultipleLocationsEnabled": true
+  },
+  "locations": [
+   {
+    "id": "564d21946735",
+    "country": {
+     "name": "United States",
+     "id": "US"
+    },
+    "state": {
+     "id": "GA",
+     "name": "Georgia"
+    },
+    "city": "Atlanta",
+    "primary": true,
+    "is_remote": true,
+    "remote_details": {
+     "value": "remote",
+     "label": "Fully remote, no location restrictions"
+    },
+    "name": "Atlanta, GA"
+   }
+  ]
+ },
+ {
+  "id": "eee7dc77f5f6",
+  "friendly_id": "eee7dc77f5f6-databricks-solutions-architect-pre-sales",
+  "name": "Databricks Solutions Architect, Pre-Sales",
+  "url": "https://aimpoint-digital.breezy.hr/p/eee7dc77f5f6-databricks-solutions-architect-pre-sales",
+  "published_date": "2026-10-14T18:44:23.890Z",
+  "type": {
+   "id": "fullTime",
+   "name": "Full-Time"
+  },
+  "location": {
+   "country": {
+    "name": "United States",
+    "id": "US"
+   },
+   "primary": true,
+   "is_remote": true,
+   "remote_details": {
+    "value": "remote-location",
+    "label": "Fully remote, within chosen location(s)"
+   },
+   "name": "United States",
+   "id": "318d7ec5842f"
+  },
+  "department": "Data Engineering and Infrastructure",
+  "salary": "",
+  "company": {
+   "name": "Aimpoint Digital",
+   "logo_url": null,
+   "friendly_id": "aimpoint-digital",
+   "isMultipleLocationsEnabled": true
+  },
+  "locations": [
+   {
+    "country": {
+     "name": "United States",
+     "id": "US"
+    },
+    "primary": true,
+    "is_remote": true,
+    "remote_details": {
+     "value": "remote-location",
+     "label": "Fully remote, within chosen location(s)"
+    },
+    "name": "United States",
+    "id": "318d7ec5842f"
+   }
+  ]
+ },
+ {
+  "id": "b61b46a580d7",
+  "friendly_id": "b61b46a580d7-field-cto",
+  "name": "Field CTO",
+  "url": "https://aimpoint-digital.breezy.hr/p/b61b46a580d7-field-cto",
+  "published_date": "2026-11-10T16:22:57.705Z",
+  "type": {
+   "id": "fullTime",
+   "name": "Full-Time"
+  },
+  "location": {
+   "id": "6ecc90845a99",
+   "country": {
+    "id": "US",
+    "name": "United States"
+   },
+   "state": {
+    "id": "GA",
+    "name": "Georgia"
+   },
+   "city": "Sandy Springs",
+   "primary": true,
+   "is_remote": true,
+   "remote_details": {
+    "value": "remote",
+    "label": "Fully remote, no location restrictions"
+   },
+   "streetAddress": {
+    "location": "7000 Central Pkwy, Sandy Springs, GA 30328, USA",
+    "components": [
+     {
+      "long_name": "7000",
+      "short_name": "7000",
+      "types": [
+       "street_number"
+      ]
+     },
+     {
+      "long_name": "Central Parkway",
+      "short_name": "Central Pkwy",
+      "types": [
+       "route"
+      ]
+     },
+     {
+      "long_name": "Perimeter Center",
+      "short_name": "Perimeter Center",
+      "types": [
+       "neighborhood",
+       "political"
+      ]
+     },
+     {
+      "long_name": "Sandy Springs",
+      "short_name": "Sandy Springs",
+      "types": [
+       "locality",
+       "political"
+      ]
+     },
+     {
+      "long_name": "Fulton County",
+      "short_name": "Fulton County",
+      "types": [
+       "administrative_area_level_2",
+       "political"
+      ]
+     },
+     {
+      "long_name": "Georgia",
+      "short_name": "GA",
+      "types": [
+       "administrative_area_level_1",
+       "political"
+      ]
+     },
+     {
+      "long_name": "United States",
+      "short_name": "US",
+      "types": [
+       "country",
+       "political"
+      ]
+     },
+     {
+      "long_name": "30328",
+      "short_name": "30328",
+      "types": [
+       "postal_code"
+      ]
+     }
+    ]
+   },
+   "name": "Sandy Springs, GA"
+  },
+  "department": "Field Engineering",
+  "salary": "",
+  "company": {
+   "name": "Aimpoint Digital",
+   "logo_url": null,
+   "friendly_id": "aimpoint-digital",
+   "isMultipleLocationsEnabled": true
+  },
+  "locations": [
+   {
+    "id": "6ecc90845a99",
+    "country": {
+     "id": "US",
+     "name": "United States"
+    },
+    "state": {
+     "id": "GA",
+     "name": "Georgia"
+    },
+    "city": "Sandy Springs",
+    "primary": true,
+    "is_remote": true,
+    "remote_details": {
+     "value": "remote",
+     "label": "Fully remote, no location restrictions"
+    },
+    "streetAddress": {
+     "location": "7000 Central Pkwy, Sandy Springs, GA 30328, USA",
+     "components": [
+      {
+       "long_name": "7000",
+       "short_name": "7000",
+       "types": [
+        "street_number"
+       ]
+      },
+      {
+       "long_name": "Central Parkway",
+       "short_name": "Central Pkwy",
+       "types": [
+        "route"
+       ]
+      },
+      {
+       "long_name": "Perimeter Center",
+       "short_name": "Perimeter Center",
+       "types": [
+        "neighborhood",
+        "political"
+       ]
+      },
+      {
+       "long_name": "Sandy Springs",
+       "short_name": "Sandy Springs",
+       "types": [
+        "locality",
+        "political"
+       ]
+      },
+      {
+       "long_name": "Fulton County",
+       "short_name": "Fulton County",
+       "types": [
+        "administrative_area_level_2",
+        "political"
+       ]
+      },
+      {
+       "long_name": "Georgia",
+       "short_name": "GA",
+       "types": [
+        "administrative_area_level_1",
+        "political"
+       ]
+      },
+      {
+       "long_name": "United States",
+       "short_name": "US",
+       "types": [
+        "country",
+        "political"
+       ]
+      },
+      {
+       "long_name": "30328",
+       "short_name": "30328",
+       "types": [
+        "postal_code"
+       ]
+      }
+     ]
+    },
+    "name": "Sandy Springs, GA"
+   }
+  ]
+ },
+ {
+  "id": "2236ec9de19d",
+  "friendly_id": "2236ec9de19d-lead-ai-engineer-2027-us-col-uk",
+  "name": "Lead AI Engineer 2027 - US, COL, UK",
+  "url": "https://aimpoint-digital.breezy.hr/p/2236ec9de19d-lead-ai-engineer-2027-us-col-uk",
+  "published_date": "2026-12-09T17:23:15.097Z",
+  "type": {
+   "id": "fullTime",
+   "name": "Full-Time"
+  },
+  "location": {
+   "id": "8b4809399790",
+   "country": {
+    "name": "United States",
+    "id": "US"
+   },
+   "state": {
+    "id": "GA",
+    "name": "Georgia"
+   },
+   "city": "Atlanta",
+   "primary": true,
+   "is_remote": true,
+   "remote_details": {
+    "value": "remote-location",
+    "label": "Fully remote, within chosen location(s)"
+   },
+   "name": "Atlanta, GA"
+  },
+  "department": "AI Engineering",
+  "salary": "",
+  "company": {
+   "name": "Aimpoint Digital",
+   "logo_url": null,
+   "friendly_id": "aimpoint-digital",
+   "isMultipleLocationsEnabled": true
+  },
+  "locations": [
+   {
+    "id": "8b4809399790",
+    "country": {
+     "name": "United States",
+     "id": "US"
+    },
+    "state": {
+     "id": "GA",
+     "name": "Georgia"
+    },
+    "city": "Atlanta",
+    "primary": true,
+    "is_remote": true,
+    "remote_details": {
+     "value": "remote-location",
+     "label": "Fully remote, within chosen location(s)"
+    },
+    "name": "Atlanta, GA"
+   },
+   {
+    "id": "2c9dc3376c6b",
+    "country": {
+     "name": "Colombia",
+     "id": "CO"
+    },
+    "city": "Medellin",
+    "primary": false,
+    "is_remote": true,
+    "remote_details": {
+     "value": "remote-location",
+     "label": "Fully remote, within chosen location(s)"
+    },
+    "name": "Medellin, CO"
+   },
+   {
+    "id": "4bad6454a891",
+    "country": {
+     "name": "United Kingdom",
+     "id": "GB"
+    },
+    "city": "London",
+    "primary": false,
+    "is_remote": true,
+    "remote_details": {
+     "value": "remote-location",
+     "label": "Fully remote, within chosen location(s)"
+    },
+    "name": "London, GB"
+   }
+  ]
+ },
+ {
+  "id": "8f1ec5a07cbc",
+  "friendly_id": "8f1ec5a07cbc-lead-data-engineer-2026-us-col-uk",
+  "name": "Lead Data Engineer 2026- US, COL, UK ",
+  "url": "https://aimpoint-digital.breezy.hr/p/8f1ec5a07cbc-lead-data-engineer-2026-us-col-uk",
+  "published_date": "2026-11-19T22:19:47.668Z",
+  "type": {
+   "id": "fullTime",
+   "name": "Full-Time"
+  },
+  "location": {
+   "id": "631ce9512d07",
+   "country": {
+    "name": "United States",
+    "id": "US"
+   },
+   "state": {
+    "id": "GA",
+    "name": "Georgia"
+   },
+   "city": "Atlanta",
+   "primary": true,
+   "is_remote": true,
+   "remote_details": {
+    "value": "remote",
+    "label": "Fully remote, no location restrictions"
+   },
+   "name": "Atlanta, GA"
+  },
+  "department": "Data Engineering and Infrastructure",
+  "salary": "",
+  "company": {
+   "name": "Aimpoint Digital",
+   "logo_url": null,
+   "friendly_id": "aimpoint-digital",
+   "isMultipleLocationsEnabled": true
+  },
+  "locations": [
+   {
+    "id": "631ce9512d07",
+    "country": {
+     "name": "United States",
+     "id": "US"
+    },
+    "state": {
+     "id": "GA",
+     "name": "Georgia"
+    },
+    "city": "Atlanta",
+    "primary": true,
+    "is_remote": true,
+    "remote_details": {
+     "value": "remote",
+     "label": "Fully remote, no location restrictions"
+    },
+    "name": "Atlanta, GA"
+   },
+   {
+    "id": "98ba0557d713",
+    "country": {
+     "name": "Colombia",
+     "id": "CO"
+    },
+    "city": "Medelin",
+    "primary": false,
+    "is_remote": true,
+    "remote_details": {
+     "value": "remote",
+     "label": "Fully remote, no location restrictions"
+    },
+    "name": "Medelin, CO"
+   },
+   {
+    "id": "bede7ce7b072",
+    "country": {
+     "name": "United Kingdom",
+     "id": "GB"
+    },
+    "city": "London",
+    "primary": false,
+    "is_remote": true,
+    "remote_details": {
+     "value": "remote",
+     "label": "Fully remote, no location restrictions"
+    },
+    "name": "London, GB"
+   }
+  ]
+ },
+ {
+  "id": "2ba45fb440c2",
+  "friendly_id": "2ba45fb440c2-senior-ai-engineer-2027-us-col",
+  "name": "Senior AI Engineer 2027 - US, COL",
+  "url": "https://aimpoint-digital.breezy.hr/p/2ba45fb440c2-senior-ai-engineer-2027-us-col",
+  "published_date": "2026-12-18T18:38:05.159Z",
+  "type": {
+   "id": "fullTime",
+   "name": "Full-Time"
+  },
+  "location": {
+   "id": "8b4809399790",
+   "country": {
+    "name": "United States",
+    "id": "US"
+   },
+   "state": {
+    "id": "GA",
+    "name": "Georgia"
+   },
+   "city": "Atlanta",
+   "primary": true,
+   "is_remote": true,
+   "remote_details": {
+    "value": "remote-location",
+    "label": "Fully remote, within chosen location(s)"
+   },
+   "name": "Atlanta, GA"
+  },
+  "department": "AI Engineering",
+  "salary": "",
+  "company": {
+   "name": "Aimpoint Digital",
+   "logo_url": null,
+   "friendly_id": "aimpoint-digital",
+   "isMultipleLocationsEnabled": true
+  },
+  "locations": [
+   {
+    "id": "8b4809399790",
+    "country": {
+     "name": "United States",
+     "id": "US"
+    },
+    "state": {
+     "id": "GA",
+     "name": "Georgia"
+    },
+    "city": "Atlanta",
+    "primary": true,
+    "is_remote": true,
+    "remote_details": {
+     "value": "remote-location",
+     "label": "Fully remote, within chosen location(s)"
+    },
+    "name": "Atlanta, GA"
+   },
+   {
+    "id": "2c9dc3376c6b",
+    "country": {
+     "name": "Colombia",
+     "id": "CO"
+    },
+    "city": "Medellin",
+    "primary": false,
+    "is_remote": true,
+    "remote_details": {
+     "value": "remote-location",
+     "label": "Fully remote, within chosen location(s)"
+    },
+    "name": "Medellin, CO"
+   }
+  ]
+ },
+ {
+  "id": "cce227431976",
+  "friendly_id": "cce227431976-senior-data-engineer-2026-us",
+  "name": "Senior Data Engineer 2026 - US",
+  "url": "https://aimpoint-digital.breezy.hr/p/cce227431976-senior-data-engineer-2026-us",
+  "published_date": "2026-11-16T17:13:59.243Z",
+  "type": {
+   "id": "fullTime",
+   "name": "Full-Time"
+  },
+  "location": {
+   "id": "442e4c6210e7",
+   "country": {
+    "name": "United States",
+    "id": "US"
+   },
+   "state": {
+    "id": "GA",
+    "name": "Georgia"
+   },
+   "city": "Atlanta",
+   "primary": true,
+   "is_remote": true,
+   "remote_details": {
+    "value": "remote",
+    "label": "Fully remote, no location restrictions"
+   },
+   "name": "Atlanta, GA"
+  },
+  "department": "Data Engineering and Infrastructure",
+  "salary": "",
+  "company": {
+   "name": "Aimpoint Digital",
+   "logo_url": null,
+   "friendly_id": "aimpoint-digital",
+   "isMultipleLocationsEnabled": true
+  },
+  "locations": [
+   {
+    "id": "442e4c6210e7",
+    "country": {
+     "name": "United States",
+     "id": "US"
+    },
+    "state": {
+     "id": "GA",
+     "name": "Georgia"
+    },
+    "city": "Atlanta",
+    "primary": true,
+    "is_remote": true,
+    "remote_details": {
+     "value": "remote",
+     "label": "Fully remote, no location restrictions"
+    },
+    "name": "Atlanta, GA"
+   }
+  ]
+ },
+ {
+  "id": "f7f9d7e51231",
+  "friendly_id": "f7f9d7e51231-senior-data-engineer-2026-col",
+  "name": "Senior Data Engineer 2026 -COL",
+  "url": "https://aimpoint-digital.breezy.hr/p/f7f9d7e51231-senior-data-engineer-2026-col",
+  "published_date": "2026-10-22T14:37:14.518Z",
+  "type": {
+   "id": "fullTime",
+   "name": "Full-Time"
+  },
+  "location": {
+   "country": {
+    "name": "Colombia",
+    "id": "CO"
+   },
+   "city": "Medellín",
+   "primary": true,
+   "is_remote": true,
+   "name": "Medellín, CO",
+   "id": "6cbb4e83f663",
+   "remote_details": {
+    "value": "remote",
+    "label": "Fully remote, no location restrictions"
+   }
+  },
+  "department": "Data Engineering and Infrastructure",
+  "salary": "",
+  "company": {
+   "name": "Aimpoint Digital",
+   "logo_url": null,
+   "friendly_id": "aimpoint-digital",
+   "isMultipleLocationsEnabled": true
+  },
+  "locations": [
+   {
+    "country": {
+     "name": "Colombia",
+     "id": "CO"
+    },
+    "city": "Medellín",
+    "primary": true,
+    "is_remote": true,
+    "name": "Medellín, CO",
+    "id": "6cbb4e83f663",
+    "remote_details": {
+     "value": "remote",
+     "label": "Fully remote, no location restrictions"
+    }
+   }
+  ]
+ },
+ {
+  "id": "763b82f1f40a",
+  "friendly_id": "763b82f1f40a-skillbridge-decision-science-intern-2026-active-duty-us-military-only",
+  "name": "SkillBridge Decision Science Intern 2026 - Active Duty US Military Only",
+  "url": "https://aimpoint-digital.breezy.hr/p/763b82f1f40a-skillbridge-decision-science-intern-2026-active-duty-us-military-only",
+  "published_date": "2026-09-30T17:34:49.749Z",
+  "type": {
+   "id": "fullTime",
+   "name": "Full-Time"
+  },
+  "location": {
+   "country": {
+    "name": "United States",
+    "id": "US"
+   },
+   "state": {
+    "id": "GA",
+    "name": "Georgia"
+   },
+   "city": "Atlanta",
+   "primary": true,
+   "is_remote": true,
+   "remote_details": {
+    "value": "remote",
+    "label": "Fully remote, no location restrictions"
+   },
+   "name": "Atlanta, GA",
+   "id": "7c4419d4ea8f"
+  },
+  "department": "Decision Science",
+  "salary": "",
+  "company": {
+   "name": "Aimpoint Digital",
+   "logo_url": null,
+   "friendly_id": "aimpoint-digital",
+   "isMultipleLocationsEnabled": true
+  },
+  "locations": [
+   {
+    "country": {
+     "name": "United States",
+     "id": "US"
+    },
+    "state": {
+     "id": "GA",
+     "name": "Georgia"
+    },
+    "city": "Atlanta",
+    "primary": true,
+    "is_remote": true,
+    "remote_details": {
+     "value": "remote",
+     "label": "Fully remote, no location restrictions"
+    },
+    "name": "Atlanta, GA",
+    "id": "7c4419d4ea8f"
+   }
+  ]
+ },
+ {
+  "id": "05a2136ca7ff",
+  "friendly_id": "05a2136ca7ff-snowflake-solutions-architect-pre-sales",
+  "name": "Snowflake Solutions Architect, Pre-Sales",
+  "url": "https://aimpoint-digital.breezy.hr/p/05a2136ca7ff-snowflake-solutions-architect-pre-sales",
+  "published_date": "2026-12-01T20:56:10.028Z",
+  "type": {
+   "id": "fullTime",
+   "name": "Full-Time"
+  },
+  "location": {
+   "id": "318d7ec5842f",
+   "country": {
+    "name": "United States",
+    "id": "US"
+   },
+   "primary": true,
+   "is_remote": true,
+   "remote_details": {
+    "value": "remote-location",
+    "label": "Fully remote, within chosen location(s)"
+   },
+   "name": "United States"
+  },
+  "department": "Field Engineering",
+  "salary": "",
+  "company": {
+   "name": "Aimpoint Digital",
+   "logo_url": null,
+   "friendly_id": "aimpoint-digital",
+   "isMultipleLocationsEnabled": true
+  },
+  "locations": [
+   {
+    "id": "318d7ec5842f",
+    "country": {
+     "name": "United States",
+     "id": "US"
+    },
+    "primary": true,
+    "is_remote": true,
+    "remote_details": {
+     "value": "remote-location",
+     "label": "Fully remote, within chosen location(s)"
+    },
+    "name": "United States"
+   },
+   {
+    "country": {
+     "id": "US",
+     "name": "United States"
+    },
+    "state": {
+     "id": "GA",
+     "name": "Georgia"
+    },
+    "city": "Sandy Springs",
+    "primary": false,
+    "is_remote": true,
+    "remote_details": {
+     "value": "remote-location",
+     "label": "Fully remote, within chosen location(s)"
+    },
+    "streetAddress": {
+     "location": "7000 Central Pkwy, Sandy Springs, GA 30328, USA",
+     "components": [
+      {
+       "long_name": "7000",
+       "short_name": "7000",
+       "types": [
+        "street_number"
+       ]
+      },
+      {
+       "long_name": "Central Parkway",
+       "short_name": "Central Pkwy",
+       "types": [
+        "route"
+       ]
+      },
+      {
+       "long_name": "Perimeter Center",
+       "short_name": "Perimeter Center",
+       "types": [
+        "neighborhood",
+        "political"
+       ]
+      },
+      {
+       "long_name": "Sandy Springs",
+       "short_name": "Sandy Springs",
+       "types": [
+        "locality",
+        "political"
+       ]
+      },
+      {
+       "long_name": "Fulton County",
+       "short_name": "Fulton County",
+       "types": [
+        "administrative_area_level_2",
+        "political"
+       ]
+      },
+      {
+       "long_name": "Georgia",
+       "short_name": "GA",
+       "types": [
+        "administrative_area_level_1",
+        "political"
+       ]
+      },
+      {
+       "long_name": "United States",
+       "short_name": "US",
+       "types": [
+        "country",
+        "political"
+       ]
+      },
+      {
+       "long_name": "30328",
+       "short_name": "30328",
+       "types": [
+        "postal_code"
+       ]
+      }
+     ]
+    },
+    "name": "Sandy Springs, GA",
+    "id": "1791e1a7dff8"
+   }
+  ]
+ },
+ {
+  "id": "bcb2cd637ee3",
+  "friendly_id": "bcb2cd637ee3-technical-program-manager-2026-us",
+  "name": "Technical Program Manager 2026 - US",
+  "url": "https://aimpoint-digital.breezy.hr/p/bcb2cd637ee3-technical-program-manager-2026-us",
+  "published_date": "2026-12-04T20:02:49.688Z",
+  "type": {
+   "id": "fullTime",
+   "name": "Full-Time"
+  },
+  "location": {
+   "id": "bed746595bc6",
+   "country": {
+    "name": "United States",
+    "id": "US"
+   },
+   "state": {
+    "id": "GA",
+    "name": "Georgia"
+   },
+   "city": "Atlanta",
+   "primary": true,
+   "is_remote": true,
+   "remote_details": {
+    "value": "remote",
+    "label": "Fully remote, no location restrictions"
+   },
+   "name": "Atlanta, GA"
+  },
+  "department": "Project Management Operations",
+  "salary": "",
+  "company": {
+   "name": "Aimpoint Digital",
+   "logo_url": null,
+   "friendly_id": "aimpoint-digital",
+   "isMultipleLocationsEnabled": true
+  },
+  "locations": [
+   {
+    "id": "bed746595bc6",
+    "country": {
+     "name": "United States",
+     "id": "US"
+    },
+    "state": {
+     "id": "GA",
+     "name": "Georgia"
+    },
+    "city": "Atlanta",
+    "primary": true,
+    "is_remote": true,
+    "remote_details": {
+     "value": "remote",
+     "label": "Fully remote, no location restrictions"
+    },
+    "name": "Atlanta, GA"
+   }
+  ]
+ },
+ {
+  "id": "1e625f615895",
+  "friendly_id": "1e625f615895-technical-program-manager-uk-2026",
+  "name": "Technical Program Manager-UK 2026",
+  "url": "https://aimpoint-digital.breezy.hr/p/1e625f615895-technical-program-manager-uk-2026",
+  "published_date": "2026-12-04T20:02:38.415Z",
+  "type": {
+   "id": "fullTime",
+   "name": "Full-Time"
+  },
+  "location": {
+   "id": "cc004df02429",
+   "country": {
+    "name": "United Kingdom",
+    "id": "GB"
+   },
+   "city": "London",
+   "primary": true,
+   "is_remote": true,
+   "remote_details": {
+    "value": "hybrid",
+    "label": "Hybrid (Some remote, some in person)"
+   },
+   "name": "London, GB"
+  },
+  "department": "Project Management Operations",
+  "salary": "",
+  "company": {
+   "name": "Aimpoint Digital",
+   "logo_url": null,
+   "friendly_id": "aimpoint-digital",
+   "isMultipleLocationsEnabled": true
+  },
+  "locations": [
+   {
+    "id": "cc004df02429",
+    "country": {
+     "name": "United Kingdom",
+     "id": "GB"
+    },
+    "city": "London",
+    "primary": true,
+    "is_remote": true,
+    "remote_details": {
+     "value": "hybrid",
+     "label": "Hybrid (Some remote, some in person)"
+    },
+    "name": "London, GB"
+   }
+  ]
+ }
+]

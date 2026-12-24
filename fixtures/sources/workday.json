@@ -1,0 +1,33 @@
+{
+ "total": 3,
+ "jobPostings": [
+  {
+   "title": "Senior AI Networking Software Engineer",
+   "externalPath": "/job/Israel-Tel-Aviv/Senior-AI-Networking-Software-Engineer_JR2032317",
+   "locationsText": "2 Locations",
+   "postedOn": "Posted Today",
+   "bulletFields": [
+    "JR2032317"
+   ]
+  },
+  {
+   "title": "Hardware Validation Engineer",
+   "externalPath": "/job/Israel-Yokneam/Hardware-Validation-Engineer_JR2027271",
+   "locationsText": "Israel, Yokneam",
+   "postedOn": "Posted Today",
+   "bulletFields": [
+    "JR2027271"
+   ]
+  },
+  {
+   "title": "Senior Product Development Engineer - Boards",
+   "externalPath": "/job/US-CA-Santa-Clara/Senior-Product-Development-Engineer---Boards_JR2031953",
+   "locationsText": "US, CA, Santa Clara",
+   "postedOn": "Posted Yesterday",
+   "bulletFields": [
+    "JR2031953"
+   ]
+  }
+ ],
+ "userAuthenticated": false
+}

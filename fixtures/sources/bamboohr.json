@@ -1,0 +1,307 @@
+{
+ "meta": {
+  "totalCount": 15
+ },
+ "result": [
+  {
+   "id": "249",
+   "jobOpeningName": "Freelance Designer",
+   "departmentId": "18624",
+   "departmentLabel": "Christie's NY",
+   "employmentStatusLabel": "Freelance",
+   "employmentType": null,
+   "location": {
+    "city": "NY",
+    "state": "New York"
+   },
+   "atsLocation": {
+    "country": null,
+    "state": null,
+    "province": null,
+    "city": null
+   },
+   "isRemote": null,
+   "locationType": "0"
+  },
+  {
+   "id": "255",
+   "jobOpeningName": "AI Creative Director",
+   "departmentId": "18447",
+   "departmentLabel": "Wellcom NY Creative Production",
+   "employmentStatusLabel": "Full-Time",
+   "employmentType": null,
+   "location": {
+    "city": "New York",
+    "state": "New York"
+   },
+   "atsLocation": {
+    "country": null,
+    "state": null,
+    "province": null,
+    "city": null
+   },
+   "isRemote": null,
+   "locationType": "2"
+  },
+  {
+   "id": "256",
+   "jobOpeningName": "AI Developer",
+   "departmentId": "18447",
+   "departmentLabel": "Wellcom NY Creative Production",
+   "employmentStatusLabel": "Full-Time",
+   "employmentType": null,
+   "location": {
+    "city": "New York",
+    "state": "New York"
+   },
+   "atsLocation": {
+    "country": null,
+    "state": null,
+    "province": null,
+    "city": null
+   },
+   "isRemote": null,
+   "locationType": "2"
+  },
+  {
+   "id": "257",
+   "jobOpeningName": "CGI Lighting",
+   "departmentId": "18447",
+   "departmentLabel": "Wellcom NY Creative Production",
+   "employmentStatusLabel": "Full-Time",
+   "employmentType": null,
+   "location": {
+    "city": "New York",
+    "state": "New York"
+   },
+   "atsLocation": {
+    "country": null,
+    "state": null,
+    "province": null,
+    "city": null
+   },
+   "isRemote": null,
+   "locationType": "2"
+  },
+  {
+   "id": "258",
+   "jobOpeningName": "CGI Lead",
+   "departmentId": "18447",
+   "departmentLabel": "Wellcom NY Creative Production",
+   "employmentStatusLabel": "Full-Time",
+   "employmentType": null,
+   "location": {
+    "city": "New York",
+    "state": "New York"
+   },
+   "atsLocation": {
+    "country": null,
+    "state": null,
+    "province": null,
+    "city": null
+   },
+   "isRemote": null,
+   "locationType": "2"
+  },
+  {
+   "id": "259",
+   "jobOpeningName": "Compositing Artist",
+   "departmentId": "18447",
+   "departmentLabel": "Wellcom NY Creative Production",
+   "employmentStatusLabel": "Full-Time",
+   "employmentType": null,
+   "location": {
+    "city": "New York",
+    "state": "New York"
+   },
+   "atsLocation": {
+    "country": null,
+    "state": null,
+    "province": null,
+    "city": null
+   },
+   "isRemote": null,
+   "locationType": "2"
+  },
+  {
+   "id": "260",
+   "jobOpeningName": "Project Manager AI",
+   "departmentId": "18447",
+   "departmentLabel": "Wellcom NY Creative Production",
+   "employmentStatusLabel": "Full-Time",
+   "employmentType": null,
+   "location": {
+    "city": "New York",
+    "state": "New York"
+   },
+   "atsLocation": {
+    "country": null,
+    "state": null,
+    "province": null,
+    "city": null
+   },
+   "isRemote": null,
+   "locationType": "2"
+  },
+  {
+   "id": "261",
+   "jobOpeningName": "SR Art Director - CGI ",
+   "departmentId": "18447",
+   "departmentLabel": "Wellcom NY Creative Production",
+   "employmentStatusLabel": "Full-Time",
+   "employmentType": null,
+   "location": {
+    "city": "New York",
+    "state": "New York"
+   },
+   "atsLocation": {
+    "country": null,
+    "state": null,
+    "province": null,
+    "city": null
+   },
+   "isRemote": null,
+   "locationType": "2"
+  },
+  {
+   "id": "262",
+   "jobOpeningName": "VFX AI Pipeline",
+   "departmentId": "18447",
+   "departmentLabel": "Wellcom NY Creative Production",
+   "employmentStatusLabel": "Full-Time",
+   "employmentType": null,
+   "location": {
+    "city": "New York",
+    "state": "New York"
+   },
+   "atsLocation": {
+    "country": null,
+    "state": null,
+    "province": null,
+    "city": null
+   },
+   "isRemote": null,
+   "locationType": "2"
+  },
+  {
+   "id": "263",
+   "jobOpeningName": "Project Manager",
+   "departmentId": "18438",
+   "departmentLabel": "thelab NY",
+   "employmentStatusLabel": "Full-Time",
+   "employmentType": null,
+   "location": {
+    "city": "New York",
+    "state": "New York"
+   },
+   "atsLocation": {
+    "country": null,
+    "state": null,
+    "province": null,
+    "city": null
+   },
+   "isRemote": null,
+   "locationType": "0"
+  },
+  {
+   "id": "265",
+   "jobOpeningName": "Senior Project Manager - Web & Ecommerce",
+   "departmentId": "18438",
+   "departmentLabel": "thelab NY",
+   "employmentStatusLabel": "Full-Time",
+   "employmentType": null,
+   "location": {
+    "city": "New York",
+    "state": "New York"
+   },
+   "atsLocation": {
+    "country": null,
+    "state": null,
+    "province": null,
+    "city": null
+   },
+   "isRemote": null,
+   "locationType": "2"
+  },
+  {
+   "id": "268",
+   "jobOpeningName": "Senior Creative Strategist - Performance Marketing",
+   "departmentId": "18438",
+   "departmentLabel": "thelab NY",
+   "employmentStatusLabel": "Full-Time",
+   "employmentType": null,
+   "location": {
+    "city": "New York",
+    "state": "New York"
+   },
+   "atsLocation": {
+    "country": null,
+    "state": null,
+    "province": null,
+    "city": null
+   },
+   "isRemote": null,
+   "locationType": "2"
+  },
+  {
+   "id": "270",
+   "jobOpeningName": "Senior CGI Generalist – Automotive & Product",
+   "departmentId": "18567",
+   "departmentLabel": "Dippin' Sauce",
+   "employmentStatusLabel": "Full-Time",
+   "employmentType": null,
+   "location": {
+    "city": "New York",
+    "state": "New York"
+   },
+   "atsLocation": {
+    "country": null,
+    "state": null,
+    "province": null,
+    "city": null
+   },
+   "isRemote": null,
+   "locationType": "2"
+  },
+  {
+   "id": "272",
+   "jobOpeningName": "Senior CGI Generalist – Beverage & Product",
+   "departmentId": "18567",
+   "departmentLabel": "Dippin' Sauce",
+   "employmentStatusLabel": "Full-Time",
+   "employmentType": null,
+   "location": {
+    "city": "New York",
+    "state": "New York"
+   },
+   "atsLocation": {
+    "country": null,
+    "state": null,
+    "province": null,
+    "city": null
+   },
+   "isRemote": null,
+   "locationType": "2"
+  },
+  {
+   "id": "273",
+   "jobOpeningName": "Senior SEO & AEO Strategist",
+   "departmentId": "18438",
+   "departmentLabel": "thelab NY",
+   "employmentStatusLabel": "Full-Time",
+   "employmentType": null,
+   "location": {
+    "city": "New York",
+    "state": "New York"
+   },
+   "atsLocation": {
+    "country": null,
+    "state": null,
+    "province": null,
+    "city": null
+   },
+   "isRemote": null,
+   "locationType": "2"
+  }
+ ]
+}

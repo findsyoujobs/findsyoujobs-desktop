@@ -2,6 +2,8 @@ use std::time::Duration;
 
 use tokio::time::error::Elapsed;
 
+mod board_edges;
+mod boards;
 mod canonical;
 mod filters;
 mod http;
