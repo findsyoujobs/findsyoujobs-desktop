@@ -171,8 +171,12 @@ impl Visitor for Body {
             "list" => self.lists = self.lists.saturating_sub(1),
             "table-cell" => self.builder.end_cell(),
             "table-row" => self.builder.end_row(),
-            "header" | "header-first" => add_once(&mut self.headers, self.builder.take()),
-            "footer" | "footer-first" => add_once(&mut self.footers, self.builder.take()),
+            "header" | "header-left" | "header-first" => {
+                add_once(&mut self.headers, self.builder.take())
+            }
+            "footer" | "footer-left" | "footer-first" => {
+                add_once(&mut self.footers, self.builder.take())
+            }
             _ => {}
         }
     }

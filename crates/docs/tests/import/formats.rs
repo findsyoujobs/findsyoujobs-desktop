@@ -452,8 +452,8 @@ fn r4_1_odt_puts_headers_first_and_footers_last() -> Outcome {
     let names = r#"xmlns:o="o" xmlns:t="t" xmlns:s="s""#;
     let styles = format!(
         "<o:styles {names}><s:master-page>
-            <s:header><t:p>ada@example.com</t:p></s:header><s:header-first><t:p>ada@example.com</t:p></s:header-first>
-            <s:footer><t:p>Written in May</t:p></s:footer><s:footer-first><t:p>Written at sea</t:p></s:footer-first>
+            <s:header><t:p>ada@example.com</t:p></s:header><s:header-left><t:p>ada@example.com</t:p></s:header-left><s:header-first><t:p>ada@example.com</t:p></s:header-first>
+            <s:footer><t:p>Written in May</t:p></s:footer><s:footer-left><t:p>Written in Leeds</t:p></s:footer-left><s:footer-first><t:p>Written at sea</t:p></s:footer-first>
         </s:master-page></o:styles>"
     );
     let content = format!("<o:text {names}><t:p>Ada Example</t:p></o:text>");
@@ -464,7 +464,7 @@ fn r4_1_odt_puts_headers_first_and_footers_last() -> Outcome {
     ])?;
     assert_eq!(
         markdown(file, "resume.odt")?,
-        "ada@example.com\n\nAda Example\n\nWritten in May\n\nWritten at sea\n"
+        "ada@example.com\n\nAda Example\n\nWritten in May\n\nWritten in Leeds\n\nWritten at sea\n"
     );
     Ok(())
 }
