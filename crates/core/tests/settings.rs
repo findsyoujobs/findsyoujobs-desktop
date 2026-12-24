@@ -22,6 +22,14 @@ const LANGUAGES: [&str; 13] = [
 ];
 const THEMES: [&str; 3] = ["light", "system", "dark"];
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the wait is on the event, and a broken read fails the test after 5 s instead of hanging it"
+)]
+fn arrived<T>(events: &mpsc::Receiver<T>) -> Result<T, mpsc::RecvTimeoutError> {
+    events.recv_timeout(WAIT)
+}
+
 fn row(operations: impl Into<Value>, logs: impl Into<Value>) -> Value {
     json!({
         "language": "en",
@@ -398,7 +406,7 @@ async fn r2_1_settings_get_answers_while_a_write_is_open() -> Outcome {
     let (release, released) = mpsc::channel();
     let write = store.write(move |_| {
         assert_eq!(entered.send(()), Ok(()));
-        assert_eq!(released.recv_timeout(WAIT), Ok(()));
+        assert_eq!(arrived(&released), Ok(()));
         Ok(())
     });
     let read = async {

@@ -13,3 +13,9 @@ Core is AGPL-3.0-only. This file records carried material, with its license and 
 - **Carried:** Plus Jakarta Sans, from `@fontsource/plus-jakarta-sans` 5.3.1, and Fredoka, from `@fontsource/fredoka` 5.3.1. The built app holds their `.woff2` and `.woff` files unchanged.
 - **Source:** [tokotype/PlusJakartaSans](https://github.com/tokotype/PlusJakartaSans) and [hafontia/Fredoka-One](https://github.com/hafontia/Fredoka-One), both packaged by [Fontsource](https://fontsource.org).
 - **License:** SIL Open Font License 1.1, copyright 2020 The Plus Jakarta Sans Project Authors and 2016 The Fredoka Project Authors. The full text is in each package's `LICENSE` file.
+
+## The old app: section names
+
+- **Carried:** in `crates/docs/src/markdown.rs`, `SECTION_NOUNS` starts from the section names of `sidecar/app/resume_check.py`. In `crates/docs/src/check.rs`, `not_a_resume`, `flat` and `instructions` keep the rules of `resume_check.py`. 1 test text, the lease, comes from `sidecar/tests/app/test_resume_check.py`.
+- **Source:** the old app, commit `b8d05a4`.
+- **License:** AGPL-3.0, the same owner.

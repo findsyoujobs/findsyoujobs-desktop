@@ -16,6 +16,14 @@ type Outcome = Result<(), Box<dyn Error>>;
 
 const WAIT: Duration = Duration::from_secs(5);
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the wait is on the event, and a broken store fails the test after 5 s instead of hanging it"
+)]
+fn arrived<T>(events: &mpsc::Receiver<T>) -> Result<T, mpsc::RecvTimeoutError> {
+    events.recv_timeout(WAIT)
+}
+
 const SETTINGS: &str = MIGRATIONS[0];
 const NOTES: &str = "CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT NOT NULL);";
 const PINNED: &str = "ALTER TABLE notes ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0;";
@@ -1152,7 +1160,7 @@ async fn r2_1_2_reads_finish_while_a_write_is_open_and_see_none_of_it() -> Outco
     let write = store.write(move |db| {
         add(db, "during")?;
         assert_eq!(entered.send(()), Ok(()));
-        assert_eq!(released.recv_timeout(WAIT), Ok(()));
+        assert_eq!(arrived(&released), Ok(()));
         Ok(())
     });
     let reads = async {
@@ -1176,7 +1184,7 @@ async fn r2_1_1_read_job_sees_1_state_of_the_store() -> Outcome {
     let read = store.read(move |db| {
         let first = count(db)?;
         assert_eq!(entered.send(()), Ok(()));
-        assert_eq!(released.recv_timeout(WAIT), Ok(()));
+        assert_eq!(arrived(&released), Ok(()));
         Ok((first, count(db)?))
     });
     let write = async {
@@ -1228,7 +1236,7 @@ async fn r2_1_a_read_finishes_while_a_100_000_row_write_still_holds_its_transact
     let write = store.write(move |db| {
         db.execute(ADD_MANY, [100_000])?;
         assert_eq!(entered.send(()), Ok(()));
-        assert_eq!(released.recv_timeout(WAIT), Ok(()));
+        assert_eq!(arrived(&released), Ok(()));
         count(db)
     });
     let read = async {
@@ -1248,7 +1256,7 @@ async fn r2_1_a_write_whose_caller_left_still_commits_whole() -> Outcome {
     let (_folder, store) = notebook()?;
     let (release, released) = mpsc::channel();
     let running = store.write(move |db| {
-        assert_eq!(released.recv_timeout(WAIT), Ok(()));
+        assert_eq!(arrived(&released), Ok(()));
         add(db, "running")
     });
     let queued = store.write(|db| add(db, "queued"));
@@ -1493,7 +1501,7 @@ async fn r2_42_close_waits_for_the_jobs_asked_before_it() -> Outcome {
             store
                 .write(move |db| {
                     if let Some(gate) = gate {
-                        assert_eq!(gate.recv_timeout(WAIT), Ok(()));
+                        assert_eq!(arrived(&gate), Ok(()));
                     }
                     add(db, "asked before the close")
                 })
