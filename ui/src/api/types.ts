@@ -15,6 +15,14 @@ export type Build = "release" | "debug";
  */
 export type NoOutput = Record<string, never>;
 /**
+ * A language of the UI, by its ISO 639-1 code.
+ */
+export type Language = "en" | "de" | "es" | "fr" | "hi" | "it" | "ja" | "nl" | "pl" | "pt" | "ru" | "zh" | "ar";
+/**
+ * How the app looks. `system` follows the operating system's own theme.
+ */
+export type Theme = "light" | "system" | "dark";
+/**
  * Why an action failed. The UI shows the translation of `error.<code>`.
  */
 export type ErrorCode =
@@ -87,18 +95,22 @@ export interface AppInfo {
   version: string;
 }
 /**
- * The output of `settings.get` and `settings.update`. `null` keeps things for good.
+ * The output of `settings.get` and `settings.update`. A retention of `null` keeps things for good.
  */
 export interface Settings {
+  language: Language;
   log_retention_days: 7 | 30 | 90 | null;
   operations_retention_days: 30 | 90 | 365 | null;
+  theme: Theme;
 }
 /**
  * The input of `settings.update`. A field it leaves out stays as it is.
  */
 export interface SettingsPatch {
+  language?: Language;
   log_retention_days?: 7 | 30 | 90 | null;
   operations_retention_days?: 30 | 90 | 365 | null;
+  theme?: Theme;
 }
 
 export const errorCodes: readonly ErrorCode[] = ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled"];
@@ -162,6 +174,10 @@ export function readEvent(value: unknown, at: string, fail: Fail): Event {
   return fail(at, "no value, since the contract allows none");
 }
 
+export function readLanguage(value: unknown, at: string, fail: Fail): Language {
+  return readOneOf(value, at, fail, ["en", "de", "es", "fr", "hi", "it", "ja", "nl", "pl", "pt", "ru", "zh", "ar"]);
+}
+
 export function readNoInput(value: unknown, at: string, fail: Fail): NoInput {
   return readEmpty(value, at, fail);
 }
@@ -171,19 +187,27 @@ export function readNoOutput(value: unknown, at: string, fail: Fail): NoOutput {
 }
 
 export function readSettings(value: unknown, at: string, fail: Fail): Settings {
-  const fields = readFields(value, at, fail, ["log_retention_days", "operations_retention_days"]);
+  const fields = readFields(value, at, fail, ["language", "log_retention_days", "operations_retention_days", "theme"]);
   return {
+    "language": readLanguage(fields["language"], child(at, "language"), fail),
     "log_retention_days": readOneOf(fields["log_retention_days"], child(at, "log_retention_days"), fail, [7, 30, 90, null]),
     "operations_retention_days": readOneOf(fields["operations_retention_days"], child(at, "operations_retention_days"), fail, [30, 90, 365, null]),
+    "theme": readTheme(fields["theme"], child(at, "theme"), fail),
   };
 }
 
 export function readSettingsPatch(value: unknown, at: string, fail: Fail): SettingsPatch {
-  const fields = readFields(value, at, fail, ["log_retention_days", "operations_retention_days"]);
+  const fields = readFields(value, at, fail, ["language", "log_retention_days", "operations_retention_days", "theme"]);
   return {
+    ...(fields["language"] === undefined ? {} : { "language": readLanguage(fields["language"], child(at, "language"), fail) }),
     ...(fields["log_retention_days"] === undefined ? {} : { "log_retention_days": readOneOf(fields["log_retention_days"], child(at, "log_retention_days"), fail, [7, 30, 90, null]) }),
     ...(fields["operations_retention_days"] === undefined ? {} : { "operations_retention_days": readOneOf(fields["operations_retention_days"], child(at, "operations_retention_days"), fail, [30, 90, 365, null]) }),
+    ...(fields["theme"] === undefined ? {} : { "theme": readTheme(fields["theme"], child(at, "theme"), fail) }),
   };
+}
+
+export function readTheme(value: unknown, at: string, fail: Fail): Theme {
+  return readOneOf(value, at, fail, ["light", "system", "dark"]);
 }
 
 /** Reads the output of each action, and calls `fail` at the first field that breaks the contract. */
