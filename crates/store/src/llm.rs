@@ -1,0 +1,206 @@
+//! The connected AI providers, the model of each kind of work, and the ledger of every call.
+
+use rusqlite::{Connection, OptionalExtension, Row};
+
+use crate::StoreError;
+
+const PROVIDERS: &str = "SELECT provider, base_url, test_id FROM llm_providers";
+const PROVIDER: &str = "SELECT provider, base_url, test_id FROM llm_providers WHERE provider = ?1";
+const CONNECT: &str = "INSERT INTO llm_providers (provider, base_url, added_at) VALUES (?1, ?2, ?3)
+    ON CONFLICT (provider) DO UPDATE SET base_url = excluded.base_url, test_id = NULL";
+const DISCONNECT: &str = "DELETE FROM llm_providers WHERE provider = ?1";
+const SET_TEST: &str = "UPDATE llm_providers SET test_id = ?2 WHERE provider = ?1";
+const ROUTES: &str = "SELECT kind, provider, model FROM llm_routes ORDER BY rowid";
+const ROUTE: &str = "SELECT kind, provider, model FROM llm_routes WHERE kind = ?1";
+const SET_ROUTE: &str = "UPDATE llm_routes SET provider = ?2, model = ?3 WHERE kind = ?1";
+const ROUTE_ALL: &str = "UPDATE llm_routes SET provider = ?1, model = ?2";
+const UNROUTE: &str = "UPDATE llm_routes SET provider = NULL, model = NULL WHERE provider = ?1";
+const SENT: &str = "INSERT INTO llm_calls
+    (id, operation_id, kind, provider, model, state, created_at) VALUES (?1, ?2, ?3, ?4, ?5, 'sent', ?6)";
+const SET_REFERENCE: &str = "UPDATE llm_calls SET provider_ref = ?2 WHERE id = ?1";
+const SETTLE: &str = "UPDATE llm_calls SET state = ?2, error_code = ?3, tokens_in = ?4,
+    tokens_out = ?5, tokens_cache_read = ?6, tokens_cache_write = ?7, cost_usd = ?8,
+    cost_source = ?9, latency_ms = ?10 WHERE id = ?1 AND state = 'sent' RETURNING id";
+const UNSETTLED: &str = "SELECT id, provider FROM llm_calls WHERE state = 'sent'";
+
+pub(crate) const STATEMENTS: &[&str] = &[
+    PROVIDERS,
+    PROVIDER,
+    CONNECT,
+    DISCONNECT,
+    SET_TEST,
+    ROUTES,
+    ROUTE,
+    SET_ROUTE,
+    ROUTE_ALL,
+    UNROUTE,
+    SENT,
+    SET_REFERENCE,
+    SETTLE,
+    UNSETTLED,
+];
+
+/// A provider that the candidate connected. Its key is in the keychain and never here. The core owns
+/// the words that `provider` can hold.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Provider {
+    pub provider: String,
+    /// The candidate's own address, or `None` for the one the app knows.
+    pub base_url: Option<String>,
+    /// The operation that tested this connection last.
+    pub test_id: Option<String>,
+}
+
+/// The model that does 1 kind of work. With no provider, the work is off.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Route {
+    pub kind: String,
+    pub provider: Option<String>,
+    pub model: Option<String>,
+}
+
+/// A call that is about to leave.
+pub struct Sent {
+    pub id: String,
+    pub operation_id: Option<String>,
+    pub kind: String,
+    pub provider: String,
+    pub model: String,
+    pub created_at: i64,
+}
+
+/// How a call ended, and what it used and cost.
+pub struct Settled {
+    pub state: String,
+    pub error_code: Option<String>,
+    pub tokens_in: Option<i64>,
+    pub tokens_out: Option<i64>,
+    pub tokens_cache_read: Option<i64>,
+    pub tokens_cache_write: Option<i64>,
+    pub cost_usd: Option<f64>,
+    pub cost_source: String,
+    pub latency_ms: Option<i64>,
+}
+
+pub fn providers(db: &Connection) -> Result<Vec<Provider>, StoreError> {
+    let mut providers = db.prepare(PROVIDERS)?;
+    let rows = providers.query_map([], provider_row)?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
+}
+
+pub fn provider(db: &Connection, provider: &str) -> Result<Option<Provider>, StoreError> {
+    Ok(db
+        .query_row(PROVIDER, [provider], provider_row)
+        .optional()?)
+}
+
+/// Keeps a provider, or its new address. The first one connected gets every kind of work.
+pub fn connect(
+    db: &Connection,
+    provider: &str,
+    base_url: Option<&str>,
+    default_model: Option<&str>,
+    now_ms: i64,
+) -> Result<(), StoreError> {
+    let first = providers(db)?.is_empty();
+    db.execute(CONNECT, (provider, base_url, now_ms))?;
+    if first {
+        db.execute(ROUTE_ALL, (provider, default_model))?;
+    }
+    Ok(())
+}
+
+/// Forgets a provider, and turns the work it did off.
+pub fn disconnect(db: &Connection, provider: &str) -> Result<(), StoreError> {
+    db.execute(UNROUTE, [provider])?;
+    db.execute(DISCONNECT, [provider])?;
+    Ok(())
+}
+
+pub fn set_test(db: &Connection, provider: &str, operation_id: &str) -> Result<(), StoreError> {
+    db.execute(SET_TEST, (provider, operation_id))?;
+    Ok(())
+}
+
+/// The route of each kind of work, in the order the app lists them.
+pub fn routes(db: &Connection) -> Result<Vec<Route>, StoreError> {
+    let mut routes = db.prepare(ROUTES)?;
+    let rows = routes.query_map([], route_row)?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
+}
+
+pub fn route(db: &Connection, kind: &str) -> Result<Route, StoreError> {
+    Ok(db.query_row(ROUTE, [kind], route_row)?)
+}
+
+pub fn set_route(db: &Connection, route: &Route) -> Result<(), StoreError> {
+    db.execute(SET_ROUTE, (&route.kind, &route.provider, &route.model))?;
+    Ok(())
+}
+
+/// Adds the call's row in the state `sent`. The call leaves only after this commits.
+pub fn sent(db: &Connection, call: &Sent) -> Result<(), StoreError> {
+    db.execute(
+        SENT,
+        (
+            &call.id,
+            &call.operation_id,
+            &call.kind,
+            &call.provider,
+            &call.model,
+            call.created_at,
+        ),
+    )?;
+    Ok(())
+}
+
+/// Keeps the provider's own id for a call.
+pub fn set_reference(db: &Connection, id: &str, reference: &str) -> Result<(), StoreError> {
+    db.execute(SET_REFERENCE, (id, reference))?;
+    Ok(())
+}
+
+/// Ends a call that is still `sent`. A call in any other state is an error, so no end is written over
+/// another.
+pub fn settle(db: &Connection, id: &str, end: &Settled) -> Result<(), StoreError> {
+    db.query_row(
+        SETTLE,
+        (
+            id,
+            &end.state,
+            &end.error_code,
+            end.tokens_in,
+            end.tokens_out,
+            end.tokens_cache_read,
+            end.tokens_cache_write,
+            end.cost_usd,
+            &end.cost_source,
+            end.latency_ms,
+        ),
+        |_| Ok(()),
+    )?;
+    Ok(())
+}
+
+/// The id and the provider of each call that has not ended.
+pub fn unsettled(db: &Connection) -> Result<Vec<(String, String)>, StoreError> {
+    let mut calls = db.prepare(UNSETTLED)?;
+    let rows = calls.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
+}
+
+fn provider_row(row: &Row<'_>) -> rusqlite::Result<Provider> {
+    Ok(Provider {
+        provider: row.get(0)?,
+        base_url: row.get(1)?,
+        test_id: row.get(2)?,
+    })
+}
+
+fn route_row(row: &Row<'_>) -> rusqlite::Result<Route> {
+    Ok(Route {
+        kind: row.get(0)?,
+        provider: row.get(1)?,
+        model: row.get(2)?,
+    })
+}

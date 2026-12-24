@@ -42,6 +42,7 @@ const END: &str = "UPDATE operations SET state = ?3, result = ?4, error_code = ?
 const RECOVER: &str = "UPDATE operations SET state = 'interrupted', finished_at = ?1,
     finished_running_ms = ?2 WHERE state = 'running'";
 const INPUT: &str = "SELECT input FROM operations WHERE id = ?1";
+const RESULT: &str = "SELECT result FROM operations WHERE id = ?1";
 const SET_RUNNING_MS: &str = "UPDATE app_clock SET running_ms = ?1";
 const RUNNING_MS: &str = "SELECT running_ms FROM app_clock";
 const GET: &str = concat!("SELECT ", columns!(), " FROM operations WHERE id = ?1");
@@ -62,6 +63,7 @@ pub(crate) const STATEMENTS: &[&str] = &[
     END,
     RECOVER,
     INPUT,
+    RESULT,
     SET_RUNNING_MS,
     RUNNING_MS,
     GET,
@@ -286,6 +288,11 @@ pub fn recover(db: &Connection, now_ms: i64, running_ms: i64) -> Result<(), Stor
 /// What an operation was asked.
 pub fn input(db: &Connection, id: &str) -> Result<Value, StoreError> {
     Ok(db.query_row(INPUT, [id], |row| row.get(0))?)
+}
+
+/// What an operation returned, or `None` when it has not succeeded.
+pub fn result(db: &Connection, id: &str) -> Result<Option<Value>, StoreError> {
+    Ok(db.query_row(RESULT, [id], |row| row.get(0))?)
 }
 
 /// The app's running time at the last end, in milliseconds.
