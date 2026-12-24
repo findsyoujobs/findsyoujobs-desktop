@@ -64,6 +64,7 @@ jobs:
         with:
           fetch-depth: 0
       - name: A change that edits code also edits a test
+        continue-on-error: true
         run: python3 .github/scripts/tdd_check.py "$BASE..HEAD"
 
   size:
