@@ -1,5 +1,7 @@
 pub(crate) const BULLETS: &str = "•●▪◦‣○·■□➢➤►✓✔❖◆⁃∙";
+pub(crate) const CELL_SEPARATOR: &str = " · ";
 const LINE_BULLETS: &str = "-–—*o";
+pub(crate) const MAX_LEVEL: usize = 3;
 
 const SECTION_NOUNS: [&str; 73] = [
     "experience",
@@ -112,6 +114,68 @@ const SECTION_QUALIFIERS: [&str; 34] = [
     "работы",
     "e",
 ];
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct Run {
+    pub text: String,
+}
+
+impl Run {
+    pub fn new(text: impl Into<String>) -> Self {
+        Self { text: text.into() }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum Block {
+    Heading(usize, String),
+    Bullet(Vec<Run>),
+    Paragraph(Vec<Vec<Run>>),
+}
+
+pub(crate) fn plain(runs: &[Run]) -> String {
+    let joined: String = runs.iter().map(|run| run.text.as_str()).collect();
+    joined
+        .replace('\u{ad}', "")
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+pub(crate) fn render(blocks: &[Block]) -> String {
+    let mut out = String::new();
+    let mut in_list = false;
+    for block in blocks {
+        let (mark, text) = match block {
+            Block::Heading(level, text) => {
+                ("#".repeat(*level) + " ", plain(&[Run::new(text.as_str())]))
+            }
+            Block::Bullet(runs) => ("- ".to_owned(), plain(runs)),
+            Block::Paragraph(cells) => {
+                let cells: Vec<String> = cells
+                    .iter()
+                    .map(|cell| plain(cell))
+                    .filter(|cell| !cell.is_empty())
+                    .collect();
+                (String::new(), cells.join(CELL_SEPARATOR))
+            }
+        };
+        if text.is_empty() {
+            continue;
+        }
+        let bullet = matches!(block, Block::Bullet(_));
+        if !out.is_empty() {
+            out.push_str(if bullet && in_list { "\n" } else { "\n\n" });
+        }
+        out.push_str(&mark);
+        out.push_str(&text);
+        in_list = bullet;
+    }
+    if !out.is_empty() {
+        out.push('\n');
+    }
+    out
+}
 
 pub(crate) fn after_bullet(line: &str) -> Option<&str> {
     let mut chars = line.chars();
