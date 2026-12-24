@@ -75,8 +75,9 @@ impl Clock {
         self.source.read().wall_ms
     }
 
-    /// The app's running time in milliseconds. It grows only by time awake, so a clock set by hand
-    /// never moves it.
+    /// The app's running time in milliseconds: the value the store held, plus the time `Instant`
+    /// measured since. A clock set by hand never moves it. It stands still while the computer
+    /// sleeps on macOS and Linux, and on Windows it counts the sleep.
     pub fn running(&self) -> i64 {
         self.held_ms + ms(self.source.read().awake)
     }
