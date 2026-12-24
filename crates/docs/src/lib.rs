@@ -6,18 +6,23 @@
 mod archive;
 mod check;
 mod document;
+mod docx;
 mod error;
 mod limits;
 mod markdown;
 mod odt;
+mod pdf;
 mod sniff;
 mod text;
+
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::time::Duration;
 
 use serde::Serialize;
 
 pub use check::{Warning, WarningCode, check};
 pub use error::ImportError;
-use limits::{MAX_FILE_BYTES, MAX_TEXT_BYTES, MAX_TIME, at_most};
+use limits::{Deadline, MAX_FILE_BYTES, MAX_TEXT_BYTES, MAX_TIME, at_most};
 use sniff::Content;
 
 /// The kind of file a resume came from. The file's content decides it. Its name only tells
@@ -42,6 +47,9 @@ pub struct Imported {
     pub warnings: Vec<Warning>,
 }
 
+#[cfg(panic = "abort")]
+compile_error!("the importer contains a parser's panic, so the app has to unwind");
+
 /// Imports a resume file on a blocking thread, so the caller's thread stays free.
 ///
 /// It takes at most 20 MB and 1 million bytes of text, unpacks at most 40 MiB from 1 part of
@@ -52,33 +60,58 @@ pub struct Imported {
 )]
 pub async fn import(bytes: Vec<u8>, filename: &str) -> Result<Imported, ImportError> {
     let filename = filename.to_owned();
-    let work = tokio::task::spawn_blocking(move || read(bytes, &filename));
+    let work = tokio::task::spawn_blocking(move || import_within(bytes, &filename, MAX_TIME));
     match tokio::time::timeout(MAX_TIME, work).await {
         Ok(Ok(imported)) => imported,
         Ok(Err(_stopped)) => Err(ImportError::DocUnreadable),
-        Err(_elapsed) => Err(ImportError::DocTimedOut),
+        Err(_late) => Err(ImportError::DocTimedOut),
     }
 }
 
-fn read(bytes: Vec<u8>, filename: &str) -> Result<Imported, ImportError> {
+/// Imports a resume file on the caller's thread, in at most `time`. A file that makes a parser
+/// panic is unreadable.
+pub fn import_within(
+    bytes: Vec<u8>,
+    filename: &str,
+    time: Duration,
+) -> Result<Imported, ImportError> {
+    let deadline = Deadline::after(time);
+    let read = catch_unwind(AssertUnwindSafe(|| read(bytes, filename, &deadline)));
+    read.unwrap_or(Err(ImportError::DocUnreadable))
+}
+
+fn read(bytes: Vec<u8>, filename: &str, deadline: &Deadline) -> Result<Imported, ImportError> {
     if bytes.is_empty() {
         return Err(ImportError::DocEmpty);
     }
     at_most(MAX_FILE_BYTES, bytes.len(), ImportError::DocTooLarge)?;
+    let mut unread_page = false;
     let (format, blocks) = match sniff::content(bytes, filename)? {
-        Content::Odt(archive) => (Format::Odt, odt::read(archive)?),
+        Content::Pdf(bytes) => {
+            let read = pdf::read(bytes, deadline)?;
+            unread_page = read.unread_page;
+            (Format::Pdf, read.blocks)
+        }
+        Content::Docx(archive) => (Format::Docx, docx::read(archive, deadline)?),
+        Content::Odt(archive) => (Format::Odt, odt::read(archive, deadline)?),
         Content::Text(text) => (Format::Txt, text::blocks(&text)),
-        Content::Markdown(text) => return imported(Format::Md, text),
+        Content::Markdown(text) => return imported(Format::Md, text, false),
     };
-    imported(format, markdown::render(&blocks))
+    imported(format, markdown::render(&blocks), unread_page)
 }
 
-fn imported(format: Format, markdown: String) -> Result<Imported, ImportError> {
+fn imported(format: Format, markdown: String, unread_page: bool) -> Result<Imported, ImportError> {
     if markdown.trim().is_empty() {
         return Err(ImportError::DocNoText);
     }
     at_most(MAX_TEXT_BYTES, markdown.len(), ImportError::DocTooLarge)?;
-    let warnings = check(&markdown);
+    let mut warnings = check(&markdown);
+    if unread_page {
+        warnings.push(Warning {
+            code: WarningCode::Unreadable,
+            line: None,
+        });
+    }
     Ok(Imported {
         markdown,
         format,

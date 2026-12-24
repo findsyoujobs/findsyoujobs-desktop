@@ -2,7 +2,10 @@ use quick_xml::events::BytesStart;
 
 use crate::ImportError;
 use crate::archive::{Archive, Visitor, attribute, walk};
-use crate::document::{BREAK, Builder, Definition, Look, Style, Styles, TAB, blocks};
+use crate::document::{
+    BREAK, Builder, Definition, Item, Look, Style, Styles, TAB, add_once, blocks,
+};
+use crate::limits::Deadline;
 use crate::markdown::{Block, readable};
 use crate::sniff::holds;
 
@@ -20,16 +23,24 @@ const MANIFEST: &str = "META-INF/manifest.xml";
 const MAX_SPACES: usize = 100;
 const DEFAULT_SIZE: f64 = 12.0;
 
-pub(crate) fn read(mut archive: Archive) -> Result<Vec<Block>, ImportError> {
+pub(crate) fn read(mut archive: Archive, deadline: &Deadline) -> Result<Vec<Block>, ImportError> {
     if archive.has(MANIFEST) && holds(&archive.read(MANIFEST)?, b"encryption-data") {
         return Err(ImportError::DocPasswordProtected);
     }
     let mut body = Body::default();
     if archive.has("styles.xml") {
-        walk(&archive.xml("styles.xml")?, &SKIPPED, &mut body)?;
+        walk(&archive.xml("styles.xml")?, &SKIPPED, deadline, &mut body)?;
     }
-    walk(&archive.xml("content.xml")?, &SKIPPED, &mut body)?;
-    Ok(blocks(body.builder.take()))
+    walk(&archive.xml("content.xml")?, &SKIPPED, deadline, &mut body)?;
+    let text = body.builder.take();
+    Ok(blocks(
+        body.headers
+            .into_iter()
+            .chain([text])
+            .chain(body.footers)
+            .flatten()
+            .collect(),
+    ))
 }
 
 #[derive(Default)]
@@ -39,6 +50,8 @@ struct Body {
     open: Option<(String, Definition)>,
     in_default: bool,
     builder: Builder,
+    headers: Vec<Vec<Item>>,
+    footers: Vec<Vec<Item>>,
     looks: Vec<Look>,
     lists: usize,
 }
@@ -128,6 +141,11 @@ impl Visitor for Body {
             }
             "tab" => self.push(&TAB.to_string()),
             "line-break" => self.push(&BREAK.to_string()),
+            "page-number" | "page-count" => {
+                if let Some(paragraph) = self.builder.paragraph() {
+                    paragraph.page_number = true;
+                }
+            }
             "list" => self.lists += 1,
             "table-row" => self.builder.start_row(),
             "table-cell" => self.builder.start_cell(),
@@ -153,6 +171,12 @@ impl Visitor for Body {
             "list" => self.lists = self.lists.saturating_sub(1),
             "table-cell" => self.builder.end_cell(),
             "table-row" => self.builder.end_row(),
+            "header" | "header-left" | "header-first" => {
+                add_once(&mut self.headers, self.builder.take())
+            }
+            "footer" | "footer-left" | "footer-first" => {
+                add_once(&mut self.footers, self.builder.take())
+            }
             _ => {}
         }
     }

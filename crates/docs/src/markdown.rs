@@ -14,7 +14,7 @@ const MAX_HEADING_CHARS: usize = 100;
 const TITLE_RATIO: f64 = 1.45;
 const HEADING_RATIO: f64 = 1.12;
 
-const SECTION_NOUNS: [&str; 73] = [
+const SECTION_NOUNS: [&str; 90] = [
     "experience",
     "education",
     "skills",
@@ -88,6 +88,23 @@ const SECTION_NOUNS: [&str; 73] = [
     "अनुभव",
     "शिक्षा",
     "कौशल",
+    "zusammenfassung",
+    "resumen",
+    "résumé",
+    "riepilogo",
+    "sommario",
+    "resumo",
+    "samenvatting",
+    "podsumowanie",
+    "резюме",
+    "概要",
+    "職務要約",
+    "自己紹介",
+    "个人简介",
+    "简介",
+    "الملخص",
+    "ملخص",
+    "सारांश",
 ];
 const SECTION_QUALIFIERS: [&str; 34] = [
     "work",

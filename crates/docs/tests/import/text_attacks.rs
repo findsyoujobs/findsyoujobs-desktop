@@ -47,7 +47,7 @@ fn r4_1_a_files_bytes_and_never_its_name_choose_the_reader() {
         read(bytes.to_vec(), name).map(|imported| (imported.format, imported.markdown))
     };
     let files: [(&[u8], Written, &str); 6] = [
-        (b"%PDF-1.4\n", Err(ImportError::DocFormatUnsupported), "3"),
+        (b"%PDF-1.4\n", Err(ImportError::DocUnreadable), "3"),
         (
             b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1",
             Err(ImportError::DocFormatUnsupported),
@@ -82,7 +82,7 @@ fn r4_1_a_pdf_mark_and_its_first_digit_count_only_within_the_first_1024_bytes() 
     let after = |junk: usize| [vec![b'a'; junk], b"%PDF-1.4 text".to_vec()].concat();
     assert_eq!(
         refusal(&after(1018), "resume.txt"),
-        Some(ImportError::DocFormatUnsupported)
+        Some(ImportError::DocUnreadable)
     );
     assert_eq!(refusal(&after(1019), "resume.txt"), None);
 }

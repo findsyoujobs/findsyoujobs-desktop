@@ -2,7 +2,25 @@
 
 use findsyoujobs_docs::{Format, ImportError};
 
-use crate::build::{Outcome, fixture, gold, markdown, odt, read, zip};
+use crate::build::{Outcome, docx, docx_with, fixture, gold, markdown, odt, read, word, zip};
+
+const RUN: &str = "<w:p><w:r><w:t>Ada Example</w:t></w:r></w:p>";
+
+#[tokio::test]
+async fn r4_1_import_reads_a_file_on_a_blocking_thread_and_returns_what_an_action_stores() -> Outcome
+{
+    let imported =
+        findsyoujobs_docs::import(fixture("formats/marguerite-oyelaran.odt")?, "resume.odt")
+            .await?;
+    assert_eq!(
+        imported.markdown,
+        gold("libreoffice/marguerite-oyelaran.md")?
+    );
+    let json = serde_json::to_value(&imported)?;
+    assert_eq!(json["format"], "odt");
+    assert_eq!(json["warnings"], serde_json::json!([]));
+    Ok(())
+}
 
 #[test]
 fn r4_1_the_7_formats_have_the_names_the_store_keeps() -> Outcome {
@@ -40,6 +58,11 @@ fn r4_1_a_doc_file_is_refused_and_the_message_names_docx_and_pdf() -> Outcome {
 fn r4_1_the_content_tells_the_format_when_the_name_lies() -> Outcome {
     let gold = gold("libreoffice/marguerite-oyelaran.md")?;
     let cases = [
+        (
+            "libreoffice/marguerite-oyelaran.docx",
+            "resume.pdf",
+            Format::Docx,
+        ),
         ("formats/marguerite-oyelaran.odt", "resume", Format::Odt),
         ("formats/marguerite-oyelaran.odt", "resume.txt", Format::Odt),
     ];
@@ -134,6 +157,34 @@ fn r4_1_a_text_file_that_names_a_pdf_or_starts_with_the_letters_pk_is_still_text
 }
 
 #[test]
+fn r4_1_a_summary_is_a_section_in_each_language_of_the_app() {
+    for title in [
+        "Summary",
+        "Zusammenfassung",
+        "Resumen",
+        "Résumé",
+        "Riepilogo",
+        "Resumo",
+        "Samenvatting",
+        "Podsumowanie",
+        "Резюме",
+        "概要",
+        "个人简介",
+        "الملخص",
+        "सारांश",
+    ] {
+        let text = format!("Ada Example, engineer\n{title}\nI built engines for 9 years.\n");
+        assert_eq!(
+            markdown(text.into(), "resume.txt"),
+            Ok(format!(
+                "# Ada Example, engineer\n\n## {title}\n\nI built engines for 9 years.\n"
+            )),
+            "{title}"
+        );
+    }
+}
+
+#[test]
 fn r4_1_plain_text_turns_section_names_list_marks_and_a_name_into_markdown() {
     let text = "Ada Example\rada@example.com\rWORK EXPERIENCE:\r• Built it\r* Sold it\r- Fixed it\ro Ran it\r#### Notes\rEducation   came \t first\r";
     let gold = "# Ada Example\n\nada@example.com\n\n## WORK EXPERIENCE:\n\n- Built it\n- Sold it\n- Fixed it\n- Ran it\n\n### Notes\n\nEducation came first\n";
@@ -191,6 +242,199 @@ fn r4_1_a_line_break_inside_xml_text_is_a_space_and_a_ligature_is_its_letters() 
 }
 
 #[test]
+fn r4_1_docx_maps_styles_runs_lists_and_table_cells() -> Outcome {
+    let styles = r#"
+        <w:docDefaults><w:rPrDefault><w:rPr><w:sz w:val="22"/></w:rPr></w:rPrDefault></w:docDefaults>
+        <w:style w:type="paragraph" w:styleId="T"><w:name w:val="Title"/></w:style>
+        <w:style w:type="paragraph" w:styleId="H"><w:name w:val="heading 1"/><w:rPr><w:b/></w:rPr></w:style>
+        <w:style w:type="paragraph" w:styleId="Mine"><w:name w:val="My heading"/><w:basedOn w:val="H"/></w:style>
+        <w:style w:type="paragraph" w:styleId="L"><w:name w:val="Dots"/><w:pPr><w:numPr><w:numId w:val="4"/></w:numPr></w:pPr></w:style>
+        <w:style w:type="character" w:styleId="S"><w:name w:val="Strong"/><w:rPr><w:b/></w:rPr></w:style>"#;
+    let styled = |style: &str, text: &str| {
+        format!(
+            r#"<w:p><w:pPr><w:pStyle w:val="{style}"/></w:pPr><w:r><w:t>{text}</w:t></w:r></w:p>"#
+        )
+    };
+    let body = [
+        styled("T", "Ada Example"),
+        styled("Mine", "What I did"),
+        r#"<w:p><w:r><w:rPr><w:rStyle w:val="S"/></w:rPr><w:t xml:space="preserve">Engineer, </w:t></w:r><w:r><w:rPr><w:b w:val="0"/><w:i/></w:rPr><w:t>Acme</w:t></w:r><w:r><w:tab/><w:t>2019</w:t></w:r></w:p>"#.to_owned(),
+        styled("L", "Built it"),
+        r#"<w:p><w:pPr><w:pStyle w:val="L"/><w:numPr><w:numId w:val="0"/></w:numPr></w:pPr><w:r><w:t>No mark here</w:t></w:r></w:p>"#.to_owned(),
+        r#"<w:p><w:pPr><w:numPr><w:ilvl w:val="1"/><w:numId w:val="2"/></w:numPr></w:pPr><w:r><w:t>Sold &amp; fixed it &#8211; &lt;twice&gt;</w:t></w:r></w:p>"#.to_owned(),
+        r#"<w:p><w:pPr><w:outlineLvl w:val="1"/></w:pPr><w:r><w:t>Notes</w:t></w:r></w:p>"#.to_owned(),
+        r#"<w:p><w:r><w:t>One</w:t><w:br/><w:t>Two</w:t><w:cr/><w:sym w:font="Symbol" w:char="F0B7"/><w:t xml:space="preserve"> Three</w:t></w:r></w:p>"#.to_owned(),
+        format!("<w:tbl><w:tr><w:tc>{}</w:tc><w:tc>{}</w:tc></w:tr><w:tr><w:tc>{}{}</w:tc><w:tc>{}</w:tc></w:tr></w:tbl>", word("Rust"), word("9 years"), word("Lead, Acme"), styled("L", "Led it"), word("2020")),
+    ]
+    .concat();
+    let gold = "# Ada Example\n\n## What I did\n\n**Engineer,** *Acme* · 2019\n\n- Built it\n\nNo mark here\n\n- Sold & fixed it – <twice>\n\n### Notes\n\nOne\n\nTwo\n\n- Three\n\nRust · 9 years\n\nLead, Acme · 2020\n\n- Led it\n";
+    assert_eq!(
+        markdown(docx_with(&body, &[("styles", styles)])?, "resume.docx")?,
+        gold
+    );
+    Ok(())
+}
+
+#[test]
+fn r4_1_docx_headings_come_from_sizes_when_the_writer_used_no_styles() -> Outcome {
+    let sized = |size: u32, text: &str| {
+        format!(r#"<w:p><w:r><w:rPr><w:sz w:val="{size}"/></w:rPr><w:t>{text}</w:t></w:r></w:p>"#)
+    };
+    let body = [
+        sized(40, "Ada Example"),
+        sized(26, "What I did"),
+        sized(
+            20,
+            "I built engines for 9 years, and all of them still run.",
+        ),
+    ]
+    .concat();
+    let gold = "# Ada Example\n\n## What I did\n\nI built engines for 9 years, and all of them still run.\n";
+    assert_eq!(markdown(docx(&body)?, "resume.docx")?, gold);
+    Ok(())
+}
+
+#[test]
+fn r4_1_docx_headings_keep_their_order_under_the_name() -> Outcome {
+    let styles = r#"
+        <w:style w:type="paragraph" w:styleId="T"><w:name w:val="Title"/></w:style>
+        <w:style w:type="paragraph" w:styleId="1"><w:name w:val="heading 1"/></w:style>
+        <w:style w:type="paragraph" w:styleId="2"><w:name w:val="heading 2"/></w:style>
+        <w:style w:type="paragraph" w:styleId="L"><w:pPr><w:numId w:val="4"/></w:pPr><w:rPr><w:sz w:val="40"/></w:rPr></w:style>"#;
+    let line = |style: &str, size: u32, text: &str| {
+        format!(
+            r#"<w:p><w:pPr><w:pStyle w:val="{style}"/></w:pPr><w:r><w:rPr><w:sz w:val="{size}"/></w:rPr><w:t>{text}</w:t></w:r></w:p>"#
+        )
+    };
+    let words = line("", 20, "I built engines for 9 years");
+    let cases = [
+        (
+            vec![
+                line("T", 20, "Ada"),
+                line("1", 20, "Work I did"),
+                line("2", 20, "Acme"),
+            ],
+            "# Ada\n\n## Work I did\n\n### Acme",
+        ),
+        (
+            vec![line("1", 40, "Ada"), line("2", 20, "Work I did")],
+            "# Ada\n\n## Work I did",
+        ),
+        (
+            vec![line("1", 20, "Work I did"), line("1", 20, "Things I know")],
+            "## Work I did\n\n## Things I know",
+        ),
+        (
+            vec![line("", 40, "Ada"), line("1", 20, "Work I did")],
+            "# Ada\n\n## Work I did",
+        ),
+        (
+            vec![line("1", 20, "Ada"), line("L", 40, "Engines")],
+            "# Ada\n\n- Engines",
+        ),
+        (
+            vec![line("1", 20, "Ada"), line("", 26, "Work I did")],
+            "# Ada\n\n## Work I did",
+        ),
+        (
+            vec![line("1", 20, "Ada"), line("1", 20, " "), line("T", 20, " ")],
+            "# Ada",
+        ),
+    ];
+    for (lines, gold) in cases {
+        let body = lines.concat() + &words;
+        assert_eq!(
+            markdown(docx_with(&body, &[("styles", styles)])?, "resume.docx")?,
+            format!("{gold}\n\nI built engines for 9 years\n")
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn r4_1_docx_a_table_row_is_1_line_unless_2_cells_hold_lists_or_text_of_their_own() -> Outcome {
+    let bullet = r#"<w:p><w:pPr><w:numId w:val="2"/></w:pPr><w:r><w:t>Built it</w:t></w:r></w:p>"#;
+    let row = |cells: &[String]| {
+        let cells: String = cells
+            .iter()
+            .map(|cell| format!("<w:tc>{cell}</w:tc>"))
+            .collect();
+        docx(&format!("<w:tbl><w:tr>{cells}</w:tr></w:tbl>"))
+    };
+    let cases = [
+        (
+            vec![word("Acme"), String::new(), word("2019")],
+            "Acme · 2019\n",
+        ),
+        (
+            vec![word("Acme") + bullet, word("2019")],
+            "Acme · 2019\n\n- Built it\n",
+        ),
+        (
+            vec![word("Acme") + bullet, word("Leeds") + &word("2019")],
+            "Acme\n\n- Built it\n\nLeeds\n\n2019\n",
+        ),
+        (
+            vec![bullet.to_owned(), word("2019")],
+            "- Built it\n\n2019\n",
+        ),
+    ];
+    for (cells, gold) in cases {
+        assert_eq!(markdown(row(&cells)?, "resume.docx")?, gold);
+    }
+    let named = r#"<w:p><w:pPr><w:numId w:val="2"/></w:pPr><w:r><w:t>Skills</w:t></w:r></w:p>"#;
+    assert_eq!(markdown(docx(named)?, "resume.docx")?, "- Skills\n");
+    Ok(())
+}
+
+#[test]
+fn r4_1_docx_keeps_a_header_and_a_footer_once_and_drops_the_page_number() -> Outcome {
+    let mail = word("ada@example.com | +1 312 555 0100");
+    let field = |code: &str| {
+        format!(
+            r#"<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> {code} </w:instrText></w:r><w:r><w:t>1</w:t></w:r>"#
+        )
+    };
+    let number = format!(
+        "<w:p><w:r><w:t>Page </w:t></w:r>{}<w:r><w:t> of </w:t></w:r>{}</w:p>",
+        field("PAGE"),
+        field("NUMPAGES")
+    );
+    let simple =
+        r#"<w:p><w:fldSimple w:instr=" PAGE "><w:r><w:t>1</w:t></w:r></w:fldSimple></w:p>"#;
+    let cited = format!(
+        "<w:p><w:r><w:t>References are on page </w:t></w:r>{}</w:p>",
+        field("PAGEREF refs")
+    );
+    let foot = format!("{number}{simple}{}", word("Written in May"));
+    let parts = [
+        ("header", mail.as_str()),
+        ("header", mail.as_str()),
+        ("footer", foot.as_str()),
+    ];
+    let gold = "ada@example.com | +1 312 555 0100\n\nAda Example\n\nReferences are on page 1\n\nWritten in May\n";
+    assert_eq!(
+        markdown(docx_with(&format!("{RUN}{cited}"), &parts)?, "resume.docx")?,
+        gold
+    );
+    Ok(())
+}
+
+#[test]
+fn r4_1_docx_shows_a_text_box_once_and_hides_deleted_text() -> Outcome {
+    let body = format!(
+        r#"<w:p><w:r><w:t>Ada</w:t></w:r><w:r><w:AlternateContent><w:Choice><w:txbxContent>{0}</w:txbxContent></w:Choice><w:Fallback><w:txbxContent>{0}</w:txbxContent></w:Fallback></w:AlternateContent></w:r><w:r><w:t xml:space="preserve"> Example</w:t></w:r></w:p>
+        <w:p><w:del><w:r><w:delText>Old job</w:delText><w:t>Old job</w:t></w:r></w:del><w:moveFrom><w:r><w:t>Moved</w:t></w:r></w:moveFrom><w:ins><w:r><w:t>New</w:t></w:r></w:ins><w:del><w:r><w:br/></w:r></w:del><w:r><w:t xml:space="preserve"> job</w:t></w:r></w:p>"#,
+        word("ada@example.com")
+    );
+    assert_eq!(
+        markdown(docx(&body)?, "resume.docx")?,
+        "ada@example.com\n\nAda Example\n\nNew job\n"
+    );
+    Ok(())
+}
+
+#[test]
 fn r4_1_odt_maps_styles_spans_lists_and_table_cells() -> Outcome {
     let styles = r#"
         <style:style style:name="P1" style:family="paragraph" style:parent-style-name="Title"/>
@@ -221,6 +465,35 @@ fn r4_1_odt_a_text_of_the_files_own_size_is_no_heading() -> Outcome {
     let text = r#"<text:p>I built engines for 9 years</text:p><text:p text:style-name="P">Written at sea</text:p>"#;
     let plain = "I built engines for 9 years\n\nWritten at sea\n";
     assert_eq!(markdown(odt(styles, text)?, "resume.odt")?, plain);
+    Ok(())
+}
+
+#[test]
+fn r4_1_odt_keeps_a_header_once_and_drops_the_page_number() -> Outcome {
+    let imported = markdown(fixture("formats/desmond-achterberg.odt")?, "resume.odt")?;
+    assert_eq!(imported, gold("libreoffice/desmond-achterberg.md")?);
+    Ok(())
+}
+
+#[test]
+fn r4_1_odt_puts_headers_first_and_footers_last() -> Outcome {
+    let names = r#"xmlns:o="o" xmlns:t="t" xmlns:s="s""#;
+    let styles = format!(
+        "<o:styles {names}><s:master-page>
+            <s:header><t:p>ada@example.com</t:p></s:header><s:header-left><t:p>ada@example.com</t:p></s:header-left><s:header-first><t:p>ada@example.com</t:p></s:header-first>
+            <s:footer><t:p>Written in May</t:p></s:footer><s:footer-left><t:p>Written in Leeds</t:p></s:footer-left><s:footer-first><t:p>Written at sea</t:p></s:footer-first>
+        </s:master-page></o:styles>"
+    );
+    let content = format!("<o:text {names}><t:p>Ada Example</t:p></o:text>");
+    let file = zip(&[
+        ("mimetype", b"application/vnd.oasis.opendocument.text"),
+        ("styles.xml", styles.as_bytes()),
+        ("content.xml", content.as_bytes()),
+    ])?;
+    assert_eq!(
+        markdown(file, "resume.odt")?,
+        "ada@example.com\n\nAda Example\n\nWritten in May\n\nWritten in Leeds\n\nWritten at sea\n"
+    );
     Ok(())
 }
 

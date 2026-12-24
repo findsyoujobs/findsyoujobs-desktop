@@ -8,6 +8,7 @@ use crate::markdown::{
 
 const MAX_STYLE_CHAIN: usize = 16;
 pub(crate) const ITEM_BYTES: usize = 20;
+const MAX_PAGE_LABEL: usize = 10;
 pub(crate) const TAB: char = '\t';
 pub(crate) const BREAK: char = '\n';
 
@@ -38,6 +39,7 @@ impl Style {
 pub(crate) struct Paragraph {
     pub style: Style,
     pub list: bool,
+    pub page_number: bool,
     pub runs: Vec<(Run, f64)>,
 }
 
@@ -195,6 +197,19 @@ impl Paragraph {
                 .map(|(run, size)| (*size, run.text.trim().chars().count())),
         )
     }
+
+    fn is_page_number(&self) -> bool {
+        self.page_number
+            && self.text().chars().filter(|c| c.is_alphabetic()).count() <= MAX_PAGE_LABEL
+    }
+}
+
+/// Adds a header or a footer. A file can hold 1 copy for the first page, 1 for the left pages and 1
+/// for the rest.
+pub(crate) fn add_once(parts: &mut Vec<Vec<Item>>, part: Vec<Item>) {
+    if !parts.contains(&part) {
+        parts.push(part);
+    }
 }
 
 struct Levels {
@@ -283,7 +298,7 @@ fn row_blocks(cells: Vec<Vec<Block>>) -> Vec<Block> {
 fn paragraph_blocks(paragraph: &Paragraph, levels: &Levels) -> Vec<Block> {
     let runs: Vec<Run> = paragraph.runs.iter().map(|(run, _)| run.clone()).collect();
     let text = plain(&runs);
-    if text.is_empty() {
+    if text.is_empty() || paragraph.is_page_number() {
         return Vec::new();
     }
     let level = match paragraph.style {
