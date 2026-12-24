@@ -1,0 +1,7 @@
+ok    process 39639 runs ~/.t3/worktrees/findsyoujobs/worktree/target/debug/build/findsyoujobs/29ce946e0de163a9/out/qa-29ce946e0de163a9
+ok    the page is visible
+ok    the first screen is mounted: True, busy: False
+ok    the core answers app.info: yes
+ok    the app works on ~/.findsyoujobs-qa/runs/20261224T082559Z-47ecb657-9clddk6v/data
+ok    the build is debug, version 0.1.0
+ok    the app is built from 47ecb657, and this checkout is at 47ecb657

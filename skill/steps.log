@@ -1,0 +1,13 @@
+2026-12-24T08:26:01Z shot {"name": "settings-before"} ok
+2026-12-24T08:26:01Z click {"role": "button", "name": "Settings"} ok
+2026-12-24T08:26:01Z click {"role": "radio", "name": "Light"} ok
+2026-12-24T08:26:02Z shot {"name": "settings-light"} ok
+2026-12-24T08:26:02Z click {"role": "radio", "name": "Dark"} ok
+2026-12-24T08:26:02Z shot {"name": "settings-dark"} ok
+2026-12-24T08:26:02Z select {"role": "combobox", "name": "The app's language", "option": "Deutsch"} ok
+2026-12-24T08:26:02Z wait {"line": "heading \"Allgemein\"", "gone": false, "seconds": 10.0} ok
+2026-12-24T08:26:03Z shot {"name": "settings-german"} ok
+2026-12-24T08:26:03Z select {"role": "combobox", "name": "Sprache der App", "option": "العربية"} ok
+2026-12-24T08:26:04Z shot {"name": "settings-arabic"} ok
+2026-12-24T08:26:04Z quit {} ok, the data folder holds: findsyoujobs.sqlite
+2026-12-24T08:26:07Z shot {"name": "settings-kept"} ok

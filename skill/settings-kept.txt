@@ -1,0 +1,48 @@
+{
+  "visibility": "visible",
+  "mounted": true,
+  "busy": false,
+  "moving": 0,
+  "title": "Finds you jobs",
+  "url": "tauri://localhost/",
+  "width": 1280,
+  "height": 768,
+  "language": "ar",
+  "direction": "rtl",
+  "theme": "dark"
+}
+- navigation "الشاشات"
+  - text "finds you jobs."
+  - button "الإعدادات" [current=page]
+- main
+  - navigation "أقسام الإعدادات"
+    - heading "الإعدادات" [level=1]
+    - text "ابدأ من هنا"
+    - list "ابدأ من هنا"
+      - listitem
+        - button "عام" [current=page]
+  - heading "عام" [level=2]
+  - text "يُحفظ فور تغييره"
+  - text "لغة التطبيق"
+  - combobox "لغة التطبيق" [value="العربية"]
+    - option "English"
+    - option "Deutsch"
+    - option "Español"
+    - option "Français"
+    - option "हिन्दी"
+    - option "Italiano"
+    - option "日本語"
+    - option "Nederlands"
+    - option "Polski"
+    - option "Português"
+    - option "Русский"
+    - option "中文"
+    - option "العربية" [selected]
+  - text "المظهر"
+  - radiogroup "المظهر"
+    - radio "فاتح"
+    - text "فاتح"
+    - radio "النظام"
+    - text "النظام"
+    - radio "داكن" [checked]
+    - text "داكن"

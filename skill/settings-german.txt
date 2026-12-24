@@ -1,0 +1,48 @@
+{
+  "visibility": "visible",
+  "mounted": true,
+  "busy": false,
+  "moving": 0,
+  "title": "Finds you jobs",
+  "url": "tauri://localhost/",
+  "width": 1280,
+  "height": 768,
+  "language": "de",
+  "direction": "ltr",
+  "theme": "dark"
+}
+- navigation "Ansichten"
+  - text "finds you jobs."
+  - button "Einstellungen" [current=page]
+- main
+  - navigation "Bereiche der Einstellungen"
+    - heading "Einstellungen" [level=1]
+    - text "Hier anfangen"
+    - list "Hier anfangen"
+      - listitem
+        - button "Allgemein" [current=page]
+  - heading "Allgemein" [level=2]
+  - text "Wird sofort gespeichert"
+  - text "Sprache der App"
+  - combobox "Sprache der App" [value="Deutsch"]
+    - option "English"
+    - option "Deutsch" [selected]
+    - option "Español"
+    - option "Français"
+    - option "हिन्दी"
+    - option "Italiano"
+    - option "日本語"
+    - option "Nederlands"
+    - option "Polski"
+    - option "Português"
+    - option "Русский"
+    - option "中文"
+    - option "العربية"
+  - text "Aussehen"
+  - radiogroup "Aussehen"
+    - radio "Hell"
+    - text "Hell"
+    - radio "System"
+    - text "System"
+    - radio "Dunkel" [checked]
+    - text "Dunkel"
