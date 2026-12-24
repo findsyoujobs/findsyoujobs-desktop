@@ -1035,6 +1035,9 @@ version = "0.1.0"
 dependencies = [
  "findsyoujobs-store",
  "rusqlite",
+ "schemars 1.2.3",
+ "serde",
+ "serde_json",
  "tempfile",
  "tokio",
  "uuid",
@@ -2900,6 +2903,7 @@ dependencies = [
  "fallible-streaming-iterator",
  "hashlink",
  "libsqlite3-sys",
+ "serde_json",
  "smallvec",
 ]
 
