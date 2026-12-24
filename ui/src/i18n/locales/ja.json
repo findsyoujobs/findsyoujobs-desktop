@@ -1,0 +1,58 @@
+{
+  "nav": {
+    "screens": "画面",
+    "settings": "設定"
+  },
+  "settings": {
+    "sections": "設定の項目",
+    "start_here": "はじめに",
+    "general": "一般",
+    "saved": "変更はすぐに保存されます"
+  },
+  "general": {
+    "language": "アプリの言語",
+    "theme": "外観",
+    "light": "ライト",
+    "system": "システム",
+    "dark": "ダーク"
+  },
+  "unsaved": {
+    "title": "{{value}}を保存できませんでした",
+    "still": "アプリは引き続き{{value}}を使っています。",
+    "retry": "もう一度保存"
+  },
+  "failed": {
+    "title": "アプリを起動できませんでした",
+    "retry": "もう一度試す"
+  },
+  "error": {
+    "unknown_action": "このバージョンのアプリにはその操作がありません。",
+    "invalid_input": "アプリが送った内容を、アプリ自身が読み取れませんでした。",
+    "invalid_output": "アプリが自分の応答を渡せませんでした。",
+    "action_panicked": "アプリの中で問題が起きました。",
+    "database_too_new": "このデータは、より新しいバージョンのアプリが書き込んだものです。",
+    "database_unreadable": "アプリがデータファイルを読み取れませんでした。",
+    "data_folder_unwritable": "アプリがデータフォルダに書き込めませんでした。",
+    "backup_failed": "アプリがデータをバックアップできませんでした。",
+    "migration_failed": "アプリがデータをこのバージョン用に更新できませんでした。",
+    "store_panicked": "データの読み取り中または保存中に問題が起きました。",
+    "store_failed": "アプリがデータを読み取れないか、保存できませんでした。",
+    "auth_failed": "AIプロバイダーがあなたのキーを拒否しました。",
+    "key_limit": "あなたのキーが、AIプロバイダーで設定された上限に達しました。",
+    "credits_out": "AIプロバイダーのクレジットがなくなりました。",
+    "refused_content": "AIプロバイダーがこのリクエストを拒否しました。",
+    "quota_exceeded": "AIプロバイダーのプランを、今使える分まで使い切りました。",
+    "rate_limited": "AIプロバイダーに一度に多くのリクエストが届きました。",
+    "provider_error": "AIプロバイダー側で問題が起きました。",
+    "timeout": "応答に時間がかかりすぎました。",
+    "empty_reply": "AIモデルが空の応答を返しました。",
+    "network": "アプリがネットワークに接続できませんでした。",
+    "reply_cut": "AIモデルの応答が途中で切れました。",
+    "reply_too_large": "AIモデルの応答が長すぎました。",
+    "model_unavailable": "このAIモデルは利用できません。",
+    "bad_request": "アプリが送った内容を、AIプロバイダーが処理できませんでした。",
+    "unknown_reply": "AIプロバイダーから、アプリが知らない応答が届きました。",
+    "cancelled": "キャンセルされました。",
+    "unexpected": "アプリが予期しない応答を受け取りました。"
+  }
+}

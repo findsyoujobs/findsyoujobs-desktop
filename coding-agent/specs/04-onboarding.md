@@ -45,7 +45,7 @@ The profile is the source. The master resume is written from the profile, and ev
 | <a id="r4-2"></a>R4.2 | The importer treats every file as hostile: at most 20 MB in, at most 40 MiB per ZIP member uncompressed, no DTD or entity declaration, and the parse runs on a blocking thread with a 10 s limit | Requirement, old app `doc_extract.py` |
 | <a id="r4-3"></a>R4.3 | The PDF path rebuilds headings, bold lines, bullets and blocks from word positions and font sizes, with the old app's thresholds as the starting values. A page under 15 words is image-only; a PDF with only image-only pages gets `pdf_no_text` | Requirement, old app `pdf_markdown.py` |
 | <a id="r4-4"></a>R4.4 | The PDF extractor is chosen by T4.1's measurement: pure Rust, unless its markdown is worse than pdfium's on the corpus | Decision taken by the brief's lean, settled by T4.1 |
-| <a id="r4-5"></a>R4.5 | The resume check runs on every import and save, warns with `not_a_resume`, `flat` or `instructions`, and never blocks. It also lists what a recruiter would miss, each with the line it found: `no_email`, `no_phone`, `job_no_dates`, `dates_backwards` (an end before its start) and `job_no_bullets`. Code finds these, so they show with AI off. With a model connected, the read adds spelling mistakes and lines a recruiter cannot follow, as `model_note` items ([R4.32][R4.32]) | Requirement, old app `resume_check.py` ("rank, don't gate") |
+| <a id="r4-5"></a>R4.5 | The resume check runs on every import and save, warns with `not_a_resume`, `flat` or `instructions`, and never blocks. It also lists what a recruiter would miss, each with the line it found: `no_email`, `no_phone`, `job_no_dates`, `dates_backwards` (an end before its start) and `job_no_bullets`. `unreadable` names the first line with a letter the file gives no meaning to, and an import also adds it when 1 page of a PDF is a picture. Code finds these, so they show with AI off. With a model connected, the read adds spelling mistakes and lines a recruiter cannot follow, as `model_note` items ([R4.32][R4.32]) | Requirement, old app `resume_check.py` ("rank, don't gate") |
 | <a id="r4-6"></a>R4.6 | The candidate edits the profile, block by block, as a career page: a header, 1 block per job, education and skills. The master resume is written from the profile, and a profile edit writes it again. My resume shows both, in 2 tabs, in 1 rendered surface styled like the exported PDF. Canonical markdown round-trips through that surface byte for byte | Requirement, maintainer 2026-12-14 (the screen review); Python memory "Resume editor WYSIWYG", `mdHtml.ts` contract |
 | <a id="r4-7"></a>R4.7 | A link in the resume renders as a link only for `http`, `https`, `mailto` and `tel`; anything else stays text | Requirement, old app `mdHtml.ts` |
 | <a id="r4-8"></a>R4.8 | Each save bumps the resume's version | Requirement, old app `master_profiles.version` |
@@ -86,7 +86,7 @@ The profile is the source. The master resume is written from the profile, and ev
 - Pages: open the ZIP, take `preview.pdf` or `QuickLook/Preview.pdf`, run the PDF path.
 - RTF: strip control words and groups to text, keep paragraph breaks.
 - PDF: the extractor from T4.1 yields words with position, size and font name; `pdf_markdown` logic is ported as pure functions over those words.
-- `check(markdown) -> Vec<Warning>`: the 3 warnings with the same rules and the same 13-language section regex.
+- `check(markdown) -> Vec<Warning>`: the codes of [R4.5][R4.5] that code can find in the markdown. The first 3 keep the old app's rules and its 13-language section words.
 
 ### 5.2 Migration 0003
 
@@ -207,7 +207,7 @@ Career pages come first in every country ([R5.30][R5.30]). The boards live in th
 
 | # | Outcome | Depends on | Done check |
 |---|---|---|---|
-| T4.1 | Spike: the PDF extractor. Build `fixtures/resumes/`: 20 resumes for fictional people, rendered by 5 tools (LaTeX `moderncv`, Word through LibreOffice, Google Docs export, a 2-column HTML print from Chrome, Pages), 4 each, with gold markdown written by hand. Score pure-Rust candidates (word positions and font sizes) and `pdfium-render` on heading, bullet and bold-line recall | Step 3 | `evidence/<date>-pdf-extractor/README.md` with the table; the choice recorded in [design section 18.1][s18.1] |
+| T4.1 | Spike: the PDF extractor. Build `crates/docs/tests/fixtures/resumes/`: 20 resumes for fictional people, rendered by 5 tools (LaTeX `moderncv`, Word through LibreOffice, Google Docs export, a 2-column HTML print from Chrome, Pages), 4 each, with gold markdown written by hand. Score pure-Rust candidates (word positions and font sizes) and `pdfium-render` on heading, bullet and bold-line recall | Step 3 | `evidence/<date>-pdf-extractor/README.md` with the table; the choice recorded in [design section 18.1][s18.1] |
 | T4.2 | `crates/docs`: the 7 import paths, the safety limits, the PDF heuristics, the resume check | T4.1 | The import and check tests pass |
 | T4.3 | Migration 0003, the resume and prefs actions | T4.2 | The store and action tests pass |
 | T4.4 | The pickers: data carried with provenance, the index, metros, `contains`, the 2 suggest actions | Step 3 | The picker tests and the memory and latency test pass |

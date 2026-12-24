@@ -67,7 +67,7 @@ fn every_workplace(text: &[String]) -> Vec<Workplace> {
         .collect()
 }
 
-fn is_negated(before: &[String]) -> bool {
+pub(crate) fn is_negated(before: &[String]) -> bool {
     before
         .iter()
         .rev()

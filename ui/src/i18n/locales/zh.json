@@ -1,0 +1,58 @@
+{
+  "nav": {
+    "screens": "页面",
+    "settings": "设置"
+  },
+  "settings": {
+    "sections": "设置分类",
+    "start_here": "从这里开始",
+    "general": "通用",
+    "saved": "更改后立即保存"
+  },
+  "general": {
+    "language": "应用语言",
+    "theme": "外观",
+    "light": "浅色",
+    "system": "跟随系统",
+    "dark": "深色"
+  },
+  "unsaved": {
+    "title": "{{value}}未保存",
+    "still": "应用仍在使用{{value}}。",
+    "retry": "再次保存"
+  },
+  "failed": {
+    "title": "应用无法启动",
+    "retry": "重试"
+  },
+  "error": {
+    "unknown_action": "这个版本的应用没有该操作。",
+    "invalid_input": "应用发送了自己无法读取的内容。",
+    "invalid_output": "应用无法传回自己的结果。",
+    "action_panicked": "应用内部出错了。",
+    "database_too_new": "这些数据由更新版本的应用写入。",
+    "database_unreadable": "应用无法读取自己的数据文件。",
+    "data_folder_unwritable": "应用无法写入自己的数据文件夹。",
+    "backup_failed": "应用无法备份你的数据。",
+    "migration_failed": "应用无法将你的数据更新到此版本。",
+    "store_panicked": "应用读取或保存你的数据时出错了。",
+    "store_failed": "应用无法读取或保存你的数据。",
+    "auth_failed": "AI 服务商拒绝了你的密钥。",
+    "key_limit": "你的密钥已达到它在 AI 服务商处的上限。",
+    "credits_out": "你在 AI 服务商处的余额已用完。",
+    "refused_content": "AI 服务商拒绝了这个请求。",
+    "quota_exceeded": "你在 AI 服务商处的套餐额度暂时用完了。",
+    "rate_limited": "AI 服务商同时收到的请求太多。",
+    "provider_error": "AI 服务商那边出错了。",
+    "timeout": "响应用时太长。",
+    "empty_reply": "AI 模型返回了空的响应。",
+    "network": "应用无法连接到网络。",
+    "reply_cut": "AI 模型的响应被截断了。",
+    "reply_too_large": "AI 模型的响应太长。",
+    "model_unavailable": "这个 AI 模型不可用。",
+    "bad_request": "AI 服务商无法使用应用发送的内容。",
+    "unknown_reply": "AI 服务商返回了应用不认识的响应。",
+    "cancelled": "此操作已取消。",
+    "unexpected": "应用收到了意外的响应。"
+  }
+}

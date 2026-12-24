@@ -1,0 +1,58 @@
+{
+  "nav": {
+    "screens": "Ekrany",
+    "settings": "Ustawienia"
+  },
+  "settings": {
+    "sections": "Sekcje ustawień",
+    "start_here": "Zacznij tutaj",
+    "general": "Ogólne",
+    "saved": "Zapisuje się od razu"
+  },
+  "general": {
+    "language": "Język aplikacji",
+    "theme": "Wygląd",
+    "light": "Jasny",
+    "system": "Systemowy",
+    "dark": "Ciemny"
+  },
+  "unsaved": {
+    "title": "Nie zapisano: {{value}}",
+    "still": "Aplikacja nadal używa: {{value}}.",
+    "retry": "Zapisz ponownie"
+  },
+  "failed": {
+    "title": "Nie udało się uruchomić aplikacji",
+    "retry": "Spróbuj ponownie"
+  },
+  "error": {
+    "unknown_action": "Ta wersja aplikacji nie zna tego działania.",
+    "invalid_input": "Aplikacja wysłała coś, czego nie umiała odczytać.",
+    "invalid_output": "Aplikacja nie mogła przekazać własnej odpowiedzi.",
+    "action_panicked": "Coś zepsuło się w aplikacji.",
+    "database_too_new": "Te dane zapisała nowsza wersja aplikacji.",
+    "database_unreadable": "Aplikacja nie mogła odczytać swojego pliku danych.",
+    "data_folder_unwritable": "Aplikacja nie mogła zapisać w swoim folderze danych.",
+    "backup_failed": "Aplikacja nie mogła utworzyć kopii zapasowej twoich danych.",
+    "migration_failed": "Aplikacja nie mogła dostosować twoich danych do tej wersji.",
+    "store_panicked": "Coś się zepsuło podczas odczytu lub zapisu twoich danych.",
+    "store_failed": "Aplikacja nie mogła odczytać lub zapisać twoich danych.",
+    "auth_failed": "Dostawca AI odrzucił twój klucz.",
+    "key_limit": "Twój klucz osiągnął własny limit u dostawcy AI.",
+    "credits_out": "Twoje środki u dostawcy AI się skończyły.",
+    "refused_content": "Dostawca AI odrzucił to żądanie.",
+    "quota_exceeded": "Twój plan u dostawcy AI jest na razie wykorzystany.",
+    "rate_limited": "Dostawca AI dostał zbyt wiele żądań naraz.",
+    "provider_error": "Coś zepsuło się u dostawcy AI.",
+    "timeout": "Odpowiedź trwała zbyt długo.",
+    "empty_reply": "Model AI wysłał pustą odpowiedź.",
+    "network": "Aplikacja nie mogła połączyć się z siecią.",
+    "reply_cut": "Odpowiedź modelu AI została ucięta.",
+    "reply_too_large": "Odpowiedź modelu AI była zbyt długa.",
+    "model_unavailable": "Ten model AI jest niedostępny.",
+    "bad_request": "Dostawca AI nie mógł użyć tego, co wysłała aplikacja.",
+    "unknown_reply": "Dostawca AI wysłał odpowiedź, której aplikacja nie zna.",
+    "cancelled": "To zostało anulowane.",
+    "unexpected": "Aplikacja dostała nieoczekiwaną odpowiedź."
+  }
+}

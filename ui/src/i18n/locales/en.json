@@ -1,0 +1,58 @@
+{
+  "nav": {
+    "screens": "Screens",
+    "settings": "Settings"
+  },
+  "settings": {
+    "sections": "Settings sections",
+    "start_here": "Start here",
+    "general": "General",
+    "saved": "Saved as you change it"
+  },
+  "general": {
+    "language": "The app's language",
+    "theme": "How it looks",
+    "light": "Light",
+    "system": "System",
+    "dark": "Dark"
+  },
+  "unsaved": {
+    "title": "{{value}} did not save",
+    "still": "The app still uses {{value}}.",
+    "retry": "Save again"
+  },
+  "failed": {
+    "title": "The app could not start",
+    "retry": "Try again"
+  },
+  "error": {
+    "unknown_action": "This version of the app has no such action.",
+    "invalid_input": "The app sent something it could not read.",
+    "invalid_output": "The app could not pass on its own answer.",
+    "action_panicked": "Something in the app broke.",
+    "database_too_new": "A newer version of the app wrote this data.",
+    "database_unreadable": "The app could not read its data file.",
+    "data_folder_unwritable": "The app could not write to its data folder.",
+    "backup_failed": "The app could not back up your data.",
+    "migration_failed": "The app could not update your data for this version.",
+    "store_panicked": "Something broke while the app read or saved your data.",
+    "store_failed": "The app could not read or save your data.",
+    "auth_failed": "The AI provider refused your key.",
+    "key_limit": "Your key reached its own limit at the AI provider.",
+    "credits_out": "Your credits at the AI provider ran out.",
+    "refused_content": "The AI provider refused this request.",
+    "quota_exceeded": "Your plan at the AI provider is used up for now.",
+    "rate_limited": "The AI provider got too many requests at once.",
+    "provider_error": "Something broke at the AI provider.",
+    "timeout": "The answer took too long.",
+    "empty_reply": "The AI model sent an empty answer.",
+    "network": "The app could not connect to the network.",
+    "reply_cut": "The AI model's answer was cut off.",
+    "reply_too_large": "The AI model's answer was too long.",
+    "model_unavailable": "This AI model is not available.",
+    "bad_request": "The AI provider could not use what the app sent.",
+    "unknown_reply": "The AI provider sent an answer the app does not know.",
+    "cancelled": "This was cancelled.",
+    "unexpected": "The app got an answer it did not expect."
+  }
+}

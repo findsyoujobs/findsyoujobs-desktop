@@ -1,0 +1,58 @@
+{
+  "nav": {
+    "screens": "Ansichten",
+    "settings": "Einstellungen"
+  },
+  "settings": {
+    "sections": "Bereiche der Einstellungen",
+    "start_here": "Hier anfangen",
+    "general": "Allgemein",
+    "saved": "Wird sofort gespeichert"
+  },
+  "general": {
+    "language": "Sprache der App",
+    "theme": "Aussehen",
+    "light": "Hell",
+    "system": "System",
+    "dark": "Dunkel"
+  },
+  "unsaved": {
+    "title": "{{value}} wurde nicht gespeichert",
+    "still": "Die App verwendet weiterhin {{value}}.",
+    "retry": "Erneut speichern"
+  },
+  "failed": {
+    "title": "Die App konnte nicht starten",
+    "retry": "Erneut versuchen"
+  },
+  "error": {
+    "unknown_action": "Diese Version der App kennt diese Aktion nicht.",
+    "invalid_input": "Die App hat etwas gesendet, das sie nicht lesen konnte.",
+    "invalid_output": "Die App konnte ihre eigene Antwort nicht weitergeben.",
+    "action_panicked": "In der App ist etwas kaputtgegangen.",
+    "database_too_new": "Eine neuere Version der App hat diese Daten geschrieben.",
+    "database_unreadable": "Die App konnte ihre Datendatei nicht lesen.",
+    "data_folder_unwritable": "Die App konnte nicht in ihren Datenordner schreiben.",
+    "backup_failed": "Die App konnte deine Daten nicht sichern.",
+    "migration_failed": "Die App konnte deine Daten nicht an diese Version anpassen.",
+    "store_panicked": "Beim Lesen oder Speichern deiner Daten ist etwas kaputtgegangen.",
+    "store_failed": "Die App konnte deine Daten nicht lesen oder speichern.",
+    "auth_failed": "Der KI-Anbieter hat deinen Schlüssel abgelehnt.",
+    "key_limit": "Dein Schlüssel hat sein eigenes Limit beim KI-Anbieter erreicht.",
+    "credits_out": "Dein Guthaben beim KI-Anbieter ist aufgebraucht.",
+    "refused_content": "Der KI-Anbieter hat diese Anfrage abgelehnt.",
+    "quota_exceeded": "Dein Tarif beim KI-Anbieter ist im Moment aufgebraucht.",
+    "rate_limited": "Der KI-Anbieter hat zu viele Anfragen auf einmal bekommen.",
+    "provider_error": "Beim KI-Anbieter ist etwas kaputtgegangen.",
+    "timeout": "Die Antwort hat zu lange gedauert.",
+    "empty_reply": "Das KI-Modell hat eine leere Antwort gesendet.",
+    "network": "Die App konnte keine Verbindung zum Netzwerk herstellen.",
+    "reply_cut": "Die Antwort des KI-Modells wurde abgeschnitten.",
+    "reply_too_large": "Die Antwort des KI-Modells war zu lang.",
+    "model_unavailable": "Dieses KI-Modell ist nicht verfügbar.",
+    "bad_request": "Der KI-Anbieter konnte mit der Anfrage der App nichts anfangen.",
+    "unknown_reply": "Der KI-Anbieter hat eine Antwort gesendet, die die App nicht kennt.",
+    "cancelled": "Das wurde abgebrochen.",
+    "unexpected": "Die App hat eine unerwartete Antwort bekommen."
+  }
+}

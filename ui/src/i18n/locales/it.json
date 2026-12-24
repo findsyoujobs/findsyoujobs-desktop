@@ -1,0 +1,58 @@
+{
+  "nav": {
+    "screens": "Schermate",
+    "settings": "Impostazioni"
+  },
+  "settings": {
+    "sections": "Sezioni delle impostazioni",
+    "start_here": "Inizia da qui",
+    "general": "Generali",
+    "saved": "Salvato a ogni modifica"
+  },
+  "general": {
+    "language": "Lingua dell'app",
+    "theme": "Aspetto",
+    "light": "Chiaro",
+    "system": "Sistema",
+    "dark": "Scuro"
+  },
+  "unsaved": {
+    "title": "{{value}} non è stato salvato",
+    "still": "L'app usa ancora {{value}}.",
+    "retry": "Salva di nuovo"
+  },
+  "failed": {
+    "title": "L'app non è riuscita ad avviarsi",
+    "retry": "Riprova"
+  },
+  "error": {
+    "unknown_action": "Questa versione dell'app non ha questa azione.",
+    "invalid_input": "L'app ha inviato qualcosa che non è riuscita a leggere.",
+    "invalid_output": "L'app non è riuscita a trasmettere la propria risposta.",
+    "action_panicked": "Qualcosa si è rotto nell'app.",
+    "database_too_new": "Una versione più recente dell'app ha scritto questi dati.",
+    "database_unreadable": "L'app non è riuscita a leggere il suo file di dati.",
+    "data_folder_unwritable": "L'app non è riuscita a scrivere nella sua cartella dei dati.",
+    "backup_failed": "L'app non è riuscita a fare il backup dei tuoi dati.",
+    "migration_failed": "L'app non è riuscita ad adattare i tuoi dati a questa versione.",
+    "store_panicked": "Qualcosa si è rotto mentre l'app leggeva o salvava i tuoi dati.",
+    "store_failed": "L'app non è riuscita a leggere o salvare i tuoi dati.",
+    "auth_failed": "Il fornitore di IA ha rifiutato la tua chiave.",
+    "key_limit": "La tua chiave ha raggiunto il suo limite presso il fornitore di IA.",
+    "credits_out": "Il tuo credito presso il fornitore di IA è finito.",
+    "refused_content": "Il fornitore di IA ha rifiutato questa richiesta.",
+    "quota_exceeded": "Il tuo piano presso il fornitore di IA è esaurito per ora.",
+    "rate_limited": "Il fornitore di IA ha ricevuto troppe richieste insieme.",
+    "provider_error": "Qualcosa si è rotto presso il fornitore di IA.",
+    "timeout": "La risposta ha richiesto troppo tempo.",
+    "empty_reply": "Il modello di IA ha inviato una risposta vuota.",
+    "network": "L'app non è riuscita a connettersi alla rete.",
+    "reply_cut": "La risposta del modello di IA è stata troncata.",
+    "reply_too_large": "La risposta del modello di IA era troppo lunga.",
+    "model_unavailable": "Questo modello di IA non è disponibile.",
+    "bad_request": "Il fornitore di IA non è riuscito a usare ciò che l'app ha inviato.",
+    "unknown_reply": "Il fornitore di IA ha inviato una risposta che l'app non conosce.",
+    "cancelled": "L'operazione è stata annullata.",
+    "unexpected": "L'app ha ricevuto una risposta inattesa."
+  }
+}

@@ -124,7 +124,7 @@ Onboarding defines its dark `rowSel` as `#2E2E33`, and every other component use
 | Applications, "Hide rejected" | 32 by 19 px | 15 px |
 | The Filters popover and onboarding | 30 by 18 px | 14 px |
 
-- **Segmented control.** The selected segment is `segOn` with the shadow `0 1px 2px rgba(0,0,0,.1)` and `ink` text, on a pill that slides. Other segments are `mute` text on `fill`.
+- **Segmented control.** The selected segment is `segOn` with the shadow `0 1px 2px rgba(0,0,0,.1)` and `ink` text, on a pill that slides. Other segments are `ink2` text on `fill`.
 - **Select.** 34 px tall, radius 9, with a down chevron.
 - **Motion.** Every `button`, `select`, `input` and `a` fades its background, shadow, text colour and opacity over 0.18 s `ease`. A pressed button drops to brightness 0.94.
 - A switch's knob slides over 0.22 s `cubic-bezier(.3,.7,.3,1)`, and its track colour fades over 0.22 s `ease`. A segmented control's pill slides over 0.26 s on the same curve (Decision, maintainer, 2026-12-20, the screen review, round 5).

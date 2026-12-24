@@ -27,6 +27,14 @@ type Outcome = Result<(), Box<dyn Error>>;
 
 const WAIT: Duration = Duration::from_secs(5);
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the wait is on the event, and a broken bridge fails the test after 5 s instead of hanging it"
+)]
+fn arrived<T>(events: &mpsc::Receiver<T>) -> Result<T, mpsc::RecvTimeoutError> {
+    events.recv_timeout(WAIT)
+}
+
 const LOCAL: &str = if cfg!(windows) {
     "http://tauri.localhost"
 } else {
@@ -401,7 +409,7 @@ fn r1_2_an_event_the_core_sends_reaches_the_window_as_core_event() -> Outcome {
     tauri::async_runtime::spawn(forward_events(app.handle().clone(), events));
     core.send(json!({ "type": "test.happened", "n": 1 }))?;
     assert_eq!(
-        hearing.recv_timeout(WAIT)?,
+        arrived(&hearing)?,
         json!({ "type": "test.happened", "n": 1 })
     );
     Ok(())
@@ -418,7 +426,7 @@ fn r1_2_events_reach_the_window_in_the_order_the_core_sent_them() -> Outcome {
     }
     for n in 1..=5 {
         assert_eq!(
-            hearing.recv_timeout(WAIT)?,
+            arrived(&hearing)?,
             json!({ "type": "test.happened", "n": n })
         );
     }
@@ -435,16 +443,16 @@ fn r1_2_after_the_window_falls_behind_the_bridge_forwards_the_newer_events() -> 
     }
     tauri::async_runtime::spawn(forward_events(app.handle().clone(), events));
     assert_eq!(
-        hearing.recv_timeout(WAIT)?,
+        arrived(&hearing)?,
         json!({ "type": "test.happened", "n": 2 })
     );
     assert_eq!(
-        hearing.recv_timeout(WAIT)?,
+        arrived(&hearing)?,
         json!({ "type": "test.happened", "n": 3 })
     );
     core.send(json!({ "type": "test.happened", "n": 4 }))?;
     assert_eq!(
-        hearing.recv_timeout(WAIT)?,
+        arrived(&hearing)?,
         json!({ "type": "test.happened", "n": 4 })
     );
     Ok(())
@@ -461,6 +469,6 @@ fn r1_2_the_bridge_stops_when_the_core_closes_its_channel() -> Outcome {
         assert!(stopped.send(()).is_ok());
     });
     drop(core);
-    stopping.recv_timeout(WAIT)?;
+    arrived(&stopping)?;
     Ok(())
 }

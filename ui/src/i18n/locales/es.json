@@ -1,0 +1,58 @@
+{
+  "nav": {
+    "screens": "Pantallas",
+    "settings": "Ajustes"
+  },
+  "settings": {
+    "sections": "Secciones de ajustes",
+    "start_here": "Empieza aquí",
+    "general": "General",
+    "saved": "Se guarda al cambiarlo"
+  },
+  "general": {
+    "language": "Idioma de la app",
+    "theme": "Apariencia",
+    "light": "Claro",
+    "system": "Sistema",
+    "dark": "Oscuro"
+  },
+  "unsaved": {
+    "title": "{{value}} no se guardó",
+    "still": "La app sigue usando {{value}}.",
+    "retry": "Guardar de nuevo"
+  },
+  "failed": {
+    "title": "La app no pudo arrancar",
+    "retry": "Intentar de nuevo"
+  },
+  "error": {
+    "unknown_action": "Esta versión de la app no tiene esa acción.",
+    "invalid_input": "La app envió algo que no pudo leer.",
+    "invalid_output": "La app no pudo transmitir su propia respuesta.",
+    "action_panicked": "Algo se rompió en la app.",
+    "database_too_new": "Una versión más nueva de la app escribió estos datos.",
+    "database_unreadable": "La app no pudo leer su archivo de datos.",
+    "data_folder_unwritable": "La app no pudo escribir en su carpeta de datos.",
+    "backup_failed": "La app no pudo hacer una copia de seguridad de tus datos.",
+    "migration_failed": "La app no pudo adaptar tus datos a esta versión.",
+    "store_panicked": "Algo se rompió mientras la app leía o guardaba tus datos.",
+    "store_failed": "La app no pudo leer o guardar tus datos.",
+    "auth_failed": "El proveedor de IA rechazó tu clave.",
+    "key_limit": "Tu clave alcanzó su propio límite en el proveedor de IA.",
+    "credits_out": "Se acabó tu crédito en el proveedor de IA.",
+    "refused_content": "El proveedor de IA rechazó esta petición.",
+    "quota_exceeded": "Tu plan en el proveedor de IA está agotado por ahora.",
+    "rate_limited": "El proveedor de IA recibió demasiadas peticiones a la vez.",
+    "provider_error": "Algo se rompió en el proveedor de IA.",
+    "timeout": "La respuesta tardó demasiado.",
+    "empty_reply": "El modelo de IA envió una respuesta vacía.",
+    "network": "La app no pudo conectarse a la red.",
+    "reply_cut": "La respuesta del modelo de IA se cortó.",
+    "reply_too_large": "La respuesta del modelo de IA fue demasiado larga.",
+    "model_unavailable": "Este modelo de IA no está disponible.",
+    "bad_request": "El proveedor de IA no pudo usar lo que envió la app.",
+    "unknown_reply": "El proveedor de IA envió una respuesta que la app no conoce.",
+    "cancelled": "Esto se canceló.",
+    "unexpected": "La app recibió una respuesta que no esperaba."
+  }
+}
