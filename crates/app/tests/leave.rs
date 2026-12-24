@@ -25,6 +25,9 @@ type Outcome = Result<(), Box<dyn Error>>;
 const CHILD: &str = "FINDSYOUJOBS_LEAVE_TEST_CHILD";
 const TEST: &str = "r1_9_the_real_window_stays_on_its_page_and_hands_the_link_to_the_browser";
 const WAIT: Duration = Duration::from_secs(10);
+/// WebView2 may send a page's GET while the app still decides, so a refused page can be requested.
+/// <https://learn.microsoft.com/en-us/microsoft-edge/webview2/reference/win32/icorewebview2navigationstartingeventargs#put_cancel>
+const WEBVIEW2: bool = cfg!(windows);
 
 #[expect(
     clippy::disallowed_methods,
@@ -101,10 +104,15 @@ fn app() -> Outcome {
 }
 
 fn try_to_leave(app: &AppHandle, own: &Url, outside: &Url, seen: &mpsc::Receiver<Seen>) -> Outcome {
-    let next = |tried: &str, wanted: Seen| match arrived(seen) {
-        Ok(seen) if seen == wanted => Ok(()),
-        Ok(seen) => Err(format!("{tried}: {seen:?}, not {wanted:?}")),
-        Err(error) => Err(format!("{tried}: {error}, no {wanted:?}")),
+    let next = |tried: &str, wanted: Seen| {
+        loop {
+            match arrived(seen) {
+                Ok(seen) if seen == wanted => return Ok(()),
+                Ok(Seen::Requested(_)) if WEBVIEW2 => (),
+                Ok(seen) => return Err(format!("{tried}: {seen:?}, not {wanted:?}")),
+                Err(error) => return Err(format!("{tried}: {error}, no {wanted:?}")),
+            }
+        }
     };
     next("the app starts", Seen::Loaded(own.to_string()))?;
     let window = app.get_webview_window("main").ok_or("no main window")?;
