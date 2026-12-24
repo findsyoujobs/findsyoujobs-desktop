@@ -38,6 +38,7 @@ afterEach(() => {
   vi.doUnmock("./i18n/locales/ar.json");
   clearMocks();
   vi.unstubAllGlobals();
+  history.replaceState(null, "", "/");
 });
 
 test("the first launch opens on Settings, General, in English, light on a light system, with System chosen", async () => {
@@ -76,6 +77,15 @@ test("on a dark system the window is dark before the core has answered", async (
   await launch(core, fakeDisplay({ dark: true }));
   await screen.findByRole("main");
   expect(document.documentElement.dataset["theme"]).toBe("dark");
+});
+
+test("R1.16: the page has the kept language and theme before the core has answered", async () => {
+  history.replaceState(null, "", "/?language=ar&theme=light");
+  const core = fakeCore();
+  core.holds.set("settings.get", gate().wait);
+  await launch(core, fakeDisplay({ dark: true }));
+  await screen.findByRole("main");
+  expect(document.documentElement).toMatchObject({ lang: "ar", dir: "rtl", dataset: { theme: "light" } });
 });
 
 test("R1.17: the UI sends app.ready once, when its first screen stands, and not while it waits for the core", async () => {
@@ -132,13 +142,14 @@ test("a launch whose language has no words left says so in English, with no code
   vi.doMock("./i18n/locales/ar.json", () => {
     throw new Error("the file is gone");
   });
-  const core = fakeCore({ settings: { language: "ar" } });
+  history.replaceState(null, "", "/?language=ar&theme=dark");
+  const core = fakeCore({ settings: { language: "ar", theme: "dark" } });
   await launch(core);
   const alert = await screen.findByRole("alert");
   expect(within(alert).getByRole("heading", { name: "The app could not start" })).toBeTruthy();
   expect(alert.textContent).toContain("The app got an answer it did not expect.");
   expect(alert.querySelectorAll("p")).toHaveLength(1);
-  expect(document.documentElement).toMatchObject({ lang: "en", dir: "ltr" });
+  expect(document.documentElement).toMatchObject({ lang: "en", dir: "ltr", dataset: { theme: "dark" } });
   expect(core.reported).toHaveLength(1);
 });
 
