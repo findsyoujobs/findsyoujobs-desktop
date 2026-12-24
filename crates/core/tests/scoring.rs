@@ -211,6 +211,7 @@ async fn r6_2_a_reply_with_no_whole_score_is_never_a_score() -> Outcome {
         REPLY.replace("===REASONS===", ""),
         REPLY.replace("===BREAKDOWN===", ""),
         "===SCORE===\n78\n===REASONS===\n===BREAKDOWN===\na table".to_owned(),
+        "===SCORE===\n78\n===REASONS===\n-\n- \n===BREAKDOWN===\na table".to_owned(),
         "===SCORE===\n78\n===REASONS===\n- 1 reason\n===BREAKDOWN===\n".to_owned(),
     ] {
         let failure = desk.score_as(&reply).await;

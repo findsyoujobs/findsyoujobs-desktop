@@ -55,7 +55,7 @@ pub(super) fn read(reply: Reply) -> Result<JobScore, CoreError> {
     let reasons: Vec<String> = reasons
         .lines()
         .map(without_bullet)
-        .filter(|reason| !reason.is_empty())
+        .filter(|reason| reason.contains(char::is_alphanumeric))
         .take(MOST_REASONS)
         .map(str::to_owned)
         .collect();
