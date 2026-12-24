@@ -16,7 +16,7 @@ permissions:
 
 env:
   BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
-  SLOW: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'slow-checks') }}
+  SLOW: ${{ contains(github.event.pull_request.labels.*.name, 'slow-checks') }}
 
 jobs:
   rust:
