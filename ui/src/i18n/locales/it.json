@@ -3,6 +3,24 @@
     "screens": "Schermate",
     "settings": "Impostazioni"
   },
+  "settings": {
+    "sections": "Sezioni delle impostazioni",
+    "start_here": "Inizia da qui",
+    "general": "Generali",
+    "saved": "Salvato a ogni modifica"
+  },
+  "general": {
+    "language": "Lingua dell'app",
+    "theme": "Aspetto",
+    "light": "Chiaro",
+    "system": "Sistema",
+    "dark": "Scuro"
+  },
+  "unsaved": {
+    "title": "{{value}} non è stato salvato",
+    "still": "L'app usa ancora {{value}}.",
+    "retry": "Salva di nuovo"
+  },
   "failed": {
     "title": "L'app non è riuscita ad avviarsi",
     "retry": "Riprova"

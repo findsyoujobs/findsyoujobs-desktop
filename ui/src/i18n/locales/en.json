@@ -3,6 +3,24 @@
     "screens": "Screens",
     "settings": "Settings"
   },
+  "settings": {
+    "sections": "Settings sections",
+    "start_here": "Start here",
+    "general": "General",
+    "saved": "Saved as you change it"
+  },
+  "general": {
+    "language": "The app's language",
+    "theme": "How it looks",
+    "light": "Light",
+    "system": "System",
+    "dark": "Dark"
+  },
+  "unsaved": {
+    "title": "{{value}} did not save",
+    "still": "The app still uses {{value}}.",
+    "retry": "Save again"
+  },
   "failed": {
     "title": "The app could not start",
     "retry": "Try again"

@@ -3,6 +3,24 @@
     "screens": "Écrans",
     "settings": "Réglages"
   },
+  "settings": {
+    "sections": "Sections des réglages",
+    "start_here": "Pour commencer",
+    "general": "Général",
+    "saved": "Enregistré à chaque changement"
+  },
+  "general": {
+    "language": "Langue de l'app",
+    "theme": "Apparence",
+    "light": "Clair",
+    "system": "Système",
+    "dark": "Sombre"
+  },
+  "unsaved": {
+    "title": "{{value}} n'a pas été enregistré",
+    "still": "L'app utilise toujours {{value}}.",
+    "retry": "Enregistrer à nouveau"
+  },
   "failed": {
     "title": "L'app n'a pas pu démarrer",
     "retry": "Réessayer"

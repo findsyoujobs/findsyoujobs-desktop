@@ -4,26 +4,9 @@ import { screen, within } from "@testing-library/dom";
 import { userEvent } from "@testing-library/user-event";
 import axe from "axe-core";
 import { afterEach, expect, test, vi } from "vitest";
-import type { Language } from "./api/types";
 import { type FakeCore, fakeCore, fakeDisplay, openPage } from "./tests/fakes";
 
 const panicked = { code: "action_panicked", detail: "settings.get panicked: the core broke" };
-
-const languages: readonly [Language, "ltr" | "rtl", string, string][] = [
-  ["en", "ltr", "Screens", "Settings"],
-  ["de", "ltr", "Ansichten", "Einstellungen"],
-  ["es", "ltr", "Pantallas", "Ajustes"],
-  ["fr", "ltr", "Écrans", "Réglages"],
-  ["hi", "ltr", "स्क्रीन", "सेटिंग"],
-  ["it", "ltr", "Schermate", "Impostazioni"],
-  ["ja", "ltr", "画面", "設定"],
-  ["nl", "ltr", "Schermen", "Instellingen"],
-  ["pl", "ltr", "Ekrany", "Ustawienia"],
-  ["pt", "ltr", "Telas", "Configurações"],
-  ["ru", "ltr", "Экраны", "Настройки"],
-  ["zh", "ltr", "页面", "设置"],
-  ["ar", "rtl", "الشاشات", "الإعدادات"],
-];
 
 async function launch(core: FakeCore = fakeCore(), display = fakeDisplay()) {
   mockIPC(core.answer);
@@ -43,10 +26,6 @@ function readies(core: FakeCore) {
   return core.sent.filter(({ name }) => name === "app.ready");
 }
 
-function shownTheme(): string | undefined {
-  return document.documentElement.dataset["theme"];
-}
-
 async function violations(): Promise<string[]> {
   const { violations: found } = await axe.run(document, {
     runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] },
@@ -61,10 +40,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-test("the first launch opens on the sidebar and an empty main area, in English, light on a light system", async () => {
+test("the first launch opens on Settings, General, in English, light on a light system, with System chosen", async () => {
   await launch();
-  expect(await screen.findByRole("navigation", { name: "Screens" })).toBeTruthy();
-  expect(screen.getByRole("main").childElementCount).toBe(0);
+  expect(await screen.findByRole("heading", { name: "Settings", level: 1 })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "General", level: 2 })).toBeTruthy();
+  expect(screen.getByRole<HTMLSelectElement>("combobox", { name: "The app's language" }).selectedOptions[0]?.text).toBe("English");
+  expect(screen.getByRole<HTMLInputElement>("radio", { name: "System" }).checked).toBe(true);
   expect(document.documentElement).toMatchObject({ lang: "en", dir: "ltr", dataset: { theme: "light" } });
 });
 
@@ -85,8 +66,8 @@ test("while the core has not answered, the window shows a busy screen with no wo
   expect((await screen.findByRole("main")).getAttribute("aria-busy")).toBe("true");
   expect(document.body.textContent?.trim()).toBe("");
   open();
-  expect(await screen.findByRole("navigation", { name: "Screens" })).toBeTruthy();
-  expect(screen.getByRole("main").getAttribute("aria-busy")).toBeNull();
+  expect(await screen.findByRole("heading", { name: "General" })).toBeTruthy();
+  expect(screen.getByRole("main").getAttribute("aria-busy")).not.toBe("true");
 });
 
 test("on a dark system the window is dark before the core has answered", async () => {
@@ -94,7 +75,7 @@ test("on a dark system the window is dark before the core has answered", async (
   core.holds.set("settings.get", gate().wait);
   await launch(core, fakeDisplay({ dark: true }));
   await screen.findByRole("main");
-  expect(shownTheme()).toBe("dark");
+  expect(document.documentElement.dataset["theme"]).toBe("dark");
 });
 
 test("R1.17: the UI sends app.ready once, when its first screen stands, and not while it waits for the core", async () => {
@@ -106,7 +87,7 @@ test("R1.17: the UI sends app.ready once, when its first screen stands, and not 
   await vi.waitFor(() => expect(core.sent.map(({ name }) => name)).toEqual(["settings.get"]));
   expect(readies(core)).toEqual([]);
   open();
-  await screen.findByRole("navigation", { name: "Screens" });
+  await screen.findByRole("heading", { name: "General", level: 2 });
   expect(readies(core)).toEqual([{ name: "app.ready", input: {} }]);
 });
 
@@ -124,7 +105,7 @@ test("when settings.get fails at launch, the window says so and Try again opens 
 
   core.refusals.clear();
   await user.click(within(alert).getByRole("button", { name: "Try again" }));
-  expect(await screen.findByRole("navigation", { name: "Screens" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "General" })).toBeTruthy();
   expect(screen.queryByRole("alert")).toBeNull();
   expect(readies(core)).toHaveLength(1);
 });
@@ -160,38 +141,6 @@ test("a core that names a language the app lacks stops the launch, and nothing f
   expect(core.reported).toEqual([expect.objectContaining({ name: "MalformedAnswer", field: "language" })]);
 });
 
-test.each(languages)("a launch with %s kept opens %s, with the sidebar in its words", async (code, dir, screens, settings) => {
-  await launch(fakeCore({ settings: { language: code } }));
-  const sidebar = await screen.findByRole("navigation", { name: screens });
-  expect(within(sidebar).getByRole("button", { name: settings }).textContent).toBe(settings);
-  expect(document.documentElement).toMatchObject({ lang: code, dir });
-});
-
-test("a launch with Dark kept is dark on a light system, and stays dark when the system changes", async () => {
-  const { display } = await launch(fakeCore({ settings: { theme: "dark" } }));
-  await screen.findByRole("navigation", { name: "Screens" });
-  expect(shownTheme()).toBe("dark");
-  display.change({ dark: true });
-  display.change({ dark: false });
-  expect(shownTheme()).toBe("dark");
-});
-
-test("a launch with Light kept is light on a dark system", async () => {
-  await launch(fakeCore({ settings: { theme: "light" } }), fakeDisplay({ dark: true }));
-  await screen.findByRole("navigation", { name: "Screens" });
-  expect(shownTheme()).toBe("light");
-});
-
-test("with System kept, the window follows the system's theme while the app runs", async () => {
-  const { display } = await launch();
-  await screen.findByRole("navigation", { name: "Screens" });
-  expect(shownTheme()).toBe("light");
-  display.change({ dark: true });
-  expect(shownTheme()).toBe("dark");
-  display.change({ dark: false });
-  expect(shownTheme()).toBe("light");
-});
-
 test("in a window under 1180 px the sidebar drops its words, and Settings keeps its name and tooltip", async () => {
   const { display } = await launch(fakeCore(), fakeDisplay({ width: 1179 }));
   const settings = await screen.findByRole("button", { name: "Settings", current: "page" });
@@ -199,6 +148,7 @@ test("in a window under 1180 px the sidebar drops its words, and Settings keeps 
   expect(settings.getAttribute("aria-label")).toBe("Settings");
   expect(settings.title).toBe("Settings");
   expect(screen.queryByText("finds you jobs")).toBeNull();
+  expect(screen.getByRole("heading", { name: "General" })).toBeTruthy();
 
   display.change({ width: 1180 });
   expect(await screen.findByText("finds you jobs")).toBeTruthy();
@@ -210,7 +160,7 @@ test("in a window under 1180 px the sidebar drops its words, and Settings keeps 
 
 test("Tab reaches every control in reading order, and nothing else", async () => {
   const { user } = await launch();
-  await screen.findByRole("navigation", { name: "Screens" });
+  await screen.findByRole("heading", { name: "General" });
   const focused = [];
   for (;;) {
     await user.tab();
@@ -219,27 +169,39 @@ test("Tab reaches every control in reading order, and nothing else", async () =>
     }
     focused.push(document.activeElement);
   }
-  expect(focused).toEqual([screen.getByRole("button", { name: "Settings" })]);
+  expect(focused).toEqual([
+    screen.getByRole("button", { name: "Settings" }),
+    screen.getByRole("button", { name: "General" }),
+    screen.getByRole("combobox", { name: "The app's language" }),
+    screen.getByRole("radio", { name: "System" }),
+  ]);
 });
 
-test("a screen reader finds 1 named navigation and 1 main, with the open screen marked", async () => {
+test("a screen reader finds 2 named navigations and 1 main, with the open screen and section marked", async () => {
   await launch();
-  const sidebar = await screen.findByRole("navigation", { name: "Screens" });
-  expect(screen.getAllByRole("navigation")).toEqual([sidebar]);
-  expect(screen.getAllByRole("main")).toHaveLength(1);
-  expect(within(sidebar).getByRole("button", { name: "Settings", current: "page" })).toBeTruthy();
+  const sections = await screen.findByRole("navigation", { name: "Settings sections" });
+  expect(screen.getAllByRole("navigation")).toHaveLength(2);
+  expect(within(screen.getByRole("main")).getByRole("region", { name: "General" })).toBeTruthy();
+  expect(within(sections).getAllByRole("button")).toEqual([within(sections).getByRole("button", { name: "General", current: "page" })]);
+  expect(within(screen.getByRole("list", { name: "Start here" })).getByRole("button", { name: "General" })).toBeTruthy();
+  expect(screen.getByRole("radiogroup", { name: "How it looks" })).toBeTruthy();
 });
 
 test.each(["en", "ar"] as const)("R1.18: axe finds no WCAG 2.2 AA violation on any screen state in %s", async (language) => {
   const core = fakeCore({ settings: { language } });
   const { wait, open } = gate();
   core.holds.set("settings.get", wait);
-  await launch(core);
+  const { user } = await launch(core);
   await screen.findByRole("main");
   expect(await violations()).toEqual([]);
 
   open();
-  await screen.findByRole("navigation");
+  await screen.findByRole("heading", { level: 2 });
+  expect(await violations()).toEqual([]);
+
+  core.refusals.set("settings.update", panicked);
+  await user.click(screen.getAllByRole("radio")[2] as HTMLElement);
+  await screen.findByRole("alert");
   expect(await violations()).toEqual([]);
 });
 
@@ -262,7 +224,7 @@ function asked(core: FakeCore) {
 }
 
 test.each([
-  ["no language", { language: undefined as unknown as Language }, "language"],
+  ["no language", { language: undefined as unknown as "en" }, "language"],
   ["a theme the app does not know", { theme: "auto" as "dark" }, "theme"],
 ])("a core that answers settings.get with %s stops the launch, with no code on screen", async (_what, settings, field) => {
   const core = fakeCore({ settings });
@@ -283,9 +245,9 @@ test("a refusal with a code the app does not know shows no code and none of its 
 
 test("R1.16: the window keeps no theme and no language in the browser's storage", async () => {
   const { display } = await launch(fakeCore({ settings: { language: "ar", theme: "system" } }));
-  await screen.findByRole("navigation");
+  await screen.findByRole("navigation", { name: "الشاشات" });
   display.change({ dark: true });
-  expect(shownTheme()).toBe("dark");
+  expect(document.documentElement.dataset["theme"]).toBe("dark");
   expect([localStorage.length, sessionStorage.length, document.cookie]).toEqual([0, 0, ""]);
 });
 

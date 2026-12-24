@@ -3,6 +3,24 @@
     "screens": "Pantallas",
     "settings": "Ajustes"
   },
+  "settings": {
+    "sections": "Secciones de ajustes",
+    "start_here": "Empieza aquí",
+    "general": "General",
+    "saved": "Se guarda al cambiarlo"
+  },
+  "general": {
+    "language": "Idioma de la app",
+    "theme": "Apariencia",
+    "light": "Claro",
+    "system": "Sistema",
+    "dark": "Oscuro"
+  },
+  "unsaved": {
+    "title": "{{value}} no se guardó",
+    "still": "La app sigue usando {{value}}.",
+    "retry": "Guardar de nuevo"
+  },
   "failed": {
     "title": "La app no pudo arrancar",
     "retry": "Intentar de nuevo"

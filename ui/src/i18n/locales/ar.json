@@ -3,6 +3,24 @@
     "screens": "الشاشات",
     "settings": "الإعدادات"
   },
+  "settings": {
+    "sections": "أقسام الإعدادات",
+    "start_here": "ابدأ من هنا",
+    "general": "عام",
+    "saved": "يُحفظ فور تغييره"
+  },
+  "general": {
+    "language": "لغة التطبيق",
+    "theme": "المظهر",
+    "light": "فاتح",
+    "system": "النظام",
+    "dark": "داكن"
+  },
+  "unsaved": {
+    "title": "لم يُحفظ: {{value}}",
+    "still": "ما زال التطبيق يستخدم {{value}}.",
+    "retry": "احفظ مرة أخرى"
+  },
   "failed": {
     "title": "تعذّر تشغيل التطبيق",
     "retry": "أعد المحاولة"

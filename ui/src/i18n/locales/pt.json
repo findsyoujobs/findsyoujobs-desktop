@@ -3,6 +3,24 @@
     "screens": "Telas",
     "settings": "Configurações"
   },
+  "settings": {
+    "sections": "Seções das configurações",
+    "start_here": "Comece aqui",
+    "general": "Geral",
+    "saved": "Salvo a cada mudança"
+  },
+  "general": {
+    "language": "Idioma do app",
+    "theme": "Aparência",
+    "light": "Claro",
+    "system": "Sistema",
+    "dark": "Escuro"
+  },
+  "unsaved": {
+    "title": "{{value}} não foi salvo",
+    "still": "O app ainda usa {{value}}.",
+    "retry": "Salvar de novo"
+  },
   "failed": {
     "title": "O app não conseguiu abrir",
     "retry": "Tentar de novo"

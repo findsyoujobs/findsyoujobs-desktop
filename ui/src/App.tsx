@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { Failure } from "./Failure";
 import { sendReady } from "./ready";
+import { Settings } from "./settings/Settings";
 import type { ShellStore } from "./shell";
 import { Sidebar } from "./Sidebar";
 import { useWide } from "./useWide";
@@ -17,7 +18,13 @@ export function App({ store }: { store: ShellStore }) {
       return (
         <div className={columns(wide)}>
           <div className="border-e border-line" />
-          <main aria-busy="true" />
+          <main aria-busy="true" className={`grid ${wide ? "grid-cols-[236px_minmax(0,1fr)]" : "grid-cols-[212px_minmax(0,1fr)]"}`}>
+            <div className="border-e border-line bg-panel" />
+            <div className="flex max-w-[776px] flex-col gap-4 px-7 pt-[66px]">
+              <div className="h-[132px] rounded-2xl bg-fill" />
+              <div className="h-[92px] rounded-2xl bg-fill" />
+            </div>
+          </main>
         </div>
       );
     case "failed":
@@ -30,7 +37,7 @@ export function App({ store }: { store: ShellStore }) {
       return (
         <div ref={sendReady} className={columns(wide)}>
           <Sidebar t={shell.t} wide={wide} />
-          <main />
+          <Settings shell={shell} wide={wide} />
         </div>
       );
   }

@@ -3,6 +3,24 @@
     "screens": "页面",
     "settings": "设置"
   },
+  "settings": {
+    "sections": "设置分类",
+    "start_here": "从这里开始",
+    "general": "通用",
+    "saved": "更改后立即保存"
+  },
+  "general": {
+    "language": "应用语言",
+    "theme": "外观",
+    "light": "浅色",
+    "system": "跟随系统",
+    "dark": "深色"
+  },
+  "unsaved": {
+    "title": "{{value}}未保存",
+    "still": "应用仍在使用{{value}}。",
+    "retry": "再次保存"
+  },
   "failed": {
     "title": "应用无法启动",
     "retry": "重试"

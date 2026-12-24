@@ -5,7 +5,10 @@ const locales = new URL("../src/i18n/locales/", import.meta.url);
 const schema = JSON.parse(readFileSync(new URL("../src/api/schema.json", import.meta.url), "utf8"));
 const codes = ["en", "de", "es", "fr", "hi", "it", "ja", "nl", "pl", "pt", "ru", "zh", "ar"];
 
-const sameInEnglish = {};
+const sameInEnglish = {
+  "general.system": ["de"],
+  "settings.general": ["es"],
+};
 
 function words(code) {
   return JSON.parse(readFileSync(new URL(`${code}.json`, locales), "utf8"));
