@@ -58,7 +58,7 @@
     "unknown_kind": "Cette version de l'app n'a pas ce type de travail.",
     "no_lane": "L'app ne peut pas exécuter ce type de travail.",
     "unknown_operation": "L'app n'a aucune trace de ce travail.",
-    "not_retryable": "Impossible de relancer ce travail, car il n'a ni été arrêté ni échoué.",
+    "not_retryable": "Seul un travail qui a échoué ou s'est arrêté avant la fin peut être relancé.",
     "retry_from_surface": "Relancez ce travail depuis son propre écran.",
     "run_panicked": "Quelque chose s'est cassé pendant ce travail.",
     "cancel_forced": "Ce travail ne s'est pas arrêté à temps, donc l'app l'a coupé.",

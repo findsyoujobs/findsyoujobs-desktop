@@ -58,7 +58,7 @@
     "unknown_kind": "Diese Version der App kennt diese Art von Arbeit nicht.",
     "no_lane": "Die App kann diese Art von Arbeit nicht ausführen.",
     "unknown_operation": "Die App hat keinen Eintrag zu dieser Arbeit.",
-    "not_retryable": "Das kann nicht noch einmal laufen, weil es weder abgebrochen wurde noch fehlgeschlagen ist.",
+    "not_retryable": "Nur Arbeit, die fehlgeschlagen ist oder vorzeitig gestoppt wurde, kann noch einmal laufen.",
     "retry_from_surface": "Starte das noch einmal auf seiner eigenen Seite.",
     "run_panicked": "Bei dieser Arbeit ist etwas kaputtgegangen.",
     "cancel_forced": "Das hat nicht rechtzeitig angehalten, also hat die App es abgebrochen.",

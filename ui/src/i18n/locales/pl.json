@@ -58,7 +58,7 @@
     "unknown_kind": "Ta wersja aplikacji nie zna tego rodzaju pracy.",
     "no_lane": "Aplikacja nie może wykonać tego rodzaju pracy.",
     "unknown_operation": "Aplikacja nie ma zapisu tej pracy.",
-    "not_retryable": "Tego nie można powtórzyć, bo praca nie została przerwana ani nie zakończyła się błędem.",
+    "not_retryable": "Powtórzyć można tylko pracę, która się nie powiodła lub została przerwana przed końcem.",
     "retry_from_surface": "Uruchom to ponownie na jego własnym ekranie.",
     "run_panicked": "Coś się zepsuło podczas tej pracy.",
     "cancel_forced": "To nie zatrzymało się na czas, więc aplikacja to przerwała.",

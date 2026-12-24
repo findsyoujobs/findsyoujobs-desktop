@@ -58,7 +58,7 @@
     "unknown_kind": "Questa versione dell'app non ha questo tipo di lavoro.",
     "no_lane": "L'app non può eseguire questo tipo di lavoro.",
     "unknown_operation": "L'app non ha traccia di questo lavoro.",
-    "not_retryable": "Questo lavoro non si può ripetere, perché non è stato fermato e non è fallito.",
+    "not_retryable": "Si può ripetere solo un lavoro che è fallito o si è fermato prima della fine.",
     "retry_from_surface": "Riavvia questo lavoro dalla sua schermata.",
     "run_panicked": "Qualcosa si è rotto durante questo lavoro.",
     "cancel_forced": "Questo lavoro non si è fermato in tempo, quindi l'app lo ha interrotto.",
