@@ -125,6 +125,7 @@ const queued = {
   created_at: 1766448000000,
   started_at: null,
   finished_at: null,
+  retried_as: null,
 };
 const failed = { ...queued, id: "op-2", state: "failed", error_code: "store_panicked", started_at: 1766448000001, finished_at: -1 };
 

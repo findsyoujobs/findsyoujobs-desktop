@@ -1,7 +1,17 @@
+#[path = "runner/cancel.rs"]
+mod cancel;
+#[path = "runner/kill.rs"]
+mod kill;
+#[path = "runner/recover.rs"]
+mod recover;
+#[path = "runner/retry.rs"]
+mod retry;
+
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::error::Error;
 use std::future::Future;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, PoisonError, mpsc};
 use std::time::Duration;
 
@@ -9,11 +19,11 @@ use findsyoujobs_core::clock::{Clock, Deadline, Seam, TimedOut};
 use findsyoujobs_core::dispatch::{ACTIONS, Ctx, Dispatcher, json_call};
 use findsyoujobs_core::error::{CoreError, ErrorCode};
 use findsyoujobs_core::event::Event;
-use findsyoujobs_core::runner::kinds::{KINDS, KindSpec, OpCtx};
+use findsyoujobs_core::runner::kinds::{KINDS, KindSpec, OpCtx, Retry};
 use findsyoujobs_core::runner::lanes::{LANES, Lane};
 use findsyoujobs_core::runner::{Runner, dispatch_loop};
 use findsyoujobs_store::ops::{self, RequestedBy, Subject};
-use findsyoujobs_store::{Store, StoreError};
+use findsyoujobs_store::{FILE_NAME, Store, StoreError};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tempfile::TempDir;
@@ -31,11 +41,31 @@ const REQUESTERS: [RequestedBy; 4] = [
     RequestedBy::App,
 ];
 
-/// A broken runner fails its test after 60 s instead of hanging it. No assertion reads this time.
+const STATES: [&str; 8] = [
+    "queued",
+    "running",
+    "waiting",
+    "unconfirmed",
+    "succeeded",
+    "failed",
+    "cancelled",
+    "interrupted",
+];
+
+/// A broken runner fails its test after 30 s instead of hanging it. Each wait after that failure
+/// gets 1 s, so a mutant that breaks most tests ends before cargo-mutants stops it. No assertion
+/// reads these times.
 async fn bounded<T>(event: impl Future<Output = T>) -> Result<T, TimedOut> {
-    Clock::start(0)
-        .within(Deadline::lasting(Duration::from_secs(60)), event)
-        .await
+    static BROKEN: AtomicBool = AtomicBool::new(false);
+    let seconds = if BROKEN.load(Ordering::Relaxed) {
+        1
+    } else {
+        30
+    };
+    let limit = Deadline::lasting(Duration::from_secs(seconds));
+    let ended = Clock::start(0).within(limit, event).await;
+    BROKEN.fetch_or(ended.is_err(), Ordering::Relaxed);
+    ended
 }
 
 /// What the test kinds of 1 store did, and the permits that let a gated run go on.
@@ -69,16 +99,13 @@ impl Probe {
         self.runs.borrow().started.clone()
     }
 
-    fn enter(&self, id: &str) {
+    fn enter(&self, id: &str) -> Inside<'_> {
         self.runs.send_modify(|runs| {
             runs.started.push(id.to_owned());
             runs.now += 1;
             runs.most = runs.most.max(runs.now);
         });
-    }
-
-    fn leave(&self) {
-        self.runs.send_modify(|runs| runs.now -= 1);
+        Inside(self)
     }
 
     async fn pass(&self) -> Result<(), CoreError> {
@@ -87,6 +114,15 @@ impl Probe {
             .map_err(|error| CoreError::new(ErrorCode::ActionPanicked, error.to_string()))?
             .forget();
         Ok(())
+    }
+}
+
+/// A run that goes on. It drops when the run returns, and when the runner drops the run.
+struct Inside<'a>(&'a Probe);
+
+impl Drop for Inside<'_> {
+    fn drop(&mut self) {
+        self.0.runs.send_modify(|runs| runs.now -= 1);
     }
 }
 
@@ -109,22 +145,20 @@ async fn measure(_ctx: OpCtx, page: Page) -> Result<Length, CoreError> {
 
 async fn gate(ctx: OpCtx) -> Result<Value, CoreError> {
     let probe = Probe::of(&ctx.core.data_dir);
-    probe.enter(&ctx.id);
-    let passed = probe.pass().await;
-    probe.leave();
-    passed.map(|()| Value::Null)
+    let _inside = probe.enter(&ctx.id);
+    probe.pass().await?;
+    Ok(json!({ "passed": true }))
 }
 
 /// Reports a third of its work each time the gate opens.
 async fn steps(ctx: OpCtx) -> Result<Value, CoreError> {
     let probe = Probe::of(&ctx.core.data_dir);
-    probe.enter(&ctx.id);
+    let _inside = probe.enter(&ctx.id);
     probe.pass().await?;
     ctx.progress(0.25, "1 of 4 pages");
     probe.pass().await?;
     ctx.progress(0.5, "2 of 4 pages");
     probe.pass().await?;
-    probe.leave();
     Ok(json!({ "pages": 4 }))
 }
 
@@ -154,6 +188,7 @@ const fn kind(
         name,
         priority,
         network: false,
+        retry: Retry::Generic,
         run,
     }
 }
@@ -179,6 +214,18 @@ static TEST_KINDS: &[KindSpec] = &[
             ))
         })
     }),
+    kind("test.stops", 5, |ctx, _| Box::pin(cancel::stops(ctx))),
+    kind("test.stops_in_1_poll", 5, |ctx, _| {
+        Box::pin(cancel::stops_in_1_poll(ctx))
+    }),
+    kind("test.panics_when_cancelled", 5, |ctx, _| {
+        Box::pin(cancel::panics_when_cancelled(ctx))
+    }),
+    kind("test.acts", 5, |ctx, _| Box::pin(kill::acts(ctx))),
+    KindSpec {
+        retry: Retry::FromSurface(retry::SURFACE),
+        ..kind("test.from_surface", 5, |ctx, _| Box::pin(gate(ctx)))
+    },
 ];
 
 static TEST_LANES: &[Lane] = &[
@@ -246,11 +293,13 @@ impl Lab {
         })
     }
 
-    /// Ends this app and starts the next one on the same folder.
+    /// Ends this app and starts the next one on the same folder, up to its loop.
     async fn restarted(self, now_ms: i64) -> Result<Self, Box<dyn Error>> {
         let held_ms = self.ctx.store.read(ops::running_ms).await?;
         self.ctx.store.close()?;
-        Self::on(self.folder, now_ms, held_ms)
+        let next = Self::on(self.folder, now_ms, held_ms)?;
+        next.ctx.runner.recover().await?;
+        Ok(next)
     }
 
     /// No test here cuts the power, so none waits for the disk. SQLite takes this setting only
@@ -403,6 +452,49 @@ impl Lab {
         Ok(release)
     }
 
+    /// Every column of every operation, the oldest first.
+    async fn rows(&self) -> Result<Vec<Value>, Box<dyn Error>> {
+        let sql = "SELECT json_object('id', id, 'kind', kind, 'state', state,
+            'requested_by', requested_by, 'job_id', job_id, 'application_id', application_id,
+            'contact_id', contact_id, 'batch_id', batch_id, 'parent_id', parent_id,
+            'retry_of', retry_of, 'input', input, 'result', result, 'error_code', error_code,
+            'error_detail', error_detail, 'created_at', created_at, 'started_at', started_at,
+            'finished_at', finished_at, 'finished_running_ms', finished_running_ms)
+            FROM operations ORDER BY rowid";
+        let rows = self
+            .ctx
+            .store
+            .read(move |db| {
+                let mut rows = db.prepare(sql)?;
+                let rows = rows.query_map([], |row| row.get(0))?;
+                Ok(rows.collect::<Result<Vec<String>, _>>()?)
+            })
+            .await?;
+        Ok(rows
+            .iter()
+            .map(|row| serde_json::from_str(row))
+            .collect::<Result<_, _>>()?)
+    }
+
+    /// Adds 1 operation of `kind` in each of [`STATES`], with the state as its id.
+    async fn add_each_state(&self, kind: &'static str) -> Result<(), StoreError> {
+        for state in STATES {
+            self.sql(
+                "INSERT INTO operations (id, kind, state, requested_by, job_id, input, result,
+                    error_code, error_detail, created_at, started_at, finished_at)
+                VALUES (?1, ?2, ?1, 'agent', 'job-1', '{\"depth\":3}',
+                    iif(?1 = 'succeeded', '{\"pages\":4}', NULL),
+                    iif(?1 = 'failed', 'backup_failed', NULL),
+                    iif(?1 = 'failed', 'the disk is full', NULL),
+                    1, iif(?1 = 'queued', NULL, 2),
+                    iif(?1 IN ('succeeded', 'failed', 'cancelled', 'interrupted'), 3, NULL))",
+                [state, kind],
+            )
+            .await?;
+        }
+        Ok(())
+    }
+
     async fn column(&self, id: &str, column: &'static str) -> Result<Option<String>, StoreError> {
         let id = id.to_owned();
         let sql = format!("SELECT CAST({column} AS TEXT) FROM operations WHERE id = ?1");
@@ -475,6 +567,7 @@ async fn r2_7_a_submit_writes_1_queued_row_whole_and_says_so_once() -> Outcome {
             "created_at": START,
             "started_at": null,
             "finished_at": null,
+            "retried_as": null,
         })
     );
     let stored = lab.column(&id, "input").await?.ok_or("no input")?;
@@ -813,7 +906,8 @@ async fn r2_7_the_clock_s_wake_makes_an_idle_loop_look_at_the_queue() -> Outcome
 }
 
 #[tokio::test]
-async fn r2_7_a_run_cut_by_a_crash_after_its_claim_never_runs_again_and_holds_no_lane() -> Outcome {
+async fn r2_10_a_run_cut_by_a_crash_after_its_claim_never_runs_again_and_holds_no_lane() -> Outcome
+{
     let lab = Lab::open(&[("test.gate", "one")]).await?;
     let queued = lab.queue("test.gate", RequestedBy::User, 2).await?;
     let first = queued[0].clone();
@@ -830,10 +924,13 @@ async fn r2_7_a_run_cut_by_a_crash_after_its_claim_never_runs_again_and_holds_no
     lab.until(&["succeeded"], 1).await?;
     assert_eq!(lab.probe.started(), queued[1..]);
     let cut = lab.get(&queued[0]).await?;
-    assert_eq!(
-        (&cut["state"], &cut["started_at"]),
-        (&json!("running"), &json!(START))
-    );
+    let interrupted = json!({
+        "state": "interrupted",
+        "started_at": START,
+        "finished_at": START + 60_000,
+        "error_code": null,
+    });
+    assert_eq!(cut, with(cut.clone(), interrupted));
     Ok(())
 }
 
@@ -1099,24 +1196,103 @@ async fn r2_40_a_row_that_can_not_even_be_marked_holds_back_only_its_lane_until_
 }
 
 #[tokio::test]
-async fn r2_40_a_run_that_panics_and_an_end_that_can_not_be_kept_both_free_their_lane() -> Outcome {
-    let lab = Lab::open(&[("test.panics", "one")]).await?;
-    lab.route("test.echo", "user", "one").await?;
+async fn r2_40_a_run_that_panics_ends_failed_by_name_and_the_next_one_in_its_lane_runs() -> Outcome
+{
+    let mut lab = Lab::open(&[("test.panics", "one"), ("test.echo", "one")]).await?;
+    let broken = lab.submit("test.panics", RequestedBy::User).await?;
+    let next = lab.submit("test.echo", RequestedBy::User).await?;
+    let _loop = lab.run_loop();
+    lab.until(&["succeeded"], 1).await?;
+    let run = &lab.rows().await?[0];
+    let failed = json!({
+        "id": broken,
+        "state": "failed",
+        "error_code": "run_panicked",
+        "result": null,
+        "finished_at": START,
+        "finished_running_ms": HELD,
+    });
+    assert_eq!(*run, with(run.clone(), failed));
+    let detail = run["error_detail"].as_str().ok_or("no detail")?;
+    assert!(detail.contains("the run broke on {}"), "{detail}");
+    let heard = lab.heard()?;
+    let failed = with(
+        changed(&broken, "test.panics", "failed"),
+        json!({ "error_code": "run_panicked" }),
+    );
+    assert_eq!(
+        heard[3..5],
+        [failed, changed(&next, "test.echo", "running")]
+    );
+    Ok(())
+}
+
+/// The store refuses the first run's result. The run ends `failed` once with `error_code`, and the
+/// next one in its lane runs.
+async fn an_end_that_is_refused(mut lab: Lab, error_code: &str) -> Outcome {
+    let lost = json!({ "lost": true });
+    let runner = &lab.ctx.runner;
+    let lost = runner
+        .submit("test.echo", RequestedBy::User, Subject::default(), lost)
+        .await?;
+    let next = lab.submit("test.echo", RequestedBy::User).await?;
+    let _loop = lab.run_loop();
+    lab.until(&["succeeded"], 1).await?;
+    let run = &lab.rows().await?[0];
+    let failed = json!({ "state": "failed", "error_code": error_code, "result": null });
+    assert_eq!(*run, with(run.clone(), failed));
+    let failed = with(
+        changed(&lost, "test.echo", "failed"),
+        json!({ "error_code": error_code }),
+    );
+    let running = changed(&next, "test.echo", "running");
+    assert_eq!(lab.heard()?[3..5], [failed, running]);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r2_40_an_end_the_store_refuses_ends_failed_by_name_and_frees_its_lane() -> Outcome {
+    let lab = Lab::open(&[("test.echo", "one")]).await?;
     lab.sql(
         "CREATE TRIGGER broken BEFORE UPDATE ON operations WHEN NEW.result = '{\"lost\":true}'
         BEGIN SELECT RAISE(ABORT, 'the disk is full'); END",
         [],
     )
     .await?;
-    lab.submit("test.panics", RequestedBy::User).await?;
-    let lost = json!({ "lost": true });
-    let runner = &lab.ctx.runner;
-    runner
-        .submit("test.echo", RequestedBy::User, Subject::default(), lost)
-        .await?;
+    an_end_that_is_refused(lab, "store_failed").await
+}
+
+#[tokio::test]
+async fn r2_40_an_end_that_panics_ends_failed_by_name_and_frees_its_lane() -> Outcome {
+    let lab = Lab::open(&[("test.echo", "one")]).await?;
+    lab.ctx.store.before_commit(|db| {
+        let sql = "SELECT count(*) FROM operations WHERE result = '{\"lost\":true}'";
+        assert_eq!(db.query_row(sql, [], |row| row.get(0)), Ok(0));
+    })?;
+    an_end_that_is_refused(lab, "store_panicked").await
+}
+
+#[tokio::test]
+async fn r2_40_an_end_refused_twice_frees_its_lane_and_its_row_waits_for_the_next_start() -> Outcome
+{
+    let lab = Lab::open(&[("test.panics", "one"), ("test.echo", "one")]).await?;
+    lab.sql(
+        "CREATE TRIGGER broken BEFORE UPDATE ON operations
+        WHEN OLD.kind = 'test.panics' AND NEW.state = 'failed'
+        BEGIN SELECT RAISE(ABORT, 'the disk is full'); END",
+        [],
+    )
+    .await?;
+    let stuck = lab.submit("test.panics", RequestedBy::User).await?;
     lab.submit("test.echo", RequestedBy::User).await?;
-    let _loop = lab.run_loop();
-    lab.until(&["succeeded"], 1).await
+    let looped = lab.run_loop();
+    lab.until(&["succeeded"], 1).await?;
+    assert_eq!(lab.get(&stuck).await?["state"], json!("running"));
+    looped.abort();
+
+    let lab = lab.restarted(START + 1).await?;
+    assert_eq!(lab.get(&stuck).await?["state"], json!("interrupted"));
+    Ok(())
 }
 
 #[tokio::test]
@@ -1298,17 +1474,7 @@ async fn r2_16_a_page_holds_50_operations_when_no_limit_is_asked() -> Outcome {
 #[tokio::test]
 async fn r2_16_each_of_the_8_states_reads_back_and_filters() -> Outcome {
     let lab = Lab::open(&[]).await?;
-    let states = [
-        "queued",
-        "running",
-        "waiting",
-        "unconfirmed",
-        "succeeded",
-        "failed",
-        "cancelled",
-        "interrupted",
-    ];
-    for state in states {
+    for state in STATES {
         lab.sql(
             "INSERT INTO operations (id, kind, state, requested_by, created_at)
             VALUES (?1, 'test.echo', ?1, 'app', 0)",
@@ -1325,8 +1491,8 @@ async fn r2_16_each_of_the_8_states_reads_back_and_filters() -> Outcome {
 }
 
 #[tokio::test]
-async fn r2_16_the_list_and_the_get_refuse_a_broken_input_by_name() -> Outcome {
-    let lab = Lab::open(&[]).await?;
+async fn r2_16_each_action_on_operations_refuses_a_broken_input_by_name() -> Outcome {
+    let mut lab = Lab::open(&[]).await?;
     for (action, input) in [
         ("operations.list", json!({ "states": ["done"] })),
         ("operations.list", json!({ "states": "failed" })),
@@ -1336,10 +1502,6 @@ async fn r2_16_the_list_and_the_get_refuse_a_broken_input_by_name() -> Outcome {
         ("operations.list", json!({ "offset": -1 })),
         ("operations.list", json!({ "page": 2 })),
         ("operations.list", json!([])),
-        ("operations.get", json!({})),
-        ("operations.get", json!({ "id": 7 })),
-        ("operations.get", json!({ "id": null })),
-        ("operations.get", json!({ "id": "a", "kind": "b" })),
     ] {
         let refused = lab.call(action, input.clone()).await;
         assert_eq!(
@@ -1348,16 +1510,33 @@ async fn r2_16_the_list_and_the_get_refuse_a_broken_input_by_name() -> Outcome {
             "{action} {input}"
         );
     }
-    for id in [
-        "",
-        "no such id",
-        "'; DROP TABLE operations; --",
-        &"x".repeat(100_000),
-    ] {
-        let refused = lab.get(id).await.map_err(|error| error.code());
-        assert_eq!(refused, Err(ErrorCode::UnknownOperation));
+    for action in ["operations.get", "operations.cancel", "operations.retry"] {
+        for input in [
+            json!({}),
+            json!({ "id": 7 }),
+            json!({ "id": null }),
+            json!({ "id": "a", "kind": "b" }),
+            json!("a"),
+        ] {
+            let refused = lab.call(action, input.clone()).await;
+            assert_eq!(
+                code(refused),
+                Some(ErrorCode::InvalidInput),
+                "{action} {input}"
+            );
+        }
+        for id in [
+            "",
+            "no such id",
+            "'; DROP TABLE operations; --",
+            &"x".repeat(100_000),
+        ] {
+            let refused = lab.call(action, json!({ "id": id })).await;
+            assert_eq!(code(refused), Some(ErrorCode::UnknownOperation), "{action}");
+        }
     }
-    assert_eq!(lab.total(&["queued"]).await?, 0);
+    assert_eq!(lab.rows().await?, [] as [Value; 0]);
+    assert_eq!(lab.heard()?, [] as [Value; 0]);
     Ok(())
 }
 

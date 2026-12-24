@@ -5,7 +5,7 @@ import {
   readErrorCode,
   readEvent,
   readFields,
-  readGetInput,
+  readOperationInput,
   readListInput,
   readNoInput,
   readNoOutput,
@@ -34,6 +34,10 @@ test("R1.5: the UI holds each of the core's error codes, and reads each", () => 
     "unknown_kind",
     "no_lane",
     "unknown_operation",
+    "not_retryable",
+    "retry_from_surface",
+    "run_panicked",
+    "cancel_forced",
     "database_too_new",
     "database_unreadable",
     "data_folder_unwritable",
@@ -131,6 +135,7 @@ const operation = {
   created_at: 1,
   started_at: 2,
   finished_at: 3,
+  retried_as: "op-2",
 };
 const changed = {
   type: "operation.changed",
@@ -147,7 +152,7 @@ const aState = `one of ${["queued", "running", "waiting", "unconfirmed", "succee
 const aCode = `one of ${errorCodes.map((code) => JSON.stringify(code)).join(", ")}`;
 
 test("R2.16: an operation and its event read as written, with every field and with each that may be null", () => {
-  const bare = { job_id: null, application_id: null, contact_id: null, progress: null, progress_note: null, error_code: null, started_at: null, finished_at: null };
+  const bare = { job_id: null, application_id: null, contact_id: null, progress: null, progress_note: null, error_code: null, started_at: null, finished_at: null, retried_as: null };
   for (const written of [operation, { ...operation, ...bare }]) {
     expect(readOperation(written, "", fail)).toStrictEqual(written);
   }
@@ -170,6 +175,7 @@ test.each([
   ["created_at", null, aTime],
   ["started_at", "2", aTime],
   ["finished_at", 1.5, aTime],
+  ["retried_as", 2, "a string"],
   ["title", "x", "no such field"],
 ])("R2.16: an operation whose %s is %j is refused by the field's name", (field, value, expected) => {
   expect(() => readOperation({ ...operation, [field]: value }, "", fail)).toThrow(new Error(`${field}: ${expected}`));
@@ -230,10 +236,10 @@ test.each([
   expect(() => readListInput(asked, "input", fail)).toThrow(new Error(refused));
 });
 
-test("R2.16: operations.get takes an id and nothing else", () => {
-  expect(readGetInput({ id: "op-1" }, "input", fail)).toStrictEqual({ id: "op-1" });
-  expect(() => readGetInput({}, "input", fail)).toThrow(new Error("input.id: a string"));
-  expect(() => readGetInput({ id: "op-1", kind: "scan" }, "input", fail)).toThrow(new Error("input.kind: no such field"));
+test("R2.16: an action on 1 operation takes its id and nothing else", () => {
+  expect(readOperationInput({ id: "op-1" }, "input", fail)).toStrictEqual({ id: "op-1" });
+  expect(() => readOperationInput({}, "input", fail)).toThrow(new Error("input.id: a string"));
+  expect(() => readOperationInput({ id: "op-1", kind: "scan" }, "input", fail)).toThrow(new Error("input.kind: no such field"));
 });
 
 test("R2.16: each of the 8 states and the 4 requesters reads back", () => {

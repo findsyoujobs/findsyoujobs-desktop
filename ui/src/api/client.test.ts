@@ -295,16 +295,20 @@ test("R2.16: operation.changed reaches its handler whole, until the handler stop
   expect(heard).toHaveBeenCalledOnce();
 });
 
-test("R2.16: operations.get and operations.list answer whole, and a broken answer is a MalformedAnswer that names the field", async () => {
+test("R2.16: each action on operations answers whole, and a broken answer is a MalformedAnswer that names the field", async () => {
   const operation = {
     id: "op-1", kind: "data_export", state: "queued", requested_by: "user", job_id: null, application_id: null, contact_id: null,
-    progress: null, progress_note: null, error_code: null, created_at: 1, started_at: null, finished_at: null,
+    progress: null, progress_note: null, error_code: null, created_at: 1, started_at: null, finished_at: null, retried_as: null,
   };
   fakeCore(() => operation);
-  expect(await call("operations.get", { id: "op-1" })).toEqual(operation);
+  for (const action of ["operations.get", "operations.cancel", "operations.retry"] as const) {
+    expect(await call(action, { id: "op-1" })).toEqual(operation);
+  }
   expect(await failure(call("operations.list", {}))).toMatchObject({ from: "operations.list", field: "id", expected: "no such field" });
   const page = { total: 1, operations: [operation] };
   fakeCore(() => page);
   expect(await call("operations.list", { states: ["queued"] })).toEqual(page);
-  expect(await failure(call("operations.get", { id: "op-1" }))).toMatchObject({ from: "operations.get", field: "total", expected: "no such field" });
+  for (const action of ["operations.get", "operations.cancel", "operations.retry"] as const) {
+    expect(await failure(call(action, { id: "op-1" }))).toMatchObject({ from: action, field: "total", expected: "no such field" });
+  }
 });

@@ -1,6 +1,7 @@
 //! Each quit path runs in a child process on the real event loop, because the loop takes the main
-//! thread and ends the process. The child's window stays hidden. The child finds 1 operation queued,
-//! of a kind this app lacks, and is ready once the window heard how it ended.
+//! thread and ends the process. The child's window stays hidden. The child finds 1 operation that an
+//! app before it left running, and 1 queued of a kind this app lacks. It is ready once the window
+//! heard how the queued one ended.
 
 use std::collections::BTreeSet;
 use std::error::Error;
@@ -28,7 +29,7 @@ const WAIT: Duration = Duration::from_secs(5);
 fn main() -> Outcome {
     match env::var_os(FOLDER) {
         Some(folder) => app(folder),
-        None => every_quit_path_leaves_only_the_main_file(),
+        None => every_quit_path_leaves_only_the_main_file_and_no_app_starts_before_it_recovers(),
     }
 }
 
@@ -89,7 +90,7 @@ fn close_when_told(app: &AppHandle, ended: &mpsc::Receiver<()>) -> Outcome {
 
 type Quit = fn(&mut Child) -> Outcome;
 
-fn every_quit_path_leaves_only_the_main_file() -> Outcome {
+fn every_quit_path_leaves_only_the_main_file_and_no_app_starts_before_it_recovers() -> Outcome {
     let paths: &[(&str, Quit)] = &[
         ("the last window closes", |app| {
             let mut told = app.stdin.take().ok_or("the child has no stdin")?;
@@ -113,10 +114,18 @@ fn every_quit_path_leaves_only_the_main_file() -> Outcome {
     ];
     let screen = Screen::start()?;
     let dock = Dock::watch()?;
+    let mut results: Vec<_> = paths
+        .iter()
+        .map(|(path, quit)| {
+            let name = format!("r2_42_{}", path.replace(' ', "_"));
+            (name, quits_clean(*quit, &screen, &dock))
+        })
+        .collect();
+    let name = "r2_40_an_app_that_can_not_recover_ends_with_the_store_s_error";
+    results.push((name.to_owned(), ends_before_its_window(&screen)));
     let mut failed = 0;
-    for (path, quit) in paths {
-        let name = format!("r2_42_{}", path.replace(' ', "_"));
-        match quits_clean(*quit, &screen, &dock) {
+    for (name, result) in &results {
+        match result {
             Ok(()) => println!("test {name} ... ok"),
             Err(error) => {
                 failed += 1;
@@ -125,7 +134,42 @@ fn every_quit_path_leaves_only_the_main_file() -> Outcome {
         }
     }
     if failed > 0 {
-        return Err(format!("{failed} of {} quit paths failed", paths.len()).into());
+        return Err(format!("{failed} of {} tests failed", results.len()).into());
+    }
+    Ok(())
+}
+
+fn the_app_on(folder: &Path, screen: &Screen) -> Result<Command, Box<dyn Error>> {
+    let mut app = Command::new(env::current_exe()?);
+    app.env(FOLDER, folder)
+        .envs(screen.display())
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped());
+    Ok(app)
+}
+
+fn ends_before_its_window(screen: &Screen) -> Outcome {
+    let home = TempDir::new()?;
+    let folder = home.path().join("findsyoujobs");
+    leave_operations(&folder)?;
+    let store = Store::open(&folder)?;
+    block_on(store.write(|db| {
+        Ok(db.execute_batch(
+            "CREATE TRIGGER broken BEFORE UPDATE ON operations WHEN NEW.state = 'interrupted'
+            BEGIN SELECT RAISE(ABORT, 'the disk is full'); END",
+        )?)
+    }))?;
+    store.close()?;
+    let mut app = the_app_on(&folder, screen)?
+        .stderr(Stdio::piped())
+        .spawn()?;
+    let (output, errors) = (app.stdout.take(), app.stderr.take());
+    let mut said = String::new();
+    BufReader::new(output.ok_or("the child has no stdout")?).read_line(&mut said)?;
+    let status = ended(app)?;
+    let errors = io::read_to_string(errors.ok_or("the child has no stderr")?)?;
+    if status.success() || !said.is_empty() || !errors.contains("the disk is full") {
+        return Err(format!("the app said {said:?} and ended {status}: {errors}").into());
     }
     Ok(())
 }
@@ -133,13 +177,8 @@ fn every_quit_path_leaves_only_the_main_file() -> Outcome {
 fn quits_clean(quit: Quit, screen: &Screen, dock: &Dock) -> Outcome {
     let home = TempDir::new()?;
     let folder = home.path().join("findsyoujobs");
-    queue_an_operation(&folder)?;
-    let mut app = Command::new(env::current_exe()?)
-        .env(FOLDER, &folder)
-        .envs(screen.display())
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .spawn()?;
+    leave_operations(&folder)?;
+    let mut app = the_app_on(&folder, screen)?.spawn()?;
     let mut said = String::new();
     let output = app.stdout.take().ok_or("the child has no stdout")?;
     BufReader::new(output).read_line(&mut said)?;
@@ -166,18 +205,19 @@ fn quits_clean(quit: Quit, screen: &Screen, dock: &Dock) -> Outcome {
     if left != BTreeSet::from([FILE_NAME.into()]) {
         return Err(format!("the app left {left:?}").into());
     }
-    the_operation_ended_after_the_time_the_store_held(&folder)
+    both_operations_ended_after_the_time_the_store_held(&folder)
 }
 
 const HELD_MS: i64 = 86_400_000;
 
-fn queue_an_operation(folder: &Path) -> Outcome {
+fn leave_operations(folder: &Path) -> Outcome {
     let store = Store::open(folder)?;
     block_on(store.write(|db| {
         db.execute("UPDATE app_clock SET running_ms = ?1", [HELD_MS])?;
         db.execute(
             "INSERT INTO operations (id, kind, state, requested_by, created_at)
-            VALUES ('queued', 'data_export', 'queued', 'user', 0)",
+            VALUES ('cut', 'data_export', 'running', 'user', 0),
+                ('queued', 'data_export', 'queued', 'user', 0)",
             [],
         )?;
         Ok(())
@@ -185,17 +225,22 @@ fn queue_an_operation(folder: &Path) -> Outcome {
     Ok(store.close()?)
 }
 
-fn the_operation_ended_after_the_time_the_store_held(folder: &Path) -> Outcome {
+fn both_operations_ended_after_the_time_the_store_held(folder: &Path) -> Outcome {
     let store = Store::open(folder)?;
-    let (code, running_ms): (String, i64) = block_on(store.read(|db| {
-        Ok(db.query_row(
-            "SELECT error_code, finished_running_ms FROM operations WHERE id = 'queued'",
-            [],
-            |row| Ok((row.get(0)?, row.get(1)?)),
-        )?)
+    let ended: Vec<(String, Option<String>, bool)> = block_on(store.read(|db| {
+        let mut rows = db.prepare(
+            "SELECT state, error_code, coalesce(finished_running_ms, 0) >= ?1 FROM operations
+            ORDER BY id",
+        )?;
+        let rows = rows.query_map([HELD_MS], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?;
+        Ok(rows.collect::<Result<_, _>>()?)
     }))?;
-    if code != "unknown_kind" || running_ms < HELD_MS {
-        return Err(format!("the operation ended with {code} at {running_ms} ms").into());
+    let expected = [
+        ("interrupted".to_owned(), None, true),
+        ("failed".to_owned(), Some("unknown_kind".to_owned()), true),
+    ];
+    if ended != expected {
+        return Err(format!("the operations ended as {ended:?}").into());
     }
     Ok(store.close()?)
 }
