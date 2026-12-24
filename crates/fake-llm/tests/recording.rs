@@ -89,6 +89,63 @@ fn ids_in(value: &Value, ids: &mut Vec<String>) {
     }
 }
 
+/// The start of each provider's keys and ids, and how many letters, digits, `-` or `_` follow it at
+/// least. A word such as `user_id`, or a key that an error message masks, has fewer.
+const FORMS: [(&str, usize); 7] = [
+    ("sk-", 16),
+    ("org-", 16),
+    ("req_", 16),
+    ("msg_", 8),
+    ("gen-", 8),
+    ("user_", 8),
+    ("chatcmpl-", 8),
+];
+
+/// The first thing in `text` that names a key, an account, a call or a session.
+fn private_in(text: &str) -> Option<&str> {
+    let of_an_id = |letter: char| letter.is_ascii_alphanumeric() || matches!(letter, '-' | '_');
+    for (start, least) in FORMS {
+        for (at, _) in text.match_indices(start) {
+            let rest = &text[at + start.len()..];
+            let length = rest.chars().take_while(|letter| of_an_id(*letter)).count();
+            if length >= least {
+                return Some(&text[at..at + start.len() + length]);
+            }
+        }
+    }
+    ["Bearer", "set-cookie"]
+        .into_iter()
+        .find(|word| text.contains(word))
+}
+
+#[test]
+fn r3_16_the_search_for_keys_and_ids_knows_each_providers_form() {
+    for private in [
+        "sk-proj-AbCdEfGhIjKlMnOpQrStUvWxYzAbCdEfGhIjKlMnOpQrStUvWx",
+        "sk-ant-api03-AbCdEfGhIjKlMnOpQrSt",
+        "sk-or-v1-0123456789abcdef",
+        "org-AbCdEfGhIjKlMnOpQrStUvWx",
+        "req_0123456789abcdef0123456789abcdef",
+        "msg_01XFDUDYJgAACzvnptvVoYEL",
+        "gen-1798041756-AbCdEfGhIjKlMnOpQrSt",
+        "user_2xAbCdEfGh",
+        "chatcmpl-AbCdEfGh",
+    ] {
+        let header = format!("{{\"headers\":{{\"x-any\":\"{private}\"}}}}");
+        assert_eq!(private_in(&header), Some(private));
+    }
+    assert_eq!(private_in("authorization: Bearer x"), Some("Bearer"));
+    assert_eq!(private_in("set-cookie: a=b"), Some("set-cookie"));
+    for public in [
+        "{\"user_id\":\"redacted-1\"}",
+        "Incorrect API key provided: sk-proj-********************",
+        "{\"code\":\"api_key_spend_limit_exceeded\"}",
+        "invalid x-api-key",
+    ] {
+        assert_eq!(private_in(public), None);
+    }
+}
+
 #[test]
 fn r3_16_the_search_for_ids_reads_headers_fields_and_the_json_inside_a_string() {
     let fixture = json!({
@@ -116,9 +173,7 @@ fn r3_16_no_fixture_in_the_repository_holds_an_account_or_generation_id() -> Out
             continue;
         }
         let text = fs::read_to_string(&file)?;
-        for private in ["sk-or", "sk-ant", "Bearer", "set-cookie"] {
-            assert!(!text.contains(private), "{private} in {}", file.display());
-        }
+        assert_eq!(private_in(&text), None, "in {}", file.display());
         let mut ids = Vec::new();
         ids_in(&serde_json::from_str(&text)?, &mut ids);
         for id in &ids {
