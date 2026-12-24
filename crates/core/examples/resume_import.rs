@@ -7,6 +7,7 @@ use std::sync::Arc;
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
+use findsyoujobs_core::clock::Clock;
 use findsyoujobs_core::dispatch::{ACTIONS, Ctx, Dispatcher};
 use findsyoujobs_store::Store;
 use serde_json::json;
@@ -20,7 +21,9 @@ async fn main() -> Result<(), Box<dyn Error>> {
     let filename = Path::new(&path).file_name().and_then(|name| name.to_str());
     let folder = tempfile::tempdir()?;
     let store = Arc::new(Store::open(folder.path())?);
-    let core = Dispatcher::start(ACTIONS, || Ctx::new(folder.path().into(), store))?;
+    let core = Dispatcher::start(ACTIONS, || {
+        Ctx::new(folder.path().into(), store, Arc::new(Clock::start(0)))
+    })?;
     let input = json!({ "filename": filename, "bytes": bytes });
     match core.dispatch("resume.import", input).await {
         Ok(resume) => println!("{resume:#}"),
