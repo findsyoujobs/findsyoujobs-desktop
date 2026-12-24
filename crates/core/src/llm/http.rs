@@ -1,7 +1,8 @@
 use std::error::Error;
 use std::iter;
+use std::time::Duration;
 
-use reqwest::header::{CONTENT_ENCODING, CONTENT_TYPE, HeaderMap, HeaderValue};
+use reqwest::header::{CONTENT_ENCODING, CONTENT_TYPE, HeaderMap, HeaderValue, RETRY_AFTER};
 use reqwest::redirect::Policy;
 use reqwest::{Request, Url};
 use serde::Deserialize;
@@ -11,6 +12,7 @@ use tokio_util::sync::CancellationToken;
 
 use super::sse::Events;
 use super::{Call, Engine, Failure, Progress, Provider, Reply, Role, Usage, errors};
+use crate::clock::{Clock, Deadline, TimedOut};
 use crate::error::{CoreError, ErrorCode};
 
 const USER_AGENT: &str = concat!("findsyoujobs/", env!("CARGO_PKG_VERSION"));
@@ -39,6 +41,7 @@ pub(super) fn client() -> Result<reqwest::Client, CoreError> {
 
 pub(super) async fn run(
     http: &reqwest::Client,
+    clock: &Clock,
     call: Call<'_>,
     cancel: &CancellationToken,
     report: impl FnMut(Progress<'_>),
@@ -47,35 +50,43 @@ pub(super) async fn run(
     let ended = tokio::select! {
         biased;
         () = cancel.cancelled() => Err(CoreError::new(ErrorCode::Cancelled, "the run was cancelled")),
-        ended = exchange(http, &call, &mut heard, report) => ended,
+        ended = exchange(http, clock, &call, &mut heard, report) => ended,
     };
-    let usage = heard.usage;
-    ended
-        .and_then(|()| heard.answer(&call))
-        .map_err(|error| Box::new(Failure { error, usage }))
+    let Heard {
+        usage, retry_after, ..
+    } = heard;
+    ended.and_then(|()| heard.answer(&call)).map_err(|error| {
+        Box::new(Failure {
+            error,
+            usage,
+            retry_after,
+        })
+    })
 }
 
 /// Reads the reply up to its last event. `Ok` means that the last event came.
 async fn exchange(
     http: &reqwest::Client,
+    clock: &Clock,
     call: &Call<'_>,
     heard: &mut Heard,
     mut report: impl FnMut(Progress<'_>),
 ) -> Result<(), CoreError> {
     let request = request(http, call)?;
-    let mut response = http
-        .execute(request)
+    let first = clock.within(Deadline::LLM_FIRST_BYTE, async {
+        let mut response = http.execute(request).await?;
+        if let Some(reference) = REFERENCES
+            .iter()
+            .find_map(|name| header(response.headers(), name))
+        {
+            report(Progress::Reference(reference));
+        }
+        let piece = response.chunk().await?;
+        Ok((response, piece))
+    });
+    let (mut response, mut piece) = first
         .await
-        .map_err(|error| connection_error(&error))?;
-    if let Some(reference) = REFERENCES
-        .iter()
-        .find_map(|name| header(response.headers(), name))
-    {
-        report(Progress::Reference(reference));
-    }
-    let mut piece = response
-        .chunk()
-        .await
+        .map_err(|TimedOut| timeout("no first byte before the deadline"))?
         .map_err(|error| connection_error(&error))?;
 
     let status = response.status().as_u16();
@@ -88,6 +99,8 @@ async fn exchange(
         Some(encoding) => format!("{content_type} encoded as {encoding}"),
         None => content_type.to_owned(),
     };
+    heard.retry_after = header(response.headers(), RETRY_AFTER.as_str())
+        .and_then(|value| retry_after(value, clock.now()));
     let mut events = Events::default();
     let mut body = Vec::new();
     let mut size = 0;
@@ -106,9 +119,10 @@ async fn exchange(
         } else {
             body.extend_from_slice(&bytes);
         }
-        piece = response
-            .chunk()
+        piece = clock
+            .within(Deadline::LLM_IDLE, response.chunk())
             .await
+            .map_err(|TimedOut| timeout("the reply went silent past the deadline"))?
             .map_err(|error| connection_error(&error))?;
     }
     Err(if streams {
@@ -205,6 +219,21 @@ fn is_event_stream(content_type: &str) -> bool {
         .is_some_and(|kind| kind.trim().eq_ignore_ascii_case("text/event-stream"))
 }
 
+/// The wait that `Retry-After` asks for, as seconds or as a date. A date in the past asks for none.
+fn retry_after(value: &str, now_ms: i64) -> Option<Duration> {
+    if let Ok(seconds) = value.parse() {
+        return Some(Duration::from_secs(seconds));
+    }
+    let date = httpdate::parse_http_date(value).ok()?;
+    let date = date.duration_since(std::time::UNIX_EPOCH).ok()?;
+    let now = Duration::from_millis(u64::try_from(now_ms).ok()?);
+    Some(date.saturating_sub(now))
+}
+
+fn timeout(detail: &str) -> CoreError {
+    CoreError::new(ErrorCode::Timeout, detail)
+}
+
 /// A request that could not leave, or a connection that broke. The detail ends with the cause.
 fn connection_error(error: &reqwest::Error) -> CoreError {
     let code = if error.is_builder() {
@@ -230,6 +259,7 @@ struct Heard {
     why: String,
     usage: Usage,
     messages_usage: MessagesUsage,
+    retry_after: Option<Duration>,
 }
 
 impl Heard {

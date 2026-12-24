@@ -31,6 +31,14 @@ impl Deadline {
     /// A cancelled run gets this long to stop by itself before the runner aborts it.
     pub const CANCEL_ABORT: Self = Self(Duration::from_secs(2));
 
+    /// From the start of a model call to its first byte. OpenAI's API sends no byte while a model
+    /// reasons.
+    pub const LLM_FIRST_BYTE: Self = Self(Duration::from_mins(5));
+
+    /// Between 2 chunks of a model's reply. OpenRouter sends a comment line and Anthropic a `ping`
+    /// while a model works.
+    pub const LLM_IDLE: Self = Self(Duration::from_mins(1));
+
     /// A deadline for a Rust test.
     #[cfg(feature = "test-seams")]
     pub const fn lasting(span: Duration) -> Self {

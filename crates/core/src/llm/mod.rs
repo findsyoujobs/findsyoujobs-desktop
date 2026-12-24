@@ -5,9 +5,13 @@ mod errors;
 mod http;
 mod sse;
 
+use std::sync::Arc;
+use std::time::Duration;
+
 pub use reqwest::Url;
 use tokio_util::sync::CancellationToken;
 
+use crate::clock::Clock;
 use crate::error::CoreError;
 
 /// Whose rows of the error tables sort a reply.
@@ -136,17 +140,21 @@ pub struct Failure {
     pub error: CoreError,
     /// The last usage the stream reported, because a failed call can cost money too.
     pub usage: Usage,
+    /// How long the provider asks the app to wait.
+    pub retry_after: Option<Duration>,
 }
 
 /// The app's 1 way to a model. It keeps its connections open between calls.
 pub struct Client {
     http: reqwest::Client,
+    clock: Arc<Clock>,
 }
 
 impl Client {
-    pub fn new() -> Result<Self, CoreError> {
+    pub fn new(clock: Arc<Clock>) -> Result<Self, CoreError> {
         Ok(Self {
             http: http::client()?,
+            clock,
         })
     }
 
@@ -158,6 +166,6 @@ impl Client {
         cancel: &CancellationToken,
         report: impl FnMut(Progress<'_>),
     ) -> Result<Reply, Box<Failure>> {
-        http::run(&self.http, call, cancel, report).await
+        http::run(&self.http, &self.clock, call, cancel, report).await
     }
 }
