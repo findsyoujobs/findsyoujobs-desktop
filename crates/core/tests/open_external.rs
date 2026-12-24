@@ -13,6 +13,15 @@ use tempfile::TempDir;
 type Outcome = Result<(), Box<dyn Error>>;
 
 const LONGEST_LINK: usize = 8_000;
+const WAIT: Duration = Duration::from_secs(5);
+
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the wait is on the event, and a broken browser call fails the test after 5 s instead of hanging it"
+)]
+fn arrived<T>(events: &mpsc::Receiver<T>) -> Result<T, mpsc::RecvTimeoutError> {
+    events.recv_timeout(WAIT)
+}
 
 fn with_browser(
     browser: impl Fn(&ExternalLink) -> io::Result<()> + Send + Sync + 'static,
@@ -264,11 +273,10 @@ async fn r1_9_a_browser_that_is_slow_to_start_holds_up_no_other_work() -> Outcom
     let (other_work_done, waiting) = mpsc::channel();
     let waiting = std::sync::Mutex::new(waiting);
     let (_folder, dispatcher) = with_browser(move |_link| {
-        waiting
+        let waiting = waiting
             .lock()
-            .map_err(|error| io::Error::other(error.to_string()))?
-            .recv_timeout(Duration::from_secs(5))
-            .map_err(io::Error::other)
+            .map_err(|error| io::Error::other(error.to_string()))?;
+        arrived(&waiting).map_err(io::Error::other)
     })?;
     let (opened, told) = tokio::join!(
         open(&dispatcher, json!({ "url": "https://a.b/c" })),
