@@ -19,7 +19,7 @@
     "replaces": "使用后，它会替换版本 {{version}}。",
     "use": "使用这份简历",
     "keep": "保留旧的",
-    "unkept": "使用后，应用会保存它。",
+    "unkept": "尚未保存。",
     "edit": "编辑",
     "save": "保存",
     "text": "你的简历文本（Markdown）",

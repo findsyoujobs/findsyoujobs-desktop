@@ -19,7 +19,7 @@
     "replaces": "It replaces version {{version}} when you use it.",
     "use": "Use this resume",
     "keep": "Keep the old one",
-    "unkept": "The app keeps it when you use it.",
+    "unkept": "It is not saved yet.",
     "edit": "Edit",
     "save": "Save",
     "text": "The text of your resume, in markdown",

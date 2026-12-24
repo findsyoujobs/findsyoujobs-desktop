@@ -19,7 +19,7 @@
     "replaces": "Er ersetzt Fassung {{version}}, wenn du ihn verwendest.",
     "use": "Diesen Lebenslauf verwenden",
     "keep": "Den alten behalten",
-    "unkept": "Die App behält ihn, wenn du ihn verwendest.",
+    "unkept": "Er ist noch nicht gespeichert.",
     "edit": "Bearbeiten",
     "save": "Speichern",
     "text": "Der Text deines Lebenslaufs in Markdown",

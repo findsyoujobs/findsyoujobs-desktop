@@ -19,7 +19,7 @@
     "replaces": "Il remplace la version {{version}} quand vous l'utilisez.",
     "use": "Utiliser ce CV",
     "keep": "Garder l'ancien",
-    "unkept": "L'app le garde quand vous l'utilisez.",
+    "unkept": "Il n'est pas encore enregistré.",
     "edit": "Modifier",
     "save": "Enregistrer",
     "text": "Le texte de votre CV, en Markdown",

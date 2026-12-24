@@ -19,7 +19,7 @@
     "replaces": "Het vervangt versie {{version}} als je het gebruikt.",
     "use": "Dit cv gebruiken",
     "keep": "Het oude houden",
-    "unkept": "De app bewaart het als je het gebruikt.",
+    "unkept": "Het is nog niet bewaard.",
     "edit": "Bewerken",
     "save": "Bewaren",
     "text": "De tekst van je cv, in Markdown",

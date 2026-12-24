@@ -19,7 +19,7 @@
     "replaces": "Sostituisce la versione {{version}} quando lo usi.",
     "use": "Usa questo curriculum",
     "keep": "Tieni quello vecchio",
-    "unkept": "L'app lo conserva quando lo usi.",
+    "unkept": "Non è ancora salvato.",
     "edit": "Modifica",
     "save": "Salva",
     "text": "Il testo del tuo curriculum, in Markdown",

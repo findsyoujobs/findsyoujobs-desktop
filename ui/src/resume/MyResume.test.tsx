@@ -98,7 +98,7 @@ test("a picked file shows as a page, is saved only on Use this resume, and then 
   const page = await screen.findByRole("article", { name: "zoë.md" });
   expect(within(page).getByRole("heading", { name: "Zoë Lindqvist" })).toBeTruthy();
   expect(screen.getByText("The resume check found nothing to fix.")).toBeTruthy();
-  expect(screen.getByRole("status").textContent).toBe("The app read zoë.mdThe app keeps it when you use it.");
+  expect(screen.getByRole("status").textContent).toBe("The app read zoë.mdIt is not saved yet.");
   expect(sent(core, "resume.import")).toEqual([{ filename: "zoë.md", bytes: Buffer.from("# Zoë Lindqvist\n").toString("base64") }]);
   expect(sent(core, "resume.save")).toEqual([]);
 

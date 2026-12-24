@@ -19,7 +19,7 @@
     "replaces": "Zastąpi wersję {{version}}, gdy go użyjesz.",
     "use": "Użyj tego CV",
     "keep": "Zachowaj stare",
-    "unkept": "Aplikacja zachowa je, gdy go użyjesz.",
+    "unkept": "Nie jest jeszcze zapisane.",
     "edit": "Edytuj",
     "save": "Zapisz",
     "text": "Tekst Twojego CV w formacie Markdown",
