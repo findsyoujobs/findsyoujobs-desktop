@@ -78,6 +78,17 @@
     "bad_request": "The AI provider could not use what the app sent.",
     "unknown_reply": "The AI provider sent an answer the app does not know.",
     "cancelled": "This was cancelled.",
+    "doc_format_unsupported": "The app does not read this kind of file. Save it as .docx or PDF.",
+    "doc_too_large": "The file is too big, or it holds more text than a resume.",
+    "doc_empty": "The file is empty.",
+    "doc_no_text": "The file holds no text.",
+    "doc_unreadable": "The file is damaged. Save it again and retry.",
+    "doc_unsafe": "The app does not open this file, because a part of it is not safe. Save it as PDF.",
+    "doc_password_protected": "The file has a password. Save a copy without it.",
+    "doc_timed_out": "The app could not finish reading this file.",
+    "text_not_utf8": "The app could not read the letters of this text file. Save it as UTF-8.",
+    "pages_no_preview": "This Pages file holds no preview. Export it from Pages as PDF.",
+    "pdf_no_text": "This PDF holds pictures of text, not text. Export it again from the program that made it.",
     "unexpected": "The app got an answer it did not expect."
   }
 }

@@ -78,6 +78,17 @@
     "bad_request": "Dostawca AI nie mógł użyć tego, co wysłała aplikacja.",
     "unknown_reply": "Dostawca AI wysłał odpowiedź, której aplikacja nie zna.",
     "cancelled": "To zostało anulowane.",
+    "doc_format_unsupported": "Aplikacja nie czyta plików tego typu. Zapisz go jako .docx lub PDF.",
+    "doc_too_large": "Plik jest za duży albo ma więcej tekstu niż CV.",
+    "doc_empty": "Plik jest pusty.",
+    "doc_no_text": "W pliku nie ma tekstu.",
+    "doc_unreadable": "Plik jest uszkodzony. Zapisz go ponownie i spróbuj jeszcze raz.",
+    "doc_unsafe": "Aplikacja nie otwiera tego pliku, bo jego część nie jest bezpieczna. Zapisz go jako PDF.",
+    "doc_password_protected": "Plik ma hasło. Zapisz kopię bez hasła.",
+    "doc_timed_out": "Aplikacja nie mogła doczytać tego pliku do końca.",
+    "text_not_utf8": "Aplikacja nie mogła odczytać liter z tego pliku tekstowego. Zapisz go jako UTF-8.",
+    "pages_no_preview": "Ten plik Pages nie ma podglądu. Wyeksportuj go z Pages jako PDF.",
+    "pdf_no_text": "Ten PDF zawiera obrazy tekstu, a nie tekst. Wyeksportuj go ponownie z programu, w którym powstał.",
     "unexpected": "Aplikacja dostała nieoczekiwaną odpowiedź."
   }
 }

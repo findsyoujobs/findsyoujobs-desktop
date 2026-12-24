@@ -134,7 +134,7 @@ The lists are JSON because the core reads them whole and filters jobs in Rust; S
 
 | Action | Cost, reversibility | What it does |
 |---|---|---|
-| `resume.import` | Free, Read | Bytes and filename in; markdown and warnings out. Nothing is saved yet |
+| `resume.import` | Free, Read | `{ filename, bytes }` in, the bytes in base64. `{ markdown, format, warnings: [{ code, line }] }` out, where `line` counts from 1 in the markdown and is `null` for a finding about the whole text. Each `ImportError` of `crates/docs` is an error code of the core. Nothing is saved yet |
 | `resume.get` | Free, Read | The saved resume, its version and `updated_at` |
 | `resume.save` | Free, ReversibleWrite | Saves the markdown, bumps the version, returns the warnings |
 | `prefs.get`, `prefs.save` | Free, Read / ReversibleWrite | The `search_prefs` row |

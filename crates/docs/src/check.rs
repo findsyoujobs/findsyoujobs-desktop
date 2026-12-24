@@ -8,15 +8,32 @@ const PHONE_DIGITS: std::ops::RangeInclusive<usize> = 8..=15;
 const YEARS: std::ops::RangeInclusive<u32> = 1950..=2049;
 const MAX_CONNECTOR: usize = 16;
 
-/// What the resume check found. `line` counts from 1 in the markdown, and is `None` when the
+/// What the resume check found. `line` counts from 1 in the markdown, and is empty when the
 /// finding is about the whole text.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(
+    feature = "schema",
+    derive(schemars::JsonSchema),
+    schemars(rename = "ResumeWarning")
+)]
 pub struct Warning {
     pub code: WarningCode,
+    #[cfg_attr(feature = "schema", schemars(schema_with = "line_schema"))]
     pub line: Option<usize>,
 }
 
+/// The core always sends `line`, and a resume of 1 million bytes has fewer lines than a `u32` holds.
+#[cfg(feature = "schema")]
+fn line_schema(generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
+    generator.subschema_for::<Option<u32>>()
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(
+    feature = "schema",
+    derive(schemars::JsonSchema),
+    schemars(rename = "ResumeWarningCode")
+)]
 #[serde(rename_all = "snake_case")]
 pub enum WarningCode {
     /// The text does not read like a resume.

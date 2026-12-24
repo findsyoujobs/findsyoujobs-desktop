@@ -301,8 +301,9 @@ test("R1.6: a reference outside $defs stops codegen, even when $defs has a type 
 test.each([
   ["a boolean", { type: "boolean" }, "$defs.AppInfo.properties.os has type boolean, and codegen reads no such type"],
   ["a number that may be a fraction", { type: "number" }, "$defs.AppInfo.properties.os has type number, and codegen reads no such type"],
-  ["a list", { type: "array", items: { type: "string" } }, "$defs.AppInfo.properties.os has type array, and codegen reads no such type"],
-  ["a value that may be null", { type: ["string", "null"] }, '$defs.AppInfo.properties.os has type ["string","null"], and codegen reads no such type'],
+  ["a list of anything", { type: "array" }, "$defs.AppInfo.properties.os.items has no type, and codegen reads no such schema"],
+  ["a list of booleans", { type: "array", items: { type: "boolean" } }, "$defs.AppInfo.properties.os.items has type boolean, and codegen reads no such type"],
+  ["a value of 2 types", { type: ["string", "integer"] }, '$defs.AppInfo.properties.os has type ["string","integer"], and codegen reads no such type'],
   ["a string with a pattern", { type: "string", pattern: "^mac" }, "$defs.AppInfo.properties.os has pattern, and codegen reads no such keyword there"],
   ["a string with a format", { type: "string", format: "uri" }, "$defs.AppInfo.properties.os has format, and codegen reads no such keyword there"],
   ["an integer with a format that is no integer's", { type: "integer", format: "double" }, "$defs.AppInfo.properties.os has format double, and codegen reads only integers of 32 bits or fewer"],
@@ -362,6 +363,23 @@ test.each([
   await expect(types(wide)).rejects.toThrow(
     `$defs.AppInfo.properties.os has format ${format}, and codegen reads only integers of 32 bits or fewer, since a JSON number holds no integer above 2^53 whole. Send a wider value as a string`,
   );
+});
+
+test("R1.6: a list is read item by item, and a bad item is named by its place", async () => {
+  const read = await readOs({ type: "array", items: { $ref: "#/$defs/Build" } });
+  for (const os of [[], ["debug", "release"]]) {
+    expect(read(os).os).toEqual(os);
+  }
+  expect(broken(() => read(["debug", "beta"]))).toEqual({ field: "os[1]", expected: 'one of "release", "debug"' });
+  expect(broken(() => read("debug"))).toEqual({ field: "os", expected: "a list" });
+});
+
+test("R1.6: a value that may be null is read as null or by its type", async () => {
+  const read = await readOs({ type: ["integer", "null"], format: "uint32", minimum: 0 });
+  for (const os of [null, 0, 7]) {
+    expect(read(os).os).toBe(os);
+  }
+  expect(broken(() => read("7"))).toEqual({ field: "os", expected: "an integer from 0 to 4294967295" });
 });
 
 test("R1.6: an integer with no format stops codegen, since it has no bounds", async () => {
@@ -438,6 +456,5 @@ test("a reader that only some contracts need is written only when a type calls i
   const bare = await types(contract());
   expect(bare).toContain("function readEmpty(");
   expect(bare).not.toContain("function readTag(");
-  expect(bare).not.toContain("function readInteger(");
   expect(await types(withTwoEvents())).toContain("function readTag(");
 });

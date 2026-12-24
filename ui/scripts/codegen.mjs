@@ -52,6 +52,9 @@ const readersWrittenWhenCalled = {
     ? value
     : fail(at, \`an integer from \${minimum} to \${maximum}\`);
 }`,
+  readList: `function readList<T>(value: unknown, at: string, fail: Fail, read: (item: unknown, at: string) => T): T[] {
+  return Array.isArray(value) ? value.map((item: unknown, index) => read(item, \`\${at}[\${index}]\`)) : fail(at, "a list");
+}`,
 };
 
 const defsPrefix = "#/$defs/";
@@ -200,7 +203,13 @@ function readExpression(contract, schema, value, at, where) {
     }
     return `readOneOf(${value}, ${at}, fail, ${list(schema.enum)})`;
   }
+  if (Array.isArray(schema.type) && schema.type.length === 2 && schema.type[1] === "null") {
+    return `${value} === null ? null : ${readExpression(contract, { ...schema, type: schema.type[0] }, value, at, where)}`;
+  }
   switch (schema.type) {
+    case "array":
+      onlyKeywords(schema, ["type", "items"], where);
+      return `readList(${value}, ${at}, fail, (item, place) => ${readExpression(contract, schema.items ?? {}, "item", "place", `${where}.items`)})`;
     case "string":
       onlyKeywords(schema, ["type"], where);
       return `readString(${value}, ${at}, fail)`;

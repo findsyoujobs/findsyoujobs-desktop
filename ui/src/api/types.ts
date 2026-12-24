@@ -15,6 +15,42 @@ export type Build = "release" | "debug";
  */
 export type NoOutput = Record<string, never>;
 /**
+ * The kind of file a resume came from. The file's content decides it. Its name only tells
+ * markdown from plain text.
+ */
+export type ResumeFormat = "pdf" | "docx" | "odt" | "rtf" | "pages" | "md" | "txt";
+export type ResumeWarningCode =
+  | "no_email"
+  | "no_phone"
+  /**
+   * The text does not read like a resume.
+   */
+  | "not_a_resume"
+  /**
+   * The text has no heading and no bullet.
+   */
+  | "flat"
+  /**
+   * The text gives orders to an AI.
+   */
+  | "instructions"
+  /**
+   * A job does not say when it was.
+   */
+  | "job_no_dates"
+  /**
+   * A job ends before it starts.
+   */
+  | "dates_backwards"
+  /**
+   * A job says nothing about the work.
+   */
+  | "job_no_bullets"
+  /**
+   * The line has a letter the file gives no meaning to, or a page is a picture.
+   */
+  | "unreadable";
+/**
  * A language of the UI, by its ISO 639-1 code.
  */
 export type Language = "en" | "de" | "es" | "fr" | "hi" | "it" | "ja" | "nl" | "pl" | "pt" | "ru" | "zh" | "ar";
@@ -54,7 +90,18 @@ export type ErrorCode =
   | "model_unavailable"
   | "bad_request"
   | "unknown_reply"
-  | "cancelled";
+  | "cancelled"
+  | "doc_format_unsupported"
+  | "doc_too_large"
+  | "doc_empty"
+  | "doc_no_text"
+  | "doc_unreadable"
+  | "doc_unsafe"
+  | "doc_password_protected"
+  | "doc_timed_out"
+  | "text_not_utf8"
+  | "pages_no_preview"
+  | "pdf_no_text";
 /**
  * A message from the core to the UI, tagged by `type`. Step 2 adds the first, `operation.progress`.
  */
@@ -76,6 +123,10 @@ export interface Contract {
     "app.ready": {
       input: NoInput;
       output: NoOutput;
+    };
+    "resume.import": {
+      input: ResumeFile;
+      output: ImportedResume;
     };
     "settings.get": {
       input: NoInput;
@@ -113,6 +164,29 @@ export interface OpenedLink {
   url: string;
 }
 /**
+ * The input of `resume.import`: a file's name, and its bytes in base64.
+ */
+export interface ResumeFile {
+  bytes: string;
+  filename: string;
+}
+/**
+ * A resume as markdown, ready to store.
+ */
+export interface ImportedResume {
+  format: ResumeFormat;
+  markdown: string;
+  warnings: ResumeWarning[];
+}
+/**
+ * What the resume check found. `line` counts from 1 in the markdown, and is empty when the
+ * finding is about the whole text.
+ */
+export interface ResumeWarning {
+  code: ResumeWarningCode;
+  line: number | null;
+}
+/**
  * The output of `settings.get` and `settings.update`. A retention of `null` keeps things for good.
  */
 export interface Settings {
@@ -131,7 +205,7 @@ export interface SettingsPatch {
   theme?: Theme;
 }
 
-export const errorCodes: readonly ErrorCode[] = ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled"];
+export const errorCodes: readonly ErrorCode[] = ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text"];
 export const eventChannel: Contract["event_channel"] = "core-event";
 
 /** Called with the field of an answer that breaks the contract, and what the contract wants there. */
@@ -169,6 +243,16 @@ function readEmpty(value: unknown, at: string, fail: Fail): Record<string, never
   return extra === undefined ? {} : fail(child(at, extra), "no such field");
 }
 
+function readInteger(value: unknown, at: string, fail: Fail, minimum: number, maximum: number): number {
+  return typeof value === "number" && Number.isInteger(value) && value >= minimum && value <= maximum
+    ? value
+    : fail(at, `an integer from ${minimum} to ${maximum}`);
+}
+
+function readList<T>(value: unknown, at: string, fail: Fail, read: (item: unknown, at: string) => T): T[] {
+  return Array.isArray(value) ? value.map((item: unknown, index) => read(item, `${at}[${index}]`)) : fail(at, "a list");
+}
+
 export function readAppInfo(value: unknown, at: string, fail: Fail): AppInfo {
   const fields = readFields(value, at, fail, ["arch", "build", "data_dir", "os", "version"]);
   return {
@@ -185,11 +269,20 @@ export function readBuild(value: unknown, at: string, fail: Fail): Build {
 }
 
 export function readErrorCode(value: unknown, at: string, fail: Fail): ErrorCode {
-  return readOneOf(value, at, fail, ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled"]);
+  return readOneOf(value, at, fail, ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text"]);
 }
 
 export function readEvent(value: unknown, at: string, fail: Fail): Event {
   return fail(at, "no value, since the contract allows none");
+}
+
+export function readImportedResume(value: unknown, at: string, fail: Fail): ImportedResume {
+  const fields = readFields(value, at, fail, ["format", "markdown", "warnings"]);
+  return {
+    "format": readResumeFormat(fields["format"], child(at, "format"), fail),
+    "markdown": readString(fields["markdown"], child(at, "markdown"), fail),
+    "warnings": readList(fields["warnings"], child(at, "warnings"), fail, (item, place) => readResumeWarning(item, place, fail)),
+  };
 }
 
 export function readLanguage(value: unknown, at: string, fail: Fail): Language {
@@ -216,6 +309,30 @@ export function readOpenedLink(value: unknown, at: string, fail: Fail): OpenedLi
   return {
     "url": readString(fields["url"], child(at, "url"), fail),
   };
+}
+
+export function readResumeFile(value: unknown, at: string, fail: Fail): ResumeFile {
+  const fields = readFields(value, at, fail, ["bytes", "filename"]);
+  return {
+    "bytes": readString(fields["bytes"], child(at, "bytes"), fail),
+    "filename": readString(fields["filename"], child(at, "filename"), fail),
+  };
+}
+
+export function readResumeFormat(value: unknown, at: string, fail: Fail): ResumeFormat {
+  return readOneOf(value, at, fail, ["pdf", "docx", "odt", "rtf", "pages", "md", "txt"]);
+}
+
+export function readResumeWarning(value: unknown, at: string, fail: Fail): ResumeWarning {
+  const fields = readFields(value, at, fail, ["code", "line"]);
+  return {
+    "code": readResumeWarningCode(fields["code"], child(at, "code"), fail),
+    "line": fields["line"] === null ? null : readInteger(fields["line"], child(at, "line"), fail, 0, 4294967295),
+  };
+}
+
+export function readResumeWarningCode(value: unknown, at: string, fail: Fail): ResumeWarningCode {
+  return readOneOf(value, at, fail, ["no_email", "no_phone", "not_a_resume", "flat", "instructions", "job_no_dates", "dates_backwards", "job_no_bullets", "unreadable"]);
 }
 
 export function readSettings(value: unknown, at: string, fail: Fail): Settings {
@@ -247,6 +364,7 @@ export const readOutput: { readonly [A in keyof Contract["actions"]]: (value: un
   "app.info": (value, fail) => readAppInfo(value, "", fail),
   "app.open_external": (value, fail) => readOpenedLink(value, "", fail),
   "app.ready": (value, fail) => readNoOutput(value, "", fail),
+  "resume.import": (value, fail) => readImportedResume(value, "", fail),
   "settings.get": (value, fail) => readSettings(value, "", fail),
   "settings.update": (value, fail) => readSettings(value, "", fail),
 };
