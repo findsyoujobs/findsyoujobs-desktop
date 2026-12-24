@@ -302,6 +302,7 @@ The app sorts each reply by the first row that matches it, in the order of these
 | Anthropic | `message_delta` with `stop_reason` "refusal". It bills the input and the output so far | `refused_content` | Docs ([refusals][d-an-r]) |
 | Z.ai | `finish_reason` "sensitive" | `refused_content` | Docs ([finish reasons][d-za-c]) |
 | Z.ai | `finish_reason` "network_error" | `provider_error` | Docs ([finish reasons][d-za-c]) |
+| Any | `finish_reason` "content_filter", or a `refusal` in a `delta` that is not empty | `refused_content` | Docs ([OpenAI's finish reasons][d-oa-f], [OpenRouter's refusals][d-or-r]) |
 | Any | `finish_reason` "length" or "model_context_window_exceeded", or `stop_reason` "max_tokens" | `reply_cut` | Docs ([finish reasons][d-za-c]), and each format's own field |
 | Any | The connection closes before `[DONE]` or `message_stop`, with no error | `network` | The old app |
 | Any | `[DONE]` or `message_stop` with no text | `empty_reply` | The old app |
@@ -452,6 +453,7 @@ Step 2's T2.13, Casey's questions, lands in step 3 before T3.3, and its migratio
 [d-or-b]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-23-step-03-prototypes/out/docs/openrouter-errors-budget.png
 [d-or-m]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-23-step-03-prototypes/out/docs/openrouter-errors-moderation.png
 [d-or-c]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-23-step-03-prototypes/out/docs/openrouter-errors-content-policy.png
+[d-or-r]: https://openrouter.ai/docs/api_reference/errors-and-debugging#content-policy
 [d-or-s]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-23-step-03-prototypes/out/docs/openrouter-errors-midstream.png
 [d-an-e]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-23-step-03-prototypes/out/docs/anthropic-errors.png
 [d-an-r]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-23-step-03-prototypes/out/docs/anthropic-streaming-refusals.png
@@ -463,6 +465,7 @@ Step 2's T2.13, Casey's questions, lands in step 3 before T3.3, and its migratio
 [d-an-c]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-23-step-03-prototypes/out/docs/anthropic-errors-spend-cap-code.png
 [d-oa-4]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-23-step-03-prototypes/out/docs/openai-error-codes-429.png
 [d-oa-5]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-23-step-03-prototypes/out/docs/openai-error-codes-429-more.png
+[d-oa-f]: https://developers.openai.com/api/reference/resources/chat/subresources/completions/streaming-events
 [d-za-1]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-23-step-03-prototypes/out/docs/zai-error-codes-1213-1302.png
 [d-za-2]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-23-step-03-prototypes/out/docs/zai-error-codes-1309-1315.png
 [d-or-l]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-23-step-03-prototypes/out/docs/openrouter-error-codes.png

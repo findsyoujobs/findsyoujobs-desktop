@@ -5,12 +5,13 @@ use serde_json::json;
 use tokio::net::TcpListener;
 
 use crate::rig::{
-    KEY, MODEL, Outcome, Preset, REPLY, Rig, Wire, chat_end, chat_piece, events, failed,
-    message_end, message_piece, message_start, replied, soon, used,
+    Ask, KEY, MODEL, Outcome, PROMPT, Preset, REPLY, Rig, Wire, chat_end, chat_piece, events,
+    failed, message_end, message_piece, message_start, replied, soon, used,
 };
 
 const BOTH: [Wire; 2] = [Wire::Chat, Wire::Messages];
 const CAP: usize = 20 * 1024 * 1024;
+const DETAIL_LIMIT: usize = 200;
 
 /// `total` bytes that end in `end`. The rest is 1 comment line, which a stream may hold anywhere.
 fn padded(total: usize, end: &str) -> Vec<u8> {
@@ -253,43 +254,50 @@ async fn r3_21_an_end_with_no_text_no_reason_or_no_model_is_never_an_answer() ->
 }
 
 #[tokio::test]
-async fn r3_21_a_200_that_is_no_stream_is_an_unknown_reply_that_quotes_none_of_its_body() -> Outcome
-{
+async fn r3_21_a_200_that_is_no_stream_is_never_an_answer() -> Outcome {
     let rig = Rig::start().await?;
-    let page = format!("<!doctype html><title>{REPLY}</title>");
+    let page = "<!doctype html><title>Sign in to the company network</title>";
     let html: &[(&str, &str)] = &[("content-type", "text/html")];
     let plain: &[(&str, &str)] = &[("content-type", "text/plain")];
     let json_type: &[(&str, &str)] = &[("content-type", "application/json; charset=utf-8")];
     let answer = json!({ "choices": [{ "message": { "content": REPLY } }], "error": null });
-    let error = json!({ "error": { "message": REPLY } });
+    let error = json!({ "error": { "message": "Rate limit exceeded", "metadata": { "error_type": "rate_limit_exceeded" } } });
     let stream = events(Wire::Chat, &[REPLY]).concat();
-    for (headers, body, says) in [
-        (html, page.clone(), "text/html"),
-        (html, stream.clone(), "text/html"),
-        (plain, stream, "text/plain"),
-        (&[], page, "no content type"),
+    for (headers, body, code, says) in [
+        (
+            html,
+            page.to_owned(),
+            ErrorCode::UnknownReply,
+            "Sign in to the company network",
+        ),
+        (html, stream.clone(), ErrorCode::UnknownReply, "text/html"),
+        (plain, stream, ErrorCode::UnknownReply, "text/plain"),
+        (
+            &[],
+            page.to_owned(),
+            ErrorCode::UnknownReply,
+            "no content type",
+        ),
         (
             json_type,
             answer.to_string(),
-            "application/json; charset=utf-8",
+            ErrorCode::UnknownReply,
+            "application/json",
         ),
+        (json_type, String::new(), ErrorCode::UnknownReply, "0 bytes"),
         (
             json_type,
             error.to_string(),
-            "application/json; charset=utf-8",
+            ErrorCode::RateLimited,
+            "Rate limit exceeded",
         ),
-        (json_type, String::new(), "application/json; charset=utf-8"),
     ] {
         rig.fake.script(Reply::new(200, headers).chunk(&body));
         let ask = rig.ask(Preset::Openrouter, Wire::Chat)?;
         let failure = failed(rig.run(&ask).await)?;
-        let detail = failure.error.detail();
-        assert_eq!(failure.error.code(), ErrorCode::UnknownReply, "{failure:?}");
-        assert!(detail.starts_with("200 "), "{failure:?}");
-        assert!(detail.contains(says), "{failure:?}");
-        let size = format!(" {} bytes", body.len());
-        assert!(detail.contains(&size), "{failure:?}");
-        assert!(!detail.contains(REPLY), "{failure:?}");
+        assert_eq!(failure.error.code(), code, "{failure:?}");
+        assert!(failure.error.detail().contains(says), "{failure:?}");
+        assert!(!failure.error.detail().contains(REPLY), "{failure:?}");
     }
 
     let spelled_otherwise =
@@ -298,66 +306,6 @@ async fn r3_21_a_200_that_is_no_stream_is_an_unknown_reply_that_quotes_none_of_i
         .script(spelled_otherwise.chunk(events(Wire::Chat, &["OK"]).concat()));
     let ask = rig.ask(Preset::Local, Wire::Chat)?;
     assert_eq!(replied(rig.run(&ask).await)?.text, "OK");
-    Ok(())
-}
-
-#[tokio::test]
-async fn r3_21_a_status_other_than_200_is_an_unknown_reply_that_quotes_none_of_its_body() -> Outcome
-{
-    let rig = Rig::start().await?;
-    let error =
-        json!({ "error": { "type": "authentication_error", "message": format!("{REPLY} {KEY}") } });
-    let json_type: &[(&str, &str)] = &[("content-type", "application/json")];
-    let event_stream: &[(&str, &str)] = &[("content-type", "text/event-stream")];
-    for wire in BOTH {
-        let mut replies = vec![(500, event_stream, events(wire, &[REPLY]).concat())];
-        for status in [400, 401, 402, 403, 404, 429, 503] {
-            replies.push((status, json_type, error.to_string()));
-        }
-        for (status, headers, body) in replies {
-            rig.fake.script(Reply::new(status, headers).chunk(&body));
-            let ask = rig.ask(Preset::Openrouter, wire)?;
-            let failure = failed(rig.run(&ask).await)?;
-            let detail = failure.error.detail();
-            assert_eq!(failure.error.code(), ErrorCode::UnknownReply, "{failure:?}");
-            assert!(detail.starts_with(&format!("{status} ")), "{failure:?}");
-            assert!(detail.contains(headers[0].1), "{failure:?}");
-            let size = format!(" {} bytes", body.len());
-            assert!(detail.contains(&size), "{failure:?}");
-            assert!(!detail.contains(REPLY), "{failure:?}");
-            assert!(!detail.contains(KEY), "{failure:?}");
-        }
-    }
-    Ok(())
-}
-
-#[tokio::test]
-async fn r3_21_an_error_inside_a_stream_ends_the_call_as_an_unknown_reply_that_quotes_none_of_it()
--> Outcome {
-    let rig = Rig::start().await?;
-    let message = format!("{REPLY} {KEY}");
-    let in_the_chunk = json!({ "error": { "code": 502, "message": message } });
-    let in_a_choice = json!({ "model": MODEL, "choices": [{
-        "index": 0, "delta": { "content": "" }, "finish_reason": null, "error": { "message": message },
-    }] });
-    let an_event =
-        json!({ "type": "error", "error": { "type": "overloaded_error", "message": message } });
-    for (wire, error) in [
-        (Wire::Chat, in_the_chunk),
-        (Wire::Chat, in_a_choice),
-        (Wire::Messages, an_event),
-    ] {
-        let mut stream = events(wire, &["OK"]);
-        stream.insert(1, format!("data: {error}\n\n"));
-        rig.fake.script(Reply::stream().chunk(stream.concat()));
-        let ask = rig.ask(Preset::Openrouter, wire)?;
-        let failure = failed(rig.run(&ask).await).map_err(|e| format!("{e} for {error}"))?;
-        let detail = failure.error.detail();
-        assert_eq!(failure.error.code(), ErrorCode::UnknownReply, "{failure:?}");
-        assert!(detail.contains("inside the stream"), "{failure:?}");
-        assert!(!detail.contains(REPLY), "{failure:?}");
-        assert!(!detail.contains(KEY), "{failure:?}");
-    }
     Ok(())
 }
 
@@ -376,7 +324,7 @@ async fn r3_15_a_reply_of_20_mb_passes_and_1_more_byte_fails() -> Outcome {
 
     rig.fake.script(Reply::new(500, &[]).chunk(vec![b'x'; CAP]));
     let failure = failed(rig.run(&ask).await)?;
-    assert_eq!(failure.error.code(), ErrorCode::UnknownReply);
+    assert_eq!(failure.error.code(), ErrorCode::ProviderError);
 
     rig.fake
         .script(Reply::new(500, &[]).chunk(vec![b'x'; CAP + 1]));
@@ -424,6 +372,73 @@ async fn r3_21_a_stream_in_an_encoding_the_client_did_not_ask_for_is_an_unknown_
         rig.fake.script(Reply::new(200, &headers).chunk(&stream));
         let ask = rig.ask(Preset::Openrouter, wire)?;
         assert_eq!(replied(rig.run(&ask).await)?.text, REPLY);
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn r3_21_a_long_error_message_is_cut_and_an_echoed_key_is_hidden() -> Outcome {
+    let rig = Rig::start().await?;
+    let long =
+        json!({ "error": { "type": "invalid_request_error", "message": "é".repeat(100_000) } });
+    rig.fake
+        .script(Reply::new(400, &[]).chunk(long.to_string()));
+    let ask = rig.ask(Preset::Openai, Wire::Chat)?;
+    let failure = failed(rig.run(&ask).await)?;
+    assert_eq!(failure.error.code(), ErrorCode::BadRequest);
+    assert!(failure.error.detail().chars().count() < DETAIL_LIMIT + 40);
+
+    let at_the_cut = "x".repeat(DETAIL_LIMIT - 15);
+    let in_the_message =
+        json!({ "error": { "message": format!("{at_the_cut} {KEY}") } }).to_string();
+    for (status, body) in [
+        (401, format!("the key {KEY} is not known")),
+        (401, format!("{at_the_cut} {KEY}")),
+        (401, in_the_message),
+    ] {
+        rig.fake.script(Reply::new(status, &[]).chunk(body));
+        let failure = failed(rig.run(&ask).await)?;
+        assert_eq!(failure.error.code(), ErrorCode::UnknownReply);
+        assert!(!failure.error.detail().contains("key-of"), "{failure:?}");
+    }
+    let echo = json!({ "error": { "message": format!("{KEY} is not known") } });
+    rig.fake
+        .script(Reply::stream().chunk(format!("data: {echo}\n\n")));
+    let failure = failed(rig.run(&ask).await)?;
+    assert!(!failure.error.detail().contains("key-of"), "{failure:?}");
+    assert!(
+        failure.error.detail().contains("is not known"),
+        "{failure:?}"
+    );
+
+    let ask = Ask {
+        key: Some(String::new()),
+        ..ask
+    };
+    rig.fake.script(Reply::new(401, &[]).chunk("no key"));
+    let failure = failed(rig.run(&ask).await)?;
+    assert_eq!(failure.error.detail(), "401 no key");
+    Ok(())
+}
+
+#[tokio::test]
+async fn r3_21_a_moderators_reasons_are_in_the_detail_and_what_it_flagged_is_not() -> Outcome {
+    let rig = Rig::start().await?;
+    for (metadata, says) in [
+        (
+            json!({ "reasons": ["violence"], "flagged_input": PROMPT }),
+            "violence",
+        ),
+        (json!({ "patterns": [PROMPT] }), "a pattern"),
+    ] {
+        let body = json!({ "error": { "code": 403, "message": "Request blocked: a pattern", "metadata": metadata } });
+        rig.fake
+            .script(Reply::new(403, &[]).chunk(body.to_string()));
+        let ask = rig.ask(Preset::Openrouter, Wire::Chat)?;
+        let failure = failed(rig.run(&ask).await)?;
+        assert_eq!(failure.error.code(), ErrorCode::RefusedContent);
+        assert!(failure.error.detail().ends_with(says), "{failure:?}");
+        assert!(!failure.error.detail().contains(PROMPT), "{failure:?}");
     }
     Ok(())
 }

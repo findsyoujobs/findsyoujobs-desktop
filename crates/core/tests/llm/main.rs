@@ -4,6 +4,7 @@
 
 mod broken;
 mod cancel;
+mod errors;
 mod replies;
 mod requests;
 mod rig;

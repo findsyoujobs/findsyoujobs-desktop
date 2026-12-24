@@ -5,12 +5,12 @@ use reqwest::header::{CONTENT_ENCODING, CONTENT_TYPE, HeaderMap, HeaderValue};
 use reqwest::redirect::Policy;
 use reqwest::{Request, Url};
 use serde::Deserialize;
-use serde::de::{DeserializeOwned, IgnoredAny};
+use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 
 use super::sse::Events;
-use super::{Call, Engine, Failure, Progress, Provider, Reply, Role, Usage};
+use super::{Call, Engine, Failure, Progress, Provider, Reply, Role, Usage, errors};
 use crate::error::{CoreError, ErrorCode};
 
 const USER_AGENT: &str = concat!("findsyoujobs/", env!("CARGO_PKG_VERSION"));
@@ -51,7 +51,7 @@ pub(super) async fn run(
     };
     let usage = heard.usage;
     ended
-        .and_then(|()| heard.answer())
+        .and_then(|()| heard.answer(&call))
         .map_err(|error| Box::new(Failure { error, usage }))
 }
 
@@ -89,6 +89,7 @@ async fn exchange(
         None => content_type.to_owned(),
     };
     let mut events = Events::default();
+    let mut body = Vec::new();
     let mut size = 0;
     while let Some(bytes) = piece {
         size += bytes.len();
@@ -98,10 +99,12 @@ async fn exchange(
         }
         if streams {
             for event in events.completed_by(&bytes) {
-                if heard.event(call.engine, &event, &mut report)? {
+                if heard.event(call, &event, &mut report)? {
                     return Ok(());
                 }
             }
+        } else {
+            body.extend_from_slice(&bytes);
         }
         piece = response
             .chunk()
@@ -113,9 +116,10 @@ async fn exchange(
             ErrorCode::Network,
             "the stream closed before its last event",
         )
+    } else if status == 200 {
+        errors::instead_of_a_stream(call, &kind, &body)
     } else {
-        let detail = format!("{status} with {kind} and no stream of events, {size} bytes");
-        CoreError::new(ErrorCode::UnknownReply, detail)
+        errors::before_a_stream(call, status, &body)
     })
 }
 
@@ -223,6 +227,7 @@ struct Heard {
     text: String,
     model: Option<String>,
     stop: Option<String>,
+    why: String,
     usage: Usage,
     messages_usage: MessagesUsage,
 }
@@ -231,18 +236,19 @@ impl Heard {
     /// Takes in 1 event, and says whether it was the last one.
     fn event(
         &mut self,
-        engine: &Engine,
+        call: &Call<'_>,
         event: &[u8],
         report: &mut impl FnMut(Progress<'_>),
     ) -> Result<bool, CoreError> {
-        match engine {
-            Engine::OpenAiChat { .. } => self.chat(event, report),
-            Engine::Anthropic { .. } => self.messages(event, report),
+        match call.engine {
+            Engine::OpenAiChat { .. } => self.chat(call, event, report),
+            Engine::Anthropic { .. } => self.messages(call, event, report),
         }
     }
 
     fn chat(
         &mut self,
+        call: &Call<'_>,
         event: &[u8],
         report: &mut impl FnMut(Progress<'_>),
     ) -> Result<bool, CoreError> {
@@ -253,25 +259,28 @@ impl Heard {
         if let Some(usage) = chunk.usage {
             self.usage = usage.into();
         }
-        if chunk.error.is_some() {
-            return Err(an_error_inside_the_stream());
+        if let Some(error) = chunk.error {
+            return Err(errors::inside_a_stream(call, &error));
         }
         self.model = chunk.model.or(self.model.take());
         let choices = chunk
             .choices
             .ok_or_else(|| CoreError::new(ErrorCode::UnknownReply, "an event holds no choices"))?;
         for choice in choices {
-            if choice.error.is_some() {
-                return Err(an_error_inside_the_stream());
+            if let Some(error) = choice.error {
+                return Err(errors::inside_a_stream(call, &error));
             }
             self.say(&choice.delta.content.unwrap_or_default(), report);
-            self.stop = self.stop.take().or(choice.finish_reason);
+            let refuses = choice.delta.refusal.is_some_and(|said| !said.is_empty());
+            let stop = refuses.then(|| "refusal".to_owned());
+            self.stop = self.stop.take().or(stop).or(choice.finish_reason);
         }
         Ok(false)
     }
 
     fn messages(
         &mut self,
+        call: &Call<'_>,
         event: &[u8],
         report: &mut impl FnMut(Progress<'_>),
     ) -> Result<bool, CoreError> {
@@ -289,8 +298,12 @@ impl Heard {
             Event::MessageDelta { delta, usage } => {
                 self.count(usage);
                 self.stop = delta.stop_reason.or(self.stop.take());
+                if let Some(details) = delta.stop_details {
+                    let words = [details.category, details.explanation];
+                    self.why = words.into_iter().flatten().collect::<Vec<_>>().join(": ");
+                }
             }
-            Event::Error => return Err(an_error_inside_the_stream()),
+            Event::Error { error } => return Err(errors::inside_a_stream(call, &error)),
             Event::MessageStop => return Ok(true),
             Event::ContentBlockStart { .. } | Event::ContentBlockDelta { .. } | Event::Other => {}
         }
@@ -312,9 +325,12 @@ impl Heard {
     }
 
     /// The complete answer, once the last event came.
-    fn answer(self) -> Result<Reply, CoreError> {
+    fn answer(self, call: &Call<'_>) -> Result<Reply, CoreError> {
         let unknown = |detail: String| Err(CoreError::new(ErrorCode::UnknownReply, detail));
         let stop = self.stop.as_deref().unwrap_or("no finish reason");
+        if let Some(error) = errors::of_stop(call, stop, &self.why) {
+            return Err(error);
+        }
         if self.text.trim().is_empty() {
             let detail = format!("the reply ended with no text: {stop}");
             return Err(CoreError::new(ErrorCode::EmptyReply, detail));
@@ -331,13 +347,6 @@ impl Heard {
             usage: self.usage,
         })
     }
-}
-
-/// The provider's error inside a reply with status 200. The detail leaves out its message, which
-/// can quote the answer or the key.
-fn an_error_inside_the_stream() -> CoreError {
-    let detail = "the provider sent an error inside the stream";
-    CoreError::new(ErrorCode::UnknownReply, detail)
 }
 
 /// Reads 1 event. The detail of a failure says only where it is, because the reader's own message
@@ -359,19 +368,20 @@ struct Chunk {
     model: Option<String>,
     choices: Option<Vec<Choice>>,
     usage: Option<ChatUsage>,
-    error: Option<IgnoredAny>,
+    error: Option<Value>,
 }
 
 #[derive(Deserialize)]
 struct Choice {
     delta: ChatDelta,
     finish_reason: Option<String>,
-    error: Option<IgnoredAny>,
+    error: Option<Value>,
 }
 
 #[derive(Deserialize)]
 struct ChatDelta {
     content: Option<String>,
+    refusal: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -418,7 +428,9 @@ enum Event {
         usage: Option<MessagesUsage>,
     },
     MessageStop,
-    Error,
+    Error {
+        error: Value,
+    },
     #[serde(other)]
     Other,
 }
@@ -445,6 +457,13 @@ enum Block {
 #[derive(Deserialize)]
 struct End {
     stop_reason: Option<String>,
+    stop_details: Option<StopDetails>,
+}
+
+#[derive(Deserialize)]
+struct StopDetails {
+    category: Option<String>,
+    explanation: Option<String>,
 }
 
 /// Anthropic counts the tokens of the cache apart from `input_tokens`, and reports the numbers of
