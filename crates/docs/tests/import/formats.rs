@@ -157,6 +157,34 @@ fn r4_1_a_text_file_that_names_a_pdf_or_starts_with_the_letters_pk_is_still_text
 }
 
 #[test]
+fn r4_1_a_summary_is_a_section_in_each_language_of_the_app() {
+    for title in [
+        "Summary",
+        "Zusammenfassung",
+        "Resumen",
+        "Résumé",
+        "Riepilogo",
+        "Resumo",
+        "Samenvatting",
+        "Podsumowanie",
+        "Резюме",
+        "概要",
+        "个人简介",
+        "الملخص",
+        "सारांश",
+    ] {
+        let text = format!("Ada Example, engineer\n{title}\nI built engines for 9 years.\n");
+        assert_eq!(
+            markdown(text.into(), "resume.txt"),
+            Ok(format!(
+                "# Ada Example, engineer\n\n## {title}\n\nI built engines for 9 years.\n"
+            )),
+            "{title}"
+        );
+    }
+}
+
+#[test]
 fn r4_1_plain_text_turns_section_names_list_marks_and_a_name_into_markdown() {
     let text = "Ada Example\rada@example.com\rWORK EXPERIENCE:\r• Built it\r* Sold it\r- Fixed it\ro Ran it\r#### Notes\rEducation   came \t first\r";
     let gold = "# Ada Example\n\nada@example.com\n\n## WORK EXPERIENCE:\n\n- Built it\n- Sold it\n- Fixed it\n- Ran it\n\n### Notes\n\nEducation came first\n";
