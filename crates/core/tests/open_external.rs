@@ -33,7 +33,7 @@ fn with_browser(
         PathBuf::from("data-dir-under-test"),
         store,
         Arc::new(Clock::start(0)),
-    );
+    )?;
     ctx.open_link = Arc::new(browser);
     Ok((folder, Dispatcher::start(ACTIONS, || ctx)?))
 }
@@ -323,7 +323,7 @@ async fn r1_9_the_app_hands_the_link_to_the_browser_the_os_picks() -> Outcome {
             folder.path().into(),
             Arc::new(Store::open(folder.path())?),
             Arc::new(Clock::start(0)),
-        );
+        )?;
         let dispatcher = Dispatcher::start(ACTIONS, || ctx)?;
         let opened = open(&dispatcher, json!({ "url": "https://a.b/c" })).await;
         assert_eq!(opened, Ok(json!({ "url": "https://a.b/c" })));

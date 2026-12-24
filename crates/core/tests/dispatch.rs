@@ -528,6 +528,11 @@ fn r1_5_an_error_crosses_as_a_snake_case_code_and_a_detail() {
         (ErrorCode::TextNotUtf8, "text_not_utf8"),
         (ErrorCode::PagesNoPreview, "pages_no_preview"),
         (ErrorCode::PdfNoText, "pdf_no_text"),
+        (ErrorCode::BoardUnknown, "board_unknown"),
+        (ErrorCode::BoardClosed, "board_closed"),
+        (ErrorCode::BoardUnreachable, "board_unreachable"),
+        (ErrorCode::BoardBusy, "board_busy"),
+        (ErrorCode::BoardUnreadable, "board_unreadable"),
     ];
     for (code, text) in codes {
         assert_eq!(

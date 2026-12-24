@@ -74,6 +74,11 @@ test("R1.5: the UI holds each of the core's error codes, and reads each", () => 
     "text_not_utf8",
     "pages_no_preview",
     "pdf_no_text",
+    "board_unknown",
+    "board_closed",
+    "board_unreachable",
+    "board_busy",
+    "board_unreadable",
   ]);
   expect(errorCodes.map((code) => readErrorCode(code, "code", fail))).toEqual(errorCodes);
 });

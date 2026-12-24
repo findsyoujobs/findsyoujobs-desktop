@@ -23,7 +23,7 @@ fn page_opened_on(store: Arc<Store>, change: Value) -> Result<String, Box<dyn Er
         "data-dir-under-test".into(),
         store,
         Arc::new(Clock::start(0)),
-    );
+    )?;
     let dispatcher = Dispatcher::start(ACTIONS, || ctx)?;
     if !change.is_null() {
         block_on(dispatcher.dispatch("settings.update", change))?;

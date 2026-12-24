@@ -118,7 +118,12 @@ fn r1_6_the_contract_holds_the_error_codes_the_events_and_their_channel() -> Out
             "doc_timed_out",
             "text_not_utf8",
             "pages_no_preview",
-            "pdf_no_text"
+            "pdf_no_text",
+            "board_unknown",
+            "board_closed",
+            "board_unreachable",
+            "board_busy",
+            "board_unreadable"
         ]))
     );
     let events = target(&contract, &properties["event"]).ok_or("the event names no schema")?;

@@ -133,6 +133,11 @@
     "text_not_utf8": "应用无法读取这个文本文件里的文字。请把它保存为 UTF-8。",
     "pages_no_preview": "这个 Pages 文件里没有预览。请从 Pages 导出为 PDF。",
     "pdf_no_text": "这个 PDF 里是文字的图片，不是文字。请用制作它的软件重新导出。",
+    "board_unknown": "应用无法读取此链接的招聘网站。",
+    "board_closed": "这个招聘网站已关闭，或者不存在。",
+    "board_unreachable": "应用无法连接到这个招聘网站。",
+    "board_busy": "这个招聘网站要求应用等待。请稍后再试。",
+    "board_unreadable": "应用无法读取这个招聘网站发来的内容。",
     "unexpected": "应用收到了意外的响应。"
   }
 }

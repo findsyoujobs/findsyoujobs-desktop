@@ -133,6 +133,11 @@
     "text_not_utf8": "L'app non è riuscita a leggere le lettere di questo file di testo. Salvalo come UTF-8.",
     "pages_no_preview": "Questo file di Pages non contiene un'anteprima. Esportalo da Pages come PDF.",
     "pdf_no_text": "Questo PDF contiene immagini di testo, non testo. Esportalo di nuovo dal programma con cui è stato creato.",
+    "board_unknown": "L'app non può leggere una bacheca di lavoro a questo link.",
+    "board_closed": "Questa bacheca di lavoro è chiusa, oppure non esiste.",
+    "board_unreachable": "L'app non è riuscita a raggiungere questa bacheca di lavoro.",
+    "board_busy": "Questa bacheca di lavoro ha chiesto all'app di aspettare. Riprova più tardi.",
+    "board_unreadable": "L'app non è riuscita a leggere ciò che ha inviato questa bacheca di lavoro.",
     "unexpected": "L'app ha ricevuto una risposta inattesa."
   }
 }

@@ -55,7 +55,7 @@ fn open(folder: &TempDir) -> Result<(Arc<Store>, Dispatcher), Box<dyn Error>> {
         PathBuf::new(),
         Arc::clone(&store),
         Arc::new(Clock::start(0)),
-    );
+    )?;
     Ok((store, Dispatcher::start(ACTIONS, || ctx)?))
 }
 

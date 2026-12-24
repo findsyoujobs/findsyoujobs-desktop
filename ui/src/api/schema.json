@@ -42,6 +42,94 @@
       "title": "Axis",
       "type": "string"
     },
+    "BoardFailure": {
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/ErrorCode"
+        },
+        "detail": {
+          "description": "For the log, never for a screen.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "detail"
+      ],
+      "title": "BoardFailure",
+      "type": "object"
+    },
+    "BoardReport": {
+      "description": "What a scan did with 1 job board. Each job it fetched is inserted, seen again, waiting or dropped.",
+      "properties": {
+        "closed": {
+          "description": "The jobs the app had that the board no longer lists.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "dropped": {
+          "items": {
+            "$ref": "#/$defs/DroppedJob"
+          },
+          "type": "array"
+        },
+        "failure": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BoardFailure"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why the app did not read the whole board, or null when it did."
+        },
+        "fetched": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "inserted": {
+          "description": "The new jobs the app kept.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "seen_again": {
+          "description": "The jobs the app already had.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "source": {
+          "description": "The kind of job board, such as `greenhouse`.",
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        },
+        "waiting": {
+          "description": "The new jobs whose descriptions a later scan reads, because 1 scan reads at most 100 a board.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "url",
+        "source",
+        "fetched",
+        "inserted",
+        "seen_again",
+        "waiting",
+        "dropped",
+        "closed",
+        "failure"
+      ],
+      "title": "BoardReport",
+      "type": "object"
+    },
     "Build": {
       "description": "How the running binary was built.",
       "enum": [
@@ -50,6 +138,24 @@
       ],
       "title": "Build",
       "type": "string"
+    },
+    "DroppedJob": {
+      "description": "A job the board listed and the app did not keep.",
+      "properties": {
+        "job": {
+          "description": "The job's link, or its title when the board gave no link the app can read.",
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "job",
+        "reason"
+      ],
+      "title": "DroppedJob",
+      "type": "object"
     },
     "ErrorCode": {
       "description": "Why an action failed. The UI shows the translation of `error.<code>`.",
@@ -102,7 +208,12 @@
         "doc_timed_out",
         "text_not_utf8",
         "pages_no_preview",
-        "pdf_no_text"
+        "pdf_no_text",
+        "board_unknown",
+        "board_closed",
+        "board_unreachable",
+        "board_busy",
+        "board_unreadable"
       ],
       "title": "ErrorCode",
       "type": "string"
@@ -185,6 +296,39 @@
         "evidence"
       ],
       "title": "Factor",
+      "type": "object"
+    },
+    "Follow": {
+      "additionalProperties": false,
+      "description": "The input of `sources.follow`: any link into a job board.",
+      "properties": {
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "url"
+      ],
+      "title": "Follow",
+      "type": "object"
+    },
+    "FollowedBoard": {
+      "description": "The output of `sources.follow`.",
+      "properties": {
+        "source": {
+          "description": "The kind of job board, such as `greenhouse`.",
+          "type": "string"
+        },
+        "url": {
+          "description": "The bare link of the board, with no query and no job.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "url",
+        "source"
+      ],
+      "title": "FollowedBoard",
       "type": "object"
     },
     "ImportedResume": {
@@ -752,6 +896,22 @@
       "title": "SaveResume",
       "type": "object"
     },
+    "ScanReport": {
+      "description": "The output of `scan.run`.",
+      "properties": {
+        "boards": {
+          "items": {
+            "$ref": "#/$defs/BoardReport"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "boards"
+      ],
+      "title": "ScanReport",
+      "type": "object"
+    },
     "ScoreInput": {
       "additionalProperties": false,
       "description": "The input of `scoring.score`: 1 job and the resume it is judged against, as text.",
@@ -1033,6 +1193,22 @@
           ],
           "type": "object"
         },
+        "scan.run": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/ScanReport"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
         "scoring.score": {
           "additionalProperties": false,
           "properties": {
@@ -1080,6 +1256,22 @@
             "output"
           ],
           "type": "object"
+        },
+        "sources.follow": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/Follow"
+            },
+            "output": {
+              "$ref": "#/$defs/FollowedBoard"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
         }
       },
       "required": [
@@ -1093,9 +1285,11 @@
         "resume.get",
         "resume.import",
         "resume.save",
+        "scan.run",
         "scoring.score",
         "settings.get",
-        "settings.update"
+        "settings.update",
+        "sources.follow"
       ],
       "type": "object"
     },

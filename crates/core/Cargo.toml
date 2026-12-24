@@ -13,7 +13,9 @@ test-seams = ["findsyoujobs-store/test-seams"]
 base64 = "0.23"
 open = "5.4.5"
 findsyoujobs-docs = { path = "../docs" }
+findsyoujobs-sources = { path = "../sources" }
 findsyoujobs-store = { path = "../store" }
+futures-util = { version = "0.3", default-features = false, features = ["alloc"] }
 httpdate = "1"
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }

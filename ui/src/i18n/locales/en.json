@@ -133,6 +133,11 @@
     "text_not_utf8": "The app could not read the letters of this text file. Save it as UTF-8.",
     "pages_no_preview": "This Pages file holds no preview. Export it from Pages as PDF.",
     "pdf_no_text": "This PDF holds pictures of text, not text. Export it again from the program that made it.",
+    "board_unknown": "The app can't read a job board at this link.",
+    "board_closed": "This job board is closed, or it does not exist.",
+    "board_unreachable": "The app could not reach this job board.",
+    "board_busy": "This job board asked the app to wait. Try again later.",
+    "board_unreadable": "The app could not read what this job board sent.",
     "unexpected": "The app got an answer it did not expect."
   }
 }

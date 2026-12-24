@@ -79,7 +79,7 @@ fn start(
         PathBuf::from("data-dir-under-test"),
         Arc::clone(&store),
         Arc::new(Clock::start(0)),
-    );
+    )?;
     let dispatcher = Dispatcher::start(actions, || ctx)?;
     Ok(Running {
         app: with_core(mock_builder(), dispatcher).build(context)?,

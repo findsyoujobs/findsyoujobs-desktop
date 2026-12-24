@@ -1,5 +1,6 @@
 use std::fmt;
 
+use findsyoujobs_sources::http::SourceError;
 use findsyoujobs_store::StoreError;
 use serde::{Deserialize, Serialize};
 
@@ -57,6 +58,11 @@ pub enum ErrorCode {
     TextNotUtf8,
     PagesNoPreview,
     PdfNoText,
+    BoardUnknown,
+    BoardClosed,
+    BoardUnreachable,
+    BoardBusy,
+    BoardUnreadable,
 }
 
 impl fmt::Display for ErrorCode {
@@ -125,6 +131,30 @@ impl From<StoreError> for CoreError {
             StoreError::NoLane { .. } => ErrorCode::NoLane,
             StoreError::Panicked(_) => ErrorCode::StorePanicked,
             StoreError::Sqlite(_) => ErrorCode::StoreFailed,
+        };
+        Self::new(code, error.to_string())
+    }
+}
+
+impl From<SourceError> for CoreError {
+    fn from(error: SourceError) -> Self {
+        let code = match error {
+            SourceError::BadUrl { .. } | SourceError::UnknownBoard { .. } => {
+                ErrorCode::BoardUnknown
+            }
+            SourceError::BoardClosed { .. } => ErrorCode::BoardClosed,
+            SourceError::NotPublic { .. }
+            | SourceError::Timeout { .. }
+            | SourceError::Unreachable { .. } => ErrorCode::BoardUnreachable,
+            SourceError::RateLimited { .. } | SourceError::CoolingDown { .. } => {
+                ErrorCode::BoardBusy
+            }
+            SourceError::TooManyRedirects { .. }
+            | SourceError::TooLarge { .. }
+            | SourceError::NotText { .. }
+            | SourceError::Status { .. }
+            | SourceError::BadReply { .. }
+            | SourceError::Incomplete { .. } => ErrorCode::BoardUnreadable,
         };
         Self::new(code, error.to_string())
     }

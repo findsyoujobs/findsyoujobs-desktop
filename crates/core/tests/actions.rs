@@ -83,10 +83,17 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
                 Reversibility::ReversibleWrite,
                 true
             ),
+            ("scan.run", Cost::Free, Reversibility::ReversibleWrite, true),
             ("scoring.score", Cost::LlmSpend, Reversibility::Read, true),
             ("settings.get", Cost::Free, Reversibility::Read, true),
             (
                 "settings.update",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
+                "sources.follow",
                 Cost::Free,
                 Reversibility::ReversibleWrite,
                 true
@@ -177,6 +184,7 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
                 "posting": { "title": "a title", "description": "a".repeat(200) },
             }),
             "resume.save" => json!({ "markdown": "# Asha Raman", "source_format": "typed" }),
+            "sources.follow" => json!({ "url": "https://jobs.lever.co/acme" }),
             _ => json!({}),
         };
         let schema = serde_json::to_value((action.input_schema)())?;

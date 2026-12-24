@@ -66,7 +66,12 @@ export type ErrorCode =
   | "doc_timed_out"
   | "text_not_utf8"
   | "pages_no_preview"
-  | "pdf_no_text";
+  | "pdf_no_text"
+  | "board_unknown"
+  | "board_closed"
+  | "board_unreachable"
+  | "board_busy"
+  | "board_unreadable";
 /**
  * Who asked for an operation: the candidate, Casey, a schedule, or the app itself.
  */
@@ -195,6 +200,10 @@ export interface Contract {
       input: SaveResume;
       output: Resume;
     };
+    "scan.run": {
+      input: NoInput;
+      output: ScanReport;
+    };
     "scoring.score": {
       input: ScoreInput;
       output: JobScore;
@@ -206,6 +215,10 @@ export interface Contract {
     "settings.update": {
       input: SettingsPatch;
       output: Settings;
+    };
+    "sources.follow": {
+      input: Follow;
+      output: FollowedBoard;
     };
   };
   error_code: ErrorCode;
@@ -336,6 +349,61 @@ export interface SaveResume {
   source_format: SourceFormat;
 }
 /**
+ * The output of `scan.run`.
+ */
+export interface ScanReport {
+  boards: BoardReport[];
+}
+/**
+ * What a scan did with 1 job board. Each job it fetched is inserted, seen again, waiting or dropped.
+ */
+export interface BoardReport {
+  /**
+   * The jobs the app had that the board no longer lists.
+   */
+  closed: number;
+  dropped: DroppedJob[];
+  /**
+   * Why the app did not read the whole board, or null when it did.
+   */
+  failure: BoardFailure | null;
+  fetched: number;
+  /**
+   * The new jobs the app kept.
+   */
+  inserted: number;
+  /**
+   * The jobs the app already had.
+   */
+  seen_again: number;
+  /**
+   * The kind of job board, such as `greenhouse`.
+   */
+  source: string;
+  url: string;
+  /**
+   * The new jobs whose descriptions a later scan reads, because 1 scan reads at most 100 a board.
+   */
+  waiting: number;
+}
+/**
+ * A job the board listed and the app did not keep.
+ */
+export interface DroppedJob {
+  /**
+   * The job's link, or its title when the board gave no link the app can read.
+   */
+  job: string;
+  reason: string;
+}
+export interface BoardFailure {
+  code: ErrorCode;
+  /**
+   * For the log, never for a screen.
+   */
+  detail: string;
+}
+/**
  * The input of `scoring.score`: 1 job and the resume it is judged against, as text.
  */
 export interface ScoreInput {
@@ -417,8 +485,27 @@ export interface SettingsPatch {
   operations_retention_days?: 30 | 90 | 365 | null;
   theme?: Theme;
 }
+/**
+ * The input of `sources.follow`: any link into a job board.
+ */
+export interface Follow {
+  url: string;
+}
+/**
+ * The output of `sources.follow`.
+ */
+export interface FollowedBoard {
+  /**
+   * The kind of job board, such as `greenhouse`.
+   */
+  source: string;
+  /**
+   * The bare link of the board, with no query and no job.
+   */
+  url: string;
+}
 
-export const errorCodes: readonly ErrorCode[] = ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "score_unparseable", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text"];
+export const errorCodes: readonly ErrorCode[] = ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "score_unparseable", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable"];
 export const eventChannel: Contract["event_channel"] = "core-event";
 
 /** Called with the field of an answer that breaks the contract, and what the contract wants there. */
@@ -489,12 +576,43 @@ export function readAxis(value: unknown, at: string, fail: Fail): Axis {
   return readOneOf(value, at, fail, ["hard_requirements", "core_stack", "years", "level", "location_preference", "logistics", "nice_to_haves"]);
 }
 
+export function readBoardFailure(value: unknown, at: string, fail: Fail): BoardFailure {
+  const fields = readFields(value, at, fail, ["code", "detail"]);
+  return {
+    "code": readErrorCode(fields["code"], child(at, "code"), fail),
+    "detail": readString(fields["detail"], child(at, "detail"), fail),
+  };
+}
+
+export function readBoardReport(value: unknown, at: string, fail: Fail): BoardReport {
+  const fields = readFields(value, at, fail, ["closed", "dropped", "failure", "fetched", "inserted", "seen_again", "source", "url", "waiting"]);
+  return {
+    "closed": readInteger(fields["closed"], child(at, "closed"), fail, 0, 4294967295),
+    "dropped": readList(fields["dropped"], child(at, "dropped"), fail, (item, at) => readDroppedJob(item, at, fail)),
+    "failure": (fields["failure"] === null ? null : readBoardFailure(fields["failure"], child(at, "failure"), fail)),
+    "fetched": readInteger(fields["fetched"], child(at, "fetched"), fail, 0, 4294967295),
+    "inserted": readInteger(fields["inserted"], child(at, "inserted"), fail, 0, 4294967295),
+    "seen_again": readInteger(fields["seen_again"], child(at, "seen_again"), fail, 0, 4294967295),
+    "source": readString(fields["source"], child(at, "source"), fail),
+    "url": readString(fields["url"], child(at, "url"), fail),
+    "waiting": readInteger(fields["waiting"], child(at, "waiting"), fail, 0, 4294967295),
+  };
+}
+
 export function readBuild(value: unknown, at: string, fail: Fail): Build {
   return readOneOf(value, at, fail, ["release", "debug"]);
 }
 
+export function readDroppedJob(value: unknown, at: string, fail: Fail): DroppedJob {
+  const fields = readFields(value, at, fail, ["job", "reason"]);
+  return {
+    "job": readString(fields["job"], child(at, "job"), fail),
+    "reason": readString(fields["reason"], child(at, "reason"), fail),
+  };
+}
+
 export function readErrorCode(value: unknown, at: string, fail: Fail): ErrorCode {
-  return readOneOf(value, at, fail, ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "score_unparseable", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text"]);
+  return readOneOf(value, at, fail, ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "score_unparseable", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable"]);
 }
 
 export function readEvent(value: unknown, at: string, fail: Fail): Event {
@@ -522,6 +640,21 @@ export function readFactor(value: unknown, at: string, fail: Fail): Factor {
     "axis": readAxis(fields["axis"], child(at, "axis"), fail),
     "evidence": readString(fields["evidence"], child(at, "evidence"), fail),
     "value": readNumber(fields["value"], child(at, "value"), fail),
+  };
+}
+
+export function readFollow(value: unknown, at: string, fail: Fail): Follow {
+  const fields = readFields(value, at, fail, ["url"]);
+  return {
+    "url": readString(fields["url"], child(at, "url"), fail),
+  };
+}
+
+export function readFollowedBoard(value: unknown, at: string, fail: Fail): FollowedBoard {
+  const fields = readFields(value, at, fail, ["source", "url"]);
+  return {
+    "source": readString(fields["source"], child(at, "source"), fail),
+    "url": readString(fields["url"], child(at, "url"), fail),
   };
 }
 
@@ -689,6 +822,13 @@ export function readSaveResume(value: unknown, at: string, fail: Fail): SaveResu
   };
 }
 
+export function readScanReport(value: unknown, at: string, fail: Fail): ScanReport {
+  const fields = readFields(value, at, fail, ["boards"]);
+  return {
+    "boards": readList(fields["boards"], child(at, "boards"), fail, (item, at) => readBoardReport(item, at, fail)),
+  };
+}
+
 export function readScoreInput(value: unknown, at: string, fail: Fail): ScoreInput {
   const fields = readFields(value, at, fail, ["posting", "preferences", "resume"]);
   return {
@@ -738,7 +878,9 @@ export const readOutput: { readonly [A in keyof Contract["actions"]]: (value: un
   "resume.get": (value, fail) => readKeptResume(value, "", fail),
   "resume.import": (value, fail) => readImportedResume(value, "", fail),
   "resume.save": (value, fail) => readResume(value, "", fail),
+  "scan.run": (value, fail) => readScanReport(value, "", fail),
   "scoring.score": (value, fail) => readJobScore(value, "", fail),
   "settings.get": (value, fail) => readSettings(value, "", fail),
   "settings.update": (value, fail) => readSettings(value, "", fail),
+  "sources.follow": (value, fail) => readFollowedBoard(value, "", fail),
 };

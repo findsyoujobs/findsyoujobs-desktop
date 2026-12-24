@@ -133,6 +133,11 @@
     "text_not_utf8": "La app no pudo leer las letras de este archivo de texto. Guárdalo como UTF-8.",
     "pages_no_preview": "Este archivo de Pages no tiene vista previa. Expórtalo desde Pages como PDF.",
     "pdf_no_text": "Este PDF tiene imágenes de texto, no texto. Expórtalo de nuevo desde el programa con el que se creó.",
+    "board_unknown": "La app no puede leer una bolsa de empleo en este enlace.",
+    "board_closed": "Esta bolsa de empleo está cerrada o no existe.",
+    "board_unreachable": "La app no pudo conectarse a esta bolsa de empleo.",
+    "board_busy": "Esta bolsa de empleo pidió a la app que espere. Vuelve a intentarlo más tarde.",
+    "board_unreadable": "La app no pudo leer lo que envió esta bolsa de empleo.",
     "unexpected": "La app recibió una respuesta que no esperaba."
   }
 }

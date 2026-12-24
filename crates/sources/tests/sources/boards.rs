@@ -14,12 +14,12 @@ use crate::{Checked, within};
 
 pub const HOSTS: &[&str] = &[
     "boards-api.greenhouse.io",
-    "boards-api.eu.greenhouse.io",
     "api.lever.co",
     "api.eu.lever.co",
     "api.ashbyhq.com",
     "nvidia.wd5.myworkdayjobs.com",
     "api.smartrecruiters.com",
+    "jobs.smartrecruiters.com",
     "apply.workable.com",
     "thelabnyc.bamboohr.com",
     "budibase.bamboohr.com",

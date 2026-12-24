@@ -16,6 +16,7 @@ pub(crate) const SOURCE: Source = Source {
         address: job_address,
         read: read_job,
     }),
+    unknown_board: None,
 };
 
 #[derive(Deserialize)]
