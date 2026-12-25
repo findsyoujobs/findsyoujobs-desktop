@@ -25,6 +25,7 @@ mod server;
 use std::collections::HashMap;
 use std::error::Error;
 use std::path::Path;
+use std::pin::pin;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -43,6 +44,7 @@ use tokio::sync::{Notify, broadcast};
 
 type Outcome = Result<(), Box<dyn Error>>;
 
+const HANGS: Deadline = Deadline::lasting(Duration::from_secs(30));
 const DAY: i64 = 86_400_000;
 /// 2026-12-24 at 09:00 UTC.
 const NOW: i64 = 1_798_102_800_000;
@@ -210,11 +212,28 @@ impl App {
         Ok(())
     }
 
-    /// Asks for a scan, waits for its end, and returns every event it sent.
+    /// Asks for a scan, waits for its end, and returns every event it sent. A scan that hangs fails
+    /// after 30 s with no request to a board. A scan of 100 pages takes longer on a busy computer.
     async fn scan(&self) -> Result<Vec<Value>, Box<dyn Error>> {
         let mut events = self.ctx.events.subscribe();
+        let mut hears = self.server.seen.subscribe();
         let asked = self.call("scan.run", json!({})).await?;
-        ended(&mut events, &asked["id"]).await
+        let (clock, mut end) = (
+            Clock::start(0),
+            pin!(until_its_end(&mut events, &asked["id"])),
+        );
+        loop {
+            let step = async {
+                tokio::select! {
+                    biased;
+                    heard = &mut end => heard.map(Some),
+                    asked = hears.changed() => Ok(asked.map(|()| None)?),
+                }
+            };
+            if let Some(heard) = clock.within(HANGS, step).await?? {
+                return Ok(heard);
+            }
+        }
     }
 
     async fn jobs(&self, query: Value) -> Result<Vec<Value>, Box<dyn Error>> {
@@ -238,22 +257,26 @@ async fn ended(
     events: &mut broadcast::Receiver<Event>,
     id: &Value,
 ) -> Result<Vec<Value>, Box<dyn Error>> {
-    let limit = Deadline::lasting(Duration::from_secs(30));
-    let all = async {
-        let mut heard = Vec::new();
-        loop {
-            let event = serde_json::to_value(events.recv().await?)?;
-            if event["id"] != *id {
-                continue;
-            }
-            let state = event["state"].clone();
-            heard.push(event);
-            if state != "queued" && state != "running" {
-                return Ok(heard);
-            }
+    let end = until_its_end(events, id);
+    Clock::start(0).within(HANGS, end).await?
+}
+
+async fn until_its_end(
+    events: &mut broadcast::Receiver<Event>,
+    id: &Value,
+) -> Result<Vec<Value>, Box<dyn Error>> {
+    let mut heard = Vec::new();
+    loop {
+        let event = serde_json::to_value(events.recv().await?)?;
+        if event["id"] != *id {
+            continue;
         }
-    };
-    Clock::start(0).within(limit, all).await?
+        let state = event["state"].clone();
+        heard.push(event);
+        if state != "queued" && state != "running" {
+            return Ok(heard);
+        }
+    }
 }
 
 fn last(events: &[Value], field: &str) -> Value {
