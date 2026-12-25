@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Kelpie Pay - Data engineer</title>
+<style>
+  body { font: 16px sans-serif; margin: 0 auto; max-width: 720px; padding: 24px; }
+  ul { list-style: none; padding: 0; }
+  .application-question { margin-top: 18px; }
+  .application-label { font-weight: bold; }
+  input[type=text], input[type=email], textarea { box-sizing: border-box; padding: 8px; width: 100%; }
+  .postings-btn { background: #333; border: 0; color: #fff; display: inline-block; padding: 12px; text-transform: uppercase; }
+  .invisible-resume-upload { height: 1px; opacity: 0; position: absolute; width: 1px; }
+  .dropdown-results { background: #fff; border: 1px solid #888; }
+  .dropdown-results div { padding: 8px; }
+  .hidden, .dropdown-container:not(.open) { display: none; }
+  .cc-window { background: #222; bottom: 0; color: #fff; inset-inline: 0; padding: 20px; position: fixed; z-index: 9; }
+</style>
+</head>
+<body>
+<div class="main-header"><a href="#">Kelpie Pay</a></div>
+<div id="main"></div>
+<div class="main-footer"><a href="#">Jobs powered by Lever</a></div>
+<script>
+/* widgets */
+
+const main = document.getElementById("main");
+const STAR = '<span class="required">✱</span>';
+const CARD = "cards[7c1e0f52-3a77-4d0c-9d3e-000000000001]";
+const place = `${home}/jobs/1`;
+
+const question = (label, field, { required = false, custom = false, kind = "" } = {}) =>
+  custom
+    ? make(`<li class="application-question custom-question"><div class="application-label full-width"><div class="text">${label}${required ? STAR : ""}</div></div>
+        <div class="application-field full-width${required ? " required-field" : ""}">${field}</div></li>`)
+    : make(`<li class="application-question ${kind}"><label><div class="application-label">${label}${required ? STAR : ""}</div>
+        <div class="application-field">${field}</div></label></li>`);
+
+const text = (name, label, { required = false, custom = false, type = "text", more = "" } = {}) =>
+  question(label, `<input type="${type}" name="${name}" ${required ? "required" : ""} ${more}>`, { required, custom });
+
+const choices = (type, name, label, options, required = true) =>
+  question(
+    label,
+    `<ul data-qa="multiple-choice">${options
+      .map((option) => `<li><label><input type="${type}" name="${name}" value="${option}" ${required && type === "radio" ? "required" : ""}><span class="application-answer-alternative">${option}</span></label></li>`)
+      .join("")}</ul>`,
+    { required, custom: true },
+  );
+
+const list = (name, label, options, { required = false, custom = false } = {}) =>
+  question(
+    label,
+    `<div class="application-dropdown"><select name="${name}" ${required ? "required" : ""}><option value="">Select...</option>${options.map((option) => `<option value="${option}">${option}</option>`).join("")}</select></div>`,
+    { required, custom },
+  );
+
+const resume = (form) => {
+  const box = question(
+    "Resume/CV ",
+    `<a class="postings-btn visible-resume-upload"><span class="filename"></span><span class="default-label">Attach resume/CV</span></a>
+     <input id="resume-upload-input" class="application-file-input invisible-resume-upload" type="file" name="resume" tabindex="-1">
+     <span class="resume-upload-working hidden">Analyzing resume...</span><span class="resume-upload-success hidden">Success!</span>`,
+    { required: true, kind: "resume" },
+  );
+  const [working, success] = [".resume-upload-working", ".resume-upload-success"].map((name) => box.querySelector(name));
+  box.querySelector("input").addEventListener("change", async ({ target }) => {
+    box.querySelector(".default-label").textContent = "";
+    box.querySelector(".filename").textContent = target.files[0].name;
+    working.classList.remove("hidden");
+    await fetch(`${home}/parseResume`, { method: "POST", body: new FormData() });
+    form.elements.name.value = "Asha Verma Asha Verma";
+    form.elements.email.value = "old-address@example.com";
+    form.elements["urls[Other]"].value = "http://brightwater.example/kafka";
+    working.classList.add("hidden");
+    success.classList.remove("hidden");
+  });
+  return box;
+};
+
+const whereabouts = () => {
+  const box = question(
+    "Current location ",
+    `<input type="text" name="location" id="location-input" class="location-input" autocomplete="off" required>
+     <input type="hidden" name="selectedLocation" id="selected-location">
+     <div class="dropdown-container"><div class="dropdown-results"></div><div class="dropdown-no-results hidden">No location found. Try entering a different location</div></div>`,
+    { required: true },
+  );
+  const [input, chosen] = box.querySelectorAll("input");
+  const [shell, results, none] = ["container", "results", "no-results"].map((name) => box.querySelector(`.dropdown-${name}`));
+  input.addEventListener("input", async () => {
+    chosen.value = "";
+    const typed = input.value;
+    await drawnSoon();
+    if (typed !== input.value) return;
+    const found = typed ? PEOPLE.filter((one) => wanted(one, typed)) : [];
+    results.replaceChildren(
+      ...found.map((name, at) => {
+        const item = make(`<div class="dropdown-location" id="location-${at}">${name}</div>`);
+        item.addEventListener("mousedown", (event) => {
+          event.preventDefault();
+          input.value = name;
+          chosen.value = JSON.stringify({ name, id: String(at) });
+          shell.classList.remove("open");
+        });
+        return item;
+      }),
+    );
+    none.classList.toggle("hidden", !typed || found.length > 0);
+    shell.classList.toggle("open", typed !== "");
+  });
+  input.addEventListener("blur", () => {
+    if (!chosen.value) input.value = "";
+    shell.classList.remove("open");
+  });
+  return box;
+};
+
+const disability = () => {
+  const box = make('<div class="disability-section"></div>');
+  const pick = list("eeo[disability]", "Disability status", [
+    "Yes, I have a disability, or have had one in the past",
+    "No, I do not have a disability and have not had one in the past",
+    "I do not want to answer",
+  ]);
+  const signed = [
+    text("eeo[disabilitySignature]", "Name", { required: true }),
+    text("eeo[disabilitySignatureDate]", "Date", { required: true, more: 'placeholder="MM/DD/YYYY" pattern="\\d{2}/\\d{2}/\\d{4}"' }),
+  ];
+  box.append(pick);
+  pick.querySelector("select").addEventListener("change", ({ target }) => {
+    if (target.value) box.append(...signed);
+    else for (const one of signed) one.remove();
+  });
+  return box;
+};
+
+const section = (heading, ...items) => {
+  const box = make(`<div class="section application-form page-centered">${heading ? `<h4>${heading}</h4>` : ""}<ul></ul></div>`);
+  box.lastElementChild.append(...items);
+  return box;
+};
+
+const questions = () => [
+  choices("radio", `${CARD}[field0]`, "Are you legally authorized to work in India?", ["Yes", "No"]),
+  choices("radio", `${CARD}[field1]`, "Will you now or in the future require sponsorship for a work visa in India?", ["Yes", "No"]),
+  list(`${CARD}[field2]`, "What is your notice period?", ["Immediate", "15 days", "30 days", "60 days or more"], { required: true, custom: true }),
+  choices("checkbox", `${CARD}[field3]`, "Which of these have you used at work?", ["Kafka", "PostgreSQL", "COBOL"]),
+  question("Why do you want to work at Kelpie Pay?", `<textarea name="${CARD}[field4]" class="card-field-input" required></textarea>`, { required: true, custom: true }),
+  text(`${CARD}[field5]`, "What is your expected annual CTC?", { required: true, custom: true, more: 'placeholder="Type your response"' }),
+  choices("checkbox", `${CARD}[field6]`, "I certify that my answers are true and complete.", ["I agree"]),
+  ...(scenario === "unknown" ? [text(`${CARD}[field7]`, "What is your passport number?", { required: true, custom: true })] : []),
+  ...(scenario === "strict" ? [text(`${CARD}[field8]`, "Which team do you want to join?", { required: true, custom: true, more: 'pattern="[A-Z][a-z]+" title="1 word"' })] : []),
+];
+
+const applying = () => {
+  const form = make(`<form id="application-form" method="POST" action="${home}/submit" enctype="multipart/form-data"></form>`);
+  const send = make('<div class="section page-centered last-section-apply"><button type="button" id="btn-submit" class="postings-btn template-btn-submit">Submit application</button><button type="submit" class="hidden" id="hcaptchaSubmitBtn"></button></div>');
+  form.append(
+    section(
+      "Submit your application",
+      resume(form),
+      text("name", "Full name", { required: true }),
+      choices("checkbox", "pronouns", "Pronouns", ["He/him", "She/her", "They/them", "Use name only"], false),
+      text("email", "Email", { required: true, type: "email" }),
+      text("phone", "Phone ", { required: true }),
+      whereabouts(),
+      text("org", "Current company "),
+    ),
+    section("Links", ...["LinkedIn", "GitHub", "Portfolio"].map((name) => text(`urls[${name}]`, `${name} URL`)), text("urls[Other]", "Other website")),
+    section("", ...questions()),
+    section("Additional information", make('<li><textarea name="comments" placeholder="Add a cover letter or anything else you want to share."></textarea></li>')),
+    section(
+      "U.S. Equal Employment Opportunity information (Completion is voluntary and will not subject you to adverse treatment)",
+      list("eeo[gender]", "Gender", ["Male", "Female", "Decline to self-identify"]),
+      list("eeo[race]", "Race", ["Hispanic or Latino", "White (Not Hispanic or Latino)", "Asian (Not Hispanic or Latino)", "Decline to self-identify"]),
+      list("eeo[veteran]", "Veteran status", ["I am a veteran", "I am not a veteran", "Decline to self-identify"]),
+      disability(),
+    ),
+    make('<div class="section"><label><input type="checkbox" name="consent[marketing]" value="1"> <span>Kelpie Pay can contact me about future job opportunities for up to 2 years</span></label></div>'),
+    send,
+  );
+  const button = send.querySelector("#btn-submit");
+  button.addEventListener("click", () => {
+    if (!form.reportValidity()) return;
+    button.disabled = true;
+    if (scenario === "captcha") {
+      document.body.append(make(`<div style="inset: 40px auto auto 40px; position: fixed"><iframe title="hCaptcha challenge" src="${place}/hcaptcha" style="height: 400px; width: 400px"></iframe></div>`));
+      return;
+    }
+    send.querySelector("#hcaptchaSubmitBtn").click();
+  });
+  main.append(make("<div class='posting-header'><h2>Data engineer</h2><div>Pune</div></div>"), form);
+  document.body.append(make('<div role="dialog" aria-label="cookieconsent" class="cc-window cc-banner"><span>We use cookies to improve your visit.</span> <a role="button" tabindex="0" class="cc-btn cc-dismiss">Dismiss</a></div>'));
+  document.querySelector(".cc-dismiss").addEventListener("click", () => document.querySelector(".cc-window").remove());
+};
+
+const pages = {
+  "": () => {
+    const apply = `<a class="postings-btn template-btn-submit" href="${place}/apply">Apply for this job</a>`;
+    main.append(make(`<div><h2>Data engineer</h2>${apply}<p>We run payments on Kafka and Postgres.</p>${apply}</div>`));
+  },
+  apply: applying,
+  hcaptcha: () => main.append(make("<p>Pick every picture with a bus.</p>")),
+  thanks: () => main.append(make("<div class='thanks-page'><h3>Application submitted!</h3><p>Thank you for your interest in Kelpie Pay.</p></div>")),
+  "already-received": () => main.append(make("<div><h3>We've already received your application</h3></div>")),
+  "submit-failed": () => {
+    applying();
+    main.prepend(make('<div class="error-message">There was an error verifying your application. Please try again.</div>'));
+  },
+};
+
+if (scenario === "closed") {
+  document.title = "Not found – 404 error";
+  main.append(make("<div><h2>Sorry, we couldn't find anything here</h2><p>The job posting you're looking for might have closed, or it has been removed. (404 error).</p></div>"));
+} else pages[location.pathname.split("/").slice(5).join("/")]();
+</script>
+</body>
+</html>

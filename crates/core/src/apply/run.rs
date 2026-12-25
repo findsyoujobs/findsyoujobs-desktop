@@ -36,7 +36,7 @@ const MOST_CLICKS: u8 = 3;
 /// Fewer fields than this, with no email and no file among them, are a search or a sign-up.
 const FEWEST_FIELDS: usize = 4;
 
-const CLOSED: [&str; 15] = [
+const CLOSED: [&str; 18] = [
     "no longer open",
     "no longer accepting",
     "no longer available",
@@ -52,6 +52,9 @@ const CLOSED: [&str; 15] = [
     "position is closed",
     "job is closed",
     "posting is closed",
+    "might have closed",
+    "may have closed",
+    "has been removed",
 ];
 
 /// What the store holds for 1 application.
@@ -369,6 +372,7 @@ async fn through(mut filler: Filler) -> Result<End, Stop> {
             filler.put_right(errors);
             continue;
         }
+        let refused = sheet.refusals().await?;
         if clicks == MOST_CLICKS {
             let detail = format!("the form still refuses after {MOST_CLICKS} tries");
             return Err(Stop::new(
@@ -376,6 +380,11 @@ async fn through(mut filler: Filler) -> Result<End, Stop> {
                 ErrorCode::SubmitRefused,
                 detail,
             ));
+        }
+        if !refused.is_empty() {
+            clicks += 1;
+            filler.put_right(refused);
+            continue;
         }
         filler.picture().await?;
         let before = Shown::before(&sheet).await?;

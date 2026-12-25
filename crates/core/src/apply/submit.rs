@@ -63,7 +63,8 @@ const REFUSED: [&str; 10] = [
     "flagged as possible spam",
     "flagged as spam",
 ];
-const BROKEN: [&str; 7] = [
+const BROKEN: [&str; 8] = [
+    "error verifying",
     "something went wrong",
     "unexpected error",
     "internal server error",

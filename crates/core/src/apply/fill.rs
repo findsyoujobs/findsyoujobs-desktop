@@ -88,6 +88,8 @@ pub(super) struct Filler {
     wrong: HashMap<FieldKey, Wrong>,
     /// The place of each field on the page, in the order they came up.
     places: HashMap<FieldKey, u32>,
+    /// What each text field held when it came up. A form that reads the resume may write in it later.
+    first: HashMap<FieldKey, String>,
     pictures: u32,
 }
 
@@ -124,6 +126,7 @@ fn holds(spot: &Spot, fill: &Fill) -> bool {
             };
             labels.iter().all(is_held)
         }
+        (_, Fill::Text(text)) if text.is_empty() => field.value.is_empty(),
         (_, Fill::Text(text)) => same_text(&field.value, text),
         _ => false,
     }
@@ -150,6 +153,7 @@ impl Filler {
             plan: HashMap::new(),
             wrong: HashMap::new(),
             places: HashMap::new(),
+            first: HashMap::new(),
             pictures: 0,
         }
     }
@@ -160,6 +164,7 @@ impl Filler {
         self.plan.clear();
         self.wrong.clear();
         self.places.clear();
+        self.first.clear();
     }
 
     /// Answers every field of the page, the ones that an answer brings up too, and reads each back.
@@ -167,6 +172,10 @@ impl Filler {
         for _ in 0..MOST_LOOKS {
             self.sheet.end_banner().await?;
             let spots = self.sheet.fields().await?;
+            for spot in &spots {
+                let first = self.first.entry(spot.key.clone());
+                first.or_insert_with(|| spot.field.value.clone());
+            }
             let mut new: Vec<Spot> = spots.into_iter().filter(|spot| self.is_new(spot)).collect();
             if new.iter().any(|spot| spot.field.control == Control::File) {
                 new.retain(|spot| spot.field.control == Control::File);
@@ -268,6 +277,9 @@ impl Filler {
     }
 
     fn keep(&mut self, spot: &Spot, fill: Option<Fill>, source: Source) {
+        let is_text = matches!(spot.field.control, Control::Text | Control::LongText);
+        let is_written_over = is_text && self.first.get(&spot.key) != Some(&spot.field.value);
+        let fill = fill.or_else(|| is_written_over.then(|| Fill::Text(String::new())));
         let next = u32::try_from(self.places.len()).unwrap_or(u32::MAX);
         let position = *self.places.entry(spot.key.clone()).or_insert(next);
         let state = match fill {
