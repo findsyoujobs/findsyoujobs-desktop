@@ -19,7 +19,7 @@ use crate::error::{CoreError, ErrorCode};
 use crate::onboarding::{Step, no_title};
 use crate::places::{self, Index, PlaceKind, WantedPlace};
 use crate::settings::{known, named, stored};
-use crate::titles::FromResume;
+use crate::titles::{FromResume, TitlesCall, last_call};
 
 /// The most items in 1 list.
 const MOST: usize = 100;
@@ -71,7 +71,7 @@ pub struct PayFloor {
 pub struct Prefs {
     /// A job passes when its title has the words of 1 of these, in order.
     pub titles: Vec<String>,
-    /// Empty when any place will do.
+    /// The user's country until they pick a place, and empty when any place will do.
     pub places: Vec<WantedPlace>,
     pub workplaces: Vec<WantedWorkplace>,
     pub job_types: Vec<JobType>,
@@ -86,6 +86,8 @@ pub struct Prefs {
     pub default_currency: Option<&'static str>,
     /// What a model suggested from the resume, or null before the first time.
     pub suggested: Option<FromResume>,
+    /// The call for those titles, or null while the app has made none for the kept resume.
+    pub titles_call: Option<TitlesCall>,
 }
 
 /// The input of `prefs.save`. A field it leaves out stays as it is.
@@ -152,13 +154,23 @@ pub struct PrefsPatch {
 }
 
 pub async fn get(ctx: Ctx, _input: NoInput) -> Result<Prefs, CoreError> {
-    let read = |db: &_| Ok((prefs::get(db)?, prefs::suggested(db)?, settings::get(db)?));
-    let (row, suggested, settings) = ctx.store.read(read).await?;
-    let country = settings.country.as_deref().map(countries::find);
+    let read = |db: &_| {
+        let asked = (prefs::suggested(db)?, last_call(db)?);
+        Ok((prefs::get(db)?, asked, settings::get(db)?))
+    };
+    let (row, (suggested, call), settings) = ctx.store.read(read).await?;
+    let country = settings
+        .country
+        .as_deref()
+        .map(countries::find)
+        .transpose()?;
     let (workplaces, job_types) = (workplaces(&row), stored("job_types", row.job_types)?);
     Ok(Prefs {
         titles: stored("titles", row.titles)?,
-        places: stored("places", row.places)?,
+        places: match row.places {
+            Some(picked) => stored("places", picked)?,
+            None => country.map(WantedPlace::from).into_iter().collect(),
+        },
         workplaces,
         job_types,
         pay_floor: row
@@ -167,8 +179,9 @@ pub async fn get(ctx: Ctx, _input: NoInput) -> Result<Prefs, CoreError> {
         freshness_days: row.freshness_days,
         exclude_companies: stored("exclude_companies", row.exclude_companies)?,
         exclude_keywords: stored("exclude_keywords", row.exclude_keywords)?,
-        default_currency: country.transpose()?.map(|country| country.currency),
+        default_currency: country.map(|country| country.currency),
         suggested: suggested.map(FromResume::try_from).transpose()?,
+        titles_call: call.map(TitlesCall::try_from).transpose()?,
     })
 }
 
@@ -233,7 +246,7 @@ pub async fn save(ctx: Ctx, patch: PrefsPatch) -> Result<Prefs, CoreError> {
             row.titles = json!(titles);
         }
         if let Some(places) = places {
-            row.places = json!(places);
+            row.places = Some(json!(places));
         }
         if let Some(workplaces) = patch.workplaces {
             row.remote = workplaces.contains(&WantedWorkplace::Remote);
@@ -318,12 +331,11 @@ fn known_places(index: &Index, places: Vec<WantedPlace>) -> Result<Vec<WantedPla
 /// The preferences in the form that the scan's filter reads.
 pub(crate) async fn wanted(ctx: &Ctx) -> Result<Preferences, CoreError> {
     let prefs = get(ctx.clone(), NoInput {}).await?;
-    let country = ctx.store.read(settings::get).await?.country;
-    let home = country.as_deref().map(countries::find).transpose()?;
+    let places: Vec<String> = prefs.places.iter().filter_map(WantedPlace::key).collect();
     Ok(Preferences {
         titles: prefs.titles,
-        places: prefs.places.iter().map(WantedPlace::key).collect(),
-        home: home.map(|country| format!("#{}", country.geonames_id)),
+        only_remote: places.is_empty() && !prefs.places.is_empty(),
+        places,
         workplaces: prefs.workplaces.into_iter().map(Into::into).collect(),
         job_types: prefs.job_types.into_iter().map(Into::into).collect(),
         floor: prefs.pay_floor.map(|floor| Floor {

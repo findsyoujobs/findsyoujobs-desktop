@@ -83,6 +83,20 @@ impl Runner {
         Ok(id)
     }
 
+    /// Queues 1 operation when `claim` says so. `claim` gets its id and runs in the write that queues
+    /// it, so 2 callers never both queue what only 1 may.
+    pub async fn submit_if(
+        &self,
+        kind: &str,
+        requested_by: RequestedBy,
+        input: Value,
+        claim: impl FnOnce(&Connection, &str) -> Result<bool, StoreError> + Send + 'static,
+    ) -> Result<(), CoreError> {
+        let new = self.new_operation(kind, requested_by, Subject::default(), input)?;
+        self.enqueue(move |db| Ok(claim(db, &new.id)?.then_some(new).into_iter().collect()))
+            .await
+    }
+
     /// Queues 1 operation of `kind` for each item, all of them or none, and returns their ids in
     /// the same order.
     pub async fn submit_many(

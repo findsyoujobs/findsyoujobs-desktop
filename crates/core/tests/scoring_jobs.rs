@@ -135,11 +135,13 @@ impl App {
         Self::on(TempDir::new()?, fake, Secrets::in_memory()?).await
     }
 
-    /// With a resume, a model and 1 job for each title, the first one posted last.
+    /// With a resume, a model that only scores, and 1 job for each title, the first one posted last.
     async fn with(titles: &[&str]) -> Result<Self, Box<dyn Error>> {
         let app = Self::empty().await?;
-        app.save(RESUME).await?;
         connect_to(&app.fake, &app.ctx).await?;
+        app.call("llm.routes.set", json!({ "kind": "extract" }))
+            .await?;
+        app.save(RESUME).await?;
         app.keep(titles).await?;
         Ok(app)
     }

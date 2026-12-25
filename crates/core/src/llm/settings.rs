@@ -19,6 +19,7 @@ use crate::runner::kinds::OpCtx;
 use crate::runner::{self, Operation, OperationInput};
 use crate::secrets::Secret;
 use crate::settings::known;
+use crate::titles;
 
 /// A key shows the end of itself only while at least this many of its characters stay hidden.
 const HIDDEN: usize = 16;
@@ -217,6 +218,7 @@ pub async fn connect(ctx: Ctx, input: Connect) -> Result<Providers, CoreError> {
             rows::connect(db, name, base_url, has_key, key_hint, model, now_ms)
         })
         .await?;
+    titles::ask_once(&ctx).await?;
     providers(ctx, NoInput {}).await
 }
 
@@ -294,7 +296,10 @@ pub async fn set_route(ctx: Ctx, input: SetRoute) -> Result<Routes, CoreError> {
     });
     match (set.await?, provider) {
         (false, Some(provider)) => Err(not_connected(provider)),
-        _ => routes(ctx, NoInput {}).await,
+        _ => {
+            titles::ask_once(&ctx).await?;
+            routes(ctx, NoInput {}).await
+        }
     }
 }
 

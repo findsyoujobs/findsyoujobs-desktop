@@ -23,7 +23,8 @@ async fn suggested(app: &Started, text: &str) -> Result<Vec<String>, Box<dyn Err
 /// The key of the first place the picker offers for `text`.
 fn picked(index: &Index, text: &str) -> String {
     let first = index.suggest(text, None).into_iter().next();
-    first.map_or_else(|| format!("nothing for {text}"), |place| place.key())
+    let key = first.and_then(|place| place.key());
+    key.unwrap_or_else(|| format!("nothing for {text}"))
 }
 
 #[tokio::test]
@@ -176,13 +177,11 @@ async fn r5_10_a_postings_words_name_the_places_they_can_mean() -> Outcome {
 }
 
 #[tokio::test]
-async fn r4_12_a_typed_place_is_matched_by_its_words_and_remote_holds_no_place() -> Outcome {
+async fn r4_12_a_typed_place_is_matched_by_its_words() -> Outcome {
     let index = index().await?;
     assert_eq!(index.contains("=Whitefield", "whitefield road"), Some(true));
     assert_eq!(index.contains("Whitefield", "=Whitefield"), Some(true));
     assert_eq!(index.contains("=Whitefield", "Pune"), Some(false));
-    assert_eq!(index.contains("~", "Pune"), Some(false));
-    assert_eq!(index.contains("Pune", "~"), Some(false));
     Ok(())
 }
 

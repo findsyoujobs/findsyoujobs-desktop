@@ -15,6 +15,7 @@ use crate::app::NoInput;
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
 use crate::settings::known;
+use crate::titles;
 
 /// An edit that adds more than this makes every score old (`coding-agent/specs/06-scoring.md`).
 const MAJOR_CHARACTERS: usize = 300;
@@ -48,6 +49,10 @@ pub struct SaveResume {
     pub markdown: String,
     pub source_format: SourceFormat,
     pub source_filename: Option<String>,
+    /// Whether this changes the text of the kept resume. Without it this is a new resume, and a
+    /// connected model reads it once for the job titles it fits.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub is_edit: bool,
 }
 
 /// The user's resume. Its version goes up by 1 with each save.
@@ -117,9 +122,11 @@ pub async fn save(ctx: Ctx, input: SaveResume) -> Result<Resume, CoreError> {
     let saved = ctx.store.write(move |db| {
         let is_major = resume::last_major(db)?
             .is_none_or(|old| added(&old, &source.markdown) > MAJOR_CHARACTERS);
-        resume::save(db, source, is_major)
+        resume::save(db, source, is_major, input.is_edit)
     });
-    saved.await?.try_into()
+    let saved = saved.await?;
+    titles::ask_once(&ctx).await?;
+    saved.try_into()
 }
 
 /// How many characters of words `new` has that `old` does not. A line that only moved adds none.

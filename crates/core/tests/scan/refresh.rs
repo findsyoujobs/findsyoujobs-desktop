@@ -26,6 +26,8 @@ async fn scored() -> Result<(App, FakeLlm), Box<dyn Error>> {
     app.scan().await?;
     let fake = FakeLlm::start().await?;
     connect_to(&fake, &app.ctx).await?;
+    app.call("llm.routes.set", json!({ "kind": "extract" }))
+        .await?;
     let resume = json!({ "markdown": "# Asha", "source_format": "typed", "source_filename": null });
     app.call("resume.save", resume).await?;
     score(&app, &fake).await?;

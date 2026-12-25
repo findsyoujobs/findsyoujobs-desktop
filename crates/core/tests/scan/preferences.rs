@@ -99,16 +99,53 @@ async fn r5_10_a_scan_keeps_the_places_the_user_picked_and_what_names_none() -> 
             "remote",
         ]
     );
-    let remote = json!({ "geonames_id": null, "label": "Remote", "kind": "remote" });
-    assert_eq!(
-        App::kept(&jobs, json!({ "places": [remote] })).await?,
-        ["nowhere", "remote in India", "remote in APAC", "remote"]
-    );
     let typed = json!({ "geonames_id": null, "label": "Bellandur", "kind": "typed" });
     assert_eq!(
         App::kept(&jobs[..8], json!({ "places": [typed] })).await?,
         ["in a suburb of Bengaluru", "nowhere"]
     );
+    Ok(())
+}
+
+#[tokio::test]
+async fn r5_37_the_places_decide_which_jobs_stay_and_the_users_country_removes_none() -> Outcome {
+    let jobs = [
+        at("in Berlin", "Berlin, Germany"),
+        at("in Pune", "Pune, India"),
+        at("in New York", "New York, NY"),
+        at("remote in Germany", "Remote, Germany"),
+        at("remote in India", "Remote, India"),
+        at("remote in the US", "Remote, United States"),
+        at("remote in EMEA", "Remote, EMEA"),
+        at("remote", "Remote"),
+    ];
+    let germany = json!({ "geonames_id": 2_921_044, "label": "Germany", "kind": "country" });
+    let india = json!({ "geonames_id": 1_269_750, "label": "India", "kind": "country" });
+    let remote = json!({ "geonames_id": null, "label": "Remote", "kind": "remote" });
+    let german = ["in Berlin", "remote in Germany", "remote in EMEA", "remote"];
+    let indian = ["in Pune", "remote in India", "remote"];
+    let both = [
+        "in Berlin",
+        "in Pune",
+        "remote in Germany",
+        "remote in India",
+        "remote in EMEA",
+        "remote",
+    ];
+    let all: Vec<&str> = jobs
+        .iter()
+        .filter_map(|job| job["title"].as_str())
+        .collect();
+    for (prefs, expected) in [
+        (json!({ "places": [germany] }), &german[..]),
+        (json!({ "places": [india, germany] }), &both),
+        (json!({}), &indian),
+        (json!({ "places": [india, remote] }), &indian),
+        (json!({ "places": [remote] }), &all[3..]),
+        (json!({ "places": [] }), &all),
+    ] {
+        assert_eq!(App::kept(&jobs, prefs.clone()).await?, expected, "{prefs}");
+    }
     Ok(())
 }
 
