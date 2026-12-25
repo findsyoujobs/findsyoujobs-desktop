@@ -31,14 +31,16 @@ export type ApplicationEventKind = "logged" | "stage_change" | "notes";
  * Who asked for an operation or changed an application: the candidate, Casey, a schedule, or the app itself.
  */
 export type RequestedBy = "user" | "agent" | "schedule" | "app";
+export type Axis =
+  "hard_requirements" | "core_stack" | "years" | "level" | "location_preference" | "logistics" | "nice_to_haves";
 /**
- * Where the work happens. `unknown` is a posting that does not say.
+ * What makes a score old.
  */
-export type Workplace = "remote" | "hybrid" | "onsite" | "unknown";
+export type Changed = "posting" | "resume";
 /**
- * A part of the list, by where its jobs stand.
+ * Whether the resume shows what the posting asks for.
  */
-export type JobTab = "all" | "new" | "closed" | "trashed";
+export type ReasonKind = "fit" | "gap";
 /**
  * Why an action failed. The UI shows the translation of `error.<code>`.
  */
@@ -80,6 +82,11 @@ export type ErrorCode =
   | "unknown_reply"
   | "cancelled"
   | "no_model"
+  | "no_resume"
+  | "address_invalid"
+  | "key_invalid"
+  | "key_missing"
+  | "keychain_unavailable"
   | "score_unparseable"
   | "doc_format_unsupported"
   | "doc_too_large"
@@ -107,6 +114,63 @@ export type ErrorCode =
  */
 export type OperationState =
   "queued" | "running" | "waiting" | "unconfirmed" | "succeeded" | "failed" | "cancelled" | "interrupted";
+/**
+ * Where the work happens. `unknown` is a posting that does not say.
+ */
+export type Workplace = "remote" | "hybrid" | "onsite" | "unknown";
+/**
+ * What the list puts first. A job with no score comes after those with one, and a job with no date
+ * after those with one.
+ */
+export type JobSort =
+  | "newest"
+  /**
+   * The highest score, then the newest.
+   */
+  | "best_match";
+/**
+ * A part of the list, by where its jobs stand.
+ */
+export type JobTab = "all" | "new" | "closed" | "trashed";
+/**
+ * A provider, whose rows of the error tables sort its replies.
+ */
+export type Provider =
+  | "openrouter"
+  | "anthropic"
+  | "openai"
+  | "zai"
+  | "zai-coding"
+  | "opencode"
+  /**
+   * A model on this computer.
+   */
+  | "local";
+/**
+ * Who says what a call cost.
+ */
+export type CostSource =
+  | "unknown"
+  /**
+   * The provider reported it.
+   */
+  | "provider"
+  /**
+   * The app's price list.
+   */
+  | "price_list"
+  /**
+   * A plan covers it, so it adds nothing to the spend.
+   */
+  | "plan"
+  /**
+   * A model on this computer.
+   */
+  | "local";
+/**
+ * The work a call is for. Each kind but the test has a route to a provider and a model.
+ */
+export type Kind = "score" | "tailor" | "cover" | "research" | "extract" | "draft" | "apply" | "chat";
 /**
  * The output of `resume.get`: `null` before the first save.
  */
@@ -151,8 +215,7 @@ export type ResumeWarningCode =
  * markdown from plain text.
  */
 export type ResumeFormat = "pdf" | "docx" | "odt" | "rtf" | "pages" | "md" | "txt";
-export type Axis =
-  "hard_requirements" | "core_stack" | "years" | "level" | "location_preference" | "logistics" | "nice_to_haves";
+export type Missing = "resume" | "model";
 /**
  * How a score was made.
  */
@@ -238,6 +301,34 @@ export interface Contract {
       input: JobInput;
       output: Job;
     };
+    "llm.models.list": {
+      input: ProviderInput;
+      output: Models;
+    };
+    "llm.providers.connect": {
+      input: Connect;
+      output: Providers;
+    };
+    "llm.providers.disconnect": {
+      input: ProviderInput;
+      output: Providers;
+    };
+    "llm.providers.list": {
+      input: NoInput;
+      output: Providers;
+    };
+    "llm.providers.test": {
+      input: ProviderInput;
+      output: Operation;
+    };
+    "llm.routes.get": {
+      input: NoInput;
+      output: Routes;
+    };
+    "llm.routes.set": {
+      input: SetRoute;
+      output: Routes;
+    };
     "operations.cancel": {
       input: OperationInput;
       output: Operation;
@@ -270,9 +361,25 @@ export interface Contract {
       input: NoInput;
       output: Operation;
     };
+    "scoring.rescore": {
+      input: JobInput;
+      output: Job;
+    };
+    "scoring.run": {
+      input: ScoreJobs;
+      output: Scoring;
+    };
     "scoring.score": {
       input: ScoreInput;
       output: JobScore;
+    };
+    "scoring.status": {
+      input: NoInput;
+      output: Scoring;
+    };
+    "scoring.stop": {
+      input: NoInput;
+      output: Scoring;
     };
     "settings.get": {
       input: NoInput;
@@ -428,6 +535,11 @@ export interface JobInput {
  * A whole job. A time is in milliseconds since 1970, UTC.
  */
 export interface Job {
+  /**
+   * Whether `scoring.rescore` takes it: it is open, out of the trash, has no application, and its
+   * text is long enough to judge.
+   */
+  can_score: boolean;
   closed_at: number | null;
   company: string;
   /**
@@ -438,7 +550,15 @@ export interface Job {
    * The jobs of other boards that may be the same role.
    */
   duplicates: Duplicate[];
+  /**
+   * Its score and why, or null before its first score.
+   */
+  fit: Fit | null;
   id: string;
+  /**
+   * Whether the user has an application for it, so the list leaves it out.
+   */
+  is_tracked: boolean;
   /**
    * When a scan last saw it on its board.
    */
@@ -446,6 +566,14 @@ export interface Job {
   location: string;
   pay: Pay | null;
   posted_at: number | null;
+  /**
+   * Why the last try to score it failed.
+   */
+  score_error: ErrorCode | null;
+  /**
+   * `queued` or `running` while its score is on the way.
+   */
+  scoring: OperationState | null;
   /**
    * The kind of job board, such as `greenhouse`.
    */
@@ -473,6 +601,61 @@ export interface Duplicate {
   source: string;
 }
 /**
+ * How well a job of the list fits the user's resume.
+ */
+export interface Fit {
+  /**
+   * The match table, the gaps and what changed the score, in markdown.
+   */
+  breakdown_md: string;
+  /**
+   * The axes the model could judge.
+   */
+  factors: Factor[];
+  /**
+   * The model that answered, by the provider's name for it.
+   */
+  model: string;
+  /**
+   * What changed after the score, or null while it stands.
+   */
+  out_of_date: Changed | null;
+  /**
+   * Up to 3 that fit and then up to 3 gaps, and never none.
+   */
+  reasons: Reason[];
+  /**
+   * From 0 to 100.
+   */
+  score: number;
+  /**
+   * Milliseconds since 1970, UTC.
+   */
+  scored_at: number;
+}
+/**
+ * 1 axis of a score.
+ */
+export interface Factor {
+  axis: Axis;
+  evidence: string;
+  /**
+   * From 0 to 1, where 1 is a full match.
+   */
+  value: number;
+}
+/**
+ * 1 fact behind a score.
+ */
+export interface Reason {
+  kind: ReasonKind;
+  /**
+   * The words of the posting that it is about.
+   */
+  quote: string;
+  text: string;
+}
+/**
  * The pay a posting states.
  */
 export interface Pay {
@@ -496,22 +679,30 @@ export interface JobQuery {
    */
   limit?: number | null;
   /**
+   * The lowest score that passes. A job with no score passes.
+   */
+  min_score?: number | null;
+  /**
    * How many jobs to skip, 0 when it is left out.
    */
   offset?: number | null;
-  /**
-   * The newest come first when it is left out.
-   */
-  oldest_first?: boolean | null;
   only_with_pay?: boolean | null;
   /**
    * A job with no date passes.
    */
   posted_within_days?: number | null;
   /**
+   * The lowest score first, or the oldest first.
+   */
+  reversed?: boolean | null;
+  /**
    * Each word must be in the title, the company or the place.
    */
   search?: string | null;
+  /**
+   * `best_match` when it is left out.
+   */
+  sort?: JobSort | null;
   /**
    * `all` when it is left out.
    */
@@ -532,6 +723,10 @@ export interface JobList {
    */
   older: number;
   /**
+   * How many jobs of this tab, on every page, `scoring.run` would score.
+   */
+  to_score: number;
+  /**
    * Every job outside the trash that has no application, before any filter.
    */
   unfiltered: number;
@@ -550,6 +745,10 @@ export interface TabCounts {
  */
 export interface JobRow {
   company: string;
+  /**
+   * The last try to score it failed. `jobs.get` says why.
+   */
+  has_score_failed: boolean;
   id: string;
   is_closed: boolean;
   is_duplicate: boolean;
@@ -558,10 +757,22 @@ export interface JobRow {
    */
   is_new: boolean;
   is_older: boolean;
+  /**
+   * The posting or the resume changed after the score.
+   */
+  is_score_old: boolean;
+  /**
+   * Its score waits in the queue or runs.
+   */
+  is_scoring: boolean;
   is_trashed: boolean;
   location: string;
   pay: Pay | null;
   posted_at: number | null;
+  /**
+   * From 0 to 100, or null before its first score.
+   */
+  score: number | null;
   /**
    * The kind of job board, such as `greenhouse`.
    */
@@ -570,10 +781,95 @@ export interface JobRow {
   workplace: Workplace;
 }
 /**
- * The operation that `operations.get`, `operations.cancel` or `operations.retry` is about.
+ * The provider that an action is about.
  */
-export interface OperationInput {
-  id: string;
+export interface ProviderInput {
+  provider: Provider;
+}
+/**
+ * The models a provider offers.
+ */
+export interface Models {
+  /**
+   * The day the app's own list was read, as YYYY-MM-DD, or null for the provider's live list.
+   */
+  checked: string | null;
+  models: string[];
+}
+/**
+ * The input of `llm.providers.connect`. It has no `Debug`, because it holds the key.
+ */
+export interface Connect {
+  /**
+   * The provider's own address when it is left out.
+   */
+  base_url?: string | null;
+  /**
+   * Only a model on this computer works without one.
+   */
+  key?: string | null;
+  provider: Provider;
+}
+/**
+ * Every provider the app knows, in the order Settings lists them.
+ */
+export interface Providers {
+  /**
+   * The day the app's price list was read, as YYYY-MM-DD.
+   */
+  prices_checked: string;
+  providers: KnownProvider[];
+}
+export interface KnownProvider {
+  /**
+   * Null until the candidate connects it.
+   */
+  connection: ConnectedProvider | null;
+  /**
+   * The provider's own address, or null for a model on this computer.
+   */
+  default_base_url: string | null;
+  provider: Provider;
+}
+export interface ConnectedProvider {
+  /**
+   * The address the app calls.
+   */
+  base_url: string;
+  /**
+   * The candidate gave a key when they connected it.
+   */
+  has_key: boolean;
+  /**
+   * The provider's public prefix, "…" and the key's last 4 characters, or null when that would
+   * leave too little of the key hidden.
+   */
+  key_hint: string | null;
+  /**
+   * Null until this connection is tested.
+   */
+  last_test: LastTest | null;
+}
+export interface LastTest {
+  answer: TestAnswer | null;
+  error_code: ErrorCode | null;
+  operation_id: string;
+  state: OperationState;
+}
+/**
+ * What a test that worked found.
+ */
+export interface TestAnswer {
+  cost_source: CostSource;
+  /**
+   * In US dollars, or null when nobody knows.
+   */
+  cost_usd: number | null;
+  latency_ms: number;
+  /**
+   * The model that answered, by the provider's name for it.
+   */
+  model: string;
 }
 /**
  * 1 operation. A time is in milliseconds since 1970, UTC.
@@ -599,6 +895,37 @@ export interface Operation {
   retried_as: string | null;
   started_at: number | null;
   state: OperationState;
+}
+/**
+ * The provider and the model of each kind of work.
+ */
+export interface Routes {
+  routes: Route[];
+}
+export interface Route {
+  kind: Kind;
+  /**
+   * Null until the candidate picks one.
+   */
+  model: string | null;
+  /**
+   * Null when this work is off.
+   */
+  provider: Provider | null;
+}
+/**
+ * The input of `llm.routes.set`.
+ */
+export interface SetRoute {
+  kind: Kind;
+  model?: string | null;
+  provider?: Provider | null;
+}
+/**
+ * The operation that `operations.get`, `operations.cancel` or `operations.retry` is about.
+ */
+export interface OperationInput {
+  id: string;
 }
 /**
  * The input of `operations.list`. A field it leaves out filters nothing.
@@ -671,6 +998,43 @@ export interface SaveResume {
   source_format: SourceFormat;
 }
 /**
+ * The input of `scoring.run`.
+ */
+export interface ScoreJobs {
+  /**
+   * The tab and the filters of the list. The run takes the jobs on every page.
+   */
+  jobs: JobQuery;
+  /**
+   * The number of jobs that the user agreed to pay for, which `jobs.list` gives as `to_score`.
+   */
+  most: number;
+}
+/**
+ * Where the scoring of the jobs stands.
+ */
+export interface Scoring {
+  /**
+   * What the user must set before a job can be scored.
+   */
+  missing: Missing | null;
+  /**
+   * The run that goes on, or null.
+   */
+  run: ScoringRun | null;
+  /**
+   * Why the last run stopped before its end, when every call after it would fail too.
+   */
+  stopped_by: ErrorCode | null;
+}
+export interface ScoringRun {
+  /**
+   * How many of its jobs ended, with or without a score.
+   */
+  done: number;
+  total: number;
+}
+/**
  * The input of `scoring.score`: 1 job and the resume it is judged against, as text.
  */
 export interface ScoreInput {
@@ -702,7 +1066,7 @@ export interface JobScore {
    */
   breakdown_md: string;
   /**
-   * What the call cost in US dollars, or null when the provider does not say.
+   * What the call cost in US dollars, or null when nobody knows.
    */
   cost_usd: number | null;
   /**
@@ -715,24 +1079,13 @@ export interface JobScore {
    */
   model: string;
   /**
-   * 1 to 4 lines, the most useful first.
+   * Up to 3 that fit and then up to 3 gaps, the most useful of each first, and never none.
    */
-  reasons: string[];
+  reasons: Reason[];
   /**
    * From 0 to 100.
    */
   score: number;
-}
-/**
- * 1 axis of a score.
- */
-export interface Factor {
-  axis: Axis;
-  evidence: string;
-  /**
-   * From 0 to 1, where 1 is a full match.
-   */
-  value: number;
 }
 /**
  * The output of `settings.get` and `settings.update`. A retention of `null` keeps things for good.
@@ -813,7 +1166,7 @@ export interface LastRead {
   jobs: number;
 }
 
-export const errorCodes: readonly ErrorCode[] = ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "score_unparseable", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "no_identity", "not_a_web_link", "already_tracked", "unknown_application"];
+export const errorCodes: readonly ErrorCode[] = ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "no_resume", "address_invalid", "key_invalid", "key_missing", "keychain_unavailable", "score_unparseable", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "no_identity", "not_a_web_link", "already_tracked", "unknown_application"];
 export const eventChannel: Contract["event_channel"] = "core-event";
 
 /** Called with the field of an answer that breaks the contract, and what the contract wants there. */
@@ -961,6 +1314,33 @@ export function readBuild(value: unknown, at: string, fail: Fail): Build {
   return readOneOf(value, at, fail, ["release", "debug"]);
 }
 
+export function readChanged(value: unknown, at: string, fail: Fail): Changed {
+  return readOneOf(value, at, fail, ["posting", "resume"]);
+}
+
+export function readConnect(value: unknown, at: string, fail: Fail): Connect {
+  const fields = readFields(value, at, fail, ["base_url", "key", "provider"]);
+  return {
+    ...(fields["base_url"] === undefined ? {} : { "base_url": (fields["base_url"] === null ? null : readString(fields["base_url"], child(at, "base_url"), fail)) }),
+    ...(fields["key"] === undefined ? {} : { "key": (fields["key"] === null ? null : readString(fields["key"], child(at, "key"), fail)) }),
+    "provider": readProvider(fields["provider"], child(at, "provider"), fail),
+  };
+}
+
+export function readConnectedProvider(value: unknown, at: string, fail: Fail): ConnectedProvider {
+  const fields = readFields(value, at, fail, ["base_url", "has_key", "key_hint", "last_test"]);
+  return {
+    "base_url": readString(fields["base_url"], child(at, "base_url"), fail),
+    "has_key": readBoolean(fields["has_key"], child(at, "has_key"), fail),
+    "key_hint": (fields["key_hint"] === null ? null : readString(fields["key_hint"], child(at, "key_hint"), fail)),
+    "last_test": (fields["last_test"] === null ? null : readLastTest(fields["last_test"], child(at, "last_test"), fail)),
+  };
+}
+
+export function readCostSource(value: unknown, at: string, fail: Fail): CostSource {
+  return readOneOf(value, at, fail, ["unknown", "provider", "price_list", "plan", "local"]);
+}
+
 export function readDuplicate(value: unknown, at: string, fail: Fail): Duplicate {
   const fields = readFields(value, at, fail, ["company", "found_at", "id", "is_tracked", "same_percent", "source"]);
   return {
@@ -974,7 +1354,7 @@ export function readDuplicate(value: unknown, at: string, fail: Fail): Duplicate
 }
 
 export function readErrorCode(value: unknown, at: string, fail: Fail): ErrorCode {
-  return readOneOf(value, at, fail, ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "score_unparseable", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "no_identity", "not_a_web_link", "already_tracked", "unknown_application"]);
+  return readOneOf(value, at, fail, ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "no_resume", "address_invalid", "key_invalid", "key_missing", "keychain_unavailable", "score_unparseable", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "no_identity", "not_a_web_link", "already_tracked", "unknown_application"]);
 }
 
 export function readEvent(value: unknown, at: string, fail: Fail): Event {
@@ -1002,6 +1382,19 @@ export function readFactor(value: unknown, at: string, fail: Fail): Factor {
     "axis": readAxis(fields["axis"], child(at, "axis"), fail),
     "evidence": readString(fields["evidence"], child(at, "evidence"), fail),
     "value": readNumber(fields["value"], child(at, "value"), fail),
+  };
+}
+
+export function readFit(value: unknown, at: string, fail: Fail): Fit {
+  const fields = readFields(value, at, fail, ["breakdown_md", "factors", "model", "out_of_date", "reasons", "score", "scored_at"]);
+  return {
+    "breakdown_md": readString(fields["breakdown_md"], child(at, "breakdown_md"), fail),
+    "factors": readList(fields["factors"], child(at, "factors"), fail, (item, at) => readFactor(item, at, fail)),
+    "model": readString(fields["model"], child(at, "model"), fail),
+    "out_of_date": (fields["out_of_date"] === null ? null : readChanged(fields["out_of_date"], child(at, "out_of_date"), fail)),
+    "reasons": readList(fields["reasons"], child(at, "reasons"), fail, (item, at) => readReason(item, at, fail)),
+    "score": readInteger(fields["score"], child(at, "score"), fail, 0, 100),
+    "scored_at": readInteger(fields["scored_at"], child(at, "scored_at"), fail, 0, 9007199254740991),
   };
 }
 
@@ -1040,17 +1433,22 @@ export function readImportedResume(value: unknown, at: string, fail: Fail): Impo
 }
 
 export function readJob(value: unknown, at: string, fail: Fail): Job {
-  const fields = readFields(value, at, fail, ["closed_at", "company", "description", "duplicates", "id", "last_seen_at", "location", "pay", "posted_at", "source", "title", "trashed_at", "url", "workplace"]);
+  const fields = readFields(value, at, fail, ["can_score", "closed_at", "company", "description", "duplicates", "fit", "id", "is_tracked", "last_seen_at", "location", "pay", "posted_at", "score_error", "scoring", "source", "title", "trashed_at", "url", "workplace"]);
   return {
+    "can_score": readBoolean(fields["can_score"], child(at, "can_score"), fail),
     "closed_at": (fields["closed_at"] === null ? null : readInteger(fields["closed_at"], child(at, "closed_at"), fail, -9007199254740991, 9007199254740991)),
     "company": readString(fields["company"], child(at, "company"), fail),
     "description": readString(fields["description"], child(at, "description"), fail),
     "duplicates": readList(fields["duplicates"], child(at, "duplicates"), fail, (item, at) => readDuplicate(item, at, fail)),
+    "fit": (fields["fit"] === null ? null : readFit(fields["fit"], child(at, "fit"), fail)),
     "id": readString(fields["id"], child(at, "id"), fail),
+    "is_tracked": readBoolean(fields["is_tracked"], child(at, "is_tracked"), fail),
     "last_seen_at": (fields["last_seen_at"] === null ? null : readInteger(fields["last_seen_at"], child(at, "last_seen_at"), fail, -9007199254740991, 9007199254740991)),
     "location": readString(fields["location"], child(at, "location"), fail),
     "pay": (fields["pay"] === null ? null : readPay(fields["pay"], child(at, "pay"), fail)),
     "posted_at": (fields["posted_at"] === null ? null : readInteger(fields["posted_at"], child(at, "posted_at"), fail, -9007199254740991, 9007199254740991)),
+    "score_error": (fields["score_error"] === null ? null : readErrorCode(fields["score_error"], child(at, "score_error"), fail)),
+    "scoring": (fields["scoring"] === null ? null : readOperationState(fields["scoring"], child(at, "scoring"), fail)),
     "source": readString(fields["source"], child(at, "source"), fail),
     "title": readString(fields["title"], child(at, "title"), fail),
     "trashed_at": (fields["trashed_at"] === null ? null : readInteger(fields["trashed_at"], child(at, "trashed_at"), fail, -9007199254740991, 9007199254740991)),
@@ -1067,11 +1465,12 @@ export function readJobInput(value: unknown, at: string, fail: Fail): JobInput {
 }
 
 export function readJobList(value: unknown, at: string, fail: Fail): JobList {
-  const fields = readFields(value, at, fail, ["counts", "jobs", "older", "unfiltered"]);
+  const fields = readFields(value, at, fail, ["counts", "jobs", "older", "to_score", "unfiltered"]);
   return {
     "counts": readTabCounts(fields["counts"], child(at, "counts"), fail),
     "jobs": readList(fields["jobs"], child(at, "jobs"), fail, (item, at) => readJobRow(item, at, fail)),
     "older": readInteger(fields["older"], child(at, "older"), fail, 0, 4294967295),
+    "to_score": readInteger(fields["to_score"], child(at, "to_score"), fail, 0, 4294967295),
     "unfiltered": readInteger(fields["unfiltered"], child(at, "unfiltered"), fail, 0, 4294967295),
   };
 }
@@ -1085,32 +1484,38 @@ export function readJobPair(value: unknown, at: string, fail: Fail): JobPair {
 }
 
 export function readJobQuery(value: unknown, at: string, fail: Fail): JobQuery {
-  const fields = readFields(value, at, fail, ["limit", "offset", "oldest_first", "only_with_pay", "posted_within_days", "search", "tab", "without_workplaces"]);
+  const fields = readFields(value, at, fail, ["limit", "min_score", "offset", "only_with_pay", "posted_within_days", "reversed", "search", "sort", "tab", "without_workplaces"]);
   return {
     ...(fields["limit"] === undefined ? {} : { "limit": (fields["limit"] === null ? null : readInteger(fields["limit"], child(at, "limit"), fail, 0, 65535)) }),
+    ...(fields["min_score"] === undefined ? {} : { "min_score": (fields["min_score"] === null ? null : readInteger(fields["min_score"], child(at, "min_score"), fail, 0, 100)) }),
     ...(fields["offset"] === undefined ? {} : { "offset": (fields["offset"] === null ? null : readInteger(fields["offset"], child(at, "offset"), fail, 0, 4294967295)) }),
-    ...(fields["oldest_first"] === undefined ? {} : { "oldest_first": (fields["oldest_first"] === null ? null : readBoolean(fields["oldest_first"], child(at, "oldest_first"), fail)) }),
     ...(fields["only_with_pay"] === undefined ? {} : { "only_with_pay": (fields["only_with_pay"] === null ? null : readBoolean(fields["only_with_pay"], child(at, "only_with_pay"), fail)) }),
     ...(fields["posted_within_days"] === undefined ? {} : { "posted_within_days": (fields["posted_within_days"] === null ? null : readInteger(fields["posted_within_days"], child(at, "posted_within_days"), fail, 0, 65535)) }),
+    ...(fields["reversed"] === undefined ? {} : { "reversed": (fields["reversed"] === null ? null : readBoolean(fields["reversed"], child(at, "reversed"), fail)) }),
     ...(fields["search"] === undefined ? {} : { "search": (fields["search"] === null ? null : readString(fields["search"], child(at, "search"), fail)) }),
+    ...(fields["sort"] === undefined ? {} : { "sort": (fields["sort"] === null ? null : readJobSort(fields["sort"], child(at, "sort"), fail)) }),
     ...(fields["tab"] === undefined ? {} : { "tab": (fields["tab"] === null ? null : readJobTab(fields["tab"], child(at, "tab"), fail)) }),
     ...(fields["without_workplaces"] === undefined ? {} : { "without_workplaces": (fields["without_workplaces"] === null ? null : readList(fields["without_workplaces"], child(at, "without_workplaces"), fail, (item, at) => readWorkplace(item, at, fail))) }),
   };
 }
 
 export function readJobRow(value: unknown, at: string, fail: Fail): JobRow {
-  const fields = readFields(value, at, fail, ["company", "id", "is_closed", "is_duplicate", "is_new", "is_older", "is_trashed", "location", "pay", "posted_at", "source", "title", "workplace"]);
+  const fields = readFields(value, at, fail, ["company", "has_score_failed", "id", "is_closed", "is_duplicate", "is_new", "is_older", "is_score_old", "is_scoring", "is_trashed", "location", "pay", "posted_at", "score", "source", "title", "workplace"]);
   return {
     "company": readString(fields["company"], child(at, "company"), fail),
+    "has_score_failed": readBoolean(fields["has_score_failed"], child(at, "has_score_failed"), fail),
     "id": readString(fields["id"], child(at, "id"), fail),
     "is_closed": readBoolean(fields["is_closed"], child(at, "is_closed"), fail),
     "is_duplicate": readBoolean(fields["is_duplicate"], child(at, "is_duplicate"), fail),
     "is_new": readBoolean(fields["is_new"], child(at, "is_new"), fail),
     "is_older": readBoolean(fields["is_older"], child(at, "is_older"), fail),
+    "is_score_old": readBoolean(fields["is_score_old"], child(at, "is_score_old"), fail),
+    "is_scoring": readBoolean(fields["is_scoring"], child(at, "is_scoring"), fail),
     "is_trashed": readBoolean(fields["is_trashed"], child(at, "is_trashed"), fail),
     "location": readString(fields["location"], child(at, "location"), fail),
     "pay": (fields["pay"] === null ? null : readPay(fields["pay"], child(at, "pay"), fail)),
     "posted_at": (fields["posted_at"] === null ? null : readInteger(fields["posted_at"], child(at, "posted_at"), fail, -9007199254740991, 9007199254740991)),
+    "score": (fields["score"] === null ? null : readInteger(fields["score"], child(at, "score"), fail, 0, 100)),
     "source": readString(fields["source"], child(at, "source"), fail),
     "title": readString(fields["title"], child(at, "title"), fail),
     "workplace": readWorkplace(fields["workplace"], child(at, "workplace"), fail),
@@ -1125,9 +1530,13 @@ export function readJobScore(value: unknown, at: string, fail: Fail): JobScore {
     "factors": readList(fields["factors"], child(at, "factors"), fail, (item, at) => readFactor(item, at, fail)),
     "method": readMethod(fields["method"], child(at, "method"), fail),
     "model": readString(fields["model"], child(at, "model"), fail),
-    "reasons": readList(fields["reasons"], child(at, "reasons"), fail, (item, at) => readString(item, at, fail)),
+    "reasons": readList(fields["reasons"], child(at, "reasons"), fail, (item, at) => readReason(item, at, fail)),
     "score": readInteger(fields["score"], child(at, "score"), fail, 0, 100),
   };
+}
+
+export function readJobSort(value: unknown, at: string, fail: Fail): JobSort {
+  return readOneOf(value, at, fail, ["newest", "best_match"]);
 }
 
 export function readJobTab(value: unknown, at: string, fail: Fail): JobTab {
@@ -1136,6 +1545,19 @@ export function readJobTab(value: unknown, at: string, fail: Fail): JobTab {
 
 export function readKeptResume(value: unknown, at: string, fail: Fail): KeptResume {
   return (value === null ? null : readResume(value, at, fail));
+}
+
+export function readKind(value: unknown, at: string, fail: Fail): Kind {
+  return readOneOf(value, at, fail, ["score", "tailor", "cover", "research", "extract", "draft", "apply", "chat"]);
+}
+
+export function readKnownProvider(value: unknown, at: string, fail: Fail): KnownProvider {
+  const fields = readFields(value, at, fail, ["connection", "default_base_url", "provider"]);
+  return {
+    "connection": (fields["connection"] === null ? null : readConnectedProvider(fields["connection"], child(at, "connection"), fail)),
+    "default_base_url": (fields["default_base_url"] === null ? null : readString(fields["default_base_url"], child(at, "default_base_url"), fail)),
+    "provider": readProvider(fields["provider"], child(at, "provider"), fail),
+  };
 }
 
 export function readLanguage(value: unknown, at: string, fail: Fail): Language {
@@ -1148,6 +1570,16 @@ export function readLastRead(value: unknown, at: string, fail: Fail): LastRead {
     "at": readInteger(fields["at"], child(at, "at"), fail, 0, 9007199254740991),
     "failure": (fields["failure"] === null ? null : readErrorCode(fields["failure"], child(at, "failure"), fail)),
     "jobs": readInteger(fields["jobs"], child(at, "jobs"), fail, 0, 4294967295),
+  };
+}
+
+export function readLastTest(value: unknown, at: string, fail: Fail): LastTest {
+  const fields = readFields(value, at, fail, ["answer", "error_code", "operation_id", "state"]);
+  return {
+    "answer": (fields["answer"] === null ? null : readTestAnswer(fields["answer"], child(at, "answer"), fail)),
+    "error_code": (fields["error_code"] === null ? null : readErrorCode(fields["error_code"], child(at, "error_code"), fail)),
+    "operation_id": readString(fields["operation_id"], child(at, "operation_id"), fail),
+    "state": readOperationState(fields["state"], child(at, "state"), fail),
   };
 }
 
@@ -1176,6 +1608,18 @@ export function readLogApplication(value: unknown, at: string, fail: Fail): LogA
 
 export function readMethod(value: unknown, at: string, fail: Fail): Method {
   return readOneOf(value, at, fail, ["llm"]);
+}
+
+export function readMissing(value: unknown, at: string, fail: Fail): Missing {
+  return readOneOf(value, at, fail, ["resume", "model"]);
+}
+
+export function readModels(value: unknown, at: string, fail: Fail): Models {
+  const fields = readFields(value, at, fail, ["checked", "models"]);
+  return {
+    "checked": (fields["checked"] === null ? null : readString(fields["checked"], child(at, "checked"), fail)),
+    "models": readList(fields["models"], child(at, "models"), fail, (item, at) => readString(item, at, fail)),
+  };
 }
 
 export function readMoveApplication(value: unknown, at: string, fail: Fail): MoveApplication {
@@ -1267,6 +1711,38 @@ export function readPostingText(value: unknown, at: string, fail: Fail): Posting
   };
 }
 
+export function readProvider(value: unknown, at: string, fail: Fail): Provider {
+  return readOneOf(value, at, fail, ["openrouter", "anthropic", "openai", "zai", "zai-coding", "opencode", "local"]);
+}
+
+export function readProviderInput(value: unknown, at: string, fail: Fail): ProviderInput {
+  const fields = readFields(value, at, fail, ["provider"]);
+  return {
+    "provider": readProvider(fields["provider"], child(at, "provider"), fail),
+  };
+}
+
+export function readProviders(value: unknown, at: string, fail: Fail): Providers {
+  const fields = readFields(value, at, fail, ["prices_checked", "providers"]);
+  return {
+    "prices_checked": readString(fields["prices_checked"], child(at, "prices_checked"), fail),
+    "providers": readList(fields["providers"], child(at, "providers"), fail, (item, at) => readKnownProvider(item, at, fail)),
+  };
+}
+
+export function readReason(value: unknown, at: string, fail: Fail): Reason {
+  const fields = readFields(value, at, fail, ["kind", "quote", "text"]);
+  return {
+    "kind": readReasonKind(fields["kind"], child(at, "kind"), fail),
+    "quote": readString(fields["quote"], child(at, "quote"), fail),
+    "text": readString(fields["text"], child(at, "text"), fail),
+  };
+}
+
+export function readReasonKind(value: unknown, at: string, fail: Fail): ReasonKind {
+  return readOneOf(value, at, fail, ["fit", "gap"]);
+}
+
 export function readRequestedBy(value: unknown, at: string, fail: Fail): RequestedBy {
   return readOneOf(value, at, fail, ["user", "agent", "schedule", "app"]);
 }
@@ -1307,6 +1783,22 @@ export function readResumeWarningCode(value: unknown, at: string, fail: Fail): R
   return readOneOf(value, at, fail, ["no_email", "no_phone", "not_a_resume", "flat", "instructions", "job_no_dates", "dates_backwards", "job_no_bullets", "unreadable"]);
 }
 
+export function readRoute(value: unknown, at: string, fail: Fail): Route {
+  const fields = readFields(value, at, fail, ["kind", "model", "provider"]);
+  return {
+    "kind": readKind(fields["kind"], child(at, "kind"), fail),
+    "model": (fields["model"] === null ? null : readString(fields["model"], child(at, "model"), fail)),
+    "provider": (fields["provider"] === null ? null : readProvider(fields["provider"], child(at, "provider"), fail)),
+  };
+}
+
+export function readRoutes(value: unknown, at: string, fail: Fail): Routes {
+  const fields = readFields(value, at, fail, ["routes"]);
+  return {
+    "routes": readList(fields["routes"], child(at, "routes"), fail, (item, at) => readRoute(item, at, fail)),
+  };
+}
+
 export function readSaveResume(value: unknown, at: string, fail: Fail): SaveResume {
   const fields = readFields(value, at, fail, ["markdown", "source_filename", "source_format"]);
   return {
@@ -1322,6 +1814,40 @@ export function readScoreInput(value: unknown, at: string, fail: Fail): ScoreInp
     "posting": readPostingText(fields["posting"], child(at, "posting"), fail),
     ...(fields["preferences"] === undefined ? {} : { "preferences": readString(fields["preferences"], child(at, "preferences"), fail) }),
     "resume": readString(fields["resume"], child(at, "resume"), fail),
+  };
+}
+
+export function readScoreJobs(value: unknown, at: string, fail: Fail): ScoreJobs {
+  const fields = readFields(value, at, fail, ["jobs", "most"]);
+  return {
+    "jobs": readJobQuery(fields["jobs"], child(at, "jobs"), fail),
+    "most": readInteger(fields["most"], child(at, "most"), fail, 0, 4294967295),
+  };
+}
+
+export function readScoring(value: unknown, at: string, fail: Fail): Scoring {
+  const fields = readFields(value, at, fail, ["missing", "run", "stopped_by"]);
+  return {
+    "missing": (fields["missing"] === null ? null : readMissing(fields["missing"], child(at, "missing"), fail)),
+    "run": (fields["run"] === null ? null : readScoringRun(fields["run"], child(at, "run"), fail)),
+    "stopped_by": (fields["stopped_by"] === null ? null : readErrorCode(fields["stopped_by"], child(at, "stopped_by"), fail)),
+  };
+}
+
+export function readScoringRun(value: unknown, at: string, fail: Fail): ScoringRun {
+  const fields = readFields(value, at, fail, ["done", "total"]);
+  return {
+    "done": readInteger(fields["done"], child(at, "done"), fail, 0, 4294967295),
+    "total": readInteger(fields["total"], child(at, "total"), fail, 0, 4294967295),
+  };
+}
+
+export function readSetRoute(value: unknown, at: string, fail: Fail): SetRoute {
+  const fields = readFields(value, at, fail, ["kind", "model", "provider"]);
+  return {
+    "kind": readKind(fields["kind"], child(at, "kind"), fail),
+    ...(fields["model"] === undefined ? {} : { "model": (fields["model"] === null ? null : readString(fields["model"], child(at, "model"), fail)) }),
+    ...(fields["provider"] === undefined ? {} : { "provider": (fields["provider"] === null ? null : readProvider(fields["provider"], child(at, "provider"), fail)) }),
   };
 }
 
@@ -1366,6 +1892,16 @@ export function readTabCounts(value: unknown, at: string, fail: Fail): TabCounts
   };
 }
 
+export function readTestAnswer(value: unknown, at: string, fail: Fail): TestAnswer {
+  const fields = readFields(value, at, fail, ["cost_source", "cost_usd", "latency_ms", "model"]);
+  return {
+    "cost_source": readCostSource(fields["cost_source"], child(at, "cost_source"), fail),
+    "cost_usd": (fields["cost_usd"] === null ? null : readNumber(fields["cost_usd"], child(at, "cost_usd"), fail)),
+    "latency_ms": readInteger(fields["latency_ms"], child(at, "latency_ms"), fail, 0, 9007199254740991),
+    "model": readString(fields["model"], child(at, "model"), fail),
+  };
+}
+
 export function readTheme(value: unknown, at: string, fail: Fail): Theme {
   return readOneOf(value, at, fail, ["light", "system", "dark"]);
 }
@@ -1389,6 +1925,13 @@ export const readOutput: { readonly [A in keyof Contract["actions"]]: (value: un
   "jobs.list": (value, fail) => readJobList(value, "", fail),
   "jobs.restore": (value, fail) => readJob(value, "", fail),
   "jobs.trash": (value, fail) => readJob(value, "", fail),
+  "llm.models.list": (value, fail) => readModels(value, "", fail),
+  "llm.providers.connect": (value, fail) => readProviders(value, "", fail),
+  "llm.providers.disconnect": (value, fail) => readProviders(value, "", fail),
+  "llm.providers.list": (value, fail) => readProviders(value, "", fail),
+  "llm.providers.test": (value, fail) => readOperation(value, "", fail),
+  "llm.routes.get": (value, fail) => readRoutes(value, "", fail),
+  "llm.routes.set": (value, fail) => readRoutes(value, "", fail),
   "operations.cancel": (value, fail) => readOperation(value, "", fail),
   "operations.get": (value, fail) => readOperation(value, "", fail),
   "operations.list": (value, fail) => readOperations(value, "", fail),
@@ -1397,7 +1940,11 @@ export const readOutput: { readonly [A in keyof Contract["actions"]]: (value: un
   "resume.import": (value, fail) => readImportedResume(value, "", fail),
   "resume.save": (value, fail) => readResume(value, "", fail),
   "scan.run": (value, fail) => readOperation(value, "", fail),
+  "scoring.rescore": (value, fail) => readJob(value, "", fail),
+  "scoring.run": (value, fail) => readScoring(value, "", fail),
   "scoring.score": (value, fail) => readJobScore(value, "", fail),
+  "scoring.status": (value, fail) => readScoring(value, "", fail),
+  "scoring.stop": (value, fail) => readScoring(value, "", fail),
   "settings.get": (value, fail) => readSettings(value, "", fail),
   "settings.update": (value, fail) => readSettings(value, "", fail),
   "sources.follow": (value, fail) => readFollowedBoard(value, "", fail),

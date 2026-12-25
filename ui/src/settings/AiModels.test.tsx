@@ -1,0 +1,269 @@
+/** @vitest-environment jsdom */
+import { emit } from "@tauri-apps/api/event";
+import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
+import { screen, waitFor, within } from "@testing-library/dom";
+import { type UserEvent, userEvent } from "@testing-library/user-event";
+import { afterEach, expect, test, vi } from "vitest";
+import { eventChannel, type ErrorCode, type Provider, type TestAnswer } from "../api/types";
+import { goodAnswer } from "../tests/fake-models";
+import { type FakeCore, fakeCore, fakeDisplay, openPage, openSettings } from "../tests/fakes";
+
+const key = "sk-test-0123456789abcdefWXYZ";
+
+async function launch(core: FakeCore = fakeCore()) {
+  mockIPC(core.answer, { shouldMockEvents: true });
+  fakeDisplay();
+  await openPage();
+  const user = userEvent.setup();
+  await openSettings(user);
+  await user.click(screen.getByRole("button", { name: "AI models" }));
+  return { core, user };
+}
+
+function press(user: UserEvent, name: string): Promise<void> {
+  return screen.findByRole("button", { name }).then((button) => user.click(button));
+}
+
+async function connect(user: UserEvent, name = "OpenRouter", typed: { key?: string; address?: string } = { key }): Promise<void> {
+  await press(user, `Set up, ${name}`);
+  const form = within(screen.getByRole("form", { name }));
+  if (typed.key) await user.type(form.getByLabelText(/^API key/), typed.key);
+  if (typed.address) await user.type(form.getByLabelText("Address"), typed.address);
+  await user.click(form.getByRole("button", { name: "Save" }));
+}
+
+function row(name: string): HTMLElement {
+  const [found] = within(screen.getByRole("region", { name: "Providers" }))
+    .getAllByRole("listitem")
+    .filter((item) => item.textContent.startsWith(name));
+  if (!found) throw new Error(`no provider row starts with ${name}`);
+  return found;
+}
+
+async function endTest(core: FakeCore, provider: Provider, how: TestAnswer | ErrorCode): Promise<void> {
+  await emit(eventChannel, core.models.end(provider, how));
+}
+
+function asked(core: FakeCore, name: string): unknown[] {
+  return core.sent.filter((call) => call.name === name).map(({ input }) => input);
+}
+
+function chosen(work: string): string[] {
+  return ["provider", "model"].map((part) => screen.getByRole<HTMLSelectElement>("combobox", { name: `${work}, ${part}` }).value);
+}
+
+afterEach(() => {
+  clearMocks();
+  vi.unstubAllGlobals();
+  history.replaceState(null, "", "/");
+});
+
+test("before the first key, 7 providers wait to be set up and every kind of work is off", async () => {
+  const { core } = await launch();
+  expect(await screen.findAllByText("Not set up")).toHaveLength(7);
+  const menus = within(screen.getByRole("region", { name: "Which model does each job" })).getAllByRole<HTMLSelectElement>("combobox");
+  expect(menus).toHaveLength(16);
+  expect(menus.filter(({ disabled }) => !disabled)).toEqual([]);
+  expect(asked(core, "llm.models.list")).toEqual([]);
+});
+
+test("the launch and General ask nothing about AI models, so the keychain stays closed", async () => {
+  const core = fakeCore();
+  mockIPC(core.answer, { shouldMockEvents: true });
+  fakeDisplay();
+  await openPage();
+  await openSettings(userEvent.setup());
+  expect(core.sent.filter(({ name }) => name.startsWith("llm."))).toEqual([]);
+});
+
+test("a pasted key connects the provider, gives it all the work, and the page keeps no copy of the key", async () => {
+  const { core, user } = await launch();
+  await connect(user);
+  await waitFor(() => expect(row("OpenRouter").textContent).toContain("…WXYZ, in your keychain."));
+  expect(row("OpenRouter").textContent).toContain("Not tested");
+  expect(asked(core, "llm.providers.connect")).toEqual([{ provider: "openrouter", key, base_url: "" }]);
+  expect(screen.queryByRole("form")).toBeNull();
+  expect(chosen("Scoring jobs")).toEqual(["openrouter", "open/small"]);
+  expect(document.documentElement.outerHTML).not.toContain(key);
+  expect([localStorage.length, sessionStorage.length]).toEqual([0, 0]);
+});
+
+test("Test shows that it runs, then the model that answered, its time and its cost", async () => {
+  const { core, user } = await launch();
+  await connect(user);
+  await press(user, "Test, OpenRouter");
+  await waitFor(() => expect(row("OpenRouter").textContent).toContain("Testing"));
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Test, OpenRouter" }).disabled).toBe(true);
+  await endTest(core, "openrouter", goodAnswer);
+  await waitFor(() => expect(row("OpenRouter").textContent).toContain("Ready"));
+  expect(within(row("OpenRouter")).getByRole("status").textContent).toBe(
+    "open/small answered in 1.2 sec. The check cost $0.0000123, as the provider reports it.",
+  );
+  expect(asked(core, "llm.providers.test")).toEqual([{ provider: "openrouter" }]);
+});
+
+test("a refused key shows its named error and asks for a new key, which clears it", async () => {
+  const { core, user } = await launch();
+  await connect(user);
+  await press(user, "Test, OpenRouter");
+  await waitFor(() => expect(row("OpenRouter").textContent).toContain("Testing"));
+  await endTest(core, "openrouter", "auth_failed");
+  await waitFor(() => expect(row("OpenRouter").textContent).toContain("Not working"));
+  expect(within(row("OpenRouter")).getByRole("status").textContent).toContain("auth_failed");
+  await press(user, "Paste a new key, OpenRouter");
+  await user.type(screen.getByLabelText("API key"), "sk-test-the-second-key-0001");
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(row("OpenRouter").textContent).toContain("Not tested"));
+  expect(within(row("OpenRouter")).getByRole("status").textContent).toBe("");
+});
+
+test.each<ErrorCode>(["timeout", "network", "provider_error", "keychain_unavailable"])("a test that ends in %s names it and keeps the key", async (code) => {
+  const { core, user } = await launch();
+  await connect(user);
+  await press(user, "Test, OpenRouter");
+  await waitFor(() => expect(row("OpenRouter").textContent).toContain("Testing"));
+  await endTest(core, "openrouter", code);
+  await waitFor(() => expect(within(row("OpenRouter")).getByRole("status").textContent).toContain(code));
+  expect(screen.getByRole("button", { name: "Change, OpenRouter" })).toBeTruthy();
+});
+
+test("a provider the app can't reach points at its address", async () => {
+  const { core, user } = await launch();
+  await connect(user);
+  await press(user, "Test, OpenRouter");
+  await waitFor(() => expect(row("OpenRouter").textContent).toContain("Testing"));
+  await endTest(core, "openrouter", "network");
+  await screen.findByText("The app could not reach the AI provider. Check its address and your network.");
+});
+
+test("a connect the core refuses keeps the form and the typed key, and says why", async () => {
+  const core = fakeCore();
+  core.refusals.set("llm.providers.connect", { code: "address_invalid", detail: "not an address" });
+  const { user } = await launch(core);
+  await connect(user, "OpenRouter", { key, address: "nonsense" });
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toContain("The key did not save");
+  expect(screen.getByLabelText<HTMLInputElement>("API key").value).toBe(key);
+  expect(screen.getByLabelText<HTMLInputElement>("Address").value).toBe("nonsense");
+  core.refusals.clear();
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(screen.queryByRole("form")).toBeNull());
+});
+
+test("a model on this computer needs an address and no key, and shows both", async () => {
+  const { core, user } = await launch();
+  await connect(user, "A model on this computer", { address: "http://localhost:1234/v1" });
+  await waitFor(() => expect(row("A model on this computer").textContent).toContain("It uses no key."));
+  expect(row("A model on this computer").textContent).toContain("http://localhost:1234/v1");
+  expect(asked(core, "llm.providers.connect")).toEqual([{ provider: "local", key: "", base_url: "http://localhost:1234/v1" }]);
+});
+
+test("Cancel closes the form and sends nothing", async () => {
+  const { core, user } = await launch();
+  await press(user, "Set up, OpenRouter");
+  await user.type(screen.getByLabelText("API key"), key);
+  await user.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(screen.queryByRole("form")).toBeNull();
+  expect(asked(core, "llm.providers.connect")).toEqual([]);
+});
+
+test("Remove forgets the provider and turns its work off", async () => {
+  const { user } = await launch();
+  await connect(user);
+  await press(user, "Remove, OpenRouter");
+  await waitFor(() => expect(row("OpenRouter").textContent).toContain("Not set up"));
+  expect(chosen("Scoring jobs")).toEqual(["", ""]);
+});
+
+test("each kind of work picks its own provider and model, and can be off", async () => {
+  const { core, user } = await launch();
+  await connect(user);
+  await screen.findByRole("button", { name: "Test, OpenRouter" });
+  await connect(user, "An Anthropic API key");
+  await screen.findByRole("button", { name: "Test, An Anthropic API key" });
+  await user.selectOptions(screen.getByRole("combobox", { name: "Scoring jobs, provider" }), "An Anthropic API key");
+  await waitFor(() => expect(chosen("Scoring jobs")).toEqual(["anthropic", "claude-small"]));
+  await user.selectOptions(screen.getByRole("combobox", { name: "Scoring jobs, model" }), "claude-large");
+  await waitFor(() => expect(chosen("Scoring jobs")).toEqual(["anthropic", "claude-large"]));
+  await user.selectOptions(screen.getByRole("combobox", { name: "Cover letters, provider" }), "Off");
+  await waitFor(() => expect(chosen("Cover letters")).toEqual(["", ""]));
+  expect(chosen("Casey")).toEqual(["openrouter", "open/small"]);
+  expect(asked(core, "llm.routes.set")).toEqual([
+    { kind: "score", provider: "anthropic" },
+    { kind: "score", provider: "anthropic", model: "claude-large" },
+    { kind: "cover", provider: null },
+  ]);
+});
+
+test("a route the core refuses goes back, and says why", async () => {
+  const { core, user } = await launch();
+  await connect(user);
+  await waitFor(() => expect(screen.getByRole<HTMLSelectElement>("combobox", { name: "Scoring jobs, model" }).options).toHaveLength(2));
+  core.refusals.set("llm.routes.set", { code: "store_failed", detail: "disk full" });
+  await user.selectOptions(screen.getByRole("combobox", { name: "Scoring jobs, model" }), "open/large");
+  expect((await screen.findByRole("alert")).textContent).toContain("The change did not go through");
+  expect(chosen("Scoring jobs")).toEqual(["openrouter", "open/small"]);
+});
+
+test("a model list that does not load names its provider, keeps the chosen model, and loads on Try again", async () => {
+  const core = fakeCore();
+  core.refusals.set("llm.models.list", { code: "network", detail: "refused" });
+  const { user } = await launch(core);
+  await connect(user);
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toContain("The models of OpenRouter did not load");
+  expect(chosen("Scoring jobs")).toEqual(["openrouter", "open/small"]);
+  core.refusals.clear();
+  await user.click(within(alert).getByRole("button"));
+  await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+});
+
+test("a provider with a key at the user's own address lists its models only after a test that worked", async () => {
+  const core = fakeCore();
+  const typed = { key, address: "https://proxy.example/v1" };
+  const { user } = await launch(core);
+  await connect(user, "OpenRouter", typed);
+  const wait = "OpenRouter: press Test to load its models.";
+  await screen.findByText(wait);
+  expect(asked(core, "llm.models.list")).toEqual([]);
+
+  await press(user, "Test, OpenRouter");
+  await waitFor(() => expect(row("OpenRouter").textContent).toContain("Testing"));
+  await endTest(core, "openrouter", "auth_failed");
+  await waitFor(() => expect(row("OpenRouter").textContent).toContain("Not working"));
+  expect(asked(core, "llm.models.list")).toEqual([]);
+
+  await press(user, "Test, OpenRouter");
+  await waitFor(() => expect(row("OpenRouter").textContent).toContain("Testing"));
+  await endTest(core, "openrouter", goodAnswer);
+  await waitFor(() => expect(screen.queryByText(wait)).toBeNull());
+  expect(asked(core, "llm.models.list")).toEqual([{ provider: "openrouter" }]);
+
+  await launch(core);
+  await screen.findByText(wait);
+  expect(chosen("Scoring jobs")).toEqual(["openrouter", "open/small"]);
+  expect(asked(core, "llm.models.list")).toHaveLength(1);
+});
+
+test("providers that do not open say why, and open on the next try", async () => {
+  const core = fakeCore();
+  core.refusals.set("llm.providers.list", { code: "keychain_unavailable", detail: "locked" });
+  const { user } = await launch(core);
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toContain("Your AI providers did not open");
+  core.refusals.clear();
+  await user.click(within(alert).getByRole("button"));
+  expect(await screen.findAllByText("Not set up")).toHaveLength(7);
+});
+
+test("a new launch shows the provider, its last test and its models again", async () => {
+  const { core, user } = await launch();
+  await connect(user);
+  await press(user, "Test, OpenRouter");
+  await waitFor(() => expect(row("OpenRouter").textContent).toContain("Testing"));
+  await endTest(core, "openrouter", goodAnswer);
+  await launch(core);
+  await screen.findByRole("button", { name: "Test, OpenRouter" });
+  expect(row("OpenRouter").textContent).toContain("Ready");
+  await waitFor(() => expect(screen.getByRole<HTMLSelectElement>("combobox", { name: "Scoring jobs, model" }).options).toHaveLength(2));
+});

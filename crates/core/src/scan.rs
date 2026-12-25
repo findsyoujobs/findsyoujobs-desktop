@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::iter;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -10,6 +11,7 @@ use findsyoujobs_sources::words::words;
 use findsyoujobs_store::jobs::{self, Pay, ScannedJob, Twin};
 use findsyoujobs_store::ops::{RequestedBy, State, Subject};
 use findsyoujobs_store::sources::{self, Source};
+use findsyoujobs_store::{Connection, StoreError};
 use futures_util::{StreamExt, TryStreamExt, stream};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -176,13 +178,13 @@ async fn scan_board(
             reason: rejected.reason,
         })
         .collect();
-    let (whole, short): (Vec<_>, Vec<_>) = unseen(ctx, listing.postings, now)
+    let (whole, short): (Vec<_>, Vec<_>) = to_read(ctx, listing.postings, now)
         .await?
         .into_iter()
         .partition(is_described);
     report.seen_again = report.fetched - (report.dropped.len() + whole.len() + short.len()) as u32;
     for batch in batches(whole) {
-        report.inserted += keep(ctx, batch, now).await?;
+        keep(ctx, batch, report, now).await?;
     }
     let described = describe(ctx, &board, short, report, now).await?;
     if is_complete {
@@ -194,22 +196,31 @@ async fn scan_board(
     Ok(described.and(listing.stopped_by.map_or(Ok(()), Err)))
 }
 
-/// Marks the jobs the app has as listed again, and returns the others.
-async fn unseen(ctx: &Ctx, postings: Vec<Posting>, now: i64) -> Result<Vec<Posting>, CoreError> {
-    let mut unseen = Vec::new();
-    for batch in batches(postings) {
-        let new = ctx.store.write(move |db| {
-            let mut new = Vec::new();
+/// Marks the jobs the app has as listed again, with what the board says of them now. Returns the
+/// new ones, and those with another title whose text is on a page of its own. If a board lists 1
+/// link more than 1 time, its first posting counts.
+async fn to_read(ctx: &Ctx, postings: Vec<Posting>, now: i64) -> Result<Vec<Posting>, CoreError> {
+    let mut links = HashSet::new();
+    let mut to_read = Vec::new();
+    let is_first = |posting: &Posting| links.insert(posting.url.clone());
+    for batch in batches(postings.into_iter().filter(is_first).collect()) {
+        let left = ctx.store.write(move |db| {
+            let mut left = Vec::new();
             for posting in batch {
-                if !jobs::see(db, posting.url.as_deref(), now)? {
-                    new.push(posting);
+                match jobs::see(db, posting.url.as_deref(), now)? {
+                    None => left.push(posting),
+                    Some(_) if is_described(&posting) => {
+                        refresh(db, &scanned(posting, now), now)?;
+                    }
+                    Some(title) if title != posting.title => left.push(posting),
+                    Some(_) => {}
                 }
             }
-            Ok(new)
+            Ok(left)
         });
-        unseen.extend(new.await?);
+        to_read.extend(left.await?);
     }
-    Ok(unseen)
+    Ok(to_read)
 }
 
 /// Reads the page of each job whose listing has no description, and keeps the job at once. It stops when the
@@ -226,7 +237,7 @@ async fn describe(
         let job = posting.url.clone().unwrap_or_else(|| posting.title.clone());
         let reason = match board.detail(posting, &ctx.http).await {
             Ok(posting) if is_described(&posting) => {
-                report.inserted += keep(ctx, vec![posting], now).await?;
+                keep(ctx, vec![posting], report, now).await?;
                 None
             }
             Ok(_) => Some(format!(
@@ -252,21 +263,47 @@ async fn describe(
     Ok(Ok(()))
 }
 
-async fn keep(ctx: &Ctx, batch: Vec<Posting>, now: i64) -> Result<u32, CoreError> {
-    let count = batch.len() as u32;
-    let kept = ctx.store.write(move |db| {
+async fn keep(
+    ctx: &Ctx,
+    batch: Vec<Posting>,
+    report: &mut BoardReport,
+    now: i64,
+) -> Result<(), CoreError> {
+    let total = batch.len() as u32;
+    let inserted = ctx.store.write(move |db| {
+        let mut inserted = 0;
         for posting in batch {
             let job = scanned(posting, now);
-            let id = jobs::insert(db, &job, now)?;
-            for twin in jobs::same_role(db, &id)? {
-                if is_twin(&job, &twin) {
-                    jobs::pair(db, &id, &twin.id, now)?;
-                }
+            if !refresh(db, &job, now)? {
+                let id = jobs::insert(db, &job, now)?;
+                pair_twins(db, &id, &job, now)?;
+                inserted += 1;
             }
         }
-        Ok(count)
+        Ok(inserted)
     });
-    Ok(kept.await?)
+    let inserted = inserted.await?;
+    report.inserted += inserted;
+    report.seen_again += total - inserted;
+    Ok(())
+}
+
+/// Says whether the board changed a job the app has.
+fn refresh(db: &Connection, job: &ScannedJob, now: i64) -> Result<bool, StoreError> {
+    let changed = jobs::refresh(db, job)?;
+    if let Some(id) = &changed {
+        pair_twins(db, id, job, now)?;
+    }
+    Ok(changed.is_some())
+}
+
+fn pair_twins(db: &Connection, id: &str, job: &ScannedJob, now: i64) -> Result<(), StoreError> {
+    for twin in jobs::same_role(db, id)? {
+        if is_twin(job, &twin) {
+            jobs::pair(db, id, &twin.id, now)?;
+        }
+    }
+    Ok(())
 }
 
 fn is_twin(job: &ScannedJob, twin: &Twin) -> bool {

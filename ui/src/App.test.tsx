@@ -200,6 +200,7 @@ test("Tab reaches every control in reading order, and nothing else", async () =>
     screen.getByRole("button", { name: "My resume" }),
     screen.getByRole("button", { name: "Settings" }),
     screen.getByRole("button", { name: "General" }),
+    screen.getByRole("button", { name: "AI models" }),
     screen.getByRole("button", { name: "About" }),
     screen.getByRole("combobox", { name: "The app's language" }),
     screen.getByRole("radio", { name: "System" }),
@@ -217,9 +218,11 @@ test("a keyboard alone opens About and comes back to General", async () => {
   await screen.findByRole("heading", { name: "General" });
   await user.tab();
   await user.tab();
+  await user.tab();
   await user.keyboard("{Enter}");
   expect(await screen.findByRole("heading", { name: "About", level: 2 })).toBeTruthy();
   expect(document.activeElement).toBe(screen.getByRole("button", { name: "About", current: "page" }));
+  await user.tab({ shift: true });
   await user.tab({ shift: true });
   await user.keyboard(" ");
   expect(await screen.findByRole("heading", { name: "General", level: 2 })).toBeTruthy();
@@ -260,7 +263,18 @@ test.each(["en", "ar"] as const)("R1.18: axe finds no WCAG 2.2 AA violation on a
   expect(await violations()).toEqual([]);
 
   await openSettings(user);
-  const [, , , general, about] = screen.getAllByRole("button");
+  const [, , , , general, models, about] = screen.getAllByRole("button");
+  expect(await violations()).toEqual([]);
+
+  await user.click(models as HTMLElement);
+  const setUp = await vi.waitFor(() => {
+    const button = document.querySelector<HTMLElement>("section section li button");
+    if (!button) throw new Error("no provider shows yet");
+    return button;
+  });
+  expect(await violations()).toEqual([]);
+  await user.click(setUp);
+  expect(screen.getByRole("form")).toBeTruthy();
   expect(await violations()).toEqual([]);
 
   await user.click(about as HTMLElement);

@@ -11,7 +11,7 @@ use findsyoujobs_core::dispatch::{ACTIONS, Cost, Dispatcher, Reversibility};
 use findsyoujobs_core::error::ErrorCode;
 use findsyoujobs_core::identity;
 use findsyoujobs_fake_llm::FakeLlm;
-use model::{connected_to, streamed};
+use model::{connect_to, streamed};
 use serde_json::{Value, json};
 
 fn dispatcher() -> Result<Started, Box<dyn Error>> {
@@ -101,6 +101,33 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
                 Reversibility::ReversibleWrite,
                 true
             ),
+            ("llm.models.list", Cost::Free, Reversibility::Read, true),
+            (
+                "llm.providers.connect",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
+                "llm.providers.disconnect",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            ("llm.providers.list", Cost::Free, Reversibility::Read, true),
+            (
+                "llm.providers.test",
+                Cost::LlmSpend,
+                Reversibility::Read,
+                true
+            ),
+            ("llm.routes.get", Cost::Free, Reversibility::Read, true),
+            (
+                "llm.routes.set",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
             (
                 "operations.cancel",
                 Cost::Free,
@@ -124,7 +151,26 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
                 true
             ),
             ("scan.run", Cost::Free, Reversibility::ReversibleWrite, true),
+            (
+                "scoring.rescore",
+                Cost::LlmSpend,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
+                "scoring.run",
+                Cost::LlmSpend,
+                Reversibility::ReversibleWrite,
+                true
+            ),
             ("scoring.score", Cost::LlmSpend, Reversibility::Read, true),
+            ("scoring.status", Cost::Free, Reversibility::Read, true),
+            (
+                "scoring.stop",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
             ("settings.get", Cost::Free, Reversibility::Read, true),
             (
                 "settings.update",
@@ -215,6 +261,11 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
                 VALUES ('job-1', 'hash', 'Engineer', 'manual', 'manual', 0, 0)",
                 [],
             )?;
+            db.execute(
+                "INSERT INTO jobs (id, content_hash, title, description, source, origin, ingested_at, feed_since)
+                VALUES ('long-job', 'long', 'Engineer', printf('%.*c', 200, 'a'), 'manual', 'manual', 0, 0)",
+                [],
+            )?;
             db.execute_batch(
                 "INSERT INTO jobs (id, content_hash, title, source, origin, ingested_at, feed_since)
                 VALUES ('tracked-job', 'tracked', 'Engineer', 'manual', 'manual', 0, 0);
@@ -228,9 +279,9 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
         .await?;
     let fake = FakeLlm::start().await?;
     fake.script(streamed(
-        "===SCORE===\n78\n===REASONS===\n- a reason\n===BREAKDOWN===\na table",
+        "===SCORE===\n78\n===REASONS===\n- fit | a reason | \"a title\"\n===BREAKDOWN===\na table",
     ));
-    ctx.model = Some(connected_to(&fake)?);
+    connect_to(&fake, &ctx).await?;
     let dispatcher = Dispatcher::start(ACTIONS, || ctx)?;
     for action in ACTIONS {
         let input = match action.name {
@@ -247,9 +298,15 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
             "resume.import" => json!({ "filename": "resume.txt", "bytes": "QWRh" }),
             "jobs.get" | "jobs.restore" | "jobs.trash" => json!({ "id": "job-1" }),
             "jobs.dismiss_duplicate" => json!({ "id": "job-1", "other_id": "job-2" }),
+            "llm.providers.connect" => json!({ "provider": "anthropic", "key": "a-key" }),
+            "llm.models.list" | "llm.providers.disconnect" => json!({ "provider": "anthropic" }),
+            "llm.providers.test" => json!({ "provider": "openrouter" }),
+            "llm.routes.set" => json!({ "kind": "chat" }),
             "operations.cancel" | "operations.get" | "operations.retry" => {
                 json!({ "id": "operation-1" })
             }
+            "scoring.rescore" => json!({ "id": "long-job" }),
+            "scoring.run" => json!({ "jobs": {}, "most": 1 }),
             "scoring.score" => json!({
                 "resume": "a resume",
                 "posting": { "title": "a title", "description": "a".repeat(200) },
@@ -259,12 +316,11 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
             _ => json!({}),
         };
         let schema = serde_json::to_value((action.input_schema)())?;
-        assert_eq!(
-            names(schema.get("required")),
-            keys(Some(&input)),
-            "{}",
-            action.name
-        );
+        let mut required = names(schema.get("required"));
+        if action.name == "llm.providers.connect" {
+            required.insert("key".to_owned());
+        }
+        assert_eq!(required, keys(Some(&input)), "{}", action.name);
         let answer = dispatcher.dispatch(action.name, input).await;
         if action.name == "operations.retry" {
             let no_kind_ships_yet = answer.map_err(|error| error.code());

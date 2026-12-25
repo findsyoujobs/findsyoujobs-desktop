@@ -4,6 +4,7 @@ pub mod applications;
 mod backup;
 mod due;
 pub mod jobs;
+pub mod llm;
 mod migrate;
 mod open;
 pub mod ops;
@@ -16,7 +17,8 @@ mod version;
 use std::fmt;
 use std::path::{Path, PathBuf};
 
-use rusqlite::{Connection, TransactionBehavior};
+pub use rusqlite::Connection;
+use rusqlite::TransactionBehavior;
 use uuid::Uuid;
 
 pub use due::DueAt;
@@ -32,6 +34,7 @@ pub const FILE_NAME: &str = "findsyoujobs.sqlite";
 pub const STATEMENTS: &[&[&str]] = &[
     applications::STATEMENTS,
     jobs::STATEMENTS,
+    llm::STATEMENTS,
     ops::STATEMENTS,
     resume::STATEMENTS,
     settings::STATEMENTS,

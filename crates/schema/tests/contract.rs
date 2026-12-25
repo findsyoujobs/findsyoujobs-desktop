@@ -107,6 +107,11 @@ fn r1_6_the_contract_holds_the_error_codes_the_events_and_their_channel() -> Out
             "unknown_reply",
             "cancelled",
             "no_model",
+            "no_resume",
+            "address_invalid",
+            "key_invalid",
+            "key_missing",
+            "keychain_unavailable",
             "score_unparseable",
             "doc_format_unsupported",
             "doc_too_large",
@@ -210,7 +215,7 @@ const DESCRIBED: &str = concat!(
 /// Why a step stopped.
 #[derive(Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
-enum Reason {
+enum EndReason {
     /// The candidate stopped it.
     Stopped,
     TimedOut,
@@ -231,7 +236,7 @@ enum DescribedEvents {
         /// The step's id.
         step_id: String,
         /// Why the step ended.
-        reason: Reason,
+        reason: EndReason,
     },
     /// A step started on the pages that match `jobs/*/apply`.
     #[serde(rename = "step.started")]
@@ -258,15 +263,15 @@ fn r1_6_the_described_fixture_events_serialize_as_objects_tagged_by_type() -> Ou
     let events = [
         DescribedEvents::Ended {
             step_id: "step-1".into(),
-            reason: Reason::Refused,
+            reason: EndReason::Refused,
         },
         DescribedEvents::Ended {
             step_id: "step-2".into(),
-            reason: Reason::TimedOut,
+            reason: EndReason::TimedOut,
         },
         DescribedEvents::Ended {
             step_id: "step-3".into(),
-            reason: Reason::Stopped,
+            reason: EndReason::Stopped,
         },
         DescribedEvents::Started {
             step_id: "step-4".into(),

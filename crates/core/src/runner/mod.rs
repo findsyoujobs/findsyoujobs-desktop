@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use findsyoujobs_store::ops::{self, Claimed, End, Ended, New, RequestedBy, State, Subject};
-use findsyoujobs_store::{Store, new_id};
+use findsyoujobs_store::{Connection, Store, StoreError, llm as calls, new_id};
 #[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::de::IntoDeserializer;
@@ -22,6 +22,7 @@ use crate::clock::Clock;
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
 use crate::event::Event;
+use crate::llm;
 
 pub use dispatch_loop::dispatch_loop;
 use kinds::{KindSpec, Retry};
@@ -78,7 +79,7 @@ impl Runner {
     ) -> Result<OperationId, CoreError> {
         let new = self.new_operation(kind, requested_by, subject, input)?;
         let id = new.id.clone();
-        self.enqueue(vec![new]).await?;
+        self.enqueue(|_| Ok(vec![new])).await?;
         Ok(id)
     }
 
@@ -95,17 +96,48 @@ impl Runner {
             .map(|(subject, input)| self.new_operation(kind, requested_by, subject, input))
             .collect::<Result<Vec<_>, _>>()?;
         let ids = new.iter().map(|new| new.id.clone()).collect();
-        self.enqueue(new).await?;
+        self.enqueue(|_| Ok(new)).await?;
         Ok(ids)
     }
 
-    /// Marks each operation that an earlier app left `running` as `interrupted`. The app calls it
+    /// Queues 1 operation of `kind` for each item that `find` returns, as 1 batch. `find` looks in
+    /// the write that queues them, so nothing changes in between. While a batch of the kind still
+    /// runs, the new operations join it.
+    pub async fn submit_batch(
+        &self,
+        kind: &str,
+        requested_by: RequestedBy,
+        find: impl FnOnce(&Connection) -> Result<Vec<(Subject, Value)>, StoreError> + Send + 'static,
+    ) -> Result<(), CoreError> {
+        let model = self.new_operation(kind, requested_by, Subject::default(), Value::Null)?;
+        self.enqueue(move |db| {
+            let batch_id = match ops::last_batch(db, &model.kind)? {
+                Some(batch) if batch.done < batch.total => batch.id,
+                _ => model.id.clone(),
+            };
+            let items = find(db)?.into_iter();
+            Ok(items
+                .map(|(subject, input)| New {
+                    id: new_id(),
+                    subject,
+                    input,
+                    batch_id: Some(batch_id.clone()),
+                    ..model.clone()
+                })
+                .collect())
+        })
+        .await
+    }
+
+    /// Marks each operation that an earlier app left `running`, and each model call it left without
+    /// an end, as `interrupted`. The app calls it
     /// once, before its [`dispatch_loop`] starts, and starts no loop if it fails.
     pub async fn recover(&self) -> Result<(), CoreError> {
         let (now_ms, running_ms) = (self.clock.now(), self.clock.running());
-        let recovered = self
-            .store
-            .write(move |db| ops::recover(db, now_ms, running_ms));
+        let recovered = self.store.write(move |db| {
+            calls::settle_the_rest(db, llm::interrupted)?;
+            ops::recover(db, now_ms, running_ms)
+        });
         Ok(recovered.await?)
     }
 
@@ -132,6 +164,40 @@ impl Runner {
                     None => {
                         news.cancel(&id);
                     }
+                },
+            )
+            .await?;
+        Ok(())
+    }
+
+    /// Stops every queued operation of `kind`. The running ones go on.
+    pub async fn cancel_queued(&self, kind: &str) -> Result<(), CoreError> {
+        self.cancel_kind(kind, |_, _| ()).await
+    }
+
+    /// Stops every queued operation of `kind`, and tells the running ones to stop.
+    pub async fn cancel_all(&self, kind: &str) -> Result<(), CoreError> {
+        self.cancel_kind(kind, News::cancel_running).await
+    }
+
+    async fn cancel_kind(&self, kind: &str, then: fn(&News, &str)) -> Result<(), CoreError> {
+        let (now_ms, running_ms) = (self.clock.now(), self.clock.running());
+        let (queued, kind) = (kind.to_owned(), kind.to_owned());
+        let news = Arc::clone(&self.news);
+        self.store
+            .write_then(
+                move |db| {
+                    let end = End::Cancelled { code: None };
+                    ops::queued(db, &queued)?
+                        .iter()
+                        .map(|id| ops::end(db, id, State::Queued, &end, now_ms, running_ms))
+                        .collect::<Result<Vec<_>, _>>()
+                },
+                move |ended| {
+                    for ended in ended {
+                        news.ended(ended, None);
+                    }
+                    then(&news, &kind);
                 },
             )
             .await?;
@@ -169,7 +235,7 @@ impl Runner {
             ..self.new_operation(&old.kind, requested_by, old.subject, input)?
         };
         let id = retry.id.clone();
-        self.enqueue(vec![retry]).await?;
+        self.enqueue(|_| Ok(vec![retry])).await?;
         Ok(id)
     }
 
@@ -187,15 +253,20 @@ impl Runner {
             subject,
             input,
             retry_of: None,
+            batch_id: None,
             created_at: self.clock.now(),
         })
     }
 
-    async fn enqueue(&self, new: Vec<New>) -> Result<(), CoreError> {
+    async fn enqueue(
+        &self,
+        find: impl FnOnce(&Connection) -> Result<Vec<New>, StoreError> + Send + 'static,
+    ) -> Result<(), CoreError> {
         let news = Arc::clone(&self.news);
         self.store
             .write_then(
                 move |db| {
+                    let new = find(db)?;
                     for new in &new {
                         ops::enqueue(db, new)?;
                     }
@@ -222,6 +293,7 @@ struct News {
 }
 
 struct Running {
+    kind: String,
     cancel: CancellationToken,
     progress: Option<Progress>,
 }
@@ -243,6 +315,7 @@ impl News {
     fn started(&self, run: &Claimed, cancel: CancellationToken) {
         self.running.send_modify(|running| {
             let started = Running {
+                kind: run.kind.clone(),
                 cancel,
                 progress: None,
             };
@@ -275,6 +348,13 @@ impl News {
         let running = self.running.borrow();
         let run = running.get(id);
         run.inspect(|run| run.cancel.cancel()).is_some()
+    }
+
+    fn cancel_running(&self, kind: &str) {
+        let running = self.running.borrow();
+        for run in running.values().filter(|run| run.kind == kind) {
+            run.cancel.cancel();
+        }
     }
 
     fn progress_of(&self, id: &str) -> Option<Progress> {

@@ -28,13 +28,14 @@ use crate::event::Event;
 use crate::jobs;
 use crate::link;
 use crate::link::ExternalLink;
-use crate::llm::Connection;
+use crate::llm;
 use crate::resume;
 use crate::runner::kinds::KINDS;
 use crate::runner::lanes::LANES;
 use crate::runner::{self, Runner};
 use crate::scan;
 use crate::scoring;
+use crate::secrets::Secrets;
 use crate::settings;
 use crate::sources;
 
@@ -236,6 +237,90 @@ pub static ACTIONS: &[ActionSpec] = &[
         call: |ctx, input| json_call(ctx, input, jobs::trash),
     },
     ActionSpec {
+        name: "llm.models.list",
+        description: "The ids of the models a provider offers: the app's own list with the day it was checked, or the provider's live list",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<llm::settings::ProviderInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<llm::settings::Models>,
+        call: |ctx, input| json_call(ctx, input, llm::settings::models),
+    },
+    ActionSpec {
+        name: "llm.providers.connect",
+        description: "Connects an AI provider with its key and, if the candidate has one, their own address for it. The key goes to the keychain. The first provider connected gets every kind of work. Returns every provider",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<llm::settings::Connect>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<llm::settings::Providers>,
+        call: |ctx, input| json_call(ctx, input, llm::settings::connect),
+    },
+    ActionSpec {
+        name: "llm.providers.disconnect",
+        description: "Deletes a provider's key and forgets the provider. The work it did is off until another provider gets it. Returns every provider",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<llm::settings::ProviderInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<llm::settings::Providers>,
+        call: |ctx, input| json_call(ctx, input, llm::settings::disconnect),
+    },
+    ActionSpec {
+        name: "llm.providers.list",
+        description: "Every AI provider the app knows: its address, whether it is connected, the end of its key, and how its last test went",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<llm::settings::Providers>,
+        call: |ctx, input| json_call(ctx, input, llm::settings::providers),
+    },
+    ActionSpec {
+        name: "llm.providers.test",
+        description: "Asks a connected provider for 1 word, as an operation, and returns the operation. How it went is in llm.providers.list",
+        cost: Cost::LlmSpend,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<llm::settings::ProviderInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<runner::Operation>,
+        call: |ctx, input| json_call(ctx, input, llm::settings::test),
+    },
+    ActionSpec {
+        name: "llm.routes.get",
+        description: "Which provider and model does each kind of work, or null where the work is off",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<llm::settings::Routes>,
+        call: |ctx, input| json_call(ctx, input, llm::settings::routes),
+    },
+    ActionSpec {
+        name: "llm.routes.set",
+        description: "Gives 1 kind of work to a connected provider and 1 of its models, or turns it off with no provider. With no model, it takes the provider's default one. Returns every route",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<llm::settings::SetRoute>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<llm::settings::Routes>,
+        call: |ctx, input| json_call(ctx, input, llm::settings::set_route),
+    },
+    ActionSpec {
         name: "operations.cancel",
         description: "Stops 1 operation by its id: a queued one at once, a running one within 2 seconds. An ended one stays as it is",
         cost: Cost::Free,
@@ -332,6 +417,30 @@ pub static ACTIONS: &[ActionSpec] = &[
         call: |ctx, input| json_call(ctx, input, scan::run),
     },
     ActionSpec {
+        name: "scoring.rescore",
+        description: "Scores 1 job against the user's resume with the connected AI model, before the jobs of a run, and returns the job. A job whose score still stands costs nothing",
+        cost: Cost::LlmSpend,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<jobs::JobInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<jobs::Job>,
+        call: |ctx, input| json_call(ctx, input, scoring::rescore),
+    },
+    ActionSpec {
+        name: "scoring.run",
+        description: "Scores the jobs of a list that have no score, or an old one, against the user's resume: 1 call to the connected AI model for each job, and at most as many as the input allows. Returns how far the run is",
+        cost: Cost::LlmSpend,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<scoring::ScoreJobs>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<scoring::Scoring>,
+        call: |ctx, input| json_call(ctx, input, scoring::run),
+    },
+    ActionSpec {
         name: "scoring.score",
         description: "Scores how well 1 job fits a resume, with the connected AI model: a score from 0 to 100, the reasons, a breakdown and the factors. It takes the resume and the posting as text, and stores nothing",
         cost: Cost::LlmSpend,
@@ -342,6 +451,30 @@ pub static ACTIONS: &[ActionSpec] = &[
         #[cfg(feature = "schema")]
         output_schema: output_schema::<scoring::JobScore>,
         call: |ctx, input| json_call(ctx, input, scoring::score),
+    },
+    ActionSpec {
+        name: "scoring.status",
+        description: "What scoring still needs, how many jobs of the run are done, and why the last run stopped early",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<scoring::Scoring>,
+        call: |ctx, input| json_call(ctx, input, scoring::status),
+    },
+    ActionSpec {
+        name: "scoring.stop",
+        description: "Stops the scoring run. The scores it has by then stay",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<scoring::Scoring>,
+        call: |ctx, input| json_call(ctx, input, scoring::stop),
     },
     ActionSpec {
         name: "settings.get",
@@ -415,8 +548,9 @@ pub type OpenLink = Arc<dyn Fn(&ExternalLink) -> io::Result<()> + Send + Sync>;
 pub struct Ctx {
     pub events: broadcast::Sender<Event>,
     pub data_dir: PathBuf,
-    /// The model that every AI action asks, once the candidate has connected one.
-    pub model: Option<Arc<Connection>>,
+    /// Asks every model. `llm::complete` is the way in.
+    pub llm: Arc<llm::Client>,
+    pub secrets: Secrets,
     pub open_link: OpenLink,
     pub store: Arc<Store>,
     pub clock: Arc<Clock>,
@@ -440,7 +574,8 @@ impl Ctx {
         Ok(Self {
             events,
             data_dir,
-            model: None,
+            llm: Arc::new(llm::Client::new(Arc::clone(&clock))?),
+            secrets: Secrets::keychain(),
             open_link: Arc::new(link::open_in_browser),
             store,
             clock,

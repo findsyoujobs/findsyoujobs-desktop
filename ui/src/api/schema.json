@@ -261,6 +261,113 @@
       "title": "Build",
       "type": "string"
     },
+    "Changed": {
+      "description": "What makes a score old.",
+      "enum": [
+        "posting",
+        "resume"
+      ],
+      "title": "Changed",
+      "type": "string"
+    },
+    "Connect": {
+      "additionalProperties": false,
+      "description": "The input of `llm.providers.connect`. It has no `Debug`, because it holds the key.",
+      "properties": {
+        "base_url": {
+          "description": "The provider's own address when it is left out.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "key": {
+          "description": "Only a model on this computer works without one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "provider": {
+          "$ref": "#/$defs/Provider"
+        }
+      },
+      "required": [
+        "provider"
+      ],
+      "title": "Connect",
+      "type": "object"
+    },
+    "ConnectedProvider": {
+      "properties": {
+        "base_url": {
+          "description": "The address the app calls.",
+          "type": "string"
+        },
+        "has_key": {
+          "description": "The candidate gave a key when they connected it.",
+          "type": "boolean"
+        },
+        "key_hint": {
+          "description": "The provider's public prefix, \"…\" and the key's last 4 characters, or null when that would\nleave too little of the key hidden.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "last_test": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LastTest"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null until this connection is tested."
+        }
+      },
+      "required": [
+        "base_url",
+        "has_key",
+        "key_hint",
+        "last_test"
+      ],
+      "title": "ConnectedProvider",
+      "type": "object"
+    },
+    "CostSource": {
+      "description": "Who says what a call cost.",
+      "oneOf": [
+        {
+          "enum": [
+            "unknown"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "provider",
+          "description": "The provider reported it.",
+          "type": "string"
+        },
+        {
+          "const": "price_list",
+          "description": "The app's price list.",
+          "type": "string"
+        },
+        {
+          "const": "plan",
+          "description": "A plan covers it, so it adds nothing to the spend.",
+          "type": "string"
+        },
+        {
+          "const": "local",
+          "description": "A model on this computer.",
+          "type": "string"
+        }
+      ],
+      "title": "CostSource"
+    },
     "Duplicate": {
       "description": "Another job that may be the same role.",
       "properties": {
@@ -342,6 +449,11 @@
         "unknown_reply",
         "cancelled",
         "no_model",
+        "no_resume",
+        "address_invalid",
+        "key_invalid",
+        "key_missing",
+        "keychain_unavailable",
         "score_unparseable",
         "doc_format_unsupported",
         "doc_too_large",
@@ -448,6 +560,69 @@
       "title": "Factor",
       "type": "object"
     },
+    "Fit": {
+      "description": "How well a job of the list fits the user's resume.",
+      "properties": {
+        "breakdown_md": {
+          "description": "The match table, the gaps and what changed the score, in markdown.",
+          "type": "string"
+        },
+        "factors": {
+          "description": "The axes the model could judge.",
+          "items": {
+            "$ref": "#/$defs/Factor"
+          },
+          "type": "array"
+        },
+        "model": {
+          "description": "The model that answered, by the provider's name for it.",
+          "type": "string"
+        },
+        "out_of_date": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Changed"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What changed after the score, or null while it stands."
+        },
+        "reasons": {
+          "description": "Up to 3 that fit and then up to 3 gaps, and never none.",
+          "items": {
+            "$ref": "#/$defs/Reason"
+          },
+          "type": "array"
+        },
+        "score": {
+          "description": "From 0 to 100.",
+          "format": "uint8",
+          "maximum": 100,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "scored_at": {
+          "description": "Milliseconds since 1970, UTC.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "score",
+        "reasons",
+        "factors",
+        "breakdown_md",
+        "model",
+        "scored_at",
+        "out_of_date"
+      ],
+      "title": "Fit",
+      "type": "object"
+    },
     "Follow": {
       "additionalProperties": false,
       "description": "The board that `sources.follow` or `sources.unfollow` is about: any link into it.",
@@ -546,6 +721,10 @@
     "Job": {
       "description": "A whole job. A time is in milliseconds since 1970, UTC.",
       "properties": {
+        "can_score": {
+          "description": "Whether `scoring.rescore` takes it: it is open, out of the trash, has no application, and its\ntext is long enough to judge.",
+          "type": "boolean"
+        },
         "closed_at": {
           "format": "int64",
           "maximum": 9007199254740991,
@@ -569,8 +748,23 @@
           },
           "type": "array"
         },
+        "fit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Fit"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Its score and why, or null before its first score."
+        },
         "id": {
           "type": "string"
+        },
+        "is_tracked": {
+          "description": "Whether the user has an application for it, so the list leaves it out.",
+          "type": "boolean"
         },
         "last_seen_at": {
           "description": "When a scan last saw it on its board.",
@@ -603,6 +797,28 @@
             "integer",
             "null"
           ]
+        },
+        "score_error": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorCode"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why the last try to score it failed."
+        },
+        "scoring": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OperationState"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "`queued` or `running` while its score is on the way."
         },
         "source": {
           "description": "The kind of job board, such as `greenhouse`.",
@@ -644,7 +860,12 @@
         "last_seen_at",
         "closed_at",
         "trashed_at",
-        "duplicates"
+        "duplicates",
+        "is_tracked",
+        "can_score",
+        "fit",
+        "scoring",
+        "score_error"
       ],
       "title": "Job",
       "type": "object"
@@ -681,6 +902,12 @@
           "minimum": 0,
           "type": "integer"
         },
+        "to_score": {
+          "description": "How many jobs of this tab, on every page, `scoring.run` would score.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
         "unfiltered": {
           "description": "Every job outside the trash that has no application, before any filter.",
           "format": "uint32",
@@ -691,6 +918,7 @@
       "required": [
         "counts",
         "older",
+        "to_score",
         "unfiltered",
         "jobs"
       ],
@@ -729,19 +957,22 @@
             "null"
           ]
         },
-        "offset": {
-          "description": "How many jobs to skip, 0 when it is left out.",
-          "format": "uint32",
+        "min_score": {
+          "description": "The lowest score that passes. A job with no score passes.",
+          "format": "uint8",
+          "maximum": 100,
           "minimum": 0,
           "type": [
             "integer",
             "null"
           ]
         },
-        "oldest_first": {
-          "description": "The newest come first when it is left out.",
+        "offset": {
+          "description": "How many jobs to skip, 0 when it is left out.",
+          "format": "uint32",
+          "minimum": 0,
           "type": [
-            "boolean",
+            "integer",
             "null"
           ]
         },
@@ -761,12 +992,30 @@
             "null"
           ]
         },
+        "reversed": {
+          "description": "The lowest score first, or the oldest first.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
         "search": {
           "description": "Each word must be in the title, the company or the place.",
           "type": [
             "string",
             "null"
           ]
+        },
+        "sort": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/JobSort"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "`best_match` when it is left out."
         },
         "tab": {
           "anyOf": [
@@ -799,6 +1048,10 @@
         "company": {
           "type": "string"
         },
+        "has_score_failed": {
+          "description": "The last try to score it failed. `jobs.get` says why.",
+          "type": "boolean"
+        },
         "id": {
           "type": "string"
         },
@@ -813,6 +1066,14 @@
           "type": "boolean"
         },
         "is_older": {
+          "type": "boolean"
+        },
+        "is_score_old": {
+          "description": "The posting or the resume changed after the score.",
+          "type": "boolean"
+        },
+        "is_scoring": {
+          "description": "Its score waits in the queue or runs.",
           "type": "boolean"
         },
         "is_trashed": {
@@ -835,6 +1096,16 @@
           "format": "int64",
           "maximum": 9007199254740991,
           "minimum": -9007199254740991,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "score": {
+          "description": "From 0 to 100, or null before its first score.",
+          "format": "uint8",
+          "maximum": 100,
+          "minimum": 0,
           "type": [
             "integer",
             "null"
@@ -864,7 +1135,11 @@
         "is_older",
         "is_closed",
         "is_trashed",
-        "is_duplicate"
+        "is_duplicate",
+        "score",
+        "is_score_old",
+        "has_score_failed",
+        "is_scoring"
       ],
       "title": "JobRow",
       "type": "object"
@@ -877,7 +1152,7 @@
           "type": "string"
         },
         "cost_usd": {
-          "description": "What the call cost in US dollars, or null when the provider does not say.",
+          "description": "What the call cost in US dollars, or null when nobody knows.",
           "type": [
             "number",
             "null"
@@ -898,9 +1173,9 @@
           "type": "string"
         },
         "reasons": {
-          "description": "1 to 4 lines, the most useful first.",
+          "description": "Up to 3 that fit and then up to 3 gaps, the most useful of each first, and never none.",
           "items": {
-            "type": "string"
+            "$ref": "#/$defs/Reason"
           },
           "type": "array"
         },
@@ -924,6 +1199,23 @@
       "title": "JobScore",
       "type": "object"
     },
+    "JobSort": {
+      "description": "What the list puts first. A job with no score comes after those with one, and a job with no date\nafter those with one.",
+      "oneOf": [
+        {
+          "enum": [
+            "newest"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "best_match",
+          "description": "The highest score, then the newest.",
+          "type": "string"
+        }
+      ],
+      "title": "JobSort"
+    },
     "JobTab": {
       "description": "A part of the list, by where its jobs stand.",
       "enum": [
@@ -946,6 +1238,53 @@
       ],
       "description": "The output of `resume.get`: `null` before the first save.",
       "title": "KeptResume"
+    },
+    "Kind": {
+      "description": "The work a call is for. Each kind but the test has a route to a provider and a model.",
+      "enum": [
+        "score",
+        "tailor",
+        "cover",
+        "research",
+        "extract",
+        "draft",
+        "apply",
+        "chat"
+      ],
+      "title": "Kind",
+      "type": "string"
+    },
+    "KnownProvider": {
+      "properties": {
+        "connection": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ConnectedProvider"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null until the candidate connects it."
+        },
+        "default_base_url": {
+          "description": "The provider's own address, or null for a model on this computer.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "provider": {
+          "$ref": "#/$defs/Provider"
+        }
+      },
+      "required": [
+        "provider",
+        "default_base_url",
+        "connection"
+      ],
+      "title": "KnownProvider",
+      "type": "object"
     },
     "Language": {
       "description": "A language of the UI, by its ISO 639-1 code.",
@@ -1001,6 +1340,44 @@
         "failure"
       ],
       "title": "LastRead",
+      "type": "object"
+    },
+    "LastTest": {
+      "properties": {
+        "answer": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TestAnswer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "error_code": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorCode"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "operation_id": {
+          "type": "string"
+        },
+        "state": {
+          "$ref": "#/$defs/OperationState"
+        }
+      },
+      "required": [
+        "operation_id",
+        "state",
+        "error_code",
+        "answer"
+      ],
+      "title": "LastTest",
       "type": "object"
     },
     "ListInput": {
@@ -1102,6 +1479,38 @@
       ],
       "title": "Method",
       "type": "string"
+    },
+    "Missing": {
+      "enum": [
+        "resume",
+        "model"
+      ],
+      "title": "Missing",
+      "type": "string"
+    },
+    "Models": {
+      "description": "The models a provider offers.",
+      "properties": {
+        "checked": {
+          "description": "The day the app's own list was read, as YYYY-MM-DD, or null for the provider's live list.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "models": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "models",
+        "checked"
+      ],
+      "title": "Models",
+      "type": "object"
     },
     "MoveApplication": {
       "additionalProperties": false,
@@ -1386,6 +1795,94 @@
       "title": "PostingText",
       "type": "object"
     },
+    "Provider": {
+      "description": "A provider, whose rows of the error tables sort its replies.",
+      "oneOf": [
+        {
+          "enum": [
+            "openrouter",
+            "anthropic",
+            "openai",
+            "zai",
+            "zai-coding",
+            "opencode"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "local",
+          "description": "A model on this computer.",
+          "type": "string"
+        }
+      ],
+      "title": "Provider"
+    },
+    "ProviderInput": {
+      "additionalProperties": false,
+      "description": "The provider that an action is about.",
+      "properties": {
+        "provider": {
+          "$ref": "#/$defs/Provider"
+        }
+      },
+      "required": [
+        "provider"
+      ],
+      "title": "ProviderInput",
+      "type": "object"
+    },
+    "Providers": {
+      "description": "Every provider the app knows, in the order Settings lists them.",
+      "properties": {
+        "prices_checked": {
+          "description": "The day the app's price list was read, as YYYY-MM-DD.",
+          "type": "string"
+        },
+        "providers": {
+          "items": {
+            "$ref": "#/$defs/KnownProvider"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "providers",
+        "prices_checked"
+      ],
+      "title": "Providers",
+      "type": "object"
+    },
+    "Reason": {
+      "description": "1 fact behind a score.",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/ReasonKind"
+        },
+        "quote": {
+          "description": "The words of the posting that it is about.",
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "text",
+        "quote"
+      ],
+      "title": "Reason",
+      "type": "object"
+    },
+    "ReasonKind": {
+      "description": "Whether the resume shows what the posting asks for.",
+      "enum": [
+        "fit",
+        "gap"
+      ],
+      "title": "ReasonKind",
+      "type": "string"
+    },
     "RequestedBy": {
       "description": "Who asked for an operation or changed an application: the candidate, Casey, a schedule, or the app itself.",
       "enum": [
@@ -1543,6 +2040,54 @@
       ],
       "title": "ResumeWarningCode"
     },
+    "Route": {
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/Kind"
+        },
+        "model": {
+          "description": "Null until the candidate picks one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "provider": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Provider"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null when this work is off."
+        }
+      },
+      "required": [
+        "kind",
+        "provider",
+        "model"
+      ],
+      "title": "Route",
+      "type": "object"
+    },
+    "Routes": {
+      "description": "The provider and the model of each kind of work.",
+      "properties": {
+        "routes": {
+          "items": {
+            "$ref": "#/$defs/Route"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "routes"
+      ],
+      "title": "Routes",
+      "type": "object"
+    },
     "SaveResume": {
       "additionalProperties": false,
       "description": "The input of `resume.save`. A typed resume has no file name.",
@@ -1588,6 +2133,124 @@
         "posting"
       ],
       "title": "ScoreInput",
+      "type": "object"
+    },
+    "ScoreJobs": {
+      "additionalProperties": false,
+      "description": "The input of `scoring.run`.",
+      "properties": {
+        "jobs": {
+          "$ref": "#/$defs/JobQuery",
+          "description": "The tab and the filters of the list. The run takes the jobs on every page."
+        },
+        "most": {
+          "description": "The number of jobs that the user agreed to pay for, which `jobs.list` gives as `to_score`.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "jobs",
+        "most"
+      ],
+      "title": "ScoreJobs",
+      "type": "object"
+    },
+    "Scoring": {
+      "description": "Where the scoring of the jobs stands.",
+      "properties": {
+        "missing": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Missing"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the user must set before a job can be scored."
+        },
+        "run": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ScoringRun"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The run that goes on, or null."
+        },
+        "stopped_by": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorCode"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why the last run stopped before its end, when every call after it would fail too."
+        }
+      },
+      "required": [
+        "missing",
+        "run",
+        "stopped_by"
+      ],
+      "title": "Scoring",
+      "type": "object"
+    },
+    "ScoringRun": {
+      "properties": {
+        "done": {
+          "description": "How many of its jobs ended, with or without a score.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "total": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "done",
+        "total"
+      ],
+      "title": "ScoringRun",
+      "type": "object"
+    },
+    "SetRoute": {
+      "additionalProperties": false,
+      "description": "The input of `llm.routes.set`.",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/Kind"
+        },
+        "model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "provider": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Provider"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "SetRoute",
       "type": "object"
     },
     "Settings": {
@@ -1717,6 +2380,39 @@
         "trashed"
       ],
       "title": "TabCounts",
+      "type": "object"
+    },
+    "TestAnswer": {
+      "description": "What a test that worked found.",
+      "properties": {
+        "cost_source": {
+          "$ref": "#/$defs/CostSource"
+        },
+        "cost_usd": {
+          "description": "In US dollars, or null when nobody knows.",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "latency_ms": {
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "model": {
+          "description": "The model that answered, by the provider's name for it.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "model",
+        "latency_ms",
+        "cost_usd",
+        "cost_source"
+      ],
+      "title": "TestAnswer",
       "type": "object"
     },
     "Theme": {
@@ -1956,6 +2652,118 @@
           ],
           "type": "object"
         },
+        "llm.models.list": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ProviderInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Models"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "llm.providers.connect": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/Connect"
+            },
+            "output": {
+              "$ref": "#/$defs/Providers"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "llm.providers.disconnect": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ProviderInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Providers"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "llm.providers.list": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Providers"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "llm.providers.test": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ProviderInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Operation"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "llm.routes.get": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Routes"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "llm.routes.set": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/SetRoute"
+            },
+            "output": {
+              "$ref": "#/$defs/Routes"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
         "operations.cancel": {
           "additionalProperties": false,
           "properties": {
@@ -2084,6 +2892,38 @@
           ],
           "type": "object"
         },
+        "scoring.rescore": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/JobInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Job"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "scoring.run": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ScoreJobs"
+            },
+            "output": {
+              "$ref": "#/$defs/Scoring"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
         "scoring.score": {
           "additionalProperties": false,
           "properties": {
@@ -2092,6 +2932,38 @@
             },
             "output": {
               "$ref": "#/$defs/JobScore"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "scoring.status": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Scoring"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "scoring.stop": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Scoring"
             }
           },
           "required": [
@@ -2195,6 +3067,13 @@
         "jobs.list",
         "jobs.restore",
         "jobs.trash",
+        "llm.models.list",
+        "llm.providers.connect",
+        "llm.providers.disconnect",
+        "llm.providers.list",
+        "llm.providers.test",
+        "llm.routes.get",
+        "llm.routes.set",
         "operations.cancel",
         "operations.get",
         "operations.list",
@@ -2203,7 +3082,11 @@
         "resume.import",
         "resume.save",
         "scan.run",
+        "scoring.rescore",
+        "scoring.run",
         "scoring.score",
+        "scoring.status",
+        "scoring.stop",
         "settings.get",
         "settings.update",
         "sources.follow",

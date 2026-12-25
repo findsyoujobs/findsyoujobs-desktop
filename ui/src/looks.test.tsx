@@ -94,12 +94,12 @@ test.each([
   }
 });
 
-test("the theme picker draws a sun, a gear and a moon, and the Settings nav a gear and an i", async () => {
+test("the theme picker draws a sun, a gear and a moon, and the Settings nav a gear, a spark and an i", async () => {
   await launch();
   const themes = screen.getByRole("radiogroup", { name: "How it looks" });
   expect([...themes.querySelectorAll("label svg")].map((icon) => icon.outerHTML)).toEqual([drawn("sun", 14), drawn("gear", 14), drawn("moon", 14)]);
   const sections = screen.getByRole("navigation", { name: "Settings sections" });
-  expect([...sections.querySelectorAll("svg")].map((icon) => icon.outerHTML)).toEqual([drawn("gear", 16), drawn("info", 16)]);
+  expect([...sections.querySelectorAll("svg")].map((icon) => icon.outerHTML)).toEqual([drawn("gear", 16), drawn("spark", 16), drawn("info", 16)]);
 });
 
 test("ui.md section 3.1: the chosen Settings section is the 1 on accSoft, and moves with the choice", async () => {

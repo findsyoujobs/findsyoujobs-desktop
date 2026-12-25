@@ -26,8 +26,9 @@ macro_rules! filtered {
 }
 
 const ENQUEUE: &str = "INSERT INTO operations
-    (id, kind, state, requested_by, job_id, application_id, contact_id, input, retry_of, created_at)
-    SELECT ?1, kind, 'queued', requested_by, ?4, ?5, ?6, ?7, ?8, ?9
+    (id, kind, state, requested_by, job_id, application_id, contact_id, input, retry_of, created_at,
+        batch_id)
+    SELECT ?1, kind, 'queued', requested_by, ?4, ?5, ?6, ?7, ?8, ?9, ?10
     FROM kind_lanes WHERE kind = ?2 AND requested_by = ?3";
 const NEXT: &str =
     "SELECT o.id FROM operations AS o JOIN kind_lanes AS l USING (kind, requested_by)
@@ -42,8 +43,17 @@ const END: &str = "UPDATE operations SET state = ?3, result = ?4, error_code = ?
 const RECOVER: &str = "UPDATE operations SET state = 'interrupted', finished_at = ?1,
     finished_running_ms = ?2 WHERE state = 'running'";
 const INPUT: &str = "SELECT input FROM operations WHERE id = ?1";
+const QUEUED: &str =
+    "SELECT id FROM operations WHERE kind = ?1 AND state = 'queued' ORDER BY rowid";
+const HURRY: &str = "UPDATE operations SET requested_by = ?3
+    WHERE kind = ?1 AND job_id = ?2 AND state = 'queued'";
+const LAST_BATCH: &str = "SELECT batch_id, error_code, count(*), count(finished_at) FROM operations
+    WHERE batch_id = (SELECT batch_id FROM operations
+        WHERE kind = ?1 AND batch_id IS NOT NULL ORDER BY rowid DESC LIMIT 1)
+    GROUP BY error_code";
 const LAST_RESULT: &str = "SELECT finished_at, result FROM operations
     WHERE kind = ?1 AND state = 'succeeded' ORDER BY rowid DESC LIMIT 1";
+const RESULT: &str = "SELECT result FROM operations WHERE id = ?1";
 const SET_RUNNING_MS: &str = "UPDATE app_clock SET running_ms = ?1";
 const RUNNING_MS: &str = "SELECT running_ms FROM app_clock";
 const GET: &str = concat!("SELECT ", columns!(), " FROM operations WHERE id = ?1");
@@ -64,7 +74,11 @@ pub(crate) const STATEMENTS: &[&str] = &[
     END,
     RECOVER,
     INPUT,
+    QUEUED,
+    HURRY,
+    LAST_BATCH,
     LAST_RESULT,
+    RESULT,
     SET_RUNNING_MS,
     RUNNING_MS,
     GET,
@@ -140,6 +154,7 @@ pub struct Subject {
 }
 
 /// An operation to put in the queue.
+#[derive(Clone)]
 pub struct New {
     pub id: String,
     pub kind: String,
@@ -148,7 +163,20 @@ pub struct New {
     pub input: Value,
     /// The operation that this one runs again.
     pub retry_of: Option<String>,
+    /// What the operations of 1 request share.
+    pub batch_id: Option<String>,
     pub created_at: i64,
+}
+
+/// How far the operations of 1 request are.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Batch {
+    pub id: String,
+    pub total: u32,
+    /// How many ended, whatever their end.
+    pub done: u32,
+    /// Each error code of those that failed, with how many got it.
+    pub errors: Vec<(String, u32)>,
 }
 
 /// A row as the lists read it.
@@ -211,6 +239,7 @@ pub fn enqueue(db: &Connection, new: &New) -> Result<(), StoreError> {
         new.input.to_string(),
         &new.retry_of,
         new.created_at,
+        &new.batch_id,
     ))?;
     if added == 0 {
         return Err(StoreError::NoLane {
@@ -291,10 +320,63 @@ pub fn input(db: &Connection, id: &str) -> Result<Value, StoreError> {
     Ok(db.query_row(INPUT, [id], |row| row.get(0))?)
 }
 
+/// The queued operations of `kind`, the oldest first.
+pub fn queued(db: &Connection, kind: &str) -> Result<Vec<String>, StoreError> {
+    let mut queued = db.prepare(QUEUED)?;
+    let ids = queued.query_map([kind], |row| row.get(0))?;
+    Ok(ids.collect::<rusqlite::Result<_>>()?)
+}
+
+/// Gives the queued operation of `kind` about this job to `requested_by`, so it goes on in their
+/// lane.
+pub fn hurry(
+    db: &Connection,
+    kind: &str,
+    job_id: &str,
+    requested_by: RequestedBy,
+) -> Result<(), StoreError> {
+    db.execute(HURRY, (kind, job_id, requested_by.to_string()))?;
+    Ok(())
+}
+
+/// The newest batch of `kind`.
+pub fn last_batch(db: &Connection, kind: &str) -> Result<Option<Batch>, StoreError> {
+    let mut groups = db.prepare(LAST_BATCH)?;
+    let groups = groups.query_map([kind], |row| {
+        Ok(Batch {
+            id: row.get(0)?,
+            total: row.get(2)?,
+            done: row.get(3)?,
+            errors: match row.get(1)? {
+                Some(code) => vec![(code, row.get(2)?)],
+                None => Vec::new(),
+            },
+        })
+    })?;
+    let mut last: Option<Batch> = None;
+    for group in groups {
+        let group = group?;
+        match &mut last {
+            Some(batch) => {
+                batch.total += group.total;
+                batch.done += group.done;
+                batch.errors.extend(group.errors);
+            }
+            None => last = Some(group),
+        }
+    }
+    Ok(last)
+}
+
 /// When the newest operation of `kind` that succeeded ended, and what it gave.
 pub fn last_result(db: &Connection, kind: &str) -> Result<Option<(i64, Value)>, StoreError> {
     let last = db.query_row(LAST_RESULT, [kind], |row| Ok((row.get(0)?, row.get(1)?)));
     Ok(last.optional()?)
+}
+
+/// What an operation returned, or `None` when it has not succeeded.
+pub fn result(db: &Connection, id: &str) -> Result<Option<Value>, StoreError> {
+    Ok(db.query_row(RESULT, [id], |row| row.get(0))?)
 }
 
 /// The app's running time at the last end, in milliseconds.

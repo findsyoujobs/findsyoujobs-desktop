@@ -14,6 +14,11 @@ const sameInEnglish = {
   "discover.filters": ["nl"],
   "discover.workplace.hybrid": ["de"],
   "general.system": ["de"],
+  "models.name.opencode": codes,
+  "models.name.openrouter": codes,
+  "models.name.zai": codes,
+  "models.name.zai-coding": codes,
+  "models.work.chat": codes,
   "settings.general": ["es"],
 };
 

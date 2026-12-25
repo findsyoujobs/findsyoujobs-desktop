@@ -4,6 +4,7 @@ import { App } from "./App";
 import { startApplications } from "./applications/tracker";
 import { startDiscover } from "./discover/store";
 import { startResume } from "./resume/resume";
+import { startModels } from "./settings/models";
 import { startShell } from "./shell";
 import "./index.css";
 
@@ -13,6 +14,6 @@ if (!root) {
 }
 createRoot(root).render(
   <StrictMode>
-    <App store={startShell()} discover={startDiscover()} applications={startApplications()} resume={startResume()} />
+    <App store={startShell()} discover={startDiscover()} applications={startApplications()} resume={startResume()} models={startModels()} />
   </StrictMode>,
 );

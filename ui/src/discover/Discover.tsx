@@ -1,19 +1,23 @@
 import { type KeyboardEvent, type ReactNode, type UIEvent, useState, useSyncExternalStore } from "react";
 import { CoreError } from "../api/client";
-import type { JobRow, JobTab } from "../api/types";
+import type { ErrorCode, JobRow, JobSort, JobTab } from "../api/types";
 import { Casey } from "../Casey";
 import { Failure } from "../Failure";
 import { Icon, type IconName } from "../icons";
 import type { Ready } from "../shell";
 import { Avatar } from "../Avatar";
 import { Companies } from "./Companies";
-import { type DiscoverState, type DiscoverStore, noFilters, type Scans, type Shown } from "./store";
+import { type DiscoverState, type DiscoverStore, type Failed, noFilters, type Scans, type Shown } from "./store";
 import { Chips, Filters, filtersOn } from "./Filters";
+import { Needs, type Setting } from "./Fit";
 import { JobDetail } from "./JobDetail";
+import { Badge } from "./Score";
 import { ago, boardName, count, moment, payEnds, place } from "./words";
 
 const tabs: readonly JobTab[] = ["all", "new", "closed", "trashed"];
 const nearTheEnd = 800;
+const orders = { best_match: ["highest", "lowest"], newest: ["newest", "oldest"] } as const satisfies Record<JobSort, readonly [string, string]>;
+const sorts = ["best_match", "newest"] as const satisfies readonly JobSort[];
 
 type Props = { shell: Ready; store: DiscoverStore; state: DiscoverState };
 type Open = "filters" | "companies";
@@ -60,11 +64,97 @@ function ScanFailure({ shell: { t, settings }, store, scans: { going, ended, goo
   );
 }
 
+const settingFor: Partial<Record<ErrorCode, Setting>> = { network: undefined, no_resume: "resume" };
+
+/** What the scoring of this list costs, how far it is, or what it still needs. */
+function ScoringBar({ shell, store, shown: { list, scoring }, failed, open }: Omit<Props, "state"> & { shown: Shown; failed: Failed | undefined; open: (setting: Setting) => void }) {
+  const { t, settings } = shell;
+  const { missing, run, stopped_by } = scoring;
+  const act = (["score", "stop"] as const).find((name) => name === failed?.act);
+  const number = (value: number): string => count(settings.language, value);
+  const box = "flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl bg-fill px-3 py-2";
+  const setting = stopped_by !== null && stopped_by in settingFor ? settingFor[stopped_by] : "models";
+  return (
+    <>
+      {act !== undefined && <Failure t={t} title={t(`discover.failed.${act}`)} error={failed?.error} />}
+      {run === null && missing === null && stopped_by !== null && (
+        <Failure
+          t={t}
+          title={t("discover.score.stopped")}
+          holds={t("discover.score.kept")}
+          error={new CoreError("scoring.run", stopped_by, "")}
+          again={setting && t(setting === "resume" ? "discover.score.add_resume" : "discover.score.add_model")}
+          retry={setting && (() => open(setting))}
+        />
+      )}
+      {run !== null && (
+        <div className={box}>
+          <p role="status" className="min-w-0 flex-1 text-[13px] font-bold text-accText">
+            {t("discover.score.going", { done: number(run.done), total: number(run.total) })}
+          </p>
+          <button type="button" onClick={store.stopScoring} className="min-h-[31px] rounded-[9px] bg-panel px-3 text-[12.5px] font-semibold shadow-flat">
+            {t("discover.score.stop")}
+          </button>
+        </div>
+      )}
+      {run === null && list.to_score > 0 && (
+        <div className={box}>
+          {missing === null ? (
+            <>
+              <p className="min-w-0 flex-1 text-[13px] font-semibold">{t("discover.score.to_score", { number: number(list.to_score) })}</p>
+              <button type="button" title={t("discover.score.cost")} onClick={store.score} className="min-h-[31px] rounded-[9px] bg-acc px-3 text-[12.5px] font-bold text-white">
+                {t("discover.score.now")}
+              </button>
+            </>
+          ) : (
+            <Needs shell={shell} missing={missing} open={open} />
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+
+function Sort({ shell: { t }, store, view }: Omit<Props, "state"> & { view: DiscoverState["view"] }) {
+  const flip = t(`discover.${orders[view.sort][view.reversed ? 1 : 0]}`);
+  return (
+    <div className="flex shrink-0 items-center gap-1">
+      <span className="relative flex items-center">
+        <select
+          aria-label={t("discover.sort")}
+          value={view.sort}
+          onChange={({ target }) => store.look({ sort: sorts[target.selectedIndex], reversed: false })}
+          className="h-[30px] appearance-none rounded-lg bg-transparent ps-2 pe-6 text-[12px] font-semibold text-ink2"
+        >
+          {sorts.map((sort) => (
+            <option key={sort} value={sort}>
+              {t(`discover.${sort === "newest" ? "by_date" : sort}`)}
+            </option>
+          ))}
+        </select>
+        <span className="pointer-events-none absolute end-1.5 text-ink3">
+          <Icon name="down" size={12} />
+        </span>
+      </span>
+      <button
+        type="button"
+        aria-label={flip}
+        title={flip}
+        onClick={() => store.look({ reversed: !view.reversed })}
+        className="grid size-[30px] place-items-center rounded-lg text-ink2"
+      >
+        <Icon name={view.reversed ? "sortUp" : "sortDown"} size={14} />
+      </button>
+    </div>
+  );
+}
+
 function Chip({ words, fresh }: { words: string; fresh?: boolean }) {
   return <span className={`shrink-0 rounded-[7px] px-1.5 py-px text-[10.5px] font-bold ${fresh ? "bg-accSoft text-accText" : "bg-fill text-ink3"}`}>{words}</span>;
 }
 
-function Row({ shell: { t, settings }, store, job, selected, reached }: Omit<Props, "state"> & { job: JobRow; selected: boolean; reached: boolean }) {
+function Row({ shell, store, job, selected, reached }: Omit<Props, "state"> & { job: JobRow; selected: boolean; reached: boolean }) {
+  const { t, settings } = shell;
   const { language } = settings;
   const faded = !selected && (job.is_closed || job.is_trashed || job.is_older);
   const facts = [
@@ -93,6 +183,7 @@ function Row({ shell: { t, settings }, store, job, selected, reached }: Omit<Pro
             {job.is_duplicate && <Chip words={t("discover.chip.duplicate")} />}
           </span>
         </span>
+        <Badge shell={shell} job={job} />
       </button>
     </li>
   );
@@ -182,13 +273,12 @@ function List({ shell, store, state, shown, open }: Props & { shown: Shown; open
   return <Empty words={t("discover.none")} />;
 }
 
-function Column({ shell, store, state, shown, open }: Props & { shown: Shown; open: (dialog: Open) => void }) {
+function Column({ shell, store, state, shown, open, set }: Props & { shown: Shown; open: (dialog: Open) => void; set: (setting: Setting) => void }) {
   const { t, settings } = shell;
   const { view, failed } = state;
   const { list, scans, sources } = shown;
   const on = filtersOn(shell, view).length;
   const unread = sources.filter(({ last_read }) => last_read !== null && last_read.failure !== null).length;
-  const order = t(view.oldestFirst ? "discover.oldest" : "discover.newest");
   return (
     <>
       <div className="flex flex-col gap-2.5 px-[18px] pt-[18px] pb-2.5">
@@ -210,6 +300,7 @@ function Column({ shell, store, state, shown, open }: Props & { shown: Shown; op
         )}
         <ScanFailure shell={shell} store={store} scans={scans} />
         {failed?.act === "scan" && <Failure t={t} title={t("discover.failed.scan")} error={failed.error} />}
+        <ScoringBar shell={shell} store={store} shown={shown} failed={failed} open={set} />
         <div className="flex gap-2">
           <input
             type="search"
@@ -234,14 +325,7 @@ function Column({ shell, store, state, shown, open }: Props & { shown: Shown; op
           <div className="flex min-w-0 flex-1 flex-wrap gap-1.5">
             <Chips shell={shell} store={store} view={view} />
           </div>
-          <button
-            type="button"
-            onClick={() => store.look({ oldestFirst: !view.oldestFirst })}
-            className="flex min-h-7 shrink-0 items-center gap-1.5 rounded-lg px-1.5 text-[12px] font-semibold text-ink2"
-          >
-            <Icon name={view.oldestFirst ? "sortUp" : "sortDown"} size={14} />
-            {order}
-          </button>
+          <Sort shell={shell} store={store} view={view} />
         </div>
         <div role="group" aria-label={t("discover.states")} className="flex flex-wrap gap-1">
           {tabs.map((tab) => (
@@ -263,7 +347,7 @@ function Column({ shell, store, state, shown, open }: Props & { shown: Shown; op
   );
 }
 
-function Pane({ shell, store, state: { detail, failed } }: Props): ReactNode {
+function Pane({ shell, store, state: { jobs, detail, failed }, set }: Props & { set: (setting: Setting) => void }): ReactNode {
   const { t } = shell;
   switch (detail?.phase) {
     case undefined:
@@ -278,11 +362,11 @@ function Pane({ shell, store, state: { detail, failed } }: Props): ReactNode {
     case "unopened":
       return <Failure t={t} title={t("discover.job_unopened")} error={detail.error} again={t("failed.retry")} retry={() => store.select(detail.id)} />;
     case "shown":
-      return <JobDetail shell={shell} store={store} job={detail.job} failed={failed} />;
+      return <JobDetail shell={shell} store={store} job={detail.job} failed={failed} missing={jobs.phase === "shown" ? jobs.scoring.missing : null} />;
   }
 }
 
-export function Discover({ shell, store, wide }: { shell: Ready; store: DiscoverStore; wide: boolean }) {
+export function Discover({ shell, store, wide, set }: { shell: Ready; store: DiscoverStore; wide: boolean; set: (setting: Setting) => void }) {
   const state = useSyncExternalStore(store.subscribe, store.read);
   const [open, setOpen] = useState<Open>();
   const { t } = shell;
@@ -292,7 +376,7 @@ export function Discover({ shell, store, wide }: { shell: Ready; store: Discover
     <main aria-busy={jobs.phase === "loading"} className={`grid min-h-0 ${wide ? "grid-cols-[380px_minmax(0,1fr)]" : "grid-cols-[320px_minmax(0,1fr)]"}`}>
       <div className="flex min-h-0 flex-col border-e border-line bg-panel">
         {jobs.phase === "shown" ? (
-          <Column shell={shell} store={store} state={state} shown={jobs} open={setOpen} />
+          <Column shell={shell} store={store} state={state} shown={jobs} open={setOpen} set={set} />
         ) : (
           <>
             <h1 className="px-[18px] py-[18px] text-[26px] font-extrabold tracking-[-0.02em]">{t("nav.discover")}</h1>
@@ -307,7 +391,7 @@ export function Discover({ shell, store, wide }: { shell: Ready; store: Discover
         )}
       </div>
       <div key={detail?.id} className="min-h-0 overflow-y-auto px-8 pt-6 pb-12">
-        <Pane shell={shell} store={store} state={state} />
+        <Pane shell={shell} store={store} state={state} set={set} />
       </div>
       {jobs.phase === "shown" && open === "filters" && <Filters shell={shell} store={store} view={view} list={jobs.list} wide={wide} close={close} />}
       {jobs.phase === "shown" && open === "companies" && <Companies shell={shell} store={store} sources={jobs.sources} failed={failed} close={close} />}

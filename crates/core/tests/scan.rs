@@ -5,6 +5,10 @@
 mod crash;
 #[path = "scan/list.rs"]
 mod list;
+#[path = "common/model.rs"]
+mod model;
+#[path = "scan/refresh.rs"]
+mod refresh;
 #[path = "../../sources/tests/sources/server.rs"]
 #[expect(
     dead_code,
@@ -23,6 +27,7 @@ use findsyoujobs_core::dispatch::{ACTIONS, Ctx, Dispatcher};
 use findsyoujobs_core::error::{CoreError, ErrorCode};
 use findsyoujobs_core::event::Event;
 use findsyoujobs_core::runner::dispatch_loop;
+use findsyoujobs_core::secrets::Secrets;
 use findsyoujobs_sources::http::Http;
 use findsyoujobs_store::Store;
 use serde_json::{Value, json};
@@ -39,7 +44,11 @@ const GREENHOUSE: &str = "https://boards.greenhouse.io/acme";
 const LEVER: &str = "https://jobs.lever.co/acme";
 const GREENHOUSE_API: &str = "boards-api.greenhouse.io/v1/boards/acme/jobs?content=true";
 const LEVER_API: &str = "api.lever.co/v0/postings/acme?mode=json";
-const HOSTS: &[&str] = &["boards-api.greenhouse.io", "api.lever.co"];
+const HOSTS: &[&str] = &[
+    "boards-api.greenhouse.io",
+    "api.lever.co",
+    "acme.bamboohr.com",
+];
 
 #[derive(Clone)]
 enum Page {
@@ -127,6 +136,7 @@ fn core(folder: &Path, http: Http, now: i64) -> Result<(Ctx, Seam), Box<dyn Erro
     let store = Arc::new(Store::open(folder)?);
     let mut ctx = Ctx::new(folder.to_owned(), store, Arc::new(clock))?;
     ctx.http = Arc::new(http);
+    ctx.secrets = Secrets::in_memory()?;
     Ok((ctx, seam))
 }
 

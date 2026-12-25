@@ -57,7 +57,8 @@ async fn the_list_puts_older_and_closed_jobs_last_and_counts_them() -> Outcome {
     assert_eq!(list["older"], 3);
     assert_eq!(list["unfiltered"], 6);
     assert_eq!(
-        app.titles(json!({ "oldest_first": true })).await?,
+        app.titles(json!({ "sort": "newest", "reversed": true }))
+            .await?,
         [
             "Designer",
             "Rust Engineer",

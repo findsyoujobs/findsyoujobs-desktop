@@ -1,6 +1,6 @@
 {
   "$defs": {
-    "Reason": {
+    "EndReason": {
       "description": "Why a step stopped.",
       "oneOf": [
         {
@@ -29,7 +29,7 @@
       "description": "A step ended.",
       "properties": {
         "reason": {
-          "$ref": "#/$defs/Reason",
+          "$ref": "#/$defs/EndReason",
           "description": "Why the step ended."
         },
         "step_id": {

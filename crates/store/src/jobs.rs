@@ -1,9 +1,10 @@
 use std::fmt;
 
-use rusqlite::{Connection, OptionalExtension, Row, named_params};
+use rusqlite::{Connection, OptionalExtension, Row, ToSql, named_params};
 use serde::{Deserialize, Serialize};
-use serde_json::json;
+use serde_json::{Value, json};
 
+use crate::ops::State;
 use crate::{StoreError, new_id};
 
 const INSERT: &str = "INSERT INTO jobs (
@@ -26,7 +27,21 @@ const INSERT_MANUAL: &str = "INSERT INTO jobs (
     )";
 const FIND: &str = "SELECT id FROM jobs WHERE canonical_url = ?1
     UNION ALL SELECT id FROM jobs WHERE content_hash = ?2";
-const SEEN: &str = "UPDATE jobs SET last_seen_at = ?2, closed_at = NULL WHERE canonical_url = ?1";
+const SEEN: &str = "UPDATE jobs SET last_seen_at = ?2, closed_at = NULL WHERE canonical_url = ?1
+    RETURNING title";
+const REFRESH: &str = "UPDATE jobs SET
+        posting_version = posting_version + (title <> :title OR company <> :company
+            OR location_text <> :location_text OR description <> :description),
+        title = :title, company = :company, location_text = :location_text, workplace = :workplace,
+        description = :description, fingerprint = :fingerprint, salary_text = :salary_text,
+        salary_min = :salary_min, salary_max = :salary_max, salary_currency = :salary_currency,
+        trust_flags = :trust_flags, search_text = :search_text, role_key = :role_key,
+        score_attempts = 0, score_error = NULL
+    WHERE canonical_url = :canonical_url AND board_url IS :board_url
+        AND (title <> :title OR company <> :company OR location_text <> :location_text
+            OR workplace <> :workplace OR description <> :description
+            OR salary_text <> :salary_text)
+    RETURNING id";
 const CLOSE_UNLISTED: &str = "UPDATE jobs SET closed_at = ?2
     WHERE board_url = ?1 AND closed_at IS NULL AND last_seen_at IS NOT ?2";
 
@@ -38,7 +53,8 @@ const SAME_ROLE: &str = "SELECT other.id, other.company, other.title, other.sour
         AND (other.board_url IS NOT new.board_url OR other.location_text = new.location_text)
         AND other.closed_at IS NULL AND other.trashed_at IS NULL";
 const PAIR: &str = "INSERT INTO job_duplicates (id, job_id, other_job_id, detected_at)
-    VALUES (?1, ?2, ?3, ?4)";
+    SELECT ?1, ?2, ?3, ?4 WHERE NOT EXISTS (SELECT 1 FROM job_duplicates
+        WHERE (job_id, other_job_id) IN (VALUES (?2, ?3), (?3, ?2)))";
 const DISMISS: &str = "UPDATE job_duplicates SET dismissed_at = ?3
     WHERE (job_id, other_job_id) IN (VALUES (?1, ?2), (?2, ?1))";
 const TRASH: &str = "UPDATE jobs SET feed_state = 'removed', trashed_at = ?2
@@ -46,25 +62,51 @@ const TRASH: &str = "UPDATE jobs SET feed_state = 'removed', trashed_at = ?2
 const RESTORE: &str = "UPDATE jobs SET feed_state = 'active', trashed_at = NULL, feed_since = ?2
     WHERE id = ?1 AND trashed_at IS NOT NULL";
 
+/// Whether the score still stands: it judged this posting, and the resume has had no major edit since.
+macro_rules! is_current {
+    () => {
+        "ifnull(score IS NOT NULL AND scored_posting_version = posting_version
+            AND scored_resume_version >= (SELECT major_version FROM resume), 0)"
+    };
+}
+
 macro_rules! passing {
     () => {
-        "WITH passing AS (
-            SELECT rowid AS at, posted_at, trashed_at IS NOT NULL AS is_trashed,
+        concat!(
+            "WITH passing AS (
+            SELECT rowid AS at, posted_at, score AS listed_score, trashed_at IS NOT NULL AS is_trashed,
                 closed_at IS NOT NULL AS is_closed,
                 closed_at IS NULL AND ingested_at >= :new_since AS is_new,
-                closed_at IS NOT NULL OR ifnull(posted_at < :older_before, 0) AS is_older
+                closed_at IS NOT NULL OR ifnull(posted_at < :older_before, 0) AS is_older,
+                closed_at IS NULL AND trashed_at IS NULL AND has_text AND score_attempts < 3
+                    AND NOT ",
+            is_current!(),
+            " AND id NOT IN (SELECT job_id FROM operations
+                        WHERE kind = 'score' AND state IN ('queued', 'running')) AS is_to_score
             FROM jobs
             WHERE id NOT IN (SELECT job_id FROM applications)
                 AND (:posted_since IS NULL OR posted_at IS NULL OR posted_at >= :posted_since)
                 AND workplace NOT IN (SELECT value FROM json_each(:without_workplaces))
                 AND (NOT :only_with_pay OR salary_text <> '')
+                AND (:min_score IS NULL OR score IS NULL OR score >= :min_score)
                 AND NOT EXISTS (
                     SELECT 1 FROM json_each(:words) WHERE instr(search_text, value) = 0)
         ), tab AS (
-            SELECT at, posted_at, is_new, is_older AND :tab <> 'closed' AS is_older FROM passing
+            SELECT at, posted_at, listed_score, is_new, is_to_score,
+                is_older AND :tab <> 'closed' AS is_older
+            FROM passing
             WHERE is_trashed = (:tab = 'trashed') AND (:tab <> 'new' OR is_new)
                 AND (:tab <> 'closed' OR is_closed)
         ) "
+        )
+    };
+}
+
+macro_rules! in_order {
+    () => {
+        " ORDER BY is_older, :by_score AND tab.listed_score IS NULL,
+            iif(:by_score, tab.listed_score * iif(:reversed, 1, -1), 0), tab.posted_at IS NULL,
+            tab.posted_at * iif(:reversed AND NOT :by_score, 1, -1), jobs.id "
     };
 }
 
@@ -75,6 +117,7 @@ const COUNTS: &str = concat!(
         count(*) FILTER (WHERE NOT is_trashed AND is_closed),
         count(*) FILTER (WHERE is_trashed),
         (SELECT count(*) FROM tab WHERE is_older),
+        (SELECT count(*) FROM tab WHERE is_to_score),
         (SELECT count(*) FROM jobs
             WHERE trashed_at IS NULL AND id NOT IN (SELECT job_id FROM applications))
     FROM passing"
@@ -83,17 +126,47 @@ const PAGE: &str = concat!(
     passing!(),
     "SELECT jobs.id, title, company, location_text, workplace, jobs.posted_at, source,
         salary_min, salary_max, salary_currency, salary_text, is_new, is_older,
-        closed_at IS NOT NULL AS is_closed, trashed_at IS NOT NULL AS is_trashed,
+        closed_at IS NOT NULL AS is_closed, trashed_at IS NOT NULL AS is_trashed, jobs.score,
+        jobs.score IS NOT NULL AND NOT ",
+    is_current!(),
+    " AS is_score_old, score_error IS NOT NULL AS has_score_failed,
+        EXISTS (SELECT 1 FROM operations WHERE job_id = jobs.id
+            AND kind = 'score' AND state IN ('queued', 'running')) AS is_scoring,
         EXISTS (SELECT 1 FROM job_twins JOIN jobs AS twin ON twin.id = twin_id
             WHERE job_id = jobs.id AND twin.trashed_at IS NULL) AS is_duplicate
-    FROM tab JOIN jobs ON jobs.rowid = tab.at
-    ORDER BY is_older, tab.posted_at IS NULL, tab.posted_at * iif(:oldest_first, 1, -1), jobs.id
-    LIMIT :limit OFFSET :offset"
+    FROM tab JOIN jobs ON jobs.rowid = tab.at",
+    in_order!(),
+    "LIMIT :limit OFFSET :offset"
 );
-const GET: &str = "SELECT id, canonical_url, title, company, location_text, workplace, description,
+const TO_SCORE: &str = concat!(
+    passing!(),
+    "SELECT jobs.id FROM tab JOIN jobs ON jobs.rowid = tab.at WHERE is_to_score",
+    in_order!(),
+    "LIMIT :most"
+);
+const GET: &str = concat!(
+    "SELECT id, canonical_url, title, company, location_text, workplace, description,
         posted_at, source, salary_min, salary_max, salary_currency, salary_text, fingerprint,
-        last_seen_at, closed_at, trashed_at
-    FROM jobs WHERE id = ?1";
+        last_seen_at, closed_at, trashed_at, posting_version,
+        closed_at IS NULL AND trashed_at IS NULL AND has_text
+            AND id NOT IN (SELECT job_id FROM applications) AS can_score,
+        id IN (SELECT job_id FROM applications) AS is_tracked,
+        score, score_reasons, score_factors, score_breakdown_md, score_model, scored_at,
+        scored_resume_version, scored_posting_version, score_error,
+        scored_posting_version < posting_version AS has_posting_changed, ",
+    is_current!(),
+    " AS is_current,
+        (SELECT state FROM operations WHERE job_id = jobs.id
+            AND kind = 'score' AND state IN ('queued', 'running')) AS scoring
+    FROM jobs WHERE id = ?1"
+);
+const SET_SCORE: &str = "UPDATE jobs SET score = :score, score_reasons = :reasons,
+        score_factors = :factors, score_breakdown_md = :breakdown_md, score_model = :model,
+        scored_at = :scored_at, scored_resume_version = :resume_version,
+        scored_posting_version = :posting_version, score_attempts = 0, score_error = NULL
+    WHERE id = :id";
+const SCORE_FAILED: &str = "UPDATE jobs SET score_error = ?2, score_attempts = score_attempts + ?3
+    WHERE id = ?1";
 const DUPLICATES: &str = "SELECT twin.id, twin.title, twin.company, twin.source,
         twin.ingested_at, twin.fingerprint,
         twin.id IN (SELECT job_id FROM applications) AS is_tracked
@@ -105,6 +178,7 @@ pub(crate) const STATEMENTS: &[&str] = &[
     INSERT_MANUAL,
     FIND,
     SEEN,
+    REFRESH,
     CLOSE_UNLISTED,
     SAME_ROLE,
     PAIR,
@@ -113,7 +187,10 @@ pub(crate) const STATEMENTS: &[&str] = &[
     RESTORE,
     COUNTS,
     PAGE,
+    TO_SCORE,
     GET,
+    SET_SCORE,
+    SCORE_FAILED,
     DUPLICATES,
 ];
 
@@ -186,7 +263,13 @@ pub struct Query {
     pub posted_since: Option<i64>,
     pub without_workplaces: Vec<String>,
     pub only_with_pay: bool,
-    pub oldest_first: bool,
+    /// A job with a lower score is left out. One with no score stays.
+    pub min_score: Option<u8>,
+    /// The best score first, or the newest first when it is off. A job with no score or no date
+    /// comes after those that have one.
+    pub by_score: bool,
+    /// The lowest score first, or the oldest first.
+    pub reversed: bool,
     /// A job the app found since this is new.
     pub new_since: i64,
     /// A job posted before this is older.
@@ -204,6 +287,8 @@ pub struct Counts {
     pub trashed: u32,
     /// The older ones in the tab of the query.
     pub older: u32,
+    /// The ones in the tab of the query that a scoring run would score.
+    pub to_score: u32,
     /// Every job outside the trash, with no filter.
     pub unfiltered: u32,
 }
@@ -224,6 +309,12 @@ pub struct Listed {
     pub is_closed: bool,
     pub is_trashed: bool,
     pub is_duplicate: bool,
+    pub score: Option<u8>,
+    /// The posting or the resume changed after the score.
+    pub is_score_old: bool,
+    pub has_score_failed: bool,
+    /// Its score waits in the queue or runs.
+    pub is_scoring: bool,
 }
 
 /// A whole job.
@@ -243,6 +334,36 @@ pub struct Job {
     pub last_seen_at: Option<i64>,
     pub closed_at: Option<i64>,
     pub trashed_at: Option<i64>,
+    /// Goes up by 1 when the board changes the posting's words.
+    pub posting_version: u32,
+    /// Whether it is open, out of the trash and with no application, and says enough to judge it by.
+    pub can_score: bool,
+    /// Whether the user has an application for it.
+    pub is_tracked: bool,
+    pub score: Option<Score>,
+    /// Whether the score judged this posting and the resume as they are now.
+    pub is_score_current: bool,
+    pub has_posting_changed: bool,
+    /// Why the last try to score it failed, as the core's word for it.
+    pub score_error: Option<String>,
+    /// `queued` or `running` while an operation is to score it.
+    pub scoring: Option<State>,
+}
+
+/// How well a job fits the candidate, as the model that read it said.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Score {
+    pub score: u8,
+    /// A JSON list, which only the core reads.
+    pub reasons: Value,
+    /// A JSON list, which only the core reads.
+    pub factors: Value,
+    pub breakdown_md: String,
+    pub model: String,
+    pub scored_at: i64,
+    /// The resume and the posting it judged.
+    pub resume_version: u32,
+    pub posting_version: u32,
 }
 
 /// Another job that may be the same role.
@@ -337,7 +458,7 @@ pub fn same_role(db: &Connection, id: &str) -> Result<Vec<Twin>, StoreError> {
     Ok(twins.collect::<Result<_, _>>()?)
 }
 
-/// Keeps that 2 jobs may be the same role.
+/// Keeps that 2 jobs may be the same role, unless the user said they are different.
 pub fn pair(db: &Connection, id: &str, other: &str, now: i64) -> Result<(), StoreError> {
     db.prepare_cached(PAIR)?
         .execute((new_id(), id, other, now))?;
@@ -350,9 +471,42 @@ pub fn dismiss_pair(db: &Connection, id: &str, other: &str, now: i64) -> Result<
     Ok(())
 }
 
-/// Marks the job at this link as listed at `now`, and open. Says whether the app has the job.
-pub fn see(db: &Connection, canonical_url: Option<&str>, now: i64) -> Result<bool, StoreError> {
-    Ok(db.prepare_cached(SEEN)?.execute((canonical_url, now))? > 0)
+/// Marks the job at this link as listed at `now`, and open. Returns the title the app keeps, or
+/// `None` when it has no such job.
+pub fn see(
+    db: &Connection,
+    canonical_url: Option<&str>,
+    now: i64,
+) -> Result<Option<String>, StoreError> {
+    let mut seen = db.prepare_cached(SEEN)?;
+    Ok(seen
+        .query_row((canonical_url, now), |row| row.get(0))
+        .optional()?)
+}
+
+/// Writes what the board says now over what the app keeps, when they differ. New words raise the
+/// posting's version, so its score is old. The user's own marks on the job stay. Returns the id of the
+/// job it changed. A job the user added by hand never changes.
+pub fn refresh(db: &Connection, job: &ScannedJob) -> Result<Option<String>, StoreError> {
+    let mut refresh = db.prepare_cached(REFRESH)?;
+    let changed = named_params! {
+        ":canonical_url": job.canonical_url,
+        ":board_url": job.board_url,
+        ":fingerprint": job.fingerprint,
+        ":title": job.title,
+        ":company": job.company,
+        ":location_text": job.location_text,
+        ":workplace": job.workplace,
+        ":description": job.description,
+        ":salary_text": job.pay.text,
+        ":salary_min": job.pay.min,
+        ":salary_max": job.pay.max,
+        ":salary_currency": job.pay.currency,
+        ":trust_flags": job.trust_flags,
+        ":search_text": job.search_text,
+        ":role_key": job.role_key,
+    };
+    Ok(refresh.query_row(changed, |row| row.get(0)).optional()?)
 }
 
 /// Closes the open jobs of a board that its read at `now` did not list, and counts them.
@@ -370,68 +524,124 @@ pub fn restore(db: &Connection, id: &str, now: i64) -> Result<(), StoreError> {
     Ok(())
 }
 
-/// The counts of every tab, and 1 page of the query's own tab: the newest first or last, then those
-/// with no date, then the older ones.
+/// The filters of a [`Query`] as SQL reads them.
+struct Filters {
+    tab: String,
+    words: String,
+    without: String,
+}
+
+impl Filters {
+    fn of(query: &Query) -> Self {
+        Self {
+            tab: query.tab.to_string(),
+            words: json!(query.words).to_string(),
+            without: json!(query.without_workplaces).to_string(),
+        }
+    }
+
+    fn params<'a>(&'a self, query: &'a Query) -> [(&'static str, &'a dyn ToSql); 8] {
+        [
+            (":tab", &self.tab),
+            (":words", &self.words),
+            (":posted_since", &query.posted_since),
+            (":without_workplaces", &self.without),
+            (":only_with_pay", &query.only_with_pay),
+            (":min_score", &query.min_score),
+            (":new_since", &query.new_since),
+            (":older_before", &query.older_before),
+        ]
+    }
+}
+
+/// The counts of every tab, and 1 page of the query's own tab in its order, the older ones last.
 pub fn list(db: &Connection, query: &Query) -> Result<(Counts, Vec<Listed>), StoreError> {
-    let words = json!(query.words).to_string();
-    let without = json!(query.without_workplaces).to_string();
-    let tab = query.tab.to_string();
-    let counts = db.prepare_cached(COUNTS)?.query_row(
-        named_params! {
-            ":tab": tab,
-            ":words": words,
-            ":posted_since": query.posted_since,
-            ":without_workplaces": without,
-            ":only_with_pay": query.only_with_pay,
-            ":new_since": query.new_since,
-            ":older_before": query.older_before,
-        },
-        |row| {
-            Ok(Counts {
-                all: row.get(0)?,
-                new: row.get(1)?,
-                closed: row.get(2)?,
-                trashed: row.get(3)?,
-                older: row.get(4)?,
-                unfiltered: row.get(5)?,
-            })
-        },
-    )?;
+    let filters = Filters::of(query);
+    let filters = filters.params(query);
+    let counts = db.prepare_cached(COUNTS)?.query_row(&filters[..], |row| {
+        Ok(Counts {
+            all: row.get(0)?,
+            new: row.get(1)?,
+            closed: row.get(2)?,
+            trashed: row.get(3)?,
+            older: row.get(4)?,
+            to_score: row.get(5)?,
+            unfiltered: row.get(6)?,
+        })
+    })?;
+    let order: [(&str, &dyn ToSql); 4] = [
+        (":by_score", &query.by_score),
+        (":reversed", &query.reversed),
+        (":limit", &query.limit),
+        (":offset", &query.offset),
+    ];
     let page = db
         .prepare_cached(PAGE)?
-        .query_map(
-            named_params! {
-                ":tab": tab,
-                ":words": words,
-                ":posted_since": query.posted_since,
-                ":without_workplaces": without,
-                ":only_with_pay": query.only_with_pay,
-                ":new_since": query.new_since,
-                ":older_before": query.older_before,
-                ":oldest_first": query.oldest_first,
-                ":limit": query.limit,
-                ":offset": query.offset,
-            },
-            |row| {
-                Ok(Listed {
-                    id: row.get("id")?,
-                    title: row.get("title")?,
-                    company: row.get("company")?,
-                    location_text: row.get("location_text")?,
-                    workplace: row.get("workplace")?,
-                    posted_at: row.get("posted_at")?,
-                    source: row.get("source")?,
-                    pay: pay(row)?,
-                    is_new: row.get("is_new")?,
-                    is_older: row.get("is_older")?,
-                    is_closed: row.get("is_closed")?,
-                    is_trashed: row.get("is_trashed")?,
-                    is_duplicate: row.get("is_duplicate")?,
-                })
-            },
-        )?
+        .query_map(&[&filters[..], &order].concat()[..], |row| {
+            Ok(Listed {
+                id: row.get("id")?,
+                title: row.get("title")?,
+                company: row.get("company")?,
+                location_text: row.get("location_text")?,
+                workplace: row.get("workplace")?,
+                posted_at: row.get("posted_at")?,
+                source: row.get("source")?,
+                pay: pay(row)?,
+                is_new: row.get("is_new")?,
+                is_older: row.get("is_older")?,
+                is_closed: row.get("is_closed")?,
+                is_trashed: row.get("is_trashed")?,
+                is_duplicate: row.get("is_duplicate")?,
+                score: row.get("score")?,
+                is_score_old: row.get("is_score_old")?,
+                has_score_failed: row.get("has_score_failed")?,
+                is_scoring: row.get("is_scoring")?,
+            })
+        })?
         .collect::<Result<_, _>>()?;
     Ok((counts, page))
+}
+
+/// The jobs of the query's tab that need a score, on every page, the first `most` in its order. It
+/// leaves out a job that is closed, trashed, too short to judge, or already waits for its score, a
+/// job whose score still stands, and a job that a model failed to score 3 times.
+pub fn to_score(db: &Connection, query: &Query, most: u32) -> Result<Vec<String>, StoreError> {
+    let filters = Filters::of(query);
+    let order: [(&str, &dyn ToSql); 3] = [
+        (":by_score", &query.by_score),
+        (":reversed", &query.reversed),
+        (":most", &most),
+    ];
+    let params = [&filters.params(query)[..], &order].concat();
+    let mut ids = db.prepare(TO_SCORE)?;
+    let ids = ids.query_map(&params[..], |row| row.get(0))?;
+    Ok(ids.collect::<Result<_, _>>()?)
+}
+
+/// Keeps a job's score over any earlier one.
+pub fn set_score(db: &Connection, id: &str, score: &Score) -> Result<(), StoreError> {
+    db.execute(
+        SET_SCORE,
+        named_params! {
+            ":id": id,
+            ":score": score.score,
+            ":reasons": score.reasons,
+            ":factors": score.factors,
+            ":breakdown_md": score.breakdown_md,
+            ":model": score.model,
+            ":scored_at": score.scored_at,
+            ":resume_version": score.resume_version,
+            ":posting_version": score.posting_version,
+        },
+    )?;
+    Ok(())
+}
+
+/// Keeps why a job got no score, and whether the try counts toward the 3 it gets. An earlier score
+/// stays.
+pub fn score_failed(db: &Connection, id: &str, code: &str, counts: bool) -> Result<(), StoreError> {
+    db.execute(SCORE_FAILED, (id, code, counts))?;
+    Ok(())
 }
 
 /// The job and the jobs that may be the same role, the oldest first.
@@ -452,6 +662,14 @@ pub fn get(db: &Connection, id: &str) -> Result<Option<(Job, Vec<Twin>)>, StoreE
             last_seen_at: row.get("last_seen_at")?,
             closed_at: row.get("closed_at")?,
             trashed_at: row.get("trashed_at")?,
+            posting_version: row.get("posting_version")?,
+            can_score: row.get("can_score")?,
+            is_tracked: row.get("is_tracked")?,
+            score: score(row)?,
+            is_score_current: row.get("is_current")?,
+            has_posting_changed: row.get::<_, Option<bool>>("has_posting_changed")? == Some(true),
+            score_error: row.get("score_error")?,
+            scoring: row.get("scoring")?,
         })
     });
     let Some(job) = job.optional()? else {
@@ -460,6 +678,22 @@ pub fn get(db: &Connection, id: &str) -> Result<Option<(Job, Vec<Twin>)>, StoreE
     let mut query = db.prepare(DUPLICATES)?;
     let twins = query.query_map([id], twin)?.collect::<Result<_, _>>()?;
     Ok(Some((job, twins)))
+}
+
+fn score(row: &Row<'_>) -> rusqlite::Result<Option<Score>> {
+    let Some(score) = row.get("score")? else {
+        return Ok(None);
+    };
+    Ok(Some(Score {
+        score,
+        reasons: row.get("score_reasons")?,
+        factors: row.get("score_factors")?,
+        breakdown_md: row.get("score_breakdown_md")?,
+        model: row.get("score_model")?,
+        scored_at: row.get("scored_at")?,
+        resume_version: row.get("scored_resume_version")?,
+        posting_version: row.get("scored_posting_version")?,
+    }))
 }
 
 fn pay(row: &Row<'_>) -> rusqlite::Result<Pay> {

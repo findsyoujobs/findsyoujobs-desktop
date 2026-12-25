@@ -35,6 +35,7 @@ if mode == "dies at once":
 os.makedirs(folder, exist_ok=True)
 open(os.path.join(folder, "findsyoujobs.sqlite"), "w").close()
 print("the store opened", flush=True)
+print(f"home {os.path.expanduser('~')}", flush=True)
 if mode == "dies":
     print("the store did not open", file=sys.stderr)
     sys.exit(3)
@@ -99,6 +100,7 @@ class QaTest(unittest.TestCase):
         for patch in (
             mock.patch.dict(os.environ, {"FINDSYOUJOBS_QA_HOME": str(self.home)}),
             mock.patch.object(qa, "build", lambda: str(stand_in)),
+            mock.patch.object(qa, "_own_keychain", lambda home: home.mkdir()),
             mock.patch.object(qa, "DOOR_WAIT", 20.0),
             mock.patch.object(qa, "READY_WAIT", 1.0),
             mock.patch.object(qa, "ANSWER_WAIT", 1.0),
@@ -237,6 +239,29 @@ class QaTest(unittest.TestCase):
             (repo / "new.rs").write_text("again\n", encoding="utf-8")
             self.assertEqual(self.qa("doctor", "--run", edited)[0], 1)
 
+    def test_each_run_has_a_home_folder_of_its_own_that_a_restart_keeps(self) -> None:
+        first, second = self.launched(), self.launched()
+        self.qa("quit", "--run", first)
+        self.launched("--run", first)
+        for run, starts in ((first, 2), (second, 1)):
+            log = (Path(run) / "app.log").read_text(encoding="utf-8")
+            self.assertEqual([line for line in log.splitlines() if line.startswith("home ")], [f"home {run}/home"] * starts)
+
+    def test_a_restart_builds_only_when_the_source_changed(self) -> None:
+        repo = self.home / "repo"
+        repo.mkdir()
+        (repo / "tracked.rs").write_text("before\n", encoding="utf-8")
+        for words in (["init", "-q"], ["add", "."], ["-c", "user.name=QA", "-c", "user.email=qa@example.com", "commit", "-qm", "first"]):
+            subprocess.run(["git", "-C", str(repo), *words], check=True)
+        with mock.patch.object(qa, "REPO", repo), mock.patch.object(qa, "build", side_effect=qa.build) as build:
+            run = self.launched()
+            for text, builds in (("before\n", 1), ("after\n", 2)):
+                with self.subTest(text):
+                    self.assertEqual(self.qa("quit", "--run", run)[0], 0)
+                    (repo / "tracked.rs").write_text(text, encoding="utf-8")
+                    self.launched("--run", run)
+                    self.assertEqual(build.call_count, builds)
+
     def test_the_doctor_fails_an_app_that_ended(self) -> None:
         run = self.launched()
         os.kill(self.started[0], 9)
@@ -367,6 +392,7 @@ class QaTest(unittest.TestCase):
         self.assertEqual(code, 0, said)
         self.assertFalse(alive(self.started[0]))
         self.assertFalse((run / "data").exists())
+        self.assertFalse((run / "home").exists())
         self.assertFalse((run / "state.json").exists())
         self.assertTrue((run / "evidence" / "steps.log").exists())
         self.assertTrue((run / "app.log").exists())

@@ -1,9 +1,11 @@
 import type { ReactNode } from "react";
-import type { Duplicate, Job } from "../api/types";
+import type { Duplicate, Job, Missing } from "../api/types";
 import { Failure } from "../Failure";
 import { Icon, type IconName } from "../icons";
 import type { Ready } from "../shell";
 import { Avatar } from "../Avatar";
+import { Fit } from "./Fit";
+import { Ring } from "./Score";
 import type { DiscoverStore, Failed } from "./store";
 import { ago, boardName, moment, payWords, place } from "./words";
 
@@ -107,16 +109,14 @@ function Posting({ shell: { t, settings }, job }: Props) {
   );
 }
 
-function shownAct(failed: Failed | undefined): "open" | "trash" | "restore" | "different" | undefined {
-  return failed === undefined || failed.act === "scan" || failed.act === "unfollow" ? undefined : failed.act;
-}
+const shownHere = ["open", "trash", "restore", "different"] as const;
 
-export function JobDetail(props: Props & { failed: Failed | undefined }) {
-  const { shell, store, job, failed } = props;
+export function JobDetail(props: Props & { failed: Failed | undefined; missing: Missing | null }) {
+  const { shell, store, job, failed, missing } = props;
   const { t, settings } = shell;
   const { language } = settings;
   const { url } = job;
-  const act = shownAct(failed);
+  const act = shownHere.find((name) => name === failed?.act);
   const board = boardName(job.source);
   return (
     <article aria-label={job.title} className="flex max-w-[860px] flex-col gap-4">
@@ -126,6 +126,7 @@ export function JobDetail(props: Props & { failed: Failed | undefined }) {
           <h2 className="text-[24px] leading-[1.2] font-extrabold tracking-[-0.02em] wrap-anywhere">{job.title}</h2>
           <p className="mt-1 text-[14px] text-ink2 wrap-anywhere">{place(t, job.company, job.location, job.workplace)}</p>
         </div>
+        {job.fit !== null && <Ring shell={shell} score={job.fit.score} />}
       </div>
       <p className="text-[13px] text-ink3">
         {job.posted_at === null ? t("discover.on", { board }) : t("discover.posted", { when: ago(language, job.posted_at, "long"), board })}
@@ -152,6 +153,7 @@ export function JobDetail(props: Props & { failed: Failed | undefined }) {
       </div>
       {act !== undefined && <Failure t={t} title={t(`discover.failed.${act}`)} error={failed?.error} />}
       <States shell={shell} store={store} job={job} />
+      <Fit shell={shell} store={store} job={job} missing={missing} failed={failed} />
       <Posting shell={shell} store={store} job={job} />
     </article>
   );

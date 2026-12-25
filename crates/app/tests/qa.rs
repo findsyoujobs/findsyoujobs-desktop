@@ -6,6 +6,7 @@
 //! door opens when the page has loaded, since a webview answers no script before that. The
 //! app takes no focus and no Dock icon. All of the window but a 2 point strip sits past the right
 //! edge of the screen, because a window with nothing on screen counts as hidden and stops painting.
+//! It turns the dialogs of the macOS keychain off for its own process.
 //!
 //! With the variable unset, it is the test of that door and of the skill's `driver.js`. A
 //! `cargo test` build embeds no UI, and a webview whose page never loaded answers no script. So the
@@ -22,6 +23,8 @@ use std::sync::{Once, mpsc};
 use std::time::Duration;
 use std::{env, io, process, thread};
 
+#[cfg(target_os = "macos")]
+use security_framework::os::macos::keychain::SecKeychain;
 use serde_json::{Value, json};
 use tauri::plugin::{self, TauriPlugin};
 use tauri::webview::PageLoadEvent;
@@ -47,6 +50,8 @@ fn main() -> Outcome {
 }
 
 fn app(folder: OsString) -> Outcome {
+    #[cfg(target_os = "macos")]
+    let _no_dialog = SecKeychain::disable_user_interaction()?;
     let mut context = tauri::generate_context!(test = true);
     let page = env::var(PAGE).ok().map(|page| page.parse()).transpose()?;
     let in_a_test = page.is_some();

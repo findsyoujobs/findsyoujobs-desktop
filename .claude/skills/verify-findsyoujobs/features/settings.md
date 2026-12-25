@@ -4,7 +4,7 @@ Settings opens on its section General. It lets a user pick the app's language fr
 
 ## Sub-features
 
-- `settings-sections` lists the sections under the heading "Settings": "General" under "Start here", and [About](./about.md) under "This Mac". The open section is marked as the current page.
+- `settings-sections` lists the sections under the heading "Settings": "General" and [AI models](./ai-models.md) under "Start here", and [About](./about.md) under "This Mac". The open section is marked as the current page.
 - `settings-saved` shows the note "Saved as you change it" beside the heading "General".
 - `settings-language` changes every word on screen to the picked language.
 - `settings-direction` lays the screen out from right to left in Arabic.

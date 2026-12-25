@@ -40,9 +40,12 @@ pub struct FakeLlm {
     accepting: JoinHandle<io::Error>,
 }
 
+type Answer = Box<dyn Fn(&Received) -> Reply + Send + Sync>;
+
 struct State {
     recordings: HashMap<String, Recording>,
     scripted: Mutex<VecDeque<Reply>>,
+    otherwise: Mutex<Option<Answer>>,
     log: watch::Sender<Log>,
 }
 
@@ -62,6 +65,7 @@ impl FakeLlm {
         let state = Arc::new(State {
             recordings: Recording::all_in(folder)?,
             scripted: Mutex::default(),
+            otherwise: Mutex::default(),
             log: watch::Sender::default(),
         });
         let listener = TcpListener::bind("127.0.0.1:0").await?;
@@ -82,6 +86,11 @@ impl FakeLlm {
     /// when no scripted reply is left.
     pub fn script(&self, reply: Reply) {
         self.state.scripted().push_back(reply);
+    }
+
+    /// Answers every request that has no scripted reply left, in place of the recordings.
+    pub fn otherwise(&self, answer: impl Fn(&Received) -> Reply + Send + Sync + 'static) {
+        *self.state.otherwise() = Some(Box::new(answer));
     }
 
     pub fn requests(&self) -> Vec<Received> {
@@ -110,9 +119,18 @@ impl State {
         self.scripted.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    fn otherwise(&self) -> std::sync::MutexGuard<'_, Option<Answer>> {
+        self.otherwise
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+    }
+
     fn reply_to(&self, request: &Received) -> Reply {
         if let Some(reply) = self.scripted().pop_front() {
             return reply;
+        }
+        if let Some(answer) = self.otherwise().as_ref() {
+            return answer(request);
         }
         let asked = match request.json() {
             Ok(asked) => sha256_of(&asked),

@@ -1,0 +1,109 @@
+//! Serves scripted replies to an app that runs by hand, as the recipe `ai-models.md` of the project
+//! skill `verify-findsyoujobs` does. It gives 1 reply per request, in the order of its arguments,
+//! and answers 599 after the last one. It ends when its input ends:
+//!
+//! `sleep 3600 | cargo run -p findsyoujobs-fake-llm --example serve -- models answer refused`
+//!
+//! `held` starts a reply that never ends. `scores` stands for every request after the replies in
+//! front of it: a posting gets a score whose reasons quote it, and any other request gets `models`
+//! or `answer`.
+
+use std::error::Error;
+use std::io;
+
+use findsyoujobs_fake_llm::{FakeLlm, Received, Reply};
+use serde_json::{Value, json};
+
+const MODELS: [&str; 2] = ["anthropic/claude-haiku-5.5", "a-model/from-the-fake-server"];
+
+fn json_reply(status: u16, body: &Value) -> Reply {
+    Reply::new(status, &[("content-type", "application/json")]).chunk(body.to_string())
+}
+
+fn models() -> Reply {
+    let models: Vec<Value> = MODELS.iter().map(|id| json!({ "id": id })).collect();
+    json_reply(200, &json!({ "data": models }))
+}
+
+fn answer(text: &str) -> Reply {
+    let word = json!({ "model": MODELS[0], "choices": [{ "delta": { "content": text } }] });
+    let end = json!({
+        "model": MODELS[0],
+        "choices": [{ "delta": {}, "finish_reason": "stop" }],
+        "usage": { "prompt_tokens": 14, "completion_tokens": 4, "cost": 0.000_034 },
+    });
+    Reply::stream().chunk(format!("data: {word}\n\ndata: {end}\n\ndata: [DONE]\n\n"))
+}
+
+fn reply(name: &str) -> Result<Reply, String> {
+    match name {
+        "models" => Ok(models()),
+        "answer" => Ok(answer("ready")),
+        "refused" => Ok(json_reply(
+            401,
+            &json!({ "error": { "code": 401, "message": "User not found." } }),
+        )),
+        _ => Err(format!(
+            "{name} is none of models, answer, refused, held and scores"
+        )),
+    }
+}
+
+/// The score grows with the length of the title, so a list has high and low ones.
+fn score(posting: &str) -> String {
+    let title = posting.lines().next().unwrap_or_default();
+    let score = 35 + title.len() * 7 % 61;
+    let mut quotes = posting
+        .lines()
+        .map(|line| line.split_whitespace().take(8).collect::<Vec<_>>())
+        .filter(|words| words.len() == 8)
+        .map(|words| words.join(" ").replace(['"', '|'], " "));
+    let fit = quotes.next().unwrap_or_else(|| title.to_owned());
+    let gap = quotes.next().unwrap_or_else(|| title.to_owned());
+    format!(
+        "===SCORE===\n{score}\n===REASONS===\n\
+         - fit | Your resume shows the work that this line names. | \"{fit}\"\n\
+         - gap | Your resume does not name this. | \"{gap}\"\n\
+         ===BREAKDOWN===\nThe fake server wrote this score.\n\n\
+         | Requirement | Importance | Basis | Evidence in the resume | Match |\n\
+         |---|---|---|---|---|\n| Python | high | stated | 5 years of Python | strong |\n\
+         ===FACTORS===\nhard_requirements: 0.80 | Python and PostgreSQL\n\
+         years: 0.60 | 5 years, and the posting asks for more\nlevel: 0.40 | below the level it asks for\n"
+    )
+}
+
+fn scores(request: &Received) -> Reply {
+    if request.path.ends_with("/models") {
+        return models();
+    }
+    let asked = request.json().unwrap_or_default();
+    let posting = asked["messages"]
+        .as_array()
+        .and_then(|messages| messages.last()?["content"].as_str())
+        .and_then(|text| text.split_once("=== POSTING ===\nTitle: "));
+    match posting {
+        Some((_, posting)) => answer(&score(posting)),
+        None => answer("ready"),
+    }
+}
+
+#[tokio::main(flavor = "current_thread")]
+async fn main() -> Result<(), Box<dyn Error>> {
+    let fake = FakeLlm::start().await?;
+    let mut held = Vec::new();
+    for name in std::env::args().skip(1) {
+        match name.as_str() {
+            "scores" => fake.otherwise(scores),
+            "held" => {
+                let (reply, reached, release) = Reply::stream().hold();
+                held.push((reached, release));
+                fake.script(reply);
+            }
+            _ => fake.script(reply(&name)?),
+        }
+    }
+    println!("{}", fake.url());
+    let input = tokio::task::spawn_blocking(|| io::copy(&mut io::stdin(), &mut io::sink()));
+    input.await??;
+    Ok(())
+}

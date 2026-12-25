@@ -1,8 +1,9 @@
+use findsyoujobs_sources::words::words;
 use serde::Deserialize;
 use serde::de::IntoDeserializer;
 use serde::de::value::Error as UnknownAxis;
 
-use super::{Axis, Factor, JobScore, Method, ScoreInput};
+use super::{Axis, Factor, JobScore, Method, PostingText, Reason, ReasonKind, ScoreInput};
 use crate::error::{CoreError, ErrorCode};
 use crate::llm::{Kind, Message, Reply, Request, Role};
 
@@ -12,7 +13,7 @@ const PROMPT: &str = include_str!("score.md");
 
 /// Room for the 4 blocks and for a model that thinks before it writes.
 const MAX_TOKENS: u32 = 8_192;
-const MOST_REASONS: usize = 4;
+const MOST_REASONS_OF_A_KIND: usize = 3;
 const MOST_TABLE_ROWS: usize = 12;
 const TABLE_HEAD: usize = 2;
 
@@ -50,17 +51,27 @@ fn given(label: &str, value: &str, end: &str) -> String {
     }
 }
 
-pub(super) fn read(reply: Reply) -> Result<JobScore, CoreError> {
+/// The score that a reply to [`request`] gives. A reason counts only if the posting has the words it
+/// quotes, and a reply with no such reason is no score.
+pub(super) fn read(reply: Reply, posting: &PostingText) -> Result<JobScore, CoreError> {
     let [score, reasons, breakdown, factors] = blocks(&reply.text);
-    let reasons: Vec<String> = reasons
-        .lines()
-        .map(without_bullet)
-        .filter(|reason| reason.contains(char::is_alphanumeric))
-        .take(MOST_REASONS)
-        .map(str::to_owned)
-        .collect();
-    if reasons.is_empty() {
-        return Err(unparseable("the reply gives no reason"));
+    let of_posting = [
+        &posting.title,
+        &posting.company,
+        &posting.location,
+        &posting.description,
+    ];
+    let of_posting: Vec<_> = of_posting.map(|text| words(text, &[])).concat();
+    let mut reasons: Vec<Reason> = reasons.lines().filter_map(reason).collect();
+    reasons.retain(|reason| is_quoted(&reason.quote, &of_posting));
+    let (mut fits, mut gaps): (Vec<_>, Vec<_>) = reasons
+        .into_iter()
+        .partition(|reason| reason.kind == ReasonKind::Fit);
+    fits.truncate(MOST_REASONS_OF_A_KIND);
+    gaps.truncate(MOST_REASONS_OF_A_KIND);
+    fits.append(&mut gaps);
+    if fits.is_empty() {
+        return Err(unparseable("no reason quotes the posting"));
     }
     let breakdown_md = with_short_tables(breakdown.trim());
     if breakdown_md.is_empty() {
@@ -72,7 +83,7 @@ pub(super) fn read(reply: Reply) -> Result<JobScore, CoreError> {
     Ok(JobScore {
         score: whole_score(&score)?,
         method: Method::Llm,
-        reasons,
+        reasons: fits,
         breakdown_md,
         factors,
         model: reply.model,
@@ -120,6 +131,36 @@ fn without_bullet(line: &str) -> &str {
         .find_map(|bullet| line.strip_prefix(bullet))
         .unwrap_or(line)
         .trim()
+}
+
+/// `None` for a line that is not `fit | <the reason> | "<the posting's words>"`, or a gap in the
+/// same form.
+fn reason(line: &str) -> Option<Reason> {
+    let (kind, rest) = without_bullet(line).split_once('|')?;
+    let (text, quote) = rest.split_once('|')?;
+    let kind = match kind.trim().to_lowercase().as_str() {
+        "fit" => ReasonKind::Fit,
+        "gap" => ReasonKind::Gap,
+        _ => return None,
+    };
+    let quote = quote.trim().trim_matches(['"', '“', '”']);
+    text.contains(char::is_alphanumeric).then(|| Reason {
+        kind,
+        text: text.trim().to_owned(),
+        quote: quote.trim().to_owned(),
+    })
+}
+
+/// Whether the posting has every part of the quote, word for word. "..." stands for words left out.
+fn is_quoted(quote: &str, posting: &[String]) -> bool {
+    let mut parts = quote
+        .split("...")
+        .flat_map(|part| part.split('…'))
+        .map(|part| words(part, &[]))
+        .filter(|part| !part.is_empty())
+        .peekable();
+    parts.peek().is_some()
+        && parts.all(|part| posting.windows(part.len()).any(|words| words == part))
 }
 
 fn with_short_tables(markdown: &str) -> String {

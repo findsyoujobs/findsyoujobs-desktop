@@ -4,6 +4,7 @@ import { vi } from "vitest";
 import html from "../../index.html?raw";
 import type { Input } from "../api/client";
 import type { AppInfo, Application, Resume, Settings, SettingsPatch } from "../api/types";
+import { fakeModels } from "./fake-models";
 import { fakeTracker } from "./tracker";
 
 type Sent = { name: string; input: unknown };
@@ -19,6 +20,7 @@ export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<Ap
   let settings: Settings = { language: "en", theme: "system", operations_retention_days: 90, log_retention_days: 30, ...kept.settings };
   let resume = kept.resume ?? null;
   const tracker = fakeTracker(kept.applications ?? []);
+  const models = fakeModels();
   vi.stubGlobal("reportError", (error: unknown) => {
     reported.push(error);
   });
@@ -32,7 +34,9 @@ export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<Ap
         settings = { ...settings, ...(input as SettingsPatch) };
         return settings;
       case "jobs.list":
-        return { counts: { all: 0, new: 0, closed: 0, trashed: 0 }, older: 0, unfiltered: 0, jobs: [] };
+        return { counts: { all: 0, new: 0, closed: 0, trashed: 0 }, older: 0, to_score: 0, unfiltered: 0, jobs: [] };
+      case "scoring.status":
+        return { missing: null, run: null, stopped_by: null };
       case "operations.list":
         return { operations: [], total: 0 };
       case "sources.list":
@@ -51,7 +55,7 @@ export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<Ap
         resume = { source_filename: null, ...(input as Input<"resume.save">), version: (resume?.version ?? 0) + 1, updated_at: 0, warnings: [] };
         return resume;
       default:
-        return tracker(name, input) ?? {};
+        return tracker(name, input) ?? models.run(name, input);
     }
   }
 
@@ -61,6 +65,7 @@ export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<Ap
     refusals,
     answers,
     holds,
+    models,
     settings: () => settings,
     resume: () => resume,
     updates: () => sent.filter(({ name }) => name === "settings.update").map(({ input }) => input),

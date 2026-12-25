@@ -51,6 +51,7 @@ impl Queue {
             subject: Subject::default(),
             input: json!({ "of": id }),
             retry_of: retry_of.map(str::to_owned),
+            batch_id: None,
             created_at: -self.db.last_insert_rowid(),
         };
         ops::enqueue(&self.db, &new)
@@ -104,6 +105,7 @@ fn r2_7_an_operation_keeps_what_it_was_asked_from_the_queue_to_its_end() -> Outc
         subject: subject.clone(),
         input: json!({ "to": "a \"quoted\" folder" }),
         retry_of: None,
+        batch_id: some("batch"),
         created_at: 10,
     };
     ops::enqueue(&queue.db, &new)?;

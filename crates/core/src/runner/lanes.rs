@@ -8,6 +8,10 @@ pub struct Lane {
 /// Every lane, in the order the dispatch loop fills them.
 pub static LANES: &[Lane] = &[
     Lane {
+        name: "ai_requests",
+        cap: 4,
+    },
+    Lane {
         name: "maintenance",
         cap: 1,
     },
@@ -18,5 +22,9 @@ pub static LANES: &[Lane] = &[
     Lane {
         name: "scan",
         cap: 1,
+    },
+    Lane {
+        name: "scoring",
+        cap: 4,
     },
 ];
