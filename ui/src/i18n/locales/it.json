@@ -557,6 +557,7 @@
     "no_resume": "L'app non ha ancora il tuo curriculum.",
     "address_invalid": "L'app non può usare questo indirizzo. Deve iniziare con http:// o https:// e non contenere password.",
     "key_invalid": "Questa chiave contiene uno spazio o un carattere che nessuna chiave ha. Copiala di nuovo.",
+    "email_invalid": "Questo non è un indirizzo email completo. Scrivine uno come asha@example.com.",
     "key_missing": "Non c'è una chiave per questo fornitore di IA. Incollane una.",
     "keychain_unavailable": "L'app non ha potuto usare il portachiavi di questo computer. Sbloccalo e riprova.",
     "score_unparseable": "La risposta del modello di IA non conteneva un punteggio leggibile dall'app.",
@@ -812,6 +813,7 @@
     "keep": "Salva",
     "unopened": "I tuoi dati non si sono aperti",
     "unsaved": "I tuoi dati non sono stati salvati",
+    "refused": "Non salvato.",
     "unanswered": "La tua risposta non è stata salvata"
   },
   "sending": {

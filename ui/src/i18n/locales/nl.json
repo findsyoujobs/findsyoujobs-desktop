@@ -557,6 +557,7 @@
     "no_resume": "De app heeft je cv nog niet.",
     "address_invalid": "De app kan dit adres niet gebruiken. Het moet beginnen met http:// of https:// en mag geen wachtwoord bevatten.",
     "key_invalid": "Deze sleutel bevat een spatie of een teken dat in geen enkele sleutel voorkomt. Kopieer hem opnieuw.",
+    "email_invalid": "Dit is geen volledig e-mailadres. Typ er een zoals asha@example.com.",
     "key_missing": "Er is geen sleutel voor deze AI-aanbieder. Plak er een.",
     "keychain_unavailable": "De app kon de sleutelhanger van deze computer niet gebruiken. Ontgrendel hem en probeer het opnieuw.",
     "score_unparseable": "Het antwoord van het AI-model bevatte geen score die de app kan lezen.",
@@ -812,6 +813,7 @@
     "keep": "Opslaan",
     "unopened": "Je gegevens gingen niet open",
     "unsaved": "Je gegevens zijn niet opgeslagen",
+    "refused": "Niet opgeslagen.",
     "unanswered": "Je antwoord is niet opgeslagen"
   },
   "sending": {

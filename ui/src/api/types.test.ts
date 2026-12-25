@@ -127,6 +127,7 @@ test("R1.5: the UI holds each of the core's error codes, and reads each", () => 
     "mail_unparseable",
     "mail_moved",
     "unknown_mail",
+    "email_invalid",
   ]);
   expect(errorCodes.map((code) => readErrorCode(code, "code", fail))).toEqual(errorCodes);
 });

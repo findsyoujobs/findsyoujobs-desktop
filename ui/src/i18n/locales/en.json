@@ -557,6 +557,7 @@
     "no_resume": "The app does not have your resume yet.",
     "address_invalid": "The app can't use this address. It must start with http:// or https:// and hold no password.",
     "key_invalid": "This key holds a space or a letter that no key has. Copy it again.",
+    "email_invalid": "This is not a full email address. Type one such as asha@example.com.",
     "key_missing": "There is no key for this AI provider. Paste one.",
     "keychain_unavailable": "The app could not use this computer's keychain. Unlock it and try again.",
     "score_unparseable": "The AI model's answer held no score the app can read.",
@@ -812,6 +813,7 @@
     "keep": "Save",
     "unopened": "Your applicant details did not open",
     "unsaved": "Your applicant details did not save",
+    "refused": "Not saved.",
     "unanswered": "Your answer did not save"
   },
   "sending": {

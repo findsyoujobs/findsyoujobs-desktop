@@ -557,6 +557,7 @@
     "no_resume": "O app ainda não tem o seu currículo.",
     "address_invalid": "O app não pode usar este endereço. Ele deve começar com http:// ou https:// e não conter senha.",
     "key_invalid": "Esta chave tem um espaço ou um caractere que nenhuma chave tem. Copie-a de novo.",
+    "email_invalid": "Este não é um endereço de e-mail completo. Digite um como asha@example.com.",
     "key_missing": "Não há chave para este provedor de IA. Cole uma.",
     "keychain_unavailable": "O app não conseguiu usar as chaves deste computador. Desbloqueie-as e tente de novo.",
     "score_unparseable": "A resposta do modelo de IA não tinha uma pontuação que o app consiga ler.",
@@ -812,6 +813,7 @@
     "keep": "Salvar",
     "unopened": "Os seus dados não abriram",
     "unsaved": "Os seus dados não foram salvos",
+    "refused": "Não foi salvo.",
     "unanswered": "A sua resposta não foi salva"
   },
   "sending": {

@@ -5,6 +5,7 @@ import { Failure } from "../Failure";
 import { Icon } from "../icons";
 import { Select } from "../Select";
 import type { Ready } from "../shell";
+import { joined } from "../usage/holds";
 import { Pay } from "../wanted/Pay";
 import { Questions } from "./Questions";
 import type { ApplicantStore, Known } from "./store";
@@ -29,28 +30,42 @@ function Group({ name, children }: { name: string; children: ReactNode }) {
   );
 }
 
-function Typed({ shell: { t }, store, known: { applicant }, name }: Props & { name: Text }) {
+function Typed({ shell: { t }, store, known: { applicant, refused }, name }: Props & { name: Text }) {
+  const id = useId();
   const { facts, from_resume } = applicant;
+  const wrong = refused.get(name);
+  const shown = wrong?.typed ?? facts[name];
   return (
-    <label className="flex flex-col gap-1.5 text-[13px] font-semibold">
-      {t(`applicant.${name}`)}
+    <div className="flex flex-col gap-1.5 text-[13px]">
+      <label htmlFor={`${id}-field`} className="font-semibold">
+        {t(`applicant.${name}`)}
+      </label>
       <input
-        key={facts[name]}
+        key={shown}
+        id={`${id}-field`}
         type={types[name] ?? "text"}
         dir="auto"
         autoComplete="off"
         maxLength={200}
         placeholder={from_resume[name]}
-        defaultValue={facts[name]}
+        aria-invalid={wrong !== undefined}
+        aria-describedby={wrong && id}
+        defaultValue={shown}
         onBlur={({ target }) => {
-          if (target.value.trim() !== facts[name]) store.save({ [name]: target.value });
+          const typed = target.value.trim();
+          if (typed !== shown) store.save({ [name]: typed });
         }}
         onKeyDown={({ key, currentTarget }) => {
           if (key === "Enter") currentTarget.blur();
         }}
         className={`${field} font-medium`}
       />
-    </label>
+      {wrong && (
+        <p id={id} role="alert" className="text-[12px] leading-[1.45] text-bad">
+          {joined(t("applicant.refused"), t(`error.${wrong.error.code}`))}
+        </p>
+      )}
+    </div>
   );
 }
 

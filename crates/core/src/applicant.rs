@@ -192,8 +192,9 @@ impl Facts {
                 return refused(format!("{name} has over {LONGEST_FACT} characters"));
             }
         }
-        if !self.email.is_empty() && !self.email.contains('@') {
-            return refused("the email has no @".to_owned());
+        if !self.email.is_empty() && !is_email(&self.email) {
+            let detail = "the email is not 1 address";
+            return Err(CoreError::new(ErrorCode::EmailInvalid, detail));
         }
         if !self.phone.is_empty() && !self.phone.chars().any(|c| c.is_ascii_digit()) {
             return refused("the phone has no digit".to_owned());
@@ -222,6 +223,13 @@ impl Facts {
         }
         Ok(self)
     }
+}
+
+fn is_email(text: &str) -> bool {
+    text.split_once('@').is_some_and(|(name, domain)| {
+        let has_dot = domain.contains('.') && domain.split('.').all(|part| !part.is_empty());
+        !name.is_empty() && has_dot && !domain.contains('@') && !text.contains(' ')
+    })
 }
 
 /// The year, the month and the day of a text such as `2027-01-31`.
