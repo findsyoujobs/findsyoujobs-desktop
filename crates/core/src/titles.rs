@@ -108,7 +108,8 @@ fn matching(index: &[Title], text: &str) -> Vec<String> {
     found.map(str::to_owned).collect()
 }
 
-/// Queues the call that the user asked for. A call that waits or runs is the one they asked for.
+/// Queues the call that the user asked for. If a call of the app waits or runs, that one becomes the
+/// user's, so no spend limit stops it and only 1 call is paid.
 pub async fn from_resume(ctx: Ctx, input: NoInput) -> Result<Prefs, CoreError> {
     let read = |db: &_| Ok((resume::titles_id(db)?, has_model(db)?));
     let (kept, has_model) = ctx.store.read(read).await?;
@@ -122,13 +123,13 @@ pub async fn from_resume(ctx: Ctx, input: NoInput) -> Result<Prefs, CoreError> {
             Some(last) => ops::get(db, &last)?,
             None => None,
         };
-        let is_open = last.is_some_and(|last| {
-            matches!(last.state, State::Queued | State::Running | State::Waiting)
-        });
-        if !is_open {
-            resume::set_titles_id(db, id)?;
+        let open = last
+            .filter(|last| matches!(last.state, State::Queued | State::Running | State::Waiting));
+        match &open {
+            Some(open) => ops::hurry(db, &open.id, RequestedBy::User)?,
+            None => resume::set_titles_id(db, id)?,
         }
-        Ok(!is_open)
+        Ok(open.is_none())
     };
     ctx.runner
         .submit_if(KIND, RequestedBy::User, json!({}), claim)

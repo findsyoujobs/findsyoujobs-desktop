@@ -61,7 +61,6 @@ async fn run_or_cancel(core: Ctx, run: Claimed, cancel: CancellationToken) -> Le
         id: run.id.clone(),
         kind: spec.name,
         cancel: cancel.clone(),
-        requested_by: run.requested_by,
         parking: parking.clone(),
         core,
     };
