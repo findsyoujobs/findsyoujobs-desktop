@@ -113,11 +113,12 @@ test("Edit opens the text, Save keeps it, and the page and the history show the 
   const save = dialog.getByRole<HTMLButtonElement>("button", { name: "Save" });
   expect(save.disabled).toBe(true);
   await user.type(text, "- Led 9 people.");
-  core.answers.set("documents.update", resume({ document: tailored({ html: "<p>Led 9 people.</p>" }) }));
+  core.answers.set("documents.update", resume({ document: tailored({ html: "<p>Led 9 people.</p>", changes: { added: ["Led 9 people."], moved_up: [], shortened: [], left_out: [] } }) }));
   const lists = sent(core, "applications.get").length;
   await user.click(save);
-  expect(await dialog.findByRole("article")).toBeTruthy();
-  expect(dialog.getByText("Led 9 people.")).toBeTruthy();
+  expect(within(await dialog.findByRole("article")).getByText("Led 9 people.")).toBeTruthy();
+  expect(within(dialog.getByRole("list", { name: "Not in My resume" })).getByText("Led 9 people.")).toBeTruthy();
+  expect(dialog.queryByText(/^Nothing added/)).toBeNull();
   expect(sent(core, "documents.update")).toEqual([{ id: "doc-1", markdown: `${markdown}- Led 9 people.` }]);
   await waitFor(() => expect(sent(core, "applications.get").length).toBe(lists + 1));
 });
