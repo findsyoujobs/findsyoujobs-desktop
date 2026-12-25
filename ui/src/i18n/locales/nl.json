@@ -15,6 +15,7 @@
     "saved": "Wordt tussendoor bewaard",
     "continue": "Doorgaan",
     "number": "Stap {{number}} van {{all}}",
+    "here": "Je bent hier",
     "step": {
       "language": "Taal en land",
       "model": "AI-model",

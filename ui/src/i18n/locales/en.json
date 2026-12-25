@@ -15,6 +15,7 @@
     "saved": "Saved as you go",
     "continue": "Continue",
     "number": "Step {{number}} of {{all}}",
+    "here": "You are here",
     "step": {
       "language": "Language and country",
       "model": "AI model",

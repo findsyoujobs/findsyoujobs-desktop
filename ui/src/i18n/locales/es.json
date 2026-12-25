@@ -15,6 +15,7 @@
     "saved": "Se guarda sobre la marcha",
     "continue": "Continuar",
     "number": "Paso {{number}} de {{all}}",
+    "here": "Estás aquí",
     "step": {
       "language": "Idioma y país",
       "model": "Modelo de IA",

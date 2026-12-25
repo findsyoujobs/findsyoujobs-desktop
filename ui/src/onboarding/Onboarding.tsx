@@ -1,4 +1,4 @@
-import { type ReactNode, useId, useSyncExternalStore } from "react";
+import { type ReactNode, useId, useState, useSyncExternalStore } from "react";
 import type { Language, Settings } from "../api/types";
 import { Casey } from "../Casey";
 import { computersCountry, countryName } from "../countries";
@@ -10,6 +10,7 @@ import { sendReady } from "../ready";
 import { fileKinds } from "../resume/MyResume";
 import type { ResumeState, ResumeStore } from "../resume/resume";
 import { Providers } from "../settings/AiModels";
+import { quiet } from "../settings/controls";
 import { CountrySelect, LanguageSelect } from "../settings/General";
 import type { ModelsState, ModelsStore } from "../settings/models";
 import { NotSaved } from "../settings/NotSaved";
@@ -23,16 +24,17 @@ import { type Going, isPast, type OnboardingStore, type OpenStep, steps } from "
 
 type Stores = { onboarding: OnboardingStore; models: ModelsStore; resume: ResumeStore; wanted: WantedStore; usage: UsageStore };
 type Props = Stores & { shell: Ready; going: Going };
-type Mark = "done" | "skipped" | "todo" | "open";
+type Mark = "done" | "skipped" | "todo" | "here" | "open";
 type Row = { step: OpenStep; mark: Mark; line?: string | undefined };
 
 const marks: Readonly<Record<Mark, string>> = {
   done: "bg-goodSoft text-goodInk",
   skipped: "bg-fill text-ink3",
   todo: "text-mute inset-ring-[1.5px] inset-ring-ringStrong",
+  here: "text-accText inset-ring-[1.5px] inset-ring-acc",
   open: "bg-acc text-white",
 };
-const names: Readonly<Record<Mark, string>> = { done: "font-semibold", skipped: "font-semibold text-ink2", todo: "text-ink3", open: "" };
+const names: Readonly<Record<Mark, string>> = { done: "font-semibold", skipped: "font-semibold text-ink2", todo: "text-ink3", here: "font-semibold", open: "" };
 
 /** Gives a step that opens the focus. The page moves only if the step's title is out of sight. */
 function show(title: HTMLElement | null): void {
@@ -45,7 +47,7 @@ function Circle({ shell: { settings }, step, mark }: { shell: Ready; step: OpenS
     <span className={`grid size-6 shrink-0 place-items-center rounded-full text-[12px] font-bold ${marks[mark]}`}>
       {mark === "done" && <Icon name="check" size={14} />}
       {mark === "skipped" && <Icon name="minus" size={14} />}
-      {(mark === "todo" || mark === "open") && count(settings.language, steps.indexOf(step) + 1)}
+      {mark !== "done" && mark !== "skipped" && count(settings.language, steps.indexOf(step) + 1)}
     </span>
   );
 }
@@ -59,11 +61,13 @@ type StepProps = Props & {
   before?: string | undefined;
   /** Why the step's last save failed. */
   failure?: ReactNode;
+  /** Goes back to the user's own step. The step has no "Cancel" while it holds something of its own to save or drop. */
+  cancel?: (() => void) | undefined;
   children: ReactNode;
 };
 
 /** The step the card has open: its body, and the way on, which stays in sight while the body scrolls. */
-function OpenedStep({ shell, onboarding, going, step, go, words, disabled = false, before, failure, children }: StepProps) {
+function OpenedStep({ shell, onboarding, going, step, go, words, disabled = false, before, failure, cancel, children }: StepProps) {
   const { t, settings } = shell;
   const id = useId();
   const number = (value: number): string => count(settings.language, value);
@@ -91,6 +95,11 @@ function OpenedStep({ shell, onboarding, going, step, go, words, disabled = fals
           >
             {words ?? t("onboarding.continue")}
           </button>
+          {cancel && going.view !== going.step && (
+            <button type="button" disabled={going.saving} onClick={cancel} className={quiet}>
+              {t("resume.cancel")}
+            </button>
+          )}
           {before !== undefined && <p className="min-w-0 flex-1 text-[12.5px] leading-[1.45] text-mute">{before}</p>}
         </div>
       </div>
@@ -109,7 +118,7 @@ function ClosedStep({ shell, onboarding, resume, going, row: { step, mark, line 
       <Circle shell={shell} step={step} mark={mark} />
       <span className={`shrink-0 text-[14px] ${names[mark]}`}>{name}</span>
       <span className="min-w-0 flex-1 truncate text-[13px] text-mute">{line}</span>
-      {mark !== "todo" && (
+      {(mark === "done" || mark === "skipped") && (
         <button
           type="button"
           aria-label={`${words}, ${name}`}
@@ -127,12 +136,20 @@ function ClosedStep({ shell, onboarding, resume, going, row: { step, mark, line 
 function LanguageStep(props: Props) {
   const { shell, onboarding, going } = props;
   const { t, picked, countries, save } = shell;
+  const { language } = picked;
   const country = picked.country ?? computersCountry(countries);
+  const [before] = useState({ language, country });
   const label = "flex min-w-0 flex-col gap-1.5";
   const name = "text-[13px] font-semibold text-ink2";
 
   async function go(): Promise<void> {
     if (await save({ country })) onboarding.complete("language");
+  }
+
+  /** Each pick is saved at once, so going back brings the first ones back. */
+  async function cancel(): Promise<void> {
+    const isSame = language === before.language && country === before.country;
+    if (isSame || (await save(before))) onboarding.look(going.step);
   }
 
   return (
@@ -143,6 +160,7 @@ function LanguageStep(props: Props) {
       words={going.step === "language" ? undefined : t("resume.save")}
       before={country === undefined ? t("onboarding.needs_country") : undefined}
       go={() => void go()}
+      cancel={() => void cancel()}
     >
       <NotSaved shell={shell} />
       <div className="grid grid-cols-2 gap-4">
@@ -150,7 +168,7 @@ function LanguageStep(props: Props) {
           <p id="language" className={name}>
             {t("general.language")}
           </p>
-          <LanguageSelect tall labelledBy="language" value={picked.language} pick={(language) => void save({ language, country })} />
+          <LanguageSelect tall labelledBy="language" value={language} pick={(next) => void save({ language: next, country })} />
         </div>
         <div className={label}>
           <p id="country" className={name}>
@@ -167,7 +185,7 @@ function LanguageStep(props: Props) {
 }
 
 function ModelStep(props: Props) {
-  const { shell, models, resume, usage } = props;
+  const { shell, onboarding, models, resume, usage, going } = props;
   const { t } = shell;
   const state = useSyncExternalStore(models.subscribe, models.read);
   const { kept } = useSyncExternalStore(resume.subscribe, resume.read);
@@ -180,6 +198,10 @@ function ModelStep(props: Props) {
       disabled={state.phase === "loading"}
       words={isWithout ? t("onboarding.without") : undefined}
       before={isWithout ? t("onboarding.no_model") : undefined}
+      cancel={() => {
+        models.edit(undefined);
+        onboarding.look(going.step);
+      }}
     >
       <p className="text-[14px] leading-[1.55] text-ink2">{t("onboarding.model_line")}</p>
       <Providers shell={shell} store={models} usage={usage} starts={startsRead ? t("onboarding.connecting_reads") : undefined} />
@@ -188,7 +210,7 @@ function ModelStep(props: Props) {
 }
 
 function ResumeStep(props: Props) {
-  const { shell, resume, models, going } = props;
+  const { shell, onboarding, resume, models, going } = props;
   const isFirstTime = going.step === "resume";
   const state = useSyncExternalStore(resume.subscribe, resume.read);
   const { t } = shell;
@@ -201,6 +223,7 @@ function ResumeStep(props: Props) {
       disabled={!isOpen}
       words={isFirstTime ? undefined : t("resume.save")}
       before={before}
+      cancel={work === undefined ? () => onboarding.look(going.step) : undefined}
       failure={
         work !== undefined &&
         work.phase !== "reading" &&
@@ -272,6 +295,7 @@ function rowsOf({ shell: { t, settings }, going: { step: at } }: Props, models: 
     wanted: t("onboarding.wanted_line"),
   };
   return steps.map((step): Row => {
+    if (step === at) return { step, mark: "here", line: t("onboarding.here") };
     if (!isPast(step, at)) return { step, mark: "todo", line: todo[step] };
     if (step === "model") return modelRow(t, settings.language, models);
     return { step, mark: "done", line: step === "language" ? languageLine(settings) : resumeLine(t, resume) };

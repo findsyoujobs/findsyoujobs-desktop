@@ -15,6 +15,7 @@
     "saved": "Wird laufend gespeichert",
     "continue": "Weiter",
     "number": "Schritt {{number}} von {{all}}",
+    "here": "Du bist hier",
     "step": {
       "language": "Sprache und Land",
       "model": "KI-Modell",

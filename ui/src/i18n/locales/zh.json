@@ -15,6 +15,7 @@
     "saved": "随时自动保存",
     "continue": "继续",
     "number": "第 {{number}} 步，共 {{all}} 步",
+    "here": "你在这一步",
     "step": {
       "language": "语言和国家",
       "model": "AI 模型",

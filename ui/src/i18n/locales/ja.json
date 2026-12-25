@@ -15,6 +15,7 @@
     "saved": "進めるたびに保存されます",
     "continue": "続ける",
     "number": "ステップ {{number}} / {{all}}",
+    "here": "現在のステップ",
     "step": {
       "language": "言語と国",
       "model": "AIモデル",

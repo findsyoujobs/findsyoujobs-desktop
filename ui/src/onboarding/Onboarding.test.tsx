@@ -196,13 +196,69 @@ test("Change on the first row at step 3 opens step 1, and Save there comes back 
   await press(user, "Change, Language and country");
   await heading("Language and country");
   await heading("Set up your job search. 2 of 4 ready.", 1);
-  expect(card()).toEqual(["[Language and country]", "AI model | OpenRouter | Change", `3 | Your resume | ${resumeKinds}`, `4 | What you want | ${wantedLine}`]);
+  expect(card()).toEqual(["[Language and country]", "AI model | OpenRouter | Change", "3 | Your resume | You are here", `4 | What you want | ${wantedLine}`]);
   expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
   await user.selectOptions(screen.getByRole("combobox", { name: "Your country" }), "Germany");
   await press(user, "Save");
   await heading("Your resume");
   expect(card()[0]).toBe("Language and country | English · Germany | Change");
   expect(core.wanted.step()).toBe("resume");
+});
+
+test("Cancel on a step the user changes goes back to their own step, and their own step has none", async () => {
+  const core = fakeCore({ step: "wanted", settings: { country: "IN" }, resume, prefs: { titles: ["Cook"] } });
+  const user = await launch(core);
+  await heading("What you want");
+  expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+  for (const [row, title] of [["Change, Language and country", "Language and country"], ["Set up, AI model", "AI model"], ["Change, Your resume", "Your resume"]] as const) {
+    await press(user, row);
+    await heading(title);
+    expect(card()[3]).toBe("4 | What you want | You are here");
+    await press(user, "Cancel");
+    await heading("What you want");
+  }
+  expect(asked(core, "onboarding.complete")).toEqual([]);
+  expect(core.updates()).toEqual([]);
+});
+
+test("Cancel on step 1 brings back the language and the country the user had", async () => {
+  const core = fakeCore({ step: "resume", settings: { country: "IN" } });
+  const user = await launch(core);
+  await press(user, "Change, Language and country");
+  await heading("Language and country");
+  await user.selectOptions(screen.getByRole("combobox", { name: "Your country" }), "Germany");
+  await user.selectOptions(screen.getByRole("combobox", { name: "The app's language" }), "Deutsch");
+  await heading("Sprache und Land");
+  await press(user, "Abbrechen");
+  await heading("Your resume");
+  expect(core.settings()).toMatchObject({ language: "en", country: "IN" });
+  expect(card()[0]).toBe("Language and country | English · India | Change");
+});
+
+test("when Cancel can't bring the country back, the step stays and says why", async () => {
+  const core = fakeCore({ step: "resume", settings: { country: "IN" } });
+  const user = await launch(core);
+  await press(user, "Change, Language and country");
+  await heading("Language and country");
+  await user.selectOptions(screen.getByRole("combobox", { name: "Your country" }), "Germany");
+  await vi.waitFor(() => expect(core.settings().country).toBe("DE"));
+  core.refusals.set("settings.update", broke);
+  await press(user, "Cancel");
+  expect((await screen.findByRole("alert")).textContent).toContain("store_failed");
+  expect(screen.getByRole("heading", { level: 2, name: "Language and country" })).toBeTruthy();
+});
+
+test("Cancel on the AI model closes a form the user had open", async () => {
+  const core = fakeCore({ step: "wanted", resume, prefs: { titles: ["Cook"] } });
+  const user = await launch(core);
+  await press(user, "Set up, AI model");
+  await press(user, "Set up, OpenRouter");
+  await screen.findByRole("form", { name: "OpenRouter" });
+  await user.click(within(foot("Start without AI")).getByRole("button", { name: "Cancel" }));
+  await heading("What you want");
+  await press(user, "Set up, AI model");
+  await screen.findByRole("button", { name: "Set up, OpenRouter" });
+  expect(screen.queryByRole("form")).toBeNull();
 });
 
 test("an AI model the user went without is a skipped row, and Set up opens it again", async () => {
@@ -721,6 +777,20 @@ test("the line beside Save for a new file over a kept resume starts with a word 
   await screen.findByRole("article", { name: "My resume" });
   await pick(user, "Replace file", "# New", "new.md");
   expect(await screen.findByText(readsOnce)).toBeTruthy();
+});
+
+test("while a new file waits for Save, the way back is Keep the old one, and Cancel follows it", async () => {
+  const core = fakeCore({ step: "wanted", resume, prefs: { titles: ["Cook"] } });
+  const user = await launch(core);
+  await press(user, "Change, Your resume");
+  await screen.findByRole("article", { name: "My resume" });
+  await pick(user, "Replace file", "# New", "new.md");
+  await screen.findByRole("article", { name: "new.md" });
+  expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+  await press(user, "Keep the old one");
+  await press(user, "Cancel");
+  await heading("What you want");
+  expect(asked(core, "resume.save")).toEqual([]);
 });
 
 test("the step's button saves what the user edits, an edit with no change saves nothing, and an empty one can't go on", async () => {
