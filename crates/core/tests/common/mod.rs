@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use findsyoujobs_core::clock::Clock;
 use findsyoujobs_core::dispatch::{ActionSpec, Ctx, Dispatcher};
+use findsyoujobs_core::secrets::Secrets;
 use findsyoujobs_store::Store;
 use tempfile::TempDir;
 
@@ -24,15 +25,13 @@ impl Deref for Started {
 
 pub fn context() -> Result<(Ctx, TempDir), Box<dyn Error>> {
     let folder = TempDir::new()?;
-    let store = Arc::new(Store::open(folder.path())?);
-    Ok((
-        Ctx::new(
-            PathBuf::from("data-dir-under-test"),
-            store,
-            Arc::new(Clock::start(0)),
-        )?,
-        folder,
-    ))
+    let ctx = Ctx::new(
+        PathBuf::from("data-dir-under-test"),
+        Arc::new(Store::open(folder.path())?),
+        Arc::new(Clock::start(0)),
+    )?;
+    let secrets = Secrets::in_memory()?;
+    Ok((Ctx { secrets, ..ctx }, folder))
 }
 
 pub fn start(actions: &'static [ActionSpec]) -> Result<Started, Box<dyn Error>> {

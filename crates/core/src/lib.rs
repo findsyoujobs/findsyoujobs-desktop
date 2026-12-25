@@ -9,6 +9,7 @@ pub mod resume;
 pub mod runner;
 pub mod scan;
 pub mod scoring;
+pub mod secrets;
 pub mod settings;
 pub mod sources;
 

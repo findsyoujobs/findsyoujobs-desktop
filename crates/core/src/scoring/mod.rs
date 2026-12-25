@@ -55,7 +55,7 @@ pub struct JobScore {
     pub factors: Vec<Factor>,
     /// The model that answered, by the provider's name for it.
     pub model: String,
-    /// What the call cost in US dollars, or null when the provider does not say.
+    /// What the call cost in US dollars, or null when nobody knows.
     #[cfg_attr(feature = "schema", schemars(schema_with = "dollars"))]
     pub cost_usd: Option<f64>,
 }

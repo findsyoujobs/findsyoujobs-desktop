@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use findsyoujobs_store::ops::{self, Claimed, End, Ended, New, RequestedBy, State, Subject};
-use findsyoujobs_store::{Store, new_id};
+use findsyoujobs_store::{Store, llm as calls, new_id};
 #[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::de::IntoDeserializer;
@@ -22,6 +22,7 @@ use crate::clock::Clock;
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
 use crate::event::Event;
+use crate::llm;
 
 pub use dispatch_loop::dispatch_loop;
 use kinds::{KindSpec, Retry};
@@ -99,13 +100,15 @@ impl Runner {
         Ok(ids)
     }
 
-    /// Marks each operation that an earlier app left `running` as `interrupted`. The app calls it
+    /// Marks each operation that an earlier app left `running`, and each model call it left without
+    /// an end, as `interrupted`. The app calls it
     /// once, before its [`dispatch_loop`] starts, and starts no loop if it fails.
     pub async fn recover(&self) -> Result<(), CoreError> {
         let (now_ms, running_ms) = (self.clock.now(), self.clock.running());
-        let recovered = self
-            .store
-            .write(move |db| ops::recover(db, now_ms, running_ms));
+        let recovered = self.store.write(move |db| {
+            calls::settle_the_rest(db, llm::interrupted)?;
+            ops::recover(db, now_ms, running_ms)
+        });
         Ok(recovered.await?)
     }
 

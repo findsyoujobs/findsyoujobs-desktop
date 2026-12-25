@@ -3,30 +3,28 @@
 
 mod errors;
 mod http;
+mod ledger;
+mod prices;
+mod providers;
+pub mod settings;
 mod sse;
 
 use std::sync::Arc;
 use std::time::Duration;
 
 pub use reqwest::Url;
+#[cfg(feature = "schema")]
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
 
 use crate::clock::Clock;
-use crate::dispatch::Ctx;
-use crate::error::{CoreError, ErrorCode};
+use crate::error::CoreError;
 
-/// Whose rows of the error tables sort a reply.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Provider {
-    OpenRouter,
-    Anthropic,
-    OpenAi,
-    Zai,
-    ZaiCoding,
-    OpenCode,
-    /// A model on this computer.
-    Local,
-}
+pub(crate) use ledger::interrupted;
+pub use ledger::{Caller, complete};
+pub use prices::CostSource;
+pub use providers::Provider;
 
 /// How the app talks to a provider.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -37,8 +35,10 @@ pub enum Engine {
     OpenAiChat { base_url: Url },
 }
 
-/// The work a call is for.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// The work a call is for. Each kind but the test has a route to a provider and a model.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(rename_all = "snake_case")]
 pub enum Kind {
     Score,
     Tailor,
@@ -48,6 +48,7 @@ pub enum Kind {
     Draft,
     Apply,
     Chat,
+    #[serde(skip)]
     LlmTest,
 }
 
@@ -135,12 +136,25 @@ pub enum Progress<'a> {
     Text(&'a str),
 }
 
+/// How far a call that failed got, which decides what it cost.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Reach {
+    /// No model worked on it: no connection opened, or the status was not 200.
+    Refused,
+    /// The provider may have worked, and the app does not know how much.
+    #[default]
+    BrokeOff,
+    /// The whole reply came, and it is no answer.
+    Whole,
+}
+
 /// A call that gave no complete answer.
 #[derive(Clone, Debug)]
 pub struct Failure {
     pub error: CoreError,
     /// The last usage the stream reported, because a failed call can cost money too.
     pub usage: Usage,
+    pub reach: Reach,
     /// How long the provider asks the app to wait.
     pub retry_after: Option<Duration>,
 }
@@ -169,36 +183,14 @@ impl Client {
     ) -> Result<Reply, Box<Failure>> {
         http::run(&self.http, &self.clock, call, cancel, report).await
     }
-}
 
-/// The model that the candidate connected, and how to reach it. It holds their key, so it has no
-/// `Debug`.
-pub struct Connection {
-    pub client: Client,
-    pub provider: Provider,
-    pub engine: Engine,
-    pub model: String,
-    pub key: Option<String>,
-}
-
-/// Asks the connected model. Every action that needs a model calls this 1 function.
-pub async fn complete(ctx: &Ctx, request: &Request) -> Result<Reply, CoreError> {
-    let Some(connection) = &ctx.model else {
-        return Err(CoreError::new(
-            ErrorCode::NoModel,
-            format!("no model is connected for {}", request.kind.name()),
-        ));
-    };
-    let call = Call {
-        provider: connection.provider,
-        engine: &connection.engine,
-        model: &connection.model,
-        key: connection.key.as_deref(),
-        request,
-    };
-    connection
-        .client
-        .run(call, &CancellationToken::new(), |_progress| {})
-        .await
-        .map_err(|failure| failure.error)
+    /// The ids of the models that the provider lists at its address.
+    pub(crate) async fn models(
+        &self,
+        provider: Provider,
+        engine: &Engine,
+        key: Option<&str>,
+    ) -> Result<Vec<String>, CoreError> {
+        http::models(&self.http, &self.clock, provider, engine, key).await
+    }
 }

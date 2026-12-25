@@ -182,11 +182,18 @@ pub fn settle(db: &Connection, id: &str, end: &Settled) -> Result<(), StoreError
     Ok(())
 }
 
-/// The id and the provider of each call that has not ended.
-pub fn unsettled(db: &Connection) -> Result<Vec<(String, String)>, StoreError> {
-    let mut calls = db.prepare(UNSETTLED)?;
-    let rows = calls.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
-    Ok(rows.collect::<rusqlite::Result<_>>()?)
+/// Ends each call that is still `sent` with the end that `end_of` gives for its provider.
+pub fn settle_the_rest(
+    db: &Connection,
+    end_of: impl Fn(&str) -> Settled,
+) -> Result<(), StoreError> {
+    let mut unsettled = db.prepare(UNSETTLED)?;
+    let rows = unsettled.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
+    let calls: Vec<(String, String)> = rows.collect::<rusqlite::Result<_>>()?;
+    for (id, provider) in calls {
+        settle(db, &id, &end_of(&provider))?;
+    }
+    Ok(())
 }
 
 fn provider_row(row: &Row<'_>) -> rusqlite::Result<Provider> {

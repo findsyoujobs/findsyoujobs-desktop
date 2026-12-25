@@ -2,8 +2,9 @@ use serde_json::Value;
 use tokio_util::sync::CancellationToken;
 
 use super::OperationId;
-use crate::dispatch::{BoxFuture, Ctx};
+use crate::dispatch::{BoxFuture, Ctx, json_call};
 use crate::error::CoreError;
+use crate::llm;
 
 /// The work of a kind, from an operation's input to its result.
 pub type Run = fn(OpCtx, Value) -> BoxFuture<Result<Value, CoreError>>;
@@ -29,8 +30,14 @@ pub enum Retry {
     FromSurface(&'static str),
 }
 
-/// Every kind the app can run. Step 2's P2.6 adds the first, `maintenance`.
-pub static KINDS: &[KindSpec] = &[];
+/// Every kind the app can run.
+pub static KINDS: &[KindSpec] = &[KindSpec {
+    name: "llm_test",
+    priority: 0,
+    network: true,
+    retry: Retry::FromSurface("settings.models.title"),
+    run: |ctx, input| json_call(ctx, input, llm::settings::run_test),
+}];
 
 /// What a run knows and holds.
 #[derive(Clone)]

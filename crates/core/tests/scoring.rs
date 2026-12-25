@@ -8,7 +8,7 @@ use common::context;
 use findsyoujobs_core::dispatch::{ACTIONS, Dispatcher};
 use findsyoujobs_core::error::{CoreError, ErrorCode};
 use findsyoujobs_fake_llm::{FakeLlm, Reply};
-use model::{connected_to, streamed};
+use model::{connect_to, streamed};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
@@ -45,8 +45,8 @@ struct Desk {
 impl Desk {
     async fn connected() -> Result<Self, Box<dyn Error>> {
         let fake = FakeLlm::start().await?;
-        let (mut ctx, folder) = context()?;
-        ctx.model = Some(connected_to(&fake)?);
+        let (ctx, folder) = context()?;
+        connect_to(&fake, &ctx).await?;
         Ok(Self {
             fake,
             dispatcher: Dispatcher::start(ACTIONS, || ctx)?,

@@ -780,7 +780,7 @@ async fn r2_14_a_full_lane_with_1_000_waiting_never_holds_back_an_idle_lane() ->
 async fn r2_14_every_kind_has_its_4_rows_and_every_lane_has_a_cap() -> Outcome {
     let lab = Lab::open(&[]).await?;
     let caps: Vec<_> = LANES.iter().map(|lane| (lane.name, lane.cap)).collect();
-    assert_eq!(caps, [("maintenance", 1), ("data", 1)]);
+    assert_eq!(caps, [("ai_requests", 4), ("maintenance", 1), ("data", 1)]);
     let rows = lab
         .ctx
         .store
@@ -795,7 +795,13 @@ async fn r2_14_every_kind_has_its_4_rows_and_every_lane_has_a_cap() -> Outcome {
         assert!(LANES.iter().any(|known| known.name == lane), "{lane}");
         *requesters.entry(kind.as_str()).or_insert(0) += 1;
     }
-    let kinds = ["maintenance", "data_export", "data_import", "data_move"];
+    let kinds = [
+        "llm_test",
+        "maintenance",
+        "data_export",
+        "data_import",
+        "data_move",
+    ];
     assert_eq!(
         requesters,
         kinds.map(|kind| (kind, REQUESTERS.len())).into()

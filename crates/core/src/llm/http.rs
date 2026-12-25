@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 
 use super::sse::Events;
-use super::{Call, Engine, Failure, Progress, Provider, Reply, Role, Usage, errors};
+use super::{Call, Engine, Failure, Progress, Provider, Reach, Reply, Role, Usage, errors};
 use crate::clock::{Clock, Deadline, TimedOut};
 use crate::error::{CoreError, ErrorCode};
 
@@ -53,15 +53,75 @@ pub(super) async fn run(
         ended = exchange(http, clock, &call, &mut heard, report) => ended,
     };
     let Heard {
-        usage, retry_after, ..
+        usage,
+        retry_after,
+        reach,
+        ..
     } = heard;
-    ended.and_then(|()| heard.answer(&call)).map_err(|error| {
+    let failed = |error, reach| {
         Box::new(Failure {
             error,
             usage,
+            reach,
             retry_after,
         })
-    })
+    };
+    ended.map_err(|error| failed(error, reach))?;
+    heard
+        .answer(&call)
+        .map_err(|error| failed(error, Reach::Whole))
+}
+
+/// The ids of the models that a provider lists. It asks for no work, so it costs nothing.
+pub(super) async fn models(
+    http: &reqwest::Client,
+    clock: &Clock,
+    provider: Provider,
+    engine: &Engine,
+    key: Option<&str>,
+) -> Result<Vec<String>, CoreError> {
+    let (path, base_url) = match engine {
+        Engine::OpenAiChat { base_url } => ("models", base_url),
+        Engine::Anthropic { base_url } => ("v1/models?limit=1000", base_url),
+    };
+    let request = http
+        .get(under(base_url, path))
+        .headers(identified(engine, key)?)
+        .build()
+        .map_err(|error| connection_error(&error))?;
+    let read = clock.within(Deadline::LLM_IDLE, async {
+        let mut response = http.execute(request).await?;
+        let mut body = Vec::new();
+        while let Some(bytes) = response.chunk().await? {
+            body.extend_from_slice(&bytes);
+            if body.len() > REPLY_LIMIT {
+                break;
+            }
+        }
+        Ok((response.status().as_u16(), body))
+    });
+    let (status, body) = read
+        .await
+        .map_err(|TimedOut| timeout("no list of models before the deadline"))?
+        .map_err(|error| connection_error(&error))?;
+    if body.len() > REPLY_LIMIT {
+        return Err(too_large());
+    }
+    if status != 200 {
+        return Err(errors::before_a_stream(provider, key, None, status, &body));
+    }
+    let listed: Listed = read_json(&body, "the list of models")?;
+    Ok(listed.data.into_iter().map(|model| model.id).collect())
+}
+
+#[derive(Deserialize)]
+struct Listed {
+    data: Vec<ListedModel>,
+}
+
+#[derive(Deserialize)]
+struct ListedModel {
+    id: String,
 }
 
 /// Reads the reply up to its last event. `Ok` means that the last event came.
@@ -72,7 +132,7 @@ async fn exchange(
     heard: &mut Heard,
     mut report: impl FnMut(Progress<'_>),
 ) -> Result<(), CoreError> {
-    let request = request(http, call)?;
+    let request = request(http, call).inspect_err(|_| heard.reach = Reach::Refused)?;
     let first = clock.within(Deadline::LLM_FIRST_BYTE, async {
         let mut response = http.execute(request).await?;
         if let Some(reference) = REFERENCES
@@ -87,9 +147,17 @@ async fn exchange(
     let (mut response, mut piece) = first
         .await
         .map_err(|TimedOut| timeout("no first byte before the deadline"))?
-        .map_err(|error| connection_error(&error))?;
+        .map_err(|error: reqwest::Error| {
+            if error.is_connect() {
+                heard.reach = Reach::Refused;
+            }
+            connection_error(&error)
+        })?;
 
     let status = response.status().as_u16();
+    if status != 200 {
+        heard.reach = Reach::Refused;
+    }
     let content_type = header(response.headers(), CONTENT_TYPE.as_str());
     let content_type = content_type.unwrap_or("no content type");
     let encoding = header(response.headers(), CONTENT_ENCODING.as_str())
@@ -107,8 +175,7 @@ async fn exchange(
     while let Some(bytes) = piece {
         size += bytes.len();
         if size > REPLY_LIMIT {
-            let detail = format!("the reply is larger than {REPLY_LIMIT} bytes");
-            return Err(CoreError::new(ErrorCode::ReplyTooLarge, detail));
+            return Err(too_large());
         }
         if streams {
             for event in events.completed_by(&bytes) {
@@ -133,7 +200,7 @@ async fn exchange(
     } else if status == 200 {
         errors::instead_of_a_stream(call, &kind, &body)
     } else {
-        errors::before_a_stream(call, status, &body)
+        errors::before_a_stream(call.provider, call.key, Some(call.model), status, &body)
     })
 }
 
@@ -146,13 +213,10 @@ fn request(http: &reqwest::Client, call: &Call<'_>) -> Result<Request, CoreError
         json!({ "role": role, "content": message.text })
     });
     let system = &call.request.system;
-    let mut headers = HeaderMap::new();
+    let mut headers = identified(call.engine, call.key)?;
     headers.insert(CONTENT_TYPE, HeaderValue::from_static("application/json"));
     let (url, body) = match call.engine {
         Engine::OpenAiChat { base_url } => {
-            if let Some(key) = call.key {
-                headers.insert("authorization", secret(&format!("Bearer {key}"))?);
-            }
             let limit = match call.provider {
                 Provider::OpenAi => "max_completion_tokens",
                 _ => "max_tokens",
@@ -169,13 +233,6 @@ fn request(http: &reqwest::Client, call: &Call<'_>) -> Result<Request, CoreError
             (under(base_url, "chat/completions"), body)
         }
         Engine::Anthropic { base_url } => {
-            if let Some(key) = call.key {
-                headers.insert("x-api-key", secret(key)?);
-            }
-            headers.insert(
-                "anthropic-version",
-                HeaderValue::from_static(ANTHROPIC_VERSION),
-            );
             let body = json!({
                 "model": call.model,
                 "system": system,
@@ -191,6 +248,28 @@ fn request(http: &reqwest::Client, call: &Call<'_>) -> Result<Request, CoreError
         .body(body.to_string())
         .build()
         .map_err(|error| connection_error(&error))
+}
+
+/// The headers that say who asks, in the way of each format.
+fn identified(engine: &Engine, key: Option<&str>) -> Result<HeaderMap, CoreError> {
+    let mut headers = HeaderMap::new();
+    match engine {
+        Engine::OpenAiChat { .. } => {
+            if let Some(key) = key {
+                headers.insert("authorization", secret(&format!("Bearer {key}"))?);
+            }
+        }
+        Engine::Anthropic { .. } => {
+            if let Some(key) = key {
+                headers.insert("x-api-key", secret(key)?);
+            }
+            headers.insert(
+                "anthropic-version",
+                HeaderValue::from_static(ANTHROPIC_VERSION),
+            );
+        }
+    }
+    Ok(headers)
 }
 
 fn under(base: &Url, path: &str) -> String {
@@ -230,6 +309,11 @@ fn retry_after(value: &str, now_ms: i64) -> Option<Duration> {
     Some(date.saturating_sub(now))
 }
 
+fn too_large() -> CoreError {
+    let detail = format!("the reply is larger than {REPLY_LIMIT} bytes");
+    CoreError::new(ErrorCode::ReplyTooLarge, detail)
+}
+
 fn timeout(detail: &str) -> CoreError {
     CoreError::new(ErrorCode::Timeout, detail)
 }
@@ -260,6 +344,7 @@ struct Heard {
     usage: Usage,
     messages_usage: MessagesUsage,
     retry_after: Option<Duration>,
+    reach: Reach,
 }
 
 impl Heard {
@@ -379,15 +464,19 @@ impl Heard {
     }
 }
 
-/// Reads 1 event. The detail of a failure says only where it is, because the reader's own message
-/// can quote the answer.
 fn read<T: DeserializeOwned>(event: &[u8]) -> Result<T, CoreError> {
-    serde_json::from_slice(event).map_err(|error| {
+    read_json(event, "an event")
+}
+
+/// The detail of a failure says only where it is, because the reader's own message can quote the
+/// answer.
+fn read_json<T: DeserializeOwned>(body: &[u8], what: &str) -> Result<T, CoreError> {
+    serde_json::from_slice(body).map_err(|error| {
         let detail = format!(
-            "an event has an unexpected shape: {:?} at column {} of {}",
+            "{what} has an unexpected shape: {:?} at column {} of {}",
             error.classify(),
             error.column(),
-            event.len()
+            body.len()
         );
         CoreError::new(ErrorCode::UnknownReply, detail)
     })
