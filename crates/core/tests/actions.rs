@@ -151,7 +151,26 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
                 true
             ),
             ("scan.run", Cost::Free, Reversibility::ReversibleWrite, true),
+            (
+                "scoring.rescore",
+                Cost::LlmSpend,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
+                "scoring.run",
+                Cost::LlmSpend,
+                Reversibility::ReversibleWrite,
+                true
+            ),
             ("scoring.score", Cost::LlmSpend, Reversibility::Read, true),
+            ("scoring.status", Cost::Free, Reversibility::Read, true),
+            (
+                "scoring.stop",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
             ("settings.get", Cost::Free, Reversibility::Read, true),
             (
                 "settings.update",
@@ -242,6 +261,11 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
                 VALUES ('job-1', 'hash', 'Engineer', 'manual', 'manual', 0, 0)",
                 [],
             )?;
+            db.execute(
+                "INSERT INTO jobs (id, content_hash, title, description, source, origin, ingested_at, feed_since)
+                VALUES ('long-job', 'long', 'Engineer', printf('%.*c', 200, 'a'), 'manual', 'manual', 0, 0)",
+                [],
+            )?;
             db.execute_batch(
                 "INSERT INTO jobs (id, content_hash, title, source, origin, ingested_at, feed_since)
                 VALUES ('tracked-job', 'tracked', 'Engineer', 'manual', 'manual', 0, 0);
@@ -255,7 +279,7 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
         .await?;
     let fake = FakeLlm::start().await?;
     fake.script(streamed(
-        "===SCORE===\n78\n===REASONS===\n- a reason\n===BREAKDOWN===\na table",
+        "===SCORE===\n78\n===REASONS===\n- fit | a reason | \"a title\"\n===BREAKDOWN===\na table",
     ));
     connect_to(&fake, &ctx).await?;
     let dispatcher = Dispatcher::start(ACTIONS, || ctx)?;
@@ -281,6 +305,8 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
             "operations.cancel" | "operations.get" | "operations.retry" => {
                 json!({ "id": "operation-1" })
             }
+            "scoring.rescore" => json!({ "id": "long-job" }),
+            "scoring.run" => json!({ "jobs": {}, "most": 1 }),
             "scoring.score" => json!({
                 "resume": "a resume",
                 "posting": { "title": "a title", "description": "a".repeat(200) },

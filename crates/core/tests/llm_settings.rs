@@ -627,7 +627,7 @@ async fn r3_1_an_action_calls_the_model_of_its_route_and_leaves_a_row_with_no_ru
     let route = json!({ "kind": "score", "provider": "openrouter", "model": "a-picked-model" });
     app.call("llm.routes.set", route).await?;
     fake.script(streamed(
-        "===SCORE===\n78\n===REASONS===\n- a reason\n===BREAKDOWN===\na table",
+        "===SCORE===\n78\n===REASONS===\n- fit | a reason | \"a title\"\n===BREAKDOWN===\na table",
     ));
     let input = json!({
         "resume": "a resume",

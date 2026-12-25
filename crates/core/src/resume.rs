@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::fmt;
 
 use base64::Engine;
@@ -14,6 +15,9 @@ use crate::app::NoInput;
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
 use crate::settings::known;
+
+/// An edit that adds more than this makes every score old (`coding-agent/specs/06-scoring.md`).
+const MAJOR_CHARACTERS: usize = 300;
 
 /// Where the text of a resume came from: a file of 1 of these kinds, or the user's own typing.
 #[derive(Clone, Copy, Deserialize, Serialize)]
@@ -110,10 +114,41 @@ pub async fn save(ctx: Ctx, input: SaveResume) -> Result<Resume, CoreError> {
         source_filename: input.source_filename,
         updated_at: ctx.clock.now(),
     };
-    ctx.store
-        .write(move |db| resume::save(db, source))
-        .await?
-        .try_into()
+    let saved = ctx.store.write(move |db| {
+        let is_major = resume::last_major(db)?
+            .is_none_or(|old| added(&old, &source.markdown) > MAJOR_CHARACTERS);
+        resume::save(db, source, is_major)
+    });
+    saved.await?.try_into()
+}
+
+/// How many characters of words `new` has that `old` does not. A line that only moved adds none.
+fn added(old: &str, new: &str) -> usize {
+    let lines = |text: &str| text.lines().map(str::trim).map(str::to_owned).collect();
+    let gone = left_over(lines(old), &lines(new));
+    let came = left_over(lines(new), &lines(old));
+    let words = |lines: &[String]| {
+        let words = lines.iter().flat_map(|line| line.split_whitespace());
+        words.map(str::to_owned).collect()
+    };
+    let words = left_over(words(&came), &words(&gone));
+    words.iter().map(|word| word.chars().count()).sum()
+}
+
+/// The items of `from` that have no match of their own in `taken`.
+fn left_over(from: Vec<String>, taken: &Vec<String>) -> Vec<String> {
+    let mut counts: HashMap<&str, usize> = HashMap::new();
+    for item in taken {
+        *counts.entry(item).or_default() += 1;
+    }
+    let is_left = |item: &String| match counts.get_mut(item.as_str()) {
+        Some(count) if *count > 0 => {
+            *count -= 1;
+            false
+        }
+        _ => true,
+    };
+    from.into_iter().filter(is_left).collect()
 }
 
 /// The input of `resume.import`: a file's name, and its bytes in base64.

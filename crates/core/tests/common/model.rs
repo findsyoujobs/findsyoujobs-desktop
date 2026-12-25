@@ -17,6 +17,11 @@ pub async fn connect_to(fake: &FakeLlm, ctx: &Ctx) -> Result<(), CoreError> {
 
 /// A reply the way OpenRouter streams it, a few characters at a time.
 pub fn streamed(text: &str) -> Reply {
+    streamed_after(Reply::stream(), text)
+}
+
+/// The same reply after what `start` already sends.
+pub fn streamed_after(start: Reply, text: &str) -> Reply {
     let letters: Vec<char> = text.chars().collect();
     let pieces = letters.chunks(7).map(|piece| {
         let piece: String = piece.iter().collect();
@@ -31,5 +36,5 @@ pub fn streamed(text: &str) -> Reply {
         .chain([end])
         .map(|event| format!("data: {event}\n\n"))
         .collect();
-    Reply::stream().chunk(events + "data: [DONE]\n\n")
+    start.chunk(events + "data: [DONE]\n\n")
 }

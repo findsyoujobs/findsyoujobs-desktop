@@ -1,0 +1,238 @@
+//! What a scan does with a job the app already has, when its board changed the posting.
+
+use findsyoujobs_fake_llm::FakeLlm;
+use findsyoujobs_store::Connection;
+
+use super::model::{connect_to, streamed};
+use super::*;
+
+const BAMBOO: &str = "https://acme.bamboohr.com/careers";
+const BAMBOO_API: &str = "acme.bamboohr.com/careers/list";
+const PUBLISHED: &str = "2026-12-20T00:00:00Z";
+const REPLY: &str = "===SCORE===\n80\n===REASONS===\n- fit | You ran one | \"billing service\"\n===BREAKDOWN===\nBackend\n";
+
+fn engineer(title: &str, place: &str, text: &str) -> Value {
+    let mut job = greenhouse_job(1, title, place, PUBLISHED);
+    job["content"] = json!(format!("{DUTIES} {text}"));
+    job
+}
+
+/// 1 job on a board, kept and scored.
+async fn scored() -> Result<(App, FakeLlm), Box<dyn Error>> {
+    let boards = Boards::default();
+    boards.list(GREENHOUSE_API, &[engineer("Engineer", "Pune", "")]);
+    let app = App::open(boards).await?;
+    app.follow(&[GREENHOUSE]).await?;
+    app.scan().await?;
+    let fake = FakeLlm::start().await?;
+    connect_to(&fake, &app.ctx).await?;
+    let resume = json!({ "markdown": "# Asha", "source_format": "typed", "source_filename": null });
+    app.call("resume.save", resume).await?;
+    score(&app, &fake).await?;
+    Ok((app, fake))
+}
+
+async fn score(app: &App, fake: &FakeLlm) -> Outcome {
+    fake.script(streamed(REPLY));
+    let mut events = app.ctx.events.subscribe();
+    app.call("scoring.run", json!({ "jobs": {}, "most": 1 }))
+        .await?;
+    let newest = json!({ "kind": "score", "limit": 1 });
+    let asked = app.call("operations.list", newest).await?;
+    let id = asked["operations"][0]["id"].clone();
+    ended(&mut events, &id).await.map(drop)
+}
+
+async fn only_job(app: &App) -> Result<Value, Box<dyn Error>> {
+    let jobs = app.jobs(json!({})).await?;
+    let [row] = &jobs[..] else {
+        return Err(format!("{} jobs, not 1", jobs.len()).into());
+    };
+    Ok(app.call("jobs.get", json!({ "id": row["id"] })).await?)
+}
+
+/// The words that a search looks in, and the title each job has.
+async fn searchable(app: &App) -> Result<Vec<(String, String)>, Box<dyn Error>> {
+    let read = |db: &Connection| {
+        let mut rows = db.prepare("SELECT title, search_text FROM jobs ORDER BY title")?;
+        let rows = rows.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    };
+    Ok(app.ctx.store.read(read).await?)
+}
+
+#[tokio::test]
+async fn a_changed_posting_replaces_the_kept_one_and_makes_its_score_old() -> Outcome {
+    let (app, fake) = scored().await?;
+    let before = only_job(&app).await?;
+    assert_eq!(before["fit"]["out_of_date"], Value::Null);
+
+    let pay =
+        "<div class=\"title\">Pay</div><div class=\"pay-range\">$120,000 to $150,000 USD</div>";
+    let text = format!("You also run Kafka.{pay}");
+    let changed = engineer("Staff Engineer", "Remote - India", &text);
+    app.boards.list(GREENHOUSE_API, &[changed]);
+    app.seam.move_wall(DAY + 1);
+    app.scan().await?;
+    let after = only_job(&app).await?;
+    assert_eq!(after["id"], before["id"]);
+    assert_eq!(after["title"], "Staff Engineer");
+    assert_eq!(after["location"], "Remote - India");
+    assert_eq!(after["workplace"], "remote");
+    assert_eq!(after["pay"]["max"], 150_000);
+    let description = after["description"].as_str().unwrap_or_default();
+    assert!(description.contains("You also run Kafka."), "{description}");
+    assert_eq!(after["fit"]["score"], 80);
+    assert_eq!(after["fit"]["out_of_date"], "posting");
+    let list = app
+        .call("jobs.list", json!({ "search": "staff india" }))
+        .await?;
+    assert_eq!(list["to_score"], 1);
+    assert_eq!(list["jobs"][0]["is_new"], false, "it was found a day ago");
+    assert_eq!(app.titles(json!({ "search": "pune" })).await?.len(), 0);
+
+    score(&app, &fake).await?;
+    app.scan().await?;
+    let again = only_job(&app).await?;
+    assert_eq!(again["fit"]["out_of_date"], Value::Null);
+    assert_eq!(app.call("jobs.list", json!({})).await?["to_score"], 0);
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_changed_posting_leaves_the_trash_and_the_application_as_the_user_left_them() -> Outcome {
+    let boards = Boards::default();
+    let jobs = |first: &str, second: &str| {
+        [
+            greenhouse_job(1, first, "Pune", PUBLISHED),
+            greenhouse_job(2, second, "Pune", PUBLISHED),
+        ]
+    };
+    boards.list(GREENHOUSE_API, &jobs("Trashed", "Tracked"));
+    let app = App::open(boards).await?;
+    app.follow(&[GREENHOUSE]).await?;
+    app.scan().await?;
+    let mut ids = Vec::new();
+    for job in app.jobs(json!({})).await? {
+        ids.push((job["title"].clone(), job["id"].clone()));
+    }
+    ids.sort_by_key(|(title, _)| title.to_string());
+    let [(_, tracked), (_, trashed)] = &ids[..] else {
+        return Err("not 2 jobs".into());
+    };
+    let trashed = app.call("jobs.trash", json!({ "id": trashed })).await?;
+    let link = app.call("jobs.get", json!({ "id": tracked })).await?["url"].clone();
+    let application = json!({
+        "title": "Tracked", "company": "Acme", "stage": "applied", "applied_at": NOW, "url": link,
+    });
+    app.call("applications.add_manual", application).await?;
+
+    app.boards
+        .list(GREENHOUSE_API, &jobs("Trashed 2", "Tracked 2"));
+    app.scan().await?;
+    let now = app.call("jobs.get", json!({ "id": trashed["id"] })).await?;
+    assert_eq!(now["title"], "Trashed 2");
+    assert_eq!(now["trashed_at"], trashed["trashed_at"]);
+    let now = app.call("jobs.get", json!({ "id": tracked })).await?;
+    assert_eq!(now["title"], "Tracked 2");
+    assert_eq!(now["is_tracked"], true);
+    let list = app.call("jobs.list", json!({})).await?;
+    assert_eq!(
+        list["counts"],
+        json!({ "all": 0, "new": 0, "closed": 0, "trashed": 1 })
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_board_that_lists_1_link_in_2_places_changes_nothing_at_the_next_scan() -> Outcome {
+    let (app, _fake) = scored().await?;
+    let twice = [
+        engineer("Engineer", "Pune", ""),
+        engineer("Engineer", "Berlin", ""),
+    ];
+    app.boards.list(GREENHOUSE_API, &twice);
+    for _ in 0..2 {
+        app.scan().await?;
+        let job = only_job(&app).await?;
+        assert_eq!(job["location"], "Pune");
+        assert_eq!(job["fit"]["out_of_date"], Value::Null);
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_role_the_user_said_is_different_stays_so_when_its_posting_changes() -> Outcome {
+    let boards = Boards::default();
+    boards.list(GREENHOUSE_API, &[engineer("Engineer", "Pune", "")]);
+    boards.list(LEVER_API, &[lever_job("a", "Engineer", "Pune", NOW - DAY)]);
+    let app = App::open(boards).await?;
+    app.follow(&[GREENHOUSE, LEVER]).await?;
+    app.scan().await?;
+    let jobs = app.jobs(json!({})).await?;
+    assert_eq!(jobs[0]["is_duplicate"], true);
+    let pair = json!({ "id": jobs[0]["id"], "other_id": jobs[1]["id"] });
+    app.call("jobs.dismiss_duplicate", pair).await?;
+    app.boards.list(
+        GREENHOUSE_API,
+        &[engineer("Engineer", "Pune", "Now with Kafka.")],
+    );
+    app.scan().await?;
+    let jobs = app.jobs(json!({})).await?;
+    assert_eq!(jobs[0]["is_duplicate"], false);
+    assert_eq!(jobs[1]["is_duplicate"], false);
+    Ok(())
+}
+
+#[tokio::test]
+async fn every_way_a_job_is_kept_or_changed_fills_the_words_a_search_looks_in() -> Outcome {
+    let boards = Boards::default();
+    let bamboo = |title: &str| {
+        let listed = json!({ "id": "7", "jobOpeningName": title, "location": { "city": "Oslo" } });
+        json!({ "result": [listed] }).to_string()
+    };
+    let whole = json!({ "result": { "jobOpening": { "description": DUTIES } } });
+    boards.set(BAMBOO_API, Page::Text(bamboo("Paged one")));
+    boards.set(
+        "acme.bamboohr.com/careers/7/detail",
+        Page::Text(whole.to_string()),
+    );
+    boards.list(GREENHOUSE_API, &[engineer("Listed one", "Pune", "")]);
+    let app = App::open(boards).await?;
+    app.follow(&[GREENHOUSE, BAMBOO]).await?;
+    app.scan().await?;
+    for (title, field, posting) in [
+        ("Linked one", "url", "https://jobs.example/1"),
+        ("Typed one", "text", DUTIES),
+    ] {
+        let mut input =
+            json!({ "title": title, "company": "Acme", "stage": "applied", "applied_at": NOW });
+        input[field] = json!(posting);
+        app.call("applications.add_manual", input).await?;
+    }
+    let row = |title: &str, words: &str| (title.to_owned(), words.to_owned());
+    assert_eq!(
+        searchable(&app).await?,
+        [
+            row("Linked one", "linked one acme"),
+            row("Listed one", "listed one acme pune"),
+            row("Paged one", "paged one acme oslo"),
+            row("Typed one", "typed one acme"),
+        ]
+    );
+
+    app.boards
+        .list(GREENHOUSE_API, &[engineer("Listed two", "Pune", "")]);
+    app.boards.set(BAMBOO_API, Page::Text(bamboo("Paged two")));
+    app.scan().await?;
+    assert_eq!(
+        searchable(&app).await?,
+        [
+            row("Linked one", "linked one acme"),
+            row("Listed two", "listed two acme pune"),
+            row("Paged two", "paged two acme oslo"),
+            row("Typed one", "typed one acme"),
+        ]
+    );
+    Ok(())
+}

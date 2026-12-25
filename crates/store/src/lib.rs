@@ -17,7 +17,8 @@ mod version;
 use std::fmt;
 use std::path::{Path, PathBuf};
 
-use rusqlite::{Connection, TransactionBehavior};
+pub use rusqlite::Connection;
+use rusqlite::TransactionBehavior;
 use uuid::Uuid;
 
 pub use due::DueAt;

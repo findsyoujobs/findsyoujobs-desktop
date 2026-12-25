@@ -416,6 +416,30 @@ pub static ACTIONS: &[ActionSpec] = &[
         call: |ctx, input| json_call(ctx, input, scan::run),
     },
     ActionSpec {
+        name: "scoring.rescore",
+        description: "Scores 1 job against the user's resume with the connected AI model, before the jobs of a run, and returns the job. A job whose score still stands costs nothing",
+        cost: Cost::LlmSpend,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<jobs::JobInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<jobs::Job>,
+        call: |ctx, input| json_call(ctx, input, scoring::rescore),
+    },
+    ActionSpec {
+        name: "scoring.run",
+        description: "Scores the jobs of a list that have no score, or an old one, against the user's resume: 1 call to the connected AI model for each job, and at most as many as the input allows. Returns how far the run is",
+        cost: Cost::LlmSpend,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<scoring::ScoreJobs>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<scoring::Scoring>,
+        call: |ctx, input| json_call(ctx, input, scoring::run),
+    },
+    ActionSpec {
         name: "scoring.score",
         description: "Scores how well 1 job fits a resume, with the connected AI model: a score from 0 to 100, the reasons, a breakdown and the factors. It takes the resume and the posting as text, and stores nothing",
         cost: Cost::LlmSpend,
@@ -426,6 +450,30 @@ pub static ACTIONS: &[ActionSpec] = &[
         #[cfg(feature = "schema")]
         output_schema: output_schema::<scoring::JobScore>,
         call: |ctx, input| json_call(ctx, input, scoring::score),
+    },
+    ActionSpec {
+        name: "scoring.status",
+        description: "What scoring still needs, how many jobs of the run are done, and why the last run stopped early",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<scoring::Scoring>,
+        call: |ctx, input| json_call(ctx, input, scoring::status),
+    },
+    ActionSpec {
+        name: "scoring.stop",
+        description: "Stops the scoring run. The scores it has by then stay",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<scoring::Scoring>,
+        call: |ctx, input| json_call(ctx, input, scoring::stop),
     },
     ActionSpec {
         name: "settings.get",

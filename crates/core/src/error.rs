@@ -46,6 +46,7 @@ pub enum ErrorCode {
     UnknownReply,
     Cancelled,
     NoModel,
+    NoResume,
     AddressInvalid,
     KeyInvalid,
     KeyMissing,

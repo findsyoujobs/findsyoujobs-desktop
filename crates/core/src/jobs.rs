@@ -1,6 +1,7 @@
 use findsyoujobs_sources::identity::same_percent;
 use findsyoujobs_sources::words::words;
 use findsyoujobs_store::jobs::{self, Query, Tab};
+use findsyoujobs_store::ops::State;
 #[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -8,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use crate::app::NoOutput;
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
+use crate::scoring::Fit;
 use crate::settings::known;
 
 const DAY_MS: i64 = 86_400_000;
@@ -41,6 +43,18 @@ impl Workplace {
     }
 }
 
+/// What the list puts first. A job with no score comes after those with one, and a job with no date
+/// after those with one.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum JobSort {
+    /// The highest score, then the newest.
+    #[default]
+    BestMatch,
+    Newest,
+}
+
 /// The input of `jobs.list`. A field it leaves out filters nothing.
 #[derive(Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
@@ -55,8 +69,13 @@ pub struct JobQuery {
     /// The workplaces to leave out.
     pub without_workplaces: Option<Vec<Workplace>>,
     pub only_with_pay: Option<bool>,
-    /// The newest come first when it is left out.
-    pub oldest_first: Option<bool>,
+    /// The lowest score that passes. A job with no score passes.
+    #[cfg_attr(feature = "schema", schemars(range(max = 100)))]
+    pub min_score: Option<u8>,
+    /// `best_match` when it is left out.
+    pub sort: Option<JobSort>,
+    /// The lowest score first, or the oldest first.
+    pub reversed: Option<bool>,
     /// How many jobs to skip, 0 when it is left out.
     pub offset: Option<u32>,
     /// The most jobs to return, 100 when it is left out.
@@ -70,6 +89,8 @@ pub struct JobList {
     pub counts: TabCounts,
     /// How many jobs of this tab are older: posted more than 14 days ago, or closed.
     pub older: u32,
+    /// How many jobs of this tab, on every page, `scoring.run` would score.
+    pub to_score: u32,
     /// Every job outside the trash that has no application, before any filter.
     pub unfiltered: u32,
     pub jobs: Vec<JobRow>,
@@ -105,6 +126,15 @@ pub struct JobRow {
     pub is_closed: bool,
     pub is_trashed: bool,
     pub is_duplicate: bool,
+    /// From 0 to 100, or null before its first score.
+    #[cfg_attr(feature = "schema", schemars(range(max = 100)))]
+    pub score: Option<u8>,
+    /// The posting or the resume changed after the score.
+    pub is_score_old: bool,
+    /// The last try to score it failed. `jobs.get` says why.
+    pub has_score_failed: bool,
+    /// Its score waits in the queue or runs.
+    pub is_scoring: bool,
 }
 
 /// The pay a posting states.
@@ -147,6 +177,17 @@ pub struct Job {
     pub trashed_at: Option<i64>,
     /// The jobs of other boards that may be the same role.
     pub duplicates: Vec<Duplicate>,
+    /// Whether the user has an application for it, so the list leaves it out.
+    pub is_tracked: bool,
+    /// Whether `scoring.rescore` takes it: it is open, out of the trash, has no application, and its
+    /// text is long enough to judge.
+    pub can_score: bool,
+    /// Its score and why, or null before its first score.
+    pub fit: Option<Fit>,
+    /// `queued` or `running` while its score is on the way.
+    pub scoring: Option<State>,
+    /// Why the last try to score it failed.
+    pub score_error: Option<ErrorCode>,
 }
 
 /// Another job that may be the same role.
@@ -192,10 +233,9 @@ impl Pay {
     }
 }
 
-pub async fn list(ctx: Ctx, input: JobQuery) -> Result<JobList, CoreError> {
-    let now = ctx.clock.now();
+pub(crate) fn query(input: JobQuery, now: i64) -> Query {
     let without = input.without_workplaces.unwrap_or_default();
-    let query = Query {
+    Query {
         tab: input.tab.unwrap_or_default(),
         words: words(&input.search.unwrap_or_default(), &[]),
         posted_since: input
@@ -206,12 +246,18 @@ pub async fn list(ctx: Ctx, input: JobQuery) -> Result<JobList, CoreError> {
             .map(|place| place.word().to_owned())
             .collect(),
         only_with_pay: input.only_with_pay.unwrap_or_default(),
-        oldest_first: input.oldest_first.unwrap_or_default(),
+        min_score: input.min_score,
+        by_score: input.sort.unwrap_or_default() == JobSort::BestMatch,
+        reversed: input.reversed.unwrap_or_default(),
         new_since: now - NEW_DAYS * DAY_MS,
         older_before: now - OLDER_DAYS * DAY_MS,
         offset: input.offset.unwrap_or_default(),
         limit: input.limit.unwrap_or(PAGE),
-    };
+    }
+}
+
+pub async fn list(ctx: Ctx, input: JobQuery) -> Result<JobList, CoreError> {
+    let query = query(input, ctx.clock.now());
     let (counts, rows) = ctx.store.read(move |db| jobs::list(db, &query)).await?;
     let jobs = rows.into_iter().map(|row| {
         Ok(JobRow {
@@ -228,6 +274,10 @@ pub async fn list(ctx: Ctx, input: JobQuery) -> Result<JobList, CoreError> {
             is_closed: row.is_closed,
             is_trashed: row.is_trashed,
             is_duplicate: row.is_duplicate,
+            score: row.score,
+            is_score_old: row.is_score_old,
+            has_score_failed: row.has_score_failed,
+            is_scoring: row.is_scoring,
         })
     });
     Ok(JobList {
@@ -239,6 +289,7 @@ pub async fn list(ctx: Ctx, input: JobQuery) -> Result<JobList, CoreError> {
             trashed: counts.trashed,
         },
         older: counts.older,
+        to_score: counts.to_score,
         unfiltered: counts.unfiltered,
     })
 }
@@ -259,6 +310,13 @@ pub async fn get(ctx: Ctx, input: JobInput) -> Result<Job, CoreError> {
         found_at: twin.ingested_at,
         is_tracked: twin.is_tracked,
     });
+    let (is_current, has_changed) = (job.is_score_current, job.has_posting_changed);
+    let fit = job
+        .score
+        .map(|score| Fit::of(score, is_current, has_changed));
+    let score_error = job
+        .score_error
+        .map(|code| known::<ErrorCode>("score_error", &code));
     Ok(Job {
         duplicates: duplicates.collect(),
         workplace: known("workplace", &job.workplace)?,
@@ -274,6 +332,11 @@ pub async fn get(ctx: Ctx, input: JobInput) -> Result<Job, CoreError> {
         last_seen_at: job.last_seen_at,
         closed_at: job.closed_at,
         trashed_at: job.trashed_at,
+        is_tracked: job.is_tracked,
+        can_score: job.can_score,
+        fit: fit.transpose()?,
+        scoring: job.scoring,
+        score_error: score_error.transpose()?,
     })
 }
 

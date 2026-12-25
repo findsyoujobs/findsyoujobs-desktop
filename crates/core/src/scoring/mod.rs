@@ -2,13 +2,25 @@
 
 mod llm;
 
+use findsyoujobs_store::jobs::{self, Score};
+use findsyoujobs_store::ops::{self, RequestedBy, State, Subject};
+use findsyoujobs_store::{Connection, StoreError, llm as models, resume};
 #[cfg(feature = "schema")]
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
 
+use crate::app::{NoInput, NoOutput};
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
-use crate::llm::complete;
+use crate::jobs::{Job, JobInput, JobQuery, get, query};
+use crate::llm::{Kind, complete};
+use crate::runner::kinds::OpCtx;
+use crate::settings::known;
+
+/// The kind of operation that scores 1 job.
+pub const KIND: &str = "score";
 
 /// A shorter description says too little to judge a job by.
 const MIN_DESCRIPTION: usize = 200;
@@ -47,8 +59,8 @@ pub struct JobScore {
     #[cfg_attr(feature = "schema", schemars(range(max = 100)))]
     pub score: u8,
     pub method: Method,
-    /// 1 to 4 lines, the most useful first.
-    pub reasons: Vec<String>,
+    /// Up to 3 that fit and then up to 3 gaps, the most useful of each first, and never none.
+    pub reasons: Vec<Reason>,
     /// The match table, the gaps and what changed the score, in markdown.
     pub breakdown_md: String,
     /// The axes the method could judge. One it could not judge is absent.
@@ -60,6 +72,25 @@ pub struct JobScore {
     pub cost_usd: Option<f64>,
 }
 
+/// 1 fact behind a score.
+#[derive(Deserialize, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+pub struct Reason {
+    pub kind: ReasonKind,
+    pub text: String,
+    /// The words of the posting that it is about.
+    pub quote: String,
+}
+
+/// Whether the resume shows what the posting asks for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Deserialize, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum ReasonKind {
+    Fit,
+    Gap,
+}
+
 /// How a score was made.
 #[derive(Clone, Copy, Serialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
@@ -69,7 +100,7 @@ pub enum Method {
 }
 
 /// 1 axis of a score.
-#[derive(Serialize)]
+#[derive(Deserialize, Serialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct Factor {
     pub axis: Axis,
@@ -107,7 +138,295 @@ pub async fn score(ctx: Ctx, input: ScoreInput) -> Result<JobScore, CoreError> {
         ));
     }
     let reply = complete(&ctx, &llm::request(&input)).await?;
-    llm::read(reply)
+    llm::read(reply, &input.posting)
+}
+
+/// How well a job of the list fits the user's resume.
+#[derive(Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+pub struct Fit {
+    /// From 0 to 100.
+    #[cfg_attr(feature = "schema", schemars(range(max = 100)))]
+    pub score: u8,
+    /// Up to 3 that fit and then up to 3 gaps, and never none.
+    pub reasons: Vec<Reason>,
+    /// The axes the model could judge.
+    pub factors: Vec<Factor>,
+    /// The match table, the gaps and what changed the score, in markdown.
+    pub breakdown_md: String,
+    /// The model that answered, by the provider's name for it.
+    pub model: String,
+    /// Milliseconds since 1970, UTC.
+    #[cfg_attr(
+        feature = "schema",
+        schemars(range(min = 0, max = 9_007_199_254_740_991_i64))
+    )]
+    pub scored_at: i64,
+    /// What changed after the score, or null while it stands.
+    pub out_of_date: Option<Changed>,
+}
+
+/// What makes a score old.
+#[derive(Clone, Copy, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum Changed {
+    Posting,
+    Resume,
+}
+
+impl Fit {
+    pub(crate) fn of(
+        score: Score,
+        is_current: bool,
+        has_posting_changed: bool,
+    ) -> Result<Self, CoreError> {
+        Ok(Self {
+            score: score.score,
+            reasons: stored("score_reasons", score.reasons)?,
+            factors: stored("score_factors", score.factors)?,
+            breakdown_md: score.breakdown_md,
+            model: score.model,
+            scored_at: score.scored_at,
+            out_of_date: match (is_current, has_posting_changed) {
+                (true, _) => None,
+                (false, true) => Some(Changed::Posting),
+                (false, false) => Some(Changed::Resume),
+            },
+        })
+    }
+}
+
+fn stored<T: DeserializeOwned>(column: &str, value: Value) -> Result<T, CoreError> {
+    serde_json::from_value(value).map_err(|error| {
+        let detail = format!("the stored {column} is broken: {error}");
+        CoreError::new(ErrorCode::StoreFailed, detail)
+    })
+}
+
+/// The input of `scoring.run`.
+#[derive(Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct ScoreJobs {
+    /// The tab and the filters of the list. The run takes the jobs on every page.
+    pub jobs: JobQuery,
+    /// The number of jobs that the user agreed to pay for, which `jobs.list` gives as `to_score`.
+    pub most: u32,
+}
+
+/// Where the scoring of the jobs stands.
+#[derive(Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+pub struct Scoring {
+    /// What the user must set before a job can be scored.
+    pub missing: Option<Missing>,
+    /// The run that goes on, or null.
+    pub run: Option<ScoringRun>,
+    /// Why the last run stopped before its end, when every call after it would fail too.
+    pub stopped_by: Option<ErrorCode>,
+}
+
+#[derive(Clone, Copy, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum Missing {
+    Resume,
+    Model,
+}
+
+#[derive(Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+pub struct ScoringRun {
+    /// How many of its jobs ended, with or without a score.
+    pub done: u32,
+    pub total: u32,
+}
+
+impl Missing {
+    fn find(db: &Connection) -> Result<Option<Self>, StoreError> {
+        if resume::get(db)?.is_none() {
+            return Ok(Some(Self::Resume));
+        }
+        let route = models::route(db, Kind::Score.name())?;
+        Ok(route.provider.is_none().then_some(Self::Model))
+    }
+
+    fn refuse(missing: Option<Self>) -> Result<(), CoreError> {
+        match missing {
+            Some(Self::Resume) => Err(no_resume()),
+            Some(Self::Model) => {
+                let detail = "no model does the work score";
+                Err(CoreError::new(ErrorCode::NoModel, detail))
+            }
+            None => Ok(()),
+        }
+    }
+}
+
+fn no_resume() -> CoreError {
+    CoreError::new(ErrorCode::NoResume, "the app keeps no resume")
+}
+
+fn one(id: String) -> (Subject, Value) {
+    let input = json!({ "id": id });
+    let subject = Subject {
+        job_id: Some(id),
+        ..Subject::default()
+    };
+    (subject, input)
+}
+
+/// Queues 1 operation for each job of the list that needs a score.
+pub async fn run(ctx: Ctx, input: ScoreJobs) -> Result<Scoring, CoreError> {
+    Missing::refuse(ctx.store.read(Missing::find).await?)?;
+    let query = query(input.jobs, ctx.clock.now());
+    let find = move |db: &_| {
+        let ids = jobs::to_score(db, &query, input.most)?;
+        Ok(ids.into_iter().map(one).collect())
+    };
+    ctx.runner
+        .submit_batch(KIND, RequestedBy::App, find)
+        .await?;
+    status(ctx, NoInput {}).await
+}
+
+/// Queues 1 job before the jobs of a run. If it waits in one, it moves ahead of the others.
+pub async fn rescore(ctx: Ctx, input: JobInput) -> Result<Job, CoreError> {
+    let id = input.id.clone();
+    let read = move |db: &_| Ok((jobs::get(db, &id)?, Missing::find(db)?));
+    let (found, missing) = ctx.store.read(read).await?;
+    let Some((job, _)) = found else {
+        return Err(CoreError::new(ErrorCode::UnknownJob, input.id));
+    };
+    if !job.can_score {
+        let detail = "the job is closed, in the trash, tracked or too short to judge";
+        return Err(CoreError::new(ErrorCode::InvalidInput, detail));
+    }
+    Missing::refuse(missing)?;
+    let id = input.id.clone();
+    let find = move |db: &_| {
+        let Some((job, _)) = jobs::get(db, &id)? else {
+            return Ok(Vec::new());
+        };
+        if job.scoring == Some(State::Queued) {
+            ops::hurry(db, KIND, &id, RequestedBy::User)?;
+        }
+        let is_needed = job.scoring.is_none() && !job.is_score_current;
+        Ok(is_needed.then(|| one(id)).into_iter().collect())
+    };
+    ctx.runner
+        .submit_batch(KIND, RequestedBy::User, find)
+        .await?;
+    get(ctx, input).await
+}
+
+pub async fn status(ctx: Ctx, _input: NoInput) -> Result<Scoring, CoreError> {
+    let read = |db: &_| Ok((Missing::find(db)?, ops::last_batch(db, KIND)?));
+    let (missing, batch) = ctx.store.read(read).await?;
+    let (run, errors) = match batch {
+        Some(batch) if batch.done < batch.total => {
+            let run = ScoringRun {
+                done: batch.done,
+                total: batch.total,
+            };
+            (Some(run), Vec::new())
+        }
+        Some(batch) => (None, batch.errors),
+        None => (None, Vec::new()),
+    };
+    let errors = errors
+        .iter()
+        .map(|code| known::<ErrorCode>("error_code", code))
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(Scoring {
+        missing,
+        run,
+        stopped_by: errors.into_iter().find(|code| fails_every_call(*code)),
+    })
+}
+
+/// Stops the run. The scores it has by then stay.
+pub async fn stop(ctx: Ctx, input: NoInput) -> Result<Scoring, CoreError> {
+    ctx.runner.cancel_all(KIND).await?;
+    status(ctx, input).await
+}
+
+/// Scores 1 job and keeps the score. It makes no call if the job's score still stands, or if the
+/// user no longer looks at the job.
+pub(crate) async fn run_one(run: OpCtx, input: JobInput) -> Result<NoOutput, CoreError> {
+    let id = input.id.clone();
+    let scored = score_kept(&run, input).await;
+    let Err(error) = &scored else {
+        return scored;
+    };
+    let code = error.code();
+    if code != ErrorCode::Cancelled {
+        let is_final = fails_every_call(code);
+        let counts = !is_final && code != ErrorCode::RateLimited;
+        let keep = move |db: &_| jobs::score_failed(db, &id, &code.to_string(), counts);
+        run.core.store.write(keep).await?;
+        if is_final {
+            run.core.runner.cancel_queued(KIND).await?;
+        }
+    }
+    scored
+}
+
+async fn score_kept(run: &OpCtx, JobInput { id }: JobInput) -> Result<NoOutput, CoreError> {
+    let wanted = id.clone();
+    let read = move |db: &_| Ok((jobs::get(db, &wanted)?, resume::get(db)?));
+    let (job, resume) = run.core.store.read(read).await?;
+    let Some((job, _)) = job else {
+        return Err(CoreError::new(ErrorCode::UnknownJob, id));
+    };
+    if job.is_score_current || !job.can_score {
+        return Ok(NoOutput {});
+    }
+    let resume = resume.ok_or_else(no_resume)?;
+    let input = ScoreInput {
+        resume: resume.source.markdown,
+        posting: PostingText {
+            title: job.title,
+            company: job.company,
+            location: job.location_text,
+            description: job.description,
+        },
+        preferences: String::new(),
+    };
+    let reply = complete(run, &llm::request(&input)).await?;
+    let fit = llm::read(reply, &input.posting)?;
+    let score = Score {
+        score: fit.score,
+        reasons: json!(fit.reasons),
+        factors: json!(fit.factors),
+        breakdown_md: fit.breakdown_md,
+        model: fit.model,
+        scored_at: run.core.clock.now(),
+        resume_version: resume.version,
+        posting_version: job.posting_version,
+    };
+    let keep = move |db: &_| jobs::set_score(db, &id, &score);
+    run.core.store.write(keep).await?;
+    Ok(NoOutput {})
+}
+
+/// Whether the failure has nothing to do with the job, so the call for the next job fails too.
+fn fails_every_call(code: ErrorCode) -> bool {
+    matches!(
+        code,
+        ErrorCode::NoResume
+            | ErrorCode::NoModel
+            | ErrorCode::KeyMissing
+            | ErrorCode::KeychainUnavailable
+            | ErrorCode::AddressInvalid
+            | ErrorCode::AuthFailed
+            | ErrorCode::KeyLimit
+            | ErrorCode::CreditsOut
+            | ErrorCode::QuotaExceeded
+            | ErrorCode::ModelUnavailable
+            | ErrorCode::Network
+    )
 }
 
 #[cfg(feature = "schema")]

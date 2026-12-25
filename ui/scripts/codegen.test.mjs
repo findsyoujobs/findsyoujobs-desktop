@@ -255,14 +255,14 @@ test("R1.6: every description in the contract reaches types.ts as a doc comment 
   const startedOn = "A step started on the pages that match `jobs/* /apply`.";
   const idAs = "The step's id, as `step/* /id`.";
   const source = await types(withDescribed());
-  expect(source).toContain(`${docComment("Why a step stopped.", "")}export type Reason =`);
+  expect(source).toContain(`${docComment("Why a step stopped.", "")}export type EndReason =`);
   expect(source).toContain(`${docComment("The candidate stopped it.", "  ")}  | "stopped"`);
   expect(source).toContain(`${docComment("The site refused it.\n\nThe site's page named no cause.", "  ")}  | "refused"`);
   expect(source).toContain(`${docComment("A message about a step, tagged by `type`.", "")}export type Event =`);
   expect(source).toContain(`${docComment("A step ended.", "      ")}      type: "step.ended";`);
   expect(source).toContain(`${docComment(startedOn, "      ")}      type: "step.started";`);
   expect(source).toContain(`${docComment("The step's id.", "      ")}      step_id: string;`);
-  expect(source).toContain(`${docComment("Why the step ended.", "      ")}      reason: Reason;`);
+  expect(source).toContain(`${docComment("Why the step ended.", "      ")}      reason: EndReason;`);
   expect(source).toContain(`${docComment(idAs, "      ")}      step_id: string;`);
 });
 
@@ -276,20 +276,20 @@ test("R1.6: a described field of an output keeps its doc comment and its type's 
 });
 
 test("R1.6: a described enum reads every variant, documented or not, and refuses the rest", async () => {
-  const { readReason } = run(await types(withDescribed()));
+  const { readEndReason } = run(await types(withDescribed()));
   for (const reason of ["timed_out", "stopped", "refused"]) {
-    expect(readReason(reason, "reason", fail)).toBe(reason);
+    expect(readEndReason(reason, "reason", fail)).toBe(reason);
   }
-  expect(broken(() => readReason("maybe", "reason", fail))).toEqual({ field: "reason", expected: 'one of "timed_out", "stopped", "refused"' });
+  expect(broken(() => readEndReason("maybe", "reason", fail))).toEqual({ field: "reason", expected: 'one of "timed_out", "stopped", "refused"' });
 });
 
 test("R1.6: described events type-check per event, and a described field keeps its type's name", async () => {
   const probe = `import { on } from "./client";
-import type { Reason } from "./types";
+import type { EndReason } from "./types";
 
 export async function listen(): Promise<void> {
   await on("step.ended", (event) => {
-    const ended: [string, Reason] = [event.step_id, event.reason];
+    const ended: [string, EndReason] = [event.step_id, event.reason];
     // @ts-expect-error -- a reason is one of 3 strings, not a number
     const count: number = event.reason;
     return [ended, count];
@@ -312,7 +312,7 @@ test("R1.6: the event reader reads a described event whole", async () => {
 
 test("R1.5: error codes with doc comments reach the UI as values, each code documented", async () => {
   const documented = contract();
-  documented.$defs.ErrorCode = { title: "ErrorCode", ...withDescribed().$defs.Reason };
+  documented.$defs.ErrorCode = { title: "ErrorCode", ...withDescribed().$defs.EndReason };
   const source = await types(documented);
   expect(source).toContain('export const errorCodes: readonly ErrorCode[] = ["timed_out", "stopped", "refused"];');
   expect(source).toContain(`${docComment("The candidate stopped it.", "  ")}  | "stopped"`);
@@ -385,14 +385,15 @@ test.each([
 test("R6.2: a score is read whole, and a broken one is named by the place that breaks", async () => {
   const read = run(await types(contract())).readOutput["scoring.score"];
   const factor = { axis: "core_stack", value: 0.7, evidence: "Python and PostgreSQL" };
-  const score = { score: 78, method: "llm", reasons: ["Missing: Go"], breakdown_md: "| Go |", factors: [factor], model: "a-model", cost_usd: 0.0042 };
+  const gap = { kind: "gap", text: "Your resume names no Go", quote: "and Go" };
+  const score = { score: 78, method: "llm", reasons: [gap], breakdown_md: "| Go |", factors: [factor], model: "a-model", cost_usd: 0.0042 };
   for (const whole of [score, { ...score, factors: [], cost_usd: null }]) {
     expect(read(whole, fail)).toEqual(whole);
   }
   for (const [wrong, field, expected] of [
     [{ score: 101 }, "score", "an integer from 0 to 100"],
-    [{ reasons: "Missing: Go" }, "reasons", "a list"],
-    [{ reasons: ["Missing: Go", null] }, "reasons[1]", "a string"],
+    [{ reasons: gap }, "reasons", "a list"],
+    [{ reasons: [gap, { ...gap, kind: "guess" }] }, "reasons[1].kind", 'one of "fit", "gap"'],
     [{ factors: [factor, { ...factor, value: "0.7" }] }, "factors[1].value", "a number"],
     [{ cost_usd: undefined }, "cost_usd", "a number"],
   ]) {
