@@ -234,6 +234,8 @@ The table above comes from [X5][x5] (Fact (lab) [[E17]][ev17]). 1 CDP command, `
 
 A tab in a minimized window measured 60.7 frames a second under focus emulation, and 0 without it ([X25b][x25b]). A minimized window still shows in the Dock.
 
+On Linux, focus emulation alone is not enough. In headless Chrome 159, a tab behind another tab of its window drew 60 frames a second until its first mouse press, and 1.0 after it. Each `mouseMoved` then waited about 1 second for the next frame. macOS kept 60 through the same steps. 3 pages with a window of their own (`newWindow: true`) kept 60 on both systems, each pressed twice, so every page the app opens gets its own window. The test `r9_12_a_page_draws_at_full_rate_after_a_press_while_other_pages_are_open` in [`verbs.rs`](../../../crates/cdp/tests/page/verbs.rs) holds this. Why Chrome drops the rate on Linux alone is not known.
+
 ### 8.3 BrowserOS, the setup that showed it can be done
 
 BrowserOS neo, an AGPL-3.0 Chromium fork [[62]][r62], submitted real forms in tabs that never came to the screen ([X12][x12] round 2, [X24][x24]). 3 of its 4 mechanisms work in stock Chrome: background tabs opened by CDP, input through CDP's `Input` commands, and focus emulation on each driven tab. The 4th, a patch that stops a tab opened by a page action from raising its window, needs the fork.

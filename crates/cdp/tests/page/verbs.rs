@@ -6,6 +6,15 @@ use serde_json::json;
 use crate::rig::{Outcome, Rig, click, done, path, reads, refused, typed};
 use crate::site::fixture;
 
+const FRAMES_A_SECOND: &str = "new Promise((read) => {
+    const began = performance.now();
+    const draw = (left) =>
+        left === 0
+            ? read(60_000 / (performance.now() - began))
+            : requestAnimationFrame(() => draw(left - 1));
+    draw(60);
+})";
+
 #[tokio::test]
 async fn j9_36_a_covered_button_is_never_pressed_and_the_cover_is_named() -> Outcome {
     let rig = Rig::start().await?;
@@ -121,6 +130,28 @@ async fn a_click_that_leaves_the_page_is_received_every_time() -> Outcome {
         let clicked = done(page.click(&next, &at_once)).await;
         clicked.map_err(|error| format!("click {turn}: {error}"))?;
         done(page.loaded_after(before)).await?;
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn r9_12_a_page_draws_at_full_rate_after_a_press_while_other_pages_are_open() -> Outcome {
+    let rig = Rig::start().await?;
+    let first = rig.at("opens.html").await?;
+    let second = rig.at("opens.html").await?;
+    for page in [&first, &second] {
+        click(page, "#stays").await?;
+    }
+    click(&first, "#link").await?;
+    let opened = done(first.opened()).await?;
+    done(opened.wait_for("#next")).await?;
+    let before = opened.mark();
+    click(&opened, "#next").await?;
+    done(opened.loaded_after(before)).await?;
+    for (name, page) in [("first", &first), ("second", &second), ("opened", &opened)] {
+        let rate = reads(page, FRAMES_A_SECOND).await?;
+        let rate = rate.as_f64().ok_or("no rate")?;
+        assert!(rate > 10.0, "the {name} page draws {rate} frames a second");
     }
     Ok(())
 }
