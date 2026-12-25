@@ -197,10 +197,7 @@ function ModelStep(props: Props) {
       disabled={state.phase === "loading"}
       words={isWithout ? t("onboarding.without") : undefined}
       before={isWithout ? t("onboarding.no_model") : undefined}
-      cancel={() => {
-        models.edit(undefined);
-        onboarding.look(going.step);
-      }}
+      cancel={() => onboarding.look(going.step)}
     >
       <p className="text-[14px] leading-[1.55] text-ink2">{t("onboarding.model_line")}</p>
       <Providers shell={shell} store={models} usage={usage} starts={startsRead ? t("onboarding.connecting_reads") : undefined} />

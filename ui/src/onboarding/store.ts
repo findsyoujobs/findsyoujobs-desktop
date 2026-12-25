@@ -43,10 +43,11 @@ export function startOnboarding(models: ModelsStore, resume: ResumeStore, wanted
     if (state.phase === "going") show({ ...state, ...next });
   }
 
-  /** Loads `view` into the card. The row of the AI model names the user's providers, so they load for it too. */
+  /** Loads `view` into the card, and closes the form of a provider. The row of the AI model names the user's providers, so they load for it too. */
   function load(view: OpenStep): void {
     if (state.phase !== "going") return;
     change({ view, saving: false, error: undefined });
+    models.edit(undefined);
     if (view === "model" || (isPast("model", state.step) && models.read().phase === "loading")) models.open();
     if (view === "wanted") wanted.open();
   }

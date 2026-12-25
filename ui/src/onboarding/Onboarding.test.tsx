@@ -244,14 +244,14 @@ test("when Cancel can't bring the country back, the step stays and says why", as
   expect(screen.getByRole("heading", { level: 2, name: "Language and country" })).toBeTruthy();
 });
 
-test("Cancel on the AI model closes a form the user had open", async () => {
+test.each(["Cancel", "Start without AI", "Change, Your resume"])("%s on the AI model closes a form the user had open", async (way) => {
   const core = fakeCore({ step: "wanted", resume, prefs: { titles: ["Cook"] } });
   const user = await launch(core);
   await press(user, "Set up, AI model");
   await press(user, "Set up, OpenRouter");
   await screen.findByRole("form", { name: "OpenRouter" });
-  await user.click(within(foot("Start without AI")).getByRole("button", { name: "Cancel" }));
-  await heading("What you want");
+  await user.click(way === "Cancel" ? within(foot("Start without AI")).getByRole("button", { name: way }) : button(way));
+  await heading(way === "Change, Your resume" ? "Your resume" : "What you want");
   await press(user, "Set up, AI model");
   await screen.findByRole("button", { name: "Set up, OpenRouter" });
   expect(screen.queryByRole("form")).toBeNull();
