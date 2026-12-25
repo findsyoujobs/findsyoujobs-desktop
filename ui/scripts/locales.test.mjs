@@ -12,7 +12,6 @@ const sameInEnglish = {
   "applicant.links": ["de", "nl", "pt"],
   "applicant.website": ["de", "nl"],
   "applications.by.agent": codes,
-  "applications.by.app": ["de", "pl"],
   "applications.mail.code": ["de", "fr", "nl"],
   "about.version": codes,
   "about.licence": ["fr"],

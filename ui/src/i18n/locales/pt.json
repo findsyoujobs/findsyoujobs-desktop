@@ -208,11 +208,13 @@
     },
     "not_wanted": "Nenhuma vaga nova combina com o que você procura",
     "change_wanted": "Mudar o que você procura",
-    "apply": "Candidatar-se agora",
-    "apply_tip": "Começa uma candidatura e escreve um currículo para esta vaga. Não envia nada. Faz de 1 a 3 chamadas ao seu modelo de IA",
+    "apply": "Começar candidatura",
+    "apply_tip": "Escreve um currículo para esta vaga e a coloca em Candidaturas. Não envia nada. Faz de 1 a 3 chamadas ao seu modelo de IA",
     "applied": {
       "title": "Candidatura iniciada.",
-      "line": "O app está escrevendo um currículo para {{title}} na {{company}}. Nada é enviado.",
+      "writing": "O app está escrevendo um currículo para ela. Nada é enviado.",
+      "ready": "O currículo está pronto. Nada é enviado.",
+      "not_written": "Ainda não há currículo para ela. Nada é enviado.",
       "open": "Ver"
     }
   },
@@ -255,7 +257,7 @@
       "close": "Fechar",
       "notes": "Suas notas",
       "saved": "Salvo {{time}}",
-      "no_cost": "Sem custo. O piloto automático nunca trabalhou nela."
+      "no_cost": "Sem custo."
     },
     "history": {
       "title": "Histórico",
@@ -265,14 +267,14 @@
       "from": "Antes: {{stage}}",
       "notes": "Você escreveu uma nota aqui",
       "free": "Grátis",
-      "started": "Você clicou em Candidatar-se agora",
+      "started": "Você começou esta candidatura",
       "resume_written": "O app escreveu um currículo adaptado",
       "resume_edited": "Você editou o currículo"
     },
     "by": {
       "user": "Você",
       "agent": "Casey",
-      "app": "Piloto automático",
+      "app": "O app",
       "mail": "Seu e-mail"
     },
     "form": {
@@ -314,6 +316,29 @@
       "many": "Este e-mail combina com mais de 1 candidatura, então não moveu nenhuma.",
       "by_model": "Classificado pelo seu modelo de IA",
       "caused": "E-mail de {{sender}}, {{date}}: {{subject}}"
+    },
+    "archived_badge": "Arquivada",
+    "show_archived": "Mostrar arquivadas",
+    "rejected_hidden": "Recusadas, ocultas: {{number}}",
+    "undo": "Desfazer",
+    "put": {
+      "remove": "Remover",
+      "remove_tip": "Tira do quadro e devolve a vaga para Descobrir. Nada foi enviado",
+      "archive": "Arquivar",
+      "archive_tip": "Tira do quadro. O app a guarda, porque foi enviada",
+      "restore": "Trazer de volta",
+      "restore_tip": "Devolve ao quadro"
+    },
+    "moved": {
+      "remove": "Removida.",
+      "remove_line": "{{title}} na {{company}} está de volta em Descobrir. Nada foi enviado.",
+      "archive": "Arquivada.",
+      "archive_line": "{{title}} na {{company}} saiu do quadro. Mostrar arquivadas a encontra de novo."
+    },
+    "failed": {
+      "remove": "A candidatura não foi removida",
+      "archive": "A candidatura não foi arquivada",
+      "restore": "A candidatura não voltou"
     }
   },
   "resume": {
@@ -658,6 +683,7 @@
     "submit_refused": "A página não aceitou a candidatura.",
     "submit_unconfirmed": "O app apertou enviar e não sabe se a candidatura foi enviada.",
     "already_sent": "Esta candidatura já foi enviada, ou pode ter sido.",
+    "application_rejected": "Esta candidatura está em Recusada, então o app não a envia. Mova-a primeiro para Na fila.",
     "no_link": "O app não tem um link para este anúncio.",
     "resume_not_written": "Esta candidatura ainda não tem currículo. Escreva-o primeiro.",
     "answers_unparseable": "O app não conseguiu ler as respostas do modelo de IA para o formulário.",
@@ -679,11 +705,13 @@
       "none": "Ainda não há nenhum.",
       "writing": "O app está escrevendo.",
       "ready": "Está pronto.",
+      "out_of_date": "Você mudou Meu currículo depois que o app escreveu este.",
       "not_written": "O app não o escreveu."
     },
     "badge": {
       "writing": "Escrevendo o currículo",
       "ready": "Currículo pronto",
+      "out_of_date": "Currículo desatualizado",
       "not_written": "Sem currículo"
     },
     "preview": "O currículo como o PDF mostra",
@@ -871,9 +899,8 @@
   },
   "sending": {
     "title": "O formulário da empresa",
-    "start": "Candidatar-se agora",
-    "again": "Tentar de novo",
-    "start_tip": "Preenche o formulário e o envia em seu nome. Pode chamar o seu modelo de IA para algumas respostas",
+    "start": "Revisar e enviar",
+    "start_tip": "Mostra o que sai e para quem. Ainda não envia nada",
     "none": "O app ainda não o abriu.",
     "unopened": "O estado do formulário não abriu",
     "step": {
@@ -916,6 +943,15 @@
       "start": "O app não começou o formulário",
       "stop": "O app não parou",
       "settle": "A sua resposta não foi salva"
+    },
+    "review": {
+      "title": "Enviar esta candidatura?",
+      "to": "Para",
+      "what": "O que sai",
+      "papers": "Seu currículo adaptado, seus contatos e uma resposta a cada pergunta do formulário, em seu nome.",
+      "how": "O app preenche o formulário da empresa e o envia sozinho. Antes disso você pode parar. Depois, ninguém pode voltar atrás. Ele pode chamar o seu modelo de IA para algumas respostas.",
+      "waits": "O currículo ainda não está pronto. O app espera por ele primeiro.",
+      "send": "Enviar para {{company}}"
     }
   },
   "mailbox": {

@@ -117,6 +117,7 @@ test("R1.5: the UI holds each of the core's error codes, and reads each", () => 
     "submit_refused",
     "submit_unconfirmed",
     "already_sent",
+    "application_rejected",
     "no_link",
     "resume_not_written",
     "answers_unparseable",

@@ -48,7 +48,7 @@ const CLOSE_UNLISTED: &str = "UPDATE jobs SET closed_at = ?2
 
 const SAME_ROLE: &str = "SELECT other.id, other.company, other.title, other.source,
         other.ingested_at, other.fingerprint,
-        other.id IN (SELECT job_id FROM applications) AS is_tracked
+        other.id IN (SELECT job_id FROM applications WHERE removed_at IS NULL) AS is_tracked
     FROM jobs AS new JOIN jobs AS other ON other.role_key = new.role_key AND other.id <> new.id
     WHERE new.id = ?1
         AND (other.board_url IS NOT new.board_url OR other.location_text = new.location_text)
@@ -97,7 +97,7 @@ macro_rules! searched {
                     AND (NOT :only_with_pay OR salary_text <> '')
                     AND (:min_score IS NULL OR score IS NULL OR score >= :min_score) AS passes
             FROM jobs
-            WHERE id NOT IN (SELECT job_id FROM applications)
+            WHERE id NOT IN (SELECT job_id FROM applications WHERE removed_at IS NULL)
                 AND NOT EXISTS (
                     SELECT 1 FROM json_each(:words) WHERE instr(search_text, value) = 0)
         ), tab AS (
@@ -131,7 +131,7 @@ const COUNTS: &str = concat!(
         (SELECT count(*) FROM tab WHERE is_to_score),
         (SELECT count(*) FROM jobs
             WHERE trashed_at IS NULL AND closed_at IS NULL
-                AND id NOT IN (SELECT job_id FROM applications))
+                AND id NOT IN (SELECT job_id FROM applications WHERE removed_at IS NULL))
     FROM searched"
 );
 const PAGE: &str = concat!(
@@ -161,8 +161,8 @@ const GET: &str = concat!(
         posted_at, source, salary_min, salary_max, salary_currency, salary_text, fingerprint,
         last_seen_at, closed_at, trashed_at, posting_version,
         closed_at IS NULL AND trashed_at IS NULL AND has_text
-            AND id NOT IN (SELECT job_id FROM applications) AS can_score,
-        id IN (SELECT job_id FROM applications) AS is_tracked,
+            AND id NOT IN (SELECT job_id FROM applications WHERE removed_at IS NULL) AS can_score,
+        id IN (SELECT job_id FROM applications WHERE removed_at IS NULL) AS is_tracked,
         score, score_reasons, score_factors, score_breakdown_md, score_model, scored_at,
         scored_resume_version, scored_posting_version, score_error,
         scored_posting_version < posting_version AS has_posting_changed, ",
@@ -181,7 +181,7 @@ const SCORE_FAILED: &str = "UPDATE jobs SET score_error = ?2, score_attempts = s
     WHERE id = ?1";
 const DUPLICATES: &str = "SELECT twin.id, twin.title, twin.company, twin.source,
         twin.ingested_at, twin.fingerprint,
-        twin.id IN (SELECT job_id FROM applications) AS is_tracked
+        twin.id IN (SELECT job_id FROM applications WHERE removed_at IS NULL) AS is_tracked
     FROM job_twins JOIN jobs AS twin ON twin.id = twin_id
     WHERE job_id = ?1 AND twin.trashed_at IS NULL ORDER BY twin.ingested_at, twin.id";
 

@@ -6,11 +6,12 @@ import { Failure } from "../Failure";
 import { Icon } from "../icons";
 import type { Ready } from "../shell";
 import { Avatar } from "../Avatar";
+import { CloseButton } from "./CloseButton";
 import { Detail } from "./Detail";
 import { dueDay, shortDay } from "./dates";
 import { LogForm } from "./LogForm";
 import { TailoredDialog } from "./Tailored";
-import { type ApplicationsStore, inProgress, stages } from "./tracker";
+import { type ApplicationsStore, inProgress, type Moved, stages } from "./tracker";
 
 type Props = { shell: Ready; store: ApplicationsStore };
 
@@ -38,7 +39,7 @@ function NextStep({ shell: { t, settings }, card: { stage, stage_since, news } }
 
 function Card({ shell, card, open }: { shell: Ready; card: ApplicationCard; open: () => void }) {
   const { t, settings } = shell;
-  const { title, company, origin, applied_at, resume, score, has_new_mail } = card;
+  const { title, company, origin, applied_at, resume, score, has_new_mail, is_archived } = card;
   return (
     <button type="button" onClick={open} className="flex shrink-0 flex-col gap-[9px] rounded-[14px] bg-panel p-3 text-start shadow-cardSh">
       <span className="flex w-full items-start gap-[9px]">
@@ -65,8 +66,14 @@ function Card({ shell, card, open }: { shell: Ready; card: ApplicationCard; open
       {origin === "manual" && (
         <span className="inline-flex min-h-[22px] items-center self-start rounded-full bg-fill px-[9px] text-[11.5px] font-bold text-ink2">{t("applications.logged_badge")}</span>
       )}
+      {is_archived && (
+        <span className="inline-flex min-h-[22px] items-center gap-1.5 self-start rounded-full bg-fill px-[9px] text-[11.5px] font-bold text-ink2">
+          <Icon name="inbox" size={12} />
+          {t("applications.archived_badge")}
+        </span>
+      )}
       {resume !== null && (
-        <span className={`inline-flex min-h-[22px] items-center gap-1.5 self-start rounded-full px-[9px] text-[11.5px] font-bold ${{ writing: "bg-accSoft text-accText", ready: "bg-goodSoft text-goodInk", not_written: "bg-warnSoft text-warnInk" }[resume]}`}>
+        <span className={`inline-flex min-h-[22px] items-center gap-1.5 self-start rounded-full px-[9px] text-[11.5px] font-bold ${{ writing: "bg-accSoft text-accText", ready: "bg-goodSoft text-goodInk", out_of_date: "bg-warnSoft text-warnInk", not_written: "bg-warnSoft text-warnInk" }[resume]}`}>
           <Icon name="doc" size={12} />
           {t(`tailored.badge.${resume}`)}
         </span>
@@ -90,7 +97,7 @@ function Card({ shell, card, open }: { shell: Ready; card: ApplicationCard; open
 function Column({ shell, stage, cards, searching, open }: { shell: Ready; stage: ApplicationStage; cards: readonly ApplicationCard[]; searching: boolean; open: (id: string) => void }) {
   const { t, settings } = shell;
   return (
-    <section aria-label={t(`applications.stage.${stage}`)} className="flex min-h-0 w-[236px] shrink-0 flex-col">
+    <section aria-label={t(`applications.stage.${stage}`)} className="flex min-h-0 max-w-[236px] min-w-[168px] flex-[1_0_168px] flex-col">
       <div className="flex items-center gap-[7px] px-1 pb-[5px]">
         <h2 className="text-[14px] font-bold">{t(`applications.stage.${stage}`)}</h2>
         <span className="text-[12px] font-semibold text-ink3">{new Intl.NumberFormat(settings.language).format(cards.length)}</span>
@@ -110,7 +117,7 @@ function Column({ shell, stage, cards, searching, open }: { shell: Ready; stage:
   );
 }
 
-function HideRejected({ words, on, change }: { words: string; on: boolean; change: (on: boolean) => void }) {
+function Switch({ words, on, change }: { words: string; on: boolean; change: (on: boolean) => void }) {
   return (
     <button
       type="button"
@@ -130,9 +137,15 @@ function HideRejected({ words, on, change }: { words: string; on: boolean; chang
 function Board({ shell, store, cards }: Props & { cards: readonly ApplicationCard[] }) {
   const { t, settings } = shell;
   const [search, setSearch] = useState("");
-  const { hideRejected } = useSyncExternalStore(store.subscribe, store.read);
+  const { hideRejected, showArchived } = useSyncExternalStore(store.subscribe, store.read);
+  const hasArchived = cards.some(({ is_archived }) => is_archived);
   const words = search.trim().toLocaleLowerCase(settings.language);
-  const found = cards.filter(({ title, company }) => [title, company].some((text) => text.toLocaleLowerCase(settings.language).includes(words)));
+  const found = cards.filter(({ title, company, is_archived }) => (showArchived || !is_archived) && [title, company].some((text) => text.toLocaleLowerCase(settings.language).includes(words)));
+  const rejected = found.filter(({ stage }) => stage === "rejected").length;
+  const shown = stages.filter((stage) => {
+    if (stage === "seeking_referral") return found.some((card) => card.stage === stage);
+    return stage !== "rejected" || !hideRejected;
+  });
   return (
     <>
       <div className="flex flex-wrap items-center gap-2 pt-3 pe-[18px]">
@@ -147,16 +160,40 @@ function Board({ shell, store, cards }: Props & { cards: readonly ApplicationCar
             className="min-w-0 flex-1 text-[13.5px] text-ink outline-none"
           />
         </label>
-        <HideRejected words={t("applications.hide_rejected")} on={hideRejected} change={store.hideRejected} />
+        <Switch words={t("applications.hide_rejected")} on={hideRejected} change={store.hideRejected} />
+        {hasArchived && <Switch words={t("applications.show_archived")} on={showArchived} change={store.showArchived} />}
+        {hideRejected && rejected > 0 && (
+          <p role="status" className="text-[12.5px] font-semibold text-ink2">
+            {t("applications.rejected_hidden", { number: new Intl.NumberFormat(settings.language).format(rejected) })}
+          </p>
+        )}
       </div>
-      <div className="mt-3 flex min-h-0 flex-1 gap-3.5 overflow-x-auto pe-[18px] pb-3.5">
-        {stages
-          .filter((stage) => stage !== "rejected" || !hideRejected)
-          .map((stage) => (
-            <Column key={stage} shell={shell} stage={stage} cards={found.filter((card) => card.stage === stage)} searching={words !== ""} open={store.open} />
-          ))}
+      <div className="board mt-3 flex min-h-0 flex-1 gap-3.5 overflow-x-auto pe-[18px] pb-3.5">
+        {shown.map((stage) => (
+          <Column key={stage} shell={shell} stage={stage} cards={found.filter((card) => card.stage === stage)} searching={words !== ""} open={store.open} />
+        ))}
       </div>
     </>
+  );
+}
+
+/** What became of the card the user took off the board, with the way back. */
+function MovedLine({ shell: { t }, store, moved: { card, act, error } }: Props & { moved: Moved }) {
+  if (error !== undefined) {
+    return <Failure t={t} title={t(`applications.failed.${act}`)} error={error} again={t("failed.retry")} retry={() => store.put(act, card)} />;
+  }
+  if (act === "restore") return null;
+  return (
+    <div role="status" className="flex flex-wrap items-center gap-3 rounded-xl bg-fill py-1.5 ps-4 pe-1.5">
+      <Icon name={act === "remove" ? "trash" : "inbox"} size={17} />
+      <p className="min-w-0 flex-[1_1_240px] text-[13px] leading-[1.5]">
+        <strong className="font-extrabold">{t(`applications.moved.${act}`)}</strong> {t(`applications.moved.${act}_line`, { title: card.title, company: card.company })}
+      </p>
+      <button type="button" onClick={() => store.put("restore", card)} className="min-h-[34px] shrink-0 rounded-[9px] bg-panel px-3 text-[13px] font-semibold shadow-flat">
+        {t("applications.undo")}
+      </button>
+      <CloseButton words={t("applications.detail.close")} close={store.forget} />
+    </div>
   );
 }
 
@@ -184,7 +221,7 @@ function Screen({ title, line, add, busy, children }: { title: string; line?: st
 
 export function Applications({ shell, store, applicant }: Props & { applicant: ApplicantStore }) {
   const { t, settings } = shell;
-  const { list, opened, logging, drafts } = useSyncExternalStore(store.subscribe, store.read);
+  const { list, opened, logging, drafts, moved } = useSyncExternalStore(store.subscribe, store.read);
   const { reading } = useSyncExternalStore(store.tailored.subscribe, store.tailored.read);
   const title = t("nav.applications");
   const addButton = <AddButton words={t("applications.add")} add={store.startLogging} />;
@@ -194,7 +231,7 @@ export function Applications({ shell, store, applicant }: Props & { applicant: A
       <Screen title={title} busy>
         <div className="flex gap-3.5 pt-[60px]">
           {stages.slice(0, 4).map((stage) => (
-            <div key={stage} className="h-[118px] w-[236px] shrink-0 rounded-[14px] bg-fill" />
+            <div key={stage} className="h-[118px] max-w-[236px] min-w-[168px] flex-1 rounded-[14px] bg-fill" />
           ))}
         </div>
       </Screen>
@@ -214,6 +251,11 @@ export function Applications({ shell, store, applicant }: Props & { applicant: A
   const line = empty ? t("applications.none") : t("applications.in_progress", { number: new Intl.NumberFormat(settings.language).format(inProgress(cards)) });
   return (
     <Screen title={title} line={line} add={empty ? undefined : addButton}>
+      {moved && (
+        <div className="pt-3 pe-[18px]">
+          <MovedLine shell={shell} store={store} moved={moved} />
+        </div>
+      )}
       {empty ? (
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 pe-[18px] pb-6">
           <Casey width={104} />

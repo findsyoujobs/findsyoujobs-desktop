@@ -1,5 +1,5 @@
 import { call, on } from "../api/client";
-import type { ApplicationCard, FollowedSource, Job, JobList, JobQuery, JobSort, JobTab, LastScan, Operation, Scoring, Workplace } from "../api/types";
+import type { FollowedSource, Job, JobList, JobQuery, JobSort, JobTab, LastScan, Operation, Scoring, Workplace } from "../api/types";
 
 const page = 100;
 
@@ -25,7 +25,8 @@ export type Detail = { id: string } & ({ phase: "loading" } | { phase: "unopened
 export type Act = "open" | "trash" | "restore" | "different" | "scan" | "unfollow" | "apply" | "score" | "stop" | "rescore";
 export type Failed = { act: Act; error: unknown };
 
-export type DiscoverState = { jobs: Jobs; view: View; older: boolean; detail: Detail | undefined; failed: Failed | undefined; applied: ApplicationCard | undefined; hushed: boolean };
+/** `started` is the job whose application the user starts or started here, so its pane stays. */
+export type DiscoverState = { jobs: Jobs; view: View; older: boolean; detail: Detail | undefined; failed: Failed | undefined; started: string | undefined; hushed: boolean };
 export type DiscoverStore = {
   read: () => DiscoverState;
   subscribe: (changed: () => void) => () => void;
@@ -72,8 +73,8 @@ function scansOf(operations: readonly Operation[]): Scans {
   };
 }
 
-/** Asks the core for the jobs the scans found, and asks again each time a scan or a score moves or the window gets the focus. */
-export function startDiscover(): DiscoverStore {
+/** Asks the core for the jobs the scans found, and asks again each time a scan or a score moves or the window gets the focus. `tracked` hears that a job became an application. */
+export function startDiscover(tracked: () => void): DiscoverStore {
   const watchers = new Set<() => void>();
   let state: DiscoverState = {
     jobs: { phase: "loading" },
@@ -81,7 +82,7 @@ export function startDiscover(): DiscoverStore {
     older: false,
     detail: undefined,
     failed: undefined,
-    applied: undefined,
+    started: undefined,
     hushed: false,
   };
   let rows = page;
@@ -116,7 +117,7 @@ export function startDiscover(): DiscoverStore {
       const first = (list.jobs.find((job) => !job.is_older) ?? list.jobs[0])?.id;
       const id = state.detail?.id ?? first;
       if (id !== undefined) await detail(id);
-      if (state.detail?.phase === "shown" && state.detail.job.is_tracked) {
+      if (state.detail?.phase === "shown" && state.detail.job.is_tracked && state.detail.id !== state.started) {
         show({ detail: undefined });
         if (first !== undefined) await detail(first);
       }
@@ -160,8 +161,13 @@ export function startDiscover(): DiscoverStore {
   }
 
   async function apply(id: string): Promise<void> {
-    const { card } = await call("jobs.apply", { id });
-    show({ applied: card });
+    try {
+      await call("jobs.apply", { id });
+    } catch (error: unknown) {
+      show({ started: undefined });
+      throw error;
+    }
+    tracked();
   }
 
   const scan = (): Promise<void> => act("scan", () => call("scan.run", {}));
@@ -182,7 +188,10 @@ export function startDiscover(): DiscoverStore {
       void reload();
     },
     hush: () => show({ hushed: true }),
-    refresh: () => void reload(),
+    refresh() {
+      show({ started: undefined });
+      void reload();
+    },
     look(change) {
       rows = page;
       show({ view: { ...state.view, ...change } });
@@ -196,10 +205,13 @@ export function startDiscover(): DiscoverStore {
     },
     fold: () => show({ older: !state.older }),
     select(id) {
-      show({ applied: undefined });
+      show({ started: undefined });
       void detail(id);
     },
-    apply: (id) => void act("apply", () => apply(id)),
+    apply(id) {
+      show({ started: id });
+      void act("apply", () => apply(id));
+    },
     trash: (id) => void act("trash", () => call("jobs.trash", { id })),
     restore: (id) => void act("restore", () => call("jobs.restore", { id })),
     different: (id, other) => void act("different", () => call("jobs.dismiss_duplicate", { id, other_id: other })),

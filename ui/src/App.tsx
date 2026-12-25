@@ -48,7 +48,7 @@ function Main({ shell, discover, applicant, applications, resume, models, wanted
 
   switch (place) {
     case "discover":
-      return <Discover shell={shell} store={discover} wide={wide} set={open} track={track} />;
+      return <Discover shell={shell} store={discover} wide={wide} set={open} applications={applications} track={track} />;
     case "applications":
       return <Applications shell={shell} store={applications} applicant={applicant} />;
     case "resume":
@@ -74,6 +74,7 @@ function Screens({ shell, discover, applicant, applications, resume, models, wan
 
   function go(screen: Screen): void {
     if (screen === "discover") discover.refresh();
+    if (screen === "applications") applications.refresh();
     setPlace(screen === "settings" ? "general" : screen);
   }
 

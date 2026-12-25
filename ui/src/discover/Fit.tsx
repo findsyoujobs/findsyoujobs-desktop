@@ -116,7 +116,7 @@ type Props = { shell: Ready; store: DiscoverStore; job: Job; missing: Missing | 
 function Next({ shell, store, job, missing, failed }: Props): ReactNode {
   const { t } = shell;
   if (job.scoring !== null) return <p role="status" className="text-[13px] font-semibold text-accText">{t(job.scoring === "running" ? "discover.fit.running" : "discover.score.waiting")}</p>;
-  if (!job.can_score) return job.closed_at === null && job.trashed_at === null && <p className="text-[13px] text-ink2">{t("discover.fit.short")}</p>;
+  if (!job.can_score) return job.closed_at === null && job.trashed_at === null && !job.is_tracked && <p className="text-[13px] text-ink2">{t("discover.fit.short")}</p>;
   if (job.fit !== null && job.fit.out_of_date === null && job.score_error === null) return null;
   const again = (): void => store.rescore(job.id);
   if (failed?.act === "rescore") return <Failure t={t} title={t("discover.failed.rescore")} error={failed.error} again={t("failed.retry")} retry={again} />;
@@ -153,7 +153,7 @@ export function Fit(props: Props) {
   const { t, settings } = shell;
   const { fit } = job;
   const isIdle = fit === null && job.scoring === null;
-  if (isIdle && (job.closed_at !== null || job.trashed_at !== null)) return null;
+  if (isIdle && (job.closed_at !== null || job.trashed_at !== null || job.is_tracked)) return null;
   if (isIdle && job.can_score && missing !== null && job.score_error === null && failed?.act !== "rescore") return null;
   return (
     <section aria-label={t("discover.fit.title")} className="flex flex-col gap-3.5 rounded-2xl bg-panel px-[18px] py-4 shadow-cardSh">

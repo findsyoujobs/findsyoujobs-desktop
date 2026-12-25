@@ -101,6 +101,7 @@ pub enum ErrorCode {
     SubmitRefused,
     SubmitUnconfirmed,
     AlreadySent,
+    ApplicationRejected,
     NoLink,
     ResumeNotWritten,
     AnswersUnparseable,

@@ -194,6 +194,17 @@
         "id": {
           "type": "string"
         },
+        "is_archived": {
+          "description": "Whether the candidate put it away.",
+          "type": "boolean"
+        },
+        "is_sent": {
+          "description": "Whether the employer has it, or may have it. The app never removes such a one.",
+          "type": "boolean"
+        },
+        "job_id": {
+          "type": "string"
+        },
         "news": {
           "anyOf": [
             {
@@ -245,6 +256,7 @@
       },
       "required": [
         "id",
+        "job_id",
         "title",
         "company",
         "stage",
@@ -252,6 +264,8 @@
         "applied_at",
         "stage_since",
         "score",
+        "is_sent",
+        "is_archived",
         "resume",
         "news",
         "has_new_mail"
@@ -331,7 +345,7 @@
         },
         {
           "const": "started",
-          "description": "The candidate pressed Apply on a job the app found.",
+          "description": "The candidate started it from a job the app found.",
           "type": "string"
         },
         {
@@ -397,7 +411,7 @@
     },
     "ApplicationInput": {
       "additionalProperties": false,
-      "description": "The application that `applications.get` is about.",
+      "description": "The application that an action is about.",
       "properties": {
         "id": {
           "type": "string"
@@ -1141,6 +1155,7 @@
         "submit_refused",
         "submit_unconfirmed",
         "already_sent",
+        "application_rejected",
         "no_link",
         "resume_not_written",
         "answers_unparseable",
@@ -4039,6 +4054,11 @@
           "type": "string"
         },
         {
+          "const": "out_of_date",
+          "description": "The candidate changed their own resume after the app wrote this one, and nothing is sent yet.",
+          "type": "string"
+        },
+        {
           "const": "not_written",
           "description": "The writing failed or was stopped, and there is none.",
           "type": "string"
@@ -5359,6 +5379,22 @@
           ],
           "type": "object"
         },
+        "applications.archive": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ApplicationInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Application"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
         "applications.get": {
           "additionalProperties": false,
           "properties": {
@@ -5396,6 +5432,38 @@
           "properties": {
             "input": {
               "$ref": "#/$defs/MoveApplication"
+            },
+            "output": {
+              "$ref": "#/$defs/Application"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "applications.remove": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ApplicationInput"
+            },
+            "output": {
+              "$ref": "#/$defs/NoOutput"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "applications.restore": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ApplicationInput"
             },
             "output": {
               "$ref": "#/$defs/Application"
@@ -6424,9 +6492,12 @@
         "applicant.get",
         "applicant.save",
         "applications.add_manual",
+        "applications.archive",
         "applications.get",
         "applications.list",
         "applications.move",
+        "applications.remove",
+        "applications.restore",
         "applications.update",
         "apply.get",
         "apply.settle",

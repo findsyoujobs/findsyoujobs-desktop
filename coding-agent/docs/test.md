@@ -707,7 +707,7 @@ Each row is 1 J test: its case, what it checks, and the requirements it proves. 
 
 | <a id="j8"></a>ID | Case | Checks | Proves |
 |---|---|---|---|
-| J8.1 | Open Applications, then turn off "Hide rejected" | 5 columns, then 6 | [R8.1][sp8-1] |
+| J8.1 | Open Applications, then turn on "Hide rejected" with 1 rejected card | The Rejected column, then none and the line "Rejected, not shown: 1" | [R8.1][sp8-1] |
 | J8.2 | Cards in each combination of resume, cover letter, referral and apply states | Each shows its 4 segments and its next step | [R8.2][sp8-2] |
 | J8.3 | Search and filter by priority and by who found it | Only matching cards show | [R8.3][sp8-3] |
 | J8.4 | Move a card to Applied, back, then to Applied again | Each move shows in Activity. The applied date is the first one | [R8.4][sp8-4] |

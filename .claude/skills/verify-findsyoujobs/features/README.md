@@ -47,7 +47,7 @@ Each file covers 1 part of the app, named as in [the test plan's list of parts](
 - [Onboarding](./onboarding.md) covers the 4 steps of a first launch in 1 card, a change of a finished step, a quit half way, and Settings' Job search.
 - [Discover](./discover.md) covers the companies a user follows, the scan, the list with its filters, a job's detail and what a restart keeps.
 - [Scoring](./scoring.md) covers what a score needs, a run over the list, the score in each row, the Fit card, the order and the filter by score, and what a restart keeps.
-- [Tailoring](./tailoring.md) covers Apply now, the tailored resume, what changed in it, the edit, a new version with guidance, a version the check holds back, the PDF and what a restart keeps.
+- [Tailoring](./tailoring.md) covers "Start application", the tailored resume, what changed in it, the edit, a new version with guidance, a version the check holds back, the PDF and what a restart keeps.
 - [Applications](./applications.md) covers logging an application, the board, the search, the stage, the notes, the history and what a restart keeps.
 - [Mail](./mail.md) covers the consent, the mailbox and what the app may read in it, the move of an application by a mail, a mail that fits none, and what a restart keeps.
 - [Usage and the spend limits](./usage.md) covers the spend, the calls and the tokens, the 2 limits, a run that waits for a limit or a busy provider, and what a restart keeps.

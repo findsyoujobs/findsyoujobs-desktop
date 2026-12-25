@@ -106,3 +106,13 @@
     color: oklch(.85 .09 var(--hue));
   }
 }
+
+.board::-webkit-scrollbar {
+  height: 10px;
+}
+
+.board::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background: var(--ringStrong) content-box;
+}

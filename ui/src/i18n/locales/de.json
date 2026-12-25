@@ -208,11 +208,13 @@
     },
     "not_wanted": "Kein neuer Job passt zu deiner Jobsuche",
     "change_wanted": "Jobsuche ändern",
-    "apply": "Jetzt bewerben",
-    "apply_tip": "Beginnt eine Bewerbung und schreibt einen Lebenslauf für diese Stelle. Es wird nichts gesendet. Das sind 1 bis 3 Anfragen an dein KI-Modell",
+    "apply": "Bewerbung beginnen",
+    "apply_tip": "Schreibt einen Lebenslauf für diese Stelle und legt sie unter Bewerbungen ab. Es wird nichts gesendet. Das sind 1 bis 3 Anfragen an dein KI-Modell",
     "applied": {
       "title": "Bewerbung begonnen.",
-      "line": "Die App schreibt einen Lebenslauf für {{title}} bei {{company}}. Es wird nichts gesendet.",
+      "writing": "Die App schreibt einen Lebenslauf dafür. Es wird nichts gesendet.",
+      "ready": "Der Lebenslauf ist fertig. Es wird nichts gesendet.",
+      "not_written": "Es gibt noch keinen Lebenslauf dafür. Es wird nichts gesendet.",
       "open": "Ansehen"
     }
   },
@@ -255,7 +257,7 @@
       "close": "Schließen",
       "notes": "Deine Notizen",
       "saved": "Gespeichert {{time}}",
-      "no_cost": "Keine Kosten. Der Autopilot lief hier nie."
+      "no_cost": "Keine Kosten."
     },
     "history": {
       "title": "Verlauf",
@@ -265,14 +267,14 @@
       "from": "Vorher: {{stage}}",
       "notes": "Du hast hier eine Notiz geschrieben",
       "free": "Kostenlos",
-      "started": "Du hast Jetzt bewerben gedrückt",
+      "started": "Du hast diese Bewerbung begonnen",
       "resume_written": "Die App hat einen angepassten Lebenslauf geschrieben",
       "resume_edited": "Du hast den Lebenslauf bearbeitet"
     },
     "by": {
       "user": "Du",
       "agent": "Casey",
-      "app": "Autopilot",
+      "app": "Die App",
       "mail": "Deine Mail"
     },
     "form": {
@@ -314,6 +316,29 @@
       "many": "Diese Mail passt zu mehr als 1 Bewerbung und hat deshalb keine verschoben.",
       "by_model": "Von deinem KI-Modell eingeordnet",
       "caused": "Mail von {{sender}}, {{date}}: {{subject}}"
+    },
+    "archived_badge": "Archiviert",
+    "show_archived": "Archivierte zeigen",
+    "rejected_hidden": "Abgelehnt, ausgeblendet: {{number}}",
+    "undo": "Rückgängig",
+    "put": {
+      "remove": "Entfernen",
+      "remove_tip": "Nimmt sie von der Tafel und legt die Stelle zurück in Entdecken. Es wurde nichts gesendet",
+      "archive": "Archivieren",
+      "archive_tip": "Nimmt sie von der Tafel. Die App behält sie, weil sie gesendet wurde",
+      "restore": "Zurückholen",
+      "restore_tip": "Legt sie zurück auf die Tafel"
+    },
+    "moved": {
+      "remove": "Entfernt.",
+      "remove_line": "{{title}} bei {{company}} ist wieder in Entdecken. Es wurde nichts gesendet.",
+      "archive": "Archiviert.",
+      "archive_line": "{{title}} bei {{company}} ist nicht mehr auf der Tafel. Archivierte zeigen findet sie wieder."
+    },
+    "failed": {
+      "remove": "Die Bewerbung wurde nicht entfernt",
+      "archive": "Die Bewerbung wurde nicht archiviert",
+      "restore": "Die Bewerbung kam nicht zurück"
     }
   },
   "resume": {
@@ -658,6 +683,7 @@
     "submit_refused": "Die Seite hat die Bewerbung nicht angenommen.",
     "submit_unconfirmed": "Die App hat auf Absenden gedrückt und weiß nicht, ob die Bewerbung angekommen ist.",
     "already_sent": "Diese Bewerbung ist schon raus, oder vielleicht.",
+    "application_rejected": "Diese Bewerbung steht unter Abgelehnt, darum sendet die App sie nicht. Verschiebe sie zuerst nach Wartet.",
     "no_link": "Die App hat keinen Link zu dieser Anzeige.",
     "resume_not_written": "Diese Bewerbung hat noch keinen Lebenslauf. Schreib ihn zuerst.",
     "answers_unparseable": "Die Antworten des KI-Modells für das Formular konnte die App nicht lesen.",
@@ -679,11 +705,13 @@
       "none": "Es gibt noch keinen.",
       "writing": "Die App schreibt ihn gerade.",
       "ready": "Er ist fertig.",
+      "out_of_date": "Du hast Mein Lebenslauf geändert, nachdem die App diesen schrieb.",
       "not_written": "Die App hat ihn nicht geschrieben."
     },
     "badge": {
       "writing": "Lebenslauf entsteht",
       "ready": "Lebenslauf fertig",
+      "out_of_date": "Lebenslauf veraltet",
       "not_written": "Kein Lebenslauf"
     },
     "preview": "Der Lebenslauf, wie ihn das PDF zeigt",
@@ -871,9 +899,8 @@
   },
   "sending": {
     "title": "Das Formular des Arbeitgebers",
-    "start": "Jetzt bewerben",
-    "again": "Noch einmal versuchen",
-    "start_tip": "Füllt das Formular aus und sendet es unter deinem Namen. Für manche Antworten fragt es dein KI-Modell",
+    "start": "Prüfen und senden",
+    "start_tip": "Zeigt, was an wen geht. Es wird noch nichts gesendet",
     "none": "Die App hat es noch nicht geöffnet.",
     "unopened": "Der Stand des Formulars wurde nicht geöffnet",
     "step": {
@@ -916,6 +943,15 @@
       "start": "Die App hat mit dem Formular nicht begonnen",
       "stop": "Die App hat nicht angehalten",
       "settle": "Deine Antwort wurde nicht gespeichert"
+    },
+    "review": {
+      "title": "Diese Bewerbung senden?",
+      "to": "An",
+      "what": "Was gesendet wird",
+      "papers": "Dein angepasster Lebenslauf, deine Kontaktdaten und eine Antwort auf jede Frage des Formulars, unter deinem Namen.",
+      "how": "Die App füllt das Formular des Arbeitgebers aus und schickt es selbst ab. Davor kannst du sie stoppen. Danach kann es niemand zurückholen. Für manche Antworten kann sie dein KI-Modell fragen.",
+      "waits": "Der Lebenslauf ist noch nicht fertig. Die App wartet zuerst darauf.",
+      "send": "An {{company}} senden"
     }
   },
   "mailbox": {

@@ -66,10 +66,12 @@ async function violations(): Promise<string[]> {
   return found.map(({ id, nodes }) => `${id}: ${nodes.map(({ html }) => html).join(" ")}`);
 }
 
-afterEach(() => {
+function cleanUp(): void {
   clearMocks();
   vi.unstubAllGlobals();
-});
+}
+
+afterEach(cleanUp);
 
 test("with no application, the screen says so and its button opens the form", async () => {
   const { user } = await launch();
@@ -91,13 +93,91 @@ test("the board groups each application under its stage, counts those in progres
   expect(screen.getByRole("button", { name: "Applications", current: "page" }).textContent).toBe("Applications2");
 });
 
-test("Hide rejected is on at first, and off it shows the rejected ones", async () => {
+test("SRI-82: a rejected application stays in sight, and Hide rejected says how many it hides, also in a search", async () => {
   const { user } = await launch(three());
   const hide = await screen.findByRole("switch", { name: "Hide rejected" });
-  expect(hide.getAttribute("aria-checked")).toBe("true");
-  expect(screen.queryByRole("region", { name: "Rejected" })).toBeNull();
-  await user.click(hide);
+  expect(hide.getAttribute("aria-checked")).toBe("false");
   expect(cards("Rejected")).toEqual(["Data Engineer"]);
+  const detail = await openCard(user, "Backend Engineer");
+  await user.selectOptions(await detail.findByRole("combobox", { name: "Where it stands" }), "Rejected");
+  await waitFor(() => expect(cards("Rejected")).toEqual(["Backend Engineer", "Data Engineer"]));
+  await user.click(detail.getByRole("button", { name: "Close" }));
+  await user.click(hide);
+  expect(screen.queryByRole("region", { name: "Rejected" })).toBeNull();
+  expect(screen.getByText("Rejected, not shown: 2")).toBeTruthy();
+  await user.type(screen.getByRole("searchbox"), "data");
+  expect(screen.getByText("Rejected, not shown: 1")).toBeTruthy();
+});
+
+test("a column that only a referral fills stays away while it is empty", async () => {
+  await launch(three());
+  await screen.findByRole("region", { name: "Applied" });
+  expect(screen.queryByRole("region", { name: "Seeking referral" })).toBeNull();
+  cleanUp();
+  await launch(fakeCore({ applications: [application("Staff Engineer", "Lumen Health", "seeking_referral")] }));
+  await screen.findByRole("region", { name: "Seeking referral" });
+  expect(cards("Seeking referral")).toEqual(["Staff Engineer"]);
+});
+
+function unsent(): FakeCore {
+  const made = application("Backend Engineer", "Tideline", "queued");
+  return fakeCore({ applications: [{ ...made, card: { ...made.card, origin: "discovered", applied_at: null, is_sent: false } }, application("Staff Engineer", "Lumen Health", "interviewing")] });
+}
+
+test("SRI-81: an application started by mistake goes with 1 press, and Undo brings it back", async () => {
+  const { core, user } = await launch(unsent());
+  const detail = await openCard(user, "Backend Engineer");
+  await user.click(await detail.findByRole("button", { name: "Remove" }));
+  expect(await screen.findByText("Backend Engineer at Tideline is back in Discover. Nothing was sent.")).toBeTruthy();
+  await waitFor(() => expect(cards("Queued")).toEqual([]));
+  expect(screen.queryByRole("dialog", { name: "Application" })).toBeNull();
+  expect(sent(core, "applications.remove")).toEqual([{ id: "Backend Engineer" }]);
+  expect(await violations()).toEqual([]);
+  await user.click(screen.getByRole("button", { name: "Undo" }));
+  await waitFor(() => expect(cards("Queued")).toEqual(["Backend Engineer"]));
+  expect(screen.queryByText("Backend Engineer at Tideline is back in Discover. Nothing was sent.")).toBeNull();
+});
+
+test("a removal the core refuses says so, and the card stays", async () => {
+  const core = unsent();
+  core.refusals.set("applications.remove", { code: "already_sent", detail: "" });
+  const { user } = await launch(core);
+  const detail = await openCard(user, "Backend Engineer");
+  await user.click(await detail.findByRole("button", { name: "Remove" }));
+  const alert = within(await screen.findByRole("alert"));
+  expect(alert.getByRole("heading", { name: "The application did not go away" })).toBeTruthy();
+  expect(cards("Queued")).toEqual(["Backend Engineer"]);
+  core.refusals.clear();
+  await user.click(alert.getByRole("button", { name: "Try again" }));
+  await waitFor(() => expect(cards("Queued")).toEqual([]));
+});
+
+test("SRI-81: an application that went out is archived, never removed, and Show archived finds it again", async () => {
+  const { core, user } = await launch(unsent());
+  const detail = await openCard(user, "Staff Engineer");
+  const archive = await detail.findByRole("button", { name: "Archive" });
+  expect(detail.queryByRole("button", { name: "Remove" })).toBeNull();
+  expect(screen.queryByRole("switch", { name: "Show archived" })).toBeNull();
+  await user.click(archive);
+  await waitFor(() => expect(cards("Interviewing")).toEqual([]));
+  expect(screen.getByText("1 in progress")).toBeTruthy();
+  await user.click(screen.getByRole("switch", { name: "Show archived" }));
+  expect(cards("Interviewing")).toEqual(["Staff Engineer"]);
+  expect(column("Interviewing").getByText("Archived")).toBeTruthy();
+  const again = await openCard(user, "Staff Engineer");
+  await user.click(await again.findByRole("button", { name: "Bring back" }));
+  expect(await again.findByRole("button", { name: "Archive" })).toBeTruthy();
+  expect(sent(core, "applications.restore")).toEqual([{ id: "Staff Engineer" }]);
+  await waitFor(() => expect(column("Interviewing").queryByText("Archived")).toBeNull());
+});
+
+test("a resume saved elsewhere shows on the board, because the screen asks again each time it opens", async () => {
+  const { core, user } = await launch(unsent());
+  await screen.findByRole("region", { name: "Queued" });
+  await user.click(screen.getByRole("button", { name: /^My resume/ }));
+  const before = sent(core, "applications.list").length;
+  await user.click(screen.getByRole("button", { name: /^Applications/ }));
+  await waitFor(() => expect(sent(core, "applications.list")).toHaveLength(before + 1));
 });
 
 test("the search keeps the applications whose title or company holds the words, in any case", async () => {

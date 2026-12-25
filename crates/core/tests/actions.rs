@@ -82,11 +82,29 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
                 Reversibility::ReversibleWrite,
                 true
             ),
+            (
+                "applications.archive",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
             ("applications.get", Cost::Free, Reversibility::Read, true),
             ("applications.list", Cost::Free, Reversibility::Read, true),
             (
                 "applications.move",
                 Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
+                "applications.remove",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
+                "applications.restore",
+                Cost::LlmSpend,
                 Reversibility::ReversibleWrite,
                 true
             ),
@@ -412,16 +430,19 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
             db.execute_batch(
                 "INSERT INTO jobs (id, content_hash, title, description, source, origin, ingested_at, feed_since)
                 VALUES ('tracked-job', 'tracked', 'Engineer', 'a text', 'manual', 'manual', 0, 0),
+                    ('mistaken-job', 'mistaken', 'Engineer', 'a text', 'manual', 'manual', 0, 0),
                     ('new-job', 'new', 'Engineer', 'a text', 'manual', 'manual', 0, 0);
                 INSERT INTO resume (id, markdown, version, source_format, updated_at)
                 VALUES (1, '# Asha' || char(10) || '## Skills' || char(10) || '- Rust', 1, 'typed', 0);
                 INSERT INTO applications (id, job_id, stage, origin)
-                VALUES ('application-1', 'tracked-job', 'applied', 'manual');
+                VALUES ('application-1', 'tracked-job', 'applied', 'manual'),
+                    ('application-2', 'mistaken-job', 'queued', 'discovered');
                 INSERT INTO documents (id, application_id, operation_id, markdown, model,
                     resume_markdown, resume_version, created_at)
                 VALUES ('document-1', 'application-1', 'operation-0', '# Asha', 'a model', '# Asha', 1, 0);
                 INSERT INTO application_events (id, application_id, kind, to_stage, made_by, created_at)
-                VALUES ('event-1', 'application-1', 'logged', 'applied', 'user', 0);
+                VALUES ('event-1', 'application-1', 'logged', 'applied', 'user', 0),
+                    ('event-2', 'application-2', 'started', 'queued', 'user', 0);
                 INSERT INTO questions (key, label, options, application_id, asked_at)
                 VALUES ('your tax id', 'Your tax ID', '[]', 'application-1', 0);
                 INSERT INTO apply_runs (id, application_id, operation_id, status, code, source_url,
@@ -472,7 +493,8 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
             }),
             "apply.get" | "apply.start" => json!({ "id": "application-1" }),
             "apply.settle" => json!({ "run_id": "run-1", "sent": false }),
-            "applications.get" => json!({ "id": "application-1" }),
+            "applications.archive" | "applications.get" => json!({ "id": "application-1" }),
+            "applications.remove" | "applications.restore" => json!({ "id": "application-2" }),
             "applications.move" => json!({ "id": "application-1", "stage": "offer" }),
             "applications.update" => json!({ "id": "application-1", "notes": "a note" }),
             "documents.export_pdf" => json!({ "id": "no-document" }),
@@ -529,7 +551,7 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
         }
         if action.name == "apply.start" {
             let opens_no_form = answer.map_err(|error| error.code());
-            assert_eq!(opens_no_form, Err(ErrorCode::NoLink));
+            assert_eq!(opens_no_form, Err(ErrorCode::AlreadySent));
             continue;
         }
         if action.name == "applications.add_manual" {

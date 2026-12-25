@@ -162,6 +162,7 @@ fn r1_6_the_contract_holds_the_error_codes_the_events_and_their_channel() -> Out
             "submit_refused",
             "submit_unconfirmed",
             "already_sent",
+            "application_rejected",
             "no_link",
             "resume_not_written",
             "answers_unparseable",
