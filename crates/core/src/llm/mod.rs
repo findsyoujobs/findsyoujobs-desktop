@@ -50,6 +50,7 @@ pub enum Kind {
     Draft,
     Apply,
     Chat,
+    Mail,
     #[serde(skip)]
     LlmTest,
 }
@@ -65,6 +66,7 @@ impl Kind {
             Self::Draft => "draft",
             Self::Apply => "apply",
             Self::Chat => "chat",
+            Self::Mail => "mail",
             Self::LlmTest => "llm_test",
         }
     }

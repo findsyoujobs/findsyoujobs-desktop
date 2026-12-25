@@ -72,6 +72,10 @@ pub enum Work {
     Draft,
     Apply,
     Chat,
+    /// Reading a mail that no rule can sort.
+    Mail,
+    /// Reading the mailbox, with no model.
+    MailCheck,
     /// The test of a provider.
     LlmTest,
 }

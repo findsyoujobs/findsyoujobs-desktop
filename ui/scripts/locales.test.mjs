@@ -13,18 +13,21 @@ const sameInEnglish = {
   "applicant.website": ["de", "nl"],
   "applications.by.agent": codes,
   "applications.by.app": ["de", "pl"],
+  "applications.mail.code": ["de", "fr", "nl"],
   "about.version": codes,
   "about.licence": ["fr"],
   "about.licence_name": codes,
   "discover.filters": ["nl"],
   "discover.workplace.hybrid": ["de"],
   "general.system": ["de"],
+  "mailbox.form.port": ["de", "fr", "pl"],
   "models.name.opencode": codes,
   "models.name.openrouter": codes,
   "models.name.zai": codes,
   "models.name.zai-coding": codes,
   "models.work.chat": codes,
   "settings.general": ["es"],
+  "settings.mailbox": ["nl"],
 };
 
 function words(code) {

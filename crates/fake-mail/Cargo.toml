@@ -1,0 +1,18 @@
+[package]
+name = "findsyoujobs-fake-mail"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+rcgen = { version = "0.14", default-features = false, features = ["ring", "pem"] }
+time = "0.3"
+tokio = { version = "1", features = ["io-util", "macros", "net", "rt"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt"] }
+
+[lints]
+workspace = true

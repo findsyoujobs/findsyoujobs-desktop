@@ -1,7 +1,7 @@
 import type { Input } from "../api/client";
 import type { ErrorCode, Kind, KnownProvider, LastTest, Operation, Provider, Providers, Route, TestAnswer } from "../api/types";
 
-const kinds: readonly Kind[] = ["score", "tailor", "cover", "research", "extract", "draft", "apply", "chat"];
+const kinds: readonly Kind[] = ["score", "tailor", "cover", "research", "extract", "draft", "apply", "chat", "mail"];
 const addresses: Readonly<Record<Provider, string | null>> = {
   openrouter: "https://openrouter.example/v1",
   anthropic: "https://anthropic.example",

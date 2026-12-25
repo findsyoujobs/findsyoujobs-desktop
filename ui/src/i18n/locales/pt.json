@@ -260,7 +260,8 @@
     "by": {
       "user": "Você",
       "agent": "Casey",
-      "app": "Piloto automático"
+      "app": "Piloto automático",
+      "mail": "Seu e-mail"
     },
     "form": {
       "title": "Adicione uma candidatura que você mesmo enviou",
@@ -276,7 +277,32 @@
       "local": "Isto fica neste computador.",
       "log": "Registrar"
     },
-    "score": "Quanto a vaga combina com você, de 100"
+    "score": "Quanto a vaga combina com você, de 100",
+    "next": {
+      "test": "Teste de código, até {{date}}",
+      "test_open": "Teste de código",
+      "replied": "Respondeu em {{date}}"
+    },
+    "mail": {
+      "title": "Do seu e-mail",
+      "new": "E-mail novo",
+      "kind": {
+        "verification": "Código ou link",
+        "confirmation": "Confirmação de recebimento",
+        "interview": "Entrevista",
+        "assessment": "Teste de código ou tarefa",
+        "rejection": "Recusa",
+        "offer": "Proposta",
+        "unknown": "Pouco claro"
+      },
+      "due": "Até {{date}}",
+      "code": "Código",
+      "open_link": "Abrir o link",
+      "link_unopened": "O link não abriu",
+      "many": "Este e-mail combina com mais de 1 candidatura, então não moveu nenhuma.",
+      "by_model": "Classificado pelo seu modelo de IA",
+      "caused": "E-mail de {{sender}}, {{date}}: {{subject}}"
+    }
   },
   "resume": {
     "import": "Importar um currículo",
@@ -381,7 +407,9 @@
     "about": "Sobre o app",
     "saved": "Salvo a cada mudança",
     "wanted": "Busca de emprego",
-    "applicant": "Dados do candidato"
+    "applicant": "Dados do candidato",
+    "job_search": "Sua busca de emprego",
+    "mailbox": "Caixa de e-mail"
   },
   "general": {
     "language": "Idioma do app",
@@ -441,7 +469,9 @@
       "extract": "Ler seu currículo",
       "draft": "Mensagens de indicação",
       "apply": "Preencher candidaturas",
-      "chat": "Casey"
+      "chat": "Casey",
+      "mail": "Classificar e-mails pouco claros",
+      "mail_check": "Ler sua caixa de e-mail"
     },
     "provider_of": "{{work}}, provedor",
     "model_of": "{{work}}, modelo",
@@ -580,7 +610,16 @@
     "already_sent": "Esta candidatura já foi enviada, ou pode ter sido.",
     "no_link": "O app não tem um link para este anúncio.",
     "resume_not_written": "Esta candidatura ainda não tem currículo. Escreva-o primeiro.",
-    "answers_unparseable": "O app não conseguiu ler as respostas do modelo de IA para o formulário."
+    "answers_unparseable": "O app não conseguiu ler as respostas do modelo de IA para o formulário.",
+    "mail_off": "A leitura de e-mails está desativada. Ative em Configurações, em Caixa de e-mail.",
+    "no_mailbox": "Nenhuma caixa de e-mail está pronta. Conecte uma e escolha o que o app pode ler.",
+    "mail_refused": "O servidor de e-mail recusou o endereço ou a senha de app.",
+    "mail_unreachable": "O app não conseguiu acessar o servidor de e-mail. Verifique o nome dele, a porta e sua rede.",
+    "mail_unreadable": "O app não conseguiu ler o que o servidor de e-mail enviou.",
+    "mail_timeout": "Nenhum e-mail com código ou link chegou a tempo.",
+    "mail_unparseable": "A resposta do modelo de IA sobre este e-mail não tinha a forma que o app consegue ler.",
+    "mail_moved": "Este e-mail já moveu uma candidatura, então fica com ela.",
+    "unknown_mail": "O app não tem mais este e-mail."
   },
   "tailored": {
     "title": "Currículo adaptado",
@@ -822,5 +861,67 @@
       "stop": "O app não parou",
       "settle": "A sua resposta não foi salva"
     }
+  },
+  "mailbox": {
+    "line": "O único endereço que toda a sua busca de emprego usa.",
+    "unopened": "As configurações da sua caixa de e-mail não abriram",
+    "consent": {
+      "title": "Deixe o app ler seus e-mails de emprego",
+      "reads": "O que ele lê",
+      "reads_text": "O app se conecta à sua caixa de e-mail e só lê. Ele abre um e-mail só quando o remetente ou o assunto parece uma resposta a uma candidatura.",
+      "keeps": "O que ele guarda",
+      "keeps_text": "O remetente, o assunto, a data, o tipo de resposta e um código ou link. Tudo fica neste computador. O app não guarda o texto dos e-mails.",
+      "leaves": "O que sai deste computador",
+      "leaves_text": "Só a conexão com seu provedor de e-mail. Se você também deixar a IA classificar e-mails pouco claros, o remetente, o assunto e os primeiros 2.000 caracteres desses e-mails vão para seu provedor de IA.",
+      "stops": "Como parar",
+      "stops_text": "Desative, e o app para de ler na hora. Desconectar apaga a senha e todos os e-mails que o app guardou.",
+      "which": "Qual caixa de e-mail",
+      "which_text": "O melhor é um endereço novo só para sua busca de emprego. Se você conectar outra caixa, escolha 1 pasta ou marcador que o app pode ler."
+    },
+    "turn_on": "Deixar o app ler meus e-mails",
+    "form": {
+      "title": "Sua caixa de e-mail, com uma senha de app",
+      "address": "Endereço de e-mail",
+      "host": "Servidor IMAP",
+      "port": "Porta",
+      "password": "Senha de app",
+      "password_note": "Não é sua senha normal. Seu provedor de e-mail cria uma para você.",
+      "how": "Como criar uma para o Gmail",
+      "connect": "Conectar e verificar",
+      "connecting": "Conectando…",
+      "unconnected": "A caixa de e-mail não conectou"
+    },
+    "yours": "Sua caixa de e-mail",
+    "last_read": "Última leitura: {{time}}.",
+    "never_read": "Ainda não lida.",
+    "state": {
+      "working": "Funciona",
+      "checking": "Lendo",
+      "unpicked": "Esperando sua escolha",
+      "failed": "Não funciona"
+    },
+    "check_now": "Verificar agora",
+    "reconnect": "Reconectar",
+    "disconnect": "Desconectar",
+    "disconnect_line": "Apaga a senha e todos os e-mails que o app guardou. Suas candidaturas ficam onde estão.",
+    "not_read": "O app não conseguiu ler sua caixa de e-mail",
+    "reads": "O que ele lê",
+    "reads_line": "Com todos os e-mails, o app encontra cada confirmação de recebimento, venha de que endereço vier.",
+    "all": "Todos os e-mails",
+    "one_folder": "1 pasta ou marcador",
+    "folder": "Pasta ou marcador",
+    "pick": "Escolha",
+    "unlisted": "As pastas não carregaram",
+    "foot": "O app nunca envia e-mails do seu endereço.",
+    "uses_model": "Deixar a IA classificar e-mails pouco claros",
+    "uses_model_line": "Quando o app não sabe o que um e-mail diz, o remetente, o assunto e os primeiros 2.000 caracteres vão para seu provedor de IA, com sua chave.",
+    "turn_off": "Desativar",
+    "turn_off_line": "O app para de ler na hora e guarda a caixa de e-mail e o que encontrou.",
+    "kept": "E-mails que o app guardou",
+    "kept_none": "Nada ainda. A resposta a uma candidatura aparece aqui quando o app a lê.",
+    "kept_some": "Os {{shown}} mais novos de {{total}}.",
+    "fits_none": "Não combina com nenhuma candidatura.",
+    "attach": "Associar a uma candidatura",
+    "attach_name": "Associar \"{{subject}}\" a uma candidatura"
   }
 }

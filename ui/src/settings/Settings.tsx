@@ -1,5 +1,6 @@
 import { Details } from "../applicant/Details";
 import type { ApplicantStore } from "../applicant/store";
+import type { ApplicationsStore } from "../applications/tracker";
 import { Icon, type IconName } from "../icons";
 import type { Ready } from "../shell";
 import type { UsageStore } from "../usage/store";
@@ -8,17 +9,20 @@ import type { WantedStore } from "../wanted/store";
 import { About } from "./About";
 import { AiModels } from "./AiModels";
 import { General } from "./General";
+import { Mailbox } from "./Mailbox";
+import type { MailboxStore } from "./mail";
 import type { ModelsStore } from "./models";
 import { NotSaved } from "./NotSaved";
 
-export type Section = "general" | "models" | "wanted" | "applicant" | "about";
+export type Section = "general" | "models" | "wanted" | "applicant" | "mailbox" | "about";
 
 type Group = { title: string; items: readonly { section: Section; icon: IconName }[] };
-type Props = { shell: Ready; applicant: ApplicantStore; models: ModelsStore; wanted: WantedStore; usage: UsageStore; wide: boolean; section: Section; open: (section: Section) => void };
+type Props = { shell: Ready; applicant: ApplicantStore; models: ModelsStore; wanted: WantedStore; mailbox: MailboxStore; applications: ApplicationsStore; usage: UsageStore; wide: boolean; section: Section; open: (section: Section) => void };
 
-function Sections({ shell: { t, system }, section, open }: Omit<Props, "wide" | "applicant" | "models" | "wanted" | "usage">) {
+function Sections({ shell: { t, system }, section, open }: Pick<Props, "shell" | "section" | "open">) {
   const groups: readonly Group[] = [
-    { title: t("settings.start_here"), items: [{ section: "general", icon: "gear" }, { section: "models", icon: "spark" }, { section: "wanted", icon: "search" }, { section: "applicant", icon: "people" }] },
+    { title: t("settings.start_here"), items: [{ section: "general", icon: "gear" }, { section: "models", icon: "spark" }] },
+    { title: t("settings.job_search"), items: [{ section: "wanted", icon: "search" }, { section: "applicant", icon: "people" }, { section: "mailbox", icon: "mail" }] },
     { title: t(`settings.computer.${system}`), items: [{ section: "about", icon: "info" }] },
   ];
   return (
@@ -50,7 +54,7 @@ function Sections({ shell: { t, system }, section, open }: Omit<Props, "wide" | 
   );
 }
 
-export function Settings({ shell, applicant, models, wanted, usage, wide, section, open }: Props) {
+export function Settings({ shell, applicant, models, wanted, mailbox, applications, usage, wide, section, open }: Props) {
   const { t, unsaved } = shell;
   const title = t(`settings.${section}`);
   return (
@@ -77,6 +81,7 @@ export function Settings({ shell, applicant, models, wanted, usage, wide, sectio
             </>
           )}
           {section === "applicant" && <Details shell={shell} store={applicant} />}
+          {section === "mailbox" && <Mailbox shell={shell} store={mailbox} applications={applications} />}
           {section === "about" && <About shell={shell} />}
         </div>
       </section>

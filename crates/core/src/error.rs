@@ -102,6 +102,15 @@ pub enum ErrorCode {
     NoLink,
     ResumeNotWritten,
     AnswersUnparseable,
+    MailOff,
+    NoMailbox,
+    MailRefused,
+    MailUnreachable,
+    MailUnreadable,
+    MailTimeout,
+    MailUnparseable,
+    MailMoved,
+    UnknownMail,
 }
 
 impl fmt::Display for ErrorCode {

@@ -260,7 +260,8 @@
     "by": {
       "user": "你",
       "agent": "Casey",
-      "app": "自动驾驶"
+      "app": "自动驾驶",
+      "mail": "你的邮件"
     },
     "form": {
       "title": "添加你自己发送的申请",
@@ -276,7 +277,32 @@
       "local": "这些内容只留在这台电脑上。",
       "log": "记录"
     },
-    "score": "职位与你的匹配度，满分 100"
+    "score": "职位与你的匹配度，满分 100",
+    "next": {
+      "test": "编程测试，截止 {{date}}",
+      "test_open": "编程测试",
+      "replied": "{{date}}回复"
+    },
+    "mail": {
+      "title": "来自你的邮件",
+      "new": "新邮件",
+      "kind": {
+        "verification": "验证码或链接",
+        "confirmation": "收到确认",
+        "interview": "面试",
+        "assessment": "编程测试或作业",
+        "rejection": "拒信",
+        "offer": "录用",
+        "unknown": "不明确"
+      },
+      "due": "截止 {{date}}",
+      "code": "验证码",
+      "open_link": "打开链接",
+      "link_unopened": "链接没有打开",
+      "many": "这封邮件符合不止 1 个申请，所以没有移动任何申请。",
+      "by_model": "由你的 AI 模型归类",
+      "caused": "{{sender}}的邮件，{{date}}：{{subject}}"
+    }
   },
   "resume": {
     "import": "导入简历文件",
@@ -381,7 +407,9 @@
     "about": "关于",
     "saved": "更改后立即保存",
     "wanted": "求职条件",
-    "applicant": "申请人信息"
+    "applicant": "申请人信息",
+    "job_search": "你的求职",
+    "mailbox": "邮箱"
   },
   "general": {
     "language": "应用语言",
@@ -441,7 +469,9 @@
       "extract": "读取你的简历",
       "draft": "内推消息",
       "apply": "填写申请",
-      "chat": "Casey"
+      "chat": "Casey",
+      "mail": "归类不明确的邮件",
+      "mail_check": "读取你的邮箱"
     },
     "provider_of": "{{work}},提供商",
     "model_of": "{{work}},模型",
@@ -580,7 +610,16 @@
     "already_sent": "这份申请已发出，或可能已发出。",
     "no_link": "应用没有这个职位的链接。",
     "resume_not_written": "这份申请还没有简历，请先写一份。",
-    "answers_unparseable": "应用无法读取 AI 模型为申请表给出的答案。"
+    "answers_unparseable": "应用无法读取 AI 模型为申请表给出的答案。",
+    "mail_off": "邮件读取已关闭。请在设置的“邮箱”中打开。",
+    "no_mailbox": "没有可读取的邮箱。请连接一个，并选择应用可以读取的内容。",
+    "mail_refused": "邮件服务器拒绝了这个地址或应用专用密码。",
+    "mail_unreachable": "应用无法连接到邮件服务器。请检查服务器名称、端口和你的网络。",
+    "mail_unreadable": "应用无法读取邮件服务器发来的内容。",
+    "mail_timeout": "带验证码或链接的邮件没有及时到达。",
+    "mail_unparseable": "AI 模型对这封邮件的回答不是应用能读取的格式。",
+    "mail_moved": "这封邮件已经移动过一个申请，所以会留在那个申请中。",
+    "unknown_mail": "应用中已没有这封邮件。"
   },
   "tailored": {
     "title": "针对职位的简历",
@@ -822,5 +861,67 @@
       "stop": "应用没有停止",
       "settle": "你的回答没有保存"
     }
+  },
+  "mailbox": {
+    "line": "你整个求职过程使用的唯一地址。",
+    "unopened": "邮箱设置没有打开",
+    "consent": {
+      "title": "让应用读取你的求职邮件",
+      "reads": "它读取什么",
+      "reads_text": "应用连接你的邮箱，并且只读取。只有当发件人或主题看起来像是对申请的回复时，它才会打开邮件。",
+      "keeps": "它保存什么",
+      "keeps_text": "发件人、主题、日期、回复的类型，以及验证码或链接。它们只留在这台电脑上。应用不保存邮件正文。",
+      "leaves": "什么会离开这台电脑",
+      "leaves_text": "只有与你的邮件服务商的连接。如果你还让 AI 归类不明确的邮件，这类邮件的发件人、主题和前 2,000 个字符会发送给你的 AI 提供商。",
+      "stops": "如何停止",
+      "stops_text": "关闭后，应用会立即停止读取。断开连接会删除密码和应用保存的所有邮件。",
+      "which": "用哪个邮箱",
+      "which_text": "最好用一个只用于求职的新地址。如果连接其他邮箱，请选择 1 个文件夹或标签供应用读取。"
+    },
+    "turn_on": "让应用读取我的邮件",
+    "form": {
+      "title": "你的邮箱，使用应用专用密码",
+      "address": "邮箱地址",
+      "host": "IMAP 服务器",
+      "port": "端口",
+      "password": "应用专用密码",
+      "password_note": "这不是你平时的密码。它由你的邮件服务商生成。",
+      "how": "如何为 Gmail 生成一个",
+      "connect": "连接并检查",
+      "connecting": "正在连接…",
+      "unconnected": "邮箱没有连接成功"
+    },
+    "yours": "你的邮箱",
+    "last_read": "上次读取：{{time}}。",
+    "never_read": "尚未读取。",
+    "state": {
+      "working": "正常",
+      "checking": "正在读取",
+      "unpicked": "等待你的选择",
+      "failed": "无法使用"
+    },
+    "check_now": "立即检查",
+    "reconnect": "重新连接",
+    "disconnect": "断开连接",
+    "disconnect_line": "删除密码和应用保存的所有邮件。你的申请保持不变。",
+    "not_read": "应用无法读取你的邮箱",
+    "reads": "它读取什么",
+    "reads_line": "读取全部邮件时，无论确认邮件来自哪个地址，应用都能找到。",
+    "all": "全部邮件",
+    "one_folder": "1 个文件夹或标签",
+    "folder": "文件夹或标签",
+    "pick": "请选择",
+    "unlisted": "文件夹没有加载",
+    "foot": "应用绝不会用你的地址发送邮件。",
+    "uses_model": "让 AI 归类不明确的邮件",
+    "uses_model_line": "当应用无法判断邮件内容时，发件人、主题和前 2,000 个字符会通过你的密钥发送给你的 AI 提供商。",
+    "turn_off": "关闭",
+    "turn_off_line": "应用立即停止读取，并保留邮箱连接和已找到的内容。",
+    "kept": "应用保存的邮件",
+    "kept_none": "还没有。应用读到对申请的回复后，会显示在这里。",
+    "kept_some": "共 {{total}} 封，显示最新的 {{shown}} 封。",
+    "fits_none": "它不符合任何申请。",
+    "attach": "关联到申请",
+    "attach_name": "将“{{subject}}”关联到申请"
   }
 }

@@ -260,7 +260,8 @@
     "by": {
       "user": "Vous",
       "agent": "Casey",
-      "app": "Pilote automatique"
+      "app": "Pilote automatique",
+      "mail": "Vos mails"
     },
     "form": {
       "title": "Ajouter une candidature que vous avez envoyée",
@@ -276,7 +277,32 @@
       "local": "Ceci reste sur cet ordinateur.",
       "log": "La noter"
     },
-    "score": "À quel point l'offre vous correspond, sur 100"
+    "score": "À quel point l'offre vous correspond, sur 100",
+    "next": {
+      "test": "Test de code, avant le {{date}}",
+      "test_open": "Test de code",
+      "replied": "Réponse le {{date}}"
+    },
+    "mail": {
+      "title": "Dans vos mails",
+      "new": "Nouveau mail",
+      "kind": {
+        "verification": "Code ou lien",
+        "confirmation": "Accusé de réception",
+        "interview": "Entretien",
+        "assessment": "Test de code ou exercice",
+        "rejection": "Refus",
+        "offer": "Offre",
+        "unknown": "Pas clair"
+      },
+      "due": "Avant le {{date}}",
+      "code": "Code",
+      "open_link": "Ouvrir le lien",
+      "link_unopened": "Le lien ne s'est pas ouvert",
+      "many": "Ce mail correspond à plus d'une candidature, il n'en a donc déplacé aucune.",
+      "by_model": "Trié par votre modèle d'IA",
+      "caused": "Mail de {{sender}}, {{date}} : {{subject}}"
+    }
   },
   "resume": {
     "import": "Importer un CV",
@@ -381,7 +407,9 @@
     "about": "À propos",
     "saved": "Enregistré à chaque changement",
     "wanted": "Recherche d'emploi",
-    "applicant": "Vos informations"
+    "applicant": "Vos informations",
+    "job_search": "Votre recherche d'emploi",
+    "mailbox": "Boîte mail"
   },
   "general": {
     "language": "Langue de l'app",
@@ -441,7 +469,9 @@
       "extract": "Lire votre CV",
       "draft": "Messages de recommandation",
       "apply": "Remplir les candidatures",
-      "chat": "Casey"
+      "chat": "Casey",
+      "mail": "Trier les mails peu clairs",
+      "mail_check": "Lire votre boîte mail"
     },
     "provider_of": "{{work}}, fournisseur",
     "model_of": "{{work}}, modèle",
@@ -580,7 +610,16 @@
     "already_sent": "Cette candidature est déjà partie, ou peut-être.",
     "no_link": "L'app n'a pas de lien vers cette offre.",
     "resume_not_written": "Cette candidature n'a pas encore de CV. Écrivez-le d'abord.",
-    "answers_unparseable": "L'app n'a pas pu lire les réponses du modèle d'IA pour le formulaire."
+    "answers_unparseable": "L'app n'a pas pu lire les réponses du modèle d'IA pour le formulaire.",
+    "mail_off": "La lecture des mails est désactivée. Activez-la dans Réglages, sous Boîte mail.",
+    "no_mailbox": "Aucune boîte mail n'est prête. Connectez-en une et choisissez ce que l'app peut lire.",
+    "mail_refused": "Le serveur de messagerie a refusé l'adresse ou le mot de passe d'application.",
+    "mail_unreachable": "L'app n'a pas pu joindre le serveur de messagerie. Vérifiez son nom, le port et votre réseau.",
+    "mail_unreadable": "L'app n'a pas pu lire ce que le serveur de messagerie a envoyé.",
+    "mail_timeout": "Aucun mail avec un code ou un lien n'est arrivé à temps.",
+    "mail_unparseable": "La réponse du modèle d'IA sur ce mail n'avait pas la forme que l'app peut lire.",
+    "mail_moved": "Ce mail a déjà déplacé une candidature, il reste donc avec elle.",
+    "unknown_mail": "L'app n'a plus ce mail."
   },
   "tailored": {
     "title": "CV adapté",
@@ -822,5 +861,67 @@
       "stop": "L'app ne s'est pas arrêtée",
       "settle": "Votre réponse n'a pas été enregistrée"
     }
+  },
+  "mailbox": {
+    "line": "La seule adresse de toute votre recherche d'emploi.",
+    "unopened": "Les réglages de votre boîte mail ne se sont pas ouverts",
+    "consent": {
+      "title": "Laisser l'app lire vos mails d'emploi",
+      "reads": "Ce qu'elle lit",
+      "reads_text": "L'app se connecte à votre boîte mail et ne fait que lire. Elle n'ouvre un mail que si l'expéditeur ou l'objet ressemble à une réponse à une candidature.",
+      "keeps": "Ce qu'elle garde",
+      "keeps_text": "L'expéditeur, l'objet, la date, le type de réponse et un code ou un lien. Tout reste sur cet ordinateur. L'app ne garde pas le texte des mails.",
+      "leaves": "Ce qui quitte cet ordinateur",
+      "leaves_text": "Seulement la connexion à votre fournisseur de messagerie. Si vous laissez aussi l'IA trier les mails peu clairs, l'expéditeur, l'objet et les 2 000 premiers caractères de ces mails vont à votre fournisseur d'IA.",
+      "stops": "Comment l'arrêter",
+      "stops_text": "Désactivez la lecture, et l'app s'arrête aussitôt. Déconnecter supprime le mot de passe et tous les mails que l'app a gardés.",
+      "which": "Quelle boîte mail",
+      "which_text": "Le mieux est une nouvelle adresse réservée à votre recherche d'emploi. Si vous connectez une autre boîte mail, choisissez 1 dossier ou libellé que l'app peut lire."
+    },
+    "turn_on": "Laisser l'app lire mes mails",
+    "form": {
+      "title": "Votre boîte mail, avec un mot de passe d'application",
+      "address": "Adresse e-mail",
+      "host": "Serveur IMAP",
+      "port": "Port",
+      "password": "Mot de passe d'application",
+      "password_note": "Ce n'est pas votre mot de passe habituel. Votre fournisseur de messagerie en crée un pour vous.",
+      "how": "Comment en créer un pour Gmail",
+      "connect": "Connecter et vérifier",
+      "connecting": "Connexion…",
+      "unconnected": "La boîte mail ne s'est pas connectée"
+    },
+    "yours": "Votre boîte mail",
+    "last_read": "Dernière lecture : {{time}}.",
+    "never_read": "Pas encore lue.",
+    "state": {
+      "working": "Fonctionne",
+      "checking": "Lecture en cours",
+      "unpicked": "En attente de votre choix",
+      "failed": "Ne fonctionne pas"
+    },
+    "check_now": "Vérifier maintenant",
+    "reconnect": "Reconnecter",
+    "disconnect": "Déconnecter",
+    "disconnect_line": "Supprime le mot de passe et tous les mails que l'app a gardés. Vos candidatures restent où elles sont.",
+    "not_read": "L'app n'a pas pu lire votre boîte mail",
+    "reads": "Ce qu'elle lit",
+    "reads_line": "Avec tous les mails, l'app trouve chaque accusé de réception, quelle que soit l'adresse d'envoi.",
+    "all": "Tous les mails",
+    "one_folder": "1 dossier ou libellé",
+    "folder": "Dossier ou libellé",
+    "pick": "Choisissez",
+    "unlisted": "Les dossiers ne se sont pas chargés",
+    "foot": "L'app n'envoie jamais de mail depuis votre adresse.",
+    "uses_model": "Laisser l'IA trier les mails peu clairs",
+    "uses_model_line": "Quand l'app ne sait pas ce que dit un mail, l'expéditeur, l'objet et les 2 000 premiers caractères vont à votre fournisseur d'IA, avec votre clé.",
+    "turn_off": "Désactiver",
+    "turn_off_line": "L'app arrête aussitôt de lire. Elle garde la boîte mail et ce qu'elle a trouvé.",
+    "kept": "Mails que l'app a gardés",
+    "kept_none": "Rien pour l'instant. Une réponse à une candidature apparaît ici dès que l'app l'a lue.",
+    "kept_some": "Les {{shown}} plus récents sur {{total}}.",
+    "fits_none": "Il ne correspond à aucune candidature.",
+    "attach": "Rattacher à une candidature",
+    "attach_name": "Rattacher « {{subject}} » à une candidature"
   }
 }

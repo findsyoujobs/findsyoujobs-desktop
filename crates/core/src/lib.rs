@@ -12,6 +12,7 @@ pub mod event;
 pub mod jobs;
 pub mod link;
 pub mod llm;
+pub mod mail;
 pub mod onboarding;
 pub mod places;
 pub mod prefs;
@@ -45,4 +46,5 @@ pub fn identity() -> Identity {
 /// section 6.1. The app reads them only in a build with the `test-seams` feature.
 pub mod seams {
     pub const CLOCK: &str = "FINDSYOUJOBS_CLOCK";
+    pub const MAIL_AUTHORITY: &str = "FINDSYOUJOBS_MAIL_AUTHORITY";
 }

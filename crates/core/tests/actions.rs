@@ -188,6 +188,52 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
                 true
             ),
             (
+                "mail.attach",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            ("mail.check_now", Cost::Free, Reversibility::Read, true),
+            (
+                "mail.connect",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
+                "mail.disable",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
+                "mail.disconnect",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
+                "mail.enable",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            ("mail.folders", Cost::Free, Reversibility::Read, true),
+            (
+                "mail.seen",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
+                "mail.settings.set",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            ("mail.signals", Cost::Free, Reversibility::Read, true),
+            ("mail.status", Cost::Free, Reversibility::Read, true),
+            (
                 "onboarding.complete",
                 Cost::Free,
                 Reversibility::ReversibleWrite,
@@ -436,6 +482,11 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
                 "resume": "a resume",
                 "posting": { "title": "a title", "description": "a".repeat(200) },
             }),
+            "mail.attach" => json!({ "mail_id": "no-mail", "application_id": "application-1" }),
+            "mail.connect" => json!({
+                "address": "asha@example.com", "host": "localhost", "port": 1, "password": "a-password",
+            }),
+            "mail.seen" => json!({ "id": "application-1" }),
             "onboarding.complete" => json!({ "step": "language" }),
             "places.suggest" | "titles.suggest" => json!({ "text": "a" }),
             "resume.save" => json!({ "markdown": "# Asha Raman", "source_format": "typed" }),
@@ -467,6 +518,16 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
         if action.name == "applications.add_manual" {
             let names_no_job = answer.map_err(|error| error.code());
             assert_eq!(names_no_job, Err(ErrorCode::NoIdentity));
+            continue;
+        }
+        let refused = match action.name {
+            "mail.attach" => Some(ErrorCode::UnknownMail),
+            "mail.check_now" | "mail.connect" => Some(ErrorCode::MailOff),
+            "mail.folders" => Some(ErrorCode::NoMailbox),
+            _ => None,
+        };
+        if refused.is_some() {
+            assert_eq!(answer.err().map(|error| error.code()), refused);
             continue;
         }
         let output = answer?;

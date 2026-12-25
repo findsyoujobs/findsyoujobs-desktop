@@ -5,7 +5,9 @@ use findsyoujobs_store::applications::{
     self, Application as Row, Event, EventKind, Logged, Origin, Stage,
 };
 use findsyoujobs_store::jobs::ManualJob;
+use findsyoujobs_store::mail::Kind;
 use findsyoujobs_store::ops::{RequestedBy, State};
+use findsyoujobs_store::{Connection, StoreError};
 #[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -13,6 +15,7 @@ use serde::{Deserialize, Serialize};
 use crate::app::NoInput;
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
+use crate::mail::{self, MailSignal};
 
 /// The output of `applications.list`: every application, the one that changed its stage last first.
 #[derive(Serialize)]
@@ -48,6 +51,24 @@ pub struct ApplicationCard {
     pub score: Option<u8>,
     /// Where its tailored resume stands, or null when nobody asked for one.
     pub resume: Option<ResumeState>,
+    /// What the newest mail says that is about this application and no other.
+    pub news: Option<ApplicationNews>,
+    /// Whether a mail came that the candidate did not see yet.
+    pub has_new_mail: bool,
+}
+
+/// What a mail said of an application.
+#[derive(Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+pub struct ApplicationNews {
+    pub kind: Kind,
+    #[cfg_attr(
+        feature = "schema",
+        schemars(range(min = -9_007_199_254_740_991_i64, max = 9_007_199_254_740_991_i64))
+    )]
+    pub received_at: i64,
+    /// The last day of a coding test or another task, as YYYY-MM-DD.
+    pub due_on: Option<String>,
 }
 
 /// Where the tailored resume of an application stands.
@@ -82,6 +103,8 @@ pub struct Application {
     pub location: String,
     pub notes: String,
     pub history: Vec<ApplicationEvent>,
+    /// The mails beside it, the newest first.
+    pub mails: Vec<MailSignal>,
 }
 
 /// 1 change in an application's history. A change of the notes names no stage.
@@ -97,6 +120,22 @@ pub struct ApplicationEvent {
         schemars(range(min = -9_007_199_254_740_991_i64, max = 9_007_199_254_740_991_i64))
     )]
     pub at: i64,
+    /// The mail that made the app write it, or null.
+    pub mail: Option<CausingMail>,
+}
+
+/// The mail behind a change.
+#[derive(Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+pub struct CausingMail {
+    pub sender: String,
+    pub sender_name: String,
+    pub subject: String,
+    #[cfg_attr(
+        feature = "schema",
+        schemars(range(min = -9_007_199_254_740_991_i64, max = 9_007_199_254_740_991_i64))
+    )]
+    pub received_at: i64,
 }
 
 /// The input of `applications.add_manual`: an application the candidate sent outside the app. It
@@ -159,13 +198,30 @@ impl From<Row> for ApplicationCard {
             origin: row.origin,
             applied_at: row.applied_at,
             stage_since: row.stage_since,
+            news: row.news.map(|news| ApplicationNews {
+                kind: news.kind,
+                received_at: news.received_at,
+                due_on: news.due_on,
+            }),
+            has_new_mail: row.has_new_mail,
         }
     }
 }
 
-impl From<(Row, Vec<Event>)> for Application {
-    fn from((mut row, history): (Row, Vec<Event>)) -> Self {
+/// The rows of an application, its history and its mails.
+pub(crate) type Found = (Row, Vec<Event>, Vec<MailSignal>);
+
+pub(crate) fn find(db: &Connection, id: &str) -> Result<Option<Found>, StoreError> {
+    let Some((row, history)) = applications::get(db, id)? else {
+        return Ok(None);
+    };
+    Ok(Some((row, history, mail::of(db, id)?)))
+}
+
+impl From<Found> for Application {
+    fn from((mut row, history, mails): Found) -> Self {
         Self {
+            mails,
             url: row.url.take(),
             location: std::mem::take(&mut row.location),
             notes: std::mem::take(&mut row.notes),
@@ -178,6 +234,12 @@ impl From<(Row, Vec<Event>)> for Application {
                     to_stage: event.to_stage,
                     made_by: event.made_by,
                     at: event.created_at,
+                    mail: event.mail.map(|mail| CausingMail {
+                        sender: mail.sender,
+                        sender_name: mail.sender_name,
+                        subject: mail.subject,
+                        received_at: mail.received_at,
+                    }),
                 })
                 .collect(),
         }
@@ -193,7 +255,7 @@ pub async fn list(ctx: Ctx, _input: NoInput) -> Result<Applications, CoreError> 
 
 pub async fn get(ctx: Ctx, input: ApplicationInput) -> Result<Application, CoreError> {
     let id = input.id.clone();
-    let found = ctx.store.read(move |db| applications::get(db, &id)).await?;
+    let found = ctx.store.read(move |db| find(db, &id)).await?;
     known(found, input.id)
 }
 
@@ -201,9 +263,9 @@ pub async fn add_manual(ctx: Ctx, input: LogApplication) -> Result<Application, 
     let now = ctx.clock.now();
     let logged = logged(input, now)?;
     let title = logged.job.title.clone();
-    let added = ctx.store.write(move |db| {
-        applications::log(db, &logged, now)?.map_or(Ok(None), |id| applications::get(db, &id))
-    });
+    let added = ctx
+        .store
+        .write(move |db| applications::log(db, &logged, now)?.map_or(Ok(None), |id| find(db, &id)));
     added
         .await?
         .map(Application::from)
@@ -214,7 +276,7 @@ pub async fn change_stage(ctx: Ctx, input: MoveApplication) -> Result<Applicatio
     let (id, now) = (input.id.clone(), ctx.clock.now());
     let moved = ctx.store.write(move |db| {
         applications::change_stage(db, &id, input.stage, RequestedBy::User, now)?;
-        applications::get(db, &id)
+        find(db, &id)
     });
     known(moved.await?, input.id)
 }
@@ -223,12 +285,12 @@ pub async fn update(ctx: Ctx, input: ApplicationNotes) -> Result<Application, Co
     let (id, now) = (input.id.clone(), ctx.clock.now());
     let written = ctx.store.write(move |db| {
         applications::write_notes(db, &id, &input.notes, RequestedBy::User, now)?;
-        applications::get(db, &id)
+        find(db, &id)
     });
     known(written.await?, input.id)
 }
 
-fn known(found: Option<(Row, Vec<Event>)>, id: String) -> Result<Application, CoreError> {
+fn known(found: Option<Found>, id: String) -> Result<Application, CoreError> {
     found
         .map(Application::from)
         .ok_or_else(|| CoreError::new(ErrorCode::UnknownApplication, id))

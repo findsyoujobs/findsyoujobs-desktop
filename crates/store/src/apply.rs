@@ -43,6 +43,12 @@ const END: &str = "UPDATE apply_runs SET code = :code, detail = :detail,
     WHERE id = :id AND ended_at IS NULL RETURNING application_id";
 const TELL: &str = "UPDATE apply_runs SET status = ?2, evidence_from = 'user', ended_at = ?3
     WHERE id = ?1 AND status = 'unconfirmed' RETURNING application_id";
+const TELL_BY_MAIL: &str = "UPDATE apply_runs SET status = 'submitted', code = NULL, detail = '',
+        evidence_from = 'mail', evidence = mail.subject, ended_at = ?2
+    FROM (SELECT m.subject, m.received_at FROM application_events AS e
+        JOIN mails AS m ON m.id = e.mail_id
+        WHERE e.application_id = ?1 ORDER BY m.received_at DESC LIMIT 1) AS mail
+    WHERE application_id = ?1 AND status = 'unconfirmed' AND mail.received_at >= submitted_at - ?3";
 const LEFT: &str = "SELECT id, status FROM apply_runs WHERE ended_at IS NULL";
 const OF: &str = concat!(run!(), " WHERE application_id = ?1 ORDER BY rowid DESC");
 const GET: &str = concat!(run!(), " WHERE id = ?1");
@@ -68,9 +74,27 @@ const COMPANIES: &str = "SELECT DISTINCT job.company FROM applications AS a
     WHERE a.id <> ?1 AND a.applied_at IS NOT NULL";
 
 pub(crate) const STATEMENTS: &[&str] = &[
-    START, LEAVE, SUBMITTING, NOT_SENT, CANCELLED, PICTURED, END, TELL, LEFT, OF, GET, SENT,
-    TO_RESUME, PLAN, ANSWERS, COMPANIES,
+    START,
+    LEAVE,
+    SUBMITTING,
+    NOT_SENT,
+    CANCELLED,
+    PICTURED,
+    END,
+    TELL,
+    TELL_BY_MAIL,
+    LEFT,
+    OF,
+    GET,
+    SENT,
+    TO_RESUME,
+    PLAN,
+    ANSWERS,
+    COMPANIES,
 ];
+
+/// How much earlier than the click the mail server's clock may date the mail that answers it.
+const CLOCKS_DIFFER: i64 = 60 * 1_000;
 
 /// Where a run is. Only `submitting`, `submitted`, `already_applied` and `unconfirmed` say that the
 /// form went out or may have, and an application has 1 such run at most.
@@ -112,6 +136,8 @@ pub enum Status {
 pub enum EvidenceFrom {
     Page,
     User,
+    /// A mail of the employer that moved the application after the click.
+    Mail,
 }
 
 /// Where an answer in a form came from.
@@ -282,9 +308,19 @@ pub fn end(db: &Connection, id: &str, end: &End, now: i64) -> Result<(), StoreEr
         |row| row.get::<_, String>(0),
     );
     match of.optional()? {
-        Some(application) => arrived(db, &application, end.status, RequestedBy::App, now),
+        Some(application) => {
+            arrived(db, &application, end.status, RequestedBy::App, now)?;
+            tell_by_mail(db, &application, now)
+        }
         None => Ok(()),
     }
+}
+
+/// Confirms a run that the app could not confirm, once a mail moved its application after the click.
+/// The mail may come before the run ends, so both ask.
+pub(crate) fn tell_by_mail(db: &Connection, application: &str, now: i64) -> Result<(), StoreError> {
+    db.execute(TELL_BY_MAIL, (application, now, CLOCKS_DIFFER))?;
+    Ok(())
 }
 
 /// Keeps what the candidate found out about a run the app could not confirm. `false` says that the

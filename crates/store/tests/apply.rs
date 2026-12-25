@@ -4,6 +4,7 @@ use findsyoujobs_store::applicant::{self, Question};
 use findsyoujobs_store::applications::{self, Stage};
 use findsyoujobs_store::apply::{self, End, EvidenceFrom, Status};
 use findsyoujobs_store::jobs::{self, ManualJob};
+use findsyoujobs_store::mail::{self, Kind, New, Rule};
 use findsyoujobs_store::ops::RequestedBy;
 use findsyoujobs_store::{MIGRATIONS, StoreError};
 use rusqlite::Connection;
@@ -200,5 +201,79 @@ fn a_question_keeps_its_answer_until_a_form_asks_it_again() -> Outcome {
     assert_eq!(kept[0].answer.as_deref(), Some("30 days"));
     applicant::ask(&db, &question, 3)?;
     assert_eq!(applicant::questions(&db)?[0].answer, None);
+    Ok(())
+}
+
+fn mail(application: &str, received_at: i64, is_sure: bool) -> New {
+    New {
+        id: format!("mail-{received_at}"),
+        message_id: None,
+        folder: "INBOX".to_owned(),
+        uid_validity: 1,
+        uid: u32::try_from(received_at).unwrap_or(1),
+        sender: "no-reply@kelpie.example".to_owned(),
+        sender_name: "Kelpie Pay".to_owned(),
+        subject: "We received your application".to_owned(),
+        received_at,
+        kind: Kind::Confirmation,
+        code: None,
+        link: None,
+        due_on: None,
+        beside: vec![(application.to_owned(), Rule::Name)],
+        is_sure,
+    }
+}
+
+const CLICK: i64 = 1_000_000;
+
+fn clicked(db: &Connection, application: &str) -> Outcome<String> {
+    let run = start(db, application, CLICK - 1)?;
+    assert!(apply::submitting(db, &run, CLICK)?);
+    Ok(run)
+}
+
+fn unconfirmed() -> End {
+    End {
+        code: Some("submit_unconfirmed".to_owned()),
+        evidence_from: None,
+        evidence: String::new(),
+        ..ended(Status::Unconfirmed)
+    }
+}
+
+#[test]
+fn r10_11_a_receipt_confirms_a_run_the_app_could_not_whichever_comes_first() -> Outcome {
+    for is_mail_first in [true, false] {
+        let (db, application) = database()?;
+        let run = clicked(&db, &application)?;
+        let receipt = mail(&application, CLICK + 5, true);
+        if is_mail_first {
+            mail::take(&db, &receipt, CLICK + 6)?;
+            apply::end(&db, &run, &unconfirmed(), CLICK + 7)?;
+        } else {
+            apply::end(&db, &run, &unconfirmed(), CLICK + 7)?;
+            mail::take(&db, &receipt, CLICK + 8)?;
+        }
+        let told = apply::get(&db, &run)?.ok_or("no run")?;
+        assert_eq!(told.status, Status::Submitted, "{is_mail_first}");
+        assert_eq!(told.evidence_from, Some(EvidenceFrom::Mail));
+        assert_eq!(told.evidence, "We received your application");
+        assert_eq!(told.code, None);
+        assert_eq!(stage(&db, &application)?, Stage::Applied);
+        assert!(apply::is_sent(&db, &application)?);
+    }
+    Ok(())
+}
+
+#[test]
+fn r10_11_a_mail_from_before_the_click_or_one_the_app_is_not_sure_of_confirms_no_run() -> Outcome {
+    for (received_at, is_sure) in [(CLICK - 60_001, true), (CLICK + 5, false)] {
+        let (db, application) = database()?;
+        let run = clicked(&db, &application)?;
+        apply::end(&db, &run, &unconfirmed(), CLICK + 7)?;
+        mail::take(&db, &mail(&application, received_at, is_sure), CLICK + 8)?;
+        let told = apply::get(&db, &run)?.ok_or("no run")?;
+        assert_eq!(told.status, Status::Unconfirmed, "{received_at}");
+    }
     Ok(())
 }

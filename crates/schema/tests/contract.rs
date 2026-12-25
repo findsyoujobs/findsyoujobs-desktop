@@ -162,7 +162,16 @@ fn r1_6_the_contract_holds_the_error_codes_the_events_and_their_channel() -> Out
             "already_sent",
             "no_link",
             "resume_not_written",
-            "answers_unparseable"
+            "answers_unparseable",
+            "mail_off",
+            "no_mailbox",
+            "mail_refused",
+            "mail_unreachable",
+            "mail_unreadable",
+            "mail_timeout",
+            "mail_unparseable",
+            "mail_moved",
+            "unknown_mail"
         ]))
     );
     let events = target(&contract, &properties["event"]).ok_or("the event names no schema")?;

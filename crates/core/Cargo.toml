@@ -7,7 +7,7 @@ publish = false
 
 [features]
 schema = ["dep:schemars", "findsyoujobs-docs/schema", "findsyoujobs-store/schema"]
-test-seams = ["findsyoujobs-store/test-seams"]
+test-seams = ["findsyoujobs-mail/test-seams", "findsyoujobs-store/test-seams"]
 
 [dependencies]
 base64 = "0.23"
@@ -15,6 +15,7 @@ open = "5.4.5"
 fastrand = "2"
 findsyoujobs-cdp = { path = "../cdp" }
 findsyoujobs-docs = { path = "../docs" }
+findsyoujobs-mail = { path = "../mail" }
 findsyoujobs-sources = { path = "../sources" }
 findsyoujobs-store = { path = "../store" }
 flate2 = "1"
@@ -44,6 +45,8 @@ dbus-secret-service-keyring-store = { version = "1", features = ["crypto-rust"] 
 findsyoujobs-core = { path = ".", features = ["schema", "test-seams"] }
 findsyoujobs-fake-ats = { path = "../fake-ats" }
 findsyoujobs-fake-llm = { path = "../fake-llm" }
+findsyoujobs-fake-mail = { path = "../fake-mail" }
+findsyoujobs-mail = { path = "../mail" }
 rcgen = { version = "0.14", default-features = false, features = ["ring", "pem"] }
 tempfile = "3"
 tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }

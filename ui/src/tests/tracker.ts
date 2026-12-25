@@ -7,11 +7,12 @@ type Change = Pick<ApplicationEvent, "kind" | "from_stage" | "to_stage">;
 export function application(title = "Backend Engineer", company = "Tideline", stage: ApplicationStage = "applied"): Application {
   const at = Date.UTC(2026, 10, 30, 12);
   return {
-    card: { id: title, title, company, stage, origin: "manual", applied_at: Date.UTC(2026, 10, 28, 12), stage_since: at, score: null, resume: null },
+    card: { id: title, title, company, stage, origin: "manual", applied_at: Date.UTC(2026, 10, 28, 12), stage_since: at, score: null, resume: null, news: null, has_new_mail: false },
     url: "https://tideline.example/jobs/7",
     location: "Pune",
     notes: "",
-    history: [{ kind: "logged", from_stage: null, to_stage: stage, made_by: "user", at }],
+    history: [{ kind: "logged", from_stage: null, to_stage: stage, made_by: "user", at, mail: null }],
+    mails: [],
   };
 }
 
@@ -22,7 +23,7 @@ export function fakeTracker(applications: Application[]) {
   function change(id: string, next: Partial<Application>, event: Change): Application {
     const found = find(id);
     const at = Date.now();
-    const changed = { ...found, ...next, history: [{ ...event, made_by: "user" as const, at }, ...found.history] };
+    const changed = { ...found, ...next, history: [{ ...event, made_by: "user" as const, at, mail: null }, ...found.history] };
     kept = [changed, ...kept.filter((other) => other !== found)];
     return changed;
   }
@@ -45,6 +46,11 @@ export function fakeTracker(applications: Application[]) {
         return { applications: kept.map(({ card }) => card) };
       case "applications.get":
         return find((input as Input<"applications.get">).id);
+      case "mail.seen": {
+        const found = find((input as Input<"mail.seen">).id);
+        kept = kept.map((one) => (one === found ? { ...found, card: { ...found.card, has_new_mail: false } } : one));
+        return {};
+      }
       case "applications.add_manual":
         return add(input as Input<"applications.add_manual">);
       case "applications.move": {

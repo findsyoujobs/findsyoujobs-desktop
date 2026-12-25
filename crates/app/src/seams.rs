@@ -1,14 +1,16 @@
 //! The test seams of `coding-agent/docs/test.md` section 6.1. They compile only under the
 //! `test-seams` feature, so a release build holds none of this code.
 
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::io::{self, BufRead};
 use std::time::Duration;
-use std::{fmt, process, thread};
+use std::{error, fmt, fs, process, thread};
 
 use findsyoujobs_core::clock::{Clock, Seam};
+use findsyoujobs_core::mail::Postbox;
+use findsyoujobs_mail::imap::Trust;
 
-pub use findsyoujobs_core::seams::CLOCK;
+pub use findsyoujobs_core::seams::{CLOCK, MAIL_AUTHORITY};
 
 #[derive(Debug)]
 pub enum SeamError {
@@ -59,6 +61,12 @@ pub fn clock(
         }
     });
     Ok(clock)
+}
+
+/// The mail seam. `file` is the value of `FINDSYOUJOBS_MAIL_AUTHORITY`: the certificate, as DER, of the
+/// only authority whose mail server the app trusts.
+pub fn postbox(file: &OsStr) -> Result<Postbox, Box<dyn error::Error>> {
+    Ok(Postbox::trusting(Trust::only(&fs::read(file)?)?))
 }
 
 /// Moves the clock by each line until the lines end: `move <ms>`, `run <ms>` or `sleep <ms>`.

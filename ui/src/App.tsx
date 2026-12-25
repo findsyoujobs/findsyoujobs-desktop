@@ -10,6 +10,7 @@ import type { OnboardingStore } from "./onboarding/store";
 import { sendReady } from "./ready";
 import { Blocks, MyResume } from "./resume/MyResume";
 import type { ResumeStore } from "./resume/resume";
+import type { MailboxStore } from "./settings/mail";
 import type { ModelsStore } from "./settings/models";
 import { type Section, Settings } from "./settings/Settings";
 import type { Ready, ShellStore } from "./shell";
@@ -35,11 +36,11 @@ function Waiting({ wide }: { wide: boolean }) {
   );
 }
 
-type Stores = { discover: DiscoverStore; applicant: ApplicantStore; applications: ApplicationsStore; resume: ResumeStore; models: ModelsStore; wanted: WantedStore; usage: UsageStore };
+type Stores = { discover: DiscoverStore; applicant: ApplicantStore; applications: ApplicationsStore; resume: ResumeStore; models: ModelsStore; wanted: WantedStore; mailbox: MailboxStore; usage: UsageStore };
 
 type Place = Exclude<Screen, "settings"> | Section;
 
-function Main({ shell, discover, applicant, applications, resume, models, wanted, usage, wide, place, open }: Stores & { shell: Ready; wide: boolean; place: Place; open: (place: Place) => void }) {
+function Main({ shell, discover, applicant, applications, resume, models, wanted, mailbox, usage, wide, place, open }: Stores & { shell: Ready; wide: boolean; place: Place; open: (place: Place) => void }) {
   function track(id: string): void {
     applications.open(id);
     open("applications");
@@ -58,12 +59,13 @@ function Main({ shell, discover, applicant, applications, resume, models, wanted
     case "models":
     case "wanted":
     case "applicant":
+    case "mailbox":
     case "about":
-      return <Settings shell={shell} applicant={applicant} models={models} wanted={wanted} usage={usage} wide={wide} section={place} open={open} />;
+      return <Settings shell={shell} applicant={applicant} models={models} wanted={wanted} mailbox={mailbox} applications={applications} usage={usage} wide={wide} section={place} open={open} />;
   }
 }
 
-function Screens({ shell, discover, applicant, applications, resume, models, wanted, usage, wide }: Stores & { shell: Ready; wide: boolean }) {
+function Screens({ shell, discover, applicant, applications, resume, models, wanted, mailbox, usage, wide }: Stores & { shell: Ready; wide: boolean }) {
   const [place, setPlace] = useState<Place>("discover");
   const { jobs } = useSyncExternalStore(discover.subscribe, discover.read);
   const { list } = useSyncExternalStore(applications.subscribe, applications.read);
@@ -79,6 +81,7 @@ function Screens({ shell, discover, applicant, applications, resume, models, wan
     if (next === "models") models.open();
     if (next === "wanted") wanted.open();
     if (next === "applicant") applicant.open();
+    if (next === "mailbox") mailbox.open();
     setPlace(next);
   }
 
@@ -87,7 +90,7 @@ function Screens({ shell, discover, applicant, applications, resume, models, wan
       <Sidebar
         shell={shell}
         wide={wide}
-        open={place === "general" || place === "models" || place === "wanted" || place === "applicant" || place === "about" ? "settings" : place}
+        open={place === "general" || place === "models" || place === "wanted" || place === "applicant" || place === "mailbox" || place === "about" ? "settings" : place}
         jobs={jobs.phase === "shown" ? jobs.list.unfiltered : 0}
         applications={list.phase === "listed" ? inProgress(list.cards) : 0}
         spent={summary?.last_7_days_usd}
@@ -95,7 +98,7 @@ function Screens({ shell, discover, applicant, applications, resume, models, wan
       />
       <div className="grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)]">
         <Banners shell={shell} holds={holds} summary={summary} open={open} />
-        <Main shell={shell} discover={discover} applicant={applicant} applications={applications} resume={resume} models={models} wanted={wanted} usage={usage} wide={wide} place={place} open={open} />
+        <Main shell={shell} discover={discover} applicant={applicant} applications={applications} resume={resume} models={models} wanted={wanted} mailbox={mailbox} usage={usage} wide={wide} place={place} open={open} />
       </div>
     </div>
   );

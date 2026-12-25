@@ -260,7 +260,8 @@
     "by": {
       "user": "Ty",
       "agent": "Casey",
-      "app": "Autopilot"
+      "app": "Autopilot",
+      "mail": "Twoja poczta"
     },
     "form": {
       "title": "Dodaj aplikację wysłaną samodzielnie",
@@ -276,7 +277,32 @@
       "local": "To zostaje na tym komputerze.",
       "log": "Wpisz"
     },
-    "score": "Jak dobrze oferta do Ciebie pasuje, na 100"
+    "score": "Jak dobrze oferta do Ciebie pasuje, na 100",
+    "next": {
+      "test": "Test programistyczny, termin: {{date}}",
+      "test_open": "Test programistyczny",
+      "replied": "Odpowiedź: {{date}}"
+    },
+    "mail": {
+      "title": "Z Twojej poczty",
+      "new": "Nowa wiadomość",
+      "kind": {
+        "verification": "Kod lub link",
+        "confirmation": "Potwierdzenie",
+        "interview": "Rozmowa",
+        "assessment": "Test programistyczny lub zadanie",
+        "rejection": "Odmowa",
+        "offer": "Oferta",
+        "unknown": "Niejasna"
+      },
+      "due": "Termin: {{date}}",
+      "code": "Kod",
+      "open_link": "Otwórz link",
+      "link_unopened": "Link się nie otworzył",
+      "many": "Ta wiadomość pasuje do więcej niż 1 zgłoszenia, więc nie przeniosła żadnego.",
+      "by_model": "Rozpoznana przez Twój model AI",
+      "caused": "Wiadomość od {{sender}}, {{date}}: {{subject}}"
+    }
   },
   "resume": {
     "import": "Importuj plik CV",
@@ -381,7 +407,9 @@
     "about": "O aplikacji",
     "saved": "Zapisuje się od razu",
     "wanted": "Szukanie pracy",
-    "applicant": "Dane kandydata"
+    "applicant": "Dane kandydata",
+    "job_search": "Twoje szukanie pracy",
+    "mailbox": "Skrzynka pocztowa"
   },
   "general": {
     "language": "Język aplikacji",
@@ -441,7 +469,9 @@
       "extract": "Czytanie Twojego CV",
       "draft": "Wiadomości o polecenie",
       "apply": "Wypełnianie aplikacji",
-      "chat": "Casey"
+      "chat": "Casey",
+      "mail": "Rozpoznawanie niejasnych wiadomości",
+      "mail_check": "Czytanie Twojej skrzynki"
     },
     "provider_of": "{{work}}, dostawca",
     "model_of": "{{work}}, wybór modelu",
@@ -580,7 +610,16 @@
     "already_sent": "To zgłoszenie już poszło albo mogło pójść.",
     "no_link": "Aplikacja nie ma linku do tego ogłoszenia.",
     "resume_not_written": "To zgłoszenie nie ma jeszcze CV. Najpierw je napisz.",
-    "answers_unparseable": "Aplikacja nie mogła odczytać odpowiedzi modelu AI do formularza."
+    "answers_unparseable": "Aplikacja nie mogła odczytać odpowiedzi modelu AI do formularza.",
+    "mail_off": "Czytanie poczty jest wyłączone. Włącz je w Ustawieniach, w sekcji Skrzynka pocztowa.",
+    "no_mailbox": "Żadna skrzynka nie jest gotowa. Połącz jedną i wybierz, co aplikacja może czytać.",
+    "mail_refused": "Serwer poczty odrzucił adres lub hasło aplikacji.",
+    "mail_unreachable": "Aplikacja nie mogła połączyć się z serwerem poczty. Sprawdź jego nazwę, port i swoją sieć.",
+    "mail_unreadable": "Aplikacja nie mogła odczytać tego, co wysłał serwer poczty.",
+    "mail_timeout": "Wiadomość z kodem lub linkiem nie przyszła na czas.",
+    "mail_unparseable": "Odpowiedź modelu AI o tej wiadomości nie miała formy, którą aplikacja potrafi odczytać.",
+    "mail_moved": "Ta wiadomość już przeniosła zgłoszenie, więc przy nim zostaje.",
+    "unknown_mail": "Aplikacja nie ma już tej wiadomości."
   },
   "tailored": {
     "title": "Dopasowane CV",
@@ -822,5 +861,67 @@
       "stop": "Aplikacja się nie zatrzymała",
       "settle": "Twoja odpowiedź się nie zapisała"
     }
+  },
+  "mailbox": {
+    "line": "Jeden adres do całego szukania pracy.",
+    "unopened": "Ustawienia skrzynki się nie otworzyły",
+    "consent": {
+      "title": "Pozwól aplikacji czytać pocztę o pracy",
+      "reads": "Co czyta",
+      "reads_text": "Aplikacja łączy się ze skrzynką i tylko czyta. Otwiera wiadomość tylko wtedy, gdy nadawca lub temat wygląda na odpowiedź na zgłoszenie.",
+      "keeps": "Co zachowuje",
+      "keeps_text": "Nadawcę, temat, datę, rodzaj odpowiedzi oraz kod lub link. Zostają na tym komputerze. Aplikacja nie zachowuje treści wiadomości.",
+      "leaves": "Co opuszcza ten komputer",
+      "leaves_text": "Tylko połączenie z dostawcą poczty. Jeśli pozwolisz też AI rozpoznawać niejasne wiadomości, nadawca, temat i pierwsze 2000 znaków takiej wiadomości trafią do Twojego dostawcy AI.",
+      "stops": "Jak to zatrzymać",
+      "stops_text": "Wyłącz, a aplikacja od razu przestanie czytać. Rozłączenie usuwa hasło i wszystkie wiadomości, które aplikacja zachowała.",
+      "which": "Która skrzynka",
+      "which_text": "Najlepszy jest nowy adres tylko do szukania pracy. Jeśli połączysz inną skrzynkę, wybierz 1 folder lub etykietę, którą aplikacja może czytać."
+    },
+    "turn_on": "Pozwól aplikacji czytać moją pocztę",
+    "form": {
+      "title": "Twoja skrzynka, z hasłem aplikacji",
+      "address": "Adres e-mail",
+      "host": "Serwer IMAP",
+      "port": "Port",
+      "password": "Hasło aplikacji",
+      "password_note": "To nie jest Twoje zwykłe hasło. Tworzy je dla Ciebie dostawca poczty.",
+      "how": "Jak utworzyć je dla Gmaila",
+      "connect": "Połącz i sprawdź",
+      "connecting": "Łączenie…",
+      "unconnected": "Skrzynka się nie połączyła"
+    },
+    "yours": "Twoja skrzynka",
+    "last_read": "Ostatni odczyt: {{time}}.",
+    "never_read": "Jeszcze nie odczytana.",
+    "state": {
+      "working": "Działa",
+      "checking": "Trwa czytanie",
+      "unpicked": "Czeka na Twój wybór",
+      "failed": "Nie działa"
+    },
+    "check_now": "Sprawdź teraz",
+    "reconnect": "Połącz ponownie",
+    "disconnect": "Rozłącz",
+    "disconnect_line": "Usuwa hasło i wszystkie wiadomości, które aplikacja zachowała. Twoje zgłoszenia zostają tam, gdzie są.",
+    "not_read": "Aplikacja nie mogła odczytać Twojej skrzynki",
+    "reads": "Co czyta",
+    "reads_line": "Przy całej poczcie aplikacja znajduje każde potwierdzenie, z jakiegokolwiek adresu przyjdzie.",
+    "all": "Cała poczta",
+    "one_folder": "1 folder lub etykieta",
+    "folder": "Folder lub etykieta",
+    "pick": "Wybierz",
+    "unlisted": "Foldery się nie wczytały",
+    "foot": "Aplikacja nigdy nie wysyła poczty z Twojego adresu.",
+    "uses_model": "Pozwól AI rozpoznawać niejasne wiadomości",
+    "uses_model_line": "Gdy aplikacja nie wie, co mówi wiadomość, jej nadawca, temat i pierwsze 2000 znaków trafiają do Twojego dostawcy AI, z Twoim kluczem.",
+    "turn_off": "Wyłącz",
+    "turn_off_line": "Aplikacja od razu przestaje czytać. Zachowuje skrzynkę i to, co znalazła.",
+    "kept": "Wiadomości, które aplikacja zachowała",
+    "kept_none": "Jeszcze nic. Odpowiedź na zgłoszenie pojawi się tu, gdy aplikacja ją przeczyta.",
+    "kept_some": "Najnowsze: {{shown}} z {{total}}.",
+    "fits_none": "Nie pasuje do żadnego zgłoszenia.",
+    "attach": "Przypisz do zgłoszenia",
+    "attach_name": "Przypisz „{{subject}}” do zgłoszenia"
   }
 }

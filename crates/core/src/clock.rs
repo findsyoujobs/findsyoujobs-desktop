@@ -78,6 +78,12 @@ impl Deadline {
     /// How long Chrome stays open with no page of the app in it.
     pub const BROWSER_IDLE: Self = Self(Duration::from_mins(5));
 
+    /// 1 answer of a mail server. A search through a full mailbox takes the longest.
+    pub const MAIL_ANSWER: Self = Self(Duration::from_mins(1));
+
+    /// From the moment an employer sends a code or a link by mail to its arrival.
+    pub const MAIL_CODE: Self = Self(Duration::from_mins(3));
+
     /// This deadline, and the time a paced act takes by its own plan.
     #[must_use]
     pub const fn plus(self, pace: Duration) -> Self {

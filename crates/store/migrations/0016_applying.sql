@@ -25,7 +25,7 @@ CREATE TABLE apply_runs (
   detail         TEXT NOT NULL DEFAULT '',
   source_url     TEXT NOT NULL,
   final_url      TEXT NOT NULL DEFAULT '',
-  evidence_from  TEXT CHECK (evidence_from IN ('page', 'user')),
+  evidence_from  TEXT CHECK (evidence_from IN ('page', 'user', 'mail')),
   evidence       TEXT NOT NULL DEFAULT '',
   clicks         INTEGER NOT NULL DEFAULT 0,
   screenshots    INTEGER NOT NULL DEFAULT 0,

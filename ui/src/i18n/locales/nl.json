@@ -260,7 +260,8 @@
     "by": {
       "user": "Jij",
       "agent": "Casey",
-      "app": "Automatische piloot"
+      "app": "Automatische piloot",
+      "mail": "Je mail"
     },
     "form": {
       "title": "Voeg een sollicitatie toe die je zelf hebt verstuurd",
@@ -276,7 +277,32 @@
       "local": "Dit blijft op deze computer.",
       "log": "Noteren"
     },
-    "score": "Hoe goed de baan bij je past, van 100"
+    "score": "Hoe goed de baan bij je past, van 100",
+    "next": {
+      "test": "Programmeertest, uiterlijk {{date}}",
+      "test_open": "Programmeertest",
+      "replied": "Antwoord op {{date}}"
+    },
+    "mail": {
+      "title": "Uit je mail",
+      "new": "Nieuwe mail",
+      "kind": {
+        "verification": "Code of link",
+        "confirmation": "Ontvangstbevestiging",
+        "interview": "Sollicitatiegesprek",
+        "assessment": "Programmeertest of opdracht",
+        "rejection": "Afwijzing",
+        "offer": "Aanbod",
+        "unknown": "Onduidelijk"
+      },
+      "due": "Uiterlijk {{date}}",
+      "code": "Code",
+      "open_link": "Link openen",
+      "link_unopened": "De link ging niet open",
+      "many": "Deze mail past bij meer dan 1 sollicitatie en heeft er daarom geen verplaatst.",
+      "by_model": "Ingedeeld door je AI-model",
+      "caused": "Mail van {{sender}}, {{date}}: {{subject}}"
+    }
   },
   "resume": {
     "import": "Een cv importeren",
@@ -381,7 +407,9 @@
     "about": "Over de app",
     "saved": "Wordt meteen bewaard",
     "wanted": "Zoektocht naar werk",
-    "applicant": "Jouw gegevens"
+    "applicant": "Jouw gegevens",
+    "job_search": "Je zoektocht naar werk",
+    "mailbox": "Mailbox"
   },
   "general": {
     "language": "Taal van de app",
@@ -441,7 +469,9 @@
       "extract": "Je cv lezen",
       "draft": "Berichten voor aanbevelingen",
       "apply": "Sollicitaties invullen",
-      "chat": "Casey"
+      "chat": "Casey",
+      "mail": "Onduidelijke mail indelen",
+      "mail_check": "Je mailbox lezen"
     },
     "provider_of": "{{work}}, aanbieder",
     "model_of": "{{work}}, modelkeuze",
@@ -580,7 +610,16 @@
     "already_sent": "Deze sollicitatie is al verstuurd, of misschien wel.",
     "no_link": "De app heeft geen link naar deze vacature.",
     "resume_not_written": "Deze sollicitatie heeft nog geen cv. Schrijf dat eerst.",
-    "answers_unparseable": "De app kon de antwoorden van het AI-model voor het formulier niet lezen."
+    "answers_unparseable": "De app kon de antwoorden van het AI-model voor het formulier niet lezen.",
+    "mail_off": "Mail lezen staat uit. Zet het aan in Instellingen, onder Mailbox.",
+    "no_mailbox": "Er is geen mailbox klaar. Verbind er een en kies wat de app mag lezen.",
+    "mail_refused": "De mailserver weigerde het adres of het app-wachtwoord.",
+    "mail_unreachable": "De app kon de mailserver niet bereiken. Controleer de naam, de poort en je netwerk.",
+    "mail_unreadable": "De app kon niet lezen wat de mailserver stuurde.",
+    "mail_timeout": "Er kwam niet op tijd een mail met een code of link.",
+    "mail_unparseable": "Het antwoord van het AI-model over deze mail had niet de vorm die de app kan lezen.",
+    "mail_moved": "Deze mail heeft al een sollicitatie verplaatst en blijft daarom daarbij.",
+    "unknown_mail": "De app heeft deze mail niet meer."
   },
   "tailored": {
     "title": "Cv op maat",
@@ -822,5 +861,67 @@
       "stop": "De app is niet gestopt",
       "settle": "Je antwoord is niet opgeslagen"
     }
+  },
+  "mailbox": {
+    "line": "Het ene adres voor je hele zoektocht naar werk.",
+    "unopened": "De instellingen van je mailbox gingen niet open",
+    "consent": {
+      "title": "Laat de app je mail over werk lezen",
+      "reads": "Wat de app leest",
+      "reads_text": "De app maakt verbinding met je mailbox en leest alleen. Ze opent een mail alleen als de afzender of het onderwerp op een antwoord op een sollicitatie lijkt.",
+      "keeps": "Wat de app bewaart",
+      "keeps_text": "De afzender, het onderwerp, de datum, het soort antwoord en een code of link. Dat blijft op deze computer. De app bewaart de tekst van een mail niet.",
+      "leaves": "Wat deze computer verlaat",
+      "leaves_text": "Alleen de verbinding met je mailaanbieder. Als je ook AI onduidelijke mail laat indelen, gaan de afzender, het onderwerp en de eerste 2.000 tekens van zo'n mail naar je AI-aanbieder.",
+      "stops": "Hoe je het stopt",
+      "stops_text": "Zet het uit en de app stopt meteen met lezen. Verbinding verbreken verwijdert het wachtwoord en elke mail die de app bewaarde.",
+      "which": "Welke mailbox",
+      "which_text": "Een nieuw adres alleen voor je zoektocht naar werk is het beste. Verbind je een andere mailbox, kies dan 1 map of label dat de app mag lezen."
+    },
+    "turn_on": "De app mag mijn mail lezen",
+    "form": {
+      "title": "Je mailbox, met een app-wachtwoord",
+      "address": "E-mailadres",
+      "host": "IMAP-server",
+      "port": "Poort",
+      "password": "App-wachtwoord",
+      "password_note": "Dit is niet je gewone wachtwoord. Je mailaanbieder maakt er een voor je.",
+      "how": "Zo maak je er een voor Gmail",
+      "connect": "Verbinden en controleren",
+      "connecting": "Verbinden…",
+      "unconnected": "De mailbox is niet verbonden"
+    },
+    "yours": "Je mailbox",
+    "last_read": "Laatst gelezen: {{time}}.",
+    "never_read": "Nog niet gelezen.",
+    "state": {
+      "working": "Werkt",
+      "checking": "Bezig met lezen",
+      "unpicked": "Wacht op je keuze",
+      "failed": "Werkt niet"
+    },
+    "check_now": "Nu controleren",
+    "reconnect": "Opnieuw verbinden",
+    "disconnect": "Verbinding verbreken",
+    "disconnect_line": "Verwijdert het wachtwoord en elke mail die de app bewaarde. Je sollicitaties blijven waar ze zijn.",
+    "not_read": "De app kon je mailbox niet lezen",
+    "reads": "Wat de app leest",
+    "reads_line": "Met alle mail vindt de app elke ontvangstbevestiging, van welk adres die ook komt.",
+    "all": "Alle mail",
+    "one_folder": "1 map of label",
+    "folder": "Map of label",
+    "pick": "Kies er een",
+    "unlisted": "De mappen zijn niet geladen",
+    "foot": "De app stuurt nooit mail vanaf je adres.",
+    "uses_model": "Laat AI onduidelijke mail indelen",
+    "uses_model_line": "Als de app niet weet wat een mail zegt, gaan de afzender, het onderwerp en de eerste 2.000 tekens met je sleutel naar je AI-aanbieder.",
+    "turn_off": "Uitzetten",
+    "turn_off_line": "De app stopt meteen met lezen en bewaart de mailbox en wat ze vond.",
+    "kept": "Mail die de app bewaarde",
+    "kept_none": "Nog niets. Een antwoord op een sollicitatie staat hier zodra de app het heeft gelezen.",
+    "kept_some": "De nieuwste {{shown}} van {{total}}.",
+    "fits_none": "Deze mail past bij geen sollicitatie.",
+    "attach": "Aan een sollicitatie koppelen",
+    "attach_name": "\"{{subject}}\" aan een sollicitatie koppelen"
   }
 }

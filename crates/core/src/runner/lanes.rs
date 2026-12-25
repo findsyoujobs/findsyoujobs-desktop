@@ -27,6 +27,10 @@ pub static LANES: &[Lane] = &[
         cap: 1,
     },
     Lane {
+        name: "mail",
+        cap: 1,
+    },
+    Lane {
         name: SCORING,
         cap: usize::MAX,
     },

@@ -260,7 +260,8 @@
     "by": {
       "user": "Tú",
       "agent": "Casey",
-      "app": "Piloto automático"
+      "app": "Piloto automático",
+      "mail": "Tu correo"
     },
     "form": {
       "title": "Añade una candidatura que enviaste tú",
@@ -276,7 +277,32 @@
       "local": "Esto se queda en este ordenador.",
       "log": "Anotarla"
     },
-    "score": "Cuánto encaja el empleo contigo, sobre 100"
+    "score": "Cuánto encaja el empleo contigo, sobre 100",
+    "next": {
+      "test": "Prueba de código, hasta el {{date}}",
+      "test_open": "Prueba de código",
+      "replied": "Respondió el {{date}}"
+    },
+    "mail": {
+      "title": "De tu correo",
+      "new": "Correo nuevo",
+      "kind": {
+        "verification": "Código o enlace",
+        "confirmation": "Acuse de recibo",
+        "interview": "Entrevista",
+        "assessment": "Prueba de código o tarea",
+        "rejection": "Rechazo",
+        "offer": "Oferta",
+        "unknown": "No está claro"
+      },
+      "due": "Hasta el {{date}}",
+      "code": "Código",
+      "open_link": "Abrir el enlace",
+      "link_unopened": "El enlace no se abrió",
+      "many": "Este correo encaja con más de 1 candidatura, así que no movió ninguna.",
+      "by_model": "Clasificado por tu modelo de IA",
+      "caused": "Correo de {{sender}}, {{date}}: {{subject}}"
+    }
   },
   "resume": {
     "import": "Importar un currículum",
@@ -381,7 +407,9 @@
     "about": "Acerca de la app",
     "saved": "Se guarda al cambiarlo",
     "wanted": "Búsqueda de empleo",
-    "applicant": "Datos del candidato"
+    "applicant": "Datos del candidato",
+    "job_search": "Tu búsqueda de empleo",
+    "mailbox": "Buzón"
   },
   "general": {
     "language": "Idioma de la app",
@@ -441,7 +469,9 @@
       "extract": "Leer tu currículum",
       "draft": "Mensajes para pedir referencias",
       "apply": "Rellenar solicitudes",
-      "chat": "Casey"
+      "chat": "Casey",
+      "mail": "Clasificar correo dudoso",
+      "mail_check": "Leer tu buzón"
     },
     "provider_of": "{{work}}, proveedor",
     "model_of": "{{work}}, modelo",
@@ -580,7 +610,16 @@
     "already_sent": "Esta candidatura ya salió, o puede que sí.",
     "no_link": "La app no tiene un enlace a esta oferta.",
     "resume_not_written": "Esta candidatura aún no tiene currículum. Escríbelo primero.",
-    "answers_unparseable": "La app no pudo leer las respuestas del modelo de IA para el formulario."
+    "answers_unparseable": "La app no pudo leer las respuestas del modelo de IA para el formulario.",
+    "mail_off": "La lectura de correo está desactivada. Actívala en Ajustes, en Buzón.",
+    "no_mailbox": "No hay ningún buzón listo. Conecta uno y elige qué puede leer la app.",
+    "mail_refused": "El servidor de correo rechazó la dirección o la contraseña de aplicación.",
+    "mail_unreachable": "La app no pudo conectar con el servidor de correo. Revisa su nombre, el puerto y tu red.",
+    "mail_unreadable": "La app no pudo leer lo que envió el servidor de correo.",
+    "mail_timeout": "No llegó a tiempo ningún correo con un código o un enlace.",
+    "mail_unparseable": "La respuesta del modelo de IA sobre este correo no tenía la forma que la app puede leer.",
+    "mail_moved": "Este correo ya movió una candidatura, así que se queda con ella.",
+    "unknown_mail": "La app ya no tiene este correo."
   },
   "tailored": {
     "title": "Currículum adaptado",
@@ -822,5 +861,67 @@
       "stop": "La app no se detuvo",
       "settle": "Tu respuesta no se guardó"
     }
+  },
+  "mailbox": {
+    "line": "La única dirección que usa toda tu búsqueda de empleo.",
+    "unopened": "Los ajustes de tu buzón no se abrieron",
+    "consent": {
+      "title": "Deja que la app lea tu correo de empleo",
+      "reads": "Qué lee",
+      "reads_text": "La app se conecta a tu buzón y solo lee. Abre un correo solo cuando el remitente o el asunto parecen una respuesta a una candidatura.",
+      "keeps": "Qué guarda",
+      "keeps_text": "El remitente, el asunto, la fecha, el tipo de respuesta y un código o enlace. Se quedan en este ordenador. La app no guarda el texto de los correos.",
+      "leaves": "Qué sale de este ordenador",
+      "leaves_text": "Solo la conexión con tu proveedor de correo. Si además dejas que la IA clasifique el correo dudoso, el remitente, el asunto y los primeros 2000 caracteres de ese correo van a tu proveedor de IA.",
+      "stops": "Cómo pararlo",
+      "stops_text": "Desactívalo y la app deja de leer al momento. Desconectar borra la contraseña y todos los correos que guardó la app.",
+      "which": "Qué buzón",
+      "which_text": "Lo mejor es una dirección nueva solo para buscar empleo. Si conectas otro buzón, elige 1 carpeta o etiqueta para que la app la lea."
+    },
+    "turn_on": "Dejar que la app lea mi correo",
+    "form": {
+      "title": "Tu buzón, con una contraseña de aplicación",
+      "address": "Dirección de correo",
+      "host": "Servidor IMAP",
+      "port": "Puerto",
+      "password": "Contraseña de aplicación",
+      "password_note": "No es tu contraseña normal. Te la crea tu proveedor de correo.",
+      "how": "Cómo crear una para Gmail",
+      "connect": "Conectar y comprobar",
+      "connecting": "Conectando…",
+      "unconnected": "El buzón no se conectó"
+    },
+    "yours": "Tu buzón",
+    "last_read": "Última lectura: {{time}}.",
+    "never_read": "Aún no se ha leído.",
+    "state": {
+      "working": "Funciona",
+      "checking": "Leyendo",
+      "unpicked": "Esperando tu elección",
+      "failed": "No funciona"
+    },
+    "check_now": "Comprobar ahora",
+    "reconnect": "Volver a conectar",
+    "disconnect": "Desconectar",
+    "disconnect_line": "Borra la contraseña y todos los correos que guardó la app. Tus candidaturas se quedan donde están.",
+    "not_read": "La app no pudo leer tu buzón",
+    "reads": "Qué lee",
+    "reads_line": "Con todo el correo, la app encuentra cada acuse de recibo, venga de la dirección que venga.",
+    "all": "Todo el correo",
+    "one_folder": "1 carpeta o etiqueta",
+    "folder": "Carpeta o etiqueta",
+    "pick": "Elige una",
+    "unlisted": "Las carpetas no se cargaron",
+    "foot": "La app nunca envía correos desde tu dirección.",
+    "uses_model": "Dejar que la IA clasifique el correo dudoso",
+    "uses_model_line": "Cuando la app no sabe qué dice un correo, el remitente, el asunto y los primeros 2000 caracteres van a tu proveedor de IA, con tu clave.",
+    "turn_off": "Desactivar",
+    "turn_off_line": "La app deja de leer al momento y conserva el buzón y lo que encontró.",
+    "kept": "Correos que guardó la app",
+    "kept_none": "Nada todavía. La respuesta a una candidatura aparece aquí cuando la app la ha leído.",
+    "kept_some": "Los {{shown}} más recientes de {{total}}.",
+    "fits_none": "No encaja con ninguna candidatura.",
+    "attach": "Asociar a una candidatura",
+    "attach_name": "Asociar «{{subject}}» a una candidatura"
   }
 }

@@ -260,7 +260,8 @@
     "by": {
       "user": "You",
       "agent": "Casey",
-      "app": "Autopilot"
+      "app": "Autopilot",
+      "mail": "Your mail"
     },
     "form": {
       "title": "Add an application you sent yourself",
@@ -276,7 +277,32 @@
       "local": "This stays on this computer.",
       "log": "Log it"
     },
-    "score": "How well the job fits you, of 100"
+    "score": "How well the job fits you, of 100",
+    "next": {
+      "test": "Coding test, due {{date}}",
+      "test_open": "Coding test",
+      "replied": "Replied {{date}}"
+    },
+    "mail": {
+      "title": "From your mail",
+      "new": "New mail",
+      "kind": {
+        "verification": "Code or link",
+        "confirmation": "Receipt",
+        "interview": "Interview",
+        "assessment": "Coding test or task",
+        "rejection": "Rejection",
+        "offer": "Offer",
+        "unknown": "Not clear"
+      },
+      "due": "Due {{date}}",
+      "code": "Code",
+      "open_link": "Open the link",
+      "link_unopened": "The link did not open",
+      "many": "This mail fits more than 1 application, so it moved none of them.",
+      "by_model": "Sorted by your AI model",
+      "caused": "Mail from {{sender}}, {{date}}: {{subject}}"
+    }
   },
   "resume": {
     "import": "Import a resume file",
@@ -381,7 +407,9 @@
     "about": "About",
     "saved": "Saved as you change it",
     "wanted": "Job search",
-    "applicant": "Applicant details"
+    "applicant": "Applicant details",
+    "job_search": "Your job search",
+    "mailbox": "Mailbox"
   },
   "general": {
     "language": "The app's language",
@@ -441,7 +469,9 @@
       "extract": "Reading your resume",
       "draft": "Referral messages",
       "apply": "Filling applications",
-      "chat": "Casey"
+      "chat": "Casey",
+      "mail": "Sorting unclear mail",
+      "mail_check": "Reading your mailbox"
     },
     "provider_of": "{{work}}, provider",
     "model_of": "{{work}}, model",
@@ -580,7 +610,16 @@
     "already_sent": "This application went out already, or may have.",
     "no_link": "The app has no link to this posting.",
     "resume_not_written": "This application has no resume yet. Write it first.",
-    "answers_unparseable": "The AI model's answers for the form were not in a shape the app can read."
+    "answers_unparseable": "The AI model's answers for the form were not in a shape the app can read.",
+    "mail_off": "Mail reading is off. Turn it on in Settings, under Mailbox.",
+    "no_mailbox": "No mailbox is ready to read. Connect one and pick what the app may read.",
+    "mail_refused": "The mail server refused the address or the app password.",
+    "mail_unreachable": "The app could not reach the mail server. Check its name and port, and your network.",
+    "mail_unreadable": "The app could not read what the mail server sent.",
+    "mail_timeout": "No mail with a code or link came in time.",
+    "mail_unparseable": "The AI model's answer about this mail was not in the form the app can read.",
+    "mail_moved": "This mail already moved an application, so it stays with that one.",
+    "unknown_mail": "The app no longer has this mail."
   },
   "tailored": {
     "title": "Tailored resume",
@@ -822,5 +861,67 @@
       "stop": "The app did not stop",
       "settle": "Your answer did not save"
     }
+  },
+  "mailbox": {
+    "line": "The 1 address your whole job search uses.",
+    "unopened": "Your mailbox settings did not open",
+    "consent": {
+      "title": "Let the app read your job mail",
+      "reads": "What it reads",
+      "reads_text": "The app connects to your mailbox and only reads. It opens a mail only when the sender or the subject looks like an answer to an application.",
+      "keeps": "What it keeps",
+      "keeps_text": "The sender, the subject, the date, what kind of answer it is, and a code or link. They stay on this computer. The app does not keep the text of a mail.",
+      "leaves": "What leaves this computer",
+      "leaves_text": "Only the connection to your mail provider. If you also let AI sort unclear mail, the sender, the subject and the first 2,000 characters of such a mail go to your AI provider.",
+      "stops": "How to stop it",
+      "stops_text": "Turn it off, and the app stops reading at once. Disconnect deletes the password and every mail the app kept.",
+      "which": "Which mailbox",
+      "which_text": "A new address only for your job search works best. If you connect another mailbox, pick 1 folder or label for the app to read."
+    },
+    "turn_on": "Let the app read my mail",
+    "form": {
+      "title": "Your mailbox, with an app password",
+      "address": "Email address",
+      "host": "IMAP server",
+      "port": "Port",
+      "password": "App password",
+      "password_note": "This is not your normal password. Your mail provider makes one for you.",
+      "how": "How to make one for Gmail",
+      "connect": "Connect and check",
+      "connecting": "Connecting…",
+      "unconnected": "The mailbox did not connect"
+    },
+    "yours": "Your mailbox",
+    "last_read": "Last read {{time}}.",
+    "never_read": "Not read yet.",
+    "state": {
+      "working": "Working",
+      "checking": "Reading",
+      "unpicked": "Waiting for your pick",
+      "failed": "Not working"
+    },
+    "check_now": "Check now",
+    "reconnect": "Reconnect",
+    "disconnect": "Disconnect",
+    "disconnect_line": "Deletes the password and every mail the app kept. Your applications stay where they are.",
+    "not_read": "The app could not read your mailbox",
+    "reads": "What it reads",
+    "reads_line": "With all mail, the app finds every receipt, whatever address it comes from.",
+    "all": "All mail",
+    "one_folder": "1 folder or label",
+    "folder": "Folder or label",
+    "pick": "Pick one",
+    "unlisted": "The folders did not load",
+    "foot": "The app never sends mail from your address.",
+    "uses_model": "Let AI sort unclear mail",
+    "uses_model_line": "When the app can't tell what a mail says, its sender, its subject and its first 2,000 characters go to your AI provider, on your key.",
+    "turn_off": "Turn off",
+    "turn_off_line": "The app stops reading at once, and keeps the mailbox and what it found.",
+    "kept": "Mail the app kept",
+    "kept_none": "Nothing yet. An answer to an application shows here once the app has read it.",
+    "kept_some": "The newest {{shown}} of {{total}}.",
+    "fits_none": "It fits no application.",
+    "attach": "Attach to an application",
+    "attach_name": "Attach \"{{subject}}\" to an application"
   }
 }

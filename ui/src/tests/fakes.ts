@@ -5,6 +5,7 @@ import html from "../../index.html?raw";
 import type { Input } from "../api/client";
 import type { AppInfo, Application, Prefs, Resume, Route, Settings, SettingsPatch, Step } from "../api/types";
 import { fakeApplying } from "./fake-applying";
+import { fakeMail } from "./fake-mail";
 import { fakeModels } from "./fake-models";
 import { fakeUsage } from "./fake-usage";
 import { fakeWanted } from "./fake-wanted";
@@ -26,6 +27,7 @@ export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<Ap
   const models = fakeModels();
   const usage = fakeUsage();
   const applying = fakeApplying();
+  const mail = fakeMail();
   const wanted = fakeWanted(kept.step ?? "done", kept.prefs ?? {});
   vi.stubGlobal("reportError", (error: unknown) => {
     reported.push(error);
@@ -86,7 +88,7 @@ export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<Ap
         return answer;
       }
       default:
-        return wanted.run(name, input, settings.country) ?? tracker(name, input) ?? applying.run(name, input) ?? usage.run(name, input, settings) ?? models.run(name, input);
+        return wanted.run(name, input, settings.country) ?? tracker(name, input) ?? applying.run(name, input) ?? mail.run(name, input) ?? usage.run(name, input, settings) ?? models.run(name, input);
     }
   }
 
@@ -96,6 +98,7 @@ export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<Ap
     refusals,
     answers,
     holds,
+    mail,
     models,
     wanted,
     usage,

@@ -6,6 +6,7 @@ import { startApplications } from "./applications/tracker";
 import { startDiscover } from "./discover/store";
 import { startOnboarding } from "./onboarding/store";
 import { startResume } from "./resume/resume";
+import { startMailbox } from "./settings/mail";
 import { startModels } from "./settings/models";
 import { startShell } from "./shell";
 import { startUsage } from "./usage/store";
@@ -20,6 +21,7 @@ const usage = startUsage();
 const models = startModels(usage.refresh);
 const wanted = startWanted();
 const applicant = startApplicant();
+const applications = startApplications(applicant);
 createRoot(root).render(
   <StrictMode>
     <App
@@ -27,10 +29,11 @@ createRoot(root).render(
       onboarding={startOnboarding(models, wanted)}
       discover={startDiscover()}
       applicant={applicant}
-      applications={startApplications(applicant)}
+      applications={applications}
       resume={startResume()}
       models={models}
       wanted={wanted}
+      mailbox={startMailbox(applications.refresh)}
       usage={usage}
     />
   </StrictMode>,
