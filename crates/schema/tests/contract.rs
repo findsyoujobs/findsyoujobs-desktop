@@ -172,7 +172,8 @@ fn r1_6_the_contract_holds_the_error_codes_the_events_and_their_channel() -> Out
             "mail_unparseable",
             "mail_moved",
             "unknown_mail",
-            "email_invalid"
+            "email_invalid",
+            "phone_invalid"
         ]))
     );
     let events = target(&contract, &properties["event"]).ok_or("the event names no schema")?;

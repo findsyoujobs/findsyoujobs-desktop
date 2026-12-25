@@ -558,6 +558,7 @@
     "address_invalid": "应用无法使用这个地址。地址必须以 http:// 或 https:// 开头,且不含密码。",
     "key_invalid": "这个密钥含有空格或密钥中不会出现的字符。请重新复制。",
     "email_invalid": "这不是完整的电子邮箱地址。请输入类似 asha@example.com 的地址。",
+    "phone_invalid": "这不是完整的电话号码。请输入 1 个带国家区号的号码，例如 +91 98765 43210。",
     "key_missing": "这个 AI 提供商还没有密钥。请粘贴一个。",
     "keychain_unavailable": "应用无法使用这台电脑的钥匙串。请解锁后重试。",
     "score_unparseable": "AI 模型的响应中没有应用可读取的评分。",

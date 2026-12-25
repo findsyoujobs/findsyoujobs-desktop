@@ -2,7 +2,13 @@ import { CoreError, call } from "../api/client";
 import type { Applicant, ErrorCode, Facts } from "../api/types";
 
 /** The code the core refuses each of these facts with. */
-const reasons: readonly (readonly [keyof Facts, ErrorCode])[] = [["email", "email_invalid"]];
+const reasons: readonly (readonly [keyof Facts, ErrorCode])[] = [
+  ["email", "email_invalid"],
+  ["phone", "phone_invalid"],
+  ["linkedin", "not_a_web_link"],
+  ["github", "not_a_web_link"],
+  ["website", "not_a_web_link"],
+];
 
 type Failed = { error: unknown; retry: () => void };
 export type Known = {

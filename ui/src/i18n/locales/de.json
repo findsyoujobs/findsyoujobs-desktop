@@ -558,6 +558,7 @@
     "address_invalid": "Die App kann diese Adresse nicht verwenden. Sie muss mit http:// oder https:// beginnen und darf kein Passwort enthalten.",
     "key_invalid": "Dieser Schlüssel enthält ein Leerzeichen oder ein Zeichen, das in keinem Schlüssel vorkommt. Kopiere ihn noch einmal.",
     "email_invalid": "Das ist keine vollständige E-Mail-Adresse. Gib eine ein wie asha@example.com.",
+    "phone_invalid": "Das ist keine vollständige Telefonnummer. Gib 1 Nummer mit Ländervorwahl ein, zum Beispiel +91 98765 43210.",
     "key_missing": "Für diesen KI-Anbieter gibt es keinen Schlüssel. Füge einen ein.",
     "keychain_unavailable": "Die App konnte den Schlüsselbund dieses Computers nicht verwenden. Entsperre ihn und versuche es noch einmal.",
     "score_unparseable": "Die Antwort des KI-Modells enthielt keine Bewertung, die die App lesen kann.",

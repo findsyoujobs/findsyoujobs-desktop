@@ -104,3 +104,72 @@ async fn an_email_that_no_mail_can_reach_is_refused_as_an_email() -> Outcome {
     ];
     takes_only("email", ErrorCode::EmailInvalid, &right, &wrong).await
 }
+
+#[tokio::test]
+async fn a_phone_that_no_country_has_is_refused_as_a_phone() -> Outcome {
+    let right = [
+        "+91 98765 43210",
+        "+1 (716) 555-0143",
+        "+49 30 901820 ext. 12345",
+        "+44 20 7946 0958 x1234",
+        "+683 4002",
+        "+290 22222",
+        "+86 138 0013 8000",
+        "+55 11 91234-5678",
+        "0171/5550143",
+        "4002",
+        "\u{202a}+91 98765\u{2011}43210\u{202c}",
+        "+123456789012345",
+    ];
+    let wrong = [
+        "12",
+        "none",
+        "+",
+        "+91",
+        "ext 12345",
+        "asha2018@example.com",
+        "+1234567890123456",
+        "+91 98765 43210 / +91 98765 43211",
+    ];
+    takes_only("phone", ErrorCode::PhoneInvalid, &right, &wrong).await
+}
+
+#[tokio::test]
+async fn a_link_that_opens_no_page_is_refused_as_a_link() -> Outcome {
+    let right = [
+        "https://www.linkedin.com/in/asha-verma",
+        "http://asha.example",
+        "https://in.linkedin.com/in/asha?trk=a#top",
+        "https://\u{909}\u{926}\u{93e}\u{939}\u{930}\u{923}.\u{92d}\u{93e}\u{930}\u{924}/a",
+    ];
+    let wrong = [
+        "my linkedin",
+        "asha-verma",
+        "https://",
+        "https://linkedin",
+        "https://my linkedin.com",
+        "https://asha:secret@example.com",
+        "mailto:asha@example.com",
+        "asha@example.com",
+        "javascript:alert(1)",
+        "www.example.",
+    ];
+    for name in ["linkedin", "github", "website"] {
+        takes_only(name, ErrorCode::NotAWebLink, &right, &wrong).await?;
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_link_with_no_scheme_is_kept_with_one_so_a_form_takes_it() -> Outcome {
+    let dispatcher = start(ACTIONS)?;
+    let said =
+        facts(&json!({ "linkedin": "linkedin.com/in/asha-verma", "github": " github.com/asha " }));
+    let saved = dispatcher.dispatch("applicant.save", said).await?;
+    assert_eq!(
+        saved["facts"]["linkedin"],
+        "https://linkedin.com/in/asha-verma"
+    );
+    assert_eq!(saved["facts"]["github"], "https://github.com/asha");
+    Ok(())
+}

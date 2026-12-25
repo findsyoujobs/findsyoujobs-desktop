@@ -558,6 +558,7 @@
     "address_invalid": "L'app non può usare questo indirizzo. Deve iniziare con http:// o https:// e non contenere password.",
     "key_invalid": "Questa chiave contiene uno spazio o un carattere che nessuna chiave ha. Copiala di nuovo.",
     "email_invalid": "Questo non è un indirizzo email completo. Scrivine uno come asha@example.com.",
+    "phone_invalid": "Questo non è un numero di telefono completo. Scrivi 1 numero con il prefisso del paese, come +91 98765 43210.",
     "key_missing": "Non c'è una chiave per questo fornitore di IA. Incollane una.",
     "keychain_unavailable": "L'app non ha potuto usare il portachiavi di questo computer. Sbloccalo e riprova.",
     "score_unparseable": "La risposta del modello di IA non conteneva un punteggio leggibile dall'app.",

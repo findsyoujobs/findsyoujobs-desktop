@@ -1101,7 +1101,8 @@
         "mail_unparseable",
         "mail_moved",
         "unknown_mail",
-        "email_invalid"
+        "email_invalid",
+        "phone_invalid"
       ],
       "title": "ErrorCode",
       "type": "string"

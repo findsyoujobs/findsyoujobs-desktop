@@ -558,6 +558,7 @@
     "address_invalid": "Aplikacja nie może użyć tego adresu. Musi zaczynać się od http:// lub https:// i nie może zawierać hasła.",
     "key_invalid": "Ten klucz zawiera spację lub znak, którego nie ma żaden klucz. Skopiuj go ponownie.",
     "email_invalid": "To nie jest pełny adres e-mail. Wpisz adres taki jak asha@example.com.",
+    "phone_invalid": "To nie jest pełny numer telefonu. Wpisz 1 numer z numerem kierunkowym kraju, na przykład +91 98765 43210.",
     "key_missing": "Brakuje klucza dla tego dostawcy AI. Wklej go.",
     "keychain_unavailable": "Aplikacja nie mogła użyć pęku kluczy tego komputera. Odblokuj go i spróbuj ponownie.",
     "score_unparseable": "Odpowiedź modelu AI nie zawierała oceny, którą aplikacja może odczytać.",

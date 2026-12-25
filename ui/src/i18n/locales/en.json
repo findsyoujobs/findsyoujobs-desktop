@@ -558,6 +558,7 @@
     "address_invalid": "The app can't use this address. It must start with http:// or https:// and hold no password.",
     "key_invalid": "This key holds a space or a letter that no key has. Copy it again.",
     "email_invalid": "This is not a full email address. Type one such as asha@example.com.",
+    "phone_invalid": "This is not a full phone number. Type 1 number with its country code, such as +91 98765 43210.",
     "key_missing": "There is no key for this AI provider. Paste one.",
     "keychain_unavailable": "The app could not use this computer's keychain. Unlock it and try again.",
     "score_unparseable": "The AI model's answer held no score the app can read.",

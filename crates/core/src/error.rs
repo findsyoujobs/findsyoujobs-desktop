@@ -112,6 +112,7 @@ pub enum ErrorCode {
     MailMoved,
     UnknownMail,
     EmailInvalid,
+    PhoneInvalid,
 }
 
 impl fmt::Display for ErrorCode {

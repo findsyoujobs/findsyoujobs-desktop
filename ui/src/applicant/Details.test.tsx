@@ -127,6 +127,33 @@ test("an email the core refuses stays as typed, with the reason beside it, until
   expect(again.getByText("Saved as you change it")).toBeTruthy();
 });
 
+test.each([
+  ["Phone, with its country code", "12", "phone_invalid", "Not saved. This is not a full phone number. Type 1 number with its country code, such as +91 98765 43210."],
+  ["LinkedIn", "my linkedin", "not_a_web_link", "Not saved. This is not a link to a web page. Copy it from your browser's address bar."],
+  ["GitHub", "my github", "not_a_web_link", "Not saved. This is not a link to a web page. Copy it from your browser's address bar."],
+  ["Website", "my site", "not_a_web_link", "Not saved. This is not a link to a web page. Copy it from your browser's address bar."],
+])("the core refuses %s %s, which stays as typed with the reason beside it", async (name, typed, code, reason) => {
+  const { core, user, details } = await launch();
+  core.refusals.set("applicant.save", { code, detail: "no" });
+  await user.type(await details.findByRole("textbox", { name }), `${typed}{Enter}`);
+  await waitFor(() => expect(details.getByRole("alert").textContent).toBe(reason));
+  const field = details.getByRole<HTMLInputElement>("textbox", { name });
+  expect([field.value, field.getAttribute("aria-describedby")]).toEqual([typed, details.getByRole("alert").id]);
+});
+
+test("2 refused fields each keep their own reason", async () => {
+  const { core, user, details } = await launch();
+  core.refusals.set("applicant.save", { code: "email_invalid", detail: "no" });
+  await user.type(await details.findByRole("textbox", { name: "Email" }), "asha@{Enter}");
+  await details.findByRole("alert");
+  core.refusals.set("applicant.save", { code: "not_a_web_link", detail: "no" });
+  await user.type(details.getByRole("textbox", { name: "Website" }), "my site{Enter}");
+  await waitFor(() => expect(details.getAllByRole("alert").map(({ textContent }) => textContent)).toEqual([
+    "Not saved. This is not a full email address. Type one such as asha@example.com.",
+    "Not saved. This is not a link to a web page. Copy it from your browser's address bar.",
+  ]));
+});
+
 test("the kept answer typed again takes the place of a refused one", async () => {
   const { core, user, details } = await launch();
   const email = () => details.getByRole<HTMLInputElement>("textbox", { name: "Email" });

@@ -7,6 +7,7 @@ use findsyoujobs_store::{Connection, StoreError, resume};
 #[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use url::Url;
 
 use crate::app::NoInput;
 use crate::countries;
@@ -18,6 +19,10 @@ use crate::settings::stored;
 const LONGEST_FACT: usize = 200;
 const LONGEST_ANSWER: usize = 2_000;
 const MOST_NOTICE_DAYS: u16 = 730;
+/// A number in Niue has 4 digits.
+const FEWEST_PHONE_DIGITS: usize = 4;
+/// With its country code, by <https://www.itu.int/rec/T-REC-E.164>.
+const MOST_PHONE_DIGITS: usize = 15;
 
 /// Whether the candidate may work in a country.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
@@ -196,8 +201,25 @@ impl Facts {
             let detail = "the email is not 1 address";
             return Err(CoreError::new(ErrorCode::EmailInvalid, detail));
         }
-        if !self.phone.is_empty() && !self.phone.chars().any(|c| c.is_ascii_digit()) {
-            return refused("the phone has no digit".to_owned());
+        if !self.phone.is_empty() && !is_phone(&self.phone) {
+            let detail = format!(
+                "the phone has not {FEWEST_PHONE_DIGITS} to {MOST_PHONE_DIGITS} digits before an extension"
+            );
+            return Err(CoreError::new(ErrorCode::PhoneInvalid, detail));
+        }
+        for (name, link) in [
+            ("linkedin", &mut self.linkedin),
+            ("github", &mut self.github),
+            ("website", &mut self.website),
+        ] {
+            if link.is_empty() {
+                continue;
+            }
+            *link = with_scheme(link);
+            if !is_web_link(link) {
+                let detail = format!("{name} is no link to a web page");
+                return Err(CoreError::new(ErrorCode::NotAWebLink, detail));
+            }
         }
         let codes = self.work_rights.iter().map(|right| &right.country);
         for code in codes.chain([&self.country]).filter(|code| !code.is_empty()) {
@@ -225,10 +247,32 @@ impl Facts {
     }
 }
 
+fn is_domain(text: &str) -> bool {
+    text.contains('.') && text.split('.').all(|part| !part.is_empty())
+}
+
 fn is_email(text: &str) -> bool {
     text.split_once('@').is_some_and(|(name, domain)| {
-        let has_dot = domain.contains('.') && domain.split('.').all(|part| !part.is_empty());
-        !name.is_empty() && has_dot && !domain.contains('@') && !text.contains(' ')
+        !name.is_empty() && is_domain(domain) && !domain.contains('@') && !text.contains(' ')
+    })
+}
+
+/// Whether a text is 1 phone number of any country, with or without its country code. Letters or a
+/// `#` start its extension.
+fn is_phone(text: &str) -> bool {
+    let number = text.split(|c: char| c.is_alphabetic() || c == '#').next();
+    let digits = number.unwrap_or_default().chars();
+    let digits = digits.filter(char::is_ascii_digit).count();
+    (FEWEST_PHONE_DIGITS..=MOST_PHONE_DIGITS).contains(&digits)
+}
+
+fn is_web_link(link: &str) -> bool {
+    Url::parse(link).is_ok_and(|url| {
+        matches!(url.scheme(), "http" | "https")
+            && url.domain().is_some_and(is_domain)
+            && url.username().is_empty()
+            && url.password().is_none()
+            && !link.contains(' ')
     })
 }
 
