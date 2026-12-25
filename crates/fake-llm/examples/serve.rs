@@ -5,8 +5,10 @@
 //! `sleep 3600 | cargo run -p findsyoujobs-fake-llm --example serve -- models answer refused`
 //!
 //! `held` starts a reply that never ends. `scores` stands for every request after the replies in
-//! front of it: a posting gets a score whose reasons quote it, and any other request gets `models`
-//! or `answer`.
+//! front of it: a posting gets a score whose reasons quote it, and any other request gets `models`,
+//! `answer`, or for a resume with numbered lines a choice of those lines. That choice puts the
+//! lines with a word of the guidance first and leaves out the last line. Guidance that starts with
+//! `Add` stands for a model that lies: its answer holds the guidance as a line of its own.
 
 use std::error::Error;
 use std::io;
@@ -72,19 +74,51 @@ fn score(posting: &str) -> String {
     )
 }
 
+fn chosen_lines(guidance: &str, resume: &str) -> String {
+    if guidance.starts_with("Add") {
+        return json!({ "lines": [{ "id": 1, "text": guidance }], "notes": [] }).to_string();
+    }
+    let wanted: Vec<String> = guidance
+        .split(|letter: char| !letter.is_alphanumeric())
+        .filter(|word| word.len() > 4)
+        .map(str::to_lowercase)
+        .collect();
+    let mut lines: Vec<(u32, &str)> = resume
+        .lines()
+        .filter_map(|line| line.trim_start().strip_prefix('[')?.split_once(']'))
+        .filter_map(|(number, text)| Some((number.parse().ok()?, text)))
+        .collect();
+    lines.pop();
+    lines.sort_by_key(|(_, text)| {
+        let text = text.to_lowercase();
+        !wanted.iter().any(|word| text.contains(word))
+    });
+    let lines: Vec<Value> = lines
+        .iter()
+        .map(|(number, _)| json!({ "id": number }))
+        .collect();
+    let notes = ["The fake server chose these lines."];
+    json!({ "lines": lines, "notes": notes }).to_string()
+}
+
 fn scores(request: &Received) -> Reply {
     if request.path.ends_with("/models") {
         return models();
     }
     let asked = request.json().unwrap_or_default();
-    let posting = asked["messages"]
+    let question = asked["messages"]
         .as_array()
         .and_then(|messages| messages.last()?["content"].as_str())
         .and_then(|text| text.split_once("=== POSTING ===\nTitle: "));
-    match posting {
-        Some((_, posting)) => answer(&score(posting)),
-        None => answer("ready"),
+    let Some((about, posting)) = question else {
+        return answer("ready");
+    };
+    let (guidance, resume) = about.split_once("=== RESUME ===").unwrap_or(("", about));
+    if resume.contains("\n[1] ") {
+        let guidance = guidance.trim_start_matches("=== GUIDANCE ===").trim();
+        return answer(&chosen_lines(guidance, resume));
     }
+    answer(&score(posting))
 }
 
 #[tokio::main(flavor = "current_thread")]
