@@ -49,7 +49,7 @@ function TestResult({ shell, test, pricesChecked }: { shell: Ready; test: LastTe
   const { t, settings } = shell;
   if (test.answer) {
     const { model, latency_ms } = test.answer;
-    const time = new Intl.NumberFormat(settings.language, { style: "unit", unit: "second", maximumFractionDigits: 1 }).format(latency_ms / 1000);
+    const time = new Intl.NumberFormat(settings.language, { style: "unit", unit: "second", maximumSignificantDigits: 2 }).format(latency_ms / 1000);
     return (
       <p className="text-[12.5px] leading-[1.45] text-goodInk">
         {`${t("models.answered", { model, time })} ${costLine({ shell, answer: test.answer, pricesChecked })}`}
