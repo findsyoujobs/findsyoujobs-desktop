@@ -206,7 +206,8 @@ pub(super) fn judge(before: &Shown, now: &Shown) -> Option<Verdict> {
     let was = arrivals(before.url());
     let has_moved = now.url() != before.url();
     let came = arrivals(now.url());
-    if has_moved && !now.has_submit && came.iter().any(|part| !was.contains(part)) {
+    let is_there = !news.is_empty() && now.sights.iter().all(|sight| !sight.top || sight.ready);
+    if has_moved && is_there && !now.has_submit && came.iter().any(|part| !was.contains(part)) {
         return Some(match came.iter().any(|part| part == ALREADY_THERE) {
             true => Verdict::AlreadyApplied(now.url().to_owned()),
             false => Verdict::Sent(now.url().to_owned()),
@@ -413,6 +414,7 @@ mod tests {
                 url: url.to_owned(),
                 lines: lines.iter().map(|&line| line.to_owned()).collect(),
                 top: true,
+                ready: true,
                 ..Sight::default()
             }],
             errors: Vec::new(),
@@ -505,6 +507,17 @@ mod tests {
             ..now
         };
         assert_eq!(judge(&before, &still_sending), None);
+    }
+
+    #[test]
+    fn an_address_alone_proves_nothing_until_its_page_is_there() {
+        let before = shown(FORM, &["Phone"], true);
+        let thanks = "https://jobs.example/kelpie/1/thanks";
+        let empty = shown(thanks, &[], false);
+        assert_eq!(judge(&before, &empty), None);
+        let mut loading = shown(thanks, &["Kelpie"], false);
+        loading.sights[0].ready = false;
+        assert_eq!(judge(&before, &loading), None);
     }
 
     #[test]

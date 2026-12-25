@@ -44,7 +44,7 @@ pub struct WorkRight {
 /// When the candidate can leave the job they have.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
-#[serde(tag = "state", rename_all = "snake_case", deny_unknown_fields)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Notice {
     /// They have no job, so they can start now.
     Available,
@@ -63,7 +63,7 @@ pub enum Notice {
 /// The candidate's facts. An empty text and a null say that the app does not know.
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
-#[serde(default, deny_unknown_fields)]
+#[serde(deny_unknown_fields)]
 #[cfg_attr(feature = "schema", schemars(extend("required" = [
     "first_name", "last_name", "preferred_name", "email", "phone", "street", "city", "region",
     "postal_code", "country", "linkedin", "github", "website", "work_rights", "notice",

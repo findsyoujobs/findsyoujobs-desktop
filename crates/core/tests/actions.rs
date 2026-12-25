@@ -406,7 +406,7 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
                 "github": "",
                 "website": "",
                 "work_rights": [{ "country": "IN", "right": "unrestricted" }],
-                "notice": { "state": "working", "days": 30 },
+                "notice": { "type": "working", "days": 30 },
                 "current_pay": null,
             }),
             "apply.get" | "apply.start" => json!({ "id": "application-1" }),

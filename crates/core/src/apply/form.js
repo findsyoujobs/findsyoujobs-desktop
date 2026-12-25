@@ -360,10 +360,13 @@
     passwords: find("input[type=password]").filter(seen).length,
     challenge: challenge(),
     top: window === window.top,
+    ready: isLoaded(),
   });
 
+  const isLoaded = () => document.readyState === "complete";
+
   const mark = () => {
-    const shown = `${location.href}\n${text().join("\n")}\n${wrongNodes().filter((node) => !stale.has(node)).length}\n${challenge()}`;
+    const shown = `${location.href}\n${text().join("\n")}\n${wrongNodes().filter((node) => !stale.has(node)).length}\n${challenge()}\n${isLoaded()}`;
     let hash = 0;
     for (const char of shown) hash = (Math.imul(hash, 31) + char.codePointAt(0)) | 0;
     return `${performance.timeOrigin} ${hash}`;

@@ -1,5 +1,77 @@
 {
   "$defs": {
+    "AnswerQuestion": {
+      "additionalProperties": false,
+      "description": "The input of `applicant.answer`.",
+      "properties": {
+        "answer": {
+          "type": "string"
+        },
+        "key": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "answer"
+      ],
+      "title": "AnswerQuestion",
+      "type": "object"
+    },
+    "AnswerSource": {
+      "description": "Where an answer in a form came from.",
+      "oneOf": [
+        {
+          "enum": [
+            "resume",
+            "posting",
+            "model",
+            "left_empty"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "applicant",
+          "description": "The candidate's applicant details.",
+          "type": "string"
+        },
+        {
+          "const": "search",
+          "description": "What the candidate looks for, such as the pay floor.",
+          "type": "string"
+        },
+        {
+          "const": "rule",
+          "description": "A rule of the app, such as the decline option of a question about gender.",
+          "type": "string"
+        },
+        {
+          "const": "candidate",
+          "description": "The candidate's answer to the same question on an earlier form.",
+          "type": "string"
+        }
+      ],
+      "title": "AnswerSource"
+    },
+    "AnswerState": {
+      "description": "What became of an answer.",
+      "oneOf": [
+        {
+          "enum": [
+            "planned",
+            "empty",
+            "failed"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "filled",
+          "description": "The page holds it, as the app read back.",
+          "type": "string"
+        }
+      ],
+      "title": "AnswerState"
+    },
     "AppInfo": {
       "description": "The output of `app.info`.",
       "properties": {
@@ -27,6 +99,32 @@
         "build"
       ],
       "title": "AppInfo",
+      "type": "object"
+    },
+    "Applicant": {
+      "description": "The output of `applicant.get`.",
+      "properties": {
+        "facts": {
+          "$ref": "#/$defs/Facts"
+        },
+        "from_resume": {
+          "$ref": "#/$defs/Facts",
+          "description": "What the resume says. A form gets it where `facts` says nothing."
+        },
+        "questions": {
+          "description": "What forms asked that only the candidate can answer, the ones with no answer first.",
+          "items": {
+            "$ref": "#/$defs/FormQuestion"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "facts",
+        "from_resume",
+        "questions"
+      ],
+      "title": "Applicant",
       "type": "object"
     },
     "Application": {
@@ -207,6 +305,59 @@
       ],
       "title": "ApplicationEventKind"
     },
+    "ApplicationForm": {
+      "description": "Where the sending of 1 application stands.",
+      "properties": {
+        "answers": {
+          "description": "What the newest try put in the form, in the form's order.",
+          "items": {
+            "$ref": "#/$defs/FormAnswer"
+          },
+          "type": "array"
+        },
+        "application_id": {
+          "type": "string"
+        },
+        "going": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Writing"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The operation that fills the form now."
+        },
+        "refused": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorCode"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why the app can't fill the form now, or null when it can."
+        },
+        "runs": {
+          "description": "Every try, the newest first.",
+          "items": {
+            "$ref": "#/$defs/FormRun"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "application_id",
+        "going",
+        "runs",
+        "answers",
+        "refused"
+      ],
+      "title": "ApplicationForm",
+      "type": "object"
+    },
     "ApplicationInput": {
       "additionalProperties": false,
       "description": "The application that `applications.get` is about.",
@@ -337,6 +488,61 @@
       ],
       "title": "Applications",
       "type": "object"
+    },
+    "ApplyEvidence": {
+      "description": "Who says what became of a submit.",
+      "enum": [
+        "page",
+        "user"
+      ],
+      "title": "ApplyEvidence",
+      "type": "string"
+    },
+    "ApplyStatus": {
+      "description": "Where a run is. Only `submitting`, `submitted`, `already_applied` and `unconfirmed` say that the\nform went out or may have, and an application has 1 such run at most.",
+      "oneOf": [
+        {
+          "enum": [
+            "filling",
+            "submitted",
+            "failed",
+            "cancelled",
+            "interrupted"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "submitting",
+          "description": "The app is past the submit click and reads what the page answers.",
+          "type": "string"
+        },
+        {
+          "const": "already_applied",
+          "description": "The page says that the employer had this application before.",
+          "type": "string"
+        },
+        {
+          "const": "not_submitted",
+          "description": "The page says that the form did not go through.",
+          "type": "string"
+        },
+        {
+          "const": "unconfirmed",
+          "description": "The app clicked submit and cannot tell whether the form went out. It never clicks again.",
+          "type": "string"
+        },
+        {
+          "const": "waiting_for_user",
+          "description": "A question only the candidate can answer. Nothing was sent.",
+          "type": "string"
+        },
+        {
+          "const": "blocked",
+          "description": "The page wants what the app does not do, such as an account. Nothing was sent.",
+          "type": "string"
+        }
+      ],
+      "title": "ApplyStatus"
     },
     "At": {
       "additionalProperties": false,
@@ -707,7 +913,22 @@
         "no_identity",
         "not_a_web_link",
         "already_tracked",
-        "unknown_application"
+        "unknown_application",
+        "unknown_question",
+        "needs_answer",
+        "file_needed",
+        "account_needed",
+        "captcha_shown",
+        "email_code_needed",
+        "form_not_found",
+        "form_stuck",
+        "field_not_filled",
+        "submit_refused",
+        "submit_unconfirmed",
+        "already_sent",
+        "no_link",
+        "resume_not_written",
+        "answers_unparseable"
       ],
       "title": "ErrorCode",
       "type": "string"
@@ -808,6 +1029,101 @@
         "evidence"
       ],
       "title": "Factor",
+      "type": "object"
+    },
+    "Facts": {
+      "additionalProperties": false,
+      "description": "The candidate's facts. An empty text and a null say that the app does not know.",
+      "properties": {
+        "city": {
+          "type": "string"
+        },
+        "country": {
+          "description": "ISO 3166-1 alpha-2.",
+          "type": "string"
+        },
+        "current_pay": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PayFloor"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The pay a year in the job they have."
+        },
+        "email": {
+          "type": "string"
+        },
+        "first_name": {
+          "type": "string"
+        },
+        "github": {
+          "type": "string"
+        },
+        "last_name": {
+          "type": "string"
+        },
+        "linkedin": {
+          "type": "string"
+        },
+        "notice": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Notice"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "phone": {
+          "description": "With its country code, such as `+91 98765 43210`.",
+          "type": "string"
+        },
+        "postal_code": {
+          "type": "string"
+        },
+        "preferred_name": {
+          "type": "string"
+        },
+        "region": {
+          "description": "A state or a province.",
+          "type": "string"
+        },
+        "street": {
+          "type": "string"
+        },
+        "website": {
+          "type": "string"
+        },
+        "work_rights": {
+          "items": {
+            "$ref": "#/$defs/WorkRight"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "first_name",
+        "last_name",
+        "preferred_name",
+        "email",
+        "phone",
+        "street",
+        "city",
+        "region",
+        "postal_code",
+        "country",
+        "linkedin",
+        "github",
+        "website",
+        "work_rights",
+        "notice",
+        "current_pay"
+      ],
+      "title": "Facts",
       "type": "object"
     },
     "FailedWriting": {
@@ -1054,6 +1370,164 @@
         "last_read"
       ],
       "title": "FollowedSource",
+      "type": "object"
+    },
+    "FormAnswer": {
+      "description": "1 question of a form, and what the app put there.",
+      "properties": {
+        "answer": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "section": {
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/AnswerSource"
+        },
+        "state": {
+          "$ref": "#/$defs/AnswerState"
+        }
+      },
+      "required": [
+        "section",
+        "label",
+        "required",
+        "source",
+        "answer",
+        "state"
+      ],
+      "title": "FormAnswer",
+      "type": "object"
+    },
+    "FormQuestion": {
+      "properties": {
+        "answer": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "application_id": {
+          "description": "The application that waits for it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "key": {
+          "type": "string"
+        },
+        "label": {
+          "description": "The words of the form.",
+          "type": "string"
+        },
+        "options": {
+          "description": "The answers the form offers, or empty when it takes any text.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "key",
+        "label",
+        "options",
+        "answer",
+        "application_id"
+      ],
+      "title": "FormQuestion",
+      "type": "object"
+    },
+    "FormRun": {
+      "description": "1 try to fill and send a form. A time is in milliseconds since 1970, UTC.",
+      "properties": {
+        "code": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorCode"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why it did not send, or null when it did or still goes on."
+        },
+        "detail": {
+          "description": "What the page or the app says of that.",
+          "type": "string"
+        },
+        "evidence": {
+          "description": "The page's own words for it.",
+          "type": "string"
+        },
+        "evidence_from": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ApplyEvidence"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Who says what became of the form."
+        },
+        "final_url": {
+          "description": "The page where it ended.",
+          "type": "string"
+        },
+        "folder": {
+          "description": "Where the pictures of the filled form are.",
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "screenshots": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "started_at": {
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "status": {
+          "$ref": "#/$defs/ApplyStatus"
+        },
+        "submitted_at": {
+          "description": "When it pressed the button that sends the form.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "status",
+        "code",
+        "detail",
+        "final_url",
+        "evidence_from",
+        "evidence",
+        "folder",
+        "screenshots",
+        "started_at",
+        "submitted_at"
+      ],
+      "title": "FormRun",
       "type": "object"
     },
     "FromResume": {
@@ -2199,6 +2673,66 @@
       "title": "NoOutput",
       "type": "object"
     },
+    "Notice": {
+      "description": "When the candidate can leave the job they have.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "They have no job, so they can start now.",
+          "properties": {
+            "type": {
+              "const": "available",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "They have a job, and leave it this many days after they say so.",
+          "properties": {
+            "days": {
+              "format": "uint16",
+              "maximum": 730,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": {
+              "const": "working",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "days"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "They said so already.",
+          "properties": {
+            "last_day": {
+              "description": "Such as `2027-01-31`.",
+              "type": "string"
+            },
+            "type": {
+              "const": "serving",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "last_day"
+          ],
+          "type": "object"
+        }
+      ],
+      "title": "Notice"
+    },
     "OpenExternal": {
       "additionalProperties": false,
       "description": "The input of `app.open_external`.",
@@ -2924,6 +3458,27 @@
       ],
       "title": "ResumeWarningCode"
     },
+    "RightToWork": {
+      "description": "Whether the candidate may work in a country.",
+      "oneOf": [
+        {
+          "const": "unrestricted",
+          "description": "They may work there for any employer, with no visa from one.",
+          "type": "string"
+        },
+        {
+          "const": "sponsorship_later",
+          "description": "They may work there now, and need a visa from the employer later.",
+          "type": "string"
+        },
+        {
+          "const": "sponsorship_now",
+          "description": "They need a visa from the employer to start.",
+          "type": "string"
+        }
+      ],
+      "title": "RightToWork"
+    },
     "Route": {
       "properties": {
         "kind": {
@@ -3277,6 +3832,26 @@
         }
       },
       "title": "SettingsPatch",
+      "type": "object"
+    },
+    "Settle": {
+      "additionalProperties": false,
+      "description": "The input of `apply.settle`.",
+      "properties": {
+        "run_id": {
+          "description": "The run that the app could not confirm.",
+          "type": "string"
+        },
+        "sent": {
+          "description": "Whether the employer has the application.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "run_id",
+        "sent"
+      ],
+      "title": "Settle",
       "type": "object"
     },
     "Shortened": {
@@ -3839,6 +4414,24 @@
       ],
       "title": "Work"
     },
+    "WorkRight": {
+      "additionalProperties": false,
+      "properties": {
+        "country": {
+          "description": "ISO 3166-1 alpha-2.",
+          "type": "string"
+        },
+        "right": {
+          "$ref": "#/$defs/RightToWork"
+        }
+      },
+      "required": [
+        "country",
+        "right"
+      ],
+      "title": "WorkRight",
+      "type": "object"
+    },
     "Workplace": {
       "description": "Where the work happens. `unknown` is a posting that does not say.",
       "enum": [
@@ -3935,6 +4528,54 @@
           ],
           "type": "object"
         },
+        "applicant.answer": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/AnswerQuestion"
+            },
+            "output": {
+              "$ref": "#/$defs/Applicant"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "applicant.get": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Applicant"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "applicant.save": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/Facts"
+            },
+            "output": {
+              "$ref": "#/$defs/Applicant"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
         "applications.add_manual": {
           "additionalProperties": false,
           "properties": {
@@ -4007,6 +4648,54 @@
             },
             "output": {
               "$ref": "#/$defs/Application"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "apply.get": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ApplicationInput"
+            },
+            "output": {
+              "$ref": "#/$defs/ApplicationForm"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "apply.settle": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/Settle"
+            },
+            "output": {
+              "$ref": "#/$defs/ApplicationForm"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "apply.start": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ApplicationInput"
+            },
+            "output": {
+              "$ref": "#/$defs/ApplicationForm"
             }
           },
           "required": [
@@ -4756,11 +5445,17 @@
         "app.info",
         "app.open_external",
         "app.ready",
+        "applicant.answer",
+        "applicant.get",
+        "applicant.save",
         "applications.add_manual",
         "applications.get",
         "applications.list",
         "applications.move",
         "applications.update",
+        "apply.get",
+        "apply.settle",
+        "apply.start",
         "countries.list",
         "documents.export_pdf",
         "documents.generate",

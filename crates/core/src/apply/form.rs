@@ -225,6 +225,8 @@ pub(super) struct Sight {
     pub passwords: usize,
     pub challenge: bool,
     pub top: bool,
+    /// Whether the whole page has come.
+    pub ready: bool,
 }
 
 /// The page that holds the form.

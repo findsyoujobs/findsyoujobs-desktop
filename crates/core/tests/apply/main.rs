@@ -322,7 +322,7 @@ fn facts() -> Value {
         "github": "",
         "website": "",
         "work_rights": [{ "country": "IN", "right": "unrestricted" }],
-        "notice": { "state": "working", "days": 30 },
+        "notice": { "type": "working", "days": 30 },
         "current_pay": null,
     })
 }
