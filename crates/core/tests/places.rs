@@ -173,6 +173,8 @@ async fn r5_10_a_job_in_a_wanted_place_shows() -> Outcome {
         ("karnataka", "Bangalore, IND", true),
         ("india", "IN-Pune", true),
         ("india", "Gurgaon, HR, India", true),
+        ("bengaluru", "USCA", false),
+        ("united states", "USCA", true),
         ("united states", "US-CA-Menlo Park", true),
         ("united states", "Washington D.C.", true),
         ("united states", "IL Chicago", true),
