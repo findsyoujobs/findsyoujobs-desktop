@@ -3,6 +3,7 @@ import { Failure } from "./Failure";
 import { sendReady } from "./ready";
 import { Blocks, MyResume } from "./resume/MyResume";
 import type { ResumeStore } from "./resume/resume";
+import type { ModelsStore } from "./settings/models";
 import { type Section, Settings } from "./settings/Settings";
 import type { Ready, ShellStore } from "./shell";
 import { Sidebar } from "./Sidebar";
@@ -23,17 +24,23 @@ function Waiting({ wide }: { wide: boolean }) {
   );
 }
 
-function Screens({ shell, resume, wide }: { shell: Ready; resume: ResumeStore; wide: boolean }) {
+type Stores = { resume: ResumeStore; models: ModelsStore };
+
+function Screens({ shell, resume, models, wide }: Stores & { shell: Ready; wide: boolean }) {
   const [place, setPlace] = useState<"resume" | Section>("resume");
+  const open = (section: Section): void => {
+    if (section === "models") models.open();
+    setPlace(section);
+  };
   return (
     <div ref={sendReady} className={columns(wide)}>
       <Sidebar t={shell.t} wide={wide} open={place === "resume" ? "resume" : "settings"} go={(screen) => setPlace(screen === "resume" ? "resume" : "general")} />
-      {place === "resume" ? <MyResume shell={shell} store={resume} /> : <Settings shell={shell} wide={wide} section={place} open={setPlace} />}
+      {place === "resume" ? <MyResume shell={shell} store={resume} /> : <Settings shell={shell} models={models} wide={wide} section={place} open={open} />}
     </div>
   );
 }
 
-export function App({ store, resume }: { store: ShellStore; resume: ResumeStore }) {
+export function App({ store, resume, models }: Stores & { store: ShellStore }) {
   const shell = useSyncExternalStore(store.subscribe, store.read);
   const wide = useWide();
   switch (shell.phase) {
@@ -46,6 +53,6 @@ export function App({ store, resume }: { store: ShellStore; resume: ResumeStore 
         </main>
       );
     case "ready":
-      return <Screens shell={shell} resume={resume} wide={wide} />;
+      return <Screens shell={shell} resume={resume} models={models} wide={wide} />;
   }
 }

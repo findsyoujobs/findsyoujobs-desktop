@@ -3,16 +3,18 @@ import { languages } from "../i18n/i18n";
 import { Icon, type IconName } from "../icons";
 import type { Ready, Unsaved } from "../shell";
 import { About } from "./About";
+import { AiModels } from "./AiModels";
 import { General } from "./General";
+import type { ModelsStore } from "./models";
 
-export type Section = "general" | "about";
+export type Section = "general" | "models" | "about";
 
 type Group = { title: string; items: readonly { section: Section; icon: IconName }[] };
-type Props = { shell: Ready; wide: boolean; section: Section; open: (section: Section) => void };
+type Props = { shell: Ready; models: ModelsStore; wide: boolean; section: Section; open: (section: Section) => void };
 
-function Sections({ shell: { t, system }, section, open }: Omit<Props, "wide">) {
+function Sections({ shell: { t, system }, section, open }: Omit<Props, "wide" | "models">) {
   const groups: readonly Group[] = [
-    { title: t("settings.start_here"), items: [{ section: "general", icon: "gear" }] },
+    { title: t("settings.start_here"), items: [{ section: "general", icon: "gear" }, { section: "models", icon: "spark" }] },
     { title: t(`settings.computer.${system}`), items: [{ section: "about", icon: "info" }] },
   ];
   return (
@@ -61,7 +63,7 @@ function NotSaved({ shell: { t, settings }, unsaved: { change, error, retry } }:
   );
 }
 
-export function Settings({ shell, wide, section, open }: Props) {
+export function Settings({ shell, models, wide, section, open }: Props) {
   const { t, unsaved } = shell;
   const title = t(`settings.${section}`);
   return (
@@ -79,7 +81,9 @@ export function Settings({ shell, wide, section, open }: Props) {
         </div>
         <div className="flex min-h-0 max-w-[776px] flex-1 flex-col gap-4 overflow-y-auto px-7 pt-4 pb-[26px]">
           {unsaved && <NotSaved shell={shell} unsaved={unsaved} />}
-          {section === "general" ? <General shell={shell} /> : <About shell={shell} />}
+          {section === "general" && <General shell={shell} />}
+          {section === "models" && <AiModels shell={shell} store={models} />}
+          {section === "about" && <About shell={shell} />}
         </div>
       </section>
     </main>
