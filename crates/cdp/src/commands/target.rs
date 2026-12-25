@@ -43,12 +43,11 @@ impl Command for SetDiscoverTargets {
     type Reply = Done;
 }
 
-/// Opens a tab in the background.
+/// Opens a tab.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CreateTarget {
     url: String,
-    background: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     browser_context_id: Option<BrowserContextId>,
 }
@@ -58,7 +57,6 @@ impl CreateTarget {
     pub fn new(url: impl Into<String>, context: Option<BrowserContextId>) -> Self {
         Self {
             url: url.into(),
-            background: true,
             browser_context_id: context,
         }
     }
