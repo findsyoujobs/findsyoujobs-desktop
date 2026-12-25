@@ -182,6 +182,38 @@ fn a_wanted_title_keeps_a_job_under_another_spelling_of_it() {
 }
 
 #[test]
+fn every_short_spelling_and_its_words_keep_the_same_jobs() {
+    for (short, words) in [
+        ("ai", "artificial intelligence"),
+        ("backend", "back end"),
+        ("bdr", "business development representative"),
+        ("devops", "dev ops"),
+        ("fde", "forward deployed engineer"),
+        ("frontend", "front end"),
+        ("fullstack", "full stack"),
+        ("gtm", "go to market"),
+        ("hr", "human resources"),
+        ("it", "information technology"),
+        ("jr", "junior"),
+        ("ml", "machine learning"),
+        ("qa", "quality assurance"),
+        ("sde", "software development engineer"),
+        ("sdr", "sales development representative"),
+        ("sr", "senior"),
+        ("sre", "site reliability engineer"),
+        ("swe", "software engineer"),
+        ("tpm", "technical program manager"),
+        ("ui", "user interface"),
+        ("ux", "user experience"),
+        ("vp", "vice president"),
+    ] {
+        for (wanted, title) in [(short, words), (words, short)] {
+            assert!(keeps_title(title, wanted), "{title} for {wanted}");
+        }
+    }
+}
+
+#[test]
 fn a_wanted_title_still_hides_another_job() {
     for (wanted, title) in [
         ("Software Engineer", "Sales Manager"),
