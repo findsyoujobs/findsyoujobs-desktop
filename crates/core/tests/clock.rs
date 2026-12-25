@@ -464,6 +464,25 @@ fn r2_32_time_that_passes_and_a_clock_set_by_hand_fire_no_wake_signal() {
 }
 
 #[test]
+fn r2_45_the_seam_tells_of_each_wait_that_begins_and_of_nothing_else() -> Outcome {
+    let (clock, seam) = clock();
+    let mut waits = seam.waits();
+    assert!(!waits.has_changed()?);
+    let mut first = Task::new(clock.within(TEN_MINUTES, never()));
+    assert_eq!(first.ended(), None);
+    assert!(waits.has_changed()?);
+    waits.mark_unchanged();
+    assert_eq!(first.ended(), None);
+    seam.run(MINUTE);
+    assert_eq!(first.ended(), None);
+    assert!(!waits.has_changed()?);
+    let mut second = Task::new(clock.until(due_in(HOUR, HOUR)));
+    assert_eq!(second.ended(), None);
+    assert!(waits.has_changed()?);
+    Ok(())
+}
+
+#[test]
 fn r2_33_an_event_before_the_deadline_gives_its_output() {
     let (clock, seam) = clock();
     let mut at_once = Task::new(clock.within(TEN_MINUTES, async { 7 }));
