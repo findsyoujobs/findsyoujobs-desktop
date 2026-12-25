@@ -5,7 +5,8 @@ use crate::site::fixture;
 
 const A4: PdfOptions = PdfOptions {
     paper: Paper::A4,
-    margin_mm: 15.0,
+    margin_block_mm: 15.0,
+    margin_inline_mm: 15.0,
 };
 
 #[tokio::test]
