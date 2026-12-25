@@ -1,7 +1,7 @@
 //! P22: from every older schema with random rows, migration keeps every row and its backup, and a
-//! newer schema is refused. Each case draws up to 40 notes, an operation for each, 1 settings row,
-//! and an app that closed or was killed. It then runs every version of the app's own migrations and
-//! of 4 later ones.
+//! newer schema is refused. Only the app's own list of kinds gains rows. Each case draws up to 40
+//! notes, an operation for each, 1 settings row, and an app that closed or was killed. It then runs
+//! every version of the app's own migrations and of 4 later ones.
 
 use std::collections::BTreeMap;
 use std::ffi::OsString;
@@ -27,6 +27,9 @@ const LATER: [&str; 4] = [
     ALTER TABLE moved RENAME TO notes;",
     "CREATE INDEX notes_by_body ON notes (body);",
 ];
+
+/// The app's own list of the kinds of operation. A migration adds rows to it, and drops none.
+const GROWS: &str = "kind_lanes";
 
 type Note = (i64, String, Option<f64>, Option<Vec<u8>>);
 type Rows = BTreeMap<String, Vec<Vec<Value>>>;
@@ -185,7 +188,11 @@ fn migrates(left: &Left, version: usize, schema: &[&str]) -> TestCaseResult {
 
     let state = format!("P22: from version {version}");
     let after = read_only(&folder.join(FILE_NAME))?;
-    prop_assert_eq!(&rows(&after, &left.tables)?, &left.rows, "{}", state);
+    let mut kept = rows(&after, &left.tables)?;
+    if let (Some(now), Some(before)) = (kept.get_mut(GROWS), left.rows.get(GROWS)) {
+        now.retain(|row| before.contains(row));
+    }
+    prop_assert_eq!(&kept, &left.rows, "{}", state);
     let backup = read_only(&folder.join("backups").join(format!("{version}.sqlite")))?;
     prop_assert_eq!(&tables(&backup)?, &left.tables, "{}", state);
     prop_assert_eq!(&rows(&backup, &left.tables)?, &left.rows, "{}", state);
