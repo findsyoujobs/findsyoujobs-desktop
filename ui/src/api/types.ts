@@ -24,23 +24,35 @@ export type ApplicationStage = "queued" | "seeking_referral" | "applied" | "inte
  */
 export type ApplicationOrigin = "discovered" | "manual";
 /**
+ * Where the tailored resume of an application stands.
+ */
+export type ResumeState =
+  | "writing"
+  | "ready"
+  /**
+   * The writing failed or was stopped, and there is none.
+   */
+  | "not_written";
+/**
  * What an event in an application's history records.
  */
-export type ApplicationEventKind = "logged" | "stage_change" | "notes";
+export type ApplicationEventKind =
+  | "logged"
+  | "stage_change"
+  | "notes"
+  | "resume_edited"
+  /**
+   * The candidate pressed Apply on a job the app found.
+   */
+  | "started"
+  /**
+   * The app wrote a tailored resume.
+   */
+  | "resume_written";
 /**
  * Who asked for an operation or changed an application: the candidate, Casey, a schedule, or the app itself.
  */
 export type RequestedBy = "user" | "agent" | "schedule" | "app";
-export type Axis =
-  "hard_requirements" | "core_stack" | "years" | "level" | "location_preference" | "logistics" | "nice_to_haves";
-/**
- * What makes a score old.
- */
-export type Changed = "posting" | "resume";
-/**
- * Whether the resume shows what the posting asks for.
- */
-export type ReasonKind = "fit" | "gap";
 /**
  * Why an action failed. The UI shows the translation of `error.<code>`.
  */
@@ -88,6 +100,17 @@ export type ErrorCode =
   | "key_missing"
   | "keychain_unavailable"
   | "score_unparseable"
+  | "posting_closed"
+  | "posting_empty"
+  | "resume_flat"
+  | "document_unparseable"
+  | "gate_failed"
+  | "unknown_document"
+  | "document_superseded"
+  | "browser_missing"
+  | "browser_failed"
+  | "browser_timed_out"
+  | "file_not_written"
   | "doc_format_unsupported"
   | "doc_too_large"
   | "doc_empty"
@@ -109,11 +132,48 @@ export type ErrorCode =
   | "not_a_web_link"
   | "already_tracked"
   | "unknown_application";
+export type FindingCode =
+  | "line_twice"
+  | "nothing_picked"
+  /**
+   * The answer holds words of the model's own.
+   */
+  | "own_words"
+  /**
+   * The resume has no line with this number.
+   */
+  | "unknown_line"
+  /**
+   * The line has no part with this number, or the same part is asked for twice.
+   */
+  | "unknown_part"
+  /**
+   * The sentences are not neighbours in their order.
+   */
+  | "parts_apart"
+  /**
+   * The resume doesn't say this where the new one says it.
+   */
+  | "not_in_resume"
+  /**
+   * A name, a contact line, a job or a degree is gone or out of its place.
+   */
+  | "missing";
 /**
  * Where an operation is, from the queue to its end.
  */
 export type OperationState =
   "queued" | "running" | "waiting" | "unconfirmed" | "succeeded" | "failed" | "cancelled" | "interrupted";
+export type Axis =
+  "hard_requirements" | "core_stack" | "years" | "level" | "location_preference" | "logistics" | "nice_to_haves";
+/**
+ * What makes a score old.
+ */
+export type Changed = "posting" | "resume";
+/**
+ * Whether the resume shows what the posting asks for.
+ */
+export type ReasonKind = "fit" | "gap";
 /**
  * Where the work happens. `unknown` is a posting that does not say.
  */
@@ -279,6 +339,26 @@ export interface Contract {
     };
     "applications.update": {
       input: ApplicationNotes;
+      output: Application;
+    };
+    "documents.export_pdf": {
+      input: DocumentInput;
+      output: ExportedFile;
+    };
+    "documents.generate": {
+      input: Generate;
+      output: ApplicationResume;
+    };
+    "documents.get": {
+      input: ApplicationInput;
+      output: ApplicationResume;
+    };
+    "documents.update": {
+      input: EditDocument;
+      output: ApplicationResume;
+    };
+    "jobs.apply": {
+      input: JobInput;
       output: Application;
     };
     "jobs.dismiss_duplicate": {
@@ -475,6 +555,14 @@ export interface ApplicationCard {
   company: string;
   id: string;
   origin: ApplicationOrigin;
+  /**
+   * Where its tailored resume stands, or null when nobody asked for one.
+   */
+  resume: ResumeState | null;
+  /**
+   * How well its job fits the candidate, from 0 to 100.
+   */
+  score: number | null;
   stage: ApplicationStage;
   /**
    * When it came to its stage.
@@ -519,17 +607,156 @@ export interface ApplicationNotes {
   notes: string;
 }
 /**
- * The input of `jobs.dismiss_duplicate`: 2 jobs that are different.
+ * The document that `documents.export_pdf` is about.
  */
-export interface JobPair {
+export interface DocumentInput {
   id: string;
-  other_id: string;
+}
+/**
+ * A file the app wrote for the candidate.
+ */
+export interface ExportedFile {
+  filename: string;
+  /**
+   * Where it is, in full.
+   */
+  path: string;
+}
+/**
+ * The input of `documents.generate`.
+ */
+export interface Generate {
+  application_id: string;
+  /**
+   * What this version should do differently, in the candidate's own words. It adds no fact.
+   */
+  guidance?: string;
+}
+/**
+ * The resume of 1 application, and where the writing of it stands.
+ */
+export interface ApplicationResume {
+  application_id: string;
+  /**
+   * The newest one that passed every check, or null before the first.
+   */
+  document: Document | null;
+  /**
+   * How the last writing ended, when it gave no resume.
+   */
+  failed: FailedWriting | null;
+  /**
+   * Why the app can't write one now, or null when it can.
+   */
+  refused: ErrorCode | null;
+  /**
+   * The operation that writes a new one now.
+   */
+  writing: Writing | null;
+}
+/**
+ * A tailored resume.
+ */
+export interface Document {
+  /**
+   * What it does differently from the candidate's own resume.
+   */
+  changes: Changes;
+  /**
+   * What its calls cost in US dollars, or null when nobody knows.
+   */
+  cost_usd: number | null;
+  /**
+   * Milliseconds since 1970, UTC, as every time here.
+   */
+  created_at: number;
+  edited_at: number | null;
+  guidance: string;
+  /**
+   * The same text as HTML. Every tag in it is the app's own, and the PDF has the same ones.
+   */
+  html: string;
+  id: string;
+  /**
+   * The candidate changed their own resume after this one was written.
+   */
+  is_out_of_date: boolean;
+  markdown: string;
+  /**
+   * The model that chose the lines, by the provider's name for it.
+   */
+  model: string;
+  /**
+   * What the model says about its choice.
+   */
+  notes: string[];
+}
+/**
+ * What a tailored resume does differently from the candidate's own.
+ */
+export interface Changes {
+  /**
+   * The candidate's own resume doesn't say this in this place.
+   */
+  added: string[];
+  left_out: string[];
+  /**
+   * These stand above a line they stood below.
+   */
+  moved_up: string[];
+  shortened: Shortened[];
+}
+export interface Shortened {
+  after: string;
+  before: string;
+}
+export interface FailedWriting {
+  code: ErrorCode | null;
+  /**
+   * What the checks found, when they held the resume back.
+   */
+  findings: Finding[];
+  /**
+   * `failed`, `cancelled` or `interrupted`.
+   */
+  state: OperationState;
+}
+/**
+ * Why a resume that a model put together is held back.
+ */
+export interface Finding {
+  code: FindingCode;
+  /**
+   * The words or the line number it is about.
+   */
+  text: string;
+}
+export interface Writing {
+  /**
+   * `operations.cancel` stops it.
+   */
+  operation_id: string;
+  state: OperationState;
+}
+/**
+ * The input of `documents.update`.
+ */
+export interface EditDocument {
+  id: string;
+  markdown: string;
 }
 /**
  * The job that `jobs.get`, `jobs.trash` or `jobs.restore` is about.
  */
 export interface JobInput {
   id: string;
+}
+/**
+ * The input of `jobs.dismiss_duplicate`: 2 jobs that are different.
+ */
+export interface JobPair {
+  id: string;
+  other_id: string;
 }
 /**
  * A whole job. A time is in milliseconds since 1970, UTC.
@@ -1166,7 +1393,7 @@ export interface LastRead {
   jobs: number;
 }
 
-export const errorCodes: readonly ErrorCode[] = ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "no_resume", "address_invalid", "key_invalid", "key_missing", "keychain_unavailable", "score_unparseable", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "no_identity", "not_a_web_link", "already_tracked", "unknown_application"];
+export const errorCodes: readonly ErrorCode[] = ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "no_resume", "address_invalid", "key_invalid", "key_missing", "keychain_unavailable", "score_unparseable", "posting_closed", "posting_empty", "resume_flat", "document_unparseable", "gate_failed", "unknown_document", "document_superseded", "browser_missing", "browser_failed", "browser_timed_out", "file_not_written", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "no_identity", "not_a_web_link", "already_tracked", "unknown_application"];
 export const eventChannel: Contract["event_channel"] = "core-event";
 
 /** Called with the field of an answer that breaks the contract, and what the contract wants there. */
@@ -1249,12 +1476,14 @@ export function readApplication(value: unknown, at: string, fail: Fail): Applica
 }
 
 export function readApplicationCard(value: unknown, at: string, fail: Fail): ApplicationCard {
-  const fields = readFields(value, at, fail, ["applied_at", "company", "id", "origin", "stage", "stage_since", "title"]);
+  const fields = readFields(value, at, fail, ["applied_at", "company", "id", "origin", "resume", "score", "stage", "stage_since", "title"]);
   return {
     "applied_at": (fields["applied_at"] === null ? null : readInteger(fields["applied_at"], child(at, "applied_at"), fail, -9007199254740991, 9007199254740991)),
     "company": readString(fields["company"], child(at, "company"), fail),
     "id": readString(fields["id"], child(at, "id"), fail),
     "origin": readApplicationOrigin(fields["origin"], child(at, "origin"), fail),
+    "resume": (fields["resume"] === null ? null : readResumeState(fields["resume"], child(at, "resume"), fail)),
+    "score": (fields["score"] === null ? null : readInteger(fields["score"], child(at, "score"), fail, 0, 100)),
     "stage": readApplicationStage(fields["stage"], child(at, "stage"), fail),
     "stage_since": readInteger(fields["stage_since"], child(at, "stage_since"), fail, -9007199254740991, 9007199254740991),
     "title": readString(fields["title"], child(at, "title"), fail),
@@ -1273,7 +1502,7 @@ export function readApplicationEvent(value: unknown, at: string, fail: Fail): Ap
 }
 
 export function readApplicationEventKind(value: unknown, at: string, fail: Fail): ApplicationEventKind {
-  return readOneOf(value, at, fail, ["logged", "stage_change", "notes"]);
+  return readOneOf(value, at, fail, ["logged", "stage_change", "notes", "resume_edited", "started", "resume_written"]);
 }
 
 export function readApplicationInput(value: unknown, at: string, fail: Fail): ApplicationInput {
@@ -1293,6 +1522,17 @@ export function readApplicationNotes(value: unknown, at: string, fail: Fail): Ap
 
 export function readApplicationOrigin(value: unknown, at: string, fail: Fail): ApplicationOrigin {
   return readOneOf(value, at, fail, ["discovered", "manual"]);
+}
+
+export function readApplicationResume(value: unknown, at: string, fail: Fail): ApplicationResume {
+  const fields = readFields(value, at, fail, ["application_id", "document", "failed", "refused", "writing"]);
+  return {
+    "application_id": readString(fields["application_id"], child(at, "application_id"), fail),
+    "document": (fields["document"] === null ? null : readDocument(fields["document"], child(at, "document"), fail)),
+    "failed": (fields["failed"] === null ? null : readFailedWriting(fields["failed"], child(at, "failed"), fail)),
+    "refused": (fields["refused"] === null ? null : readErrorCode(fields["refused"], child(at, "refused"), fail)),
+    "writing": (fields["writing"] === null ? null : readWriting(fields["writing"], child(at, "writing"), fail)),
+  };
 }
 
 export function readApplicationStage(value: unknown, at: string, fail: Fail): ApplicationStage {
@@ -1318,6 +1558,16 @@ export function readChanged(value: unknown, at: string, fail: Fail): Changed {
   return readOneOf(value, at, fail, ["posting", "resume"]);
 }
 
+export function readChanges(value: unknown, at: string, fail: Fail): Changes {
+  const fields = readFields(value, at, fail, ["added", "left_out", "moved_up", "shortened"]);
+  return {
+    "added": readList(fields["added"], child(at, "added"), fail, (item, at) => readString(item, at, fail)),
+    "left_out": readList(fields["left_out"], child(at, "left_out"), fail, (item, at) => readString(item, at, fail)),
+    "moved_up": readList(fields["moved_up"], child(at, "moved_up"), fail, (item, at) => readString(item, at, fail)),
+    "shortened": readList(fields["shortened"], child(at, "shortened"), fail, (item, at) => readShortened(item, at, fail)),
+  };
+}
+
 export function readConnect(value: unknown, at: string, fail: Fail): Connect {
   const fields = readFields(value, at, fail, ["base_url", "key", "provider"]);
   return {
@@ -1341,6 +1591,30 @@ export function readCostSource(value: unknown, at: string, fail: Fail): CostSour
   return readOneOf(value, at, fail, ["unknown", "provider", "price_list", "plan", "local"]);
 }
 
+export function readDocument(value: unknown, at: string, fail: Fail): Document {
+  const fields = readFields(value, at, fail, ["changes", "cost_usd", "created_at", "edited_at", "guidance", "html", "id", "is_out_of_date", "markdown", "model", "notes"]);
+  return {
+    "changes": readChanges(fields["changes"], child(at, "changes"), fail),
+    "cost_usd": (fields["cost_usd"] === null ? null : readNumber(fields["cost_usd"], child(at, "cost_usd"), fail)),
+    "created_at": readInteger(fields["created_at"], child(at, "created_at"), fail, 0, 9007199254740991),
+    "edited_at": (fields["edited_at"] === null ? null : readInteger(fields["edited_at"], child(at, "edited_at"), fail, 0, 9007199254740991)),
+    "guidance": readString(fields["guidance"], child(at, "guidance"), fail),
+    "html": readString(fields["html"], child(at, "html"), fail),
+    "id": readString(fields["id"], child(at, "id"), fail),
+    "is_out_of_date": readBoolean(fields["is_out_of_date"], child(at, "is_out_of_date"), fail),
+    "markdown": readString(fields["markdown"], child(at, "markdown"), fail),
+    "model": readString(fields["model"], child(at, "model"), fail),
+    "notes": readList(fields["notes"], child(at, "notes"), fail, (item, at) => readString(item, at, fail)),
+  };
+}
+
+export function readDocumentInput(value: unknown, at: string, fail: Fail): DocumentInput {
+  const fields = readFields(value, at, fail, ["id"]);
+  return {
+    "id": readString(fields["id"], child(at, "id"), fail),
+  };
+}
+
 export function readDuplicate(value: unknown, at: string, fail: Fail): Duplicate {
   const fields = readFields(value, at, fail, ["company", "found_at", "id", "is_tracked", "same_percent", "source"]);
   return {
@@ -1353,8 +1627,16 @@ export function readDuplicate(value: unknown, at: string, fail: Fail): Duplicate
   };
 }
 
+export function readEditDocument(value: unknown, at: string, fail: Fail): EditDocument {
+  const fields = readFields(value, at, fail, ["id", "markdown"]);
+  return {
+    "id": readString(fields["id"], child(at, "id"), fail),
+    "markdown": readString(fields["markdown"], child(at, "markdown"), fail),
+  };
+}
+
 export function readErrorCode(value: unknown, at: string, fail: Fail): ErrorCode {
-  return readOneOf(value, at, fail, ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "no_resume", "address_invalid", "key_invalid", "key_missing", "keychain_unavailable", "score_unparseable", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "no_identity", "not_a_web_link", "already_tracked", "unknown_application"]);
+  return readOneOf(value, at, fail, ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "no_resume", "address_invalid", "key_invalid", "key_missing", "keychain_unavailable", "score_unparseable", "posting_closed", "posting_empty", "resume_flat", "document_unparseable", "gate_failed", "unknown_document", "document_superseded", "browser_missing", "browser_failed", "browser_timed_out", "file_not_written", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "no_identity", "not_a_web_link", "already_tracked", "unknown_application"]);
 }
 
 export function readEvent(value: unknown, at: string, fail: Fail): Event {
@@ -1376,6 +1658,14 @@ export function readEvent(value: unknown, at: string, fail: Fail): Event {
   }
 }
 
+export function readExportedFile(value: unknown, at: string, fail: Fail): ExportedFile {
+  const fields = readFields(value, at, fail, ["filename", "path"]);
+  return {
+    "filename": readString(fields["filename"], child(at, "filename"), fail),
+    "path": readString(fields["path"], child(at, "path"), fail),
+  };
+}
+
 export function readFactor(value: unknown, at: string, fail: Fail): Factor {
   const fields = readFields(value, at, fail, ["axis", "evidence", "value"]);
   return {
@@ -1383,6 +1673,27 @@ export function readFactor(value: unknown, at: string, fail: Fail): Factor {
     "evidence": readString(fields["evidence"], child(at, "evidence"), fail),
     "value": readNumber(fields["value"], child(at, "value"), fail),
   };
+}
+
+export function readFailedWriting(value: unknown, at: string, fail: Fail): FailedWriting {
+  const fields = readFields(value, at, fail, ["code", "findings", "state"]);
+  return {
+    "code": (fields["code"] === null ? null : readErrorCode(fields["code"], child(at, "code"), fail)),
+    "findings": readList(fields["findings"], child(at, "findings"), fail, (item, at) => readFinding(item, at, fail)),
+    "state": readOperationState(fields["state"], child(at, "state"), fail),
+  };
+}
+
+export function readFinding(value: unknown, at: string, fail: Fail): Finding {
+  const fields = readFields(value, at, fail, ["code", "text"]);
+  return {
+    "code": readFindingCode(fields["code"], child(at, "code"), fail),
+    "text": readString(fields["text"], child(at, "text"), fail),
+  };
+}
+
+export function readFindingCode(value: unknown, at: string, fail: Fail): FindingCode {
+  return readOneOf(value, at, fail, ["line_twice", "nothing_picked", "own_words", "unknown_line", "unknown_part", "parts_apart", "not_in_resume", "missing"]);
 }
 
 export function readFit(value: unknown, at: string, fail: Fail): Fit {
@@ -1420,6 +1731,14 @@ export function readFollowedSource(value: unknown, at: string, fail: Fail): Foll
     "last_read": (fields["last_read"] === null ? null : readLastRead(fields["last_read"], child(at, "last_read"), fail)),
     "source": readString(fields["source"], child(at, "source"), fail),
     "url": readString(fields["url"], child(at, "url"), fail),
+  };
+}
+
+export function readGenerate(value: unknown, at: string, fail: Fail): Generate {
+  const fields = readFields(value, at, fail, ["application_id", "guidance"]);
+  return {
+    "application_id": readString(fields["application_id"], child(at, "application_id"), fail),
+    ...(fields["guidance"] === undefined ? {} : { "guidance": readString(fields["guidance"], child(at, "guidance"), fail) }),
   };
 }
 
@@ -1771,6 +2090,10 @@ export function readResumeFormat(value: unknown, at: string, fail: Fail): Resume
   return readOneOf(value, at, fail, ["pdf", "docx", "odt", "rtf", "pages", "md", "txt"]);
 }
 
+export function readResumeState(value: unknown, at: string, fail: Fail): ResumeState {
+  return readOneOf(value, at, fail, ["writing", "ready", "not_written"]);
+}
+
 export function readResumeWarning(value: unknown, at: string, fail: Fail): ResumeWarning {
   const fields = readFields(value, at, fail, ["code", "line"]);
   return {
@@ -1871,6 +2194,14 @@ export function readSettingsPatch(value: unknown, at: string, fail: Fail): Setti
   };
 }
 
+export function readShortened(value: unknown, at: string, fail: Fail): Shortened {
+  const fields = readFields(value, at, fail, ["after", "before"]);
+  return {
+    "after": readString(fields["after"], child(at, "after"), fail),
+    "before": readString(fields["before"], child(at, "before"), fail),
+  };
+}
+
 export function readSourceFormat(value: unknown, at: string, fail: Fail): SourceFormat {
   return readOneOf(value, at, fail, ["pdf", "docx", "odt", "rtf", "pages", "md", "txt", "typed"]);
 }
@@ -1910,6 +2241,14 @@ export function readWorkplace(value: unknown, at: string, fail: Fail): Workplace
   return readOneOf(value, at, fail, ["remote", "hybrid", "onsite", "unknown"]);
 }
 
+export function readWriting(value: unknown, at: string, fail: Fail): Writing {
+  const fields = readFields(value, at, fail, ["operation_id", "state"]);
+  return {
+    "operation_id": readString(fields["operation_id"], child(at, "operation_id"), fail),
+    "state": readOperationState(fields["state"], child(at, "state"), fail),
+  };
+}
+
 /** Reads the output of each action, and calls `fail` at the first field that breaks the contract. */
 export const readOutput: { readonly [A in keyof Contract["actions"]]: (value: unknown, fail: Fail) => Contract["actions"][A]["output"] } = {
   "app.info": (value, fail) => readAppInfo(value, "", fail),
@@ -1920,6 +2259,11 @@ export const readOutput: { readonly [A in keyof Contract["actions"]]: (value: un
   "applications.list": (value, fail) => readApplications(value, "", fail),
   "applications.move": (value, fail) => readApplication(value, "", fail),
   "applications.update": (value, fail) => readApplication(value, "", fail),
+  "documents.export_pdf": (value, fail) => readExportedFile(value, "", fail),
+  "documents.generate": (value, fail) => readApplicationResume(value, "", fail),
+  "documents.get": (value, fail) => readApplicationResume(value, "", fail),
+  "documents.update": (value, fail) => readApplicationResume(value, "", fail),
+  "jobs.apply": (value, fail) => readApplication(value, "", fail),
   "jobs.dismiss_duplicate": (value, fail) => readNoOutput(value, "", fail),
   "jobs.get": (value, fail) => readJob(value, "", fail),
   "jobs.list": (value, fail) => readJobList(value, "", fail),

@@ -23,6 +23,7 @@ use crate::app;
 use crate::applications;
 use crate::browser::{Host, installed_at};
 use crate::clock::Clock;
+use crate::documents;
 use crate::error::{CoreError, ErrorCode};
 use crate::event::Event;
 use crate::jobs;
@@ -175,6 +176,66 @@ pub static ACTIONS: &[ActionSpec] = &[
         #[cfg(feature = "schema")]
         output_schema: output_schema::<applications::Application>,
         call: |ctx, input| json_call(ctx, input, applications::update),
+    },
+    ActionSpec {
+        name: "documents.export_pdf",
+        description: "Prints 1 tailored resume to a PDF and puts it in the Downloads folder. It replaces no file",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<documents::DocumentInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<documents::ExportedFile>,
+        call: |ctx, input| json_call(ctx, input, documents::export_pdf),
+    },
+    ActionSpec {
+        name: "documents.generate",
+        description: "Queues a new tailored resume for 1 application, with the user's guidance. The one before it stays until the new one passes every check",
+        cost: Cost::LlmSpend,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<documents::Generate>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<documents::ApplicationResume>,
+        call: |ctx, input| json_call(ctx, input, documents::generate),
+    },
+    ActionSpec {
+        name: "documents.get",
+        description: "The tailored resume of 1 application: its text, what changed from the user's own resume, and where the writing of it stands",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<applications::ApplicationInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<documents::ApplicationResume>,
+        call: |ctx, input| json_call(ctx, input, documents::get),
+    },
+    ActionSpec {
+        name: "documents.update",
+        description: "Replaces the text of the newest tailored resume of an application with the user's edit",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<documents::EditDocument>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<documents::ApplicationResume>,
+        call: |ctx, input| json_call(ctx, input, documents::update),
+    },
+    ActionSpec {
+        name: "jobs.apply",
+        description: "Starts an application for 1 job and queues a resume tailored to it from the lines of the user's own. It sends nothing. A job that has an application returns that one and spends nothing",
+        cost: Cost::LlmSpend,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<jobs::JobInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<applications::Application>,
+        call: |ctx, input| json_call(ctx, input, documents::apply),
     },
     ActionSpec {
         name: "jobs.dismiss_duplicate",
@@ -558,6 +619,8 @@ pub struct Ctx {
     /// Reads every job board. It remembers which hosts asked the app to wait.
     pub http: Arc<Http>,
     pub browser: Arc<Host>,
+    /// Where the files go that the user exports. The app sets it, and a test names a folder of its own.
+    pub downloads: Option<PathBuf>,
 }
 
 impl Ctx {
@@ -582,6 +645,7 @@ impl Ctx {
             runner: Arc::new(runner),
             http: Arc::new(Http::new()?),
             browser: Arc::new(browser),
+            downloads: None,
         })
     }
 }

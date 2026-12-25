@@ -125,7 +125,10 @@ pub fn start<R: Runtime>(
         std::env::var_os(seams::CLOCK),
         std::io::BufReader::new(std::io::stdin()),
     )?;
-    let ctx = Ctx::new(data_folder.to_owned(), Arc::clone(&store), Arc::new(clock))?;
+    let ctx = Ctx {
+        downloads: dirs::download_dir(),
+        ..Ctx::new(data_folder.to_owned(), Arc::clone(&store), Arc::new(clock))?
+    };
     let dispatcher = Dispatcher::start(ACTIONS, || ctx.clone())?;
     let mut app = with_core(builder, dispatcher).build(context)?;
     before_launch(&mut app);

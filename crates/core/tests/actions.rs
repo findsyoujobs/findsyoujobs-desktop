@@ -82,6 +82,31 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
                 true
             ),
             (
+                "documents.export_pdf",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
+                "documents.generate",
+                Cost::LlmSpend,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            ("documents.get", Cost::Free, Reversibility::Read, true),
+            (
+                "documents.update",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
+                "jobs.apply",
+                Cost::LlmSpend,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
                 "jobs.dismiss_duplicate",
                 Cost::Free,
                 Reversibility::ReversibleWrite,
@@ -267,10 +292,16 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
                 [],
             )?;
             db.execute_batch(
-                "INSERT INTO jobs (id, content_hash, title, source, origin, ingested_at, feed_since)
-                VALUES ('tracked-job', 'tracked', 'Engineer', 'manual', 'manual', 0, 0);
+                "INSERT INTO jobs (id, content_hash, title, description, source, origin, ingested_at, feed_since)
+                VALUES ('tracked-job', 'tracked', 'Engineer', 'a text', 'manual', 'manual', 0, 0),
+                    ('new-job', 'new', 'Engineer', 'a text', 'manual', 'manual', 0, 0);
+                INSERT INTO resume (id, markdown, version, source_format, updated_at)
+                VALUES (1, '# Asha' || char(10) || '## Skills' || char(10) || '- Rust', 1, 'typed', 0);
                 INSERT INTO applications (id, job_id, stage, origin)
                 VALUES ('application-1', 'tracked-job', 'applied', 'manual');
+                INSERT INTO documents (id, application_id, operation_id, markdown, model,
+                    resume_markdown, resume_version, created_at)
+                VALUES ('document-1', 'application-1', 'operation-0', '# Asha', 'a model', '# Asha', 1, 0);
                 INSERT INTO application_events (id, application_id, kind, to_stage, made_by, created_at)
                 VALUES ('event-1', 'application-1', 'logged', 'applied', 'user', 0);",
             )?;
@@ -295,6 +326,11 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
             "applications.get" => json!({ "id": "application-1" }),
             "applications.move" => json!({ "id": "application-1", "stage": "offer" }),
             "applications.update" => json!({ "id": "application-1", "notes": "a note" }),
+            "documents.export_pdf" => json!({ "id": "no-document" }),
+            "documents.generate" => json!({ "application_id": "application-1" }),
+            "documents.get" => json!({ "id": "application-1" }),
+            "documents.update" => json!({ "id": "document-1", "markdown": "# Asha Raman" }),
+            "jobs.apply" => json!({ "id": "new-job" }),
             "resume.import" => json!({ "filename": "resume.txt", "bytes": "QWRh" }),
             "jobs.get" | "jobs.restore" | "jobs.trash" => json!({ "id": "job-1" }),
             "jobs.dismiss_duplicate" => json!({ "id": "job-1", "other_id": "job-2" }),
@@ -327,13 +363,21 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
             assert_eq!(no_kind_ships_yet, Err(ErrorCode::UnknownKind));
             continue;
         }
+        if action.name == "documents.export_pdf" {
+            let starts_no_chrome = answer.map_err(|error| error.code());
+            assert_eq!(starts_no_chrome, Err(ErrorCode::UnknownDocument));
+            continue;
+        }
         if action.name == "applications.add_manual" {
             let names_no_job = answer.map_err(|error| error.code());
             assert_eq!(names_no_job, Err(ErrorCode::NoIdentity));
             continue;
         }
         let output = answer?;
-        let schema = serde_json::to_value((action.output_schema)())?;
+        let mut schema = serde_json::to_value((action.output_schema)())?;
+        if action.name == "resume.get" {
+            schema = schema["$defs"]["Resume"].take();
+        }
         assert_eq!(
             keys(Some(&output)),
             keys(schema.get("properties")),

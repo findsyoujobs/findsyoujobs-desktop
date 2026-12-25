@@ -5,7 +5,7 @@ use super::OperationId;
 use crate::dispatch::{BoxFuture, Ctx, json_call};
 use crate::error::CoreError;
 use crate::llm;
-use crate::{scan, scoring};
+use crate::{documents, scan, scoring};
 
 /// The work of a kind, from an operation's input to its result.
 pub type Run = fn(OpCtx, Value) -> BoxFuture<Result<Value, CoreError>>;
@@ -46,6 +46,13 @@ pub static KINDS: &[KindSpec] = &[
         network: true,
         retry: Retry::FromSurface("nav.discover"),
         run: |ctx, input| json_call(ctx, input, scoring::run_one),
+    },
+    KindSpec {
+        name: documents::KIND,
+        priority: 1,
+        network: true,
+        retry: Retry::FromSurface("nav.applications"),
+        run: |ctx, input| json_call(ctx, input, documents::run),
     },
     KindSpec {
         name: "llm_test",

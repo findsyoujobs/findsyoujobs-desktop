@@ -3,6 +3,7 @@ pub mod applications;
 pub mod browser;
 pub mod clock;
 pub mod dispatch;
+pub mod documents;
 pub mod error;
 pub mod event;
 pub mod jobs;

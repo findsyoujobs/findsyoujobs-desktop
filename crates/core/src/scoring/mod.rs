@@ -200,7 +200,7 @@ impl Fit {
     }
 }
 
-fn stored<T: DeserializeOwned>(column: &str, value: Value) -> Result<T, CoreError> {
+pub(crate) fn stored<T: DeserializeOwned>(column: &str, value: Value) -> Result<T, CoreError> {
     serde_json::from_value(value).map_err(|error| {
         let detail = format!("the stored {column} is broken: {error}");
         CoreError::new(ErrorCode::StoreFailed, detail)
@@ -247,19 +247,20 @@ pub struct ScoringRun {
 }
 
 impl Missing {
-    fn find(db: &Connection) -> Result<Option<Self>, StoreError> {
+    /// What the work `kind` needs and does not have.
+    pub(crate) fn find(db: &Connection, kind: Kind) -> Result<Option<Self>, StoreError> {
         if resume::get(db)?.is_none() {
             return Ok(Some(Self::Resume));
         }
-        let route = models::route(db, Kind::Score.name())?;
+        let route = models::route(db, kind.name())?;
         Ok(route.provider.is_none().then_some(Self::Model))
     }
 
-    fn refuse(missing: Option<Self>) -> Result<(), CoreError> {
+    pub(crate) fn refuse(missing: Option<Self>) -> Result<(), CoreError> {
         match missing {
             Some(Self::Resume) => Err(no_resume()),
             Some(Self::Model) => {
-                let detail = "no model does the work score";
+                let detail = "no model does this work";
                 Err(CoreError::new(ErrorCode::NoModel, detail))
             }
             None => Ok(()),
@@ -282,7 +283,8 @@ fn one(id: String) -> (Subject, Value) {
 
 /// Queues 1 operation for each job of the list that needs a score.
 pub async fn run(ctx: Ctx, input: ScoreJobs) -> Result<Scoring, CoreError> {
-    Missing::refuse(ctx.store.read(Missing::find).await?)?;
+    let missing = |db: &_| Missing::find(db, Kind::Score);
+    Missing::refuse(ctx.store.read(missing).await?)?;
     let query = query(input.jobs, ctx.clock.now());
     let find = move |db: &_| {
         let ids = jobs::to_score(db, &query, input.most)?;
@@ -297,7 +299,7 @@ pub async fn run(ctx: Ctx, input: ScoreJobs) -> Result<Scoring, CoreError> {
 /// Queues 1 job before the jobs of a run. If it waits in one, it moves ahead of the others.
 pub async fn rescore(ctx: Ctx, input: JobInput) -> Result<Job, CoreError> {
     let id = input.id.clone();
-    let read = move |db: &_| Ok((jobs::get(db, &id)?, Missing::find(db)?));
+    let read = move |db: &_| Ok((jobs::get(db, &id)?, Missing::find(db, Kind::Score)?));
     let (found, missing) = ctx.store.read(read).await?;
     let Some((job, _)) = found else {
         return Err(CoreError::new(ErrorCode::UnknownJob, input.id));
@@ -325,7 +327,7 @@ pub async fn rescore(ctx: Ctx, input: JobInput) -> Result<Job, CoreError> {
 }
 
 pub async fn status(ctx: Ctx, _input: NoInput) -> Result<Scoring, CoreError> {
-    let read = |db: &_| Ok((Missing::find(db)?, ops::last_batch(db, KIND)?));
+    let read = |db: &_| Ok((Missing::find(db, Kind::Score)?, ops::last_batch(db, KIND)?));
     let (missing, batch) = ctx.store.read(read).await?;
     let (run, errors) = match batch {
         Some(batch) if batch.done < batch.total => {
