@@ -127,6 +127,15 @@ test.each<ErrorCode>(["timeout", "network", "provider_error", "keychain_unavaila
   expect(screen.getByRole("button", { name: "Change, OpenRouter" })).toBeTruthy();
 });
 
+test("a provider the app can't reach points at its address", async () => {
+  const { core, user } = await launch();
+  await connect(user);
+  await press(user, "Test, OpenRouter");
+  await waitFor(() => expect(row("OpenRouter").textContent).toContain("Testing"));
+  await endTest(core, "openrouter", "network");
+  await screen.findByText("The app could not reach the AI provider. Check its address and your network.");
+});
+
 test("a connect the core refuses keeps the form and the typed key, and says why", async () => {
   const core = fakeCore();
   core.refusals.set("llm.providers.connect", { code: "address_invalid", detail: "not an address" });

@@ -81,6 +81,26 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
                 Reversibility::ReversibleWrite,
                 true
             ),
+            (
+                "jobs.dismiss_duplicate",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            ("jobs.get", Cost::Free, Reversibility::Read, true),
+            ("jobs.list", Cost::Free, Reversibility::Read, true),
+            (
+                "jobs.restore",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
+                "jobs.trash",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
             ("llm.models.list", Cost::Free, Reversibility::Read, true),
             (
                 "llm.providers.connect",
@@ -141,6 +161,13 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
             ),
             (
                 "sources.follow",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            ("sources.list", Cost::Free, Reversibility::Read, true),
+            (
+                "sources.unfollow",
                 Cost::Free,
                 Reversibility::ReversibleWrite,
                 true
@@ -210,6 +237,11 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
                 VALUES ('operation-1', 'maintenance', 'queued', 'app', 0)",
                 [],
             )?;
+            db.execute(
+                "INSERT INTO jobs (id, content_hash, title, source, origin, ingested_at, feed_since)
+                VALUES ('job-1', 'hash', 'Engineer', 'manual', 'manual', 0, 0)",
+                [],
+            )?;
             db.execute_batch(
                 "INSERT INTO jobs (id, content_hash, title, source, origin, ingested_at, feed_since)
                 VALUES ('tracked-job', 'tracked', 'Engineer', 'manual', 'manual', 0, 0);
@@ -240,6 +272,8 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
             "applications.move" => json!({ "id": "application-1", "stage": "offer" }),
             "applications.update" => json!({ "id": "application-1", "notes": "a note" }),
             "resume.import" => json!({ "filename": "resume.txt", "bytes": "QWRh" }),
+            "jobs.get" | "jobs.restore" | "jobs.trash" => json!({ "id": "job-1" }),
+            "jobs.dismiss_duplicate" => json!({ "id": "job-1", "other_id": "job-2" }),
             "llm.providers.connect" => json!({ "provider": "anthropic", "key": "a-key" }),
             "llm.models.list" | "llm.providers.disconnect" => json!({ "provider": "anthropic" }),
             "llm.providers.test" => json!({ "provider": "openrouter" }),
@@ -252,7 +286,7 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
                 "posting": { "title": "a title", "description": "a".repeat(200) },
             }),
             "resume.save" => json!({ "markdown": "# Asha Raman", "source_format": "typed" }),
-            "sources.follow" => json!({ "url": "https://jobs.lever.co/acme" }),
+            "sources.follow" | "sources.unfollow" => json!({ "url": "https://jobs.lever.co/acme" }),
             _ => json!({}),
         };
         let schema = serde_json::to_value((action.input_schema)())?;

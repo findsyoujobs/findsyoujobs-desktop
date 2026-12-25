@@ -1,9 +1,111 @@
 {
   "nav": {
     "screens": "Screens",
+    "discover": "Discover",
     "applications": "Applications",
     "resume": "My resume",
     "settings": "Settings"
+  },
+  "discover": {
+    "jobs": "Jobs found",
+    "scanning": "Scanning",
+    "scanning_of": "Scanning, {{done}} of {{total}} sources",
+    "never": "No scan yet",
+    "updated": "Updated {{when}}",
+    "scan_failed": "Scan failed {{when}}",
+    "scan_broke": "The scan of {{when}} failed",
+    "interrupted": "The app closed during the scan.",
+    "kept": "The jobs below are from the scan of {{when}}.",
+    "unread": "Sources not fully read: {{number}}",
+    "scan": "Scan now",
+    "companies": "Companies you follow",
+    "search": "Search jobs",
+    "filters": "Filters",
+    "newest": "Newest first",
+    "oldest": "Oldest first",
+    "states": "Job state",
+    "tab": {
+      "all": "All",
+      "new": "New",
+      "closed": "Closed",
+      "trashed": "Trashed"
+    },
+    "chip": {
+      "new": "New",
+      "closed": "Closed",
+      "trashed": "Trashed",
+      "duplicate": "Duplicate"
+    },
+    "older": "Show older jobs",
+    "older_tip": "Older jobs: posted more than 14 days ago, or closed",
+    "empty": "No jobs yet",
+    "none": "No jobs here",
+    "filtered": "No job passes your search and filters",
+    "clear": "Clear all",
+    "unopened": "Your jobs did not open",
+    "job_unopened": "This job did not open",
+    "remove": "Remove filter: {{filter}}",
+    "within": "Posted within",
+    "any": "Any",
+    "where": "Where you work",
+    "without": "No {{place}}",
+    "workplace": {
+      "remote": "Remote",
+      "hybrid": "Hybrid",
+      "onsite": "On-site"
+    },
+    "only_pay": "Only jobs that list pay",
+    "lists_pay": "Lists pay",
+    "shows": "{{shown}} of {{all}} jobs show",
+    "done": "Done",
+    "pay": {
+      "year": "{{pay}} a year",
+      "from": "From {{pay}} a year",
+      "up_to": "Up to {{pay}} a year"
+    },
+    "posted": "Posted {{when}} on {{board}}",
+    "on": "From {{board}}",
+    "read": "From {{board}}. Read {{when}}.",
+    "open": "Open posting",
+    "open_tip": "Open posting in your browser",
+    "trash": "Move to Trash",
+    "posting": "Posting",
+    "closed": {
+      "title": "Closed.",
+      "line": "The scan of {{when}} no longer found this job on {{board}}."
+    },
+    "duplicate": {
+      "title": "Duplicate.",
+      "line": "The app found the same role at {{company}} on {{board}} {{when}}. {{percent}} of the text is the same.",
+      "tracked": "You track an application for the same role at {{company}}. {{percent}} of the text is the same.",
+      "other": "Show the other one",
+      "different": "They're different"
+    },
+    "trashed": {
+      "title": "Trashed.",
+      "line": "You trashed this job on {{when}}. The next scan will not bring it back.",
+      "restore": "Restore this job"
+    },
+    "failed": {
+      "open": "The posting did not open",
+      "trash": "The job did not go to the Trash",
+      "restore": "The job did not come back",
+      "different": "The app did not keep your answer",
+      "scan": "The scan did not start",
+      "unfollow": "The app still follows this company"
+    },
+    "follow": {
+      "first": "Follow a company",
+      "link": "Link to a company's job board",
+      "add": "Follow",
+      "stop": "Stop following",
+      "stop_company": "Stop following {{company}}",
+      "failed": "The app does not follow this company",
+      "unread": "Not read yet",
+      "read": "{{number}} jobs, read {{when}}",
+      "none": "The app reads the open jobs of each company you follow.",
+      "close": "Close"
+    }
   },
   "applications": {
     "in_progress": "{{number}} in progress",
@@ -187,7 +289,8 @@
     "unopened": "Your AI providers did not open",
     "unlisted": "The models of {{name}} did not load",
     "unsaved": "The key did not save",
-    "failed": "The change did not go through"
+    "failed": "The change did not go through",
+    "unreachable": "The app could not reach the AI provider. Check its address and your network."
   },
   "unsaved": {
     "title": "{{value}} did not save",
@@ -245,7 +348,7 @@
     "provider_error": "Something broke at the AI provider.",
     "timeout": "The answer took too long.",
     "empty_reply": "The AI model sent an empty answer.",
-    "network": "The app could not reach the AI provider. Check its address and your network.",
+    "network": "The app could not connect to the network.",
     "reply_cut": "The AI model's answer was cut off.",
     "reply_too_large": "The AI model's answer was too long.",
     "model_unavailable": "This AI model is not available.",
@@ -278,6 +381,7 @@
     "not_a_web_link": "This is not a link to a web page. Copy it from your browser's address bar.",
     "already_tracked": "This job is already in your applications.",
     "unknown_application": "The app no longer has this application.",
-    "unexpected": "The app got an answer it did not expect."
+    "unexpected": "The app got an answer it did not expect.",
+    "unknown_job": "The app no longer has this job."
   }
 }

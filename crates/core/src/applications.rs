@@ -1,5 +1,6 @@
 use findsyoujobs_sources::canonical::canonical_url;
-use findsyoujobs_sources::identity::{content_hash, fingerprint};
+use findsyoujobs_sources::identity::{content_hash, fingerprint, role_key};
+use findsyoujobs_sources::words::words;
 use findsyoujobs_store::applications::{
     self, Application as Row, Event, EventKind, Logged, Origin, Stage,
 };
@@ -242,6 +243,8 @@ fn logged(input: LogApplication, now: i64) -> Result<Logged, CoreError> {
             canonical_url: url,
             content_hash: hash,
             fingerprint: fingerprint(&description),
+            search_text: words(&format!("{title} {company}"), &[]).join(" "),
+            role_key: role_key(&company, &title),
             title,
             company,
             description,

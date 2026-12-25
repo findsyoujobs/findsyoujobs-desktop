@@ -4,7 +4,7 @@ import { Casey } from "../Casey";
 import { Failure } from "../Failure";
 import { Icon } from "../icons";
 import type { Ready } from "../shell";
-import { Avatar } from "./Avatar";
+import { Avatar } from "../Avatar";
 import { Detail } from "./Detail";
 import { shortDay } from "./dates";
 import { LogForm } from "./LogForm";

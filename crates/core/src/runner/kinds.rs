@@ -5,6 +5,7 @@ use super::OperationId;
 use crate::dispatch::{BoxFuture, Ctx, json_call};
 use crate::error::CoreError;
 use crate::llm;
+use crate::scan;
 
 /// The work of a kind, from an operation's input to its result.
 pub type Run = fn(OpCtx, Value) -> BoxFuture<Result<Value, CoreError>>;
@@ -31,13 +32,22 @@ pub enum Retry {
 }
 
 /// Every kind the app can run.
-pub static KINDS: &[KindSpec] = &[KindSpec {
-    name: "llm_test",
-    priority: 0,
-    network: true,
-    retry: Retry::FromSurface("settings.models"),
-    run: |ctx, input| json_call(ctx, input, llm::settings::run_test),
-}];
+pub static KINDS: &[KindSpec] = &[
+    KindSpec {
+        name: scan::KIND,
+        priority: 9,
+        network: true,
+        retry: Retry::Generic,
+        run: |ctx, input| json_call(ctx, input, scan::scan),
+    },
+    KindSpec {
+        name: "llm_test",
+        priority: 0,
+        network: true,
+        retry: Retry::FromSurface("settings.models"),
+        run: |ctx, input| json_call(ctx, input, llm::settings::run_test),
+    },
+];
 
 /// What a run knows and holds.
 #[derive(Clone)]

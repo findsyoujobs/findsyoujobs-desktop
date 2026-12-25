@@ -1,0 +1,73 @@
+import type { Pay, Workplace } from "../api/types";
+import type { Translate } from "../i18n/i18n";
+
+const day = 86_400_000;
+
+/** Every kind of job board the core reads, by the name its site gives itself. */
+export const boards: Readonly<Record<string, string>> = {
+  ashby: "Ashby",
+  bamboohr: "BambooHR",
+  breezy: "Breezy",
+  greenhouse: "Greenhouse",
+  lever: "Lever",
+  personio: "Personio",
+  recruitee: "Recruitee",
+  smartrecruiters: "SmartRecruiters",
+  teamtailor: "Teamtailor",
+  workable: "Workable",
+  workday: "Workday",
+};
+
+export function boardName(source: string): string {
+  const name = boards[source];
+  if (name === undefined) {
+    throw new Error(`the core names the job board ${source}, and ui/src/discover/words.ts has no name for it`);
+  }
+  return name;
+}
+
+/** A moment as a date and a time, such as "Dec 25, 11:02 AM". It stays true while the window stands open. */
+export function moment(language: string, at: number): string {
+  return new Intl.DateTimeFormat(language, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(at);
+}
+
+/** How long ago a day was, such as "today" or "2 days ago". */
+export function ago(language: string, at: number, style: "long" | "narrow"): string {
+  const days = Math.round((new Date(at).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / day);
+  const words = new Intl.RelativeTimeFormat(language, { numeric: "auto", style });
+  if (days > -60) return words.format(days, "day");
+  if (days > -730) return words.format(Math.round(days / 30.4), "month");
+  return words.format(Math.round(days / 365), "year");
+}
+
+/** The 2 ends of a year's pay, such as "$113K–$159K", or nothing when the core is not sure of the amount. */
+export function payEnds(language: string, { min, max, currency }: Pay): string | undefined {
+  const amounts = [min, max].filter((amount) => amount !== null);
+  if (currency === null || amounts.length === 0) return undefined;
+  const money = new Intl.NumberFormat(language, { style: "currency", currency, notation: "compact", maximumFractionDigits: 1 });
+  return [...new Set(amounts.map((amount) => money.format(amount)))].join("–");
+}
+
+/** A year's pay in the user's own number format, or the posting's own words when the core is not sure of the amount. */
+export function payWords(t: Translate, language: string, pay: Pay): string {
+  const ends = payEnds(language, pay);
+  if (ends === undefined) return pay.text;
+  if (pay.max === null) return t("discover.pay.from", { pay: ends });
+  if (pay.min === null) return t("discover.pay.up_to", { pay: ends });
+  return t("discover.pay.year", { pay: ends });
+}
+
+export function place(t: Translate, company: string, location: string, workplace: Workplace): string {
+  const saysRemote = workplace === "remote" && /\bremote\b/i.test(location);
+  const how = workplace === "unknown" || saysRemote ? "" : t(`discover.workplace.${workplace}`);
+  return [company, location, how].filter((part) => part !== "").join(" · ");
+}
+
+export function daysWords(language: string, days: number): string {
+  const [amount, unit] = days === 1 ? [24, "hour"] : [days, "day"];
+  return new Intl.NumberFormat(language, { style: "unit", unit, unitDisplay: "long" }).format(amount);
+}
+
+export function count(language: string, number: number): string {
+  return new Intl.NumberFormat(language).format(number);
+}

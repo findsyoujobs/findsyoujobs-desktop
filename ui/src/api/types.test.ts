@@ -78,6 +78,7 @@ test("R1.5: the UI holds each of the core's error codes, and reads each", () => 
     "text_not_utf8",
     "pages_no_preview",
     "pdf_no_text",
+    "unknown_job",
     "board_unknown",
     "board_closed",
     "board_unreachable",

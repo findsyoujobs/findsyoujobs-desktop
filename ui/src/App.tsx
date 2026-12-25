@@ -1,6 +1,8 @@
 import { useState, useSyncExternalStore } from "react";
 import { Applications } from "./applications/Applications";
 import { type ApplicationsStore, inProgress } from "./applications/tracker";
+import { Discover } from "./discover/Discover";
+import type { DiscoverStore } from "./discover/store";
 import { Failure } from "./Failure";
 import { sendReady } from "./ready";
 import { Blocks, MyResume } from "./resume/MyResume";
@@ -8,7 +10,7 @@ import type { ResumeStore } from "./resume/resume";
 import type { ModelsStore } from "./settings/models";
 import { type Section, Settings } from "./settings/Settings";
 import type { Ready, ShellStore } from "./shell";
-import { Sidebar } from "./Sidebar";
+import { type Screen, Sidebar } from "./Sidebar";
 import { useWide } from "./useWide";
 
 function columns(wide: boolean): string {
@@ -26,33 +28,56 @@ function Waiting({ wide }: { wide: boolean }) {
   );
 }
 
-type Stores = { resume: ResumeStore; applications: ApplicationsStore; models: ModelsStore };
+type Stores = { discover: DiscoverStore; applications: ApplicationsStore; resume: ResumeStore; models: ModelsStore };
 
-function Screens({ shell, resume, applications, models, wide }: Stores & { shell: Ready; wide: boolean }) {
-  const [place, setPlace] = useState<"applications" | "resume" | Section>("resume");
+type Place = Exclude<Screen, "settings"> | Section;
+
+function Main({ shell, discover, applications, resume, models, wide, place, open }: Stores & { shell: Ready; wide: boolean; place: Place; open: (place: Place) => void }) {
+  switch (place) {
+    case "discover":
+      return <Discover shell={shell} store={discover} wide={wide} />;
+    case "applications":
+      return <Applications shell={shell} store={applications} />;
+    case "resume":
+      return <MyResume shell={shell} store={resume} />;
+    case "general":
+    case "models":
+    case "about":
+      return <Settings shell={shell} models={models} wide={wide} section={place} open={open} />;
+  }
+}
+
+function Screens({ shell, discover, applications, resume, models, wide }: Stores & { shell: Ready; wide: boolean }) {
+  const [place, setPlace] = useState<Place>("discover");
+  const { jobs } = useSyncExternalStore(discover.subscribe, discover.read);
   const { list } = useSyncExternalStore(applications.subscribe, applications.read);
-  const open = (section: Section): void => {
-    if (section === "models") models.open();
-    setPlace(section);
-  };
-  const screen = place === "applications" || place === "resume" ? place : "settings";
+
+  function go(screen: Screen): void {
+    if (screen === "discover") discover.refresh();
+    setPlace(screen === "settings" ? "general" : screen);
+  }
+
+  function open(next: Place): void {
+    if (next === "models") models.open();
+    setPlace(next);
+  }
+
   return (
     <div ref={sendReady} className={columns(wide)}>
       <Sidebar
         shell={shell}
         wide={wide}
-        open={screen}
-        go={(next) => setPlace(next === "settings" ? "general" : next)}
+        open={place === "general" || place === "models" || place === "about" ? "settings" : place}
+        jobs={jobs.phase === "shown" ? jobs.list.unfiltered : 0}
         applications={list.phase === "listed" ? inProgress(list.cards) : 0}
+        go={go}
       />
-      {place === "applications" && <Applications shell={shell} store={applications} />}
-      {place === "resume" && <MyResume shell={shell} store={resume} />}
-      {place !== "applications" && place !== "resume" && <Settings shell={shell} models={models} wide={wide} section={place} open={open} />}
+      <Main shell={shell} discover={discover} applications={applications} resume={resume} models={models} wide={wide} place={place} open={open} />
     </div>
   );
 }
 
-export function App({ store, resume, applications, models }: Stores & { store: ShellStore }) {
+export function App({ store, discover, applications, resume, models }: Stores & { store: ShellStore }) {
   const shell = useSyncExternalStore(store.subscribe, store.read);
   const wide = useWide();
   switch (shell.phase) {
@@ -65,6 +90,6 @@ export function App({ store, resume, applications, models }: Stores & { store: S
         </main>
       );
     case "ready":
-      return <Screens shell={shell} resume={resume} applications={applications} models={models} wide={wide} />;
+      return <Screens shell={shell} discover={discover} applications={applications} resume={resume} models={models} wide={wide} />;
   }
 }

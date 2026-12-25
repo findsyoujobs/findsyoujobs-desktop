@@ -59,7 +59,7 @@ function TestResult({ shell, test, pricesChecked }: { shell: Ready; test: LastTe
   if (test.state === "failed" && test.error_code) {
     return (
       <>
-        <p className="text-[12.5px] leading-[1.45] text-bad">{t(`error.${test.error_code}`)}</p>
+        <p className="text-[12.5px] leading-[1.45] text-bad">{t(test.error_code === "network" ? "models.unreachable" : `error.${test.error_code}`)}</p>
         <p className="font-mono text-[11.5px] text-ink2">
           <span dir="ltr">{test.error_code}</span>
         </p>

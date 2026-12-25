@@ -52,11 +52,11 @@ const readersWrittenWhenCalled = {
     ? value
     : fail(at, \`an integer from \${minimum} to \${maximum}\`);
 }`,
-  readBoolean: `function readBoolean(value: unknown, at: string, fail: Fail): boolean {
-  return typeof value === "boolean" ? value : fail(at, "true or false");
-}`,
   readNumber: `function readNumber(value: unknown, at: string, fail: Fail): number {
   return typeof value === "number" ? value : fail(at, "a number");
+}`,
+  readBoolean: `function readBoolean(value: unknown, at: string, fail: Fail): boolean {
+  return typeof value === "boolean" ? value : fail(at, "true or false");
 }`,
   readList: `function readList<T>(value: unknown, at: string, fail: Fail, readItem: (item: unknown, at: string) => T): T[] {
   return Array.isArray(value) ? value.map((item: unknown, index) => readItem(item, \`\${at}[\${index}]\`)) : fail(at, "a list");
@@ -244,12 +244,12 @@ function readExpression(contract, schema, value, at, where) {
     case "integer":
       onlyKeywords(schema, ["type", "format", "minimum", "maximum"], where);
       return `readInteger(${value}, ${at}, fail, ${integerRange(schema, where).join(", ")})`;
-    case "boolean":
-      onlyKeywords(schema, ["type"], where);
-      return `readBoolean(${value}, ${at}, fail)`;
     case "number":
       onlyKeywords(schema, ["type", "format"], where);
       return `readNumber(${value}, ${at}, fail)`;
+    case "boolean":
+      onlyKeywords(schema, ["type"], where);
+      return `readBoolean(${value}, ${at}, fail)`;
     case "array":
       onlyKeywords(schema, ["type", "items"], where);
       if (schema.items === undefined) {

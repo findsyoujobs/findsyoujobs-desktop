@@ -42,6 +42,8 @@ const END: &str = "UPDATE operations SET state = ?3, result = ?4, error_code = ?
 const RECOVER: &str = "UPDATE operations SET state = 'interrupted', finished_at = ?1,
     finished_running_ms = ?2 WHERE state = 'running'";
 const INPUT: &str = "SELECT input FROM operations WHERE id = ?1";
+const LAST_RESULT: &str = "SELECT finished_at, result FROM operations
+    WHERE kind = ?1 AND state = 'succeeded' ORDER BY rowid DESC LIMIT 1";
 const RESULT: &str = "SELECT result FROM operations WHERE id = ?1";
 const SET_RUNNING_MS: &str = "UPDATE app_clock SET running_ms = ?1";
 const RUNNING_MS: &str = "SELECT running_ms FROM app_clock";
@@ -63,6 +65,7 @@ pub(crate) const STATEMENTS: &[&str] = &[
     END,
     RECOVER,
     INPUT,
+    LAST_RESULT,
     RESULT,
     SET_RUNNING_MS,
     RUNNING_MS,
@@ -288,6 +291,12 @@ pub fn recover(db: &Connection, now_ms: i64, running_ms: i64) -> Result<(), Stor
 /// What an operation was asked.
 pub fn input(db: &Connection, id: &str) -> Result<Value, StoreError> {
     Ok(db.query_row(INPUT, [id], |row| row.get(0))?)
+}
+
+/// When the newest operation of `kind` that succeeded ended, and what it gave.
+pub fn last_result(db: &Connection, kind: &str) -> Result<Option<(i64, Value)>, StoreError> {
+    let last = db.query_row(LAST_RESULT, [kind], |row| Ok((row.get(0)?, row.get(1)?)));
+    Ok(last.optional()?)
 }
 
 /// What an operation returned, or `None` when it has not succeeded.

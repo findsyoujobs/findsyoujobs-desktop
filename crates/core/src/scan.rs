@@ -1,35 +1,41 @@
 use std::iter;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use findsyoujobs_sources::board::Board;
 use findsyoujobs_sources::http::SourceError;
-use findsyoujobs_sources::identity::fingerprint;
+use findsyoujobs_sources::identity::{JobKey, fingerprint, is_duplicate, role_key};
 use findsyoujobs_sources::posting::{Posting, Workplace};
 use findsyoujobs_sources::trust::trust_flags;
-use findsyoujobs_store::jobs::{self, ScannedJob};
+use findsyoujobs_sources::words::words;
+use findsyoujobs_store::jobs::{self, Pay, ScannedJob, Twin};
+use findsyoujobs_store::ops::{RequestedBy, State, Subject};
 use findsyoujobs_store::sources::{self, Source};
 use futures_util::{StreamExt, TryStreamExt, stream};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use crate::app::NoInput;
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
+use crate::runner::kinds::OpCtx;
+use crate::runner::{self, ListInput, Operation, OperationInput};
+
+/// The kind of operation a scan is.
+pub const KIND: &str = "scan";
 
 const BOARDS_AT_ONCE: usize = 8;
 const DESCRIPTIONS_A_BOARD: usize = 100;
 const SHORTEST_DESCRIPTION: usize = 200;
 const JOBS_A_WRITE: usize = 200;
 
-/// The output of `scan.run`.
-#[derive(Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+/// The result of a scan.
+#[derive(Serialize, Deserialize)]
 pub struct ScanReport {
     pub boards: Vec<BoardReport>,
 }
 
 /// What a scan did with 1 job board. Each job it fetched is inserted, seen again, waiting or dropped.
-#[derive(Default, Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Default, Serialize, Deserialize)]
 pub struct BoardReport {
     pub url: String,
     /// The kind of job board, such as `greenhouse`.
@@ -49,16 +55,14 @@ pub struct BoardReport {
 }
 
 /// A job the board listed and the app did not keep.
-#[derive(Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Serialize, Deserialize)]
 pub struct DroppedJob {
     /// The job's link, or its title when the board gave no link the app can read.
     pub job: String,
     pub reason: String,
 }
 
-#[derive(Serialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Serialize, Deserialize)]
 pub struct BoardFailure {
     pub code: ErrorCode,
     /// For the log, never for a screen.
@@ -75,24 +79,74 @@ impl From<SourceError> for BoardFailure {
     }
 }
 
-/// Reads every board that is turned on. A scan asked while another runs starts after it.
-pub async fn run(ctx: Ctx, _input: NoInput) -> Result<ScanReport, CoreError> {
-    let _turn = ctx.scanning.lock().await;
-    let boards = stream::iter(ctx.store.read(sources::enabled).await?)
-        .map(|source| read_board(ctx.clone(), source))
+/// Queues a scan. If 1 already waits in the queue, returns that one, because it reads every board
+/// the candidate follows by the time it starts.
+pub async fn run(ctx: Ctx, _input: NoInput) -> Result<Operation, CoreError> {
+    let queued = ListInput {
+        kind: Some(KIND.to_owned()),
+        states: Some(vec![State::Queued]),
+        offset: None,
+        limit: Some(1),
+    };
+    if let Some(waiting) = runner::list(ctx.clone(), queued).await?.operations.pop() {
+        return Ok(waiting);
+    }
+    let nothing = Subject::default();
+    let id = ctx
+        .runner
+        .submit(KIND, RequestedBy::User, nothing, json!({}))
+        .await?;
+    runner::get(ctx, OperationInput { id }).await
+}
+
+/// Reads every board that is turned on, until the candidate cancels. What it kept by then stays.
+pub(crate) async fn scan(ctx: OpCtx, _input: NoInput) -> Result<ScanReport, CoreError> {
+    tokio::select! {
+        report = read_boards(&ctx) => report,
+        () = ctx.cancel.cancelled() => Err(CoreError::new(ErrorCode::Cancelled, "the scan stopped")),
+    }
+}
+
+async fn read_boards(ctx: &OpCtx) -> Result<ScanReport, CoreError> {
+    let core = &ctx.core;
+    let now = core.clock.now();
+    let sources = core.store.read(sources::enabled).await?;
+    let total = sources.len();
+    let finished = AtomicUsize::new(0);
+    let tell = |finished: usize| {
+        ctx.progress(
+            finished as f32 / total.max(1) as f32,
+            format!("{finished}/{total}"),
+        );
+    };
+    tell(0);
+    let boards: Vec<_> = stream::iter(sources)
+        .map(|source| async {
+            let report = read_board(core, source, now).await?;
+            tell(finished.fetch_add(1, Ordering::Relaxed) + 1);
+            Ok::<_, CoreError>(report)
+        })
         .buffered(BOARDS_AT_ONCE)
         .try_collect()
         .await?;
+    let unreachable = |board: &BoardReport| {
+        let failure = board.failure.as_ref();
+        failure.is_some_and(|failure| failure.code == ErrorCode::BoardUnreachable)
+    };
+    if !boards.is_empty() && boards.iter().all(unreachable) {
+        let detail = format!("none of the {total} job boards could be reached");
+        return Err(CoreError::new(ErrorCode::Network, detail));
+    }
     Ok(ScanReport { boards })
 }
 
-async fn read_board(ctx: Ctx, source: Source) -> Result<BoardReport, CoreError> {
+async fn read_board(ctx: &Ctx, source: Source, now: i64) -> Result<BoardReport, CoreError> {
     let mut report = BoardReport {
         url: source.url,
         source: source.source,
         ..BoardReport::default()
     };
-    if let Err(failure) = scan_board(&ctx, &mut report).await? {
+    if let Err(failure) = scan_board(ctx, &mut report, now).await? {
         report.failure = Some(failure.into());
     }
     Ok(report)
@@ -102,8 +156,8 @@ async fn read_board(ctx: Ctx, source: Source) -> Result<BoardReport, CoreError> 
 async fn scan_board(
     ctx: &Ctx,
     report: &mut BoardReport,
+    now: i64,
 ) -> Result<Result<(), SourceError>, CoreError> {
-    let now = ctx.clock.now();
     let board = match Board::find(&report.url) {
         Ok(board) => board,
         Err(unknown) => return Ok(Err(unknown)),
@@ -202,20 +256,51 @@ async fn keep(ctx: &Ctx, batch: Vec<Posting>, now: i64) -> Result<u32, CoreError
     let count = batch.len() as u32;
     let kept = ctx.store.write(move |db| {
         for posting in batch {
-            jobs::insert(db, &scanned(posting, now), now)?;
+            let job = scanned(posting, now);
+            let id = jobs::insert(db, &job, now)?;
+            for twin in jobs::same_role(db, &id)? {
+                if is_twin(&job, &twin) {
+                    jobs::pair(db, &id, &twin.id, now)?;
+                }
+            }
         }
         Ok(count)
     });
     Ok(kept.await?)
 }
 
+fn is_twin(job: &ScannedJob, twin: &Twin) -> bool {
+    is_duplicate(
+        &JobKey {
+            company: &job.company,
+            title: &job.title,
+            fingerprint: job.fingerprint,
+        },
+        &JobKey {
+            company: &twin.company,
+            title: &twin.title,
+            fingerprint: twin.fingerprint,
+        },
+    )
+}
+
 fn scanned(posting: Posting, now: i64) -> ScannedJob {
-    let (salary_min, salary_max, salary_currency) = posting
-        .salary
-        .as_ref()
-        .map(|salary| (salary.min, salary.max, salary.currency.clone()))
-        .unwrap_or_default();
+    let salary = posting.salary.as_ref();
+    let pay = Pay {
+        min: salary.and_then(|salary| salary.min),
+        max: salary.and_then(|salary| salary.max),
+        currency: salary.and_then(|salary| salary.currency.clone()),
+        text: posting.salary_text.clone(),
+    };
+    let named = [
+        posting.title.as_str(),
+        &posting.company,
+        &posting.location_text,
+    ];
     ScannedJob {
+        search_text: words(&named.join(" "), &[]).join(" "),
+        role_key: role_key(&posting.company, &posting.title),
+        pay,
         fingerprint: fingerprint(&posting.description),
         trust_flags: json!(trust_flags(&posting, now)).to_string(),
         canonical_url: posting.url,
@@ -231,10 +316,6 @@ fn scanned(posting: Posting, now: i64) -> ScannedJob {
         description: posting.description,
         posted_at: posting.posted_at,
         posted_text: posting.posted_text,
-        salary_text: posting.salary_text,
-        salary_min,
-        salary_max,
-        salary_currency,
         source: posting.source,
         board_url: posting.board_url,
     }

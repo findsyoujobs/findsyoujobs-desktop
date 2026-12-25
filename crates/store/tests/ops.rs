@@ -297,7 +297,7 @@ fn r2_14_a_kind_with_no_lane_for_whoever_asks_is_refused_and_writes_no_row() -> 
     let schedule = "DELETE FROM kind_lanes WHERE kind = 'data_move' AND requested_by = 'schedule'";
     queue.db.execute(schedule, [])?;
     for (kind, asked) in [
-        ("scan", RequestedBy::User),
+        ("email_read", RequestedBy::User),
         ("data_move", RequestedBy::Schedule),
     ] {
         let refused = queue.add("a", kind, asked);

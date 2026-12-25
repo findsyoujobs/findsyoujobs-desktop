@@ -1,9 +1,111 @@
 {
   "nav": {
     "screens": "Pantallas",
+    "discover": "Descubrir",
     "applications": "Candidaturas",
     "resume": "Mi currículum",
     "settings": "Ajustes"
+  },
+  "discover": {
+    "jobs": "Empleos encontrados",
+    "scanning": "Buscando",
+    "scanning_of": "Buscando, {{done}} de {{total}} fuentes",
+    "never": "Aún no hay ninguna búsqueda",
+    "updated": "Actualizado: {{when}}",
+    "scan_failed": "La búsqueda falló: {{when}}",
+    "scan_broke": "La búsqueda del {{when}} falló",
+    "interrupted": "La app se cerró durante la búsqueda.",
+    "kept": "Los empleos de abajo son de la búsqueda del {{when}}.",
+    "unread": "Fuentes no leídas del todo: {{number}}",
+    "scan": "Buscar ahora",
+    "companies": "Empresas que sigues",
+    "search": "Buscar empleos",
+    "filters": "Filtros",
+    "newest": "Más recientes primero",
+    "oldest": "Más antiguos primero",
+    "states": "Estado del empleo",
+    "tab": {
+      "all": "Todos",
+      "new": "Nuevos",
+      "closed": "Cerrados",
+      "trashed": "Papelera"
+    },
+    "chip": {
+      "new": "Nuevo",
+      "closed": "Cerrado",
+      "trashed": "En la papelera",
+      "duplicate": "Duplicado"
+    },
+    "older": "Mostrar empleos más antiguos",
+    "older_tip": "Empleos más antiguos: publicados hace más de 14 días, o cerrados",
+    "empty": "Aún no hay empleos",
+    "none": "Aquí no hay empleos",
+    "filtered": "Ningún empleo pasa tu búsqueda y tus filtros",
+    "clear": "Quitar todo",
+    "unopened": "Tus empleos no se abrieron",
+    "job_unopened": "Este empleo no se abrió",
+    "remove": "Quitar filtro: {{filter}}",
+    "within": "Publicado en",
+    "any": "Cualquiera",
+    "where": "Dónde trabajas",
+    "without": "Sin {{place}}",
+    "workplace": {
+      "remote": "Remoto",
+      "hybrid": "Híbrido",
+      "onsite": "Presencial"
+    },
+    "only_pay": "Solo empleos que indican el sueldo",
+    "lists_pay": "Indica el sueldo",
+    "shows": "Se ven {{shown}} de {{all}} empleos",
+    "done": "Listo",
+    "pay": {
+      "year": "{{pay}} al año",
+      "from": "Desde {{pay}} al año",
+      "up_to": "Hasta {{pay}} al año"
+    },
+    "posted": "Publicado {{when}} en {{board}}",
+    "on": "De {{board}}",
+    "read": "De {{board}}. Leído: {{when}}.",
+    "open": "Abrir el anuncio",
+    "open_tip": "Abrir el anuncio en tu navegador",
+    "trash": "Mover a la papelera",
+    "posting": "Anuncio",
+    "closed": {
+      "title": "Cerrado.",
+      "line": "La búsqueda del {{when}} ya no encontró este empleo en {{board}}."
+    },
+    "duplicate": {
+      "title": "Duplicado.",
+      "line": "La app encontró el mismo puesto de {{company}} en {{board}} {{when}}. El {{percent}} del texto es igual.",
+      "tracked": "Ya sigues una candidatura para el mismo puesto de {{company}}. El {{percent}} del texto es igual.",
+      "other": "Mostrar el otro",
+      "different": "Son distintos"
+    },
+    "trashed": {
+      "title": "En la papelera.",
+      "line": "Tiraste este empleo: {{when}}. La próxima búsqueda no lo traerá de vuelta.",
+      "restore": "Recuperar este empleo"
+    },
+    "failed": {
+      "open": "El anuncio no se abrió",
+      "trash": "El empleo no fue a la papelera",
+      "restore": "El empleo no volvió",
+      "different": "La app no guardó tu respuesta",
+      "scan": "La búsqueda no empezó",
+      "unfollow": "La app aún sigue a esta empresa"
+    },
+    "follow": {
+      "first": "Seguir una empresa",
+      "link": "Enlace a la página de empleos de una empresa",
+      "add": "Seguir",
+      "stop": "Dejar de seguir",
+      "stop_company": "Dejar de seguir a {{company}}",
+      "failed": "La app no sigue a esta empresa",
+      "unread": "Aún sin leer",
+      "read": "Empleos: {{number}}, leído: {{when}}",
+      "none": "La app lee los empleos abiertos de cada empresa que sigues.",
+      "close": "Cerrar"
+    }
   },
   "applications": {
     "in_progress": "{{number}} en curso",
@@ -187,7 +289,8 @@
     "unopened": "Tus proveedores de IA no se abrieron",
     "unlisted": "Los modelos de {{name}} no se cargaron",
     "unsaved": "La clave no se guardó",
-    "failed": "El cambio no se hizo"
+    "failed": "El cambio no se hizo",
+    "unreachable": "La app no pudo conectar con el proveedor de IA. Revisa su dirección y tu red."
   },
   "unsaved": {
     "title": "{{value}} no se guardó",
@@ -245,7 +348,7 @@
     "provider_error": "Algo se rompió en el proveedor de IA.",
     "timeout": "La respuesta tardó demasiado.",
     "empty_reply": "El modelo de IA envió una respuesta vacía.",
-    "network": "La app no pudo conectar con el proveedor de IA. Revisa su dirección y tu red.",
+    "network": "La app no pudo conectarse a la red.",
     "reply_cut": "La respuesta del modelo de IA se cortó.",
     "reply_too_large": "La respuesta del modelo de IA fue demasiado larga.",
     "model_unavailable": "Este modelo de IA no está disponible.",
@@ -278,6 +381,7 @@
     "not_a_web_link": "Esto no es un enlace a una página web. Cópialo de la barra de direcciones del navegador.",
     "already_tracked": "Este empleo ya está en tus candidaturas.",
     "unknown_application": "La app ya no tiene esta candidatura.",
-    "unexpected": "La app recibió una respuesta que no esperaba."
+    "unexpected": "La app recibió una respuesta que no esperaba.",
+    "unknown_job": "La app ya no tiene este empleo."
   }
 }

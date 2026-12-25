@@ -1,9 +1,111 @@
 {
   "nav": {
     "screens": "画面",
+    "discover": "見つける",
     "applications": "応募",
     "resume": "マイ履歴書",
     "settings": "設定"
+  },
+  "discover": {
+    "jobs": "見つかった求人",
+    "scanning": "検索中",
+    "scanning_of": "検索中、{{total}} 件中 {{done}} 件のサイト",
+    "never": "まだ検索していません",
+    "updated": "更新: {{when}}",
+    "scan_failed": "検索に失敗: {{when}}",
+    "scan_broke": "{{when}} の検索は失敗しました",
+    "interrupted": "検索の途中でアプリが閉じました。",
+    "kept": "下の求人は {{when}} の検索で見つかったものです。",
+    "unread": "最後まで読めなかったサイト: {{number}}",
+    "scan": "今すぐ検索",
+    "companies": "フォロー中の会社",
+    "search": "求人を検索",
+    "filters": "絞り込み",
+    "newest": "新しい順",
+    "oldest": "古い順",
+    "states": "求人の状態",
+    "tab": {
+      "all": "すべて",
+      "new": "新着",
+      "closed": "募集終了",
+      "trashed": "ゴミ箱"
+    },
+    "chip": {
+      "new": "新着",
+      "closed": "募集終了",
+      "trashed": "ゴミ箱",
+      "duplicate": "重複"
+    },
+    "older": "古い求人を表示",
+    "older_tip": "古い求人: 掲載から 14 日を過ぎたもの、または募集終了",
+    "empty": "まだ求人がありません",
+    "none": "ここに求人はありません",
+    "filtered": "検索と絞り込みに合う求人がありません",
+    "clear": "すべて解除",
+    "unopened": "求人を開けませんでした",
+    "job_unopened": "この求人を開けませんでした",
+    "remove": "絞り込みを解除: {{filter}}",
+    "within": "掲載からの期間",
+    "any": "指定なし",
+    "where": "働く場所",
+    "without": "{{place}} を除く",
+    "workplace": {
+      "remote": "リモート",
+      "hybrid": "ハイブリッド",
+      "onsite": "出社"
+    },
+    "only_pay": "給与が書かれた求人のみ",
+    "lists_pay": "給与の記載あり",
+    "shows": "{{all}} 件中 {{shown}} 件を表示",
+    "done": "完了",
+    "pay": {
+      "year": "年 {{pay}}",
+      "from": "年 {{pay}} から",
+      "up_to": "年 {{pay}} まで"
+    },
+    "posted": "{{board}} に掲載: {{when}}",
+    "on": "{{board}} より",
+    "read": "{{board}} より。読み取り: {{when}}。",
+    "open": "求人ページを開く",
+    "open_tip": "求人ページをブラウザで開く",
+    "trash": "ゴミ箱に入れる",
+    "posting": "求人の本文",
+    "closed": {
+      "title": "募集終了。",
+      "line": "{{when}} の検索では、この求人は {{board}} にありませんでした。"
+    },
+    "duplicate": {
+      "title": "重複。",
+      "line": "{{company}} の同じ職種が {{board}} にもあります（{{when}}に発見）。本文の {{percent}} が同じです。",
+      "tracked": "{{company}} の同じ職種への応募をすでに記録しています。本文の {{percent}} が同じです。",
+      "other": "もう一方を表示",
+      "different": "別の求人です"
+    },
+    "trashed": {
+      "title": "ゴミ箱。",
+      "line": "この求人をゴミ箱に入れた日時: {{when}}。次の検索で戻ることはありません。",
+      "restore": "この求人を戻す"
+    },
+    "failed": {
+      "open": "求人ページを開けませんでした",
+      "trash": "求人をゴミ箱に入れられませんでした",
+      "restore": "求人を戻せませんでした",
+      "different": "回答を保存できませんでした",
+      "scan": "検索を始められませんでした",
+      "unfollow": "この会社のフォローを外せませんでした"
+    },
+    "follow": {
+      "first": "会社をフォロー",
+      "link": "会社の求人サイトのリンク",
+      "add": "フォロー",
+      "stop": "フォローを外す",
+      "stop_company": "{{company}} のフォローを外す",
+      "failed": "この会社をフォローできませんでした",
+      "unread": "まだ読み取っていません",
+      "read": "求人 {{number}} 件、読み取り: {{when}}",
+      "none": "アプリは、フォロー中の会社の募集中の求人を読み取ります。",
+      "close": "閉じる"
+    }
   },
   "applications": {
     "in_progress": "進行中 {{number}} 件",
@@ -187,7 +289,8 @@
     "unopened": "AI プロバイダーを開けませんでした",
     "unlisted": "{{name}} のモデルを読み込めませんでした",
     "unsaved": "キーを保存できませんでした",
-    "failed": "変更できませんでした"
+    "failed": "変更できませんでした",
+    "unreachable": "AI プロバイダーに接続できませんでした。アドレスとネットワークを確認してください。"
   },
   "unsaved": {
     "title": "{{value}}を保存できませんでした",
@@ -245,7 +348,7 @@
     "provider_error": "AIプロバイダー側で問題が起きました。",
     "timeout": "応答に時間がかかりすぎました。",
     "empty_reply": "AIモデルが空の応答を返しました。",
-    "network": "AI プロバイダーに接続できませんでした。アドレスとネットワークを確認してください。",
+    "network": "アプリがネットワークに接続できませんでした。",
     "reply_cut": "AIモデルの応答が途中で切れました。",
     "reply_too_large": "AIモデルの応答が長すぎました。",
     "model_unavailable": "このAIモデルは利用できません。",
@@ -278,6 +381,7 @@
     "not_a_web_link": "これはウェブページへのリンクではありません。ブラウザーのアドレスバーからコピーしてください。",
     "already_tracked": "この求人はすでに応募にあります。",
     "unknown_application": "アプリにこの応募はもうありません。",
-    "unexpected": "アプリが予期しない応答を受け取りました。"
+    "unexpected": "アプリが予期しない応答を受け取りました。",
+    "unknown_job": "この求人はもうアプリにありません。"
   }
 }

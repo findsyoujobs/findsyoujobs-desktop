@@ -4,7 +4,7 @@ import { Failure } from "../Failure";
 import type { Translate } from "../i18n/i18n";
 import { Icon } from "../icons";
 import type { Ready } from "../shell";
-import { Avatar } from "./Avatar";
+import { Avatar } from "../Avatar";
 import { type ApplicationsStore, type Draft, type Opened, stages } from "./tracker";
 
 type Props = { shell: Ready; store: ApplicationsStore; opened: Opened; draft: Draft | undefined };
@@ -156,7 +156,7 @@ export function Detail({ shell, store, opened, draft }: Props) {
   const { t } = shell;
   const { detail, unsaved } = opened;
   return (
-    <Dialog name={t("applications.detail.name")} width="max-w-[1200px] h-full" close={store.close}>
+    <Dialog name={t("applications.detail.name")} panel="h-full w-full max-w-[1200px] rounded-[18px]" close={store.close}>
       <div className="flex items-center gap-3 border-b border-line py-4 ps-5 pe-3.5">
         {detail.phase === "found" ? <Header shell={shell} store={store} opened={opened} application={detail.application} /> : <span className="h-10 flex-1" />}
         <CloseButton words={t("applications.detail.close")} close={store.close} />

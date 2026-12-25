@@ -166,7 +166,7 @@ The 8 route kinds and the Settings row of each:
 
 ### 5.3 The migrations
 
-`0006_chats.sql` creates `chats` and `chat_messages` as [spec 13 section 5.2][s13-5.2] writes them, with `operation_id` on `chat_messages`, as [step 2's section 5.10][s2-5.10] says. The rest is in 2 parts. [`0007_llm.sql`](../../crates/store/migrations/0007_llm.sql) shipped first, with `llm_providers`, `llm_routes`, `llm_calls` and the lanes of `llm_test`. The migration that adds the chats, the holds, the limits and the retry and lookup columns follows, under the next free number. The SQL below is the state after both.
+`0006_chats.sql` creates `chats` and `chat_messages` as [spec 13 section 5.2][s13-5.2] writes them, with `operation_id` on `chat_messages`, as [step 2's section 5.10][s2-5.10] says. The rest is in 2 parts. [`0008_llm.sql`](../../crates/store/migrations/0008_llm.sql) shipped first, with `llm_providers`, `llm_routes`, `llm_calls` and the lanes of `llm_test`. The migration that adds the chats, the holds, the limits and the retry and lookup columns follows, under the next free number. The SQL below is the state after both.
 
 ```sql
 CREATE TABLE llm_providers (

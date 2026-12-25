@@ -41,10 +41,10 @@ afterEach(() => {
   history.replaceState(null, "", "/");
 });
 
-test("the first launch opens on My resume in English, light on a light system, and Settings opens on General with System chosen", async () => {
+test("the first launch opens on Discover in English, light on a light system, and Settings opens on General with System chosen", async () => {
   const { user } = await launch();
-  expect(await screen.findByRole("heading", { name: "My resume", level: 1 })).toBeTruthy();
-  expect(screen.getByRole("heading", { name: "Upload your latest resume", level: 2 })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Discover", level: 1 })).toBeTruthy();
+  expect(await screen.findByText("No jobs yet")).toBeTruthy();
   await openSettings(user);
   expect(await screen.findByRole("heading", { name: "Settings", level: 1 })).toBeTruthy();
   expect(screen.getByRole("heading", { name: "General", level: 2 })).toBeTruthy();
@@ -53,14 +53,13 @@ test("the first launch opens on My resume in English, light on a light system, a
   expect(document.documentElement).toMatchObject({ lang: "en", dir: "ltr", dataset: { theme: "light" } });
 });
 
-test("the sidebar holds the wordmark, Applications, My resume and Settings, and no screen of a later step", async () => {
+test("the sidebar holds the wordmark, Discover, Applications, My resume and Settings, and no screen of a later step", async () => {
   await launch();
   const sidebar = within(await screen.findByRole("navigation", { name: "Screens" }));
   expect(sidebar.getByText("finds you jobs")).toBeTruthy();
-  expect(sidebar.getAllByRole("button").map((button) => button.textContent)).toEqual(["Applications", "My resume", "Settings"]);
-  expect(sidebar.getByRole("button", { name: "My resume", current: "page" }).title).toBe("My resume");
+  expect(sidebar.getAllByRole("button").map((button) => button.textContent)).toEqual(["Discover", "Applications", "My resume", "Settings"]);
+  expect(sidebar.getByRole("button", { name: "Discover", current: "page" }).title).toBe("Discover");
   expect(sidebar.getByRole("button", { name: "Settings" }).title).toBe("Settings");
-  expect(screen.queryByRole("searchbox")).toBeNull();
 });
 
 test("while the core has not answered, the window shows a busy screen with no words", async () => {
@@ -71,7 +70,7 @@ test("while the core has not answered, the window shows a busy screen with no wo
   expect((await screen.findByRole("main")).getAttribute("aria-busy")).toBe("true");
   expect(document.body.textContent?.trim()).toBe("");
   open();
-  expect(await screen.findByRole("heading", { name: "My resume" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Discover" })).toBeTruthy();
   expect(screen.getByRole("main").getAttribute("aria-busy")).not.toBe("true");
 });
 
@@ -119,7 +118,7 @@ test.each(["settings.get", "app.info"])("when %s fails at launch, the window say
 
   core.refusals.clear();
   await user.click(within(alert).getByRole("button", { name: "Try again" }));
-  expect(await screen.findByRole("heading", { name: "My resume" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Discover" })).toBeTruthy();
   expect(screen.queryByRole("alert")).toBeNull();
   expect(readies(core)).toHaveLength(1);
 });
@@ -196,6 +195,7 @@ test("Tab reaches every control in reading order, and nothing else", async () =>
     focused.push(document.activeElement);
   }
   expect(focused).toEqual([
+    screen.getByRole("button", { name: "Discover" }),
     screen.getByRole("button", { name: "Applications" }),
     screen.getByRole("button", { name: "My resume" }),
     screen.getByRole("button", { name: "Settings" }),
@@ -209,7 +209,8 @@ test("Tab reaches every control in reading order, and nothing else", async () =>
 
 test("a keyboard alone opens About and comes back to General", async () => {
   const { user } = await launch();
-  await screen.findByRole("heading", { name: "My resume" });
+  await screen.findByRole("heading", { name: "Discover" });
+  await user.tab();
   await user.tab();
   await user.tab();
   await user.tab();
@@ -262,7 +263,7 @@ test.each(["en", "ar"] as const)("R1.18: axe finds no WCAG 2.2 AA violation on a
   expect(await violations()).toEqual([]);
 
   await openSettings(user);
-  const [, , , general, models, about] = screen.getAllByRole("button");
+  const [, , , , general, models, about] = screen.getAllByRole("button");
   expect(await violations()).toEqual([]);
 
   await user.click(models as HTMLElement);

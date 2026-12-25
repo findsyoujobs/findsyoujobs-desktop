@@ -39,8 +39,10 @@ dbus-secret-service-keyring-store = { version = "1", features = ["crypto-rust"] 
 [dev-dependencies]
 findsyoujobs-core = { path = ".", features = ["schema", "test-seams"] }
 findsyoujobs-fake-llm = { path = "../fake-llm" }
+rcgen = { version = "0.14", default-features = false, features = ["ring", "pem"] }
 tempfile = "3"
-tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "test-util"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
+tokio = { version = "1", features = ["io-util", "macros", "net", "rt-multi-thread", "test-util"] }
 
 [lints]
 workspace = true

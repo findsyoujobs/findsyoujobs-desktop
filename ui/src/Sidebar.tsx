@@ -1,12 +1,13 @@
 import { Casey } from "./Casey";
+import { count } from "./discover/words";
 import { Icon, type IconName } from "./icons";
 import type { Ready } from "./shell";
 
-type Screen = "applications" | "resume" | "settings";
-type Props = { shell: Ready; wide: boolean; open: Screen; go: (screen: Screen) => void; applications: number };
+export type Screen = "discover" | "applications" | "resume" | "settings";
+type Props = { shell: Ready; wide: boolean; open: Screen; jobs: number; applications: number; go: (screen: Screen) => void };
 
-export function Sidebar({ shell: { t, settings }, wide, open, go, applications }: Props) {
-  function item(screen: Screen, icon: IconName, size: string, iconSize: number, count = 0) {
+export function Sidebar({ shell: { t, settings }, wide, open, jobs, applications, go }: Props) {
+  function item(screen: Screen, icon: IconName, size: string, iconSize: number, holds = 0) {
     const name = t(`nav.${screen}`);
     return (
       <button
@@ -21,7 +22,7 @@ export function Sidebar({ shell: { t, settings }, wide, open, go, applications }
       >
         <Icon name={icon} size={iconSize} />
         {wide && name}
-        {wide && count > 0 && <span className="ms-auto text-[12px] font-medium text-ink3">{new Intl.NumberFormat(settings.language).format(count)}</span>}
+        {wide && holds > 0 && <span className="ms-auto text-[12px] font-medium text-ink3">{count(settings.language, holds)}</span>}
       </button>
     );
   }
@@ -37,6 +38,7 @@ export function Sidebar({ shell: { t, settings }, wide, open, go, applications }
         )}
       </div>
       <div className="mt-3 flex flex-col gap-0.5">
+        {item("discover", "search", "min-h-10 text-[14px]", 18, jobs)}
         {item("applications", "briefcase", "min-h-10 text-[14px]", 18, applications)}
         {item("resume", "doc", "min-h-10 text-[14px]", 18)}
       </div>

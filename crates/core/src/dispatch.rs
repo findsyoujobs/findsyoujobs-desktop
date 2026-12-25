@@ -17,13 +17,14 @@ use schemars::{JsonSchema, Schema, schema_for};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
-use tokio::sync::{Mutex, broadcast};
+use tokio::sync::broadcast;
 
 use crate::app;
 use crate::applications;
 use crate::clock::Clock;
 use crate::error::{CoreError, ErrorCode};
 use crate::event::Event;
+use crate::jobs;
 use crate::link;
 use crate::link::ExternalLink;
 use crate::llm;
@@ -173,6 +174,66 @@ pub static ACTIONS: &[ActionSpec] = &[
         #[cfg(feature = "schema")]
         output_schema: output_schema::<applications::Application>,
         call: |ctx, input| json_call(ctx, input, applications::update),
+    },
+    ActionSpec {
+        name: "jobs.dismiss_duplicate",
+        description: "Keeps that 2 jobs the app took for the same role are different, so neither names the other again",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<jobs::JobPair>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<app::NoOutput>,
+        call: |ctx, input| json_call(ctx, input, jobs::dismiss_duplicate),
+    },
+    ActionSpec {
+        name: "jobs.get",
+        description: "1 job by its id: the posting's text, link, place, pay and dates, and the jobs of other boards that may be the same role",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<jobs::JobInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<jobs::Job>,
+        call: |ctx, input| json_call(ctx, input, jobs::get),
+    },
+    ActionSpec {
+        name: "jobs.list",
+        description: "The jobs the app found that have no application, by page: the newest first, and the older and closed ones last. 1 set of filters gives the rows and the count of each tab",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<jobs::JobQuery>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<jobs::JobList>,
+        call: |ctx, input| json_call(ctx, input, jobs::list),
+    },
+    ActionSpec {
+        name: "jobs.restore",
+        description: "Takes 1 job out of the trash and returns it",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<jobs::JobInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<jobs::Job>,
+        call: |ctx, input| json_call(ctx, input, jobs::restore),
+    },
+    ActionSpec {
+        name: "jobs.trash",
+        description: "Moves 1 job to the trash and returns it. No scan brings it back",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<jobs::JobInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<jobs::Job>,
+        call: |ctx, input| json_call(ctx, input, jobs::trash),
     },
     ActionSpec {
         name: "llm.models.list",
@@ -344,14 +405,14 @@ pub static ACTIONS: &[ActionSpec] = &[
     },
     ActionSpec {
         name: "scan.run",
-        description: "Reads every job board the candidate follows, keeps the new jobs, closes the jobs a board no longer lists, and returns what it did with each board. A board that fails does not stop the others",
+        description: "Queues a scan, which reads every job board the candidate follows, keeps the new jobs and closes the jobs a board no longer lists. Returns the scan as an operation, and a scan already in the queue is that one",
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
-        output_schema: output_schema::<scan::ScanReport>,
+        output_schema: output_schema::<runner::Operation>,
         call: |ctx, input| json_call(ctx, input, scan::run),
     },
     ActionSpec {
@@ -402,6 +463,30 @@ pub static ACTIONS: &[ActionSpec] = &[
         output_schema: output_schema::<sources::FollowedBoard>,
         call: |ctx, input| json_call(ctx, input, sources::follow),
     },
+    ActionSpec {
+        name: "sources.list",
+        description: "The job boards the candidate follows, each with what the last finished scan got from it",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<sources::Sources>,
+        call: |ctx, input| json_call(ctx, input, sources::list),
+    },
+    ActionSpec {
+        name: "sources.unfollow",
+        description: "Takes a job board out of every later scan. The jobs it gave stay",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<sources::Follow>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<app::NoOutput>,
+        call: |ctx, input| json_call(ctx, input, sources::unfollow),
+    },
 ];
 
 const EVENT_CAPACITY: usize = 1024;
@@ -423,8 +508,6 @@ pub struct Ctx {
     pub runner: Arc<Runner>,
     /// Reads every job board. It remembers which hosts asked the app to wait.
     pub http: Arc<Http>,
-    /// Held by the 1 scan that runs.
-    pub scanning: Arc<Mutex<()>>,
 }
 
 impl Ctx {
@@ -447,7 +530,6 @@ impl Ctx {
             clock,
             runner: Arc::new(runner),
             http: Arc::new(Http::new()?),
-            scanning: Arc::default(),
         })
     }
 }

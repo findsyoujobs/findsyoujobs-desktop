@@ -1,9 +1,111 @@
 {
   "nav": {
     "screens": "Telas",
+    "discover": "Descobrir",
     "applications": "Candidaturas",
     "resume": "Meu currículo",
     "settings": "Configurações"
+  },
+  "discover": {
+    "jobs": "Vagas encontradas",
+    "scanning": "Buscando",
+    "scanning_of": "Buscando, {{done}} de {{total}} fontes",
+    "never": "Nenhuma busca ainda",
+    "updated": "Atualizado: {{when}}",
+    "scan_failed": "A busca falhou: {{when}}",
+    "scan_broke": "A busca de {{when}} falhou",
+    "interrupted": "O app fechou durante a busca.",
+    "kept": "As vagas abaixo são da busca de {{when}}.",
+    "unread": "Fontes não lidas por completo: {{number}}",
+    "scan": "Buscar agora",
+    "companies": "Empresas que você segue",
+    "search": "Buscar vagas",
+    "filters": "Filtros",
+    "newest": "Mais recentes primeiro",
+    "oldest": "Mais antigas primeiro",
+    "states": "Situação da vaga",
+    "tab": {
+      "all": "Todas",
+      "new": "Novas",
+      "closed": "Encerradas",
+      "trashed": "Lixeira"
+    },
+    "chip": {
+      "new": "Nova",
+      "closed": "Encerrada",
+      "trashed": "Na lixeira",
+      "duplicate": "Duplicada"
+    },
+    "older": "Mostrar vagas mais antigas",
+    "older_tip": "Vagas mais antigas: publicadas há mais de 14 dias, ou encerradas",
+    "empty": "Nenhuma vaga ainda",
+    "none": "Nenhuma vaga aqui",
+    "filtered": "Nenhuma vaga passa pela sua busca e pelos filtros",
+    "clear": "Limpar tudo",
+    "unopened": "Suas vagas não abriram",
+    "job_unopened": "Esta vaga não abriu",
+    "remove": "Remover filtro: {{filter}}",
+    "within": "Publicada nos últimos",
+    "any": "Qualquer",
+    "where": "Onde você trabalha",
+    "without": "Sem {{place}}",
+    "workplace": {
+      "remote": "Remoto",
+      "hybrid": "Híbrido",
+      "onsite": "Presencial"
+    },
+    "only_pay": "Só vagas que informam o salário",
+    "lists_pay": "Informa o salário",
+    "shows": "{{shown}} de {{all}} vagas aparecem",
+    "done": "Pronto",
+    "pay": {
+      "year": "{{pay}} por ano",
+      "from": "A partir de {{pay}} por ano",
+      "up_to": "Até {{pay}} por ano"
+    },
+    "posted": "Publicada {{when}} no {{board}}",
+    "on": "Do {{board}}",
+    "read": "Do {{board}}. Lida: {{when}}.",
+    "open": "Abrir o anúncio",
+    "open_tip": "Abrir o anúncio no seu navegador",
+    "trash": "Mover para a lixeira",
+    "posting": "Anúncio",
+    "closed": {
+      "title": "Encerrada.",
+      "line": "A busca de {{when}} não achou mais esta vaga no {{board}}."
+    },
+    "duplicate": {
+      "title": "Duplicada.",
+      "line": "O app achou o mesmo cargo da {{company}} no {{board}} {{when}}. {{percent}} do texto é igual.",
+      "tracked": "Você já acompanha uma candidatura ao mesmo cargo da {{company}}. {{percent}} do texto é igual.",
+      "other": "Mostrar a outra",
+      "different": "São diferentes"
+    },
+    "trashed": {
+      "title": "Na lixeira.",
+      "line": "Você descartou esta vaga: {{when}}. A próxima busca não vai trazê-la de volta.",
+      "restore": "Restaurar esta vaga"
+    },
+    "failed": {
+      "open": "O anúncio não abriu",
+      "trash": "A vaga não foi para a lixeira",
+      "restore": "A vaga não voltou",
+      "different": "O app não guardou sua resposta",
+      "scan": "A busca não começou",
+      "unfollow": "O app ainda segue esta empresa"
+    },
+    "follow": {
+      "first": "Seguir uma empresa",
+      "link": "Link da página de vagas de uma empresa",
+      "add": "Seguir",
+      "stop": "Deixar de seguir",
+      "stop_company": "Deixar de seguir {{company}}",
+      "failed": "O app não segue esta empresa",
+      "unread": "Ainda não lida",
+      "read": "Vagas: {{number}}, lida: {{when}}",
+      "none": "O app lê as vagas abertas de cada empresa que você segue.",
+      "close": "Fechar"
+    }
   },
   "applications": {
     "in_progress": "{{number}} em andamento",
@@ -187,7 +289,8 @@
     "unopened": "Seus provedores de IA não abriram",
     "unlisted": "Os modelos de {{name}} não carregaram",
     "unsaved": "A chave não foi salva",
-    "failed": "A alteração não foi feita"
+    "failed": "A alteração não foi feita",
+    "unreachable": "O app não conseguiu acessar o provedor de IA. Verifique o endereço dele e sua rede."
   },
   "unsaved": {
     "title": "{{value}} não foi salvo",
@@ -245,7 +348,7 @@
     "provider_error": "Algo quebrou no provedor de IA.",
     "timeout": "A resposta demorou demais.",
     "empty_reply": "O modelo de IA enviou uma resposta vazia.",
-    "network": "O app não conseguiu acessar o provedor de IA. Verifique o endereço dele e sua rede.",
+    "network": "O app não conseguiu se conectar à rede.",
     "reply_cut": "A resposta do modelo de IA foi cortada.",
     "reply_too_large": "A resposta do modelo de IA foi longa demais.",
     "model_unavailable": "Este modelo de IA não está disponível.",
@@ -278,6 +381,7 @@
     "not_a_web_link": "Isto não é um link para uma página da web. Copie-o da barra de endereço do navegador.",
     "already_tracked": "Esta vaga já está nas suas candidaturas.",
     "unknown_application": "O app não tem mais esta candidatura.",
-    "unexpected": "O app recebeu uma resposta que não esperava."
+    "unexpected": "O app recebeu uma resposta que não esperava.",
+    "unknown_job": "O app não tem mais esta vaga."
   }
 }

@@ -364,6 +364,16 @@ The footer reads "18 of 23 jobs show", with "Clear all" and "Done" (primary).
 | Error | A card above the old list, `role="alert"`, radius 13: "The 11:00 scan failed: no internet" and "The 23 jobs below are from the 7:02 scan. 2 applications wait for the network.", with "Scan now" and "Show details", which opens Activity |
 | Older shown | The fold open, its rows at 0.6 opacity until selected |
 
+**Built today.** The list, its counts, the search, 3 of the filters, the fold and the job's detail work on the jobs of followed companies ([step 5 section 5.6][s5-built]). These parts differ from the boards (Decisions taken by the agent):
+
+- The title row has 2 more buttons, "Companies you follow" and "Scan now". The dialog "Companies you follow" is 620 px wide. It has the field "Link to a company's job board" with "Follow", then each followed company with its board, the count of jobs, the time of the last read or why it failed, and "Stop following".
+- The line under the title reads "Updated Dec 25 at 11:02 AM", in place of "Updated 2h ago". A date stays true in a window that stands open for hours.
+- "Sources not fully read: 1" shows under the title when a board gave the last scan an error. It opens the dialog, which names the reason.
+- With no company followed, the empty state's button is "Follow a company".
+- The tabs are "All", "New", "Closed" and "Trashed". "Queued" and "Applied" arrive with step 7. The only order is by date, so the "Sort by" select does not show.
+- The "+" button, the score badge, the Fit card and the filters by score, commute, source and company arrive with the parts that fill them.
+- The duplicate line has "Show the other one" in place of "Show both", because the detail pane holds 1 job.
+
 ### 4.4 Job detail
 
 The detail pane (`bg`, padding 24, 32 and 48 px, gap 16 px) shows the selected job. Boards: `JobDetail`, `JobDetailDark`, `JobSteps`, `JobClosed`, `JobClosedDark`, `JobFlagged`, `JobFlaggedDark`, `JobOutside`, `JobPost`, `ShellRoute`, and `Discover` for the default state.
@@ -1157,7 +1167,7 @@ The canvas leaves these out, or draws them 2 ways. Each rule is a Decision taken
 | A confirm dialog | Only "Delete everything" asks to confirm with typed text, as `SetDelete` draws it. "Delete forever" on a job and deleting a Casey chat open a dialog in `SetDelete`'s layout, without the typed field: the title names the action, 1 line says what it erases, and the buttons are the action (danger) and "Keep it". Every other button acts at once, and an action that can be undone carries Undo, as Casey's action cards do | `SetDelete` is the only confirm the canvas draws. The 2 other deletes erase data the app can't restore |
 | The document editor | "Edit" in the Documents modal turns the "Tailored for this job" column into an editable page in place, with "Done" in place of "Edit" and "Saved as you type." under it. The master column stays read-only | The canvas draws Edit with "Edit changes the document autopilot sends next." My resume draws the same pattern for a job: Edit turns to Done, fields open in place, and changes save as the candidate types |
 | The window's title bar | On macOS, an overlay title bar: the traffic lights sit over the sidebar's top left, and the sidebar's top padding grows to clear them. On Windows and Linux, the system's own frame | The boards draw the window's content with no title bar. T3 Code and other macOS desktop apps draw the traffic lights over the sidebar |
-| The first screen, until Discover lands | The app opens on My resume, because the app needs a resume before any other work. The sidebar holds My resume and Settings | `Shell` opens on Discover, which has no screen yet |
+| The first screen | The app opens on Discover. The sidebar holds Discover, Applications, My resume and Settings, and gains each other screen with its step | `Shell` opens on Discover |
 | The language list | Both language selects list the 13 languages of [section 7][s-a11y], in that order, each in its own name | Onboarding's select lists 13 with Korean and Turkish and without Polish and Russian. General's lists 8. The app ships the old app's 13 translations |
 | The update states | The "Updates" row in About carries 1 "Check for updates" button, and the row's line holds the result, as the canvas draws "Checked today at 11:02. You are on the newest version." A found update puts its version and notes in the line, and the button turns into "Install and restart". On a `.deb` or `.rpm` install, the line reads "A newer version is out" with the release page link, and no install button shows ([R1.14][R1.14]). "Install them for me" and "Tell me, and I decide" aren't built in v0.1.0. "Open the source" appears from v0.2.0 | Maintainer, [step 1 plan ruling 10][plan-rulings], and [section 2][s-values]. The row and its line are drawn |
 | The update error states | A failed check or install raises the Settings failure banner at the top of About: 1 line naming what failed, "Try again", and the code in mono | Every Settings failure the canvas draws uses that banner, such as `SetSearchSave` |
@@ -1394,6 +1404,7 @@ If the candidate quits during onboarding, the next launch reopens it at the firs
 [s-screens]: #4-screens
 [s-shell]: #41-the-sidebar
 [s-onb]: #42-onboarding
+[s5-built]: 05-discovery.md#56-the-ui
 [s-disc]: #43-discover
 [s-job]: #44-job-detail
 [s-apps]: #45-applications-and-application-detail

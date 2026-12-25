@@ -1,9 +1,111 @@
 {
   "nav": {
     "screens": "Ekrany",
+    "discover": "Odkrywaj",
     "applications": "Aplikacje",
     "resume": "Moje CV",
     "settings": "Ustawienia"
+  },
+  "discover": {
+    "jobs": "Znalezione oferty",
+    "scanning": "Trwa wyszukiwanie",
+    "scanning_of": "Trwa wyszukiwanie, źródła: {{done}} z {{total}}",
+    "never": "Jeszcze nie było wyszukiwania",
+    "updated": "Zaktualizowano: {{when}}",
+    "scan_failed": "Wyszukiwanie nie powiodło się: {{when}}",
+    "scan_broke": "Wyszukiwanie z {{when}} nie powiodło się",
+    "interrupted": "Aplikacja została zamknięta podczas wyszukiwania.",
+    "kept": "Oferty poniżej pochodzą z wyszukiwania z {{when}}.",
+    "unread": "Źródła nieodczytane w całości: {{number}}",
+    "scan": "Szukaj teraz",
+    "companies": "Obserwowane firmy",
+    "search": "Szukaj ofert",
+    "filters": "Filtry",
+    "newest": "Od najnowszych",
+    "oldest": "Od najstarszych",
+    "states": "Stan oferty",
+    "tab": {
+      "all": "Wszystkie",
+      "new": "Nowe",
+      "closed": "Zamknięte",
+      "trashed": "Kosz"
+    },
+    "chip": {
+      "new": "Nowa",
+      "closed": "Zamknięta",
+      "trashed": "W koszu",
+      "duplicate": "Duplikat"
+    },
+    "older": "Pokaż starsze oferty",
+    "older_tip": "Starsze oferty: dodane ponad 14 dni temu albo zamknięte",
+    "empty": "Jeszcze nie ma ofert",
+    "none": "Nie ma tu ofert",
+    "filtered": "Żadna oferta nie pasuje do wyszukiwania i filtrów",
+    "clear": "Wyczyść wszystko",
+    "unopened": "Nie udało się otworzyć ofert",
+    "job_unopened": "Nie udało się otworzyć tej oferty",
+    "remove": "Usuń filtr: {{filter}}",
+    "within": "Dodana w ciągu",
+    "any": "Dowolnie",
+    "where": "Miejsce pracy",
+    "without": "Bez: {{place}}",
+    "workplace": {
+      "remote": "Zdalnie",
+      "hybrid": "Hybrydowo",
+      "onsite": "Na miejscu"
+    },
+    "only_pay": "Tylko oferty z podaną płacą",
+    "lists_pay": "Z podaną płacą",
+    "shows": "Widoczne oferty: {{shown}} z {{all}}",
+    "done": "Gotowe",
+    "pay": {
+      "year": "{{pay}} rocznie",
+      "from": "Od {{pay}} rocznie",
+      "up_to": "Do {{pay}} rocznie"
+    },
+    "posted": "Dodana {{when}} w {{board}}",
+    "on": "Z {{board}}",
+    "read": "Z {{board}}. Odczytano: {{when}}.",
+    "open": "Otwórz ogłoszenie",
+    "open_tip": "Otwórz ogłoszenie w przeglądarce",
+    "trash": "Przenieś do kosza",
+    "posting": "Ogłoszenie",
+    "closed": {
+      "title": "Zamknięta.",
+      "line": "Wyszukiwanie z {{when}} nie znalazło już tej oferty w {{board}}."
+    },
+    "duplicate": {
+      "title": "Duplikat.",
+      "line": "Aplikacja znalazła to samo stanowisko w {{company}} na {{board}} {{when}}. {{percent}} tekstu jest takie samo.",
+      "tracked": "Śledzisz już aplikację na to samo stanowisko w {{company}}. {{percent}} tekstu jest takie samo.",
+      "other": "Pokaż drugą",
+      "different": "To różne oferty"
+    },
+    "trashed": {
+      "title": "W koszu.",
+      "line": "Wyrzucono tę ofertę: {{when}}. Następne wyszukiwanie jej nie przywróci.",
+      "restore": "Przywróć tę ofertę"
+    },
+    "failed": {
+      "open": "Ogłoszenie się nie otworzyło",
+      "trash": "Oferta nie trafiła do kosza",
+      "restore": "Oferta nie wróciła",
+      "different": "Aplikacja nie zapisała odpowiedzi",
+      "scan": "Wyszukiwanie się nie zaczęło",
+      "unfollow": "Aplikacja nadal obserwuje tę firmę"
+    },
+    "follow": {
+      "first": "Obserwuj firmę",
+      "link": "Link do strony z ofertami firmy",
+      "add": "Obserwuj",
+      "stop": "Przestań obserwować",
+      "stop_company": "Przestań obserwować {{company}}",
+      "failed": "Aplikacja nie obserwuje tej firmy",
+      "unread": "Jeszcze nie odczytano",
+      "read": "Oferty: {{number}}, odczytano: {{when}}",
+      "none": "Aplikacja czyta otwarte oferty każdej obserwowanej firmy.",
+      "close": "Zamknij"
+    }
   },
   "applications": {
     "in_progress": "W toku: {{number}}",
@@ -187,7 +289,8 @@
     "unopened": "Nie udało się otworzyć dostawców AI",
     "unlisted": "Nie udało się wczytać modeli {{name}}",
     "unsaved": "Klucz nie został zapisany",
-    "failed": "Zmiana się nie powiodła"
+    "failed": "Zmiana się nie powiodła",
+    "unreachable": "Aplikacja nie mogła połączyć się z dostawcą AI. Sprawdź jego adres i swoją sieć."
   },
   "unsaved": {
     "title": "Nie zapisano: {{value}}",
@@ -245,7 +348,7 @@
     "provider_error": "Coś zepsuło się u dostawcy AI.",
     "timeout": "Odpowiedź trwała zbyt długo.",
     "empty_reply": "Model AI wysłał pustą odpowiedź.",
-    "network": "Aplikacja nie mogła połączyć się z dostawcą AI. Sprawdź jego adres i swoją sieć.",
+    "network": "Aplikacja nie mogła połączyć się z siecią.",
     "reply_cut": "Odpowiedź modelu AI została ucięta.",
     "reply_too_large": "Odpowiedź modelu AI była zbyt długa.",
     "model_unavailable": "Ten model AI jest niedostępny.",
@@ -278,6 +381,7 @@
     "not_a_web_link": "To nie jest link do strony internetowej. Skopiuj go z paska adresu przeglądarki.",
     "already_tracked": "Ta praca jest już w twoich aplikacjach.",
     "unknown_application": "Aplikacja nie ma już tego zgłoszenia.",
-    "unexpected": "Aplikacja dostała nieoczekiwaną odpowiedź."
+    "unexpected": "Aplikacja dostała nieoczekiwaną odpowiedź.",
+    "unknown_job": "Aplikacja nie ma już tej oferty."
   }
 }

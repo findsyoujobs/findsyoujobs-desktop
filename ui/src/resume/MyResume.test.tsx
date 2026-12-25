@@ -5,7 +5,7 @@ import { userEvent } from "@testing-library/user-event";
 import axe from "axe-core";
 import { afterEach, expect, test, vi } from "vitest";
 import type { ErrorCode, ImportedResume, Resume, ResumeWarningCode } from "../api/types";
-import { type FakeCore, fakeCore, fakeDisplay, openPage, openSettings } from "../tests/fakes";
+import { type FakeCore, fakeCore, fakeDisplay, openPage, openResume, openSettings } from "../tests/fakes";
 
 const markdown = `# Asha Raman
 
@@ -34,8 +34,10 @@ async function launch(core: FakeCore = fakeCore()) {
   mockIPC(core.answer);
   fakeDisplay();
   await openPage();
+  const user = userEvent.setup();
+  await openResume(user);
   await screen.findByRole("heading", { name: /My resume|سيرتي الذاتية/, level: 1 });
-  return { core, user: userEvent.setup() };
+  return { core, user };
 }
 
 function picker(): HTMLInputElement {

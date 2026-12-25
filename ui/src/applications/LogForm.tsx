@@ -45,7 +45,7 @@ export function LogForm({ shell: { t }, store, logging: { saving, error } }: Pro
   }
 
   return (
-    <Dialog name={name} width="max-w-[620px]" close={close}>
+    <Dialog name={name} panel="w-full max-w-[620px] rounded-[18px]" close={close}>
       <form
         className="flex min-h-0 flex-col"
         onSubmit={(event) => {

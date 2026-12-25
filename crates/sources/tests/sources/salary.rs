@@ -283,3 +283,12 @@ fn a_sources_own_pay_fields_become_a_year() {
         );
     }
 }
+
+#[test]
+fn a_currency_that_is_no_3_letter_code_is_left_out() {
+    let stated = |code| Salary::yearly(Some(60_000.0), None, Some(code), Period::Year);
+    assert_eq!(stated(" eur "), pay(60_000, None, "EUR"));
+    for code in ["€", "US Dollar", "U$D", "EURO"] {
+        assert_eq!(stated(code), pay(60_000, None, ""), "{code}");
+    }
+}
