@@ -116,19 +116,21 @@ async fn a_resume_with_no_text_or_too_much_is_refused_and_the_kept_one_stays() -
     let dispatcher = start(ACTIONS)?;
     let kept = dispatcher.dispatch("resume.save", save(RESUME)).await?;
     let too_long = "x".repeat(1_000_001);
-    for refused in [
-        save(""),
-        save(" \n\t\n"),
-        save(&too_long),
-        json!({ "markdown": RESUME, "source_format": "doc", "source_filename": "a.doc" }),
-        json!({ "markdown": RESUME }),
+    let unknown_format =
+        json!({ "markdown": RESUME, "source_format": "doc", "source_filename": "a.doc" });
+    for (refused, code) in [
+        (save(""), ErrorCode::InvalidInput),
+        (save(" \n\t\n"), ErrorCode::InvalidInput),
+        (save(&too_long), ErrorCode::DocTooLarge),
+        (unknown_format, ErrorCode::InvalidInput),
+        (json!({ "markdown": RESUME }), ErrorCode::InvalidInput),
     ] {
         assert_eq!(
             dispatcher
                 .dispatch("resume.save", refused)
                 .await
                 .map_err(|error| error.code()),
-            Err(ErrorCode::InvalidInput)
+            Err(code)
         );
     }
     assert_eq!(dispatcher.dispatch("resume.get", json!({})).await?, kept);

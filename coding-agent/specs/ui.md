@@ -1122,6 +1122,13 @@ Both are 620 px dialogs (radius 18) with "Cancel" and a primary button. Boards: 
 - The foot reads "Files stay on your machine." The buttons are "Cancel" and "Log it".
 - With nothing that names the job, the error reads "Nothing here names the job. Add the link, or paste the posting text." `AppAddAppError` draws a date that isn't a date.
 
+**Built today: 1 page of markdown, with no profile yet.** The 2 tabs need the profile, which `crates/store` does not hold. Until then the screen works on the markdown that `resume.import` returns.
+
+- With no resume kept, an upload box names the 5 kinds of file the app reads: PDF, DOCX, ODT, Markdown and TXT.
+- A picked file shows as a page under the resume check. The app saves nothing until the candidate presses "Use this resume". The check of an import knows that a PDF page is a picture, and the check of a save does not, because the markdown does not hold that fact.
+- "Check these in your resume" lists each finding of [R4.5][R4.5] with the words of its line.
+- "Edit" opens the markdown in a text field, and "Save" keeps it as the next version. Each save adds 1 to the version, so the app does not save while the candidate types. A change that is not saved stays while the candidate visits Settings, and quitting the app drops it.
+
 ## 5. States every screen shows
 
 Each screen spec names these states, and the screen tests take a screenshot of each, light and dark (Requirement). [Section 4][s-screens] names the boards that draw each state.
@@ -1149,7 +1156,7 @@ The canvas leaves these out, or draws them 2 ways. Each rule is a Decision taken
 | A confirm dialog | Only "Delete everything" asks to confirm with typed text, as `SetDelete` draws it. "Delete forever" on a job and deleting a Casey chat open a dialog in `SetDelete`'s layout, without the typed field: the title names the action, 1 line says what it erases, and the buttons are the action (danger) and "Keep it". Every other button acts at once, and an action that can be undone carries Undo, as Casey's action cards do | `SetDelete` is the only confirm the canvas draws. The 2 other deletes erase data the app can't restore |
 | The document editor | "Edit" in the Documents modal turns the "Tailored for this job" column into an editable page in place, with "Done" in place of "Edit" and "Saved as you type." under it. The master column stays read-only | The canvas draws Edit with "Edit changes the document autopilot sends next." My resume draws the same pattern for a job: Edit turns to Done, fields open in place, and changes save as the candidate types |
 | The window's title bar | On macOS, an overlay title bar: the traffic lights sit over the sidebar's top left, and the sidebar's top padding grows to clear them. On Windows and Linux, the system's own frame | The boards draw the window's content with no title bar. T3 Code and other macOS desktop apps draw the traffic lights over the sidebar |
-| The main pane in step 1 | The app opens on Settings, General, the only screen step 1 builds | `SetGeneral` draws that pane, and spec 01 builds no other screen in step 1 |
+| The first screen, until Discover lands | The app opens on My resume, because the app needs a resume before any other work. The sidebar holds My resume and Settings | `Shell` opens on Discover, which has no screen yet |
 | The language list | Both language selects list the 13 languages of [section 7][s-a11y], in that order, each in its own name | Onboarding's select lists 13 with Korean and Turkish and without Polish and Russian. General's lists 8. The app ships the old app's 13 translations |
 | The update states | The "Updates" row in About carries 1 "Check for updates" button, and the row's line holds the result, as the canvas draws "Checked today at 11:02. You are on the newest version." A found update puts its version and notes in the line, and the button turns into "Install and restart". On a `.deb` or `.rpm` install, the line reads "A newer version is out" with the release page link, and no install button shows ([R1.14][R1.14]). "Install them for me" and "Tell me, and I decide" aren't built in v0.1.0. "Open the source" appears from v0.2.0 | Maintainer, [step 1 plan ruling 10][plan-rulings], and [section 2][s-values]. The row and its line are drawn |
 | The update error states | A failed check or install raises the Settings failure banner at the top of About: 1 line naming what failed, "Try again", and the code in mono | Every Settings failure the canvas draws uses that banner, such as `SetSearchSave` |
@@ -1349,6 +1356,7 @@ If the candidate quits during onboarding, the next launch reopens it at the firs
 [R1.14]: 01-skeleton.md#r1-14
 [R1.19]: 01-skeleton.md#r1-19
 [R1.20]: 01-skeleton.md#r1-20
+[R4.5]: 04-onboarding.md#r4-5
 [R4.28]: 04-onboarding.md#r4-28
 [R5.29]: 05-discovery.md#r5-29
 [R6.22]: 06-scoring.md#r6-22

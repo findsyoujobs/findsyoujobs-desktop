@@ -138,7 +138,7 @@ The lists are JSON because the core reads them whole and filters jobs in Rust; S
 |---|---|---|
 | `resume.import` | Free, Read | `{ filename, bytes }` in, the bytes in base64. `{ markdown, format, warnings: [{ code, line }] }` out, where `line` counts from 1 in the markdown and is `null` for a finding about the whole text. Each `ImportError` of `crates/docs` is an error code of the core. Nothing is saved yet |
 | `resume.get` | Free, Read | The saved resume, its version, the file it came from, `updated_at` and the warnings. Null before the first save |
-| `resume.save` | Free, ReversibleWrite | Saves the markdown, bumps the version, returns what `resume.get` returns. It refuses a resume with no text or over 1,000,000 bytes, and keeps the one it has |
+| `resume.save` | Free, ReversibleWrite | Saves the markdown, bumps the version, returns what `resume.get` returns. It refuses a resume with no text (`invalid_input`) or over 1,000,000 bytes (`doc_too_large`), and keeps the one it has |
 | `prefs.get`, `prefs.save` | Free, Read / ReversibleWrite | The `search_prefs` row |
 | `places.suggest` | Free, Read | Up to 8 suggestions for a prefix |
 | `titles.suggest` | Free, Read | Up to 8 suggestions for a prefix |

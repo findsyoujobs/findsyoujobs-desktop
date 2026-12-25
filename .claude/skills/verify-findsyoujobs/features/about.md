@@ -20,6 +20,7 @@ Preconditions:
 
 - A fresh launch, so the language is English.
 - `qa.py doctor --run <run>` prints no `FAIL` line.
+- Settings is open: `qa.py click --run <run> --role button --name "Settings"`.
 
 - **Open it.** Choose About. Run `qa.py click --run <run> --role button --name "About"`. The snapshot has `- button "About" [current=page]` and `- heading "About" [level=2]`.
 - **Read it.** Run `qa.py shot --run <run> about`. The picture shows 3 rows: "Finds you jobs 0.1.0" with "Development build. This Mac runs macOS on Apple silicon.", "Licence" with "AGPL-3.0.", and "Credits" with "The 2 fonts are SIL OFL 1.1.". Below the card it says "No sign-in, no account and no server of ours.".

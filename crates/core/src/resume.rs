@@ -97,7 +97,7 @@ pub async fn save(ctx: Ctx, input: SaveResume) -> Result<Resume, CoreError> {
     }
     if input.markdown.len() > MAX_TEXT_BYTES {
         return Err(CoreError::new(
-            ErrorCode::InvalidInput,
+            ErrorCode::DocTooLarge,
             format!(
                 "the resume has {} bytes of text, and the most is {MAX_TEXT_BYTES}",
                 input.markdown.len()

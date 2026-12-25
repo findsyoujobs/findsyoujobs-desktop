@@ -22,7 +22,7 @@ Preconditions:
 
 - **Start on an empty folder.** Start the app. Run `qa.py launch`, then `ls <run>/data`. The folder holds `findsyoujobs.sqlite`, `findsyoujobs.sqlite-shm` and `findsyoujobs.sqlite-wal`.
 - **Confirm the folder.** Ask the app where it works. Run `qa.py doctor --run <run>`. The line `ok    the app works on <run>/data` names this run's folder.
-- **Change something.** Pick a theme. Run `qa.py click --run <run> --role radio --name "Light"`.
+- **Change something.** Open Settings and pick a theme. Run `qa.py click --run <run> --role button --name "Settings"`, then `qa.py click --run <run> --role radio --name "Light"`.
 - **Quit.** End the app the way a quit does. Run `qa.py quit --run <run>`. It prints `the app ended. the data folder holds: findsyoujobs.sqlite`, and nothing else in that list.
 - **Start again.** Run `qa.py launch --run <run>`, then `qa.py shot --run <run> data-reopened`. The `.txt` file says `"theme": "light"`.
 

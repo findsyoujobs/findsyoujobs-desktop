@@ -18,7 +18,25 @@
     "read": "The app read {{file}}",
     "replaces": "It replaces version {{version}} when you use it.",
     "use": "Use this resume",
-    "keep": "Keep the old one"
+    "keep": "Keep the old one",
+    "unkept": "It is not saved yet.",
+    "edit": "Edit",
+    "save": "Save",
+    "text": "The text of your resume, in markdown",
+    "check": {
+      "title": "Check these in your resume",
+      "clean": "The resume check found nothing to fix.",
+      "not_a_resume": "This does not read like a resume.",
+      "flat": "It has no headings and no bullet points.",
+      "instructions": "This line gives orders to an AI.",
+      "no_email": "It has no email address.",
+      "no_phone": "It has no phone number.",
+      "job_no_dates": "This job has no dates.",
+      "dates_backwards": "These dates end before they start.",
+      "job_no_bullets": "This job says nothing about the work.",
+      "unreadable": "The app could not read every letter of this line.",
+      "picture": "A page of the PDF is a picture, so its text is missing."
+    }
   },
   "settings": {
     "sections": "Settings sections",

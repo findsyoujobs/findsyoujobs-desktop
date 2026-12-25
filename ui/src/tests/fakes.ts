@@ -1,18 +1,22 @@
+import { screen, within } from "@testing-library/dom";
+import type { UserEvent } from "@testing-library/user-event";
 import { vi } from "vitest";
 import html from "../../index.html?raw";
-import type { AppInfo, Settings, SettingsPatch } from "../api/types";
+import type { Input } from "../api/client";
+import type { AppInfo, Resume, Settings, SettingsPatch } from "../api/types";
 
 type Sent = { name: string; input: unknown };
 
 const info: AppInfo = { version: "0.1.0", data_dir: "/data", os: "macos", arch: "aarch64", build: "release" };
 
-export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<AppInfo> } = {}) {
+export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<AppInfo>; resume?: Resume } = {}) {
   const sent: Sent[] = [];
   const reported: unknown[] = [];
   const refusals = new Map<string, unknown>();
   const answers = new Map<string, unknown>();
   const holds = new Map<string, Promise<void>>();
   let settings: Settings = { language: "en", theme: "system", operations_retention_days: 90, log_retention_days: 30, ...kept.settings };
+  let resume = kept.resume ?? null;
   vi.stubGlobal("reportError", (error: unknown) => {
     reported.push(error);
   });
@@ -25,6 +29,16 @@ export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<Ap
       case "settings.update":
         settings = { ...settings, ...(input as SettingsPatch) };
         return settings;
+      case "resume.get":
+        return resume;
+      case "resume.import": {
+        const { bytes } = input as Input<"resume.import">;
+        const markdown = new TextDecoder().decode(Uint8Array.from(atob(bytes), (letter) => letter.charCodeAt(0)));
+        return { markdown, format: "md", warnings: [] };
+      }
+      case "resume.save":
+        resume = { source_filename: null, ...(input as Input<"resume.save">), version: (resume?.version ?? 0) + 1, updated_at: 0, warnings: [] };
+        return resume;
       default:
         return {};
     }
@@ -37,6 +51,7 @@ export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<Ap
     answers,
     holds,
     settings: () => settings,
+    resume: () => resume,
     updates: () => sent.filter(({ name }) => name === "settings.update").map(({ input }) => input),
     async answer(_command: string, payload: unknown): Promise<unknown> {
       const call = payload as Sent;
@@ -109,4 +124,11 @@ export async function openPage(): Promise<void> {
   document.body.innerHTML = page.body.innerHTML;
   vi.resetModules();
   await import("../main");
+}
+
+/** Presses Settings, the last button of the sidebar, and waits for General. */
+export async function openSettings(user: UserEvent): Promise<void> {
+  const [sidebar] = await screen.findAllByRole("navigation");
+  await user.click(within(sidebar as HTMLElement).getAllByRole("button").at(-1) as HTMLElement);
+  await screen.findByRole("combobox");
 }

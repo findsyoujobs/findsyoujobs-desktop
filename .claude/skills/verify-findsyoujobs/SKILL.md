@@ -73,6 +73,7 @@ Each drive command acts on 1 control, prints the page afterwards, and exits 1 wi
 | `qa.py click --run <run> --role button --name "Settings"` | Clicks the control |
 | `qa.py fill --run <run> --role textbox --name "Name" --value "Asha"` | Clicks the field, selects its text and types the value |
 | `qa.py select --run <run> --role combobox --name "The app's language" --option "Deutsch"` | Picks an option of a `select` element |
+| `qa.py upload --run <run> --role button --name "Choose a file" --file <path>` | Hands the file to a file picker. The system's own file dialog does not open, so report it as not driven |
 | `qa.py press --run <run> --key Escape` | Sends the key to the focused control |
 | `qa.py wait --run <run> --line 'heading "General"'` | Waits up to 10 s until a snapshot line starts with the text. `--gone` waits until none does. `--seconds` sets the deadline |
 
@@ -81,6 +82,7 @@ A snapshot looks like this:
 ```
 - navigation "Screens"
   - text "finds you jobs."
+  - button "My resume"
   - button "Settings" [current=page]
 - main
   - heading "General" [level=2]
