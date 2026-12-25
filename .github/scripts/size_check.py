@@ -50,7 +50,7 @@ _UNCOUNTED = re.compile(
     r"|.*\.md"
     r"|(.*/)?(fixtures|snapshots)/.*\.(json|html|htm|xml|txt|csv|har|snap)"
 )
-_BINARY = re.compile(r".*\.(png|jpg|jpeg|gif|webp|ico|icns|woff|woff2|pdf|gz)")
+_BINARY = re.compile(r".*\.(png|jpg|jpeg|gif|webp|ico|icns|woff|woff2|pdf)")
 
 _RUST_TOKEN = re.compile(r"""//[^\n]*|/\*|\b[bc]?r(#*)".*?"\1|"(?:\\.|[^"\\])*"|'(?:\\.[^']*|[^'\\])'""", re.S)
 _COMMENT_EDGE = re.compile(r"(/\*)|\*/")
