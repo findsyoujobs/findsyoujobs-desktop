@@ -187,6 +187,8 @@ fn every_short_spelling_and_its_words_keep_the_same_jobs() {
         ("ai", "artificial intelligence"),
         ("backend", "back end"),
         ("bdr", "business development representative"),
+        ("cfo", "chief financial officer"),
+        ("cna", "certified nursing assistant"),
         ("devops", "dev ops"),
         ("fde", "forward deployed engineer"),
         ("frontend", "front end"),
@@ -197,6 +199,7 @@ fn every_short_spelling_and_its_words_keep_the_same_jobs() {
         ("jr", "junior"),
         ("ml", "machine learning"),
         ("qa", "quality assurance"),
+        ("rn", "registered nurse"),
         ("sde", "software development engineer"),
         ("sdr", "sales development representative"),
         ("sr", "senior"),
@@ -227,6 +230,21 @@ fn a_wanted_title_still_hides_another_job() {
     ] {
         assert!(!keeps_title(title, wanted), "{title} for {wanted}");
     }
+}
+
+#[test]
+fn a_plural_keeps_the_jobs_of_its_singular_and_the_other_way_round() {
+    for (one, other, passes) in [
+        ("Electrician", "Electricians Wanted", true),
+        ("Solutions Architect", "Senior Solution Architect", true),
+        ("Operations Manager", "Manager, Business Operation", true),
+        ("Cook", "Line Cooks", true),
+        ("Clas", "Class", false),
+        ("IO Engineer", "iOS Engineer", false),
+    ] {
+        assert_eq!(keeps_title(other, one), passes, "{other} for {one}");
+    }
+    assert!(keeps_title("Solution Architect", "Solutions Architects"));
 }
 
 #[test]

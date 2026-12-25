@@ -123,14 +123,29 @@ pub fn hidden_by(
 /// Whether the title names 1 of the wanted titles. A word that the wanted title repeats counts 1 time, so
 /// "AI Engineer (Artificial Intelligence Engineer)" keeps an AI Engineer.
 fn is_wanted(title: &str, wanted: &[String]) -> bool {
-    let parts: Vec<_> = BETWEEN_PARTS.split(&fold(title)).map(title_words).collect();
+    let parts: Vec<_> = BETWEEN_PARTS
+        .split(&fold(title))
+        .map(singular_words)
+        .collect();
     let title = parts.concat();
     wanted.iter().any(|wanted| {
         let mut seen = HashSet::new();
-        let mut wanted = title_words(wanted);
+        let mut wanted = singular_words(wanted);
         wanted.retain(|word| seen.insert(word.clone()));
         !wanted.is_empty() && (holds(&title, &wanted) || is_turned(&parts, &wanted))
     })
+}
+
+/// The words of a title, with no "s" at the end, so "Solutions Architect" and "Solution Architect" are the same.
+/// A word of 3 letters or less and a word in "ss" keep theirs, as "iOS" and "Business" do.
+fn singular_words(title: &str) -> Vec<String> {
+    title_words(title)
+        .into_iter()
+        .map(|word| match word.strip_suffix('s') {
+            Some(one) if one.chars().count() > 2 && !one.ends_with('s') => one.to_owned(),
+            _ => word,
+        })
+        .collect()
 }
 
 /// Whether the title holds every wanted word, in order. Other words may stand between them, since a job that

@@ -6,11 +6,14 @@ use crate::words::{fold, words};
 /// The marks that count as part of a word, so "C++" and "C#" are not "C".
 pub(crate) const ALSO_IN_A_WORD: &[char] = &['+', '#'];
 
-/// The short spellings that job postings use, each with its words written out.
+/// The short spellings that job postings use, each with its words written out. A spelling that names 2 jobs,
+/// such as "PM" or "AE", has no row, since the filter could then keep only 1 of them.
 const SHORT: &[(&str, &[&str])] = &[
     ("ai", &["artificial", "intelligence"]),
     ("backend", &["back", "end"]),
     ("bdr", &["business", "development", "representative"]),
+    ("cfo", &["chief", "financial", "officer"]),
+    ("cna", &["certified", "nursing", "assistant"]),
     ("devops", &["dev", "ops"]),
     ("fde", &["forward", "deployed", "engineer"]),
     ("frontend", &["front", "end"]),
@@ -21,6 +24,7 @@ const SHORT: &[(&str, &[&str])] = &[
     ("jr", &["junior"]),
     ("ml", &["machine", "learning"]),
     ("qa", &["quality", "assurance"]),
+    ("rn", &["registered", "nurse"]),
     ("sde", &["software", "development", "engineer"]),
     ("sdr", &["sales", "development", "representative"]),
     ("sr", &["senior"]),
