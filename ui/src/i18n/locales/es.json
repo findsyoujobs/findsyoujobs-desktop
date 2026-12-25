@@ -842,6 +842,7 @@
     "title": "El formulario de la empresa",
     "start": "Solicitar ahora",
     "again": "Intentar de nuevo",
+    "go_on": "Cuando cada pregunta tenga su respuesta, inténtalo de nuevo. Entonces la app rellena el formulario y lo envía.",
     "start_tip": "Rellena el formulario y lo envía a tu nombre. Puede llamar a tu modelo de IA para algunas respuestas",
     "none": "La app aún no lo ha abierto.",
     "unopened": "El estado del formulario no se abrió",

@@ -128,7 +128,7 @@ test("a question that only the user can answer shows under the form that asked i
   const text = await form.findByRole("textbox", { name: "What is your driving licence number?" });
   expect(form.queryByText("Another form's question")).toBeNull();
   await user.type(text, "MH12 0001");
-  await user.click(form.getByRole("button", { name: "Save" }));
+  await user.click(form.getByRole("button", { name: "Save What is your driving licence number?" }));
   await user.selectOptions(form.getByRole("combobox", { name: "Do you have a relative here?" }), "No");
   await waitFor(() =>
     expect(sent(core, "applicant.answer")).toEqual([
@@ -155,6 +155,27 @@ test("a question about the right to work names the country and gives the 3 answe
   ]);
   await user.selectOptions(pick, "Now, but I need a visa from the employer later");
   await waitFor(() => expect(sent(core, "applicant.answer")).toEqual([{ key: "right to work in DE", answer: "sponsorship_later" }]));
+});
+
+test("a form that waits for answers says how to go on, below its questions", async () => {
+  const core = fakeCore({ applications: [discovered()] });
+  core.applying.ask(question());
+  const { user, form } = await launch({ runs: [waiting] }, core);
+  const asked = await form.findByRole("textbox");
+  const line = form.getByText("When every question has its answer, try again. The app then fills the form and sends it.");
+  const again = form.getByRole("button", { name: "Try again" });
+  expect(asked.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(line.compareDocumentPosition(again) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  core.answers.set("apply.start", formOf(id, { going }));
+  await user.click(again);
+  expect(sent(core, "apply.start")).toEqual([{ id }]);
+});
+
+test("a form that waits for answers offers no second try when the posting closed", async () => {
+  const { form } = await launch({ refused: "posting_closed", runs: [waiting] });
+  expect(form.getByText("The job board closed this posting.")).toBeTruthy();
+  expect(form.queryByRole("button", { name: "Try again" })).toBeNull();
+  expect(form.queryByText("When every question has its answer, try again. The app then fills the form and sends it.")).toBeNull();
 });
 
 test("a form that may have gone out offers no second try, and only the user's word settles it", async () => {

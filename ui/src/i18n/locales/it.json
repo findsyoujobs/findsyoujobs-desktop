@@ -842,6 +842,7 @@
     "title": "Il modulo dell'azienda",
     "start": "Candidati ora",
     "again": "Riprova",
+    "go_on": "Quando ogni domanda ha la sua risposta, riprova. L'app allora compila il modulo e lo invia.",
     "start_tip": "Compila il modulo e lo invia a tuo nome. Può chiamare il tuo modello di IA per alcune risposte",
     "none": "L'app non l'ha ancora aperto.",
     "unopened": "Lo stato del modulo non si è aperto",

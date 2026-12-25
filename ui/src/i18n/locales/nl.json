@@ -842,6 +842,7 @@
     "title": "Het formulier van de werkgever",
     "start": "Nu solliciteren",
     "again": "Opnieuw proberen",
+    "go_on": "Als elke vraag een antwoord heeft, probeer het opnieuw. De app vult het formulier dan in en verstuurt het.",
     "start_tip": "Vult het formulier in en verstuurt het onder jouw naam. Voor sommige antwoorden kan het je AI-model vragen",
     "none": "De app heeft het nog niet geopend.",
     "unopened": "De stand van het formulier ging niet open",

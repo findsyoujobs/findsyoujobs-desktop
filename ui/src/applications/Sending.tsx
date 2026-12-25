@@ -62,7 +62,7 @@ function WasItSent({ t, store, run }: { t: Translate; store: SendingStore; run: 
   );
 }
 
-function Outcome({ shell, store, applicant, application, run }: Props & { applicant: ApplicantStore; application: string; run: FormRun }) {
+function Outcome({ shell, store, applicant, start, application, run }: Props & { applicant: ApplicantStore; start: ReactNode; application: string; run: FormRun }) {
   const { t } = shell;
   const { status, code, detail, evidence } = run;
   return (
@@ -70,6 +70,12 @@ function Outcome({ shell, store, applicant, application, run }: Props & { applic
       {code !== null && code !== "cancelled" && status !== "unconfirmed" && <p className="text-[13px] leading-[1.45]">{t(`error.${code}`)}</p>}
       {code !== "needs_answer" && <Quote words={evidence === "" ? detail : evidence} />}
       {status === "waiting_for_user" && <Questions shell={shell} store={applicant} of={application} />}
+      {status === "waiting_for_user" && start && (
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="min-w-0 flex-[1_1_200px] text-[13px] leading-[1.45]">{t("sending.go_on")}</p>
+          {start}
+        </div>
+      )}
       {status === "unconfirmed" && <WasItSent t={t} store={store} run={run} />}
     </>
   );
@@ -89,14 +95,14 @@ function Going({ shell, store, form: { going }, step }: Props & { form: Applicat
   );
 }
 
-function Shown({ shell, store, applicant, form, step }: Props & { applicant: ApplicantStore; form: ApplicationForm; step: string | undefined }) {
+function Shown({ shell, store, applicant, start, form, step }: Props & { applicant: ApplicantStore; start: ReactNode; form: ApplicationForm; step: string | undefined }) {
   const { t } = shell;
   const { going, refused, answers } = form;
   const [run] = form.runs;
   return (
     <>
       <Going shell={shell} store={store} form={form} step={step} />
-      {going === null && run && <Outcome shell={shell} store={store} applicant={applicant} application={form.application_id} run={run} />}
+      {going === null && run && <Outcome shell={shell} store={store} applicant={applicant} start={start} application={form.application_id} run={run} />}
       {going === null && refused !== null && refused !== "already_sent" && refused !== run?.code && <p className="text-[13px] leading-[1.45]">{t(`error.${refused}`)}</p>}
       <Answers t={t} answers={answers} />
       {run !== undefined && run.screenshots > 0 && (
@@ -114,7 +120,11 @@ export function Sending({ shell, store, applicant }: Props & { applicant: Applic
   const { id, form, step, failed } = useSyncExternalStore(store.subscribe, store.read);
   const shown = form.phase === "shown" ? form.form : undefined;
   const [run] = shown?.runs ?? [];
-  const canStart = shown !== undefined && shown.going === null && shown.refused === null;
+  const start = shown?.going === null && shown.refused === null && (
+    <button type="button" title={t("sending.start_tip")} onClick={store.start} className={strong}>
+      {t(run === undefined ? "sending.start" : "sending.again")}
+    </button>
+  );
   let line: ReactNode = null;
   if (shown?.going === null) line = t(run === undefined ? "sending.none" : `sending.status.${run.status}`);
   return (
@@ -127,15 +137,11 @@ export function Sending({ shell, store, applicant }: Props & { applicant: Applic
           <h3 className="text-[14px] font-bold">{t("sending.title")}</h3>
           {line !== null && <p role="status" className="text-[12.5px] text-ink3">{line}</p>}
         </div>
-        {canStart && (
-          <button type="button" title={t("sending.start_tip")} onClick={store.start} className={strong}>
-            {t(run === undefined ? "sending.start" : "sending.again")}
-          </button>
-        )}
+        {run?.status !== "waiting_for_user" && start}
       </div>
       {form.phase === "unopened" && id !== undefined && <Failure t={t} title={t("sending.unopened")} error={form.error} again={t("failed.retry")} retry={() => store.open(id)} />}
       {failed !== undefined && <Failure t={t} title={t(`sending.failed.${failed.act}`)} error={failed.error} again={t("failed.retry")} retry={failed.retry} />}
-      {shown !== undefined && <Shown shell={shell} store={store} applicant={applicant} form={shown} step={step} />}
+      {shown !== undefined && <Shown shell={shell} store={store} applicant={applicant} start={start} form={shown} step={step} />}
     </section>
   );
 }

@@ -842,6 +842,7 @@
     "title": "Le formulaire de l'employeur",
     "start": "Postuler maintenant",
     "again": "Réessayer",
+    "go_on": "Quand chaque question a sa réponse, réessayez. L'app remplit alors le formulaire et l'envoie.",
     "start_tip": "Remplit le formulaire et l'envoie en votre nom. Il peut appeler votre modèle d'IA pour certaines réponses",
     "none": "L'app ne l'a pas encore ouvert.",
     "unopened": "L'état du formulaire ne s'est pas ouvert",

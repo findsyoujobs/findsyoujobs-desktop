@@ -842,6 +842,7 @@
     "title": "O formulário da empresa",
     "start": "Candidatar-se agora",
     "again": "Tentar de novo",
+    "go_on": "Quando cada pergunta tiver a sua resposta, tente de novo. O app então preenche o formulário e o envia.",
     "start_tip": "Preenche o formulário e o envia em seu nome. Pode chamar o seu modelo de IA para algumas respostas",
     "none": "O app ainda não o abriu.",
     "unopened": "O estado do formulário não abriu",

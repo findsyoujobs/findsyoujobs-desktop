@@ -842,6 +842,7 @@
     "title": "The employer's form",
     "start": "Apply now",
     "again": "Try again",
+    "go_on": "When every question has its answer, try again. The app then fills the form and sends it.",
     "start_tip": "Fills the form and sends it under your name. It can call your AI model for some answers",
     "none": "The app has not opened it yet.",
     "unopened": "The state of the form did not open",

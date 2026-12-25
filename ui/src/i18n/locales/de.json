@@ -842,6 +842,7 @@
     "title": "Das Formular des Arbeitgebers",
     "start": "Jetzt bewerben",
     "again": "Noch einmal versuchen",
+    "go_on": "Wenn jede Frage ihre Antwort hat, versuche es noch einmal. Dann füllt die App das Formular aus und sendet es.",
     "start_tip": "Füllt das Formular aus und sendet es unter deinem Namen. Für manche Antworten fragt es dein KI-Modell",
     "none": "Die App hat es noch nicht geöffnet.",
     "unopened": "Der Stand des Formulars wurde nicht geöffnet",

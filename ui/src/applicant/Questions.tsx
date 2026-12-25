@@ -46,7 +46,7 @@ function Question({ shell: { t, settings }, store, question: { key, label, optio
             defaultValue={answer ?? ""}
             className="min-w-0 flex-1 resize-y rounded-[9px] bg-fill px-3 py-2 text-[13px] leading-[1.45]"
           />
-          <button type="submit" className="min-h-[34px] shrink-0 rounded-[9px] bg-acc px-3.5 text-[13px] font-bold text-white">
+          <button id={`${id}-keep`} type="submit" aria-labelledby={`${id}-keep ${id}`} className="min-h-[34px] shrink-0 rounded-[9px] bg-acc px-3.5 text-[13px] font-bold text-white">
             {t("applicant.keep")}
           </button>
         </form>

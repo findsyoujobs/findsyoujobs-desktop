@@ -842,6 +842,7 @@
     "title": "Formularz pracodawcy",
     "start": "Aplikuj teraz",
     "again": "Spróbuj ponownie",
+    "go_on": "Gdy każde pytanie ma odpowiedź, spróbuj ponownie. Aplikacja wypełni wtedy formularz i go wyśle.",
     "start_tip": "Wypełnia formularz i wysyła go w Twoim imieniu. Dla niektórych odpowiedzi może zapytać Twój model AI",
     "none": "Aplikacja jeszcze go nie otworzyła.",
     "unopened": "Stan formularza się nie otworzył",
