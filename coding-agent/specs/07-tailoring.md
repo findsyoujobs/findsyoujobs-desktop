@@ -107,7 +107,7 @@ A document's state is computed, never stored ([`AGENTS.md`][agents] 1 source of 
 
 ### 5.2 The renderer
 
-`crates/docs/src/markdown.rs`: markdown in the old app's dialect (headings, bold, italic, code, links limited to `http`, `https`, `mailto`, `tel`, lists, quotes, tables, rules, paragraphs) to HTML, a port of `mdHtml.ts`'s `mdToHtml` direction. The action `docs.render` returns that HTML for the editor. `ui/src/resume/` keeps `domToMarkdown` only. `resume.css` lives in `crates/docs/` and is embedded in the PDF page and served to the UI by `docs.render`'s output, so 1 file styles both.
+`crates/docs/src/markdown.rs`: markdown in the old app's dialect (headings, bold, italic, code, links limited to `http`, `https`, `mailto`, `tel`, lists, quotes, tables, rules, paragraphs) to HTML, a port of `mdHtml.ts`'s `mdToHtml` direction. The action `docs.render` returns that HTML for the editor. `ui/src/resume/` keeps `domToMarkdown` only. `resume.css` lives in `crates/docs/` and is embedded in the PDF page and served to the UI by `docs.render`'s output, so 1 file styles both. It names DejaVu Sans because on Linux, Chrome draws bold Arabic with a regular font and a faked bold when `resume.css` names no Arabic font. The PDF then loses its bold when the app reads it back.
 
 ### 5.3 The first slice of `cdp` and `browser`
 
