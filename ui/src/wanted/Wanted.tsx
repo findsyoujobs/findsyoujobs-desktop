@@ -234,7 +234,7 @@ export function Wanted({ shell, store, inOnboarding = false }: { shell: Ready; s
   const column = inOnboarding ? "flex min-w-0 flex-col gap-3.5" : "contents";
   return (
     <>
-      {unsaved && <Failure t={t} title={t("wanted.unsaved")} error={unsaved.error} again={t("unsaved.retry")} retry={unsaved.retry} />}
+      {unsaved && !inOnboarding && <Failure t={t} title={t("wanted.unsaved")} error={unsaved.error} again={t("unsaved.retry")} retry={unsaved.retry} />}
       <div className={inOnboarding ? "flex flex-col gap-3.5" : "flex shrink-0 flex-col gap-5 rounded-2xl bg-panel p-5 shadow-cardSh"}>
         <div className={inOnboarding ? "grid grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] gap-[22px]" : "contents"}>
           <div className={column}>

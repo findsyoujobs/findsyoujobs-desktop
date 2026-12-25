@@ -68,6 +68,13 @@ function button(name: string): HTMLButtonElement {
   return screen.getByRole<HTMLButtonElement>("button", { name });
 }
 
+/** The bar with the button of the open step, which stays in sight while the step scrolls. */
+function foot(name: string): HTMLElement {
+  const bar = button(name).closest<HTMLElement>(".sticky.bottom-0");
+  if (bar === null) throw new Error(`the button ${name} scrolls out of sight`);
+  return bar;
+}
+
 function asked(core: FakeCore, name: string): unknown[] {
   return core.sent.filter((call) => call.name === name).map(({ input }) => input);
 }
@@ -413,7 +420,8 @@ test("a resume that did not save stays on the step with the reason, and Continue
   await screen.findByLabelText("Choose a file");
   await pick(user, "Choose a file", resume.markdown, "asha.md");
   await press(user, "Continue");
-  const alert = await screen.findByRole("alert");
+  await screen.findByRole("alert");
+  const alert = within(foot("Continue")).getByRole("alert");
   expect(within(alert).getByRole("heading").textContent).toBe("asha.md did not save");
   expect(alert.textContent).toContain("store_failed");
   expect(within(alert).queryByRole("button")).toBeNull();
@@ -657,7 +665,8 @@ test("an edit that did not save stays in the box with the reason, and Continue t
   const text = await editor();
   await user.type(text, "!");
   await press(user, "Continue");
-  expect(within(await screen.findByRole("alert")).getByRole("heading").textContent).toBe("My resume did not save");
+  await screen.findByRole("alert");
+  expect(within(within(foot("Continue")).getByRole("alert")).getByRole("heading").textContent).toBe("My resume did not save");
   expect(text.value).toBe(`${resume.markdown}!`);
   core.refusals.clear();
   await press(user, "Continue");
@@ -687,12 +696,19 @@ test("when the kept resume does not open, the step offers no upload over it, and
   expect(button("Continue").disabled).toBe(false);
 });
 
+test("the button of the last step stays in sight below the titles and the filters", async () => {
+  await launch(fakeCore({ step: "wanted", prefs: { titles: ["Cook"] } }));
+  await screen.findByText("Job types");
+  expect(foot("Continue").contains(screen.getByRole("combobox", { name: "Add a title" }))).toBe(false);
+});
+
 test("a preference that did not save keeps the user on the step", async () => {
   const core = fakeCore({ step: "wanted", prefs: { titles: ["Cook"] } });
   core.refusals.set("prefs.save", { code: "store_failed", detail: "disk full" });
   const user = await launch(core);
   await user.click(await screen.findByRole("button", { name: "Hybrid" }));
-  const alert = await screen.findByRole("alert");
+  await screen.findByRole("alert");
+  const alert = within(foot("Continue")).getByRole("alert");
   expect(within(alert).getByRole("heading").textContent).toBe("Your job search did not save");
   expect(button("Hybrid").getAttribute("aria-pressed")).toBe("true");
   await press(user, "Continue");

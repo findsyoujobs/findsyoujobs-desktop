@@ -57,11 +57,13 @@ type StepProps = Props & {
   disabled?: boolean;
   /** What pressing the button does, or what it still needs. */
   before?: string | undefined;
+  /** Why the step's last save failed. */
+  failure?: ReactNode;
   children: ReactNode;
 };
 
-/** The step the card has open: its body, and the way on under it. */
-function OpenedStep({ shell, onboarding, going, step, go, words, disabled = false, before, children }: StepProps) {
+/** The step the card has open: its body, and the way on, which stays in sight while the body scrolls. */
+function OpenedStep({ shell, onboarding, going, step, go, words, disabled = false, before, failure, children }: StepProps) {
   const { t, settings } = shell;
   const id = useId();
   const number = (value: number): string => count(settings.language, value);
@@ -76,8 +78,9 @@ function OpenedStep({ shell, onboarding, going, step, go, words, disabled = fals
           {t("onboarding.number", { number: number(steps.indexOf(step) + 1), all: number(steps.length) })}
         </span>
       </div>
-      <div className="flex flex-col gap-3.5 ps-[54px] pe-[22px] pb-[22px]">
-        {children}
+      <div className="flex flex-col gap-3.5 ps-[54px] pe-[22px] pb-3.5">{children}</div>
+      <div className="sticky bottom-0 flex flex-col gap-3.5 rounded-b-2xl border-t border-line bg-panel ps-[54px] pe-[22px] py-3.5">
+        {failure}
         {going.error !== undefined && <Failure t={t} title={t("onboarding.failed")} error={going.error} />}
         <div className="flex items-center gap-3.5">
           <button
@@ -186,9 +189,22 @@ function ResumeStep(props: Props) {
   const { shell, resume, models, going } = props;
   const isFirstTime = going.step === "resume";
   const state = useSyncExternalStore(resume.subscribe, resume.read);
-  const { isOpen, before } = wayOn(shell.t, isFirstTime, state, useSyncExternalStore(models.subscribe, models.read));
+  const { t } = shell;
+  const { work } = state;
+  const { isOpen, before } = wayOn(t, isFirstTime, state, useSyncExternalStore(models.subscribe, models.read));
   return (
-    <OpenedStep {...props} step="resume" disabled={!isOpen} words={isFirstTime ? undefined : shell.t("resume.save")} before={before}>
+    <OpenedStep
+      {...props}
+      step="resume"
+      disabled={!isOpen}
+      words={isFirstTime ? undefined : t("resume.save")}
+      before={before}
+      failure={
+        work !== undefined &&
+        work.phase !== "reading" &&
+        work.error !== undefined && <Failure t={t} title={t("unsaved.title", { value: work.phase === "read" ? work.file.name : t("nav.resume") })} error={work.error} />
+      }
+    >
       <ResumeBody shell={shell} store={resume} />
     </OpenedStep>
   );
@@ -196,6 +212,7 @@ function ResumeStep(props: Props) {
 
 function WantedStep(props: Props) {
   const { shell, wanted } = props;
+  const { t } = shell;
   const state = useSyncExternalStore(wanted.subscribe, wanted.read);
   const hasTitle = state.phase === "kept" && state.prefs.titles.length > 0;
   return (
@@ -203,7 +220,8 @@ function WantedStep(props: Props) {
       {...props}
       step="wanted"
       disabled={!hasTitle}
-      before={state.phase === "kept" && !hasTitle ? shell.t("error.no_title") : undefined}
+      before={state.phase === "kept" && !hasTitle ? t("error.no_title") : undefined}
+      failure={state.phase === "kept" && state.unsaved && <Failure t={t} title={t("wanted.unsaved")} error={state.unsaved.error} again={t("unsaved.retry")} retry={state.unsaved.retry} />}
     >
       <Wanted shell={shell} store={wanted} inOnboarding />
     </OpenedStep>
@@ -277,7 +295,7 @@ export function Onboarding(props: Props) {
           {t("onboarding.saved")}
         </span>
       </header>
-      <main className="min-h-0 flex-1 overflow-y-auto">
+      <main className="min-h-0 flex-1 scroll-pb-24 overflow-y-auto">
         <div className="mx-auto flex max-w-[760px] flex-col gap-4 px-6 pt-[18px] pb-7">
           <h1 id="setup" className="text-[28px] leading-[1.2] font-extrabold tracking-[-0.02em]">
             {`${t("onboarding.title")} `}

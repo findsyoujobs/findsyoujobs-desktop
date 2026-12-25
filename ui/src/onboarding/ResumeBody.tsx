@@ -38,10 +38,9 @@ export function wayOn(t: Translate, isFirstTime: boolean, { kept, work }: Resume
 }
 
 function ReadFile({ shell: { t, settings }, store, read, resume }: Props & { read: Read; resume: Resume | null }) {
-  const { file, imported, saving, error } = read;
+  const { file, imported, saving } = read;
   return (
     <>
-      {error !== undefined && <Failure t={t} title={t("unsaved.title", { value: file.name })} error={error} />}
       <FileCard isRead name={file.name} line={sizeWords(settings.language, file)}>
         {!saving && resume !== null && (
           <button type="button" onClick={store.drop} className={quiet}>
@@ -77,7 +76,6 @@ function EditedText({ shell, store, editing }: Props & { editing: Editing }) {
   const { t } = shell;
   return (
     <>
-      {editing.error !== undefined && <Failure t={t} title={t("unsaved.title", { value: t("nav.resume") })} error={editing.error} />}
       <Text shell={shell} store={store} editing={editing} />
       <button type="button" disabled={editing.saving} onClick={store.drop} className={`${quiet} self-end`}>
         {t("resume.cancel")}
