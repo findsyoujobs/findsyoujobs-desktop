@@ -10,7 +10,6 @@ mod write;
 
 use std::error::Error;
 use std::path::Path;
-use std::process::Command;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -242,22 +241,6 @@ impl App {
 
     fn folder(&self) -> &Path {
         self.folder.path()
-    }
-
-    /// Ends the app's Chrome, and proves that none is left on its folder.
-    async fn close_chrome(&self) -> Outcome {
-        self.ctx.browser.close().await;
-        let listed = Command::new("ps")
-            .args(["-axww", "-o", "command="])
-            .output()?;
-        let listed = String::from_utf8(listed.stdout)?;
-        let folder = format!("--user-data-dir={}", self.folder().display());
-        let left: Vec<&str> = listed
-            .lines()
-            .filter(|line| line.contains(&folder))
-            .collect();
-        assert!(left.is_empty(), "{left:?}");
-        Ok(())
     }
 }
 
