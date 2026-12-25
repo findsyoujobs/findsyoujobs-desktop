@@ -173,6 +173,11 @@ jobs:
       - name: The Rust toolchain that rust-toolchain.toml pins
         if: steps.scope.outputs.kani == 'true'
         run: rustup toolchain install
+      - name: The D-Bus package the keyring links against, for the proofs' build
+        if: steps.scope.outputs.kani == 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libdbus-1-dev
       - name: Kani ${{ env.KANI_VERSION }}
         if: steps.scope.outputs.kani == 'true'
         run: |
