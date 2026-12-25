@@ -26,7 +26,7 @@ A new user meets onboarding on the first launch, before the rest of the app. It 
 
 ## Driving it with qa.py
 
-Nobody has driven this recipe yet, nor the 2 parts after it. On 2026-12-25 the computer's screen was locked, `qa.py doctor` failed with "the page is hidden", and the run stopped at the first screen. Correct each step that does not match on the first full run, then delete this paragraph.
+Nobody has driven step 12 yet.
 
 Preconditions:
 
@@ -63,7 +63,7 @@ Preconditions:
 This part needs a new run and a new fake server with the same arguments.
 
 1. Take [the short way through](#the-short-way-through).
-2. Click "Settings", then "Job search". The snapshot has `button "Suggest titles from my resume"` and no line about a call.
+2. Click "Settings", then "Job search". The snapshot has `button "Suggest titles from my resume"` and no line with a cost.
 3. Click "AI models". Set up OpenRouter with the key and the address of step 3 above, and click "Save". Do not test it.
 4. Click "Job search" and wait for `button "Add Backend Engineer"`. "Engineer" is still the only title of the user, and the line with the cost shows. Run `qa.py shot --run <run> later-1-titles`.
 5. Click "General", then "Job search". The same line shows, and no text says that the model reads the resume now.
