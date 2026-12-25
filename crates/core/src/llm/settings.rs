@@ -1,9 +1,9 @@
 //! The providers the candidate connects, the model that does each kind of work, and the test of a
 //! provider (`coding-agent/specs/03-llm.md` section 5.6).
 
-use findsyoujobs_store::holds;
 use findsyoujobs_store::llm::{self as rows, Provider as ProviderRow, Route as RouteRow};
 use findsyoujobs_store::ops::{self, RequestedBy, State, Subject};
+use findsyoujobs_store::{Connection, StoreError, holds};
 use reqwest::Url;
 #[cfg(feature = "schema")]
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
@@ -12,7 +12,8 @@ use serde_json::{Value, json};
 
 use super::ledger::try_once;
 use super::prices::CHECKED;
-use super::{CostSource, Engine, Kind, Message, Provider, Request, Role};
+use super::subscriptions::{installed, ready};
+use super::{Company, CostSource, Engine, Kind, Message, Provider, Request, Role};
 use crate::app::NoInput;
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
@@ -43,17 +44,32 @@ pub struct Providers {
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct KnownProvider {
     pub provider: Provider,
-    /// The provider's own address, or null for a model on this computer.
+    pub company: Company,
+    /// The provider's own address. Null for a plan, and for a model on this computer.
     pub default_base_url: Option<String>,
+    /// The page where the candidate makes a key, or null for a provider that takes none.
+    pub keys_page: Option<String>,
+    /// The command-line tool behind a plan, or null for a provider with an address.
+    pub command: Option<Command>,
     /// Null until the candidate connects it.
     pub connection: Option<ConnectedProvider>,
+}
+
+/// How the candidate gets a command-line tool ready.
+#[derive(Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+pub struct Command {
+    /// What they type in a terminal to sign in.
+    pub sign_in: String,
+    /// The maker's own page on how to install it.
+    pub install_page: String,
 }
 
 #[derive(Serialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct ConnectedProvider {
-    /// The address the app calls.
-    pub base_url: String,
+    /// The address the app calls, or null for a plan.
+    pub base_url: Option<String>,
     /// The candidate gave a key when they connected it.
     pub has_key: bool,
     /// The provider's public prefix, "…" and the key's last 4 characters, or null when that would
@@ -145,6 +161,15 @@ pub struct SetRoute {
     pub model: Option<String>,
 }
 
+/// The input of `llm.routes.set_all`.
+#[derive(Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct SetAllRoutes {
+    pub provider: Provider,
+    pub model: Option<String>,
+}
+
 /// A connected provider, 1 of its models, and all that a call needs.
 pub(super) struct Target {
     pub provider: Provider,
@@ -173,8 +198,9 @@ pub async fn providers(ctx: Ctx, _input: NoInput) -> Result<Providers, CoreError
     let mut connected = Vec::new();
     for (row, test) in read.await? {
         let provider: Provider = known("provider", &row.provider)?;
+        let preset = provider.preset();
         let shown = ConnectedProvider {
-            base_url: address(provider, &row)?.0,
+            base_url: row.base_url.or(preset.base_url.map(str::to_owned)),
             has_key: row.has_key,
             key_hint: row.key_hint,
             last_test: test.map(last_test).transpose()?,
@@ -183,7 +209,13 @@ pub async fn providers(ctx: Ctx, _input: NoInput) -> Result<Providers, CoreError
     }
     let providers = Provider::ALL.map(|provider| KnownProvider {
         provider,
+        company: provider.company(),
         default_base_url: provider.preset().base_url.map(str::to_owned),
+        keys_page: provider.preset().keys_page.map(str::to_owned),
+        command: provider.tool().map(|tool| Command {
+            sign_in: tool.sign_in().to_owned(),
+            install_page: tool.install_page().to_owned(),
+        }),
         connection: connected
             .iter()
             .position(|(known, _)| *known == provider)
@@ -200,14 +232,28 @@ pub async fn providers(ctx: Ctx, _input: NoInput) -> Result<Providers, CoreError
 pub async fn connect(ctx: Ctx, input: Connect) -> Result<Providers, CoreError> {
     let provider = input.provider;
     let preset = provider.preset();
-    let base_url = given_address(input.base_url.as_deref(), preset.base_url)?;
+    let is_plan = provider.tool().is_some();
+    let base_url = match is_plan {
+        true => None,
+        false => given_address(input.base_url.as_deref(), preset.base_url)?,
+    };
     let key = given_key(input.key.as_deref())?;
+    if is_plan {
+        if input.key.is_some() || input.base_url.is_some() {
+            return Err(CoreError::new(
+                ErrorCode::InvalidInput,
+                "a plan takes no key and no address",
+            ));
+        }
+        ready(&ctx, provider).await?;
+    }
     let has_key = key.is_some();
     let key_hint = key
         .as_ref()
         .and_then(|key| hint(preset.key_prefix, key.expose()));
     match key {
         Some(key) => ctx.secrets.set(account(provider), key).await?,
+        None if is_plan => {}
         None if provider == Provider::Local => ctx.secrets.delete(account(provider)).await?,
         None => return Err(key_missing(provider)),
     }
@@ -274,9 +320,24 @@ pub async fn routes(ctx: Ctx, _input: NoInput) -> Result<Routes, CoreError> {
 }
 
 pub async fn set_route(ctx: Ctx, input: SetRoute) -> Result<Routes, CoreError> {
+    let route = RouteRow {
+        kind: input.kind.name().to_owned(),
+        provider: input.provider.map(|provider| provider.name().to_owned()),
+        model: model_for(input.provider, input.model.as_deref())?,
+    };
+    move_work(ctx, input.provider, move |db| rows::set_route(db, &route)).await
+}
+
+pub async fn set_all_routes(ctx: Ctx, input: SetAllRoutes) -> Result<Routes, CoreError> {
     let provider = input.provider;
-    let model = input.model.as_deref().map(str::trim);
-    let model = match (provider, model) {
+    let model = model_for(Some(provider), input.model.as_deref())?;
+    let set = move |db: &Connection| rows::set_every_route(db, provider.name(), model.as_deref());
+    move_work(ctx, Some(provider), set).await
+}
+
+/// The model that the candidate named, or the provider's default one.
+fn model_for(provider: Option<Provider>, named: Option<&str>) -> Result<Option<String>, CoreError> {
+    let model = match (provider, named.map(str::trim)) {
         (_, Some("")) | (None, Some(_)) => {
             return Err(CoreError::new(
                 ErrorCode::InvalidInput,
@@ -286,23 +347,27 @@ pub async fn set_route(ctx: Ctx, input: SetRoute) -> Result<Routes, CoreError> {
         (Some(provider), None) => provider.preset().default_model,
         (_, model) => model,
     };
-    let route = RouteRow {
-        kind: input.kind.name().to_owned(),
-        provider: provider.map(|provider| provider.name().to_owned()),
-        model: model.map(str::to_owned),
-    };
-    let set = ctx.runner.moving(move |db| {
-        let connected = match &route.provider {
-            Some(provider) => rows::provider(db, provider)?.is_some(),
+    Ok(model.map(str::to_owned))
+}
+
+/// Changes which provider does which work. A provider that is not connected gets none.
+async fn move_work(
+    ctx: Ctx,
+    provider: Option<Provider>,
+    set: impl FnOnce(&Connection) -> Result<(), StoreError> + Send + 'static,
+) -> Result<Routes, CoreError> {
+    let moved = ctx.runner.moving(move |db| {
+        let connected = match provider {
+            Some(provider) => rows::provider(db, provider.name())?.is_some(),
             None => true,
         };
         if !connected {
             return Ok((false, Vec::new()));
         }
-        rows::set_route(db, &route)?;
+        set(db)?;
         Ok((true, holds::free_all(db)?))
     });
-    match (set.await?, provider) {
+    match (moved.await?, provider) {
         (false, Some(provider)) => Err(not_connected(provider)),
         _ => {
             titles::ask_once(&ctx).await?;
@@ -399,11 +464,14 @@ async fn target(
     row: &ProviderRow,
     model: String,
 ) -> Result<Target, CoreError> {
-    let (_, base_url) = address(provider, row)?;
+    let engine = match provider.tool() {
+        Some(tool) => Engine::Command(installed(ctx, tool).await?),
+        None => Engine::Http(provider.at(address(provider, row)?)),
+    };
     let key = stored_key(ctx, provider, row).await?;
     Ok(Target {
         provider,
-        engine: provider.engine(base_url),
+        engine,
         model,
         key,
         own_address: row.base_url.is_some(),
@@ -422,20 +490,23 @@ async fn stored_key(
     key.map(Some).ok_or_else(|| key_missing(provider))
 }
 
-/// `OpenRouter` is the only one with a live list at its own address, and gives it without a key.
+/// A tool lists the models of its account. At its own address only `OpenRouter` has a live list, and
+/// it gives that list without a key.
 async fn live_models(
     ctx: &Ctx,
     provider: Provider,
     row: &ProviderRow,
 ) -> Result<Vec<String>, CoreError> {
-    let (_, base_url) = address(provider, row)?;
+    if let Some(tool) = provider.tool() {
+        return installed(ctx, tool).await?.models(&ctx.clock).await;
+    }
+    let at = provider.at(address(provider, row)?);
     let key = match &row.base_url {
         Some(_) => stored_key(ctx, provider, row).await?,
         None => None,
     };
     let key = key.as_ref().map(Secret::expose);
-    let engine = provider.engine(base_url);
-    let mut models = ctx.llm.models(provider, &engine, key).await?;
+    let mut models = ctx.llm.models(provider, &at, key).await?;
     models.sort_unstable();
     models.dedup();
     Ok(models)
@@ -472,14 +543,14 @@ fn last_test((row, result): (ops::Operation, Option<Value>)) -> Result<LastTest,
     })
 }
 
-/// The address the app calls, as text and parsed.
-fn address(provider: Provider, row: &ProviderRow) -> Result<(String, Url), CoreError> {
+/// The address the app calls.
+fn address(provider: Provider, row: &ProviderRow) -> Result<Url, CoreError> {
     let text = row.base_url.as_deref().or(provider.preset().base_url);
     let text = text.ok_or_else(|| {
         let detail = format!("{} has no address", provider.name());
         CoreError::new(ErrorCode::StoreFailed, detail)
     })?;
-    Ok((text.to_owned(), parsed(text)?))
+    parsed(text)
 }
 
 /// The address to keep, or `None` for the provider's own.

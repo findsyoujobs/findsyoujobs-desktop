@@ -766,6 +766,48 @@
       "title": "Column",
       "type": "object"
     },
+    "Command": {
+      "description": "How the candidate gets a command-line tool ready.",
+      "properties": {
+        "install_page": {
+          "description": "The maker's own page on how to install it.",
+          "type": "string"
+        },
+        "sign_in": {
+          "description": "What they type in a terminal to sign in.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "sign_in",
+        "install_page"
+      ],
+      "title": "Command",
+      "type": "object"
+    },
+    "Company": {
+      "description": "Who the candidate pays. A company can offer a plan and an API key.",
+      "oneOf": [
+        {
+          "enum": [
+            "anthropic",
+            "openai",
+            "google",
+            "xai",
+            "openrouter",
+            "zai",
+            "opencode"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "local",
+          "description": "Nobody: a model on this computer.",
+          "type": "string"
+        }
+      ],
+      "title": "Company"
+    },
     "Connect": {
       "additionalProperties": false,
       "description": "The input of `llm.providers.connect`. It has no `Debug`, because it holds the key.",
@@ -840,8 +882,11 @@
     "ConnectedProvider": {
       "properties": {
         "base_url": {
-          "description": "The address the app calls.",
-          "type": "string"
+          "description": "The address the app calls, or null for a plan.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "has_key": {
           "description": "The candidate gave a key when they connected it.",
@@ -1041,6 +1086,8 @@
         "address_invalid",
         "key_invalid",
         "key_missing",
+        "cli_missing",
+        "cli_signed_out",
         "keychain_unavailable",
         "score_unparseable",
         "posting_closed",
@@ -2479,6 +2526,20 @@
     },
     "KnownProvider": {
       "properties": {
+        "command": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Command"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The command-line tool behind a plan, or null for a provider with an address."
+        },
+        "company": {
+          "$ref": "#/$defs/Company"
+        },
         "connection": {
           "anyOf": [
             {
@@ -2491,7 +2552,14 @@
           "description": "Null until the candidate connects it."
         },
         "default_base_url": {
-          "description": "The provider's own address, or null for a model on this computer.",
+          "description": "The provider's own address. Null for a plan, and for a model on this computer.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "keys_page": {
+          "description": "The page where the candidate makes a key, or null for a provider that takes none.",
           "type": [
             "string",
             "null"
@@ -2503,7 +2571,10 @@
       },
       "required": [
         "provider",
+        "company",
         "default_base_url",
+        "keys_page",
+        "command",
         "connection"
       ],
       "title": "KnownProvider",
@@ -3759,13 +3830,33 @@
       "oneOf": [
         {
           "enum": [
-            "openrouter",
             "anthropic",
             "openai",
-            "zai",
+            "openrouter",
             "zai-coding",
+            "zai",
             "opencode"
           ],
+          "type": "string"
+        },
+        {
+          "const": "claude",
+          "description": "A Claude plan, through Claude Code.",
+          "type": "string"
+        },
+        {
+          "const": "codex",
+          "description": "A ChatGPT plan, through Codex.",
+          "type": "string"
+        },
+        {
+          "const": "agy",
+          "description": "A Google AI plan, through Antigravity's `agy`.",
+          "type": "string"
+        },
+        {
+          "const": "grok",
+          "description": "A Grok plan, through Grok Build.",
           "type": "string"
         },
         {
@@ -4237,6 +4328,26 @@
       "title": "ScoringRun",
       "type": "object"
     },
+    "SetAllRoutes": {
+      "additionalProperties": false,
+      "description": "The input of `llm.routes.set_all`.",
+      "properties": {
+        "model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "provider": {
+          "$ref": "#/$defs/Provider"
+        }
+      },
+      "required": [
+        "provider"
+      ],
+      "title": "SetAllRoutes",
+      "type": "object"
+    },
     "SetRoute": {
       "additionalProperties": false,
       "description": "The input of `llm.routes.set`.",
@@ -4511,6 +4622,57 @@
         }
       ],
       "title": "Step"
+    },
+    "Subscription": {
+      "description": "How a plan's tool stands on this computer.",
+      "properties": {
+        "account": {
+          "description": "The email of the account, or null when the tool names none.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "plan": {
+          "description": "The maker's own word for the plan, such as `pro`, or null when the tool names none.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "provider": {
+          "$ref": "#/$defs/Provider"
+        },
+        "state": {
+          "$ref": "#/$defs/SubscriptionState"
+        }
+      },
+      "required": [
+        "provider",
+        "state",
+        "account",
+        "plan"
+      ],
+      "title": "Subscription",
+      "type": "object"
+    },
+    "SubscriptionState": {
+      "oneOf": [
+        {
+          "enum": [
+            "missing",
+            "signed_out",
+            "signed_in"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "pays_per_call",
+          "description": "Signed in with an API key, so each call costs money and no plan covers it.",
+          "type": "string"
+        }
+      ],
+      "title": "SubscriptionState"
     },
     "SuggestedPlaces": {
       "description": "The output of `places.suggest`: up to 8 places, the best first.",
@@ -5622,6 +5784,38 @@
           ],
           "type": "object"
         },
+        "llm.routes.set_all": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/SetAllRoutes"
+            },
+            "output": {
+              "$ref": "#/$defs/Routes"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "llm.subscriptions.check": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ProviderInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Subscription"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
         "mail.attach": {
           "additionalProperties": false,
           "properties": {
@@ -6250,6 +6444,8 @@
         "llm.providers.test",
         "llm.routes.get",
         "llm.routes.set",
+        "llm.routes.set_all",
+        "llm.subscriptions.check",
         "mail.attach",
         "mail.check_now",
         "mail.connect",

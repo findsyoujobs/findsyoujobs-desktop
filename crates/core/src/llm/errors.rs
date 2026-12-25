@@ -21,7 +21,9 @@ pub(super) fn before_a_stream(
         Provider::OpenAi => open_ai(status, &error),
         Provider::Zai | Provider::ZaiCoding => zai(status, &error),
         Provider::OpenCode => open_code(status, &error),
-        Provider::Local => None,
+        Provider::Local | Provider::Claude | Provider::Codex | Provider::Agy | Provider::Grok => {
+            None
+        }
     };
     let code = named.unwrap_or_else(|| any(model, status, &error));
     let words = match error {

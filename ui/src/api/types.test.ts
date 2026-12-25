@@ -67,6 +67,8 @@ test("R1.5: the UI holds each of the core's error codes, and reads each", () => 
     "address_invalid",
     "key_invalid",
     "key_missing",
+    "cli_missing",
+    "cli_signed_out",
     "keychain_unavailable",
     "score_unparseable",
     "posting_closed",

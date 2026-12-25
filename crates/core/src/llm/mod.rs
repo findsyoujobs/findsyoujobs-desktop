@@ -1,6 +1,7 @@
 //! A call to a model at a provider that the candidate connected (`coding-agent/specs/03-llm.md`,
 //! `coding-agent/adr/0005-the-model-client.md`).
 
+mod cli;
 mod errors;
 mod gate;
 pub mod holds;
@@ -10,6 +11,8 @@ mod prices;
 mod providers;
 pub mod settings;
 mod sse;
+pub mod subscriptions;
+mod tools;
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -21,20 +24,36 @@ use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
 
 use crate::clock::Clock;
-use crate::error::CoreError;
+use crate::error::{CoreError, ErrorCode};
 
+use http::Heard;
 pub(crate) use ledger::interrupted;
 pub use ledger::{Caller, complete};
 pub use prices::CostSource;
-pub use providers::Provider;
+pub use providers::{Company, Provider};
+pub use tools::{Installed, Tool, Tools};
 
 /// How the app talks to a provider.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Engine {
+    Http(Address),
+    /// The candidate's own command-line tool, which answers on their plan.
+    Command(Installed),
+}
+
+/// Where a provider answers, and in which format.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Address {
+    pub format: Format,
+    pub base_url: Url,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Format {
     /// Anthropic's Messages format.
-    Anthropic { base_url: Url },
+    Anthropic,
     /// OpenAI's `/chat/completions` format.
-    OpenAiChat { base_url: Url },
+    OpenAiChat,
 }
 
 /// The work a call is for. Each kind but the test has a route to a provider and a model.
@@ -179,23 +198,57 @@ impl Client {
     }
 
     /// Sends 1 request and reads its reply to the end. Every failure is a named error, and a
-    /// stream that stops early is never an answer. A cancel closes the connection.
+    /// stream that stops early is never an answer. A cancel closes the connection, or ends the
+    /// tool with everything it started.
     pub async fn run(
         &self,
         call: Call<'_>,
         cancel: &CancellationToken,
         report: impl FnMut(Progress<'_>),
     ) -> Result<Reply, Box<Failure>> {
-        http::run(&self.http, &self.clock, call, cancel, report).await
+        let mut heard = Heard::default();
+        let asked = async {
+            match call.engine {
+                Engine::Http(at) => {
+                    http::exchange(&self.http, &self.clock, &call, at, &mut heard, report).await
+                }
+                Engine::Command(tool) => {
+                    cli::exchange(&self.clock, tool, &call, &mut heard, report).await
+                }
+            }
+        };
+        let ended = tokio::select! {
+            biased;
+            () = cancel.cancelled() => Err(CoreError::new(ErrorCode::Cancelled, "the run was cancelled")),
+            ended = asked => ended,
+        };
+        let Heard {
+            usage,
+            retry_after,
+            reach,
+            ..
+        } = heard;
+        let failed = |error, reach| {
+            Box::new(Failure {
+                error,
+                usage,
+                reach,
+                retry_after,
+            })
+        };
+        ended.map_err(|error| failed(error, reach))?;
+        heard
+            .answer(&call)
+            .map_err(|error| failed(error, Reach::Whole))
     }
 
     /// The ids of the models that the provider lists at its address.
     pub(crate) async fn models(
         &self,
         provider: Provider,
-        engine: &Engine,
+        at: &Address,
         key: Option<&str>,
     ) -> Result<Vec<String>, CoreError> {
-        http::models(&self.http, &self.clock, provider, engine, key).await
+        http::models(&self.http, &self.clock, provider, at, key).await
     }
 }

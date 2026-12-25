@@ -7,8 +7,8 @@ use std::time::Duration;
 use findsyoujobs_core::clock::{Clock, Seam};
 use findsyoujobs_core::error::ErrorCode;
 use findsyoujobs_core::llm::{
-    Call, Client, Engine, Failure, Kind, Message, Progress, Provider, Reply, Request, Role, Url,
-    Usage,
+    Address, Call, Client, Engine, Failure, Format, Kind, Message, Progress, Provider, Reply,
+    Request, Role, Url, Usage,
 };
 use findsyoujobs_fake_llm::{FakeLlm, recorded_folder};
 use serde::Deserialize;
@@ -105,10 +105,13 @@ impl Rig {
         let base_url = Url::parse(base)?;
         Ok(Ask {
             provider: preset.into(),
-            engine: match wire {
-                Wire::Chat => Engine::OpenAiChat { base_url },
-                Wire::Messages => Engine::Anthropic { base_url },
-            },
+            engine: Engine::Http(Address {
+                format: match wire {
+                    Wire::Chat => Format::OpenAiChat,
+                    Wire::Messages => Format::Anthropic,
+                },
+                base_url,
+            }),
             model: MODEL.to_owned(),
             key: Some(KEY.to_owned()),
             request: Request {

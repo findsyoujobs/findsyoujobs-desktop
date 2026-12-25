@@ -143,10 +143,10 @@ pub fn connect(
 ) -> Result<(), StoreError> {
     let first = providers(db)?.is_empty();
     db.execute(CONNECT, (provider, base_url, has_key, key_hint, now_ms))?;
-    if first {
-        db.execute(ROUTE_ALL, (provider, default_model))?;
+    match first {
+        true => set_every_route(db, provider, default_model),
+        false => Ok(()),
     }
-    Ok(())
 }
 
 /// Forgets a provider, and turns the work it did off.
@@ -174,6 +174,16 @@ pub fn route(db: &Connection, kind: &str) -> Result<Route, StoreError> {
 
 pub fn set_route(db: &Connection, route: &Route) -> Result<(), StoreError> {
     db.execute(SET_ROUTE, (&route.kind, &route.provider, &route.model))?;
+    Ok(())
+}
+
+/// Gives every kind of work to 1 provider and 1 of its models.
+pub fn set_every_route(
+    db: &Connection,
+    provider: &str,
+    model: Option<&str>,
+) -> Result<(), StoreError> {
+    db.execute(ROUTE_ALL, (provider, model))?;
     Ok(())
 }
 

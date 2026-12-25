@@ -49,7 +49,11 @@ impl CostSource {
         match provider {
             Provider::OpenRouter | Provider::OpenCode => Self::Provider,
             Provider::Anthropic | Provider::OpenAi | Provider::Zai => Self::PriceList,
-            Provider::ZaiCoding => Self::Plan,
+            Provider::ZaiCoding
+            | Provider::Claude
+            | Provider::Codex
+            | Provider::Agy
+            | Provider::Grok => Self::Plan,
             Provider::Local => Self::Local,
         }
     }

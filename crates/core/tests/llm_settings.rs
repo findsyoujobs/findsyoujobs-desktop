@@ -164,7 +164,7 @@ fn refusal(status: u16, body: &str) -> Reply {
 }
 
 #[tokio::test]
-async fn r3_3_a_new_app_knows_7_providers_and_none_is_connected() -> Outcome {
+async fn r3_3_a_new_app_knows_11_providers_and_none_is_connected() -> Outcome {
     let app = App::new().await?;
     let list = app.call("llm.providers.list", json!({})).await?;
     let rows = list["providers"].as_array().ok_or("no providers")?;
@@ -172,11 +172,15 @@ async fn r3_3_a_new_app_knows_7_providers_and_none_is_connected() -> Outcome {
     assert_eq!(
         json!(names),
         json!([
-            "openrouter",
+            "claude",
             "anthropic",
+            "codex",
             "openai",
-            "zai",
+            "agy",
+            "grok",
+            "openrouter",
             "zai-coding",
+            "zai",
             "opencode",
             "local"
         ])
@@ -447,10 +451,10 @@ async fn r3_3_a_new_key_or_address_replaces_the_old_one_and_forgets_its_test() -
     assert_eq!(
         app.connection("anthropic").await?,
         json!({
-            "base_url": "https://api.anthropic.com",
-            "has_key": true,
-            "key_hint": null,
-            "last_test": null,
+        "base_url": "https://api.anthropic.com",
+        "has_key": true,
+        "key_hint": null,
+        "last_test": null,
         })
     );
     Ok(())
@@ -486,6 +490,39 @@ async fn r3_7_the_first_provider_gets_every_kind_of_work_and_a_second_gets_none(
     }
     let routes = app.call("llm.routes.get", json!({})).await?;
     assert_eq!(routes, json!({ "routes": expected }));
+    Ok(())
+}
+
+#[tokio::test]
+async fn r3_7_a_provider_can_get_every_kind_of_work_at_once() -> Outcome {
+    let app = App::new().await?;
+    app.connect("anthropic", "").await?;
+    app.connect("openai", "").await?;
+    let every = |provider: &str, model: &str| {
+        let routes =
+            KINDS.map(|kind| json!({ "kind": kind, "provider": provider, "model": model }));
+        json!({ "routes": routes })
+    };
+    let input = json!({ "provider": "openai" });
+    let routes = app.call("llm.routes.set_all", input).await?;
+    assert_eq!(routes, every("openai", "gpt-6-luna"));
+    let input = json!({ "provider": "anthropic", "model": "a-model" });
+    app.call("llm.routes.set_all", input).await?;
+    let routes = app.call("llm.routes.get", json!({})).await?;
+    assert_eq!(routes, every("anthropic", "a-model"));
+
+    for (input, code) in [
+        (json!({ "provider": "zai" }), ErrorCode::NoModel),
+        (
+            json!({ "provider": "openai", "model": " " }),
+            ErrorCode::InvalidInput,
+        ),
+    ] {
+        let refused = app.refused("llm.routes.set_all", input.clone()).await;
+        assert_eq!(refused, Some(code), "{input}");
+    }
+    let routes = app.call("llm.routes.get", json!({})).await?;
+    assert_eq!(routes, every("anthropic", "a-model"));
     Ok(())
 }
 

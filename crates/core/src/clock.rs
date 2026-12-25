@@ -39,6 +39,13 @@ impl Deadline {
     /// while a model works.
     pub const LLM_IDLE: Self = Self(Duration::from_mins(1));
 
+    /// A whole call to a model through a command-line tool, which can be silent while it thinks.
+    pub const CLI_CALL: Self = Self(Duration::from_mins(10));
+
+    /// A free command of a command-line tool, or the start of the user's own shell. On the lab's Mac,
+    /// `codex` took up to 11 s to say that nobody is signed in, and `agy usage` took 11 s.
+    pub const CLI_STATUS: Self = Self(Duration::from_secs(30));
+
     /// From Chrome's start to its first answer. The slowest start on the lab's Mac took 0.7 s.
     pub const BROWSER_LAUNCH: Self = Self(Duration::from_secs(20));
 

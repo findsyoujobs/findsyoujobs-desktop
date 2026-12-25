@@ -502,6 +502,30 @@ pub static ACTIONS: &[ActionSpec] = &[
         call: |ctx, input| json_call(ctx, input, llm::settings::set_route),
     },
     ActionSpec {
+        name: "llm.routes.set_all",
+        description: "Gives every kind of work to 1 connected provider and 1 of its models. With no model, each kind takes the provider's default one. Returns every route",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<llm::settings::SetAllRoutes>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<llm::settings::Routes>,
+        call: |ctx, input| json_call(ctx, input, llm::settings::set_all_routes),
+    },
+    ActionSpec {
+        name: "llm.subscriptions.check",
+        description: "Whether the candidate can use a plan they already pay for: if the maker's command-line tool is on this computer, who is signed in to it, and on which plan. It asks the tool's own free command, which takes up to 11 seconds, and makes no call to a model",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<llm::settings::ProviderInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<llm::subscriptions::Subscription>,
+        call: |ctx, input| json_call(ctx, input, llm::subscriptions::check),
+    },
+    ActionSpec {
         name: "mail.attach",
         description: "Ties 1 mail to the application the user picked, and moves that application where the mail says it is. Later mail of the same sender goes to it too. Refuses a mail that moved an application",
         cost: Cost::Free,
@@ -959,6 +983,8 @@ pub struct Ctx {
     pub data_dir: PathBuf,
     /// Asks every model. `llm::complete` is the way in.
     pub llm: Arc<llm::Client>,
+    /// Finds the command-line tools that answer on the candidate's plans.
+    pub tools: Arc<llm::Tools>,
     pub secrets: Secrets,
     pub open_link: OpenLink,
     pub store: Arc<Store>,
@@ -987,6 +1013,7 @@ impl Ctx {
             events,
             data_dir,
             llm: Arc::new(llm::Client::new(Arc::clone(&clock))?),
+            tools: Arc::new(llm::Tools::of_this_computer()),
             secrets: Secrets::keychain(),
             open_link: Arc::new(link::open_in_browser),
             store,

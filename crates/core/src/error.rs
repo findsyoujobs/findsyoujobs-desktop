@@ -51,6 +51,8 @@ pub enum ErrorCode {
     AddressInvalid,
     KeyInvalid,
     KeyMissing,
+    CliMissing,
+    CliSignedOut,
     KeychainUnavailable,
     ScoreUnparseable,
     PostingClosed,
