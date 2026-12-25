@@ -387,7 +387,7 @@ The app sorts each reply by the first row that matches it, in the order of these
 | `llm.providers.test` | LlmSpend, Read | [R3.10][R3.10], as an operation of kind `llm_test` in the `ai_requests` lane |
 | `llm.subscriptions.check` | Free, Read | Asks 1 command who is signed in: `signed_in` with the account and the plan it names, `signed_out`, `pays_per_call` or `missing` |
 | `llm.models.list` | Free, Read | A provider's models with their prices and the date each was checked |
-| `llm.routes.get`, `llm.routes.set` | Free, Read / ReversibleWrite | The kind-to-model table |
+| `llm.routes.get`, `llm.routes.set` | Free, Read / ReversibleWrite | The kind-to-model table, and `resume_waits`: the app keeps a resume that no model was asked to read, so the next model that gets `extract` reads it in 1 call |
 | `llm.routes.set_all` | Free, ReversibleWrite | Gives every kind of work to 1 connected provider |
 | `usage.summary` | Free, Read | For a range: spend, calls, runs, tokens and unknown-cost calls, by operation and by provider and model, and each limit's use |
 | `usage.calls` | Free, Read | Paged `llm_calls` rows, filterable by kind, model and date |

@@ -245,6 +245,7 @@ The AI model comes before the resume, so Build my profile can call the model (Fl
 | "Gemini", missing | "Not on this computer." in the quiet colour | "How to install" |
 | "Grok", signed in | "Signed in · nothing extra to pay" | A "Ready" pill |
 | "API key" | "You pay for each call." | "Add a key" |
+| "Z.ai Coding Plan" | "Your plan covers each call." | "Add a key" |
 | "A model on this computer" | "It uses no key." | "Set up" |
 
 - 1 company is open at a time. The step opens the first one whose plan is signed in. If there is none, it opens the first whose tool needs a sign-in.
@@ -252,7 +253,16 @@ The AI model comes before the resume, so Build my profile can call the model (Fl
 - "Add a key" opens an "API key" field, "Check key" and "Open OpenRouter keys" inside the row. The app saves the key and checks it with 1 call. In Settings, "Advanced" holds the address.
 - A bad key shows an alert, "OpenRouter refused this key.", with "Details" over the provider's own words. The field for a new key stays open under it.
 - A good key shows "The key works.", then the model that answered, its time and the cost of the check.
-- With a resume kept and no provider connected, the form of a provider says above its "Check key": "When you connect a provider, its model reads your resume 1 time to suggest job titles. If you pay for each call, this one costs money." The form of a model on this computer does not, because that model waits until the candidate picks it.
+- Every press that makes a call names the call and its likely cost before it runs. The words come from who pays the provider, so onboarding and Settings say the same:
+
+  | Who pays | The call that reads the resume | The call that checks a provider |
+  |---|---|---|
+  | The candidate, for each call | "This call likely costs less than 2 cents." | "This call costs a fraction of a cent." |
+  | A plan, also one with a key such as the Z.ai Coding Plan | "This call uses your plan and costs nothing extra." | The same |
+  | Nobody, for a model on this computer | "This call costs nothing." | The same |
+
+- "Check key" says "The check is 1 small call." and its cost. In Settings, "Test" says "Test makes 1 small call." and its cost, until its answer names the real cost.
+- While the app keeps a resume that no model was asked to read, each way to a first model says that the model will read it, and the cost. The form of a key, "Connect" and "Continue with Claude Code" say "When you connect a provider, its model reads your resume 1 time to suggest job titles." "Use for all work" and the row "Reading your resume" say "When you give a model your work, it reads your resume 1 time to suggest job titles." The form of a model on this computer says neither, because that model waits until the candidate picks it.
 - The button names the provider that is picked, "Continue with Claude Code". It gives that provider every kind of work. "Start without AI" stays beside it until a provider works.
 - The CAPTCHA solver key is in Settings only ([R4.19][R4.19]).
 
@@ -272,7 +282,7 @@ The AI model comes before the resume, so Build my profile can call the model (Fl
 |---|---|---|
 | No file, or an unreadable one with no good file before it | Disabled | "Add your resume to go on." |
 | Reading | Disabled | "Reading your resume." |
-| Read, or text in the box | On | "Continue saves it.", then with an AI model connected "After the save, claude-haiku-5-5 reads your resume 1 time to suggest job titles. If you pay for each call, this one costs money." |
+| Read, or text in the box | On | "Continue saves it, and so does opening another step.", then with an AI model connected "After the save, claude-haiku-5-5 reads your resume 1 time to suggest job titles." and its cost, such as "This call uses your plan and costs nothing extra." A candidate who came back to this step sees "Save keeps it, and so does opening another step." |
 | Not saved | On, and it tries again | The same line as Read |
 
 **Build my profile.** "Fill in my profile by hand" opens 4 pages, with a "Profile pages" row of pills ("You", "Jobs", "Education and skills", "Your resume") and "2 pages left", "1 page left" or "Last page".
