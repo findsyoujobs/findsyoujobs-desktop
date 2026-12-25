@@ -124,7 +124,11 @@ fn r1_6_the_contract_holds_the_error_codes_the_events_and_their_channel() -> Out
             "board_closed",
             "board_unreachable",
             "board_busy",
-            "board_unreadable"
+            "board_unreadable",
+            "no_identity",
+            "not_a_web_link",
+            "already_tracked",
+            "unknown_application"
         ]))
     );
     let events = target(&contract, &properties["event"]).ok_or("the event names no schema")?;

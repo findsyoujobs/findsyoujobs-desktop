@@ -167,6 +167,64 @@ async fn a_trashed_job_leaves_every_other_tab_and_no_scan_brings_it_back() -> Ou
     Ok(())
 }
 
+/// Logs an application the user sent outside the app, by the posting's `url` or its `text`.
+async fn log(app: &App, title: &str, field: &str, posting: &Value) -> Outcome {
+    let mut input =
+        json!({ "title": title, "company": "Acme", "stage": "applied", "applied_at": NOW });
+    input[field] = posting.clone();
+    app.call("applications.add_manual", input).await?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_job_with_an_application_leaves_every_tab_and_count() -> Outcome {
+    let app = filled().await?;
+    let jobs = app.jobs(json!({})).await?;
+    let first = app
+        .call("jobs.trash", json!({ "id": jobs[0]["id"] }))
+        .await?;
+    let second = app.call("jobs.get", json!({ "id": jobs[1]["id"] })).await?;
+    log(&app, "Rust Engineer", "url", &first["url"]).await?;
+    log(&app, "Designer", "url", &second["url"]).await?;
+    app.scan().await?;
+    let list = app.call("jobs.list", json!({})).await?;
+    assert_eq!(
+        list["counts"],
+        json!({ "all": 4, "new": 3, "closed": 1, "trashed": 0 })
+    );
+    assert_eq!(list["unfiltered"], 4);
+    assert_eq!(list["jobs"][0]["title"], "No date");
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_found_job_names_the_application_the_user_logged_for_the_same_role() -> Outcome {
+    let boards = Boards::default();
+    boards.list(
+        GREENHOUSE_API,
+        &[greenhouse_job(
+            1,
+            "Rust  engineer",
+            "Pune",
+            "2026-12-23T00:00:00Z",
+        )],
+    );
+    let app = App::open(boards).await?;
+    log(&app, "Rust Engineer", "text", &json!(DUTIES)).await?;
+    let before = app.call("jobs.list", json!({})).await?;
+    assert_eq!(before["unfiltered"], 0);
+    app.follow(&[GREENHOUSE]).await?;
+    app.scan().await?;
+    let found = app.jobs(json!({})).await?;
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0]["is_duplicate"], true);
+    let job = app
+        .call("jobs.get", json!({ "id": found[0]["id"] }))
+        .await?;
+    assert_eq!(job["duplicates"][0]["is_tracked"], true);
+    Ok(())
+}
+
 #[tokio::test]
 async fn a_job_the_app_does_not_have_is_unknown_job() -> Outcome {
     let app = App::open(Boards::default()).await?;

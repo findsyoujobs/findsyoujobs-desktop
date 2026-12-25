@@ -91,7 +91,7 @@ pub enum State {
     Interrupted,
 }
 
-/// Who asked for an operation: the candidate, Casey, a schedule, or the app itself.
+/// Who asked for an operation or changed an application: the candidate, Casey, a schedule, or the app itself.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
@@ -126,7 +126,7 @@ impl FromSql for RequestedBy {
     }
 }
 
-fn named<'a, T: Deserialize<'a>>(value: ValueRef<'a>) -> FromSqlResult<T> {
+pub(crate) fn named<'a, T: Deserialize<'a>>(value: ValueRef<'a>) -> FromSqlResult<T> {
     T::deserialize(value.as_str()?.into_deserializer())
         .map_err(|error: serde::de::value::Error| FromSqlError::other(error))
 }

@@ -15,6 +15,23 @@ export type Build = "release" | "debug";
  */
 export type NoOutput = Record<string, never>;
 /**
+ * The column an application sits in.
+ */
+export type ApplicationStage = "queued" | "seeking_referral" | "applied" | "interviewing" | "offer" | "rejected";
+/**
+ * How an application came to be: from a job the app found, or logged by the candidate, who sent it
+ * outside the app.
+ */
+export type ApplicationOrigin = "discovered" | "manual";
+/**
+ * What an event in an application's history records.
+ */
+export type ApplicationEventKind = "logged" | "stage_change" | "notes";
+/**
+ * Who asked for an operation or changed an application: the candidate, Casey, a schedule, or the app itself.
+ */
+export type RequestedBy = "user" | "agent" | "schedule" | "app";
+/**
  * Where the work happens. `unknown` is a posting that does not say.
  */
 export type Workplace = "remote" | "hybrid" | "onsite" | "unknown";
@@ -80,11 +97,11 @@ export type ErrorCode =
   | "board_closed"
   | "board_unreachable"
   | "board_busy"
-  | "board_unreadable";
-/**
- * Who asked for an operation: the candidate, Casey, a schedule, or the app itself.
- */
-export type RequestedBy = "user" | "agent" | "schedule" | "app";
+  | "board_unreadable"
+  | "no_identity"
+  | "not_a_web_link"
+  | "already_tracked"
+  | "unknown_application";
 /**
  * Where an operation is, from the queue to its end.
  */
@@ -180,6 +197,26 @@ export interface Contract {
     "app.ready": {
       input: NoInput;
       output: NoOutput;
+    };
+    "applications.add_manual": {
+      input: LogApplication;
+      output: Application;
+    };
+    "applications.get": {
+      input: ApplicationInput;
+      output: Application;
+    };
+    "applications.list": {
+      input: NoInput;
+      output: Applications;
+    };
+    "applications.move": {
+      input: MoveApplication;
+      output: Application;
+    };
+    "applications.update": {
+      input: ApplicationNotes;
+      output: Application;
     };
     "jobs.dismiss_duplicate": {
       input: JobPair;
@@ -285,6 +322,96 @@ export interface OpenedLink {
   url: string;
 }
 /**
+ * The input of `applications.add_manual`: an application the candidate sent outside the app. It
+ * needs a link to the posting or the posting's text.
+ */
+export interface LogApplication {
+  /**
+   * When it was sent, in milliseconds since 1970, UTC.
+   */
+  applied_at: number;
+  company: string;
+  notes?: string | null;
+  /**
+   * `applied` or a later stage.
+   */
+  stage: ApplicationStage;
+  /**
+   * The posting's text.
+   */
+  text?: string | null;
+  title: string;
+  url?: string | null;
+}
+/**
+ * A whole application, with its history, the newest event first.
+ */
+export interface Application {
+  card: ApplicationCard;
+  history: ApplicationEvent[];
+  location: string;
+  notes: string;
+  /**
+   * The link to its posting.
+   */
+  url: string | null;
+}
+/**
+ * 1 application on the board. The title and the company are its job's. A time is in milliseconds
+ * since 1970, UTC.
+ */
+export interface ApplicationCard {
+  /**
+   * When it was sent, or null when the app does not know.
+   */
+  applied_at: number | null;
+  company: string;
+  id: string;
+  origin: ApplicationOrigin;
+  stage: ApplicationStage;
+  /**
+   * When it came to its stage.
+   */
+  stage_since: number;
+  title: string;
+}
+/**
+ * 1 change in an application's history. A change of the notes names no stage.
+ */
+export interface ApplicationEvent {
+  at: number;
+  from_stage: ApplicationStage | null;
+  kind: ApplicationEventKind;
+  made_by: RequestedBy;
+  to_stage: ApplicationStage | null;
+}
+/**
+ * The application that `applications.get` is about.
+ */
+export interface ApplicationInput {
+  id: string;
+}
+/**
+ * The output of `applications.list`: every application, the one that changed its stage last first.
+ */
+export interface Applications {
+  applications: ApplicationCard[];
+}
+/**
+ * The input of `applications.move`.
+ */
+export interface MoveApplication {
+  id: string;
+  stage: ApplicationStage;
+}
+/**
+ * The input of `applications.update`.
+ */
+export interface ApplicationNotes {
+  id: string;
+  notes: string;
+}
+/**
  * The input of `jobs.dismiss_duplicate`: 2 jobs that are different.
  */
 export interface JobPair {
@@ -335,6 +462,10 @@ export interface Duplicate {
   company: string;
   found_at: number;
   id: string;
+  /**
+   * Whether the user has an application for it, so the list leaves it out.
+   */
+  is_tracked: boolean;
   /**
    * How much of the 2 texts is the same.
    */
@@ -401,7 +532,7 @@ export interface JobList {
    */
   older: number;
   /**
-   * Every job outside the trash, before any filter.
+   * Every job outside the trash that has no application, before any filter.
    */
   unfiltered: number;
 }
@@ -682,7 +813,7 @@ export interface LastRead {
   jobs: number;
 }
 
-export const errorCodes: readonly ErrorCode[] = ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "score_unparseable", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable"];
+export const errorCodes: readonly ErrorCode[] = ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "score_unparseable", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "no_identity", "not_a_web_link", "already_tracked", "unknown_application"];
 export const eventChannel: Contract["event_channel"] = "core-event";
 
 /** Called with the field of an answer that breaks the contract, and what the contract wants there. */
@@ -753,6 +884,75 @@ export function readAppInfo(value: unknown, at: string, fail: Fail): AppInfo {
   };
 }
 
+export function readApplication(value: unknown, at: string, fail: Fail): Application {
+  const fields = readFields(value, at, fail, ["card", "history", "location", "notes", "url"]);
+  return {
+    "card": readApplicationCard(fields["card"], child(at, "card"), fail),
+    "history": readList(fields["history"], child(at, "history"), fail, (item, at) => readApplicationEvent(item, at, fail)),
+    "location": readString(fields["location"], child(at, "location"), fail),
+    "notes": readString(fields["notes"], child(at, "notes"), fail),
+    "url": (fields["url"] === null ? null : readString(fields["url"], child(at, "url"), fail)),
+  };
+}
+
+export function readApplicationCard(value: unknown, at: string, fail: Fail): ApplicationCard {
+  const fields = readFields(value, at, fail, ["applied_at", "company", "id", "origin", "stage", "stage_since", "title"]);
+  return {
+    "applied_at": (fields["applied_at"] === null ? null : readInteger(fields["applied_at"], child(at, "applied_at"), fail, -9007199254740991, 9007199254740991)),
+    "company": readString(fields["company"], child(at, "company"), fail),
+    "id": readString(fields["id"], child(at, "id"), fail),
+    "origin": readApplicationOrigin(fields["origin"], child(at, "origin"), fail),
+    "stage": readApplicationStage(fields["stage"], child(at, "stage"), fail),
+    "stage_since": readInteger(fields["stage_since"], child(at, "stage_since"), fail, -9007199254740991, 9007199254740991),
+    "title": readString(fields["title"], child(at, "title"), fail),
+  };
+}
+
+export function readApplicationEvent(value: unknown, at: string, fail: Fail): ApplicationEvent {
+  const fields = readFields(value, at, fail, ["at", "from_stage", "kind", "made_by", "to_stage"]);
+  return {
+    "at": readInteger(fields["at"], child(at, "at"), fail, -9007199254740991, 9007199254740991),
+    "from_stage": (fields["from_stage"] === null ? null : readApplicationStage(fields["from_stage"], child(at, "from_stage"), fail)),
+    "kind": readApplicationEventKind(fields["kind"], child(at, "kind"), fail),
+    "made_by": readRequestedBy(fields["made_by"], child(at, "made_by"), fail),
+    "to_stage": (fields["to_stage"] === null ? null : readApplicationStage(fields["to_stage"], child(at, "to_stage"), fail)),
+  };
+}
+
+export function readApplicationEventKind(value: unknown, at: string, fail: Fail): ApplicationEventKind {
+  return readOneOf(value, at, fail, ["logged", "stage_change", "notes"]);
+}
+
+export function readApplicationInput(value: unknown, at: string, fail: Fail): ApplicationInput {
+  const fields = readFields(value, at, fail, ["id"]);
+  return {
+    "id": readString(fields["id"], child(at, "id"), fail),
+  };
+}
+
+export function readApplicationNotes(value: unknown, at: string, fail: Fail): ApplicationNotes {
+  const fields = readFields(value, at, fail, ["id", "notes"]);
+  return {
+    "id": readString(fields["id"], child(at, "id"), fail),
+    "notes": readString(fields["notes"], child(at, "notes"), fail),
+  };
+}
+
+export function readApplicationOrigin(value: unknown, at: string, fail: Fail): ApplicationOrigin {
+  return readOneOf(value, at, fail, ["discovered", "manual"]);
+}
+
+export function readApplicationStage(value: unknown, at: string, fail: Fail): ApplicationStage {
+  return readOneOf(value, at, fail, ["queued", "seeking_referral", "applied", "interviewing", "offer", "rejected"]);
+}
+
+export function readApplications(value: unknown, at: string, fail: Fail): Applications {
+  const fields = readFields(value, at, fail, ["applications"]);
+  return {
+    "applications": readList(fields["applications"], child(at, "applications"), fail, (item, at) => readApplicationCard(item, at, fail)),
+  };
+}
+
 export function readAxis(value: unknown, at: string, fail: Fail): Axis {
   return readOneOf(value, at, fail, ["hard_requirements", "core_stack", "years", "level", "location_preference", "logistics", "nice_to_haves"]);
 }
@@ -762,18 +962,19 @@ export function readBuild(value: unknown, at: string, fail: Fail): Build {
 }
 
 export function readDuplicate(value: unknown, at: string, fail: Fail): Duplicate {
-  const fields = readFields(value, at, fail, ["company", "found_at", "id", "same_percent", "source"]);
+  const fields = readFields(value, at, fail, ["company", "found_at", "id", "is_tracked", "same_percent", "source"]);
   return {
     "company": readString(fields["company"], child(at, "company"), fail),
     "found_at": readInteger(fields["found_at"], child(at, "found_at"), fail, -9007199254740991, 9007199254740991),
     "id": readString(fields["id"], child(at, "id"), fail),
+    "is_tracked": readBoolean(fields["is_tracked"], child(at, "is_tracked"), fail),
     "same_percent": readInteger(fields["same_percent"], child(at, "same_percent"), fail, 0, 255),
     "source": readString(fields["source"], child(at, "source"), fail),
   };
 }
 
 export function readErrorCode(value: unknown, at: string, fail: Fail): ErrorCode {
-  return readOneOf(value, at, fail, ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "score_unparseable", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable"]);
+  return readOneOf(value, at, fail, ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "score_unparseable", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "no_identity", "not_a_web_link", "already_tracked", "unknown_application"]);
 }
 
 export function readEvent(value: unknown, at: string, fail: Fail): Event {
@@ -960,8 +1161,29 @@ export function readListInput(value: unknown, at: string, fail: Fail): ListInput
   };
 }
 
+export function readLogApplication(value: unknown, at: string, fail: Fail): LogApplication {
+  const fields = readFields(value, at, fail, ["applied_at", "company", "notes", "stage", "text", "title", "url"]);
+  return {
+    "applied_at": readInteger(fields["applied_at"], child(at, "applied_at"), fail, -9007199254740991, 9007199254740991),
+    "company": readString(fields["company"], child(at, "company"), fail),
+    ...(fields["notes"] === undefined ? {} : { "notes": (fields["notes"] === null ? null : readString(fields["notes"], child(at, "notes"), fail)) }),
+    "stage": readApplicationStage(fields["stage"], child(at, "stage"), fail),
+    ...(fields["text"] === undefined ? {} : { "text": (fields["text"] === null ? null : readString(fields["text"], child(at, "text"), fail)) }),
+    "title": readString(fields["title"], child(at, "title"), fail),
+    ...(fields["url"] === undefined ? {} : { "url": (fields["url"] === null ? null : readString(fields["url"], child(at, "url"), fail)) }),
+  };
+}
+
 export function readMethod(value: unknown, at: string, fail: Fail): Method {
   return readOneOf(value, at, fail, ["llm"]);
+}
+
+export function readMoveApplication(value: unknown, at: string, fail: Fail): MoveApplication {
+  const fields = readFields(value, at, fail, ["id", "stage"]);
+  return {
+    "id": readString(fields["id"], child(at, "id"), fail),
+    "stage": readApplicationStage(fields["stage"], child(at, "stage"), fail),
+  };
 }
 
 export function readNoInput(value: unknown, at: string, fail: Fail): NoInput {
@@ -1157,6 +1379,11 @@ export const readOutput: { readonly [A in keyof Contract["actions"]]: (value: un
   "app.info": (value, fail) => readAppInfo(value, "", fail),
   "app.open_external": (value, fail) => readOpenedLink(value, "", fail),
   "app.ready": (value, fail) => readNoOutput(value, "", fail),
+  "applications.add_manual": (value, fail) => readApplication(value, "", fail),
+  "applications.get": (value, fail) => readApplication(value, "", fail),
+  "applications.list": (value, fail) => readApplications(value, "", fail),
+  "applications.move": (value, fail) => readApplication(value, "", fail),
+  "applications.update": (value, fail) => readApplication(value, "", fail),
   "jobs.dismiss_duplicate": (value, fail) => readNoOutput(value, "", fail),
   "jobs.get": (value, fail) => readJob(value, "", fail),
   "jobs.list": (value, fail) => readJobList(value, "", fail),

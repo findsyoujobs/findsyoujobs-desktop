@@ -82,6 +82,8 @@ A snapshot looks like this:
 ```
 - navigation "Screens"
   - text "finds you jobs."
+  - button "Discover"
+  - button "Applications"
   - button "My resume"
   - button "Settings" [current=page]
 - main

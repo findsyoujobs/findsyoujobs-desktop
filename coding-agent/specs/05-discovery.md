@@ -280,11 +280,12 @@ Progress: 1 `operation.changed` per finished source, naming the finished count a
 
 **Built today: the job boards of the companies the candidate follows.** The candidate adds a board by its link, and a scan reads every followed board. These parts differ from the sections above or are not built yet (Decisions taken by the agent):
 
-- The schema is `crates/store/migrations/0005_jobs.sql` and `0006_discover.sql`. It holds the jobs, the followed boards and the duplicate pairs. The registry of 315 boards, tombstones, the schedule, the search ledger and the 3 lifecycle windows are not in it.
+- The schema is `crates/store/migrations/0005_jobs.sql` and `0007_discover.sql`. It holds the jobs, the followed boards and the duplicate pairs. The registry of 315 boards, tombstones, the schedule, the search ledger and the 3 lifecycle windows are not in it.
 - "New" is a job that is open and that the app found in the last 24 hours.
 - A duplicate pair ([R5.9][R5.9]) needs 2 boards, or 1 board that lists the role twice in the same place. An employer lists 1 role in many cities, and those are different jobs.
 - A posting that does not say where the work happens passes the filter "Where you work", and a posting with no date passes "Posted within".
 - `sources.list` returns each followed board with its company and what the last finished scan got from it, or the error code. `sources.follow` checks only that the app can read a board at that link. The scan finds out whether the board exists.
+- A job with an application is not in the list, its tabs or its counts. If the scan finds another posting of that role, the posting's duplicate line says that the user tracks an application for it.
 - `jobs.get` with an id the store does not hold answers `unknown_job`.
 - The rows load 100 at a time as the candidate scrolls, and the browser skips drawing the rows off screen. So the list needs no `@tanstack/react-virtual`.
 - "Follow a company" and "Stop following" sit in a dialog that opens from Discover, until Settings, Job search holds them. Following a company starts a scan at once.

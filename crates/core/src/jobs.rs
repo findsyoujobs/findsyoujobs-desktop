@@ -70,7 +70,7 @@ pub struct JobList {
     pub counts: TabCounts,
     /// How many jobs of this tab are older: posted more than 14 days ago, or closed.
     pub older: u32,
-    /// Every job outside the trash, before any filter.
+    /// Every job outside the trash that has no application, before any filter.
     pub unfiltered: u32,
     pub jobs: Vec<JobRow>,
 }
@@ -158,6 +158,8 @@ pub struct Duplicate {
     pub source: String,
     #[cfg_attr(feature = "schema", schemars(range(min = LEAST, max = MOST)))]
     pub found_at: i64,
+    /// Whether the user has an application for it, so the list leaves it out.
+    pub is_tracked: bool,
     /// How much of the 2 texts is the same.
     pub same_percent: u8,
 }
@@ -255,6 +257,7 @@ pub async fn get(ctx: Ctx, input: JobInput) -> Result<Job, CoreError> {
         company: twin.company,
         source: twin.source,
         found_at: twin.ingested_at,
+        is_tracked: twin.is_tracked,
     });
     Ok(Job {
         duplicates: duplicates.collect(),

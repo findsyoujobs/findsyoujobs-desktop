@@ -5,7 +5,7 @@ import { Casey } from "../Casey";
 import { Failure } from "../Failure";
 import { Icon, type IconName } from "../icons";
 import type { Ready } from "../shell";
-import { Avatar } from "./Avatar";
+import { Avatar } from "../Avatar";
 import { Companies } from "./Companies";
 import { type DiscoverState, type DiscoverStore, noFilters, type Scans, type Shown } from "./store";
 import { Chips, Filters, filtersOn } from "./Filters";
@@ -81,7 +81,7 @@ function Row({ shell: { t, settings }, store, job, selected, reached }: Omit<Pro
         onClick={() => store.select(job.id)}
         className={`flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-start outline-offset-[-2px] ${selected ? "bg-rowSel" : ""} ${faded ? "opacity-60" : ""}`}
       >
-        <Avatar company={job.company} size="row" />
+        <Avatar company={job.company} size="detail" />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span dir="auto" className="line-clamp-2 text-[14px] leading-[1.3] font-semibold">{job.title}</span>
           <span dir="auto" className="truncate text-[12.5px] text-ink2">{place(t, job.company, job.location, "unknown")}</span>

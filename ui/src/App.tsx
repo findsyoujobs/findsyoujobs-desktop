@@ -1,4 +1,6 @@
 import { useState, useSyncExternalStore } from "react";
+import { Applications } from "./applications/Applications";
+import { type ApplicationsStore, inProgress } from "./applications/tracker";
 import { Discover } from "./discover/Discover";
 import type { DiscoverStore } from "./discover/store";
 import { Failure } from "./Failure";
@@ -25,14 +27,16 @@ function Waiting({ wide }: { wide: boolean }) {
   );
 }
 
-type Stores = { discover: DiscoverStore; resume: ResumeStore };
+type Stores = { discover: DiscoverStore; applications: ApplicationsStore; resume: ResumeStore };
 
 type Place = Exclude<Screen, "settings"> | Section;
 
-function Main({ shell, discover, resume, wide, place, open }: Stores & { shell: Ready; wide: boolean; place: Place; open: (place: Place) => void }) {
+function Main({ shell, discover, applications, resume, wide, place, open }: Stores & { shell: Ready; wide: boolean; place: Place; open: (place: Place) => void }) {
   switch (place) {
     case "discover":
       return <Discover shell={shell} store={discover} wide={wide} />;
+    case "applications":
+      return <Applications shell={shell} store={applications} />;
     case "resume":
       return <MyResume shell={shell} store={resume} />;
     case "general":
@@ -41,9 +45,16 @@ function Main({ shell, discover, resume, wide, place, open }: Stores & { shell: 
   }
 }
 
-function Screens({ shell, discover, resume, wide }: Stores & { shell: Ready; wide: boolean }) {
+function Screens({ shell, discover, applications, resume, wide }: Stores & { shell: Ready; wide: boolean }) {
   const [place, setPlace] = useState<Place>("discover");
   const { jobs } = useSyncExternalStore(discover.subscribe, discover.read);
+  const { list } = useSyncExternalStore(applications.subscribe, applications.read);
+
+  function go(screen: Screen): void {
+    if (screen === "discover") discover.refresh();
+    setPlace(screen === "settings" ? "general" : screen);
+  }
+
   return (
     <div ref={sendReady} className={columns(wide)}>
       <Sidebar
@@ -51,14 +62,15 @@ function Screens({ shell, discover, resume, wide }: Stores & { shell: Ready; wid
         wide={wide}
         open={place === "general" || place === "about" ? "settings" : place}
         jobs={jobs.phase === "shown" ? jobs.list.unfiltered : 0}
-        go={(screen) => setPlace(screen === "settings" ? "general" : screen)}
+        applications={list.phase === "listed" ? inProgress(list.cards) : 0}
+        go={go}
       />
-      <Main shell={shell} discover={discover} resume={resume} wide={wide} place={place} open={setPlace} />
+      <Main shell={shell} discover={discover} applications={applications} resume={resume} wide={wide} place={place} open={setPlace} />
     </div>
   );
 }
 
-export function App({ store, discover, resume }: Stores & { store: ShellStore }) {
+export function App({ store, discover, applications, resume }: Stores & { store: ShellStore }) {
   const shell = useSyncExternalStore(store.subscribe, store.read);
   const wide = useWide();
   switch (shell.phase) {
@@ -71,6 +83,6 @@ export function App({ store, discover, resume }: Stores & { store: ShellStore })
         </main>
       );
     case "ready":
-      return <Screens shell={shell} discover={discover} resume={resume} wide={wide} />;
+      return <Screens shell={shell} discover={discover} applications={applications} resume={resume} wide={wide} />;
   }
 }

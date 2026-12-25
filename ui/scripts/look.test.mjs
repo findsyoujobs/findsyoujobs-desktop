@@ -123,6 +123,9 @@ test.each([
   ["a failure's title", "bad", ["bg/badSoft"]],
   ["a failure's line and its code", "ink2", ["bg/badSoft"]],
   ["a primary button", "white", ["acc"]],
+  ["the stage and the date on a card", "goodInk", ["panel"]],
+  ["the badge of an application the user logged, and who made a change", "ink2", ["panel/fill", "bg/fill"]],
+  ["who made a change, for Casey", "accText", ["bg/accSoft"]],
 ])("R1.18: %s keeps a contrast of 4.5 in light and dark", (_what, text, backgrounds) => {
   for (const selector of [":root", ':root[data-theme="dark"]']) {
     const tokens = { ...declared(selector), white: "#ffffff" };

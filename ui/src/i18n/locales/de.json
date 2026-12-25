@@ -2,6 +2,7 @@
   "nav": {
     "screens": "Ansichten",
     "discover": "Entdecken",
+    "applications": "Bewerbungen",
     "resume": "Mein Lebenslauf",
     "settings": "Einstellungen"
   },
@@ -76,6 +77,7 @@
     "duplicate": {
       "title": "Doppelt.",
       "line": "Die App fand dieselbe Stelle bei {{company}} auf {{board}} {{when}}. {{percent}} des Textes sind gleich.",
+      "tracked": "Du verfolgst schon eine Bewerbung für dieselbe Stelle bei {{company}}. {{percent}} des Textes sind gleich.",
       "other": "Den anderen zeigen",
       "different": "Das sind verschiedene Jobs"
     },
@@ -103,6 +105,76 @@
       "read": "Jobs: {{number}}, gelesen: {{when}}",
       "none": "Die App liest die offenen Jobs jeder Firma, der du folgst.",
       "close": "Schließen"
+    }
+  },
+  "applications": {
+    "in_progress": "{{number}} laufen",
+    "none": "noch keine",
+    "add": "Bewerbung hinzufügen",
+    "search_name": "Bewerbungen nach Titel oder Firma durchsuchen",
+    "search": "Suchen",
+    "hide_rejected": "Absagen ausblenden",
+    "no_match": "Hier passt nichts.",
+    "empty": "Noch keine Bewerbungen",
+    "unopened": "Deine Bewerbungen ließen sich nicht öffnen",
+    "stage": {
+      "queued": "Wartet",
+      "seeking_referral": "Sucht Empfehlung",
+      "applied": "Beworben",
+      "interviewing": "Im Gespräch",
+      "offer": "Angebot",
+      "rejected": "Abgelehnt"
+    },
+    "nothing": {
+      "queued": "Nichts wartet auf den Versand.",
+      "seeking_referral": "Nichts wartet auf eine Empfehlung.",
+      "applied": "Noch nichts gesendet.",
+      "interviewing": "Noch kein Gespräch.",
+      "offer": "Dein erstes Angebot landet hier.",
+      "rejected": "Noch keine Absage."
+    },
+    "sent": "Gesendet {{date}}",
+    "logged_badge": "Von dir eingetragen",
+    "unscored": "Nicht bewertet. Du hast sie selbst eingetragen",
+    "detail": {
+      "name": "Bewerbung",
+      "logged_on": "von dir eingetragen am {{date}}",
+      "stage": "Aktueller Stand",
+      "open_posting": "Anzeige öffnen",
+      "posting_unopened": "Die Anzeige ließ sich nicht öffnen",
+      "unopened": "Diese Bewerbung ließ sich nicht öffnen",
+      "close": "Schließen",
+      "notes": "Deine Notizen",
+      "saved": "Gespeichert {{time}}",
+      "no_cost": "Keine Kosten. Der Autopilot lief hier nie."
+    },
+    "history": {
+      "title": "Verlauf",
+      "newest": "Neueste zuerst",
+      "logged": "Du hast diese Bewerbung eingetragen",
+      "stage_change": "Verschoben nach: {{stage}}",
+      "from": "Vorher: {{stage}}",
+      "notes": "Du hast hier eine Notiz geschrieben",
+      "free": "Kostenlos"
+    },
+    "by": {
+      "user": "Du",
+      "agent": "Casey",
+      "app": "Autopilot"
+    },
+    "form": {
+      "title": "Eine Bewerbung eintragen, die du selbst gesendet hast",
+      "sub": "Es wird nichts gesendet. Das hält fest, was du getan hast.",
+      "link": "Link zur Anzeige, oder füge unten den Text ein",
+      "text": "Der Text der Anzeige",
+      "text_hint": "Füge alles ein, was die Seite über die Stelle sagt.",
+      "job": "Stellentitel",
+      "company": "Firma",
+      "date": "Gesendet am",
+      "notes": "Notizen, falls du welche hast",
+      "notes_hint": "Was du dir dazu merken willst.",
+      "local": "Das bleibt auf diesem Computer.",
+      "log": "Eintragen"
     }
   },
   "resume": {
@@ -234,12 +306,16 @@
     "text_not_utf8": "Die App konnte die Buchstaben dieser Textdatei nicht lesen. Speichere sie als UTF-8.",
     "pages_no_preview": "Diese Pages-Datei enthält keine Vorschau. Exportiere sie in Pages als PDF.",
     "pdf_no_text": "Dieses PDF enthält Bilder von Text, keinen Text. Exportiere es noch einmal aus dem Programm, mit dem es erstellt wurde.",
-    "unknown_job": "Die App hat diese Stelle nicht mehr.",
     "board_unknown": "Die App kann unter diesem Link keine Jobbörse lesen.",
     "board_closed": "Diese Jobbörse ist geschlossen, oder es gibt sie nicht.",
     "board_unreachable": "Die App konnte diese Jobbörse nicht erreichen.",
     "board_busy": "Diese Jobbörse hat die App gebeten zu warten. Versuche es später noch einmal.",
     "board_unreadable": "Die App konnte nicht lesen, was diese Jobbörse gesendet hat.",
-    "unexpected": "Die App hat eine unerwartete Antwort bekommen."
+    "no_identity": "Hier steht nicht, um welche Stelle es geht. Füge den Link oder den Text der Anzeige ein.",
+    "not_a_web_link": "Das ist kein Link zu einer Webseite. Kopiere ihn aus der Adressleiste deines Browsers.",
+    "already_tracked": "Diese Stelle ist schon in deinen Bewerbungen.",
+    "unknown_application": "Die App hat diese Bewerbung nicht mehr.",
+    "unexpected": "Die App hat eine unerwartete Antwort bekommen.",
+    "unknown_job": "Die App hat diese Stelle nicht mehr."
   }
 }

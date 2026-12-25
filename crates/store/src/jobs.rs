@@ -17,12 +17,22 @@ const INSERT: &str = "INSERT INTO jobs (
         :source, :board_url, 'scan', :trust_flags, :search_text, :role_key,
         :now, :now, :now
     ) ON CONFLICT (canonical_url) DO UPDATE SET last_seen_at = :now, closed_at = NULL";
+const INSERT_MANUAL: &str = "INSERT INTO jobs (
+        id, canonical_url, content_hash, fingerprint, title, company, description,
+        source, origin, search_text, role_key, ingested_at, feed_since
+    ) VALUES (
+        :id, :canonical_url, :content_hash, :fingerprint, :title, :company, :description,
+        'manual', 'manual', :search_text, :role_key, :now, :now
+    )";
+const FIND: &str = "SELECT id FROM jobs WHERE canonical_url = ?1
+    UNION ALL SELECT id FROM jobs WHERE content_hash = ?2";
 const SEEN: &str = "UPDATE jobs SET last_seen_at = ?2, closed_at = NULL WHERE canonical_url = ?1";
 const CLOSE_UNLISTED: &str = "UPDATE jobs SET closed_at = ?2
     WHERE board_url = ?1 AND closed_at IS NULL AND last_seen_at IS NOT ?2";
 
 const SAME_ROLE: &str = "SELECT other.id, other.company, other.title, other.source,
-        other.ingested_at, other.fingerprint
+        other.ingested_at, other.fingerprint,
+        other.id IN (SELECT job_id FROM applications) AS is_tracked
     FROM jobs AS new JOIN jobs AS other ON other.role_key = new.role_key AND other.id <> new.id
     WHERE new.id = ?1
         AND (other.board_url IS NOT new.board_url OR other.location_text = new.location_text)
@@ -44,7 +54,8 @@ macro_rules! passing {
                 closed_at IS NULL AND ingested_at >= :new_since AS is_new,
                 closed_at IS NOT NULL OR ifnull(posted_at < :older_before, 0) AS is_older
             FROM jobs
-            WHERE (:posted_since IS NULL OR posted_at IS NULL OR posted_at >= :posted_since)
+            WHERE id NOT IN (SELECT job_id FROM applications)
+                AND (:posted_since IS NULL OR posted_at IS NULL OR posted_at >= :posted_since)
                 AND workplace NOT IN (SELECT value FROM json_each(:without_workplaces))
                 AND (NOT :only_with_pay OR salary_text <> '')
                 AND NOT EXISTS (
@@ -64,7 +75,8 @@ const COUNTS: &str = concat!(
         count(*) FILTER (WHERE NOT is_trashed AND is_closed),
         count(*) FILTER (WHERE is_trashed),
         (SELECT count(*) FROM tab WHERE is_older),
-        (SELECT count(*) FROM jobs WHERE trashed_at IS NULL)
+        (SELECT count(*) FROM jobs
+            WHERE trashed_at IS NULL AND id NOT IN (SELECT job_id FROM applications))
     FROM passing"
 );
 const PAGE: &str = concat!(
@@ -83,12 +95,15 @@ const GET: &str = "SELECT id, canonical_url, title, company, location_text, work
         last_seen_at, closed_at, trashed_at
     FROM jobs WHERE id = ?1";
 const DUPLICATES: &str = "SELECT twin.id, twin.title, twin.company, twin.source,
-        twin.ingested_at, twin.fingerprint
+        twin.ingested_at, twin.fingerprint,
+        twin.id IN (SELECT job_id FROM applications) AS is_tracked
     FROM job_twins JOIN jobs AS twin ON twin.id = twin_id
     WHERE job_id = ?1 AND twin.trashed_at IS NULL ORDER BY twin.ingested_at, twin.id";
 
 pub(crate) const STATEMENTS: &[&str] = &[
     INSERT,
+    INSERT_MANUAL,
+    FIND,
     SEEN,
     CLOSE_UNLISTED,
     SAME_ROLE,
@@ -238,7 +253,52 @@ pub struct Twin {
     pub title: String,
     pub source: String,
     pub ingested_at: i64,
+    /// Whether the user has an application for it.
+    pub is_tracked: bool,
     pub fingerprint: Option<i64>,
+}
+
+/// A job the candidate added by hand. The database refuses one with no link and no hash.
+#[derive(Clone, Debug)]
+pub struct ManualJob {
+    pub canonical_url: Option<String>,
+    /// The key of a job that has no link.
+    pub content_hash: Option<String>,
+    pub fingerprint: Option<i64>,
+    pub title: String,
+    pub company: String,
+    pub description: String,
+    /// The folded words a search looks in.
+    pub search_text: String,
+    /// What 2 postings of 1 role share: the folded words of the company and the title.
+    pub role_key: Option<String>,
+}
+
+/// The id of the job with this one's link or text. If the app has none, it keeps this one.
+pub fn find_or_insert(db: &Connection, job: &ManualJob, now: i64) -> Result<String, StoreError> {
+    let known = db.query_row(FIND, (&job.canonical_url, &job.content_hash), |row| {
+        row.get(0)
+    });
+    if let Some(id) = known.optional()? {
+        return Ok(id);
+    }
+    let id = new_id();
+    db.execute(
+        INSERT_MANUAL,
+        named_params! {
+            ":id": id,
+            ":canonical_url": job.canonical_url,
+            ":content_hash": job.content_hash,
+            ":fingerprint": job.fingerprint,
+            ":title": job.title,
+            ":company": job.company,
+            ":description": job.description,
+            ":search_text": job.search_text,
+            ":role_key": job.role_key,
+            ":now": now,
+        },
+    )?;
+    Ok(id)
 }
 
 /// Keeps a new job and returns its id. If another board already listed the same link, that job is
@@ -418,6 +478,7 @@ fn twin(row: &Row<'_>) -> rusqlite::Result<Twin> {
         title: row.get("title")?,
         source: row.get("source")?,
         ingested_at: row.get("ingested_at")?,
+        is_tracked: row.get("is_tracked")?,
         fingerprint: row.get("fingerprint")?,
     })
 }

@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import { startApplications } from "./applications/tracker";
 import { startDiscover } from "./discover/store";
 import { startResume } from "./resume/resume";
 import { startShell } from "./shell";
@@ -12,6 +13,6 @@ if (!root) {
 }
 createRoot(root).render(
   <StrictMode>
-    <App store={startShell()} discover={startDiscover()} resume={startResume()} />
+    <App store={startShell()} discover={startDiscover()} applications={startApplications()} resume={startResume()} />
   </StrictMode>,
 );

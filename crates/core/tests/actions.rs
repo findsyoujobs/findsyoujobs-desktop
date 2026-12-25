@@ -62,6 +62,26 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
             ),
             ("app.ready", Cost::Free, Reversibility::Read, true),
             (
+                "applications.add_manual",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            ("applications.get", Cost::Free, Reversibility::Read, true),
+            ("applications.list", Cost::Free, Reversibility::Read, true),
+            (
+                "applications.move",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
+                "applications.update",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
                 "jobs.dismiss_duplicate",
                 Cost::Free,
                 Reversibility::ReversibleWrite,
@@ -195,6 +215,14 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
                 VALUES ('job-1', 'hash', 'Engineer', 'manual', 'manual', 0, 0)",
                 [],
             )?;
+            db.execute_batch(
+                "INSERT INTO jobs (id, content_hash, title, source, origin, ingested_at, feed_since)
+                VALUES ('tracked-job', 'tracked', 'Engineer', 'manual', 'manual', 0, 0);
+                INSERT INTO applications (id, job_id, stage, origin)
+                VALUES ('application-1', 'tracked-job', 'applied', 'manual');
+                INSERT INTO application_events (id, application_id, kind, to_stage, made_by, created_at)
+                VALUES ('event-1', 'application-1', 'logged', 'applied', 'user', 0);",
+            )?;
             Ok(())
         })
         .await?;
@@ -207,6 +235,15 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
     for action in ACTIONS {
         let input = match action.name {
             "app.open_external" => json!({ "url": "https://a.b/c" }),
+            "applications.add_manual" => json!({
+                "title": "a title",
+                "company": "a company",
+                "stage": "applied",
+                "applied_at": 0,
+            }),
+            "applications.get" => json!({ "id": "application-1" }),
+            "applications.move" => json!({ "id": "application-1", "stage": "offer" }),
+            "applications.update" => json!({ "id": "application-1", "notes": "a note" }),
             "resume.import" => json!({ "filename": "resume.txt", "bytes": "QWRh" }),
             "jobs.get" | "jobs.restore" | "jobs.trash" => json!({ "id": "job-1" }),
             "jobs.dismiss_duplicate" => json!({ "id": "job-1", "other_id": "job-2" }),
@@ -232,6 +269,11 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
         if action.name == "operations.retry" {
             let no_kind_ships_yet = answer.map_err(|error| error.code());
             assert_eq!(no_kind_ships_yet, Err(ErrorCode::UnknownKind));
+            continue;
+        }
+        if action.name == "applications.add_manual" {
+            let names_no_job = answer.map_err(|error| error.code());
+            assert_eq!(names_no_job, Err(ErrorCode::NoIdentity));
             continue;
         }
         let output = answer?;

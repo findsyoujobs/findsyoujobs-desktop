@@ -20,6 +20,7 @@ use serde_json::Value;
 use tokio::sync::broadcast;
 
 use crate::app;
+use crate::applications;
 use crate::clock::Clock;
 use crate::error::{CoreError, ErrorCode};
 use crate::event::Event;
@@ -114,6 +115,66 @@ pub static ACTIONS: &[ActionSpec] = &[
         call: |ctx, input| json_call(ctx, input, app::ready),
     },
     ActionSpec {
+        name: "applications.add_manual",
+        description: "Logs an application the user sent outside the app. It sends nothing. It needs a link to the posting or the posting's text, and refuses a job that already has an application",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<applications::LogApplication>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<applications::Application>,
+        call: |ctx, input| json_call(ctx, input, applications::add_manual),
+    },
+    ActionSpec {
+        name: "applications.get",
+        description: "1 application by its id: its job, its stage, its notes and its history, the newest event first",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<applications::ApplicationInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<applications::Application>,
+        call: |ctx, input| json_call(ctx, input, applications::get),
+    },
+    ActionSpec {
+        name: "applications.list",
+        description: "Every application the user tracks, the one that changed its stage last first",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<applications::Applications>,
+        call: |ctx, input| json_call(ctx, input, applications::list),
+    },
+    ActionSpec {
+        name: "applications.move",
+        description: "Moves 1 application to another stage and writes the move in its history. It sends nothing",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<applications::MoveApplication>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<applications::Application>,
+        call: |ctx, input| json_call(ctx, input, applications::change_stage),
+    },
+    ActionSpec {
+        name: "applications.update",
+        description: "Replaces the notes of 1 application",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<applications::ApplicationNotes>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<applications::Application>,
+        call: |ctx, input| json_call(ctx, input, applications::update),
+    },
+    ActionSpec {
         name: "jobs.dismiss_duplicate",
         description: "Keeps that 2 jobs the app took for the same role are different, so neither names the other again",
         cost: Cost::Free,
@@ -139,7 +200,7 @@ pub static ACTIONS: &[ActionSpec] = &[
     },
     ActionSpec {
         name: "jobs.list",
-        description: "The jobs the app found, by page: the newest first, and the older and closed ones last. 1 set of filters gives the rows and the count of each tab",
+        description: "The jobs the app found that have no application, by page: the newest first, and the older and closed ones last. 1 set of filters gives the rows and the count of each tab",
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,

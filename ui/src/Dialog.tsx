@@ -1,28 +1,32 @@
 import type { ReactNode } from "react";
 
-function stand(dialog: HTMLDialogElement): () => void {
+type Props = { name: string; panel: string; popover?: boolean; close: () => void; children: ReactNode };
+
+function showInFront(dialog: HTMLDialogElement): () => void {
   dialog.showModal();
+  dialog.querySelector<HTMLElement>("input:not([type=checkbox]), textarea")?.focus();
   return () => dialog.close();
 }
 
-type Props = { name: string; className: string; close: () => void; children: ReactNode };
-
-/** A modal dialog. The Esc key and a click beside it close it, and the focus goes back to the button that opened it. */
-export function Dialog({ name, className, close, children }: Props) {
+/**
+ * A window in front of the screen, which the keyboard can't leave until it closes. The keyboard starts in its first text field.
+ * Escape closes it. A popover leaves the screen behind it bright, and a click beside it closes it too.
+ */
+export function Dialog({ name, panel, popover = false, close, children }: Props) {
   return (
     <dialog
-      ref={stand}
+      ref={showInFront}
       aria-label={name}
       onCancel={(event) => {
         event.preventDefault();
         close();
       }}
       onClick={({ target, currentTarget }) => {
-        if (target === currentTarget) close();
+        if (popover && target === currentTarget) close();
       }}
-      className={`max-w-none bg-win text-ink shadow-winSh ${className}`}
+      className={`m-0 h-full max-h-none w-full max-w-none text-ink backdrop:bg-transparent ${popover ? "bg-transparent" : "place-items-center bg-scrim p-6 open:grid"}`}
     >
-      {children}
+      <div className={`flex max-h-full min-h-0 flex-col overflow-hidden bg-panel shadow-winSh ${panel}`}>{children}</div>
     </dialog>
   );
 }

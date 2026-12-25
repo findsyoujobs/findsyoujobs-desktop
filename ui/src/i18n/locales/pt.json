@@ -2,6 +2,7 @@
   "nav": {
     "screens": "Telas",
     "discover": "Descobrir",
+    "applications": "Candidaturas",
     "resume": "Meu currículo",
     "settings": "Configurações"
   },
@@ -76,6 +77,7 @@
     "duplicate": {
       "title": "Duplicada.",
       "line": "O app achou o mesmo cargo da {{company}} no {{board}} {{when}}. {{percent}} do texto é igual.",
+      "tracked": "Você já acompanha uma candidatura ao mesmo cargo da {{company}}. {{percent}} do texto é igual.",
       "other": "Mostrar a outra",
       "different": "São diferentes"
     },
@@ -103,6 +105,76 @@
       "read": "Vagas: {{number}}, lida: {{when}}",
       "none": "O app lê as vagas abertas de cada empresa que você segue.",
       "close": "Fechar"
+    }
+  },
+  "applications": {
+    "in_progress": "{{number}} em andamento",
+    "none": "nenhuma ainda",
+    "add": "Adicionar candidatura",
+    "search_name": "Buscar candidaturas por cargo ou empresa",
+    "search": "Buscar",
+    "hide_rejected": "Ocultar recusadas",
+    "no_match": "Nada corresponde aqui.",
+    "empty": "Ainda não há candidaturas",
+    "unopened": "Suas candidaturas não abriram",
+    "stage": {
+      "queued": "Na fila",
+      "seeking_referral": "Buscando indicação",
+      "applied": "Enviada",
+      "interviewing": "Em entrevistas",
+      "offer": "Proposta",
+      "rejected": "Recusada"
+    },
+    "nothing": {
+      "queued": "Nada esperando para ser enviado.",
+      "seeking_referral": "Nada esperando uma indicação.",
+      "applied": "Nada enviado ainda.",
+      "interviewing": "Nenhuma entrevista ainda.",
+      "offer": "Sua primeira proposta aparece aqui.",
+      "rejected": "Nenhuma recusa ainda."
+    },
+    "sent": "Enviada em {{date}}",
+    "logged_badge": "Registrada por você",
+    "unscored": "Sem pontuação. Você mesmo registrou esta",
+    "detail": {
+      "name": "Candidatura",
+      "logged_on": "você registrou em {{date}}",
+      "stage": "Em que pé está",
+      "open_posting": "Abrir a vaga",
+      "posting_unopened": "A vaga não abriu",
+      "unopened": "Esta candidatura não abriu",
+      "close": "Fechar",
+      "notes": "Suas notas",
+      "saved": "Salvo {{time}}",
+      "no_cost": "Sem custo. O piloto automático nunca trabalhou nela."
+    },
+    "history": {
+      "title": "Histórico",
+      "newest": "Mais recentes primeiro",
+      "logged": "Você registrou esta candidatura",
+      "stage_change": "Passou para: {{stage}}",
+      "from": "Antes: {{stage}}",
+      "notes": "Você escreveu uma nota aqui",
+      "free": "Grátis"
+    },
+    "by": {
+      "user": "Você",
+      "agent": "Casey",
+      "app": "Piloto automático"
+    },
+    "form": {
+      "title": "Adicione uma candidatura que você mesmo enviou",
+      "sub": "Nada é enviado. Isto registra o que você fez.",
+      "link": "Link da vaga, ou cole o texto abaixo",
+      "text": "O texto da vaga",
+      "text_hint": "Cole tudo o que a página diz sobre a vaga.",
+      "job": "Cargo",
+      "company": "Empresa",
+      "date": "Data de envio",
+      "notes": "Notas, se houver",
+      "notes_hint": "O que você quer lembrar sobre esta.",
+      "local": "Isto fica neste computador.",
+      "log": "Registrar"
     }
   },
   "resume": {
@@ -234,12 +306,16 @@
     "text_not_utf8": "O app não conseguiu ler as letras deste arquivo de texto. Salve-o como UTF-8.",
     "pages_no_preview": "Este arquivo do Pages não tem prévia. Exporte-o do Pages como PDF.",
     "pdf_no_text": "Este PDF tem imagens de texto, não texto. Exporte-o de novo no programa em que foi criado.",
-    "unknown_job": "O app não tem mais esta vaga.",
     "board_unknown": "O app não consegue ler um site de vagas neste link.",
     "board_closed": "Este site de vagas está fechado ou não existe.",
     "board_unreachable": "O app não conseguiu acessar este site de vagas.",
     "board_busy": "Este site de vagas pediu que o app esperasse. Tente de novo mais tarde.",
     "board_unreadable": "O app não conseguiu ler o que este site de vagas enviou.",
-    "unexpected": "O app recebeu uma resposta que não esperava."
+    "no_identity": "Nada aqui indica qual é a vaga. Adicione o link ou cole o texto da vaga.",
+    "not_a_web_link": "Isto não é um link para uma página da web. Copie-o da barra de endereço do navegador.",
+    "already_tracked": "Esta vaga já está nas suas candidaturas.",
+    "unknown_application": "O app não tem mais esta candidatura.",
+    "unexpected": "O app recebeu uma resposta que não esperava.",
+    "unknown_job": "O app não tem mais esta vaga."
   }
 }

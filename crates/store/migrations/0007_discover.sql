@@ -1,7 +1,7 @@
 ALTER TABLE jobs ADD COLUMN search_text TEXT NOT NULL DEFAULT '';
 ALTER TABLE jobs ADD COLUMN role_key TEXT;
 CREATE INDEX ix_jobs_role ON jobs (role_key);
-CREATE INDEX ix_jobs_list ON jobs (posted_at, trashed_at, closed_at, ingested_at, workplace, salary_text, search_text);
+CREATE INDEX ix_jobs_list ON jobs (posted_at, trashed_at, closed_at, ingested_at, workplace, salary_text, search_text, id);
 
 CREATE TABLE job_duplicates (
   id           TEXT PRIMARY KEY,

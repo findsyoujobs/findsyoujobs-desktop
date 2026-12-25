@@ -28,6 +28,7 @@ export type DiscoverStore = {
   read: () => DiscoverState;
   subscribe: (changed: () => void) => () => void;
   open: () => void;
+  refresh: () => void;
   look: (change: Partial<View>) => void;
   more: () => void;
   fold: () => void;
@@ -157,6 +158,7 @@ export function startDiscover(): DiscoverStore {
       show({ jobs: { phase: "loading" } });
       void reload();
     },
+    refresh: () => void reload(),
     look(change) {
       rows = page;
       show({ view: { ...state.view, ...change } });

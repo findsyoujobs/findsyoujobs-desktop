@@ -241,6 +241,9 @@ test("R5.33: a search, a tab, a filter and the order each ask the core, and the 
   await vi.waitFor(() => expect(last()).toEqual({ ...wanted, posted_within_days: null, without_workplaces: [], only_with_pay: false }));
   await user.click(filters.getByRole("button", { name: "Done" }));
   expect(screen.queryByRole("dialog")).toBeNull();
+  await user.click(screen.getByRole("button", { name: /^Filters/ }));
+  await user.click(screen.getByRole("dialog", { name: "Filters" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
 });
 
 test("a slow answer to an old search never replaces the answer to the new one", async () => {
@@ -375,7 +378,7 @@ test("a trashed job stays open with the way back", async () => {
 
 test("a closed job says when its board dropped it, and a duplicate names the other posting", async () => {
   const core = full();
-  const twin = { id: "2", company: "Kestrel Data", source: "lever", found_at: now - 12 * day, same_percent: 93 };
+  const twin = { id: "2", company: "Kestrel Data", source: "lever", found_at: now - 12 * day, is_tracked: false, same_percent: 93 };
   core.answers.set("jobs.get", job({ closed_at: now, duplicates: [twin] }));
   const { user } = await launch(core);
   expect(await screen.findByText(/no longer found this job on Greenhouse\.$/)).toBeTruthy();
@@ -387,9 +390,26 @@ test("a closed job says when its board dropped it, and a duplicate names the oth
   expect(sent(core, "jobs.dismiss_duplicate")).toEqual([{ id: "1", other_id: "2" }]);
 });
 
+test("a job whose twin the user already tracks says so, and offers no other posting", async () => {
+  const core = full();
+  core.answers.set("jobs.get", job({ duplicates: [{ id: "2", company: "Kestrel Data", source: "manual", found_at: now, is_tracked: true, same_percent: 93 }] }));
+  await launch(core);
+  expect(await screen.findByText(/You track an application for the same role at Kestrel Data\. 93% of the text is the same\./)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Show the other one" })).toBeNull();
+  expect(press("They're different")).toBeTruthy();
+});
+
+test("coming back to Discover asks for the list again, so a job the user now tracks is gone", async () => {
+  const { core, user } = await launch();
+  core.answers.set("jobs.list", list([rows[1] as JobRow]));
+  await user.click(press("Applications"));
+  await user.click(screen.getByRole("button", { name: /^Discover/ }));
+  await vi.waitFor(() => expect(titles()).toEqual(["Backend Engineer"]));
+});
+
 test("Show the other one opens the other posting", async () => {
   const core = full();
-  core.answers.set("jobs.get", job({ duplicates: [{ id: "2", company: "Kestrel Data", source: "lever", found_at: now, same_percent: 93 }] }));
+  core.answers.set("jobs.get", job({ duplicates: [{ id: "2", company: "Kestrel Data", source: "lever", found_at: now, is_tracked: false, same_percent: 93 }] }));
   const { user } = await launch(core);
   await user.click(await screen.findByRole("button", { name: "Show the other one" }));
   await vi.waitFor(() => expect(sent(core, "jobs.get").at(-1)).toEqual({ id: "2" }));
@@ -438,13 +458,13 @@ test("a job that does not open leaves the list, and Try again opens it", async (
 test.each(["en", "ar"] as const)("R1.18: axe finds no WCAG 2.2 AA violation on any state of Discover in %s", async (language) => {
   const core = full();
   core.answers.set("settings.get", { language, theme: "system", operations_retention_days: 90, log_retention_days: 30 });
-  core.answers.set("jobs.get", job({ closed_at: now, trashed_at: now, duplicates: [{ id: "2", company: "Kestrel", source: "lever", found_at: now, same_percent: 93 }] }));
+  core.answers.set("jobs.get", job({ closed_at: now, trashed_at: now, duplicates: [{ id: "2", company: "Kestrel", source: "lever", found_at: now, is_tracked: false, same_percent: 93 }] }));
   scans(core, scan("failed", { error_code: "network" }), scan("succeeded", { id: "scan-0" }));
   const { user } = await launch(core, language === "ar" ? 1024 : 1280);
   await screen.findByRole("article");
   expect(await violations()).toEqual([]);
 
-  const [, , , companies, , , , filters] = screen.getAllByRole("button");
+  const [, , , , companies, , , , filters] = screen.getAllByRole("button");
   await user.click(companies as HTMLElement);
   await screen.findByRole("dialog");
   expect(await violations()).toEqual([]);

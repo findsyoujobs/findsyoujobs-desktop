@@ -3,7 +3,7 @@ import type { Duplicate, Job } from "../api/types";
 import { Failure } from "../Failure";
 import { Icon, type IconName } from "../icons";
 import type { Ready } from "../shell";
-import { Avatar } from "./Avatar";
+import { Avatar } from "../Avatar";
 import type { DiscoverStore, Failed } from "./store";
 import { ago, boardName, moment, payWords, place } from "./words";
 
@@ -27,17 +27,17 @@ function State({ icon, title, line, children }: { icon: IconName; title: string;
 function Twin({ shell: { t, settings }, store, job, twin }: Props & { twin: Duplicate }) {
   const { language } = settings;
   const percent = new Intl.NumberFormat(language, { style: "percent" }).format(twin.same_percent / 100);
-  const line = t("discover.duplicate.line", {
-    company: twin.company,
-    board: boardName(twin.source),
-    when: ago(language, twin.found_at, "long"),
-    percent,
-  });
+  const { company } = twin;
+  const line = twin.is_tracked
+    ? t("discover.duplicate.tracked", { company, percent })
+    : t("discover.duplicate.line", { company, board: boardName(twin.source), when: ago(language, twin.found_at, "long"), percent });
   return (
     <State icon="link" title={t("discover.duplicate.title")} line={line}>
-      <button type="button" onClick={() => store.select(twin.id)} className={small}>
-        {t("discover.duplicate.other")}
-      </button>
+      {!twin.is_tracked && (
+        <button type="button" onClick={() => store.select(twin.id)} className={small}>
+          {t("discover.duplicate.other")}
+        </button>
+      )}
       <button type="button" onClick={() => store.different(job.id, twin.id)} className={small}>
         {t("discover.duplicate.different")}
       </button>

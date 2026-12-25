@@ -54,7 +54,8 @@ export function Filters({ shell, store, view, list, wide, close }: Props & { lis
     <Dialog
       name={t("discover.filters")}
       close={close}
-      className={`fixed top-[132px] m-0 w-80 rounded-[14px] backdrop:bg-transparent ${wide ? "start-[260px]" : "start-[84px]"}`}
+      popover
+      panel={`absolute top-[132px] w-80 rounded-[14px] ${wide ? "start-[260px]" : "start-[84px]"}`}
     >
       <div className="flex flex-col gap-4 p-4">
         <h2 className="text-[15px] font-extrabold">{t("discover.filters")}</h2>

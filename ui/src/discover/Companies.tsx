@@ -5,7 +5,7 @@ import { Failure } from "../Failure";
 import { Icon } from "../icons";
 import type { Ready } from "../shell";
 import type { DiscoverStore, Failed } from "./store";
-import { Avatar } from "./Avatar";
+import { Avatar } from "../Avatar";
 import { boardName, count, moment } from "./words";
 
 const example = "https://boards.greenhouse.io/company";
@@ -67,7 +67,7 @@ function Company({ shell: { t, settings }, store, source }: Pick<Props, "shell" 
   const failure = last_read?.failure ?? null;
   return (
     <li className="flex items-center gap-3 py-2.5">
-      <Avatar company={name} size="row" />
+      <Avatar company={name} size="detail" />
       <div className="min-w-0 flex-1">
         <p dir="auto" className="truncate text-[14px] font-semibold">{name}</p>
         <p className="text-[12px] text-ink3">
@@ -96,8 +96,8 @@ function Company({ shell: { t, settings }, store, source }: Pick<Props, "shell" 
 export function Companies({ shell, store, sources, failed, close }: Props) {
   const { t } = shell;
   return (
-    <Dialog name={t("discover.companies")} close={close} className="m-auto w-[620px] rounded-[18px] backdrop:bg-scrim">
-      <div className="flex max-h-[80vh] flex-col gap-4 p-6">
+    <Dialog name={t("discover.companies")} close={close} panel="w-full max-w-[620px] rounded-[18px]">
+      <div className="flex min-h-0 flex-col gap-4 p-6">
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-[18px] font-extrabold tracking-[-0.01em]">{t("discover.companies")}</h2>
           <button
