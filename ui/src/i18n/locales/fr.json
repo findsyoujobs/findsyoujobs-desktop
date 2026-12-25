@@ -566,6 +566,8 @@
     "no_resume": "L'app n'a pas encore votre CV.",
     "address_invalid": "L'app ne peut pas utiliser cette adresse. Elle doit commencer par http:// ou https:// et ne contenir aucun mot de passe.",
     "key_invalid": "Cette clé contient un espace ou un caractère qu'aucune clé ne contient. Copiez-la à nouveau.",
+    "email_invalid": "Ce n'est pas une adresse e-mail complète. Saisissez-en une comme asha@example.com.",
+    "phone_invalid": "Ce n'est pas un numéro de téléphone complet. Saisissez 1 numéro avec l'indicatif du pays, comme +91 98765 43210.",
     "key_missing": "Il n'y a pas de clé pour ce fournisseur d'IA. Collez-en une.",
     "keychain_unavailable": "L'app n'a pas pu utiliser le trousseau de cet ordinateur. Déverrouillez-le et réessayez.",
     "score_unparseable": "La réponse du modèle d'IA ne contenait aucun score lisible par l'app.",
@@ -803,6 +805,7 @@
       "sponsorship_later": "Maintenant, mais il me faudra plus tard un visa de l'employeur",
       "sponsorship_now": "Seulement avec un visa de l'employeur"
     },
+    "right_missing": "Pas encore de réponse. Choisissez-en une, ou l'app vous la demandera quand un formulaire en aura besoin.",
     "job": "Votre emploi actuel",
     "notice": "Quand vous pouvez commencer",
     "not_said": "Non précisé",
@@ -812,7 +815,10 @@
       "serving": "J'ai déjà donné mon préavis"
     },
     "days": "jours de préavis",
+    "days_missing": "Combien de jours ? Saisissez le nombre, ou l'app vous le demandera quand un formulaire en aura besoin.",
+    "days_wrong": "Saisissez un nombre entier de jours, {{most}} au plus.",
     "last_day": "Mon dernier jour",
+    "last_day_missing": "Quel jour ? Saisissez la date, ou l'app vous la demandera quand un formulaire en aura besoin.",
     "current_pay": "Votre salaire actuel par an",
     "current_pay_line": "Facultatif. Si un formulaire demande le salaire voulu, l'app met le salaire minimum de votre recherche.",
     "questions": "Ce que les formulaires vous ont demandé",
@@ -821,6 +827,7 @@
     "keep": "Enregistrer",
     "unopened": "Vos informations ne se sont pas ouvertes",
     "unsaved": "Vos informations n'ont pas été enregistrées",
+    "refused": "Non enregistré.",
     "unanswered": "Votre réponse n'a pas été enregistrée"
   },
   "sending": {

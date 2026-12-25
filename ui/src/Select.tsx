@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Icon } from "./icons";
 
-type Props = { name?: string; labelledBy?: string; describedBy?: string; value: string; tall?: boolean; pick: (value: string) => void; children: ReactNode };
+type Props = { name?: string; labelledBy?: string; describedBy?: string | undefined; value: string; tall?: boolean; pick: (value: string) => void; children: ReactNode };
 
 export function Select({ name, labelledBy, describedBy, value, tall = false, pick, children }: Props) {
   return (

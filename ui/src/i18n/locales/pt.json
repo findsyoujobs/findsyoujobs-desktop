@@ -566,6 +566,8 @@
     "no_resume": "O app ainda não tem o seu currículo.",
     "address_invalid": "O app não pode usar este endereço. Ele deve começar com http:// ou https:// e não conter senha.",
     "key_invalid": "Esta chave tem um espaço ou um caractere que nenhuma chave tem. Copie-a de novo.",
+    "email_invalid": "Este não é um endereço de e-mail completo. Digite um como asha@example.com.",
+    "phone_invalid": "Este não é um número de telefone completo. Digite 1 número com o código do país, como +91 98765 43210.",
     "key_missing": "Não há chave para este provedor de IA. Cole uma.",
     "keychain_unavailable": "O app não conseguiu usar as chaves deste computador. Desbloqueie-as e tente de novo.",
     "score_unparseable": "A resposta do modelo de IA não tinha uma pontuação que o app consiga ler.",
@@ -803,6 +805,7 @@
       "sponsorship_later": "Agora sim, mas depois preciso de um visto da empresa",
       "sponsorship_now": "Só com um visto da empresa"
     },
+    "right_missing": "Ainda sem resposta. Escolha uma, ou o app perguntará quando um formulário precisar dela.",
     "job": "Seu emprego atual",
     "notice": "Quando você pode começar",
     "not_said": "Não informado",
@@ -812,7 +815,10 @@
       "serving": "Já dei o aviso prévio"
     },
     "days": "dias de aviso prévio",
+    "days_missing": "Quantos dias? Digite o número, ou o app perguntará quando um formulário precisar dele.",
+    "days_wrong": "Digite um número inteiro de dias, no máximo {{most}}.",
     "last_day": "Meu último dia",
+    "last_day_missing": "Qual dia? Digite a data, ou o app perguntará quando um formulário precisar dela.",
     "current_pay": "Seu salário atual por ano",
     "current_pay_line": "Opcional. Se um formulário pergunta quanto você quer, o app põe o menor salário da sua busca.",
     "questions": "O que os formulários perguntaram",
@@ -821,6 +827,7 @@
     "keep": "Salvar",
     "unopened": "Os seus dados não abriram",
     "unsaved": "Os seus dados não foram salvos",
+    "refused": "Não foi salvo.",
     "unanswered": "A sua resposta não foi salva"
   },
   "sending": {

@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from "react";
 import { Details } from "../applicant/Details";
 import type { ApplicantStore } from "../applicant/store";
 import type { ApplicationsStore } from "../applications/tracker";
@@ -57,13 +58,15 @@ function Sections({ shell: { t, system }, section, open }: Pick<Props, "shell" |
 export function Settings({ shell, applicant, models, wanted, mailbox, applications, usage, wide, section, open }: Props) {
   const { t, unsaved } = shell;
   const title = t(`settings.${section}`);
+  const details = useSyncExternalStore(applicant.subscribe, applicant.read);
+  const holdsUnsaved = section === "applicant" && details.phase === "known" && (details.unsaved !== undefined || details.refused.size > 0);
   return (
     <main className={`grid min-h-0 ${wide ? "grid-cols-[236px_minmax(0,1fr)]" : "grid-cols-[212px_minmax(0,1fr)]"}`}>
       <Sections shell={shell} section={section} open={open} />
       <section aria-label={title} className="flex min-h-0 flex-col">
         <div className="flex items-start justify-between gap-4 px-7 pt-[18px]">
           <h2 className="text-[26px] font-extrabold tracking-[-0.02em]">{title}</h2>
-          {!unsaved && (
+          {!unsaved && !holdsUnsaved && (
             <p className="flex items-center gap-1.5 rounded-full bg-goodSoft px-[11px] py-[5px] text-[11.5px] font-bold text-goodInk">
               <Icon name="check" size={13} />
               {t("settings.saved")}

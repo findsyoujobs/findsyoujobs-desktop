@@ -566,6 +566,8 @@
     "no_resume": "The app does not have your resume yet.",
     "address_invalid": "The app can't use this address. It must start with http:// or https:// and hold no password.",
     "key_invalid": "This key holds a space or a letter that no key has. Copy it again.",
+    "email_invalid": "This is not a full email address. Type one such as asha@example.com.",
+    "phone_invalid": "This is not a full phone number. Type 1 number with its country code, such as +91 98765 43210.",
     "key_missing": "There is no key for this AI provider. Paste one.",
     "keychain_unavailable": "The app could not use this computer's keychain. Unlock it and try again.",
     "score_unparseable": "The AI model's answer held no score the app can read.",
@@ -803,6 +805,7 @@
       "sponsorship_later": "Now, but I need a visa from the employer later",
       "sponsorship_now": "Only with a visa from the employer"
     },
+    "right_missing": "No answer yet. Pick one, or the app asks you when a form needs it.",
     "job": "The job you have now",
     "notice": "When you can start",
     "not_said": "Not said",
@@ -812,7 +815,10 @@
       "serving": "I gave notice already"
     },
     "days": "days of notice",
+    "days_missing": "How many days? Type the number, or the app asks you when a form needs it.",
+    "days_wrong": "Type a whole number of days, {{most}} at most.",
     "last_day": "My last day",
+    "last_day_missing": "Which day? Type the date, or the app asks you when a form needs it.",
     "current_pay": "Your pay now, a year",
     "current_pay_line": "Optional. A form that asks what you want gets the lowest pay of your job search.",
     "questions": "What forms asked you",
@@ -821,6 +827,7 @@
     "keep": "Save",
     "unopened": "Your applicant details did not open",
     "unsaved": "Your applicant details did not save",
+    "refused": "Not saved.",
     "unanswered": "Your answer did not save"
   },
   "sending": {

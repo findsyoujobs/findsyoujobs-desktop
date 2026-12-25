@@ -566,6 +566,8 @@
     "no_resume": "Aplikacja nie ma jeszcze Twojego CV.",
     "address_invalid": "Aplikacja nie może użyć tego adresu. Musi zaczynać się od http:// lub https:// i nie może zawierać hasła.",
     "key_invalid": "Ten klucz zawiera spację lub znak, którego nie ma żaden klucz. Skopiuj go ponownie.",
+    "email_invalid": "To nie jest pełny adres e-mail. Wpisz adres taki jak asha@example.com.",
+    "phone_invalid": "To nie jest pełny numer telefonu. Wpisz 1 numer z numerem kierunkowym kraju, na przykład +91 98765 43210.",
     "key_missing": "Brakuje klucza dla tego dostawcy AI. Wklej go.",
     "keychain_unavailable": "Aplikacja nie mogła użyć pęku kluczy tego komputera. Odblokuj go i spróbuj ponownie.",
     "score_unparseable": "Odpowiedź modelu AI nie zawierała oceny, którą aplikacja może odczytać.",
@@ -803,6 +805,7 @@
       "sponsorship_later": "Teraz tak, ale później potrzebuję wizy od pracodawcy",
       "sponsorship_now": "Tylko z wizą od pracodawcy"
     },
+    "right_missing": "Nie ma jeszcze odpowiedzi. Wybierz ją, a jeśli nie, aplikacja zapyta Cię, gdy będzie potrzebna w formularzu.",
     "job": "Twoja obecna praca",
     "notice": "Kiedy możesz zacząć",
     "not_said": "Nie podano",
@@ -812,7 +815,10 @@
       "serving": "Wypowiedzenie już złożone"
     },
     "days": "dni wypowiedzenia",
+    "days_missing": "Ile dni? Wpisz liczbę, a jeśli nie, aplikacja zapyta Cię, gdy będzie potrzebna w formularzu.",
+    "days_wrong": "Wpisz całkowitą liczbę dni, najwyżej {{most}}.",
     "last_day": "Mój ostatni dzień",
+    "last_day_missing": "Który dzień? Wpisz datę, a jeśli nie, aplikacja zapyta Cię, gdy będzie potrzebna w formularzu.",
     "current_pay": "Twoje obecne zarobki na rok",
     "current_pay_line": "Nieobowiązkowe. Na pytanie o oczekiwania aplikacja wpisuje najniższe zarobki z Twojego szukania pracy.",
     "questions": "O co pytały formularze",
@@ -821,6 +827,7 @@
     "keep": "Zapisz",
     "unopened": "Twoje dane się nie otworzyły",
     "unsaved": "Twoje dane się nie zapisały",
+    "refused": "Nie zapisano.",
     "unanswered": "Twoja odpowiedź się nie zapisała"
   },
   "sending": {

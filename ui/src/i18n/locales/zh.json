@@ -566,6 +566,8 @@
     "no_resume": "应用还没有您的简历。",
     "address_invalid": "应用无法使用这个地址。地址必须以 http:// 或 https:// 开头,且不含密码。",
     "key_invalid": "这个密钥含有空格或密钥中不会出现的字符。请重新复制。",
+    "email_invalid": "这不是完整的电子邮箱地址。请输入类似 asha@example.com 的地址。",
+    "phone_invalid": "这不是完整的电话号码。请输入 1 个带国家区号的号码，例如 +91 98765 43210。",
     "key_missing": "这个 AI 提供商还没有密钥。请粘贴一个。",
     "keychain_unavailable": "应用无法使用这台电脑的钥匙串。请解锁后重试。",
     "score_unparseable": "AI 模型的响应中没有应用可读取的评分。",
@@ -803,6 +805,7 @@
       "sponsorship_later": "现在可以，但以后需要雇主办签证",
       "sponsorship_now": "只有雇主办签证才可以"
     },
+    "right_missing": "还没有答案。请选择一个，否则申请表需要时应用会问你。",
     "job": "你现在的工作",
     "notice": "你何时可以入职",
     "not_said": "未填写",
@@ -812,7 +815,10 @@
       "serving": "我已提出离职"
     },
     "days": "天通知期",
+    "days_missing": "多少天？请输入天数，否则申请表需要时应用会问你。",
+    "days_wrong": "请输入整数天数，最多 {{most}} 天。",
     "last_day": "我的最后一天",
+    "last_day_missing": "哪一天？请输入日期，否则申请表需要时应用会问你。",
     "current_pay": "你现在的年薪",
     "current_pay_line": "选填。申请表问期望薪资时，应用填写你求职条件中的最低薪资。",
     "questions": "申请表问过你的问题",
@@ -821,6 +827,7 @@
     "keep": "保存",
     "unopened": "你的申请人信息没有打开",
     "unsaved": "你的申请人信息没有保存",
+    "refused": "未保存。",
     "unanswered": "你的回答没有保存"
   },
   "sending": {

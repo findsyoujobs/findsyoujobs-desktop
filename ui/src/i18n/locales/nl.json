@@ -566,6 +566,8 @@
     "no_resume": "De app heeft je cv nog niet.",
     "address_invalid": "De app kan dit adres niet gebruiken. Het moet beginnen met http:// of https:// en mag geen wachtwoord bevatten.",
     "key_invalid": "Deze sleutel bevat een spatie of een teken dat in geen enkele sleutel voorkomt. Kopieer hem opnieuw.",
+    "email_invalid": "Dit is geen volledig e-mailadres. Typ er een zoals asha@example.com.",
+    "phone_invalid": "Dit is geen volledig telefoonnummer. Typ 1 nummer met landnummer, zoals +91 98765 43210.",
     "key_missing": "Er is geen sleutel voor deze AI-aanbieder. Plak er een.",
     "keychain_unavailable": "De app kon de sleutelhanger van deze computer niet gebruiken. Ontgrendel hem en probeer het opnieuw.",
     "score_unparseable": "Het antwoord van het AI-model bevatte geen score die de app kan lezen.",
@@ -803,6 +805,7 @@
       "sponsorship_later": "Nu wel, maar later heb ik een visum van de werkgever nodig",
       "sponsorship_now": "Alleen met een visum van de werkgever"
     },
+    "right_missing": "Nog geen antwoord. Kies er een, anders vraagt de app het je als een formulier het nodig heeft.",
     "job": "Je huidige baan",
     "notice": "Wanneer je kunt beginnen",
     "not_said": "Niet ingevuld",
@@ -812,7 +815,10 @@
       "serving": "Ik heb al opgezegd"
     },
     "days": "dagen opzegtermijn",
+    "days_missing": "Hoeveel dagen? Typ het aantal, anders vraagt de app het je als een formulier het nodig heeft.",
+    "days_wrong": "Typ een heel aantal dagen, hoogstens {{most}}.",
     "last_day": "Mijn laatste dag",
+    "last_day_missing": "Welke dag? Typ de datum, anders vraagt de app het je als een formulier die nodig heeft.",
     "current_pay": "Je huidige loon per jaar",
     "current_pay_line": "Niet verplicht. Vraagt een formulier wat je wilt verdienen, dan vult de app het laagste loon van je zoektocht in.",
     "questions": "Wat formulieren je vroegen",
@@ -821,6 +827,7 @@
     "keep": "Opslaan",
     "unopened": "Je gegevens gingen niet open",
     "unsaved": "Je gegevens zijn niet opgeslagen",
+    "refused": "Niet opgeslagen.",
     "unanswered": "Je antwoord is niet opgeslagen"
   },
   "sending": {

@@ -566,6 +566,8 @@
     "no_resume": "Die App hat deinen Lebenslauf noch nicht.",
     "address_invalid": "Die App kann diese Adresse nicht verwenden. Sie muss mit http:// oder https:// beginnen und darf kein Passwort enthalten.",
     "key_invalid": "Dieser Schlüssel enthält ein Leerzeichen oder ein Zeichen, das in keinem Schlüssel vorkommt. Kopiere ihn noch einmal.",
+    "email_invalid": "Das ist keine vollständige E-Mail-Adresse. Gib eine ein wie asha@example.com.",
+    "phone_invalid": "Das ist keine vollständige Telefonnummer. Gib 1 Nummer mit Ländervorwahl ein, zum Beispiel +91 98765 43210.",
     "key_missing": "Für diesen KI-Anbieter gibt es keinen Schlüssel. Füge einen ein.",
     "keychain_unavailable": "Die App konnte den Schlüsselbund dieses Computers nicht verwenden. Entsperre ihn und versuche es noch einmal.",
     "score_unparseable": "Die Antwort des KI-Modells enthielt keine Bewertung, die die App lesen kann.",
@@ -803,6 +805,7 @@
       "sponsorship_later": "Jetzt schon, aber später brauche ich ein Visum vom Arbeitgeber",
       "sponsorship_now": "Nur mit einem Visum vom Arbeitgeber"
     },
+    "right_missing": "Noch keine Antwort. Wähle eine, sonst fragt dich die App, wenn ein Formular sie braucht.",
     "job": "Deine jetzige Stelle",
     "notice": "Wann du anfangen kannst",
     "not_said": "Keine Angabe",
@@ -812,7 +815,10 @@
       "serving": "Ich habe schon gekündigt"
     },
     "days": "Tage Kündigungsfrist",
+    "days_missing": "Wie viele Tage? Gib die Zahl ein, sonst fragt dich die App, wenn ein Formular sie braucht.",
+    "days_wrong": "Gib eine ganze Zahl von Tagen ein, höchstens {{most}}.",
     "last_day": "Mein letzter Tag",
+    "last_day_missing": "Welcher Tag? Gib das Datum ein, sonst fragt dich die App, wenn ein Formular es braucht.",
     "current_pay": "Dein jetziges Gehalt im Jahr",
     "current_pay_line": "Freiwillig. Fragt ein Formular nach deinem Wunschgehalt, nimmt die App das niedrigste Gehalt aus deiner Jobsuche.",
     "questions": "Was Formulare dich gefragt haben",
@@ -821,6 +827,7 @@
     "keep": "Speichern",
     "unopened": "Deine Angaben wurden nicht geöffnet",
     "unsaved": "Deine Angaben wurden nicht gespeichert",
+    "refused": "Nicht gespeichert.",
     "unanswered": "Deine Antwort wurde nicht gespeichert"
   },
   "sending": {

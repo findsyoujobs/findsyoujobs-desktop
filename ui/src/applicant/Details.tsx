@@ -1,10 +1,11 @@
-import { type HTMLInputTypeAttribute, type ReactNode, useId, useState, useSyncExternalStore } from "react";
+import { type HTMLInputTypeAttribute, type ReactNode, useId, useSyncExternalStore } from "react";
 import type { Facts, Notice, RightToWork, WorkRight } from "../api/types";
 import { byName, countryName } from "../countries";
 import { Failure } from "../Failure";
 import { Icon } from "../icons";
 import { Select } from "../Select";
 import type { Ready } from "../shell";
+import { joined } from "../usage/holds";
 import { Pay } from "../wanted/Pay";
 import { Questions } from "./Questions";
 import type { ApplicantStore, Known } from "./store";
@@ -17,6 +18,7 @@ const rights = ["unrestricted", "sponsorship_later", "sponsorship_now"] as const
 const notices = ["available", "working", "serving"] as const satisfies readonly Notice["type"][];
 const mostNoticeDays = 730;
 const field = "h-[34px] w-full rounded-[9px] bg-fill px-3 text-[13px] placeholder:text-ink3";
+const unsaid = "text-[12px] leading-[1.45] font-semibold text-warnInk";
 const small = "text-[12px] leading-[1.45] text-mute";
 
 function Group({ name, children }: { name: string; children: ReactNode }) {
@@ -28,67 +30,102 @@ function Group({ name, children }: { name: string; children: ReactNode }) {
   );
 }
 
-function Typed({ shell: { t }, store, known: { applicant }, name }: Props & { name: Text }) {
+function Typed({ shell: { t }, store, known: { applicant, refused }, name }: Props & { name: Text }) {
+  const id = useId();
   const { facts, from_resume } = applicant;
+  const wrong = refused.get(name);
+  const shown = wrong?.typed ?? facts[name];
   return (
-    <label className="flex flex-col gap-1.5 text-[13px] font-semibold">
-      {t(`applicant.${name}`)}
+    <div className="flex flex-col gap-1.5 text-[13px]">
+      <label htmlFor={`${id}-field`} className="font-semibold">
+        {t(`applicant.${name}`)}
+      </label>
       <input
-        key={facts[name]}
+        key={shown}
+        id={`${id}-field`}
         type={types[name] ?? "text"}
         dir="auto"
         autoComplete="off"
         maxLength={200}
         placeholder={from_resume[name]}
-        defaultValue={facts[name]}
+        aria-invalid={wrong !== undefined}
+        aria-describedby={wrong && id}
+        defaultValue={shown}
         onBlur={({ target }) => {
-          if (target.value.trim() !== facts[name]) store.save({ [name]: target.value });
+          const typed = target.value.trim();
+          if (typed !== shown) store.save({ [name]: typed });
         }}
         onKeyDown={({ key, currentTarget }) => {
           if (key === "Enter") currentTarget.blur();
         }}
         className={`${field} font-medium`}
       />
-    </label>
+      {wrong && (
+        <p id={id} role="alert" className="text-[12px] leading-[1.45] text-bad">
+          {joined(t("applicant.refused"), t(`error.${wrong.code}`))}
+        </p>
+      )}
+    </div>
   );
 }
 
-function Rights({ shell: { t, settings, countries }, store, known }: Props) {
+function Right({ shell: { t, settings }, store, known, work: { country, right: given } }: Props & { work: WorkRight }) {
+  const id = useId();
   const { work_rights } = known.applicant.facts;
-  const save = (rights: WorkRight[]): void => store.save({ work_rights: rights });
+  const name = countryName(settings.language, country);
+  return (
+    <li className="flex flex-wrap items-center gap-2">
+      <span className="min-w-0 flex-[1_1_140px] text-[13px] font-semibold">{name}</span>
+      <div className="min-w-0 flex-[2_1_240px]">
+        <Select
+          name={name}
+          describedBy={given === null ? id : undefined}
+          value={given ?? ""}
+          pick={(picked) => store.save({ work_rights: work_rights.map((one) => (one.country === country ? { country, right: picked as RightToWork } : one)) })}
+        >
+          {given === null && (
+            <option value="" disabled>
+              {t("applicant.pick")}
+            </option>
+          )}
+          {rights.map((one) => (
+            <option key={one} value={one}>
+              {t(`applicant.right.${one}`)}
+            </option>
+          ))}
+        </Select>
+      </div>
+      <button
+        type="button"
+        aria-label={t("wanted.remove", { name })}
+        onClick={() => store.save({ work_rights: work_rights.filter((one) => one.country !== country) })}
+        className="grid size-[34px] shrink-0 place-items-center rounded-[9px] bg-fill text-ink2"
+      >
+        <Icon name="x" size={14} />
+      </button>
+      {given === null && (
+        <p id={id} className={`basis-full ${unsaid}`}>
+          {t("applicant.right_missing")}
+        </p>
+      )}
+    </li>
+  );
+}
+
+function Rights({ shell, store, known }: Props) {
+  const { t, settings, countries } = shell;
+  const { work_rights } = known.applicant.facts;
   const others = byName(settings.language, countries).filter(({ code }) => work_rights.every(({ country }) => country !== code));
   return (
     <fieldset className="shrink-0 rounded-2xl bg-panel p-5 shadow-cardSh">
       <legend className="float-start pb-1.5 text-[14.5px] font-bold">{t("applicant.rights")}</legend>
       <p className={`clear-both pb-3 ${small}`}>{t("applicant.rights_line")}</p>
       <ul className="flex flex-col gap-2">
-        {work_rights.map(({ country, right: given }) => {
-          const name = countryName(settings.language, country);
-          return (
-            <li key={country} className="flex flex-wrap items-center gap-2">
-              <span className="min-w-0 flex-[1_1_140px] text-[13px] font-semibold">{name}</span>
-              <div className="min-w-0 flex-[2_1_240px]">
-                <Select name={name} value={given} pick={(picked) => save(work_rights.map((one) => (one.country === country ? { country, right: picked as RightToWork } : one)))}>
-                  {rights.map((one) => (
-                    <option key={one} value={one}>
-                      {t(`applicant.right.${one}`)}
-                    </option>
-                  ))}
-                </Select>
-              </div>
-              <button
-                type="button"
-                aria-label={t("wanted.remove", { name })}
-                onClick={() => save(work_rights.filter((one) => one.country !== country))}
-                className="grid size-[34px] shrink-0 place-items-center rounded-[9px] bg-fill text-ink2"
-              >
-                <Icon name="x" size={14} />
-              </button>
-            </li>
-          );
-        })}
+        {work_rights.map((work) => (
+          <Right key={work.country} shell={shell} store={store} known={known} work={work} />
+        ))}
         <li>
-          <Select name={t("applicant.add_country")} value="" pick={(country) => save([...work_rights, { country, right: "unrestricted" }])}>
+          <Select name={t("applicant.add_country")} value="" pick={(country) => store.save({ work_rights: [...work_rights, { country, right: null }] })}>
             <option value="" disabled>
               {t("applicant.add_country")}
             </option>
@@ -107,20 +144,28 @@ function Rights({ shell: { t, settings, countries }, store, known }: Props) {
 function NoticeFields({ shell: { t }, store, known }: Props) {
   const id = useId();
   const { notice } = known.applicant.facts;
-  const [picked, setPicked] = useState<Notice["type"]>();
-  const type = picked ?? notice?.type;
-  const days = notice?.type === "working" ? notice.days : undefined;
-  const lastDay = notice?.type === "serving" ? notice.last_day : undefined;
+  const held = known.refused.get("notice")?.typed;
+  const isWrong = held !== undefined;
+  const days = notice?.type === "working" ? notice.days : null;
+  const lastDay = notice?.type === "serving" ? notice.last_day : null;
+  const shown = held ?? String(days ?? lastDay ?? "");
+  const isMissing = (notice?.type === "working" && days === null) || (notice?.type === "serving" && lastDay === null);
+  const missing = t(notice?.type === "serving" ? "applicant.last_day_missing" : "applicant.days_missing");
+  const wrong = notice?.type === "serving" ? missing : t("applicant.days_wrong", { most: mostNoticeDays });
+  const describedBy = isWrong || isMissing ? `${id}-line` : undefined;
 
-  function save(next: Notice | null): void {
-    setPicked(undefined);
-    store.save({ notice: next });
+  function pick(type: string): void {
+    const picked: Record<string, Notice> = {
+      available: { type: "available" },
+      working: { type: "working", days: null },
+      serving: { type: "serving", last_day: null },
+    };
+    store.save({ notice: picked[type] ?? null });
   }
 
-  function pick(next: string): void {
-    if (next === "") save(null);
-    else if (next === "available") save({ type: "available" });
-    else setPicked(next as Notice["type"]);
+  function keep(input: HTMLInputElement, said: Notice): void {
+    if (!input.checkValidity()) store.hold("notice", input.value);
+    else if (isWrong || input.value !== shown) store.save({ notice: said });
   }
 
   return (
@@ -128,7 +173,7 @@ function NoticeFields({ shell: { t }, store, known }: Props) {
       <p id={id} className="text-[13px] font-semibold">
         {t("applicant.notice")}
       </p>
-      <Select labelledBy={id} value={type ?? ""} pick={pick}>
+      <Select labelledBy={id} value={notice?.type ?? ""} pick={pick}>
         <option value="">{t("applicant.not_said")}</option>
         {notices.map((one) => (
           <option key={one} value={one}>
@@ -136,38 +181,43 @@ function NoticeFields({ shell: { t }, store, known }: Props) {
           </option>
         ))}
       </Select>
-      {type === "working" && (
+      {notice?.type === "working" && (
         <label className="flex items-center gap-2 text-[13px]">
           <input
-            key={days}
+            key={shown}
             type="number"
             min={0}
             max={mostNoticeDays}
             step={1}
-            required
-            defaultValue={days}
-            onBlur={({ target }) => {
-              if (target.checkValidity() && target.valueAsNumber !== days) save({ type: "working", days: target.valueAsNumber });
-            }}
+            aria-invalid={isWrong}
+            aria-describedby={describedBy}
+            defaultValue={shown}
+            onBlur={({ target }) => keep(target, { type: "working", days: target.value === "" ? null : target.valueAsNumber })}
             className={`${field} max-w-[92px]`}
           />
           {t("applicant.days")}
         </label>
       )}
-      {type === "serving" && (
+      {notice?.type === "serving" && (
         <label className="flex flex-wrap items-center gap-2 text-[13px]">
           {t("applicant.last_day")}
           <input
-            key={lastDay}
+            key={shown}
             type="date"
-            required
-            defaultValue={lastDay}
-            onBlur={({ target }) => {
-              if (target.checkValidity() && target.value !== lastDay) save({ type: "serving", last_day: target.value });
-            }}
+            min="1970-01-01"
+            max="2200-12-31"
+            aria-invalid={isWrong}
+            aria-describedby={describedBy}
+            defaultValue={shown}
+            onBlur={({ target }) => keep(target, { type: "serving", last_day: target.value || null })}
             className={`${field} max-w-[160px]`}
           />
         </label>
+      )}
+      {describedBy && (
+        <p id={describedBy} role={isWrong ? "alert" : undefined} className={isWrong ? "text-[12px] leading-[1.45] text-bad" : unsaid}>
+          {isWrong ? joined(t("applicant.refused"), wrong) : missing}
+        </p>
       )}
     </div>
   );
