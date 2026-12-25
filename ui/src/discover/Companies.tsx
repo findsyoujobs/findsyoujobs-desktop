@@ -63,7 +63,7 @@ function Follow({ shell: { t }, store }: Pick<Props, "shell" | "store">) {
 
 function Company({ shell: { t, settings }, store, source }: Pick<Props, "shell" | "store"> & { source: FollowedSource }) {
   const { url, last_read } = source;
-  const name = source.company ?? url.replace(/^https?:\/\//, "");
+  const name = source.company ?? url.replace("https://", "");
   const failure = last_read?.failure ?? null;
   return (
     <li className="flex items-center gap-3 py-2.5">

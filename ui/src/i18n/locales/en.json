@@ -81,7 +81,7 @@
     },
     "trashed": {
       "title": "Trashed.",
-      "line": "You trashed this job: {{when}}. The next scan will not bring it back.",
+      "line": "You trashed this job on {{when}}. The next scan will not bring it back.",
       "restore": "Restore this job"
     },
     "failed": {
