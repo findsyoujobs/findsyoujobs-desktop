@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use findsyoujobs_cdp::CdpError;
 use findsyoujobs_cdp::commands::page::DialogKind;
-use findsyoujobs_cdp::page::{Dialog, DialogAnswer, PageError};
+use findsyoujobs_cdp::page::{Dialog, DialogAnswer, Page, PageError};
 use serde_json::json;
 
 use crate::rig::{Outcome, Rig, click, done, reads, refused};
@@ -184,6 +184,31 @@ async fn a_crashed_page_ends_its_wait_and_still_closes() -> Outcome {
     crashed?;
     assert_eq!(waited?.code(), "page_crashed");
     done(page.close()).await?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_page_has_ended_by_the_time_its_call_fails() -> Outcome {
+    let mut rig = Rig::start().await?;
+    let waits = |page: Page| async move {
+        let failed = page.read("new Promise(() => {})").await.err();
+        (failed, page.ended().map(PageError::from))
+    };
+    let page = rig.at("blur.html").await?;
+    let crashed = tokio::spawn(waits(page.clone()));
+    done(page.read("1")).await?;
+    done(page.crash()).await?;
+    let (failed, ended) = crashed.await?;
+    assert_eq!(ended, Some(CdpError::TargetCrashed.into()));
+    assert_eq!(ended, failed);
+
+    let page = rig.at("blur.html").await?;
+    let killed = tokio::spawn(waits(page.clone()));
+    done(page.read("1")).await?;
+    rig.kill()?;
+    let (failed, ended) = killed.await?;
+    assert_eq!(ended.as_ref().map(PageError::code), Some("browser_crashed"));
+    assert_eq!(ended, failed);
     Ok(())
 }
 
