@@ -297,10 +297,10 @@ pub(super) struct Span {
 }
 
 pub(super) fn month_named(word: &str) -> Option<u32> {
-    let is_it = |month: &&str| {
-        word.len() >= 3 && (month.starts_with(word) || word == "sept" && **month == *"september")
+    let is_it = |month: &str| {
+        word.len() >= 3 && (month.starts_with(word) || word == "sept" && month == "september")
     };
-    let at = MONTHS.iter().position(|month| is_it(&month))?;
+    let at = MONTHS.iter().position(|month| is_it(month))?;
     u32::try_from(at + 1).ok()
 }
 

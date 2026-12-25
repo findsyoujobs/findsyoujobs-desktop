@@ -92,12 +92,39 @@ fn an_application_that_did_not_go_out_can_be_sent_later() -> Outcome {
     ] {
         let (db, application) = database()?;
         let first = start(&db, &application, 2)?;
-        assert!(start(&db, &application, 2).is_err(), "2 runs at once");
         apply::end(&db, &first, &ended(status), 5)?;
         assert!(!apply::is_sent(&db, &application)?, "{status}");
         let second = start(&db, &application, 6)?;
         assert!(apply::submitting(&db, &second, 7)?, "{status}");
         assert_eq!(stage(&db, &application)?, Stage::Queued);
+    }
+    Ok(())
+}
+
+#[test]
+fn a_new_run_takes_the_place_of_one_before_the_click_and_never_of_one_past_it() -> Outcome {
+    let (db, application) = database()?;
+    let first = start(&db, &application, 2)?;
+    let second = start(&db, &application, 3)?;
+    let left = apply::get(&db, &first)?.ok_or("no run")?;
+    assert_eq!((left.status, left.ended_at), (Status::Interrupted, Some(3)));
+    assert!(apply::submitting(&db, &second, 4)?);
+    assert!(start(&db, &application, 5).is_err(), "2 runs at once");
+    Ok(())
+}
+
+#[test]
+fn a_run_that_breaks_off_past_the_click_is_unconfirmed() -> Outcome {
+    for status in [Status::Failed, Status::Cancelled, Status::WaitingForUser] {
+        let (db, application) = database()?;
+        let run = start(&db, &application, 2)?;
+        assert!(apply::submitting(&db, &run, 3)?);
+        apply::cancelled(&db, &run, 4)?;
+        assert_eq!(apply::get(&db, &run)?.ok_or("no run")?.ended_at, None);
+        apply::end(&db, &run, &ended(status), 5)?;
+        let left = apply::get(&db, &run)?.ok_or("no run")?;
+        assert_eq!(left.status, Status::Unconfirmed, "{status}");
+        assert!(apply::is_sent(&db, &application)?);
     }
     Ok(())
 }
