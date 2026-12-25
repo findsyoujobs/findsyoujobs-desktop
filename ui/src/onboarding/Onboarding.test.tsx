@@ -55,7 +55,8 @@ function hold(core: FakeCore, action: string): () => void {
   return () => answer();
 }
 
-const readsOnce = "then reads it 1 time to suggest job titles. Your provider can charge you for that call.";
+const readsOnce = "After the save, open/small reads your resume 1 time to suggest job titles. Your provider can charge you for that call.";
+const connectingReads = "When you connect a provider, its model reads your resume 1 time to suggest job titles. Your provider can charge you for that call.";
 const broke = { code: "store_failed", detail: "disk full" };
 const resumeKinds = "PDF, DOCX, ODT, Markdown, or TXT";
 const wantedLine = "Titles, places, pay and job types";
@@ -125,7 +126,7 @@ test("a new user walks from the language to Discover in 1 card, and the app then
   expect(button("Continue").disabled).toBe(true);
   await pick(user, "Choose a file", resume.markdown, "asha.md");
   await screen.findByRole("article", { name: "asha.md" });
-  expect(screen.getByText(`Continue saves it. open/small ${readsOnce}`)).toBeTruthy();
+  expect(screen.getByText(`Continue saves it. ${readsOnce}`)).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Use this resume" })).toBeNull();
   expect(core.resume()).toBeNull();
   await press(user, "Continue");
@@ -218,6 +219,29 @@ test("an AI model the user went without is a skipped row, and Set up opens it ag
   await heading("Your resume");
   await heading("Set up your job search. 2 of 4 ready.", 1);
   expect(card()[1]).toBe("AI model | OpenRouter | Change");
+});
+
+test("with a resume kept, the form of a provider says before Save that the model reads it and may cost money", async () => {
+  const core = fakeCore({ step: "wanted", resume, prefs: { titles: ["Cook"] } });
+  const user = await launch(core);
+  await press(user, "Set up, AI model");
+  await press(user, "Set up, OpenRouter");
+  const form = await screen.findByRole("form", { name: "OpenRouter" });
+  expect(within(form).getByText(connectingReads)).toBeTruthy();
+  expect(core.wanted.calls()).toBe(0);
+  await user.type(screen.getByLabelText("API key"), "sk-test-key-WXYZ");
+  await press(user, "Save");
+  await vi.waitFor(() => expect(core.wanted.calls()).toBe(1));
+  await press(user, "Set up, An OpenAI API key");
+  await screen.findByRole("form", { name: "An OpenAI API key" });
+  expect(screen.queryByText(connectingReads)).toBeNull();
+});
+
+test("with no resume yet, the form of a provider names no call", async () => {
+  const user = await launch(fakeCore({ step: "model" }));
+  await press(user, "Set up, OpenRouter");
+  await screen.findByRole("form", { name: "OpenRouter" });
+  expect(screen.queryByText(connectingReads)).toBeNull();
 });
 
 test("a row says when the app could not read what the user chose there", async () => {
@@ -517,7 +541,7 @@ test("a user with no file pastes the text of their resume, and Continue saves it
   expect(button("Continue").disabled).toBe(true);
   expect(screen.getByText("Add your resume to go on.")).toBeTruthy();
   await user.type(text, "# Asha Raman");
-  expect(await screen.findByText(`Continue saves it. open/small ${readsOnce}`)).toBeTruthy();
+  expect(await screen.findByText(`Continue saves it. ${readsOnce}`)).toBeTruthy();
   await press(user, "Continue");
   await heading("What you want");
   expect(asked(core, "resume.save")).toEqual([{ markdown: "# Asha Raman", source_format: "typed" }]);
@@ -627,6 +651,16 @@ test("a new file over a kept resume waits for Save, and Keep the old one drops i
   await press(user, "Save");
   await heading("What you want");
   expect(core.resume()).toMatchObject({ source_filename: "new.md", version: 2 });
+});
+
+test("the line beside Save for a new file over a kept resume starts with a word of its own", async () => {
+  const core = fakeCore({ step: "wanted", resume, prefs: { titles: ["Cook"] } });
+  await connect(core);
+  const user = await launch(core);
+  await press(user, "Change, Your resume");
+  await screen.findByRole("article", { name: "My resume" });
+  await pick(user, "Replace file", "# New", "new.md");
+  expect(await screen.findByText(readsOnce)).toBeTruthy();
 });
 
 test("the step's button saves what the user edits, an edit with no change saves nothing, and an empty one can't go on", async () => {

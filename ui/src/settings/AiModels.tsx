@@ -16,7 +16,7 @@ import { exampleAddress, type Kept, listsWithoutKey, type ModelsStore } from "./
 const wantsANewKey: readonly (ErrorCode | null)[] = ["auth_failed", "key_missing"];
 
 type Props = { shell: Ready; store: ModelsStore };
-type WaitingProps = Props & { usage: UsageStore };
+type WaitingProps = Props & { usage: UsageStore; /** What connecting a provider starts at once. */ starts?: string | undefined };
 type Health = "none" | "untested" | "testing" | "ready" | "failed" | "paused";
 const callsAtOnce: readonly Settings["scoring_cap"][] = [1, 2, 4, 8, 20, null];
 const looks: Readonly<Record<Health, string>> = {
@@ -81,7 +81,7 @@ function keyLine(t: Translate, { provider, connection }: KnownProvider): string 
   return provider === "local" ? t("models.key_none") : t("error.key_missing");
 }
 
-function ConnectForm({ shell: { t }, store, known, form }: Props & { known: KnownProvider; form: NonNullable<Kept["form"]> }) {
+function ConnectForm({ shell: { t }, store, starts, known, form }: Omit<WaitingProps, "usage"> & { known: KnownProvider; form: NonNullable<Kept["form"]> }) {
   const { provider, connection, default_base_url } = known;
   const local = provider === "local";
   const own = connection !== null && connection.base_url !== default_base_url ? connection.base_url : "";
@@ -120,6 +120,7 @@ function ConnectForm({ shell: { t }, store, known, form }: Props & { known: Know
         <Icon name="lock" size={14} />
         {t("models.key_note")}
       </p>
+      {starts !== undefined && <p className="text-[12.5px] leading-[1.45] text-ink2">{starts}</p>}
       <div className="flex justify-end gap-2">
         <button type="button" disabled={form.saving} onClick={() => store.edit(undefined)} className={quiet}>
           {t("resume.cancel")}
@@ -180,7 +181,7 @@ function Waits({ shell, hold }: { shell: Ready; hold: Hold }) {
   );
 }
 
-function ProviderRow({ shell, store, usage, known, kept }: WaitingProps & { known: KnownProvider; kept: Kept }) {
+function ProviderRow({ shell, store, usage, starts, known, kept }: WaitingProps & { known: KnownProvider; kept: Kept }) {
   const { t, settings } = shell;
   const state = useSyncExternalStore(usage.subscribe, usage.read);
   const { provider, connection, default_base_url } = known;
@@ -213,7 +214,7 @@ function ProviderRow({ shell, store, usage, known, kept }: WaitingProps & { know
         <div role="status">{connection?.last_test && <TestResult shell={shell} test={connection.last_test} pricesChecked={kept.pricesChecked} />}</div>
       </div>
       {!form && <Buttons shell={shell} store={store} known={known} health={health} holds={holds} retry={() => usage.retry(provider)} />}
-      {form && <ConnectForm shell={shell} store={store} known={known} form={form} />}
+      {form && <ConnectForm shell={shell} store={store} starts={starts} known={known} form={form} />}
     </li>
   );
 }
@@ -322,14 +323,14 @@ function Opened({ shell: { t }, store, children }: OpenedProps) {
   );
 }
 
-function ProviderList({ shell, store, usage, kept }: WaitingProps & { kept: Kept }) {
+function ProviderList({ shell, store, usage, starts, kept }: WaitingProps & { kept: Kept }) {
   const { t } = shell;
   return (
     <Group id="providers" title={t("models.providers")}>
       <Card>
         <ul>
           {kept.providers.map((known) => (
-            <ProviderRow key={known.provider} shell={shell} store={store} usage={usage} known={known} kept={kept} />
+            <ProviderRow key={known.provider} shell={shell} store={store} usage={usage} starts={starts} known={known} kept={kept} />
           ))}
         </ul>
       </Card>

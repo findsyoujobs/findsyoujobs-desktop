@@ -18,7 +18,7 @@ import type { UsageStore } from "../usage/store";
 import type { WantedStore } from "../wanted/store";
 import { Wanted } from "../wanted/Wanted";
 import { Wordmark } from "../Wordmark";
-import { ResumeBody, wayOn } from "./ResumeBody";
+import { readerOf, ResumeBody, wayOn } from "./ResumeBody";
 import { type Going, isPast, type OnboardingStore, type OpenStep, steps } from "./store";
 
 type Stores = { onboarding: OnboardingStore; models: ModelsStore; resume: ResumeStore; wanted: WantedStore; usage: UsageStore };
@@ -167,9 +167,11 @@ function LanguageStep(props: Props) {
 }
 
 function ModelStep(props: Props) {
-  const { shell, models, usage } = props;
+  const { shell, models, resume, usage } = props;
   const { t } = shell;
   const state = useSyncExternalStore(models.subscribe, models.read);
+  const { kept } = useSyncExternalStore(resume.subscribe, resume.read);
+  const startsRead = kept.phase === "kept" && kept.resume !== null && readerOf(state) === null;
   const isWithout = state.phase === "kept" && state.providers.every(({ connection }) => connection === null);
   return (
     <OpenedStep
@@ -180,7 +182,7 @@ function ModelStep(props: Props) {
       before={isWithout ? t("onboarding.no_model") : undefined}
     >
       <p className="text-[14px] leading-[1.55] text-ink2">{t("onboarding.model_line")}</p>
-      <Providers shell={shell} store={models} usage={usage} />
+      <Providers shell={shell} store={models} usage={usage} starts={startsRead ? t("onboarding.connecting_reads") : undefined} />
     </OpenedStep>
   );
 }
