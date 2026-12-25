@@ -29,7 +29,9 @@ impl Drop for Helper {
     }
 }
 
-/// On Linux the child draws on its own X server, so the test needs no desktop.
+/// On Linux the child draws on its own X server, so the test needs no desktop. It gets no session
+/// bus. systemd starts the desktop portal of that bus without this server's `DISPLAY`, so the portal
+/// never answers, and GTK holds the app's start for 35 s.
 pub struct Screen(Option<(Helper, String)>);
 
 impl Screen {
@@ -50,7 +52,12 @@ impl Screen {
         Ok(Self(Some((server, format!(":{}", number.trim())))))
     }
 
-    pub fn display(&self) -> Option<(&str, &str)> {
-        self.0.as_ref().map(|(_, name)| ("DISPLAY", name.as_str()))
+    pub fn env(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.0.iter().flat_map(|(_, name)| {
+            [
+                ("DISPLAY", name.as_str()),
+                ("DBUS_SESSION_BUS_ADDRESS", "disabled:"),
+            ]
+        })
     }
 }

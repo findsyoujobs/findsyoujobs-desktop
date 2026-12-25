@@ -140,7 +140,7 @@ fn every_quit_path_leaves_only_the_main_file_and_no_app_starts_before_it_recover
 fn the_app_on(folder: &Path, screen: &Screen) -> Result<Command, Box<dyn Error>> {
     let mut app = Command::new(env::current_exe()?);
     app.env(FOLDER, folder)
-        .envs(screen.display())
+        .envs(screen.env())
         .stdin(Stdio::piped())
         .stdout(Stdio::piped());
     Ok(app)

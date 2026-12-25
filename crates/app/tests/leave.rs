@@ -53,7 +53,7 @@ fn main() -> Outcome {
     let screen = Screen::start()?;
     let status = Command::new(env::current_exe()?)
         .env(CHILD, "")
-        .envs(screen.display())
+        .envs(screen.env())
         .status()?;
     if !status.success() {
         println!("test {TEST} ... FAILED");

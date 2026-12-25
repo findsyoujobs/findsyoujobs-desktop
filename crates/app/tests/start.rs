@@ -41,7 +41,7 @@ fn launch(
     let mut app = Command::new(env!("CARGO_BIN_EXE_findsyoujobs"))
         .env("HOME", home)
         .env_remove("XDG_DATA_HOME")
-        .envs(screen.display())
+        .envs(screen.env())
         .stderr(Stdio::piped())
         .spawn()?;
     let said = app.stderr.take().ok_or("the app has no stderr")?;
