@@ -310,6 +310,8 @@
     "upload": "上传你最新的简历",
     "choose": "选择文件",
     "replace": "替换文件",
+    "or": "或",
+    "paste": "粘贴文本",
     "limits": "{{formats}}，最大 {{size}}。",
     "local": "在这台电脑上读取。只有文本会发送给你的 AI 模型。",
     "reading": "正在读取",

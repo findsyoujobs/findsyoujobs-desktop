@@ -11,8 +11,8 @@ type Unread = { phase: "unread"; file: File; error: unknown };
 type Save = { saving: boolean; error: unknown };
 /** A file the app read and has not saved. `error` says why its last save failed. */
 export type Read = Save & { phase: "read"; file: File; imported: ImportedResume };
-/** The kept resume with the user's changes, which the app has not saved. `error` says why the last save failed. */
-export type Editing = Save & { phase: "editing"; resume: Resume; markdown: string };
+/** Text the user changes and the app has not saved: that of the kept `resume`, or a new one's. `error` says why the last save failed. */
+export type Editing = Save & { phase: "editing"; resume: Resume | null; markdown: string };
 
 export type ResumeState = { kept: Loading | Unopened | Kept; work?: Reading | Unread | Read | Editing };
 export type ResumeStore = {
@@ -22,7 +22,8 @@ export type ResumeStore = {
   pick: (file: File) => void;
   drop: () => void;
   use: (read: Read) => void;
-  edit: (resume: Resume) => void;
+  /** Opens the text of the kept resume, or an empty text for a new one. */
+  edit: (resume: Resume | null) => void;
   write: (editing: Editing, markdown: string) => void;
   save: (editing: Editing) => void;
   /** Saves the file or the edit on the screen, if there is one, and tells if the core then holds a resume. */
@@ -52,12 +53,17 @@ async function base64(file: File): Promise<string> {
   return bytes;
 }
 
+export function isChanged({ resume, markdown }: Editing): boolean {
+  return markdown !== (resume?.markdown ?? "");
+}
+
 function inputOf(work: Read | Editing): Input<"resume.save"> {
   if (work.phase === "read") {
     const { file, imported } = work;
     return { markdown: imported.markdown, source_format: imported.format, source_filename: file.name };
   }
   const { resume, markdown } = work;
+  if (resume === null) return { markdown, source_format: "typed" };
   return { markdown, source_format: resume.source_format, source_filename: resume.source_filename, is_edit: true };
 }
 
@@ -112,7 +118,7 @@ export function startResume(): ResumeStore {
 
   async function keep(): Promise<boolean> {
     const { kept, work } = state;
-    if (work?.phase === "read" || (work?.phase === "editing" && work.markdown !== work.resume.markdown)) return save(work);
+    if (work?.phase === "read" || (work?.phase === "editing" && isChanged(work))) return save(work);
     show({ kept });
     return kept.phase === "kept" && kept.resume !== null;
   }
@@ -132,7 +138,7 @@ export function startResume(): ResumeStore {
     drop: () => show({ kept: state.kept }),
     use: (read) => void save(read),
     edit(resume) {
-      show({ ...state, work: { phase: "editing", resume, markdown: resume.markdown, saving: false, error: undefined } });
+      show({ ...state, work: { phase: "editing", resume, markdown: resume?.markdown ?? "", saving: false, error: undefined } });
     },
     write: (editing, markdown) => show({ ...state, work: { ...editing, markdown } }),
     save: (editing) => void save(editing),

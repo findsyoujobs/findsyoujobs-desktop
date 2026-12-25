@@ -310,6 +310,8 @@
     "upload": "Sube tu currículum más reciente",
     "choose": "Elegir un archivo",
     "replace": "Reemplazar archivo",
+    "or": "o",
+    "paste": "Pegar el texto",
     "limits": "{{formats}}, hasta {{size}}.",
     "local": "Se lee en este ordenador. Solo su texto va a tu modelo de IA.",
     "reading": "Leyendo",

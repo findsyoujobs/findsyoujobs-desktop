@@ -6,7 +6,7 @@ import { quiet, strong } from "../settings/controls";
 import type { Ready } from "../shell";
 import { Check } from "./Check";
 import { Markdown } from "./Markdown";
-import type { Editing, Read, ResumeState, ResumeStore } from "./resume";
+import { type Editing, isChanged, type Read, type ResumeState, type ResumeStore } from "./resume";
 
 const formats = ["PDF", "DOCX", "ODT", "Markdown", "TXT"];
 
@@ -38,11 +38,12 @@ export function FileButton({ words, primary, pick }: { words: string; primary?: 
   );
 }
 
-export function Upload({ shell: { t, settings }, store }: Props) {
+/** Asks for a resume file. `children` are the other ways to give one. */
+export function Upload({ shell: { t, settings }, store, short = false, children }: Props & { short?: boolean; children?: ReactNode }) {
   const size = new Intl.NumberFormat(settings.language, { style: "unit", unit: "megabyte" }).format(20);
   return (
     <>
-      <div className="flex min-h-[250px] flex-col items-center justify-center gap-2.5 rounded-2xl border-[1.5px] border-dashed border-ringStrong bg-listBg px-5 text-center">
+      <div className={`flex flex-col items-center justify-center gap-2.5 rounded-2xl border-[1.5px] border-dashed border-ringStrong bg-listBg px-5 text-center ${short ? "min-h-[200px]" : "min-h-[250px]"}`}>
         <span className="grid size-[52px] place-items-center rounded-full bg-accSoft text-accText">
           <Icon name="upload" size={24} />
         </span>
@@ -50,6 +51,7 @@ export function Upload({ shell: { t, settings }, store }: Props) {
         <p className="text-[12.5px] text-mute">{t("resume.limits", { formats: fileKinds(settings.language), size })}</p>
         <FileButton primary words={t("resume.choose")} pick={store.pick} />
       </div>
+      {children}
       <p className="flex items-center justify-center gap-2 text-[12.5px] text-mute">
         <Icon name="lock" size={14} />
         {t("resume.local")}
@@ -180,8 +182,8 @@ export function Text({ shell: { t }, store, editing }: Props & { editing: Editin
 
 function Editor({ shell, store, editing }: Props & { editing: Editing }) {
   const { t } = shell;
-  const { resume, markdown, saving, error } = editing;
-  const nothingToSave = markdown === resume.markdown || markdown.trim() === "";
+  const { markdown, saving, error } = editing;
+  const nothingToSave = !isChanged(editing) || markdown.trim() === "";
   return (
     <>
       {error !== undefined && <Failure t={t} title={t("unsaved.title", { value: t("nav.resume") })} error={error} />}

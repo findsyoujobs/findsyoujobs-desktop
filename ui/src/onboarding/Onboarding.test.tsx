@@ -6,7 +6,7 @@ import { type UserEvent, userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { eventChannel, type Resume, type Step } from "../api/types";
 import { violations } from "../tests/axe";
-import { type FakeCore, fakeCore, fakeDisplay, openPage } from "../tests/fakes";
+import { type FakeCore, fakeCore, fakeDisplay, openPage, openResume } from "../tests/fakes";
 
 const resume: Resume = {
   markdown: "# Asha Raman\n\n- Built the billing service",
@@ -42,6 +42,10 @@ function card(): string[] {
 
 function pick(user: UserEvent, name: string, text: string, filename: string): Promise<void> {
   return user.upload(screen.getByLabelText(name), new File([text], filename));
+}
+
+function editor(): Promise<HTMLTextAreaElement> {
+  return screen.findByRole<HTMLTextAreaElement>("textbox", { name: "The text of your resume, in markdown" });
 }
 
 /** Holds the core's answer to `action` until the test lets it go. */
@@ -465,6 +469,60 @@ test("a file the app could not read says why, and leaves the user a way to pick 
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
+test("a user with no file pastes the text of their resume, and Continue saves it", async () => {
+  const core = fakeCore({ step: "resume" });
+  await connect(core);
+  const user = await launch(core);
+  await press(user, "Paste the text");
+  const text = await editor();
+  expect(document.activeElement).toBe(text);
+  expect(button("Continue").disabled).toBe(true);
+  expect(screen.getByText("Add your resume to go on.")).toBeTruthy();
+  await user.type(text, "# Asha Raman");
+  expect(await screen.findByText(`Continue saves it. open/small ${readsOnce}`)).toBeTruthy();
+  await press(user, "Continue");
+  await heading("What you want");
+  expect(asked(core, "resume.save")).toEqual([{ markdown: "# Asha Raman", source_format: "typed" }]);
+  expect(core.wanted.calls()).toBe(1);
+  expect(card()[2]).toBe("Your resume | Version 1 | Change");
+});
+
+test("a scanned file offers to paste the text, and Cancel brings the upload back", async () => {
+  const core = fakeCore({ step: "resume" });
+  core.refusals.set("resume.import", { code: "pdf_no_text", detail: "2 pages" });
+  const user = await launch(core);
+  await screen.findByLabelText("Choose a file");
+  await pick(user, "Choose a file", "%PDF", "scan.pdf");
+  await user.click(within(await screen.findByRole("alert")).getByRole("button", { name: "Paste the text" }));
+  await editor();
+  expect(screen.queryByRole("alert")).toBeNull();
+  await press(user, "Cancel");
+  expect(await screen.findByLabelText("Choose a file")).toBeTruthy();
+  expect(screen.getAllByRole("button", { name: "Paste the text" })).toHaveLength(1);
+  expect(asked(core, "resume.save")).toEqual([]);
+});
+
+test("text the user pasted and left behind waits in My resume, where Save keeps it as the next version", async () => {
+  const core = fakeCore({ step: "wanted", resume, prefs: { titles: ["Cook"] } });
+  core.refusals.set("resume.import", { code: "pdf_no_text", detail: "2 pages" });
+  const user = await launch(core);
+  await press(user, "Change, Your resume");
+  await screen.findByRole("article", { name: "My resume" });
+  await pick(user, "Replace file", "%PDF", "scan.pdf");
+  await press(user, "Paste the text");
+  await user.type(await editor(), "# Typed");
+  await press(user, "Change, Language and country");
+  await press(user, "Save");
+  await heading("What you want");
+  await press(user, "Continue");
+  await heading("Discover", 1);
+  await openResume(user);
+  expect((await editor()).value).toBe("# Typed");
+  await press(user, "Save");
+  await screen.findByRole("article", { name: "My resume" });
+  expect(core.resume()).toMatchObject({ markdown: "# Typed", source_format: "typed", source_filename: null, version: 2 });
+});
+
 test("a new file over a kept resume waits for Save, and Keep the old one drops it", async () => {
   const core = fakeCore({ step: "wanted", resume, prefs: { titles: ["Cook"] } });
   const user = await launch(core);
@@ -497,7 +555,7 @@ test("the step's button saves what the user edits, an edit with no change saves 
 
   await press(user, "Change, Your resume");
   await press(user, "Edit");
-  const text = screen.getByRole("textbox", { name: "The text of your resume, in markdown" });
+  const text = await editor();
   expect(screen.getAllByRole("button", { name: "Save" })).toHaveLength(1);
   await user.clear(text);
   expect(button("Save").disabled).toBe(true);
@@ -509,7 +567,7 @@ test("the step's button saves what the user edits, an edit with no change saves 
 
   await press(user, "Change, Your resume");
   await press(user, "Edit");
-  await user.type(screen.getByRole("textbox", { name: "The text of your resume, in markdown" }), "x");
+  await user.type(await editor(), "x");
   await press(user, "Cancel");
   await screen.findByRole("article", { name: "My resume" });
   expect(core.resume()?.markdown).toBe("# Asha R");
@@ -520,7 +578,7 @@ test("an edit that did not save stays in the box with the reason, and Continue t
   core.refusals.set("resume.save", broke);
   const user = await launch(core);
   await press(user, "Edit");
-  const text = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "The text of your resume, in markdown" });
+  const text = await editor();
   await user.type(text, "!");
   await press(user, "Continue");
   expect(within(await screen.findByRole("alert")).getByRole("heading").textContent).toBe("My resume did not save");

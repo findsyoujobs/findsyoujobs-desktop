@@ -310,6 +310,8 @@
     "upload": "Upload your latest resume",
     "choose": "Choose a file",
     "replace": "Replace file",
+    "or": "or",
+    "paste": "Paste the text",
     "limits": "{{formats}}, up to {{size}}.",
     "local": "Read on this computer. Only its text goes to your AI model.",
     "reading": "Reading",

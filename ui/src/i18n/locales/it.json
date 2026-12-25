@@ -310,6 +310,8 @@
     "upload": "Carica il tuo curriculum più recente",
     "choose": "Scegli un file",
     "replace": "Sostituisci file",
+    "or": "oppure",
+    "paste": "Incolla il testo",
     "limits": "{{formats}}, fino a {{size}}.",
     "local": "Letto su questo computer. Solo il testo va al tuo modello di IA.",
     "reading": "Lettura in corso",

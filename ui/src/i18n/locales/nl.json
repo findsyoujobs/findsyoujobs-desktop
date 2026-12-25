@@ -310,6 +310,8 @@
     "upload": "Upload je nieuwste cv",
     "choose": "Kies een bestand",
     "replace": "Bestand vervangen",
+    "or": "of",
+    "paste": "Tekst plakken",
     "limits": "{{formats}}, tot {{size}}.",
     "local": "Wordt op deze computer gelezen. Alleen de tekst gaat naar je AI-model.",
     "reading": "Bezig met lezen",

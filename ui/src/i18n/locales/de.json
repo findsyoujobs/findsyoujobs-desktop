@@ -310,6 +310,8 @@
     "upload": "Lade deinen aktuellen Lebenslauf hoch",
     "choose": "Datei auswählen",
     "replace": "Datei ersetzen",
+    "or": "oder",
+    "paste": "Text einfügen",
     "limits": "{{formats}}, bis {{size}}.",
     "local": "Wird auf diesem Computer gelesen. Nur der Text geht an dein KI-Modell.",
     "reading": "Wird gelesen",

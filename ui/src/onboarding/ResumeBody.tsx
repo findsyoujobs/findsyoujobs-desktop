@@ -23,13 +23,15 @@ function readsIt(t: Translate, models: ModelsState): string | undefined {
 export function wayOn(t: Translate, isFirstTime: boolean, { kept, work }: ResumeState, models: ModelsState): Way {
   if (kept.phase !== "kept") return { isOpen: false };
   const needsOne: Way = { isOpen: false, before: t("onboarding.needs_resume") };
+  const withNew: Way = { isOpen: true, before: [isFirstTime ? t("onboarding.saves") : undefined, readsIt(t, models)].filter((line) => line !== undefined).join(" ") };
   switch (work?.phase) {
     case "reading":
       return { isOpen: false, before: t("onboarding.reading_resume") };
     case "read":
-      return { isOpen: true, before: [isFirstTime ? t("onboarding.saves") : undefined, readsIt(t, models)].filter((line) => line !== undefined).join(" ") };
+      return withNew;
     case "editing":
-      return work.markdown.trim() === "" ? needsOne : { isOpen: true };
+      if (work.markdown.trim() === "") return needsOne;
+      return work.resume === null ? withNew : { isOpen: true };
     case "unread":
     case undefined:
       return kept.resume === null ? needsOne : { isOpen: true };
@@ -85,6 +87,17 @@ function EditedText({ shell, store, editing }: Props & { editing: Editing }) {
   );
 }
 
+function OrPaste({ shell: { t }, store }: Props) {
+  return (
+    <>
+      <p className="flex items-center gap-3 text-[12.5px] text-mute before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">{t("resume.or")}</p>
+      <button type="button" onClick={() => store.edit(null)} className={`${quiet} self-center`}>
+        {t("resume.paste")}
+      </button>
+    </>
+  );
+}
+
 /** The user's resume in the open step. The step's own button saves what is on the screen, so nothing here does. */
 export function ResumeBody({ shell, store }: Props): ReactNode {
   const { t } = shell;
@@ -104,8 +117,14 @@ export function ResumeBody({ shell, store }: Props): ReactNode {
     case undefined:
       return (
         <>
-          {work && <Failure t={t} title={t("resume.unread", { file: work.file.name })} error={work.error} />}
-          {kept.resume === null ? <Upload shell={shell} store={store} /> : <KeptFile shell={shell} store={store} resume={kept.resume} />}
+          {work && <Failure t={t} title={t("resume.unread", { file: work.file.name })} error={work.error} again={t("resume.paste")} retry={() => store.edit(null)} />}
+          {kept.resume === null ? (
+            <Upload short={work !== undefined} shell={shell} store={store}>
+              {work === undefined && <OrPaste shell={shell} store={store} />}
+            </Upload>
+          ) : (
+            <KeptFile shell={shell} store={store} resume={kept.resume} />
+          )}
         </>
       );
   }

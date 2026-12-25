@@ -310,6 +310,8 @@
     "upload": "Prześlij swoje najnowsze CV",
     "choose": "Wybierz plik",
     "replace": "Zastąp plik",
+    "or": "lub",
+    "paste": "Wklej tekst",
     "limits": "{{formats}}, do {{size}}.",
     "local": "Odczytywane na tym komputerze. Do Twojego modelu AI trafia tylko tekst.",
     "reading": "Trwa odczyt",

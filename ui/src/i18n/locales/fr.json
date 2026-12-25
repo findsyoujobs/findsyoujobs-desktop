@@ -310,6 +310,8 @@
     "upload": "Importez votre CV le plus récent",
     "choose": "Choisir un fichier",
     "replace": "Remplacer le fichier",
+    "or": "ou",
+    "paste": "Coller le texte",
     "limits": "{{formats}}, jusqu'à {{size}}.",
     "local": "Lu sur cet ordinateur. Seul son texte va à votre modèle d'IA.",
     "reading": "Lecture en cours",

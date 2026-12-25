@@ -9,6 +9,7 @@ A user gives the app a resume file, reads what the app made of it, fixes it by h
 - `resume-refused` names the file the app could not read, the reason and the error code.
 - `resume-check` lists what a recruiter would miss, or says that the check found nothing to fix.
 - `resume-use` keeps the picked file as version 1, or as the next version. "Continue" does it in onboarding, and "Use this resume" in My resume.
+- `resume-paste` takes the text of a resume in onboarding, for a user with no file or with a scan.
 - `resume-edit` opens the text as markdown, and Save keeps it as the next version.
 - `resume-replace` names the version a second file replaces, and "Keep the old one" leaves that version.
 - `resume-kept` shows the same resume after a quit and a new start.
@@ -28,6 +29,7 @@ Preconditions:
 
 - **Read the empty screen.** Run `qa.py shot --run <run> resume-empty`. The snapshot has `- heading "Upload your latest resume" [level=2]` and `- button "Choose a file"`.
 - **Pick a file the app does not read.** Run `qa.py upload --run <run> --role button --name "Choose a file" --file <files>/formats/marguerite-oyelaran.doc`, then `qa.py wait --run <run> --line alert`. The snapshot has `- heading "The app could not read marguerite-oyelaran.doc" [level=2]` and `- text "doc_format_unsupported"`.
+- **Paste the text in place of the file.** Run `qa.py click --run <run> --role button --name "Paste the text"`. The snapshot has `- textbox "The text of your resume, in markdown"` and `- button "Continue" [disabled]`. Run `qa.py click --run <run> --role button --name "Cancel"`.
 - **Pick a PDF.** Run `qa.py upload` with `--file <files>/libreoffice/marguerite-oyelaran.pdf`, then `qa.py wait --run <run> --line article`. The snapshot has `- button "Replace file"`, `- text "The resume check found nothing to fix."` and `- text "Continue saves it."`.
 - **Keep it.** Run `qa.py click --run <run> --role button --name "Continue"`, then `qa.py wait --run <run> --line 'heading "What you want"'`.
 - **Open the screen.** Finish onboarding, then run `qa.py click --run <run> --role button --name "My resume"`. The snapshot has a text that starts with "Version 1".
