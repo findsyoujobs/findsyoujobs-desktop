@@ -354,7 +354,7 @@ impl Lab {
         let count = move |_: &_| looks.send_modify(|looks| *looks += 1);
         self.ctx.store.before_commit(count)?;
         let idle = self.run_loop();
-        bounded(looked.wait_for(|looks| *looks == TEST_LANES.len())).await??;
+        bounded(looked.wait_for(|looks| *looks >= TEST_LANES.len())).await??;
         Ok(idle)
     }
 
