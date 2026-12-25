@@ -346,7 +346,8 @@ impl Page {
 
     /// Why the tab ended, or `None` while it is open.
     pub fn ended(&self) -> Option<CdpError> {
-        self.0.state.borrow().ended.clone()
+        let heard = self.0.state.borrow().ended.clone();
+        heard.or_else(|| self.0.client.end_of(&self.0.session))
     }
 
     /// Gives up the loads that still run. Chrome refuses while a new document takes the page, and the
