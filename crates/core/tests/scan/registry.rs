@@ -191,6 +191,46 @@ async fn the_end_of_a_scan_counts_the_boards_that_failed_and_the_next_scan_reads
     Ok(())
 }
 
+#[test]
+fn the_followed_boards_come_first_in_the_order_the_user_followed_them() -> Outcome {
+    let folder = TempDir::new()?;
+    Store::open(folder.path())?.close()?;
+    let db = Connection::open(folder.path().join(FILE_NAME))?;
+    let shipped = sources::enabled(&db)?;
+    let last_row = shipped.last().ok_or("no board")?;
+    sources::follow(&db, &last_row.url, &last_row.source, 1)?;
+    sources::follow(&db, PALANTIR, "lever", 2)?;
+    sources::follow(&db, &last_row.url, &last_row.source, 3)?;
+    let followed = [last_row.url.as_str(), PALANTIR];
+    for boards in [sources::enabled(&db)?, sources::followed(&db)?] {
+        let first: Vec<_> = boards.iter().take(2).map(|board| &board.url).collect();
+        assert_eq!(first, followed);
+    }
+    assert_eq!(sources::enabled(&db)?.len(), shipped.len() + 1);
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_scan_counts_the_jobs_it_kept_as_new_and_the_others_as_not_wanted() -> Outcome {
+    let boards = Boards::default();
+    let titles = ["Engineer", "Accountant", "Nurse", "Engineer II"];
+    boards.set(DATABRICKS_API, board_of("databricks", &titles));
+    boards.set(STRIPE_API, board_of("stripe", &["Accountant"]));
+    let app = App::with_registry(boards, &[DATABRICKS, STRIPE]).await?;
+    app.call("prefs.save", json!({ "titles": ["Engineer"] }))
+        .await?;
+    let events = app.scan().await?;
+    let mut notes = events
+        .iter()
+        .filter_map(|event| event["progress_note"].as_str());
+    assert_eq!(notes.next_back(), Some("2/2/2"));
+    assert_eq!(
+        app.last_scan().await?,
+        json!({ "unread": 0, "read_none": false, "not_wanted": 3 })
+    );
+    Ok(())
+}
+
 #[tokio::test]
 async fn a_board_that_cuts_its_connection_among_the_first_ones_does_not_end_the_scan() -> Outcome {
     let boards = Boards::default();
