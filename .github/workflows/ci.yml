@@ -67,7 +67,7 @@ jobs:
         run: cargo clippy -p findsyoujobs -- -D warnings
       - name: cargo test
         if: steps.scope.outputs.rust == 'true'
-        run: cargo test --workspace
+        run: cargo test --workspace --no-fail-fast
       - name: Each assertion in a changed Rust test runs
         if: runner.os == 'Linux' && steps.scope.outputs.rust == 'true'
         run: python3 .github/scripts/reach_check.py rust "$BASE"
