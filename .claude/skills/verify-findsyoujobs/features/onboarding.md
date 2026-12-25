@@ -8,7 +8,7 @@ A new user meets onboarding on the first launch, before the rest of the app. It 
 - `onboarding-change` opens a finished step, and "Save" or "Cancel" goes back to the step the user was on. That step's row says "You are here".
 - `onboarding-leave` saves a new resume before another row opens.
 - `onboarding-language` presets the country from the computer, and keeps both picks.
-- `onboarding-model` connects a provider, or goes on with "Start without AI". With a resume kept, the form says before "Save" that the model reads it and that the call can cost money.
+- `onboarding-model` picks a plan that is signed in with 1 press of "Continue with Claude Code", checks a key, or goes on with "Start without AI". A refused key never turns the button into "Continue". With a resume kept, the form says before "Check key" that the model reads it and that the call can cost money.
 - `onboarding-resume` saves the picked file on "Continue", and says before that a connected model reads it 1 time and that the call can cost money.
 - `onboarding-titles` fills the job titles that the model found in the resume, and says what the call cost.
 - `onboarding-titles-later` makes that call when the user connects the first provider after onboarding.
@@ -40,14 +40,14 @@ Preconditions:
   ```
 
   The file `$log` then holds its address, `<fake>` below.
-- A fresh launch. `qa.py doctor --run <run>` prints no `FAIL` line.
+- A fresh launch with the fake shell of [AI models](./ai-models.md): `SHELL="$plans/shell" qa.py launch`. Give each later launch the same `SHELL`. `qa.py doctor --run <run>` prints no `FAIL` line.
 - This computer is online. The recipe reads 1 public job board.
 - "Click" means `qa.py click --run <run> --role button --name "<name>"`. "Wait for" means `qa.py wait --run <run> --line '<line>'`.
 
 1. **Pick the language and the country.** Wait for `heading "Language and country"`. The snapshot has no sidebar. Run `qa.py select --run <run> --role combobox --name "Your country" --option "India"` and `qa.py shot --run <run> 1-language`. Click "Continue".
 2. **Read the rows.** Wait for `heading "AI model"`. The snapshot has `heading "Set up your job search. 1 of 4 ready."`, `text "English · India"` and `button "Change, Language and country"`. Run `qa.py shot --run <run> 2-model`.
-3. **Connect a model.** Wait for `heading "AI model"`. Set up OpenRouter with the key `sk-or-v1-fake-0123456789abcdef-GOOD` and the address `<fake>`, and test it, as in [AI models](./ai-models.md). Wait for `text "OpenRouter Ready"`. Run `qa.py shot --run <run> 3-model`.
-4. **Quit half way.** Run `qa.py quit --run <run>` and `qa.py launch --run <run>`. The app opens on "AI model", with OpenRouter still ready. Click "Continue".
+3. **Connect a model.** Wait for `button "Continue with Claude Code"`: the fake plan is signed in and picked. This recipe needs answers from `scores`, so click "Set up, A model on this computer", fill the textbox "Address" with `<fake>`, and click "Test". Wait for `text "anthropic/claude-haiku-5.5 answered`. The button reads "Continue with A model on this computer". Run `qa.py shot --run <run> 3-model`.
+4. **Quit half way.** Run `qa.py quit --run <run>` and `SHELL="$plans/shell" qa.py launch --run <run>`. The app opens on "AI model", with that model still ready. Click "Continue with A model on this computer".
 5. **Read what the resume costs.** Wait for `heading "Your resume"`. Run `qa.py upload --run <run> --role button --name "Choose a file" --file crates/docs/tests/fixtures/resumes/libreoffice/marguerite-oyelaran.pdf` and wait for `article "marguerite-oyelaran.pdf"`. The snapshot has a text that starts with "Continue saves it. After the save, anthropic/claude-haiku-5.5 reads your resume 1 time". Run `qa.py shot --run <run> 4-resume`.
 6. **Keep the resume.** Click "Continue", and wait for `heading "What you want"`. The row "Your resume" has `text "marguerite-oyelaran.pdf"`.
 7. **Read the titles.** Wait for `button "Remove Backend Engineer"`. The list "Job titles" has Backend Engineer, Platform Engineer, Site Reliability Engineer and Software Engineer. The snapshot has `anthropic/claude-haiku-5.5 read your resume. The call cost $0.000034, as the provider reports it.` Run `qa.py shot --run <run> 5-titles`.
@@ -77,7 +77,7 @@ This part needs a new run and a new fake server with the same arguments.
 
 1. Take [the short way through](#the-short-way-through).
 2. Click "Settings", then "Job search". The snapshot has `button "Suggest titles from my resume"` and no line with a cost.
-3. Click "AI models". Set up OpenRouter with the key and the address of step 3 above, and click "Save". Do not test it.
+3. Click "AI models". Add a key for OpenRouter, `sk-or-v1-fake-0123456789abcdef-GOOD`, with the address of the new fake server, as in [AI models](./ai-models.md), and click "Check key".
 4. Click "Job search" and wait for `button "Add Backend Engineer"`. "Engineer" is still the only title of the user, and the line with the cost shows. Run `qa.py shot --run <run> later-1-titles`.
 5. Click "General", then "Job search". The same line shows, and no text says that the model reads the resume now.
 6. Edit the resume as in [My resume](./resume.md), then open "Job search" again. The snapshot has `Your resume changed after these suggestions.` and `button "Suggest again"`, and no new call ran.
