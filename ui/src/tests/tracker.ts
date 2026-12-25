@@ -7,7 +7,7 @@ type Change = Pick<ApplicationEvent, "kind" | "from_stage" | "to_stage">;
 export function application(title = "Backend Engineer", company = "Tideline", stage: ApplicationStage = "applied"): Application {
   const at = Date.UTC(2026, 10, 30, 12);
   return {
-    card: { id: title, title, company, stage, origin: "manual", applied_at: Date.UTC(2026, 10, 28, 12), stage_since: at },
+    card: { id: title, title, company, stage, origin: "manual", applied_at: Date.UTC(2026, 10, 28, 12), stage_since: at, score: null, resume: null },
     url: "https://tideline.example/jobs/7",
     location: "Pune",
     notes: "",

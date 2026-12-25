@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
-import type { Duplicate, Job, Missing } from "../api/types";
+import { CoreError } from "../api/client";
+import type { Duplicate, ErrorCode, Job, Missing } from "../api/types";
 import { Failure } from "../Failure";
 import { Icon, type IconName } from "../icons";
 import type { Ready } from "../shell";
 import { Avatar } from "../Avatar";
-import { Fit } from "./Fit";
+import { Fit, type Setting } from "./Fit";
 import { Ring } from "./Score";
 import type { DiscoverStore, Failed } from "./store";
 import { ago, boardName, moment, payWords, place } from "./words";
@@ -14,7 +15,7 @@ const small = "min-h-[31px] shrink-0 rounded-[9px] bg-panel px-3 text-[12.5px] f
 
 type Props = { shell: Ready; store: DiscoverStore; job: Job };
 
-function State({ icon, title, line, children }: { icon: IconName; title: string; line: string; children?: ReactNode }) {
+export function State({ icon, title, line, children }: { icon: IconName; title: string; line: string; children?: ReactNode }) {
   return (
     <div className="flex flex-wrap items-center gap-3 rounded-xl bg-fill px-4 py-3">
       <Icon name={icon} size={17} />
@@ -111,8 +112,24 @@ function Posting({ shell: { t, settings }, job }: Props) {
 
 const shownHere = ["open", "trash", "restore", "different"] as const;
 
-export function JobDetail(props: Props & { failed: Failed | undefined; missing: Missing | null }) {
-  const { shell, store, job, failed, missing } = props;
+const needs: Partial<Record<ErrorCode, Setting>> = { no_resume: "resume", resume_flat: "resume", no_model: "models" };
+
+/** Why Apply now did nothing, with the way to what it needs. */
+function NotApplied({ shell: { t }, error, set }: { shell: Ready; error: unknown; set: (setting: Setting) => void }) {
+  const setting = error instanceof CoreError ? needs[error.code] : undefined;
+  return (
+    <Failure
+      t={t}
+      title={t("discover.failed.apply")}
+      error={error}
+      again={setting && t(setting === "resume" ? "discover.score.add_resume" : "discover.score.add_model")}
+      retry={setting && (() => set(setting))}
+    />
+  );
+}
+
+export function JobDetail(props: Props & { failed: Failed | undefined; missing: Missing | null; set: (setting: Setting) => void }) {
+  const { shell, store, job, failed, missing, set } = props;
   const { t, settings } = shell;
   const { language } = settings;
   const { url } = job;
@@ -138,6 +155,11 @@ export function JobDetail(props: Props & { failed: Failed | undefined; missing: 
         </p>
       )}
       <div className="flex flex-wrap gap-2">
+        {job.closed_at === null && job.trashed_at === null && !job.is_tracked && (
+          <button type="button" title={t("discover.apply_tip")} onClick={() => store.apply(job.id)} className="flex min-h-[38px] shrink-0 items-center gap-2 rounded-[10px] bg-acc px-4 text-[13.5px] font-bold text-white">
+            {t("discover.apply")}
+          </button>
+        )}
         {url !== null && (
           <button type="button" title={t("discover.open_tip")} onClick={() => store.openPosting(url)} className={quiet}>
             <Icon name="external" size={16} />
@@ -152,6 +174,7 @@ export function JobDetail(props: Props & { failed: Failed | undefined; missing: 
         )}
       </div>
       {act !== undefined && <Failure t={t} title={t(`discover.failed.${act}`)} error={failed?.error} />}
+      {failed?.act === "apply" && <NotApplied shell={shell} error={failed.error} set={set} />}
       <States shell={shell} store={store} job={job} />
       <Fit shell={shell} store={store} job={job} missing={missing} failed={failed} />
       <Posting shell={shell} store={store} job={job} />

@@ -5,6 +5,7 @@
 @import "@fontsource/plus-jakarta-sans/800.css";
 @import "@fontsource/fredoka/600.css";
 @import "./tokens.css";
+@import "../../crates/docs/resume.css";
 
 @theme inline {
   --color-*: initial;

@@ -95,7 +95,8 @@
       "unfollow": "Die App folgt dieser Firma weiter",
       "score": "Die Bewertung hat nicht begonnen",
       "stop": "Die Bewertung hat nicht angehalten",
-      "rescore": "Dieser Job hat keine neue Bewertung bekommen"
+      "rescore": "Dieser Job hat keine neue Bewertung bekommen",
+      "apply": "Die Bewerbung wurde nicht begonnen"
     },
     "follow": {
       "first": "Einer Firma folgen",
@@ -163,6 +164,13 @@
         "logistics": "Visum und Umzug",
         "nice_to_haves": "Pluspunkte"
       }
+    },
+    "apply": "Jetzt bewerben",
+    "apply_tip": "Beginnt eine Bewerbung und schreibt einen Lebenslauf für diese Stelle. Es wird nichts gesendet. Das sind 1 bis 3 Anfragen an dein KI-Modell",
+    "applied": {
+      "title": "Bewerbung begonnen.",
+      "line": "Die App schreibt einen Lebenslauf für {{title}} bei {{company}}. Es wird nichts gesendet.",
+      "open": "Ansehen"
     }
   },
   "applications": {
@@ -213,7 +221,10 @@
       "stage_change": "Verschoben nach: {{stage}}",
       "from": "Vorher: {{stage}}",
       "notes": "Du hast hier eine Notiz geschrieben",
-      "free": "Kostenlos"
+      "free": "Kostenlos",
+      "started": "Du hast Jetzt bewerben gedrückt",
+      "resume_written": "Die App hat einen angepassten Lebenslauf geschrieben",
+      "resume_edited": "Du hast den Lebenslauf bearbeitet"
     },
     "by": {
       "user": "Du",
@@ -233,7 +244,8 @@
       "notes_hint": "Was du dir dazu merken willst.",
       "local": "Das bleibt auf diesem Computer.",
       "log": "Eintragen"
-    }
+    },
+    "score": "Wie gut die Stelle zu dir passt, von 100"
   },
   "resume": {
     "import": "Lebenslauf importieren",
@@ -442,6 +454,86 @@
     "already_tracked": "Diese Stelle ist schon in deinen Bewerbungen.",
     "unknown_application": "Die App hat diese Bewerbung nicht mehr.",
     "unexpected": "Die App hat eine unerwartete Antwort bekommen.",
-    "unknown_job": "Die App hat diese Stelle nicht mehr."
+    "unknown_job": "Die App hat diese Stelle nicht mehr.",
+    "posting_closed": "Die Jobbörse hat diese Anzeige geschlossen, darum schreibt die App keinen Lebenslauf dafür.",
+    "posting_empty": "Die App hat keinen Text dieser Anzeige und kann keinen Lebenslauf daran anpassen.",
+    "resume_flat": "Dein Lebenslauf hat keine Überschriften. Ergänze welche in Mein Lebenslauf, etwa Berufserfahrung und Kenntnisse.",
+    "document_unparseable": "Die Antwort des KI-Modells hatte nicht die Form, die die App lesen kann.",
+    "gate_failed": "Die Antworten des KI-Modells bestanden die Prüfung gegen deinen Lebenslauf nicht, darum behielt die App keine davon.",
+    "unknown_document": "Die App hat diesen Lebenslauf nicht mehr.",
+    "document_superseded": "Eine neuere Version hat diese ersetzt.",
+    "browser_missing": "Google Chrome ist nicht auf diesem Computer. Die App braucht es für ein PDF.",
+    "browser_failed": "Google Chrome konnte das PDF nicht erstellen.",
+    "browser_timed_out": "Google Chrome brauchte zu lange für das PDF.",
+    "file_not_written": "Die App konnte die Datei nicht in deinen Ordner Downloads schreiben."
+  },
+  "tailored": {
+    "title": "Angepasster Lebenslauf",
+    "read": "Lesen",
+    "open": "Öffnen",
+    "state": {
+      "none": "Es gibt noch keinen.",
+      "writing": "Die App schreibt ihn gerade.",
+      "ready": "Er ist fertig.",
+      "not_written": "Die App hat ihn nicht geschrieben."
+    },
+    "badge": {
+      "writing": "Lebenslauf entsteht",
+      "ready": "Lebenslauf fertig",
+      "not_written": "Kein Lebenslauf"
+    },
+    "preview": "Der Lebenslauf, wie ihn das PDF zeigt",
+    "about": "Über diese Version",
+    "text": "Der Text des Lebenslaufs in Markdown",
+    "edit_hint": "Die App behält deine Worte, wie du sie tippst, und prüft sie nicht.",
+    "again": "Neu schreiben",
+    "guidance": "Was soll diese Version anders machen?",
+    "guidance_hint": "Stell die Arbeit mit Kafka nach vorn.",
+    "only_yours": "Sie kann nur nutzen, was in Mein Lebenslauf steht. Sie fügt nichts hinzu.",
+    "edits_go": "Deine Änderungen gehen nicht in die neue Version über.",
+    "write": "Schreiben",
+    "cost": "1 bis 3 Anfragen an dein KI-Modell, die dir dein Anbieter berechnet",
+    "export": "Als PDF exportieren",
+    "exporting": "Export läuft",
+    "exported": "Im Ordner Downloads gespeichert als {{file}}",
+    "writing": "Die App schreibt deinen Lebenslauf. Du kannst diese Ansicht verlassen.",
+    "writing_again": "Die App schreibt eine neue Version. Diese bleibt, bis die neue fertig ist.",
+    "interrupted": "Die App wurde beendet, bevor der Lebenslauf fertig war.",
+    "not_written": "Die App hat den Lebenslauf nicht geschrieben",
+    "not_replaced": "Die App hat die neue Version nicht geschrieben",
+    "found": "Was die Prüfung fand",
+    "finding": {
+      "own_words": "Das KI-Modell hat eigene Worte geschrieben: {{text}}",
+      "unknown_line": "Das KI-Modell wählte Zeile {{text}}, die dein Lebenslauf nicht hat.",
+      "line_twice": "Das KI-Modell wählte Zeile {{text}} zweimal.",
+      "unknown_part": "Das KI-Modell wählte einen Teil, den Zeile {{text}} nicht hat.",
+      "parts_apart": "Das KI-Modell riss die Sätze von Zeile {{text}} aus ihrer Reihenfolge.",
+      "nothing_picked": "Das KI-Modell wählte keine Zeile.",
+      "not_in_resume": "Das steht nicht in deinem Lebenslauf: {{text}}",
+      "missing": "Das fehlt oder steht nicht an seinem Platz: {{text}}"
+    },
+    "refused": "Die App kann jetzt keine neue Version schreiben.",
+    "out_of_date": "Du hast Mein Lebenslauf geändert, nachdem die App diesen schrieb. Lass ihn neu schreiben, um die Änderung zu nutzen.",
+    "unopened": "Der angepasste Lebenslauf ging nicht auf",
+    "failed": {
+      "generate": "Die App hat nicht mit dem Schreiben begonnen",
+      "stop": "Das Schreiben hielt nicht an",
+      "export": "Die App hat das PDF nicht erstellt",
+      "link": "Der Link ging nicht auf"
+    },
+    "changed": {
+      "title": "Was sich gegenüber Mein Lebenslauf geändert hat",
+      "nothing_added": "Nichts hinzugefügt. Jede Zeile stammt aus Mein Lebenslauf.",
+      "same": "Er hat dieselben Zeilen in derselben Reihenfolge.",
+      "added": "Nicht in Mein Lebenslauf",
+      "moved_up": "Nach oben gerückt",
+      "shortened": "Gekürzt",
+      "left_out": "Weggelassen"
+    },
+    "notes": "Warum diese Zeilen",
+    "asked": "Was du wolltest",
+    "written": "Geschrieben {{when}}",
+    "edited": "Von dir bearbeitet {{when}}",
+    "cost_unknown": "Kosten unbekannt"
   }
 }
