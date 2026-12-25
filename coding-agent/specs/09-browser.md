@@ -63,6 +63,7 @@ The client sends these commands and reads these events, from [design section 19.
 - `Target.setAutoAttach` with `autoAttach`, `waitForDebuggerOnStart` and `flatten` on each page session and each iframe session, `Target.attachedToTarget`, and `Runtime.runIfWaitingForDebugger` on each new iframe session.
 - `Page.enable`, `Page.navigate`, with `Page.setLifecycleEventsEnabled` and `Page.lifecycleEvent` for load waits, `Page.getFrameTree` and `Page.printToPDF`.
 - `Page.javascriptDialogOpening` and `Page.handleJavaScriptDialog`.
+- `Page.frameRequestedNavigation`, which ends the reads of a click. Chrome answers no read of a page while the next one loads.
 - `Runtime.terminateExecution` and `Page.crash`, for a stuck page.
 - `Page.startScreencast`, `Page.screencastFrame`, `Page.screencastFrameAck`, `Page.stopScreencast` and `Page.captureScreenshot`.
 - `Page.createIsolatedWorld`, and `Runtime.evaluate` in that context. Never `Runtime.enable`.

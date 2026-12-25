@@ -8,9 +8,10 @@ use tokio::sync::watch;
 use crate::client::{Client, Event, SessionId};
 use crate::commands::browser::DownloadWillBegin;
 use crate::commands::page::{
-    DialogKind, Enable, Frame, FrameDetached, FrameNavigated, FrameTree, GetFrameTree,
-    HandleJavaScriptDialog, JavaScriptDialogOpening, LifecycleEvent, LoaderId,
-    SetInterceptFileChooserDialog, SetLifecycleEventsEnabled,
+    DialogKind, Disposition, Enable, Frame, FrameDetached, FrameNavigated,
+    FrameRequestedNavigation, FrameTree, GetFrameTree, HandleJavaScriptDialog,
+    JavaScriptDialogOpening, LifecycleEvent, LoaderId, SetInterceptFileChooserDialog,
+    SetLifecycleEventsEnabled,
 };
 use crate::commands::runtime::{FrameId, RunIfWaitingForDebugger};
 use crate::commands::target::{
@@ -52,6 +53,8 @@ pub(super) struct PageState {
     /// The page's own documents, the newest last.
     pub arrived: Vec<LoaderId>,
     pub loaded: bool,
+    /// The frames that asked for a new document of their own, the newest last.
+    pub asked: Vec<FrameId>,
     /// The app itself leaves the document, so a `beforeunload` dialog is accepted.
     pub leaving: bool,
     pub expected: Option<DialogAnswer>,
@@ -160,6 +163,14 @@ impl Listener {
                 state.loaded = false;
             }
             state.show(session, frame);
+        } else if let Some(FrameRequestedNavigation {
+            frame_id,
+            disposition,
+        }) = event.parse()?
+        {
+            if disposition == Disposition::CurrentTab {
+                state.asked.push(frame_id);
+            }
         } else if let Some(FrameDetached { frame_id }) = event.parse()? {
             state
                 .documents

@@ -117,6 +117,11 @@ async fn answer(stream: TcpStream, submitted: &Submitted) -> io::Result<()> {
             "",
             b"<!doctype html><title>stuck</title><p id=there>there</p><img src=/never>".to_vec(),
         ),
+        "/slow-form.html" => (
+            "200 OK",
+            "",
+            b"<!doctype html><title>slow</title><form method=post action=/never><button id=send>Send</button></form>".to_vec(),
+        ),
         "/script-moves.html" => (
             "200 OK",
             "",
