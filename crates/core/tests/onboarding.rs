@@ -585,11 +585,64 @@ async fn r4_9_the_title_that_most_employers_use_comes_first() -> Outcome {
         ("Front-End", "Frontend Engineer"),
         ("registered nur", "Registered Nurse"),
         ("  truck  driver ", "Truck Driver"),
+        ("RN", "Registered Nurse"),
+        ("CNA", "Certified Nursing Assistant"),
+        ("CFO", "Chief Financial Officer"),
+        ("AE", "Account Executive"),
+        ("QA", "QA Engineer"),
     ] {
         let titles = suggested_titles(&app, typed).await?;
         assert_eq!(titles.first().map(String::as_str), Some(first), "{typed}");
         assert!(titles.len() <= 8, "{typed}: {titles:?}");
     }
+    Ok(())
+}
+
+#[tokio::test]
+async fn r4_9_the_first_letters_of_a_title_that_employers_use_find_it() -> Outcome {
+    let app = start(ACTIONS)?;
+    let titles = suggested_titles(&app, "pm").await?;
+    let expected = ["Product Manager", "Program Manager", "Project Manager"];
+    assert_eq!(titles.get(..3), Some(&expected.map(str::to_owned)[..]));
+    let titles = suggested_titles(&app, "np").await?;
+    assert!(
+        titles.iter().all(|title| title.contains("NP")),
+        "no employer uses NBA Player: {titles:?}"
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn r4_9_a_slip_in_a_long_word_still_finds_the_title() -> Outcome {
+    let app = start(ACTIONS)?;
+    for (typed, first) in [
+        ("sofware engineer", "Software Engineer"),
+        ("softwre eng", "Software Engineer"),
+        ("sotware", "Software Engineer"),
+        ("sooftware", "Software Engineer"),
+        ("sogtware", "Software Engineer"),
+        ("accountnat", "Accountant"),
+        ("admin assis", "Administrative Assistant"),
+        ("maths teacher", "Math Teacher"),
+        ("bakre", "Baker"),
+    ] {
+        let titles = suggested_titles(&app, typed).await?;
+        assert_eq!(titles.first().map(String::as_str), Some(first), "{typed}");
+    }
+    for typed in [
+        "sfotwrae",
+        "oftware",
+        "chfe",
+        "zzzzz engineer",
+        "accountnat xyz",
+    ] {
+        assert_eq!(suggested_titles(&app, typed).await?, [""; 0], "{typed}");
+    }
+    let titles = suggested_titles(&app, "scrum").await?;
+    assert!(
+        titles.iter().all(|title| title.contains("Scrum")),
+        "a word with no slip finds no Scrub Nurse: {titles:?}"
+    );
     Ok(())
 }
 
