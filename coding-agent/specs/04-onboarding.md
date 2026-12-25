@@ -49,7 +49,7 @@ The profile is the source. The master resume is written from the profile, and ev
 | <a id="r4-6"></a>R4.6 | The candidate edits the profile, block by block, as a career page: a header, 1 block per job, education and skills. The master resume is written from the profile, and a profile edit writes it again. My resume shows both, in 2 tabs, in 1 rendered surface styled like the exported PDF. Canonical markdown round-trips through that surface byte for byte | Requirement, maintainer 2026-12-14 (the screen review); Python memory "Resume editor WYSIWYG", `mdHtml.ts` contract |
 | <a id="r4-7"></a>R4.7 | A link in the resume renders as a link only for `http`, `https`, `mailto` and `tel`; anything else stays text | Requirement, old app `mdHtml.ts` |
 | <a id="r4-8"></a>R4.8 | Each save bumps the resume's version | Requirement, old app `master_profiles.version` |
-| <a id="r4-9"></a>R4.9 | Titles: at least 1. The picker suggests from O*NET alternate titles and never refuses a typed title | Requirement, old app D97 |
+| <a id="r4-9"></a>R4.9 | Titles: at least 1. The picker suggests the titles that real postings use, the most common first, then O*NET's alternate titles. No suggestion holds a bracket. It finds a title by its start or by the start of a word, in any spelling of `crates/sources/src/title.rs`, and never refuses a typed title | Requirement, old app D97 |
 | <a id="r4-10"></a>R4.10 | Workplace: any of remote, hybrid and on-site; default all 3 | Requirement, new ([`ui.md` section 4.3][ui-4.3]) |
 | <a id="r4-11"></a>R4.11 | Expected pay: optional, an amount a year in a currency (ISO 4217), 1 per target country. It is 1 value with 2 uses: Discover's pay floor, and the answer a form gets when it asks the expected pay ([`11-applier.md`][11applier] [R11.40][R11.40]). India's screens call it "Expected CTC" | Requirement, new ([`ui.md` section 4.3][ui-4.3]); 1 value for both uses: Decision, maintainer, 2026-12-21, the screen review, round 9 |
 | <a id="r4-12"></a>R4.12 | Places: 0 or more, each stored by its GeoNames id with its label, or as typed text when it matches nothing. Typing "san jose" lists both San Jose, California, and San José, Costa Rica; "bangalore" finds Bengaluru. Until the user picks a place, the only place is the country of step 1. It shows in the picker, follows a change of country, and the user can add to it or remove it. A user who removes every place wants any place | Requirement, old app D69, [`place-picker.md` section 10][placepicker-10]. The default place: Decision, maintainer's coordinator, 2026-12-25 |
@@ -137,11 +137,12 @@ The lists are JSON because the core reads them whole and filters jobs in Rust; S
 
 ### 5.3 The pickers
 
-`crates/core/src/places.rs` and `titles.rs`, with the old app's data files carried into `crates/core/data/` (gzipped TSV, about 1.3 MB) and a `PROVENANCE.md` naming the Python script that cut each one (`sidecar/modules/geo/build_data.py`, `titles/build_data.py`) and its source URL and licence.
+`crates/core/src/places.rs` and `titles.rs`, with their data files in `crates/core/data/` (gzipped, about 1.3 MB). Its `PROVENANCE.md` names the script that cut each one, its source and its licence. The old app's `sidecar/modules/geo/build_data.py` cut the places.
 
 - The index loads on the first `places.suggest` or `titles.suggest`, on a blocking thread, into sorted arrays of normalized names (lowercase, accents folded) mapped to ids. A prefix lookup is a binary search.
 - Ranking: an exact name first, then population descending, then the label. Each suggestion's label is its full hierarchy ("Bengaluru, Karnataka, India").
 - `places.contains(outer, inner) -> bool` answers "is Pune inside Maharashtra" and "is Milpitas inside the Bay Area" from the hierarchy and the metro table. Step 5's filter calls it.
+- A title's rank is its line in `crates/core/data/titles.txt.gz`. A title that starts with the typed text comes first, then one with a word that does. The box and step 5's filter read the same table of spellings, so a suggestion never hides the jobs it names.
 - Areas: `crates/core/data/areas.tsv`, each a name and its parts. A metro lists its admin2 codes, such as the Bay Area's 9 counties, and a group such as EMEA lists its countries. The cities file carries each city's admin2 code.
 - A country is found by its name in each of the app's 13 languages (`crates/core/data/country_names.tsv`), so "Deutschland" gives Germany. The label stays in English.
 

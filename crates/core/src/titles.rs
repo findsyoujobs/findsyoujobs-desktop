@@ -1,8 +1,10 @@
 //! The job titles the user can pick, and those a model suggests from their resume
 //! (`coding-agent/specs/04-onboarding.md`).
 
+use std::collections::HashSet;
 use std::sync::LazyLock;
 
+use findsyoujobs_sources::title::title_words;
 use findsyoujobs_sources::words::fold;
 use findsyoujobs_store::llm::{self, CallOf};
 use findsyoujobs_store::ops::{self, RequestedBy, State};
@@ -26,7 +28,7 @@ use crate::settings::{known, stored};
 /// The kind of operation that asks a model for the titles a resume fits.
 pub const KIND: &str = "titles";
 
-const TITLES: &[u8] = include_bytes!("../data/titles.tsv.gz");
+const TITLES: &[u8] = include_bytes!("../data/titles.txt.gz");
 const PROMPT: &str = include_str!("titles.md");
 /// Room for the titles and for a model that thinks before it writes.
 const MAX_TOKENS: u32 = 4_096;
@@ -35,33 +37,27 @@ const LEAST_LETTERS: usize = 2;
 
 struct Title {
     title: Box<str>,
-    folded: Box<str>,
-    /// Without spaces and hyphens, so "backend" finds "Back End".
+    /// In 1 spelling, as [`title_words`] gives it.
+    words: Box<str>,
+    /// Without spaces, so "backe" and "back e" both find "Backend".
     compact: Box<str>,
 }
 
-/// The shortest title first.
+/// The title that most employers use first, each title in its most common spelling.
 static INDEX: LazyLock<Result<Vec<Title>, String>> = LazyLock::new(|| {
-    let text = unpacked(TITLES)?;
-    let mut titles: Vec<Title> = text
+    let mut seen = HashSet::new();
+    let titles = unpacked(TITLES)?
         .lines()
-        .filter_map(|line| line.split('\t').next())
-        .map(|title| {
-            let folded = fold(title);
-            Title {
-                title: title.into(),
-                compact: compact(&folded).into(),
-                folded: folded.into(),
-            }
+        .map(|title| (title, title_words(title).join(" ")))
+        .filter(|(_, words)| seen.insert(words.clone()))
+        .map(|(title, words)| Title {
+            title: title.into(),
+            compact: words.replace(' ', "").into(),
+            words: words.into(),
         })
         .collect();
-    titles.sort_by_cached_key(|title| (title.title.chars().count(), title.folded.clone()));
     Ok(titles)
 });
-
-fn compact(folded: &str) -> String {
-    folded.replace([' ', '-'], "")
-}
 
 /// The output of `titles.suggest`: up to 8 job titles, the best first.
 #[derive(Serialize)]
@@ -81,21 +77,21 @@ pub async fn suggest(_ctx: Ctx, input: Typed) -> Result<SuggestedTitles, CoreErr
     .map_err(|error| broken(format!("the title data is broken: {error}")))
 }
 
-/// A title that starts with what the user typed, then one with a word that does, then the rest.
+/// The titles that start with what the user typed, then those with a word that does. The typed text counts
+/// as it is and with its short spellings written out, since the last word may be half typed.
 fn matching(index: &[Title], text: &str) -> Vec<String> {
-    let typed = fold(text);
-    if typed.chars().count() < LEAST_LETTERS {
+    let typed = [title_words(text).join(" "), fold(text)];
+    if typed[0].chars().count() < LEAST_LETTERS {
         return Vec::new();
     }
-    let (tight, word) = (compact(&typed), format!(" {typed}"));
-    let mut found: [Vec<&str>; 3] = Default::default();
+    let starts = typed.each_ref().map(|typed| typed.replace(' ', ""));
+    let words = typed.map(|typed| format!(" {typed}"));
+    let mut found: [Vec<&str>; 2] = Default::default();
     for title in index {
-        let place = if title.compact.starts_with(&tight) {
+        let place = if starts.iter().any(|start| title.compact.starts_with(start)) {
             0
-        } else if title.folded.contains(&word) {
+        } else if words.iter().any(|word| title.words.contains(word)) {
             1
-        } else if title.compact.contains(&tight) {
-            2
         } else {
             continue;
         };
