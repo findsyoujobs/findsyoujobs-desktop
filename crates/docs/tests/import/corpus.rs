@@ -54,3 +54,15 @@ fn r4_1_word_files_match_their_gold_markdown() -> Outcome {
     }
     Ok(())
 }
+
+/// A Mac names a bracket by its shape on the page, gives an accent a place and no width, and draws
+/// from left to right whatever the language.
+#[test]
+fn a_pdf_in_arabic_or_hebrew_gives_the_text_in_the_order_it_was_written() -> Outcome {
+    for name in ["right-to-left/arabic", "right-to-left/hebrew"] {
+        let imported = read(fixture(&format!("{name}.pdf"))?, "resume.pdf")?;
+        assert_eq!(imported.markdown, gold(&format!("{name}.md"))?, "{name}");
+        assert_eq!(imported.format, Format::Pdf, "{name}");
+    }
+    Ok(())
+}

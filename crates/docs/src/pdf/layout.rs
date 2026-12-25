@@ -8,6 +8,7 @@ use std::collections::{HashMap, HashSet};
 
 use unicode_normalization::UnicodeNormalization;
 
+use super::direction::{Edges, has_right_to_left, reading_order, with_marks};
 use super::text::{Dot, Glyph, PageText};
 use crate::ImportError;
 use crate::limits::Deadline;
@@ -41,6 +42,21 @@ fn width((start, end): Extent) -> f64 {
     end - start
 }
 
+/// The same extent on an axis that grows the way the line reads.
+fn along((start, end): Extent, starts_right: bool) -> Extent {
+    if starts_right {
+        (-end, -start)
+    } else {
+        (start, end)
+    }
+}
+
+/// From the first letter of a row to its last one, without the spaces around them.
+pub(super) fn drawn(row: &[Glyph]) -> Extent {
+    let letters = row.iter().filter(|glyph| glyph.text != " ");
+    extent(letters.map(|glyph| (glyph.x0, glyph.x1)))
+}
+
 fn middle((start, end): Extent) -> f64 {
     f64::midpoint(start, end)
 }
@@ -59,6 +75,7 @@ struct Line {
     first_word: f64,
     bullet: bool,
     bold: bool,
+    starts_right: bool,
 }
 
 impl Line {
@@ -161,10 +178,11 @@ fn page_lines(page: PageText, deadline: &Deadline) -> Result<Vec<Line>, ImportEr
             _ => rows.push(vec![glyph]),
         }
     }
+    let edges = Edges::of(&rows);
     let mut lines = Vec::new();
     for row in rows {
         deadline.check()?;
-        lines.extend(line(row));
+        lines.extend(line(row, &edges));
     }
     attach_dots(&mut lines, &page.dots, deadline)?;
     Ok(lines)
@@ -174,8 +192,13 @@ fn same_baseline(a: &Glyph, b: &Glyph) -> bool {
     (a.y - b.y).abs() <= (0.35 * a.size.max(b.size)).max(2.0)
 }
 
-fn line(mut glyphs: Vec<Glyph>) -> Option<Line> {
+fn line(mut glyphs: Vec<Glyph>, edges: &Edges) -> Option<Line> {
     glyphs.sort_by(|a, b| a.x0.total_cmp(&b.x0));
+    let is_mixed = has_right_to_left(&glyphs);
+    if is_mixed {
+        glyphs = with_marks(glyphs);
+    }
+    let starts_right = is_mixed && edges.starts_right(&glyphs);
     let glyphs = drop_doubles(glyphs);
     let size = common_size(
         glyphs
@@ -184,6 +207,9 @@ fn line(mut glyphs: Vec<Glyph>) -> Option<Line> {
     );
     let y = glyphs.first()?.y;
     let mut items = separate(glyphs, size);
+    if is_mixed {
+        items = read(&items, starts_right);
+    }
     let bullet = strip_bullet(&mut items);
     let first_word = first_word(&items);
     let cells = join_separators(
@@ -202,7 +228,26 @@ fn line(mut glyphs: Vec<Glyph>) -> Option<Line> {
         first_word,
         bullet,
         bold,
+        starts_right,
     })
+}
+
+/// The cells of a line in the order they are read, and the glyphs of each in theirs.
+fn read(items: &[Glyph], starts_right: bool) -> Vec<Glyph> {
+    let mut cells: Vec<&[Glyph]> = items.split_inclusive(|glyph| glyph.text == CELL).collect();
+    if starts_right {
+        cells.reverse();
+    }
+    let mut ordered = Vec::with_capacity(items.len());
+    for cell in cells {
+        let (mark, glyphs) = match cell.split_last() {
+            Some((mark, glyphs)) if mark.text == CELL => (Some(mark), glyphs),
+            _ => (None, cell),
+        };
+        ordered.extend(reading_order(glyphs, starts_right));
+        ordered.extend(mark.cloned());
+    }
+    ordered
 }
 
 fn body_size(pages: &[Vec<Line>]) -> f64 {
@@ -361,11 +406,12 @@ fn join_separators(cells: Vec<Cell>) -> Vec<Cell> {
 fn attach_dots(lines: &mut [Line], dots: &[Dot], deadline: &Deadline) -> Result<(), ImportError> {
     for line in lines.iter_mut().filter(|line| !line.bullet) {
         deadline.check()?;
-        let (x0, _) = line.x();
+        let (start, _) = along(line.x(), line.starts_right);
         line.bullet = dots.iter().any(|dot| {
             let (width, height) = (dot.x1 - dot.x0, dot.y1 - dot.y0);
             let middle = f64::midpoint(dot.y0, dot.y1);
-            let away = x0 - dot.x1;
+            let (_, end) = along((dot.x0, dot.x1), line.starts_right);
+            let away = start - end;
             (0.1..0.8).contains(&(width / line.size))
                 && (0.6..1.7).contains(&(width / height))
                 && (0.0..0.8).contains(&((line.y - middle) / line.size))
@@ -516,13 +562,15 @@ fn continued(open: &Open, line: &Line, level: Option<usize>, spacing: f64) -> Op
         return Some(open.at);
     }
     let apart = |a: f64, b: f64| (a - b).abs();
-    let x = line.x();
+    let along = |x: Extent| along(x, last.starts_right);
+    let x = along(line.x());
     let word = line.first_word + 0.25 * line.size;
     let lower = line.text().chars().next().is_some_and(char::is_lowercase);
     let at = last.cells.iter().position(|cell| {
+        let (start, end) = along(cell.x);
         let aligned =
-            apart(x.0, cell.x.0) <= 0.6 * line.size || apart(middle(x), middle(cell.x)) <= 1.0;
-        let room = open.edges.1 - cell.x.1;
+            apart(x.0, start) <= 0.6 * line.size || apart(middle(x), middle((start, end))) <= 1.0;
+        let room = along(open.edges).1 - end;
         let bold = cell.runs.iter().all(|run| run.bold);
         let wide = width(cell.x) >= WRAP_WIDTH * line.size;
         room <= word && aligned && bold == line.bold && (wide || lower)
