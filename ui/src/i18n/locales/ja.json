@@ -4,7 +4,9 @@
     "discover": "見つける",
     "applications": "応募",
     "resume": "マイ履歴書",
-    "settings": "設定"
+    "settings": "設定",
+    "usage": "利用状況",
+    "spent": "7日間で{{spend}}"
   },
   "onboarding": {
     "title": "仕事探しの準備をしましょう",
@@ -162,7 +164,8 @@
       "old": "このスコアの後に求人または履歴書が変わりました",
       "failed": "この求人の前回の採点は失敗しました",
       "at_least": "スコアの下限",
-      "chip": "スコア{{score}}以上"
+      "chip": "スコア{{score}}以上",
+      "waits": "採点は待機中、{{total}}件中{{done}}件"
     },
     "fit": {
       "title": "合い具合",
@@ -405,7 +408,8 @@
       "untested": "未テスト",
       "testing": "テスト中",
       "ready": "使用可能",
-      "failed": "動作していません"
+      "failed": "動作していません",
+      "paused": "一時停止中"
     },
     "set_up": "設定する",
     "test": "テスト",
@@ -448,7 +452,11 @@
     "unsaved": "キーを保存できませんでした",
     "failed": "変更できませんでした",
     "unreachable": "AI プロバイダーに接続できませんでした。アドレスとネットワークを確認してください。",
-    "after_test": "{{name}}：「テスト」を押すとモデルが読み込まれます。"
+    "after_test": "{{name}}：「テスト」を押すとモデルが読み込まれます。",
+    "paused_until": "{{when}}まで一時停止",
+    "waits": "AIの作業の待ち方",
+    "at_once": "同時呼び出し数",
+    "at_once_line": "アプリが同時に採点する求人の数です。8を超えると、プロバイダーが呼び出しを拒否することがあり、アプリは待ちます。"
   },
   "unsaved": {
     "title": "{{value}}を保存できませんでした",
@@ -555,7 +563,8 @@
     "browser_missing": "このコンピューターにGoogle Chromeがありません。PDFを作るのに必要です。",
     "browser_failed": "Google ChromeはPDFを作れませんでした。",
     "browser_timed_out": "Google ChromeのPDF作成に時間がかかりすぎました。",
-    "file_not_written": "アプリはダウンロードフォルダにファイルを書き込めませんでした。"
+    "file_not_written": "アプリはダウンロードフォルダにファイルを書き込めませんでした。",
+    "paused": "AIプロバイダーの失敗が続いたため、アプリは呼び出しを一時停止しました。"
   },
   "tailored": {
     "title": "この求人向けの履歴書",
@@ -628,5 +637,79 @@
     "written": "作成: {{when}}",
     "edited": "あなたの編集: {{when}}",
     "cost_unknown": "費用は不明"
+  },
+  "holds": {
+    "spend_limit_day": "1日の支出上限に達しました。",
+    "spend_limit_month": "1か月の支出上限に達しました。",
+    "next": "次の試行: {{when}}。",
+    "resets": "上限のリセット: {{when}}。",
+    "waiting": "待機中の作業: {{number}}。",
+    "raise": "上限を引き上げる",
+    "hide": "このメッセージを隠す"
+  },
+  "usage": {
+    "group": "支出のまとめ方",
+    "by": {
+      "day": "日別",
+      "week": "週別",
+      "month": "月別"
+    },
+    "spend": "支出",
+    "last_7": "過去7日間: {{spend}}。",
+    "calls": "モデルの呼び出し",
+    "paid": "有料: {{number}}。",
+    "plan": "プラン内: {{number}}。",
+    "local": "このコンピューター: {{number}}。",
+    "unpriced": "費用不明の呼び出し: {{number}}。",
+    "runs": "実行",
+    "runs_line": "スキャン、採点などの作業。AIモデルを使わないものも含みます。",
+    "chart": {
+      "day": "1日ごとの支出",
+      "week": "1週間ごとの支出、過去4週間",
+      "month": "1か月ごとの支出"
+    },
+    "range": "最低: {{low}}、{{low_when}}。最高: {{high}}、{{high_when}}。",
+    "so_far": "これまで",
+    "filling": "最後の棒はまだ途中です。",
+    "by_work": "作業の種類別の内訳",
+    "by_model": "プロバイダーとモデル別の内訳",
+    "work_head": "作業の種類",
+    "model_head": "プロバイダーとモデル",
+    "calls_head": "呼び出し",
+    "tokens_in": "入力トークン",
+    "tokens_out": "出力トークン",
+    "from": "費用の出どころ",
+    "no_call": "モデルの呼び出しなし",
+    "all_work": "すべての作業",
+    "all_models": "すべてのプロバイダー",
+    "scan": "求人の検索",
+    "llm_test": "プロバイダーのテスト",
+    "source": {
+      "provider": "プロバイダーの報告",
+      "price_list": "アプリの価格表",
+      "plan": "プラン内",
+      "local": "このコンピューター",
+      "unknown": "不明"
+    },
+    "limits": "あなたの上限",
+    "limits_line": "上限に達すると、一覧の採点など、アプリ側の有料のAI作業は待機します。スキャンと、自分で1件だけ採点する操作は続きます。",
+    "limit": {
+      "day": "1日の支出上限（ドル）",
+      "month": "1か月の支出上限（ドル）"
+    },
+    "spent": {
+      "day": "今日の支出: {{spend}}。",
+      "month": "今月の支出: {{spend}}。"
+    },
+    "spent_of": {
+      "day": "今日の支出: {{limit}}中{{spend}}。",
+      "month": "今月の支出: {{limit}}中{{spend}}。"
+    },
+    "uncounted": "費用が不明なため上限に含まれない呼び出し: {{number}}。",
+    "no_limit": "上限なし",
+    "empty_limit": "空欄は上限なしを意味します。",
+    "wrong": "0から{{most}}までの金額を入力してください。例: {{example}}。",
+    "empty": "まだ費用はかかっていません",
+    "unread": "利用状況を読み込めません"
   }
 }

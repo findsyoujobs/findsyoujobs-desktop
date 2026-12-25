@@ -13,6 +13,7 @@ import { CountrySelect, LanguageSelect } from "../settings/General";
 import type { ModelsStore } from "../settings/models";
 import { NotSaved } from "../settings/NotSaved";
 import type { Ready } from "../shell";
+import type { UsageStore } from "../usage/store";
 import type { WantedStore } from "../wanted/store";
 import { Wanted } from "../wanted/Wanted";
 import { Wordmark } from "../Wordmark";
@@ -22,7 +23,7 @@ const strong = "min-h-10 shrink-0 rounded-[10px] bg-acc px-5 text-[14px] font-bo
 const quiet = "min-h-10 shrink-0 rounded-[10px] bg-panel px-4 text-[13.5px] font-semibold shadow-flat disabled:opacity-50";
 const line = "text-[13px] leading-[1.5] text-ink2";
 
-type Stores = { onboarding: OnboardingStore; models: ModelsStore; resume: ResumeStore; wanted: WantedStore };
+type Stores = { onboarding: OnboardingStore; models: ModelsStore; resume: ResumeStore; wanted: WantedStore; usage: UsageStore };
 type Props = Stores & { shell: Ready; going: Going };
 type FrameProps = { shell: Ready; title: string; number?: string; beside?: ReactNode; foot: ReactNode; children: ReactNode };
 
@@ -141,7 +142,7 @@ function LanguageStep(props: Props) {
 }
 
 function ModelStep(props: Props) {
-  const { shell, models } = props;
+  const { shell, models, usage } = props;
   const { t } = shell;
   const state = useSyncExternalStore(models.subscribe, models.read);
   const isWithout = state.phase === "kept" && state.providers.every(({ connection }) => connection === null);
@@ -154,7 +155,7 @@ function ModelStep(props: Props) {
       before={isWithout ? t("onboarding.no_model") : undefined}
     >
       <p className={line}>{t("onboarding.model_line")}</p>
-      <Providers shell={shell} store={models} />
+      <Providers shell={shell} store={models} usage={usage} />
     </StepScreen>
   );
 }

@@ -7,6 +7,7 @@ import { startOnboarding } from "./onboarding/store";
 import { startResume } from "./resume/resume";
 import { startModels } from "./settings/models";
 import { startShell } from "./shell";
+import { startUsage } from "./usage/store";
 import { startWanted } from "./wanted/store";
 import "./index.css";
 
@@ -14,7 +15,8 @@ const root = document.getElementById("root");
 if (!root) {
   throw new Error("ui/index.html has no element with the id root");
 }
-const models = startModels();
+const usage = startUsage();
+const models = startModels(usage.refresh);
 const wanted = startWanted();
 createRoot(root).render(
   <StrictMode>
@@ -26,6 +28,7 @@ createRoot(root).render(
       resume={startResume()}
       models={models}
       wanted={wanted}
+      usage={usage}
     />
   </StrictMode>,
 );

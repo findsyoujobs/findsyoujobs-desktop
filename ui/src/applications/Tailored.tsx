@@ -6,6 +6,7 @@ import { Dialog } from "../Dialog";
 import { Failure } from "../Failure";
 import { Icon } from "../icons";
 import type { Ready } from "../shell";
+import { because, goesOn, joined } from "../usage/holds";
 import { CloseButton } from "./CloseButton";
 import type { Edit, Reading, TailoredStore } from "./resumes";
 
@@ -189,7 +190,9 @@ function Notices({ shell, store, reading, resume, ask }: Props & { reading: Read
       {act !== undefined && <Failure t={t} title={t(`tailored.failed.${act.act}`)} error={act.error} again={t("failed.retry")} retry={act.retry} />}
       {writing !== null && (
         <div className="flex shrink-0 flex-wrap items-center gap-3 rounded-[14px] bg-accSoft px-4 py-3">
-          <p role="status" className="min-w-0 flex-[1_1_240px] text-[13.5px] font-semibold text-accText">{t(document === null ? "tailored.writing" : "tailored.writing_again")}</p>
+          <p role="status" className="min-w-0 flex-[1_1_240px] text-[13.5px] font-semibold text-accText">
+            {writing.waits_for === null ? t(document === null ? "tailored.writing" : "tailored.writing_again") : joined(because(shell, writing.waits_for), goesOn(shell, writing.waits_for))}
+          </p>
           <button type="button" onClick={() => store.stop(writing.operation_id)} className="min-h-[34px] rounded-[9px] bg-panel px-3 text-[13px] font-semibold shadow-flat">{t("discover.score.stop")}</button>
         </div>
       )}

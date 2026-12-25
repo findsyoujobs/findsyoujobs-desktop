@@ -54,8 +54,19 @@ async fn an_answer_of_another_shape_ends_the_writing() -> Outcome {
 }
 
 #[tokio::test]
-async fn an_empty_answer_ends_the_writing() -> Outcome {
-    refused("", "empty_reply", None, 1).await
+async fn a_third_empty_answer_ends_the_writing() -> Outcome {
+    let app = App::with(RESUME).await?;
+    for _ in 0..3 {
+        app.fake.script(streamed(""));
+    }
+    let id = app.applied().await?;
+    app.next_attempt(1).await?;
+    app.next_attempt(2).await?;
+    let resume = app.settled(&id).await?;
+    assert_eq!(resume["document"], Value::Null);
+    assert_eq!(resume["failed"]["code"], "empty_reply");
+    assert_eq!(app.fake.requests().len(), 3);
+    Ok(())
 }
 
 #[tokio::test]
@@ -201,17 +212,20 @@ async fn a_tag_in_the_users_own_resume_or_in_a_note_stays_text() -> Outcome {
 }
 
 #[tokio::test]
-async fn an_answer_cut_short_ends_the_writing() -> Outcome {
+async fn nothing_of_an_answer_cut_short_is_kept() -> Outcome {
     let app = App::with(RESUME).await?;
     app.fake.script(
         Reply::stream()
             .chunk("data: {\"choices\":[{\"delta\":{\"content\":\"{\\\"lines\\\":[\"}}]}\n\n")
             .cut(),
     );
+    app.fake.script(streamed(GOOD));
     let id = app.applied().await?;
+    app.next_attempt(1).await?;
     let resume = app.settled(&id).await?;
-    assert_eq!(resume["document"], Value::Null);
-    assert_eq!(resume["failed"]["state"], "failed");
-    assert_ne!(resume["failed"]["code"], Value::Null);
+    assert_eq!(resume["failed"], Value::Null);
+    assert_eq!(resume["document"]["markdown"], app.kept().await?);
+    assert_eq!(app.count("SELECT count(*) FROM documents").await?, 1);
+    assert_eq!(app.fake.requests().len(), 2);
     Ok(())
 }

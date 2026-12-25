@@ -13,6 +13,9 @@ import type { ModelsStore } from "./settings/models";
 import { type Section, Settings } from "./settings/Settings";
 import type { Ready, ShellStore } from "./shell";
 import { type Screen, Sidebar } from "./Sidebar";
+import { Banners } from "./usage/holds";
+import type { UsageStore } from "./usage/store";
+import { Usage } from "./usage/Usage";
 import { useWide } from "./useWide";
 import type { WantedStore } from "./wanted/store";
 
@@ -31,11 +34,11 @@ function Waiting({ wide }: { wide: boolean }) {
   );
 }
 
-type Stores = { discover: DiscoverStore; applications: ApplicationsStore; resume: ResumeStore; models: ModelsStore; wanted: WantedStore };
+type Stores = { discover: DiscoverStore; applications: ApplicationsStore; resume: ResumeStore; models: ModelsStore; wanted: WantedStore; usage: UsageStore };
 
 type Place = Exclude<Screen, "settings"> | Section;
 
-function Main({ shell, discover, applications, resume, models, wanted, wide, place, open }: Stores & { shell: Ready; wide: boolean; place: Place; open: (place: Place) => void }) {
+function Main({ shell, discover, applications, resume, models, wanted, usage, wide, place, open }: Stores & { shell: Ready; wide: boolean; place: Place; open: (place: Place) => void }) {
   function track(id: string): void {
     applications.open(id);
     open("applications");
@@ -48,18 +51,22 @@ function Main({ shell, discover, applications, resume, models, wanted, wide, pla
       return <Applications shell={shell} store={applications} />;
     case "resume":
       return <MyResume shell={shell} store={resume} />;
+    case "usage":
+      return <Usage shell={shell} store={usage} open={() => open("discover")} />;
     case "general":
     case "models":
     case "wanted":
     case "about":
-      return <Settings shell={shell} models={models} wanted={wanted} wide={wide} section={place} open={open} />;
+      return <Settings shell={shell} models={models} wanted={wanted} usage={usage} wide={wide} section={place} open={open} />;
   }
 }
 
-function Screens({ shell, discover, applications, resume, models, wanted, wide }: Stores & { shell: Ready; wide: boolean }) {
+function Screens({ shell, discover, applications, resume, models, wanted, usage, wide }: Stores & { shell: Ready; wide: boolean }) {
   const [place, setPlace] = useState<Place>("discover");
   const { jobs } = useSyncExternalStore(discover.subscribe, discover.read);
   const { list } = useSyncExternalStore(applications.subscribe, applications.read);
+  const { usage: spend, holds } = useSyncExternalStore(usage.subscribe, usage.read);
+  const summary = spend.phase === "shown" ? spend.summary : undefined;
 
   function go(screen: Screen): void {
     if (screen === "discover") discover.refresh();
@@ -80,9 +87,13 @@ function Screens({ shell, discover, applications, resume, models, wanted, wide }
         open={place === "general" || place === "models" || place === "wanted" || place === "about" ? "settings" : place}
         jobs={jobs.phase === "shown" ? jobs.list.unfiltered : 0}
         applications={list.phase === "listed" ? inProgress(list.cards) : 0}
+        spent={summary?.last_7_days_usd}
         go={go}
       />
-      <Main shell={shell} discover={discover} applications={applications} resume={resume} models={models} wanted={wanted} wide={wide} place={place} open={open} />
+      <div className="grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)]">
+        <Banners shell={shell} holds={holds} summary={summary} open={open} />
+        <Main shell={shell} discover={discover} applications={applications} resume={resume} models={models} wanted={wanted} usage={usage} wide={wide} place={place} open={open} />
+      </div>
     </div>
   );
 }

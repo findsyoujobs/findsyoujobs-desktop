@@ -1,11 +1,15 @@
 import { type ReactNode, useSyncExternalStore } from "react";
-import type { ErrorCode, KnownProvider, LastTest, Provider, Route, TestAnswer } from "../api/types";
+import type { ErrorCode, Hold, KnownProvider, LastTest, Provider, Route, Settings, TestAnswer } from "../api/types";
+import { count, moment } from "../discover/words";
 import { dollars } from "../dollars";
 import { Failure } from "../Failure";
 import type { Translate } from "../i18n/i18n";
 import { Icon } from "../icons";
+import { Select } from "../Select";
 import type { Ready } from "../shell";
-import { Card } from "./Card";
+import { because, goesOn, joined } from "../usage/holds";
+import type { UsageStore } from "../usage/store";
+import { Card, Row } from "./Card";
 import { exampleAddress, type Kept, listsWithoutKey, type ModelsStore } from "./models";
 
 const quiet = "min-h-[34px] shrink-0 rounded-[9px] bg-panel px-[13px] text-[13px] font-semibold shadow-flat disabled:opacity-50";
@@ -14,17 +18,21 @@ const field = "h-[34px] w-full rounded-[9px] bg-fill px-3 text-[13px]";
 const wantsANewKey: readonly (ErrorCode | null)[] = ["auth_failed", "key_missing"];
 
 type Props = { shell: Ready; store: ModelsStore };
-type Health = "none" | "untested" | "testing" | "ready" | "failed";
+type WaitingProps = Props & { usage: UsageStore };
+type Health = "none" | "untested" | "testing" | "ready" | "failed" | "paused";
+const callsAtOnce: readonly Settings["scoring_cap"][] = [1, 2, 4, 8, 20, null];
 const looks: Readonly<Record<Health, string>> = {
   none: "bg-fill text-ink2",
   untested: "bg-fill text-ink2",
   testing: "bg-accSoft text-accText",
   ready: "bg-goodSoft text-goodInk",
   failed: "bg-badSoft text-bad",
+  paused: "bg-badSoft text-bad",
 };
 
-function healthOf({ connection }: KnownProvider): Health {
+function healthOf({ connection }: KnownProvider, isPaused: boolean): Health {
   if (connection === null) return "none";
+  if (isPaused) return "paused";
   switch (connection.last_test?.state) {
     case "queued":
     case "running":
@@ -126,7 +134,7 @@ function ConnectForm({ shell: { t }, store, known, form }: Props & { known: Know
   );
 }
 
-function Buttons({ shell: { t }, store, known, health }: Props & { known: KnownProvider; health: Health }) {
+function Buttons({ shell: { t }, store, known, health, holds, retry }: Props & { known: KnownProvider; health: Health; holds: readonly Hold[]; retry: () => void }) {
   const { provider, connection } = known;
   const name = t(`models.name.${provider}`);
   const named = (words: string): string => `${words}, ${name}`;
@@ -138,10 +146,15 @@ function Buttons({ shell: { t }, store, known, health }: Props & { known: KnownP
       </button>
     );
   }
-  const newKey = !connection.has_key && provider !== "local" ? true : wantsANewKey.includes(connection.last_test?.error_code ?? null);
+  const newKey = !connection.has_key && provider !== "local" ? true : wantsANewKey.includes(connection.last_test?.error_code ?? null) || holds.some(({ reason }) => reason === "auth_failed");
   const change = t(newKey ? "models.new_key" : "models.change");
   return (
     <>
+      {holds.length > 0 && (
+        <button type="button" aria-label={named(t("failed.retry"))} onClick={retry} className={quiet}>
+          {t("failed.retry")}
+        </button>
+      )}
       <button type="button" aria-label={named(t("models.test"))} disabled={health === "testing"} onClick={() => store.test(provider)} className={quiet}>
         {t("models.test")}
       </button>
@@ -155,10 +168,29 @@ function Buttons({ shell: { t }, store, known, health }: Props & { known: KnownP
   );
 }
 
-function ProviderRow({ shell, store, known, kept }: Props & { known: KnownProvider; kept: Kept }) {
-  const { t } = shell;
+/** What the calls to this provider wait for, and what the provider said. */
+function Waits({ shell, hold }: { shell: Ready; hold: Hold }) {
+  const { reason, model, detail, waiting } = hold;
+  const waits = waiting === 0 ? "" : shell.t("holds.waiting", { number: count(shell.settings.language, waiting) });
+  return (
+    <>
+      <p className="text-[12.5px] leading-[1.45] text-bad">{joined(because(shell, hold), goesOn(shell, hold), waits)}</p>
+      <p className="font-mono text-[11.5px] wrap-anywhere text-ink2">
+        <span dir="ltr">{[reason, model, detail].filter((part) => part !== null && part !== "").join(" · ")}</span>
+      </p>
+    </>
+  );
+}
+
+function ProviderRow({ shell, store, usage, known, kept }: WaitingProps & { known: KnownProvider; kept: Kept }) {
+  const { t, settings } = shell;
+  const state = useSyncExternalStore(usage.subscribe, usage.read);
   const { provider, connection, default_base_url } = known;
-  const health = healthOf(known);
+  const holds = connection === null ? [] : state.holds.filter((hold) => hold.provider === provider);
+  const paused = holds.find(({ model }) => model === null);
+  const health = healthOf(known, paused !== undefined);
+  const until = paused?.until ?? null;
+  const pill = until === null ? t(`models.state.${health}`) : t("models.paused_until", { when: moment(settings.language, until) });
   const form = kept.form?.provider === provider ? kept.form : undefined;
   return (
     <li className="flex flex-wrap items-center gap-[11px] border-t border-line px-[15px] py-3 first:border-t-0">
@@ -168,7 +200,7 @@ function ProviderRow({ shell, store, known, kept }: Props & { known: KnownProvid
       <div className="min-w-0 flex-[1_1_200px]">
         <p className="flex flex-wrap items-center gap-2 text-[14.5px] font-semibold">
           {t(`models.name.${provider}`)}
-          <span className={`rounded-full px-[9px] py-[3px] text-[11.5px] font-bold ${looks[health]}`}>{t(`models.state.${health}`)}</span>
+          <span className={`rounded-full px-[9px] py-[3px] text-[11.5px] font-bold ${looks[health]}`}>{pill}</span>
         </p>
         {connection && <p className="mt-0.5 text-[12.5px] leading-[1.45] text-ink3">{keyLine(t, known)}</p>}
         {connection && connection.base_url !== default_base_url && (
@@ -176,9 +208,13 @@ function ProviderRow({ shell, store, known, kept }: Props & { known: KnownProvid
             <span dir="ltr">{connection.base_url}</span>
           </p>
         )}
+        {holds.map((hold) => (
+          <Waits key={hold.model} shell={shell} hold={hold} />
+        ))}
+        {state.failed?.provider === provider && <Failure t={t} title={t("models.failed")} error={state.failed.error} />}
         <div role="status">{connection?.last_test && <TestResult shell={shell} test={connection.last_test} pricesChecked={kept.pricesChecked} />}</div>
       </div>
-      {!form && <Buttons shell={shell} store={store} known={known} health={health} />}
+      {!form && <Buttons shell={shell} store={store} known={known} health={health} holds={holds} retry={() => usage.retry(provider)} />}
       {form && <ConnectForm shell={shell} store={store} known={known} form={form} />}
     </li>
   );
@@ -299,14 +335,14 @@ function Opened({ shell: { t }, store, children }: OpenedProps) {
   );
 }
 
-function ProviderList({ shell, store, kept }: Props & { kept: Kept }) {
+function ProviderList({ shell, store, usage, kept }: WaitingProps & { kept: Kept }) {
   const { t } = shell;
   return (
     <Group id="providers" title={t("models.providers")}>
       <Card>
         <ul>
           {kept.providers.map((known) => (
-            <ProviderRow key={known.provider} shell={shell} store={store} known={known} kept={kept} />
+            <ProviderRow key={known.provider} shell={shell} store={store} usage={usage} known={known} kept={kept} />
           ))}
         </ul>
       </Card>
@@ -315,13 +351,33 @@ function ProviderList({ shell, store, kept }: Props & { kept: Kept }) {
   );
 }
 
+function CallsAtOnce({ shell: { t, settings, picked, save } }: { shell: Ready }) {
+  return (
+    <Group id="waits" title={t("models.waits")}>
+      <Card>
+        <Row title={t("models.at_once")} titleId="at_once" line={t("models.at_once_line")}>
+          <div className="w-[160px]">
+            <Select labelledBy="at_once" value={String(picked.scoring_cap)} pick={(value) => void save({ scoring_cap: callsAtOnce.find((cap) => String(cap) === value) ?? null })}>
+              {callsAtOnce.map((cap) => (
+                <option key={cap} value={String(cap)}>
+                  {cap === null ? t("usage.no_limit") : count(settings.language, cap)}
+                </option>
+              ))}
+            </Select>
+          </div>
+        </Row>
+      </Card>
+    </Group>
+  );
+}
+
 /** The AI providers the user connects. */
-export function Providers(props: Props) {
+export function Providers(props: WaitingProps) {
   return <Opened {...props}>{(kept) => <ProviderList {...props} kept={kept} />}</Opened>;
 }
 
-/** The AI providers the user connects, and which model does each kind of work. */
-export function AiModels(props: Props) {
+/** The AI providers the user connects, which model does each kind of work, and how many calls run at once. */
+export function AiModels(props: WaitingProps) {
   const { shell, store } = props;
   return (
     <Opened {...props}>
@@ -339,6 +395,7 @@ export function AiModels(props: Props) {
             </Card>
             <WaitForTest shell={shell} kept={kept} />
           </Group>
+          <CallsAtOnce shell={shell} />
         </>
       )}
     </Opened>

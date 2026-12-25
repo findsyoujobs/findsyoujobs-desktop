@@ -1,13 +1,13 @@
 # The window and the sidebar
 
-The app opens 1 window titled "Finds you jobs". Its first screen has a sidebar on the left, with the mascot, the wordmark "finds you jobs." and the buttons for Discover, Applications, My resume and Settings, and the Discover screen on the right.
+The app opens 1 window titled "Finds you jobs". Its first screen has a sidebar on the left, with the mascot, the wordmark "finds you jobs." and the buttons for Discover, Applications, My resume, Usage and Settings, and the Discover screen on the right.
 
 ## Sub-features
 
 - `window-open` opens 1 window, 1280 by 800 points, titled "Finds you jobs".
 - `window-first-screen` mounts the first screen with no busy part and no failure message.
 - `sidebar-wordmark` shows the mascot and the wordmark "finds you jobs." at the top of the sidebar.
-- `sidebar-screens` shows the buttons "Discover", "Applications", "My resume" and "Settings", and marks the open screen as the current page.
+- `sidebar-screens` shows the buttons "Discover", "Applications", "My resume", "Usage" and "Settings", and marks the open screen as the current page.
 - `window-could-not-start` shows "The app could not start", the reason and the button "Try again" when the app can't read its data.
 - `sidebar-narrow` hides the sidebar's words in a window narrower than 1180 points.
 

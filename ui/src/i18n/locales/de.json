@@ -4,7 +4,9 @@
     "discover": "Entdecken",
     "applications": "Bewerbungen",
     "resume": "Mein Lebenslauf",
-    "settings": "Einstellungen"
+    "settings": "Einstellungen",
+    "usage": "Verbrauch",
+    "spent": "{{spend}} in 7 Tagen"
   },
   "onboarding": {
     "title": "Richte deine Jobsuche ein",
@@ -162,7 +164,8 @@
       "old": "Die Anzeige oder dein Lebenslauf hat sich nach dieser Bewertung geändert",
       "failed": "Der letzte Versuch, diesen Job zu bewerten, ist fehlgeschlagen",
       "at_least": "Mindestpunktzahl",
-      "chip": "Ab {{score}} Punkten"
+      "chip": "Ab {{score}} Punkten",
+      "waits": "Bewertung wartet, {{done}} von {{total}} Jobs"
     },
     "fit": {
       "title": "Passung",
@@ -405,7 +408,8 @@
       "untested": "Nicht getestet",
       "testing": "Wird getestet",
       "ready": "Bereit",
-      "failed": "Funktioniert nicht"
+      "failed": "Funktioniert nicht",
+      "paused": "Pausiert"
     },
     "set_up": "Einrichten",
     "test": "Testen",
@@ -448,7 +452,11 @@
     "unsaved": "Der Schlüssel wurde nicht gespeichert",
     "failed": "Die Änderung hat nicht geklappt",
     "unreachable": "Die App konnte den KI-Anbieter nicht erreichen. Prüfe seine Adresse und dein Netzwerk.",
-    "after_test": "{{name}}: Drücke „Testen“, um die Modelle zu laden."
+    "after_test": "{{name}}: Drücke „Testen“, um die Modelle zu laden.",
+    "paused_until": "Pausiert bis {{when}}",
+    "waits": "Wie KI-Arbeit wartet",
+    "at_once": "Gleichzeitige Aufrufe",
+    "at_once_line": "Wie viele Jobs die App gleichzeitig bewertet. Bei mehr als 8 kann dein Anbieter Aufrufe ablehnen, und die App wartet."
   },
   "unsaved": {
     "title": "{{value}} wurde nicht gespeichert",
@@ -555,7 +563,8 @@
     "browser_missing": "Google Chrome ist nicht auf diesem Computer. Die App braucht es für ein PDF.",
     "browser_failed": "Google Chrome konnte das PDF nicht erstellen.",
     "browser_timed_out": "Google Chrome brauchte zu lange für das PDF.",
-    "file_not_written": "Die App konnte die Datei nicht in deinen Ordner Downloads schreiben."
+    "file_not_written": "Die App konnte die Datei nicht in deinen Ordner Downloads schreiben.",
+    "paused": "Der KI-Anbieter hat wiederholt versagt, daher pausiert die App ihre Aufrufe."
   },
   "tailored": {
     "title": "Angepasster Lebenslauf",
@@ -628,5 +637,79 @@
     "written": "Geschrieben {{when}}",
     "edited": "Von dir bearbeitet {{when}}",
     "cost_unknown": "Kosten unbekannt"
+  },
+  "holds": {
+    "spend_limit_day": "Dein Tageslimit für Ausgaben ist erreicht.",
+    "spend_limit_month": "Dein Monatslimit für Ausgaben ist erreicht.",
+    "next": "Nächster Versuch: {{when}}.",
+    "resets": "Das Limit beginnt neu: {{when}}.",
+    "waiting": "Wartende Arbeiten: {{number}}.",
+    "raise": "Limit erhöhen",
+    "hide": "Diese Meldung ausblenden"
+  },
+  "usage": {
+    "group": "Ausgaben gruppieren",
+    "by": {
+      "day": "Nach Tag",
+      "week": "Nach Woche",
+      "month": "Nach Monat"
+    },
+    "spend": "Ausgaben",
+    "last_7": "In den letzten 7 Tagen: {{spend}}.",
+    "calls": "Modellaufrufe",
+    "paid": "Bezahlt: {{number}}.",
+    "plan": "Über einen Tarif: {{number}}.",
+    "local": "Auf diesem Computer: {{number}}.",
+    "unpriced": "Aufrufe mit unbekannten Kosten: {{number}}.",
+    "runs": "Läufe",
+    "runs_line": "Jede Suche, jede Bewertung und jede andere Arbeit, mit oder ohne KI-Modell.",
+    "chart": {
+      "day": "Ausgaben pro Tag",
+      "week": "Ausgaben pro Woche, die letzten 4 Wochen",
+      "month": "Ausgaben pro Monat"
+    },
+    "range": "Niedrigster Wert: {{low}}, {{low_when}}. Höchster Wert: {{high}}, {{high_when}}.",
+    "so_far": "bisher",
+    "filling": "Die letzte Säule wächst noch.",
+    "by_work": "Wofür, nach Art der Arbeit",
+    "by_model": "Wofür, nach Anbieter und Modell",
+    "work_head": "Art der Arbeit",
+    "model_head": "Anbieter und Modell",
+    "calls_head": "Aufrufe",
+    "tokens_in": "Tokens rein",
+    "tokens_out": "Tokens raus",
+    "from": "Kosten laut",
+    "no_call": "Kein Modellaufruf",
+    "all_work": "Alle Arbeiten",
+    "all_models": "Alle Anbieter",
+    "scan": "Jobs finden",
+    "llm_test": "Anbieter testen",
+    "source": {
+      "provider": "Vom Anbieter gemeldet",
+      "price_list": "Preisliste der App",
+      "plan": "In deinem Tarif",
+      "local": "Auf diesem Computer",
+      "unknown": "Nicht bekannt"
+    },
+    "limits": "Deine Limits",
+    "limits_line": "Bei einem Limit wartet die bezahlte KI-Arbeit der App, etwa die Bewertung deiner Liste. Suchen laufen weiter, ebenso ein einzelner Job, den du selbst bewerten lässt.",
+    "limit": {
+      "day": "Ausgabenlimit pro Tag, in Dollar",
+      "month": "Ausgabenlimit pro Monat, in Dollar"
+    },
+    "spent": {
+      "day": "Heute ausgegeben: {{spend}}.",
+      "month": "Diesen Monat ausgegeben: {{spend}}."
+    },
+    "spent_of": {
+      "day": "Heute ausgegeben: {{spend}} von {{limit}}.",
+      "month": "Diesen Monat ausgegeben: {{spend}} von {{limit}}."
+    },
+    "uncounted": "Aufrufe, die das Limit nicht zählt, weil ihre Kosten unbekannt sind: {{number}}.",
+    "no_limit": "Kein Limit",
+    "empty_limit": "Ein leeres Feld bedeutet kein Limit.",
+    "wrong": "Gib einen Betrag von 0 bis {{most}} ein, zum Beispiel {{example}}.",
+    "empty": "Noch hat nichts etwas gekostet",
+    "unread": "Der Verbrauch ist nicht lesbar"
   }
 }

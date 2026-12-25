@@ -21,8 +21,17 @@ fn engineer(title: &str, place: &str, text: &str) -> Value {
 async fn scored() -> Result<(App, FakeLlm), Box<dyn Error>> {
     let boards = Boards::default();
     boards.list(GREENHOUSE_API, &[engineer("Engineer", "Pune", "")]);
+    scored_on(boards, GREENHOUSE, "billing service").await
+}
+
+/// The only job the app keeps of a board, scored for a reason that quotes its posting.
+pub async fn scored_on(
+    boards: Boards,
+    followed: &str,
+    quote: &str,
+) -> Result<(App, FakeLlm), Box<dyn Error>> {
     let app = App::open(boards).await?;
-    app.follow(&[GREENHOUSE]).await?;
+    app.follow(&[followed]).await?;
     app.scan().await?;
     let fake = FakeLlm::start().await?;
     connect_to(&fake, &app.ctx).await?;
@@ -30,12 +39,13 @@ async fn scored() -> Result<(App, FakeLlm), Box<dyn Error>> {
         .await?;
     let resume = json!({ "markdown": "# Asha", "source_format": "typed", "source_filename": null });
     app.call("resume.save", resume).await?;
-    score(&app, &fake).await?;
+    score(&app, &fake, quote).await?;
+    assert_eq!(only_job(&app).await?["fit"]["score"], 80);
     Ok((app, fake))
 }
 
-async fn score(app: &App, fake: &FakeLlm) -> Outcome {
-    fake.script(streamed(REPLY));
+async fn score(app: &App, fake: &FakeLlm, quote: &str) -> Outcome {
+    fake.script(streamed(&REPLY.replace("billing service", quote)));
     let mut events = app.ctx.events.subscribe();
     app.call("scoring.run", json!({ "jobs": {}, "most": 1 }))
         .await?;
@@ -45,7 +55,7 @@ async fn score(app: &App, fake: &FakeLlm) -> Outcome {
     ended(&mut events, &id).await.map(drop)
 }
 
-async fn only_job(app: &App) -> Result<Value, Box<dyn Error>> {
+pub async fn only_job(app: &App) -> Result<Value, Box<dyn Error>> {
     let jobs = app.jobs(json!({})).await?;
     let [row] = &jobs[..] else {
         return Err(format!("{} jobs, not 1", jobs.len()).into());
@@ -93,7 +103,7 @@ async fn a_changed_posting_replaces_the_kept_one_and_makes_its_score_old() -> Ou
     assert_eq!(list["jobs"][0]["is_new"], false, "it was found a day ago");
     assert_eq!(app.titles(json!({ "search": "pune" })).await?.len(), 0);
 
-    score(&app, &fake).await?;
+    score(&app, &fake, "billing service").await?;
     app.scan().await?;
     let again = only_job(&app).await?;
     assert_eq!(again["fit"]["out_of_date"], Value::Null);

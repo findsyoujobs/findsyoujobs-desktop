@@ -82,6 +82,7 @@ export type ErrorCode =
   | "credits_out"
   | "refused_content"
   | "quota_exceeded"
+  | "paused"
   | "rate_limited"
   | "provider_error"
   | "timeout"
@@ -178,6 +179,55 @@ export type FindingCode =
  */
 export type OperationState =
   "queued" | "running" | "waiting" | "unconfirmed" | "succeeded" | "failed" | "cancelled" | "interrupted";
+/**
+ * A provider, whose rows of the error tables sort its replies.
+ */
+export type Provider =
+  | "openrouter"
+  | "anthropic"
+  | "openai"
+  | "zai"
+  | "zai-coding"
+  | "opencode"
+  /**
+   * A model on this computer.
+   */
+  | "local";
+/**
+ * Why calls to a model wait.
+ */
+export type HoldReason =
+  | "credits_out"
+  | "network"
+  | "model_unavailable"
+  /**
+   * The provider refused the key.
+   */
+  | "auth_failed"
+  /**
+   * The key used up its own limit at the provider.
+   */
+  | "key_limit"
+  /**
+   * The plan has no use left.
+   */
+  | "quota_exceeded"
+  /**
+   * The provider asked the app to wait.
+   */
+  | "rate_limited"
+  /**
+   * The provider kept failing.
+   */
+  | "paused"
+  /**
+   * The user's own limit for a day.
+   */
+  | "spend_limit_day"
+  /**
+   * The user's own limit for a month.
+   */
+  | "spend_limit_month";
 export type Axis =
   "hard_requirements" | "core_stack" | "years" | "level" | "location_preference" | "logistics" | "nice_to_haves";
 /**
@@ -206,20 +256,6 @@ export type JobSort =
  * A part of the list, by where its jobs stand.
  */
 export type JobTab = "all" | "new" | "closed" | "trashed";
-/**
- * A provider, whose rows of the error tables sort its replies.
- */
-export type Provider =
-  | "openrouter"
-  | "anthropic"
-  | "openai"
-  | "zai"
-  | "zai-coding"
-  | "opencode"
-  /**
-   * A model on this computer.
-   */
-  | "local";
 /**
  * Who says what a call cost.
  */
@@ -341,6 +377,42 @@ export type Language = "en" | "de" | "es" | "fr" | "hi" | "it" | "ja" | "nl" | "
  */
 export type Theme = "light" | "system" | "dark";
 /**
+ * The span that 1 column of the chart covers.
+ */
+export type UsageBy =
+  /**
+   * Each day of this month.
+   */
+  | "day"
+  /**
+   * Each of the last 4 weeks. A week starts on Monday.
+   */
+  | "week"
+  /**
+   * Each month since the first call.
+   */
+  | "month";
+/**
+ * What the app did: a kind of model work, or a kind of operation that calls no model.
+ */
+export type Work =
+  | "scan"
+  | "score"
+  | "tailor"
+  | "cover"
+  | "research"
+  | "draft"
+  | "apply"
+  | "chat"
+  /**
+   * Reading the resume.
+   */
+  | "extract"
+  /**
+   * The test of a provider.
+   */
+  | "llm_test";
+/**
  * A message from the core to the UI, tagged by `type`.
  */
 export type Event = {
@@ -436,6 +508,14 @@ export interface Contract {
     "jobs.trash": {
       input: JobInput;
       output: Job;
+    };
+    "llm.holds.list": {
+      input: NoInput;
+      output: Holds;
+    };
+    "llm.holds.retry": {
+      input: ProviderInput;
+      output: Holds;
     };
     "llm.models.list": {
       input: ProviderInput;
@@ -564,6 +644,10 @@ export interface Contract {
     "titles.suggest": {
       input: Typed;
       output: SuggestedTitles;
+    };
+    "usage.summary": {
+      input: UsageInput;
+      output: UsageSummary;
     };
   };
   error_code: ErrorCode;
@@ -844,6 +928,36 @@ export interface Writing {
    */
   operation_id: string;
   state: OperationState;
+  /**
+   * What it waits for before it goes on, or null.
+   */
+  waits_for: Hold | null;
+}
+/**
+ * Why calls wait, and for how long.
+ */
+export interface Hold {
+  /**
+   * The provider's own words, for a screen's code line.
+   */
+  detail: string;
+  /**
+   * The 1 model it holds, or null for all of the provider's.
+   */
+  model: string | null;
+  /**
+   * Null for a spend limit, which holds every provider that costs money.
+   */
+  provider: Provider | null;
+  reason: HoldReason;
+  /**
+   * When the app tries again by itself, in milliseconds since 1970, UTC. Null waits for the user.
+   */
+  until: number | null;
+  /**
+   * How many runs wait for its end.
+   */
+  waiting: number;
 }
 /**
  * The input of `documents.update`.
@@ -1113,6 +1227,12 @@ export interface JobRow {
   source: string;
   title: string;
   workplace: Workplace;
+}
+/**
+ * Every hold that stops a call now, the oldest first. One whose wait is over lets the next call try.
+ */
+export interface Holds {
+  holds: Hold[];
 }
 /**
  * The provider that an action is about.
@@ -1394,6 +1514,10 @@ export interface TitlesCall {
    */
   model: string | null;
   state: OperationState;
+  /**
+   * What the call waits for before it goes out, or null.
+   */
+  waits_for: Hold | null;
 }
 /**
  * The input of `prefs.save`. A field it leaves out stays as it is.
@@ -1494,6 +1618,10 @@ export interface ScoringRun {
    */
   done: number;
   total: number;
+  /**
+   * What all of its other jobs wait for, or null while 1 of them goes on.
+   */
+  waits_for: Hold | null;
 }
 /**
  * The input of `scoring.score`: 1 job and the resume it is judged against, as text.
@@ -1559,6 +1687,19 @@ export interface Settings {
   language: Language;
   log_retention_days: 7 | 30 | 90 | null;
   operations_retention_days: 30 | 90 | 365 | null;
+  /**
+   * How many jobs the app scores at once, or null for no limit.
+   */
+  scoring_cap: 1 | 2 | 4 | 8 | 20 | null;
+  /**
+   * The same for a day.
+   */
+  spend_limit_day_usd: number | null;
+  /**
+   * The dollars a month at which the app's own model work stops, from 0 to 100,000, or null for
+   * no limit.
+   */
+  spend_limit_month_usd: number | null;
   theme: Theme;
 }
 /**
@@ -1569,6 +1710,9 @@ export interface SettingsPatch {
   language?: Language;
   log_retention_days?: 7 | 30 | 90 | null;
   operations_retention_days?: 30 | 90 | 365 | null;
+  scoring_cap?: 1 | 2 | 4 | 8 | 20 | null;
+  spend_limit_day_usd?: number | null;
+  spend_limit_month_usd?: number | null;
   theme?: Theme;
 }
 /**
@@ -1641,8 +1785,104 @@ export interface LastRead {
 export interface SuggestedTitles {
   titles: string[];
 }
+/**
+ * The input of `usage.summary`.
+ */
+export interface UsageInput {
+  by: UsageBy;
+}
+/**
+ * The calls and the runs since the first column of the chart starts, in the user's time zone.
+ */
+export interface UsageSummary {
+  /**
+   * The oldest first. The last one still fills.
+   */
+  columns: Column[];
+  day: LimitUse;
+  /**
+   * The kind of work that cost the most first.
+   */
+  kinds: KindUsage[];
+  last_7_days_usd: number;
+  /**
+   * The model that cost the most first.
+   */
+  models: ModelUsage[];
+  month: LimitUse;
+  /**
+   * How many operations started, with and without a model call.
+   */
+  runs: number;
+  total: Used;
+}
+export interface Column {
+  spend_usd: number;
+  /**
+   * The date it starts on, as YYYY-MM-DD.
+   */
+  starts_on: string;
+}
+/**
+ * How far 1 spend limit is used.
+ */
+export interface LimitUse {
+  /**
+   * The limit from the settings, or null when it is off.
+   */
+  limit_usd: number | null;
+  /**
+   * When the next period starts, in milliseconds since 1970, UTC.
+   */
+  resets_at: number;
+  spend_usd: number;
+  /**
+   * The calls of this period whose cost nobody knows, so the limit does not count them.
+   */
+  unpriced: number;
+}
+export interface KindUsage {
+  kind: Work;
+  /**
+   * The models that did it, and none for work without a model.
+   */
+  models: string[];
+  runs: number;
+  used: Used;
+}
+/**
+ * What a group of calls used and cost.
+ */
+export interface Used {
+  calls: number;
+  /**
+   * The calls to a model on this computer.
+   */
+  local: number;
+  /**
+   * The calls whose dollars are in the spend.
+   */
+  paid: number;
+  /**
+   * The calls that a plan covers.
+   */
+  plan: number;
+  spend_usd: number;
+  tokens_in: number;
+  tokens_out: number;
+  /**
+   * The calls whose cost nobody knows. The spend leaves them out.
+   */
+  unpriced: number;
+}
+export interface ModelUsage {
+  cost_sources: CostSource[];
+  model: string;
+  provider: Provider;
+  used: Used;
+}
 
-export const errorCodes: readonly ErrorCode[] = ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "no_resume", "address_invalid", "key_invalid", "key_missing", "keychain_unavailable", "score_unparseable", "posting_closed", "posting_empty", "resume_flat", "document_unparseable", "gate_failed", "unknown_document", "document_superseded", "browser_missing", "browser_failed", "browser_timed_out", "file_not_written", "titles_unparseable", "no_title", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "no_identity", "not_a_web_link", "already_tracked", "unknown_application"];
+export const errorCodes: readonly ErrorCode[] = ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "paused", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "no_resume", "address_invalid", "key_invalid", "key_missing", "keychain_unavailable", "score_unparseable", "posting_closed", "posting_empty", "resume_flat", "document_unparseable", "gate_failed", "unknown_document", "document_superseded", "browser_missing", "browser_failed", "browser_timed_out", "file_not_written", "titles_unparseable", "no_title", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "no_identity", "not_a_web_link", "already_tracked", "unknown_application"];
 export const eventChannel: Contract["event_channel"] = "core-event";
 
 /** Called with the field of an answer that breaks the contract, and what the contract wants there. */
@@ -1824,6 +2064,14 @@ export function readChanges(value: unknown, at: string, fail: Fail): Changes {
   };
 }
 
+export function readColumn(value: unknown, at: string, fail: Fail): Column {
+  const fields = readFields(value, at, fail, ["spend_usd", "starts_on"]);
+  return {
+    "spend_usd": readNumber(fields["spend_usd"], child(at, "spend_usd"), fail),
+    "starts_on": readString(fields["starts_on"], child(at, "starts_on"), fail),
+  };
+}
+
 export function readConnect(value: unknown, at: string, fail: Fail): Connect {
   const fields = readFields(value, at, fail, ["base_url", "key", "provider"]);
   return {
@@ -1882,7 +2130,7 @@ export function readEditDocument(value: unknown, at: string, fail: Fail): EditDo
 }
 
 export function readErrorCode(value: unknown, at: string, fail: Fail): ErrorCode {
-  return readOneOf(value, at, fail, ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "no_resume", "address_invalid", "key_invalid", "key_missing", "keychain_unavailable", "score_unparseable", "posting_closed", "posting_empty", "resume_flat", "document_unparseable", "gate_failed", "unknown_document", "document_superseded", "browser_missing", "browser_failed", "browser_timed_out", "file_not_written", "titles_unparseable", "no_title", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "no_identity", "not_a_web_link", "already_tracked", "unknown_application"]);
+  return readOneOf(value, at, fail, ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "paused", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "no_resume", "address_invalid", "key_invalid", "key_missing", "keychain_unavailable", "score_unparseable", "posting_closed", "posting_empty", "resume_flat", "document_unparseable", "gate_failed", "unknown_document", "document_superseded", "browser_missing", "browser_failed", "browser_timed_out", "file_not_written", "titles_unparseable", "no_title", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "no_identity", "not_a_web_link", "already_tracked", "unknown_application"]);
 }
 
 export function readEvent(value: unknown, at: string, fail: Fail): Event {
@@ -1994,6 +2242,29 @@ export function readGenerate(value: unknown, at: string, fail: Fail): Generate {
   return {
     "application_id": readString(fields["application_id"], child(at, "application_id"), fail),
     ...(fields["guidance"] === undefined ? {} : { "guidance": readString(fields["guidance"], child(at, "guidance"), fail) }),
+  };
+}
+
+export function readHold(value: unknown, at: string, fail: Fail): Hold {
+  const fields = readFields(value, at, fail, ["detail", "model", "provider", "reason", "until", "waiting"]);
+  return {
+    "detail": readString(fields["detail"], child(at, "detail"), fail),
+    "model": (fields["model"] === null ? null : readString(fields["model"], child(at, "model"), fail)),
+    "provider": (fields["provider"] === null ? null : readProvider(fields["provider"], child(at, "provider"), fail)),
+    "reason": readHoldReason(fields["reason"], child(at, "reason"), fail),
+    "until": (fields["until"] === null ? null : readInteger(fields["until"], child(at, "until"), fail, 0, 9007199254740991)),
+    "waiting": readInteger(fields["waiting"], child(at, "waiting"), fail, 0, 4294967295),
+  };
+}
+
+export function readHoldReason(value: unknown, at: string, fail: Fail): HoldReason {
+  return readOneOf(value, at, fail, ["credits_out", "network", "model_unavailable", "auth_failed", "key_limit", "quota_exceeded", "rate_limited", "paused", "spend_limit_day", "spend_limit_month"]);
+}
+
+export function readHolds(value: unknown, at: string, fail: Fail): Holds {
+  const fields = readFields(value, at, fail, ["holds"]);
+  return {
+    "holds": readList(fields["holds"], child(at, "holds"), fail, (item, at) => readHold(item, at, fail)),
   };
 }
 
@@ -2129,6 +2400,16 @@ export function readKind(value: unknown, at: string, fail: Fail): Kind {
   return readOneOf(value, at, fail, ["score", "tailor", "cover", "research", "extract", "draft", "apply", "chat"]);
 }
 
+export function readKindUsage(value: unknown, at: string, fail: Fail): KindUsage {
+  const fields = readFields(value, at, fail, ["kind", "models", "runs", "used"]);
+  return {
+    "kind": readWork(fields["kind"], child(at, "kind"), fail),
+    "models": readList(fields["models"], child(at, "models"), fail, (item, at) => readString(item, at, fail)),
+    "runs": readInteger(fields["runs"], child(at, "runs"), fail, 0, 4294967295),
+    "used": readUsed(fields["used"], child(at, "used"), fail),
+  };
+}
+
 export function readKnownProvider(value: unknown, at: string, fail: Fail): KnownProvider {
   const fields = readFields(value, at, fail, ["connection", "default_base_url", "provider"]);
   return {
@@ -2159,6 +2440,16 @@ export function readLastTest(value: unknown, at: string, fail: Fail): LastTest {
     "error_code": (fields["error_code"] === null ? null : readErrorCode(fields["error_code"], child(at, "error_code"), fail)),
     "operation_id": readString(fields["operation_id"], child(at, "operation_id"), fail),
     "state": readOperationState(fields["state"], child(at, "state"), fail),
+  };
+}
+
+export function readLimitUse(value: unknown, at: string, fail: Fail): LimitUse {
+  const fields = readFields(value, at, fail, ["limit_usd", "resets_at", "spend_usd", "unpriced"]);
+  return {
+    "limit_usd": (fields["limit_usd"] === null ? null : readNumber(fields["limit_usd"], child(at, "limit_usd"), fail)),
+    "resets_at": readInteger(fields["resets_at"], child(at, "resets_at"), fail, 0, 9007199254740991),
+    "spend_usd": readNumber(fields["spend_usd"], child(at, "spend_usd"), fail),
+    "unpriced": readInteger(fields["unpriced"], child(at, "unpriced"), fail, 0, 4294967295),
   };
 }
 
@@ -2199,6 +2490,16 @@ export function readMethod(value: unknown, at: string, fail: Fail): Method {
 
 export function readMissing(value: unknown, at: string, fail: Fail): Missing {
   return readOneOf(value, at, fail, ["resume", "model"]);
+}
+
+export function readModelUsage(value: unknown, at: string, fail: Fail): ModelUsage {
+  const fields = readFields(value, at, fail, ["cost_sources", "model", "provider", "used"]);
+  return {
+    "cost_sources": readList(fields["cost_sources"], child(at, "cost_sources"), fail, (item, at) => readCostSource(item, at, fail)),
+    "model": readString(fields["model"], child(at, "model"), fail),
+    "provider": readProvider(fields["provider"], child(at, "provider"), fail),
+    "used": readUsed(fields["used"], child(at, "used"), fail),
+  };
 }
 
 export function readModels(value: unknown, at: string, fail: Fail): Models {
@@ -2470,10 +2771,11 @@ export function readScoring(value: unknown, at: string, fail: Fail): Scoring {
 }
 
 export function readScoringRun(value: unknown, at: string, fail: Fail): ScoringRun {
-  const fields = readFields(value, at, fail, ["done", "total"]);
+  const fields = readFields(value, at, fail, ["done", "total", "waits_for"]);
   return {
     "done": readInteger(fields["done"], child(at, "done"), fail, 0, 4294967295),
     "total": readInteger(fields["total"], child(at, "total"), fail, 0, 4294967295),
+    "waits_for": (fields["waits_for"] === null ? null : readHold(fields["waits_for"], child(at, "waits_for"), fail)),
   };
 }
 
@@ -2487,23 +2789,29 @@ export function readSetRoute(value: unknown, at: string, fail: Fail): SetRoute {
 }
 
 export function readSettings(value: unknown, at: string, fail: Fail): Settings {
-  const fields = readFields(value, at, fail, ["country", "language", "log_retention_days", "operations_retention_days", "theme"]);
+  const fields = readFields(value, at, fail, ["country", "language", "log_retention_days", "operations_retention_days", "scoring_cap", "spend_limit_day_usd", "spend_limit_month_usd", "theme"]);
   return {
     "country": (fields["country"] === null ? null : readString(fields["country"], child(at, "country"), fail)),
     "language": readLanguage(fields["language"], child(at, "language"), fail),
     "log_retention_days": readOneOf(fields["log_retention_days"], child(at, "log_retention_days"), fail, [7, 30, 90, null]),
     "operations_retention_days": readOneOf(fields["operations_retention_days"], child(at, "operations_retention_days"), fail, [30, 90, 365, null]),
+    "scoring_cap": readOneOf(fields["scoring_cap"], child(at, "scoring_cap"), fail, [1, 2, 4, 8, 20, null]),
+    "spend_limit_day_usd": (fields["spend_limit_day_usd"] === null ? null : readNumber(fields["spend_limit_day_usd"], child(at, "spend_limit_day_usd"), fail)),
+    "spend_limit_month_usd": (fields["spend_limit_month_usd"] === null ? null : readNumber(fields["spend_limit_month_usd"], child(at, "spend_limit_month_usd"), fail)),
     "theme": readTheme(fields["theme"], child(at, "theme"), fail),
   };
 }
 
 export function readSettingsPatch(value: unknown, at: string, fail: Fail): SettingsPatch {
-  const fields = readFields(value, at, fail, ["country", "language", "log_retention_days", "operations_retention_days", "theme"]);
+  const fields = readFields(value, at, fail, ["country", "language", "log_retention_days", "operations_retention_days", "scoring_cap", "spend_limit_day_usd", "spend_limit_month_usd", "theme"]);
   return {
     ...(fields["country"] === undefined ? {} : { "country": readString(fields["country"], child(at, "country"), fail) }),
     ...(fields["language"] === undefined ? {} : { "language": readLanguage(fields["language"], child(at, "language"), fail) }),
     ...(fields["log_retention_days"] === undefined ? {} : { "log_retention_days": readOneOf(fields["log_retention_days"], child(at, "log_retention_days"), fail, [7, 30, 90, null]) }),
     ...(fields["operations_retention_days"] === undefined ? {} : { "operations_retention_days": readOneOf(fields["operations_retention_days"], child(at, "operations_retention_days"), fail, [30, 90, 365, null]) }),
+    ...(fields["scoring_cap"] === undefined ? {} : { "scoring_cap": readOneOf(fields["scoring_cap"], child(at, "scoring_cap"), fail, [1, 2, 4, 8, 20, null]) }),
+    ...(fields["spend_limit_day_usd"] === undefined ? {} : { "spend_limit_day_usd": (fields["spend_limit_day_usd"] === null ? null : readNumber(fields["spend_limit_day_usd"], child(at, "spend_limit_day_usd"), fail)) }),
+    ...(fields["spend_limit_month_usd"] === undefined ? {} : { "spend_limit_month_usd": (fields["spend_limit_month_usd"] === null ? null : readNumber(fields["spend_limit_month_usd"], child(at, "spend_limit_month_usd"), fail)) }),
     ...(fields["theme"] === undefined ? {} : { "theme": readTheme(fields["theme"], child(at, "theme"), fail) }),
   };
 }
@@ -2587,13 +2895,14 @@ export function readTheme(value: unknown, at: string, fail: Fail): Theme {
 }
 
 export function readTitlesCall(value: unknown, at: string, fail: Fail): TitlesCall {
-  const fields = readFields(value, at, fail, ["cost_source", "cost_usd", "error_code", "model", "state"]);
+  const fields = readFields(value, at, fail, ["cost_source", "cost_usd", "error_code", "model", "state", "waits_for"]);
   return {
     "cost_source": (fields["cost_source"] === null ? null : readCostSource(fields["cost_source"], child(at, "cost_source"), fail)),
     "cost_usd": (fields["cost_usd"] === null ? null : readNumber(fields["cost_usd"], child(at, "cost_usd"), fail)),
     "error_code": (fields["error_code"] === null ? null : readErrorCode(fields["error_code"], child(at, "error_code"), fail)),
     "model": (fields["model"] === null ? null : readString(fields["model"], child(at, "model"), fail)),
     "state": readOperationState(fields["state"], child(at, "state"), fail),
+    "waits_for": (fields["waits_for"] === null ? null : readHold(fields["waits_for"], child(at, "waits_for"), fail)),
   };
 }
 
@@ -2601,6 +2910,45 @@ export function readTyped(value: unknown, at: string, fail: Fail): Typed {
   const fields = readFields(value, at, fail, ["text"]);
   return {
     "text": readString(fields["text"], child(at, "text"), fail),
+  };
+}
+
+export function readUsageBy(value: unknown, at: string, fail: Fail): UsageBy {
+  return readOneOf(value, at, fail, ["day", "week", "month"]);
+}
+
+export function readUsageInput(value: unknown, at: string, fail: Fail): UsageInput {
+  const fields = readFields(value, at, fail, ["by"]);
+  return {
+    "by": readUsageBy(fields["by"], child(at, "by"), fail),
+  };
+}
+
+export function readUsageSummary(value: unknown, at: string, fail: Fail): UsageSummary {
+  const fields = readFields(value, at, fail, ["columns", "day", "kinds", "last_7_days_usd", "models", "month", "runs", "total"]);
+  return {
+    "columns": readList(fields["columns"], child(at, "columns"), fail, (item, at) => readColumn(item, at, fail)),
+    "day": readLimitUse(fields["day"], child(at, "day"), fail),
+    "kinds": readList(fields["kinds"], child(at, "kinds"), fail, (item, at) => readKindUsage(item, at, fail)),
+    "last_7_days_usd": readNumber(fields["last_7_days_usd"], child(at, "last_7_days_usd"), fail),
+    "models": readList(fields["models"], child(at, "models"), fail, (item, at) => readModelUsage(item, at, fail)),
+    "month": readLimitUse(fields["month"], child(at, "month"), fail),
+    "runs": readInteger(fields["runs"], child(at, "runs"), fail, 0, 4294967295),
+    "total": readUsed(fields["total"], child(at, "total"), fail),
+  };
+}
+
+export function readUsed(value: unknown, at: string, fail: Fail): Used {
+  const fields = readFields(value, at, fail, ["calls", "local", "paid", "plan", "spend_usd", "tokens_in", "tokens_out", "unpriced"]);
+  return {
+    "calls": readInteger(fields["calls"], child(at, "calls"), fail, 0, 4294967295),
+    "local": readInteger(fields["local"], child(at, "local"), fail, 0, 4294967295),
+    "paid": readInteger(fields["paid"], child(at, "paid"), fail, 0, 4294967295),
+    "plan": readInteger(fields["plan"], child(at, "plan"), fail, 0, 4294967295),
+    "spend_usd": readNumber(fields["spend_usd"], child(at, "spend_usd"), fail),
+    "tokens_in": readInteger(fields["tokens_in"], child(at, "tokens_in"), fail, 0, 9007199254740991),
+    "tokens_out": readInteger(fields["tokens_out"], child(at, "tokens_out"), fail, 0, 9007199254740991),
+    "unpriced": readInteger(fields["unpriced"], child(at, "unpriced"), fail, 0, 4294967295),
   };
 }
 
@@ -2617,15 +2965,20 @@ export function readWantedWorkplace(value: unknown, at: string, fail: Fail): Wan
   return readOneOf(value, at, fail, ["remote", "hybrid", "onsite"]);
 }
 
+export function readWork(value: unknown, at: string, fail: Fail): Work {
+  return readOneOf(value, at, fail, ["scan", "score", "tailor", "cover", "research", "draft", "apply", "chat", "extract", "llm_test"]);
+}
+
 export function readWorkplace(value: unknown, at: string, fail: Fail): Workplace {
   return readOneOf(value, at, fail, ["remote", "hybrid", "onsite", "unknown"]);
 }
 
 export function readWriting(value: unknown, at: string, fail: Fail): Writing {
-  const fields = readFields(value, at, fail, ["operation_id", "state"]);
+  const fields = readFields(value, at, fail, ["operation_id", "state", "waits_for"]);
   return {
     "operation_id": readString(fields["operation_id"], child(at, "operation_id"), fail),
     "state": readOperationState(fields["state"], child(at, "state"), fail),
+    "waits_for": (fields["waits_for"] === null ? null : readHold(fields["waits_for"], child(at, "waits_for"), fail)),
   };
 }
 
@@ -2650,6 +3003,8 @@ export const readOutput: { readonly [A in keyof Contract["actions"]]: (value: un
   "jobs.list": (value, fail) => readJobList(value, "", fail),
   "jobs.restore": (value, fail) => readJob(value, "", fail),
   "jobs.trash": (value, fail) => readJob(value, "", fail),
+  "llm.holds.list": (value, fail) => readHolds(value, "", fail),
+  "llm.holds.retry": (value, fail) => readHolds(value, "", fail),
   "llm.models.list": (value, fail) => readModels(value, "", fail),
   "llm.providers.connect": (value, fail) => readProviders(value, "", fail),
   "llm.providers.disconnect": (value, fail) => readProviders(value, "", fail),
@@ -2682,4 +3037,5 @@ export const readOutput: { readonly [A in keyof Contract["actions"]]: (value: un
   "sources.unfollow": (value, fail) => readNoOutput(value, "", fail),
   "titles.from_resume": (value, fail) => readPrefs(value, "", fail),
   "titles.suggest": (value, fail) => readSuggestedTitles(value, "", fail),
+  "usage.summary": (value, fail) => readUsageSummary(value, "", fail),
 };

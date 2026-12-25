@@ -272,7 +272,7 @@ test("a pick sends only the setting it changes, so a retention set elsewhere mea
   await core.answer("dispatch", { name: "settings.update", input: { log_retention_days: 7 } });
   await user.click(screen.getByRole("radio", { name: "Dark" }));
   await vi.waitFor(() => expect(shownTheme()).toBe("dark"));
-  expect(core.settings()).toEqual({ country: "US", language: "en", theme: "dark", operations_retention_days: 90, log_retention_days: 7 });
+  expect(core.settings()).toEqual({ country: "US", language: "en", theme: "dark", operations_retention_days: 90, log_retention_days: 7, scoring_cap: 4, spend_limit_month_usd: 25, spend_limit_day_usd: 3 });
 });
 
 test("a language whose words do not load is not saved, and the window says so in the old language", async () => {
@@ -379,7 +379,7 @@ test.each<[string, (core: FakeCore) => unknown, string]>([
 
 test("General saves each change at once, so it has no Save button and nothing that resets it", async () => {
   await launch();
-  expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["Discover", "Applications", "My resume", "Settings", "General", "AI models", "Job search", "About"]);
+  expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["Discover", "Applications", "My resume", "Usage$0.00 in 7 days", "Settings", "General", "AI models", "Job search", "About"]);
 });
 
 test("R1.16: a theme and a language picked leave nothing in the browser's storage", async () => {

@@ -1,11 +1,12 @@
 import { type KeyboardEvent, type ReactNode, type UIEvent, useState, useSyncExternalStore } from "react";
 import { CoreError } from "../api/client";
-import type { ApplicationCard, ErrorCode, JobRow, JobSort, JobTab } from "../api/types";
+import type { ApplicationCard, JobRow, JobSort, JobTab } from "../api/types";
 import { Casey } from "../Casey";
 import { Failure } from "../Failure";
 import { Icon, type IconName } from "../icons";
 import type { Ready } from "../shell";
 import { Avatar } from "../Avatar";
+import { because, goesOn, joined } from "../usage/holds";
 import { Companies } from "./Companies";
 import { type DiscoverState, type DiscoverStore, type Failed, noFilters, type Scans, type Shown } from "./store";
 import { Chips, Filters, filtersOn } from "./Filters";
@@ -64,8 +65,6 @@ function ScanFailure({ shell: { t, settings }, store, scans: { going, ended, goo
   );
 }
 
-const settingFor: Partial<Record<ErrorCode, Setting>> = { network: undefined, no_resume: "resume" };
-
 /** What the scoring of this list costs, how far it is, or what it still needs. */
 function ScoringBar({ shell, store, shown: { list, scoring }, failed, open }: Omit<Props, "state"> & { shown: Shown; failed: Failed | undefined; open: (setting: Setting) => void }) {
   const { t, settings } = shell;
@@ -73,7 +72,7 @@ function ScoringBar({ shell, store, shown: { list, scoring }, failed, open }: Om
   const act = (["score", "stop"] as const).find((name) => name === failed?.act);
   const number = (value: number): string => count(settings.language, value);
   const box = "flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl bg-fill px-3 py-2";
-  const setting = stopped_by !== null && stopped_by in settingFor ? settingFor[stopped_by] : "models";
+  const setting = stopped_by === "no_resume" ? "resume" : "models";
   return (
     <>
       {act !== undefined && <Failure t={t} title={t(`discover.failed.${act}`)} error={failed?.error} />}
@@ -83,14 +82,15 @@ function ScoringBar({ shell, store, shown: { list, scoring }, failed, open }: Om
           title={t("discover.score.stopped")}
           holds={t("discover.score.kept")}
           error={new CoreError("scoring.run", stopped_by, "")}
-          again={setting && t(setting === "resume" ? "discover.score.add_resume" : "discover.score.add_model")}
-          retry={setting && (() => open(setting))}
+          again={t(setting === "resume" ? "discover.score.add_resume" : "discover.score.add_model")}
+          retry={() => open(setting)}
         />
       )}
       {run !== null && (
         <div className={box}>
           <p role="status" className="min-w-0 flex-1 text-[13px] font-bold text-accText">
-            {t("discover.score.going", { done: number(run.done), total: number(run.total) })}
+            {t(run.waits_for ? "discover.score.waits" : "discover.score.going", { done: number(run.done), total: number(run.total) })}
+            {run.waits_for && <span className="block font-semibold text-warnInk">{joined(because(shell, run.waits_for), goesOn(shell, run.waits_for))}</span>}
           </p>
           <button type="button" onClick={store.stopScoring} className="min-h-[31px] rounded-[9px] bg-panel px-3 text-[12.5px] font-semibold shadow-flat">
             {t("discover.score.stop")}

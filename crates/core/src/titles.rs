@@ -6,7 +6,7 @@ use std::sync::LazyLock;
 use findsyoujobs_sources::words::fold;
 use findsyoujobs_store::llm::{self, CallOf};
 use findsyoujobs_store::ops::{self, RequestedBy, State};
-use findsyoujobs_store::{Connection, StoreError, prefs as rows, resume};
+use findsyoujobs_store::{Connection, StoreError, holds, prefs as rows, resume};
 #[cfg(feature = "schema")]
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::{Deserialize, Serialize};
@@ -15,6 +15,7 @@ use serde_json::json;
 use crate::app::{NoInput, NoOutput};
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
+use crate::llm::holds::Hold;
 use crate::llm::{CostSource, Kind, Message, Request, Role, complete};
 use crate::places::{Typed, unpacked};
 use crate::prefs::{self, Prefs};
@@ -121,7 +122,9 @@ pub async fn from_resume(ctx: Ctx, input: NoInput) -> Result<Prefs, CoreError> {
             Some(last) => ops::get(db, &last)?,
             None => None,
         };
-        let is_open = last.is_some_and(|last| matches!(last.state, State::Queued | State::Running));
+        let is_open = last.is_some_and(|last| {
+            matches!(last.state, State::Queued | State::Running | State::Waiting)
+        });
         if !is_open {
             resume::set_titles_id(db, id)?;
         }
@@ -207,10 +210,12 @@ pub struct TitlesCall {
     pub cost_usd: Option<f64>,
     /// Null until the call ends, and when no request left.
     pub cost_source: Option<CostSource>,
+    /// What the call waits for before it goes out, or null.
+    pub waits_for: Option<Hold>,
 }
 
 /// The rows behind a [`TitlesCall`].
-pub(crate) type CallRows = (ops::Operation, Option<CallOf>);
+pub(crate) type CallRows = (ops::Operation, Option<CallOf>, Option<holds::Hold>);
 
 pub(crate) fn last_call(db: &Connection) -> Result<Option<CallRows>, StoreError> {
     let Some(id) = resume::titles_id(db)?.flatten() else {
@@ -219,13 +224,14 @@ pub(crate) fn last_call(db: &Connection) -> Result<Option<CallRows>, StoreError>
     let Some(operation) = ops::get(db, &id)? else {
         return Ok(None);
     };
-    Ok(Some((operation, llm::call_of(db, &id)?)))
+    let hold = holds::of(db, &id)?;
+    Ok(Some((operation, llm::call_of(db, &id)?, hold)))
 }
 
 impl TryFrom<CallRows> for TitlesCall {
     type Error = CoreError;
 
-    fn try_from((operation, call): CallRows) -> Result<Self, CoreError> {
+    fn try_from((operation, call, hold): CallRows) -> Result<Self, CoreError> {
         let error_code = operation.error_code.as_deref();
         let source = call.as_ref().and_then(|call| call.cost_source.as_deref());
         Ok(Self {
@@ -238,6 +244,7 @@ impl TryFrom<CallRows> for TitlesCall {
                 .map(|source| known("cost_source", source))
                 .transpose()?,
             model: call.map(|call| call.model),
+            waits_for: hold.map(Hold::of).transpose()?,
         })
     }
 }

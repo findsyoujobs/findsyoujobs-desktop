@@ -535,7 +535,7 @@ test("R2.12: a retention window reads as one of the numbers it offers or null, a
   expect(source).toContain("  operations_retention_days: 30 | 90 | 365 | null;");
   expect(source).toContain("  log_retention_days?: 7 | 30 | 90 | null;");
   const { readSettings } = run(source);
-  const picks = { country: null, language: "en", theme: "system" };
+  const picks = { country: null, language: "en", theme: "system", scoring_cap: 4, spend_limit_month_usd: 25, spend_limit_day_usd: 3 };
   for (const days of [30, 90, 365, null]) {
     const settings = { ...picks, operations_retention_days: days, log_retention_days: 7 };
     expect(readSettings(settings, "", fail)).toEqual(settings);

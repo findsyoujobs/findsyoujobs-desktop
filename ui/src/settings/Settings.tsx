@@ -1,5 +1,6 @@
 import { Icon, type IconName } from "../icons";
 import type { Ready } from "../shell";
+import type { UsageStore } from "../usage/store";
 import { Wanted } from "../wanted/Wanted";
 import type { WantedStore } from "../wanted/store";
 import { About } from "./About";
@@ -11,9 +12,9 @@ import { NotSaved } from "./NotSaved";
 export type Section = "general" | "models" | "wanted" | "about";
 
 type Group = { title: string; items: readonly { section: Section; icon: IconName }[] };
-type Props = { shell: Ready; models: ModelsStore; wanted: WantedStore; wide: boolean; section: Section; open: (section: Section) => void };
+type Props = { shell: Ready; models: ModelsStore; wanted: WantedStore; usage: UsageStore; wide: boolean; section: Section; open: (section: Section) => void };
 
-function Sections({ shell: { t, system }, section, open }: Omit<Props, "wide" | "models" | "wanted">) {
+function Sections({ shell: { t, system }, section, open }: Omit<Props, "wide" | "models" | "wanted" | "usage">) {
   const groups: readonly Group[] = [
     { title: t("settings.start_here"), items: [{ section: "general", icon: "gear" }, { section: "models", icon: "spark" }, { section: "wanted", icon: "search" }] },
     { title: t(`settings.computer.${system}`), items: [{ section: "about", icon: "info" }] },
@@ -47,7 +48,7 @@ function Sections({ shell: { t, system }, section, open }: Omit<Props, "wide" | 
   );
 }
 
-export function Settings({ shell, models, wanted, wide, section, open }: Props) {
+export function Settings({ shell, models, wanted, usage, wide, section, open }: Props) {
   const { t, unsaved } = shell;
   const title = t(`settings.${section}`);
   return (
@@ -66,7 +67,7 @@ export function Settings({ shell, models, wanted, wide, section, open }: Props) 
         <div className="flex min-h-0 max-w-[776px] flex-1 flex-col gap-4 overflow-y-auto px-7 pt-4 pb-[26px]">
           <NotSaved shell={shell} />
           {section === "general" && <General shell={shell} />}
-          {section === "models" && <AiModels shell={shell} store={models} />}
+          {section === "models" && <AiModels shell={shell} store={models} usage={usage} />}
           {section === "wanted" && (
             <>
               <Wanted shell={shell} store={wanted} />

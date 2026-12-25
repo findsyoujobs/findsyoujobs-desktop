@@ -422,6 +422,24 @@
       "title": "Changes",
       "type": "object"
     },
+    "Column": {
+      "properties": {
+        "spend_usd": {
+          "format": "double",
+          "type": "number"
+        },
+        "starts_on": {
+          "description": "The date it starts on, as YYYY-MM-DD.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "starts_on",
+        "spend_usd"
+      ],
+      "title": "Column",
+      "type": "object"
+    },
     "Connect": {
       "additionalProperties": false,
       "description": "The input of `llm.providers.connect`. It has no `Debug`, because it holds the key.",
@@ -637,6 +655,7 @@
         "credits_out",
         "refused_content",
         "quota_exceeded",
+        "paused",
         "rate_limited",
         "provider_error",
         "timeout",
@@ -1074,6 +1093,127 @@
         "application_id"
       ],
       "title": "Generate",
+      "type": "object"
+    },
+    "Hold": {
+      "description": "Why calls wait, and for how long.",
+      "properties": {
+        "detail": {
+          "description": "The provider's own words, for a screen's code line.",
+          "type": "string"
+        },
+        "model": {
+          "description": "The 1 model it holds, or null for all of the provider's.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "provider": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Provider"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null for a spend limit, which holds every provider that costs money."
+        },
+        "reason": {
+          "$ref": "#/$defs/HoldReason"
+        },
+        "until": {
+          "description": "When the app tries again by itself, in milliseconds since 1970, UTC. Null waits for the user.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "waiting": {
+          "description": "How many runs wait for its end.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "reason",
+        "provider",
+        "model",
+        "detail",
+        "until",
+        "waiting"
+      ],
+      "title": "Hold",
+      "type": "object"
+    },
+    "HoldReason": {
+      "description": "Why calls to a model wait.",
+      "oneOf": [
+        {
+          "enum": [
+            "credits_out",
+            "network",
+            "model_unavailable"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "auth_failed",
+          "description": "The provider refused the key.",
+          "type": "string"
+        },
+        {
+          "const": "key_limit",
+          "description": "The key used up its own limit at the provider.",
+          "type": "string"
+        },
+        {
+          "const": "quota_exceeded",
+          "description": "The plan has no use left.",
+          "type": "string"
+        },
+        {
+          "const": "rate_limited",
+          "description": "The provider asked the app to wait.",
+          "type": "string"
+        },
+        {
+          "const": "paused",
+          "description": "The provider kept failing.",
+          "type": "string"
+        },
+        {
+          "const": "spend_limit_day",
+          "description": "The user's own limit for a day.",
+          "type": "string"
+        },
+        {
+          "const": "spend_limit_month",
+          "description": "The user's own limit for a month.",
+          "type": "string"
+        }
+      ],
+      "title": "HoldReason"
+    },
+    "Holds": {
+      "description": "Every hold that stops a call now, the oldest first. One whose wait is over lets the next call try.",
+      "properties": {
+        "holds": {
+          "items": {
+            "$ref": "#/$defs/Hold"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "holds"
+      ],
+      "title": "Holds",
       "type": "object"
     },
     "ImportedResume": {
@@ -1651,6 +1791,36 @@
       "title": "Kind",
       "type": "string"
     },
+    "KindUsage": {
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/Work"
+        },
+        "models": {
+          "description": "The models that did it, and none for work without a model.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "runs": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "used": {
+          "$ref": "#/$defs/Used"
+        }
+      },
+      "required": [
+        "kind",
+        "runs",
+        "models",
+        "used"
+      ],
+      "title": "KindUsage",
+      "type": "object"
+    },
     "KnownProvider": {
       "properties": {
         "connection": {
@@ -1784,6 +1954,43 @@
       "title": "LastTest",
       "type": "object"
     },
+    "LimitUse": {
+      "description": "How far 1 spend limit is used.",
+      "properties": {
+        "limit_usd": {
+          "description": "The limit from the settings, or null when it is off.",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "resets_at": {
+          "description": "When the next period starts, in milliseconds since 1970, UTC.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "spend_usd": {
+          "format": "double",
+          "type": "number"
+        },
+        "unpriced": {
+          "description": "The calls of this period whose cost nobody knows, so the limit does not count them.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "spend_usd",
+        "unpriced",
+        "resets_at",
+        "limit_usd"
+      ],
+      "title": "LimitUse",
+      "type": "object"
+    },
     "ListInput": {
       "additionalProperties": false,
       "description": "The input of `operations.list`. A field it leaves out filters nothing.",
@@ -1910,6 +2117,33 @@
       ],
       "title": "Missing",
       "type": "string"
+    },
+    "ModelUsage": {
+      "properties": {
+        "cost_sources": {
+          "items": {
+            "$ref": "#/$defs/CostSource"
+          },
+          "type": "array"
+        },
+        "model": {
+          "type": "string"
+        },
+        "provider": {
+          "$ref": "#/$defs/Provider"
+        },
+        "used": {
+          "$ref": "#/$defs/Used"
+        }
+      },
+      "required": [
+        "provider",
+        "model",
+        "cost_sources",
+        "used"
+      ],
+      "title": "ModelUsage",
+      "type": "object"
     },
     "Models": {
       "description": "The models a provider offers.",
@@ -2868,11 +3102,23 @@
           "format": "uint32",
           "minimum": 0,
           "type": "integer"
+        },
+        "waits_for": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Hold"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What all of its other jobs wait for, or null while 1 of them goes on."
         }
       },
       "required": [
         "done",
-        "total"
+        "total",
+        "waits_for"
       ],
       "title": "ScoringRun",
       "type": "object"
@@ -2936,6 +3182,31 @@
             null
           ]
         },
+        "scoring_cap": {
+          "description": "How many jobs the app scores at once, or null for no limit.",
+          "enum": [
+            1,
+            2,
+            4,
+            8,
+            20,
+            null
+          ]
+        },
+        "spend_limit_day_usd": {
+          "description": "The same for a day.",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "spend_limit_month_usd": {
+          "description": "The dollars a month at which the app's own model work stops, from 0 to 100,000, or null for\nno limit.",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "theme": {
           "$ref": "#/$defs/Theme"
         }
@@ -2945,7 +3216,10 @@
         "theme",
         "country",
         "operations_retention_days",
-        "log_retention_days"
+        "log_retention_days",
+        "scoring_cap",
+        "spend_limit_month_usd",
+        "spend_limit_day_usd"
       ],
       "title": "Settings",
       "type": "object"
@@ -2974,6 +3248,28 @@
             90,
             365,
             null
+          ]
+        },
+        "scoring_cap": {
+          "enum": [
+            1,
+            2,
+            4,
+            8,
+            20,
+            null
+          ]
+        },
+        "spend_limit_day_usd": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "spend_limit_month_usd": {
+          "type": [
+            "number",
+            "null"
           ]
         },
         "theme": {
@@ -3284,6 +3580,17 @@
         },
         "state": {
           "$ref": "#/$defs/OperationState"
+        },
+        "waits_for": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Hold"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the call waits for before it goes out, or null."
         }
       },
       "required": [
@@ -3291,7 +3598,8 @@
         "error_code",
         "model",
         "cost_usd",
-        "cost_source"
+        "cost_source",
+        "waits_for"
       ],
       "title": "TitlesCall",
       "type": "object"
@@ -3308,6 +3616,160 @@
         "text"
       ],
       "title": "Typed",
+      "type": "object"
+    },
+    "UsageBy": {
+      "description": "The span that 1 column of the chart covers.",
+      "oneOf": [
+        {
+          "const": "day",
+          "description": "Each day of this month.",
+          "type": "string"
+        },
+        {
+          "const": "week",
+          "description": "Each of the last 4 weeks. A week starts on Monday.",
+          "type": "string"
+        },
+        {
+          "const": "month",
+          "description": "Each month since the first call.",
+          "type": "string"
+        }
+      ],
+      "title": "UsageBy"
+    },
+    "UsageInput": {
+      "additionalProperties": false,
+      "description": "The input of `usage.summary`.",
+      "properties": {
+        "by": {
+          "$ref": "#/$defs/UsageBy"
+        }
+      },
+      "required": [
+        "by"
+      ],
+      "title": "UsageInput",
+      "type": "object"
+    },
+    "UsageSummary": {
+      "description": "The calls and the runs since the first column of the chart starts, in the user's time zone.",
+      "properties": {
+        "columns": {
+          "description": "The oldest first. The last one still fills.",
+          "items": {
+            "$ref": "#/$defs/Column"
+          },
+          "type": "array"
+        },
+        "day": {
+          "$ref": "#/$defs/LimitUse"
+        },
+        "kinds": {
+          "description": "The kind of work that cost the most first.",
+          "items": {
+            "$ref": "#/$defs/KindUsage"
+          },
+          "type": "array"
+        },
+        "last_7_days_usd": {
+          "format": "double",
+          "type": "number"
+        },
+        "models": {
+          "description": "The model that cost the most first.",
+          "items": {
+            "$ref": "#/$defs/ModelUsage"
+          },
+          "type": "array"
+        },
+        "month": {
+          "$ref": "#/$defs/LimitUse"
+        },
+        "runs": {
+          "description": "How many operations started, with and without a model call.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "total": {
+          "$ref": "#/$defs/Used"
+        }
+      },
+      "required": [
+        "total",
+        "last_7_days_usd",
+        "runs",
+        "columns",
+        "kinds",
+        "models",
+        "month",
+        "day"
+      ],
+      "title": "UsageSummary",
+      "type": "object"
+    },
+    "Used": {
+      "description": "What a group of calls used and cost.",
+      "properties": {
+        "calls": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "local": {
+          "description": "The calls to a model on this computer.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "paid": {
+          "description": "The calls whose dollars are in the spend.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "plan": {
+          "description": "The calls that a plan covers.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "spend_usd": {
+          "format": "double",
+          "type": "number"
+        },
+        "tokens_in": {
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "tokens_out": {
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "unpriced": {
+          "description": "The calls whose cost nobody knows. The spend leaves them out.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "calls",
+        "paid",
+        "plan",
+        "local",
+        "unpriced",
+        "tokens_in",
+        "tokens_out",
+        "spend_usd"
+      ],
+      "title": "Used",
       "type": "object"
     },
     "WantedPlace": {
@@ -3348,6 +3810,35 @@
       "title": "WantedWorkplace",
       "type": "string"
     },
+    "Work": {
+      "description": "What the app did: a kind of model work, or a kind of operation that calls no model.",
+      "oneOf": [
+        {
+          "enum": [
+            "scan",
+            "score",
+            "tailor",
+            "cover",
+            "research",
+            "draft",
+            "apply",
+            "chat"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "extract",
+          "description": "Reading the resume.",
+          "type": "string"
+        },
+        {
+          "const": "llm_test",
+          "description": "The test of a provider.",
+          "type": "string"
+        }
+      ],
+      "title": "Work"
+    },
     "Workplace": {
       "description": "Where the work happens. `unknown` is a posting that does not say.",
       "enum": [
@@ -3367,11 +3858,23 @@
         },
         "state": {
           "$ref": "#/$defs/OperationState"
+        },
+        "waits_for": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Hold"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What it waits for before it goes on, or null."
         }
       },
       "required": [
         "operation_id",
-        "state"
+        "state",
+        "waits_for"
       ],
       "title": "Writing",
       "type": "object"
@@ -3680,6 +4183,38 @@
             },
             "output": {
               "$ref": "#/$defs/Job"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "llm.holds.list": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Holds"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "llm.holds.retry": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ProviderInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Holds"
             }
           },
           "required": [
@@ -4199,6 +4734,22 @@
             "output"
           ],
           "type": "object"
+        },
+        "usage.summary": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/UsageInput"
+            },
+            "output": {
+              "$ref": "#/$defs/UsageSummary"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
         }
       },
       "required": [
@@ -4221,6 +4772,8 @@
         "jobs.list",
         "jobs.restore",
         "jobs.trash",
+        "llm.holds.list",
+        "llm.holds.retry",
         "llm.models.list",
         "llm.providers.connect",
         "llm.providers.disconnect",
@@ -4252,7 +4805,8 @@
         "sources.list",
         "sources.unfollow",
         "titles.from_resume",
-        "titles.suggest"
+        "titles.suggest",
+        "usage.summary"
       ],
       "type": "object"
     },

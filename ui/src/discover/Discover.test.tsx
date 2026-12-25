@@ -502,11 +502,11 @@ test("a job that does not open leaves the list, and Try again opens it", async (
 
 test.each(["en", "ar"] as const)("R1.18: axe finds no WCAG 2.2 AA violation on any state of Discover in %s", async (language) => {
   const core = full();
-  core.answers.set("settings.get", { country: "US", language, theme: "system", operations_retention_days: 90, log_retention_days: 30 });
+  core.answers.set("settings.get", { ...core.settings(), language });
   core.answers.set("jobs.get", job({ closed_at: now, trashed_at: now, fit: { ...fit, out_of_date: "posting" }, duplicates: [{ id: "2", company: "Kestrel", source: "lever", found_at: now, is_tracked: false, same_percent: 93 }] }));
   scans(core, scan("failed", { error_code: "network" }), scan("succeeded", { id: "scan-0" }));
   core.answers.set("jobs.list", list([row("1", "AI Engineer", { score: 86 }), row("2", "Designer", { score: 40, is_score_old: true }), row("3", "Cook", { has_score_failed: true })], { to_score: 2 }));
-  scoring(core, { stopped_by: "credits_out" });
+  scoring(core, { stopped_by: "key_missing" });
   const { user } = await launch(core, language === "ar" ? 1024 : 1280);
   await screen.findByRole("article");
   expect(await violations()).toEqual([]);
@@ -548,13 +548,13 @@ test("the list says how many jobs a run scores, a press runs those, and Stop end
   expect(press("Score now").title).toBe("Each job is 1 call to your AI model, and your provider charges you for it");
   expect(sent(core, "scoring.run")).toEqual([]);
 
-  scoring(core, { run: { done: 0, total: 40 } });
+  scoring(core, { run: { done: 0, total: 40, waits_for: null } });
   await user.click(press("Score now"));
   expect(await screen.findByText("Scoring, 0 of 40 jobs")).toBeTruthy();
   expect(sent(core, "scoring.run")).toEqual([{ most: 40, jobs: sent(core, "jobs.list")[0] }]);
   expect(screen.queryByRole("button", { name: "Score now" })).toBeNull();
 
-  scoring(core, { run: { done: 12, total: 40 } });
+  scoring(core, { run: { done: 12, total: 40, waits_for: null } });
   core.answers.set("jobs.list", list([row("1", "AI Engineer", { score: 91 })], { to_score: 28 }));
   await moved("succeeded", "score");
   expect(await screen.findByText("Scoring, 12 of 40 jobs")).toBeTruthy();
@@ -595,8 +595,8 @@ test.each([
 });
 
 test.each([
-  ["credits_out", "Open AI models"],
-  ["network", undefined],
+  ["key_missing", "Open AI models"],
+  ["no_resume", "Open My resume"],
 ] as const)("a run that %s stopped says so, with the way to fix it, and the rest can be scored again", async (stopped_by, name) => {
   const core = full();
   core.answers.set("jobs.list", list(rows, { to_score: 2 }));
@@ -605,8 +605,20 @@ test.each([
   const alert = screen.getByRole("alert");
   expect(alert.textContent).toContain("Scoring stopped");
   expect(alert.textContent).toContain(stopped_by);
-  expect(within(alert).queryAllByRole("button").map((button) => button.textContent)).toEqual(name === undefined ? [] : [name]);
+  expect(within(alert).queryAllByRole("button").map((button) => button.textContent)).toEqual([name]);
   expect(press("Score now")).toBeTruthy();
+});
+
+test("a run that waits for a hold says why and when it goes on, and Stop still ends it", async () => {
+  const core = full();
+  core.answers.set("jobs.list", list(rows, { to_score: 63 }));
+  const until = new Date(2026, 11, 26).getTime();
+  const hold = { reason: "spend_limit_day", provider: null, model: null, detail: "$3.02 of $3.00", until, waiting: 63 } as const;
+  scoring(core, { run: { done: 37, total: 100, waits_for: hold } });
+  await launch(core);
+  const bar = screen.getByText(/^Scoring waits, 37 of 100 jobs/);
+  expect(bar.textContent).toBe("Scoring waits, 37 of 100 jobsYour daily spend limit is reached. The limit resets: Dec 26, 12:00 AM.");
+  expect(press("Stop")).toBeTruthy();
 });
 
 test("the Fit card shows the score, each reason with the posting's words, the factors and what was not judged", async () => {

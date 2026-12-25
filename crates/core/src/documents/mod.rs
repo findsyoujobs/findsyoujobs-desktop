@@ -9,7 +9,7 @@ use findsyoujobs_store::documents::{self, Document as Row, Run};
 use findsyoujobs_store::jobs::{self, Job};
 use findsyoujobs_store::ops::{RequestedBy, State, Subject};
 use findsyoujobs_store::resume::{self, Resume};
-use findsyoujobs_store::{Connection, StoreError};
+use findsyoujobs_store::{Connection, StoreError, holds};
 #[cfg(feature = "schema")]
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::{Deserialize, Serialize};
@@ -20,6 +20,7 @@ use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
 use crate::jobs::JobInput;
 use crate::llm::Kind;
+use crate::llm::holds::Hold;
 use crate::scoring::Missing;
 use crate::settings::{known, stored};
 
@@ -80,6 +81,8 @@ pub struct Writing {
     /// `operations.cancel` stops it.
     pub operation_id: String,
     pub state: State,
+    /// What it waits for before it goes on, or null.
+    pub waits_for: Option<Hold>,
 }
 
 #[derive(Serialize)]
@@ -185,7 +188,7 @@ fn one(job_id: &str, application_id: &str, guidance: &str) -> (Subject, Value) {
 }
 
 fn is_going(run: &Run) -> bool {
-    matches!(run.state, State::Queued | State::Running)
+    matches!(run.state, State::Queued | State::Running | State::Waiting)
 }
 
 /// Starts the application of a job and queues its resume, both or none. A job that has an
@@ -265,14 +268,20 @@ pub async fn generate(ctx: Ctx, input: Generate) -> Result<ApplicationResume, Co
 pub async fn get(ctx: Ctx, input: ApplicationInput) -> Result<ApplicationResume, CoreError> {
     let id = input.id.clone();
     let read = move |db: &_| {
+        let last = documents::last_run(db, &id, KIND)?;
+        let hold = match &last {
+            Some(run) => holds::of(db, &run.operation_id)?,
+            None => None,
+        };
         Ok((
             Material::of_application(db, &id)?.err(),
             documents::newest(db, &id)?,
-            documents::last_run(db, &id, KIND)?,
+            last,
+            hold,
             resume::get(db)?.map(|resume| resume.version),
         ))
     };
-    let (refused, newest, last, version) = ctx.store.read(read).await?;
+    let (refused, newest, last, hold, version) = ctx.store.read(read).await?;
     let refused = refused.map(|error| error.code());
     if refused == Some(ErrorCode::UnknownApplication) {
         return Err(CoreError::new(ErrorCode::UnknownApplication, input.id));
@@ -285,6 +294,7 @@ pub async fn get(ctx: Ctx, input: ApplicationInput) -> Result<ApplicationResume,
             writing = Some(Writing {
                 operation_id: run.operation_id,
                 state: run.state,
+                waits_for: hold.map(Hold::of).transpose()?,
             });
         }
         Some(run) => {

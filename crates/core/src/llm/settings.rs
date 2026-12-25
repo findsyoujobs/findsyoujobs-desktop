@@ -1,6 +1,7 @@
 //! The providers the candidate connects, the model that does each kind of work, and the test of a
 //! provider (`coding-agent/specs/03-llm.md` section 5.6).
 
+use findsyoujobs_store::holds;
 use findsyoujobs_store::llm::{self as rows, Provider as ProviderRow, Route as RouteRow};
 use findsyoujobs_store::ops::{self, RequestedBy, State, Subject};
 use reqwest::Url;
@@ -9,7 +10,7 @@ use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use super::ledger::{Caller, ask};
+use super::ledger::try_once;
 use super::prices::CHECKED;
 use super::{CostSource, Engine, Kind, Message, Provider, Request, Role};
 use crate::app::NoInput;
@@ -211,11 +212,12 @@ pub async fn connect(ctx: Ctx, input: Connect) -> Result<Providers, CoreError> {
         None => return Err(key_missing(provider)),
     }
     let now_ms = ctx.clock.now();
-    ctx.store
-        .write(move |db| {
+    ctx.runner
+        .moving(move |db| {
             let (name, model) = (provider.name(), preset.default_model);
             let (base_url, key_hint) = (base_url.as_deref(), key_hint.as_deref());
-            rows::connect(db, name, base_url, has_key, key_hint, model, now_ms)
+            rows::connect(db, name, base_url, has_key, key_hint, model, now_ms)?;
+            Ok(((), holds::clear_all(db, Some(name), now_ms)?))
         })
         .await?;
     titles::ask_once(&ctx).await?;
@@ -225,8 +227,13 @@ pub async fn connect(ctx: Ctx, input: Connect) -> Result<Providers, CoreError> {
 /// The key goes first, so a failure never leaves a key behind that no screen shows.
 pub async fn disconnect(ctx: Ctx, input: ProviderInput) -> Result<Providers, CoreError> {
     ctx.secrets.delete(account(input.provider)).await?;
-    ctx.store
-        .write(move |db| rows::disconnect(db, input.provider.name()))
+    let now_ms = ctx.clock.now();
+    ctx.runner
+        .moving(move |db| {
+            let name = input.provider.name();
+            rows::disconnect(db, name)?;
+            Ok(((), holds::clear_all(db, Some(name), now_ms)?))
+        })
         .await?;
     providers(ctx, NoInput {}).await
 }
@@ -284,15 +291,16 @@ pub async fn set_route(ctx: Ctx, input: SetRoute) -> Result<Routes, CoreError> {
         provider: provider.map(|provider| provider.name().to_owned()),
         model: model.map(str::to_owned),
     };
-    let set = ctx.store.write(move |db| {
+    let set = ctx.runner.moving(move |db| {
         let connected = match &route.provider {
             Some(provider) => rows::provider(db, provider)?.is_some(),
             None => true,
         };
-        if connected {
-            rows::set_route(db, &route)?;
+        if !connected {
+            return Ok((false, Vec::new()));
         }
-        Ok(connected)
+        rows::set_route(db, &route)?;
+        Ok((true, holds::free_all(db)?))
     });
     match (set.await?, provider) {
         (false, Some(provider)) => Err(not_connected(provider)),
@@ -356,7 +364,7 @@ pub(crate) async fn run_test(run: OpCtx, input: ProviderInput) -> Result<TestAns
         }],
         max_tokens: TEST_TOKENS,
     };
-    let answer = ask(&Caller::from(&run), &target, &request).await?;
+    let answer = try_once(&run, &target, &request).await?;
     Ok(TestAnswer {
         model: answer.reply.model,
         latency_ms: answer.latency_ms,

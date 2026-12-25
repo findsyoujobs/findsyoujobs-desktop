@@ -7,6 +7,8 @@ mod crash;
 mod list;
 #[path = "common/model.rs"]
 mod model;
+#[path = "scan/pages.rs"]
+mod pages;
 #[path = "scan/preferences.rs"]
 mod preferences;
 #[path = "scan/refresh.rs"]
@@ -50,6 +52,10 @@ const HOSTS: &[&str] = &[
     "boards-api.greenhouse.io",
     "api.lever.co",
     "acme.bamboohr.com",
+    "thelabnyc.bamboohr.com",
+    "aimpoint-digital.breezy.hr",
+    "api.smartrecruiters.com",
+    "nvidia.wd5.myworkdayjobs.com",
 ];
 
 #[derive(Clone)]

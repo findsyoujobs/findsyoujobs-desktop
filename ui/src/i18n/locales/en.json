@@ -4,7 +4,9 @@
     "discover": "Discover",
     "applications": "Applications",
     "resume": "My resume",
-    "settings": "Settings"
+    "settings": "Settings",
+    "usage": "Usage",
+    "spent": "{{spend}} in 7 days"
   },
   "onboarding": {
     "title": "Set up your job search",
@@ -162,7 +164,8 @@
       "old": "The posting or your resume changed after this score",
       "failed": "The last try to score this job failed",
       "at_least": "Score at least",
-      "chip": "Score {{score}}+"
+      "chip": "Score {{score}}+",
+      "waits": "Scoring waits, {{done}} of {{total}} jobs"
     },
     "fit": {
       "title": "Fit",
@@ -405,7 +408,8 @@
       "untested": "Not tested",
       "testing": "Testing",
       "ready": "Ready",
-      "failed": "Not working"
+      "failed": "Not working",
+      "paused": "Paused"
     },
     "set_up": "Set up",
     "test": "Test",
@@ -448,7 +452,11 @@
     "unsaved": "The key did not save",
     "failed": "The change did not go through",
     "unreachable": "The app could not reach the AI provider. Check its address and your network.",
-    "after_test": "{{name}}: press Test to load its models."
+    "after_test": "{{name}}: press Test to load its models.",
+    "paused_until": "Paused until {{when}}",
+    "waits": "How AI work waits",
+    "at_once": "Calls at once",
+    "at_once_line": "How many jobs the app scores at the same time. Above 8, your provider may refuse calls, and the app waits."
   },
   "unsaved": {
     "title": "{{value}} did not save",
@@ -555,7 +563,8 @@
     "browser_missing": "Google Chrome is not on this computer. The app needs it to make a PDF.",
     "browser_failed": "Google Chrome could not make the PDF.",
     "browser_timed_out": "Google Chrome took too long to make the PDF.",
-    "file_not_written": "The app could not write the file to your Downloads folder."
+    "file_not_written": "The app could not write the file to your Downloads folder.",
+    "paused": "The AI provider kept failing, so the app paused its calls."
   },
   "tailored": {
     "title": "Tailored resume",
@@ -628,5 +637,79 @@
     "written": "Written {{when}}",
     "edited": "You edited it {{when}}",
     "cost_unknown": "cost unknown"
+  },
+  "holds": {
+    "spend_limit_day": "Your daily spend limit is reached.",
+    "spend_limit_month": "Your monthly spend limit is reached.",
+    "next": "Next try: {{when}}.",
+    "resets": "The limit resets: {{when}}.",
+    "waiting": "Work that waits: {{number}}.",
+    "raise": "Raise the limit",
+    "hide": "Hide this message"
+  },
+  "usage": {
+    "group": "How to group the spend",
+    "by": {
+      "day": "By day",
+      "week": "By week",
+      "month": "By month"
+    },
+    "spend": "Spend",
+    "last_7": "In the last 7 days: {{spend}}.",
+    "calls": "Model calls",
+    "paid": "Paid: {{number}}.",
+    "plan": "On a plan: {{number}}.",
+    "local": "On this computer: {{number}}.",
+    "unpriced": "Calls with no known cost: {{number}}.",
+    "runs": "Runs",
+    "runs_line": "Each scan, score and other piece of work, with or without an AI model.",
+    "chart": {
+      "day": "Spend a day",
+      "week": "Spend a week, the last 4 weeks",
+      "month": "Spend a month"
+    },
+    "range": "Lowest: {{low}}, {{low_when}}. Highest: {{high}}, {{high_when}}.",
+    "so_far": "so far",
+    "filling": "The last column is still filling.",
+    "by_work": "Where it went, by kind of work",
+    "by_model": "Where it went, by provider and model",
+    "work_head": "Kind of work",
+    "model_head": "Provider and model",
+    "calls_head": "Calls",
+    "tokens_in": "Tokens in",
+    "tokens_out": "Tokens out",
+    "from": "Cost from",
+    "no_call": "No model call",
+    "all_work": "All work",
+    "all_models": "All providers",
+    "scan": "Finding jobs",
+    "llm_test": "Testing a provider",
+    "source": {
+      "provider": "Reported by the provider",
+      "price_list": "The app's price list",
+      "plan": "On your plan",
+      "local": "On this computer",
+      "unknown": "Not known"
+    },
+    "limits": "Your limits",
+    "limits_line": "At a limit, the app's own paid AI work waits, such as a scoring run over your list. Scans go on, and so does a single job you score yourself.",
+    "limit": {
+      "day": "Spend limit a day, in dollars",
+      "month": "Spend limit a month, in dollars"
+    },
+    "spent": {
+      "day": "Spent today: {{spend}}.",
+      "month": "Spent this month: {{spend}}."
+    },
+    "spent_of": {
+      "day": "Spent today: {{spend}} of {{limit}}.",
+      "month": "Spent this month: {{spend}} of {{limit}}."
+    },
+    "uncounted": "Calls the limit does not count, because nobody knows their cost: {{number}}.",
+    "no_limit": "No limit",
+    "empty_limit": "An empty field means no limit.",
+    "wrong": "Type an amount from 0 to {{most}}, such as {{example}}.",
+    "empty": "Nothing has cost anything yet",
+    "unread": "Usage cannot be read"
   }
 }

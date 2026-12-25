@@ -2,6 +2,8 @@
 //! `coding-agent/adr/0005-the-model-client.md`).
 
 mod errors;
+mod gate;
+pub mod holds;
 mod http;
 mod ledger;
 mod prices;

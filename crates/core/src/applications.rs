@@ -64,7 +64,7 @@ pub enum ResumeState {
 impl ResumeState {
     fn of(row: &Row) -> Option<Self> {
         match row.tailoring {
-            Some(State::Queued | State::Running) => Some(Self::Writing),
+            Some(State::Queued | State::Running | State::Waiting) => Some(Self::Writing),
             _ if row.has_resume => Some(Self::Ready),
             Some(_) => Some(Self::NotWritten),
             None => None,

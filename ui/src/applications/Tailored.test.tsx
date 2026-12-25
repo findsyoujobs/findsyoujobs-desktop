@@ -146,7 +146,7 @@ test("Write it again sends what the user asks for, and only then does a writing 
   expect(ask.getByText("Your edits don't carry over to the new version.")).toBeTruthy();
   await user.type(ask.getByRole("textbox", { name: "What should this version do differently?" }), " Lead with the Kafka work. ");
   expect(sent(core, "documents.generate")).toEqual([]);
-  core.answers.set("documents.generate", resume({ writing: { operation_id: "op-1", state: "queued" } }));
+  core.answers.set("documents.generate", resume({ writing: { operation_id: "op-1", state: "queued", waits_for: null } }));
   await user.click(ask.getByRole("button", { name: "Write it" }));
   expect(await dialog.findByText("The app is writing a new version. This one stays until it is done.")).toBeTruthy();
   expect(sent(core, "documents.generate")).toEqual([{ application_id: id, guidance: "Lead with the Kafka work." }]);
@@ -156,7 +156,7 @@ test("Write it again sends what the user asks for, and only then does a writing 
 });
 
 test("a writing can be stopped, and its end brings the resume in without a press", async () => {
-  const { core, user, dialog } = await launch(resume({ document: null, writing: { operation_id: "op-1", state: "running" } }), "writing");
+  const { core, user, dialog } = await launch(resume({ document: null, writing: { operation_id: "op-1", state: "running", waits_for: null } }), "writing");
   expect(dialog.getByText("The app is writing your resume. You can leave this screen.")).toBeTruthy();
   core.answers.set("operations.cancel", {
     id: "op-1", kind: "tailor", state: "running", requested_by: "user", created_at: 1, started_at: 1, finished_at: null, progress: null, progress_note: null,
@@ -172,6 +172,13 @@ test("a writing can be stopped, and its end brings the resume in without a press
   expect(dialog.queryByRole("button", { name: "Stop" })).toBeNull();
 });
 
+test("a writing that waits says for what, and can still be stopped", async () => {
+  const waits_for = { reason: "credits_out", provider: "openrouter", model: null, detail: "402", until: null, waiting: 1 } as const;
+  const { dialog } = await launch(resume({ document: null, writing: { operation_id: "op-1", state: "waiting", waits_for } }), "writing");
+  expect(dialog.getByRole("status").textContent).toBe("Your credits at the AI provider ran out.");
+  expect(dialog.getByRole("button", { name: "Stop" })).toBeTruthy();
+});
+
 test("a resume the check held back is not shown, each finding is named, and Try again asks for the same thing", async () => {
   const findings = [
     { code: "own_words" as const, text: "10 years of **Rust**" },
@@ -183,7 +190,7 @@ test("a resume the check held back is not shown, each finding is named, and Try 
   const found = within(dialog.getByRole("list", { name: "What the check found" }));
   expect(found.getByText("The AI model wrote words of its own: 10 years of Rust")).toBeTruthy();
   expect(found.getByText("The AI model chose line 99, which your resume does not have.")).toBeTruthy();
-  core.answers.set("documents.generate", resume({ document: null, writing: { operation_id: "op-2", state: "queued" } }));
+  core.answers.set("documents.generate", resume({ document: null, writing: { operation_id: "op-2", state: "queued", waits_for: null } }));
   await user.click(dialog.getByRole("button", { name: "Try again" }));
   await waitFor(() => expect(sent(core, "documents.generate")).toEqual([{ application_id: id, guidance: "Lead with Kafka." }]));
 });

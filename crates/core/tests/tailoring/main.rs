@@ -187,11 +187,23 @@ impl App {
 
     /// Waits until nothing writes the resume, and returns where it stands then.
     async fn settled(&self, application: &str) -> Outcome<Value> {
+        self.until(application, |resume| resume["writing"] == Value::Null)
+            .await
+    }
+
+    async fn until_it_waits(&self, application: &str) -> Outcome<Value> {
+        self.until(application, |resume| {
+            resume["writing"]["state"] == "waiting"
+        })
+        .await
+    }
+
+    async fn until(&self, application: &str, is_there: fn(&Value) -> bool) -> Outcome<Value> {
         let wait = async {
             loop {
                 let mut events = self.ctx.events.subscribe();
                 let resume = self.resume(application).await?;
-                if resume["writing"] == Value::Null {
+                if is_there(&resume) {
                     return Ok(resume);
                 }
                 events.recv().await?;
@@ -199,6 +211,21 @@ impl App {
         };
         let limit = Deadline::lasting(Duration::from_secs(30));
         Clock::start(0).within(limit, wait).await?
+    }
+
+    /// Waits until the call number `failed` failed and waits for its next attempt, then lets that go out.
+    async fn next_attempt(&self, failed: i64) -> Outcome {
+        let gaps = "SELECT count(*) FROM llm_calls WHERE retry_at IS NOT NULL";
+        let wait = async {
+            while self.count(gaps).await? < failed {
+                tokio::task::yield_now().await;
+            }
+            Ok::<_, StoreError>(())
+        };
+        let limit = Deadline::lasting(Duration::from_secs(30));
+        Clock::start(0).within(limit, wait).await??;
+        self.seam.run(Duration::from_secs(8));
+        Ok(())
     }
 
     async fn count(&self, sql: &'static str) -> Result<i64, StoreError> {

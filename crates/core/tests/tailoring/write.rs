@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use findsyoujobs_core::error::ErrorCode;
 use findsyoujobs_fake_llm::Reply;
 use findsyoujobs_store::jobs;
@@ -248,14 +250,14 @@ async fn a_crash_leaves_the_application_and_no_half_resume_and_it_can_be_written
 #[tokio::test]
 async fn a_failed_call_says_why_and_a_posting_that_closed_makes_no_call() -> Outcome {
     let app = App::with(RESUME).await?;
-    let refused = Reply::new(402, &[])
-        .chunk(json!({ "error": { "code": 402, "message": "no credits" } }).to_string());
+    let refused = Reply::new(400, &[])
+        .chunk(json!({ "error": { "code": 400, "message": "no such field" } }).to_string());
     app.fake.script(refused);
     let id = app.applied().await?;
     let resume = app.settled(&id).await?;
     assert_eq!(resume["document"], Value::Null);
     assert_eq!(resume["failed"]["state"], "failed");
-    assert_eq!(resume["failed"]["code"], "credits_out");
+    assert_eq!(resume["failed"]["code"], "bad_request");
     let card = app.call("applications.get", json!({ "id": id })).await?;
     assert_eq!(card["card"]["resume"], "not_written");
     let close = |db: &_| jobs::close_unlisted(db, BOARD, NOW + 1);
@@ -266,6 +268,32 @@ async fn a_failed_call_says_why_and_a_posting_that_closed_makes_no_call() -> Out
         Some(ErrorCode::PostingClosed)
     );
     assert_eq!(app.fake.requests().len(), 1);
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_writing_waits_for_a_provider_that_is_busy_and_says_so() -> Outcome {
+    let app = App::with(RESUME).await?;
+    let busy = Reply::new(429, &[("retry-after", "600")])
+        .chunk(json!({ "error": { "code": 429, "message": "slow down" } }).to_string());
+    app.fake.script(busy);
+    let id = app.applied().await?;
+    let waiting = app.until_it_waits(&id).await?;
+    let hold = &waiting["writing"]["waits_for"];
+    assert_eq!(hold["reason"], "rate_limited");
+    assert_eq!(hold["until"], app.ctx.clock.now() + 600_000);
+    assert_eq!(waiting["failed"], Value::Null);
+    let card = app.call("applications.get", json!({ "id": id })).await?;
+    assert_eq!(card["card"]["resume"], "writing");
+    assert_eq!(
+        code(app.again(&id, "").await),
+        Some(ErrorCode::InvalidInput)
+    );
+    app.fake.script(streamed(GOOD));
+    app.seam.run(Duration::from_mins(10));
+    let resume = app.settled(&id).await?;
+    assert_eq!(resume["document"]["markdown"], TAILORED);
+    assert_eq!(app.fake.requests().len(), 2);
     Ok(())
 }
 

@@ -4,6 +4,7 @@ pub mod applications;
 mod backup;
 pub mod documents;
 mod due;
+pub mod holds;
 pub mod jobs;
 pub mod llm;
 mod migrate;
@@ -15,6 +16,7 @@ pub mod resume;
 pub mod settings;
 pub mod sources;
 mod threads;
+pub mod usage;
 mod version;
 
 use std::fmt;
@@ -37,6 +39,7 @@ pub const FILE_NAME: &str = "findsyoujobs.sqlite";
 pub const STATEMENTS: &[&[&str]] = &[
     applications::STATEMENTS,
     documents::STATEMENTS,
+    holds::STATEMENTS,
     jobs::STATEMENTS,
     llm::STATEMENTS,
     onboarding::STATEMENTS,
@@ -45,6 +48,7 @@ pub const STATEMENTS: &[&[&str]] = &[
     resume::STATEMENTS,
     settings::STATEMENTS,
     sources::STATEMENTS,
+    usage::STATEMENTS,
 ];
 
 /// Why the store could not open, or a job could not finish.

@@ -1288,6 +1288,7 @@ dependencies = [
  "apple-native-keyring-store",
  "base64 0.23.1",
  "dbus-secret-service-keyring-store",
+ "fastrand",
  "findsyoujobs-cdp",
  "findsyoujobs-core",
  "findsyoujobs-docs",
