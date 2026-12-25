@@ -29,6 +29,9 @@ const TEST: &str = "r1_9_the_real_window_stays_on_its_page_and_hands_the_link_to
 const WAIT: Duration = Duration::from_secs(60);
 /// WebView2 may send a page's GET while the app still decides, so a refused page can be requested.
 /// <https://learn.microsoft.com/en-us/microsoft-edge/webview2/reference/win32/icorewebview2navigationstartingeventargs#get_cancel>
+/// It also ends a refused navigation with `NavigationCompleted`, so the page the window stayed on
+/// can report its load again.
+/// <https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/navigation-events>
 const WEBVIEW2: bool = cfg!(windows);
 
 #[expect(
@@ -110,18 +113,20 @@ fn app() -> Outcome {
 }
 
 fn try_to_leave(app: &AppHandle, own: &Url, outside: &Url, seen: &mpsc::Receiver<Seen>) -> Outcome {
+    let start = own.join("index.html?language=en&theme=system")?;
+    let stayed = Seen::Loaded(start.to_string());
     let next = |tried: &str, wanted: Seen| {
         let until = Instant::now() + WAIT;
         loop {
             match arrived(seen, until) {
                 Ok(seen) if seen == wanted => return Ok(()),
                 Ok(Seen::Requested(_)) if WEBVIEW2 => (),
+                Ok(seen) if WEBVIEW2 && seen == stayed => (),
                 Ok(seen) => return Err(format!("{tried}: {seen:?}, not {wanted:?}")),
                 Err(error) => return Err(format!("{tried}: {error}, no {wanted:?}")),
             }
         }
     };
-    let start = own.join("index.html?language=en&theme=system")?;
     next("the app starts", Seen::Loaded(start.to_string()))?;
     let window = app.get_webview_window("main").ok_or("no main window")?;
     for (tried, script) in [
