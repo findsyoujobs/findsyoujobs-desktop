@@ -4,7 +4,7 @@ A user connects an AI provider here with an API key, and an address if it is not
 
 ## Sub-features
 
-- `models-providers` lists 7 providers. Each has 1 of the states "Not set up", "Not tested", "Testing", "Ready" and "Not working".
+- `models-providers` lists 7 providers. Each has 1 of the states "Not set up", "Not tested", "Testing", "Ready", "Not working", "Paused" and "Paused until" with a time. [Usage](./usage.md) drives the last one.
 - `models-connect` saves a key and an address. The first provider gets all 8 kinds of work.
 - `models-refused` shows "The AI provider refused your key." and the code `auth_failed`, and offers "Paste a new key".
 - `models-answered` shows the model that answered, its time and what the check cost.
