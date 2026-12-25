@@ -26,7 +26,7 @@ export function Dialog({ name, panel, popover = false, close, children }: Props)
       }}
       className={`m-0 h-full max-h-none w-full max-w-none text-ink backdrop:bg-transparent ${popover ? "bg-transparent" : "place-items-center bg-scrim p-6 open:grid"}`}
     >
-      <div className={`flex max-h-full min-h-0 flex-col overflow-hidden bg-panel shadow-winSh ${panel}`}>{children}</div>
+      <div className={`bg-panel shadow-winSh ${popover ? "" : "flex max-h-full min-h-0 flex-col overflow-hidden"} ${panel}`}>{children}</div>
     </dialog>
   );
 }

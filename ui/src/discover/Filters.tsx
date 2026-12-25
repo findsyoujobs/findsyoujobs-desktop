@@ -60,8 +60,8 @@ export function Filters({ shell, store, view, list, wide, close }: Props & { lis
       <div className="flex flex-col gap-4 p-4">
         <h2 className="text-[15px] font-extrabold">{t("discover.filters")}</h2>
         <fieldset>
-          <legend className="pb-1.5 text-[12.5px] font-semibold text-ink2">{t("discover.within")}</legend>
-          <div className="flex flex-wrap gap-1.5">
+          <legend className="float-start w-full pb-1.5 text-[12.5px] font-semibold text-ink2">{t("discover.within")}</legend>
+          <div className="clear-both flex flex-wrap gap-1.5">
             {spans.map((days) => (
               <button key={days} type="button" aria-pressed={view.days === days} onClick={() => store.look({ days })} className={`${pill} ${chosen(view.days === days)}`}>
                 {days === null ? t("discover.any") : daysWords(language, days)}
@@ -70,8 +70,8 @@ export function Filters({ shell, store, view, list, wide, close }: Props & { lis
           </div>
         </fieldset>
         <fieldset>
-          <legend className="pb-1.5 text-[12.5px] font-semibold text-ink2">{t("discover.where")}</legend>
-          <div className="flex flex-wrap gap-1.5">
+          <legend className="float-start w-full pb-1.5 text-[12.5px] font-semibold text-ink2">{t("discover.where")}</legend>
+          <div className="clear-both flex flex-wrap gap-1.5">
             {workplaces.map((workplace) => {
               const on = !view.without.includes(workplace);
               const without = on ? [...view.without, workplace] : view.without.filter((other) => other !== workplace);
