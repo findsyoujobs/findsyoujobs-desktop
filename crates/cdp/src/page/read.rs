@@ -40,8 +40,10 @@ pub enum Paper {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PdfOptions {
     pub paper: Paper,
-    /// The empty edge on all 4 sides.
-    pub margin_mm: f64,
+    /// The empty edge at the top and at the bottom.
+    pub margin_block_mm: f64,
+    /// The empty edge at the left and at the right.
+    pub margin_inline_mm: f64,
 }
 
 struct AxFrame<'a> {
@@ -165,14 +167,15 @@ impl Page {
             Paper::A4 => (210.0, 297.0),
             Paper::Letter => (215.9, 279.4),
         };
-        let margin = options.margin_mm / MM_PER_INCH;
+        let margin_block = options.margin_block_mm / MM_PER_INCH;
+        let margin_inline = options.margin_inline_mm / MM_PER_INCH;
         let print = PrintToPdf {
             paper_width: width_mm / MM_PER_INCH,
             paper_height: height_mm / MM_PER_INCH,
-            margin_top: margin,
-            margin_bottom: margin,
-            margin_left: margin,
-            margin_right: margin,
+            margin_top: margin_block,
+            margin_bottom: margin_block,
+            margin_left: margin_inline,
+            margin_right: margin_inline,
             print_background: true,
         };
         decoded(self.call(&print).await?)

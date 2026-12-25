@@ -5,6 +5,8 @@ import type { Translate } from "../i18n/i18n";
 import { Icon } from "../icons";
 import type { Ready } from "../shell";
 import { Avatar } from "../Avatar";
+import { CloseButton } from "./CloseButton";
+import { ResumeRow } from "./Tailored";
 import { type ApplicationsStore, type Draft, type Opened, stages } from "./tracker";
 
 type Props = { shell: Ready; store: ApplicationsStore; opened: Opened; draft: Draft | undefined };
@@ -16,14 +18,6 @@ const makers: Readonly<Record<RequestedBy, { name: "user" | "agent" | "app"; loo
   schedule: { name: "app", look: "bg-goodSoft text-goodInk" },
   app: { name: "app", look: "bg-goodSoft text-goodInk" },
 };
-
-export function CloseButton({ words, close }: { words: string; close: () => void }) {
-  return (
-    <button type="button" aria-label={words} title={words} onClick={close} className="grid size-[34px] shrink-0 place-items-center rounded-[9px] text-ink3">
-      <Icon name="x" size={16} />
-    </button>
-  );
-}
 
 function StagePicker({ t, stage, move }: { t: Translate; stage: ApplicationStage; move: (stage: ApplicationStage) => void }) {
   return (
@@ -114,17 +108,18 @@ function Notes({ shell: { t, settings }, store, draft, application }: Omit<Found
 function HistoryRow({ shell: { t, settings }, event }: { shell: Ready; event: ApplicationEvent }) {
   const { kind, from_stage, to_stage, made_by, at } = event;
   const { name, look } = makers[made_by];
-  const title = kind === "stage_change" && to_stage ? t("applications.history.stage_change", { stage: t(`applications.stage.${to_stage}`) }) : t(`applications.history.${kind === "notes" ? "notes" : "logged"}`);
+  const title = kind === "stage_change" ? t("applications.history.stage_change", { stage: t(`applications.stage.${to_stage ?? "queued"}`) }) : t(`applications.history.${kind}`);
+  const isFree = name === "user" && kind !== "started" && kind !== "resume_written";
   return (
     <li className="flex gap-2.5 border-t border-line py-[9px]">
-      <span className={`mt-[5px] size-[9px] shrink-0 rounded-full ${kind === "notes" ? "bg-ringStrong" : "bg-acc"}`} />
+      <span className={`mt-[5px] size-[9px] shrink-0 rounded-full ${to_stage === null ? "bg-ringStrong" : "bg-acc"}`} />
       <div className="min-w-0 flex-1">
         <p className="text-[13px] leading-[1.4] font-semibold">{title}</p>
         {from_stage && <p className="mt-0.5 text-[12px] text-ink3">{t("applications.history.from", { stage: t(`applications.stage.${from_stage}`) })}</p>}
         <div className="mt-[5px] flex items-center gap-[7px] text-[11.5px]">
           <span className={`rounded-full px-[7px] py-0.5 text-[11px] font-bold ${look}`}>{t(`applications.by.${name}`)}</span>
           <span className="text-ink3">{new Intl.DateTimeFormat(settings.language, { dateStyle: "medium", timeStyle: "short" }).format(at)}</span>
-          {name === "user" && <span className="ms-auto font-semibold text-ink3">{t("applications.history.free")}</span>}
+          {isFree && <span className="ms-auto font-semibold text-ink3">{t("applications.history.free")}</span>}
         </div>
       </div>
     </li>
@@ -155,6 +150,7 @@ function History({ shell, application: { card, history } }: { shell: Ready; appl
 export function Detail({ shell, store, opened, draft }: Props) {
   const { t } = shell;
   const { detail, unsaved } = opened;
+  const card = detail.phase === "found" ? detail.application.card : undefined;
   return (
     <Dialog name={t("applications.detail.name")} panel="h-full w-full max-w-[1200px] rounded-[18px]" close={store.close}>
       <div className="flex items-center gap-3 border-b border-line py-4 ps-5 pe-3.5">
@@ -175,6 +171,7 @@ export function Detail({ shell, store, opened, draft }: Props) {
           {detail.phase === "unopened" && (
             <Failure t={t} title={t("applications.detail.unopened")} error={detail.error} again={t("failed.retry")} retry={() => store.open(opened.id)} />
           )}
+          {card?.origin === "discovered" && <ResumeRow shell={shell} card={card} open={() => store.tailored.open(card)} />}
           {detail.phase === "found" && <Notes shell={shell} store={store} draft={draft} application={detail.application} />}
         </div>
         {detail.phase === "found" && <History shell={shell} application={detail.application} />}

@@ -4,9 +4,9 @@
     "discover": "Scopri",
     "applications": "Candidature",
     "resume": "Il mio curriculum",
+    "settings": "Impostazioni",
     "usage": "Utilizzo",
-    "spent": "{{spend}} in 7 giorni",
-    "settings": "Impostazioni"
+    "spent": "{{spend}} in 7 giorni"
   },
   "onboarding": {
     "title": "Prepara la tua ricerca di lavoro",
@@ -122,7 +122,8 @@
       "unfollow": "L'app segue ancora questa azienda",
       "score": "La valutazione non è iniziata",
       "stop": "La valutazione non si è fermata",
-      "rescore": "Questa offerta non ha ricevuto un nuovo punteggio"
+      "rescore": "Questa offerta non ha ricevuto un nuovo punteggio",
+      "apply": "La candidatura non è iniziata"
     },
     "follow": {
       "first": "Segui un'azienda",
@@ -194,7 +195,14 @@
       }
     },
     "not_wanted": "Nessuna nuova offerta corrisponde a ciò che cerchi",
-    "change_wanted": "Cambia ciò che cerchi"
+    "change_wanted": "Cambia ciò che cerchi",
+    "apply": "Candidati ora",
+    "apply_tip": "Inizia una candidatura e scrive un curriculum per questo lavoro. Non invia nulla. Fa da 1 a 3 chiamate al tuo modello di IA",
+    "applied": {
+      "title": "Candidatura iniziata.",
+      "line": "L'app sta scrivendo un curriculum per {{title}} presso {{company}}. Non viene inviato nulla.",
+      "open": "Aprila"
+    }
   },
   "applications": {
     "in_progress": "{{number}} in corso",
@@ -244,7 +252,10 @@
       "stage_change": "Passata a: {{stage}}",
       "from": "Prima: {{stage}}",
       "notes": "Hai scritto una nota qui",
-      "free": "Gratis"
+      "free": "Gratis",
+      "started": "Hai premuto Candidati ora",
+      "resume_written": "L'app ha scritto un Curriculum su misura",
+      "resume_edited": "Hai modificato il curriculum"
     },
     "by": {
       "user": "Tu",
@@ -264,7 +275,8 @@
       "notes_hint": "Quello che vuoi ricordare di questa.",
       "local": "Resta su questo computer.",
       "log": "Registrala"
-    }
+    },
+    "score": "Quanto il lavoro è adatto a te, su 100"
   },
   "resume": {
     "import": "Importa un curriculum",
@@ -541,7 +553,87 @@
     "unknown_job": "L'app non ha più questo annuncio.",
     "titles_unparseable": "La risposta del modello di IA non conteneva ruoli leggibili dall'app.",
     "no_title": "La tua ricerca di lavoro ha bisogno di almeno 1 ruolo.",
+    "posting_closed": "Il sito ha chiuso questo annuncio, quindi l'app non scrive un curriculum per esso.",
+    "posting_empty": "L'app non ha il testo di questo annuncio e non può adattarvi un curriculum.",
+    "resume_flat": "Il tuo curriculum non ha titoli. Aggiungine alcuni in Il mio curriculum, come Esperienza e Competenze.",
+    "document_unparseable": "La risposta del modello di IA non aveva la forma che l'app sa leggere.",
+    "gate_failed": "Le risposte del modello di IA non hanno superato il controllo con il tuo curriculum, quindi l'app non ne ha tenuta nessuna.",
+    "unknown_document": "L'app non ha più questo curriculum.",
+    "document_superseded": "Una versione più recente ha preso il posto di questa.",
+    "browser_missing": "Google Chrome non è su questo computer. L'app ne ha bisogno per creare un PDF.",
+    "browser_failed": "Google Chrome non è riuscito a creare il PDF.",
+    "browser_timed_out": "Google Chrome ha impiegato troppo tempo a creare il PDF.",
+    "file_not_written": "L'app non è riuscita a scrivere il file nella cartella Download.",
     "paused": "Il fornitore di IA ha continuato a fallire, quindi l'app ha sospeso le chiamate."
+  },
+  "tailored": {
+    "title": "Curriculum su misura",
+    "read": "Leggilo",
+    "open": "Apri",
+    "state": {
+      "none": "Non ce n'è ancora uno.",
+      "writing": "L'app lo sta scrivendo.",
+      "ready": "È pronto.",
+      "not_written": "L'app non lo ha scritto."
+    },
+    "badge": {
+      "writing": "Curriculum in scrittura",
+      "ready": "Curriculum pronto",
+      "not_written": "Nessun curriculum"
+    },
+    "preview": "Il curriculum come lo mostra il PDF",
+    "about": "Su questa versione",
+    "text": "Il testo del curriculum, in Markdown",
+    "edit_hint": "L'app tiene le tue parole come le scrivi e non le controlla.",
+    "again": "Riscrivilo",
+    "guidance": "Che cosa deve fare di diverso questa versione?",
+    "guidance_hint": "Metti per primo il lavoro con Kafka.",
+    "only_yours": "Può usare solo ciò che dice Il mio curriculum. Non aggiunge nulla.",
+    "edits_go": "Le tue modifiche non passano alla nuova versione.",
+    "write": "Scrivilo",
+    "cost": "Da 1 a 3 chiamate al tuo modello di IA, che il tuo fornitore ti addebita",
+    "export": "Esporta PDF",
+    "exporting": "Esportazione in corso",
+    "exported": "Salvato nella cartella Download come {{file}}",
+    "writing": "L'app sta scrivendo il tuo curriculum. Puoi lasciare questa schermata.",
+    "writing_again": "L'app sta scrivendo una nuova versione. Questa resta finché non ha finito.",
+    "interrupted": "L'app si è chiusa prima che il curriculum fosse finito.",
+    "not_written": "L'app non ha scritto il curriculum",
+    "not_replaced": "L'app non ha scritto la nuova versione",
+    "found": "Che cosa ha trovato il controllo",
+    "finding": {
+      "own_words": "Il modello di IA ha scritto parole sue: {{text}}",
+      "unknown_line": "Il modello di IA ha scelto la riga {{text}}, che il tuo curriculum non ha.",
+      "line_twice": "Il modello di IA ha scelto due volte la riga {{text}}.",
+      "unknown_part": "Il modello di IA ha scelto una parte che la riga {{text}} non ha.",
+      "parts_apart": "Il modello di IA ha tolto dal loro ordine le frasi della riga {{text}}.",
+      "nothing_picked": "Il modello di IA non ha scelto nessuna riga.",
+      "not_in_resume": "Il tuo curriculum non dice questo: {{text}}",
+      "missing": "Questo manca o non è al suo posto: {{text}}"
+    },
+    "refused": "Ora l'app non può scrivere una nuova versione.",
+    "out_of_date": "Hai cambiato Il mio curriculum dopo che l'app ha scritto questo. Riscrivilo per usare la modifica.",
+    "unopened": "Il curriculum su misura non si è aperto",
+    "failed": {
+      "generate": "L'app non ha iniziato a scrivere",
+      "stop": "La scrittura non si è fermata",
+      "export": "L'app non ha creato il PDF",
+      "link": "Il link non si è aperto"
+    },
+    "changed": {
+      "title": "Che cosa cambia rispetto a Il mio curriculum",
+      "nothing_added": "Nulla di aggiunto. Ogni riga viene da Il mio curriculum.",
+      "same": "Ha le stesse righe nello stesso ordine.",
+      "added": "Non è in Il mio curriculum",
+      "moved_up": "Spostato in alto",
+      "shortened": "Accorciato",
+      "left_out": "Lasciato fuori"
+    },
+    "notes": "Perché queste righe",
+    "asked": "Che cosa hai chiesto",
+    "written": "Scritto il {{when}}",
+    "edited": "Lo hai modificato il {{when}}",
+    "cost_unknown": "costo sconosciuto"
   },
   "holds": {
     "spend_limit_day": "Hai raggiunto il limite di spesa giornaliero.",

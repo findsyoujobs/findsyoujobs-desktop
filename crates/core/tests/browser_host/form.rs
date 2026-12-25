@@ -14,7 +14,8 @@ async fn the_host_prints_a_resume_fills_every_kind_of_field_with_it_and_reads_th
     let html = fs::read_to_string(fixture("resume.html"))?;
     let options = PdfOptions {
         paper: Paper::A4,
-        margin_mm: 12.0,
+        margin_block_mm: 12.0,
+        margin_inline_mm: 12.0,
     };
     let pdf = within(MINUTE, rig.host()?.print_pdf(html, options)).await??;
     assert!(pdf.starts_with(b"%PDF-"), "{} bytes", pdf.len());

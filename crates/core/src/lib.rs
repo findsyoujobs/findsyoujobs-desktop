@@ -4,6 +4,7 @@ pub mod browser;
 pub mod clock;
 pub mod countries;
 pub mod dispatch;
+pub mod documents;
 pub mod error;
 pub mod event;
 pub mod jobs;

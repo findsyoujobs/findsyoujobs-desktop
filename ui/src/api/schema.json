@@ -87,6 +87,27 @@
         "origin": {
           "$ref": "#/$defs/ApplicationOrigin"
         },
+        "resume": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ResumeState"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Where its tailored resume stands, or null when nobody asked for one."
+        },
+        "score": {
+          "description": "How well its job fits the candidate, from 0 to 100.",
+          "format": "uint8",
+          "maximum": 100,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
         "stage": {
           "$ref": "#/$defs/ApplicationStage"
         },
@@ -108,7 +129,9 @@
         "stage",
         "origin",
         "applied_at",
-        "stage_since"
+        "stage_since",
+        "score",
+        "resume"
       ],
       "title": "ApplicationCard",
       "type": "object"
@@ -161,13 +184,28 @@
     },
     "ApplicationEventKind": {
       "description": "What an event in an application's history records.",
-      "enum": [
-        "logged",
-        "stage_change",
-        "notes"
+      "oneOf": [
+        {
+          "enum": [
+            "logged",
+            "stage_change",
+            "notes",
+            "resume_edited"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "started",
+          "description": "The candidate pressed Apply on a job the app found.",
+          "type": "string"
+        },
+        {
+          "const": "resume_written",
+          "description": "The app wrote a tailored resume.",
+          "type": "string"
+        }
       ],
-      "title": "ApplicationEventKind",
-      "type": "string"
+      "title": "ApplicationEventKind"
     },
     "ApplicationInput": {
       "additionalProperties": false,
@@ -209,6 +247,67 @@
       ],
       "title": "ApplicationOrigin",
       "type": "string"
+    },
+    "ApplicationResume": {
+      "description": "The resume of 1 application, and where the writing of it stands.",
+      "properties": {
+        "application_id": {
+          "type": "string"
+        },
+        "document": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TailoredResume"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The newest one that passed every check, or null before the first."
+        },
+        "failed": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FailedWriting"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How the last writing ended, when it gave no resume."
+        },
+        "refused": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorCode"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why the app can't write one now, or null when it can."
+        },
+        "writing": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Writing"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The operation that writes a new one now."
+        }
+      },
+      "required": [
+        "application_id",
+        "document",
+        "writing",
+        "failed",
+        "refused"
+      ],
+      "title": "ApplicationResume",
+      "type": "object"
     },
     "ApplicationStage": {
       "description": "The column an application sits in.",
@@ -283,6 +382,45 @@
       ],
       "title": "Changed",
       "type": "string"
+    },
+    "Changes": {
+      "description": "What a tailored resume does differently from the candidate's own.",
+      "properties": {
+        "added": {
+          "description": "The candidate's own resume doesn't say this in this place.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "left_out": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "moved_up": {
+          "description": "These stand above a line they stood below.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "shortened": {
+          "items": {
+            "$ref": "#/$defs/Shortened"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "added",
+        "moved_up",
+        "shortened",
+        "left_out"
+      ],
+      "title": "Changes",
+      "type": "object"
     },
     "Column": {
       "properties": {
@@ -416,6 +554,20 @@
       "title": "Countries",
       "type": "object"
     },
+    "DocumentInput": {
+      "additionalProperties": false,
+      "description": "The document that `documents.export_pdf` is about.",
+      "properties": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "DocumentInput",
+      "type": "object"
+    },
     "Duplicate": {
       "description": "Another job that may be the same role.",
       "properties": {
@@ -455,6 +607,24 @@
         "same_percent"
       ],
       "title": "Duplicate",
+      "type": "object"
+    },
+    "EditDocument": {
+      "additionalProperties": false,
+      "description": "The input of `documents.update`.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "markdown": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "markdown"
+      ],
+      "title": "EditDocument",
       "type": "object"
     },
     "ErrorCode": {
@@ -504,6 +674,17 @@
         "key_missing",
         "keychain_unavailable",
         "score_unparseable",
+        "posting_closed",
+        "posting_empty",
+        "resume_flat",
+        "document_unparseable",
+        "gate_failed",
+        "unknown_document",
+        "document_superseded",
+        "browser_missing",
+        "browser_failed",
+        "browser_timed_out",
+        "file_not_written",
         "titles_unparseable",
         "no_title",
         "doc_format_unsupported",
@@ -588,6 +769,24 @@
       ],
       "title": "Event"
     },
+    "ExportedFile": {
+      "description": "A file the app wrote for the candidate.",
+      "properties": {
+        "filename": {
+          "type": "string"
+        },
+        "path": {
+          "description": "Where it is, in full.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "filename"
+      ],
+      "title": "ExportedFile",
+      "type": "object"
+    },
     "Factor": {
       "description": "1 axis of a score.",
       "properties": {
@@ -610,6 +809,103 @@
       ],
       "title": "Factor",
       "type": "object"
+    },
+    "FailedWriting": {
+      "properties": {
+        "code": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorCode"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "findings": {
+          "description": "What the checks found, when they held the resume back.",
+          "items": {
+            "$ref": "#/$defs/Finding"
+          },
+          "type": "array"
+        },
+        "guidance": {
+          "description": "What the candidate asked of it.",
+          "type": "string"
+        },
+        "state": {
+          "$ref": "#/$defs/OperationState",
+          "description": "`failed`, `cancelled` or `interrupted`."
+        }
+      },
+      "required": [
+        "state",
+        "code",
+        "guidance",
+        "findings"
+      ],
+      "title": "FailedWriting",
+      "type": "object"
+    },
+    "Finding": {
+      "description": "Why a resume that a model put together is held back.",
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/FindingCode"
+        },
+        "text": {
+          "description": "The words or the line number it is about.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "text"
+      ],
+      "title": "Finding",
+      "type": "object"
+    },
+    "FindingCode": {
+      "oneOf": [
+        {
+          "enum": [
+            "line_twice",
+            "nothing_picked"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "own_words",
+          "description": "The answer holds words of the model's own.",
+          "type": "string"
+        },
+        {
+          "const": "unknown_line",
+          "description": "The resume has no line with this number.",
+          "type": "string"
+        },
+        {
+          "const": "unknown_part",
+          "description": "The line has no part with this number, or the same part is asked for twice.",
+          "type": "string"
+        },
+        {
+          "const": "parts_apart",
+          "description": "The sentences are not neighbours in their order.",
+          "type": "string"
+        },
+        {
+          "const": "not_in_resume",
+          "description": "The resume doesn't say this where the new one says it.",
+          "type": "string"
+        },
+        {
+          "const": "missing",
+          "description": "A name, a contact line, a job or a degree is gone or out of its place.",
+          "type": "string"
+        }
+      ],
+      "title": "FindingCode"
     },
     "Fit": {
       "description": "How well a job of the list fits the user's resume.",
@@ -764,6 +1060,24 @@
         "is_old"
       ],
       "title": "FromResume",
+      "type": "object"
+    },
+    "Generate": {
+      "additionalProperties": false,
+      "description": "The input of `documents.generate`.",
+      "properties": {
+        "application_id": {
+          "type": "string"
+        },
+        "guidance": {
+          "description": "What this version should do differently, in the candidate's own words. It adds no fact.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "application_id"
+      ],
+      "title": "Generate",
       "type": "object"
     },
     "Hold": {
@@ -2508,6 +2822,24 @@
       "title": "ResumeFormat",
       "type": "string"
     },
+    "ResumeState": {
+      "description": "Where the tailored resume of an application stands.",
+      "oneOf": [
+        {
+          "enum": [
+            "writing",
+            "ready"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "not_written",
+          "description": "The writing failed or was stopped, and there is none.",
+          "type": "string"
+        }
+      ],
+      "title": "ResumeState"
+    },
     "ResumeWarning": {
       "description": "What the resume check found. `line` counts from 1 in the markdown, and is empty when the\nfinding is about the whole text.",
       "properties": {
@@ -2932,6 +3264,22 @@
       "title": "SettingsPatch",
       "type": "object"
     },
+    "Shortened": {
+      "properties": {
+        "after": {
+          "type": "string"
+        },
+        "before": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "before",
+        "after"
+      ],
+      "title": "Shortened",
+      "type": "object"
+    },
     "SourceFormat": {
       "description": "Where the text of a resume came from: a file of 1 of these kinds, or the user's own typing.",
       "enum": [
@@ -3057,6 +3405,81 @@
         "trashed"
       ],
       "title": "TabCounts",
+      "type": "object"
+    },
+    "TailoredResume": {
+      "description": "A tailored resume.",
+      "properties": {
+        "changes": {
+          "$ref": "#/$defs/Changes",
+          "description": "What it does differently from the candidate's own resume."
+        },
+        "cost_usd": {
+          "description": "What its calls cost in US dollars, or null when nobody knows.",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "created_at": {
+          "description": "Milliseconds since 1970, UTC, as every time here.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "edited_at": {
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "guidance": {
+          "type": "string"
+        },
+        "html": {
+          "description": "The same text as HTML. Every tag in it is the app's own, and the PDF has the same ones.",
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "is_out_of_date": {
+          "description": "The candidate changed their own resume after this one was written.",
+          "type": "boolean"
+        },
+        "markdown": {
+          "type": "string"
+        },
+        "model": {
+          "description": "The model that chose the lines, by the provider's name for it.",
+          "type": "string"
+        },
+        "notes": {
+          "description": "What the model says about its choice.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "markdown",
+        "html",
+        "changes",
+        "notes",
+        "guidance",
+        "model",
+        "cost_usd",
+        "is_out_of_date",
+        "created_at",
+        "edited_at"
+      ],
+      "title": "TailoredResume",
       "type": "object"
     },
     "TestAnswer": {
@@ -3411,6 +3834,35 @@
       ],
       "title": "Workplace",
       "type": "string"
+    },
+    "Writing": {
+      "properties": {
+        "operation_id": {
+          "description": "`operations.cancel` stops it.",
+          "type": "string"
+        },
+        "state": {
+          "$ref": "#/$defs/OperationState"
+        },
+        "waits_for": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Hold"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What it waits for before it goes on, or null."
+        }
+      },
+      "required": [
+        "operation_id",
+        "state",
+        "waits_for"
+      ],
+      "title": "Writing",
+      "type": "object"
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -3556,6 +4008,86 @@
             },
             "output": {
               "$ref": "#/$defs/Countries"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "documents.export_pdf": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/DocumentInput"
+            },
+            "output": {
+              "$ref": "#/$defs/ExportedFile"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "documents.generate": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/Generate"
+            },
+            "output": {
+              "$ref": "#/$defs/ApplicationResume"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "documents.get": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ApplicationInput"
+            },
+            "output": {
+              "$ref": "#/$defs/ApplicationResume"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "documents.update": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/EditDocument"
+            },
+            "output": {
+              "$ref": "#/$defs/ApplicationResume"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "jobs.apply": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/JobInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Application"
             }
           },
           "required": [
@@ -4215,6 +4747,11 @@
         "applications.move",
         "applications.update",
         "countries.list",
+        "documents.export_pdf",
+        "documents.generate",
+        "documents.get",
+        "documents.update",
+        "jobs.apply",
         "jobs.dismiss_duplicate",
         "jobs.get",
         "jobs.list",

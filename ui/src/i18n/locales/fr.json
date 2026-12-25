@@ -4,9 +4,9 @@
     "discover": "Découvrir",
     "applications": "Candidatures",
     "resume": "Mon CV",
+    "settings": "Réglages",
     "usage": "Utilisation",
-    "spent": "{{spend}} en 7 jours",
-    "settings": "Réglages"
+    "spent": "{{spend}} en 7 jours"
   },
   "onboarding": {
     "title": "Préparez votre recherche d'emploi",
@@ -122,7 +122,8 @@
       "unfollow": "L'app suit encore cette entreprise",
       "score": "L'évaluation n'a pas commencé",
       "stop": "L'évaluation ne s'est pas arrêtée",
-      "rescore": "Cette offre n'a pas reçu de nouveau score"
+      "rescore": "Cette offre n'a pas reçu de nouveau score",
+      "apply": "La candidature n'a pas commencé"
     },
     "follow": {
       "first": "Suivre une entreprise",
@@ -194,7 +195,14 @@
       }
     },
     "not_wanted": "Aucune nouvelle offre ne correspond à ce que vous cherchez",
-    "change_wanted": "Changer ce que vous cherchez"
+    "change_wanted": "Changer ce que vous cherchez",
+    "apply": "Postuler maintenant",
+    "apply_tip": "Commence une candidature et écrit un CV pour cette offre. Rien n'est envoyé. Cela fait 1 à 3 appels à votre modèle d'IA",
+    "applied": {
+      "title": "Candidature commencée.",
+      "line": "L'app écrit un CV pour {{title}} chez {{company}}. Rien n'est envoyé.",
+      "open": "La voir"
+    }
   },
   "applications": {
     "in_progress": "{{number}} en cours",
@@ -244,7 +252,10 @@
       "stage_change": "Passée à : {{stage}}",
       "from": "Avant : {{stage}}",
       "notes": "Vous avez écrit une note ici",
-      "free": "Gratuit"
+      "free": "Gratuit",
+      "started": "Vous avez appuyé sur Postuler maintenant",
+      "resume_written": "L'app a écrit un CV adapté",
+      "resume_edited": "Vous avez modifié le CV"
     },
     "by": {
       "user": "Vous",
@@ -264,7 +275,8 @@
       "notes_hint": "Ce que vous voulez retenir de celle-ci.",
       "local": "Ceci reste sur cet ordinateur.",
       "log": "La noter"
-    }
+    },
+    "score": "À quel point l'offre vous correspond, sur 100"
   },
   "resume": {
     "import": "Importer un CV",
@@ -541,7 +553,87 @@
     "unknown_job": "L'app n'a plus cette offre.",
     "titles_unparseable": "La réponse du modèle d'IA ne contenait aucun intitulé de poste lisible par l'app.",
     "no_title": "Votre recherche d'emploi a besoin d'au moins 1 intitulé de poste.",
+    "posting_closed": "Le site d'emploi a fermé cette offre, donc l'app n'écrit pas de CV pour elle.",
+    "posting_empty": "L'app n'a pas le texte de cette offre et ne peut pas y adapter un CV.",
+    "resume_flat": "Votre CV n'a pas de titres. Ajoutez-en dans Mon CV, comme Expérience et Compétences.",
+    "document_unparseable": "La réponse du modèle d'IA n'avait pas la forme que l'app sait lire.",
+    "gate_failed": "Les réponses du modèle d'IA n'ont pas passé la vérification avec votre CV, donc l'app n'en a gardé aucune.",
+    "unknown_document": "L'app n'a plus ce CV.",
+    "document_superseded": "Une version plus récente a remplacé celle-ci.",
+    "browser_missing": "Google Chrome n'est pas sur cet ordinateur. L'app en a besoin pour créer un PDF.",
+    "browser_failed": "Google Chrome n'a pas pu créer le PDF.",
+    "browser_timed_out": "Google Chrome a mis trop de temps à créer le PDF.",
+    "file_not_written": "L'app n'a pas pu écrire le fichier dans votre dossier Téléchargements.",
     "paused": "Le fournisseur d'IA a échoué plusieurs fois, l'app a donc suspendu ses appels."
+  },
+  "tailored": {
+    "title": "CV adapté",
+    "read": "Le lire",
+    "open": "Ouvrir",
+    "state": {
+      "none": "Il n'y en a pas encore.",
+      "writing": "L'app est en train de l'écrire.",
+      "ready": "Il est prêt.",
+      "not_written": "L'app ne l'a pas écrit."
+    },
+    "badge": {
+      "writing": "CV en cours d'écriture",
+      "ready": "CV prêt",
+      "not_written": "Pas de CV"
+    },
+    "preview": "Le CV tel que le PDF le montre",
+    "about": "À propos de cette version",
+    "text": "Le texte du CV, en Markdown",
+    "edit_hint": "L'app garde vos mots tels que vous les tapez et ne les vérifie pas.",
+    "again": "Le réécrire",
+    "guidance": "Que doit changer cette version ?",
+    "guidance_hint": "Mettez le travail sur Kafka en premier.",
+    "only_yours": "Elle ne peut utiliser que ce que dit Mon CV. Elle n'ajoute rien.",
+    "edits_go": "Vos modifications ne passent pas dans la nouvelle version.",
+    "write": "L'écrire",
+    "cost": "1 à 3 appels à votre modèle d'IA, que votre fournisseur vous facture",
+    "export": "Exporter en PDF",
+    "exporting": "Export en cours",
+    "exported": "Enregistré dans votre dossier Téléchargements sous le nom {{file}}",
+    "writing": "L'app écrit votre CV. Vous pouvez quitter cet écran.",
+    "writing_again": "L'app écrit une nouvelle version. Celle-ci reste jusqu'à la fin.",
+    "interrupted": "L'app s'est fermée avant la fin du CV.",
+    "not_written": "L'app n'a pas écrit le CV",
+    "not_replaced": "L'app n'a pas écrit la nouvelle version",
+    "found": "Ce que la vérification a trouvé",
+    "finding": {
+      "own_words": "Le modèle d'IA a écrit ses propres mots : {{text}}",
+      "unknown_line": "Le modèle d'IA a choisi la ligne {{text}}, que votre CV n'a pas.",
+      "line_twice": "Le modèle d'IA a choisi deux fois la ligne {{text}}.",
+      "unknown_part": "Le modèle d'IA a choisi une partie que la ligne {{text}} n'a pas.",
+      "parts_apart": "Le modèle d'IA a sorti les phrases de la ligne {{text}} de leur ordre.",
+      "nothing_picked": "Le modèle d'IA n'a choisi aucune ligne.",
+      "not_in_resume": "Votre CV ne dit pas ceci : {{text}}",
+      "missing": "Ceci manque ou n'est pas à sa place : {{text}}"
+    },
+    "refused": "L'app ne peut pas écrire de nouvelle version pour l'instant.",
+    "out_of_date": "Vous avez modifié Mon CV après l'écriture de celui-ci. Réécrivez-le pour utiliser le changement.",
+    "unopened": "Le CV adapté ne s'est pas ouvert",
+    "failed": {
+      "generate": "L'app n'a pas commencé à écrire",
+      "stop": "L'écriture ne s'est pas arrêtée",
+      "export": "L'app n'a pas créé le PDF",
+      "link": "Le lien ne s'est pas ouvert"
+    },
+    "changed": {
+      "title": "Ce qui change par rapport à Mon CV",
+      "nothing_added": "Rien d'ajouté. Chaque ligne vient de Mon CV.",
+      "same": "Il a les mêmes lignes dans le même ordre.",
+      "added": "Absent de Mon CV",
+      "moved_up": "Remonté",
+      "shortened": "Raccourci",
+      "left_out": "Laissé de côté"
+    },
+    "notes": "Pourquoi ces lignes",
+    "asked": "Ce que vous avez demandé",
+    "written": "Écrit le {{when}}",
+    "edited": "Vous l'avez modifié le {{when}}",
+    "cost_unknown": "coût inconnu"
   },
   "holds": {
     "spend_limit_day": "Votre limite de dépenses par jour est atteinte.",

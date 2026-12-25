@@ -1,5 +1,5 @@
 import { call, on } from "../api/client";
-import type { FollowedSource, Job, JobList, JobQuery, JobSort, JobTab, Operation, Scoring, Workplace } from "../api/types";
+import type { ApplicationCard, FollowedSource, Job, JobList, JobQuery, JobSort, JobTab, Operation, Scoring, Workplace } from "../api/types";
 
 const page = 100;
 
@@ -22,10 +22,10 @@ export type Scans = { going: Operation | undefined; ended: Operation | undefined
 export type Shown = { phase: "shown"; list: JobList; scans: Scans; sources: FollowedSource[]; scoring: Scoring };
 type Jobs = { phase: "loading" } | { phase: "unopened"; error: unknown } | Shown;
 export type Detail = { id: string } & ({ phase: "loading" } | { phase: "unopened"; error: unknown } | { phase: "shown"; job: Job });
-export type Act = "open" | "trash" | "restore" | "different" | "scan" | "unfollow" | "score" | "stop" | "rescore";
+export type Act = "open" | "trash" | "restore" | "different" | "scan" | "unfollow" | "apply" | "score" | "stop" | "rescore";
 export type Failed = { act: Act; error: unknown };
 
-export type DiscoverState = { jobs: Jobs; view: View; older: boolean; detail: Detail | undefined; failed: Failed | undefined };
+export type DiscoverState = { jobs: Jobs; view: View; older: boolean; detail: Detail | undefined; failed: Failed | undefined; applied: ApplicationCard | undefined };
 export type DiscoverStore = {
   read: () => DiscoverState;
   subscribe: (changed: () => void) => () => void;
@@ -35,6 +35,7 @@ export type DiscoverStore = {
   more: () => void;
   fold: () => void;
   select: (id: string) => void;
+  apply: (id: string) => void;
   trash: (id: string) => void;
   restore: (id: string) => void;
   different: (id: string, other: string) => void;
@@ -78,6 +79,7 @@ export function startDiscover(): DiscoverStore {
     older: false,
     detail: undefined,
     failed: undefined,
+    applied: undefined,
   };
   let rows = page;
   let listening = false;
@@ -154,6 +156,11 @@ export function startDiscover(): DiscoverStore {
     }
   }
 
+  async function apply(id: string): Promise<void> {
+    const { card } = await call("jobs.apply", { id });
+    show({ applied: card });
+  }
+
   const scan = (): Promise<void> => act("scan", () => call("scan.run", {}));
 
   window.addEventListener("focus", () => void reload());
@@ -184,7 +191,11 @@ export function startDiscover(): DiscoverStore {
       void reload();
     },
     fold: () => show({ older: !state.older }),
-    select: (id) => void detail(id),
+    select(id) {
+      show({ applied: undefined });
+      void detail(id);
+    },
+    apply: (id) => void act("apply", () => apply(id)),
     trash: (id) => void act("trash", () => call("jobs.trash", { id })),
     restore: (id) => void act("restore", () => call("jobs.restore", { id })),
     different: (id, other) => void act("different", () => call("jobs.dismiss_duplicate", { id, other_id: other })),

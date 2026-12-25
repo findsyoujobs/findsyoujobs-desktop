@@ -1,5 +1,6 @@
-import { call, type Input } from "../api/client";
+import { call, type Input, on } from "../api/client";
 import type { Application, ApplicationCard, ApplicationStage } from "../api/types";
+import { startTailored, type TailoredStore } from "./resumes";
 
 /** The stages, in the order the board shows them. */
 export const stages: readonly ApplicationStage[] = ["queued", "seeking_referral", "applied", "interviewing", "offer", "rejected"];
@@ -37,6 +38,8 @@ export type ApplicationsStore = {
   startLogging: () => void;
   stopLogging: () => void;
   log: (input: Input<"applications.add_manual">) => void;
+  /** The resume of 1 application, in front of the board. */
+  tailored: TailoredStore;
 };
 
 /** How many applications no employer has rejected. */
@@ -44,11 +47,12 @@ export function inProgress(cards: readonly ApplicationCard[]): number {
   return cards.filter(({ stage }) => stage !== "rejected").length;
 }
 
-/** Asks the core for the applications, and sends it 1 change at a time, so that the last answer holds every change before it. */
+/** Asks the core for the applications, again each time a resume moves, and sends it 1 change at a time, so that the last answer holds every change before it. */
 export function startApplications(): ApplicationsStore {
   const watchers = new Set<() => void>();
   let state: ApplicationsState = { list: { phase: "loading" }, hideRejected: true, drafts: new Map() };
   let turn = Promise.resolve();
+  const tailored = startTailored(reload);
 
   function show(next: Partial<ApplicationsState>): void {
     state = { ...state, ...next };
@@ -151,9 +155,21 @@ export function startApplications(): ApplicationsStore {
     inTurn(load);
   }
 
+  function reload(): void {
+    inTurn(load);
+    const id = state.opened?.id;
+    if (id !== undefined) inTurn(() => open(id));
+  }
+
   startLoad();
+  on("operation.changed", ({ kind, progress }) => {
+    if (kind !== "tailor" || progress !== null) return;
+    reload();
+    tailored.refresh();
+  }).catch(reportError);
 
   return {
+    tailored,
     read: () => state,
     subscribe(changed) {
       watchers.add(changed);

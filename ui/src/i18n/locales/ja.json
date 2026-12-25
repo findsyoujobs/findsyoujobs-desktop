@@ -4,9 +4,9 @@
     "discover": "見つける",
     "applications": "応募",
     "resume": "マイ履歴書",
+    "settings": "設定",
     "usage": "利用状況",
-    "spent": "7日間で{{spend}}",
-    "settings": "設定"
+    "spent": "7日間で{{spend}}"
   },
   "onboarding": {
     "title": "仕事探しの準備をしましょう",
@@ -122,7 +122,8 @@
       "unfollow": "この会社のフォローを外せませんでした",
       "score": "採点を始められませんでした",
       "stop": "採点を止められませんでした",
-      "rescore": "この求人に新しいスコアは付きませんでした"
+      "rescore": "この求人に新しいスコアは付きませんでした",
+      "apply": "応募を始められませんでした"
     },
     "follow": {
       "first": "会社をフォロー",
@@ -194,7 +195,14 @@
       }
     },
     "not_wanted": "希望に合う新しい求人がありません",
-    "change_wanted": "仕事探しの条件を変更"
+    "change_wanted": "仕事探しの条件を変更",
+    "apply": "今すぐ応募",
+    "apply_tip": "応募を始め、この求人向けの履歴書を書きます。何も送信しません。AIモデルを1〜3回呼び出します",
+    "applied": {
+      "title": "応募を始めました。",
+      "line": "アプリが{{company}}の{{title}}向けに履歴書を書いています。何も送信されません。",
+      "open": "見る"
+    }
   },
   "applications": {
     "in_progress": "進行中 {{number}} 件",
@@ -244,7 +252,10 @@
       "stage_change": "{{stage}}に移動",
       "from": "移動前: {{stage}}",
       "notes": "ここにメモを書きました",
-      "free": "無料"
+      "free": "無料",
+      "started": "「今すぐ応募」を押しました",
+      "resume_written": "アプリがこの求人向けの履歴書を書きました",
+      "resume_edited": "履歴書を編集しました"
     },
     "by": {
       "user": "自分",
@@ -264,7 +275,8 @@
       "notes_hint": "この応募について覚えておきたいこと。",
       "local": "このコンピューターの中だけに残ります。",
       "log": "記録する"
-    }
+    },
+    "score": "あなたとの相性（100点満点）"
   },
   "resume": {
     "import": "履歴書ファイルを読み込む",
@@ -541,7 +553,87 @@
     "unknown_job": "この求人はもうアプリにありません。",
     "titles_unparseable": "AIモデルの応答に、アプリが読み取れる職種がありませんでした。",
     "no_title": "仕事探しには職種が1つ以上必要です。",
+    "posting_closed": "求人サイトがこの求人を締め切ったため、アプリは履歴書を書きません。",
+    "posting_empty": "この求人の本文がないため、アプリは履歴書を合わせられません。",
+    "resume_flat": "履歴書に見出しがありません。「マイ履歴書」で「職務経歴」や「スキル」などの見出しを足してください。",
+    "document_unparseable": "AIモデルの答えは、アプリが読める形ではありませんでした。",
+    "gate_failed": "AIモデルの答えは履歴書との照合を通らなかったため、アプリはどれも保存しませんでした。",
+    "unknown_document": "この履歴書はもうアプリにありません。",
+    "document_superseded": "この版は新しい版に置き換わりました。",
+    "browser_missing": "このコンピューターにGoogle Chromeがありません。PDFを作るのに必要です。",
+    "browser_failed": "Google ChromeはPDFを作れませんでした。",
+    "browser_timed_out": "Google ChromeのPDF作成に時間がかかりすぎました。",
+    "file_not_written": "アプリはダウンロードフォルダにファイルを書き込めませんでした。",
     "paused": "AIプロバイダーの失敗が続いたため、アプリは呼び出しを一時停止しました。"
+  },
+  "tailored": {
+    "title": "この求人向けの履歴書",
+    "read": "読む",
+    "open": "開く",
+    "state": {
+      "none": "まだありません。",
+      "writing": "アプリが書いています。",
+      "ready": "できました。",
+      "not_written": "アプリは書けませんでした。"
+    },
+    "badge": {
+      "writing": "履歴書を作成中",
+      "ready": "履歴書あり",
+      "not_written": "履歴書なし"
+    },
+    "preview": "PDFと同じ見た目の履歴書",
+    "about": "この版について",
+    "text": "履歴書の本文（Markdown）",
+    "edit_hint": "アプリは入力した言葉をそのまま保存し、内容は確認しません。",
+    "again": "書き直す",
+    "guidance": "この版では何を変えますか？",
+    "guidance_hint": "Kafkaの仕事を先頭にしてください。",
+    "only_yours": "使えるのは「マイ履歴書」にある内容だけです。何も足しません。",
+    "edits_go": "手で直した部分は新しい版に引き継がれません。",
+    "write": "書く",
+    "cost": "AIモデルを1〜3回呼び出し、料金はプロバイダーから請求されます",
+    "export": "PDFに書き出す",
+    "exporting": "書き出し中",
+    "exported": "ダウンロードフォルダに {{file}} として保存しました",
+    "writing": "アプリが履歴書を書いています。この画面を離れてもかまいません。",
+    "writing_again": "アプリが新しい版を書いています。終わるまでこの版が残ります。",
+    "interrupted": "履歴書ができる前にアプリが終了しました。",
+    "not_written": "アプリは履歴書を書けませんでした",
+    "not_replaced": "アプリは新しい版を書けませんでした",
+    "found": "確認で見つかったこと",
+    "finding": {
+      "own_words": "AIモデルが自分の言葉を書きました: {{text}}",
+      "unknown_line": "AIモデルが選んだ{{text}}行目は、あなたの履歴書にありません。",
+      "line_twice": "AIモデルが{{text}}行目を2回選びました。",
+      "unknown_part": "AIモデルが{{text}}行目にない部分を選びました。",
+      "parts_apart": "AIモデルが{{text}}行目の文の順序を崩しました。",
+      "nothing_picked": "AIモデルはどの行も選びませんでした。",
+      "not_in_resume": "あなたの履歴書にこの内容はありません: {{text}}",
+      "missing": "抜けているか、位置が違います: {{text}}"
+    },
+    "refused": "アプリは今、新しい版を書けません。",
+    "out_of_date": "この版ができた後に「マイ履歴書」が変わりました。変更を反映するには書き直してください。",
+    "unopened": "この求人向けの履歴書を開けませんでした",
+    "failed": {
+      "generate": "アプリは書き始められませんでした",
+      "stop": "作成を止められませんでした",
+      "export": "アプリはPDFを作れませんでした",
+      "link": "リンクを開けませんでした"
+    },
+    "changed": {
+      "title": "「マイ履歴書」からの変更点",
+      "nothing_added": "追加はありません。どの行も「マイ履歴書」のものです。",
+      "same": "同じ行が同じ順序で並んでいます。",
+      "added": "「マイ履歴書」にない内容",
+      "moved_up": "上に移した行",
+      "shortened": "短くした行",
+      "left_out": "省いた行"
+    },
+    "notes": "この行を選んだ理由",
+    "asked": "あなたの希望",
+    "written": "作成: {{when}}",
+    "edited": "あなたの編集: {{when}}",
+    "cost_unknown": "費用は不明"
   },
   "holds": {
     "spend_limit_day": "1日の支出上限に達しました。",

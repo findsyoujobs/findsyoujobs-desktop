@@ -5,7 +5,7 @@ import { Failure } from "../Failure";
 import { Icon } from "../icons";
 import type { Ready } from "../shell";
 import type { ApplicationsStore, Logging } from "./tracker";
-import { CloseButton } from "./Detail";
+import { CloseButton } from "./CloseButton";
 import { fieldDay, startOfDay } from "./dates";
 
 type Props = { shell: Ready; store: ApplicationsStore; logging: Logging };

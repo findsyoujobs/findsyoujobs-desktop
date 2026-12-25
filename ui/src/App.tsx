@@ -39,9 +39,14 @@ type Stores = { discover: DiscoverStore; applications: ApplicationsStore; resume
 type Place = Exclude<Screen, "settings"> | Section;
 
 function Main({ shell, discover, applications, resume, models, wanted, usage, wide, place, open }: Stores & { shell: Ready; wide: boolean; place: Place; open: (place: Place) => void }) {
+  function track(id: string): void {
+    applications.open(id);
+    open("applications");
+  }
+
   switch (place) {
     case "discover":
-      return <Discover shell={shell} store={discover} wide={wide} set={open} />;
+      return <Discover shell={shell} store={discover} wide={wide} set={open} track={track} />;
     case "applications":
       return <Applications shell={shell} store={applications} />;
     case "resume":

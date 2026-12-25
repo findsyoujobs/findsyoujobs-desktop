@@ -8,12 +8,13 @@ import { Avatar } from "../Avatar";
 import { Detail } from "./Detail";
 import { shortDay } from "./dates";
 import { LogForm } from "./LogForm";
+import { TailoredDialog } from "./Tailored";
 import { type ApplicationsStore, inProgress, stages } from "./tracker";
 
 type Props = { shell: Ready; store: ApplicationsStore };
 
 function Card({ shell: { t, settings }, card, open }: { shell: Ready; card: ApplicationCard; open: () => void }) {
-  const { title, company, stage, origin, applied_at, stage_since } = card;
+  const { title, company, stage, origin, applied_at, stage_since, resume, score } = card;
   const stands = t(`applications.stage.${stage}`);
   return (
     <button type="button" onClick={open} className="flex shrink-0 flex-col gap-[9px] rounded-[14px] bg-panel p-3 text-start shadow-cardSh">
@@ -27,7 +28,12 @@ function Card({ shell: { t, settings }, card, open }: { shell: Ready; card: Appl
             {company}
           </span>
         </span>
-        {origin === "manual" && (
+        {score !== null && (
+          <span title={t("applications.score")} className="grid h-6 min-w-[34px] shrink-0 place-items-center rounded-lg bg-accSoft px-1.5 text-[12.5px] font-extrabold text-accText">
+            {new Intl.NumberFormat(settings.language).format(score)}
+          </span>
+        )}
+        {score === null && origin === "manual" && (
           <span title={t("applications.unscored")} className="grid h-6 min-w-[34px] shrink-0 place-items-center rounded-lg bg-fill text-ink3">
             <Icon name="minus" size={12} />
           </span>
@@ -35,6 +41,12 @@ function Card({ shell: { t, settings }, card, open }: { shell: Ready; card: Appl
       </span>
       {origin === "manual" && (
         <span className="inline-flex min-h-[22px] items-center self-start rounded-full bg-fill px-[9px] text-[11.5px] font-bold text-ink2">{t("applications.logged_badge")}</span>
+      )}
+      {resume !== null && (
+        <span className={`inline-flex min-h-[22px] items-center gap-1.5 self-start rounded-full px-[9px] text-[11.5px] font-bold ${{ writing: "bg-accSoft text-accText", ready: "bg-goodSoft text-goodInk", not_written: "bg-warnSoft text-warnInk" }[resume]}`}>
+          <Icon name="doc" size={12} />
+          {t(`tailored.badge.${resume}`)}
+        </span>
       )}
       <span className="flex w-full items-center gap-2 text-[12px]">
         <span className={`truncate font-bold ${stage === "rejected" ? "text-mute" : "text-goodInk"}`}>
@@ -146,6 +158,7 @@ function Screen({ title, line, add, busy, children }: { title: string; line?: st
 export function Applications({ shell, store }: Props) {
   const { t, settings } = shell;
   const { list, opened, logging, drafts } = useSyncExternalStore(store.subscribe, store.read);
+  const { reading } = useSyncExternalStore(store.tailored.subscribe, store.tailored.read);
   const title = t("nav.applications");
   const addButton = <AddButton words={t("applications.add")} add={store.startLogging} />;
 
@@ -184,6 +197,7 @@ export function Applications({ shell, store }: Props) {
         <Board shell={shell} store={store} cards={cards} />
       )}
       {opened && <Detail shell={shell} store={store} opened={opened} draft={drafts.get(opened.id)} />}
+      {reading && <TailoredDialog key={reading.card.id} shell={shell} store={store.tailored} reading={reading} />}
       {logging && <LogForm shell={shell} store={store} logging={logging} />}
     </Screen>
   );

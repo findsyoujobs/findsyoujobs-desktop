@@ -203,6 +203,8 @@ fn r2_3_every_table_of_the_latest_schema_has_a_writer() -> Outcome {
             "app_clock",
             "application_events",
             "applications",
+            "documents",
+            "held_back",
             "job_duplicates",
             "jobs",
             "kind_lanes",

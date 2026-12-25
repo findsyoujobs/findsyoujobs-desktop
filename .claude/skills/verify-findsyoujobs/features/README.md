@@ -47,6 +47,7 @@ Each file covers 1 part of the app, named as in [the test plan's list of parts](
 - [Onboarding](./onboarding.md) covers the 4 steps of a first launch, the map between them, a quit half way, and Settings' Job search.
 - [Discover](./discover.md) covers the companies a user follows, the scan, the list with its filters, a job's detail and what a restart keeps.
 - [Scoring](./scoring.md) covers what a score needs, a run over the list, the score in each row, the Fit card, the order and the filter by score, and what a restart keeps.
+- [Tailoring](./tailoring.md) covers Apply now, the tailored resume, what changed in it, the edit, a new version with guidance, a version the check holds back, the PDF and what a restart keeps.
 - [Applications](./applications.md) covers logging an application, the board, the search, the stage, the notes, the history and what a restart keeps.
 - [My resume](./resume.md) covers the upload, the resume check, the editor, the second file and what a restart keeps.
 - [Settings: the language and the theme](./settings.md) covers the nav between the sections, the 13 languages, the 3 themes, the text direction and what a restart keeps.

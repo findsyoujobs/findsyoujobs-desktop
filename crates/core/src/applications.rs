@@ -5,7 +5,7 @@ use findsyoujobs_store::applications::{
     self, Application as Row, Event, EventKind, Logged, Origin, Stage,
 };
 use findsyoujobs_store::jobs::ManualJob;
-use findsyoujobs_store::ops::RequestedBy;
+use findsyoujobs_store::ops::{RequestedBy, State};
 #[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -43,6 +43,33 @@ pub struct ApplicationCard {
         schemars(range(min = -9_007_199_254_740_991_i64, max = 9_007_199_254_740_991_i64))
     )]
     pub stage_since: i64,
+    /// How well its job fits the candidate, from 0 to 100.
+    #[cfg_attr(feature = "schema", schemars(range(max = 100)))]
+    pub score: Option<u8>,
+    /// Where its tailored resume stands, or null when nobody asked for one.
+    pub resume: Option<ResumeState>,
+}
+
+/// Where the tailored resume of an application stands.
+#[derive(Clone, Copy, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum ResumeState {
+    Writing,
+    Ready,
+    /// The writing failed or was stopped, and there is none.
+    NotWritten,
+}
+
+impl ResumeState {
+    fn of(row: &Row) -> Option<Self> {
+        match row.tailoring {
+            Some(State::Queued | State::Running | State::Waiting) => Some(Self::Writing),
+            _ if row.has_resume => Some(Self::Ready),
+            Some(_) => Some(Self::NotWritten),
+            None => None,
+        }
+    }
 }
 
 /// A whole application, with its history, the newest event first.
@@ -123,6 +150,8 @@ pub struct ApplicationNotes {
 impl From<Row> for ApplicationCard {
     fn from(row: Row) -> Self {
         Self {
+            resume: ResumeState::of(&row),
+            score: row.score,
             id: row.id,
             title: row.title,
             company: row.company,

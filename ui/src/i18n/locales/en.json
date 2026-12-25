@@ -4,9 +4,9 @@
     "discover": "Discover",
     "applications": "Applications",
     "resume": "My resume",
+    "settings": "Settings",
     "usage": "Usage",
-    "spent": "{{spend}} in 7 days",
-    "settings": "Settings"
+    "spent": "{{spend}} in 7 days"
   },
   "onboarding": {
     "title": "Set up your job search",
@@ -122,7 +122,8 @@
       "unfollow": "The app still follows this company",
       "score": "Scoring did not start",
       "stop": "Scoring did not stop",
-      "rescore": "This job got no new score"
+      "rescore": "This job got no new score",
+      "apply": "The application did not start"
     },
     "follow": {
       "first": "Follow a company",
@@ -194,7 +195,14 @@
       }
     },
     "not_wanted": "No new job matches your job search",
-    "change_wanted": "Change your job search"
+    "change_wanted": "Change your job search",
+    "apply": "Apply now",
+    "apply_tip": "Starts an application and writes a resume for this job. It sends nothing. It makes 1 to 3 calls to your AI model",
+    "applied": {
+      "title": "Application started.",
+      "line": "The app is writing a resume for {{title}} at {{company}}. Nothing is sent.",
+      "open": "Open it"
+    }
   },
   "applications": {
     "in_progress": "{{number}} in progress",
@@ -244,7 +252,10 @@
       "stage_change": "Moved to {{stage}}",
       "from": "From {{stage}}",
       "notes": "You wrote a note on this card",
-      "free": "Free"
+      "free": "Free",
+      "started": "You pressed Apply now",
+      "resume_written": "The app wrote a tailored resume",
+      "resume_edited": "You edited the resume"
     },
     "by": {
       "user": "You",
@@ -264,7 +275,8 @@
       "notes_hint": "What you want to remember about this one.",
       "local": "This stays on this computer.",
       "log": "Log it"
-    }
+    },
+    "score": "How well the job fits you, of 100"
   },
   "resume": {
     "import": "Import a resume file",
@@ -541,7 +553,87 @@
     "unknown_job": "The app no longer has this job.",
     "titles_unparseable": "The AI model's answer held no job titles the app can read.",
     "no_title": "Your job search needs at least 1 job title.",
+    "posting_closed": "The job board closed this posting, so the app writes no resume for it.",
+    "posting_empty": "The app has no text of this posting, so it can't fit a resume to it.",
+    "resume_flat": "Your resume has no headings. Add some, such as Experience and Skills, in My resume.",
+    "document_unparseable": "The AI model's answer was not in the form the app can read.",
+    "gate_failed": "The AI model's answers did not pass the check against your resume, so the app kept none of them.",
+    "unknown_document": "The app no longer has this resume.",
+    "document_superseded": "A newer version took the place of this one.",
+    "browser_missing": "Google Chrome is not on this computer. The app needs it to make a PDF.",
+    "browser_failed": "Google Chrome could not make the PDF.",
+    "browser_timed_out": "Google Chrome took too long to make the PDF.",
+    "file_not_written": "The app could not write the file to your Downloads folder.",
     "paused": "The AI provider kept failing, so the app paused its calls."
+  },
+  "tailored": {
+    "title": "Tailored resume",
+    "read": "Read it",
+    "open": "Open",
+    "state": {
+      "none": "There is none yet.",
+      "writing": "The app is writing it.",
+      "ready": "It is ready.",
+      "not_written": "The app did not write it."
+    },
+    "badge": {
+      "writing": "Writing the resume",
+      "ready": "Resume ready",
+      "not_written": "No resume"
+    },
+    "preview": "The resume as the PDF shows it",
+    "about": "About this version",
+    "text": "The text of the resume, in markdown",
+    "edit_hint": "The app keeps your words as you type them, and does not check them.",
+    "again": "Write it again",
+    "guidance": "What should this version do differently?",
+    "guidance_hint": "Lead with the Kafka work.",
+    "only_yours": "It can only use what My resume says. It adds nothing.",
+    "edits_go": "Your edits don't carry over to the new version.",
+    "write": "Write it",
+    "cost": "1 to 3 calls to your AI model, and your provider charges you for them",
+    "export": "Export PDF",
+    "exporting": "Exporting",
+    "exported": "Saved in your Downloads folder as {{file}}",
+    "writing": "The app is writing your resume. You can leave this screen.",
+    "writing_again": "The app is writing a new version. This one stays until it is done.",
+    "interrupted": "The app closed before the resume was done.",
+    "not_written": "The app did not write the resume",
+    "not_replaced": "The app did not write the new version",
+    "found": "What the check found",
+    "finding": {
+      "own_words": "The AI model wrote words of its own: {{text}}",
+      "unknown_line": "The AI model chose line {{text}}, which your resume does not have.",
+      "line_twice": "The AI model chose line {{text}} twice.",
+      "unknown_part": "The AI model chose a part that line {{text}} does not have.",
+      "parts_apart": "The AI model took the sentences of line {{text}} out of their order.",
+      "nothing_picked": "The AI model chose no line.",
+      "not_in_resume": "Your resume does not say this: {{text}}",
+      "missing": "This is missing or out of its place: {{text}}"
+    },
+    "refused": "The app can't write a new version now.",
+    "out_of_date": "You changed My resume after the app wrote this one. Write it again to use the change.",
+    "unopened": "The tailored resume did not open",
+    "failed": {
+      "generate": "The app did not start writing",
+      "stop": "The writing did not stop",
+      "export": "The app did not make the PDF",
+      "link": "The link did not open"
+    },
+    "changed": {
+      "title": "What changed from My resume",
+      "nothing_added": "Nothing added. Every line is from My resume.",
+      "same": "It has the same lines in the same order.",
+      "added": "Not in My resume",
+      "moved_up": "Moved up",
+      "shortened": "Shortened",
+      "left_out": "Left out"
+    },
+    "notes": "Why these lines",
+    "asked": "What you asked for",
+    "written": "Written {{when}}",
+    "edited": "You edited it {{when}}",
+    "cost_unknown": "cost unknown"
   },
   "holds": {
     "spend_limit_day": "Your daily spend limit is reached.",

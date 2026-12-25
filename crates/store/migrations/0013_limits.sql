@@ -19,6 +19,9 @@ CREATE INDEX ix_operations_hold ON operations (hold_id) WHERE hold_id IS NOT NUL
 DROP INDEX ix_operations_scoring;
 CREATE UNIQUE INDEX ix_operations_scoring ON operations (job_id)
   WHERE kind = 'score' AND state IN ('queued', 'running', 'waiting');
+DROP INDEX ix_operations_tailoring;
+CREATE UNIQUE INDEX ix_operations_tailoring ON operations (application_id)
+  WHERE kind = 'tailor' AND state IN ('queued', 'running', 'waiting');
 
 ALTER TABLE llm_calls ADD COLUMN attempt INTEGER NOT NULL DEFAULT 1 CHECK (attempt BETWEEN 1 AND 3);
 ALTER TABLE llm_calls ADD COLUMN retry_at INTEGER;

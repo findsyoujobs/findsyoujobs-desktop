@@ -7,6 +7,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { eventChannel, type Event, type Fit, type Job, type JobList, type JobRow, type Operation, type Scoring } from "../api/types";
 import { type FakeCore, fakeCore, fakeDisplay, openPage } from "../tests/fakes";
 import { violations } from "../tests/axe";
+import { application } from "../tests/tracker";
 
 const day = 86_400_000;
 const now = Date.now();
@@ -719,4 +720,47 @@ test("a job left open leaves the pane once the user tracks it, and the first job
   expect(await screen.findByRole("article", { name: "Backend Engineer" })).toBeTruthy();
   expect(screen.queryByRole("article", { name: "AI Engineer" })).toBeNull();
   expect(jobButton("Backend Engineer").getAttribute("aria-current")).toBe("true");
+});
+
+test("Apply now makes the application, says that it sends nothing, and Open it shows it in Applications", async () => {
+  const made = application("AI Engineer", "Halcyon Labs", "queued");
+  const card = { ...made.card, origin: "discovered" as const, applied_at: null, resume: "writing" as const };
+  const { core, user } = await launch();
+  expect(sent(core, "jobs.apply")).toEqual([]);
+  core.answers.set("jobs.apply", { ...made, card });
+  core.answers.set("applications.get", { ...made, card });
+  core.answers.set("jobs.list", list(rows.slice(1)));
+  await user.click(press("Apply now"));
+  expect(await screen.findByText("The app is writing a resume for AI Engineer at Halcyon Labs. Nothing is sent.")).toBeTruthy();
+  expect(sent(core, "jobs.apply")).toEqual([{ id: "1" }]);
+  expect(await violations()).toEqual([]);
+  await user.click(press("Open it"));
+  const dialog = within(await screen.findByRole("dialog", { name: "Application" }));
+  expect(await dialog.findByRole("region", { name: "Tailored resume" })).toBeTruthy();
+});
+
+test.each([
+  ["no_resume", "Open My resume", "My resume"],
+  ["resume_flat", "Open My resume", "My resume"],
+  ["no_model", "Open AI models", "AI models"],
+] as const)("Apply now with %s says why, and its button goes where the user can fix it", async (code, button, place) => {
+  const { core, user } = await launch();
+  core.refusals.set("jobs.apply", { code, detail: "" });
+  await user.click(press("Apply now"));
+  const alert = within(await screen.findByRole("alert"));
+  expect(alert.getByRole("heading", { name: "The application did not start" })).toBeTruthy();
+  await user.click(alert.getByRole("button", { name: button }));
+  expect(await screen.findByRole("heading", { name: place })).toBeTruthy();
+});
+
+test.each([
+  ["closed", { closed_at: now }],
+  ["trashed", { trashed_at: now }],
+  ["tracked", { is_tracked: true }],
+] as const)("a %s job has no Apply now", async (_, more) => {
+  const core = full();
+  core.answers.set("jobs.get", job(more));
+  await launch(core);
+  await screen.findByRole("heading", { name: "AI Engineer" });
+  expect(screen.queryByRole("button", { name: "Apply now" })).toBeNull();
 });

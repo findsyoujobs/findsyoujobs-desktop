@@ -4,9 +4,9 @@
     "discover": "发现",
     "applications": "求职申请",
     "resume": "我的简历",
+    "settings": "设置",
     "usage": "用量",
-    "spent": "7 天内 {{spend}}",
-    "settings": "设置"
+    "spent": "7 天内 {{spend}}"
   },
   "onboarding": {
     "title": "设置你的求职搜索",
@@ -122,7 +122,8 @@
       "unfollow": "应用仍在关注这家公司",
       "score": "评分没有开始",
       "stop": "评分没有停止",
-      "rescore": "此职位没有得到新的分数"
+      "rescore": "此职位没有得到新的分数",
+      "apply": "申请没有开始"
     },
     "follow": {
       "first": "关注一家公司",
@@ -194,7 +195,14 @@
       }
     },
     "not_wanted": "没有新职位符合你的求职条件",
-    "change_wanted": "更改求职条件"
+    "change_wanted": "更改求职条件",
+    "apply": "立即申请",
+    "apply_tip": "开始一份申请，并为这个职位写一份简历。不会发送任何内容。会调用你的 AI 模型 1 到 3 次",
+    "applied": {
+      "title": "申请已开始。",
+      "line": "应用正在为 {{company}} 的 {{title}} 写简历。不会发送任何内容。",
+      "open": "去看看"
+    }
   },
   "applications": {
     "in_progress": "{{number}} 个进行中",
@@ -244,7 +252,10 @@
       "stage_change": "移至{{stage}}",
       "from": "之前:{{stage}}",
       "notes": "你在这里写了备注",
-      "free": "免费"
+      "free": "免费",
+      "started": "你点了“立即申请”",
+      "resume_written": "应用写了一份针对职位的简历",
+      "resume_edited": "你修改了简历"
     },
     "by": {
       "user": "你",
@@ -264,7 +275,8 @@
       "notes_hint": "关于这份申请你想记住的事。",
       "local": "这些内容只留在这台电脑上。",
       "log": "记录"
-    }
+    },
+    "score": "职位与你的匹配度，满分 100"
   },
   "resume": {
     "import": "导入简历文件",
@@ -541,7 +553,87 @@
     "unknown_job": "应用中已没有这个职位。",
     "titles_unparseable": "AI 模型的响应中没有应用可读取的职位名称。",
     "no_title": "你的求职条件至少需要 1 个职位名称。",
+    "posting_closed": "招聘网站已关闭这个职位，所以应用不为它写简历。",
+    "posting_empty": "应用没有这个职位的文本，无法据此调整简历。",
+    "resume_flat": "你的简历没有标题。请在“我的简历”里加上几个，比如“工作经历”和“技能”。",
+    "document_unparseable": "AI 模型的回答不是应用能读懂的格式。",
+    "gate_failed": "AI 模型的回答没有通过与你简历的核对，所以应用一份也没有保留。",
+    "unknown_document": "应用里已经没有这份简历。",
+    "document_superseded": "新版本已取代这一版。",
+    "browser_missing": "这台电脑上没有 Google Chrome。应用需要它来生成 PDF。",
+    "browser_failed": "Google Chrome 无法生成 PDF。",
+    "browser_timed_out": "Google Chrome 生成 PDF 用时过长。",
+    "file_not_written": "应用无法把文件写入“下载”文件夹。",
     "paused": "AI 服务商连续出错，因此应用暂停了调用。"
+  },
+  "tailored": {
+    "title": "针对职位的简历",
+    "read": "阅读",
+    "open": "打开",
+    "state": {
+      "none": "还没有。",
+      "writing": "应用正在写。",
+      "ready": "已经写好。",
+      "not_written": "应用没有写成。"
+    },
+    "badge": {
+      "writing": "正在写简历",
+      "ready": "简历已就绪",
+      "not_written": "没有简历"
+    },
+    "preview": "简历在 PDF 中的样子",
+    "about": "关于这个版本",
+    "text": "简历的文本（Markdown）",
+    "edit_hint": "应用按你输入的原样保存，不做检查。",
+    "again": "重新写",
+    "guidance": "这个版本要有什么不同？",
+    "guidance_hint": "把 Kafka 的工作放在最前面。",
+    "only_yours": "它只能使用“我的简历”里的内容，不会添加任何东西。",
+    "edits_go": "你的修改不会带到新版本。",
+    "write": "开始写",
+    "cost": "会调用你的 AI 模型 1 到 3 次，费用由你的服务商收取",
+    "export": "导出 PDF",
+    "exporting": "正在导出",
+    "exported": "已保存到“下载”文件夹，文件名为 {{file}}",
+    "writing": "应用正在写你的简历。你可以离开这个页面。",
+    "writing_again": "应用正在写新版本。写完之前保留这个版本。",
+    "interrupted": "简历写完之前应用关闭了。",
+    "not_written": "应用没有写成简历",
+    "not_replaced": "应用没有写成新版本",
+    "found": "检查发现的问题",
+    "finding": {
+      "own_words": "AI 模型写了自己的话：{{text}}",
+      "unknown_line": "AI 模型选了第 {{text}} 行，你的简历里没有这一行。",
+      "line_twice": "AI 模型把第 {{text}} 行选了两次。",
+      "unknown_part": "AI 模型选了第 {{text}} 行里没有的部分。",
+      "parts_apart": "AI 模型打乱了第 {{text}} 行句子的顺序。",
+      "nothing_picked": "AI 模型没有选任何一行。",
+      "not_in_resume": "你的简历里没有这句话：{{text}}",
+      "missing": "这一项缺失或不在原来的位置：{{text}}"
+    },
+    "refused": "应用现在不能写新版本。",
+    "out_of_date": "应用写完这份之后，你改了“我的简历”。重新写一次才能用上改动。",
+    "unopened": "针对职位的简历没有打开",
+    "failed": {
+      "generate": "应用没有开始写",
+      "stop": "写作没有停下来",
+      "export": "应用没有生成 PDF",
+      "link": "链接没有打开"
+    },
+    "changed": {
+      "title": "与“我的简历”相比的变化",
+      "nothing_added": "没有添加内容。每一行都来自“我的简历”。",
+      "same": "行和顺序都相同。",
+      "added": "不在“我的简历”里",
+      "moved_up": "上移",
+      "shortened": "缩短",
+      "left_out": "略去"
+    },
+    "notes": "为什么选这些行",
+    "asked": "你的要求",
+    "written": "写于 {{when}}",
+    "edited": "你修改于 {{when}}",
+    "cost_unknown": "费用未知"
   },
   "holds": {
     "spend_limit_day": "已达到每日支出上限。",

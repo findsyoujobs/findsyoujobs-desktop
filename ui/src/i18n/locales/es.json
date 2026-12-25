@@ -4,9 +4,9 @@
     "discover": "Descubrir",
     "applications": "Candidaturas",
     "resume": "Mi currículum",
+    "settings": "Ajustes",
     "usage": "Uso",
-    "spent": "{{spend}} en 7 días",
-    "settings": "Ajustes"
+    "spent": "{{spend}} en 7 días"
   },
   "onboarding": {
     "title": "Prepara tu búsqueda de empleo",
@@ -122,7 +122,8 @@
       "unfollow": "La app aún sigue a esta empresa",
       "score": "La puntuación no empezó",
       "stop": "La puntuación no se detuvo",
-      "rescore": "Este empleo no recibió una puntuación nueva"
+      "rescore": "Este empleo no recibió una puntuación nueva",
+      "apply": "La candidatura no empezó"
     },
     "follow": {
       "first": "Seguir una empresa",
@@ -194,7 +195,14 @@
       }
     },
     "not_wanted": "Ningún empleo nuevo encaja con lo que buscas",
-    "change_wanted": "Cambiar lo que buscas"
+    "change_wanted": "Cambiar lo que buscas",
+    "apply": "Solicitar ahora",
+    "apply_tip": "Empieza una candidatura y escribe un currículum para este empleo. No envía nada. Hace de 1 a 3 llamadas a tu modelo de IA",
+    "applied": {
+      "title": "Candidatura empezada.",
+      "line": "La app está escribiendo un currículum para {{title}} en {{company}}. No se envía nada.",
+      "open": "Abrirla"
+    }
   },
   "applications": {
     "in_progress": "{{number}} en curso",
@@ -244,7 +252,10 @@
       "stage_change": "Pasó a: {{stage}}",
       "from": "Antes: {{stage}}",
       "notes": "Escribiste una nota aquí",
-      "free": "Gratis"
+      "free": "Gratis",
+      "started": "Pulsaste Solicitar ahora",
+      "resume_written": "La app escribió un currículum adaptado",
+      "resume_edited": "Editaste el currículum"
     },
     "by": {
       "user": "Tú",
@@ -264,7 +275,8 @@
       "notes_hint": "Lo que quieras recordar de esta.",
       "local": "Esto se queda en este ordenador.",
       "log": "Anotarla"
-    }
+    },
+    "score": "Cuánto encaja el empleo contigo, sobre 100"
   },
   "resume": {
     "import": "Importar un currículum",
@@ -541,7 +553,87 @@
     "unknown_job": "La app ya no tiene este empleo.",
     "titles_unparseable": "La respuesta del modelo de IA no tenía puestos que la app pueda leer.",
     "no_title": "Tu búsqueda de empleo necesita al menos 1 puesto.",
+    "posting_closed": "El portal cerró esta oferta, así que la app no escribe un currículum para ella.",
+    "posting_empty": "La app no tiene el texto de esta oferta y no puede adaptar un currículum a ella.",
+    "resume_flat": "Tu currículum no tiene títulos. Añade algunos en Mi currículum, como Experiencia y Habilidades.",
+    "document_unparseable": "La respuesta del modelo de IA no tenía la forma que la app puede leer.",
+    "gate_failed": "Las respuestas del modelo de IA no pasaron la comprobación con tu currículum, así que la app no guardó ninguna.",
+    "unknown_document": "La app ya no tiene este currículum.",
+    "document_superseded": "Una versión más nueva ocupó el lugar de esta.",
+    "browser_missing": "Google Chrome no está en este ordenador. La app lo necesita para hacer un PDF.",
+    "browser_failed": "Google Chrome no pudo hacer el PDF.",
+    "browser_timed_out": "Google Chrome tardó demasiado en hacer el PDF.",
+    "file_not_written": "La app no pudo escribir el archivo en tu carpeta Descargas.",
     "paused": "El proveedor de IA falló varias veces, así que la app pausó sus llamadas."
+  },
+  "tailored": {
+    "title": "Currículum adaptado",
+    "read": "Leerlo",
+    "open": "Abrir",
+    "state": {
+      "none": "Todavía no hay ninguno.",
+      "writing": "La app lo está escribiendo.",
+      "ready": "Está listo.",
+      "not_written": "La app no lo escribió."
+    },
+    "badge": {
+      "writing": "Escribiendo el currículum",
+      "ready": "Currículum listo",
+      "not_written": "Sin currículum"
+    },
+    "preview": "El currículum tal como lo muestra el PDF",
+    "about": "Sobre esta versión",
+    "text": "El texto del currículum, en Markdown",
+    "edit_hint": "La app guarda tus palabras tal como las escribes y no las comprueba.",
+    "again": "Escribirlo de nuevo",
+    "guidance": "¿Qué debe hacer distinto esta versión?",
+    "guidance_hint": "Empieza por el trabajo con Kafka.",
+    "only_yours": "Solo puede usar lo que dice Mi currículum. No añade nada.",
+    "edits_go": "Tus cambios no pasan a la versión nueva.",
+    "write": "Escribirlo",
+    "cost": "De 1 a 3 llamadas a tu modelo de IA, que tu proveedor te cobra",
+    "export": "Exportar PDF",
+    "exporting": "Exportando",
+    "exported": "Guardado en tu carpeta Descargas como {{file}}",
+    "writing": "La app está escribiendo tu currículum. Puedes salir de esta pantalla.",
+    "writing_again": "La app está escribiendo una versión nueva. Esta se queda hasta que termine.",
+    "interrupted": "La app se cerró antes de terminar el currículum.",
+    "not_written": "La app no escribió el currículum",
+    "not_replaced": "La app no escribió la versión nueva",
+    "found": "Lo que encontró la comprobación",
+    "finding": {
+      "own_words": "El modelo de IA escribió palabras suyas: {{text}}",
+      "unknown_line": "El modelo de IA eligió la línea {{text}}, que tu currículum no tiene.",
+      "line_twice": "El modelo de IA eligió dos veces la línea {{text}}.",
+      "unknown_part": "El modelo de IA eligió una parte que la línea {{text}} no tiene.",
+      "parts_apart": "El modelo de IA sacó de su orden las frases de la línea {{text}}.",
+      "nothing_picked": "El modelo de IA no eligió ninguna línea.",
+      "not_in_resume": "Tu currículum no dice esto: {{text}}",
+      "missing": "Esto falta o no está en su sitio: {{text}}"
+    },
+    "refused": "La app no puede escribir una versión nueva ahora.",
+    "out_of_date": "Cambiaste Mi currículum después de que la app escribiera este. Escríbelo de nuevo para usar el cambio.",
+    "unopened": "El currículum adaptado no se abrió",
+    "failed": {
+      "generate": "La app no empezó a escribir",
+      "stop": "La escritura no se detuvo",
+      "export": "La app no hizo el PDF",
+      "link": "El enlace no se abrió"
+    },
+    "changed": {
+      "title": "Qué cambió respecto a Mi currículum",
+      "nothing_added": "Nada añadido. Cada línea viene de Mi currículum.",
+      "same": "Tiene las mismas líneas en el mismo orden.",
+      "added": "No está en Mi currículum",
+      "moved_up": "Más arriba",
+      "shortened": "Acortado",
+      "left_out": "Omitido"
+    },
+    "notes": "Por qué estas líneas",
+    "asked": "Lo que pediste",
+    "written": "Escrito el {{when}}",
+    "edited": "Lo editaste el {{when}}",
+    "cost_unknown": "coste desconocido"
   },
   "holds": {
     "spend_limit_day": "Llegaste a tu límite de gasto diario.",

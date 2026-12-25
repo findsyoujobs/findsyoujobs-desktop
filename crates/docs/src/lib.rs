@@ -1,5 +1,5 @@
-//! Reads a candidate's resume file into markdown, and checks the result for what a recruiter would
-//! miss.
+//! Reads a candidate's resume file into markdown, checks the result for what a recruiter would miss,
+//! builds a resume for 1 job out of its lines, and draws a resume as a page.
 //!
 //! Every file counts as hostile. The limits are in [`import`].
 
@@ -11,8 +11,10 @@ mod error;
 mod limits;
 mod markdown;
 mod odt;
+mod page;
 mod pdf;
 mod sniff;
+mod tailor;
 mod text;
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -24,7 +26,9 @@ pub use check::{Warning, WarningCode, check};
 pub use error::ImportError;
 pub use limits::MAX_TEXT_BYTES;
 use limits::{Deadline, MAX_FILE_BYTES, MAX_TIME, at_most};
+pub use page::{html, page};
 use sniff::Content;
+pub use tailor::{Changes, Finding, FindingCode, Master, Pick, Shortened, changes, name};
 
 /// The kind of file a resume came from. The file's content decides it. Its name only tells
 /// markdown from plain text.

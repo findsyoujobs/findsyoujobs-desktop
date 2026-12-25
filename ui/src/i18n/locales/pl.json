@@ -4,9 +4,9 @@
     "discover": "Odkrywaj",
     "applications": "Aplikacje",
     "resume": "Moje CV",
+    "settings": "Ustawienia",
     "usage": "Zużycie",
-    "spent": "{{spend}} w 7 dni",
-    "settings": "Ustawienia"
+    "spent": "{{spend}} w 7 dni"
   },
   "onboarding": {
     "title": "Przygotuj swoje szukanie pracy",
@@ -122,7 +122,8 @@
       "unfollow": "Aplikacja nadal obserwuje tę firmę",
       "score": "Ocena się nie zaczęła",
       "stop": "Ocena się nie zatrzymała",
-      "rescore": "Ta oferta nie dostała nowego wyniku"
+      "rescore": "Ta oferta nie dostała nowego wyniku",
+      "apply": "Zgłoszenie się nie rozpoczęło"
     },
     "follow": {
       "first": "Obserwuj firmę",
@@ -194,7 +195,14 @@
       }
     },
     "not_wanted": "Żadna nowa oferta nie pasuje do tego, czego szukasz",
-    "change_wanted": "Zmień, czego szukasz"
+    "change_wanted": "Zmień, czego szukasz",
+    "apply": "Aplikuj teraz",
+    "apply_tip": "Zaczyna zgłoszenie i pisze CV pod tę ofertę. Niczego nie wysyła. To od 1 do 3 zapytań do Twojego modelu AI",
+    "applied": {
+      "title": "Zgłoszenie rozpoczęte.",
+      "line": "Aplikacja pisze CV na stanowisko {{title}} w {{company}}. Nic nie jest wysyłane.",
+      "open": "Zobacz"
+    }
   },
   "applications": {
     "in_progress": "W toku: {{number}}",
@@ -244,7 +252,10 @@
       "stage_change": "Nowy etap: {{stage}}",
       "from": "Poprzednio: {{stage}}",
       "notes": "Dodano tu notatkę",
-      "free": "Za darmo"
+      "free": "Za darmo",
+      "started": "Naciśnięto Aplikuj teraz",
+      "resume_written": "Aplikacja napisała dopasowane CV",
+      "resume_edited": "Zmieniono CV ręcznie"
     },
     "by": {
       "user": "Ty",
@@ -264,7 +275,8 @@
       "notes_hint": "Co chcesz o niej zapamiętać.",
       "local": "To zostaje na tym komputerze.",
       "log": "Wpisz"
-    }
+    },
+    "score": "Jak dobrze oferta do Ciebie pasuje, na 100"
   },
   "resume": {
     "import": "Importuj plik CV",
@@ -541,7 +553,87 @@
     "unknown_job": "Aplikacja nie ma już tej oferty.",
     "titles_unparseable": "Odpowiedź modelu AI nie zawierała stanowisk, które aplikacja może odczytać.",
     "no_title": "Szukanie pracy wymaga co najmniej 1 stanowiska.",
+    "posting_closed": "Portal zamknął to ogłoszenie, więc aplikacja nie pisze dla niego CV.",
+    "posting_empty": "Aplikacja nie ma tekstu tego ogłoszenia i nie może dopasować do niego CV.",
+    "resume_flat": "Twoje CV nie ma nagłówków. Dodaj je w Moim CV, na przykład Doświadczenie i Umiejętności.",
+    "document_unparseable": "Odpowiedź modelu AI nie miała postaci, którą aplikacja umie odczytać.",
+    "gate_failed": "Odpowiedzi modelu AI nie przeszły sprawdzenia z Twoim CV, więc aplikacja nie zachowała żadnej.",
+    "unknown_document": "Aplikacja nie ma już tego CV.",
+    "document_superseded": "Nowsza wersja zajęła miejsce tej.",
+    "browser_missing": "Na tym komputerze nie ma Google Chrome. Aplikacja potrzebuje go do utworzenia pliku PDF.",
+    "browser_failed": "Google Chrome nie zdołał utworzyć pliku PDF.",
+    "browser_timed_out": "Google Chrome zbyt długo tworzył plik PDF.",
+    "file_not_written": "Aplikacja nie mogła zapisać pliku w folderze Pobrane.",
     "paused": "Dostawca AI wciąż zawodził, więc aplikacja wstrzymała wywołania."
+  },
+  "tailored": {
+    "title": "Dopasowane CV",
+    "read": "Przeczytaj",
+    "open": "Otwórz",
+    "state": {
+      "none": "Jeszcze go nie ma.",
+      "writing": "Aplikacja właśnie je pisze.",
+      "ready": "Jest gotowe.",
+      "not_written": "Aplikacja go nie napisała."
+    },
+    "badge": {
+      "writing": "CV w trakcie pisania",
+      "ready": "CV gotowe",
+      "not_written": "Brak CV"
+    },
+    "preview": "CV w takiej postaci, jak w pliku PDF",
+    "about": "O tej wersji",
+    "text": "Tekst CV w formacie Markdown",
+    "edit_hint": "Aplikacja zachowuje Twoje słowa tak, jak je wpisujesz, i ich nie sprawdza.",
+    "again": "Napisz ponownie",
+    "guidance": "Co ta wersja ma zrobić inaczej?",
+    "guidance_hint": "Zacznij od pracy z Kafką.",
+    "only_yours": "Może użyć tylko tego, co jest w Moim CV. Niczego nie dodaje.",
+    "edits_go": "Twoje zmiany nie przejdą do nowej wersji.",
+    "write": "Napisz",
+    "cost": "Od 1 do 3 zapytań do Twojego modelu AI, za które płacisz dostawcy",
+    "export": "Eksportuj PDF",
+    "exporting": "Trwa eksport",
+    "exported": "Zapisano w folderze Pobrane jako {{file}}",
+    "writing": "Aplikacja pisze Twoje CV. Możesz opuścić ten ekran.",
+    "writing_again": "Aplikacja pisze nową wersję. Ta zostaje, aż nowa będzie gotowa.",
+    "interrupted": "Aplikacja zamknęła się, zanim CV było gotowe.",
+    "not_written": "Aplikacja nie napisała CV",
+    "not_replaced": "Aplikacja nie napisała nowej wersji",
+    "found": "Co wykazało sprawdzenie",
+    "finding": {
+      "own_words": "Model AI napisał własne słowa: {{text}}",
+      "unknown_line": "Model AI wybrał wiersz {{text}}, którego nie ma w Twoim CV.",
+      "line_twice": "Model AI wybrał wiersz {{text}} dwa razy.",
+      "unknown_part": "Model AI wybrał część, której nie ma w wierszu {{text}}.",
+      "parts_apart": "Model AI wyjął zdania z wiersza {{text}} z ich kolejności.",
+      "nothing_picked": "Model AI nie wybrał żadnego wiersza.",
+      "not_in_resume": "Tego nie ma w Twoim CV: {{text}}",
+      "missing": "Tego brakuje albo nie jest na swoim miejscu: {{text}}"
+    },
+    "refused": "Aplikacja nie może teraz napisać nowej wersji.",
+    "out_of_date": "Moje CV zmieniło się po napisaniu tego. Napisz je ponownie, aby użyć zmiany.",
+    "unopened": "Dopasowane CV się nie otworzyło",
+    "failed": {
+      "generate": "Aplikacja nie zaczęła pisać",
+      "stop": "Pisanie się nie zatrzymało",
+      "export": "Aplikacja nie utworzyła pliku PDF",
+      "link": "Link się nie otworzył"
+    },
+    "changed": {
+      "title": "Co się zmieniło względem Mojego CV",
+      "nothing_added": "Nic nie dodano. Każdy wiersz pochodzi z Mojego CV.",
+      "same": "Ma te same wiersze w tej samej kolejności.",
+      "added": "Nie ma tego w Moim CV",
+      "moved_up": "Przeniesione wyżej",
+      "shortened": "Skrócone",
+      "left_out": "Pominięte"
+    },
+    "notes": "Dlaczego te wiersze",
+    "asked": "O co prosisz",
+    "written": "Napisano {{when}}",
+    "edited": "Twoja zmiana: {{when}}",
+    "cost_unknown": "koszt nieznany"
   },
   "holds": {
     "spend_limit_day": "Dzienny limit wydatków został osiągnięty.",
