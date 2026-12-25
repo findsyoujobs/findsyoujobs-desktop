@@ -173,7 +173,8 @@ fn a_wanted_title_keeps_a_job_under_another_spelling_of_it() {
             "Site Reliability Platform Engineer",
         ),
         ("Senior Software Engineer", "Sr. Software Engineer"),
-        ("(Senior) Engineer", "Engineer"),
+        ("Registered Nurse (Registered Nurse)", "Registered Nurse"),
+        ("Manager (Product)", "Manager, Product Analytics"),
         ("(Engineer)", "Engineer"),
         ("Developpeur IA", "Développeur IA"),
     ] {
@@ -189,6 +190,9 @@ fn a_wanted_title_still_hides_another_job() {
         ("ML Engineer", "Machine Operator"),
         ("Back End Engineer", "Frontend Engineer"),
         ("AI Engineer (Artificial Intelligence Engineer)", "Engineer"),
+        ("Manager (Product)", "Sales Manager"),
+        ("Engineer (Software)", "Mechanical Engineer"),
+        ("(Senior) Engineer", "Engineer"),
     ] {
         assert!(!keeps_title(title, wanted), "{title} for {wanted}");
     }
