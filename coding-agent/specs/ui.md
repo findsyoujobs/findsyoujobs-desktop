@@ -255,8 +255,18 @@ The AI model comes before the resume, so Build my profile can call the model (Fl
 | State | What the step shows |
 |---|---|
 | Reading | A file card "Asha_Raman_Resume.pdf", "186 KB · Reading page 2 of 2", "Cancel", a 4 px bar, and skeleton fields Name, Latest role, Experience and Skills |
-| Read | The file card with "2 pages · read in 1.4 s" and "Replace file". A note "2 things a recruiter would miss". The profile card (You, Jobs, Education and skills, each with "Edit"). A checks box: "It is a resume.", "9 of 12 bullets carry no number. My resume shows which 9." and "No hidden instructions. No white or 0-size text aimed at an AI reader." Then "Continue" |
+| Read | The file card with "2 pages · read in 1.4 s" and "Replace file". A note "2 things a recruiter would miss". The profile card (You, Jobs, Education and skills, each with "Edit"). A checks box: "It is a resume.", "9 of 12 bullets carry no number. My resume shows which 9." and "No hidden instructions. No white or 0-size text aimed at an AI reader." |
+| Not saved | The reason, above the file card. The file stays |
 | Unreadable | An alert: "Asha_Raman_Scan.pdf has no text the app can read." and "Save it again from Word or Google Docs, or paste the text.", with "Paste the text" and "Show details" over the code `pdf_no_text · 2 pages, 0 words found · 1.1 MB` |
+
+"Continue" saves the resume that shows, waits for the save, then opens step 4. The step has no other button that saves. The line beside "Continue" says what the press does or what is missing:
+
+| State | "Continue" | The line |
+|---|---|---|
+| No file, or an unreadable one | Disabled | "Add your resume to go on." |
+| Reading | Disabled | "Reading your resume." |
+| Read | On | "Continue saves it.", then with an AI model connected "claude-haiku-5-5 then reads it 1 time to suggest job titles. Your provider can charge you for that call." |
+| Not saved | On, and it tries again | The same line as Read |
 
 **Build my profile.** "Fill in my profile by hand" opens 4 pages, with a "Profile pages" row of pills ("You", "Jobs", "Education and skills", "Your resume") and "2 pages left", "1 page left" or "Last page".
 

@@ -1,0 +1,112 @@
+import { type ReactNode, useSyncExternalStore } from "react";
+import type { Resume } from "../api/types";
+import { Failure } from "../Failure";
+import type { Translate } from "../i18n/i18n";
+import { Check } from "../resume/Check";
+import { Blocks, FileButton, FileCard, Page, Reading, savedWords, sizeWords, Text, Upload } from "../resume/MyResume";
+import type { Editing, Read, ResumeState, ResumeStore } from "../resume/resume";
+import { quiet } from "../settings/controls";
+import type { ModelsState } from "../settings/models";
+import type { Ready } from "../shell";
+
+type Props = { shell: Ready; store: ResumeStore };
+/** Tells if the user can go on, and the line beside the button that takes them. */
+type Way = { isOpen: boolean; before?: string | undefined };
+
+/** What the AI model does with a new resume, and that the call can cost money. */
+function readsIt(t: Translate, models: ModelsState): string | undefined {
+  if (models.phase !== "kept") return t("resume.asks");
+  const reader = models.routes.find(({ kind }) => kind === "extract")?.model;
+  return reader ? t("onboarding.then_reads", { model: reader }) : undefined;
+}
+
+export function wayOn(t: Translate, isFirstTime: boolean, { kept, work }: ResumeState, models: ModelsState): Way {
+  if (kept.phase !== "kept") return { isOpen: false };
+  const needsOne: Way = { isOpen: false, before: t("onboarding.needs_resume") };
+  switch (work?.phase) {
+    case "reading":
+      return { isOpen: false, before: t("onboarding.reading_resume") };
+    case "read":
+      return { isOpen: true, before: [isFirstTime ? t("onboarding.saves") : undefined, readsIt(t, models)].filter((line) => line !== undefined).join(" ") };
+    case "editing":
+      return work.markdown.trim() === "" ? needsOne : { isOpen: true };
+    case "unread":
+    case undefined:
+      return kept.resume === null ? needsOne : { isOpen: true };
+  }
+}
+
+function ReadFile({ shell: { t, settings }, store, read, resume }: Props & { read: Read; resume: Resume | null }) {
+  const { file, imported, saving, error } = read;
+  return (
+    <>
+      {error !== undefined && <Failure t={t} title={t("unsaved.title", { value: file.name })} error={error} />}
+      <FileCard isRead name={file.name} line={sizeWords(settings.language, file)}>
+        {!saving && resume !== null && (
+          <button type="button" onClick={store.drop} className={quiet}>
+            {t("resume.keep")}
+          </button>
+        )}
+        {!saving && <FileButton words={t("resume.replace")} pick={store.pick} />}
+      </FileCard>
+      <Check t={t} markdown={imported.markdown} warnings={imported.warnings} />
+      <Page short name={file.name} markdown={imported.markdown} />
+    </>
+  );
+}
+
+function KeptFile({ shell, store, resume }: Props & { resume: Resume }) {
+  const { t } = shell;
+  const name = t("nav.resume");
+  return (
+    <>
+      <FileCard isRead name={resume.source_filename ?? name} line={savedWords(shell, resume)}>
+        <button type="button" onClick={() => store.edit(resume)} className={quiet}>
+          {t("resume.edit")}
+        </button>
+        <FileButton words={t("resume.replace")} pick={store.pick} />
+      </FileCard>
+      <Check t={t} markdown={resume.markdown} warnings={resume.warnings} />
+      <Page short name={name} markdown={resume.markdown} />
+    </>
+  );
+}
+
+function EditedText({ shell, store, editing }: Props & { editing: Editing }) {
+  const { t } = shell;
+  return (
+    <>
+      {editing.error !== undefined && <Failure t={t} title={t("unsaved.title", { value: t("nav.resume") })} error={editing.error} />}
+      <Text shell={shell} store={store} editing={editing} />
+      <button type="button" disabled={editing.saving} onClick={store.drop} className={`${quiet} self-end`}>
+        {t("resume.cancel")}
+      </button>
+    </>
+  );
+}
+
+/** The user's resume in the open step. The step's own button saves what is on the screen, so nothing here does. */
+export function ResumeBody({ shell, store }: Props): ReactNode {
+  const { t } = shell;
+  const { kept, work } = useSyncExternalStore(store.subscribe, store.read);
+  if (kept.phase === "loading") return <Blocks />;
+  if (kept.phase === "unopened") {
+    return <Failure t={t} title={t("resume.unopened")} error={kept.error} again={t("failed.retry")} retry={store.open} />;
+  }
+  switch (work?.phase) {
+    case "reading":
+      return <Reading shell={shell} store={store} file={work.file} />;
+    case "read":
+      return <ReadFile shell={shell} store={store} read={work} resume={kept.resume} />;
+    case "editing":
+      return <EditedText shell={shell} store={store} editing={work} />;
+    case "unread":
+    case undefined:
+      return (
+        <>
+          {work && <Failure t={t} title={t("resume.unread", { file: work.file.name })} error={work.error} />}
+          {kept.resume === null ? <Upload shell={shell} store={store} /> : <KeptFile shell={shell} store={store} resume={kept.resume} />}
+        </>
+      );
+  }
+}

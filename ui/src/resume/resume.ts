@@ -25,6 +25,8 @@ export type ResumeStore = {
   edit: (resume: Resume) => void;
   write: (editing: Editing, markdown: string) => void;
   save: (editing: Editing) => void;
+  /** Saves the file or the edit on the screen, if there is one, and tells if the core then holds a resume. */
+  keep: () => Promise<boolean>;
 };
 
 /** The browser read a picked file and gave no base64 text. It is a bug, so it has no error code to show. */
@@ -48,6 +50,15 @@ async function base64(file: File): Promise<string> {
   const [, bytes] = url.split(",");
   if (bytes === undefined) throw new NoBase64(url);
   return bytes;
+}
+
+function inputOf(work: Read | Editing): Input<"resume.save"> {
+  if (work.phase === "read") {
+    const { file, imported } = work;
+    return { markdown: imported.markdown, source_format: imported.format, source_filename: file.name };
+  }
+  const { resume, markdown } = work;
+  return { markdown, source_format: resume.source_format, source_filename: resume.source_filename, is_edit: true };
 }
 
 /** Asks the core for the kept resume, and takes a file the user picks from its bytes to the kept resume. */
@@ -87,14 +98,23 @@ export function startResume(): ResumeStore {
     }
   }
 
-  async function save(work: Read | Editing, input: Input<"resume.save">): Promise<void> {
+  async function save(work: Read | Editing): Promise<boolean> {
     show({ ...state, work: { ...work, saving: true, error: undefined } });
     try {
-      show({ kept: { phase: "kept", resume: await call("resume.save", input) } });
+      show({ kept: { phase: "kept", resume: await call("resume.save", inputOf(work)) } });
+      return true;
     } catch (error: unknown) {
       reportError(error);
       show({ ...state, work: { ...work, saving: false, error } });
+      return false;
     }
+  }
+
+  async function keep(): Promise<boolean> {
+    const { kept, work } = state;
+    if (work?.phase === "read" || (work?.phase === "editing" && work.markdown !== work.resume.markdown)) return save(work);
+    show({ kept });
+    return kept.phase === "kept" && kept.resume !== null;
   }
 
   void open();
@@ -110,17 +130,12 @@ export function startResume(): ResumeStore {
     open: () => void open(),
     pick: (file) => void pick(file),
     drop: () => show({ kept: state.kept }),
-    use(read) {
-      const { file, imported } = read;
-      void save(read, { markdown: imported.markdown, source_format: imported.format, source_filename: file.name });
-    },
+    use: (read) => void save(read),
     edit(resume) {
       show({ ...state, work: { phase: "editing", resume, markdown: resume.markdown, saving: false, error: undefined } });
     },
     write: (editing, markdown) => show({ ...state, work: { ...editing, markdown } }),
-    save(editing) {
-      const { resume, markdown } = editing;
-      void save(editing, { markdown, source_format: resume.source_format, source_filename: resume.source_filename, is_edit: true });
-    },
+    save: (editing) => void save(editing),
+    keep,
   };
 }

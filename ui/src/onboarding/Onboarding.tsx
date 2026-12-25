@@ -7,7 +7,7 @@ import { Failure } from "../Failure";
 import { languages, type Translate } from "../i18n/i18n";
 import { Icon } from "../icons";
 import { sendReady } from "../ready";
-import { fileKinds, ImportFile, ResumeWork } from "../resume/MyResume";
+import { fileKinds } from "../resume/MyResume";
 import type { ResumeState, ResumeStore } from "../resume/resume";
 import { Providers } from "../settings/AiModels";
 import { CountrySelect, LanguageSelect } from "../settings/General";
@@ -18,6 +18,7 @@ import type { UsageStore } from "../usage/store";
 import type { WantedStore } from "../wanted/store";
 import { Wanted } from "../wanted/Wanted";
 import { Wordmark } from "../Wordmark";
+import { ResumeBody, wayOn } from "./ResumeBody";
 import { type Going, isPast, type OnboardingStore, type OpenStep, steps } from "./store";
 
 type Stores = { onboarding: OnboardingStore; models: ModelsStore; resume: ResumeStore; wanted: WantedStore; usage: UsageStore };
@@ -181,15 +182,13 @@ function ModelStep(props: Props) {
 }
 
 function ResumeStep(props: Props) {
-  const { shell, resume, going } = props;
-  const { kept, work } = useSyncExternalStore(resume.subscribe, resume.read);
-  const isReady = kept.phase === "kept" && kept.resume !== null && (work === undefined || work.phase === "unread");
+  const { shell, resume, models, going } = props;
+  const isFirstTime = going.step === "resume";
+  const state = useSyncExternalStore(resume.subscribe, resume.read);
+  const { isOpen, before } = wayOn(shell.t, isFirstTime, state, useSyncExternalStore(models.subscribe, models.read));
   return (
-    <OpenedStep {...props} step="resume" disabled={!isReady} words={going.step === "resume" ? undefined : shell.t("resume.save")}>
-      <div className="flex justify-end empty:hidden">
-        <ImportFile shell={shell} store={resume} />
-      </div>
-      <ResumeWork shell={shell} store={resume} />
+    <OpenedStep {...props} step="resume" disabled={!isOpen} words={isFirstTime ? undefined : shell.t("resume.save")} before={before}>
+      <ResumeBody shell={shell} store={resume} />
     </OpenedStep>
   );
 }

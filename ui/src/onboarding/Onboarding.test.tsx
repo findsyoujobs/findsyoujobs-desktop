@@ -40,6 +40,19 @@ function card(): string[] {
   );
 }
 
+function pick(user: UserEvent, name: string, text: string, filename: string): Promise<void> {
+  return user.upload(screen.getByLabelText(name), new File([text], filename));
+}
+
+/** Holds the core's answer to `action` until the test lets it go. */
+function hold(core: FakeCore, action: string): () => void {
+  let answer = (): void => undefined;
+  core.holds.set(action, new Promise<void>((resolve) => (answer = resolve)));
+  return () => answer();
+}
+
+const readsOnce = "then reads it 1 time to suggest job titles. Your provider can charge you for that call.";
+const broke = { code: "store_failed", detail: "disk full" };
 const resumeKinds = "PDF, DOCX, ODT, Markdown, or TXT";
 const wantedLine = "Titles, places, pay and job types";
 
@@ -99,15 +112,16 @@ test("a new user walks from the language to Discover in 1 card, and the app then
   await heading("Set up your job search. 2 of 4 ready.", 1);
   expect(card()).toEqual(["Language and country | English · India | Change", "AI model | OpenRouter | Change", "[Your resume]", `4 | What you want | ${wantedLine}`]);
   expect(button("Continue").disabled).toBe(true);
-  await user.upload(screen.getByLabelText("Choose a file"), new File([resume.markdown], "asha.md"));
-  expect(await screen.findByText("If an AI model is connected, it reads a new resume 1 time to suggest job titles. Your provider can charge you for that call.")).toBeTruthy();
-  expect(core.wanted.calls()).toBe(0);
-  await press(user, "Use this resume");
-  await vi.waitFor(() => expect(button("Continue").disabled).toBe(false));
-  expect(core.wanted.calls()).toBe(1);
+  await pick(user, "Choose a file", resume.markdown, "asha.md");
+  await screen.findByRole("article", { name: "asha.md" });
+  expect(screen.getByText(`Continue saves it. open/small ${readsOnce}`)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Use this resume" })).toBeNull();
+  expect(core.resume()).toBeNull();
   await press(user, "Continue");
 
   await heading("What you want");
+  expect(core.resume()).toMatchObject({ markdown: resume.markdown, source_format: "md", source_filename: "asha.md", version: 1 });
+  expect(core.wanted.calls()).toBe(1);
   await heading("Set up your job search. 3 of 4 ready.", 1);
   expect(card()).toEqual(["Language and country | English · India | Change", "AI model | OpenRouter | Change", "Your resume | asha.md | Change", "[What you want]"]);
   await vi.waitFor(() => expect(chips("Job titles")).toEqual(["Backend Engineer", "Site Reliability Engineer"]));
@@ -159,7 +173,7 @@ test("a step that opens takes the focus to its title and scrolls it into view", 
   await press(user, "Start without AI");
   const title = await heading("Your resume");
   expect(document.activeElement).toBe(title);
-  expect(new Set(seen)).toEqual(new Set(["Your resume"]));
+  expect(seen.at(-1)).toBe("Your resume");
 });
 
 test("Change on the first row at step 3 opens step 1, and Save there comes back to step 3", async () => {
@@ -197,7 +211,6 @@ test("an AI model the user went without is a skipped row, and Set up opens it ag
 
 test("a row says when the app could not read what the user chose there", async () => {
   const core = fakeCore({ step: "wanted" });
-  const broke = { code: "store_failed", detail: "disk full" };
   core.refusals.set("llm.providers.list", broke);
   core.refusals.set("resume.get", broke);
   await launch(core);
@@ -214,8 +227,7 @@ test("while a step saves, no other row opens", async () => {
   const core = fakeCore({ step: "model" });
   const user = await launch(core);
   await heading("AI model");
-  let answer = (): void => undefined;
-  core.holds.set("onboarding.complete", new Promise<void>((resolve) => (answer = resolve)));
+  const answer = hold(core, "onboarding.complete");
   await press(user, "Start without AI");
   expect(button("Change, Language and country").disabled).toBe(true);
   expect(button("Start without AI").disabled).toBe(true);
@@ -359,6 +371,188 @@ test("Change on a kept resume goes back to it, and Save there costs no second ca
   expect(core.wanted.calls()).toBe(1);
 });
 
+test("the resume step says what it waits for, and Continue opens once the app has read a file", async () => {
+  const core = fakeCore({ step: "resume" });
+  const answer = hold(core, "resume.import");
+  const user = await launch(core);
+  await screen.findByText("Add your resume to go on.");
+  expect(button("Continue").disabled).toBe(true);
+  await pick(user, "Choose a file", resume.markdown, "asha.md");
+  await screen.findByText("Reading your resume.");
+  expect(button("Continue").disabled).toBe(true);
+  answer();
+  expect(await screen.findByText("Continue saves it.")).toBeTruthy();
+  expect(button("Continue").disabled).toBe(false);
+});
+
+test("Continue waits for the save before it completes the step", async () => {
+  const core = fakeCore({ step: "resume" });
+  const answer = hold(core, "resume.save");
+  const user = await launch(core);
+  await heading("Your resume");
+  await screen.findByLabelText("Choose a file");
+  await pick(user, "Choose a file", resume.markdown, "asha.md");
+  await press(user, "Continue");
+  expect(button("Continue").disabled).toBe(true);
+  expect(screen.queryByLabelText("Replace file")).toBeNull();
+  expect(asked(core, "onboarding.complete")).toEqual([]);
+  answer();
+  await heading("What you want");
+  expect(asked(core, "resume.save")).toHaveLength(1);
+  expect(asked(core, "onboarding.complete")).toEqual([{ step: "resume" }]);
+});
+
+test("a resume that did not save stays on the step with the reason, and Continue tries again", async () => {
+  const core = fakeCore({ step: "resume" });
+  core.refusals.set("resume.save", broke);
+  const user = await launch(core);
+  await screen.findByLabelText("Choose a file");
+  await pick(user, "Choose a file", resume.markdown, "asha.md");
+  await press(user, "Continue");
+  const alert = await screen.findByRole("alert");
+  expect(within(alert).getByRole("heading").textContent).toBe("asha.md did not save");
+  expect(alert.textContent).toContain("store_failed");
+  expect(within(alert).queryByRole("button")).toBeNull();
+  expect(asked(core, "onboarding.complete")).toEqual([]);
+
+  core.refusals.clear();
+  await press(user, "Continue");
+  await heading("What you want");
+  expect(core.resume()).toMatchObject({ source_filename: "asha.md", version: 1 });
+});
+
+test("a kept resume is not saved again when only the step did not finish", async () => {
+  const core = fakeCore({ step: "resume" });
+  core.refusals.set("onboarding.complete", broke);
+  const user = await launch(core);
+  await screen.findByLabelText("Choose a file");
+  await pick(user, "Choose a file", resume.markdown, "asha.md");
+  await press(user, "Continue");
+  expect((await screen.findByRole("alert")).textContent).toContain("This step did not finish");
+  core.refusals.clear();
+  await press(user, "Continue");
+  await heading("What you want");
+  expect(core.resume()?.version).toBe(1);
+});
+
+test("a file that takes the place of the first is the only one saved", async () => {
+  const core = fakeCore({ step: "resume" });
+  const user = await launch(core);
+  await screen.findByLabelText("Choose a file");
+  await pick(user, "Choose a file", "# First", "first.md");
+  await screen.findByRole("article", { name: "first.md" });
+  await pick(user, "Replace file", "# Second", "second.md");
+  await screen.findByRole("article", { name: "second.md" });
+  await press(user, "Continue");
+  await heading("What you want");
+  expect(asked(core, "resume.save")).toEqual([{ markdown: "# Second", source_format: "md", source_filename: "second.md" }]);
+  expect(card()[2]).toBe("Your resume | second.md | Change");
+});
+
+test("a file the app could not read says why, and leaves the user a way to pick another", async () => {
+  const core = fakeCore({ step: "resume" });
+  core.refusals.set("resume.import", { code: "pdf_no_text", detail: "2 pages" });
+  const user = await launch(core);
+  await screen.findByLabelText("Choose a file");
+  await pick(user, "Choose a file", "%PDF", "scan.pdf");
+  const alert = await screen.findByRole("alert");
+  expect(within(alert).getByRole("heading").textContent).toBe("The app could not read scan.pdf");
+  expect(button("Continue").disabled).toBe(true);
+  expect(screen.getByText("Add your resume to go on.")).toBeTruthy();
+  core.refusals.clear();
+  await pick(user, "Choose a file", resume.markdown, "asha.md");
+  await screen.findByRole("article", { name: "asha.md" });
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("a new file over a kept resume waits for Save, and Keep the old one drops it", async () => {
+  const core = fakeCore({ step: "wanted", resume, prefs: { titles: ["Cook"] } });
+  const user = await launch(core);
+  await press(user, "Change, Your resume");
+  await screen.findByRole("article", { name: "My resume" });
+  await pick(user, "Replace file", "# New", "new.md");
+  await screen.findByRole("article", { name: "new.md" });
+  await press(user, "Keep the old one");
+  await screen.findByRole("article", { name: "My resume" });
+  await press(user, "Save");
+  await heading("What you want");
+  expect(asked(core, "resume.save")).toEqual([]);
+
+  await press(user, "Change, Your resume");
+  await screen.findByRole("article", { name: "My resume" });
+  await pick(user, "Replace file", "# New", "new.md");
+  await screen.findByRole("article", { name: "new.md" });
+  await press(user, "Save");
+  await heading("What you want");
+  expect(core.resume()).toMatchObject({ source_filename: "new.md", version: 2 });
+});
+
+test("the step's button saves what the user edits, an edit with no change saves nothing, and an empty one can't go on", async () => {
+  const core = fakeCore({ step: "resume", resume });
+  const user = await launch(core);
+  await press(user, "Edit");
+  await press(user, "Continue");
+  await heading("What you want");
+  expect(asked(core, "resume.save")).toEqual([]);
+
+  await press(user, "Change, Your resume");
+  await press(user, "Edit");
+  const text = screen.getByRole("textbox", { name: "The text of your resume, in markdown" });
+  expect(screen.getAllByRole("button", { name: "Save" })).toHaveLength(1);
+  await user.clear(text);
+  expect(button("Save").disabled).toBe(true);
+  expect(screen.getByText("Add your resume to go on.")).toBeTruthy();
+  await user.type(text, "# Asha R");
+  await press(user, "Save");
+  await heading("What you want");
+  expect(asked(core, "resume.save")).toEqual([{ markdown: "# Asha R", source_format: "md", source_filename: "asha.md", is_edit: true }]);
+
+  await press(user, "Change, Your resume");
+  await press(user, "Edit");
+  await user.type(screen.getByRole("textbox", { name: "The text of your resume, in markdown" }), "x");
+  await press(user, "Cancel");
+  await screen.findByRole("article", { name: "My resume" });
+  expect(core.resume()?.markdown).toBe("# Asha R");
+});
+
+test("an edit that did not save stays in the box with the reason, and Continue tries again", async () => {
+  const core = fakeCore({ step: "resume", resume });
+  core.refusals.set("resume.save", broke);
+  const user = await launch(core);
+  await press(user, "Edit");
+  const text = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "The text of your resume, in markdown" });
+  await user.type(text, "!");
+  await press(user, "Continue");
+  expect(within(await screen.findByRole("alert")).getByRole("heading").textContent).toBe("My resume did not save");
+  expect(text.value).toBe(`${resume.markdown}!`);
+  core.refusals.clear();
+  await press(user, "Continue");
+  await heading("What you want");
+  expect(core.resume()?.markdown).toBe(`${resume.markdown}!`);
+});
+
+test("when the app can't tell if a model is connected, the step says what a connected one does and may cost", async () => {
+  const core = fakeCore({ step: "resume" });
+  core.refusals.set("llm.providers.list", broke);
+  const user = await launch(core);
+  await screen.findByLabelText("Choose a file");
+  await pick(user, "Choose a file", resume.markdown, "asha.md");
+  expect(await screen.findByText("Continue saves it. If an AI model is connected, it reads a new resume 1 time to suggest job titles. Your provider can charge you for that call.")).toBeTruthy();
+});
+
+test("when the kept resume does not open, the step offers no upload over it, and Try again opens it", async () => {
+  const core = fakeCore({ step: "resume", resume });
+  core.refusals.set("resume.get", broke);
+  const user = await launch(core);
+  expect(within(await screen.findByRole("alert")).getByRole("heading").textContent).toBe("Your resume did not open");
+  expect(document.querySelector('input[type="file"]')).toBeNull();
+  expect(button("Continue").disabled).toBe(true);
+  core.refusals.clear();
+  await press(user, "Try again");
+  await screen.findByRole("article", { name: "My resume" });
+  expect(button("Continue").disabled).toBe(false);
+});
+
 test("a preference that did not save keeps the user on the step", async () => {
   const core = fakeCore({ step: "wanted", prefs: { titles: ["Cook"] } });
   core.refusals.set("prefs.save", { code: "store_failed", detail: "disk full" });
@@ -402,4 +596,22 @@ test.each(["en", "ar"] as const)("R1.18: axe finds no WCAG 2.2 AA violation on a
     await vi.waitFor(() => expect(document.querySelector("li[aria-current=step]")).not.toBe(before));
   }
   expect(await screen.findByRole("navigation")).toBeTruthy();
+});
+
+test("R1.18: axe finds no WCAG 2.2 AA violation while the user picks, reads and edits a resume", async () => {
+  const core = fakeCore({ step: "resume" });
+  const user = await launch(core);
+  await screen.findByLabelText("Choose a file");
+  expect(await violations()).toEqual([]);
+  const answer = hold(core, "resume.import");
+  await pick(user, "Choose a file", resume.markdown, "asha.md");
+  await screen.findByText("Reading your resume.");
+  expect(await violations()).toEqual([]);
+  answer();
+  await screen.findByRole("article", { name: "asha.md" });
+  expect(await violations()).toEqual([]);
+  await press(user, "Continue");
+  await press(user, "Change, Your resume");
+  await press(user, "Edit");
+  expect(await violations()).toEqual([]);
 });

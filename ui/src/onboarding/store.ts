@@ -1,5 +1,6 @@
 import { call } from "../api/client";
 import type { Step } from "../api/types";
+import type { ResumeStore } from "../resume/resume";
 import type { ModelsStore } from "../settings/models";
 import type { WantedStore } from "../wanted/store";
 
@@ -26,7 +27,7 @@ export function isPast(step: OpenStep, at: OpenStep): boolean {
 }
 
 /** Keeps the step the user is at in step with the core, and loads what the card shows. */
-export function startOnboarding(models: ModelsStore, wanted: WantedStore): OnboardingStore {
+export function startOnboarding(models: ModelsStore, resume: ResumeStore, wanted: WantedStore): OnboardingStore {
   const watchers = new Set<() => void>();
   let state: OnboardingState = { phase: "loading" };
 
@@ -69,10 +70,16 @@ export function startOnboarding(models: ModelsStore, wanted: WantedStore): Onboa
     }
   }
 
+  /** Saves what `step` still holds, and tells if the core kept it. */
+  async function keep(step: OpenStep): Promise<boolean> {
+    if (step === "resume") return resume.keep();
+    return step !== "wanted" || wanted.saved();
+  }
+
   async function complete(step: OpenStep): Promise<void> {
     change({ saving: true, error: undefined });
     try {
-      if (step === "wanted" && !(await wanted.saved())) {
+      if (!(await keep(step))) {
         change({ saving: false });
         return;
       }
