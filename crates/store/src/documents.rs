@@ -30,7 +30,7 @@ const NEWEST: &str = concat!(
 const GET: &str = concat!(document!(), " WHERE id = ?1");
 const EDIT: &str = "UPDATE documents SET markdown = ?2, edited_at = ?3
     WHERE id = ?1 AND markdown <> ?2 RETURNING application_id";
-const LAST_RUN: &str = "SELECT id, state, error_code,
+const LAST_RUN: &str = "SELECT id, state, error_code, input,
         (SELECT findings FROM held_back WHERE operation_id = operations.id) AS findings
     FROM operations WHERE application_id = ?1 AND kind = ?2 ORDER BY rowid DESC LIMIT 1";
 const HOLD_BACK: &str = "INSERT INTO held_back (operation_id, findings) VALUES (?1, ?2)";
@@ -74,12 +74,19 @@ pub struct Run {
     pub operation_id: String,
     pub state: State,
     pub error_code: Option<String>,
+    /// What it was asked, which only the core reads.
+    pub input: Value,
     /// A JSON list of why it was held back, which only the core reads.
     pub findings: Option<Value>,
 }
 
 /// Keeps a tailored resume in the place of the one before it, and returns its id.
-pub fn write(db: &Connection, new: &Written, now: i64) -> Result<String, StoreError> {
+pub fn write(
+    db: &Connection,
+    new: &Written,
+    made_by: RequestedBy,
+    now: i64,
+) -> Result<String, StoreError> {
     let id = new_id();
     db.execute(SUPERSEDE, (&new.application_id, &id))?;
     db.execute(
@@ -97,8 +104,13 @@ pub fn write(db: &Connection, new: &Written, now: i64) -> Result<String, StoreEr
             ":now": now,
         },
     )?;
-    let by = RequestedBy::App;
-    write_change(db, &new.application_id, EventKind::ResumeWritten, by, now)?;
+    write_change(
+        db,
+        &new.application_id,
+        EventKind::ResumeWritten,
+        made_by,
+        now,
+    )?;
     Ok(id)
 }
 
@@ -141,6 +153,7 @@ pub fn last_run(
             operation_id: row.get("id")?,
             state: row.get("state")?,
             error_code: row.get("error_code")?,
+            input: row.get("input")?,
             findings: row.get("findings")?,
         })
     });

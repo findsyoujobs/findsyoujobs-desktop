@@ -205,7 +205,7 @@ async fn a_stop_ends_the_writing_and_keeps_the_resume_before_it() -> Outcome {
     let (id, first) = app.written().await?;
     let (reply, reached, _let_go) = Reply::stream().hold();
     app.fake.script(streamed_after(reply, GOOD));
-    app.again(&id, "").await?;
+    app.again(&id, "Lead with Go").await?;
     reached.await?;
     assert_eq!(
         code(app.again(&id, "").await),
@@ -220,6 +220,7 @@ async fn a_stop_ends_the_writing_and_keeps_the_resume_before_it() -> Outcome {
     let stopped = app.settled(&id).await?;
     assert_eq!(stopped["document"], first["document"]);
     assert_eq!(stopped["failed"]["state"], "cancelled");
+    assert_eq!(stopped["failed"]["guidance"], "Lead with Go");
     app.fake.until_a_client_left().await?;
     let cancelled = "SELECT count(*) FROM llm_calls WHERE state = 'cancelled'";
     assert_eq!(app.count(cancelled).await?, 1);

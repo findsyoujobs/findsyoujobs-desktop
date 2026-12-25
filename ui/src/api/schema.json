@@ -257,7 +257,7 @@
         "document": {
           "anyOf": [
             {
-              "$ref": "#/$defs/Document"
+              "$ref": "#/$defs/TailoredResume"
             },
             {
               "type": "null"
@@ -505,81 +505,6 @@
         }
       ],
       "title": "CostSource"
-    },
-    "Document": {
-      "description": "A tailored resume.",
-      "properties": {
-        "changes": {
-          "$ref": "#/$defs/Changes",
-          "description": "What it does differently from the candidate's own resume."
-        },
-        "cost_usd": {
-          "description": "What its calls cost in US dollars, or null when nobody knows.",
-          "type": [
-            "number",
-            "null"
-          ]
-        },
-        "created_at": {
-          "description": "Milliseconds since 1970, UTC, as every time here.",
-          "format": "int64",
-          "maximum": 9007199254740991,
-          "minimum": 0,
-          "type": "integer"
-        },
-        "edited_at": {
-          "format": "int64",
-          "maximum": 9007199254740991,
-          "minimum": 0,
-          "type": [
-            "integer",
-            "null"
-          ]
-        },
-        "guidance": {
-          "type": "string"
-        },
-        "html": {
-          "description": "The same text as HTML. Every tag in it is the app's own, and the PDF has the same ones.",
-          "type": "string"
-        },
-        "id": {
-          "type": "string"
-        },
-        "is_out_of_date": {
-          "description": "The candidate changed their own resume after this one was written.",
-          "type": "boolean"
-        },
-        "markdown": {
-          "type": "string"
-        },
-        "model": {
-          "description": "The model that chose the lines, by the provider's name for it.",
-          "type": "string"
-        },
-        "notes": {
-          "description": "What the model says about its choice.",
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        }
-      },
-      "required": [
-        "id",
-        "markdown",
-        "html",
-        "changes",
-        "notes",
-        "guidance",
-        "model",
-        "cost_usd",
-        "is_out_of_date",
-        "created_at",
-        "edited_at"
-      ],
-      "title": "Document",
-      "type": "object"
     },
     "DocumentInput": {
       "additionalProperties": false,
@@ -853,6 +778,10 @@
           },
           "type": "array"
         },
+        "guidance": {
+          "description": "What the candidate asked of it.",
+          "type": "string"
+        },
         "state": {
           "$ref": "#/$defs/OperationState",
           "description": "`failed`, `cancelled` or `interrupted`."
@@ -861,6 +790,7 @@
       "required": [
         "state",
         "code",
+        "guidance",
         "findings"
       ],
       "title": "FailedWriting",
@@ -2798,6 +2728,81 @@
         "trashed"
       ],
       "title": "TabCounts",
+      "type": "object"
+    },
+    "TailoredResume": {
+      "description": "A tailored resume.",
+      "properties": {
+        "changes": {
+          "$ref": "#/$defs/Changes",
+          "description": "What it does differently from the candidate's own resume."
+        },
+        "cost_usd": {
+          "description": "What its calls cost in US dollars, or null when nobody knows.",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "created_at": {
+          "description": "Milliseconds since 1970, UTC, as every time here.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "edited_at": {
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "guidance": {
+          "type": "string"
+        },
+        "html": {
+          "description": "The same text as HTML. Every tag in it is the app's own, and the PDF has the same ones.",
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "is_out_of_date": {
+          "description": "The candidate changed their own resume after this one was written.",
+          "type": "boolean"
+        },
+        "markdown": {
+          "type": "string"
+        },
+        "model": {
+          "description": "The model that chose the lines, by the provider's name for it.",
+          "type": "string"
+        },
+        "notes": {
+          "description": "What the model says about its choice.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "markdown",
+        "html",
+        "changes",
+        "notes",
+        "guidance",
+        "model",
+        "cost_usd",
+        "is_out_of_date",
+        "created_at",
+        "edited_at"
+      ],
+      "title": "TailoredResume",
       "type": "object"
     },
     "TestAnswer": {

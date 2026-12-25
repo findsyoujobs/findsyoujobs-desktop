@@ -65,7 +65,7 @@ pub struct EditDocument {
 pub struct ApplicationResume {
     pub application_id: String,
     /// The newest one that passed every check, or null before the first.
-    pub document: Option<Document>,
+    pub document: Option<TailoredResume>,
     /// The operation that writes a new one now.
     pub writing: Option<Writing>,
     /// How the last writing ended, when it gave no resume.
@@ -88,6 +88,8 @@ pub struct FailedWriting {
     /// `failed`, `cancelled` or `interrupted`.
     pub state: State,
     pub code: Option<ErrorCode>,
+    /// What the candidate asked of it.
+    pub guidance: String,
     /// What the checks found, when they held the resume back.
     pub findings: Vec<Finding>,
 }
@@ -95,7 +97,7 @@ pub struct FailedWriting {
 /// A tailored resume.
 #[derive(Serialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
-pub struct Document {
+pub struct TailoredResume {
     pub id: String,
     pub markdown: String,
     /// The same text as HTML. Every tag in it is the app's own, and the PDF has the same ones.
@@ -290,6 +292,7 @@ pub async fn get(ctx: Ctx, input: ApplicationInput) -> Result<ApplicationResume,
             failed = Some(FailedWriting {
                 state: run.state,
                 code: code.map(|code| known("error_code", code)).transpose()?,
+                guidance: stored::<Generate>("input", run.input)?.guidance,
                 findings: match run.findings {
                     Some(findings) => stored("findings", findings)?,
                     None => Vec::new(),
@@ -300,14 +303,16 @@ pub async fn get(ctx: Ctx, input: ApplicationInput) -> Result<ApplicationResume,
     }
     Ok(ApplicationResume {
         application_id: input.id,
-        document: newest.map(|row| Document::of(row, version)).transpose()?,
+        document: newest
+            .map(|row| TailoredResume::of(row, version))
+            .transpose()?,
         writing,
         failed,
         refused,
     })
 }
 
-impl Document {
+impl TailoredResume {
     fn of(row: Row, resume_version: Option<u32>) -> Result<Self, CoreError> {
         let written = row.written;
         Ok(Self {

@@ -3,6 +3,7 @@
 
 use findsyoujobs_docs::{Finding, FindingCode, Pick};
 use findsyoujobs_store::documents::{self, Written};
+use findsyoujobs_store::ops::{self, RequestedBy};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
@@ -92,7 +93,11 @@ pub(crate) async fn run(run: OpCtx, input: Generate) -> Result<NoOutput, CoreErr
         resume_version: material.resume.version,
     };
     let now = run.core.clock.now();
-    let keep = move |db: &_| documents::write(db, &written, now).map(drop);
+    let keep = move |db: &_| {
+        let run = ops::get(db, &written.operation_id)?;
+        let made_by = run.map_or(RequestedBy::App, |run| run.requested_by);
+        documents::write(db, &written, made_by, now).map(drop)
+    };
     run.core.store.write(keep).await?;
     Ok(NoOutput {})
 }

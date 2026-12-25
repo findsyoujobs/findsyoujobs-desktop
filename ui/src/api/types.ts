@@ -640,7 +640,7 @@ export interface ApplicationResume {
   /**
    * The newest one that passed every check, or null before the first.
    */
-  document: Document | null;
+  document: TailoredResume | null;
   /**
    * How the last writing ended, when it gave no resume.
    */
@@ -657,7 +657,7 @@ export interface ApplicationResume {
 /**
  * A tailored resume.
  */
-export interface Document {
+export interface TailoredResume {
   /**
    * What it does differently from the candidate's own resume.
    */
@@ -716,6 +716,10 @@ export interface FailedWriting {
    * What the checks found, when they held the resume back.
    */
   findings: Finding[];
+  /**
+   * What the candidate asked of it.
+   */
+  guidance: string;
   /**
    * `failed`, `cancelled` or `interrupted`.
    */
@@ -1528,7 +1532,7 @@ export function readApplicationResume(value: unknown, at: string, fail: Fail): A
   const fields = readFields(value, at, fail, ["application_id", "document", "failed", "refused", "writing"]);
   return {
     "application_id": readString(fields["application_id"], child(at, "application_id"), fail),
-    "document": (fields["document"] === null ? null : readDocument(fields["document"], child(at, "document"), fail)),
+    "document": (fields["document"] === null ? null : readTailoredResume(fields["document"], child(at, "document"), fail)),
     "failed": (fields["failed"] === null ? null : readFailedWriting(fields["failed"], child(at, "failed"), fail)),
     "refused": (fields["refused"] === null ? null : readErrorCode(fields["refused"], child(at, "refused"), fail)),
     "writing": (fields["writing"] === null ? null : readWriting(fields["writing"], child(at, "writing"), fail)),
@@ -1589,23 +1593,6 @@ export function readConnectedProvider(value: unknown, at: string, fail: Fail): C
 
 export function readCostSource(value: unknown, at: string, fail: Fail): CostSource {
   return readOneOf(value, at, fail, ["unknown", "provider", "price_list", "plan", "local"]);
-}
-
-export function readDocument(value: unknown, at: string, fail: Fail): Document {
-  const fields = readFields(value, at, fail, ["changes", "cost_usd", "created_at", "edited_at", "guidance", "html", "id", "is_out_of_date", "markdown", "model", "notes"]);
-  return {
-    "changes": readChanges(fields["changes"], child(at, "changes"), fail),
-    "cost_usd": (fields["cost_usd"] === null ? null : readNumber(fields["cost_usd"], child(at, "cost_usd"), fail)),
-    "created_at": readInteger(fields["created_at"], child(at, "created_at"), fail, 0, 9007199254740991),
-    "edited_at": (fields["edited_at"] === null ? null : readInteger(fields["edited_at"], child(at, "edited_at"), fail, 0, 9007199254740991)),
-    "guidance": readString(fields["guidance"], child(at, "guidance"), fail),
-    "html": readString(fields["html"], child(at, "html"), fail),
-    "id": readString(fields["id"], child(at, "id"), fail),
-    "is_out_of_date": readBoolean(fields["is_out_of_date"], child(at, "is_out_of_date"), fail),
-    "markdown": readString(fields["markdown"], child(at, "markdown"), fail),
-    "model": readString(fields["model"], child(at, "model"), fail),
-    "notes": readList(fields["notes"], child(at, "notes"), fail, (item, at) => readString(item, at, fail)),
-  };
 }
 
 export function readDocumentInput(value: unknown, at: string, fail: Fail): DocumentInput {
@@ -1676,10 +1663,11 @@ export function readFactor(value: unknown, at: string, fail: Fail): Factor {
 }
 
 export function readFailedWriting(value: unknown, at: string, fail: Fail): FailedWriting {
-  const fields = readFields(value, at, fail, ["code", "findings", "state"]);
+  const fields = readFields(value, at, fail, ["code", "findings", "guidance", "state"]);
   return {
     "code": (fields["code"] === null ? null : readErrorCode(fields["code"], child(at, "code"), fail)),
     "findings": readList(fields["findings"], child(at, "findings"), fail, (item, at) => readFinding(item, at, fail)),
+    "guidance": readString(fields["guidance"], child(at, "guidance"), fail),
     "state": readOperationState(fields["state"], child(at, "state"), fail),
   };
 }
@@ -2220,6 +2208,23 @@ export function readTabCounts(value: unknown, at: string, fail: Fail): TabCounts
     "closed": readInteger(fields["closed"], child(at, "closed"), fail, 0, 4294967295),
     "new": readInteger(fields["new"], child(at, "new"), fail, 0, 4294967295),
     "trashed": readInteger(fields["trashed"], child(at, "trashed"), fail, 0, 4294967295),
+  };
+}
+
+export function readTailoredResume(value: unknown, at: string, fail: Fail): TailoredResume {
+  const fields = readFields(value, at, fail, ["changes", "cost_usd", "created_at", "edited_at", "guidance", "html", "id", "is_out_of_date", "markdown", "model", "notes"]);
+  return {
+    "changes": readChanges(fields["changes"], child(at, "changes"), fail),
+    "cost_usd": (fields["cost_usd"] === null ? null : readNumber(fields["cost_usd"], child(at, "cost_usd"), fail)),
+    "created_at": readInteger(fields["created_at"], child(at, "created_at"), fail, 0, 9007199254740991),
+    "edited_at": (fields["edited_at"] === null ? null : readInteger(fields["edited_at"], child(at, "edited_at"), fail, 0, 9007199254740991)),
+    "guidance": readString(fields["guidance"], child(at, "guidance"), fail),
+    "html": readString(fields["html"], child(at, "html"), fail),
+    "id": readString(fields["id"], child(at, "id"), fail),
+    "is_out_of_date": readBoolean(fields["is_out_of_date"], child(at, "is_out_of_date"), fail),
+    "markdown": readString(fields["markdown"], child(at, "markdown"), fail),
+    "model": readString(fields["model"], child(at, "model"), fail),
+    "notes": readList(fields["notes"], child(at, "notes"), fail, (item, at) => readString(item, at, fail)),
   };
 }
 

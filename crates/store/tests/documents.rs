@@ -91,11 +91,11 @@ async fn a_new_resume_takes_the_place_of_the_old_one_and_the_old_one_stays() -> 
     let of = id.clone();
     let (first, second) = store
         .write(move |db| {
-            let first = documents::write(db, &written(&of, "op 1"), 10)?;
+            let first = documents::write(db, &written(&of, "op 1"), RequestedBy::User, 10)?;
             documents::edit(db, &first, "# Asha, edited", RequestedBy::User, 11)?;
             documents::edit(db, &first, "# Asha, edited again", RequestedBy::User, 12)?;
             documents::edit(db, &first, "# Asha, edited again", RequestedBy::User, 13)?;
-            let second = documents::write(db, &written(&of, "op 2"), 20)?;
+            let second = documents::write(db, &written(&of, "op 2"), RequestedBy::App, 20)?;
             Ok((first, second))
         })
         .await?;
@@ -117,6 +117,7 @@ async fn a_new_resume_takes_the_place_of_the_old_one_and_the_old_one_stays() -> 
     assert_eq!((newest.is_superseded, newest.edited_at), (false, None));
     let (application, history) = application.ok_or("the application is gone")?;
     assert!(application.has_resume);
+    assert_eq!(history[0].made_by, RequestedBy::App);
     let kinds: Vec<_> = history
         .iter()
         .map(|event| (event.kind, event.created_at))
