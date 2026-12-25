@@ -380,7 +380,8 @@
     "models": "AI models",
     "about": "About",
     "saved": "Saved as you change it",
-    "wanted": "Job search"
+    "wanted": "Job search",
+    "applicant": "Applicant details"
   },
   "general": {
     "language": "The app's language",
@@ -553,7 +554,7 @@
     "unknown_job": "The app no longer has this job.",
     "titles_unparseable": "The AI model's answer held no job titles the app can read.",
     "no_title": "Your job search needs at least 1 job title.",
-    "posting_closed": "The job board closed this posting, so the app writes no resume for it.",
+    "posting_closed": "The job board closed this posting.",
     "posting_empty": "The app has no text of this posting, so it can't fit a resume to it.",
     "resume_flat": "Your resume has no headings. Add some, such as Experience and Skills, in My resume.",
     "document_unparseable": "The AI model's answer was not in the form the app can read.",
@@ -564,7 +565,22 @@
     "browser_failed": "Google Chrome could not make the PDF.",
     "browser_timed_out": "Google Chrome took too long to make the PDF.",
     "file_not_written": "The app could not write the file to your Downloads folder.",
-    "paused": "The AI provider kept failing, so the app paused its calls."
+    "paused": "The AI provider kept failing, so the app paused its calls.",
+    "unknown_question": "The app no longer has this question.",
+    "needs_answer": "The form asks something that only you can answer.",
+    "file_needed": "The form wants a file that the app does not have.",
+    "account_needed": "The form is behind an account, and the app does not sign in there yet.",
+    "captcha_shown": "The page shows a puzzle that checks for a person. The app does not solve it yet.",
+    "email_code_needed": "The page wants a code from your email. The app does not read it yet.",
+    "form_not_found": "The app found no application form on the page.",
+    "form_stuck": "The form did not go on to its next page.",
+    "field_not_filled": "A field of the form did not keep the answer.",
+    "submit_refused": "The page did not take the application.",
+    "submit_unconfirmed": "The app pressed submit and can't tell if the application went out.",
+    "already_sent": "This application went out already, or may have.",
+    "no_link": "The app has no link to this posting.",
+    "resume_not_written": "This application has no resume yet. Write it first.",
+    "answers_unparseable": "The AI model's answers for the form were not in a shape the app can read."
   },
   "tailored": {
     "title": "Tailored resume",
@@ -711,5 +727,100 @@
     "wrong": "Type an amount from 0 to {{most}}, such as {{example}}.",
     "empty": "Nothing has cost anything yet",
     "unread": "Usage cannot be read"
+  },
+  "applicant": {
+    "line": "Forms ask this, and your resume may not say it. A grey answer comes from your resume. The app never guesses a fact.",
+    "you": "You",
+    "first_name": "First name",
+    "last_name": "Last name",
+    "preferred_name": "Preferred name",
+    "email": "Email",
+    "phone": "Phone, with its country code",
+    "address": "Address",
+    "street": "Street",
+    "city": "City",
+    "region": "State or province",
+    "postal_code": "Postal code",
+    "country": "Country",
+    "links": "Links",
+    "linkedin": "LinkedIn",
+    "github": "GitHub",
+    "website": "Website",
+    "rights": "Where you may work",
+    "rights_line": "Forms ask if you need a visa. Add each country where you look for work.",
+    "add_country": "Add a country",
+    "right": {
+      "unrestricted": "For any employer, with no visa from one",
+      "sponsorship_later": "Now, but I need a visa from the employer later",
+      "sponsorship_now": "Only with a visa from the employer"
+    },
+    "job": "The job you have now",
+    "notice": "When you can start",
+    "not_said": "Not said",
+    "notice_is": {
+      "available": "At once",
+      "working": "After a notice period",
+      "serving": "I gave notice already"
+    },
+    "days": "days of notice",
+    "last_day": "My last day",
+    "current_pay": "Your pay now, a year",
+    "current_pay_line": "Optional. A form that asks what you want gets the lowest pay of your job search.",
+    "questions": "What forms asked you",
+    "questions_line": "Only you can answer these. Each later form that asks the same gets your answer.",
+    "pick": "Pick an answer",
+    "keep": "Save",
+    "unopened": "Your applicant details did not open",
+    "unsaved": "Your applicant details did not save",
+    "unanswered": "Your answer did not save"
+  },
+  "sending": {
+    "title": "The employer's form",
+    "start": "Apply now",
+    "again": "Try again",
+    "start_tip": "Fills the form and sends it under your name. It can call your AI model for some answers",
+    "none": "The app has not opened it yet.",
+    "unopened": "The state of the form did not open",
+    "step": {
+      "queued": "It starts soon.",
+      "resume": "The app gets your resume ready.",
+      "opening": "The app opens the form.",
+      "filling": "The app fills the form.",
+      "sending": "The app pressed submit and reads what the page says."
+    },
+    "status": {
+      "filling": "The app fills the form.",
+      "submitting": "The app pressed submit and reads what the page says.",
+      "submitted": "Sent. The employer has it.",
+      "already_applied": "The employer already had an application from you.",
+      "not_submitted": "Not sent. The employer does not have it.",
+      "unconfirmed": "The app pressed submit and can't tell if it went out.",
+      "waiting_for_user": "Not sent. The form asks something only you know.",
+      "blocked": "The app stopped here, because the page wants more.",
+      "failed": "Not sent. The app could not fill the form.",
+      "cancelled": "Not sent. You stopped it.",
+      "interrupted": "Not sent. The app closed before it pressed submit."
+    },
+    "was_it_sent": "The app never sends this form again by itself. Look in your mail for a receipt. Did the employer get it?",
+    "it_was": "Yes, they have it",
+    "it_was_not": "No, it did not arrive",
+    "answers": "What the app put in the form",
+    "not_filled": "The form did not take it",
+    "source": {
+      "applicant": "From your applicant details",
+      "resume": "From your resume",
+      "posting": "From the posting",
+      "search": "From your job search",
+      "rule": "By a rule of the app",
+      "candidate": "Your answer",
+      "model": "By your AI model",
+      "left_empty": "Left empty"
+    },
+    "pictures": "Pictures of the filled form are in",
+    "failed": {
+      "start": "The app did not start on the form",
+      "stop": "The app did not stop",
+      "settle": "Your answer did not save"
+    }
   }
 }

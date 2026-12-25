@@ -380,7 +380,8 @@
     "models": "Modelos de IA",
     "about": "Sobre o app",
     "saved": "Salvo a cada mudança",
-    "wanted": "Busca de emprego"
+    "wanted": "Busca de emprego",
+    "applicant": "Dados do candidato"
   },
   "general": {
     "language": "Idioma do app",
@@ -553,7 +554,7 @@
     "unknown_job": "O app não tem mais esta vaga.",
     "titles_unparseable": "A resposta do modelo de IA não tinha cargos que o app consiga ler.",
     "no_title": "Sua busca de emprego precisa de pelo menos 1 cargo.",
-    "posting_closed": "O site de vagas fechou este anúncio, então o app não escreve um currículo para ele.",
+    "posting_closed": "O site de vagas fechou este anúncio.",
     "posting_empty": "O app não tem o texto deste anúncio e não pode adaptar um currículo a ele.",
     "resume_flat": "Seu currículo não tem títulos. Acrescente alguns em Meu currículo, como Experiência e Habilidades.",
     "document_unparseable": "A resposta do modelo de IA não tinha a forma que o app consegue ler.",
@@ -564,7 +565,22 @@
     "browser_failed": "O Google Chrome não conseguiu criar o PDF.",
     "browser_timed_out": "O Google Chrome demorou demais para criar o PDF.",
     "file_not_written": "O app não conseguiu gravar o arquivo na sua pasta Downloads.",
-    "paused": "O provedor de IA continuou falhando, então o app pausou as chamadas."
+    "paused": "O provedor de IA continuou falhando, então o app pausou as chamadas.",
+    "unknown_question": "O app não tem mais esta pergunta.",
+    "needs_answer": "O formulário pergunta algo que só você pode responder.",
+    "file_needed": "O formulário pede um arquivo que o app não tem.",
+    "account_needed": "O formulário exige uma conta, e o app ainda não entra nela.",
+    "captcha_shown": "A página mostra um teste para pessoas. O app ainda não o resolve.",
+    "email_code_needed": "A página pede um código do seu e-mail. O app ainda não o lê.",
+    "form_not_found": "O app não encontrou um formulário de candidatura na página.",
+    "form_stuck": "O formulário não passou para a próxima página.",
+    "field_not_filled": "Um campo do formulário não manteve a resposta.",
+    "submit_refused": "A página não aceitou a candidatura.",
+    "submit_unconfirmed": "O app apertou enviar e não sabe se a candidatura foi enviada.",
+    "already_sent": "Esta candidatura já foi enviada, ou pode ter sido.",
+    "no_link": "O app não tem um link para este anúncio.",
+    "resume_not_written": "Esta candidatura ainda não tem currículo. Escreva-o primeiro.",
+    "answers_unparseable": "O app não conseguiu ler as respostas do modelo de IA para o formulário."
   },
   "tailored": {
     "title": "Currículo adaptado",
@@ -711,5 +727,100 @@
     "wrong": "Digite um valor de 0 a {{most}}, como {{example}}.",
     "empty": "Nada custou nada ainda",
     "unread": "Não foi possível ler o uso"
+  },
+  "applicant": {
+    "line": "Os formulários pedem isto, e o seu currículo talvez não diga. Uma resposta cinza vem do seu currículo. O app nunca adivinha um dado.",
+    "you": "Você",
+    "first_name": "Nome",
+    "last_name": "Sobrenome",
+    "preferred_name": "Nome preferido",
+    "email": "E-mail",
+    "phone": "Telefone, com o código do país",
+    "address": "Endereço",
+    "street": "Rua",
+    "city": "Cidade",
+    "region": "Estado ou província",
+    "postal_code": "Código postal",
+    "country": "País",
+    "links": "Links",
+    "linkedin": "LinkedIn",
+    "github": "GitHub",
+    "website": "Site",
+    "rights": "Onde você pode trabalhar",
+    "rights_line": "Os formulários perguntam se você precisa de visto. Adicione cada país onde procura trabalho.",
+    "add_country": "Adicionar um país",
+    "right": {
+      "unrestricted": "Para qualquer empresa, sem visto dela",
+      "sponsorship_later": "Agora sim, mas depois preciso de um visto da empresa",
+      "sponsorship_now": "Só com um visto da empresa"
+    },
+    "job": "Seu emprego atual",
+    "notice": "Quando você pode começar",
+    "not_said": "Não informado",
+    "notice_is": {
+      "available": "Imediatamente",
+      "working": "Depois de um aviso prévio",
+      "serving": "Já dei o aviso prévio"
+    },
+    "days": "dias de aviso prévio",
+    "last_day": "Meu último dia",
+    "current_pay": "Seu salário atual por ano",
+    "current_pay_line": "Opcional. Se um formulário pergunta quanto você quer, o app põe o menor salário da sua busca.",
+    "questions": "O que os formulários perguntaram",
+    "questions_line": "Só você pode responder. Cada formulário seguinte que perguntar o mesmo recebe a sua resposta.",
+    "pick": "Escolha uma resposta",
+    "keep": "Salvar",
+    "unopened": "Os seus dados não abriram",
+    "unsaved": "Os seus dados não foram salvos",
+    "unanswered": "A sua resposta não foi salva"
+  },
+  "sending": {
+    "title": "O formulário da empresa",
+    "start": "Candidatar-se agora",
+    "again": "Tentar de novo",
+    "start_tip": "Preenche o formulário e o envia em seu nome. Pode chamar o seu modelo de IA para algumas respostas",
+    "none": "O app ainda não o abriu.",
+    "unopened": "O estado do formulário não abriu",
+    "step": {
+      "queued": "Começa em breve.",
+      "resume": "O app prepara o seu currículo.",
+      "opening": "O app abre o formulário.",
+      "filling": "O app preenche o formulário.",
+      "sending": "O app apertou enviar e lê o que a página diz."
+    },
+    "status": {
+      "filling": "O app preenche o formulário.",
+      "submitting": "O app apertou enviar e lê o que a página diz.",
+      "submitted": "Enviado. A empresa o recebeu.",
+      "already_applied": "A empresa já tinha uma candidatura sua.",
+      "not_submitted": "Não enviado. A empresa não o recebeu.",
+      "unconfirmed": "O app apertou enviar e não sabe se foi enviado.",
+      "waiting_for_user": "Não enviado. O formulário pergunta algo que só você sabe.",
+      "blocked": "O app parou aqui, porque a página pede algo mais.",
+      "failed": "Não enviado. O app não conseguiu preencher o formulário.",
+      "cancelled": "Não enviado. Você parou.",
+      "interrupted": "Não enviado. O app fechou antes de apertar enviar."
+    },
+    "was_it_sent": "O app nunca envia este formulário de novo sozinho. Procure uma confirmação no seu e-mail. A empresa recebeu?",
+    "it_was": "Sim, recebeu",
+    "it_was_not": "Não, não chegou",
+    "answers": "O que o app pôs no formulário",
+    "not_filled": "O formulário não aceitou",
+    "source": {
+      "applicant": "Dos seus dados",
+      "resume": "Do seu currículo",
+      "posting": "Do anúncio",
+      "search": "Da sua busca de emprego",
+      "rule": "Por uma regra do app",
+      "candidate": "Sua resposta",
+      "model": "Do seu modelo de IA",
+      "left_empty": "Deixado em branco"
+    },
+    "pictures": "As imagens do formulário preenchido estão em",
+    "failed": {
+      "start": "O app não começou o formulário",
+      "stop": "O app não parou",
+      "settle": "A sua resposta não foi salva"
+    }
   }
 }

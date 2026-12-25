@@ -1,4 +1,5 @@
 import { useState, useSyncExternalStore } from "react";
+import type { ApplicantStore } from "./applicant/store";
 import { Applications } from "./applications/Applications";
 import { type ApplicationsStore, inProgress } from "./applications/tracker";
 import { Discover } from "./discover/Discover";
@@ -34,11 +35,11 @@ function Waiting({ wide }: { wide: boolean }) {
   );
 }
 
-type Stores = { discover: DiscoverStore; applications: ApplicationsStore; resume: ResumeStore; models: ModelsStore; wanted: WantedStore; usage: UsageStore };
+type Stores = { discover: DiscoverStore; applicant: ApplicantStore; applications: ApplicationsStore; resume: ResumeStore; models: ModelsStore; wanted: WantedStore; usage: UsageStore };
 
 type Place = Exclude<Screen, "settings"> | Section;
 
-function Main({ shell, discover, applications, resume, models, wanted, usage, wide, place, open }: Stores & { shell: Ready; wide: boolean; place: Place; open: (place: Place) => void }) {
+function Main({ shell, discover, applicant, applications, resume, models, wanted, usage, wide, place, open }: Stores & { shell: Ready; wide: boolean; place: Place; open: (place: Place) => void }) {
   function track(id: string): void {
     applications.open(id);
     open("applications");
@@ -48,7 +49,7 @@ function Main({ shell, discover, applications, resume, models, wanted, usage, wi
     case "discover":
       return <Discover shell={shell} store={discover} wide={wide} set={open} track={track} />;
     case "applications":
-      return <Applications shell={shell} store={applications} />;
+      return <Applications shell={shell} store={applications} applicant={applicant} />;
     case "resume":
       return <MyResume shell={shell} store={resume} />;
     case "usage":
@@ -56,12 +57,13 @@ function Main({ shell, discover, applications, resume, models, wanted, usage, wi
     case "general":
     case "models":
     case "wanted":
+    case "applicant":
     case "about":
-      return <Settings shell={shell} models={models} wanted={wanted} usage={usage} wide={wide} section={place} open={open} />;
+      return <Settings shell={shell} applicant={applicant} models={models} wanted={wanted} usage={usage} wide={wide} section={place} open={open} />;
   }
 }
 
-function Screens({ shell, discover, applications, resume, models, wanted, usage, wide }: Stores & { shell: Ready; wide: boolean }) {
+function Screens({ shell, discover, applicant, applications, resume, models, wanted, usage, wide }: Stores & { shell: Ready; wide: boolean }) {
   const [place, setPlace] = useState<Place>("discover");
   const { jobs } = useSyncExternalStore(discover.subscribe, discover.read);
   const { list } = useSyncExternalStore(applications.subscribe, applications.read);
@@ -76,6 +78,7 @@ function Screens({ shell, discover, applications, resume, models, wanted, usage,
   function open(next: Place): void {
     if (next === "models") models.open();
     if (next === "wanted") wanted.open();
+    if (next === "applicant") applicant.open();
     setPlace(next);
   }
 
@@ -84,7 +87,7 @@ function Screens({ shell, discover, applications, resume, models, wanted, usage,
       <Sidebar
         shell={shell}
         wide={wide}
-        open={place === "general" || place === "models" || place === "wanted" || place === "about" ? "settings" : place}
+        open={place === "general" || place === "models" || place === "wanted" || place === "applicant" || place === "about" ? "settings" : place}
         jobs={jobs.phase === "shown" ? jobs.list.unfiltered : 0}
         applications={list.phase === "listed" ? inProgress(list.cards) : 0}
         spent={summary?.last_7_days_usd}
@@ -92,7 +95,7 @@ function Screens({ shell, discover, applications, resume, models, wanted, usage,
       />
       <div className="grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)]">
         <Banners shell={shell} holds={holds} summary={summary} open={open} />
-        <Main shell={shell} discover={discover} applications={applications} resume={resume} models={models} wanted={wanted} usage={usage} wide={wide} place={place} open={open} />
+        <Main shell={shell} discover={discover} applicant={applicant} applications={applications} resume={resume} models={models} wanted={wanted} usage={usage} wide={wide} place={place} open={open} />
       </div>
     </div>
   );

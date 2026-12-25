@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import { startApplicant } from "./applicant/store";
 import { startApplications } from "./applications/tracker";
 import { startDiscover } from "./discover/store";
 import { startOnboarding } from "./onboarding/store";
@@ -18,13 +19,15 @@ if (!root) {
 const usage = startUsage();
 const models = startModels(usage.refresh);
 const wanted = startWanted();
+const applicant = startApplicant();
 createRoot(root).render(
   <StrictMode>
     <App
       store={startShell()}
       onboarding={startOnboarding(models, wanted)}
       discover={startDiscover()}
-      applications={startApplications()}
+      applicant={applicant}
+      applications={startApplications(applicant)}
       resume={startResume()}
       models={models}
       wanted={wanted}

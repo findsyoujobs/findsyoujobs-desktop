@@ -1,4 +1,4 @@
-import { latin } from "../wanted/pay";
+import { latin } from "../wanted/amount";
 
 /** The highest spend limit the core takes. */
 export const mostLimit = 100_000;

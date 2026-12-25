@@ -1,0 +1,244 @@
+import { type HTMLInputTypeAttribute, type ReactNode, useId, useState, useSyncExternalStore } from "react";
+import type { Facts, Notice, RightToWork, WorkRight } from "../api/types";
+import { byName, countryName } from "../countries";
+import { Failure } from "../Failure";
+import { Icon } from "../icons";
+import { Select } from "../Select";
+import type { Ready } from "../shell";
+import { Pay } from "../wanted/Pay";
+import { Questions } from "./Questions";
+import type { ApplicantStore, Known } from "./store";
+
+type Text = Exclude<{ [Name in keyof Facts]: Facts[Name] extends string ? Name : never }[keyof Facts], "country">;
+type Props = { shell: Ready; store: ApplicantStore; known: Known };
+
+const types: Partial<Record<Text, HTMLInputTypeAttribute>> = { email: "email", phone: "tel", linkedin: "url", github: "url", website: "url" };
+const rights = ["unrestricted", "sponsorship_later", "sponsorship_now"] as const satisfies readonly RightToWork[];
+const notices = ["available", "working", "serving"] as const satisfies readonly Notice["type"][];
+const mostNoticeDays = 730;
+const field = "h-[34px] w-full rounded-[9px] bg-fill px-3 text-[13px] placeholder:text-ink3";
+const small = "text-[12px] leading-[1.45] text-mute";
+
+function Group({ name, children }: { name: string; children: ReactNode }) {
+  return (
+    <fieldset className="shrink-0 rounded-2xl bg-panel p-5 shadow-cardSh">
+      <legend className="float-start pb-3 text-[14.5px] font-bold">{name}</legend>
+      <div className="clear-both grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-x-3.5 gap-y-3">{children}</div>
+    </fieldset>
+  );
+}
+
+function Typed({ shell: { t }, store, known: { applicant }, name }: Props & { name: Text }) {
+  const { facts, from_resume } = applicant;
+  return (
+    <label className="flex flex-col gap-1.5 text-[13px] font-semibold">
+      {t(`applicant.${name}`)}
+      <input
+        key={facts[name]}
+        type={types[name] ?? "text"}
+        dir="auto"
+        autoComplete="off"
+        maxLength={200}
+        placeholder={from_resume[name]}
+        defaultValue={facts[name]}
+        onBlur={({ target }) => {
+          if (target.value.trim() !== facts[name]) store.save({ [name]: target.value });
+        }}
+        onKeyDown={({ key, currentTarget }) => {
+          if (key === "Enter") currentTarget.blur();
+        }}
+        className={`${field} font-medium`}
+      />
+    </label>
+  );
+}
+
+function Rights({ shell: { t, settings, countries }, store, known }: Props) {
+  const { work_rights } = known.applicant.facts;
+  const save = (rights: WorkRight[]): void => store.save({ work_rights: rights });
+  const others = byName(settings.language, countries).filter(({ code }) => work_rights.every(({ country }) => country !== code));
+  return (
+    <fieldset className="shrink-0 rounded-2xl bg-panel p-5 shadow-cardSh">
+      <legend className="float-start pb-1.5 text-[14.5px] font-bold">{t("applicant.rights")}</legend>
+      <p className={`clear-both pb-3 ${small}`}>{t("applicant.rights_line")}</p>
+      <ul className="flex flex-col gap-2">
+        {work_rights.map(({ country, right: given }) => {
+          const name = countryName(settings.language, country);
+          return (
+            <li key={country} className="flex flex-wrap items-center gap-2">
+              <span className="min-w-0 flex-[1_1_140px] text-[13px] font-semibold">{name}</span>
+              <div className="min-w-0 flex-[2_1_240px]">
+                <Select name={name} value={given} pick={(picked) => save(work_rights.map((one) => (one.country === country ? { country, right: picked as RightToWork } : one)))}>
+                  {rights.map((one) => (
+                    <option key={one} value={one}>
+                      {t(`applicant.right.${one}`)}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+              <button
+                type="button"
+                aria-label={t("wanted.remove", { name })}
+                onClick={() => save(work_rights.filter((one) => one.country !== country))}
+                className="grid size-[34px] shrink-0 place-items-center rounded-[9px] bg-fill text-ink2"
+              >
+                <Icon name="x" size={14} />
+              </button>
+            </li>
+          );
+        })}
+        <li>
+          <Select name={t("applicant.add_country")} value="" pick={(country) => save([...work_rights, { country, right: "unrestricted" }])}>
+            <option value="" disabled>
+              {t("applicant.add_country")}
+            </option>
+            {others.map(({ code, name }) => (
+              <option key={code} value={code}>
+                {name}
+              </option>
+            ))}
+          </Select>
+        </li>
+      </ul>
+    </fieldset>
+  );
+}
+
+function NoticeFields({ shell: { t }, store, known }: Props) {
+  const id = useId();
+  const { notice } = known.applicant.facts;
+  const [picked, setPicked] = useState<Notice["type"]>();
+  const type = picked ?? notice?.type;
+  const days = notice?.type === "working" ? notice.days : undefined;
+  const lastDay = notice?.type === "serving" ? notice.last_day : undefined;
+
+  function save(next: Notice | null): void {
+    setPicked(undefined);
+    store.save({ notice: next });
+  }
+
+  function pick(next: string): void {
+    if (next === "") save(null);
+    else if (next === "available") save({ type: "available" });
+    else setPicked(next as Notice["type"]);
+  }
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      <p id={id} className="text-[13px] font-semibold">
+        {t("applicant.notice")}
+      </p>
+      <Select labelledBy={id} value={type ?? ""} pick={pick}>
+        <option value="">{t("applicant.not_said")}</option>
+        {notices.map((one) => (
+          <option key={one} value={one}>
+            {t(`applicant.notice_is.${one}`)}
+          </option>
+        ))}
+      </Select>
+      {type === "working" && (
+        <label className="flex items-center gap-2 text-[13px]">
+          <input
+            key={days}
+            type="number"
+            min={0}
+            max={mostNoticeDays}
+            step={1}
+            required
+            defaultValue={days}
+            onBlur={({ target }) => {
+              if (target.checkValidity() && target.valueAsNumber !== days) save({ type: "working", days: target.valueAsNumber });
+            }}
+            className={`${field} max-w-[92px]`}
+          />
+          {t("applicant.days")}
+        </label>
+      )}
+      {type === "serving" && (
+        <label className="flex flex-wrap items-center gap-2 text-[13px]">
+          {t("applicant.last_day")}
+          <input
+            key={lastDay}
+            type="date"
+            required
+            defaultValue={lastDay}
+            onBlur={({ target }) => {
+              if (target.checkValidity() && target.value !== lastDay) save({ type: "serving", last_day: target.value });
+            }}
+            className={`${field} max-w-[160px]`}
+          />
+        </label>
+      )}
+    </div>
+  );
+}
+
+function Country({ shell: { t, settings, countries }, store, known }: Props) {
+  const id = useId();
+  return (
+    <div className="flex flex-col gap-1.5">
+      <p id={id} className="text-[13px] font-semibold">
+        {t("applicant.country")}
+      </p>
+      <Select labelledBy={id} value={known.applicant.facts.country} pick={(country) => store.save({ country })}>
+        <option value="">{t("applicant.not_said")}</option>
+        {byName(settings.language, countries).map(({ code, name }) => (
+          <option key={code} value={code}>
+            {name}
+          </option>
+        ))}
+      </Select>
+    </div>
+  );
+}
+
+function Shown({ shell, store, known }: Props) {
+  const { t, settings, countries } = shell;
+  const { unsaved, applicant } = known;
+  const { facts, questions } = applicant;
+  const home = countries.find(({ code }) => code === (facts.country || settings.country));
+  const typed = (names: readonly Text[]): ReactNode => names.map((name) => <Typed key={name} shell={shell} store={store} known={known} name={name} />);
+  return (
+    <>
+      <p className="text-[13px] leading-[1.5] text-ink2">{t("applicant.line")}</p>
+      {unsaved && <Failure t={t} title={t("applicant.unsaved")} error={unsaved.error} again={t("unsaved.retry")} retry={unsaved.retry} />}
+      {questions.length > 0 && (
+        <section aria-labelledby="questions" className="flex shrink-0 flex-col gap-3 rounded-2xl bg-panel p-5 shadow-cardSh">
+          <h3 id="questions" className="text-[14.5px] font-bold">
+            {t("applicant.questions")}
+          </h3>
+          <p className={small}>{t("applicant.questions_line")}</p>
+          <Questions t={t} store={store} />
+        </section>
+      )}
+      <Group name={t("applicant.you")}>{typed(["first_name", "last_name", "preferred_name", "email", "phone"])}</Group>
+      <Group name={t("applicant.address")}>
+        {typed(["street", "city", "region", "postal_code"])}
+        <Country shell={shell} store={store} known={known} />
+      </Group>
+      <Group name={t("applicant.links")}>{typed(["linkedin", "github", "website"])}</Group>
+      <Rights shell={shell} store={store} known={known} />
+      <Group name={t("applicant.job")}>
+        <NoticeFields shell={shell} store={store} known={known} />
+        <Pay
+          shell={shell}
+          name={t("applicant.current_pay")}
+          amountName={t("applicant.current_pay")}
+          line={t("applicant.current_pay_line")}
+          pay={facts.current_pay}
+          currency={home?.currency ?? null}
+          keep={(current_pay) => store.save({ current_pay })}
+        />
+      </Group>
+    </>
+  );
+}
+
+/** What forms ask that the resume does not say. */
+export function Details({ shell, store }: Omit<Props, "known">) {
+  const { t } = shell;
+  const state = useSyncExternalStore(store.subscribe, store.read);
+  if (state.phase === "loading") return <div aria-busy="true" className="h-[320px] shrink-0 rounded-2xl bg-fill" />;
+  if (state.phase === "unopened") return <Failure t={t} title={t("applicant.unopened")} error={state.error} again={t("failed.retry")} retry={store.open} />;
+  return <Shown shell={shell} store={store} known={state} />;
+}

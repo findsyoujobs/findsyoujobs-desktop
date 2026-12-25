@@ -1,5 +1,6 @@
 import { type ReactNode, useState, useSyncExternalStore } from "react";
 import type { ApplicationCard, ApplicationStage } from "../api/types";
+import type { ApplicantStore } from "../applicant/store";
 import { Casey } from "../Casey";
 import { Failure } from "../Failure";
 import { Icon } from "../icons";
@@ -155,7 +156,7 @@ function Screen({ title, line, add, busy, children }: { title: string; line?: st
   );
 }
 
-export function Applications({ shell, store }: Props) {
+export function Applications({ shell, store, applicant }: Props & { applicant: ApplicantStore }) {
   const { t, settings } = shell;
   const { list, opened, logging, drafts } = useSyncExternalStore(store.subscribe, store.read);
   const { reading } = useSyncExternalStore(store.tailored.subscribe, store.tailored.read);
@@ -196,7 +197,7 @@ export function Applications({ shell, store }: Props) {
       ) : (
         <Board shell={shell} store={store} cards={cards} />
       )}
-      {opened && <Detail shell={shell} store={store} opened={opened} draft={drafts.get(opened.id)} />}
+      {opened && <Detail shell={shell} store={store} applicant={applicant} opened={opened} draft={drafts.get(opened.id)} />}
       {reading && <TailoredDialog key={reading.card.id} shell={shell} store={store.tailored} reading={reading} />}
       {logging && <LogForm shell={shell} store={store} logging={logging} />}
     </Screen>

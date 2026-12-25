@@ -103,6 +103,21 @@ test("R1.5: the UI holds each of the core's error codes, and reads each", () => 
     "not_a_web_link",
     "already_tracked",
     "unknown_application",
+    "unknown_question",
+    "needs_answer",
+    "file_needed",
+    "account_needed",
+    "captcha_shown",
+    "email_code_needed",
+    "form_not_found",
+    "form_stuck",
+    "field_not_filled",
+    "submit_refused",
+    "submit_unconfirmed",
+    "already_sent",
+    "no_link",
+    "resume_not_written",
+    "answers_unparseable",
   ]);
   expect(errorCodes.map((code) => readErrorCode(code, "code", fail))).toEqual(errorCodes);
 });

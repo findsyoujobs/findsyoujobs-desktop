@@ -1,6 +1,8 @@
 import { call, type Input, on } from "../api/client";
 import type { Application, ApplicationCard, ApplicationStage } from "../api/types";
+import type { ApplicantStore } from "../applicant/store";
 import { startTailored, type TailoredStore } from "./resumes";
+import { type SendingStore, startSending } from "./forms";
 
 /** The stages, in the order the board shows them. */
 export const stages: readonly ApplicationStage[] = ["queued", "seeking_referral", "applied", "interviewing", "offer", "rejected"];
@@ -40,6 +42,8 @@ export type ApplicationsStore = {
   log: (input: Input<"applications.add_manual">) => void;
   /** The resume of 1 application, in front of the board. */
   tailored: TailoredStore;
+  /** The employer's form of the application the user opened. */
+  sending: SendingStore;
 };
 
 /** How many applications no employer has rejected. */
@@ -48,11 +52,12 @@ export function inProgress(cards: readonly ApplicationCard[]): number {
 }
 
 /** Asks the core for the applications, again each time a resume moves, and sends it 1 change at a time, so that the last answer holds every change before it. */
-export function startApplications(): ApplicationsStore {
+export function startApplications(applicant: ApplicantStore): ApplicationsStore {
   const watchers = new Set<() => void>();
   let state: ApplicationsState = { list: { phase: "loading" }, hideRejected: true, drafts: new Map() };
   let turn = Promise.resolve();
   const tailored = startTailored(reload);
+  const sending = startSending(applicant);
 
   function show(next: Partial<ApplicationsState>): void {
     state = { ...state, ...next };
@@ -93,7 +98,9 @@ export function startApplications(): ApplicationsStore {
 
   async function open(id: string): Promise<void> {
     try {
-      showOpened(id, { detail: { phase: "found", application: await call("applications.get", { id }) } });
+      const application = await call("applications.get", { id });
+      showOpened(id, { detail: { phase: "found", application } });
+      if (application.card.origin === "discovered") sending.open(id);
     } catch (error: unknown) {
       reportError(error);
       showOpened(id, { detail: { phase: "unopened", error } });
@@ -162,14 +169,16 @@ export function startApplications(): ApplicationsStore {
   }
 
   startLoad();
-  on("operation.changed", ({ kind, progress }) => {
-    if (kind !== "tailor" || progress !== null) return;
+  on("operation.changed", ({ id, kind, progress, progress_note }) => {
+    if (kind === "apply" && progress !== null) sending.moved(id, progress_note);
+    if ((kind !== "tailor" && kind !== "apply") || progress !== null) return;
     reload();
-    tailored.refresh();
+    if (kind === "tailor") tailored.refresh();
   }).catch(reportError);
 
   return {
     tailored,
+    sending,
     read: () => state,
     subscribe(changed) {
       watchers.add(changed);

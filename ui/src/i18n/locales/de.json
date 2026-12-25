@@ -380,7 +380,8 @@
     "models": "KI-Modelle",
     "about": "Über die App",
     "saved": "Wird sofort gespeichert",
-    "wanted": "Jobsuche"
+    "wanted": "Jobsuche",
+    "applicant": "Angaben für Bewerbungen"
   },
   "general": {
     "language": "Sprache der App",
@@ -553,7 +554,7 @@
     "unknown_job": "Die App hat diese Stelle nicht mehr.",
     "titles_unparseable": "Die Antwort des KI-Modells enthielt keine Jobtitel, die die App lesen kann.",
     "no_title": "Deine Jobsuche braucht mindestens 1 Jobtitel.",
-    "posting_closed": "Die Jobbörse hat diese Anzeige geschlossen, darum schreibt die App keinen Lebenslauf dafür.",
+    "posting_closed": "Die Jobbörse hat diese Anzeige geschlossen.",
     "posting_empty": "Die App hat keinen Text dieser Anzeige und kann keinen Lebenslauf daran anpassen.",
     "resume_flat": "Dein Lebenslauf hat keine Überschriften. Ergänze welche in Mein Lebenslauf, etwa Berufserfahrung und Kenntnisse.",
     "document_unparseable": "Die Antwort des KI-Modells hatte nicht die Form, die die App lesen kann.",
@@ -564,7 +565,22 @@
     "browser_failed": "Google Chrome konnte das PDF nicht erstellen.",
     "browser_timed_out": "Google Chrome brauchte zu lange für das PDF.",
     "file_not_written": "Die App konnte die Datei nicht in deinen Ordner Downloads schreiben.",
-    "paused": "Der KI-Anbieter hat wiederholt versagt, daher pausiert die App ihre Aufrufe."
+    "paused": "Der KI-Anbieter hat wiederholt versagt, daher pausiert die App ihre Aufrufe.",
+    "unknown_question": "Die App hat diese Frage nicht mehr.",
+    "needs_answer": "Das Formular fragt etwas, das nur du beantworten kannst.",
+    "file_needed": "Das Formular verlangt eine Datei, die die App nicht hat.",
+    "account_needed": "Das Formular verlangt ein Konto, und die App meldet sich dort noch nicht an.",
+    "captcha_shown": "Die Seite zeigt ein Rätsel, das einen Menschen prüft. Die App löst es noch nicht.",
+    "email_code_needed": "Die Seite will einen Code aus deinen E-Mails. Die App liest ihn noch nicht.",
+    "form_not_found": "Die App hat auf der Seite kein Bewerbungsformular gefunden.",
+    "form_stuck": "Das Formular ging nicht zur nächsten Seite weiter.",
+    "field_not_filled": "Ein Feld des Formulars hat die Antwort nicht behalten.",
+    "submit_refused": "Die Seite hat die Bewerbung nicht angenommen.",
+    "submit_unconfirmed": "Die App hat auf Absenden gedrückt und weiß nicht, ob die Bewerbung angekommen ist.",
+    "already_sent": "Diese Bewerbung ist schon raus, oder vielleicht.",
+    "no_link": "Die App hat keinen Link zu dieser Anzeige.",
+    "resume_not_written": "Diese Bewerbung hat noch keinen Lebenslauf. Schreib ihn zuerst.",
+    "answers_unparseable": "Die Antworten des KI-Modells für das Formular konnte die App nicht lesen."
   },
   "tailored": {
     "title": "Angepasster Lebenslauf",
@@ -711,5 +727,100 @@
     "wrong": "Gib einen Betrag von 0 bis {{most}} ein, zum Beispiel {{example}}.",
     "empty": "Noch hat nichts etwas gekostet",
     "unread": "Der Verbrauch ist nicht lesbar"
+  },
+  "applicant": {
+    "line": "Danach fragen Formulare, und dein Lebenslauf sagt es vielleicht nicht. Eine graue Antwort stammt aus deinem Lebenslauf. Die App rät nie.",
+    "you": "Du",
+    "first_name": "Vorname",
+    "last_name": "Nachname",
+    "preferred_name": "Rufname",
+    "email": "E-Mail",
+    "phone": "Telefon mit Ländervorwahl",
+    "address": "Adresse",
+    "street": "Straße und Hausnummer",
+    "city": "Stadt",
+    "region": "Bundesland oder Provinz",
+    "postal_code": "Postleitzahl",
+    "country": "Land",
+    "links": "Links",
+    "linkedin": "LinkedIn",
+    "github": "GitHub",
+    "website": "Website",
+    "rights": "Wo du arbeiten darfst",
+    "rights_line": "Formulare fragen, ob du ein Visum brauchst. Füge jedes Land hinzu, in dem du Arbeit suchst.",
+    "add_country": "Land hinzufügen",
+    "right": {
+      "unrestricted": "Für jeden Arbeitgeber, ohne Visum von ihm",
+      "sponsorship_later": "Jetzt schon, aber später brauche ich ein Visum vom Arbeitgeber",
+      "sponsorship_now": "Nur mit einem Visum vom Arbeitgeber"
+    },
+    "job": "Deine jetzige Stelle",
+    "notice": "Wann du anfangen kannst",
+    "not_said": "Keine Angabe",
+    "notice_is": {
+      "available": "Sofort",
+      "working": "Nach einer Kündigungsfrist",
+      "serving": "Ich habe schon gekündigt"
+    },
+    "days": "Tage Kündigungsfrist",
+    "last_day": "Mein letzter Tag",
+    "current_pay": "Dein jetziges Gehalt im Jahr",
+    "current_pay_line": "Freiwillig. Fragt ein Formular nach deinem Wunschgehalt, nimmt die App das niedrigste Gehalt aus deiner Jobsuche.",
+    "questions": "Was Formulare dich gefragt haben",
+    "questions_line": "Das kannst nur du beantworten. Jedes spätere Formular mit derselben Frage bekommt deine Antwort.",
+    "pick": "Antwort wählen",
+    "keep": "Speichern",
+    "unopened": "Deine Angaben wurden nicht geöffnet",
+    "unsaved": "Deine Angaben wurden nicht gespeichert",
+    "unanswered": "Deine Antwort wurde nicht gespeichert"
+  },
+  "sending": {
+    "title": "Das Formular des Arbeitgebers",
+    "start": "Jetzt bewerben",
+    "again": "Noch einmal versuchen",
+    "start_tip": "Füllt das Formular aus und sendet es unter deinem Namen. Für manche Antworten fragt es dein KI-Modell",
+    "none": "Die App hat es noch nicht geöffnet.",
+    "unopened": "Der Stand des Formulars wurde nicht geöffnet",
+    "step": {
+      "queued": "Es geht gleich los.",
+      "resume": "Die App bereitet deinen Lebenslauf vor.",
+      "opening": "Die App öffnet das Formular.",
+      "filling": "Die App füllt das Formular aus.",
+      "sending": "Die App hat auf Absenden gedrückt und liest, was die Seite sagt."
+    },
+    "status": {
+      "filling": "Die App füllt das Formular aus.",
+      "submitting": "Die App hat auf Absenden gedrückt und liest, was die Seite sagt.",
+      "submitted": "Gesendet. Der Arbeitgeber hat es.",
+      "already_applied": "Der Arbeitgeber hatte schon eine Bewerbung von dir.",
+      "not_submitted": "Nicht gesendet. Der Arbeitgeber hat es nicht.",
+      "unconfirmed": "Die App hat auf Absenden gedrückt und weiß nicht, ob es angekommen ist.",
+      "waiting_for_user": "Nicht gesendet. Das Formular fragt etwas, das nur du weißt.",
+      "blocked": "Die App hat hier angehalten, weil die Seite mehr verlangt.",
+      "failed": "Nicht gesendet. Die App konnte das Formular nicht ausfüllen.",
+      "cancelled": "Nicht gesendet. Du hast es gestoppt.",
+      "interrupted": "Nicht gesendet. Die App wurde vor dem Absenden geschlossen."
+    },
+    "was_it_sent": "Die App sendet dieses Formular nie von selbst noch einmal. Such in deinen E-Mails nach einer Bestätigung. Hat der Arbeitgeber es bekommen?",
+    "it_was": "Ja, er hat es",
+    "it_was_not": "Nein, es kam nicht an",
+    "answers": "Was die App ins Formular eingetragen hat",
+    "not_filled": "Das Formular hat es nicht angenommen",
+    "source": {
+      "applicant": "Aus deinen Angaben",
+      "resume": "Aus deinem Lebenslauf",
+      "posting": "Aus der Anzeige",
+      "search": "Aus deiner Jobsuche",
+      "rule": "Nach einer Regel der App",
+      "candidate": "Deine Antwort",
+      "model": "Von deinem KI-Modell",
+      "left_empty": "Leer gelassen"
+    },
+    "pictures": "Bilder des ausgefüllten Formulars liegen in",
+    "failed": {
+      "start": "Die App hat mit dem Formular nicht begonnen",
+      "stop": "Die App hat nicht angehalten",
+      "settle": "Deine Antwort wurde nicht gespeichert"
+    }
   }
 }
