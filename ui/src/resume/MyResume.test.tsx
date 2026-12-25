@@ -101,7 +101,7 @@ test("a picked file shows as a page, is saved only on Use this resume, and then 
   const page = await screen.findByRole("article", { name: "zoë.md" });
   expect(within(page).getByRole("heading", { name: "Zoë Lindqvist" })).toBeTruthy();
   expect(screen.getByText("The resume check found nothing to fix.")).toBeTruthy();
-  expect(screen.getByRole("status").textContent).toBe("The app read zoë.mdIt is not saved yet.");
+  expect(screen.getByRole("status").textContent).toBe("The app read zoë.mdIt is not saved yet.If an AI model is connected, it reads a new resume 1 time to suggest job titles. Your provider can charge you for that call.");
   expect(sent(core, "resume.import")).toEqual([{ filename: "zoë.md", bytes: Buffer.from("# Zoë Lindqvist\n").toString("base64") }]);
   expect(sent(core, "resume.save")).toEqual([]);
 
@@ -193,7 +193,7 @@ test("Edit opens the markdown, and Save keeps the change as the next version of 
   expect(within(page).getByText("Led 5 engineers.")).toBeTruthy();
   expect(screen.getByText(/^Version 8 · .* · asha\.docx$/)).toBeTruthy();
   expect(sent(core, "resume.save")).toEqual([
-    { markdown: `${markdown}- Led 5 engineers.`, source_format: "docx", source_filename: "asha.docx" },
+    { markdown: `${markdown}- Led 5 engineers.`, source_format: "docx", source_filename: "asha.docx", is_edit: true },
   ]);
 });
 
@@ -257,7 +257,7 @@ test("a second file names the version it replaces, and Keep the old one leaves t
   await screen.findByRole("article", { name: "My resume" });
   await user.upload(picker(), file());
   await screen.findByRole("article", { name: "zoë.md" });
-  expect(screen.getByRole("status").textContent).toBe("The app read zoë.mdIt replaces version 7 when you use it.");
+  expect(screen.getByRole("status").textContent).toBe("The app read zoë.mdIt replaces version 7 when you use it.If an AI model is connected, it reads a new resume 1 time to suggest job titles. Your provider can charge you for that call.");
   await user.click(press("Keep the old one"));
   expect(await screen.findByRole("heading", { name: "Asha Raman" })).toBeTruthy();
   expect(core.resume()).toEqual(kept);

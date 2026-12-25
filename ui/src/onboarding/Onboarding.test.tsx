@@ -1,9 +1,10 @@
 /** @vitest-environment jsdom */
+import { emit } from "@tauri-apps/api/event";
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { screen, within } from "@testing-library/dom";
 import { type UserEvent, userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
-import type { Resume, Step } from "../api/types";
+import { eventChannel, type Resume, type Step } from "../api/types";
 import { violations } from "../tests/axe";
 import { type FakeCore, fakeCore, fakeDisplay, openPage } from "../tests/fakes";
 
@@ -85,16 +86,19 @@ test("a new user walks from the language to Discover, and the app then opens wit
   await heading("Your resume");
   expect(button("Continue").disabled).toBe(true);
   await user.upload(screen.getByLabelText("Choose a file"), new File([resume.markdown], "asha.md"));
+  expect(await screen.findByText("If an AI model is connected, it reads a new resume 1 time to suggest job titles. Your provider can charge you for that call.")).toBeTruthy();
+  expect(core.wanted.calls()).toBe(0);
   await press(user, "Use this resume");
-  expect(await screen.findByText("Continue asks open/small for job titles that fit your resume. This is 1 call, and your provider can charge you for it.")).toBeTruthy();
-  expect(asked(core, "titles.from_resume")).toEqual([]);
+  await vi.waitFor(() => expect(button("Continue").disabled).toBe(false));
+  expect(core.wanted.calls()).toBe(1);
   await press(user, "Continue");
   await heading("Set up your job search");
-  expect(asked(core, "titles.from_resume")).toEqual([{}]);
   await press(user, "Continue");
 
   await heading("What you want");
   await vi.waitFor(() => expect(chips("Job titles")).toEqual(["Backend Engineer", "Site Reliability Engineer"]));
+  expect(screen.getByText("open/small read your resume. The call cost $0.0042, as the provider reports it.")).toBeTruthy();
+  expect(chips("Places")).toEqual(["India"]);
   expect(screen.getByRole<HTMLSelectElement>("combobox", { name: "Currency" }).value).toBe("INR");
   await press(user, "Continue");
 
@@ -175,7 +179,7 @@ test("without a model there is no call: the user types a title, and the app says
   await press(user, "Continue");
   await press(user, "Continue");
   await heading("What you want");
-  expect(asked(core, "titles.from_resume")).toEqual([]);
+  expect(core.wanted.calls()).toBe(0);
   expect(await screen.findByText("Your job search needs at least 1 job title.")).toBeTruthy();
   expect(button("Continue").disabled).toBe(true);
 
@@ -190,43 +194,62 @@ test("without a model there is no call: the user types a title, and the app says
   expect(core.wanted.prefs().titles).toEqual(["Platform Engineer"]);
 });
 
-test("a call that failed says why, and the user types titles by hand or tries again", async () => {
-  const core = fakeCore({ step: "resume", resume });
+test("a call that failed says why and what it cost, and the user types titles by hand or tries again", async () => {
+  const core = fakeCore({ step: "wanted", resume });
+  core.wanted.hold();
   await connect(core);
-  core.refusals.set("titles.from_resume", { code: "titles_unparseable", detail: "no JSON" });
+  core.wanted.end("titles_unparseable");
   const user = await launch(core);
-  await screen.findByText(/^Continue asks open\/small/);
-  await press(user, "Continue");
-  await press(user, "Continue");
   const alert = await screen.findByRole("alert");
   expect(within(alert).getByRole("heading").textContent).toBe("Your AI model suggested no titles");
   expect(alert.textContent).toContain("You can type your job titles yourself. The AI model's answer held no job titles the app can read.");
   expect(alert.textContent).toContain("titles_unparseable");
+  expect(screen.getByText("The call cost $0.0042, as the provider reports it.")).toBeTruthy();
+  expect(core.wanted.calls()).toBe(1);
 
-  core.refusals.clear();
   await press(user, "Try again");
+  expect(await screen.findByText("Your AI model reads your resume now.")).toBeTruthy();
+  await emit(eventChannel, core.wanted.end());
   await vi.waitFor(() => expect(chips("Job titles")).toEqual(["Backend Engineer", "Site Reliability Engineer"]));
   expect(screen.queryByRole("alert")).toBeNull();
+  expect(core.wanted.calls()).toBe(2);
+});
+
+test("a call that the last quit cut off says so, and opening the step again asks nothing", async () => {
+  const core = fakeCore({ step: "wanted", resume });
+  core.wanted.hold();
+  await connect(core);
+  core.wanted.end("interrupted");
+  await launch(core);
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toContain("The app closed during the call, so the answer is lost.");
+  expect(screen.getByText("The cost of the call is not known.")).toBeTruthy();
+  await openPage();
+  await heading("What you want");
+  await screen.findByRole("alert");
+  expect(core.wanted.calls()).toBe(1);
 });
 
 test("the user goes on while the model reads, and the titles arrive on the step", async () => {
   const core = fakeCore({ step: "resume", resume });
+  core.wanted.hold();
   await connect(core);
-  let answer = (): void => undefined;
-  core.holds.set("titles.from_resume", new Promise<void>((resolve) => (answer = resolve)));
   const user = await launch(core);
-  await screen.findByText(/^Continue asks open\/small/);
+  await heading("Your resume");
+  await vi.waitFor(() => expect(button("Continue").disabled).toBe(false));
   await press(user, "Continue");
   await press(user, "Continue");
   expect(await screen.findByText("Your AI model reads your resume now.")).toBeTruthy();
-  answer();
+  await emit(eventChannel, core.wanted.end());
   await vi.waitFor(() => expect(chips("Job titles")).toEqual(["Backend Engineer", "Site Reliability Engineer"]));
-  expect(asked(core, "titles.from_resume")).toHaveLength(1);
+  expect(core.wanted.calls()).toBe(1);
+  expect(asked(core, "titles.from_resume")).toEqual([]);
 });
 
 test("the map takes the user back to a finished step, and a second Continue there costs no second call", async () => {
   const core = fakeCore({ step: "wanted", resume, prefs: { titles: ["Backend Engineer"], suggested: { titles: ["Backend Engineer"], is_old: false } } });
   await connect(core);
+  expect(core.wanted.calls()).toBe(1);
   const user = await launch(core);
   await heading("What you want");
   await press(user, "All steps");
@@ -237,7 +260,7 @@ test("the map takes the user back to a finished step, and a second Continue ther
   await vi.waitFor(() => expect(button("Continue").disabled).toBe(false));
   await press(user, "Continue");
   await heading("Set up your job search");
-  expect(asked(core, "titles.from_resume")).toEqual([]);
+  expect(core.wanted.calls()).toBe(1);
   await press(user, "Continue");
   await heading("What you want");
 });

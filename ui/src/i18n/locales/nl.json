@@ -23,11 +23,10 @@
       "wanted": "Wat je zoekt"
     },
     "failed": "Deze stap is niet afgerond",
-    "country_line": "Dit bepaalt beginwaarden, zoals de valuta van je salaris. Je kunt ze allemaal wijzigen in Instellingen.",
+    "country_line": "Dit bepaalt beginwaarden, zoals de valuta van je salaris en de eerste plaats in je zoektocht naar werk. Je kunt ze allemaal wijzigen in Instellingen.",
     "model_line": "Je cv gaat alleen naar de aanbieder die je kiest.",
     "no_model": "Zonder model typ je je functietitels zelf en krijgen vacatures geen score. Je kunt later in Instellingen een model toevoegen.",
     "without": "Beginnen zonder AI",
-    "resume_call": "Doorgaan vraagt {{model}} om functietitels die bij je cv passen. Dat is 1 aanroep, die je aanbieder in rekening kan brengen.",
     "set": "Je bent klaar",
     "set_line": "Volg een bedrijf in Ontdekken en start dan een zoekopdracht. Die houdt alleen de nieuwe vacatures die passen bij wat je zoekt.",
     "open": "Ontdekken openen"
@@ -280,6 +279,7 @@
     "use": "Dit cv gebruiken",
     "keep": "Het oude houden",
     "unkept": "Het is nog niet bewaard.",
+    "asks": "Als er een AI-model verbonden is, leest het een nieuw cv 1 keer om functietitels voor te stellen. Je aanbieder kan die aanroep in rekening brengen.",
     "edit": "Bewerken",
     "save": "Bewaren",
     "text": "De tekst van je cv, in Markdown",
@@ -313,6 +313,15 @@
     "again": "Opnieuw voorstellen",
     "cost": "Dit is 1 aanroep van je AI-model, die je aanbieder in rekening kan brengen.",
     "reading": "Je AI-model leest nu je cv.",
+    "read": "{{model}} heeft je cv gelezen.",
+    "paid": {
+      "provider": "De aanroep kostte {{cost}}, volgens de aanbieder.",
+      "price_list": "De aanroep kostte {{cost}}, volgens de prijslijst van de app.",
+      "plan": "Je abonnement dekt de aanroep.",
+      "local": "De aanroep kostte niets.",
+      "unknown": "De kosten van de aanroep zijn niet bekend."
+    },
+    "interrupted": "De app sloot tijdens de aanroep, dus het antwoord is verloren.",
     "failed": "Je AI-model stelde geen titels voor",
     "old": "Je cv is na deze suggesties gewijzigd.",
     "by_hand": "Je kunt je functietitels zelf typen.",

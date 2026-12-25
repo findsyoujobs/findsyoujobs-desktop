@@ -91,6 +91,7 @@ function Found({ shell: { t }, store, read, resume }: Props & { read: Read; resu
       <div role="status" className="min-w-0 flex-[1_1_260px]">
         <h2 className="text-[14px] font-extrabold wrap-anywhere">{t("resume.read", { file: read.file.name })}</h2>
         <p className="text-[12.5px] text-ink2">{resume === null ? t("resume.unkept") : t("resume.replaces", { version: resume.version })}</p>
+        <p className="text-[12.5px] text-ink2">{t("resume.asks")}</p>
       </div>
       <button type="button" disabled={read.saving} onClick={store.drop} className={quiet}>
         {t(resume === null ? "resume.cancel" : "resume.keep")}

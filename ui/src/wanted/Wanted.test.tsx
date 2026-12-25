@@ -3,6 +3,7 @@ import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { screen, within } from "@testing-library/dom";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
+import type { Resume } from "../api/types";
 import { violations } from "../tests/axe";
 import { type FakeCore, fakeCore, fakeDisplay, openPage, openSettings } from "../tests/fakes";
 import { amountOf, amountWords } from "./pay";
@@ -36,7 +37,7 @@ afterEach(() => {
 });
 
 test("R4.12: the arrows and Enter pick a place, and the last option is the text as typed", async () => {
-  const { core, user } = await launch();
+  const { core, user } = await launch(fakeCore({ prefs: { titles: ["Cook"], places: [] } }));
   await user.type(await screen.findByRole("combobox", { name: "Add a city, region or Remote" }), "berlin");
   await vi.waitFor(() => expect(options()).toEqual(["Berlin, Germany", "Berlin, New Hampshire, United States", "Add “berlin” as you typed it"]));
   await user.keyboard("{ArrowDown}{Enter}");
@@ -47,7 +48,7 @@ test("R4.12: the arrows and Enter pick a place, and the last option is the text 
   await user.type(field("Add a city, region or Remote"), "berlin");
   await vi.waitFor(() => expect(options()).toEqual(["Berlin, Germany", "Add “berlin” as you typed it"]));
   await user.click(screen.getByRole("option", { name: "Add “berlin” as you typed it" }));
-  await vi.waitFor(() => expect(core.wanted.prefs().places.at(-1)).toEqual({ geonames_id: null, label: "berlin", kind: "typed" }));
+  await vi.waitFor(() => expect(core.wanted.prefs().places?.at(-1)).toEqual({ geonames_id: null, label: "berlin", kind: "typed" }));
 });
 
 test("Enter pressed before the suggestions arrive takes the best one, not the text", async () => {
@@ -61,8 +62,42 @@ test("Enter pressed before the suggestions arrive takes the best one, not the te
   await vi.waitFor(() => expect(saved(core)).toEqual([{ titles: ["Cook", "Data Engineer"] }]));
 });
 
+test("R4.10: the places start as the user's country, follow a new one, and stop once the user picks", async () => {
+  const { core, user } = await launch(fakeCore({ settings: { country: "IN" }, prefs: { titles: ["Cook"] } }));
+  const chips = (): string[] => within(screen.getByRole("list", { name: "Places" })).queryAllByRole("listitem").map((chip) => chip.textContent);
+  await vi.waitFor(() => expect(chips()).toEqual(["India"]));
+  await user.click(screen.getByRole("button", { name: "General" }));
+  await user.selectOptions(screen.getByRole("combobox", { name: "Your country" }), "Germany");
+  await user.click(screen.getByRole("button", { name: "Job search" }));
+  await vi.waitFor(() => expect(chips()).toEqual(["Germany"]));
+  expect(saved(core)).toEqual([]);
+
+  await user.click(screen.getByRole("button", { name: "Remove Germany" }));
+  await vi.waitFor(() => expect(saved(core)).toEqual([{ places: [] }]));
+  expect(await screen.findByText("With no place here, every place counts.")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "General" }));
+  await user.selectOptions(screen.getByRole("combobox", { name: "Your country" }), "India");
+  await user.click(screen.getByRole("button", { name: "Job search" }));
+  await vi.waitFor(() => expect(core.sent.at(-1)?.name).toBe("prefs.get"));
+  expect(screen.getByText("With no place here, every place counts.")).toBeTruthy();
+});
+
+test("a provider connected in Settings starts the 1 call for a kept resume, and Job search shows its titles and cost", async () => {
+  const resume: Resume = { markdown: "# Asha", version: 1, source_format: "md", source_filename: "asha.md", updated_at: 0, warnings: [] };
+  const { core, user } = await launch(fakeCore({ resume, prefs: { titles: ["Cook"] } }));
+  expect(core.wanted.calls()).toBe(0);
+  await user.click(screen.getByRole("button", { name: "AI models" }));
+  await user.click(await screen.findByRole("button", { name: "Set up, OpenRouter" }));
+  await user.type(screen.getByLabelText("API key"), "sk-test-key-WXYZ");
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  await vi.waitFor(() => expect(core.wanted.calls()).toBe(1));
+  await user.click(screen.getByRole("button", { name: "Job search" }));
+  expect(await screen.findByRole("button", { name: "Add Backend Engineer" })).toBeTruthy();
+  expect(screen.getByText("open/small read your resume. The call cost $0.0042, as the provider reports it.")).toBeTruthy();
+});
+
 test("remote work is found by its name in the app's language", async () => {
-  const { core, user } = await launch(fakeCore({ settings: { language: "de" }, prefs: { titles: ["Cook"] } }));
+  const { core, user } = await launch(fakeCore({ settings: { language: "de" }, prefs: { titles: ["Cook"], places: [] } }));
   await user.type(await screen.findByRole("combobox", { name: "Stadt, Region oder Homeoffice hinzufügen" }), "home{Enter}");
   await vi.waitFor(() => expect(core.wanted.prefs().places).toEqual([{ geonames_id: null, label: "Remote", kind: "remote" }]));
   expect(screen.getByRole("button", { name: "Homeoffice entfernen" })).toBeTruthy();

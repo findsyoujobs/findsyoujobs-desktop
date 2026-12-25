@@ -120,7 +120,7 @@ export function startResume(): ResumeStore {
     write: (editing, markdown) => show({ ...state, work: { ...editing, markdown } }),
     save(editing) {
       const { resume, markdown } = editing;
-      void save(editing, { markdown, source_format: resume.source_format, source_filename: resume.source_filename });
+      void save(editing, { markdown, source_format: resume.source_format, source_filename: resume.source_filename, is_edit: true });
     },
   };
 }

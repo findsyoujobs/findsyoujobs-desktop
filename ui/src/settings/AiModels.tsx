@@ -1,5 +1,6 @@
 import { type ReactNode, useSyncExternalStore } from "react";
 import type { ErrorCode, KnownProvider, LastTest, Provider, Route, TestAnswer } from "../api/types";
+import { dollars } from "../dollars";
 import { Failure } from "../Failure";
 import type { Translate } from "../i18n/i18n";
 import { Icon } from "../icons";
@@ -39,8 +40,7 @@ function healthOf({ connection }: KnownProvider): Health {
 }
 
 function costLine({ shell: { t, settings }, answer, pricesChecked }: { shell: Ready; answer: TestAnswer; pricesChecked: string }): string {
-  const money = new Intl.NumberFormat(settings.language, { style: "currency", currency: "USD", maximumSignificantDigits: 3 });
-  const cost = answer.cost_usd === null ? "" : money.format(answer.cost_usd);
+  const cost = answer.cost_usd === null ? "" : dollars(settings.language, answer.cost_usd);
   const date = new Intl.DateTimeFormat(settings.language, { dateStyle: "medium", timeZone: "UTC" }).format(new Date(pricesChecked));
   return t(`models.cost.${answer.cost_source}`, { cost, date });
 }

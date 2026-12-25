@@ -23,11 +23,10 @@
       "wanted": "O que você procura"
     },
     "failed": "Esta etapa não terminou",
-    "country_line": "Ele define valores iniciais, como a moeda do seu salário. Você pode mudar cada um deles nas Configurações.",
+    "country_line": "Ele define valores iniciais, como a moeda do seu salário e o primeiro lugar da sua busca de emprego. Você pode mudar cada um deles nas Configurações.",
     "model_line": "Seu currículo vai só para o provedor que você escolher.",
     "no_model": "Sem um modelo, você digita os cargos e as vagas não recebem pontuação. Você pode adicionar um modelo depois nas Configurações.",
     "without": "Começar sem IA",
-    "resume_call": "Continuar pede a {{model}} cargos que combinam com seu currículo. É 1 chamada, e seu provedor pode cobrar por ela.",
     "set": "Tudo pronto",
     "set_line": "Siga uma empresa em Descobrir e depois faça uma busca. Ela guarda só as vagas novas que combinam com o que você procura.",
     "open": "Abrir Descobrir"
@@ -280,6 +279,7 @@
     "use": "Usar este currículo",
     "keep": "Manter o antigo",
     "unkept": "Ele ainda não foi salvo.",
+    "asks": "Se um modelo de IA estiver conectado, ele lê um currículo novo 1 vez para sugerir cargos. Seu provedor pode cobrar por essa chamada.",
     "edit": "Editar",
     "save": "Salvar",
     "text": "O texto do seu currículo, em Markdown",
@@ -313,6 +313,15 @@
     "again": "Sugerir de novo",
     "cost": "É 1 chamada ao seu modelo de IA, e seu provedor pode cobrar por ela.",
     "reading": "Seu modelo de IA está lendo seu currículo.",
+    "read": "{{model}} leu seu currículo.",
+    "paid": {
+      "provider": "A chamada custou {{cost}}, segundo o provedor.",
+      "price_list": "A chamada custou {{cost}}, segundo a lista de preços do app.",
+      "plan": "Seu plano cobre a chamada.",
+      "local": "A chamada não custou nada.",
+      "unknown": "O custo da chamada não é conhecido."
+    },
+    "interrupted": "O app fechou durante a chamada, então a resposta se perdeu.",
     "failed": "Seu modelo de IA não sugeriu cargos",
     "old": "Seu currículo mudou depois destas sugestões.",
     "by_hand": "Você pode digitar os cargos.",

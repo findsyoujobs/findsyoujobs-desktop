@@ -1,17 +1,16 @@
-import { call } from "../api/client";
+import { call, on } from "../api/client";
 import type { Prefs, PrefsPatch, WantedPlace } from "../api/types";
 import type { Translate } from "../i18n/i18n";
 
 type Loading = { phase: "loading" };
 type Unopened = { phase: "unopened"; error: unknown };
-/** The call that asks the user's AI model for titles: it runs, or it failed. */
-type Asking = { phase: "running" } | { phase: "failed"; error: unknown };
 export type Kept = {
   phase: "kept";
   /** What the user picked, which the core may still be saving. */
   prefs: Prefs;
   unsaved: { error: unknown; retry: () => void } | undefined;
-  asking: Asking | undefined;
+  /** Why the app could not ask for titles, or could not read how the call went. */
+  unasked: { error: unknown } | undefined;
 };
 export type WantedState = Loading | Unopened | Kept;
 export type WantedStore = {
@@ -21,7 +20,7 @@ export type WantedStore = {
   save: (patch: PrefsPatch) => void;
   /** Waits for the changes the user made, and tells if the core kept them. */
   saved: () => Promise<boolean>;
-  /** Asks the user's AI model for titles that fit their resume, which costs 1 call. */
+  /** Asks the user's AI model again for titles that fit their resume, which costs 1 call. */
   suggest: () => void;
 };
 
@@ -48,6 +47,7 @@ export function startWanted(): WantedStore {
   let turns: Promise<void> = Promise.resolve();
   let queued = 0;
   let kept: Prefs | undefined;
+  let listening = false;
 
   function show(next: WantedState): void {
     state = next;
@@ -73,15 +73,33 @@ export function startWanted(): WantedStore {
       queued -= 1;
       if (kept === undefined || queued > 0) return;
       if (state.phase === "kept") change({ prefs: kept });
-      else show({ phase: "kept", prefs: kept, unsaved: undefined, asking: undefined });
+      else show({ phase: "kept", prefs: kept, unsaved: undefined, unasked: undefined });
     });
     return turns;
+  }
+
+  const unasked = (error: unknown): void => change({ unasked: { error } });
+
+  async function listen(): Promise<void> {
+    if (listening) return;
+    listening = true;
+    try {
+      await on("operation.changed", ({ kind }) => {
+        if (kind === "titles") void inTurn(() => call("prefs.get", {}), unasked);
+      });
+    } catch (error: unknown) {
+      listening = false;
+      throw error;
+    }
   }
 
   function open(): void {
     if (state.phase === "unopened") show({ phase: "loading" });
     void inTurn(
-      () => call("prefs.get", {}),
+      async () => {
+        await listen();
+        return call("prefs.get", {});
+      },
       (error) => {
         if (state.phase !== "kept") show({ phase: "unopened", error });
       },
@@ -101,19 +119,9 @@ export function startWanted(): WantedStore {
     );
   }
 
-  async function suggest(): Promise<void> {
-    if (state.phase !== "kept" || state.asking?.phase === "running") return;
-    const failed = (error: unknown): void => change({ asking: { phase: "failed", error } });
-    change({ asking: { phase: "running" } });
-    try {
-      await call("titles.from_resume", {});
-    } catch (error: unknown) {
-      reportError(error);
-      failed(error);
-      return;
-    }
-    change({ asking: undefined });
-    await inTurn(() => call("prefs.get", {}), failed);
+  function suggest(): void {
+    change({ unasked: undefined });
+    void inTurn(() => call("titles.from_resume", {}), unasked);
   }
 
   return {
@@ -130,6 +138,6 @@ export function startWanted(): WantedStore {
       await turns;
       return state.phase === "kept" && state.unsaved === undefined;
     },
-    suggest: () => void suggest(),
+    suggest,
   };
 }
