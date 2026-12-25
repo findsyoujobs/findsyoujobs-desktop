@@ -4,7 +4,7 @@ import { screen, within } from "@testing-library/dom";
 import { userEvent } from "@testing-library/user-event";
 import axe from "axe-core";
 import { afterEach, expect, test, vi } from "vitest";
-import type { Resume } from "../api/types";
+import type { ErrorCode, ImportedResume, Resume, ResumeWarningCode } from "../api/types";
 import { type FakeCore, fakeCore, fakeDisplay, openPage, openResume, openSettings } from "../tests/fakes";
 
 const markdown = `# Asha Raman
@@ -83,6 +83,7 @@ async function violations(): Promise<string[]> {
 
 afterEach(() => {
   clearMocks();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -134,6 +135,49 @@ test("R4.5: an import names a PDF page that is a picture apart from a line it co
     "The app could not read every letter of this line.Asha R�man",
     "A page of the PDF is a picture, so its text is missing.",
   ]);
+});
+
+const findings: Readonly<Record<ResumeWarningCode, string>> = {
+  not_a_resume: "This does not read like a resume.",
+  flat: "It has no headings and no bullet points.",
+  instructions: "This line gives orders to an AI.",
+  no_email: "It has no email address.",
+  no_phone: "It has no phone number.",
+  job_no_dates: "This job has no dates.",
+  dates_backwards: "These dates end before they start.",
+  job_no_bullets: "This job says nothing about the work.",
+  unreadable: "The app could not read every letter of this line.",
+};
+
+test("R4.5: every finding the importer can return shows in its own words before the resume is saved", async () => {
+  const core = fakeCore();
+  const codes = Object.keys(findings) as ResumeWarningCode[];
+  const imported: ImportedResume = { markdown, format: "docx", warnings: codes.map((code) => ({ code, line: 7 })) };
+  core.answers.set("resume.import", imported);
+  const { user } = await launch(core);
+  await screen.findByRole("heading", { name: "Upload your latest resume" });
+  await user.upload(picker(), file("PK", "asha.docx"));
+  const rows = within(await screen.findByRole("region", { name: "Check these in your resume" })).getAllByRole("listitem");
+  expect(rows.map((row) => row.textContent)).toEqual(Object.values(findings).map((words) => `${words}Backend Engineer, Corvid Labs`));
+  expect(screen.queryByText("The resume check found nothing to fix.")).toBeNull();
+  expect(sent(core, "resume.save")).toEqual([]);
+});
+
+test.each([
+  ["a clean resume", [], "The resume check found nothing to fix."],
+  ["a resume with a finding", [{ code: "no_phone", line: null }], "It has no phone number."],
+] satisfies [string, Resume["warnings"], string][])("the editor shows no verdict on text the check has not read, for %s", async (_what, warnings, verdict) => {
+  const core = fakeCore({ resume: { ...kept, warnings } });
+  const { user } = await launch(core);
+  expect(await screen.findByText(verdict)).toBeTruthy();
+  await user.click(press("Edit"));
+  await user.type(await editor(), "x");
+  expect(screen.queryByText(verdict)).toBeNull();
+
+  core.answers.set("resume.save", { ...kept, version: 8, warnings: [{ code: "no_email", line: null }] });
+  await user.click(press("Save"));
+  expect(await screen.findByText("It has no email address.")).toBeTruthy();
+  expect(screen.queryByText(verdict)).toBeNull();
 });
 
 test("Edit opens the markdown, and Save keeps the change as the next version of the same file", async () => {
@@ -246,12 +290,21 @@ test("when a picked file does not save, Save again saves it", async () => {
   expect(await screen.findByText(/^Version 1/)).toBeTruthy();
 });
 
-test.each([
-  ["doc_format_unsupported", "The app does not read this kind of file. Save it as .docx or PDF."],
-  ["doc_empty", "The file is empty."],
-  ["doc_unreadable", "The file is damaged. Save it again and retry."],
-  ["pdf_no_text", "This PDF holds pictures of text, not text. Export it again from the program that made it."],
-])("a file refused with %s says why, the kept resume stays, and the next file works", async (code, words) => {
+const refusals: Readonly<Record<Extract<ErrorCode, `doc_${string}` | "text_not_utf8" | "pages_no_preview" | "pdf_no_text">, string>> = {
+  doc_format_unsupported: "The app does not read this kind of file. Save it as .docx or PDF.",
+  doc_too_large: "The file is too big, or it holds more text than a resume.",
+  doc_empty: "The file is empty.",
+  doc_no_text: "The file holds no text.",
+  doc_unreadable: "The file is damaged. Save it again and retry.",
+  doc_unsafe: "The app does not open this file, because a part of it is not safe. Save it as PDF.",
+  doc_password_protected: "The file has a password. Save a copy without it.",
+  doc_timed_out: "The app could not finish reading this file.",
+  text_not_utf8: "The app could not read the letters of this text file. Save it as UTF-8.",
+  pages_no_preview: "This Pages file holds no preview. Export it from Pages as PDF.",
+  pdf_no_text: "This PDF holds pictures of text, not text. Export it again from the program that made it.",
+};
+
+test.each(Object.entries(refusals))("a file refused with %s says why, the kept resume stays, and the next file works", async (code, words) => {
   const { core, user } = await launch(fakeCore({ resume: kept }));
   core.refusals.set("resume.import", { code, detail: "from the importer" });
   await screen.findByRole("article", { name: "My resume" });
@@ -273,6 +326,27 @@ test("a file over 20 MB is refused before its bytes go to the core", async () =>
   Object.defineProperty(big, "size", { value: 20 * 2 ** 20 + 1 });
   await user.upload(picker(), big);
   expect((await screen.findByRole("alert")).textContent).toContain("doc_too_large");
+  expect(sent(core, "resume.import")).toEqual([]);
+});
+
+test("an empty file goes to the core, which refuses it", async () => {
+  const { core, user } = await launch();
+  core.refusals.set("resume.import", { code: "doc_empty", detail: "the file has 0 bytes" });
+  await screen.findByRole("heading", { name: "Upload your latest resume" });
+  await user.upload(picker(), file(""));
+  expect((await screen.findByRole("alert")).textContent).toContain("doc_empty");
+  expect(sent(core, "resume.import")).toEqual([{ filename: "zoë.md", bytes: "" }]);
+});
+
+test("a file the browser gives no base64 for fails with NoBase64, and nothing goes to the core", async () => {
+  const { core, user } = await launch();
+  await screen.findByRole("heading", { name: "Upload your latest resume" });
+  vi.spyOn(FileReader.prototype, "result", "get").mockReturnValue("data:");
+  await user.upload(picker(), file());
+  const alert = await screen.findByRole("alert");
+  expect(within(alert).getByRole("heading", { name: "The app could not read zoë.md" })).toBeTruthy();
+  expect(alert.textContent).toContain("The app got an answer it did not expect.");
+  expect(core.reported).toEqual([expect.objectContaining({ name: "NoBase64" })]);
   expect(sent(core, "resume.import")).toEqual([]);
 });
 
