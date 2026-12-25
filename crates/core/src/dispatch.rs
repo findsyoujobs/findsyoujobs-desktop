@@ -31,6 +31,7 @@ use crate::jobs;
 use crate::link;
 use crate::link::ExternalLink;
 use crate::llm;
+use crate::mail;
 use crate::onboarding;
 use crate::places;
 use crate::prefs;
@@ -424,6 +425,138 @@ pub static ACTIONS: &[ActionSpec] = &[
         call: |ctx, input| json_call(ctx, input, llm::settings::set_route),
     },
     ActionSpec {
+        name: "mail.attach",
+        description: "Ties 1 mail to the application the user picked, and moves that application where the mail says it is. Later mail of the same sender goes to it too. Refuses a mail that moved an application",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<mail::AttachMail>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<mail::MailSignal>,
+        call: |ctx, input| json_call(ctx, input, mail::attach),
+    },
+    ActionSpec {
+        name: "mail.check_now",
+        description: "Queues a check for new mail, unless 1 runs. It changes nothing in the mailbox. Returns the state of mail",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<mail::MailStatus>,
+        call: |ctx, input| json_call(ctx, input, mail::check_now),
+    },
+    ActionSpec {
+        name: "mail.connect",
+        description: "Signs in to the user's mailbox over IMAP with an app password, and keeps it only when the server takes the password. The password goes to the keychain. Needs mail to be on",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<mail::ConnectMailbox>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<mail::MailStatus>,
+        call: |ctx, input| json_call(ctx, input, mail::connect),
+    },
+    ActionSpec {
+        name: "mail.disable",
+        description: "Turns mail off. The app stops reading at once and keeps what it has",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<mail::MailStatus>,
+        call: |ctx, input| json_call(ctx, input, mail::disable),
+    },
+    ActionSpec {
+        name: "mail.disconnect",
+        description: "Deletes the mailbox's password, and everything the app kept of its mail. The applications stay where the mail moved them",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<mail::MailStatus>,
+        call: |ctx, input| json_call(ctx, input, mail::disconnect),
+    },
+    ActionSpec {
+        name: "mail.enable",
+        description: "Turns mail on, once the user agreed to what the app reads",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<mail::MailStatus>,
+        call: |ctx, input| json_call(ctx, input, mail::enable),
+    },
+    ActionSpec {
+        name: "mail.folders",
+        description: "The folders or labels of the connected mailbox, read from its server now",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<mail::MailFolders>,
+        call: |ctx, input| json_call(ctx, input, mail::folders),
+    },
+    ActionSpec {
+        name: "mail.seen",
+        description: "Keeps that the user saw the mail beside 1 application",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<applications::ApplicationInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<app::NoOutput>,
+        call: |ctx, input| json_call(ctx, input, mail::seen),
+    },
+    ActionSpec {
+        name: "mail.settings.set",
+        description: "Sets which mail the app may read, all or 1 folder, and whether a model may read a mail that no rule can sort. Returns the state of mail",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<mail::MailSettings>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<mail::MailStatus>,
+        call: |ctx, input| json_call(ctx, input, mail::set),
+    },
+    ActionSpec {
+        name: "mail.signals",
+        description: "The newest 200 mails about applications: the sender, the subject, what each one says, and the applications it may be about. It holds no text of a mail",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<mail::MailSignals>,
+        call: |ctx, input| json_call(ctx, input, mail::signals),
+    },
+    ActionSpec {
+        name: "mail.status",
+        description: "Whether mail is on, which mailbox is connected, what the app may read in it, and how the last check went",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<mail::MailStatus>,
+        call: |ctx, input| json_call(ctx, input, mail::status),
+    },
+    ActionSpec {
         name: "onboarding.complete",
         description: "Completes the step of onboarding the user is at, and returns the next one. A step they completed before changes nothing, and one they have not reached is refused. The resume step needs a kept resume, and the last one a job title",
         cost: Cost::Free,
@@ -757,6 +890,7 @@ pub struct Ctx {
     /// Reads every job board. It remembers which hosts asked the app to wait.
     pub http: Arc<Http>,
     pub browser: Arc<Host>,
+    pub mail: Arc<mail::Postbox>,
     /// Where the files go that the user exports. The app sets it, and a test names a folder of its own.
     pub downloads: Option<PathBuf>,
 }
@@ -783,6 +917,7 @@ impl Ctx {
             runner: Arc::new(runner),
             http: Arc::new(Http::new()?),
             browser: Arc::new(browser),
+            mail: Arc::default(),
             downloads: None,
         })
     }

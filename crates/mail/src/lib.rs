@@ -1,0 +1,9 @@
+//! The candidate's mailbox, read-only (`coding-agent/specs/10-mail.md`): how the app reads it, what a
+//! mail says, and which application it is about. This crate keeps nothing and changes nothing.
+
+pub mod imap;
+pub mod message;
+pub mod place;
+pub mod senders;
+pub mod sort;
+mod tokens;

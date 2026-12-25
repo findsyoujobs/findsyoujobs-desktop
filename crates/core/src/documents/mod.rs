@@ -15,7 +15,7 @@ use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::applications::{Application, ApplicationInput};
+use crate::applications::{self as tracker, Application, ApplicationInput};
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
 use crate::jobs::JobInput;
@@ -222,7 +222,7 @@ pub async fn apply(ctx: Ctx, input: JobInput) -> Result<Application, CoreError> 
     let id = input.id.clone();
     let read = move |db: &_| {
         let application = applications::of_job(db, &id)?;
-        application.map_or(Ok(None), |id| applications::get(db, &id))
+        application.map_or(Ok(None), |id| tracker::find(db, &id))
     };
     let started = ctx.store.read(read).await?;
     started

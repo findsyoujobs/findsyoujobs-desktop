@@ -7,6 +7,7 @@ use rusqlite::{Connection, OptionalExtension, Row, named_params};
 use serde::{Deserialize, Serialize};
 
 use crate::jobs::{self, ManualJob};
+use crate::mail;
 use crate::ops::{RequestedBy, State, named};
 use crate::{StoreError, new_id};
 
@@ -17,11 +18,19 @@ macro_rules! cards {
             a.job_id, job.score,
             EXISTS (SELECT 1 FROM documents WHERE application_id = a.id) AS has_resume,
             (SELECT state FROM operations WHERE application_id = a.id AND kind = 'tailor'
-                ORDER BY rowid DESC LIMIT 1) AS tailoring
+                ORDER BY rowid DESC LIMIT 1) AS tailoring,
+            news.kind AS news_kind, news.received_at AS news_at, news.due_on AS news_due,
+            EXISTS (SELECT 1 FROM mail_applications
+                WHERE application_id = a.id AND seen_at IS NULL) AS has_new_mail
         FROM applications AS a JOIN jobs AS job ON job.id = a.job_id
         JOIN application_events AS last ON last.rowid = (
             SELECT max(rowid) FROM application_events
-            WHERE application_id = a.id AND to_stage IS NOT NULL)"
+            WHERE application_id = a.id AND to_stage IS NOT NULL)
+        LEFT JOIN mails AS news ON news.id = (
+            SELECT m.id FROM mails AS m JOIN mail_applications AS t ON t.mail_id = m.id
+            WHERE t.application_id = a.id AND m.kind <> 'unknown'
+                AND (SELECT count(*) FROM mail_applications WHERE mail_id = m.id) = 1
+            ORDER BY m.received_at DESC, m.rowid DESC LIMIT 1)"
     };
 }
 
@@ -31,11 +40,20 @@ const START: &str = "INSERT INTO applications (id, job_id, stage, origin) VALUES
 const EVENT: &str = "INSERT INTO application_events
     (id, application_id, kind, from_stage, to_stage, made_by, created_at)
     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)";
+const FOLLOW: &str = "INSERT INTO application_events
+    (id, application_id, kind, from_stage, to_stage, made_by, created_at, mail_id)
+    VALUES (?1, ?2, 'stage_change', ?3, ?4, 'app', ?5, ?6)";
 const OF_JOB: &str = "SELECT id FROM applications WHERE job_id = ?1";
 const LIST: &str = concat!(cards!(), " ORDER BY last.rowid DESC");
 const GET: &str = concat!(cards!(), " WHERE a.id = ?1");
-const HISTORY: &str = "SELECT kind, from_stage, to_stage, made_by, created_at
-    FROM application_events WHERE application_id = ?1 ORDER BY rowid DESC";
+const HISTORY: &str = "SELECT e.kind, e.from_stage, e.to_stage, e.made_by, e.created_at,
+      m.sender, m.sender_name, m.subject, m.received_at
+    FROM application_events AS e LEFT JOIN mails AS m ON m.id = e.mail_id
+    WHERE e.application_id = ?1 ORDER BY e.rowid DESC";
+const LAST_WORD: &str = "SELECT max(ifnull(m.received_at, e.created_at))
+    FROM application_events AS e LEFT JOIN mails AS m ON m.id = e.mail_id
+    WHERE e.application_id = ?1 AND e.kind = 'stage_change'
+      AND (e.made_by = 'user' OR e.mail_id IS NOT NULL)";
 const STAGE: &str = "SELECT stage FROM applications WHERE id = ?1";
 const MOVE: &str = "UPDATE applications SET stage = ?2,
     applied_at = CASE WHEN ?2 = 'applied' THEN ifnull(applied_at, ?3) ELSE applied_at END
@@ -52,6 +70,8 @@ pub(crate) const STATEMENTS: &[&str] = &[
     LIST,
     GET,
     HISTORY,
+    LAST_WORD,
+    FOLLOW,
     STAGE,
     MOVE,
     WRITE_NOTES,
@@ -176,6 +196,28 @@ pub struct Application {
     pub has_resume: bool,
     /// The state of the newest operation that was to write one.
     pub tailoring: Option<State>,
+    /// The newest mail that is about it and no other application.
+    pub news: Option<News>,
+    /// Whether a mail came that the candidate did not see beside it.
+    pub has_new_mail: bool,
+}
+
+/// What a mail said of an application.
+#[derive(Clone, Debug)]
+pub struct News {
+    pub kind: mail::Kind,
+    pub received_at: i64,
+    /// The last day of an assessment, such as `2026-12-23`.
+    pub due_on: Option<String>,
+}
+
+/// The mail behind a change.
+#[derive(Clone, Debug)]
+pub struct Cause {
+    pub sender: String,
+    pub sender_name: String,
+    pub subject: String,
+    pub received_at: i64,
 }
 
 /// 1 change in an application's history. Only a stage change and the first event name a stage.
@@ -186,6 +228,7 @@ pub struct Event {
     pub to_stage: Option<Stage>,
     pub made_by: RequestedBy,
     pub created_at: i64,
+    pub mail: Option<Cause>,
 }
 
 /// Every application, the one that changed its stage last first.
@@ -208,6 +251,7 @@ pub fn get(db: &Connection, id: &str) -> Result<Option<(Application, Vec<Event>)
             to_stage: row.get(2)?,
             made_by: row.get(3)?,
             created_at: row.get(4)?,
+            mail: cause(row)?,
         })
     })?;
     Ok(Some((found, history.collect::<Result<_, _>>()?)))
@@ -297,6 +341,39 @@ pub fn change_stage(
     )
 }
 
+/// Moves an application where a mail that came at `received_at` says it is. A mail never moves it
+/// back, or out of Rejected, and never overrules a newer mail or a later move by the candidate.
+pub(crate) fn follow_mail(
+    db: &Connection,
+    id: &str,
+    to: Stage,
+    mail: &str,
+    received_at: i64,
+    now: i64,
+) -> Result<(), StoreError> {
+    let from: Option<Stage> = db.query_row(STAGE, [id], |row| row.get(0)).optional()?;
+    let last_word: Option<i64> = db.query_row(LAST_WORD, [id], |row| row.get(0))?;
+    let is_old = last_word.is_some_and(|at| received_at <= at);
+    let Some(from) = from.filter(|from| !is_old && goes_on(*from, to)) else {
+        return Ok(());
+    };
+    db.execute(MOVE, (id, to.to_string(), received_at))?;
+    let (from, to) = (from.to_string(), to.to_string());
+    db.execute(FOLLOW, (new_id(), id, from, to, now, mail))?;
+    Ok(())
+}
+
+fn goes_on(from: Stage, to: Stage) -> bool {
+    let place = |stage: Stage| match stage {
+        Stage::Queued | Stage::SeekingReferral => 0,
+        Stage::Applied => 1,
+        Stage::Interviewing => 2,
+        Stage::Offer => 3,
+        Stage::Rejected => 4,
+    };
+    place(from) < place(to)
+}
+
 /// Replaces an application's notes.
 pub fn write_notes(
     db: &Connection,
@@ -350,6 +427,29 @@ fn write_event(
     Ok(())
 }
 
+fn cause(row: &Row<'_>) -> rusqlite::Result<Option<Cause>> {
+    let Some(sender) = row.get("sender")? else {
+        return Ok(None);
+    };
+    Ok(Some(Cause {
+        sender,
+        sender_name: row.get("sender_name")?,
+        subject: row.get("subject")?,
+        received_at: row.get("received_at")?,
+    }))
+}
+
+fn news(row: &Row<'_>) -> rusqlite::Result<Option<News>> {
+    let Some(kind) = row.get("news_kind")? else {
+        return Ok(None);
+    };
+    Ok(Some(News {
+        kind,
+        received_at: row.get("news_at")?,
+        due_on: row.get("news_due")?,
+    }))
+}
+
 fn application(row: &Row<'_>) -> rusqlite::Result<Application> {
     Ok(Application {
         id: row.get("id")?,
@@ -366,5 +466,7 @@ fn application(row: &Row<'_>) -> rusqlite::Result<Application> {
         score: row.get("score")?,
         has_resume: row.get("has_resume")?,
         tailoring: row.get("tailoring")?,
+        news: news(row)?,
+        has_new_mail: row.get("has_new_mail")?,
     })
 }

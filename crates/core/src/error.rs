@@ -87,6 +87,15 @@ pub enum ErrorCode {
     NotAWebLink,
     AlreadyTracked,
     UnknownApplication,
+    MailOff,
+    NoMailbox,
+    MailRefused,
+    MailUnreachable,
+    MailUnreadable,
+    MailTimeout,
+    MailUnparseable,
+    MailMoved,
+    UnknownMail,
 }
 
 impl fmt::Display for ErrorCode {
