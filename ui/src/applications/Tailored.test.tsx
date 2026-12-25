@@ -82,7 +82,7 @@ test("the user reads the resume as the PDF shows it, with each change against My
   const about = within(dialog.getByRole("complementary", { name: "About this version" }));
   expect(about.getByText("Nothing added. Every line is from My resume.")).toBeTruthy();
   expect(within(about.getByRole("list", { name: "Moved up" })).getByText("Moved billing to Kafka.")).toBeTruthy();
-  const shortened = within(about.getByRole("list", { name: "Shortened" }));
+  const shortened = within(about.getByRole("list", { name: "Shortened or in a new order" }));
   expect(shortened.getByRole("deletion").textContent).toBe("Ran it. Led 4 people.");
   expect(shortened.getByRole("insertion").textContent).toBe("Led 4 people.");
   expect(within(about.getByRole("list", { name: "Left out" })).getByText("Barista")).toBeTruthy();

@@ -95,7 +95,12 @@ fn jobs_out_of_their_order_are_found() -> Outcome {
 
 #[test]
 fn the_changes_name_each_line_that_moved_shrank_or_went() -> Outcome {
-    let picks = [pick(8, &[2]), pick(3, &[]), pick(2, &[]), pick(5, &[])];
+    let picks = [
+        pick(8, &[2, 1, 3]),
+        pick(3, &[1]),
+        pick(2, &[]),
+        pick(5, &[]),
+    ];
     let tailored = built(&master(RESUME)?, &picks, "")?;
     let edited = tailored.replace("in Go", "in Go and Rust");
     assert_eq!(
@@ -106,10 +111,17 @@ fn the_changes_name_each_line_that_moved_shrank_or_went() -> Outcome {
                 "Skills".into(),
                 "Cut the nightly run from 6 h to 40 min. It now ends before the bank opens.".into(),
             ],
-            shortened: vec![Shortened {
-                before: "**Data:** PostgreSQL, Kafka, Redis".into(),
-                after: "**Data:** Kafka".into(),
-            }],
+            shortened: vec![
+                Shortened {
+                    before: "Cut the nightly run from 6 h to 40 min. It now ends before the bank opens."
+                        .into(),
+                    after: "Cut the nightly run from 6 h to 40 min.".into(),
+                },
+                Shortened {
+                    before: "**Data:** PostgreSQL, Kafka, Redis".into(),
+                    after: "**Data:** Kafka, PostgreSQL, Redis".into(),
+                },
+            ],
             left_out: vec![
                 "Summary".into(),
                 "Backend engineer with 6 years in payments. Built ledgers that settle 4M transfers a day. Mentors 3 engineers.".into(),

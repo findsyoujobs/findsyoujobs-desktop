@@ -599,6 +599,9 @@
       "unknown_part": "AI 模型选了第 {{text}} 行里没有的部分。",
       "parts_apart": "AI 模型打乱了第 {{text}} 行句子的顺序。",
       "nothing_picked": "AI 模型没有选任何一行。",
+      "job_empty": "AI 模型没有为这份工作保留任何一行：{{text}}",
+      "skills_cut": "AI 模型漏掉了第 {{text}} 行里的技能。",
+      "summary_cut": "AI 模型只保留了简介的一部分：{{text}}",
       "not_in_resume": "你的简历里没有这句话：{{text}}",
       "missing": "这一项缺失或不在原来的位置：{{text}}"
     },
@@ -617,7 +620,7 @@
       "same": "行和顺序都相同。",
       "added": "不在“我的简历”里",
       "moved_up": "上移",
-      "shortened": "缩短",
+      "shortened": "缩短或调整顺序",
       "left_out": "略去"
     },
     "notes": "为什么选这些行",

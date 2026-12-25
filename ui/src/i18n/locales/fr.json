@@ -599,6 +599,9 @@
       "unknown_part": "Le modèle d'IA a choisi une partie que la ligne {{text}} n'a pas.",
       "parts_apart": "Le modèle d'IA a sorti les phrases de la ligne {{text}} de leur ordre.",
       "nothing_picked": "Le modèle d'IA n'a choisi aucune ligne.",
+      "job_empty": "Le modèle d'IA a laissé ce poste sans aucune ligne : {{text}}",
+      "skills_cut": "Le modèle d'IA a retiré une compétence de la ligne {{text}}.",
+      "summary_cut": "Le modèle d'IA n'a gardé qu'une partie de votre résumé : {{text}}",
       "not_in_resume": "Votre CV ne dit pas ceci : {{text}}",
       "missing": "Ceci manque ou n'est pas à sa place : {{text}}"
     },
@@ -617,7 +620,7 @@
       "same": "Il a les mêmes lignes dans le même ordre.",
       "added": "Absent de Mon CV",
       "moved_up": "Remonté",
-      "shortened": "Raccourci",
+      "shortened": "Raccourci ou dans un nouvel ordre",
       "left_out": "Laissé de côté"
     },
     "notes": "Pourquoi ces lignes",

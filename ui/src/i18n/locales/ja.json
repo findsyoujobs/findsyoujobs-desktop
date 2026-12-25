@@ -599,6 +599,9 @@
       "unknown_part": "AIモデルが{{text}}行目にない部分を選びました。",
       "parts_apart": "AIモデルが{{text}}行目の文の順序を崩しました。",
       "nothing_picked": "AIモデルはどの行も選びませんでした。",
+      "job_empty": "AIモデルがこの職歴の行を1つも残しませんでした: {{text}}",
+      "skills_cut": "AIモデルが{{text}}行目のスキルを1つ以上省きました。",
+      "summary_cut": "AIモデルが概要の一部しか残しませんでした: {{text}}",
       "not_in_resume": "あなたの履歴書にこの内容はありません: {{text}}",
       "missing": "抜けているか、位置が違います: {{text}}"
     },
@@ -617,7 +620,7 @@
       "same": "同じ行が同じ順序で並んでいます。",
       "added": "「マイ履歴書」にない内容",
       "moved_up": "上に移した行",
-      "shortened": "短くした行",
+      "shortened": "短くした行、並べ替えた行",
       "left_out": "省いた行"
     },
     "notes": "この行を選んだ理由",

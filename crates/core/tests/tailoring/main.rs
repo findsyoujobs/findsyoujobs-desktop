@@ -61,9 +61,9 @@ B.Tech Computer Science, COEP, 2018
 
 - **Data:** Redis, PostgreSQL, Kafka
 ";
-/// The lines a good answer picks: the skills, the 2 lines of the newest job, the 1 of the other, and
-/// the last sentence of the summary.
-const GOOD: &str = r#"{"lines":[{"id":1,"keep":[2]},{"id":6,"keep":[3,2]},{"id":3},{"id":2},{"id":5}],"notes":["Kafka leads."]}"#;
+/// The lines a good answer picks: the summary, the skills in a new order, 2 lines of the newest job
+/// and the 1 of the other.
+const GOOD: &str = r#"{"lines":[{"id":1},{"id":6,"keep":[3,2,1]},{"id":3},{"id":2},{"id":5}],"notes":["Kafka leads."]}"#;
 
 fn code<T>(outcome: Result<T, CoreError>) -> Option<ErrorCode> {
     outcome.err().map(|error| error.code())

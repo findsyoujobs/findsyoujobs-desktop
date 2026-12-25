@@ -86,6 +86,32 @@ const EDUCATION: [&str; 16] = [
     "教育",
     "शिक्षा",
 ];
+const SUMMARY: [&str; 24] = [
+    "summary",
+    "profil",
+    "objective",
+    "about",
+    "zusammenfassung",
+    "über mich",
+    "resumen",
+    "perfil",
+    "résumé",
+    "à propos",
+    "riepilogo",
+    "sommario",
+    "resumo",
+    "samenvatting",
+    "podsumowanie",
+    "резюме",
+    "о себе",
+    "概要",
+    "要約",
+    "自己紹介",
+    "简介",
+    "الملخص",
+    "نبذة",
+    "सारांश",
+];
 const TAB: usize = 4;
 const NESTED: usize = 2;
 const NESTED_ITEM: &str = "\n  - ";
@@ -109,6 +135,8 @@ pub(super) struct Section {
     pub title: String,
     /// It holds a way to reach someone, so it stays whole.
     is_contact: bool,
+    /// It tells who the candidate is, so all of it stays or none.
+    pub is_summary: bool,
     pub groups: Vec<Group>,
 }
 
@@ -118,6 +146,8 @@ pub(super) struct Group {
     pub head: Vec<String>,
     /// It stays, in its place among the others of its section.
     pub is_kept: bool,
+    /// It stays and tells of work, so it stands empty without a line under it.
+    pub is_job: bool,
     pub lines: Vec<Line>,
 }
 
@@ -257,15 +287,18 @@ impl Section {
             let whole = Group {
                 head: lines.to_vec(),
                 is_kept: true,
+                is_job: false,
                 lines: Vec::new(),
             };
             return Self {
                 title,
                 is_contact: true,
+                is_summary: false,
                 groups: vec![whole],
             };
         }
-        let is_history = is_work || EDUCATION.iter().any(|word| name.contains(word));
+        let is_education = EDUCATION.iter().any(|word| name.contains(word));
+        let is_history = is_work || is_education;
         let is_skills = has_skill_word(&name);
         let mut groups: Vec<Group> = Vec::new();
         for line in lines {
@@ -283,6 +316,7 @@ impl Section {
                 groups.push(Group {
                     head: Vec::new(),
                     is_kept: false,
+                    is_job: false,
                     lines: Vec::new(),
                 });
             }
@@ -300,6 +334,7 @@ impl Section {
             };
             let has_label = group.head.iter().any(is_label);
             group.is_kept = is_history || is_table || group.head.iter().any(|line| is_dated(line));
+            group.is_job = group.is_kept && !is_education;
             if !group.is_kept && !has_label && group.lines.is_empty() {
                 let head = std::mem::take(&mut group.head);
                 let free = head.iter().map(|line| Line::read(line, false, is_skills));
@@ -309,6 +344,9 @@ impl Section {
         Self {
             title,
             is_contact: false,
+            is_summary: SUMMARY.iter().any(|word| name.contains(word))
+                && !is_skills
+                && !groups.iter().any(|group| group.is_kept),
             groups,
         }
     }
