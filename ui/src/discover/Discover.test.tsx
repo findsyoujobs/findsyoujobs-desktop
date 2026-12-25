@@ -697,7 +697,7 @@ test("the list says how many jobs a run scores, a press runs those, and Stop end
   core.answers.set("jobs.list", list(rows, { to_score: 40 }));
   const { user } = await launch(core);
   expect(screen.getByText("Jobs to score: 40")).toBeTruthy();
-  expect(press("Score now").title).toBe("Each job is 1 call to your AI model, and your provider charges you for it");
+  expect(press("Score now").title).toBe("Each job is 1 call to your AI model. It costs money if you pay for each call");
   expect(sent(core, "scoring.run")).toEqual([]);
 
   scoring(core, { run: { done: 0, total: 40, waits_for: null } });

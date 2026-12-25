@@ -375,7 +375,7 @@ test.each(["en", "de", "es", "fr", "hi", "it", "ja", "nl", "pl", "pt", "ru", "zh
 test("a resume saved after the suggestion offers a new one with its cost, and a tap adds a suggested title", async () => {
   const { core, user } = await launch(fakeCore({ prefs: { titles: ["Cook"], suggested: { titles: ["Cook", "Baker"], is_old: true } } }));
   expect(await screen.findByText("Your resume changed after these suggestions.")).toBeTruthy();
-  expect(screen.getByText("This is 1 call to your AI model, and your provider can charge you for it.")).toBeTruthy();
+  expect(screen.getByText("This is 1 call to your AI model. It costs money if you pay for each call.")).toBeTruthy();
   const suggested = within(screen.getByRole("list", { name: "Suggested from your resume" }));
   expect(suggested.getAllByRole("button").map((chip) => chip.getAttribute("aria-label"))).toEqual(["Add Baker"]);
   await user.click(suggested.getByRole("button"));

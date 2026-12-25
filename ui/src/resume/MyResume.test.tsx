@@ -101,7 +101,7 @@ test("a picked file shows as a page, is saved only on Use this resume, and then 
   const page = await screen.findByRole("article", { name: "zoë.md" });
   expect(within(page).getByRole("heading", { name: "Zoë Lindqvist" })).toBeTruthy();
   expect(screen.getByText("The resume check found nothing to fix.")).toBeTruthy();
-  expect(screen.getByRole("status").textContent).toBe("The app read zoë.mdIt is not saved yet.If an AI model is connected, it reads a new resume 1 time to suggest job titles. Your provider can charge you for that call.");
+  expect(screen.getByRole("status").textContent).toBe("The app read zoë.mdIt is not saved yet.If an AI model is connected, it reads a new resume 1 time to suggest job titles. If you pay for each call, this one costs money.");
   expect(sent(core, "resume.import")).toEqual([{ filename: "zoë.md", bytes: Buffer.from("# Zoë Lindqvist\n").toString("base64") }]);
   expect(sent(core, "resume.save")).toEqual([]);
 
@@ -257,7 +257,7 @@ test("a second file names the version it replaces, and Keep the old one leaves t
   await screen.findByRole("article", { name: "My resume" });
   await user.upload(picker(), file());
   await screen.findByRole("article", { name: "zoë.md" });
-  expect(screen.getByRole("status").textContent).toBe("The app read zoë.mdIt replaces version 7 when you use it.If an AI model is connected, it reads a new resume 1 time to suggest job titles. Your provider can charge you for that call.");
+  expect(screen.getByRole("status").textContent).toBe("The app read zoë.mdIt replaces version 7 when you use it.If an AI model is connected, it reads a new resume 1 time to suggest job titles. If you pay for each call, this one costs money.");
   await user.click(press("Keep the old one"));
   expect(await screen.findByRole("heading", { name: "Asha Raman" })).toBeTruthy();
   expect(core.resume()).toEqual(kept);

@@ -55,8 +55,8 @@ function hold(core: FakeCore, action: string): () => void {
   return () => answer();
 }
 
-const readsOnce = "After the save, open/small reads your resume 1 time to suggest job titles. Your provider can charge you for that call.";
-const connectingReads = "When you connect a provider, its model reads your resume 1 time to suggest job titles. Your provider can charge you for that call.";
+const readsOnce = "After the save, open/small reads your resume 1 time to suggest job titles. If you pay for each call, this one costs money.";
+const connectingReads = "When you connect a provider, its model reads your resume 1 time to suggest job titles. If you pay for each call, this one costs money.";
 const broke = { code: "store_failed", detail: "disk full" };
 const resumeKinds = "PDF, DOCX, ODT, Markdown, or TXT";
 const wantedLine = "Titles, places, pay and job types";
@@ -877,7 +877,7 @@ test("when the app can't tell if a model is connected, the step says what a conn
   const user = await launch(core);
   await screen.findByLabelText("Choose a file");
   await pick(user, "Choose a file", resume.markdown, "asha.md");
-  expect(await screen.findByText("Continue saves it. If an AI model is connected, it reads a new resume 1 time to suggest job titles. Your provider can charge you for that call.")).toBeTruthy();
+  expect(await screen.findByText("Continue saves it. If an AI model is connected, it reads a new resume 1 time to suggest job titles. If you pay for each call, this one costs money.")).toBeTruthy();
 });
 
 test("when the kept resume does not open, the step offers no upload over it, and Try again opens it", async () => {
