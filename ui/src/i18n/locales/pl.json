@@ -395,6 +395,7 @@
     "any_place": "Bez miejsca na liście pasuje każde miejsce.",
     "typed": "Dodaj „{{text}}” tak, jak wpisano",
     "too_long": "Wpis może mieć najwyżej {{number}} znaków. Skróć go, aby go dodać.",
+    "too_short": "Wpisz co najmniej 2 litery.",
     "remove": "Usuń: {{name}}",
     "add": "Dodaj: {{name}}",
     "suggestions": "Podpowiedzi",

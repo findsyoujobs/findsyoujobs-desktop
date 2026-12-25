@@ -395,6 +395,7 @@
     "any_place": "Sem nenhum lugar aqui, qualquer lugar vale.",
     "typed": "Adicionar “{{text}}” como você digitou",
     "too_long": "Um item pode ter no máximo {{number}} caracteres. Encurte-o para adicioná-lo.",
+    "too_short": "Digite pelo menos 2 letras.",
     "remove": "Remover {{name}}",
     "add": "Adicionar {{name}}",
     "suggestions": "Sugestões",

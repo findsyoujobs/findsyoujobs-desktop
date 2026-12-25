@@ -176,6 +176,29 @@ test("a title over 100 characters stays in the box with the reason, and goes in 
   expect(box.value).toBe("");
 });
 
+test("a title of 1 letter stays in the box with the reason once the user is done with it", async () => {
+  const { core, user } = await launch();
+  const box = await screen.findByRole<HTMLInputElement>("combobox", { name: "Add a title" });
+  const reason = "Type at least 2 letters.";
+  await user.type(box, "x");
+  expect([screen.queryByRole("alert"), options()]).toEqual([null, []]);
+  await user.tab();
+  expect([box.value, screen.getByRole("alert").textContent, box.getAttribute("aria-invalid")]).toEqual(["x", reason, "true"]);
+  await user.type(box, "{Backspace}");
+  expect(screen.queryByRole("alert")).toBeNull();
+  await user.type(box, "q{Enter}");
+  expect([box.value, screen.getByRole("alert").textContent]).toEqual(["q", reason]);
+  expect(saved(core)).toEqual([]);
+
+  await user.type(box, "a{Enter}");
+  await vi.waitFor(() => expect(saved(core)).toEqual([{ titles: ["Cook", "qa"] }]));
+  expect([box.value, screen.queryByRole("alert")]).toEqual(["", null]);
+  await user.click(box);
+  await user.paste("Baker,z,");
+  await vi.waitFor(() => expect(core.wanted.prefs().titles).toEqual(["Cook", "qa", "Baker"]));
+  expect([box.value, screen.getByRole("alert").textContent]).toEqual(["z,", reason]);
+});
+
 test("a place or a company over 100 characters is not cut either, and stays with the reason", async () => {
   const { core, user } = await launch(fakeCore({ prefs: { titles: ["Cook"], places: [] } }));
   await user.click(await screen.findByText("More filters: how fresh, companies and words to skip"));
@@ -291,7 +314,7 @@ test("Escape closes the list, a title already there is not offered again, and a 
   expect(saved(core)).toEqual([]);
 
   core.refusals.set("titles.suggest", { code: "store_failed", detail: "disk full" });
-  await user.type(field("Add a title"), "x");
+  await user.type(field("Add a title"), "xy");
   expect((await screen.findByRole("alert")).textContent).toBe("The app could not read or save your data.");
 });
 
@@ -299,6 +322,7 @@ test("the last title, workplace and job type stay, each with its reason", async 
   const { core, user } = await launch(fakeCore({ prefs: { titles: ["Cook"], workplaces: ["remote"], job_types: ["contract"] } }));
   const remove = await screen.findByRole<HTMLButtonElement>("button", { name: "Remove Cook" });
   expect([remove.disabled, remove.title]).toEqual([true, "Your job search needs at least 1 job title."]);
+  expect(screen.getByText("Your job search needs at least 1 job title.")).toBeTruthy();
   const remote = screen.getByRole<HTMLButtonElement>("button", { name: "Remote" });
   expect([remote.disabled, remote.title]).toEqual([true, "At least 1 stays on."]);
   const contract = screen.getByRole<HTMLInputElement>("switch", { name: "Contract" });

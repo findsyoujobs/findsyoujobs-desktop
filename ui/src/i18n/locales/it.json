@@ -395,6 +395,7 @@
     "any_place": "Senza un luogo qui, vale ogni luogo.",
     "typed": "Aggiungi “{{text}}” come l'hai scritto",
     "too_long": "Una voce può avere al massimo {{number}} caratteri. Accorciala per aggiungerla.",
+    "too_short": "Scrivi almeno 2 lettere.",
     "remove": "Togli {{name}}",
     "add": "Aggiungi {{name}}",
     "suggestions": "Suggerimenti",

@@ -256,6 +256,7 @@ export function Wanted({ shell, store, inOnboarding = false, noReader }: { shell
                   )
                 }
                 splits
+                needsWord
                 items={prefs.titles}
                 words={(title) => title}
                 typed={(text) => text}

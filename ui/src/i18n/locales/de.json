@@ -395,6 +395,7 @@
     "any_place": "Ohne Ort hier zählt jeder Ort.",
     "typed": "„{{text}}“ so hinzufügen, wie du es getippt hast",
     "too_long": "Ein Eintrag darf höchstens {{number}} Zeichen haben. Kürze ihn, um ihn hinzuzufügen.",
+    "too_short": "Tippe mindestens 2 Buchstaben.",
     "remove": "{{name}} entfernen",
     "add": "{{name}} hinzufügen",
     "suggestions": "Vorschläge",

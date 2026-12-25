@@ -395,6 +395,7 @@
     "any_place": "With no place here, every place counts.",
     "typed": "Add “{{text}}” as you typed it",
     "too_long": "An entry can have {{number}} characters at most. Shorten this one to add it.",
+    "too_short": "Type at least 2 letters.",
     "remove": "Remove {{name}}",
     "add": "Add {{name}}",
     "suggestions": "Suggestions",

@@ -324,22 +324,20 @@ fn listed(
 fn known_places(index: &Index, places: Vec<WantedPlace>) -> Result<Vec<WantedPlace>, CoreError> {
     let mut known: Vec<WantedPlace> = Vec::new();
     for place in places {
-        let place = if place.kind == PlaceKind::Typed {
+        let places = if place.kind == PlaceKind::Typed {
             let label = listed("places", vec![place.label], str::to_lowercase)?.pop();
-            WantedPlace {
-                label: label
-                    .filter(|label| fold(label).contains(char::is_alphanumeric))
-                    .ok_or_else(|| refused("a place has no name"))?,
-                ..place
-            }
+            let label = label
+                .filter(|label| fold(label).contains(char::is_alphanumeric))
+                .ok_or_else(|| refused("a place has no name"))?;
+            index.typed(label, &known)
         } else {
-            place
+            let known = index.known(&place);
+            vec![known.ok_or_else(|| refused(&format!("the app knows no place {}", place.label)))?]
         };
-        let place = index
-            .known(&place)
-            .ok_or_else(|| refused(&format!("the app knows no place {}", place.label)))?;
-        if !known.contains(&place) {
-            known.push(place);
+        for place in places {
+            if !known.contains(&place) {
+                known.push(place);
+            }
         }
     }
     if known.len() > MOST {

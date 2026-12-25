@@ -5,7 +5,8 @@ import { Icon } from "../icons";
 
 const longest = 100;
 const commas = /[,،，、]/;
-const isTooLong = (text: string): boolean => [...text.trim()].length > longest;
+const lengthOf = (text: string): number => [...text.trim()].length;
+const isTooLong = (text: string): boolean => lengthOf(text) > longest;
 
 /** What the list under the field holds. `own` is the option for the text as typed, when no suggestion says the same. `best` is what Enter takes, or -1 for no option. */
 type Offer<T> = { options: T[]; own: T | undefined; best: number };
@@ -28,31 +29,37 @@ type Props<T> = {
   suggestsFirst?: boolean;
   /** Whether a comma ends an item, as Enter does. */
   splits?: boolean;
+  /** Whether an item needs 2 letters, so that 1 stray letter is no item. */
+  needsWord?: boolean;
   /** Why the last item can't go, when the list needs 1. */
   needsOne?: string;
   put: (items: T[]) => void;
 };
 
 /** A list of chips, with a field that suggests what to add. Enter, and leaving the field, add the text as typed. */
-export function Picker<T>({ t, name, hint, note, items, words, typed, find, suggestsFirst = false, splits = false, needsOne, put }: Props<T>) {
+export function Picker<T>({ t, name, hint, note, items, words, typed, find, suggestsFirst = false, splits = false, needsWord = false, needsOne, put }: Props<T>) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const asked = useRef<Promise<Offer<T>>>(Promise.resolve(nothing));
   const [text, setText] = useState("");
   const [{ options, own, best }, setOffer] = useState<Offer<T>>(nothing);
   const [moved, setMoved] = useState<number>();
+  const [isDone, setDone] = useState(false);
   const [failed, setFailed] = useState<{ error: unknown }>();
   const locked = needsOne !== undefined && items.length === 1 ? needsOne : undefined;
   const at = moved ?? best;
   const picked = options[at];
   const parts = (all: string): string[] => (splits ? all.split(commas) : [all]);
-  const refused = parts(text).filter(isTooLong).join(",");
+  const isTooShort = (text: string): boolean => needsWord && lengthOf(text) === 1;
+  const isRefused = (text: string): boolean => isTooLong(text) || isTooShort(text);
+  const refused = parts(text).filter(isRefused).join(",");
+  const reason = parts(text).some(isTooLong) ? t("wanted.too_long", { number: longest }) : isDone && refused !== "" ? t("wanted.too_short") : undefined;
 
   const isSame = (one: T, other: T): boolean => words(one).toLowerCase() === words(other).toLowerCase();
   const has = (list: readonly T[], item: T): boolean => list.some((other) => isSame(other, item));
 
   async function offer(next: string): Promise<Offer<T>> {
-    if (next.trim() === "" || isTooLong(next)) return nothing;
+    if (next.trim() === "" || isRefused(next)) return nothing;
     let found: T[] = [];
     try {
       found = find === undefined ? [] : await find(next);
@@ -71,6 +78,7 @@ export function Picker<T>({ t, name, hint, note, items, words, typed, find, sugg
 
   function look(next: string): void {
     setText(next);
+    setDone(false);
     setMoved(undefined);
     const answer = offer(parts(next).at(-1) ?? "");
     asked.current = answer;
@@ -85,9 +93,10 @@ export function Picker<T>({ t, name, hint, note, items, words, typed, find, sugg
     setMoved(undefined);
   }
 
-  /** Empties the field but for what is too long to add. */
+  /** Empties the field but for what is too long or too short to add. */
   function empty(): void {
     setText(refused);
+    setDone(true);
     close();
   }
 
@@ -105,7 +114,7 @@ export function Picker<T>({ t, name, hint, note, items, words, typed, find, sugg
   /** Adds each text that fits and is not there yet, in the letters of the suggestion that says the same. */
   function add(texts: readonly string[]): void {
     const fresh: T[] = [];
-    for (const text of texts.filter((text) => !isTooLong(text)).map((text) => text.trim())) {
+    for (const text of texts.filter((text) => !isRefused(text)).map((text) => text.trim())) {
       const item = options.find((option) => isSame(option, typed(text))) ?? typed(text);
       if (text !== "" && !has([...items, ...fresh], item)) fresh.push(item);
     }
@@ -125,7 +134,8 @@ export function Picker<T>({ t, name, hint, note, items, words, typed, find, sugg
     const texts = parts(next);
     const ended = texts.slice(0, -1);
     add(ended);
-    look([...ended.filter(isTooLong), ...texts.slice(-1)].join(","));
+    look([...ended.filter(isRefused), ...texts.slice(-1)].join(","));
+    setDone(ended.some(isTooShort));
   }
 
   /** A window that loses the focus blurs its field too, and that field stays the document's active one. */
@@ -195,7 +205,7 @@ export function Picker<T>({ t, name, hint, note, items, words, typed, find, sugg
             aria-activedescendant={picked === undefined ? undefined : `${id}-${at}`}
             autoComplete="off"
             spellCheck={false}
-            aria-invalid={refused !== ""}
+            aria-invalid={reason !== undefined}
             placeholder={hint}
             value={text}
             onChange={({ target, nativeEvent }) => change(target.value, nativeEvent instanceof InputEvent && nativeEvent.isComposing)}
@@ -225,9 +235,10 @@ export function Picker<T>({ t, name, hint, note, items, words, typed, find, sugg
           </ul>
         )}
       </div>
-      {refused !== "" && (
+      {locked !== undefined && <p className="text-[12px] text-mute">{locked}</p>}
+      {reason !== undefined && (
         <p role="alert" className="text-[12.5px] text-bad">
-          {t("wanted.too_long", { number: longest })}
+          {reason}
         </p>
       )}
       {failed && (

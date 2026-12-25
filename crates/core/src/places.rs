@@ -35,6 +35,8 @@ const REMOTE_WEIGHT: u64 = 30_000_000_000;
 const AREA_WEIGHT: u64 = 2_000_000;
 const COUNTRY_WEIGHT: u64 = 1_000_000;
 const REMOTE: &str = "Remote";
+/// What stands between 2 places that the user types in 1 go, beside a comma.
+const BETWEEN_TYPED: [&str; 6] = [" or ", " and ", " & ", ";", "/", "|"];
 
 /// What a place is. An `area` is a metro such as "Bay Area", or several countries, such as "EMEA".
 /// The app does not know a `typed` one, and matches it by its words.
@@ -579,8 +581,61 @@ impl Index {
     pub(crate) fn known(&self, place: &WantedPlace) -> Option<WantedPlace> {
         match place.kind {
             PlaceKind::Remote => place.geonames_id.is_none().then(WantedPlace::remote),
-            PlaceKind::Typed => place.geonames_id.is_none().then(|| place.clone()),
             _ => self.spot(place).map(|spot| self.place(spot)),
+        }
+    }
+
+    /// The places of a text that the user typed. "Pune or Mumbai" is 2 places, and another name of a place in
+    /// `kept` is that place. Any other text is 1 place, which the app matches by its words.
+    pub(crate) fn typed(&self, label: String, kept: &[WantedPlace]) -> Vec<WantedPlace> {
+        let best = |text: &str| {
+            if fold(text) == fold(REMOTE) {
+                return Some(WantedPlace::remote());
+            }
+            let first = |text: &str| fold(text.split(',').next().unwrap_or_default());
+            let named = self.meant(text).into_iter().map(|spot| {
+                let place = self.place(spot);
+                let closer = if first(&place.label) == first(text) {
+                    CLOSER
+                } else {
+                    1
+                };
+                (self.weight(spot) * closer, place)
+            });
+            let best = named.max_by_key(|(weight, _)| *weight);
+            best.map(|(_, place)| place)
+        };
+        let own = best(&label);
+        if let Some(own) = &own
+            && kept.contains(own)
+        {
+            return vec![own.clone()];
+        }
+        let texts = BETWEEN_TYPED.iter().fold(vec![&*label], |texts, mark| {
+            texts.iter().flat_map(|text| text.split(mark)).collect()
+        });
+        let texts = texts.iter().flat_map(|text| match best(text) {
+            Some(_) => vec![*text],
+            None => text.split(',').collect(),
+        });
+        let named: Option<Vec<WantedPlace>> = texts.map(best).collect();
+        match named {
+            Some(named) if own.is_none() => {
+                let spots: Vec<Spot> = named.iter().filter_map(|place| self.spot(place)).collect();
+                let is_around = |spot: Spot| {
+                    spots
+                        .iter()
+                        .any(|inner| *inner != spot && self.holds(spot, *inner))
+                };
+                let mut named = named;
+                named.retain(|place| !self.spot(place).is_some_and(is_around));
+                named
+            }
+            _ => vec![WantedPlace {
+                geonames_id: None,
+                label,
+                kind: PlaceKind::Typed,
+            }],
         }
     }
 }
