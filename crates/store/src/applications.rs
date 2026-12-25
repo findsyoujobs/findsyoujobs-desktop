@@ -7,13 +7,17 @@ use rusqlite::{Connection, OptionalExtension, Row, named_params};
 use serde::{Deserialize, Serialize};
 
 use crate::jobs::{self, ManualJob};
-use crate::ops::{RequestedBy, named};
+use crate::ops::{RequestedBy, State, named};
 use crate::{StoreError, new_id};
 
 macro_rules! cards {
     () => {
         "SELECT a.id, job.title, job.company, a.stage, a.origin, a.applied_at,
-            last.created_at AS stage_since, job.canonical_url, job.location_text, a.notes
+            last.created_at AS stage_since, job.canonical_url, job.location_text, a.notes,
+            a.job_id, job.score,
+            EXISTS (SELECT 1 FROM documents WHERE application_id = a.id) AS has_resume,
+            (SELECT state FROM operations WHERE application_id = a.id AND kind = 'tailor'
+                ORDER BY rowid DESC LIMIT 1) AS tailoring
         FROM applications AS a JOIN jobs AS job ON job.id = a.job_id
         JOIN application_events AS last ON last.rowid = (
             SELECT max(rowid) FROM application_events
@@ -22,10 +26,12 @@ macro_rules! cards {
 }
 
 const INSERT: &str = "INSERT INTO applications (id, job_id, stage, origin, notes, applied_at)
-    VALUES (:id, :job_id, :stage, 'manual', :notes, :applied_at) ON CONFLICT (job_id) DO NOTHING";
+    VALUES (:id, :job_id, :stage, :origin, :notes, :applied_at) ON CONFLICT (job_id) DO NOTHING";
+const START: &str = "INSERT INTO applications (id, job_id, stage, origin) VALUES (?1, ?2, ?3, ?4)";
 const EVENT: &str = "INSERT INTO application_events
     (id, application_id, kind, from_stage, to_stage, made_by, created_at)
     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)";
+const OF_JOB: &str = "SELECT id FROM applications WHERE job_id = ?1";
 const LIST: &str = concat!(cards!(), " ORDER BY last.rowid DESC");
 const GET: &str = concat!(cards!(), " WHERE a.id = ?1");
 const HISTORY: &str = "SELECT kind, from_stage, to_stage, made_by, created_at
@@ -35,12 +41,13 @@ const MOVE: &str = "UPDATE applications SET stage = ?2,
     applied_at = CASE WHEN ?2 = 'applied' THEN ifnull(applied_at, ?3) ELSE applied_at END
     WHERE id = ?1";
 const WRITE_NOTES: &str = "UPDATE applications SET notes = ?2 WHERE id = ?1 AND notes <> ?2";
-const SAME_NOTE: &str = "UPDATE application_events SET created_at = ?3
+const SAME_CHANGE: &str = "UPDATE application_events SET created_at = ?3
     WHERE rowid = (SELECT max(rowid) FROM application_events WHERE application_id = ?1)
-        AND kind = 'notes' AND made_by = ?2";
+        AND kind = ?4 AND made_by = ?2";
 
 pub(crate) const STATEMENTS: &[&str] = &[
     INSERT,
+    START,
     EVENT,
     LIST,
     GET,
@@ -48,7 +55,8 @@ pub(crate) const STATEMENTS: &[&str] = &[
     STAGE,
     MOVE,
     WRITE_NOTES,
-    SAME_NOTE,
+    SAME_CHANGE,
+    OF_JOB,
 ];
 
 /// The column an application sits in.
@@ -92,11 +100,22 @@ pub enum Origin {
 #[serde(rename_all = "snake_case")]
 pub enum EventKind {
     Logged,
+    /// The candidate pressed Apply on a job the app found.
+    Started,
     StageChange,
     Notes,
+    /// The app wrote a tailored resume.
+    ResumeWritten,
+    ResumeEdited,
 }
 
 impl fmt::Display for Stage {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.serialize(formatter)
+    }
+}
+
+impl fmt::Display for Origin {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         self.serialize(formatter)
     }
@@ -140,6 +159,7 @@ pub struct Logged {
 #[derive(Clone, Debug)]
 pub struct Application {
     pub id: String,
+    pub job_id: String,
     pub title: String,
     pub company: String,
     pub stage: Stage,
@@ -150,6 +170,12 @@ pub struct Application {
     pub url: Option<String>,
     pub location: String,
     pub notes: String,
+    /// How well its job fits the candidate, from 0 to 100.
+    pub score: Option<u8>,
+    /// Whether the app keeps a tailored resume for it.
+    pub has_resume: bool,
+    /// The state of the newest operation that was to write one.
+    pub tailoring: Option<State>,
 }
 
 /// 1 change in an application's history. Only a stage change and the first event name a stage.
@@ -198,6 +224,7 @@ pub fn log(db: &Connection, logged: &Logged, now: i64) -> Result<Option<String>,
             ":id": id,
             ":job_id": job_id,
             ":stage": logged.stage.to_string(),
+            ":origin": Origin::Manual.to_string(),
             ":notes": logged.notes,
             ":applied_at": logged.applied_at,
         },
@@ -208,6 +235,42 @@ pub fn log(db: &Connection, logged: &Logged, now: i64) -> Result<Option<String>,
     let stages = (None, Some(logged.stage));
     write_event(db, &id, EventKind::Logged, stages, RequestedBy::User, now)?;
     Ok(Some(id))
+}
+
+/// The application of a job.
+pub fn of_job(db: &Connection, job_id: &str) -> Result<Option<String>, StoreError> {
+    let found = db.query_row(OF_JOB, [job_id], |row| row.get(0));
+    Ok(found.optional()?)
+}
+
+/// Starts an application for a job the app found, and returns its id. The database refuses a job
+/// that has one.
+pub fn start(
+    db: &Connection,
+    job_id: &str,
+    made_by: RequestedBy,
+    now: i64,
+) -> Result<String, StoreError> {
+    let id = new_id();
+    let stage = Stage::Queued;
+    db.execute(
+        START,
+        (
+            &id,
+            job_id,
+            stage.to_string(),
+            Origin::Discovered.to_string(),
+        ),
+    )?;
+    write_event(
+        db,
+        &id,
+        EventKind::Started,
+        (None, Some(stage)),
+        made_by,
+        now,
+    )?;
+    Ok(id)
 }
 
 /// Moves an application to `to` and writes the move in its history. The first move into Applied
@@ -234,8 +297,7 @@ pub fn change_stage(
     )
 }
 
-/// Replaces an application's notes. Changes by the same hand with no other event between them are 1
-/// event, at the time of the last.
+/// Replaces an application's notes.
 pub fn write_notes(
     db: &Connection,
     id: &str,
@@ -243,12 +305,26 @@ pub fn write_notes(
     made_by: RequestedBy,
     now: i64,
 ) -> Result<(), StoreError> {
-    if db.execute(WRITE_NOTES, (id, notes))? == 0
-        || db.execute(SAME_NOTE, (id, made_by.to_string(), now))? == 1
-    {
+    if db.execute(WRITE_NOTES, (id, notes))? == 0 {
         return Ok(());
     }
-    write_event(db, id, EventKind::Notes, (None, None), made_by, now)
+    write_change(db, id, EventKind::Notes, made_by, now)
+}
+
+/// Writes a change that moves no stage in the history. The same change by the same hand, with no
+/// other event between them, is 1 event, at the time of the last.
+pub(crate) fn write_change(
+    db: &Connection,
+    id: &str,
+    kind: EventKind,
+    made_by: RequestedBy,
+    now: i64,
+) -> Result<(), StoreError> {
+    let same = (id, made_by.to_string(), now, kind.to_string());
+    if db.execute(SAME_CHANGE, same)? == 1 {
+        return Ok(());
+    }
+    write_event(db, id, kind, (None, None), made_by, now)
 }
 
 fn write_event(
@@ -277,6 +353,7 @@ fn write_event(
 fn application(row: &Row<'_>) -> rusqlite::Result<Application> {
     Ok(Application {
         id: row.get("id")?,
+        job_id: row.get("job_id")?,
         title: row.get("title")?,
         company: row.get("company")?,
         stage: row.get("stage")?,
@@ -286,5 +363,8 @@ fn application(row: &Row<'_>) -> rusqlite::Result<Application> {
         url: row.get("canonical_url")?,
         location: row.get("location_text")?,
         notes: row.get("notes")?,
+        score: row.get("score")?,
+        has_resume: row.get("has_resume")?,
+        tailoring: row.get("tailoring")?,
     })
 }

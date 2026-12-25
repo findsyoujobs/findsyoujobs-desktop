@@ -2,6 +2,7 @@
 
 pub mod applications;
 mod backup;
+pub mod documents;
 mod due;
 pub mod jobs;
 pub mod llm;
@@ -33,6 +34,7 @@ pub const FILE_NAME: &str = "findsyoujobs.sqlite";
 /// Every SQL statement a query runs, by module. A test prepares each against the latest schema.
 pub const STATEMENTS: &[&[&str]] = &[
     applications::STATEMENTS,
+    documents::STATEMENTS,
     jobs::STATEMENTS,
     llm::STATEMENTS,
     ops::STATEMENTS,
