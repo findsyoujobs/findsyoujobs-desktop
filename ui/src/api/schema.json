@@ -1087,6 +1087,9 @@
         "board_unreachable",
         "board_busy",
         "board_unreadable",
+        "board_timed_out",
+        "board_refused",
+        "board_incomplete",
         "no_identity",
         "not_a_web_link",
         "already_tracked",
@@ -2601,10 +2604,11 @@
           "type": "boolean"
         },
         "unread": {
-          "description": "How many boards the app did not read whole. The next scan reads them again.",
-          "format": "uint32",
-          "minimum": 0,
-          "type": "integer"
+          "description": "The boards the app did not read whole. The next scan reads them again.",
+          "items": {
+            "$ref": "#/$defs/UnreadBoard"
+          },
+          "type": "array"
         }
       },
       "required": [
@@ -4791,6 +4795,36 @@
         "text"
       ],
       "title": "Typed",
+      "type": "object"
+    },
+    "UnreadBoard": {
+      "description": "A job board that the last finished scan did not read whole.",
+      "properties": {
+        "company": {
+          "description": "The company's name, or null when the app does not know it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "failure": {
+          "$ref": "#/$defs/ErrorCode"
+        },
+        "source": {
+          "description": "The kind of job board, such as `greenhouse`.",
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "url",
+        "source",
+        "company",
+        "failure"
+      ],
+      "title": "UnreadBoard",
       "type": "object"
     },
     "UsageBy": {

@@ -83,6 +83,9 @@ pub enum ErrorCode {
     BoardUnreachable,
     BoardBusy,
     BoardUnreadable,
+    BoardTimedOut,
+    BoardRefused,
+    BoardIncomplete,
     NoIdentity,
     NotAWebLink,
     AlreadyTracked,
@@ -194,9 +197,14 @@ impl From<SourceError> for CoreError {
                 ErrorCode::BoardUnknown
             }
             SourceError::BoardClosed { .. } => ErrorCode::BoardClosed,
-            SourceError::NotPublic { .. }
-            | SourceError::Timeout { .. }
-            | SourceError::Unreachable { .. } => ErrorCode::BoardUnreachable,
+            SourceError::NotPublic { .. } | SourceError::Unreachable { .. } => {
+                ErrorCode::BoardUnreachable
+            }
+            SourceError::Timeout { .. } => ErrorCode::BoardTimedOut,
+            SourceError::Status {
+                status: 401 | 403, ..
+            } => ErrorCode::BoardRefused,
+            SourceError::Incomplete { .. } => ErrorCode::BoardIncomplete,
             SourceError::RateLimited { .. } | SourceError::CoolingDown { .. } => {
                 ErrorCode::BoardBusy
             }
@@ -204,8 +212,7 @@ impl From<SourceError> for CoreError {
             | SourceError::TooLarge { .. }
             | SourceError::NotText { .. }
             | SourceError::Status { .. }
-            | SourceError::BadReply { .. }
-            | SourceError::Incomplete { .. } => ErrorCode::BoardUnreadable,
+            | SourceError::BadReply { .. } => ErrorCode::BoardUnreadable,
         };
         Self::new(code, error.to_string())
     }

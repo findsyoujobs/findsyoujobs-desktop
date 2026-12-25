@@ -4,7 +4,7 @@ import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { screen, within } from "@testing-library/dom";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
-import { eventChannel, type Event, type Fit, type Job, type JobList, type JobRow, type Operation, type ResumeState, type Scoring } from "../api/types";
+import { eventChannel, type Event, type Fit, type Job, type JobList, type JobRow, type Operation, type ResumeState, type Scoring, type UnreadBoard } from "../api/types";
 import { type FakeCore, fakeCore, fakeDisplay, openPage } from "../tests/fakes";
 import { violations } from "../tests/axe";
 import { application } from "../tests/tracker";
@@ -98,11 +98,15 @@ function scans(core: FakeCore, ...operations: Operation[]): void {
   core.answers.set("operations.list", { operations, total: operations.length });
 }
 
+function unread(boards: number): UnreadBoard[] {
+  return Array.from({ length: boards }, (_, at) => ({ url: `https://jobs.lever.co/board${at}`, source: "lever", company: null, failure: "board_timed_out" }));
+}
+
 function full(): FakeCore {
   const core = fakeCore();
   core.answers.set("jobs.list", list(rows));
   core.answers.set("jobs.get", job());
-  core.answers.set("sources.list", { sources: [greenhouse, lever], last_scan: { unread: 1, read_none: false, not_wanted: 0 } });
+  core.answers.set("sources.list", { sources: [greenhouse, lever], last_scan: { unread: unread(1), read_none: false, not_wanted: 0 } });
   scans(core, scan("succeeded"));
   return core;
 }
@@ -209,7 +213,7 @@ test("the user follows a company by its link, and that starts a scan", async () 
 
 test("when the scan left out every job, Discover says none matches, and its button opens Job search", async () => {
   const core = fakeCore();
-  core.answers.set("sources.list", { sources: [{ ...greenhouse, last_read: { ...greenhouse.last_read, not_wanted: 3 } }], last_scan: { unread: 0, read_none: false, not_wanted: 900 } });
+  core.answers.set("sources.list", { sources: [{ ...greenhouse, last_read: { ...greenhouse.last_read, not_wanted: 3 } }], last_scan: { unread: [], read_none: false, not_wanted: 900 } });
   scans(core, scan("succeeded"));
   const { user } = await launch(core);
   expect(screen.getByText("No new job matches your job search")).toBeTruthy();
@@ -483,7 +487,7 @@ test.each([
 
 test.each([
   ["reached no board", scan("failed", { error_code: "network" }), null, "The app could not reach any job board. Check your network."],
-  ["read no board", scan("succeeded"), { unread: 356, read_none: true, not_wanted: 0 }, "The app could not read any of the 356 job boards."],
+  ["read no board", scan("succeeded"), { unread: unread(356), read_none: true, not_wanted: 0 }, "The app could not read any of the 356 job boards."],
 ])("a first scan that %s says so in place of an empty list, and Try again runs another", async (_, ended, lastScan, why) => {
   const core = fakeCore();
   core.answers.set("sources.list", { sources: [], last_scan: lastScan });
@@ -507,13 +511,40 @@ test.each([
 
 test("the end of a scan counts the sources it could not read, and says that the next scan reads them again", async () => {
   const core = full();
-  core.answers.set("sources.list", { sources: [greenhouse, lever], last_scan: { unread: 1200, read_none: false, not_wanted: 0 } });
+  core.answers.set("sources.list", { sources: [greenhouse, lever], last_scan: { unread: unread(1200), read_none: false, not_wanted: 0 } });
   await launch(core);
   const words = "Sources not fully read: 1,200. The next scan reads them again.";
-  expect(screen.getByText(words)).toBeTruthy();
+  expect(press(words)).toBeTruthy();
   scans(core, scan("running", { progress_note: "0/2/0" }), scan("succeeded", { id: "scan-0" }));
   await moved("running");
   await vi.waitFor(() => expect(screen.queryByText(words)).toBeNull());
+});
+
+test("the count of the sources not read opens the list of them, each with its reason", async () => {
+  const core = full();
+  const boards = [
+    { url: "https://autodesk.wd1.myworkdayjobs.com/Ext", source: "workday", company: "Autodesk", failure: "board_timed_out" },
+    { url: "https://boards.greenhouse.io/stripe", source: "greenhouse", company: "Stripe", failure: "board_busy" },
+    { url: "https://jobs.lever.co/kestrel", source: "lever", company: null, failure: "board_refused" },
+    { url: "https://jobs.ashbyhq.com/halcyon", source: "ashby", company: "Halcyon", failure: "board_unreadable" },
+    { url: "https://salesforce.wd12.myworkdayjobs.com/External", source: "workday", company: "Salesforce", failure: "board_incomplete" },
+  ];
+  core.answers.set("sources.list", { sources: [], last_scan: { unread: boards, read_none: false, not_wanted: 0 } });
+  const { user } = await launch(core);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await user.click(press("Sources not fully read: 5. The next scan reads them again."));
+  const dialog = within(screen.getByRole("dialog", { name: "Sources not fully read" }));
+  const rows = within(dialog.getByRole("list")).getAllByRole("listitem");
+  expect(rows.map((item) => [...item.querySelectorAll("p")].map((line) => line.textContent))).toEqual([
+    ["Autodesk", "Workday", "This job board took too long to answer."],
+    ["Stripe", "Greenhouse", "This job board asked the app to wait. Try again later."],
+    ["jobs.lever.co/kestrel", "Lever", "This job board refused the app."],
+    ["Halcyon", "Ashby", "The app could not read what this job board sent."],
+    ["Salesforce", "Workday", "This job board has more jobs than it showed the app."],
+  ]);
+  expect(await violations()).toEqual([]);
+  await user.click(dialog.getByRole("button", { name: "Close" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
 });
 
 test("a followed company whose board is closed says so in the companies, and the user stops following it", async () => {

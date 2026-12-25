@@ -41,8 +41,13 @@ impl App {
         Ok(companies.map(str::to_owned).collect())
     }
 
+    /// The last scan, with how many boards it did not read whole in place of their list.
     async fn last_scan(&self) -> Result<Value, Box<dyn Error>> {
-        Ok(self.call("sources.list", json!({})).await?["last_scan"].clone())
+        let mut last = self.call("sources.list", json!({})).await?["last_scan"].take();
+        if let Some(unread) = last["unread"].as_array().map(Vec::len) {
+            last["unread"] = json!(unread);
+        }
+        Ok(last)
     }
 }
 
@@ -161,7 +166,7 @@ fn an_update_keeps_the_companies_the_user_follows_and_adds_the_shipped_boards() 
 async fn the_end_of_a_scan_counts_the_boards_that_failed_and_the_next_scan_reads_them() -> Outcome {
     let boards = Boards::default();
     boards.set(DATABRICKS_API, board_of("databricks", &["Engineer"]));
-    boards.set(STRIPE_API, Page::Status(500));
+    boards.set(STRIPE_API, Page::Status(403));
     let app = App::with_registry(boards, &[DATABRICKS, STRIPE, MEESHO]).await?;
     assert_eq!(app.last_scan().await?, Value::Null);
     assert_eq!(last(&app.scan().await?, "state"), "succeeded");
@@ -170,6 +175,10 @@ async fn the_end_of_a_scan_counts_the_boards_that_failed_and_the_next_scan_reads
         json!({ "unread": 2, "read_none": false, "not_wanted": 0 })
     );
     assert_eq!(app.titles(json!({})).await?, ["Engineer"]);
+    let list = app.call("sources.list", json!({})).await?;
+    let unread = list["last_scan"]["unread"].as_array().ok_or("no list")?;
+    let of_stripe = json!({ "url": STRIPE, "source": "greenhouse", "company": "Stripe", "failure": "board_refused" });
+    assert!(unread.contains(&of_stripe), "{unread:?}");
 
     app.boards
         .set(STRIPE_API, board_of("stripe", &["Accountant"]));

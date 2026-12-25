@@ -45,11 +45,6 @@ pub struct ScanReport {
 }
 
 impl ScanReport {
-    pub fn unread(&self) -> u32 {
-        let boards = self.boards.iter();
-        boards.filter(|board| board.failure.is_some()).count() as u32
-    }
-
     /// Whether every board failed before it listed a job, so the scan says nothing about jobs.
     pub fn read_none(&self) -> bool {
         let mut boards = self.boards.iter();
@@ -216,7 +211,12 @@ async fn read_boards(ctx: &OpCtx) -> Result<ScanReport, CoreError> {
 
 fn is_unreachable(board: &BoardReport) -> bool {
     let failure = board.failure.as_ref();
-    failure.is_some_and(|failure| failure.code == ErrorCode::BoardUnreachable)
+    failure.is_some_and(|failure| {
+        matches!(
+            failure.code,
+            ErrorCode::BoardUnreachable | ErrorCode::BoardTimedOut
+        )
+    })
 }
 
 /// Each board has a task of its own, so the work on a large one does not hold up the download of the others.

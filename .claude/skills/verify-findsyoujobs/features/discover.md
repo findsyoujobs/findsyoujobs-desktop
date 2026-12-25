@@ -9,6 +9,7 @@ Discover is the first screen. A user scans the 356 job boards that ship with the
 - `discover-follow` adds a company by its board's link and starts a scan.
 - `discover-refused` keeps a link the app can't read in the field and says why.
 - `discover-scan` shows how many sources the scan has read and how many new jobs it has, then the time when it ends and how many sources it did not fully read.
+- `discover-unread` opens the list of the sources that the scan did not fully read, each with its reason, from the line that counts them.
 - `discover-list` shows each job's title, company, place, date, board and pay.
 - `discover-filter` narrows the list by words, age, workplace and stated pay, and the counts follow.
 - `discover-hidden` counts the jobs that the filters hide, and "Show them" takes the filters off. No filter is on at first.
@@ -31,7 +32,8 @@ Preconditions:
 
 - **Finish onboarding.** Run `qa.py click --run <run> --role button --name "Find jobs"` and `qa.py shot --run <run> discover-scan-start`. The picture shows grey rows and `Scanning, 0 of 356 sources. New jobs: 0`, or already the first jobs.
 - **Watch the jobs arrive.** Run `qa.py snapshot --run <run>` until the status reads over 60 sources, then `qa.py shot --run <run> discover-scan-middle`. The list has jobs of more than 1 company, and each row names its company and no link.
-- **Read the end of the scan.** Run `qa.py wait --run <run> --line 'text "Updated' --seconds 900`, then `qa.py shot --run <run> discover-scan-end`. If a board did not answer, the snapshot has a text that starts with "Sources not fully read".
+- **Read the end of the scan.** Run `qa.py wait --run <run> --line 'text "Updated' --seconds 900`, then `qa.py shot --run <run> discover-scan-end`. If a board did not answer, the snapshot has a button that starts with "Sources not fully read:".
+- **See which boards.** Click that button by its whole name, wait for `heading "Sources not fully read"`, and run `qa.py shot --run <run> discover-unread`. Each row names a company, its kind of board and 1 reason. Click "Close".
 - **Try a link that is no job board.** Run `qa.py click --run <run> --role button --name "Companies you follow"`, then `qa.py fill --run <run> --role textbox --name "Link to a company's job board" --value "https://example.com"` and `qa.py click --run <run> --role button --name "Follow"`. Run `qa.py wait --run <run> --line alert`. The snapshot has `- text "board_unknown"`.
 - **Follow a Greenhouse board that ships with the app.** Run the same `fill` with `--value "https://job-boards.greenhouse.io/gitlab"`, and the same click on "Follow". Run `qa.py wait --run <run> --line 'button "Stop following GitLab"'`. A scan starts.
 - **Follow a Lever board that does not ship with it.** Run the same 2 steps with `--value "https://jobs.lever.co/palantir"`, and wait for `button "Stop following jobs.lever.co/palantir"`. After the next scan the button reads "Stop following Palantir Technologies", the name on the board's own page. The text beside it names Lever, a count of jobs and the time.

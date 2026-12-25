@@ -39,12 +39,24 @@ pub struct Sources {
 #[derive(Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct LastScan {
-    /// How many boards the app did not read whole. The next scan reads them again.
-    pub unread: u32,
+    /// The boards the app did not read whole. The next scan reads them again.
+    pub unread: Vec<UnreadBoard>,
     /// Whether the app read no board at all, so the scan failed.
     pub read_none: bool,
     /// How many new jobs the app left out, because they miss what the user looks for.
     pub not_wanted: u32,
+}
+
+/// A job board that the last finished scan did not read whole.
+#[derive(Serialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct UnreadBoard {
+    pub url: String,
+    /// The kind of job board, such as `greenhouse`.
+    pub source: String,
+    /// The company's name, or null when the app does not know it.
+    pub company: Option<String>,
+    pub failure: ErrorCode,
 }
 
 /// A job board the candidate follows, and what the last scan got from it.
@@ -99,8 +111,14 @@ pub async fn unfollow(ctx: Ctx, input: Follow) -> Result<NoOutput, CoreError> {
 }
 
 pub async fn list(ctx: Ctx, _input: NoInput) -> Result<Sources, CoreError> {
-    let read = |db: &_| Ok((sources::followed(db)?, ops::last_result(db, scan::KIND)?));
-    let (followed, last) = ctx.store.read(read).await?;
+    let read = |db: &_| {
+        Ok((
+            sources::followed(db)?,
+            sources::enabled(db)?,
+            ops::last_result(db, scan::KIND)?,
+        ))
+    };
+    let (followed, enabled, last) = ctx.store.read(read).await?;
     let last: Option<(i64, ScanReport)> = last
         .map(|(at, result)| serde_json::from_value(result).map(|report| (at, report)))
         .transpose()
@@ -115,6 +133,23 @@ pub async fn list(ctx: Ctx, _input: NoInput) -> Result<Sources, CoreError> {
             failure: board.failure.as_ref().map(|failure| failure.code),
         })
     };
+    let company_of = |url: &str| {
+        let mut boards = followed.iter().chain(&enabled);
+        boards.find(|board| board.url == url)?.company.clone()
+    };
+    let unread = |board: &BoardReport| {
+        Some(UnreadBoard {
+            url: board.url.clone(),
+            source: board.source.clone(),
+            company: company_of(&board.url),
+            failure: board.failure.as_ref()?.code,
+        })
+    };
+    let last_scan = last.as_ref().map(|(_, report)| LastScan {
+        unread: report.boards.iter().filter_map(unread).collect(),
+        read_none: report.read_none(),
+        not_wanted: report.boards.iter().map(BoardReport::not_wanted).sum(),
+    });
     let sources = followed
         .into_iter()
         .map(|board| FollowedSource {
@@ -124,10 +159,5 @@ pub async fn list(ctx: Ctx, _input: NoInput) -> Result<Sources, CoreError> {
             company: board.company,
         })
         .collect();
-    let last_scan = last.as_ref().map(|(_, report)| LastScan {
-        unread: report.unread(),
-        read_none: report.read_none(),
-        not_wanted: report.boards.iter().map(BoardReport::not_wanted).sum(),
-    });
     Ok(Sources { sources, last_scan })
 }

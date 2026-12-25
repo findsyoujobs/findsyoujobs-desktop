@@ -13,6 +13,7 @@ import { Chips, Filters, filtersOn } from "./Filters";
 import { Needs, type Setting } from "./Fit";
 import { JobDetail, type Tracking } from "./JobDetail";
 import { Badge } from "./Score";
+import { Unread } from "./Unread";
 import { ago, boardName, count, moment, payEnds, place } from "./words";
 
 const tabs: readonly JobTab[] = ["all", "new", "closed", "trashed"];
@@ -21,7 +22,7 @@ const orders = { best_match: ["highest", "lowest"], newest: ["newest", "oldest"]
 const sorts = ["best_match", "newest"] as const satisfies readonly JobSort[];
 
 type Props = { shell: Ready; store: DiscoverStore; state: DiscoverState };
-type Open = "filters" | "companies";
+type Open = "filters" | "companies" | "unread";
 
 function IconButton({ icon, name, disabled, press }: { icon: IconName; name: string; disabled?: boolean; press: () => void }) {
   return (
@@ -62,7 +63,7 @@ function ScanFailure({ shell: { t, settings }, store, shown }: Omit<Props, "stat
   const broken = brokenScan(shown);
   if (broken === undefined) return null;
   const lines: Readonly<Partial<Record<string, string>>> = {
-    succeeded: t("discover.read_none", { number: count(language, shown.lastScan?.unread ?? 0) }),
+    succeeded: t("discover.read_none", { number: count(language, shown.lastScan?.unread.length ?? 0) }),
     interrupted: t("discover.interrupted"),
     failed: broken.error_code === "network" ? t("discover.no_network") : undefined,
   };
@@ -362,7 +363,7 @@ function Column({ shell, store, state, shown, open, set }: Props & { shown: Show
   const { list, scans, lastScan } = shown;
   const on = filtersOn(shell, view).length;
   const hasScanned = scans.going !== undefined || scans.ended !== undefined;
-  const unread = scans.going === undefined && scans.ended?.state === "succeeded" && brokenScan(shown) === undefined ? (lastScan?.unread ?? 0) : 0;
+  const unread = scans.going === undefined && scans.ended?.state === "succeeded" && brokenScan(shown) === undefined ? (lastScan?.unread.length ?? 0) : 0;
   return (
     <>
       <div className="flex flex-col gap-2.5 px-[18px] pt-[18px] pb-2.5">
@@ -377,10 +378,13 @@ function Column({ shell, store, state, shown, open, set }: Props & { shown: Show
           </p>
         </div>
         {unread > 0 && (
-          <p className="flex items-center gap-2 rounded-[9px] bg-warnSoft px-3 py-2 text-[12.5px] font-semibold text-warnInk">
+          <button type="button" aria-haspopup="dialog" onClick={() => open("unread")} className="flex items-center gap-2 rounded-[9px] bg-warnSoft px-3 py-2 text-start text-[12.5px] font-semibold text-warnInk">
             <Icon name="alert" size={14} />
-            {t("discover.unread", { number: count(settings.language, unread) })}
-          </p>
+            <span className="min-w-0 flex-1">{t("discover.unread", { number: count(settings.language, unread) })}</span>
+            <span className="-rotate-90 rtl:rotate-90">
+              <Icon name="down" size={14} />
+            </span>
+          </button>
         )}
         <ScanFailure shell={shell} store={store} shown={shown} />
         {failed?.act === "scan" && <Failure t={t} title={t("discover.failed.scan")} error={failed.error} />}
@@ -483,6 +487,7 @@ export function Discover({ shell, store, wide, set, applications, track }: Scree
       </div>
       {jobs.phase === "shown" && open === "filters" && <Filters shell={shell} store={store} view={view} list={jobs.list} wide={wide} close={close} />}
       {jobs.phase === "shown" && open === "companies" && <Companies shell={shell} store={store} sources={jobs.sources} failed={failed} close={close} />}
+      {jobs.phase === "shown" && open === "unread" && <Unread shell={shell} boards={jobs.lastScan?.unread ?? []} close={close} />}
     </main>
   );
 }

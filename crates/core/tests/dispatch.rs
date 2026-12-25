@@ -534,6 +534,9 @@ fn r1_5_an_error_crosses_as_a_snake_case_code_and_a_detail() {
         (ErrorCode::BoardUnreachable, "board_unreachable"),
         (ErrorCode::BoardBusy, "board_busy"),
         (ErrorCode::BoardUnreadable, "board_unreadable"),
+        (ErrorCode::BoardTimedOut, "board_timed_out"),
+        (ErrorCode::BoardRefused, "board_refused"),
+        (ErrorCode::BoardIncomplete, "board_incomplete"),
     ];
     for (code, text) in codes {
         assert_eq!(
