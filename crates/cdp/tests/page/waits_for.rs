@@ -35,6 +35,7 @@ async fn a_button_the_page_turns_on_is_pressed_once_it_is_on() -> Outcome {
     let later = done(page.find("#later")).await?;
     let early = refused(page.click(&later, &crate::rig::path())).await?;
     assert_eq!(early.code(), "target_disabled");
+    reads(&page, "document.dispatchEvent(new Event('turn-on'))").await?;
     done(page.wait_for("#later:enabled")).await?;
     click(&page, "#later").await?;
     assert_eq!(

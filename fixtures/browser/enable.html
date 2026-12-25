@@ -9,5 +9,5 @@
   name.addEventListener("input", () => { send.disabled = name.value.trim() === ""; });
   send.addEventListener("click", () => { document.body.dataset.sends = Number(document.body.dataset.sends ?? 0) + 1; });
   later.addEventListener("click", () => { document.body.dataset.laters = Number(document.body.dataset.laters ?? 0) + 1; });
-  setTimeout(() => { later.disabled = false; }, 600);
+  document.addEventListener("turn-on", () => setTimeout(() => { later.disabled = false; }, 600));
 </script>
