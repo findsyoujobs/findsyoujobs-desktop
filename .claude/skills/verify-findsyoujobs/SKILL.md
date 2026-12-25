@@ -45,7 +45,7 @@ A failed launch prints the cleanup command for its run. A first build took 48 s 
 
 To drive a failure screen on purpose, add `--expect-alert`. Launch then passes only when the first screen shows an alert.
 
-To test what the app keeps across a restart, run `qa.py quit --run <run>` and then `qa.py launch --run <run>`. The app starts again on the same data folder.
+To test what the app keeps across a restart, run `qa.py quit --run <run>` and then `qa.py launch --run <run>`. The app starts again on the same data folder. It is the same binary if the code has not changed. macOS signs a new debug build as another app, so its keychain would ask before it gives that build a key the old one saved.
 
 2 runs never share a data folder, since each launch makes its own. 2 runs at the same time both work.
 

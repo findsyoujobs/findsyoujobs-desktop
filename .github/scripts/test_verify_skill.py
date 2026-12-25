@@ -237,6 +237,21 @@ class QaTest(unittest.TestCase):
             (repo / "new.rs").write_text("again\n", encoding="utf-8")
             self.assertEqual(self.qa("doctor", "--run", edited)[0], 1)
 
+    def test_a_restart_builds_only_when_the_source_changed(self) -> None:
+        repo = self.home / "repo"
+        repo.mkdir()
+        (repo / "tracked.rs").write_text("before\n", encoding="utf-8")
+        for words in (["init", "-q"], ["add", "."], ["-c", "user.name=QA", "-c", "user.email=qa@example.com", "commit", "-qm", "first"]):
+            subprocess.run(["git", "-C", str(repo), *words], check=True)
+        with mock.patch.object(qa, "REPO", repo), mock.patch.object(qa, "build", side_effect=qa.build) as build:
+            run = self.launched()
+            for text, builds in (("before\n", 1), ("after\n", 2)):
+                with self.subTest(text):
+                    self.assertEqual(self.qa("quit", "--run", run)[0], 0)
+                    (repo / "tracked.rs").write_text(text, encoding="utf-8")
+                    self.launched("--run", run)
+                    self.assertEqual(build.call_count, builds)
+
     def test_the_doctor_fails_an_app_that_ended(self) -> None:
         run = self.launched()
         os.kill(self.started[0], 9)

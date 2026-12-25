@@ -45,5 +45,6 @@ Each file covers 1 part of the app, named as in [the test plan's list of parts](
 - [The window and the sidebar](./window.md) covers the launch, the window's title and size, the first screen, the sidebar and the screen that says the app could not start.
 - [My resume](./resume.md) covers the upload, the resume check, the editor, the second file and what a restart keeps.
 - [Settings: the language and the theme](./settings.md) covers the nav between the sections, the 13 languages, the 3 themes, the text direction and what a restart keeps.
+- [Settings: AI models](./ai-models.md) covers a provider's key and address, the test, the model of each kind of work and what a restart keeps.
 - [Settings: About](./about.md) covers the version, the build, the computer and the licences.
 - [The data folder](./data-folder.md) covers the files the app writes while it runs and what a quit leaves.

@@ -182,12 +182,13 @@ def _ready(state: dict) -> bool:
 
 def launch(args: argparse.Namespace) -> None:
     source = _source()
-    binary = build()
     if args.run:
         run, ended = _state(args)
         if not _gone(ended["pid"]):
             raise Failed(f"the app of {run} still runs as process {ended['pid']}. Quit it first")
+        binary = ended["binary"] if ended["source"] == source else build()
     else:
+        binary = build()
         stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
         (_home() / "runs").mkdir(parents=True, exist_ok=True)
         run = Path(tempfile.mkdtemp(prefix=f"{stamp}-{source}-", dir=_home() / "runs"))
