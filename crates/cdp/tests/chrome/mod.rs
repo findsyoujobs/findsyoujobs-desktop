@@ -48,7 +48,7 @@ impl Profile {
         Ok((profile, write.into()))
     }
 
-    pub fn flags(&self) -> [String; 7] {
+    pub fn flags(&self) -> [String; 8] {
         [
             "--headless".into(),
             format!("--user-data-dir={}", self.folder.join("chrome").display()),
@@ -56,6 +56,7 @@ impl Profile {
             "--no-default-browser-check".into(),
             "--use-mock-keychain".into(),
             "--disable-renderer-backgrounding".into(),
+            "--disable-features=MacAppCodeSignClone".into(),
             "about:blank".into(),
         ]
     }

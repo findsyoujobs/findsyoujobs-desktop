@@ -41,6 +41,8 @@ impl std::error::Error for LaunchError {}
 
 /// Starts the Chrome at `chrome` with `flags` and a CDP pipe, and turns target discovery on.
 ///
+/// On Windows it fails with [`LaunchError::NotStarted`], because the app has no pipe there yet.
+///
 /// It ends when Chrome answers or exits, so the caller bounds it with a deadline of its own. Dropping
 /// it at that deadline kills Chrome.
 ///
@@ -53,7 +55,7 @@ pub async fn launch(
     stderr: Stdio,
 ) -> Result<Chrome, LaunchError> {
     let (mut child, reads, writes) =
-        unix::spawn(chrome, flags, stderr).map_err(LaunchError::NotStarted)?;
+        pipe::spawn(chrome, flags, stderr).map_err(LaunchError::NotStarted)?;
     let client = Client::start(reads, writes);
     let discover = SetDiscoverTargets { discover: true };
     match client.call(None, &discover).await {
@@ -66,7 +68,30 @@ pub async fn launch(
     }
 }
 
-mod unix {
+#[cfg(windows)]
+mod pipe {
+    use std::ffi::OsStr;
+    use std::io;
+    use std::path::Path;
+    use std::process::Stdio;
+
+    use tokio::io::{Empty, Sink};
+    use tokio::process::Child;
+
+    pub(super) fn spawn(
+        _chrome: &Path,
+        _flags: impl IntoIterator<Item = impl AsRef<OsStr>>,
+        _stderr: Stdio,
+    ) -> io::Result<(Child, Empty, Sink)> {
+        Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "the app has no pipe to Chrome on Windows yet, by the step 9 plan's P9.1b",
+        ))
+    }
+}
+
+#[cfg(unix)]
+mod pipe {
     use std::ffi::OsStr;
     use std::io;
     use std::path::Path;

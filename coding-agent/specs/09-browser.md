@@ -67,7 +67,7 @@ The client sends these commands and reads these events, from [design section 19.
 - `Page.startScreencast`, `Page.screencastFrame`, `Page.screencastFrameAck`, `Page.stopScreencast` and `Page.captureScreenshot`.
 - `Page.createIsolatedWorld`, and `Runtime.evaluate` in that context. Never `Runtime.enable`.
 - `Runtime.callFunctionOn`, `Runtime.getProperties` and `Runtime.releaseObject`, to act on 1 node in the isolated world of its frame.
-- `DOM.describeNode`, `DOM.resolveNode`, `DOM.getFrameOwner`, `DOM.setFileInputFiles` and `DOM.focus`. A selector runs as `querySelectorAll` in the isolated world of each frame. The app never asks for the whole `DOM.getDocument` tree, because the JSON parser refuses a page nested deeper than 128 levels.
+- `DOM.describeNode`, `DOM.resolveNode`, `DOM.getFrameOwner`, `DOM.setFileInputFiles` and `DOM.focus`. A selector runs as `querySelectorAll` in the isolated world of each frame. The app never asks for the whole `DOM.getDocument` tree, because the parser refuses JSON nested deeper than 128 levels.
 - `Page.setInterceptFileChooserDialog`, so a button that asks for a file opens no dialog of the operating system.
 - `Page.setDocumentContent`, for `print_pdf`, and `Page.stopLoading`, after a load that passed its deadline.
 - `Browser.setDownloadBehavior` with `deny`, and `Browser.downloadWillBegin`.
@@ -83,15 +83,15 @@ The helpers work across cross-site iframes as [the step 9 plan][plan-frames] set
 
 ### 5.2 The host
 
-`crates/browser`:
+`crates/core/src/browser`. It is a module of `core`, because the app's 1 deadline clock lives there. Built so far: `open`, `run`, `print_pdf`, the reaper and the crash errors. The other calls below are not built.
 
 ```rust
 pub struct Host { /* profiles, their Chrome children, contexts, lanes, the view, the reaper */ }
 
 impl Host {
     pub async fn status(&self) -> BrowserStatus;
-    pub async fn open(&self, origin: Origin, jar: Jar) -> Result<PageHandle, BrowserError>;
-    pub async fn run<T>(&self, page: &PageHandle, deadline: Duration, action: impl FnOnce(&Session) -> BoxFuture<Result<T>>) -> Result<T, BrowserError>;
+    pub async fn open(&self, jar: Jar) -> Result<Tab, BrowserError>;
+    pub async fn close(&self);
     pub async fn settle(&self, page: &PageHandle, act: Act, verify: Verify) -> Result<Outcome, BrowserError>;
     pub async fn verify(&self, page: &PageHandle, verify: Verify) -> Outcome;
     pub async fn print_pdf(&self, html: String, options: PdfOptions) -> Result<Vec<u8>, BrowserError>;
@@ -102,9 +102,16 @@ impl Host {
     pub fn hand_back(&self, page: &PageHandle);
     pub async fn handed_back(&self, page: &PageHandle);
 }
+
+impl Tab {
+    pub async fn run<T, F>(&self, deadline: Deadline, action: impl FnOnce(Page) -> F) -> Result<T, BrowserError>
+    where F: Future<Output = Result<T, PageError>>;
+    pub async fn close(self) -> Result<(), BrowserError>;
+}
 ```
 
 - Discovery reads 1 table with 1 row per OS, each row the install paths Google's installer uses on that OS, checked in order. `status` launches the `pdf` profile, reads `Browser.getVersion`, and returns the path, the version and 1 state: `ready`, `browser_missing` or `browser_too_old`. A launch that exits before Chrome's first reply maps its exit code: 126 or 127 from the shell is `browser_missing`, 21 is `profile_in_use`, and any other code is `launch_failed(n)`, with Chrome's last stderr line in the log. The minimum version is 1 constant, set by P9.3 of the [step 9 plan][plan] to the oldest Chrome for Testing major on which the [R9.3][R9.3] test and the page tests pass.
+- Each launch passes `--disable-features=MacAppCodeSignClone`. Without it, Chrome on macOS runs from a linked copy of its program in a temporary folder. In 2 of 29 runs of `crates/cdp/tests/real_chrome.rs`, a Chrome that started while another removed its copy aborted with "Library not loaded", and each Chrome the tests killed left its copy behind. With the flag, 26 runs passed and left no copy.
 - The `chrome` identity's user agent is the probe's `userAgent` with `HeadlessChrome` changed to `Chrome`. If a launch reports a different product from the probe's, Chrome updated while the app ran: the host closes that Chrome, probes again and relaunches once.
 - Each profile folder runs 1 Chrome in 1 identity, stored with the profile. `set_identity` admits no new operation on the profile, lets those in flight finish, closes Chrome with `Browser.close`, relaunches it in the new identity, and returns ([R9.3][R9.3]).
 - `Jar::Profile` opens a tab in the profile's default context, with the candidate's sign-ins. `Jar::Clean` opens it in a fresh browser context of the main Chrome, disposed with its last tab, for a read that needs no sign-in, such as the commute.

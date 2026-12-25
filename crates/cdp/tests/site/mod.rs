@@ -143,7 +143,11 @@ async fn answer(stream: TcpStream, submitted: &Submitted) -> io::Result<()> {
 }
 
 fn form(body: &[u8]) -> String {
-    let body = String::from_utf8_lossy(body);
+    let body: String = body.iter().copied().map(char::from).collect();
+    let text = |value: &str| {
+        let bytes = value.chars().filter_map(|byte| u8::try_from(byte).ok());
+        String::from_utf8_lossy(&bytes.collect::<Vec<_>>()).into_owned()
+    };
     let Some(boundary) = body.lines().next() else {
         return String::new();
     };
@@ -156,8 +160,8 @@ fn form(body: &[u8]) -> String {
         let value = value.strip_suffix("\r\n").unwrap_or(value);
         let name = quoted(head, "name")?;
         Some(match quoted(head, "filename") {
-            Some(file) => format!("{name}={file}, {} bytes", value.len()),
-            None => format!("{name}={value}"),
+            Some(file) => format!("{name}={file}, {} bytes", value.chars().count()),
+            None => format!("{name}={}", text(value)),
         })
     });
     fields.collect::<Vec<_>>().join("\n")

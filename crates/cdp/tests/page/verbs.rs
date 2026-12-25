@@ -1,4 +1,6 @@
-use findsyoujobs_cdp::page::PageError;
+use std::time::Duration;
+
+use findsyoujobs_cdp::page::{MousePath, PageError};
 use serde_json::json;
 
 use crate::rig::{Outcome, Rig, click, done, path, reads, refused, typed};
@@ -91,5 +93,20 @@ async fn a_file_is_dropped_on_a_zone_and_a_deaf_zone_is_named() -> Outcome {
     let deaf = done(page.find("#deaf")).await?;
     let deaf = refused(page.drop_file(&deaf, &files, &path())).await?;
     assert_eq!(deaf, PageError::DropNotReceived);
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_click_that_leaves_the_page_is_received_every_time() -> Outcome {
+    let rig = Rig::start().await?;
+    let page = rig.at("next.html").await?;
+    let at_once = MousePath::straight(0, Duration::ZERO);
+    for turn in 0..30 {
+        let before = page.mark();
+        let next = done(page.find("#next")).await?;
+        let clicked = done(page.click(&next, &at_once)).await;
+        clicked.map_err(|error| format!("click {turn}: {error}"))?;
+        done(page.loaded_after(before)).await?;
+    }
     Ok(())
 }

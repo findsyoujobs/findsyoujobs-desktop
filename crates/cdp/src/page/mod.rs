@@ -89,7 +89,7 @@ impl Drop for Leaving<'_> {
 
 impl Drop for Tab {
     fn drop(&mut self) {
-        if self.state.borrow().ended.is_some() {
+        if self.state.borrow().is_gone() {
             return;
         }
         let client = self.client.clone();
@@ -471,6 +471,7 @@ impl Page {
         };
         let resolved = self.0.client.call(Some(session), &resolve).await;
         let object = resolved.map_err(lost)?.object.object_id;
+        let object = object.ok_or_else(|| gone("its document has left the page".into()))?;
         let function = format!(
             "async function (...given) {{
                 if (!this.isConnected || this.ownerDocument !== document) return {{ gone: true }};

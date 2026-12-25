@@ -130,13 +130,9 @@ impl Page {
             self.mouse_event(MouseAction::Release, at).await
         };
         let (receipt, sent) = self.receipt_of(node, press).await;
-        match receipt {
-            Ok(Some(Receipt { trusted: true, .. })) => {}
-            Ok(_) | Err(PageError::NodeGone { .. }) => {
-                sent?;
-                return Err(PageError::ClickNotReceived);
-            }
-            Err(error) => return Err(error),
+        sent?;
+        if !receipt?.is_some_and(|click| click.trusted) {
+            return Err(PageError::ClickNotReceived);
         }
         match self.on(node, "pressed", vec![]).await {
             Err(PageError::NodeGone { .. }) => Ok(Pressed::default()),
@@ -338,8 +334,9 @@ impl Page {
         Ok(Point { x: at.x, y: at.y })
     }
 
-    /// Runs `act` while the page waits for the event it sends. The wait ends at the event, or right
-    /// after `act` when none came.
+    /// Runs `act` once the page waits for the event it sends. The wait ends at the event, or right
+    /// after `act` when none came. An act that starts before the wait can load a new document first,
+    /// and the receipt is lost with the old one.
     async fn receipt_of(
         &self,
         node: &Node,
@@ -347,6 +344,7 @@ impl Page {
     ) -> (Result<Option<Receipt>, PageError>, Result<(), PageError>) {
         let receipt = self.on::<Option<Receipt>>(node, "receipt", vec![]);
         let act = async {
+            self.on::<Value>(node, "awaited", vec![]).await?;
             let sent = act.await;
             match self.on::<Value>(node, "giveUp", vec![]).await {
                 Ok(_) | Err(PageError::NodeGone { .. }) => sent,

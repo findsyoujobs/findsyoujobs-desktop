@@ -49,11 +49,11 @@ pub struct ResolvedNode {
     pub object: NodeObject,
 }
 
-/// A node as an object.
+/// A node as an object. It has no id when its document has left the page.
 #[derive(Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NodeObject {
-    pub object_id: RemoteObjectId,
+    pub object_id: Option<RemoteObjectId>,
 }
 
 impl Command for ResolveNode {

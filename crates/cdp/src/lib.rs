@@ -15,11 +15,9 @@ pub mod commands {
 mod error;
 mod pace;
 pub mod page;
-#[cfg(unix)]
 mod transport;
 
 pub use client::{Client, Command, Event, EventKind, SessionId};
 pub use error::CdpError;
 pub use pace::pace;
-#[cfg(unix)]
 pub use transport::{Chrome, LaunchError, launch};

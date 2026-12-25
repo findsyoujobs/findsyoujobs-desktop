@@ -6,6 +6,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
 use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWrite, AsyncWriteExt, BufReader};
+use tokio::sync::broadcast::error::RecvError;
 use tokio::sync::{broadcast, mpsc, oneshot};
 
 use crate::commands::target::{AttachedToTarget, DetachedFromTarget, TargetDestroyed, TargetId};
@@ -125,6 +126,18 @@ impl Client {
     /// Every event from now on. The receiver closes when the pipe does.
     pub fn events(&self) -> Result<broadcast::Receiver<Event>, CdpError> {
         Ok(self.0.state().open()?.events.subscribe())
+    }
+
+    /// Whether Chrome's pipe is still open.
+    pub fn is_open(&self) -> bool {
+        self.0.state().open().is_ok()
+    }
+
+    /// Ends once Chrome's pipe closes.
+    pub async fn closed(&self) {
+        if let Ok(mut events) = self.events() {
+            while !matches!(events.recv().await, Err(RecvError::Closed)) {}
+        }
     }
 }
 

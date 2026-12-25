@@ -72,7 +72,13 @@
   const listed = (files) => [...files].map(({ name, size }) => ({ name, size }));
 
   const receive = (node, event, read) => {
-    globalThis.receipt = new Promise((done) => {
+    globalThis.awaited = new Promise((begin) => {
+      globalThis.awaitReceipt = () => {
+        begin(true);
+        return receipt;
+      };
+    });
+    const receipt = new Promise((done) => {
       const heard = (happened) => done({ trusted: happened.isTrusted, ...read(happened) });
       node.addEventListener(event, heard, { capture: true, once: true });
       globalThis.giveUp = () => {
@@ -137,7 +143,9 @@
       return hit === frame ? at : { blocked: describe(hit) };
     },
 
-    receipt: () => globalThis.receipt,
+    receipt: () => globalThis.awaitReceipt(),
+
+    awaited: () => globalThis.awaited,
 
     giveUp: () => globalThis.giveUp(),
 
