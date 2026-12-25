@@ -559,3 +559,22 @@ async fn the_list_puts_the_application_that_moved_last_first() -> Outcome {
     assert_eq!(order().await?, [first, second]);
     Ok(())
 }
+
+#[tokio::test]
+async fn a_link_with_no_scheme_is_the_same_posting_as_the_whole_link() -> Outcome {
+    let folder = TempDir::new()?;
+    let app = Opened::at(&folder)?;
+    let bare = with(
+        tideline(),
+        "url",
+        json!("careers.tideline.example/jobs/42?utm_source=mail"),
+    );
+    let logged = app.dispatcher.dispatch("applications.add_manual", bare);
+    let logged = logged.await?;
+    assert_eq!(logged["url"], "https://careers.tideline.example/jobs/42");
+    assert_eq!(
+        app.run("applications.add_manual", tideline()).await,
+        Err(ErrorCode::AlreadyTracked)
+    );
+    Ok(())
+}

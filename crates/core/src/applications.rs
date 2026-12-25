@@ -315,7 +315,7 @@ fn logged(input: LogApplication, now: i64) -> Result<Logged, CoreError> {
     let url = match input.url.as_deref().map(str::trim) {
         None | Some("") => None,
         Some(link) => Some(
-            canonical_url(link)
+            canonical_url(&with_scheme(link))
                 .map_err(|error| CoreError::new(ErrorCode::NotAWebLink, error.to_string()))?,
         ),
     };
@@ -344,6 +344,16 @@ fn logged(input: LogApplication, now: i64) -> Result<Logged, CoreError> {
         notes: input.notes.unwrap_or_default(),
         applied_at: input.applied_at,
     })
+}
+
+/// A link as people copy it out of a mail, such as `careers.tideline.example/jobs/42`.
+fn with_scheme(link: &str) -> String {
+    let host = link.split(['/', '?', '#']).next().unwrap_or_default();
+    if host.contains('.') && !host.contains(':') {
+        format!("https://{link}")
+    } else {
+        link.to_owned()
+    }
 }
 
 fn named(field: &str, value: &str) -> Result<String, CoreError> {
