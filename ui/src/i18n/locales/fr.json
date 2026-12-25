@@ -138,7 +138,11 @@
       "apply": "La candidature n'a pas commencé"
     },
     "follow": {
-      "link": "Lien vers la page d'offres d'une entreprise",
+      "link": "Nom d'une entreprise, ou lien vers sa page d'offres",
+      "kinds": "L'app lit les sites d'emploi sur {{boards}}.",
+      "now": "Vous suivez maintenant {{company}}.",
+      "already": "Vous suivez déjà {{company}}.",
+      "stopped": "Vous ne suivez plus {{company}}. Ses offres restent dans votre liste.",
       "add": "Suivre",
       "stop": "Ne plus suivre",
       "stop_company": "Ne plus suivre {{company}}",
@@ -615,7 +619,7 @@
     "text_not_utf8": "L'app n'a pas pu lire les lettres de ce fichier texte. Enregistre-le en UTF-8.",
     "pages_no_preview": "Ce fichier Pages ne contient pas d'aperçu. Exporte-le en PDF depuis Pages.",
     "pdf_no_text": "Ce PDF contient des images de texte, pas du texte. Exporte-le à nouveau depuis le logiciel qui l'a créé.",
-    "board_unknown": "L'app ne peut pas lire de site d'emploi à ce lien.",
+    "board_unknown": "L'app ne connaît aucune page d'offres avec ce nom ou ce lien. Ouvrez 1 annonce de l'entreprise et collez son adresse ici.",
     "board_closed": "Ce site d'emploi est fermé, ou il n'existe pas.",
     "board_unreachable": "L'app n'a pas pu joindre ce site d'emploi.",
     "board_busy": "Ce site d'emploi a demandé à l'app d'attendre. Réessaie plus tard.",

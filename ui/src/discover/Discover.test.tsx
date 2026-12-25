@@ -191,20 +191,27 @@ test("with no company followed, Scan now starts a scan, and the list shows grey 
   expect(document.querySelectorAll("[data-skeleton]")).toHaveLength(0);
 });
 
-test("the user follows a company by its link, and that starts a scan", async () => {
+test("the user follows a company by its name or its link, the app says which one it is, and a scan reads it", async () => {
   const { core, user } = await launch(fakeCore());
   await user.click(press("Companies you follow"));
   const dialog = within(screen.getByRole("dialog", { name: "Companies you follow" }));
-  const field = dialog.getByRole<HTMLInputElement>("textbox", { name: "Link to a company's job board" });
-  core.answers.set("sources.follow", { url: greenhouse.url, source: "greenhouse" });
+  const field = dialog.getByRole<HTMLInputElement>("textbox", { name: "A company's name, or a link to its job board" });
+  expect(dialog.getByText(/^The app reads job boards on Ashby, BambooHR, .* and Workday\.$/)).toBeTruthy();
+  core.answers.set("sources.follow", { url: greenhouse.url, source: "greenhouse", company: "Halcyon Labs", was_followed: false });
   core.answers.set("scan.run", scan("queued"));
-  core.answers.set("sources.list", { sources: [{ ...greenhouse, company: null, last_read: null }], last_scan: null });
-  await user.type(field, ` ${greenhouse.url}/jobs/1 {Enter}`);
-  expect(await dialog.findByText("boards.greenhouse.io/halcyon")).toBeTruthy();
+  core.answers.set("sources.list", { sources: [{ ...greenhouse, last_read: null }], last_scan: null });
+  await user.type(field, " halcyon {Enter}");
+  expect(await dialog.findByText("You follow Halcyon Labs now.")).toBeTruthy();
   expect(dialog.getByText("Greenhouse · Not read yet")).toBeTruthy();
-  expect(sent(core, "sources.follow")).toEqual([{ url: `${greenhouse.url}/jobs/1` }]);
+  expect(field.value).toBe("");
   expect(sent(core, "scan.run")).toEqual([{}]);
-  await vi.waitFor(() => expect(field.value).toBe(""));
+
+  core.answers.set("sources.follow", { url: greenhouse.url, source: "greenhouse", company: null, was_followed: true });
+  await user.type(field, `${greenhouse.url}/jobs/1{Enter}`);
+  expect(await dialog.findByText("You already follow boards.greenhouse.io/halcyon.")).toBeTruthy();
+  expect(dialog.queryByText("You follow Halcyon Labs now.")).toBeNull();
+  expect(sent(core, "sources.follow")).toEqual([{ company: "halcyon" }, { company: `${greenhouse.url}/jobs/1` }]);
+  expect(sent(core, "scan.run")).toEqual([{}]);
 });
 
 test("when the scan left out every job, Discover says none matches, and its button opens Job search", async () => {
@@ -221,15 +228,15 @@ test("when the scan left out every job, Discover says none matches, and its butt
   expect(await screen.findByRole("combobox", { name: "Add a title" })).toBeTruthy();
 });
 
-test("a link the app can't read stays in the field with the reason, and no scan starts", async () => {
+test("a name the app does not know stays in the field with what to paste, and no scan starts", async () => {
   const core = fakeCore();
   core.refusals.set("sources.follow", { code: "board_unknown", detail: "example.com" });
   const { user } = await launch(core);
   await user.click(press("Companies you follow"));
-  const field = screen.getByRole<HTMLInputElement>("textbox", { name: "Link to a company's job board" });
+  const field = screen.getByRole<HTMLInputElement>("textbox", { name: "A company's name, or a link to its job board" });
   await user.type(field, "https://example.com{Enter}");
   const alert = await screen.findByRole("alert");
-  expect(alert.textContent).toContain("The app can't read a job board at this link.");
+  expect(alert.textContent).toBe("The app knows no job board by this name or link. Open 1 of the company's job postings and paste its address here.");
   expect(field.value).toBe("https://example.com");
   expect(sent(core, "scan.run")).toEqual([]);
 });
@@ -524,6 +531,7 @@ test("a followed company whose board is closed says so in the companies, and the
   core.answers.set("sources.list", { sources: [greenhouse], last_scan: null });
   await user.click(dialog.getByRole("button", { name: "Stop following Kestrel Data" }));
   await vi.waitFor(() => expect(dialog.queryByText("Kestrel Data")).toBeNull());
+  expect(await dialog.findByText("You no longer follow Kestrel Data. Its jobs stay in your list.")).toBeTruthy();
   expect(sent(core, "sources.unfollow")).toEqual([{ url: lever.url }]);
   await user.click(dialog.getByRole("button", { name: "Close" }));
   expect(screen.queryByRole("dialog")).toBeNull();

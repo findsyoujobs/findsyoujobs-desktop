@@ -215,7 +215,8 @@ impl App {
 
     async fn follow(&self, urls: &[&str]) -> Outcome {
         for url in urls {
-            self.call("sources.follow", json!({ "url": url })).await?;
+            self.call("sources.follow", json!({ "company": url }))
+                .await?;
         }
         Ok(())
     }
@@ -635,7 +636,7 @@ async fn an_unfollowed_board_is_not_read_again_and_its_jobs_stay() -> Outcome {
 async fn a_link_that_is_no_job_board_is_refused_by_name() -> Outcome {
     let app = App::open(Boards::default()).await?;
     for link in ["https://example.com/careers", "acme", ""] {
-        let refused = app.call("sources.follow", json!({ "url": link })).await;
+        let refused = app.call("sources.follow", json!({ "company": link })).await;
         let code = refused.map_err(|error| error.code());
         assert_eq!(code, Err(ErrorCode::BoardUnknown), "{link}");
     }

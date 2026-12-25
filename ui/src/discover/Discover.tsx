@@ -458,7 +458,7 @@ export function Discover({ shell, store, wide, set, applications, track }: Scree
   const state = useSyncExternalStore(store.subscribe, store.read);
   const [open, setOpen] = useState<Open>();
   const { t } = shell;
-  const { jobs, view, failed, detail } = state;
+  const { jobs, view, detail } = state;
   const close = (): void => setOpen(undefined);
   return (
     <main aria-busy={jobs.phase === "loading"} className={`grid min-h-0 ${wide ? "grid-cols-[380px_minmax(0,1fr)]" : "grid-cols-[320px_minmax(0,1fr)]"}`}>
@@ -482,7 +482,7 @@ export function Discover({ shell, store, wide, set, applications, track }: Scree
         <Pane shell={shell} store={store} state={state} set={set} applications={applications} track={track} />
       </div>
       {jobs.phase === "shown" && open === "filters" && <Filters shell={shell} store={store} view={view} list={jobs.list} wide={wide} close={close} />}
-      {jobs.phase === "shown" && open === "companies" && <Companies shell={shell} store={store} sources={jobs.sources} failed={failed} close={close} />}
+      {jobs.phase === "shown" && open === "companies" && <Companies shell={shell} store={store} sources={jobs.sources} close={close} />}
     </main>
   );
 }

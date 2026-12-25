@@ -138,7 +138,11 @@
       "apply": "A candidatura não começou"
     },
     "follow": {
-      "link": "Link da página de vagas de uma empresa",
+      "link": "Nome de uma empresa, ou link da página de vagas dela",
+      "kinds": "O app lê páginas de vagas no {{boards}}.",
+      "now": "Agora você segue {{company}}.",
+      "already": "Você já segue {{company}}.",
+      "stopped": "Você não segue mais {{company}}. As vagas dela continuam na sua lista.",
       "add": "Seguir",
       "stop": "Deixar de seguir",
       "stop_company": "Deixar de seguir {{company}}",
@@ -615,7 +619,7 @@
     "text_not_utf8": "O app não conseguiu ler as letras deste arquivo de texto. Salve-o como UTF-8.",
     "pages_no_preview": "Este arquivo do Pages não tem prévia. Exporte-o do Pages como PDF.",
     "pdf_no_text": "Este PDF tem imagens de texto, não texto. Exporte-o de novo no programa em que foi criado.",
-    "board_unknown": "O app não consegue ler um site de vagas neste link.",
+    "board_unknown": "O app não conhece nenhuma página de vagas com este nome ou link. Abra 1 anúncio da empresa e cole o endereço aqui.",
     "board_closed": "Este site de vagas está fechado ou não existe.",
     "board_unreachable": "O app não conseguiu acessar este site de vagas.",
     "board_busy": "Este site de vagas pediu que o app esperasse. Tente de novo mais tarde.",

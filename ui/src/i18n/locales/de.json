@@ -138,7 +138,11 @@
       "apply": "Die Bewerbung wurde nicht begonnen"
     },
     "follow": {
-      "link": "Link zur Jobseite einer Firma",
+      "link": "Name einer Firma oder Link zu ihrer Jobseite",
+      "kinds": "Die App liest Jobseiten auf {{boards}}.",
+      "now": "Du folgst jetzt {{company}}.",
+      "already": "Du folgst {{company}} schon.",
+      "stopped": "Du folgst {{company}} nicht mehr. Die Jobs der Firma bleiben in deiner Liste.",
       "add": "Folgen",
       "stop": "Nicht mehr folgen",
       "stop_company": "{{company}} nicht mehr folgen",
@@ -615,7 +619,7 @@
     "text_not_utf8": "Die App konnte die Buchstaben dieser Textdatei nicht lesen. Speichere sie als UTF-8.",
     "pages_no_preview": "Diese Pages-Datei enthält keine Vorschau. Exportiere sie in Pages als PDF.",
     "pdf_no_text": "Dieses PDF enthält Bilder von Text, keinen Text. Exportiere es noch einmal aus dem Programm, mit dem es erstellt wurde.",
-    "board_unknown": "Die App kann unter diesem Link keine Jobbörse lesen.",
+    "board_unknown": "Die App kennt keine Jobseite mit diesem Namen oder Link. Öffne 1 Stellenanzeige der Firma und füge ihre Adresse hier ein.",
     "board_closed": "Diese Jobbörse ist geschlossen, oder es gibt sie nicht.",
     "board_unreachable": "Die App konnte diese Jobbörse nicht erreichen.",
     "board_busy": "Diese Jobbörse hat die App gebeten zu warten. Versuche es später noch einmal.",

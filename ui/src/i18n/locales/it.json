@@ -138,7 +138,11 @@
       "apply": "La candidatura non è iniziata"
     },
     "follow": {
-      "link": "Link alla pagina delle offerte di un'azienda",
+      "link": "Nome di un'azienda, o link alla sua pagina delle offerte",
+      "kinds": "L'app legge le pagine di lavoro su {{boards}}.",
+      "now": "Ora segui {{company}}.",
+      "already": "Segui già {{company}}.",
+      "stopped": "Non segui più {{company}}. Le sue offerte restano nel tuo elenco.",
       "add": "Segui",
       "stop": "Smetti di seguire",
       "stop_company": "Smetti di seguire {{company}}",
@@ -615,7 +619,7 @@
     "text_not_utf8": "L'app non è riuscita a leggere le lettere di questo file di testo. Salvalo come UTF-8.",
     "pages_no_preview": "Questo file di Pages non contiene un'anteprima. Esportalo da Pages come PDF.",
     "pdf_no_text": "Questo PDF contiene immagini di testo, non testo. Esportalo di nuovo dal programma con cui è stato creato.",
-    "board_unknown": "L'app non può leggere una bacheca di lavoro a questo link.",
+    "board_unknown": "L'app non conosce nessuna pagina di offerte con questo nome o link. Apri 1 annuncio dell'azienda e incolla qui il suo indirizzo.",
     "board_closed": "Questa bacheca di lavoro è chiusa, oppure non esiste.",
     "board_unreachable": "L'app non è riuscita a raggiungere questa bacheca di lavoro.",
     "board_busy": "Questa bacheca di lavoro ha chiesto all'app di aspettare. Riprova più tardi.",

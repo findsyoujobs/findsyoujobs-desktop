@@ -1492,14 +1492,14 @@
     },
     "Follow": {
       "additionalProperties": false,
-      "description": "The board that `sources.follow` or `sources.unfollow` is about: any link into it.",
+      "description": "The company to follow: its name, or a link into its job board or its own site.",
       "properties": {
-        "url": {
+        "company": {
           "type": "string"
         }
       },
       "required": [
-        "url"
+        "company"
       ],
       "title": "Follow",
       "type": "object"
@@ -1507,6 +1507,13 @@
     "FollowedBoard": {
       "description": "The output of `sources.follow`.",
       "properties": {
+        "company": {
+          "description": "The company's name, or null until the app has 1 of its jobs.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "source": {
           "description": "The kind of job board, such as `greenhouse`.",
           "type": "string"
@@ -1514,11 +1521,17 @@
         "url": {
           "description": "The bare link of the board, with no query and no job.",
           "type": "string"
+        },
+        "was_followed": {
+          "description": "Whether the user followed it already.",
+          "type": "boolean"
         }
       },
       "required": [
         "url",
-        "source"
+        "source",
+        "company",
+        "was_followed"
       ],
       "title": "FollowedBoard",
       "type": "object"
@@ -4793,6 +4806,20 @@
       "title": "Typed",
       "type": "object"
     },
+    "Unfollow": {
+      "additionalProperties": false,
+      "description": "The board that `sources.unfollow` is about: any link into it.",
+      "properties": {
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "url"
+      ],
+      "title": "Unfollow",
+      "type": "object"
+    },
     "UsageBy": {
       "description": "The span that 1 column of the chart covers.",
       "oneOf": [
@@ -6222,7 +6249,7 @@
           "additionalProperties": false,
           "properties": {
             "input": {
-              "$ref": "#/$defs/Follow"
+              "$ref": "#/$defs/Unfollow"
             },
             "output": {
               "$ref": "#/$defs/NoOutput"

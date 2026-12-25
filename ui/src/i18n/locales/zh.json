@@ -138,7 +138,11 @@
       "apply": "申请没有开始"
     },
     "follow": {
-      "link": "公司招聘网站的链接",
+      "link": "公司名称，或其招聘网站的链接",
+      "kinds": "应用可以读取以下平台的招聘网站：{{boards}}。",
+      "now": "你现在关注了 {{company}}。",
+      "already": "你已经关注了 {{company}}。",
+      "stopped": "你不再关注 {{company}}。它的职位会留在列表中。",
       "add": "关注",
       "stop": "取消关注",
       "stop_company": "取消关注 {{company}}",
@@ -615,7 +619,7 @@
     "text_not_utf8": "应用无法读取这个文本文件里的文字。请把它保存为 UTF-8。",
     "pages_no_preview": "这个 Pages 文件里没有预览。请从 Pages 导出为 PDF。",
     "pdf_no_text": "这个 PDF 里是文字的图片，不是文字。请用制作它的软件重新导出。",
-    "board_unknown": "应用无法读取此链接的招聘网站。",
+    "board_unknown": "应用找不到此名称或链接对应的招聘网站。请打开该公司的 1 个职位，把它的网址粘贴到这里。",
     "board_closed": "这个招聘网站已关闭，或者不存在。",
     "board_unreachable": "应用无法连接到这个招聘网站。",
     "board_busy": "这个招聘网站要求应用等待。请稍后再试。",

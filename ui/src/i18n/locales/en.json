@@ -138,7 +138,11 @@
       "apply": "The application did not start"
     },
     "follow": {
-      "link": "Link to a company's job board",
+      "link": "A company's name, or a link to its job board",
+      "kinds": "The app reads job boards on {{boards}}.",
+      "now": "You follow {{company}} now.",
+      "already": "You already follow {{company}}.",
+      "stopped": "You no longer follow {{company}}. Its jobs stay in your list.",
       "add": "Follow",
       "stop": "Stop following",
       "stop_company": "Stop following {{company}}",
@@ -615,7 +619,7 @@
     "text_not_utf8": "The app could not read the letters of this text file. Save it as UTF-8.",
     "pages_no_preview": "This Pages file holds no preview. Export it from Pages as PDF.",
     "pdf_no_text": "This PDF holds pictures of text, not text. Export it again from the program that made it.",
-    "board_unknown": "The app can't read a job board at this link.",
+    "board_unknown": "The app knows no job board by this name or link. Open 1 of the company's job postings and paste its address here.",
     "board_closed": "This job board is closed, or it does not exist.",
     "board_unreachable": "The app could not reach this job board.",
     "board_busy": "This job board asked the app to wait. Try again later.",

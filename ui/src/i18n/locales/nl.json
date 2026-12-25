@@ -138,7 +138,11 @@
       "apply": "De sollicitatie is niet begonnen"
     },
     "follow": {
-      "link": "Link naar de vacaturesite van een bedrijf",
+      "link": "Naam van een bedrijf, of link naar de vacaturesite",
+      "kinds": "De app leest vacaturesites op {{boards}}.",
+      "now": "Je volgt nu {{company}}.",
+      "already": "Je volgt {{company}} al.",
+      "stopped": "Je volgt {{company}} niet meer. De vacatures blijven in je lijst.",
       "add": "Volgen",
       "stop": "Niet meer volgen",
       "stop_company": "{{company}} niet meer volgen",
@@ -615,7 +619,7 @@
     "text_not_utf8": "De app kon de letters van dit tekstbestand niet lezen. Sla het op als UTF-8.",
     "pages_no_preview": "Dit Pages-bestand heeft geen voorvertoning. Exporteer het vanuit Pages als PDF.",
     "pdf_no_text": "Deze PDF bevat afbeeldingen van tekst, geen tekst. Exporteer hem opnieuw vanuit het programma waarmee hij is gemaakt.",
-    "board_unknown": "De app kan op deze link geen vacaturesite lezen.",
+    "board_unknown": "De app kent geen vacaturesite met deze naam of link. Open 1 vacature van het bedrijf en plak het adres hier.",
     "board_closed": "Deze vacaturesite is gesloten, of bestaat niet.",
     "board_unreachable": "De app kon deze vacaturesite niet bereiken.",
     "board_busy": "Deze vacaturesite vroeg de app om te wachten. Probeer het later nog eens.",

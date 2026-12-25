@@ -374,7 +374,7 @@ The footer reads "18 of 23 jobs show", with "Clear all" and "Done" (primary).
 
 **Built today.** The list, its counts, the search, 3 of the filters, the fold and the job's detail work on the jobs of followed companies ([step 5 section 5.6][s5-built]). These parts differ from the boards (Decisions taken by the agent):
 
-- The title row has 2 more buttons, "Companies you follow" and "Scan now". The dialog "Companies you follow" is 620 px wide. It has the field "Link to a company's job board" with "Follow", then each followed company with its board, the count of jobs, the time of the last read or why it failed, and "Stop following".
+- The title row has 2 more buttons, "Companies you follow" and "Scan now". The dialog "Companies you follow" is 620 px wide. It has the field "A company's name, or a link to its job board" with "Follow" and a line that names the kinds of job board the app reads. A name or a link the app does not know stays in the field, with a line that says what to paste. Then comes each followed company with its board, the count of jobs, the time of the last read or why it failed, and "Stop following".
 - The line under the title reads "Updated Dec 25 at 11:02 AM", in place of "Updated 2h ago". A date stays true in a window that stands open for hours.
 - Under the filters that are on, "Jobs your filters hide: 2,067" counts the jobs of the tab that match the search and miss a filter. "Show them" takes every filter off and keeps the search. With no row to show, "Clear all" takes its place.
 - "Posted more than 14 days ago: 847" counts the closed fold in the same place, and "Show them" opens it. On 2026-12-26 a first scan for "Software Engineer" in India kept 933 jobs, and the fold held 847 of them, below 86 rows.

@@ -1,6 +1,7 @@
 use findsyoujobs_sources::board::Board;
+use findsyoujobs_sources::words::words;
 use findsyoujobs_store::ops;
-use findsyoujobs_store::sources;
+use findsyoujobs_store::sources::{self, Source};
 use serde::{Deserialize, Serialize};
 
 use crate::app::{NoInput, NoOutput};
@@ -8,11 +9,19 @@ use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
 use crate::scan::{self, BoardReport, ScanReport};
 
-/// The board that `sources.follow` or `sources.unfollow` is about: any link into it.
+/// The company to follow: its name, or a link into its job board or its own site.
 #[derive(Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct Follow {
+    pub company: String,
+}
+
+/// The board that `sources.unfollow` is about: any link into it.
+#[derive(Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct Unfollow {
     pub url: String,
 }
 
@@ -24,6 +33,10 @@ pub struct FollowedBoard {
     pub url: String,
     /// The kind of job board, such as `greenhouse`.
     pub source: String,
+    /// The company's name, or null until the app has 1 of its jobs.
+    pub company: Option<String>,
+    /// Whether the user followed it already.
+    pub was_followed: bool,
 }
 
 /// The output of `sources.list`: the job boards the candidate follows, the oldest first.
@@ -79,18 +92,79 @@ pub struct LastRead {
 }
 
 pub async fn follow(ctx: Ctx, input: Follow) -> Result<FollowedBoard, CoreError> {
-    let board = Board::find(&input.url)?;
-    let (url, source, now) = (board.url.clone(), board.source.name, ctx.clock.now());
+    let now = ctx.clock.now();
+    let read = |db: &_| Ok((sources::enabled(db)?, sources::followed(db)?));
+    let (known, followed) = ctx.store.read(read).await?;
+    let typed = input.company.trim();
+    let shipped = |url: &str| known.iter().find(|board| board.url == url).cloned();
+    let board = match Board::find(typed).or_else(|_| Board::find(&format!("https://{typed}"))) {
+        Ok(board) => shipped(&board.url).unwrap_or(Source {
+            url: board.url,
+            source: board.source.name.to_owned(),
+            company: None,
+        }),
+        Err(unknown) => match named(&known, typed) {
+            Some(board) => board.clone(),
+            None => return Err(unknown.into()),
+        },
+    };
+    let (url, source) = (board.url.clone(), board.source.clone());
     ctx.store
-        .write(move |db| sources::follow(db, &url, source, now))
+        .write(move |db| sources::follow(db, &url, &source, now))
         .await?;
     Ok(FollowedBoard {
+        was_followed: followed.iter().any(|other| other.url == board.url),
         url: board.url,
-        source: source.to_owned(),
+        source: board.source,
+        company: board.company,
     })
 }
 
-pub async fn unfollow(ctx: Ctx, input: Follow) -> Result<NoOutput, CoreError> {
+/// The board of the company whose name, or whose site, the user typed.
+fn named<'a>(boards: &'a [Source], typed: &str) -> Option<&'a Source> {
+    let site = site_name(typed);
+    called(boards, typed).or_else(|| match site {
+        Some(name) => called(boards, name),
+        None => started(boards, typed),
+    })
+}
+
+/// The board whose company or whose link has this name, whatever its capitals, spaces and marks.
+fn called<'a>(boards: &'a [Source], name: &str) -> Option<&'a Source> {
+    let name = words(name, &[]).concat();
+    boards.iter().find(|board| {
+        let slug = board.url.rsplit('/').next();
+        let names = [board.company.as_deref(), slug];
+        let mut names = names.into_iter().flatten();
+        !name.is_empty() && names.any(|other| words(other, &[]).concat() == name)
+    })
+}
+
+/// The board of the 1 company whose name starts with the typed words, as "Scale" does "Scale AI", or whose
+/// whole name starts them, as in "GitLab Inc."
+fn started<'a>(boards: &'a [Source], typed: &str) -> Option<&'a Source> {
+    let typed = words(typed, &[]);
+    let mut started = boards.iter().filter(|board| {
+        let company = words(board.company.as_deref().unwrap_or_default(), &[]);
+        let is_empty = company.is_empty() || typed.is_empty();
+        !is_empty && (company.starts_with(&typed) || typed.starts_with(&company))
+    });
+    started.next().filter(|_| started.next().is_none())
+}
+
+/// The name in a site's address, such as "gitlab" of `https://about.gitlab.com/jobs/`.
+fn site_name(typed: &str) -> Option<&str> {
+    let address = typed.split_once("://").map_or(typed, |(_, rest)| rest);
+    let host = address.split(['/', '?', '#']).next()?;
+    let mut labels = host.rsplit('.').skip(1).peekable();
+    if host.contains(char::is_whitespace) || labels.peek().is_none() {
+        return None;
+    }
+    let is_ending = |label: &&str| ["co", "com", "org", "net", "ac"].contains(label);
+    labels.find(|label| !is_ending(label))
+}
+
+pub async fn unfollow(ctx: Ctx, input: Unfollow) -> Result<NoOutput, CoreError> {
     let board = Board::find(&input.url)?;
     ctx.store
         .write(move |db| sources::unfollow(db, &board.url))

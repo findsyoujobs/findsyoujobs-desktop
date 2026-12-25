@@ -1,5 +1,5 @@
 import { call, on } from "../api/client";
-import type { FollowedSource, Job, JobList, JobQuery, JobSort, JobTab, LastScan, Operation, Scoring, Workplace } from "../api/types";
+import type { FollowedBoard, FollowedSource, Job, JobList, JobQuery, JobSort, JobTab, LastScan, Operation, Scoring, Workplace } from "../api/types";
 
 const page = 100;
 
@@ -22,7 +22,7 @@ export type Scans = { going: Operation | undefined; ended: Operation | undefined
 export type Shown = { phase: "shown"; list: JobList; scans: Scans; sources: FollowedSource[]; lastScan: LastScan | null; scoring: Scoring };
 type Jobs = { phase: "loading" } | { phase: "unopened"; error: unknown } | Shown;
 export type Detail = { id: string } & ({ phase: "loading" } | { phase: "unopened"; error: unknown } | { phase: "shown"; job: Job });
-export type Act = "open" | "trash" | "restore" | "different" | "scan" | "unfollow" | "apply" | "score" | "stop" | "rescore";
+export type Act = "open" | "trash" | "restore" | "different" | "scan" | "apply" | "score" | "stop" | "rescore";
 export type Failed = { act: Act; error: unknown };
 
 /** `started` is the job whose application the user starts or started here, so its pane stays. */
@@ -44,8 +44,9 @@ export type DiscoverStore = {
   different: (id: string, other: string) => void;
   openPosting: (url: string) => void;
   scan: () => void;
-  follow: (url: string) => Promise<void>;
-  unfollow: (url: string) => void;
+  /** Follows a company by its name or a link, and scans when the user did not follow it yet. */
+  follow: (company: string) => Promise<FollowedBoard>;
+  unfollow: (url: string) => Promise<void>;
   score: () => void;
   stopScoring: () => void;
   rescore: (id: string) => void;
@@ -217,11 +218,15 @@ export function startDiscover(tracked: () => void): DiscoverStore {
     different: (id, other) => void act("different", () => call("jobs.dismiss_duplicate", { id, other_id: other })),
     openPosting: (url) => void act("open", () => call("app.open_external", { url })),
     scan: () => void scan(),
-    async follow(url) {
-      await call("sources.follow", { url });
-      await scan();
+    async follow(company) {
+      const board = await call("sources.follow", { company });
+      if (!board.was_followed) await scan();
+      return board;
     },
-    unfollow: (url) => void act("unfollow", () => call("sources.unfollow", { url })),
+    async unfollow(url) {
+      await call("sources.unfollow", { url });
+      await reload();
+    },
     score() {
       const { jobs, view } = state;
       if (jobs.phase === "shown") void act("score", () => call("scoring.run", { jobs: query(view, rows), most: jobs.list.to_score }));

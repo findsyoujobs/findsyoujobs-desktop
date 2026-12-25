@@ -887,7 +887,7 @@ export interface Contract {
       output: Sources;
     };
     "sources.unfollow": {
-      input: Follow;
+      input: Unfollow;
       output: NoOutput;
     };
     "titles.from_resume": {
@@ -2340,15 +2340,19 @@ export interface SettingsPatch {
   theme?: Theme;
 }
 /**
- * The board that `sources.follow` or `sources.unfollow` is about: any link into it.
+ * The company to follow: its name, or a link into its job board or its own site.
  */
 export interface Follow {
-  url: string;
+  company: string;
 }
 /**
  * The output of `sources.follow`.
  */
 export interface FollowedBoard {
+  /**
+   * The company's name, or null until the app has 1 of its jobs.
+   */
+  company: string | null;
   /**
    * The kind of job board, such as `greenhouse`.
    */
@@ -2357,6 +2361,10 @@ export interface FollowedBoard {
    * The bare link of the board, with no query and no job.
    */
   url: string;
+  /**
+   * Whether the user followed it already.
+   */
+  was_followed: boolean;
 }
 /**
  * The output of `sources.list`: the job boards the candidate follows, the oldest first.
@@ -2423,6 +2431,12 @@ export interface LastRead {
    * How many new jobs the app left out, because they miss what the user looks for.
    */
   not_wanted: number;
+}
+/**
+ * The board that `sources.unfollow` is about: any link into it.
+ */
+export interface Unfollow {
+  url: string;
 }
 /**
  * The output of `titles.suggest`: up to 8 job titles, the best first.
@@ -2961,17 +2975,19 @@ export function readFit(value: unknown, at: string, fail: Fail): Fit {
 }
 
 export function readFollow(value: unknown, at: string, fail: Fail): Follow {
-  const fields = readFields(value, at, fail, ["url"]);
+  const fields = readFields(value, at, fail, ["company"]);
   return {
-    "url": readString(fields["url"], child(at, "url"), fail),
+    "company": readString(fields["company"], child(at, "company"), fail),
   };
 }
 
 export function readFollowedBoard(value: unknown, at: string, fail: Fail): FollowedBoard {
-  const fields = readFields(value, at, fail, ["source", "url"]);
+  const fields = readFields(value, at, fail, ["company", "source", "url", "was_followed"]);
   return {
+    "company": (fields["company"] === null ? null : readString(fields["company"], child(at, "company"), fail)),
     "source": readString(fields["source"], child(at, "source"), fail),
     "url": readString(fields["url"], child(at, "url"), fail),
+    "was_followed": readBoolean(fields["was_followed"], child(at, "was_followed"), fail),
   };
 }
 
@@ -3860,6 +3876,13 @@ export function readTyped(value: unknown, at: string, fail: Fail): Typed {
   const fields = readFields(value, at, fail, ["text"]);
   return {
     "text": readString(fields["text"], child(at, "text"), fail),
+  };
+}
+
+export function readUnfollow(value: unknown, at: string, fail: Fail): Unfollow {
+  const fields = readFields(value, at, fail, ["url"]);
+  return {
+    "url": readString(fields["url"], child(at, "url"), fail),
   };
 }
 

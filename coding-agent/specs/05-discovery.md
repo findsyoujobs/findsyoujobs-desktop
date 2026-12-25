@@ -61,7 +61,7 @@ The app scans the job sources in its sources registry on a schedule the user pic
 | <a id="r5-16"></a>R5.16 | When a scan reads an ATS board completely, an active job from that ATS board that it no longer lists gets `closed_at`. A job on no board gets its page read at most once a day, at most 60 a scan | Requirement, Python liveness |
 | <a id="r5-17"></a>R5.17 | The user adds a job by pasting a link or the posting's text. A link from a known source is read through that source; else the page's JSON-LD `JobPosting`; else the user fills the fields | Requirement, [`url-less-jobs.md`][urllessjobs] 5.8 |
 | <a id="r5-18"></a>R5.18 | Adding a link to a URL-less job checks the match in 4 steps (same text: accept; same company, title and 90% similar: accept; else show both and let the user confirm; unreadable link: accept on the user's word). A link already on another job writes nothing and names that job | Requirement, [`url-less-jobs.md`][urllessjobs] 5.4, 5.5 |
-| <a id="r5-19"></a>R5.19 | Following a company adds its bare ATS board URL (no query string) to the sources, marked followed. An ATS board that looks wrong gets a warning, and the follow still happens | Requirement, [`watch-company.md` section 3][watchcompany-3] |
+| <a id="r5-19"></a>R5.19 | The user follows a company by its name or by a link: its job board, 1 of its jobs, or its own site when the registry has the company. A name or a link that names no board the app knows is refused, and the app says what to paste. Following adds the company's bare ATS board URL (no query string) to the sources, marked followed. An ATS board that looks wrong gets a warning, and the follow still happens | Requirement, [`watch-company.md` section 3][watchcompany-3] |
 | <a id="r5-20"></a>R5.20 | The scan runs on the interval the candidate picks in onboarding: every hour, every 4 hours, every day (the default), or on each app open. Each choice names its number on screen. "On each app open" leaves the schedule off and queues 1 scan at launch | Requirement, [design section 18][decisions] (maintainer, 2026-11-18) |
 | <a id="r5-21"></a>R5.21 | The keyed sources' keys live in the keychain (`source/brave`, `source/apify`); a scan never writes a key into an operation's input or result | Requirement, old app F-P6 |
 | <a id="r5-22"></a>R5.22 | A scan writes jobs in transactions of at most 200 rows, so the database thread never holds a write for more than about 50 ms | Requirement, [`AGENTS.md`][agents] async-first |
@@ -279,7 +279,7 @@ Progress: 1 `operation.changed` per finished source. It names the finished count
 - **Usage, Discovery**: per source for the last scan and the last 10: fetched, kept, inserted, duplicates, dropped for no description, errors, time.
 - **Onboarding** gains the scan interval on the Autopilot step, the 8th ([`04-onboarding.md`][04onboarding] [R4.24][R4.24]).
 
-**Built today: the job boards that ship with the app, and those of the companies the candidate follows.** A scan reads all of them, so a candidate who follows no company gets jobs. The candidate follows a company by its board's link. These parts differ from the sections above or are not built yet (Decisions taken by the agent):
+**Built today: the job boards that ship with the app, and those of the companies the candidate follows.** A scan reads all of them, so a candidate who follows no company gets jobs. These parts differ from the sections above or are not built yet (Decisions taken by the agent):
 
 - The schema is `crates/store/migrations/0005_jobs.sql`, `0007_discover.sql` and [`0018_registry.sql`][m18]. It holds the jobs, the boards and the duplicate pairs. Tombstones, the schedule, the search ledger and the 3 lifecycle windows are not in it.
 - The registry has 356 boards of all 11 kinds: 200 Greenhouse, 46 Ashby, 36 Lever, 22 SmartRecruiters, 15 Teamtailor, 11 Workable, 10 Workday, 7 Personio, 6 Recruitee, 2 BambooHR and 1 Breezy. Each had at least 1 job on 2026-12-25 and answered the first full scan that day.
@@ -297,7 +297,8 @@ Progress: 1 `operation.changed` per finished source. It names the finished count
 - "New" is a job that is open and that the app found in the last 24 hours.
 - A duplicate pair ([R5.9][R5.9]) needs 2 boards, or 1 board that lists the role twice in the same place. An employer lists 1 role in many cities, and those are different jobs.
 - A posting that does not say where the work happens passes the filter "Where you work", and a posting with no date passes "Posted within".
-- `sources.list` returns each followed board with its company and what the last finished scan got from it, or the error code. Its `last_scan` says whether the scan read no board at all, and counts, over all boards, those not read in full and the jobs that miss what the candidate looks for. `sources.follow` checks only that the app can read a board at that link. The scan finds out whether the board exists.
+- `sources.list` returns each followed board with its company and what the last finished scan got from it, or the error code. Its `last_scan` says whether the scan read no board at all, and counts, over all boards, those not read in full and the jobs that miss what the candidate looks for.
+- `sources.follow` takes a link or a name. It finds a name in the registry by the company's name, by the name in its board's link, or by a site such as `about.gitlab.com`. The first words of a name count when only 1 company starts with them. The app checks only that it can read a board at a link. The scan finds out whether the board exists.
 - A job with an application is not in the list, its tabs or its counts. If the scan finds another posting of that role, the posting's duplicate line says that the user tracks an application for it.
 - `jobs.get` with an id the store does not hold answers `unknown_job`.
 - A scan that finds a known posting again writes its title, pay, place and text over the old ones when they changed, and the job's score becomes old ([step 6 section 5.5][s6-built]). What the user did with the job stays.
@@ -306,7 +307,7 @@ Progress: 1 `operation.changed` per finished source. It names the finished count
 - The daily read costs 1 request a day for each kept job on those 4 boards, and at most 100 a board in 1 scan. A read of every page in every scan would cost 1 request for each kept job each time. A board with over 100 kept jobs needs more than 1 scan to read them all again, so an edit there can take longer than a day to show.
 - If a page breaks, the job keeps the text it has, the scan's report names it under `dropped`, and the next try comes a day later.
 - The rows load 100 at a time as the candidate scrolls, and the browser skips drawing the rows off screen. So the list needs no `@tanstack/react-virtual`.
-- "Follow a company" and "Stop following" sit in a dialog that opens from Discover, until Settings, Job search holds them. Following a company starts a scan of all boards at once, and its board is read first.
+- "Follow a company" and "Stop following" sit in a dialog that opens from Discover, until Settings, Job search holds them. Following a new company starts a scan of all boards at once, and its board is read first.
 - Add a job, Add link, Delete forever, the search preferences, the order by salary, and the sources that are not job boards are not built.
 
 ### 5.7 The boards table
@@ -380,6 +381,7 @@ CREATE TABLE company_facts (
 | The list query: a job posted 15 days ago comes back in the fold's group, a closed job in the "Closed" tab alone, a job posted 13 days ago above the fold, and a job the candidate applied to above it | Rust integration | [R5.29][R5.29] |
 | A complete ATS board that drops 1 posting closes it; an incomplete listing closes nothing; 100 jobs with no ATS board: 60 read this scan | Rust integration | [R5.16][R5.16] |
 | Add by link for each of 5 sources, a JSON-LD page, a page with neither (manual fields); add link to a URL-less job through each of the 4 match steps and the collision | Rust integration | [R5.17][R5.17], [R5.18][R5.18] |
+| Follow "gitlab", "GitLab Inc.", `about.gitlab.com` and a link to 1 of its jobs: 1 board. A name that nobody has: refused, with nothing stored | Rust integration | [R5.19][R5.19] |
 | Follow from a Greenhouse job adds `https://boards.greenhouse.io/<slug>`; a careers URL with `?location=Pune` is stored without its query | Rust unit | [R5.19][R5.19] |
 | No scan operation's input or result contains the Brave or Apify key (search the serialized JSON) | Rust integration | [R5.21][R5.21] |
 | A 1,000-posting scan: no store transaction over 50 ms (measured in the writer thread) | Rust integration | [R5.22][R5.22] |

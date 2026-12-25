@@ -121,6 +121,86 @@ async fn a_shipped_board_the_user_follows_and_then_unfollows_is_still_read() -> 
     Ok(())
 }
 
+#[tokio::test]
+async fn r5_19_a_company_is_followed_by_its_name_or_by_any_link_that_names_it() -> Outcome {
+    const GITLAB: &str = "https://boards.greenhouse.io/gitlab";
+    const SCALE: &str = "https://boards.greenhouse.io/scaleai";
+    const DNB: &str = "https://jobs.lever.co/dnb";
+    const HUGGING_FACE: &str = "https://apply.workable.com/huggingface";
+    const DIGITAL_OCEAN: &str = "https://boards.greenhouse.io/digitalocean98";
+    let shipped = [
+        GITLAB,
+        SCALE,
+        DNB,
+        HUGGING_FACE,
+        DIGITAL_OCEAN,
+        "https://capitalone.wd12.myworkdayjobs.com/Capital_One",
+        "https://boards.greenhouse.io/databricks",
+        "https://jobs.ashbyhq.com/openai",
+        "https://jobs.ashbyhq.com/telus-digital",
+    ];
+    for (typed, url, company) in [
+        ("gitlab", GITLAB, Some("GitLab")),
+        ("  GitLab ", GITLAB, Some("GitLab")),
+        ("GitLab Inc.", GITLAB, Some("GitLab")),
+        ("https://about.gitlab.com/jobs/", GITLAB, Some("GitLab")),
+        ("about.gitlab.com/jobs", GITLAB, Some("GitLab")),
+        ("gitlab.com", GITLAB, Some("GitLab")),
+        ("boards.greenhouse.io/gitlab", GITLAB, Some("GitLab")),
+        (
+            "https://job-boards.greenhouse.io/gitlab/jobs/8231",
+            GITLAB,
+            Some("GitLab"),
+        ),
+        ("scale", SCALE, Some("Scale AI")),
+        ("Dun & Bradstreet", DNB, Some("Dun & Bradstreet")),
+        (
+            "https://huggingface.co/jobs",
+            HUGGING_FACE,
+            Some("Hugging Face"),
+        ),
+        (
+            "https://www.huggingface.co.uk/",
+            HUGGING_FACE,
+            Some("Hugging Face"),
+        ),
+        ("digital ocean", DIGITAL_OCEAN, Some("DigitalOcean")),
+        ("digitalocean98", DIGITAL_OCEAN, Some("DigitalOcean")),
+        ("https://jobs.lever.co/acme/1234?source=x", LEVER, None),
+        ("jobs.lever.co/acme", LEVER, None),
+    ] {
+        let app = App::with_registry(Boards::default(), &shipped).await?;
+        let input = json!({ "company": typed });
+        let followed = app.call("sources.follow", input.clone()).await?;
+        assert_eq!(followed["url"], url, "{typed}");
+        assert_eq!(followed["company"], json!(company), "{typed}");
+        assert_eq!(followed["was_followed"], false, "{typed}");
+        let again = app.call("sources.follow", input).await?;
+        assert_eq!(again["was_followed"], true, "{typed}");
+        assert_eq!(app.followed().await?.len(), 1, "{typed}");
+    }
+    let app = App::with_registry(Boards::default(), &shipped).await?;
+    for typed in [
+        "",
+        " ",
+        "zzzz",
+        "d",
+        "open",
+        "labgit",
+        "example.com",
+        "https://example.com/gitlab",
+        "https://www.linkedin.com/company/gitlab",
+    ] {
+        let refused = app
+            .call("sources.follow", json!({ "company": typed }))
+            .await;
+        let code = refused.map_err(|error| error.code());
+        assert_eq!(code, Err(ErrorCode::BoardUnknown), "{typed}");
+    }
+    assert_eq!(app.followed().await?, Vec::<Value>::new());
+    Ok(())
+}
+
 #[test]
 fn an_update_keeps_the_companies_the_user_follows_and_adds_the_shipped_boards() -> Outcome {
     let folder = TempDir::new()?;
