@@ -84,7 +84,7 @@
 
   const isMarked = (group, label, from) =>
     group.some((node) => node.required || node.getAttribute("aria-required") === "true") ||
-    /[*✱＊]\s*$|^\s*[*✱＊]|\(\s*required\s*\)/i.test(label) ||
+    /[*✱＊]|\(\s*required\s*\)/i.test(label) ||
     [...from, ...from.flatMap((node) => [...node.querySelectorAll("*")])].some(
       (node) => typeof node.className === "string" && /(^|[\s_-])required/i.test(node.className),
     );
@@ -130,7 +130,8 @@
     }
     const own = labelsOf(node);
     const text = readable(clean(own.map((label) => words(label)).join(" ")));
-    if (text) return { text, from: own };
+    const asked = text && node.type === "checkbox" ? questionText([node]) : { text: "", from: [] };
+    if (text) return { text: clean(`${asked.text} ${text}`), from: [...own, ...asked.from] };
     const named = byId(node, "aria-labelledby");
     const other = readable(clean(named.map((one) => words(one)).join(" ")));
     if (other) return { text: other, from: named };
@@ -163,6 +164,11 @@
     if (drawnError) return { words: clean(drawnError.innerText), is_new: !stale.has(drawnError) };
     if (node.getAttribute("aria-invalid") !== "true") return null;
     return { words: invalid || "invalid", is_new: !stale.has(node) };
+  };
+
+  const refusalOf = (group) => {
+    const own = group.find((node) => node.form && !node.form.noValidate && node.willValidate && !node.validity.valid);
+    return own ? own.validationMessage || "invalid" : null;
   };
 
   const TYPEAHEAD = /location-input|typeahead|autocomplete|pac-target/i;
@@ -226,6 +232,7 @@
       format: clean(node.placeholder),
       trap: isTrap(node, text),
       error: errorOf(group, question),
+      refusal: refusalOf(group),
       about: clean(question.innerText).slice(0, 600),
       choices,
     };

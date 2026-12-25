@@ -1,6 +1,6 @@
 use serde_json::Value;
 
-use super::{App, Outcome, WHY};
+use super::{App, Outcome, WHY, ends};
 
 #[tokio::test]
 async fn a_queued_application_ends_sent_with_every_field_right_and_the_resume_attached() -> Outcome
@@ -63,24 +63,6 @@ async fn a_queued_application_ends_sent_with_every_field_right_and_the_resume_at
     app.close_chrome().await
 }
 
-/// How the 1 run of a scenario ended: its status, its code, what it says of that, and how many forms
-/// the server got.
-async fn ends(scenario: &str) -> Outcome<(Value, Value, String, usize)> {
-    let app = App::ready().await?;
-    let id = app.application("greenhouse", scenario).await?;
-    let form = app.applied(&id).await?;
-    let run = &form["runs"][0];
-    let says = [&run["detail"], &run["evidence"]].map(|text| text.as_str().unwrap_or_default());
-    let ended = (
-        run["status"].clone(),
-        run["code"].clone(),
-        says.join("|"),
-        app.ats.sent().len(),
-    );
-    app.close_chrome().await?;
-    Ok(ended)
-}
-
 #[tokio::test]
 async fn each_failure_has_its_own_name_and_sends_no_second_form() -> Outcome {
     for (scenario, status, code, says, sent) in [
@@ -141,7 +123,7 @@ async fn each_failure_has_its_own_name_and_sends_no_second_form() -> Outcome {
             0,
         ),
     ] {
-        let ended = ends(scenario)
+        let ended = ends("greenhouse", scenario)
             .await
             .map_err(|error| format!("{scenario}: {error}"))?;
         let code = code.map_or(Value::Null, Value::from);
@@ -207,7 +189,7 @@ async fn an_answer_the_candidate_gives_once_fills_the_form_that_asked_and_every_
 
 #[tokio::test]
 async fn a_page_that_is_gone_is_a_closed_posting() -> Outcome {
-    let (status, code, _, sent) = ends("gone").await?;
+    let (status, code, _, sent) = ends("greenhouse", "gone").await?;
     assert_eq!(
         (status, code, sent),
         ("failed".into(), "posting_closed".into(), 0)

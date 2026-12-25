@@ -5,6 +5,7 @@
 mod model;
 
 mod greenhouse;
+mod lever;
 mod unclear;
 
 use std::error::Error;
@@ -69,11 +70,13 @@ const TOLD: [(&str, &str); 2] = [
 const WHY: &str = "You run payments on Kafka, and I moved 40 services to Kafka at Brightwater.";
 
 /// What the model says to a question, with its proof.
-fn answer(label: &str) -> Value {
+fn answer(label: &str, error: &Value) -> Value {
     let (answer, evidence) = match label {
         "School" => (json!("COEP Pune"), "B.Tech Computer Science, COEP, 2018"),
         "Which of these have you used at work?" => (json!(["Kafka", "PostgreSQL"]), ""),
         "Why do you want to work at Kelpie Pay?" => (json!(WHY), ""),
+        "Current company" => (json!("Brightwater"), ""),
+        "Which team do you want to join?" if !error.is_null() => (json!("Kafka"), ""),
         "Which team do you want to join?" => (json!("The team that runs Kafka."), ""),
         _ => (Value::Null, ""),
     };
@@ -98,7 +101,10 @@ fn questions(received: &Received) -> Vec<Value> {
 
 fn answers(received: &Received) -> String {
     let all = questions(received).into_iter().map(|question| {
-        let mut said = answer(question["question"].as_str().unwrap_or_default());
+        let mut said = answer(
+            question["question"].as_str().unwrap_or_default(),
+            &question["error"],
+        );
         said["id"] = question["id"].clone();
         said
     });
@@ -298,6 +304,24 @@ impl App {
         assert!(left.is_empty(), "{left:?}");
         Ok(())
     }
+}
+
+/// How the 1 run of a scenario ended: its status, its code, what it says of that, and how many forms
+/// the server got.
+async fn ends(system: &str, scenario: &str) -> Outcome<(Value, Value, String, usize)> {
+    let app = App::ready().await?;
+    let id = app.application(system, scenario).await?;
+    let form = app.applied(&id).await?;
+    let run = &form["runs"][0];
+    let says = [&run["detail"], &run["evidence"]].map(|text| text.as_str().unwrap_or_default());
+    let ended = (
+        run["status"].clone(),
+        run["code"].clone(),
+        says.join("|"),
+        app.ats.sent().len(),
+    );
+    app.close_chrome().await?;
+    Ok(ended)
 }
 
 /// The app's own clock stands still in these tests, so this one ends a test that hangs.

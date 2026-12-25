@@ -171,6 +171,7 @@ fn lands(scenario: &str) -> &'static str {
     match scenario {
         "applied" => "already-received",
         "silent" => "",
+        "spam" => "submit-failed",
         _ => "thanks",
     }
 }

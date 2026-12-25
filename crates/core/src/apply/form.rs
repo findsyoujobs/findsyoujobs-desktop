@@ -77,6 +77,8 @@ pub(super) struct Field {
     /// It is there to catch a robot.
     pub trap: bool,
     pub error: Option<FormError>,
+    /// Why the browser itself would not send the form with what the field holds.
+    pub refusal: Option<String>,
     /// All the words around it.
     pub about: String,
     pub choices: Vec<Choice>,
@@ -340,6 +342,13 @@ impl Sheet {
         Ok(spots)
     }
 
+    /// The fields that the browser itself would hold a click on submit for, and why.
+    pub async fn refusals(&self) -> Result<Vec<(FieldKey, String)>, BrowserError> {
+        let spots = self.seen_fields().await?.into_iter();
+        let refused = spots.filter_map(|spot| Some((spot.key, spot.field.refusal?)));
+        Ok(refused.collect())
+    }
+
     pub async fn buttons(&self) -> Result<Vec<(Node, Button)>, BrowserError> {
         self.act(async |page| page.survey(&call("buttons()")).await)
             .await
@@ -436,7 +445,9 @@ impl Sheet {
     }
 
     /// Opens the list of a field, types `typed` when it says something, and clicks the option that
-    /// `choose` takes. It gives that option's words, or `None` when no option will do.
+    /// `choose` takes. It gives that option's words, or `None` when no option will do. A list that
+    /// takes the press and hides leaves the click with nothing to land on, so what the field holds
+    /// says whether the pick worked.
     pub async fn pick(
         &self,
         spot: &Spot,
@@ -462,7 +473,10 @@ impl Sheet {
             self.shut(spot).await?;
             return Ok(None);
         };
-        self.click(&option).await?;
+        match self.click(&option).await {
+            Err(BrowserError::Page(PageError::ClickNotReceived)) => {}
+            clicked => drop(clicked?),
+        }
         Ok(Some(label.clone()))
     }
 
