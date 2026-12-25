@@ -285,6 +285,7 @@ test("R5.29: older jobs wait in a fold that is closed at first", async () => {
   await user.click(fold);
   expect(titles()).toEqual(["AI Engineer", "Backend Engineer", "Data Engineer"]);
   expect(fold.getAttribute("aria-expanded")).toBe("true");
+  expect(fold.textContent).toBe("Hide older jobs1");
 });
 
 test("the top of the list counts the jobs in the closed fold, and 1 press shows them", async () => {
@@ -294,7 +295,7 @@ test("the top of the list counts the jobs in the closed fold, and 1 press shows 
   await user.click(press("Posted more than 14 days ago: 1 Show them"));
   expect(titles()).toEqual(["AI Engineer", "Backend Engineer", "Data Engineer"]);
   expect(screen.queryByText(/^Posted more than 14 days ago/)).toBeNull();
-  await user.click(screen.getByRole("button", { name: /Show older jobs/ }));
+  await user.click(screen.getByRole("button", { name: /Hide older jobs/ }));
   expect(screen.getByText("Posted more than 14 days ago: 1")).toBeTruthy();
 });
 
@@ -377,6 +378,26 @@ test("R5.33: a search, a tab, a filter and the order each ask the core, and the 
   await user.click(screen.getByRole("button", { name: /^Filters/ }));
   await user.click(screen.getByRole("dialog", { name: "Filters" }));
   expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("the count beside Discover is the count of the tab All", async () => {
+  const core = full();
+  core.answers.set("jobs.list", list(rows, { counts: { all: 28, new: 5, closed: 0, trashed: 4, left_out: 0 }, hidden: 90, unfiltered: 118 }));
+  await launch(core);
+  expect(press("Discover").textContent).toBe("Discover28");
+  expect(screen.getByRole("button", { name: "All28" })).toBeTruthy();
+  expect(screen.getByText("Jobs your filters hide: 90")).toBeTruthy();
+});
+
+test("a search that finds nothing empties the right side too, and the next one opens its first job", async () => {
+  const { core, user } = await launch();
+  await screen.findByRole("article");
+  core.answers.set("jobs.list", list([], { unfiltered: 3 }));
+  await user.type(screen.getByRole("searchbox", { name: "Search jobs" }), "z");
+  await vi.waitFor(() => expect(screen.queryByRole("article")).toBeNull());
+  core.answers.set("jobs.list", list(rows));
+  await user.clear(screen.getByRole("searchbox", { name: "Search jobs" }));
+  expect(await screen.findByRole("article", { name: "AI Engineer" })).toBeTruthy();
 });
 
 test("R5.10: after the job search changes, Discover says how many jobs left, shows them with what they miss, and scans", async () => {

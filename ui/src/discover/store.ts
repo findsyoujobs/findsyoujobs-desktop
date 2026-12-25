@@ -97,6 +97,7 @@ export function startDiscover(tracked: () => void): DiscoverStore {
   let listening = false;
   let reloading = false;
   let stale = false;
+  let shown: View | undefined;
 
   function show(change: Partial<DiscoverState>): void {
     state = { ...state, ...change };
@@ -122,6 +123,8 @@ export function startDiscover(tracked: () => void): DiscoverStore {
       ]);
       if (view !== state.view) return;
       show({ jobs: { phase: "shown", list, scans: scansOf(operations), sources, lastScan: last_scan, scoring } });
+      if (list.jobs.length === 0 && shown !== view) show({ detail: undefined });
+      shown = view;
       const first = (list.jobs.find((job) => !job.is_older) ?? list.jobs[0])?.id;
       const id = state.detail?.id ?? first;
       if (id !== undefined) await detail(id);

@@ -78,6 +78,7 @@
       "misses": "Passt nicht: {{part}}"
     },
     "older": "Ältere Jobs zeigen",
+    "older_hide": "Ältere Jobs ausblenden",
     "older_tip": "Ältere Jobs: vor mehr als 14 Tagen veröffentlicht",
     "folded": "Vor mehr als 14 Tagen veröffentlicht: {{number}}",
     "empty": "Noch keine Jobs",

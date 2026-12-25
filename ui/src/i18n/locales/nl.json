@@ -78,6 +78,7 @@
       "misses": "Past niet: {{part}}"
     },
     "older": "Oudere vacatures tonen",
+    "older_hide": "Oudere vacatures verbergen",
     "older_tip": "Oudere vacatures: meer dan 14 dagen geleden geplaatst",
     "folded": "Meer dan 14 dagen geleden geplaatst: {{number}}",
     "empty": "Nog geen vacatures",

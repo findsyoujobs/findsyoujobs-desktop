@@ -78,6 +78,7 @@
       "misses": "Non corrisponde: {{part}}"
     },
     "older": "Mostra le offerte meno recenti",
+    "older_hide": "Nascondi le offerte meno recenti",
     "older_tip": "Offerte meno recenti: pubblicate più di 14 giorni fa",
     "folded": "Pubblicate più di 14 giorni fa: {{number}}",
     "empty": "Ancora nessuna offerta",

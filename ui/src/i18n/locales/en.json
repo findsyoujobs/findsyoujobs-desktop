@@ -78,6 +78,7 @@
       "misses": "Misses: {{part}}"
     },
     "older": "Show older jobs",
+    "older_hide": "Hide older jobs",
     "older_tip": "Older jobs: posted more than 14 days ago",
     "folded": "Posted more than 14 days ago: {{number}}",
     "empty": "No jobs yet",

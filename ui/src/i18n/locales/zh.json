@@ -78,6 +78,7 @@
       "misses": "不符合：{{part}}"
     },
     "older": "显示较早的职位",
+    "older_hide": "隐藏较早的职位",
     "older_tip": "较早的职位:发布超过 14 天",
     "folded": "发布超过 14 天:{{number}}",
     "empty": "还没有职位",

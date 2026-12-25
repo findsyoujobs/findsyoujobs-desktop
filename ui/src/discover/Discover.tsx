@@ -330,7 +330,7 @@ function Rows({ shell, store, state, list }: Props & { list: Shown["list"] }) {
           <span className={state.older ? "" : "-rotate-90 rtl:rotate-90"}>
             <Icon name="down" size={15} />
           </span>
-          {t("discover.older")}
+          {t(state.older ? "discover.older_hide" : "discover.older")}
           <span className="text-ink3">{count(settings.language, list.older)}</span>
         </button>
       )}
