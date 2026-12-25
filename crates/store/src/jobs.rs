@@ -99,7 +99,15 @@ macro_rules! searched {
             FROM jobs
             WHERE id NOT IN (SELECT job_id FROM applications WHERE removed_at IS NULL)
                 AND NOT EXISTS (
-                    SELECT 1 FROM json_each(:words) WHERE instr(search_text, value) = 0)
+                    SELECT 1 FROM json_each(:words) AS word
+                    WHERE NOT EXISTS (
+                        SELECT 1 FROM json_each(word.value) WHERE instr(search_text, value) > 0)
+                        AND NOT EXISTS (
+                            SELECT 1 FROM jobs AS whole, json_each(word.value) AS name
+                            WHERE whole.rowid = jobs.rowid
+                                AND instr(lower(description), name.value) > 0
+                                AND ' ' || lower(description) || ' '
+                                    GLOB '*[^a-z0-9]' || name.value || '[^a-z0-9]*'))
         ), tab AS (
             SELECT at, posted_at, listed_score, is_new, is_to_score,
                 is_older AND :tab <> 'closed' AS is_older
@@ -271,8 +279,9 @@ impl fmt::Display for Tab {
 #[derive(Clone, Debug)]
 pub struct Query {
     pub tab: Tab,
-    /// The folded words a job must hold, each of them.
-    pub words: Vec<String>,
+    /// The words the user searches for, each in lowercase and with the other names of the place it names. The
+    /// title, the company or the place holds 1 of them, or the posting's text holds 1 as a whole word.
+    pub words: Vec<Vec<String>>,
     /// A job posted before this is left out. One with no date stays.
     pub posted_since: Option<i64>,
     pub without_workplaces: Vec<String>,

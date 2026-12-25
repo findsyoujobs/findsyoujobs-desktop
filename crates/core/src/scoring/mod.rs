@@ -277,7 +277,7 @@ fn one(id: String) -> (Subject, Value) {
 pub async fn run(ctx: Ctx, input: ScoreJobs) -> Result<Scoring, CoreError> {
     let missing = |db: &_| Missing::find(db, Kind::Score);
     Missing::refuse(ctx.store.read(missing).await?)?;
-    let query = query(input.jobs, ctx.clock.now());
+    let query = query(input.jobs, ctx.clock.now()).await?;
     let find = move |db: &_| {
         let ids = jobs::to_score(db, &query, input.most)?;
         Ok(ids.into_iter().map(one).collect())

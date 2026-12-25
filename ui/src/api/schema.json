@@ -2210,7 +2210,7 @@
           ]
         },
         "search": {
-          "description": "Each word must be in the title, the company or the place.",
+          "description": "Each word must be in the title, the company, the place or the posting's text. The text holds it only\nas a whole word. A city counts by each of its names.",
           "type": [
             "string",
             "null"

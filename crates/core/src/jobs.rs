@@ -1,6 +1,6 @@
 use findsyoujobs_sources::identity::same_percent;
 use findsyoujobs_sources::place::names_a_place;
-use findsyoujobs_sources::words::words;
+use findsyoujobs_sources::words::{fold, words};
 use findsyoujobs_store::jobs::{self, Query, Tab};
 use findsyoujobs_store::ops::State;
 #[cfg(feature = "schema")]
@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use crate::app::NoOutput;
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
+use crate::places;
 use crate::scoring::Fit;
 use crate::settings::known;
 
@@ -63,7 +64,8 @@ pub enum JobSort {
 pub struct JobQuery {
     /// `all` when it is left out.
     pub tab: Option<Tab>,
-    /// Each word must be in the title, the company or the place.
+    /// Each word must be in the title, the company, the place or the posting's text. The text holds it only
+    /// as a whole word. A city counts by each of its names.
     pub search: Option<String>,
     /// A job with no date passes.
     pub posted_within_days: Option<u16>,
@@ -240,11 +242,17 @@ impl Pay {
     }
 }
 
-pub(crate) fn query(input: JobQuery, now: i64) -> Query {
+pub(crate) async fn query(input: JobQuery, now: i64) -> Result<Query, CoreError> {
     let without = input.without_workplaces.unwrap_or_default();
-    Query {
+    let mut sought = Vec::new();
+    for word in words(&input.search.unwrap_or_default(), &[]) {
+        let mut names = places::index().await?.other_names(&fold(&word));
+        names.push(word);
+        sought.push(names);
+    }
+    Ok(Query {
         tab: input.tab.unwrap_or_default(),
-        words: words(&input.search.unwrap_or_default(), &[]),
+        words: sought,
         posted_since: input
             .posted_within_days
             .map(|days| now - i64::from(days) * DAY_MS),
@@ -260,11 +268,11 @@ pub(crate) fn query(input: JobQuery, now: i64) -> Query {
         older_before: now - OLDER_DAYS * DAY_MS,
         offset: input.offset.unwrap_or_default(),
         limit: input.limit.unwrap_or(PAGE),
-    }
+    })
 }
 
 pub async fn list(ctx: Ctx, input: JobQuery) -> Result<JobList, CoreError> {
-    let query = query(input, ctx.clock.now());
+    let query = query(input, ctx.clock.now()).await?;
     let (counts, rows) = ctx.store.read(move |db| jobs::list(db, &query)).await?;
     let jobs = rows.into_iter().map(|row| {
         Ok(JobRow {

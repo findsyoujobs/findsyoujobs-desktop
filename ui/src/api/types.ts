@@ -1659,7 +1659,8 @@ export interface JobQuery {
    */
   reversed?: boolean | null;
   /**
-   * Each word must be in the title, the company or the place.
+   * Each word must be in the title, the company, the place or the posting's text. The text holds it only
+   * as a whole word. A city counts by each of its names.
    */
   search?: string | null;
   /**

@@ -299,6 +299,7 @@ Progress: 1 `operation.changed` per finished source. It names the finished count
 - A posting that does not say where the work happens passes the filter "Where you work", and a posting with no date passes "Posted within".
 - `sources.list` returns each followed board with its company and what the last finished scan got from it, or the error code. Its `last_scan` says whether the scan read no board at all, and counts, over all boards, those not read in full and the jobs that miss what the candidate looks for.
 - `sources.follow` takes a link or a name. It finds a name in the registry by the company's name, by the name in its board's link, or by a site such as `about.gitlab.com`. The first words of a name count when only 1 company starts with them. The app checks only that it can read a board at a link. The scan finds out whether the board exists.
+- The search box finds a word in the title, the company, the place or the posting's text. In the text only a whole word counts. A city counts by each of its names, so "Bangalore" and "Bengaluru" find the same jobs.
 - A job with an application is not in the list, its tabs or its counts. If the scan finds another posting of that role, the posting's duplicate line says that the user tracks an application for it.
 - `jobs.get` with an id the store does not hold answers `unknown_job`.
 - A scan that finds a known posting again writes its title, pay, place and text over the old ones when they changed, and the job's score becomes old ([step 6 section 5.5][s6-built]). What the user did with the job stays.

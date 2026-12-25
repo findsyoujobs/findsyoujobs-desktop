@@ -491,6 +491,25 @@ impl Index {
         Vec::new()
     }
 
+    /// The other names of the largest city with this name, such as "bengaluru" for "bangalore".
+    pub(crate) fn other_names(&self, name: &str) -> Vec<String> {
+        let cities = self.named(name).iter().filter_map(|(_, spot)| match spot {
+            Spot::City(at) => Some(*at),
+            _ => None,
+        });
+        let Some(at) = cities.max_by_key(|at| self.weight(Spot::City(*at))) else {
+            return Vec::new();
+        };
+        let is_it = |(other, spot): &&(Box<str>, Spot)| {
+            *spot == Spot::City(at) && other.chars().count() >= LEAST_ALIAS_LETTERS
+        };
+        let names = self.names.iter().filter(is_it);
+        let names = names.map(|(other, _)| other.to_string());
+        names
+            .chain([self.cities[at as usize].name.to_lowercase()])
+            .collect()
+    }
+
     fn weight(&self, spot: Spot) -> u64 {
         match spot {
             Spot::Country(at) => self.countries[usize::from(at)].1.max(COUNTRY_WEIGHT),

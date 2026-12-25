@@ -9,11 +9,13 @@ async fn filled() -> Result<App, Box<dyn Error>> {
     let mut paid = greenhouse_job(1, "Rust Engineer", "Remote - India", "2026-12-23T00:00:00Z");
     let pay =
         "<div class=\"title\">Pay</div><div class=\"pay-range\">$120,000 to $150,000 USD</div>";
-    paid["content"] = json!(format!("{DUTIES}{pay}"));
+    paid["content"] = json!(format!("{DUTIES} You meet the team in Bangalore.{pay}"));
+    let mut undated = greenhouse_job(3, "No date", "Pune", "");
+    undated["content"] = json!(format!("{DUTIES} You run KAFKA for the whole company."));
     let jobs = [
         paid,
         greenhouse_job(2, "Designer", "Hybrid - São Paulo", "2026-12-22T00:00:00Z"),
-        greenhouse_job(3, "No date", "Pune", ""),
+        undated,
         greenhouse_job(4, "20 days old", "Pune", "2026-12-04T09:00:00Z"),
         greenhouse_job(5, "40 days old", "Pune", "2026-11-14T09:00:00Z"),
     ];
@@ -109,6 +111,35 @@ async fn each_filter_narrows_the_rows_the_counts_and_the_fold_together() -> Outc
             1,
             1,
         ),
+        (json!({ "search": "sampa" }), vec!["Designer"], 0, 0),
+        (
+            json!({ "search": "poona" }),
+            vec!["No date", "20 days old", "40 days old"],
+            2,
+            0,
+        ),
+        (json!({ "search": "Poona date" }), vec!["No date"], 0, 0),
+        (
+            json!({ "search": "bangalore" }),
+            vec!["Rust Engineer"],
+            0,
+            0,
+        ),
+        (
+            json!({ "search": "Bengaluru" }),
+            vec!["Rust Engineer"],
+            0,
+            0,
+        ),
+        (json!({ "search": "kafka" }), vec!["No date"], 0, 0),
+        (json!({ "search": "Kafka engineer" }), vec![], 0, 0),
+        (
+            json!({ "search": "kafka acme pune" }),
+            vec!["No date"],
+            0,
+            0,
+        ),
+        (json!({ "search": "kafk" }), vec![], 0, 0),
         (
             json!({ "search": "  " }),
             vec![
