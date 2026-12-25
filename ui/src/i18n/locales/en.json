@@ -14,6 +14,7 @@
     "ready_skipped": "{{done}} of {{all}} ready, {{skipped}} skipped.",
     "saved": "Each finished step is saved",
     "continue": "Continue",
+    "find_jobs": "Find jobs",
     "number": "Step {{number}} of {{all}}",
     "here": "You are here",
     "step": {
@@ -70,6 +71,8 @@
     "older": "Show older jobs",
     "older_tip": "Older jobs: posted more than 14 days ago, or closed",
     "empty": "No jobs yet",
+    "first_look": "I'm looking for your first jobs.",
+    "so_far": "Jobs so far: {{number}}. I'm still looking.",
     "none": "No jobs here",
     "filtered": "No job passes your search and filters",
     "clear": "Clear all",

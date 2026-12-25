@@ -14,6 +14,7 @@
     "ready_skipped": "{{done}} de {{all}} prontas, puladas: {{skipped}}.",
     "saved": "Cada etapa concluída fica salva",
     "continue": "Continuar",
+    "find_jobs": "Encontrar vagas",
     "number": "Etapa {{number}} de {{all}}",
     "here": "Você está aqui",
     "step": {
@@ -70,6 +71,8 @@
     "older": "Mostrar vagas mais antigas",
     "older_tip": "Vagas mais antigas: publicadas há mais de 14 dias, ou encerradas",
     "empty": "Nenhuma vaga ainda",
+    "first_look": "Estou procurando suas primeiras vagas.",
+    "so_far": "Vagas até agora: {{number}}. Ainda estou procurando.",
     "none": "Nenhuma vaga aqui",
     "filtered": "Nenhuma vaga passa pela sua busca e pelos filtros",
     "clear": "Limpar tudo",

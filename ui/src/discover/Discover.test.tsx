@@ -356,6 +356,45 @@ test("a running scan shows its progress, its jobs land as it goes, and its end s
   expect(press("Scan now").disabled).toBe(false);
 });
 
+test("on the first scan Casey counts the jobs in the list, until the scan ends", async () => {
+  const core = full();
+  core.answers.set("jobs.list", list([]));
+  scans(core, scan("running", { progress_note: "0/356/0" }), scan("interrupted", { id: "scan-0" }));
+  await launch(core);
+  expect(screen.getByText("I'm looking for your first jobs.")).toBeTruthy();
+
+  core.answers.set("jobs.list", list(rows, { unfiltered: 1234 }));
+  await moved("running");
+  expect(await screen.findByText("Jobs so far: 1,234. I'm still looking.")).toBeTruthy();
+  expect(screen.queryByText("I'm looking for your first jobs.")).toBeNull();
+  expect(await violations()).toEqual([]);
+
+  scans(core, scan("succeeded"));
+  await moved("succeeded");
+  await vi.waitFor(() => expect(screen.queryByText(/I'm still looking/)).toBeNull());
+});
+
+test("the user closes Casey's line, and it stays closed on the way back to Discover", async () => {
+  const core = full();
+  scans(core, scan("running", { progress_note: "1/356/3" }));
+  const { user } = await launch(core);
+  expect(screen.getByText("Jobs so far: 3. I'm still looking.")).toBeTruthy();
+  await user.click(press("Close"));
+  expect(screen.queryByText(/I'm still looking/)).toBeNull();
+  await user.click(press("Applications"));
+  await user.click(screen.getByRole("button", { name: /^Discover/ }));
+  await screen.findByRole("list", { name: "Jobs found" });
+  expect(screen.queryByText(/I'm still looking/)).toBeNull();
+});
+
+test("a later scan has no line from Casey", async () => {
+  const core = full();
+  scans(core, scan("running", { progress_note: "1/356/3" }), scan("succeeded", { id: "scan-0" }));
+  await launch(core);
+  expect(screen.getByText("Scanning, 1 of 356 sources. New jobs: 3")).toBeTruthy();
+  expect(screen.queryByText(/I'm still looking/)).toBeNull();
+});
+
 test("other work that moves asks the core for no jobs", async () => {
   const { core } = await launch();
   await screen.findByRole("article");

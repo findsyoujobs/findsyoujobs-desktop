@@ -3,6 +3,8 @@
 
 #[path = "scan/crash.rs"]
 mod crash;
+#[path = "scan/first.rs"]
+mod first;
 #[path = "scan/list.rs"]
 mod list;
 #[path = "common/model.rs"]
@@ -33,6 +35,7 @@ use findsyoujobs_core::dispatch::{ACTIONS, Ctx, Dispatcher};
 use findsyoujobs_core::error::{CoreError, ErrorCode};
 use findsyoujobs_core::event::Event;
 use findsyoujobs_core::runner::dispatch_loop;
+use findsyoujobs_core::scan;
 use findsyoujobs_core::secrets::Secrets;
 use findsyoujobs_sources::http::Http;
 use findsyoujobs_store::Store;
@@ -65,6 +68,8 @@ const HOSTS: &[&str] = &[
 enum Page {
     Text(String),
     Status(u16),
+    /// The text, once the test rings the bell.
+    After(Arc<Notify>, String),
     Never,
 }
 
@@ -94,6 +99,10 @@ impl Boards {
             match pages.get(&format!("{}{}", request.host, request.path)) {
                 Some(Page::Text(body)) => ok(body),
                 Some(Page::Status(status)) => reply(*status, &[], b"no"),
+                Some(Page::After(bell, body)) => match ok(body) {
+                    Answer::Whole(answer) => Answer::After(bell.clone(), answer),
+                    held => held,
+                },
                 Some(Page::Never) => Answer::After(Arc::new(Notify::new()), Vec::new()),
                 None => reply(404, &[], b"not here"),
             }
@@ -182,6 +191,7 @@ impl App {
     ) -> Result<Self, Box<dyn Error>> {
         let (ctx, seam) = core(folder.path(), server.http()?, now)?;
         ctx.runner.recover().await?;
+        scan::recover(&ctx).await?;
         tokio::spawn(dispatch_loop(ctx.clone()));
         Ok(Self {
             dispatcher: Dispatcher::start(ACTIONS, || ctx.clone())?,

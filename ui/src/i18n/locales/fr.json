@@ -14,6 +14,7 @@
     "ready_skipped": "{{done}} sur {{all}} prêtes, ignorées : {{skipped}}.",
     "saved": "Chaque étape terminée est enregistrée",
     "continue": "Continuer",
+    "find_jobs": "Trouver des offres",
     "number": "Étape {{number}} sur {{all}}",
     "here": "Vous êtes ici",
     "step": {
@@ -70,6 +71,8 @@
     "older": "Afficher les offres plus anciennes",
     "older_tip": "Offres plus anciennes : publiées il y a plus de 14 jours, ou fermées",
     "empty": "Aucune offre pour l'instant",
+    "first_look": "Je cherche vos premières offres.",
+    "so_far": "Offres trouvées jusqu'ici : {{number}}. Je cherche encore.",
     "none": "Aucune offre ici",
     "filtered": "Aucune offre ne passe votre recherche et vos filtres",
     "clear": "Tout effacer",

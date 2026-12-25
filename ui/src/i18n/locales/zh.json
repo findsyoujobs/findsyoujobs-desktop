@@ -14,6 +14,7 @@
     "ready_skipped": "已完成 {{done}} / {{all}}，跳过 {{skipped}}。",
     "saved": "完成的每一步都会保存",
     "continue": "继续",
+    "find_jobs": "查找职位",
     "number": "第 {{number}} 步，共 {{all}} 步",
     "here": "你在这一步",
     "step": {
@@ -70,6 +71,8 @@
     "older": "显示较早的职位",
     "older_tip": "较早的职位:发布超过 14 天,或已关闭",
     "empty": "还没有职位",
+    "first_look": "我正在为你查找第一批职位。",
+    "so_far": "目前找到的职位:{{number}}。我还在继续查找。",
     "none": "这里没有职位",
     "filtered": "没有职位符合你的搜索和筛选",
     "clear": "全部清除",

@@ -14,6 +14,7 @@
     "ready_skipped": "{{done}} van {{all}} klaar, {{skipped}} overgeslagen.",
     "saved": "Elke afgeronde stap is bewaard",
     "continue": "Doorgaan",
+    "find_jobs": "Vacatures zoeken",
     "number": "Stap {{number}} van {{all}}",
     "here": "Je bent hier",
     "step": {
@@ -70,6 +71,8 @@
     "older": "Oudere vacatures tonen",
     "older_tip": "Oudere vacatures: meer dan 14 dagen geleden geplaatst, of gesloten",
     "empty": "Nog geen vacatures",
+    "first_look": "Ik zoek je eerste vacatures.",
+    "so_far": "Vacatures tot nu toe: {{number}}. Ik zoek nog verder.",
     "none": "Geen vacatures hier",
     "filtered": "Geen vacature past bij je zoekopdracht en filters",
     "clear": "Alles wissen",

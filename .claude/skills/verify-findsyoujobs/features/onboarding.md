@@ -16,7 +16,7 @@ A new user meets onboarding on the first launch, before the rest of the app. It 
 - `onboarding-places` starts with the user's country as the only place.
 - `onboarding-wanted` keeps titles, places, workplaces, pay and job types.
 - `onboarding-quit` opens the app at the step the user left.
-- `onboarding-done` opens Discover, and a later launch shows no onboarding.
+- `onboarding-done` starts the first scan and opens Discover on it, and a later launch shows no onboarding.
 - `onboarding-scan` keeps only the new jobs that match. The places decide, and the user's country removes no job.
 - `onboarding-settings` shows the same preferences in Settings, under "Job search".
 
@@ -53,8 +53,8 @@ Preconditions:
 7. **Read the titles.** Wait for `button "Remove Backend Engineer"`. The list "Job titles" has Backend Engineer, Platform Engineer, Site Reliability Engineer and Software Engineer. The snapshot has `anthropic/claude-haiku-5.5 read your resume. The call cost $0.000034, as the provider reports it.` Run `qa.py shot --run <run> 5-titles`.
 8. **Read the default place.** The list "Places" has only India, and "Currency" shows INR.
 9. **Pick another country as the place.** Run `qa.py fill --run <run> --role combobox --name "Add a city, region or Remote" --value "Polen"`, wait for `option "Poland"`, and run `qa.py click --run <run> --role option --name "Poland"`. Wait for `button "Remove Poland"`, then click "Remove India".
-10. **Say the rest.** Run `qa.py fill --run <run> --role textbox --name "Lowest pay a year" --value "30,00,000"`. Run `qa.py click --run <run> --role switch --name "Internship"`. Run `qa.py shot --run <run> 6-wanted`. Click "Continue".
-11. **Land on Discover.** Wait for `heading "Discover"`, and run `qa.py shot --run <run> 7-discover`.
+10. **Say the rest.** Run `qa.py fill --run <run> --role textbox --name "Lowest pay a year" --value "30,00,000"`. Run `qa.py click --run <run> --role switch --name "Internship"`. Run `qa.py shot --run <run> 6-wanted`. Click "Find jobs".
+11. **Land on Discover.** Wait for `heading "Discover"`. The status starts with "Scanning", and Casey says "I'm looking for your first jobs." or counts them. The snapshot never has `No jobs yet`. Run `qa.py shot --run <run> 7-discover`.
 12. **Scan a board.** Follow `https://job-boards.greenhouse.io/gitlab` as in [Discover](./discover.md), and wait up to 900 s for the end of the scan. The dialog has a text that starts with "Left out, because they do not match your job search". Click "Close". Every job in the list has 1 of the 4 titles' words in its title and Poland in its place, although the user lives in India. Run `qa.py shot --run <run> 8-discover`.
 13. **Confirm onboarding is over.** Run `qa.py quit --run <run>` and `qa.py launch --run <run>`. The first screen is Discover.
 14. **Confirm the picks and the 1 call.** Click "Settings", then "Job search". Every pick is there, and the line with the cost is the same. Run `qa.py shot --run <run> 9-settings`.
@@ -64,11 +64,11 @@ Preconditions:
 This part needs a new run. It uses no AI model.
 
 1. Take [the short way through](#the-short-way-through) up to step 4, with the title "Engineer" added. Stay on "What you want".
-2. The button "Continue" shows at the bottom of the window. The snapshot has `No AI model is connected, so the app suggests no titles.` and no `button "Suggest titles from my resume"`. Run `qa.py shot --run <run> change-1-wanted`.
+2. The button "Find jobs" shows at the bottom of the window. The snapshot has `No AI model is connected, so the app suggests no titles.` and no `button "Suggest titles from my resume"`. Run `qa.py shot --run <run> change-1-wanted`.
 3. Click "Change, Your resume". The snapshot has a text that ends with `You are here`, and `button "Cancel"`. Run `qa.py shot --run <run> change-2-resume`.
 4. Upload `crates/docs/tests/fixtures/resumes/second/thaddeus-okonjo-pryce.docx` with "Replace file", and wait for `article "thaddeus-okonjo-pryce.docx"`. Click "Change, Language and country".
 5. Wait for `heading "Language and country"`. The row "Your resume" has `text "thaddeus-okonjo-pryce.docx"`. Run `qa.py shot --run <run> change-3-saved`.
-6. Click "Cancel", and wait for `heading "What you want"`. Click "Continue", and wait for `heading "Discover"`.
+6. Click "Cancel", and wait for `heading "What you want"`. Click "Find jobs", and wait for `heading "Discover"`.
 7. Run `qa.py quit --run <run>` and `qa.py launch --run <run>`. Click "My resume". The snapshot has a text that ends with `thaddeus-okonjo-pryce.docx`. Run `qa.py shot --run <run> change-4-kept`.
 
 ### Connect a model later
@@ -90,7 +90,7 @@ Every other recipe starts here on a new data folder. It uses no AI model. It lea
 2. Wait for `button "Start without AI"`, and click it.
 3. Wait for `heading "Your resume"`. Upload `crates/docs/tests/fixtures/resumes/libreoffice/marguerite-oyelaran.pdf` with "Choose a file". Wait for `article`, and click "Continue".
 4. Wait for `heading "What you want"`. Fill the combobox "Add a title" with `Engineer`, wait for a line that starts with `option`, and run `qa.py press --run <run> --key Enter`.
-5. Click the button that starts with "Remove" in the list "Places", such as "Remove United States". Wait for `text "With no place here, every place counts."`, and click "Continue". Wait for `heading "Discover"`.
+5. Click the button that starts with "Remove" in the list "Places", such as "Remove United States". Wait for `text "With no place here, every place counts."`, and click "Find jobs". Wait for `heading "Discover"`. The first scan runs by then. A recipe that needs a quiet list waits for its end with `qa.py wait --run <run> --line 'text "Updated' --seconds 900`.
 
 ## Gotchas
 

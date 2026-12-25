@@ -1,6 +1,7 @@
 use std::collections::HashSet;
 use std::iter;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering};
 
 use findsyoujobs_sources::board::Board;
 use findsyoujobs_sources::filters::{Preferences, hidden_by};
@@ -10,7 +11,7 @@ use findsyoujobs_sources::posting::{Posting, Workplace};
 use findsyoujobs_sources::trust::trust_flags;
 use findsyoujobs_sources::words::words;
 use findsyoujobs_store::jobs::{self, Pay, ScannedJob, Twin};
-use findsyoujobs_store::ops::{RequestedBy, State, Subject};
+use findsyoujobs_store::ops::{self, RequestedBy, State, Subject};
 use findsyoujobs_store::sources::{self, Source};
 use findsyoujobs_store::{Connection, StoreError};
 use serde::{Deserialize, Serialize};
@@ -95,11 +96,13 @@ impl BoardReport {
     }
 }
 
-/// What decides whether a scan keeps a new job.
+/// What decides whether a scan keeps a new job, and how many it has kept.
 struct Search {
     preferences: Preferences,
     places: &'static Index,
     now: i64,
+    /// The new jobs of every board, those still being read too, so the live count is that of the list.
+    found: AtomicU32,
 }
 
 impl Search {
@@ -146,6 +149,17 @@ pub async fn run(ctx: Ctx, _input: NoInput) -> Result<Operation, CoreError> {
     runner::get(ctx, OperationInput { id }).await
 }
 
+/// Queues the last scan again when the end of the app cut it short. It does so 1 time, so a scan that
+/// ends the app can't do it at every start. The app calls it once, after the runner's own recovery
+/// and before its queue starts.
+pub async fn recover(ctx: &Ctx) -> Result<(), CoreError> {
+    let cut_short = ctx.store.read(|db| ops::cut_short(db, KIND)).await?;
+    if let Some(id) = cut_short {
+        ctx.runner.retry(&id, RequestedBy::App).await?;
+    }
+    Ok(())
+}
+
 /// Reads every board that is turned on, until the candidate cancels. What it kept by then stays.
 pub(crate) async fn scan(ctx: OpCtx, _input: NoInput) -> Result<ScanReport, CoreError> {
     tokio::select! {
@@ -160,18 +174,19 @@ async fn read_boards(ctx: &OpCtx) -> Result<ScanReport, CoreError> {
         preferences: prefs::wanted(core).await?,
         places: places::index().await?,
         now: core.clock.now(),
+        found: AtomicU32::new(0),
     });
     let sources = core.store.read(sources::enabled).await?;
     let total = sources.len();
     let mut sources = sources.into_iter();
     let mut reading = JoinSet::new();
     let mut boards: Vec<BoardReport> = Vec::with_capacity(total);
-    let mut found = 0;
     loop {
         for source in sources.by_ref().take(BOARDS_AT_ONCE - reading.len()) {
             reading.spawn(read_board(core.clone(), source, search.clone()));
         }
         let read = boards.len();
+        let found = search.found.load(Ordering::Relaxed);
         ctx.progress(
             read as f32 / total.max(1) as f32,
             format!("{read}/{total}/{found}"),
@@ -186,10 +201,10 @@ async fn read_boards(ctx: &OpCtx) -> Result<ScanReport, CoreError> {
         let Some(board) = reading.join_next().await else {
             return Ok(ScanReport { boards });
         };
-        let board = board
-            .map_err(|stopped| CoreError::new(ErrorCode::RunPanicked, stopped.to_string()))??;
-        found += board.inserted;
-        boards.push(board);
+        boards
+            .push(board.map_err(|stopped| {
+                CoreError::new(ErrorCode::RunPanicked, stopped.to_string())
+            })??);
     }
 }
 
@@ -431,6 +446,7 @@ async fn keep(
         Ok((inserted, seen_again))
     });
     let (inserted, seen_again) = kept.await?;
+    search.found.fetch_add(inserted, Ordering::Relaxed);
     report.inserted += inserted;
     report.seen_again += seen_again;
     Ok(())

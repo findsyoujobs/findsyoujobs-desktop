@@ -14,6 +14,7 @@
     "ready_skipped": "{{done}} de {{all}} listos, omitidos: {{skipped}}.",
     "saved": "Cada paso terminado queda guardado",
     "continue": "Continuar",
+    "find_jobs": "Buscar empleos",
     "number": "Paso {{number}} de {{all}}",
     "here": "Estás aquí",
     "step": {
@@ -70,6 +71,8 @@
     "older": "Mostrar empleos más antiguos",
     "older_tip": "Empleos más antiguos: publicados hace más de 14 días, o cerrados",
     "empty": "Aún no hay empleos",
+    "first_look": "Estoy buscando tus primeros empleos.",
+    "so_far": "Empleos hasta ahora: {{number}}. Sigo buscando.",
     "none": "Aquí no hay empleos",
     "filtered": "Ningún empleo pasa tu búsqueda y tus filtros",
     "clear": "Quitar todo",

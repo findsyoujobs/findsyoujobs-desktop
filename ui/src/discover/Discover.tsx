@@ -65,6 +65,22 @@ function ScanFailure({ shell: { t, settings }, store, scans: { going, ended, goo
   );
 }
 
+/** Casey counts the jobs of the first scan while it looks for more. */
+function FirstLook({ shell: { t, settings }, store, state, shown: { list, scans } }: Props & { shown: Shown }) {
+  if (state.hushed || scans.going === undefined || scans.good !== undefined) return null;
+  return (
+    <div className="flex items-center gap-2.5 rounded-xl bg-accSoft px-3 py-2">
+      <Casey width={44} />
+      <p className="min-w-0 flex-1 text-[13px] leading-[1.45] font-semibold text-accText">
+        {list.unfiltered === 0 ? t("discover.first_look") : t("discover.so_far", { number: count(settings.language, list.unfiltered) })}
+      </p>
+      <button type="button" aria-label={t("discover.follow.close")} title={t("discover.follow.close")} onClick={store.hush} className="grid size-[30px] shrink-0 place-items-center rounded-lg text-accText">
+        <Icon name="x" size={14} />
+      </button>
+    </div>
+  );
+}
+
 /** What the scoring of this list costs, how far it is, or what it still needs. */
 function ScoringBar({ shell, store, shown: { list, scoring }, failed, open }: Omit<Props, "state"> & { shown: Shown; failed: Failed | undefined; open: (setting: Setting) => void }) {
   const { t, settings } = shell;
@@ -376,6 +392,7 @@ function Column({ shell, store, state, shown, open, set }: Props & { shown: Show
             </button>
           ))}
         </div>
+        <FirstLook shell={shell} store={store} state={state} shown={shown} />
       </div>
       <List shell={shell} store={store} state={state} shown={shown} set={set} />
     </>

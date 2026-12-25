@@ -245,7 +245,7 @@ Kind `scan`, lane `scan` (cap 1), priority 9.
 5. Close what complete ATS boards stopped listing ([R5.16][R5.16]). Then read up to 60 job pages that no ATS board lists and whose `liveness_checked_at` is over a day old.
 6. Write the per-source report to the operation's result: fetched, kept, inserted, duplicates, tombstoned, dropped for no description (with URLs), errors (codes), latency, HTTP calls.
 
-Progress: 1 `operation.changed` per finished source. It names the finished count, the total of enabled sources and the count of new jobs so far.
+Progress: 1 `operation.changed` per finished source. It names the finished count, the total of enabled sources and the count of new jobs so far, with those of the sources still being read.
 
 ### 5.5 Actions
 
@@ -288,6 +288,7 @@ Progress: 1 `operation.changed` per finished source. It names the finished count
 - Hypothesis: the largest paged board sets the length of a scan. Capital One lists 1,976 jobs at 20 a page and keeps each text on its own page, so 1 scan makes about 200 requests to it, 0.3 to 0.9 s apart.
 - Each board is read in a task of its own. In 1 shared task, the work on a large board held up the downloads of the other 7. A debug build then lost 4 of the first 89 boards to the 20 s limit and took 73 s. With 1 task a board it lost none and took 29 s.
 - Workable answers a scan that starts right after another with status 429 and `Retry-After: 0`. The app then reads none of its 11 boards in that scan.
+- The last step of onboarding starts the first scan ([`04-onboarding.md`][04onboarding]). If the end of the app cuts a scan short, the next start queues it again 1 time. If that one is cut short too, Discover says so and waits for the candidate, so a scan that ends the app can't run at every start. The jobs a scan kept before the end stay.
 - A board that fails does not stop the scan. When the scan ends, Discover counts the boards it did not read in full, and the next scan reads them again.
 - If the first 16 boards of a scan, or all of them when there are fewer, can't be reached, the scan ends with the error `network`. So a scan with no network asks at most 24 boards.
 - `sources.origin` says where a row came from, and `sources.followed_at` says that the candidate follows it. So a candidate can follow a board of the registry, and a board they stop following stays in the scan.

@@ -4,8 +4,7 @@ Discover is the first screen. A user scans the 356 job boards that ship with the
 
 ## Sub-features
 
-- `discover-empty` says that there are no jobs yet and offers a scan.
-- `discover-first-scan` finds jobs with no company followed. It shows grey rows until the first jobs land, then lists the jobs of each board as that board is read.
+- `discover-first-scan` starts when onboarding ends, with no company followed. Casey counts the jobs over the list. It shows grey rows until the first jobs land, then lists the jobs of each board as that board is read.
 - `discover-follow` adds a company by its board's link and starts a scan.
 - `discover-refused` keeps a link the app can't read in the field and says why.
 - `discover-scan` shows how many sources the scan has read and how many new jobs it has, then the time when it ends and how many sources it did not fully read.
@@ -23,12 +22,11 @@ Discover is the first screen. A user scans the 356 job boards that ship with the
 
 Preconditions:
 
-- A fresh launch, so no company is followed and the language is English.
+- A fresh launch and [the short way through](./onboarding.md#the-short-way-through), up to its last click, so no company is followed and the language is English.
 - `qa.py doctor --run <run>` prints no `FAIL` line.
 - This computer is online. Each scan of the recipe reads over 356 public job boards and takes 4 to 8 minutes.
 
-- **Read the empty screen.** Run `qa.py shot --run <run> discover-empty`. The snapshot has `- text "No scan yet"`, `- text "No jobs yet"` and 1 `- button "Scan now"`.
-- **Scan with no company followed.** Run `qa.py click --run <run> --role button --name "Scan now"` and `qa.py shot --run <run> discover-scan-start`. The picture shows grey rows and `Scanning, 0 of 356 sources. New jobs: 0`, or already the first jobs.
+- **Finish onboarding.** Run `qa.py click --run <run> --role button --name "Find jobs"` and `qa.py shot --run <run> discover-scan-start`. The picture shows grey rows and `Scanning, 0 of 356 sources. New jobs: 0`, or already the first jobs.
 - **Watch the jobs arrive.** Run `qa.py snapshot --run <run>` until the status reads over 60 sources, then `qa.py shot --run <run> discover-scan-middle`. The list has jobs of more than 1 company, and each row names its company and no link.
 - **Read the end of the scan.** Run `qa.py wait --run <run> --line 'text "Updated' --seconds 900`, then `qa.py shot --run <run> discover-scan-end`. If a board did not answer, the snapshot has a text that starts with "Sources not fully read".
 - **Try a link that is no job board.** Run `qa.py click --run <run> --role button --name "Companies you follow"`, then `qa.py fill --run <run> --role textbox --name "Link to a company's job board" --value "https://example.com"` and `qa.py click --run <run> --role button --name "Follow"`. Run `qa.py wait --run <run> --line alert`. The snapshot has `- text "board_unknown"`.

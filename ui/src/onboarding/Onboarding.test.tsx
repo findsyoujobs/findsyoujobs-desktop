@@ -140,7 +140,7 @@ test("a new user walks from the language to Discover in 1 card, and the app then
   expect(screen.getByText("open/small read your resume. The call cost $0.0042, as the provider reports it.")).toBeTruthy();
   expect(chips("Places")).toEqual(["India"]);
   expect(screen.getByRole<HTMLSelectElement>("combobox", { name: "Currency" }).value).toBe("INR");
-  await press(user, "Continue");
+  await press(user, "Find jobs");
 
   await heading("Discover", 1);
   expect(core.wanted.step()).toBe("done");
@@ -157,8 +157,8 @@ test("a user with a resume at hand reaches Discover from launch with 1 click on 
   const user = await launch(core);
   for (const step of ["Language and country", "AI model", "Your resume", "What you want"]) {
     await heading(step);
-    await vi.waitFor(() => expect(screen.queryByRole<HTMLButtonElement>("button", { name: /^(Continue|Start without AI)$/ })?.disabled).toBe(false));
-    await press(user, /^(Continue|Start without AI)$/);
+    await vi.waitFor(() => expect(screen.queryByRole<HTMLButtonElement>("button", { name: /^(Continue|Start without AI|Find jobs)$/ })?.disabled).toBe(false));
+    await press(user, /^(Continue|Start without AI|Find jobs)$/);
   }
   await heading("Discover", 1);
 });
@@ -383,14 +383,14 @@ test("without a model there is no call: the user types a title, and the app says
   await heading("What you want");
   expect(core.wanted.calls()).toBe(0);
   expect(await screen.findByText("Your job search needs at least 1 job title.")).toBeTruthy();
-  expect(button("Continue").disabled).toBe(true);
+  expect(button("Find jobs").disabled).toBe(true);
 
   expect(screen.getByText("No AI model is connected, so the app suggests no titles. You can connect one in the row “AI model”, or later in Settings.")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Suggest titles from my resume" })).toBeNull();
 
   await user.type(screen.getByRole("combobox", { name: "Add a title" }), "Platform Engineer{Enter}");
   await vi.waitFor(() => expect(chips("Job titles")).toEqual(["Platform Engineer"]));
-  await press(user, "Continue");
+  await press(user, "Find jobs");
   await heading("Discover", 1);
   expect(core.wanted.prefs().titles).toEqual(["Platform Engineer"]);
 });
@@ -727,7 +727,7 @@ test("a new file the user leaves for another row is saved, and a restart still h
   expect(card()[2]).toBe("Your resume | new.md | Change");
   await press(user, "Save");
   await heading("What you want");
-  await press(user, "Continue");
+  await press(user, "Find jobs");
   await heading("Discover", 1);
   expect(core.resume()).toMatchObject({ source_filename: "new.md", version: 2 });
 
@@ -895,8 +895,8 @@ test("when the kept resume does not open, the step offers no upload over it, and
 test("the button of the last step stays in sight below the titles and the filters", async () => {
   await launch(fakeCore({ step: "wanted", prefs: { titles: ["Cook"] } }));
   await screen.findByText("Job types");
-  expect(foot("Continue").previousElementSibling?.className).toContain("overflow-y-auto");
-  expect(foot("Continue").previousElementSibling?.contains(screen.getByRole("combobox", { name: "Add a title" }))).toBe(true);
+  expect(foot("Find jobs").previousElementSibling?.className).toContain("overflow-y-auto");
+  expect(foot("Find jobs").previousElementSibling?.contains(screen.getByRole("combobox", { name: "Add a title" }))).toBe(true);
 });
 
 test("a preference that did not save keeps the user on the step", async () => {
@@ -905,18 +905,36 @@ test("a preference that did not save keeps the user on the step", async () => {
   const user = await launch(core);
   await user.click(await screen.findByRole("button", { name: "Hybrid" }));
   await screen.findByRole("alert");
-  const alert = within(foot("Continue")).getByRole("alert");
+  const alert = within(foot("Find jobs")).getByRole("alert");
   expect(within(alert).getByRole("heading").textContent).toBe("Your job search did not save");
   expect(button("Hybrid").getAttribute("aria-pressed")).toBe("true");
-  await press(user, "Continue");
+  await press(user, "Find jobs");
   expect(asked(core, "onboarding.complete")).toEqual([]);
 
   core.refusals.clear();
   await press(user, "Save again");
   await vi.waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
   expect(core.wanted.prefs().workplaces).toEqual(["remote", "onsite"]);
-  await press(user, "Continue");
+  await press(user, "Find jobs");
   await heading("Discover", 1);
+});
+
+test("Find jobs opens Discover on the scan it started, and no empty screen comes first", async () => {
+  const core = fakeCore({ step: "wanted", prefs: { titles: ["Cook"] } });
+  const user = await launch(core);
+  await vi.waitFor(() => expect(asked(core, "jobs.list")).toHaveLength(1));
+  const scan = { id: "scan-1", kind: "scan", state: "running", requested_by: "user", created_at: 1, started_at: 1, finished_at: null, progress: 0, progress_note: "0/356/0", error_code: null, retried_as: null, application_id: null, contact_id: null, job_id: null };
+  core.answers.set("operations.list", { operations: [scan], total: 1 });
+  const answer = hold(core, "jobs.list");
+  await press(user, "Find jobs");
+  await heading("Discover", 1);
+  expect(screen.queryByText("No jobs yet")).toBeNull();
+  expect(document.querySelectorAll("[data-skeleton]")).toHaveLength(1);
+  answer();
+  expect(await screen.findByText("I'm looking for your first jobs.")).toBeTruthy();
+  expect(screen.getByText("Scanning, 0 of 356 sources. New jobs: 0")).toBeTruthy();
+  expect(screen.queryByText("No jobs yet")).toBeNull();
+  expect(asked(core, "scan.run")).toEqual([]);
 });
 
 test("when the core can't say which step the user is at, the app says so and asks again", async () => {
