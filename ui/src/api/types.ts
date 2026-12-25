@@ -307,7 +307,7 @@ export type Theme = "light" | "system" | "dark";
 /**
  * The span that 1 column of the chart covers.
  */
-export type By =
+export type UsageBy =
   /**
    * Each day of this month.
    */
@@ -1490,7 +1490,7 @@ export interface SuggestedTitles {
  * The input of `usage.summary`.
  */
 export interface UsageInput {
-  by: By;
+  by: UsageBy;
 }
 /**
  * The calls and the runs since the first column of the chart starts, in the user's time zone.
@@ -1739,10 +1739,6 @@ export function readAxis(value: unknown, at: string, fail: Fail): Axis {
 
 export function readBuild(value: unknown, at: string, fail: Fail): Build {
   return readOneOf(value, at, fail, ["release", "debug"]);
-}
-
-export function readBy(value: unknown, at: string, fail: Fail): By {
-  return readOneOf(value, at, fail, ["day", "week", "month"]);
 }
 
 export function readChanged(value: unknown, at: string, fail: Fail): Changed {
@@ -2502,10 +2498,14 @@ export function readTyped(value: unknown, at: string, fail: Fail): Typed {
   };
 }
 
+export function readUsageBy(value: unknown, at: string, fail: Fail): UsageBy {
+  return readOneOf(value, at, fail, ["day", "week", "month"]);
+}
+
 export function readUsageInput(value: unknown, at: string, fail: Fail): UsageInput {
   const fields = readFields(value, at, fail, ["by"]);
   return {
-    "by": readBy(fields["by"], child(at, "by"), fail),
+    "by": readUsageBy(fields["by"], child(at, "by"), fail),
   };
 }
 

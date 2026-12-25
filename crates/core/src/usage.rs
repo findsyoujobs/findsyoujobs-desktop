@@ -22,7 +22,7 @@ const MOST: i64 = (1 << 53) - 1;
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct UsageInput {
-    pub by: By,
+    pub by: UsageBy,
 }
 
 /// The span that 1 column of the chart covers.
@@ -172,9 +172,9 @@ fn read(db: &Connection, by: Period, now_ms: i64) -> Result<Read, StoreError> {
 
 pub async fn summary(ctx: Ctx, input: UsageInput) -> Result<UsageSummary, CoreError> {
     let by = match input.by {
-        By::Day => Period::Day,
-        By::Week => Period::Week,
-        By::Month => Period::Month,
+        UsageBy::Day => Period::Day,
+        UsageBy::Week => Period::Week,
+        UsageBy::Month => Period::Month,
     };
     let now_ms = ctx.clock.now();
     let read = ctx.store.read(move |db| read(db, by, now_ms)).await?;

@@ -275,27 +275,6 @@
       "title": "Build",
       "type": "string"
     },
-    "By": {
-      "description": "The span that 1 column of the chart covers.",
-      "oneOf": [
-        {
-          "const": "day",
-          "description": "Each day of this month.",
-          "type": "string"
-        },
-        {
-          "const": "week",
-          "description": "Each of the last 4 weeks. A week starts on Monday.",
-          "type": "string"
-        },
-        {
-          "const": "month",
-          "description": "Each month since the first call.",
-          "type": "string"
-        }
-      ],
-      "title": "By"
-    },
     "Changed": {
       "description": "What makes a score old.",
       "enum": [
@@ -3122,12 +3101,33 @@
       "title": "Typed",
       "type": "object"
     },
+    "UsageBy": {
+      "description": "The span that 1 column of the chart covers.",
+      "oneOf": [
+        {
+          "const": "day",
+          "description": "Each day of this month.",
+          "type": "string"
+        },
+        {
+          "const": "week",
+          "description": "Each of the last 4 weeks. A week starts on Monday.",
+          "type": "string"
+        },
+        {
+          "const": "month",
+          "description": "Each month since the first call.",
+          "type": "string"
+        }
+      ],
+      "title": "UsageBy"
+    },
     "UsageInput": {
       "additionalProperties": false,
       "description": "The input of `usage.summary`.",
       "properties": {
         "by": {
-          "$ref": "#/$defs/By"
+          "$ref": "#/$defs/UsageBy"
         }
       },
       "required": [
