@@ -34,7 +34,6 @@ const REMOTE_WEIGHT: u64 = 30_000_000_000;
 const AREA_WEIGHT: u64 = 2_000_000;
 const COUNTRY_WEIGHT: u64 = 1_000_000;
 const REMOTE: &str = "Remote";
-const REMOTE_KEY: &str = "~";
 
 /// What a place is. An `area` is a metro such as "Bay Area", or several countries, such as "EMEA".
 /// The app does not know a `typed` one, and matches it by its words.
@@ -379,9 +378,6 @@ impl Index {
 
     /// Whether the first place holds the second, or `None` when the index does not know 1 of them.
     pub fn contains(&self, outer: &str, inner: &str) -> Option<bool> {
-        if [outer, inner].contains(&REMOTE_KEY) {
-            return Some(false);
-        }
         if let Some((typed, other)) = outer
             .strip_prefix('=')
             .map(|typed| (typed, inner))
@@ -572,13 +568,23 @@ impl WantedPlace {
         }
     }
 
-    /// The place in the form that [`Index::contains`] reads.
-    pub fn key(&self) -> String {
+    /// The place in the form that [`Index::contains`] reads, or `None` for remote work, which is no place.
+    pub fn key(&self) -> Option<String> {
         match (self.kind, self.geonames_id) {
-            (PlaceKind::Remote, _) => REMOTE_KEY.to_owned(),
-            (PlaceKind::Typed, _) => format!("={}", self.label),
-            (_, Some(id)) => format!("#{id}"),
-            (_, None) => self.label.clone(),
+            (PlaceKind::Remote, _) => None,
+            (PlaceKind::Typed, _) => Some(format!("={}", self.label)),
+            (_, Some(id)) => Some(format!("#{id}")),
+            (_, None) => Some(self.label.clone()),
+        }
+    }
+}
+
+impl From<&Country> for WantedPlace {
+    fn from(country: &Country) -> Self {
+        Self {
+            geonames_id: Some(country.geonames_id),
+            label: country.name.to_owned(),
+            kind: PlaceKind::Country,
         }
     }
 }

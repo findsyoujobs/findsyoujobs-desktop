@@ -22,8 +22,8 @@ pub struct Preferences {
     pub titles: Vec<String>,
     /// Wanted places, in the form the [`Places`] index reads.
     pub places: Vec<String>,
-    /// Where the candidate lives, which decides a remote job limited to a region.
-    pub home: Option<String>,
+    /// The candidate named remote work and no place, so only a remote job may name a place.
+    pub only_remote: bool,
     pub workplaces: Vec<Workplace>,
     pub job_types: Vec<JobType>,
     pub floor: Option<Floor>,
@@ -148,26 +148,17 @@ fn is_elsewhere(posting: &Posting, preferences: &Preferences, places: &Places) -
             .map(|(outer, inner)| (places.contains)(outer, inner))
             .fold(Some(false), either)
     };
-    let from_home = |place: &str| match &preferences.home {
-        Some(home) => either(
-            (places.contains)(place, home),
-            (places.contains)(home, place),
-        ),
-        None => Some(true),
-    };
-    let suits = |forms: &Vec<String>| {
-        let first = |ask: &dyn Fn(&str) -> Option<bool>| forms.iter().find_map(|form| ask(form));
-        match (posting.workplace, forms.as_slice()) {
-            (Workplace::Remote, [region]) if (places.is_region)(region) => first(&from_home),
-            (Workplace::Remote, _) => either(first(&from_home), first(&is_wanted)),
-            _ => first(&is_wanted),
-        }
-    };
+    let suits = |forms: &Vec<String>| forms.iter().find_map(|form| is_wanted(form));
     let may_suit = |option: &Vec<Vec<String>>| {
         let answers: Vec<Option<bool>> = option.iter().map(suits).collect();
         answers.contains(&Some(true)) || answers.iter().all(Option::is_none)
     };
-    !preferences.places.is_empty() && !named.is_empty() && !named.iter().any(may_suit)
+    if preferences.places.is_empty() {
+        return preferences.only_remote
+            && !named.is_empty()
+            && posting.workplace != Workplace::Remote;
+    }
+    !named.is_empty() && !named.iter().any(may_suit)
 }
 
 fn either(one: Option<bool>, other: Option<bool>) -> Option<bool> {

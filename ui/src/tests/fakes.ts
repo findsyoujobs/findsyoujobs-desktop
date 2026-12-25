@@ -3,7 +3,7 @@ import type { UserEvent } from "@testing-library/user-event";
 import { vi } from "vitest";
 import html from "../../index.html?raw";
 import type { Input } from "../api/client";
-import type { AppInfo, Application, Prefs, Resume, Settings, SettingsPatch, Step } from "../api/types";
+import type { AppInfo, Application, Prefs, Resume, Route, Settings, SettingsPatch, Step } from "../api/types";
 import { fakeModels } from "./fake-models";
 import { fakeWanted } from "./fake-wanted";
 import { fakeTracker } from "./tracker";
@@ -26,6 +26,12 @@ export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<Ap
   vi.stubGlobal("reportError", (error: unknown) => {
     reported.push(error);
   });
+
+  /** Asks a model for titles once the core has a resume and a model to read it, as the core does by itself. */
+  function askForTitles(): void {
+    const { routes } = models.run("llm.routes.get", {}) as { routes: Route[] };
+    if (resume !== null && routes.some(({ kind, model }) => kind === "extract" && model !== null)) wanted.askOnce();
+  }
 
   function run({ name, input }: Sent): unknown {
     switch (name) {
@@ -62,9 +68,19 @@ export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<Ap
         const markdown = new TextDecoder().decode(Uint8Array.from(atob(bytes), (letter) => letter.charCodeAt(0)));
         return { markdown, format: "md", warnings: [] };
       }
-      case "resume.save":
-        resume = { source_filename: null, ...(input as Input<"resume.save">), version: (resume?.version ?? 0) + 1, updated_at: 0, warnings: [] };
+      case "resume.save": {
+        const { is_edit = false, ...source } = input as Input<"resume.save">;
+        resume = { source_filename: null, ...source, version: (resume?.version ?? 0) + 1, updated_at: 0, warnings: [] };
+        wanted.resumeSaved(is_edit);
+        askForTitles();
         return resume;
+      }
+      case "llm.providers.connect":
+      case "llm.routes.set": {
+        const answer = models.run(name, input);
+        askForTitles();
+        return answer;
+      }
       default:
         return wanted.run(name, input, settings.country) ?? tracker(name, input) ?? models.run(name, input);
     }

@@ -2,7 +2,7 @@ import { CoreError } from "./api/client";
 import type { Translate } from "./i18n/i18n";
 import { Icon } from "./icons";
 
-type Props = { t: Translate; title: string; holds?: string; error: unknown; line?: string; again?: string; retry?: () => void };
+type Props = { t: Translate; title: string; holds?: string; error: unknown; line?: string | undefined; again?: string; retry?: () => void };
 
 export function Failure({ t, title, holds, error, line, again, retry }: Props) {
   const code = error instanceof CoreError ? error.code : undefined;

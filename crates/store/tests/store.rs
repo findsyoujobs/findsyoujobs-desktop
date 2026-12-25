@@ -1840,11 +1840,11 @@ async fn r4_16_the_preferences_a_job_sets_read_back_whole() -> Outcome {
     let folder = TempDir::new()?;
     let store = Store::open(folder.path())?;
     let fresh = store.read(prefs::get).await?;
-    assert_eq!(fresh.floor, None);
+    assert_eq!((fresh.floor, fresh.places), (None, None));
     assert_eq!(fresh.job_types.as_array().map(Vec::len), Some(8));
     let asked = prefs::Preferences {
         titles: json!(["Pilot"]),
-        places: json!([{ "geonames_id": 1_259_229, "label": "Pune", "kind": "city" }]),
+        places: Some(json!([{ "geonames_id": 1_259_229, "label": "Pune", "kind": "city" }])),
         remote: false,
         hybrid: true,
         onsite: false,
@@ -1871,7 +1871,7 @@ async fn r4_21_suggested_titles_are_old_when_the_resume_changed_after_them() -> 
             source_filename: None,
             updated_at: 0,
         };
-        resume::save(db, source, true)
+        resume::save(db, source, true, true)
     };
     store.write(save).await?;
     assert_eq!(store.read(prefs::suggested).await?, None);

@@ -23,11 +23,10 @@
       "wanted": "Lo que buscas"
     },
     "failed": "Este paso no terminó",
-    "country_line": "Fija valores iniciales, como la moneda de tu sueldo. Puedes cambiar cada uno en Ajustes.",
+    "country_line": "Fija valores iniciales, como la moneda de tu sueldo y el primer lugar de tu búsqueda de empleo. Puedes cambiar cada uno en Ajustes.",
     "model_line": "Tu currículum va solo al proveedor que elijas.",
     "no_model": "Sin un modelo, escribes tú los puestos y los empleos no reciben puntuación. Puedes añadir un modelo más tarde en Ajustes.",
     "without": "Empezar sin IA",
-    "resume_call": "Continuar le pide a {{model}} puestos que encajen con tu currículum. Es 1 llamada, y tu proveedor puede cobrártela.",
     "set": "Todo listo",
     "set_line": "Sigue a una empresa en Descubrir y luego busca. Una búsqueda guarda solo los empleos nuevos que encajan con lo que buscas.",
     "open": "Abrir Descubrir"
@@ -280,6 +279,7 @@
     "use": "Usar este currículum",
     "keep": "Conservar el anterior",
     "unkept": "Aún no está guardado.",
+    "asks": "Si hay un modelo de IA conectado, lee un currículum nuevo 1 vez para sugerir puestos. Tu proveedor puede cobrarte esa llamada.",
     "edit": "Editar",
     "save": "Guardar",
     "text": "El texto de tu currículum, en Markdown",
@@ -313,6 +313,15 @@
     "again": "Sugerir de nuevo",
     "cost": "Es 1 llamada a tu modelo de IA, y tu proveedor puede cobrártela.",
     "reading": "Tu modelo de IA está leyendo tu currículum.",
+    "read": "{{model}} leyó tu currículum.",
+    "paid": {
+      "provider": "La llamada costó {{cost}}, según el proveedor.",
+      "price_list": "La llamada costó {{cost}}, según la lista de precios de la app.",
+      "plan": "Tu plan cubre la llamada.",
+      "local": "La llamada no costó nada.",
+      "unknown": "No se sabe cuánto costó la llamada."
+    },
+    "interrupted": "La app se cerró durante la llamada, así que la respuesta se perdió.",
     "failed": "Tu modelo de IA no sugirió ningún puesto",
     "old": "Tu currículum cambió después de estas sugerencias.",
     "by_hand": "Puedes escribir tú los puestos.",

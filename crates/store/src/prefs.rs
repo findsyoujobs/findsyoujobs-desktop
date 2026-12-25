@@ -3,11 +3,13 @@ use serde_json::Value;
 
 use crate::StoreError;
 
-const GET: &str = "SELECT titles, places, workplace_remote, workplace_hybrid, workplace_onsite,
+const GET: &str = "SELECT titles, CASE WHEN places_picked THEN places END,
+      workplace_remote, workplace_hybrid, workplace_onsite,
       job_types, salary_min, salary_currency, freshness_days, exclude_companies, exclude_keywords
     FROM search_prefs";
 const SET: &str = "UPDATE search_prefs
-    SET titles = ?1, places = ?2, workplace_remote = ?3, workplace_hybrid = ?4,
+    SET titles = ?1, places = coalesce(?2, '[]'), places_picked = ?2 IS NOT NULL,
+      workplace_remote = ?3, workplace_hybrid = ?4,
       workplace_onsite = ?5, job_types = ?6, salary_min = ?7, salary_currency = ?8,
       freshness_days = ?9, exclude_companies = ?10, exclude_keywords = ?11";
 const SUGGESTED: &str =
@@ -21,7 +23,8 @@ pub(crate) const STATEMENTS: &[&str] = &[GET, SET, SUGGESTED, SUGGEST];
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Preferences {
     pub titles: Value,
-    pub places: Value,
+    /// `None` until the user picks the places.
+    pub places: Option<Value>,
     pub remote: bool,
     pub hybrid: bool,
     pub onsite: bool,

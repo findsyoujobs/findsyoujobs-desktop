@@ -4,20 +4,27 @@
 use std::sync::LazyLock;
 
 use findsyoujobs_sources::words::fold;
-use findsyoujobs_store::{prefs as rows, resume};
+use findsyoujobs_store::llm::{self, CallOf};
+use findsyoujobs_store::ops::{self, RequestedBy, State};
+use findsyoujobs_store::{Connection, StoreError, holds, prefs as rows, resume};
 #[cfg(feature = "schema")]
-use schemars::JsonSchema;
+use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use crate::app::NoInput;
+use crate::app::{NoInput, NoOutput};
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
-use crate::llm::{Kind, Message, Request, Role, complete};
+use crate::llm::holds::Hold;
+use crate::llm::{CostSource, Kind, Message, Request, Role, complete};
 use crate::places::{Typed, unpacked};
 use crate::prefs::{self, Prefs};
+use crate::runner::kinds::OpCtx;
 use crate::scoring::no_resume;
-use crate::settings::stored;
+use crate::settings::{known, stored};
+
+/// The kind of operation that asks a model for the titles a resume fits.
+pub const KIND: &str = "titles";
 
 const TITLES: &[u8] = include_bytes!("../data/titles.tsv.gz");
 const PROMPT: &str = include_str!("titles.md");
@@ -101,10 +108,62 @@ fn matching(index: &[Title], text: &str) -> Vec<String> {
     found.map(str::to_owned).collect()
 }
 
-/// Asks the connected model which titles the kept resume fits, and keeps its answer. When the user has
-/// no title yet, the answer becomes their titles.
+/// Queues the call that the user asked for. A call that waits or runs is the one they asked for.
 pub async fn from_resume(ctx: Ctx, input: NoInput) -> Result<Prefs, CoreError> {
-    let kept = ctx.store.read(resume::get).await?.ok_or_else(no_resume)?;
+    let read = |db: &_| Ok((resume::titles_id(db)?, has_model(db)?));
+    let (kept, has_model) = ctx.store.read(read).await?;
+    kept.ok_or_else(no_resume)?;
+    if !has_model {
+        let detail = "no model does the work extract";
+        return Err(CoreError::new(ErrorCode::NoModel, detail));
+    }
+    let claim = |db: &Connection, id: &str| {
+        let last = match resume::titles_id(db)?.flatten() {
+            Some(last) => ops::get(db, &last)?,
+            None => None,
+        };
+        let is_open = last.is_some_and(|last| {
+            matches!(last.state, State::Queued | State::Running | State::Waiting)
+        });
+        if !is_open {
+            resume::set_titles_id(db, id)?;
+        }
+        Ok(!is_open)
+    };
+    ctx.runner
+        .submit_if(KIND, RequestedBy::User, json!({}), claim)
+        .await?;
+    prefs::get(ctx, input).await
+}
+
+/// Queues the 1 call that the app makes by itself for each resume, once the app has the resume and a
+/// model to read it. A call that failed counts, so the app never repeats it by itself.
+pub(crate) async fn ask_once(ctx: &Ctx) -> Result<(), CoreError> {
+    let claim = |db: &Connection, id: &str| {
+        let is_due = resume::titles_id(db)? == Some(None) && has_model(db)?;
+        if is_due {
+            resume::set_titles_id(db, id)?;
+        }
+        Ok(is_due)
+    };
+    ctx.runner
+        .submit_if(KIND, RequestedBy::App, json!({}), claim)
+        .await
+}
+
+fn has_model(db: &Connection) -> Result<bool, StoreError> {
+    Ok(llm::route(db, Kind::Extract.name())?.model.is_some())
+}
+
+/// Asks the connected model which titles the kept resume fits, and keeps its answer. When the user has
+/// no title yet, the answer becomes their titles. A resume that replaced the one this run was queued
+/// for has a run of its own, so this one makes no call or drops its answer.
+pub(crate) async fn run(run: OpCtx, _input: NoInput) -> Result<NoOutput, CoreError> {
+    let id = run.id.clone();
+    let find = move |db: &_| Ok((is_current(db, &id)?, resume::get(db)?));
+    let (true, Some(kept)) = run.core.store.read(find).await? else {
+        return Ok(NoOutput {});
+    };
     let request = Request {
         kind: Kind::Extract,
         system: PROMPT.to_owned(),
@@ -114,9 +173,14 @@ pub async fn from_resume(ctx: Ctx, input: NoInput) -> Result<Prefs, CoreError> {
         }],
         max_tokens: MAX_TOKENS,
     };
-    let titles = json!(read(&complete(&ctx, &request).await?.text)?);
-    ctx.store
+    let titles = json!(read(&complete(&run, &request).await?.text)?);
+    let id = run.id.clone();
+    run.core
+        .store
         .write(move |db| {
+            if !is_current(db, &id)? {
+                return Ok(());
+            }
             rows::suggest(db, &titles, kept.version)?;
             let mut preferences = rows::get(db)?;
             if preferences.titles == json!([]) {
@@ -126,7 +190,68 @@ pub async fn from_resume(ctx: Ctx, input: NoInput) -> Result<Prefs, CoreError> {
             Ok(())
         })
         .await?;
-    prefs::get(ctx, input).await
+    Ok(NoOutput {})
+}
+
+fn is_current(db: &Connection, id: &str) -> Result<bool, StoreError> {
+    Ok(resume::titles_id(db)?.flatten().as_deref() == Some(id))
+}
+
+/// The call for the titles of the kept resume.
+#[derive(Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+pub struct TitlesCall {
+    pub state: State,
+    pub error_code: Option<ErrorCode>,
+    /// The model that the app asked, or null when no request left.
+    pub model: Option<String>,
+    /// In US dollars, or null when nobody knows.
+    #[cfg_attr(feature = "schema", schemars(schema_with = "dollars"))]
+    pub cost_usd: Option<f64>,
+    /// Null until the call ends, and when no request left.
+    pub cost_source: Option<CostSource>,
+    /// What the call waits for before it goes out, or null.
+    pub waits_for: Option<Hold>,
+}
+
+/// The rows behind a [`TitlesCall`].
+pub(crate) type CallRows = (ops::Operation, Option<CallOf>, Option<holds::Hold>);
+
+pub(crate) fn last_call(db: &Connection) -> Result<Option<CallRows>, StoreError> {
+    let Some(id) = resume::titles_id(db)?.flatten() else {
+        return Ok(None);
+    };
+    let Some(operation) = ops::get(db, &id)? else {
+        return Ok(None);
+    };
+    let hold = holds::of(db, &id)?;
+    Ok(Some((operation, llm::call_of(db, &id)?, hold)))
+}
+
+impl TryFrom<CallRows> for TitlesCall {
+    type Error = CoreError;
+
+    fn try_from((operation, call, hold): CallRows) -> Result<Self, CoreError> {
+        let error_code = operation.error_code.as_deref();
+        let source = call.as_ref().and_then(|call| call.cost_source.as_deref());
+        Ok(Self {
+            state: operation.state,
+            error_code: error_code
+                .map(|code| known("error_code", code))
+                .transpose()?,
+            cost_usd: call.as_ref().and_then(|call| call.cost_usd),
+            cost_source: source
+                .map(|source| known("cost_source", source))
+                .transpose()?,
+            model: call.map(|call| call.model),
+            waits_for: hold.map(Hold::of).transpose()?,
+        })
+    }
+}
+
+#[cfg(feature = "schema")]
+fn dollars(_: &mut SchemaGenerator) -> Schema {
+    json_schema!({ "type": ["number", "null"] })
 }
 
 #[derive(Deserialize)]

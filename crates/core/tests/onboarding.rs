@@ -3,16 +3,19 @@ mod common;
 mod model;
 
 use std::error::Error;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Duration;
 
-use common::{context, start};
-use findsyoujobs_core::clock::Clock;
+use common::start;
+use findsyoujobs_core::clock::{Clock, Deadline};
 use findsyoujobs_core::dispatch::{ACTIONS, Ctx, Dispatcher};
 use findsyoujobs_core::error::ErrorCode;
+use findsyoujobs_core::runner::dispatch_loop;
+use findsyoujobs_core::secrets::Secrets;
 use findsyoujobs_fake_llm::{FakeLlm, Reply};
 use findsyoujobs_store::Store;
-use model::{connect_to, streamed};
+use model::{connect_to, streamed, streamed_after};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
@@ -38,13 +41,46 @@ async fn complete(app: &Dispatcher, step: &str) -> Result<Value, Box<dyn Error>>
     Ok(app.dispatch("onboarding.complete", input).await?["step"].take())
 }
 
-/// An app whose model is `fake`, with a kept resume.
-async fn connected(fake: &FakeLlm) -> Result<(Dispatcher, TempDir), Box<dyn Error>> {
-    let (ctx, folder) = context()?;
+/// An app that runs its queue, on `folder`.
+async fn running(folder: &Path, secrets: Secrets) -> Result<(Dispatcher, Ctx), Box<dyn Error>> {
+    let store = Arc::new(Store::open(folder)?);
+    let ctx = Ctx::new(folder.to_owned(), store, Arc::new(Clock::start(0)))?;
+    let ctx = Ctx { secrets, ..ctx };
+    ctx.runner.recover().await?;
+    tokio::spawn(dispatch_loop(ctx.clone()));
+    Ok((Dispatcher::start(ACTIONS, || ctx.clone())?, ctx))
+}
+
+/// The preferences once every call for titles ended.
+async fn settled(app: &Dispatcher, ctx: &Ctx) -> Result<Value, Box<dyn Error>> {
+    let wait = async {
+        loop {
+            let mut events = ctx.events.subscribe();
+            let open = json!({ "kind": "titles", "states": ["queued", "running"] });
+            if app.dispatch("operations.list", open).await?["total"] == 0 {
+                return Ok(app.dispatch("prefs.get", json!({})).await?);
+            }
+            events.recv().await?;
+        }
+    };
+    let limit = Deadline::lasting(Duration::from_secs(30));
+    Clock::start(0).within(limit, wait).await?
+}
+
+/// Asks for titles the way the button does, and waits for the end of the call.
+async fn suggested(app: &Dispatcher, ctx: &Ctx) -> Result<Value, Box<dyn Error>> {
+    app.dispatch("titles.from_resume", json!({})).await?;
+    settled(app, ctx).await
+}
+
+/// An app whose model is `fake`, with a kept resume, after the call the app makes by itself.
+async fn connected(fake: &FakeLlm) -> Result<(Dispatcher, Ctx, TempDir), Box<dyn Error>> {
+    let folder = TempDir::new()?;
+    let (app, ctx) = running(folder.path(), Secrets::in_memory()?).await?;
     connect_to(fake, &ctx).await?;
-    let app = Dispatcher::start(ACTIONS, || ctx)?;
     save_resume(&app, "# Asha Raman\n\nBackend engineer").await?;
-    Ok((app, folder))
+    settled(&app, &ctx).await?;
+    Ok((app, ctx, folder))
 }
 
 #[tokio::test]
@@ -146,6 +182,7 @@ async fn r4_9_the_preferences_start_open_and_a_save_changes_only_what_it_names()
         "exclude_keywords": [],
         "default_currency": null,
         "suggested": null,
+        "titles_call": null,
     });
     assert_eq!(app.dispatch("prefs.get", json!({})).await?, expected);
     for (patch, field, after) in [
@@ -242,6 +279,33 @@ async fn r4_16_a_broken_preference_is_refused_and_the_old_ones_stay() -> Outcome
 }
 
 #[tokio::test]
+async fn r4_10_the_places_are_the_users_country_until_they_pick_some() -> Outcome {
+    let app = start(ACTIONS)?;
+    let set = |country: &str| app.dispatch("settings.update", json!({ "country": country }));
+    let places = async || -> Result<Value, Box<dyn Error>> {
+        Ok(app.dispatch("prefs.get", json!({})).await?["places"].take())
+    };
+    let country =
+        |id: u32, label: &str| json!({ "geonames_id": id, "label": label, "kind": "country" });
+    let (india, germany) = (country(1_269_750, "India"), country(2_921_044, "Germany"));
+    assert_eq!(places().await?, json!([]));
+    set("IN").await?;
+    assert_eq!(places().await?, json!([india]));
+    app.dispatch("prefs.save", json!({ "titles": ["Pilot"] }))
+        .await?;
+    set("DE").await?;
+    assert_eq!(places().await?, json!([germany]));
+
+    app.dispatch("prefs.save", json!({ "places": [germany, india] }))
+        .await?;
+    set("US").await?;
+    assert_eq!(places().await?, json!([germany, india]));
+    app.dispatch("prefs.save", json!({ "places": [] })).await?;
+    assert_eq!(places().await?, json!([]));
+    Ok(())
+}
+
+#[tokio::test]
 async fn r4_30_a_new_country_changes_the_default_currency_and_no_pay_the_user_typed() -> Outcome {
     let app = start(ACTIONS)?;
     let set = |country: &str| app.dispatch("settings.update", json!({ "country": country }));
@@ -257,21 +321,113 @@ async fn r4_30_a_new_country_changes_the_default_currency_and_no_pay_the_user_ty
 }
 
 #[tokio::test]
-async fn r4_21_the_titles_of_the_resume_become_the_users_titles_when_they_have_none() -> Outcome {
+async fn r4_21_a_kept_resume_gets_its_titles_from_1_call_the_app_makes_by_itself() -> Outcome {
     let fake = FakeLlm::start().await?;
     fake.script(streamed(
         "```json\n{\"titles\": [\"Backend Engineer\", \"Site Reliability Engineer\"]}\n```",
     ));
-    let (app, _folder) = connected(&fake).await?;
-    let prefs = app.dispatch("titles.from_resume", json!({})).await?;
+    let (app, ctx, _folder) = connected(&fake).await?;
+    let prefs = settled(&app, &ctx).await?;
     let titles = json!(["Backend Engineer", "Site Reliability Engineer"]);
     assert_eq!(prefs["titles"], titles);
     assert_eq!(
         prefs["suggested"],
         json!({ "titles": titles, "is_old": false })
     );
-    assert_eq!(app.dispatch("prefs.get", json!({})).await?, prefs);
+    let call = &prefs["titles_call"];
+    assert_eq!(
+        (&call["state"], &call["error_code"]),
+        (&json!("succeeded"), &Value::Null)
+    );
+    assert_eq!(
+        (&call["cost_usd"], &call["cost_source"]),
+        (&json!(0.0042), &json!("provider"))
+    );
     assert_eq!(fake.requests().len(), 1);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r4_21_the_app_asks_once_for_each_resume_whenever_a_model_is_first_connected() -> Outcome {
+    let fake = FakeLlm::start().await?;
+    fake.otherwise(|_| streamed("{\"titles\": [\"Pilot\"]}"));
+    let folder = TempDir::new()?;
+    let secrets = Secrets::in_memory()?;
+    let (app, ctx) = running(folder.path(), secrets.clone()).await?;
+    save_resume(&app, "# Asha Raman\n\nBackend engineer").await?;
+    let prefs = settled(&app, &ctx).await?;
+    assert_eq!(prefs["titles_call"], Value::Null);
+    assert_eq!(fake.requests().len(), 0, "with no model");
+
+    connect_to(&fake, &ctx).await?;
+    assert_eq!(settled(&app, &ctx).await?["titles"], json!(["Pilot"]));
+    assert_eq!(fake.requests().len(), 1, "after the connection");
+
+    connect_to(&fake, &ctx).await?;
+    app.dispatch(
+        "llm.routes.set",
+        json!({ "kind": "extract", "provider": "openrouter", "model": "open/large" }),
+    )
+    .await?;
+    settled(&app, &ctx).await?;
+    ctx.store.close()?;
+    let (app, ctx) = running(folder.path(), secrets).await?;
+    settled(&app, &ctx).await?;
+    assert_eq!(fake.requests().len(), 1, "on opening the step again");
+
+    let edit = json!({
+        "markdown": "# Asha Raman\n\nBackend engineer in Pune",
+        "source_format": "typed",
+        "is_edit": true,
+    });
+    app.dispatch("resume.save", edit).await?;
+    let prefs = settled(&app, &ctx).await?;
+    assert_eq!(prefs["suggested"]["is_old"], true);
+    assert_eq!(fake.requests().len(), 1, "after an edit");
+
+    save_resume(&app, "# Asha Raman\n\nPlatform engineer").await?;
+    let prefs = settled(&app, &ctx).await?;
+    assert_eq!(prefs["suggested"]["is_old"], false);
+    assert_eq!(fake.requests().len(), 2, "after the resume is replaced");
+    Ok(())
+}
+
+#[tokio::test]
+async fn r4_21_a_model_picked_after_its_provider_starts_the_call() -> Outcome {
+    let fake = FakeLlm::start().await?;
+    fake.script(streamed("{\"titles\": [\"Pilot\"]}"));
+    let folder = TempDir::new()?;
+    let (app, ctx) = running(folder.path(), Secrets::in_memory()?).await?;
+    save_resume(&app, "# Asha Raman").await?;
+    let local = json!({ "provider": "local", "base_url": fake.url() });
+    app.dispatch("llm.providers.connect", local).await?;
+    assert_eq!(settled(&app, &ctx).await?["titles_call"], Value::Null);
+    let route = json!({ "kind": "extract", "provider": "local", "model": "small" });
+    app.dispatch("llm.routes.set", route).await?;
+    let prefs = settled(&app, &ctx).await?;
+    assert_eq!(prefs["titles"], json!(["Pilot"]));
+    assert_eq!(prefs["titles_call"]["cost_source"], "local");
+    assert_eq!(fake.requests().len(), 1);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r4_21_a_resume_replaced_during_the_call_gets_its_own_titles_and_not_the_old_ones()
+-> Outcome {
+    let fake = FakeLlm::start().await?;
+    let (reply, reached, go) = Reply::stream().hold();
+    fake.script(streamed_after(reply, "{\"titles\": [\"Pilot\"]}"));
+    fake.script(streamed("{\"titles\": [\"Baker\"]}"));
+    let folder = TempDir::new()?;
+    let (app, ctx) = running(folder.path(), Secrets::in_memory()?).await?;
+    connect_to(&fake, &ctx).await?;
+    save_resume(&app, "# Asha Raman\n\nPilot").await?;
+    reached.await?;
+    save_resume(&app, "# Asha Raman\n\nBaker").await?;
+    go.send(()).map_err(|()| "the server let go of the reply")?;
+    let prefs = settled(&app, &ctx).await?;
+    assert_eq!(prefs["titles"], json!(["Baker"]));
+    assert_eq!(prefs["suggested"]["titles"], json!(["Baker"]));
     Ok(())
 }
 
@@ -280,20 +436,10 @@ async fn r4_21_a_second_suggestion_leaves_the_users_titles_alone() -> Outcome {
     let fake = FakeLlm::start().await?;
     fake.script(streamed("{\"titles\": [\"Backend Engineer\", \"SRE\"]}"));
     fake.script(streamed("{\"titles\": [\"Platform Engineer\"]}"));
-    let (app, _folder) = connected(&fake).await?;
-    app.dispatch("titles.from_resume", json!({})).await?;
+    let (app, ctx, _folder) = connected(&fake).await?;
     app.dispatch("prefs.save", json!({ "titles": ["SRE"] }))
         .await?;
-
-    save_resume(&app, "# Asha Raman\n\nPlatform engineer").await?;
-    let prefs = app.dispatch("prefs.get", json!({})).await?;
-    assert_eq!(prefs["titles"], json!(["SRE"]));
-    assert_eq!(
-        prefs["suggested"],
-        json!({ "titles": ["Backend Engineer", "SRE"], "is_old": true })
-    );
-
-    let prefs = app.dispatch("titles.from_resume", json!({})).await?;
+    let prefs = suggested(&app, &ctx).await?;
     assert_eq!(prefs["titles"], json!(["SRE"]));
     assert_eq!(
         prefs["suggested"],
@@ -319,16 +465,16 @@ async fn r4_21_a_reply_gives_8_titles_at_most_and_none_with_markup() -> Outcome 
         " pilot ",
     ];
     fake.script(streamed(&json!({ "titles": hostile }).to_string()));
-    let (app, _folder) = connected(&fake).await?;
-    let prefs = app.dispatch("titles.from_resume", json!({})).await?;
+    let (app, ctx, _folder) = connected(&fake).await?;
+    let prefs = settled(&app, &ctx).await?;
     assert_eq!(prefs["titles"], json!(many[..8]));
-    let prefs = app.dispatch("titles.from_resume", json!({})).await?;
+    let prefs = suggested(&app, &ctx).await?;
     assert_eq!(prefs["suggested"]["titles"], json!(["Pilot"]));
     Ok(())
 }
 
 #[tokio::test]
-async fn r4_21_a_reply_that_is_no_list_of_titles_keeps_nothing() -> Outcome {
+async fn r4_21_a_reply_that_is_no_list_of_titles_keeps_nothing_and_says_what_it_cost() -> Outcome {
     let fake = FakeLlm::start().await?;
     let replies = [
         "Here are some titles: Pilot, Baker",
@@ -343,21 +489,26 @@ async fn r4_21_a_reply_that_is_no_list_of_titles_keeps_nothing() -> Outcome {
     for reply in replies {
         fake.script(streamed(reply));
     }
-    let (app, _folder) = connected(&fake).await?;
-    for reply in replies {
-        let answer = code(&app, "titles.from_resume", json!({})).await;
-        assert_eq!(answer, Ok(ErrorCode::TitlesUnparseable), "{reply}");
+    let (app, ctx, _folder) = connected(&fake).await?;
+    let mut prefs = settled(&app, &ctx).await?;
+    for (asked, reply) in (1..).zip(replies) {
+        let call = &prefs["titles_call"];
+        assert_eq!(call["error_code"], "titles_unparseable", "{reply}");
+        assert_eq!(call["cost_usd"], 0.0042, "{reply}");
+        assert_eq!(
+            (&prefs["titles"], &prefs["suggested"]),
+            (&json!([]), &Value::Null)
+        );
+        assert_eq!(fake.requests().len(), asked, "{reply}");
+        if asked < replies.len() {
+            prefs = suggested(&app, &ctx).await?;
+        }
     }
-    let prefs = app.dispatch("prefs.get", json!({})).await?;
-    assert_eq!(
-        (&prefs["titles"], &prefs["suggested"]),
-        (&json!([]), &Value::Null)
-    );
     Ok(())
 }
 
 #[tokio::test]
-async fn r4_21_a_call_that_fails_or_cannot_start_says_why() -> Outcome {
+async fn r4_21_a_call_that_fails_names_its_cause_and_the_app_does_not_repeat_it() -> Outcome {
     let app = start(ACTIONS)?;
     let answer = code(&app, "titles.from_resume", json!({})).await;
     assert_eq!(answer, Ok(ErrorCode::NoResume));
@@ -370,9 +521,35 @@ async fn r4_21_a_call_that_fails_or_cannot_start_says_why() -> Outcome {
         Reply::new(401, &[])
             .chunk(r#"{"error":{"code":401,"message":"No auth credentials found"}}"#),
     );
-    let (app, _folder) = connected(&fake).await?;
-    let answer = code(&app, "titles.from_resume", json!({})).await;
-    assert_eq!(answer, Ok(ErrorCode::AuthFailed));
+    let (app, ctx, _folder) = connected(&fake).await?;
+    connect_to(&fake, &ctx).await?;
+    let prefs = settled(&app, &ctx).await?;
+    let call = &prefs["titles_call"];
+    assert_eq!(
+        (&call["state"], &call["error_code"]),
+        (&json!("failed"), &json!("auth_failed"))
+    );
+    assert_eq!(prefs["titles"], json!([]));
+    assert_eq!(fake.requests().len(), 1);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r4_21_an_app_that_quit_during_the_call_says_so_and_does_not_ask_again() -> Outcome {
+    let fake = FakeLlm::start().await?;
+    let (reply, reached, _go) = Reply::stream().hold();
+    fake.script(streamed_after(reply, "{\"titles\": [\"Pilot\"]}"));
+    let folder = TempDir::new()?;
+    let secrets = Secrets::in_memory()?;
+    let (app, ctx) = running(folder.path(), secrets.clone()).await?;
+    connect_to(&fake, &ctx).await?;
+    save_resume(&app, "# Asha Raman").await?;
+    reached.await?;
+    ctx.store.close()?;
+    let (app, ctx) = running(folder.path(), secrets).await?;
+    let prefs = settled(&app, &ctx).await?;
+    assert_eq!(prefs["titles_call"]["state"], "interrupted");
+    assert_eq!(fake.requests().len(), 1);
     Ok(())
 }
 

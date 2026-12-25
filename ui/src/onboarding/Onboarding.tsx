@@ -16,7 +16,7 @@ import type { Ready } from "../shell";
 import type { WantedStore } from "../wanted/store";
 import { Wanted } from "../wanted/Wanted";
 import { Wordmark } from "../Wordmark";
-import { type Going, type OnboardingStore, type OpenStep, steps, titlesModel } from "./store";
+import { type Going, type OnboardingStore, type OpenStep, steps } from "./store";
 
 const strong = "min-h-10 shrink-0 rounded-[10px] bg-acc px-5 text-[14px] font-bold text-white disabled:opacity-50";
 const quiet = "min-h-10 shrink-0 rounded-[10px] bg-panel px-4 text-[13.5px] font-semibold shadow-flat disabled:opacity-50";
@@ -160,21 +160,11 @@ function ModelStep(props: Props) {
 }
 
 function ResumeStep(props: Props) {
-  const { shell, models, resume, wanted } = props;
-  const { t } = shell;
+  const { shell, resume } = props;
   const { kept, work } = useSyncExternalStore(resume.subscribe, resume.read);
-  useSyncExternalStore(models.subscribe, models.read);
-  useSyncExternalStore(wanted.subscribe, wanted.read);
   const isReady = kept.phase === "kept" && kept.resume !== null && (work === undefined || work.phase === "unread");
-  const model = titlesModel(models, wanted);
   return (
-    <StepScreen
-      {...props}
-      step="resume"
-      disabled={!isReady}
-      before={isReady && model !== undefined ? t("onboarding.resume_call", { model }) : undefined}
-      beside={<ImportFile shell={shell} store={resume} />}
-    >
+    <StepScreen {...props} step="resume" disabled={!isReady} beside={<ImportFile shell={shell} store={resume} />}>
       <ResumeWork shell={shell} store={resume} />
     </StepScreen>
   );

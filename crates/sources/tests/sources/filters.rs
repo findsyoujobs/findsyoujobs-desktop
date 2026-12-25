@@ -99,7 +99,7 @@ fn a_job_with_nothing_stated_passes_every_filter_but_the_title() {
     let strict = Preferences {
         titles: strings(&["AI Engineer"]),
         places: strings(&["Pune"]),
-        home: Some("Pune".to_string()),
+        only_remote: true,
         workplaces: vec![Workplace::Remote],
         job_types: vec![JobType::FullTime],
         floor: Some(Floor {
@@ -227,7 +227,7 @@ fn a_stated_job_type_must_be_wanted_and_1_of_several_is_enough() {
 }
 
 #[test]
-fn a_remote_job_in_a_part_of_the_candidates_country_passes() {
+fn a_remote_job_in_the_state_around_a_wanted_city_passes() {
     let remote = |place: &str| Posting {
         location_text: format!("Remote, {place}"),
         workplace: Workplace::Remote,
@@ -235,7 +235,6 @@ fn a_remote_job_in_a_part_of_the_candidates_country_passes() {
     };
     let preferences = Preferences {
         places: strings(&["Austin, TX"]),
-        home: Some("US".to_string()),
         ..Preferences::default()
     };
     assert_eq!(verdict(&remote("TX"), &preferences), None);
@@ -454,52 +453,30 @@ fn each_mark_between_2_places_parts_them() {
 }
 
 #[test]
-fn a_remote_job_passes_where_the_candidate_may_work() {
-    for (location, home, places, expected) in [
-        ("Remote", "Pune", "Pune", None),
-        ("Remote, Worldwide", "Pune", "Pune", None),
-        ("Remote, Worldwide or India", "Berlin", "Germany", None),
-        ("Anywhere (100% remote)", "Pune", "Pune", None),
-        ("Remote (Travel Required)", "Pune", "Pune", None),
-        ("", "Pune", "Pune", None),
-        ("Remote - USA only", "Pune", "Pune", Some(Filter::Place)),
-        (
-            "Remote - USA only",
-            "Pune",
-            "United States",
-            Some(Filter::Place),
-        ),
-        ("Remote (US)", "Austin, TX", "Pune", None),
-        ("Remote within India", "Pune", "Bengaluru", None),
-        ("Remote in TX, CA, NY", "Austin, TX", "United States", None),
-        (
-            "Remote in CA, NY",
-            "Austin, TX",
-            "United States",
-            Some(Filter::Place),
-        ),
-        (
-            "Remote - CA; Remote - TX",
-            "Austin, TX",
-            "United States",
-            None,
-        ),
-        ("Remote - APAC", "India", "Pune", None),
-        ("Remote - EMEA", "Pune", "Pune", None),
-        ("Charlotte, NC", "Raleigh, NC", "North Carolina", None),
-        ("Charlotte, NC", "Pune", "Pune", Some(Filter::Place)),
-        ("Charlotte, NC", "Charlotte, NC", "Pune", None),
-        ("Pune", "Berlin", "Pune", None),
-        (
-            "Remote anywhere in India",
-            "Berlin",
-            "Germany",
-            Some(Filter::Place),
-        ),
-        ("Pune, India", "Berlin", "Germany", Some(Filter::Place)),
-        ("Pune, India", "Pune", "Germany", None),
-        ("Atlantis, India", "Pune", "Germany", None),
-        ("Atlantis, India", "Berlin", "Germany", Some(Filter::Place)),
+fn a_remote_job_passes_when_its_place_is_a_wanted_one() {
+    for (location, wanted, expected) in [
+        ("Remote", "Pune", None),
+        ("Remote, Worldwide", "Pune", None),
+        ("Remote, Worldwide or India", "Germany", None),
+        ("Anywhere (100% remote)", "Pune", None),
+        ("Remote (Travel Required)", "Pune", None),
+        ("", "Pune", None),
+        ("Remote - USA only", "Pune", Some(Filter::Place)),
+        ("Remote - USA only", "United States", None),
+        ("Remote (US)", "Austin, TX", None),
+        ("Remote within India", "Bengaluru", None),
+        ("Remote in TX, CA, NY", "Austin, TX", None),
+        ("Remote in CA, NY", "Austin, TX", Some(Filter::Place)),
+        ("Remote in CA, NY", "United States", None),
+        ("Remote - CA; Remote - TX", "Austin, TX", None),
+        ("Remote - APAC", "India", None),
+        ("Remote - EMEA", "Pune", None),
+        ("Charlotte, NC", "North Carolina", None),
+        ("Charlotte, NC", "Pune", Some(Filter::Place)),
+        ("Remote anywhere in India", "Germany", Some(Filter::Place)),
+        ("Pune, India", "Germany", Some(Filter::Place)),
+        ("Atlantis, India", "Pune", None),
+        ("Atlantis, India", "Germany", Some(Filter::Place)),
     ] {
         let posting = Posting {
             location_text: location.to_string(),
@@ -507,29 +484,39 @@ fn a_remote_job_passes_where_the_candidate_may_work() {
             ..job()
         };
         let preferences = Preferences {
-            places: strings(&[places]),
-            home: Some(home.to_string()),
+            places: strings(&[wanted]),
             ..Preferences::default()
         };
         assert_eq!(
             verdict(&posting, &preferences),
             expected,
-            "{location} for {home}"
+            "{location} for {wanted}"
         );
     }
-    let homeless = Preferences {
-        places: strings(&["Pune"]),
+}
+
+#[test]
+fn remote_work_with_no_place_keeps_every_remote_job_and_no_job_elsewhere() {
+    let preferences = Preferences {
+        only_remote: true,
         ..Preferences::default()
     };
-    let limited = Posting {
-        location_text: "Remote - USA only".to_string(),
-        workplace: Workplace::Remote,
-        ..job()
-    };
-    assert_eq!(verdict(&limited, &homeless), None);
-    let everywhere = Preferences {
-        home: Some("Pune".to_string()),
-        ..Preferences::default()
-    };
-    assert_eq!(verdict(&limited, &everywhere), None);
+    for (location, workplace, expected) in [
+        ("Remote - USA only", Workplace::Remote, None),
+        ("Pune, India", Workplace::Remote, None),
+        ("Pune, India", Workplace::Hybrid, Some(Filter::Place)),
+        ("Pune, India", Workplace::Unknown, Some(Filter::Place)),
+        ("", Workplace::Unknown, None),
+    ] {
+        let posting = Posting {
+            location_text: location.to_string(),
+            workplace,
+            ..job()
+        };
+        assert_eq!(
+            verdict(&posting, &preferences),
+            expected,
+            "{location} {workplace:?}"
+        );
+    }
 }

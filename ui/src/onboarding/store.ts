@@ -21,13 +21,6 @@ export type OnboardingStore = {
   finish: () => void;
 };
 
-/** The model that reads the resume for titles once the resume step completes, or undefined when the app will not ask. */
-export function titlesModel(models: ModelsStore, wanted: WantedStore): string | undefined {
-  const [ai, search] = [models.read(), wanted.read()];
-  if (ai.phase !== "kept" || search.phase !== "kept" || search.prefs.suggested !== null) return undefined;
-  return ai.routes.find(({ kind }) => kind === "extract")?.model ?? undefined;
-}
-
 /** Keeps the step the user is at in step with the core, and loads what each step shows. */
 export function startOnboarding(models: ModelsStore, wanted: WantedStore): OnboardingStore {
   const watchers = new Set<() => void>();
@@ -45,8 +38,8 @@ export function startOnboarding(models: ModelsStore, wanted: WantedStore): Onboa
   }
 
   function load(view: Going["view"]): void {
-    if (view === "model" || view === "resume") models.open();
-    if (view === "resume" || view === "wanted") wanted.open();
+    if (view === "model") models.open();
+    if (view === "wanted") wanted.open();
   }
 
   async function open(): Promise<void> {
@@ -72,9 +65,7 @@ export function startOnboarding(models: ModelsStore, wanted: WantedStore): Onboa
         change({ saving: false });
         return;
       }
-      const asks = done === "resume" && titlesModel(models, wanted) !== undefined;
       const { step } = await call("onboarding.complete", { step: done });
-      if (asks) wanted.suggest();
       change({ step, view: step === "done" ? "set" : "map", saving: false });
     } catch (error: unknown) {
       reportError(error);

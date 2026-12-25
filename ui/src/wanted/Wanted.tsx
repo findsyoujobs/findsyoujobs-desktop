@@ -1,7 +1,8 @@
 import { useId, useState, useSyncExternalStore } from "react";
 import { CoreError } from "../api/client";
-import type { ErrorCode, JobType, Prefs, PrefsPatch, WantedPlace, WantedWorkplace } from "../api/types";
+import type { ErrorCode, JobType, Prefs, PrefsPatch, TitlesCall, WantedPlace, WantedWorkplace } from "../api/types";
 import { daysWords } from "../discover/words";
+import { dollars } from "../dollars";
 import { Failure } from "../Failure";
 import { Icon } from "../icons";
 import { chosen, pill } from "../pill";
@@ -41,10 +42,28 @@ function Ask({ shell: { t }, words, suggest }: { shell: Ready; words: string; su
   );
 }
 
-/** The titles the user's AI model finds in their resume: how to ask, how the call goes, and what to add. */
-function Suggested({ shell, store, state: { prefs, asking } }: { shell: Ready; store: WantedStore; state: Kept }) {
+/** What the call for titles cost, by the app's ledger. */
+function Paid({ shell: { t, settings }, asked: { model, cost_usd, cost_source, state } }: { shell: Ready; asked: TitlesCall }) {
+  if (cost_source === null) return null;
+  const read = model !== null && state === "succeeded" ? `${t("wanted.read", { model })} ` : "";
+  const cost = cost_usd === null ? "" : dollars(settings.language, cost_usd);
+  return <p className={small}>{`${read}${t(`wanted.paid.${cost_source}`, { cost })}`}</p>;
+}
+
+function NoTitles({ shell, store, error, line }: { shell: Ready; store: WantedStore; error: unknown; line?: string | undefined }) {
   const { t } = shell;
-  if (asking?.phase === "running") {
+  if (error instanceof CoreError && nothingToAsk.includes(error.code)) {
+    return <p role="status" className={small}>{`${t(`error.${error.code}`)} ${t("wanted.by_hand")}`}</p>;
+  }
+  return <Failure t={t} title={t("wanted.failed")} holds={t("wanted.by_hand")} error={error} line={line} again={t("failed.retry")} retry={store.suggest} />;
+}
+
+/** The titles the user's AI model finds in their resume: how the call goes, what it cost, and what to add. */
+function Suggested({ shell, store, state: { prefs, unasked } }: { shell: Ready; store: WantedStore; state: Kept }) {
+  const { t } = shell;
+  const { titles_call: asked, suggested } = prefs;
+  if (unasked) return <NoTitles shell={shell} store={store} error={unasked.error} />;
+  if (asked?.state === "queued" || asked?.state === "running") {
     return (
       <p role="status" className="flex items-center gap-1.5 text-[12.5px] font-semibold text-accText">
         <Icon name="spark" size={14} />
@@ -52,17 +71,19 @@ function Suggested({ shell, store, state: { prefs, asking } }: { shell: Ready; s
       </p>
     );
   }
-  if (asking?.phase === "failed") {
-    const { error } = asking;
-    if (error instanceof CoreError && nothingToAsk.includes(error.code)) {
-      return <p role="status" className={small}>{`${t(`error.${error.code}`)} ${t("wanted.by_hand")}`}</p>;
-    }
-    return <Failure t={t} title={t("wanted.failed")} holds={t("wanted.by_hand")} error={error} again={t("failed.retry")} retry={store.suggest} />;
+  if (asked && asked.state !== "succeeded") {
+    const { error_code } = asked;
+    const error = error_code === null ? undefined : new CoreError("titles.from_resume", error_code, "");
+    return (
+      <>
+        <NoTitles shell={shell} store={store} error={error} line={error_code === null ? t("wanted.interrupted") : undefined} />
+        <Paid shell={shell} asked={asked} />
+      </>
+    );
   }
-  if (prefs.suggested === null) return <Ask shell={shell} words={t("wanted.suggest")} suggest={store.suggest} />;
-  const { titles, is_old } = prefs.suggested;
+  if (suggested === null) return <Ask shell={shell} words={t("wanted.suggest")} suggest={store.suggest} />;
   const taken = new Set(prefs.titles.map((title) => title.toLowerCase()));
-  const rest = titles.filter((title) => !taken.has(title.toLowerCase()));
+  const rest = suggested.titles.filter((title) => !taken.has(title.toLowerCase()));
   return (
     <>
       {rest.length > 0 && (
@@ -87,7 +108,8 @@ function Suggested({ shell, store, state: { prefs, asking } }: { shell: Ready; s
           </ul>
         </div>
       )}
-      {is_old && (
+      {asked && <Paid shell={shell} asked={asked} />}
+      {suggested.is_old && (
         <>
           <p className={small}>{t("wanted.old")}</p>
           <Ask shell={shell} words={t("wanted.again")} suggest={store.suggest} />

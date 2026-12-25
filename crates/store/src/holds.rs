@@ -32,6 +32,10 @@ const OVER: &str = concat!(
 );
 const AT: &str = concat!(open!(), " AND provider IS ?1 AND model IS ?2");
 const GET: &str = concat!(open!(), " AND id = ?1");
+const OF: &str = concat!(
+    open!(),
+    " AND id = (SELECT hold_id FROM operations WHERE id = ?1 AND state = 'waiting')"
+);
 const ADD: &str = "INSERT INTO llm_holds
     (id, provider, model, reason, detail, until_at, wait_ms, created_at)
     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)";
@@ -59,8 +63,8 @@ const OF_WAITING: &str = "SELECT hold_id FROM operations
     ORDER BY rowid LIMIT 1";
 
 pub(crate) const STATEMENTS: &[&str] = &[
-    OPEN, OVER, AT, GET, ADD, REPLACE, SET_PROBE, CLEAR, END_WAIT, FREE, FREE_ALL, FREE_1, PARK,
-    OF_WAITING,
+    OPEN, OVER, AT, GET, OF, ADD, REPLACE, SET_PROBE, CLEAR, END_WAIT, FREE, FREE_ALL, FREE_1,
+    PARK, OF_WAITING,
 ];
 
 /// Why calls to a model wait.
@@ -204,6 +208,11 @@ pub fn over(db: &Connection, provider: &str, model: &str) -> Result<Vec<Hold>, S
 
 pub fn get(db: &Connection, id: &str) -> Result<Option<Hold>, StoreError> {
     Ok(db.query_row(GET, [id], hold).optional()?)
+}
+
+/// The hold that 1 operation waits for.
+pub fn of(db: &Connection, operation_id: &str) -> Result<Option<Hold>, StoreError> {
+    Ok(db.query_row(OF, [operation_id], hold).optional()?)
 }
 
 /// The hold that every unfinished operation of `kind` waits for.

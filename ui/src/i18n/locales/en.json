@@ -23,11 +23,10 @@
       "wanted": "What you want"
     },
     "failed": "This step did not finish",
-    "country_line": "It sets defaults, such as the currency of your pay. You can change each of them in Settings.",
+    "country_line": "It sets defaults, such as the currency of your pay and the first place in your job search. You can change each of them in Settings.",
     "model_line": "Your resume goes only to the provider you pick.",
     "no_model": "Without a model, you type your job titles yourself, and jobs get no score. You can add a model later in Settings.",
     "without": "Start without AI",
-    "resume_call": "Continue asks {{model}} for job titles that fit your resume. This is 1 call, and your provider can charge you for it.",
     "set": "You're set",
     "set_line": "Follow a company in Discover, then scan. A scan keeps only the new jobs that match your job search.",
     "open": "Open Discover"
@@ -280,6 +279,7 @@
     "use": "Use this resume",
     "keep": "Keep the old one",
     "unkept": "It is not saved yet.",
+    "asks": "If an AI model is connected, it reads a new resume 1 time to suggest job titles. Your provider can charge you for that call.",
     "edit": "Edit",
     "save": "Save",
     "text": "The text of your resume, in markdown",
@@ -313,6 +313,15 @@
     "again": "Suggest again",
     "cost": "This is 1 call to your AI model, and your provider can charge you for it.",
     "reading": "Your AI model reads your resume now.",
+    "read": "{{model}} read your resume.",
+    "paid": {
+      "provider": "The call cost {{cost}}, as the provider reports it.",
+      "price_list": "The call cost {{cost}}, by the app's price list.",
+      "plan": "Your plan covers the call.",
+      "local": "The call cost nothing.",
+      "unknown": "The cost of the call is not known."
+    },
+    "interrupted": "The app closed during the call, so the answer is lost.",
     "failed": "Your AI model suggested no titles",
     "old": "Your resume changed after these suggestions.",
     "by_hand": "You can type your job titles yourself.",

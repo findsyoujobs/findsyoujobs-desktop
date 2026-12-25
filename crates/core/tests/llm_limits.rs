@@ -71,7 +71,7 @@ impl App {
         })
     }
 
-    /// With a resume, a model that scores every job 70 for $0.0042, and `jobs` jobs, which the app
+    /// With a resume, a model that only scores, every job 70 for $0.0042, and `jobs` jobs, which the app
     /// scores 1 at a time.
     async fn with(jobs: u32) -> Result<Self, Box<dyn Error>> {
         Self::at(NOW, jobs).await
@@ -81,12 +81,14 @@ impl App {
         let fake = FakeLlm::start().await?;
         fake.otherwise(|_| streamed(ANSWER));
         let app = Self::on(TempDir::new()?, fake, Secrets::in_memory()?, now).await?;
+        connect_to(&app.fake, &app.ctx).await?;
+        app.call("llm.routes.set", json!({ "kind": "extract" }))
+            .await?;
         let resume = json!({
             "markdown": "# Asha Verma\n\nBackend engineer, Pune.", "source_format": "typed",
             "source_filename": null,
         });
         app.call("resume.save", resume).await?;
-        connect_to(&app.fake, &app.ctx).await?;
         app.set(json!({ "scoring_cap": 1 })).await?;
         let keep = move |db: &Connection| {
             (0..jobs).try_for_each(|number| jobs::insert(db, &posting(number), now).map(drop))
@@ -840,5 +842,28 @@ async fn r3_17_a_run_that_waits_says_so_and_its_job_can_not_be_queued_twice() ->
     app.score().await?;
     let operations = "SELECT count(*) FROM operations WHERE kind = 'score'";
     assert_eq!(app.count(operations).await?, 1);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r3_17_a_call_for_titles_that_waits_names_its_hold_and_a_second_press_adds_no_call()
+-> Outcome {
+    let app = App::with(0).await?;
+    app.fake.script(refused(429, &[("Retry-After", "60")]));
+    app.fake.script(streamed("{\"titles\": [\"Pilot\"]}"));
+    let extract = json!({ "kind": "extract", "provider": "openrouter", "model": "a-model" });
+    app.call("llm.routes.set", extract).await?;
+    app.rests().await?;
+    let prefs = app.call("titles.from_resume", json!({})).await?;
+    let call = &prefs["titles_call"];
+    assert_eq!(call["state"], "waiting");
+    assert_eq!(call["waits_for"]["reason"], "rate_limited");
+    assert_eq!(call["waits_for"]["until"], json!(NOW + MINUTE));
+    assert_eq!(app.seconds_until(2, 90).await?, 60);
+    app.rests().await?;
+    let prefs = app.call("prefs.get", json!({})).await?;
+    assert_eq!(prefs["titles"], json!(["Pilot"]));
+    assert_eq!(prefs["titles_call"]["waits_for"], Value::Null);
+    assert_eq!(app.fake.requests().len(), 2);
     Ok(())
 }

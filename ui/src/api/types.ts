@@ -1189,7 +1189,7 @@ export interface Prefs {
    */
   pay_floor: PayFloor | null;
   /**
-   * Empty when any place will do.
+   * The user's country until they pick a place, and empty when any place will do.
    */
   places: WantedPlace[];
   /**
@@ -1200,6 +1200,10 @@ export interface Prefs {
    * A job passes when its title has the words of 1 of these, in order.
    */
   titles: string[];
+  /**
+   * The call for those titles, or null while the app has made none for the kept resume.
+   */
+  titles_call: TitlesCall | null;
   workplaces: WantedWorkplace[];
 }
 /**
@@ -1224,6 +1228,29 @@ export interface FromResume {
    */
   is_old: boolean;
   titles: string[];
+}
+/**
+ * The call for the titles of the kept resume.
+ */
+export interface TitlesCall {
+  /**
+   * Null until the call ends, and when no request left.
+   */
+  cost_source: CostSource | null;
+  /**
+   * In US dollars, or null when nobody knows.
+   */
+  cost_usd: number | null;
+  error_code: ErrorCode | null;
+  /**
+   * The model that the app asked, or null when no request left.
+   */
+  model: string | null;
+  state: OperationState;
+  /**
+   * What the call waits for before it goes out, or null.
+   */
+  waits_for: Hold | null;
 }
 /**
  * The input of `prefs.save`. A field it leaves out stays as it is.
@@ -1279,6 +1306,11 @@ export interface ImportedResume {
  * The input of `resume.save`. A typed resume has no file name.
  */
 export interface SaveResume {
+  /**
+   * Whether this changes the text of the kept resume. Without it this is a new resume, and a
+   * connected model reads it once for the job titles it fits.
+   */
+  is_edit?: boolean;
   markdown: string;
   source_filename?: string | null;
   source_format: SourceFormat;
@@ -2240,7 +2272,7 @@ export function readPostingText(value: unknown, at: string, fail: Fail): Posting
 }
 
 export function readPrefs(value: unknown, at: string, fail: Fail): Prefs {
-  const fields = readFields(value, at, fail, ["default_currency", "exclude_companies", "exclude_keywords", "freshness_days", "job_types", "pay_floor", "places", "suggested", "titles", "workplaces"]);
+  const fields = readFields(value, at, fail, ["default_currency", "exclude_companies", "exclude_keywords", "freshness_days", "job_types", "pay_floor", "places", "suggested", "titles", "titles_call", "workplaces"]);
   return {
     "default_currency": (fields["default_currency"] === null ? null : readString(fields["default_currency"], child(at, "default_currency"), fail)),
     "exclude_companies": readList(fields["exclude_companies"], child(at, "exclude_companies"), fail, (item, at) => readString(item, at, fail)),
@@ -2251,6 +2283,7 @@ export function readPrefs(value: unknown, at: string, fail: Fail): Prefs {
     "places": readList(fields["places"], child(at, "places"), fail, (item, at) => readWantedPlace(item, at, fail)),
     "suggested": (fields["suggested"] === null ? null : readFromResume(fields["suggested"], child(at, "suggested"), fail)),
     "titles": readList(fields["titles"], child(at, "titles"), fail, (item, at) => readString(item, at, fail)),
+    "titles_call": (fields["titles_call"] === null ? null : readTitlesCall(fields["titles_call"], child(at, "titles_call"), fail)),
     "workplaces": readList(fields["workplaces"], child(at, "workplaces"), fail, (item, at) => readWantedWorkplace(item, at, fail)),
   };
 }
@@ -2358,8 +2391,9 @@ export function readRoutes(value: unknown, at: string, fail: Fail): Routes {
 }
 
 export function readSaveResume(value: unknown, at: string, fail: Fail): SaveResume {
-  const fields = readFields(value, at, fail, ["markdown", "source_filename", "source_format"]);
+  const fields = readFields(value, at, fail, ["is_edit", "markdown", "source_filename", "source_format"]);
   return {
+    ...(fields["is_edit"] === undefined ? {} : { "is_edit": readBoolean(fields["is_edit"], child(at, "is_edit"), fail) }),
     "markdown": readString(fields["markdown"], child(at, "markdown"), fail),
     ...(fields["source_filename"] === undefined ? {} : { "source_filename": (fields["source_filename"] === null ? null : readString(fields["source_filename"], child(at, "source_filename"), fail)) }),
     "source_format": readSourceFormat(fields["source_format"], child(at, "source_format"), fail),
@@ -2489,6 +2523,18 @@ export function readTestAnswer(value: unknown, at: string, fail: Fail): TestAnsw
 
 export function readTheme(value: unknown, at: string, fail: Fail): Theme {
   return readOneOf(value, at, fail, ["light", "system", "dark"]);
+}
+
+export function readTitlesCall(value: unknown, at: string, fail: Fail): TitlesCall {
+  const fields = readFields(value, at, fail, ["cost_source", "cost_usd", "error_code", "model", "state", "waits_for"]);
+  return {
+    "cost_source": (fields["cost_source"] === null ? null : readCostSource(fields["cost_source"], child(at, "cost_source"), fail)),
+    "cost_usd": (fields["cost_usd"] === null ? null : readNumber(fields["cost_usd"], child(at, "cost_usd"), fail)),
+    "error_code": (fields["error_code"] === null ? null : readErrorCode(fields["error_code"], child(at, "error_code"), fail)),
+    "model": (fields["model"] === null ? null : readString(fields["model"], child(at, "model"), fail)),
+    "state": readOperationState(fields["state"], child(at, "state"), fail),
+    "waits_for": (fields["waits_for"] === null ? null : readHold(fields["waits_for"], child(at, "waits_for"), fail)),
+  };
 }
 
 export function readTyped(value: unknown, at: string, fail: Fail): Typed {

@@ -29,6 +29,8 @@ const SET_REFERENCE: &str = "UPDATE llm_calls SET provider_ref = ?2 WHERE id = ?
 const SETTLE: &str = "UPDATE llm_calls SET state = ?2, error_code = ?3, tokens_in = ?4,
     tokens_out = ?5, tokens_cache_read = ?6, tokens_cache_write = ?7, cost_usd = ?8,
     cost_source = ?9, latency_ms = ?10 WHERE id = ?1 AND state = 'sent' RETURNING id";
+const CALL_OF: &str = "SELECT model, cost_usd, cost_source FROM llm_calls WHERE operation_id = ?1
+    ORDER BY created_at DESC, id DESC LIMIT 1";
 const UNSETTLED: &str = "SELECT id, provider FROM llm_calls WHERE state = 'sent'";
 
 pub(crate) const STATEMENTS: &[&str] = &[
@@ -47,6 +49,7 @@ pub(crate) const STATEMENTS: &[&str] = &[
     LAST_ERRORS,
     SET_REFERENCE,
     SETTLE,
+    CALL_OF,
     UNSETTLED,
 ];
 
@@ -95,6 +98,15 @@ pub struct Settled {
     pub cost_usd: Option<f64>,
     pub cost_source: String,
     pub latency_ms: Option<i64>,
+}
+
+/// The model that an operation asked, and what that cost.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CallOf {
+    pub model: String,
+    pub cost_usd: Option<f64>,
+    /// `None` until the call ends.
+    pub cost_source: Option<String>,
 }
 
 pub fn providers(db: &Connection) -> Result<Vec<Provider>, StoreError> {
@@ -218,6 +230,18 @@ pub fn last_errors(db: &Connection, provider: &str, most: u8) -> Result<Vec<Stri
     let mut last = db.prepare(LAST_ERRORS)?;
     let rows = last.query_map((provider, most), |row| row.get(0))?;
     Ok(rows.collect::<rusqlite::Result<_>>()?)
+}
+
+/// The last call of an operation, or `None` when it made none.
+pub fn call_of(db: &Connection, operation_id: &str) -> Result<Option<CallOf>, StoreError> {
+    let row = db.query_row(CALL_OF, [operation_id], |row| {
+        Ok(CallOf {
+            model: row.get(0)?,
+            cost_usd: row.get(1)?,
+            cost_source: row.get(2)?,
+        })
+    });
+    Ok(row.optional()?)
 }
 
 /// Ends each call that is still `sent` with the end that `end_of` gives for its provider.

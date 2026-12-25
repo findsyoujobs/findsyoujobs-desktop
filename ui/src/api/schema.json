@@ -2211,7 +2211,7 @@
           "description": "Null when any pay will do."
         },
         "places": {
-          "description": "Empty when any place will do.",
+          "description": "The user's country until they pick a place, and empty when any place will do.",
           "items": {
             "$ref": "#/$defs/WantedPlace"
           },
@@ -2235,6 +2235,17 @@
           },
           "type": "array"
         },
+        "titles_call": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TitlesCall"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The call for those titles, or null while the app has made none for the kept resume."
+        },
         "workplaces": {
           "items": {
             "$ref": "#/$defs/WantedWorkplace"
@@ -2252,7 +2263,8 @@
         "exclude_companies",
         "exclude_keywords",
         "default_currency",
-        "suggested"
+        "suggested",
+        "titles_call"
       ],
       "title": "Prefs",
       "type": "object"
@@ -2618,6 +2630,10 @@
       "additionalProperties": false,
       "description": "The input of `resume.save`. A typed resume has no file name.",
       "properties": {
+        "is_edit": {
+          "description": "Whether this changes the text of the kept resume. Without it this is a new resume, and a\nconnected model reads it once for the job titles it fits.",
+          "type": "boolean"
+        },
         "markdown": {
           "type": "string"
         },
@@ -3086,6 +3102,70 @@
       ],
       "title": "Theme",
       "type": "string"
+    },
+    "TitlesCall": {
+      "description": "The call for the titles of the kept resume.",
+      "properties": {
+        "cost_source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CostSource"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null until the call ends, and when no request left."
+        },
+        "cost_usd": {
+          "description": "In US dollars, or null when nobody knows.",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "error_code": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorCode"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "model": {
+          "description": "The model that the app asked, or null when no request left.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "state": {
+          "$ref": "#/$defs/OperationState"
+        },
+        "waits_for": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Hold"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the call waits for before it goes out, or null."
+        }
+      },
+      "required": [
+        "state",
+        "error_code",
+        "model",
+        "cost_usd",
+        "cost_source",
+        "waits_for"
+      ],
+      "title": "TitlesCall",
+      "type": "object"
     },
     "Typed": {
       "additionalProperties": false,

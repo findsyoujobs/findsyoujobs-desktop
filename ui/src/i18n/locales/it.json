@@ -23,11 +23,10 @@
       "wanted": "Cosa cerchi"
     },
     "failed": "Questo passo non è finito",
-    "country_line": "Imposta i valori iniziali, come la valuta della tua paga. Puoi cambiarli tutti nelle Impostazioni.",
+    "country_line": "Imposta i valori iniziali, come la valuta della tua paga e il primo luogo della tua ricerca di lavoro. Puoi cambiarli tutti nelle Impostazioni.",
     "model_line": "Il tuo curriculum va solo al fornitore che scegli.",
     "no_model": "Senza un modello, scrivi tu i ruoli e le offerte non ricevono un punteggio. Puoi aggiungere un modello più tardi nelle Impostazioni.",
     "without": "Inizia senza IA",
-    "resume_call": "Continua chiede a {{model}} i ruoli adatti al tuo curriculum. È 1 chiamata, e il tuo fornitore può addebitartela.",
     "set": "Tutto pronto",
     "set_line": "Segui un'azienda in Scopri, poi avvia una ricerca. Una ricerca tiene solo le nuove offerte che corrispondono a ciò che cerchi.",
     "open": "Apri Scopri"
@@ -280,6 +279,7 @@
     "use": "Usa questo curriculum",
     "keep": "Tieni quello vecchio",
     "unkept": "Non è ancora salvato.",
+    "asks": "Se è collegato un modello di IA, legge un nuovo curriculum 1 volta per suggerire i ruoli. Il tuo fornitore può addebitarti questa chiamata.",
     "edit": "Modifica",
     "save": "Salva",
     "text": "Il testo del tuo curriculum, in Markdown",
@@ -313,6 +313,15 @@
     "again": "Suggerisci di nuovo",
     "cost": "È 1 chiamata al tuo modello di IA, e il tuo fornitore può addebitartela.",
     "reading": "Il tuo modello di IA sta leggendo il tuo curriculum.",
+    "read": "{{model}} ha letto il tuo curriculum.",
+    "paid": {
+      "provider": "La chiamata è costata {{cost}}, secondo il fornitore.",
+      "price_list": "La chiamata è costata {{cost}}, secondo il listino prezzi dell'app.",
+      "plan": "Il tuo piano copre la chiamata.",
+      "local": "La chiamata non è costata nulla.",
+      "unknown": "Il costo della chiamata non è noto."
+    },
+    "interrupted": "L'app si è chiusa durante la chiamata, quindi la risposta è andata persa.",
     "failed": "Il tuo modello di IA non ha suggerito ruoli",
     "old": "Il tuo curriculum è cambiato dopo questi suggerimenti.",
     "by_hand": "Puoi scrivere tu i ruoli.",

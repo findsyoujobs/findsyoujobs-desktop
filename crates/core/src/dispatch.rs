@@ -292,7 +292,7 @@ pub static ACTIONS: &[ActionSpec] = &[
     },
     ActionSpec {
         name: "llm.providers.connect",
-        description: "Connects an AI provider with its key and, if the candidate has one, their own address for it. The key goes to the keychain. The first provider connected gets every kind of work. Returns every provider",
+        description: "Connects an AI provider with its key and, if the candidate has one, their own address for it. The key goes to the keychain. The first provider connected gets every kind of work. When the app keeps a resume whose job titles no model was asked for, it queues that 1 call. Returns every provider",
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
@@ -352,7 +352,7 @@ pub static ACTIONS: &[ActionSpec] = &[
     },
     ActionSpec {
         name: "llm.routes.set",
-        description: "Gives 1 kind of work to a connected provider and 1 of its models, or turns it off with no provider. With no model, it takes the provider's default one. Returns every route",
+        description: "Gives 1 kind of work to a connected provider and 1 of its models, or turns it off with no provider. With no model, it takes the provider's default one. A first model for `extract` queues the 1 call for the job titles of a kept resume. Returns every route",
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
@@ -496,7 +496,7 @@ pub static ACTIONS: &[ActionSpec] = &[
     },
     ActionSpec {
         name: "resume.save",
-        description: "Replaces the user's resume, raises its version by 1 and returns it with what its check found. A finding never stops a save",
+        description: "Replaces the user's resume, raises its version by 1 and returns it with what its check found. A finding never stops a save. A new resume queues 1 model call for the job titles it fits, once a model is connected, and an edit queues none",
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
@@ -640,7 +640,7 @@ pub static ACTIONS: &[ActionSpec] = &[
     },
     ActionSpec {
         name: "titles.from_resume",
-        description: "Asks the connected model once which job titles the kept resume fits, and keeps up to 8. They become the user's titles only when the user has none. Returns every preference",
+        description: "Queues 1 call that asks the connected model which job titles the kept resume fits, and keeps up to 8. They become the user's titles only when the user has none. Returns every preference, and `titles_call` says how the call goes",
         cost: Cost::LlmSpend,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
