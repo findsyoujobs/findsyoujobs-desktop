@@ -34,7 +34,7 @@ async fn a_server_that_never_answers_the_form_leaves_it_unconfirmed() -> Outcome
         let app = App::ready().await?;
         let id = app.application(system, "held").await?;
         app.sending(&id).await?;
-        soon(async { Ok(app.ats.until_sent(1).await?) }).await??;
+        soon(&app.seam, async { Ok(app.ats.until_sent(1).await?) }).await??;
         app.seam.run(PAST_THE_DEADLINE);
         is_unconfirmed_for_good(&app, &id).await?;
         app.sent()?;
@@ -49,7 +49,7 @@ async fn a_form_that_went_out_with_no_word_on_the_page_is_unconfirmed() -> Outco
         let app = App::ready().await?;
         let id = app.application(system, "silent").await?;
         app.sending(&id).await?;
-        soon(async { Ok(app.ats.until_sent(1).await?) }).await??;
+        soon(&app.seam, async { Ok(app.ats.until_sent(1).await?) }).await??;
         app.seam.run(PAST_THE_DEADLINE);
         is_unconfirmed_for_good(&app, &id).await?;
         app.sent()?;
@@ -76,7 +76,7 @@ async fn a_crash_between_the_click_and_the_read_is_unconfirmed_after_the_restart
     let app = App::ready().await?;
     let id = app.application("greenhouse", "held").await?;
     app.sending(&id).await?;
-    soon(async { Ok(app.ats.until_sent(1).await?) }).await??;
+    soon(&app.seam, async { Ok(app.ats.until_sent(1).await?) }).await??;
     let app = app.restarted().await?;
     is_unconfirmed_for_good(&app, &id).await?;
     app.sent()?;
@@ -91,7 +91,7 @@ async fn a_cancel_after_the_click_still_ends_with_what_the_page_said() -> Outcom
     let app = App::ready().await?;
     let id = app.application("greenhouse", "held").await?;
     app.sending(&id).await?;
-    soon(async { Ok(app.ats.until_sent(1).await?) }).await??;
+    soon(&app.seam, async { Ok(app.ats.until_sent(1).await?) }).await??;
     let form = app.form(&id).await?;
     let operation = &form["going"]["operation_id"];
     app.call("operations.cancel", json!({ "id": operation }))
@@ -106,7 +106,7 @@ async fn a_cancel_after_the_click_still_ends_with_what_the_page_said() -> Outcom
         }
         Ok(())
     };
-    soon(settled).await??;
+    soon(&app.seam, settled).await??;
     is_unconfirmed_for_good(&app, &id).await?;
     app.sent()?;
     app.close_chrome().await
@@ -139,7 +139,7 @@ async fn a_removal_while_the_app_fills_the_form_sends_nothing() -> Outcome {
     let (never, asked, _go_on) = Reply::stream().hold();
     app.llm.script(never);
     app.call("apply.start", json!({ "id": id })).await?;
-    soon(async { Ok(asked.await?) }).await??;
+    soon(&app.seam, async { Ok(asked.await?) }).await??;
     app.call("applications.remove", json!({ "id": id })).await?;
     let gone = app.form(&id).await.map_err(|error| error.code());
     assert_eq!(gone, Err(ErrorCode::UnknownApplication));
@@ -156,7 +156,7 @@ async fn an_application_that_went_out_or_may_have_is_never_removed() -> Outcome 
     let app = App::ready().await?;
     let id = app.application("greenhouse", "held").await?;
     app.sending(&id).await?;
-    soon(async { Ok(app.ats.until_sent(1).await?) }).await??;
+    soon(&app.seam, async { Ok(app.ats.until_sent(1).await?) }).await??;
     let removal = json!({ "id": id });
     let refused = app.call("applications.remove", removal.clone()).await;
     assert_eq!(
@@ -180,7 +180,7 @@ async fn a_crash_before_the_click_starts_the_form_again_and_sends_it_once() -> O
     let (never, asked, _go_on) = Reply::stream().hold();
     app.llm.script(never);
     app.call("apply.start", json!({ "id": id })).await?;
-    soon(async { Ok(asked.await?) }).await??;
+    soon(&app.seam, async { Ok(asked.await?) }).await??;
     assert_eq!(app.ats.sent().len(), 0);
     let app = app.restarted().await?;
     let form = app.ended(&id).await?;
