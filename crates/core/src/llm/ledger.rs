@@ -42,9 +42,8 @@ impl<'a> From<&'a OpCtx> for Caller<'a> {
 
 impl Caller<'_> {
     fn asker(&self) -> Asker {
-        self.run.map_or(Asker::Press, |run| {
-            Asker::Run(run.id.clone(), run.requested_by)
-        })
+        self.run
+            .map_or(Asker::Press, |run| Asker::Run(run.id.clone()))
     }
 
     /// Waits for `due`, or fails when the user cancels first.

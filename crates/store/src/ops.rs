@@ -36,7 +36,7 @@ const NEXT: &str =
     WHERE o.state = 'queued' AND l.lane = ?1
     ORDER BY o.requested_by IN ('user', 'agent') DESC, p.value, o.rowid LIMIT 1";
 const CLAIM: &str = "UPDATE operations SET state = 'running', started_at = ?2
-    WHERE id = ?1 AND state = 'queued' RETURNING id, kind, input, requested_by";
+    WHERE id = ?1 AND state = 'queued' RETURNING id, kind, input";
 const END: &str = "UPDATE operations SET state = ?3, result = ?4, error_code = ?5,
     error_detail = ?6, finished_at = ?7, finished_running_ms = ?8, hold_id = NULL
     WHERE id = ?1 AND state = ?2 RETURNING id, kind, state";
@@ -45,8 +45,13 @@ const RECOVER: &str = "UPDATE operations SET state = 'interrupted', finished_at 
 const INPUT: &str = "SELECT input FROM operations WHERE id = ?1";
 const NOT_STARTED: &str = "SELECT id, state FROM operations
     WHERE kind = ?1 AND state IN ('queued', 'waiting') ORDER BY rowid";
-const HURRY: &str = "UPDATE operations SET requested_by = ?3, state = 'queued', hold_id = NULL
-    WHERE kind = ?1 AND job_id = ?2 AND state IN ('queued', 'waiting')";
+const REQUESTED_BY: &str = "SELECT requested_by FROM operations WHERE id = ?1";
+const HURRY: &str = "UPDATE operations SET requested_by = ?2 WHERE id = ?1 AND finished_at IS NULL";
+const PASS_A_LIMIT: &str = "UPDATE operations SET state = 'queued', hold_id = NULL
+    WHERE id = ?1 AND requested_by = 'user' AND state = 'waiting'
+        AND hold_id IN (SELECT id FROM llm_holds WHERE provider IS NULL)";
+const UNFINISHED: &str = "SELECT id FROM operations
+    WHERE kind = ?1 AND job_id = ?2 AND finished_at IS NULL";
 const LAST_BATCH: &str = "SELECT batch_id, error_code, count(*), count(finished_at) FROM operations
     WHERE batch_id = (SELECT batch_id FROM operations
         WHERE kind = ?1 AND batch_id IS NOT NULL ORDER BY rowid DESC LIMIT 1)
@@ -75,7 +80,10 @@ pub(crate) const STATEMENTS: &[&str] = &[
     RECOVER,
     INPUT,
     NOT_STARTED,
+    REQUESTED_BY,
     HURRY,
+    PASS_A_LIMIT,
+    UNFINISHED,
     LAST_BATCH,
     LAST_RESULT,
     RESULT,
@@ -199,7 +207,6 @@ pub struct Claimed {
     pub id: String,
     pub kind: String,
     pub input: Value,
-    pub requested_by: RequestedBy,
 }
 
 /// How an operation ends.
@@ -269,7 +276,6 @@ pub fn claim(db: &Connection, id: &str, now_ms: i64) -> Result<Claimed, StoreErr
             id: row.get(0)?,
             kind: row.get(1)?,
             input: row.get(2)?,
-            requested_by: row.get(3)?,
         })
     })?)
 }
@@ -323,19 +329,26 @@ pub fn not_started(db: &Connection, kind: &str) -> Result<Vec<(String, State)>, 
     Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
-/// Gives the operation of `kind` about this job to `requested_by`, so it goes on in their lane. One
-/// that waits on a hold is queued again, because the hold may not stop them.
-pub fn hurry(
-    db: &Connection,
-    kind: &str,
-    job_id: &str,
-    requested_by: RequestedBy,
-) -> Result<(), StoreError> {
-    db.execute(HURRY, (kind, job_id, requested_by.to_string()))?;
+/// Who an operation is for now.
+pub fn requested_by(db: &Connection, id: &str) -> Result<RequestedBy, StoreError> {
+    Ok(db.query_row(REQUESTED_BY, [id], |row| row.get(0))?)
+}
+
+/// Gives an unfinished operation to `requested_by`, so it goes on in their lane. One that waits on a
+/// spend limit is queued again for the user, whom no limit stops.
+pub fn hurry(db: &Connection, id: &str, requested_by: RequestedBy) -> Result<(), StoreError> {
+    db.execute(HURRY, (id, requested_by.to_string()))?;
+    db.execute(PASS_A_LIMIT, [id])?;
     Ok(())
 }
 
 /// The newest batch of `kind`.
+/// The operation of `kind` about this job that has not ended.
+pub fn unfinished(db: &Connection, kind: &str, job_id: &str) -> Result<Option<String>, StoreError> {
+    let id = db.query_row(UNFINISHED, (kind, job_id), |row| row.get(0));
+    Ok(id.optional()?)
+}
+
 pub fn last_batch(db: &Connection, kind: &str) -> Result<Option<Batch>, StoreError> {
     let mut groups = db.prepare(LAST_BATCH)?;
     let groups = groups.query_map([kind], |row| {

@@ -393,7 +393,7 @@ The canvas draws each screen, and this section names only what the canvas leaves
 - The first call after a hold's time is a real call, for a lost network too. If it works, every waiting run goes on. The app opens no TCP connection to test the network, and nothing calls `clock.wake()` yet, so a wake of the computer does not end a wait early.
 - `llm.holds.list` names what stops calls now. `llm.holds.retry` is "Try again" on a provider's row: it ends the wait, and 1 run tries.
 - A run that waits starts again from its input. A tailored resume whose second answer met a hold asks for its first answer again, and the candidate pays for that call twice.
-- The candidate's own runs go past a spend limit: the score of 1 open job, the job titles they asked for and a tailored resume. "Score now" over the list is the app's own work, because 1 press can start hundreds of calls, so the limits stop it.
+- The candidate's own runs go past a spend limit: the score of 1 open job, the job titles they asked for and a tailored resume. If the app's own call for that job or those titles already waits or runs, it becomes the candidate's, so the limit stops it no more and only 1 call is paid. "Score now" over the list is the app's own work, because 1 press can start hundreds of calls, so the limits stop it.
 - A call whose cost nobody knows adds no dollars. Usage counts these calls beside each limit: "Calls the limit does not count, because nobody knows their cost".
 - There is no event `llm.changed` or `usage.changed`. The window reads the holds and the usage again on `operation.changed`, on focus and after a change of a provider or a limit.
 - Until Casey exists, a line across the top of each screen says what stopped the work and opens the place that fixes it.
