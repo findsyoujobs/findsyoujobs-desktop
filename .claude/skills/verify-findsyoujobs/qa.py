@@ -17,7 +17,6 @@ from __future__ import annotations
 
 import argparse
 import base64
-import contextlib
 import hashlib
 import json
 import os
@@ -127,8 +126,12 @@ def _drive(port: int, verb: str, args: dict) -> dict:
 
 
 def _command_of(pid: int) -> str | None:
-    found = subprocess.run(["ps", "-p", str(pid), "-o", "command="], stdout=subprocess.PIPE, text=True, check=False)
-    return found.stdout.strip() if found.returncode == 0 else None
+    """The command line of a process, or None once it ends. `ps` still lists one that its parent has not read the end of, with state Z."""
+    found = subprocess.run(["ps", "-p", str(pid), "-o", "stat=,command="], stdout=subprocess.PIPE, text=True, check=False)
+    if found.returncode != 0:
+        return None
+    state, _, command = found.stdout.strip().partition(" ")
+    return None if state.startswith("Z") else command.strip()
 
 
 def _is_the_app(state: dict) -> bool:
@@ -137,19 +140,21 @@ def _is_the_app(state: dict) -> bool:
 
 
 def _gone(pid: int) -> bool:
-    with contextlib.suppress(ChildProcessError):
-        os.waitpid(pid, os.WNOHANG)
     return _command_of(pid) is None
 
 
 def _stop(state: dict) -> bool:
     """Ends the run's app with the signal a quit sends, and tells if it still ran. Kills it only past the deadline."""
     pid = state["pid"]
-    if _gone(pid):
+    command = _command_of(pid)
+    if command is None:
         return False
-    if not _is_the_app(state):
-        raise Failed(f"process {pid} is not this run's app, so nothing was stopped: {_command_of(pid)}")
-    os.kill(pid, signal.SIGTERM)
+    if state["binary"] not in command:
+        raise Failed(f"process {pid} is not this run's app, so nothing was stopped: {command}")
+    try:
+        os.kill(pid, signal.SIGTERM)
+    except ProcessLookupError:
+        return False
     try:
         _until(QUIT_WAIT, lambda: _gone(pid), lambda: "")
     except Failed:

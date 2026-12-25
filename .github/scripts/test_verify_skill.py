@@ -351,7 +351,25 @@ class QaTest(unittest.TestCase):
     def test_quit_fails_with_the_log_of_an_app_that_ended_before_it(self) -> None:
         run = self.launched()
         os.kill(self.started[0], 9)
+        os.waitid(os.P_PID, self.started[0], os.WEXITED | os.WNOWAIT)
         code, said = self.qa("quit", "--run", run)
+        self.assertEqual(code, 1)
+        self.assertIn("the app had already ended before this quit", said)
+        self.assertIn("the store opened", said)
+
+    def test_quit_fails_with_the_log_of_an_app_that_ends_while_quit_looks_at_it(self) -> None:
+        run = self.launched()
+        look = qa._command_of
+
+        def last_look(pid: int) -> str | None:
+            command = look(pid)
+            if command is not None:
+                os.kill(pid, 9)
+                os.waitpid(pid, 0)
+            return command
+
+        with mock.patch.object(qa, "_command_of", last_look):
+            code, said = self.qa("quit", "--run", run)
         self.assertEqual(code, 1)
         self.assertIn("the app had already ended before this quit", said)
         self.assertIn("the store opened", said)
