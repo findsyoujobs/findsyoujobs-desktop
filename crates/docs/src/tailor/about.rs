@@ -92,20 +92,18 @@ mod tests {
 
     #[test]
     fn a_resume_gives_the_contact_the_jobs_and_the_degrees() {
-        let about = about(
+        let link = "https://linkedin.com/in/asha";
+        let about = about(&format!(
             "# Asha Verma\n\nasha@example.com | Phone: +91 98765 43210 | Pune, India | \
-            [LinkedIn](https://linkedin.com/in/asha) | github.com/asha\n\n## Experience\n\n\
+            [LinkedIn]({link}) | github.com/asha\n\n## Experience\n\n\
             **Senior engineer, Brightwater, 2021 - Present**\n\n- Cut the run\n\n\
             ### Engineer, Harbour Bank\n2018 - 2021\n\n- Wrote Go\n\n## Education\n\n\
             B.Tech Computer Science, COEP, 2018\n",
-        );
+        ));
         assert_eq!(about.name.as_deref(), Some("Asha Verma"));
         assert_eq!(about.email.as_deref(), Some("asha@example.com"));
         assert_eq!(about.phone.as_deref(), Some("+91 98765 43210"));
-        assert_eq!(
-            about.links,
-            ["https://linkedin.com/in/asha", "github.com/asha"]
-        );
+        assert_eq!(about.links, [link, "github.com/asha"]);
         assert_eq!(about.rest, ["Pune, India"]);
         assert_eq!(
             about.jobs,

@@ -788,6 +788,7 @@ async fn r2_14_every_kind_has_its_4_rows_and_every_lane_has_a_cap() -> Outcome {
             ("data", 1),
             ("scan", 1),
             ("scoring", usize::MAX),
+            ("apply", 1),
             ("ai_writing", 4)
         ]
     );
@@ -815,6 +816,7 @@ async fn r2_14_every_kind_has_its_4_rows_and_every_lane_has_a_cap() -> Outcome {
         "score",
         "tailor",
         "titles",
+        "apply",
     ];
     assert_eq!(
         requesters,

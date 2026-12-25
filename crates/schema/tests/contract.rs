@@ -147,7 +147,22 @@ fn r1_6_the_contract_holds_the_error_codes_the_events_and_their_channel() -> Out
             "no_identity",
             "not_a_web_link",
             "already_tracked",
-            "unknown_application"
+            "unknown_application",
+            "unknown_question",
+            "needs_answer",
+            "file_needed",
+            "account_needed",
+            "captcha_shown",
+            "email_code_needed",
+            "form_not_found",
+            "form_stuck",
+            "field_not_filled",
+            "submit_refused",
+            "submit_unconfirmed",
+            "already_sent",
+            "no_link",
+            "resume_not_written",
+            "answers_unparseable"
         ]))
     );
     let events = target(&contract, &properties["event"]).ok_or("the event names no schema")?;
