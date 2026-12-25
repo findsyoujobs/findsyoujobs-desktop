@@ -1,0 +1,10 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>frames</title>
+<p style="height: 1200px">Scroll down for the form</p>
+<h1>Outer</h1>
+<iframe id="middle" title="Middle" width="600" height="900" style="border: 7px solid; padding: 11px"></iframe>
+<iframe id="near" title="Near" src="/leaf.html?near" width="300" height="120"></iframe>
+<script>
+  document.getElementById("middle").src = `http://localhost:${location.port}/middle.html`;
+</script>

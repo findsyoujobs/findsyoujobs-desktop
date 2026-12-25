@@ -2,10 +2,11 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::client::Command;
+use crate::commands::browser::Done;
 use crate::error::CdpError;
 
 /// A frame of a page.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct FrameId(pub String);
 
 /// A place an expression runs in. It ends when its frame navigates.
@@ -32,6 +33,10 @@ impl Command for CreateIsolatedWorld {
     type Reply = IsolatedWorld;
 }
 
+/// A value Chrome keeps for the app in an isolated world, until [`ReleaseObject`] or the document's end.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RemoteObjectId(pub String);
+
 /// Runs an expression in an isolated world, and waits for its promise if it gives one.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -51,6 +56,113 @@ impl Evaluate {
             await_promise: true,
         }
     }
+
+    /// Keeps the value in Chrome, and gives its [`RemoteObjectId`].
+    pub fn keeping(context_id: ExecutionContextId, expression: impl Into<String>) -> Self {
+        Self {
+            return_by_value: false,
+            ..Self::new(context_id, expression)
+        }
+    }
+}
+
+/// Runs a function on an object, in the object's own isolated world, and waits for its promise if it
+/// gives one.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CallFunctionOn<'a> {
+    object_id: &'a RemoteObjectId,
+    function_declaration: &'a str,
+    arguments: Vec<Argument>,
+    return_by_value: bool,
+    await_promise: bool,
+}
+
+#[derive(Serialize)]
+struct Argument {
+    value: Value,
+}
+
+impl<'a> CallFunctionOn<'a> {
+    pub fn new(object_id: &'a RemoteObjectId, function: &'a str, arguments: Vec<Value>) -> Self {
+        Self {
+            object_id,
+            function_declaration: function,
+            arguments: arguments
+                .into_iter()
+                .map(|value| Argument { value })
+                .collect(),
+            return_by_value: true,
+            await_promise: true,
+        }
+    }
+}
+
+impl Command for CallFunctionOn<'_> {
+    const METHOD: &'static str = "Runtime.callFunctionOn";
+    type Reply = Evaluated;
+}
+
+/// Asks for what an object holds.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GetProperties {
+    pub object_id: RemoteObjectId,
+    pub own_properties: bool,
+}
+
+/// The answer to [`GetProperties`].
+#[derive(Debug, PartialEq, Deserialize)]
+pub struct Properties {
+    pub result: Vec<Property>,
+}
+
+/// 1 thing an object holds.
+#[derive(Debug, PartialEq, Deserialize)]
+pub struct Property {
+    pub value: Option<PropertyValue>,
+}
+
+/// What a property holds. Only an object has an id.
+#[derive(Debug, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PropertyValue {
+    pub object_id: Option<RemoteObjectId>,
+}
+
+impl Command for GetProperties {
+    const METHOD: &'static str = "Runtime.getProperties";
+    type Reply = Properties;
+}
+
+/// Lets Chrome forget an object.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReleaseObject {
+    pub object_id: RemoteObjectId,
+}
+
+impl Command for ReleaseObject {
+    const METHOD: &'static str = "Runtime.releaseObject";
+    type Reply = Done;
+}
+
+/// Ends the script that runs now.
+#[derive(Serialize)]
+pub struct TerminateExecution {}
+
+impl Command for TerminateExecution {
+    const METHOD: &'static str = "Runtime.terminateExecution";
+    type Reply = Done;
+}
+
+/// Lets a target go on that waits for the app since it attached.
+#[derive(Serialize)]
+pub struct RunIfWaitingForDebugger {}
+
+impl Command for RunIfWaitingForDebugger {
+    const METHOD: &'static str = "Runtime.runIfWaitingForDebugger";
+    type Reply = Done;
 }
 
 /// The answer to [`Evaluate`]: a value, or what the expression threw.
@@ -68,6 +180,7 @@ struct RemoteObject {
     value: Value,
     unserializable_value: Option<String>,
     description: Option<String>,
+    object_id: Option<RemoteObjectId>,
 }
 
 #[derive(Debug, PartialEq, Deserialize)]
@@ -79,6 +192,22 @@ struct ExceptionDetails {
 impl Evaluated {
     /// The expression's value. `undefined` gives `null`.
     pub fn into_value(self) -> Result<Value, CdpError> {
+        let result = self.into_result()?;
+        match result.unserializable_value {
+            Some(value) => Err(CdpError::NotJson { value }),
+            None => Ok(result.value),
+        }
+    }
+
+    /// The id of the object the expression gave, when [`Evaluate::keeping`] ran it.
+    pub fn into_object(self) -> Result<RemoteObjectId, CdpError> {
+        let result = self.into_result()?;
+        result.object_id.ok_or_else(|| CdpError::NotAnObject {
+            value: result.value.to_string(),
+        })
+    }
+
+    fn into_result(self) -> Result<RemoteObject, CdpError> {
         if let Some(ExceptionDetails { text, exception }) = self.exception_details {
             let thrown = exception
                 .description
@@ -87,10 +216,7 @@ impl Evaluated {
                 thrown: format!("{text}: {thrown}"),
             });
         }
-        match self.result.unserializable_value {
-            Some(value) => Err(CdpError::NotJson { value }),
-            None => Ok(self.result.value),
-        }
+        Ok(self.result)
     }
 }
 

@@ -1,18 +1,18 @@
 #![cfg(unix)]
 
+mod chrome;
 mod waits;
 
 use std::fs::{self, File};
-use std::io::{self, Read};
+use std::io;
 use std::os::unix::fs::PermissionsExt;
 use std::os::unix::process::ExitStatusExt;
-use std::path::{Path, PathBuf};
-use std::process::{self, ExitStatus, Stdio};
-use std::sync::atomic::{AtomicU32, Ordering};
-use std::sync::mpsc;
+use std::path::Path;
+use std::process::{self, ExitStatus};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use chrome::{CHROME, Profile};
 use findsyoujobs_cdp::commands::browser::{Close, GetVersion};
 use findsyoujobs_cdp::commands::runtime::{CreateIsolatedWorld, Evaluate, ExecutionContextId};
 use findsyoujobs_cdp::commands::target::{
@@ -32,77 +32,8 @@ use waits::{Failure, MINUTE, answer, failure, within};
 
 type Outcome = Result<(), Failure>;
 
-const CHROME: &str = if cfg!(target_os = "macos") {
-    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
-} else {
-    "/usr/bin/google-chrome"
-};
-
 const AT_ONCE: Duration = Duration::from_secs(1);
 const FOREVER: &str = "new Promise(() => {})";
-
-struct Profile {
-    folder: PathBuf,
-    stderr_ended: mpsc::Receiver<io::Result<String>>,
-}
-
-impl Profile {
-    fn new() -> Result<(Self, Stdio), Failure> {
-        static NEXT: AtomicU32 = AtomicU32::new(0);
-        let name = format!(
-            "findsyoujobs-cdp-test-{}-{}",
-            std::process::id(),
-            NEXT.fetch_add(1, Ordering::Relaxed)
-        );
-        let folder = std::env::temp_dir().join(name);
-        fs::create_dir(&folder)?;
-        let fifo = folder.join("stderr");
-        let made = process::Command::new("mkfifo").arg(&fifo).status()?;
-        assert!(made.success(), "mkfifo: {made}");
-        let write = File::options().read(true).write(true).open(&fifo)?;
-        let mut read = File::open(&fifo)?;
-        let (ended, stderr_ended) = mpsc::channel();
-        thread::spawn(move || {
-            let mut log = String::new();
-            ended.send(read.read_to_string(&mut log).map(|_| log))
-        });
-        let profile = Self {
-            folder,
-            stderr_ended,
-        };
-        Ok((profile, write.into()))
-    }
-
-    fn flags(&self) -> [String; 7] {
-        [
-            "--headless".into(),
-            format!("--user-data-dir={}", self.folder.join("chrome").display()),
-            "--no-first-run".into(),
-            "--no-default-browser-check".into(),
-            "--use-mock-keychain".into(),
-            "--disable-renderer-backgrounding".into(),
-            "about:blank".into(),
-        ]
-    }
-
-    fn kill_what_an_exited_chrome_left(&self) -> Outcome {
-        let mut pkill = process::Command::new("pkill");
-        let ended = pkill
-            .args(["-KILL", "-f"])
-            .arg(self.folder.join("chrome"))
-            .status()?;
-        assert!(matches!(ended.code(), Some(0 | 1)), "pkill: {ended}");
-        Ok(())
-    }
-
-    #[allow(
-        clippy::disallowed_methods,
-        reason = "the wait is on the end of the last process, and a process that stays fails the test instead of hanging it"
-    )]
-    fn wait_until_every_process_is_gone(&self) -> Result<String, Failure> {
-        Ok(self.stderr_ended.recv_timeout(MINUTE)??)
-    }
-}
 
 struct Browser {
     chrome: Option<Chrome>,
@@ -192,6 +123,16 @@ impl Browser {
         assert!(late < AT_ONCE, "{late:?} after {last_event}");
         pending
     }
+}
+
+fn kill_what_an_exited_chrome_left(profile: &Profile) -> Outcome {
+    let mut pkill = process::Command::new("pkill");
+    let ended = pkill
+        .args(["-KILL", "-f"])
+        .arg(profile.folder.join("chrome"))
+        .status()?;
+    assert!(matches!(ended.code(), Some(0 | 1)), "pkill: {ended}");
+    Ok(())
 }
 
 impl Drop for Browser {
@@ -353,7 +294,7 @@ async fn a_chrome_that_exits_by_itself_fails_the_call_it_leaves_unanswered() -> 
         "{unanswered:?}"
     );
     within(MINUTE, browser.chrome()?.child.wait()).await??;
-    browser.profile.kill_what_an_exited_chrome_left()
+    kill_what_an_exited_chrome_left(&browser.profile)
 }
 
 #[tokio::test]

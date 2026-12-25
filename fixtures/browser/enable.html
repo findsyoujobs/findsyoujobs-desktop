@@ -1,0 +1,13 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>enable</title>
+<label>Name <input id="name"></label>
+<button id="send" disabled>Submit application</button>
+<button id="later" disabled>Continue</button>
+<script>
+  const [name, send, later] = ["name", "send", "later"].map((id) => document.getElementById(id));
+  name.addEventListener("input", () => { send.disabled = name.value.trim() === ""; });
+  send.addEventListener("click", () => { document.body.dataset.sends = Number(document.body.dataset.sends ?? 0) + 1; });
+  later.addEventListener("click", () => { document.body.dataset.laters = Number(document.body.dataset.laters ?? 0) + 1; });
+  setTimeout(() => { later.disabled = false; }, 600);
+</script>

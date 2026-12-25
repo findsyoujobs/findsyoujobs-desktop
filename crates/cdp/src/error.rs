@@ -29,6 +29,10 @@ pub enum CdpError {
     Threw { thrown: String },
     /// The evaluated expression gave a value JSON can't hold, such as `NaN`.
     NotJson { value: String },
+    /// The evaluated expression gave a plain value where the app needs an object.
+    NotAnObject { value: String },
+    /// The app fell behind Chrome's events, so it no longer knows what the page shows.
+    EventsLost { missed: u64 },
 }
 
 impl fmt::Display for CdpError {
@@ -49,6 +53,8 @@ impl fmt::Display for CdpError {
             Self::BadReply { method, cause } => write!(formatter, "bad_reply: {method}: {cause}"),
             Self::Threw { thrown } => write!(formatter, "threw: {thrown}"),
             Self::NotJson { value } => write!(formatter, "not_json: {value}"),
+            Self::NotAnObject { value } => write!(formatter, "not_an_object: {value}"),
+            Self::EventsLost { missed } => write!(formatter, "events_lost: {missed}"),
         }
     }
 }

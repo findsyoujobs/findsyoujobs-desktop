@@ -1,0 +1,14 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>hang</title>
+<button id="loop">Loop</button>
+<button id="request">Request</button>
+<button id="fine">Fine</button>
+<script>
+  document.getElementById("loop").addEventListener("click", () => setTimeout(() => { while (true) {} }, 0));
+  document.getElementById("request").addEventListener("click", () => setTimeout(() => {
+    const request = new XMLHttpRequest();
+    request.open("GET", "/never", false);
+    request.send();
+  }, 0));
+</script>

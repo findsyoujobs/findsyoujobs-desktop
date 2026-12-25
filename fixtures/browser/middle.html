@@ -1,0 +1,10 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>middle</title>
+<label>Middle email <input id="middle-email"></label>
+<label>Middle resume <input id="middle-resume" type="file"></label>
+<p style="height: 500px"></p>
+<iframe id="leaf" title="Leaf" width="300" height="120"></iframe>
+<script>
+  document.getElementById("leaf").src = `http://127.0.0.1:${location.port}/leaf.html?far`;
+</script>

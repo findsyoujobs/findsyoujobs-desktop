@@ -1,0 +1,7 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Survey</title>
+<label>How did you hear about us? <input id="heard-inside"></label>
+<script>
+  document.getElementById("heard-inside").addEventListener("change", (event) => parent.postMessage(event.target.value, "*"));
+</script>

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Apply: Forward Deployed Engineer</title>
+<style>
+  body { font: 16px sans-serif; margin: 24px; }
+  form > * { display: block; margin: 0 0 40px; }
+  .seen-only-by-readers { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .pill { display: inline-block; border: 1px solid #888; border-radius: 16px; padding: 6px 14px; }
+  :checked + .pill { background: #cde; }
+</style>
+<h1>Forward Deployed Engineer</h1>
+<form id="application" action="/submit" method="post" enctype="multipart/form-data">
+  <label>Full name <input id="name" name="name" required autocomplete="name"></label>
+  <label>Email <input id="email" name="email" type="email" required></label>
+  <label>Phone <input id="phone" name="phone" type="tel" value="old number"></label>
+  <label>Why this role? <textarea id="why" name="why" rows="4"></textarea></label>
+  <label>Country
+    <select id="country" name="country" required>
+      <option value="">Choose a country</option>
+      <option value="ID">Indonesia</option>
+      <option value="IN">India</option>
+      <option value="UM">United States Minor Outlying Islands</option>
+      <option value="US">United States</option>
+    </select>
+  </label>
+  <fieldset>
+    <legend>Do you need a visa?</legend>
+    <label><input class="seen-only-by-readers" type="radio" name="visa" id="visa-yes" value="yes"><span class="pill">Yes</span></label>
+    <label><input class="seen-only-by-readers" type="radio" name="visa" id="visa-no" value="no"><span class="pill">No</span></label>
+  </fieldset>
+  <label><input id="terms" name="terms" type="checkbox" value="agreed" required> I agree to the terms</label>
+  <div>
+    <button type="button" id="choose-file">Attach resume</button>
+    <input id="resume" name="resume" type="file" accept=".pdf" hidden>
+    <span id="attached"></span>
+  </div>
+  <city-field></city-field>
+  <input type="hidden" name="city" id="city">
+  <iframe id="survey" title="Survey" width="500" height="160"></iframe>
+  <input type="hidden" name="heard" id="heard">
+  <button id="submit">Submit application</button>
+</form>
+<script>
+  customElements.define("city-field", class extends HTMLElement {
+    connectedCallback() {
+      const root = this.attachShadow({ mode: "open" });
+      root.innerHTML = '<label>City <input id="city-inside"></label>';
+      root.querySelector("input").addEventListener("change", (event) => {
+        document.getElementById("city").value = event.target.value;
+      });
+    }
+  });
+  document.getElementById("survey").src = `http://localhost:${location.port}/survey.html`;
+  addEventListener("message", (event) => { document.getElementById("heard").value = event.data; });
+  const resume = document.getElementById("resume");
+  document.getElementById("choose-file").addEventListener("click", () => resume.click());
+  resume.addEventListener("change", () => { document.getElementById("attached").textContent = resume.files[0].name; });
+</script>
+</html>

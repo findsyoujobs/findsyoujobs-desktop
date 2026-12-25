@@ -66,12 +66,16 @@ The client sends these commands and reads these events, from [design section 19.
 - `Runtime.terminateExecution` and `Page.crash`, for a stuck page.
 - `Page.startScreencast`, `Page.screencastFrame`, `Page.screencastFrameAck`, `Page.stopScreencast` and `Page.captureScreenshot`.
 - `Page.createIsolatedWorld`, and `Runtime.evaluate` in that context. Never `Runtime.enable`.
-- `DOM.getDocument`, `DOM.querySelector`, `DOM.querySelectorAll`, `DOM.getBoxModel`, `DOM.describeNode`, `DOM.getFrameOwner`, `DOM.setFileInputFiles` and `DOM.focus`.
+- `Runtime.callFunctionOn`, `Runtime.getProperties` and `Runtime.releaseObject`, to act on 1 node in the isolated world of its frame.
+- `DOM.describeNode`, `DOM.resolveNode`, `DOM.getFrameOwner`, `DOM.setFileInputFiles` and `DOM.focus`. A selector runs as `querySelectorAll` in the isolated world of each frame. The app never asks for the whole `DOM.getDocument` tree, because the JSON parser refuses a page nested deeper than 128 levels.
+- `Page.setInterceptFileChooserDialog`, so a button that asks for a file opens no dialog of the operating system.
+- `Page.setDocumentContent`, for `print_pdf`, and `Page.stopLoading`, after a load that passed its deadline.
+- `Browser.setDownloadBehavior` with `deny`, and `Browser.downloadWillBegin`.
 - `Accessibility.getFullAXTree`, because the Applier reads each form through its accessibility tree ([ADR 0001][adr1]).
 - `Emulation.setFocusEmulationEnabled` on each tab ([R9.12][R9.12]).
 - `Input.dispatchMouseEvent`, `Input.dispatchKeyEvent`, `Input.insertText` and `Input.dispatchDragEvent`.
 - `Inspector.targetCrashed`, `Target.detachedFromTarget` and `Target.targetDestroyed`.
-- `Network.enable`, only on a page that needs a response status.
+- No `Network.enable`. The status of a load comes from the document's own `PerformanceNavigationTiming.responseStatus`, and it held on a 999, a 404 and an empty 500 (`tests/page/loads.rs`).
 
 Helpers on top, in `cdp`: `wait_for(selector, deadline)`, which waits on a DOM mutation, `click(node, path)` at its box centre along a mouse path the caller passes, `type_text(node, text, plan)` through `Input.insertText` and key events at the gaps of a typing plan the caller passes, `upload(node, path)`, `drop_file(node, path)`, `text_of(node)`, `ax_tree()`, `screenshot()`, `print_pdf(html, options)`. Every gap of a path or a plan goes through `pace`, and every wait ends on an event under a deadline, as [the step 9 plan's rule on timers][plan-timers] sets out. Every helper that acts ends by reading its effect ([R9.15][R9.15]): `click` checks the press point and the target's state before the press and reads the trusted click after it, `type_text` rereads the field and its validity, `upload` rereads the input's files, and `drop_file` reads the zone's trusted drop. A lane action's deadline is a fixed budget of at least 1 s plus the plan's total time ([design section 19.7, the lane][browser-3]).
 

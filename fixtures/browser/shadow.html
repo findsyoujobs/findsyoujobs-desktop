@@ -1,0 +1,20 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>shadow</title>
+<x-outer></x-outer>
+<x-closed></x-closed>
+<script>
+  const outer = document.querySelector("x-outer").attachShadow({ mode: "open" });
+  outer.innerHTML = "<x-inner></x-inner>";
+  const inner = outer.querySelector("x-inner").attachShadow({ mode: "open" });
+  inner.innerHTML = '<label>Deep <input id="deep"></label><button id="add">Add</button>';
+  inner.getElementById("add").addEventListener("click", () => setTimeout(() => {
+    const added = document.createElement("p");
+    added.id = "added";
+    added.textContent = "Added deep down";
+    inner.append(added);
+  }, 100));
+  const closed = document.querySelector("x-closed").attachShadow({ mode: "closed" });
+  closed.innerHTML = '<label>Secret <input></label><button>Tap</button>';
+  closed.querySelector("button").addEventListener("click", () => { document.title = "tapped"; });
+</script>

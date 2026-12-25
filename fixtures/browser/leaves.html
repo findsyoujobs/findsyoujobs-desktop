@@ -1,0 +1,9 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>leaves</title>
+<label>Message <textarea id="message"></textarea></label>
+<script>
+  document.getElementById("message").addEventListener("input", (event) => {
+    if (event.target.value.length === 5) location.href = "/blur.html";
+  });
+</script>

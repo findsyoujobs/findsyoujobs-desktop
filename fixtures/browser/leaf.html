@@ -1,0 +1,10 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>leaf</title>
+<label>Code <input class="code"></label>
+<button class="verify">Verify</button>
+<script>
+  document.querySelector("button").addEventListener("click", (event) => {
+    event.target.textContent = `Verified ${event.isTrusted}`;
+  });
+</script>

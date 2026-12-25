@@ -1,0 +1,27 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>fields</title>
+<input id="read-only" readonly value="fixed">
+<fieldset disabled><input id="off"></fieldset>
+<input id="short" maxlength="3">
+<input id="number" type="number">
+<div id="editable" contenteditable="true">old text</div>
+<select id="many" multiple><option>One</option><option>Two</option></select>
+<select id="numbers"><option>5</option><option disabled>6</option><option>7</option><option>Ötzi</option></select>
+<select id="single"><option>Only</option></select>
+<select id="undo"><option>First</option><option>Second</option></select>
+<button id="switch" role="switch" aria-checked="false">Emails</button>
+<input id="stuck" type="checkbox">
+<label for="two">Both <a href="/blur.html" id="link">the terms</a></label><input id="two" type="checkbox" hidden>
+<input id="one-file" type="file">
+<input id="forgetful" type="file">
+<p id="events"></p>
+<script>
+  const byId = (id) => document.getElementById(id);
+  byId("single").selectedIndex = -1;
+  byId("undo").addEventListener("change", (event) => { event.target.selectedIndex = 0; });
+  byId("switch").addEventListener("click", (event) => event.target.setAttribute("aria-checked", String(event.target.getAttribute("aria-checked") !== "true")));
+  byId("stuck").addEventListener("click", (event) => event.preventDefault());
+  byId("forgetful").addEventListener("change", (event) => { byId("events").textContent = event.target.files[0].name; event.target.value = ""; });
+  byId("numbers").addEventListener("change", (event) => { byId("events").textContent += `${event.target.value} ${event.isTrusted};`; });
+</script>

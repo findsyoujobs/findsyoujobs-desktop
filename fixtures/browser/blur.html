@@ -1,0 +1,13 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>blur</title>
+<label>Email <input id="email" aria-describedby="email-error"></label>
+<p id="email-error"></p>
+<script>
+  const email = document.getElementById("email");
+  email.addEventListener("blur", () => {
+    const valid = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.value);
+    email.setAttribute("aria-invalid", String(!valid));
+    document.getElementById("email-error").textContent = valid ? "" : "Enter a valid email address";
+  });
+</script>

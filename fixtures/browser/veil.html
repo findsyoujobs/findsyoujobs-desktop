@@ -1,0 +1,12 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>veil</title>
+<label>Name <input id="name"></label>
+<button id="tap" style="position:absolute;left:20px;top:80px;width:120px;height:40px">Tap</button>
+<div id="veil" style="position:absolute;left:0;top:60px;width:400px;height:100px;background:rgba(0,0,0,.3)"></div>
+<button id="hidden" style="display:none">Hidden</button>
+<button id="far" style="position:absolute;left:20px;top:4000px">Far</button>
+<script>
+  for (const id of ["tap", "far"]) document.getElementById(id).addEventListener("click", () => { document.body.dataset[id] = "clicked"; });
+  document.getElementById("name").addEventListener("input", (event) => setTimeout(() => { event.target.value = ""; }, 50));
+</script>
