@@ -348,7 +348,8 @@
     "unlisted": "I modelli di {{name}} non si sono caricati",
     "unsaved": "La chiave non è stata salvata",
     "failed": "La modifica non è riuscita",
-    "unreachable": "L'app non ha raggiunto il fornitore di IA. Controlla il suo indirizzo e la tua rete."
+    "unreachable": "L'app non ha raggiunto il fornitore di IA. Controlla il suo indirizzo e la tua rete.",
+    "after_test": "{{name}}: premi «Prova» per caricare i suoi modelli."
   },
   "unsaved": {
     "title": "{{value}} non è stato salvato",

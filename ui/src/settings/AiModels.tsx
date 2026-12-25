@@ -5,7 +5,7 @@ import type { Translate } from "../i18n/i18n";
 import { Icon } from "../icons";
 import type { Ready } from "../shell";
 import { Card } from "./Card";
-import { exampleAddress, type Kept, type ModelsStore } from "./models";
+import { exampleAddress, type Kept, listsWithoutKey, type ModelsStore } from "./models";
 
 const quiet = "min-h-[34px] shrink-0 rounded-[9px] bg-panel px-[13px] text-[13px] font-semibold shadow-flat disabled:opacity-50";
 const strong = "min-h-[34px] shrink-0 rounded-[9px] bg-acc px-3.5 text-[13px] font-bold text-white disabled:opacity-50";
@@ -263,6 +263,15 @@ function Unlisted({ shell: { t }, store, kept }: Props & { kept: Kept }) {
   ));
 }
 
+function WaitForTest({ shell: { t }, kept }: { shell: Ready; kept: Kept }) {
+  const waiting = kept.providers.filter((known) => known.connection !== null && !listsWithoutKey(known) && kept.lists[known.provider] === undefined);
+  return waiting.map(({ provider }) => (
+    <p key={provider} className="text-[12.5px] text-mute">
+      {t("models.after_test", { name: t(`models.name.${provider}`) })}
+    </p>
+  ));
+}
+
 function Group({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
     <section aria-labelledby={id} className="flex shrink-0 flex-col gap-2">
@@ -304,6 +313,7 @@ export function AiModels({ shell, store }: Props) {
             ))}
           </ul>
         </Card>
+        <WaitForTest shell={shell} kept={state} />
       </Group>
     </>
   );

@@ -52,6 +52,7 @@ pub struct KnownProvider {
 pub struct ConnectedProvider {
     /// The address the app calls.
     pub base_url: String,
+    /// The candidate gave a key when they connected it.
     pub has_key: bool,
     /// The provider's public prefix, "…" and the key's last 4 characters, or null when that would
     /// leave too little of the key hidden.
@@ -170,11 +171,10 @@ pub async fn providers(ctx: Ctx, _input: NoInput) -> Result<Providers, CoreError
     let mut connected = Vec::new();
     for (row, test) in read.await? {
         let provider: Provider = known("provider", &row.provider)?;
-        let key = ctx.secrets.get(account(provider)).await?;
         let shown = ConnectedProvider {
             base_url: address(provider, &row)?.0,
-            has_key: key.is_some(),
-            key_hint: key.and_then(|key| hint(provider.preset().key_prefix, key.expose())),
+            has_key: row.has_key,
+            key_hint: row.key_hint,
             last_test: test.map(last_test).transpose()?,
         };
         connected.push((provider, shown));
@@ -194,12 +194,17 @@ pub async fn providers(ctx: Ctx, _input: NoInput) -> Result<Providers, CoreError
 }
 
 /// The key goes to the keychain before the row is written. A crash in between leaves a key that the
-/// next connect replaces.
+/// next connect replaces. The row keeps the key's hint, so no screen reads the keychain to show it.
 pub async fn connect(ctx: Ctx, input: Connect) -> Result<Providers, CoreError> {
     let provider = input.provider;
     let preset = provider.preset();
     let base_url = given_address(input.base_url.as_deref(), preset.base_url)?;
-    match given_key(input.key.as_deref())? {
+    let key = given_key(input.key.as_deref())?;
+    let has_key = key.is_some();
+    let key_hint = key
+        .as_ref()
+        .and_then(|key| hint(preset.key_prefix, key.expose()));
+    match key {
         Some(key) => ctx.secrets.set(account(provider), key).await?,
         None if provider == Provider::Local => ctx.secrets.delete(account(provider)).await?,
         None => return Err(key_missing(provider)),
@@ -208,7 +213,8 @@ pub async fn connect(ctx: Ctx, input: Connect) -> Result<Providers, CoreError> {
     ctx.store
         .write(move |db| {
             let (name, model) = (provider.name(), preset.default_model);
-            rows::connect(db, name, base_url.as_deref(), model, now_ms)
+            let (base_url, key_hint) = (base_url.as_deref(), key_hint.as_deref());
+            rows::connect(db, name, base_url, has_key, key_hint, model, now_ms)
         })
         .await?;
     providers(ctx, NoInput {}).await
@@ -381,10 +387,7 @@ async fn target(
     model: String,
 ) -> Result<Target, CoreError> {
     let (_, base_url) = address(provider, row)?;
-    let key = ctx.secrets.get(account(provider)).await?;
-    if key.is_none() && provider != Provider::Local {
-        return Err(key_missing(provider));
-    }
+    let key = stored_key(ctx, provider, row).await?;
     Ok(Target {
         provider,
         engine: provider.engine(base_url),
@@ -394,14 +397,32 @@ async fn target(
     })
 }
 
+async fn stored_key(
+    ctx: &Ctx,
+    provider: Provider,
+    row: &ProviderRow,
+) -> Result<Option<Secret>, CoreError> {
+    if !row.has_key {
+        return Ok(None);
+    }
+    let key = ctx.secrets.get(account(provider)).await?;
+    key.map(Some).ok_or_else(|| key_missing(provider))
+}
+
+/// `OpenRouter` is the only one with a live list at its own address, and gives it without a key.
 async fn live_models(
     ctx: &Ctx,
     provider: Provider,
     row: &ProviderRow,
 ) -> Result<Vec<String>, CoreError> {
-    let target = target(ctx, provider, row, String::new()).await?;
-    let key = target.key.as_ref().map(Secret::expose);
-    let mut models = ctx.llm.models(provider, &target.engine, key).await?;
+    let (_, base_url) = address(provider, row)?;
+    let key = match &row.base_url {
+        Some(_) => stored_key(ctx, provider, row).await?,
+        None => None,
+    };
+    let key = key.as_ref().map(Secret::expose);
+    let engine = provider.engine(base_url);
+    let mut models = ctx.llm.models(provider, &engine, key).await?;
     models.sort_unstable();
     models.dedup();
     Ok(models)

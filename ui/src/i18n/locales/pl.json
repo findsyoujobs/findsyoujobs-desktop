@@ -348,7 +348,8 @@
     "unlisted": "Nie udało się wczytać modeli {{name}}",
     "unsaved": "Klucz nie został zapisany",
     "failed": "Zmiana się nie powiodła",
-    "unreachable": "Aplikacja nie mogła połączyć się z dostawcą AI. Sprawdź jego adres i swoją sieć."
+    "unreachable": "Aplikacja nie mogła połączyć się z dostawcą AI. Sprawdź jego adres i swoją sieć.",
+    "after_test": "{{name}}: naciśnij „Sprawdź”, aby wczytać modele."
   },
   "unsaved": {
     "title": "Nie zapisano: {{value}}",

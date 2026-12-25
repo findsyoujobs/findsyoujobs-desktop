@@ -836,6 +836,9 @@ export interface ConnectedProvider {
    * The address the app calls.
    */
   base_url: string;
+  /**
+   * The candidate gave a key when they connected it.
+   */
   has_key: boolean;
   /**
    * The provider's public prefix, "…" and the key's last 4 characters, or null when that would

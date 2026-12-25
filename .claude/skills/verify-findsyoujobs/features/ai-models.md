@@ -20,12 +20,12 @@ A user connects an AI provider here with an API key, and an address if it is not
 
 Preconditions:
 
-- **The fake server.** It gives 1 reply per request, in this order. `models` answers the list the app reads after each connect and at each opening of the screen.
+- **The fake server.** It gives 1 reply per request, in this order. `models` answers the list the app reads after a test that worked. The app reads no list before that, because this connection has a key and the user's own address.
 
   ```sh
   cargo build -p findsyoujobs-fake-llm --example serve
   log="$(mktemp)"
-  sleep 3600 | ./target/debug/examples/serve models refused models answer models > "$log" &
+  sleep 3600 | ./target/debug/examples/serve refused answer models > "$log" &
   ```
 
   The file `$log` then holds its address, `<fake>` below.
@@ -36,7 +36,7 @@ Preconditions:
 - **Connect with a key the server refuses.** Run `qa.py click --run <run> --role button --name "Set up, OpenRouter"`, `qa.py fill --run <run> --role textbox --name "API key" --value "sk-or-v1-fake-0123456789abcdef-BAD1"` and `qa.py fill --run <run> --role textbox --name "Address" --value "<fake>"`. Run `qa.py shot --run <run> 2-form`, then `qa.py click --run <run> --role button --name "Save"` and `qa.py wait --run <run> --line 'text "OpenRouter Not tested"'`. The row has `sk-or-v1-…BAD1, in your keychain.` Run `qa.py shot --run <run> 3-connected`.
 - **Test it.** Run `qa.py click --run <run> --role button --name "Test, OpenRouter"`, then `qa.py wait --run <run> --line 'text "OpenRouter Not working"'`. The row has `The AI provider refused your key.` and `auth_failed`. Run `qa.py shot --run <run> 4-refused`.
 - **Paste a good key.** Run `qa.py click --run <run> --role button --name "Paste a new key, OpenRouter"`. Fill "API key" with `sk-or-v1-fake-0123456789abcdef-GOOD`. The address is still there. Choose "Save", wait for `text "OpenRouter Not tested"`, and choose "Test, OpenRouter". Run `qa.py wait --run <run> --line 'text "OpenRouter Ready"'`. The row says that `anthropic/claude-haiku-5.5` answered, and that the check cost $0.000034. Run `qa.py shot --run <run> 5-answered`.
-- **Confirm it is kept.** Run `qa.py quit --run <run>` and `qa.py launch --run <run>`, open AI models again, and wait for `text "OpenRouter Ready"`. Run `qa.py shot --run <run> 6-after-restart`. "Scoring jobs" still has OpenRouter and `anthropic/claude-haiku-5.5`.
+- **Confirm it is kept.** Run `qa.py quit --run <run>` and `qa.py launch --run <run>`, open AI models again, and wait for `text "OpenRouter Ready"`. Run `qa.py shot --run <run> 6-after-restart`. "Scoring jobs" still has OpenRouter and `anthropic/claude-haiku-5.5`. The line "OpenRouter: press Test to load its models." shows below the 8 kinds of work.
 - **Confirm the key left no copy.** Run `grep -rl "fake-0123456789abcdef" <run>/data <run>/app.log`. It prints nothing.
 
 ## Gotchas

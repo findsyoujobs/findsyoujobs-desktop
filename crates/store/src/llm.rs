@@ -4,10 +4,12 @@ use rusqlite::{Connection, OptionalExtension, Row};
 
 use crate::StoreError;
 
-const PROVIDERS: &str = "SELECT provider, base_url, test_id FROM llm_providers";
-const PROVIDER: &str = "SELECT provider, base_url, test_id FROM llm_providers WHERE provider = ?1";
-const CONNECT: &str = "INSERT INTO llm_providers (provider, base_url, added_at) VALUES (?1, ?2, ?3)
-    ON CONFLICT (provider) DO UPDATE SET base_url = excluded.base_url, test_id = NULL";
+const PROVIDERS: &str = "SELECT provider, base_url, has_key, key_hint, test_id FROM llm_providers";
+const PROVIDER: &str = "SELECT provider, base_url, has_key, key_hint, test_id FROM llm_providers
+    WHERE provider = ?1";
+const CONNECT: &str = "INSERT INTO llm_providers (provider, base_url, has_key, key_hint, added_at)
+    VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT (provider) DO UPDATE SET base_url = excluded.base_url,
+    has_key = excluded.has_key, key_hint = excluded.key_hint, test_id = NULL";
 const DISCONNECT: &str = "DELETE FROM llm_providers WHERE provider = ?1";
 const SET_TEST: &str = "UPDATE llm_providers SET test_id = ?2 WHERE provider = ?1";
 const ROUTES: &str = "SELECT kind, provider, model FROM llm_routes ORDER BY rowid";
@@ -40,13 +42,16 @@ pub(crate) const STATEMENTS: &[&str] = &[
     UNSETTLED,
 ];
 
-/// A provider that the candidate connected. Its key is in the keychain and never here. The core owns
+/// A provider that the candidate connected. Its key is in the keychain and never here, only its hint. The core owns
 /// the words that `provider` can hold.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Provider {
     pub provider: String,
     /// The candidate's own address, or `None` for the one the app knows.
     pub base_url: Option<String>,
+    pub has_key: bool,
+    /// The part of the key that the screen shows, or `None` when that would leave too little hidden.
+    pub key_hint: Option<String>,
     /// The operation that tested this connection last.
     pub test_id: Option<String>,
 }
@@ -94,16 +99,18 @@ pub fn provider(db: &Connection, provider: &str) -> Result<Option<Provider>, Sto
         .optional()?)
 }
 
-/// Keeps a provider, or its new address. The first one connected gets every kind of work.
+/// Keeps a provider, or its new key and address. The first one connected gets every kind of work.
 pub fn connect(
     db: &Connection,
     provider: &str,
     base_url: Option<&str>,
+    has_key: bool,
+    key_hint: Option<&str>,
     default_model: Option<&str>,
     now_ms: i64,
 ) -> Result<(), StoreError> {
     let first = providers(db)?.is_empty();
-    db.execute(CONNECT, (provider, base_url, now_ms))?;
+    db.execute(CONNECT, (provider, base_url, has_key, key_hint, now_ms))?;
     if first {
         db.execute(ROUTE_ALL, (provider, default_model))?;
     }
@@ -200,7 +207,9 @@ fn provider_row(row: &Row<'_>) -> rusqlite::Result<Provider> {
     Ok(Provider {
         provider: row.get(0)?,
         base_url: row.get(1)?,
-        test_id: row.get(2)?,
+        has_key: row.get(2)?,
+        key_hint: row.get(3)?,
+        test_id: row.get(4)?,
     })
 }
 

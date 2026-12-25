@@ -10,7 +10,7 @@ export type Kept = {
   providers: KnownProvider[];
   pricesChecked: string;
   routes: Route[];
-  lists: Partial<Record<Provider, List>>;
+  lists: Partial<Record<Provider, List | undefined>>;
   /** The provider whose key and address the user types. */
   form: Form | undefined;
   /** Why the last change did not happen. */
@@ -32,7 +32,12 @@ export type ModelsStore = {
   route: (route: SetRoute) => void;
 };
 
-/** Keeps the AI providers and the model of each kind of work in step with the core. It asks nothing before the first `open`, because the answer reads the keychain. */
+/** Tells if the core lists the provider's models without its key. The rest wait for a test, because only a test and a model call may read the keychain. */
+export function listsWithoutKey({ connection, default_base_url }: KnownProvider): boolean {
+  return connection !== null && (!connection.has_key || connection.base_url === default_base_url);
+}
+
+/** Keeps the AI providers and the model of each kind of work in step with the core. It asks nothing before the first `open`. */
 export function startModels(): ModelsStore {
   const watchers = new Set<() => void>();
   let state: ModelsState = { phase: "loading" };
@@ -73,12 +78,21 @@ export function startModels(): ModelsStore {
 
   const relist = (): Promise<void> => refresh(() => call("llm.providers.list", {}));
 
+  /** Shows how a test stands. One that worked has just read the key, so the models that need it load now. */
+  async function showTest(id: string): Promise<void> {
+    await relist();
+    if (state.phase !== "kept") return;
+    const { lists } = state;
+    const tested = state.providers.find(({ connection }) => connection?.last_test?.operation_id === id);
+    if (tested?.connection?.last_test?.state === "succeeded" && lists[tested.provider] === undefined) await list(tested.provider);
+  }
+
   async function listen(): Promise<void> {
     if (listening) return;
     listening = true;
     try {
-      await on("operation.changed", ({ kind, state: now }) => {
-        if (kind === "llm_test" && now !== "queued" && now !== "running") void relist().catch(refused);
+      await on("operation.changed", ({ id, kind, state: now }) => {
+        if (kind === "llm_test" && now !== "queued" && now !== "running") void showTest(id).catch(refused);
       });
     } catch (error: unknown) {
       listening = false;
@@ -97,7 +111,7 @@ export function startModels(): ModelsStore {
       return;
     }
     if (state.phase !== "kept") return;
-    await Promise.all(state.providers.filter(({ connection }) => connection !== null).map(({ provider }) => list(provider)));
+    await Promise.all(state.providers.filter(listsWithoutKey).map(({ provider }) => list(provider)));
   }
 
   async function list(provider: Provider): Promise<void> {
@@ -134,12 +148,14 @@ export function startModels(): ModelsStore {
       return;
     }
     changeForm(provider, undefined);
-    await list(provider);
+    if (state.phase !== "kept") return;
+    change({ lists: { ...state.lists, [provider]: undefined } });
+    if (state.providers.some((known) => known.provider === provider && listsWithoutKey(known))) await list(provider);
   }
 
   async function test(provider: Provider): Promise<void> {
-    await call("llm.providers.test", { provider });
-    await relist();
+    const { id } = await call("llm.providers.test", { provider });
+    await showTest(id);
   }
 
   async function route(next: SetRoute): Promise<void> {
