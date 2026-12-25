@@ -547,7 +547,9 @@ async fn r3_17_stop_ends_the_runs_that_wait_for_a_hold() -> Outcome {
     app.held().await?;
     let stopped = app.call("scoring.stop", json!({})).await?;
     assert_eq!(stopped["run"], Value::Null);
+    assert_eq!(app.holds().await?.len(), 1);
     app.seam.run(Duration::from_mins(2));
+    assert_eq!(app.holds().await?, Vec::<Value>::new());
     assert!(!app.hears(2).await?);
     assert_eq!(app.call("jobs.list", json!({})).await?["to_score"], 3);
     Ok(())
@@ -864,6 +866,13 @@ async fn r3_17_a_call_for_titles_that_waits_names_its_hold_and_a_second_press_ad
     let prefs = app.call("prefs.get", json!({})).await?;
     assert_eq!(prefs["titles"], json!(["Pilot"]));
     assert_eq!(prefs["titles_call"]["waits_for"], Value::Null);
+    let usage = app.call("usage.summary", json!({ "by": "day" })).await?;
+    let read = &usage["kinds"][0];
+    assert_eq!(usage["kinds"].as_array().map(Vec::len), Some(1));
+    assert_eq!(
+        (&read["kind"], &read["runs"], &read["used"]["calls"]),
+        (&json!("extract"), &json!(1), &json!(2))
+    );
     assert_eq!(app.fake.requests().len(), 2);
     Ok(())
 }

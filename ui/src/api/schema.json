@@ -872,7 +872,7 @@
       "title": "HoldReason"
     },
     "Holds": {
-      "description": "Every hold that is open, the oldest first.",
+      "description": "Every hold that stops a call now, the oldest first. One whose wait is over lets the next call try.",
       "properties": {
         "holds": {
           "items": {
@@ -1465,8 +1465,7 @@
     "KindUsage": {
       "properties": {
         "kind": {
-          "description": "A kind of operation or of model work, such as `scan` or `score`.",
-          "type": "string"
+          "$ref": "#/$defs/Work"
         },
         "models": {
           "description": "The models that did it, and none for work without a model.",
@@ -3372,6 +3371,35 @@
       ],
       "title": "WantedWorkplace",
       "type": "string"
+    },
+    "Work": {
+      "description": "What the app did: a kind of model work, or a kind of operation that calls no model.",
+      "oneOf": [
+        {
+          "enum": [
+            "scan",
+            "score",
+            "tailor",
+            "cover",
+            "research",
+            "draft",
+            "apply",
+            "chat"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "extract",
+          "description": "Reading the resume.",
+          "type": "string"
+        },
+        {
+          "const": "llm_test",
+          "description": "The test of a provider.",
+          "type": "string"
+        }
+      ],
+      "title": "Work"
     },
     "Workplace": {
       "description": "Where the work happens. `unknown` is a posting that does not say.",

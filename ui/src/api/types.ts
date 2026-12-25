@@ -321,6 +321,26 @@ export type UsageBy =
    */
   | "month";
 /**
+ * What the app did: a kind of model work, or a kind of operation that calls no model.
+ */
+export type Work =
+  | "scan"
+  | "score"
+  | "tailor"
+  | "cover"
+  | "research"
+  | "draft"
+  | "apply"
+  | "chat"
+  /**
+   * Reading the resume.
+   */
+  | "extract"
+  /**
+   * The test of a provider.
+   */
+  | "llm_test";
+/**
  * A message from the core to the UI, tagged by `type`.
  */
 export type Event = {
@@ -936,7 +956,7 @@ export interface JobRow {
   workplace: Workplace;
 }
 /**
- * Every hold that is open, the oldest first.
+ * Every hold that stops a call now, the oldest first. One whose wait is over lets the next call try.
  */
 export interface Holds {
   holds: Hold[];
@@ -1575,10 +1595,7 @@ export interface LimitUse {
   unpriced: number;
 }
 export interface KindUsage {
-  /**
-   * A kind of operation or of model work, such as `scan` or `score`.
-   */
-  kind: string;
+  kind: Work;
   /**
    * The models that did it, and none for work without a model.
    */
@@ -2063,7 +2080,7 @@ export function readKind(value: unknown, at: string, fail: Fail): Kind {
 export function readKindUsage(value: unknown, at: string, fail: Fail): KindUsage {
   const fields = readFields(value, at, fail, ["kind", "models", "runs", "used"]);
   return {
-    "kind": readString(fields["kind"], child(at, "kind"), fail),
+    "kind": readWork(fields["kind"], child(at, "kind"), fail),
     "models": readList(fields["models"], child(at, "models"), fail, (item, at) => readString(item, at, fail)),
     "runs": readInteger(fields["runs"], child(at, "runs"), fail, 0, 4294967295),
     "used": readUsed(fields["used"], child(at, "used"), fail),
@@ -2594,6 +2611,10 @@ export function readWantedPlace(value: unknown, at: string, fail: Fail): WantedP
 
 export function readWantedWorkplace(value: unknown, at: string, fail: Fail): WantedWorkplace {
   return readOneOf(value, at, fail, ["remote", "hybrid", "onsite"]);
+}
+
+export function readWork(value: unknown, at: string, fail: Fail): Work {
+  return readOneOf(value, at, fail, ["scan", "score", "tailor", "cover", "research", "draft", "apply", "chat", "extract", "llm_test"]);
 }
 
 export function readWorkplace(value: unknown, at: string, fail: Fail): Workplace {

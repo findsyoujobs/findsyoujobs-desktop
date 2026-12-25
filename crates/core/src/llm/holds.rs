@@ -12,7 +12,7 @@ use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
 use crate::settings::known;
 
-/// Every hold that is open, the oldest first.
+/// Every hold that stops a call now, the oldest first. One whose wait is over lets the next call try.
 #[derive(Serialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct Holds {
@@ -55,8 +55,11 @@ impl Hold {
 }
 
 pub async fn list(ctx: Ctx, _input: NoInput) -> Result<Holds, CoreError> {
-    let open = ctx.store.read(rows::open).await?;
-    let holds = open.into_iter().map(Hold::of);
+    let now_ms = ctx.clock.now();
+    let open = ctx.store.read(rows::open).await?.into_iter();
+    let holds = open
+        .filter(|hold| hold.waiting > 0 || !hold.is_due(now_ms))
+        .map(Hold::of);
     Ok(Holds {
         holds: holds.collect::<Result<_, _>>()?,
     })

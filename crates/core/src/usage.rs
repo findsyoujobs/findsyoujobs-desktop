@@ -12,6 +12,7 @@ use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
 use crate::llm::{CostSource, Provider};
 use crate::settings::known;
+use crate::titles;
 
 const DAY: i64 = 24 * 60 * 60 * 1_000;
 #[cfg(feature = "schema")]
@@ -56,6 +57,35 @@ pub struct UsageSummary {
     pub day: LimitUse,
 }
 
+/// What the app did: a kind of model work, or a kind of operation that calls no model.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Deserialize, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum Work {
+    Scan,
+    Score,
+    Tailor,
+    Cover,
+    Research,
+    /// Reading the resume.
+    Extract,
+    Draft,
+    Apply,
+    Chat,
+    /// The test of a provider.
+    LlmTest,
+}
+
+impl Work {
+    /// The work that an operation of `kind` does.
+    fn of_run(kind: &str) -> Result<Self, CoreError> {
+        match kind {
+            titles::KIND => Ok(Self::Extract),
+            _ => known("kind", kind),
+        }
+    }
+}
+
 /// What a group of calls used and cost.
 #[derive(Default, Serialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
@@ -87,8 +117,7 @@ pub struct Column {
 #[derive(Serialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct KindUsage {
-    /// A kind of operation or of model work, such as `scan` or `score`.
-    pub kind: String,
+    pub kind: Work,
     pub runs: u32,
     /// The models that did it, and none for work without a model.
     pub models: Vec<String>,
@@ -205,29 +234,31 @@ pub async fn summary(ctx: Ctx, input: UsageInput) -> Result<UsageSummary, CoreEr
 }
 
 /// 1 row for each kind of work that ran or called a model.
-fn kinds(
-    called: Vec<rows::OfKind>,
-    mut ran: Vec<(String, u32)>,
-) -> Result<Vec<KindUsage>, CoreError> {
+fn kinds(called: Vec<rows::OfKind>, ran: Vec<(String, u32)>) -> Result<Vec<KindUsage>, CoreError> {
     let mut kinds = Vec::new();
     for row in called {
-        let place = ran.iter().position(|(kind, _)| *kind == row.kind);
         kinds.push(KindUsage {
-            runs: place.map_or(0, |place| ran.swap_remove(place).1),
+            kind: known("kind", &row.kind)?,
+            runs: 0,
             models: listed("model", &row.models)?,
             used: row.total.into(),
-            kind: row.kind,
         });
     }
-    kinds.extend(ran.into_iter().map(|(kind, runs)| KindUsage {
-        kind,
-        runs,
-        models: Vec::new(),
-        used: Used::default(),
-    }));
+    for (kind, runs) in ran {
+        let kind = Work::of_run(&kind)?;
+        match kinds.iter_mut().find(|row| row.kind == kind) {
+            Some(row) => row.runs += runs,
+            None => kinds.push(KindUsage {
+                kind,
+                runs,
+                models: Vec::new(),
+                used: Used::default(),
+            }),
+        }
+    }
     kinds.sort_by(|one, other| {
         let by_spend = other.used.spend_usd.total_cmp(&one.used.spend_usd);
-        by_spend.then_with(|| one.kind.cmp(&other.kind))
+        by_spend.then(one.kind.cmp(&other.kind))
     });
     Ok(kinds)
 }
@@ -237,4 +268,19 @@ fn listed<T: DeserializeOwned>(column: &str, json: &str) -> Result<Vec<T>, CoreE
         let detail = format!("the stored {column} is broken: {error}");
         CoreError::new(ErrorCode::StoreFailed, detail)
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Work;
+    use crate::error::CoreError;
+    use crate::runner::kinds::KINDS;
+
+    #[test]
+    fn every_kind_of_operation_is_a_work_that_usage_can_name() -> Result<(), CoreError> {
+        for kind in KINDS {
+            Work::of_run(kind.name)?;
+        }
+        Ok(())
+    }
 }
