@@ -1,0 +1,145 @@
+use std::fs;
+use std::os::unix::fs::PermissionsExt;
+use std::path::PathBuf;
+use std::process::Command;
+use std::sync::Arc;
+use std::time::Duration;
+
+use findsyoujobs_core::browser::{BrowserError, Host, Jar, Page, installed_at};
+use findsyoujobs_core::clock::{Clock, Deadline};
+use serde_json::json;
+use tempfile::TempDir;
+use tokio::select;
+
+use crate::rig::{Outcome, Rig, act, read, refused};
+use crate::waits::{MINUTE, within};
+
+const SET_COOKIE: &str = "document.cookie = 'who=asha; max-age=3600'";
+const COOKIE: &str = "document.cookie";
+
+fn host(chromes: Vec<PathBuf>, data: &TempDir) -> Host {
+    Host::new(chromes, data.path(), Arc::new(Clock::start(0)))
+}
+
+#[tokio::test]
+async fn a_computer_without_chrome_is_told_where_the_app_looked() -> Outcome {
+    let data = TempDir::new()?;
+    let nowhere = data.path().join("Google Chrome");
+    let missing = BrowserError::Missing {
+        looked_at: vec![nowhere.clone()],
+    };
+    let refusal = refused(host(vec![nowhere], &data).open(Jar::Profile)).await?;
+    assert_eq!(refusal.code(), "browser_missing");
+    assert_eq!(refusal, missing);
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_chrome_that_does_not_start_is_named_with_its_last_words() -> Outcome {
+    let data = TempDir::new()?;
+    let broken = data.path().join("broken");
+    let not_a_program = data.path().join("not a program");
+    fs::write(&broken, "#!/bin/sh\necho 'no display' >&2\nexit 3\n")?;
+    fs::write(&not_a_program, "")?;
+    fs::set_permissions(&broken, fs::Permissions::from_mode(0o755))?;
+    let refusal = refused(host(vec![broken], &data).open(Jar::Profile)).await?;
+    assert_eq!(refusal.code(), "launch_failed");
+    let said = refusal.to_string();
+    assert!(said.contains("exit status: 3. no display"), "{said}");
+    let refusal = refused(host(vec![not_a_program], &data).open(Jar::Profile)).await?;
+    assert_eq!(refusal.code(), "browser_missing");
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_profile_another_chrome_uses_is_named() -> Outcome {
+    let rig = Rig::start().await?;
+    let _tab = rig.at(Jar::Profile, "blur.html").await?;
+    let second = host(installed_at(), &rig.data);
+    let refusal = refused(second.open(Jar::Profile)).await?;
+    assert_eq!(refusal, BrowserError::ProfileInUse);
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_chrome_that_dies_fails_the_work_and_the_next_tab_starts_it_again() -> Outcome {
+    let rig = Rig::start().await?;
+    let tab = rig.at(Jar::Profile, "blur.html").await?;
+    let before = rig.chromes("chrome")?;
+    let [chrome] = before.as_slice() else {
+        return Err(format!("the host runs {before:?}").into());
+    };
+    let killed = tab.run(Deadline::PAGE_ACTION, |page: Page| async move {
+        let killed = Command::new("kill").args(["-9", chrome]).status();
+        assert!(killed.is_ok_and(|status| status.success()));
+        page.wait_for("#never").await
+    });
+    assert_eq!(refused(killed).await?.code(), "browser_crashed");
+    let later = tab.run(
+        Deadline::PAGE_ACTION,
+        |page| async move { page.read("1").await },
+    );
+    assert_eq!(refused(later).await?, BrowserError::PageClosed);
+    let again = rig.at(Jar::Profile, "blur.html").await?;
+    assert_eq!(read(&again, "1 + 1").await?, json!(2));
+    let after = rig.chromes("chrome")?;
+    assert_eq!(after.len(), 1);
+    assert_ne!(after, before);
+    Ok(())
+}
+
+#[tokio::test]
+async fn tabs_opened_together_share_1_chrome() -> Outcome {
+    let rig = Rig::start().await?;
+    let open = || rig.at(Jar::Profile, "blur.html");
+    let (first, second, third) = tokio::try_join!(open(), open(), open())?;
+    assert_eq!(rig.chromes("chrome")?.len(), 1);
+    for tab in [first, second, third] {
+        within(MINUTE, tab.close()).await??;
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn the_profile_keeps_a_sign_in_through_a_restart_and_a_clean_jar_never_sees_it() -> Outcome {
+    let rig = Rig::start().await?;
+    let profile = rig.at(Jar::Profile, "blur.html").await?;
+    read(&profile, SET_COOKIE).await?;
+    let clean = rig.at(Jar::Clean, "blur.html").await?;
+    assert_eq!(read(&clean, COOKIE).await?, json!(""));
+    read(&clean, "document.cookie = 'who=nobody; max-age=3600'").await?;
+    let other = rig.at(Jar::Clean, "blur.html").await?;
+    assert_eq!(read(&other, COOKIE).await?, json!(""));
+    within(MINUTE, rig.host()?.close()).await?;
+    assert_eq!(rig.chromes("chrome")?, Vec::<String>::new());
+    let again = rig.at(Jar::Profile, "blur.html").await?;
+    assert_eq!(read(&again, COOKIE).await?, json!("who=asha"));
+    Ok(())
+}
+
+#[tokio::test]
+async fn chrome_closes_after_5_minutes_with_no_tab_and_not_before() -> Outcome {
+    let (clock, hands) = Clock::seam(0, 0);
+    let mut rig = Rig::with_clock(clock).await?;
+    let tab = rig.at(Jar::Profile, "blur.html").await?;
+    for _ in 0..10 {
+        hands.run(Duration::from_mins(5));
+        tokio::task::yield_now().await;
+    }
+    assert_eq!(
+        act(&tab, |page| async move { page.read("1").await }).await?,
+        json!(1)
+    );
+    within(MINUTE, tab.close()).await??;
+    let mut gone = Box::pin(rig.every_chrome_is_gone());
+    let closed = async {
+        loop {
+            select! {
+                biased;
+                gone = &mut gone => return gone,
+                () = tokio::task::yield_now() => hands.run(Duration::from_mins(1)),
+            }
+        }
+    };
+    within(MINUTE, closed).await?
+}

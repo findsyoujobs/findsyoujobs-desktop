@@ -1,5 +1,6 @@
 pub mod app;
 pub mod applications;
+pub mod browser;
 pub mod clock;
 pub mod dispatch;
 pub mod error;

@@ -1,0 +1,56 @@
+use std::fmt;
+use std::path::PathBuf;
+
+use findsyoujobs_cdp::page::PageError;
+
+/// Why the browser did not do what the app asked.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum BrowserError {
+    /// Google Chrome is at none of the places its installer uses.
+    Missing { looked_at: Vec<PathBuf> },
+    /// Another Chrome runs on the profile's folder.
+    ProfileInUse,
+    /// Chrome ended before its first answer, or did not start.
+    LaunchFailed { reason: String },
+    /// The work did not end in time.
+    Deadline,
+    /// The tab had ended before the work's turn came.
+    PageClosed,
+    /// Chrome or the page refused or failed the act.
+    Page(PageError),
+}
+
+impl BrowserError {
+    /// The failure's name, as `coding-agent/specs/09-browser.md` section 5.2 lists it.
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::Missing { .. } => "browser_missing",
+            Self::ProfileInUse => "profile_in_use",
+            Self::LaunchFailed { .. } => "launch_failed",
+            Self::Deadline => "deadline",
+            Self::PageClosed => "page_closed",
+            Self::Page(error) => error.code(),
+        }
+    }
+}
+
+impl fmt::Display for BrowserError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Missing { looked_at } => write!(formatter, "{}: {looked_at:?}", self.code()),
+            Self::LaunchFailed { reason } => write!(formatter, "{}: {reason}", self.code()),
+            Self::ProfileInUse | Self::Deadline | Self::PageClosed => {
+                formatter.write_str(self.code())
+            }
+            Self::Page(error) => error.fmt(formatter),
+        }
+    }
+}
+
+impl std::error::Error for BrowserError {}
+
+impl<T: Into<PageError>> From<T> for BrowserError {
+    fn from(error: T) -> Self {
+        Self::Page(error.into())
+    }
+}

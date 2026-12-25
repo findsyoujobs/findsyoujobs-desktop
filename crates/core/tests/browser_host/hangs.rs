@@ -1,0 +1,93 @@
+use std::time::{Duration, Instant};
+
+use findsyoujobs_core::browser::{BrowserError, Jar, Page, Tab};
+use findsyoujobs_core::clock::Deadline;
+use serde_json::json;
+
+use crate::rig::{Outcome, Rig, click, read, refused};
+
+const AFTER_THE_HANG_BEGAN: &str = "new Promise((done) => setTimeout(done, 10))";
+const HALF_A_SECOND: Deadline = Deadline::lasting(Duration::from_millis(500));
+
+async fn still_works(tab: &Tab) -> Outcome {
+    assert_eq!(read(tab, "1 + 1").await?, json!(2));
+    Ok(())
+}
+
+#[tokio::test]
+async fn work_on_a_page_that_hangs_fails_at_the_deadline_and_no_neighbour_waits() -> Outcome {
+    let rig = Rig::start().await?;
+    let neighbour = rig.at(Jar::Profile, "blur.html").await?;
+    for (hang, page_stays) in [("loop", true), ("request", false)] {
+        let tab = rig.at(Jar::Profile, "hang.html").await?;
+        let press = format!("document.getElementById('{hang}').click()");
+        let started = Instant::now();
+        let stuck = tab.run(HALF_A_SECOND, |page| async move {
+            page.read(&press).await?;
+            page.read(AFTER_THE_HANG_BEGAN).await
+        });
+        let queued = tab.run(
+            Deadline::PAGE_ACTION,
+            |page| async move { page.read("1").await },
+        );
+        let (stuck, queued) = tokio::join!(refused(stuck), refused(queued));
+        assert_eq!(stuck?, BrowserError::Deadline, "{hang}");
+        assert_eq!(queued?, BrowserError::Deadline, "{hang}");
+        assert!(started.elapsed() < Duration::from_secs(2), "{hang}");
+        still_works(&neighbour).await?;
+        if page_stays {
+            still_works(&tab).await?;
+            click(&tab, "#fine").await?;
+        } else {
+            let later = tab.run(
+                Deadline::PAGE_ACTION,
+                |page| async move { page.read("1").await },
+            );
+            assert_eq!(refused(later).await?, BrowserError::PageClosed);
+        }
+    }
+    still_works(&neighbour).await?;
+    assert_eq!(rig.chromes("chrome")?.len(), 1);
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_load_that_never_ends_stops_at_its_deadline() -> Outcome {
+    let rig = Rig::start().await?;
+    let tab = rig.at(Jar::Profile, "blur.html").await?;
+    for path in ["never", "stuck.html"] {
+        let url = rig.site.url(path);
+        let load = |page: Page| async move { page.navigate(&url).await };
+        let refusal = refused(tab.run(HALF_A_SECOND, load)).await?;
+        assert_eq!(refusal, BrowserError::Deadline, "{path}");
+        still_works(&tab).await?;
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_tab_that_ends_during_its_work_is_named_and_its_neighbour_stays() -> Outcome {
+    let rig = Rig::start().await?;
+    let neighbour = rig.at(Jar::Profile, "blur.html").await?;
+    let read_one = |page: Page| async move { page.read("1").await };
+    let closes = |page: Page| async move {
+        page.close().await?;
+        page.read("1").await
+    };
+    let crashes = |page: Page| async move {
+        page.crash().await?;
+        page.read("1").await
+    };
+    let closed = rig.at(Jar::Profile, "blur.html").await?;
+    let refusal = refused(closed.run(Deadline::PAGE_ACTION, closes)).await?;
+    assert_eq!(refusal.code(), "window_closed");
+    let crashed = rig.at(Jar::Profile, "blur.html").await?;
+    let refusal = refused(crashed.run(Deadline::PAGE_ACTION, crashes)).await?;
+    assert_eq!(refusal.code(), "page_crashed");
+    for tab in [closed, crashed] {
+        let later = refused(tab.run(Deadline::PAGE_ACTION, read_one)).await?;
+        assert_eq!(later, BrowserError::PageClosed);
+        tab.close().await?;
+    }
+    still_works(&neighbour).await
+}

@@ -21,6 +21,7 @@ use tokio::sync::broadcast;
 
 use crate::app;
 use crate::applications;
+use crate::browser::{Host, installed_at};
 use crate::clock::Clock;
 use crate::error::{CoreError, ErrorCode};
 use crate::event::Event;
@@ -422,6 +423,7 @@ pub struct Ctx {
     pub runner: Arc<Runner>,
     /// Reads every job board. It remembers which hosts asked the app to wait.
     pub http: Arc<Http>,
+    pub browser: Arc<Host>,
 }
 
 impl Ctx {
@@ -434,6 +436,7 @@ impl Ctx {
             Arc::clone(&clock),
             events.clone(),
         );
+        let browser = Host::new(installed_at(), &data_dir, Arc::clone(&clock));
         Ok(Self {
             events,
             data_dir,
@@ -443,6 +446,7 @@ impl Ctx {
             clock,
             runner: Arc::new(runner),
             http: Arc::new(Http::new()?),
+            browser: Arc::new(browser),
         })
     }
 }

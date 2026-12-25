@@ -1,0 +1,142 @@
+use std::sync::Arc;
+
+use findsyoujobs_cdp::commands::browser::SetDownloadBehavior;
+use findsyoujobs_cdp::commands::target::{
+    BrowserContextId, CreateBrowserContext, DisposeBrowserContext,
+};
+use findsyoujobs_cdp::page::{Page, PageError};
+use findsyoujobs_cdp::{CdpError, Client};
+use tokio::runtime::Handle;
+use tokio::select;
+use tokio::sync::{Mutex, watch};
+
+use super::chrome::{InUse, Profile};
+use super::hang::end_hang;
+use super::{BrowserError, Jar};
+use crate::clock::{Clock, Deadline};
+
+/// A page and its lane: the queue of what the app does there, 1 thing at a time. Dropping it closes
+/// the page.
+pub struct Tab {
+    page: Page,
+    lane: Arc<Mutex<()>>,
+    hung: watch::Sender<()>,
+    clock: Arc<Clock>,
+    _jar: Option<CleanJar>,
+    chrome: InUse,
+}
+
+struct CleanJar {
+    client: Client,
+    id: BrowserContextId,
+}
+
+impl Drop for CleanJar {
+    fn drop(&mut self) {
+        let dispose = DisposeBrowserContext {
+            browser_context_id: self.id.clone(),
+        };
+        let client = self.client.clone();
+        if client.is_open()
+            && let Ok(runtime) = Handle::try_current()
+        {
+            runtime.spawn(async move {
+                if let Err(error) = client.call(None, &dispose).await {
+                    eprintln!("a clean jar did not go: {error}");
+                }
+            });
+        }
+    }
+}
+
+impl CleanJar {
+    async fn new(client: &Client) -> Result<Self, CdpError> {
+        let context = client.call(None, &CreateBrowserContext {}).await?;
+        let jar = Self {
+            client: client.clone(),
+            id: context.browser_context_id,
+        };
+        let refuse = SetDownloadBehavior::refuse(Some(jar.id.clone()));
+        client.call(None, &refuse).await?;
+        Ok(jar)
+    }
+}
+
+impl Tab {
+    pub(super) async fn open(
+        profile: &Arc<Profile>,
+        jar: Jar,
+        clock: &Arc<Clock>,
+    ) -> Result<Self, BrowserError> {
+        let chrome = profile.use_chrome().await?;
+        let client = &chrome.0.client;
+        let open = async {
+            let jar = match jar {
+                Jar::Profile => None,
+                Jar::Clean => Some(CleanJar::new(client).await?),
+            };
+            let context = jar.as_ref().map(|jar| jar.id.clone());
+            Ok::<_, PageError>((Page::open(client, context).await?, jar))
+        };
+        let opened = clock.within(Deadline::PAGE_ACTION, open).await;
+        let (page, jar) = opened.map_err(|_| BrowserError::Deadline)??;
+        Ok(Self {
+            page,
+            lane: Arc::default(),
+            hung: watch::Sender::new(()),
+            clock: Arc::clone(clock),
+            _jar: jar,
+            chrome,
+        })
+    }
+
+    /// Runs `action` on the page once those before it have ended, for `deadline` at most.
+    ///
+    /// Past the deadline it fails at once, and so does every action that waits behind it. The host
+    /// then ends what hangs with the smallest step that works, and the page stays open if it can.
+    pub async fn run<T, F>(
+        &self,
+        deadline: Deadline,
+        action: impl FnOnce(Page) -> F,
+    ) -> Result<T, BrowserError>
+    where
+        F: Future<Output = Result<T, PageError>>,
+    {
+        let mut hung = self.hung.subscribe();
+        let turn = select! {
+            biased;
+            _ = hung.changed() => return Err(BrowserError::Deadline),
+            turn = Arc::clone(&self.lane).lock_owned() => turn,
+        };
+        if self.page.ended().is_some() {
+            return Err(BrowserError::PageClosed);
+        }
+        let done = self.clock.within(deadline, action(self.page.clone()));
+        let Ok(done) = done.await else {
+            self.hung.send_replace(());
+            let chrome = Arc::clone(&self.chrome.0);
+            let (page, clock) = (self.page.clone(), Arc::clone(&self.clock));
+            tokio::spawn(async move {
+                end_hang(&page, &chrome, &clock).await;
+                drop(turn);
+            });
+            return Err(BrowserError::Deadline);
+        };
+        self.page.expect_dialog(None);
+        done.map_err(|error| match self.page.ended() {
+            Some(ended) => ended.into(),
+            None => error.into(),
+        })
+    }
+
+    /// Closes the page, and returns once it is gone.
+    pub async fn close(self) -> Result<(), BrowserError> {
+        let _turn = self.lane.lock().await;
+        let closed = self.clock.within(Deadline::BROWSER_END, self.page.close());
+        if let Ok(closed) = closed.await {
+            return Ok(closed?);
+        }
+        end_hang(&self.page, &self.chrome.0, &self.clock).await;
+        Ok(())
+    }
+}

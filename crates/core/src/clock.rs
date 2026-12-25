@@ -39,6 +39,33 @@ impl Deadline {
     /// while a model works.
     pub const LLM_IDLE: Self = Self(Duration::from_mins(1));
 
+    /// From Chrome's start to its first answer. The slowest start on the lab's Mac took 0.7 s.
+    pub const BROWSER_LAUNCH: Self = Self(Duration::from_secs(20));
+
+    /// A new tab, or 1 read or act on a page.
+    pub const PAGE_ACTION: Self = Self(Duration::from_secs(10));
+
+    /// A page and everything it asks for.
+    pub const PAGE_LOAD: Self = Self(Duration::from_secs(45));
+
+    /// A PDF of a page the app wrote itself.
+    pub const PDF_PRINT: Self = Self(Duration::from_secs(30));
+
+    /// A page's answer once its script ended. A page that works answers in 1 ms.
+    pub const SCRIPT_END: Self = Self(Duration::from_millis(500));
+
+    /// An answer of Chrome itself, and the end of a tab or of Chrome. A stuck tab took 0.5 s.
+    pub const BROWSER_END: Self = Self(Duration::from_secs(1));
+
+    /// How long Chrome stays open with no page of the app in it.
+    pub const BROWSER_IDLE: Self = Self(Duration::from_mins(5));
+
+    /// This deadline, and the time a paced act takes by its own plan.
+    #[must_use]
+    pub const fn plus(self, pace: Duration) -> Self {
+        Self(self.0.saturating_add(pace))
+    }
+
     /// A deadline for a Rust test.
     #[cfg(feature = "test-seams")]
     pub const fn lasting(span: Duration) -> Self {
