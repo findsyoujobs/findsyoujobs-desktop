@@ -154,7 +154,7 @@ function JobTypes({ shell: { t }, prefs, save }: FormProps) {
       <legend className="float-start w-full pb-2">
         <span className={heading}>{t("wanted.types")}</span> <span className={small}>{t("wanted.types_line")}</span>
       </legend>
-      <div className="clear-both grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-x-3.5 gap-y-1.5">
+      <div className="clear-both grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-x-3.5 gap-y-1.5">
         {jobTypes.map((type) => {
           const on = prefs.job_types.includes(type);
           return (
@@ -218,8 +218,11 @@ function More({ shell: { t, settings }, prefs, save }: FormProps) {
   );
 }
 
-/** What the user looks for, which every scan applies. `needsTitle` keeps the last title in place. */
-export function Wanted({ shell, store, needsTitle = true }: { shell: Ready; store: WantedStore; needsTitle?: boolean }) {
+/**
+ * What the user looks for, which every scan applies. In Settings it is a card, and the last title stays in place.
+ * In onboarding it fills the open step in 2 columns, and the step waits for a title.
+ */
+export function Wanted({ shell, store, inOnboarding = false }: { shell: Ready; store: WantedStore; inOnboarding?: boolean }) {
   const { t } = shell;
   const state = useSyncExternalStore(store.subscribe, store.read);
   if (state.phase === "loading") return <div aria-busy="true" className="h-[320px] shrink-0 rounded-2xl bg-fill" />;
@@ -228,47 +231,54 @@ export function Wanted({ shell, store, needsTitle = true }: { shell: Ready; stor
   }
   const { prefs, unsaved } = state;
   const form: FormProps = { shell, prefs, save: store.save };
+  const column = inOnboarding ? "flex min-w-0 flex-col gap-3.5" : "contents";
   return (
     <>
       {unsaved && <Failure t={t} title={t("wanted.unsaved")} error={unsaved.error} again={t("unsaved.retry")} retry={unsaved.retry} />}
-      <div className="flex shrink-0 flex-col gap-5 rounded-2xl bg-panel p-5 shadow-cardSh">
-        <div className="flex flex-col gap-2.5">
-          <Picker
-            t={t}
-            name={t("wanted.titles")}
-            hint={t("wanted.add_title")}
-            items={prefs.titles}
-            words={(title) => title}
-            typed={(text) => text}
-            find={findTitles}
-            needsOne={needsTitle ? t("error.no_title") : undefined}
-            put={(titles) => store.save({ titles })}
-          />
-          <Suggested shell={shell} store={store} state={state} />
+      <div className={inOnboarding ? "flex flex-col gap-3.5" : "flex shrink-0 flex-col gap-5 rounded-2xl bg-panel p-5 shadow-cardSh"}>
+        <div className={inOnboarding ? "grid grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] gap-[22px]" : "contents"}>
+          <div className={column}>
+            <div className="flex flex-col gap-2.5">
+              <Picker
+                t={t}
+                name={t("wanted.titles")}
+                hint={t("wanted.add_title")}
+                items={prefs.titles}
+                words={(title) => title}
+                typed={(text) => text}
+                find={findTitles}
+                needsOne={inOnboarding ? undefined : t("error.no_title")}
+                put={(titles) => store.save({ titles })}
+              />
+              <Suggested shell={shell} store={store} state={state} />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Picker
+                t={t}
+                name={t("wanted.places")}
+                hint={t("wanted.add_place")}
+                items={prefs.places}
+                words={(place) => placeName(t, place)}
+                typed={(label): WantedPlace => ({ geonames_id: null, label, kind: "typed" })}
+                find={(text) => findPlaces(t, text)}
+                put={(places) => store.save({ places })}
+              />
+              {prefs.places.length === 0 && <p className={small}>{t("wanted.any_place")}</p>}
+            </div>
+          </div>
+          <div className={column}>
+            <Workplaces {...form} />
+            <Pay
+              shell={shell}
+              name={t("wanted.pay")}
+              amountName={t("wanted.amount")}
+              line={t("wanted.pay_line")}
+              pay={prefs.pay_floor}
+              currency={prefs.default_currency}
+              keep={(pay_floor) => store.save({ pay_floor })}
+            />
+          </div>
         </div>
-        <div className="flex flex-col gap-1.5">
-          <Picker
-            t={t}
-            name={t("wanted.places")}
-            hint={t("wanted.add_place")}
-            items={prefs.places}
-            words={(place) => placeName(t, place)}
-            typed={(label): WantedPlace => ({ geonames_id: null, label, kind: "typed" })}
-            find={(text) => findPlaces(t, text)}
-            put={(places) => store.save({ places })}
-          />
-          {prefs.places.length === 0 && <p className={small}>{t("wanted.any_place")}</p>}
-        </div>
-        <Workplaces {...form} />
-        <Pay
-          shell={shell}
-          name={t("wanted.pay")}
-          amountName={t("wanted.amount")}
-          line={t("wanted.pay_line")}
-          pay={prefs.pay_floor}
-          currency={prefs.default_currency}
-          keep={(pay_floor) => store.save({ pay_floor })}
-        />
         <JobTypes {...form} />
         <More {...form} />
       </div>

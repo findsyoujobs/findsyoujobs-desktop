@@ -1,114 +1,129 @@
-import { type ReactNode, useSyncExternalStore } from "react";
+import { type ReactNode, useId, useSyncExternalStore } from "react";
+import type { Language, Settings } from "../api/types";
 import { Casey } from "../Casey";
-import { computersCountry } from "../countries";
+import { computersCountry, countryName } from "../countries";
 import { count } from "../discover/words";
 import { Failure } from "../Failure";
+import { languages, type Translate } from "../i18n/i18n";
 import { Icon } from "../icons";
 import { sendReady } from "../ready";
-import { ImportFile, ResumeWork } from "../resume/MyResume";
-import type { ResumeStore } from "../resume/resume";
+import { fileKinds, ImportFile, ResumeWork } from "../resume/MyResume";
+import type { ResumeState, ResumeStore } from "../resume/resume";
 import { Providers } from "../settings/AiModels";
-import { Card } from "../settings/Card";
 import { CountrySelect, LanguageSelect } from "../settings/General";
-import type { ModelsStore } from "../settings/models";
+import type { ModelsState, ModelsStore } from "../settings/models";
 import { NotSaved } from "../settings/NotSaved";
 import type { Ready } from "../shell";
 import type { UsageStore } from "../usage/store";
 import type { WantedStore } from "../wanted/store";
 import { Wanted } from "../wanted/Wanted";
 import { Wordmark } from "../Wordmark";
-import { type Going, type OnboardingStore, type OpenStep, steps } from "./store";
-
-const strong = "min-h-10 shrink-0 rounded-[10px] bg-acc px-5 text-[14px] font-bold text-white disabled:opacity-50";
-const quiet = "min-h-10 shrink-0 rounded-[10px] bg-panel px-4 text-[13.5px] font-semibold shadow-flat disabled:opacity-50";
-const line = "text-[13px] leading-[1.5] text-ink2";
+import { type Going, isPast, type OnboardingStore, type OpenStep, steps } from "./store";
 
 type Stores = { onboarding: OnboardingStore; models: ModelsStore; resume: ResumeStore; wanted: WantedStore; usage: UsageStore };
 type Props = Stores & { shell: Ready; going: Going };
-type FrameProps = { shell: Ready; title: string; number?: string; beside?: ReactNode; foot: ReactNode; children: ReactNode };
+type Mark = "done" | "skipped" | "todo" | "open";
+type Row = { step: OpenStep; mark: Mark; line?: string | undefined };
 
-function focus(title: HTMLElement | null): void {
-  title?.focus();
+const marks: Readonly<Record<Mark, string>> = {
+  done: "bg-goodSoft text-goodInk",
+  skipped: "bg-fill text-ink3",
+  todo: "text-mute inset-ring-[1.5px] inset-ring-ringStrong",
+  open: "bg-acc text-white",
+};
+const names: Readonly<Record<Mark, string>> = { done: "font-semibold", skipped: "font-semibold text-ink2", todo: "text-ink3", open: "" };
+
+/** Gives a step that opens the focus. The page moves only if the step's title is out of sight. */
+function show(title: HTMLElement | null): void {
+  title?.focus({ preventScroll: true });
+  title?.scrollIntoView({ block: "nearest" });
 }
 
-/** A screen with its own header, its body, and the way on at the bottom, which stays in sight. */
-function Frame({ shell: { t }, title, number, beside, foot, children }: FrameProps) {
+function Circle({ shell: { settings }, step, mark }: { shell: Ready; step: OpenStep; mark: Mark }) {
   return (
-    <>
-      <header className="flex h-14 shrink-0 items-center gap-2 px-6">
-        <Casey width={44} />
-        <Wordmark />
-        <span className="ms-auto flex items-center gap-1.5 text-[12.5px] text-ink3">
-          <Icon name="check" size={14} />
-          {t("onboarding.saved")}
-        </span>
-      </header>
-      <main className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto flex min-h-full max-w-[760px] flex-col gap-4 px-6 pt-[18px] pb-7">
-          <div className="flex items-start justify-between gap-4">
-            <div className="min-w-0">
-              {number !== undefined && <p className="text-[12.5px] text-ink3">{number}</p>}
-              <h1 ref={focus} tabIndex={-1} className="text-[28px] leading-[1.2] font-extrabold tracking-[-0.02em] outline-none">
-                {title}
-              </h1>
-            </div>
-            {beside}
-          </div>
-          {children}
-        </div>
-      </main>
-      <footer className="shrink-0 border-t border-line bg-panel">
-        <div className="mx-auto flex min-h-[68px] max-w-[760px] flex-wrap items-center justify-end gap-x-4 gap-y-2 px-6 py-3">{foot}</div>
-      </footer>
-    </>
+    <span className={`grid size-6 shrink-0 place-items-center rounded-full text-[12px] font-bold ${marks[mark]}`}>
+      {mark === "done" && <Icon name="check" size={14} />}
+      {mark === "skipped" && <Icon name="minus" size={14} />}
+      {(mark === "todo" || mark === "open") && count(settings.language, steps.indexOf(step) + 1)}
+    </span>
   );
 }
 
 type StepProps = Props & {
   step: OpenStep;
   go?: () => void;
-  words?: string;
+  words?: string | undefined;
   disabled?: boolean;
-  /** What pressing Continue does, or what it still needs. */
+  /** What pressing the button does, or what it still needs. */
   before?: string | undefined;
-  beside?: ReactNode;
   children: ReactNode;
 };
 
-function StepScreen({ shell, onboarding, going, step, go, words, disabled = false, before, beside, children }: StepProps) {
+/** The step the card has open: its body, and the way on under it. */
+function OpenedStep({ shell, onboarding, going, step, go, words, disabled = false, before, children }: StepProps) {
   const { t, settings } = shell;
+  const id = useId();
   const number = (value: number): string => count(settings.language, value);
   return (
-    <Frame
-      shell={shell}
-      title={t(`onboarding.step.${step}`)}
-      number={t("onboarding.number", { number: number(steps.indexOf(step) + 1), all: number(steps.length) })}
-      beside={beside}
-      foot={
-        <>
-          {before !== undefined && <p className={`min-w-0 flex-1 ${line}`}>{before}</p>}
-          {going.step !== "language" && (
-            <button type="button" disabled={going.saving} onClick={() => onboarding.look("map")} className={quiet}>
-              {t("onboarding.back")}
-            </button>
-          )}
-          <button type="button" disabled={disabled || going.saving} onClick={go ?? (() => onboarding.complete(step))} className={strong}>
+    <section aria-labelledby={id}>
+      <div className="flex items-center gap-3 ps-[18px] pe-4 pt-4 pb-3">
+        <Circle shell={shell} step={step} mark="open" />
+        <h2 ref={show} id={id} tabIndex={-1} className="scroll-mt-4 text-[17px] font-extrabold outline-none">
+          {t(`onboarding.step.${step}`)}
+        </h2>
+        <span className="ms-auto shrink-0 text-[12.5px] text-mute">
+          {t("onboarding.number", { number: number(steps.indexOf(step) + 1), all: number(steps.length) })}
+        </span>
+      </div>
+      <div className="flex flex-col gap-3.5 ps-[54px] pe-[22px] pb-[22px]">
+        {children}
+        {going.error !== undefined && <Failure t={t} title={t("onboarding.failed")} error={going.error} />}
+        <div className="flex items-center gap-3.5">
+          <button
+            type="button"
+            disabled={disabled || going.saving}
+            onClick={go ?? (() => onboarding.complete(step))}
+            className="min-h-10 shrink-0 rounded-[10px] bg-acc px-5 text-[14px] font-bold text-white disabled:opacity-50"
+          >
             {words ?? t("onboarding.continue")}
           </button>
-        </>
-      }
-    >
-      {going.error !== undefined && <Failure t={t} title={t("onboarding.failed")} error={going.error} />}
-      {children}
-    </Frame>
+          {before !== undefined && <p className="min-w-0 flex-1 text-[12.5px] leading-[1.45] text-mute">{before}</p>}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** A step the card has closed: what the user did there, or what it will ask. */
+function ClosedStep({ shell, onboarding, going, row: { step, mark, line } }: Props & { row: Row }) {
+  const { t } = shell;
+  const name = t(`onboarding.step.${step}`);
+  const words = t(mark === "skipped" ? "models.set_up" : "models.change");
+  return (
+    <div className="flex min-h-[46px] items-center gap-3 ps-[18px] pe-3.5">
+      <Circle shell={shell} step={step} mark={mark} />
+      <span className={`shrink-0 text-[14px] ${names[mark]}`}>{name}</span>
+      <span className="min-w-0 flex-1 truncate text-[13px] text-mute">{line}</span>
+      {mark !== "todo" && (
+        <button
+          type="button"
+          aria-label={`${words}, ${name}`}
+          disabled={going.saving}
+          onClick={() => onboarding.look(step)}
+          className="shrink-0 rounded-lg bg-fill px-[11px] py-1.5 text-[12.5px] font-semibold text-ink2 disabled:opacity-50"
+        >
+          {words}
+        </button>
+      )}
+    </div>
   );
 }
 
 function LanguageStep(props: Props) {
-  const { shell, onboarding } = props;
+  const { shell, onboarding, going } = props;
   const { t, picked, countries, save } = shell;
   const country = picked.country ?? computersCountry(countries);
-  const label = "flex min-w-0 flex-[1_1_260px] flex-col gap-1.5";
+  const label = "flex min-w-0 flex-col gap-1.5";
   const name = "text-[13px] font-semibold text-ink2";
 
   async function go(): Promise<void> {
@@ -116,28 +131,33 @@ function LanguageStep(props: Props) {
   }
 
   return (
-    <StepScreen {...props} step="language" disabled={country === undefined} go={() => void go()}>
+    <OpenedStep
+      {...props}
+      step="language"
+      disabled={country === undefined}
+      words={going.step === "language" ? undefined : t("resume.save")}
+      before={country === undefined ? t("onboarding.needs_country") : undefined}
+      go={() => void go()}
+    >
       <NotSaved shell={shell} />
-      <Card>
-        <div className="flex flex-wrap gap-4 p-5">
-          <div className={label}>
-            <p id="language" className={name}>
-              {t("general.language")}
-            </p>
-            <LanguageSelect labelledBy="language" value={picked.language} pick={(language) => void save({ language, country })} />
-          </div>
-          <div className={label}>
-            <p id="country" className={name}>
-              {t("general.country")}
-            </p>
-            <CountrySelect shell={shell} labelledBy="country" describedBy="country-line" value={country ?? ""} pick={(next) => void save({ country: next })} />
-            <p id="country-line" className="text-[12px] leading-[1.45] text-mute">
-              {t("onboarding.country_line")}
-            </p>
-          </div>
+      <div className="grid grid-cols-2 gap-4">
+        <div className={label}>
+          <p id="language" className={name}>
+            {t("general.language")}
+          </p>
+          <LanguageSelect tall labelledBy="language" value={picked.language} pick={(language) => void save({ language, country })} />
         </div>
-      </Card>
-    </StepScreen>
+        <div className={label}>
+          <p id="country" className={name}>
+            {t("general.country")}
+          </p>
+          <CountrySelect tall shell={shell} labelledBy="country" describedBy="country-line" value={country ?? ""} pick={(next) => void save({ country: next })} />
+          <p id="country-line" className="text-[12px] leading-[1.45] text-mute">
+            {t("onboarding.country_line")}
+          </p>
+        </div>
+      </div>
+    </OpenedStep>
   );
 }
 
@@ -147,27 +167,30 @@ function ModelStep(props: Props) {
   const state = useSyncExternalStore(models.subscribe, models.read);
   const isWithout = state.phase === "kept" && state.providers.every(({ connection }) => connection === null);
   return (
-    <StepScreen
+    <OpenedStep
       {...props}
       step="model"
       disabled={state.phase === "loading"}
       words={isWithout ? t("onboarding.without") : undefined}
       before={isWithout ? t("onboarding.no_model") : undefined}
     >
-      <p className={line}>{t("onboarding.model_line")}</p>
+      <p className="text-[14px] leading-[1.55] text-ink2">{t("onboarding.model_line")}</p>
       <Providers shell={shell} store={models} usage={usage} />
-    </StepScreen>
+    </OpenedStep>
   );
 }
 
 function ResumeStep(props: Props) {
-  const { shell, resume } = props;
+  const { shell, resume, going } = props;
   const { kept, work } = useSyncExternalStore(resume.subscribe, resume.read);
   const isReady = kept.phase === "kept" && kept.resume !== null && (work === undefined || work.phase === "unread");
   return (
-    <StepScreen {...props} step="resume" disabled={!isReady} beside={<ImportFile shell={shell} store={resume} />}>
+    <OpenedStep {...props} step="resume" disabled={!isReady} words={going.step === "resume" ? undefined : shell.t("resume.save")}>
+      <div className="flex justify-end empty:hidden">
+        <ImportFile shell={shell} store={resume} />
+      </div>
       <ResumeWork shell={shell} store={resume} />
-    </StepScreen>
+    </OpenedStep>
   );
 }
 
@@ -176,102 +199,19 @@ function WantedStep(props: Props) {
   const state = useSyncExternalStore(wanted.subscribe, wanted.read);
   const hasTitle = state.phase === "kept" && state.prefs.titles.length > 0;
   return (
-    <StepScreen
+    <OpenedStep
       {...props}
       step="wanted"
       disabled={!hasTitle}
       before={state.phase === "kept" && !hasTitle ? shell.t("error.no_title") : undefined}
     >
-      <Wanted shell={shell} store={wanted} needsTitle={false} />
-    </StepScreen>
+      <Wanted shell={shell} store={wanted} inOnboarding />
+    </OpenedStep>
   );
 }
 
-function Stop({ shell: { t, settings }, onboarding, step, at }: { shell: Ready; onboarding: OnboardingStore; step: OpenStep; at: number }) {
-  const spot = steps.indexOf(step);
-  const name = t(`onboarding.step.${step}`);
-  const look = spot < at ? "bg-goodSoft text-goodInk" : spot === at ? "bg-acc text-white" : "bg-fill text-ink3";
-  return (
-    <li aria-current={spot === at ? "step" : undefined} className="flex min-h-[54px] items-center gap-3 border-t border-line px-[18px] first:border-t-0">
-      <span className={`grid size-6 shrink-0 place-items-center rounded-full text-[12px] font-bold ${look}`}>
-        {spot < at ? <Icon name="check" size={14} /> : count(settings.language, spot + 1)}
-      </span>
-      <span className={`min-w-0 flex-1 text-[14px] ${spot === at ? "font-bold" : "font-semibold text-ink2"}`}>{name}</span>
-      {spot < at && (
-        <button
-          type="button"
-          aria-label={`${t("models.change")}, ${name}`}
-          onClick={() => onboarding.look(step)}
-          className="min-h-[34px] shrink-0 rounded-[9px] bg-fill px-3 text-[12.5px] font-semibold text-ink2"
-        >
-          {t("models.change")}
-        </button>
-      )}
-      {spot === at && <span className="shrink-0 rounded-full bg-accSoft px-[9px] py-[3px] text-[11.5px] font-bold text-accText">{t("onboarding.now")}</span>}
-    </li>
-  );
-}
-
-function PathMap({ shell, onboarding, next }: { shell: Ready; onboarding: OnboardingStore; next: OpenStep }) {
-  const { t, settings } = shell;
-  const at = steps.indexOf(next);
-  const number = (value: number): string => count(settings.language, value);
-  return (
-    <Frame
-      shell={shell}
-      title={t("onboarding.title")}
-      foot={
-        <>
-          <p className="min-w-0 flex-1 text-[14px] font-semibold">{t("onboarding.next", { step: t(`onboarding.step.${next}`) })}</p>
-          <button type="button" onClick={() => onboarding.look(next)} className={strong}>
-            {t("onboarding.continue")}
-          </button>
-        </>
-      }
-    >
-      <p className={line}>{t("onboarding.quit")}</p>
-      <div className="flex items-center gap-3">
-        <p className="shrink-0 text-[13px] font-bold">{t("onboarding.done", { done: number(at), all: number(steps.length) })}</p>
-        <div aria-hidden="true" className="flex h-1.5 flex-1 gap-1">
-          {steps.map((step, spot) => (
-            <span key={step} className={`flex-1 rounded-full ${spot < at ? "bg-good" : "bg-segTodo"}`} />
-          ))}
-        </div>
-      </div>
-      <Card>
-        <ol>
-          {steps.map((step) => (
-            <Stop key={step} shell={shell} onboarding={onboarding} step={step} at={at} />
-          ))}
-        </ol>
-      </Card>
-    </Frame>
-  );
-}
-
-function YouAreSet({ shell, onboarding }: { shell: Ready; onboarding: OnboardingStore }) {
-  const { t } = shell;
-  return (
-    <Frame
-      shell={shell}
-      title={t("onboarding.set")}
-      foot={
-        <button type="button" onClick={onboarding.finish} className={strong}>
-          {t("onboarding.open")}
-        </button>
-      }
-    >
-      <div className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
-        <Casey width={120} />
-        <p className="max-w-[460px] text-[15px] leading-[1.55]">{t("onboarding.set_line")}</p>
-      </div>
-    </Frame>
-  );
-}
-
-function view(props: Props): ReactNode {
-  const { shell, onboarding, going } = props;
-  switch (going.view) {
+function body(props: Props): ReactNode {
+  switch (props.going.view) {
     case "language":
       return <LanguageStep {...props} />;
     case "model":
@@ -280,18 +220,78 @@ function view(props: Props): ReactNode {
       return <ResumeStep {...props} />;
     case "wanted":
       return <WantedStep {...props} />;
-    case "map":
-      return going.step !== "done" && <PathMap shell={shell} onboarding={onboarding} next={going.step} />;
-    case "set":
-      return <YouAreSet shell={shell} onboarding={onboarding} />;
   }
 }
 
-/** What a new user sees before the app: 4 steps, and the map of them between 2 steps. */
+function languageLine({ language, country }: Settings): string {
+  const { name } = languages[language];
+  return country === null ? name : `${name} · ${countryName(language, country)}`;
+}
+
+function modelRow(t: Translate, language: Language, models: ModelsState): Row {
+  const step = "model";
+  if (models.phase === "loading") return { step, mark: "done" };
+  if (models.phase === "unopened") return { step, mark: "done", line: t("models.unopened") };
+  const connected = models.providers.filter(({ connection }) => connection !== null).map(({ provider }) => t(`models.name.${provider}`));
+  if (connected.length === 0) return { step, mark: "skipped", line: t("onboarding.skipped_model") };
+  return { step, mark: "done", line: new Intl.ListFormat(language, { type: "conjunction" }).format(connected) };
+}
+
+function resumeLine(t: Translate, { kept }: ResumeState): string | undefined {
+  if (kept.phase === "unopened") return t("resume.unopened");
+  if (kept.phase === "loading" || kept.resume === null) return undefined;
+  return kept.resume.source_filename ?? t("resume.version", { version: kept.resume.version });
+}
+
+/** How far the user is with each step, and the line of its row. */
+function rowsOf({ shell: { t, settings }, going: { step: at } }: Props, models: ModelsState, resume: ResumeState): Row[] {
+  const todo: Readonly<Record<OpenStep, string | undefined>> = {
+    language: undefined,
+    model: undefined,
+    resume: fileKinds(settings.language),
+    wanted: t("onboarding.wanted_line"),
+  };
+  return steps.map((step): Row => {
+    if (!isPast(step, at)) return { step, mark: "todo", line: todo[step] };
+    if (step === "model") return modelRow(t, settings.language, models);
+    return { step, mark: "done", line: step === "language" ? languageLine(settings) : resumeLine(t, resume) };
+  });
+}
+
+/** What a new user sees before the app: 1 card with a row for each step, and the open step inside it. */
 export function Onboarding(props: Props) {
+  const { shell, going, models, resume } = props;
+  const { t, settings } = shell;
+  const rows = rowsOf(props, useSyncExternalStore(models.subscribe, models.read), useSyncExternalStore(resume.subscribe, resume.read));
+  const marked = (mark: Mark): number => rows.filter((row) => row.mark === mark).length;
+  const number = (value: number): string => count(settings.language, value);
+  const skipped = marked("skipped");
+  const ready = { done: number(marked("done")), all: number(steps.length) };
   return (
-    <div ref={sendReady} key={props.going.view} className="flex h-screen flex-col">
-      {view(props)}
+    <div ref={sendReady} className="flex h-screen flex-col">
+      <header className="flex h-14 shrink-0 items-center gap-2 px-6">
+        <Casey width={44} />
+        <Wordmark />
+        <span className="ms-auto flex items-center gap-1.5 text-[12.5px] text-ink3">
+          <Icon name="check" size={14} />
+          {t("onboarding.saved")}
+        </span>
+      </header>
+      <main className="min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto flex max-w-[760px] flex-col gap-4 px-6 pt-[18px] pb-7">
+          <h1 id="setup" className="text-[28px] leading-[1.2] font-extrabold tracking-[-0.02em]">
+            {`${t("onboarding.title")} `}
+            <span className="text-ink3">{skipped === 0 ? t("onboarding.ready", ready) : t("onboarding.ready_skipped", { ...ready, skipped: number(skipped) })}</span>
+          </h1>
+          <ol aria-labelledby="setup" className="rounded-2xl bg-panel shadow-cardSh">
+            {rows.map((row) => (
+              <li key={row.step} aria-current={row.step === going.view ? "step" : undefined} className="border-t border-line first:border-t-0">
+                {row.step === going.view ? body(props) : <ClosedStep {...props} row={row} />}
+              </li>
+            ))}
+          </ol>
+        </div>
+      </main>
     </div>
   );
 }

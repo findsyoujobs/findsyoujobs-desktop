@@ -209,16 +209,20 @@ From v0.1.1 the workspace's name joins the bottom row above Usage and opens Work
 
 Onboarding fills the window, with no sidebar, before the candidate first sees Discover. A 56 px header holds Casey (happy, `carry`, 44 px), the wordmark, and "Saved as you go" with a check at the right. The main column is at most 760 px wide.
 
-Boards: `Onboarding`, `OnbLanguageDark`, `OnbAI`, `OnbAIDark`, `OnbAIKeyBad`, `OnbAIKeyChecked`, `OnbResumeDrop`, `OnbResumeReading`, `OnbResume`, `OnbResumeDark`, `OnbResumeError`, `OnbPrefs`, `OnbPrefsDark`, `OnbChrome`, `OnbChromeDark`, `OnbChromeMissing`, `OnbMailbox`, `OnbMailboxDark`, `OnbMailboxImap`, `OnbLinkedIn`, `OnbLinkedInDark`, `OnbAutopilot`, `OnbAutopilotDark`, `OnbDone`, `OnbDoneDark`, `OnbBuildStart`, `OnbBuildJob`, `OnbBuildEdu`, `OnbBuildReview`, `OnbBuildReviewDark`, `OnbBuildResume`.
+Boards: `Onboarding`, `OnbLanguageDark`, `OnbAI`, `OnbAIDark`, `OnbAIKeyBad`, `OnbAIKeyChecked`, `OnbResumeDrop`, `OnbResumeReading`, `OnbResume`, `OnbResumeDark`, `OnbResumeError`, `OnbPrefs`, `OnbPrefsDark`, `OnbChrome`, `OnbChromeDark`, `OnbChromeMissing`, `OnbMailbox`, `OnbMailboxDark`, `OnbMailboxImap`, `OnbLinkedIn`, `OnbLinkedInDark`, `OnbAutopilot`, `OnbAutopilotDark`, `OnbBuildStart`, `OnbBuildJob`, `OnbBuildEdu`, `OnbBuildReview`, `OnbBuildReviewDark`, `OnbBuildResume`.
 
-The title reads "Set up your job search." with "3 of 8 ready." under it, or "3 of 8 ready, 1 skipped.". All the steps sit in 1 card (radius 16) as 46 px rows. A row has a 24 px circle, the step's name (14 px), an "Optional" pill where it applies, a line, and "Change" on a done step or "Set up" on a skipped one.
+The title reads "Set up your job search." with "3 of 8 ready." after it in `ink3`, or "3 of 8 ready, 1 skipped.". All the steps sit in 1 card (radius 16) as 46 px rows. A row has a 24 px circle, the step's name (14 px), an "Optional" pill where it applies, a line, and "Change" on a done step or "Set up" on a skipped one.
 
-The circle is a check on `goodSoft` when done, a minus on `fill` when skipped, and the step's number in a `ringStrong` ring when to do. The open step's circle is `acc`, or a warning when Chrome is missing. The open step shows its title (17 px, 800), "Step 4 of 8", and its body.
+The circle is a check on `goodSoft` when done, a minus on `fill` when skipped, and the step's number in a `ringStrong` ring when to do. The open step's circle is `acc`, or a warning when Chrome is missing. The open step shows its title (17 px, 800), "Step 4 of 8", and its body. The body ends with the step's button, and a line beside the button says what the press does or what the step still needs.
+
+- "Change" and "Set up" open a finished step in the card. The card then goes back to the step the candidate was on. The button of steps 1 and 3 reads "Save". Step 2 keeps "Continue", because the form of each provider has its own "Save".
+- A step that opens takes the focus to its title. The page scrolls only when the title is out of sight.
+- The last step's button opens Discover. The app builds no journey screen between 2 steps and no "You're set." screen, which the `OnbPath` and `OnbDone` boards draw (Decision, maintainer, 2026-12-25).
 
 | # | Step | Its line before | Its line when done |
 |---|---|---|---|
 | 1 | "Language and country" | none | "English · India" |
-| 2 | "AI model" | "Found Claude on this Mac, signed in" | "Claude, signed in · Max plan" |
+| 2 | "AI model" | "Found Claude on this Mac, signed in" | "Claude, signed in · Max plan", or "Skipped · jobs get no score" after "Start without AI" |
 | 3 | "Your resume" | "PDF, Word, Pages or text, or build one here" | "Asha_Raman_Resume.pdf · 2 pages" |
 | 4 | "What you want" | "Titles, places, pay and job types" | "4 titles · 4 places · all job types" |
 | 5 | "Google Chrome" | none | "Found on this Mac · version 143" |
@@ -228,7 +232,7 @@ The circle is a check on `goodSoft` when done, a minus on `fill` when skipped, a
 
 The AI model comes before the resume, so Build my profile can call the model (FlowBuildProfile). Chrome found when the app started shows as done.
 
-**Step 1, "Language and country".** 2 selects side by side: "The app's language", which lists the languages of [section 7][s-a11y], and "Your country", which lists every country. The line under them reads "Sets currency, dates and job boards. India, the US, Germany and Australia have their own defaults. Every other country gets the general ones. Change any of them in Settings." The button is "Continue".
+**Step 1, "Language and country".** 2 selects side by side: "The app's language", which lists the languages of [section 7][s-a11y], and "Your country", which lists every country. The line under them reads "Sets currency, dates and job boards. India, the US, Germany and Australia have their own defaults. Every other country gets the general ones. Change any of them in Settings." The button is "Continue". With no country picked it is disabled, beside "Pick your country to go on."
 
 **Step 2, "AI model".** The line "Your resume goes only to the provider you pick." heads a list of radio rows (radius 12).
 
@@ -303,17 +307,6 @@ The build shows `RefOff`'s second line in place of "Sends each a connection invi
 | "No, only when I press Apply now" | "The app applies to a job only when you press Apply now on it." |
 
 "Look for new jobs" is a segmented control with "Every hour", "Every 4 hours", "Every day" and "On app open", over "The first scan runs right after setup." "Minimum score" shows its badge and "Great fits only", "Good fits and better" or "Weak fits included" above a slider from "Targeted · 95" to "Broad · 50" in steps of 5, over "Jobs below this score still show in Discover." The button is "Finish setup".
-
-**Done.** The title turns to "You're set." with "8 ready, 0 skipped.". A section "What happens next" shows Casey (joy, 96 px) and the rows below. The button "Open Discover" opens Discover in its empty state.
-
-| Row | Its line |
-|---|---|
-| "In 2 minutes" | "The first scan: 19 job sources, for 4 titles in 4 places." |
-| "As jobs arrive" | "Each job gets a score from 0 to 100, and shows in Discover." |
-| "Score 75 or more" | "Autopilot tailors your resume and applies on the employer's own form." |
-| "Every 4 hours" | "A new scan, so a job posted this morning reaches you today." |
-
-The `OnbPath` board draws the same steps as a path of 9 stops. Every step board uses the card list, so the app builds the card list (Decision taken by the agent, implied by the canvas).
 
 ### 4.3 Discover
 
@@ -1261,8 +1254,7 @@ Each flow is numbered steps that name the screens and controls of [section 4][s-
 6. Step 5, "Google Chrome", shows as done when Chrome was found. Otherwise the candidate presses "Download Chrome", installs it, and the step checks itself.
 7. Step 6, "Job-search mailbox", is optional. The candidate presses "Sign in with Google", "Sign in with Microsoft" or "Other mailbox", or "Skip this step".
 8. Step 7, "LinkedIn", is optional. The candidate presses "Connect LinkedIn" or "Skip this step".
-9. Step 8, "Autopilot and schedule". The candidate picks "Yes, apply for me" or "No, only when I press Apply now", how often to look, and the minimum score, then presses "Finish setup".
-10. "You're set." shows "What happens next". The candidate presses "Open Discover", and the first scan starts ([section 8.2][s-flow-scan]).
+9. Step 8, "Autopilot and schedule". The candidate picks "Yes, apply for me" or "No, only when I press Apply now", how often to look, and the minimum score, then presses "Finish setup". Discover opens, and the first scan starts ([section 8.2][s-flow-scan]).
 
 If the candidate quits during onboarding, the next launch reopens it at the first unfinished step with the answers kept ([R4.28][R4.28]).
 

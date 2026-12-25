@@ -163,7 +163,7 @@ The lists are JSON because the core reads them whole and filters jobs in Rust; S
 
 - **The editor component** (`ui/src/resume/`): markdown to HTML and back, ported from `mdHtml.ts` with its round-trip contract, in 1 `contentEditable` surface. The CSS is `ui/src/resume/resume.css`, the same file step 7's PDF render embeds, so the preview and the PDF can't drift. The old app's PDF CSS (`sidecar/app/registry/pdf.py`, `_CSS`) is the starting style.
 - **My resume** (the sidebar card from this step on): "My resume", "Edited N days ago", "Import a new file", and 2 tabs ([R4.6][R4.6]). The Profile tab is the source, 1 Edit per block. The Master resume tab is written from the profile and read as the PDF renders it, with the 3 warnings as a banner above it, a 1-line explanation each.
-- **Onboarding** (shown until the step is `done`; the sidebar is hidden while it runs). Each step fills the window under its own header. The map of the steps shows only between 2 steps, and it reopens a finished one. A launch goes straight to the step the user left. This step builds the order and steps 1 to 4 and 9. Steps 5 to 8 land with the features they switch on, each in its own step's spec. The 9 steps, in order:
+- **Onboarding** (shown until the step is `done`; the sidebar is hidden while it runs). All the steps are rows of 1 card, and the open step unfolds in place ([`ui.md` section 4.2][ui-4.2]). "Change" on a finished row reopens that step. A launch goes straight to the step the user left, and the last step's button opens Discover. This step builds the order and steps 1 to 4. Steps 5 to 8 land with the features they switch on, each in its own step's spec. The 8 steps, in order:
   1. **Language and country** ([R4.20][R4.20]). 2 selects, both preset from the computer. The country's select lists every country, and 1 line under it says it sets defaults you can change in Settings.
   2. **AI model.** Step 3's providers panel, 1 row per provider, then the CAPTCHA solver key ([R4.19][R4.19]). The step never skips ([R4.18][R4.18]): a signed-in CLI shows Ready with its account ([R4.31][R4.31]), more providers go behind "Add another provider", and Continue stays enabled. It comes before the resume, because reading a resume and Build my profile both call the model ([R4.29][R4.29]).
   3. **Your resume.** 1 upload box, "Upload your latest resume", and "Fill in my profile by hand" under it. Paste the text shows only on the error for a file with no text. After an upload the profile card shows what the app read ([R4.26][R4.26]), each block with its own Edit, and the candidate's edit wins over the file. The 3 checks ([R4.5][R4.5]) show here and in My resume. "Fill in my profile by hand" opens Build my profile: the same card over 4 pages, the questions an application form asks, which end by writing the master resume. Each job's end date is a date picker with a "Currently working here" checkbox under it ([R4.25][R4.25]).
@@ -172,8 +172,7 @@ The lists are JSON because the core reads them whole and filters jobs in Rust; S
   6. **Mailbox.** The advice to make a new address only for the job search, with Make a Gmail address ([R4.23][R4.23]), the line that names the resume's address, a Google button and a Microsoft button, and Other mailbox for IMAP. The app reads all mail in the mailbox. 1 line names the cost of a skip: each application stays Not confirmed until the candidate marks it ([R4.29][R4.29]).
   7. **LinkedIn.** The opt-in with its risk line, as drawn ([`12-linkedin-plugin.md`][12linkedin] [R12.3][R12.3]).
   8. **Autopilot.** "Apply on its own", Yes by default ([R4.24][R4.24]), the scan interval, which names its number ([`05-discovery.md`][05discovery] [R5.20][R5.20]), and the minimum score as a slider from targeted to broad, 75 by default, with the score shown ([`11-applier.md`][11applier] [R11.22][R11.22]).
-  9. **You're set.** Casey (joy) and 1 line on what runs first and when. Done opens Discover in its first-scan state, which says what happens next.
-- **Built on 2026-12-25:** steps 1 to 4 and "You're set" (`ui/src/onboarding/`), and the form of step 4 (`ui/src/wanted/`), which Settings shows again as "Job search". The scan applies the preferences to each new job, and Discover does not filter by them. Discover says so when a scan leaves out every job. The build differs from this spec in these points:
+- **Built on 2026-12-25:** steps 1 to 4 (`ui/src/onboarding/`), and the form of step 4 (`ui/src/wanted/`), which Settings shows again as "Job search". The scan applies the preferences to each new job, and Discover does not filter by them. Discover says so when a scan leaves out every job. The build differs from this spec in these points:
   - The country presets only the currency and the first place. The other rows of [section 5.6][s5.6] are not built. `crates/core/data/countries.tsv` holds every country's code and currency.
   - The app compares a job's pay with the pay floor only when both are in 1 currency. A job in another currency stays in. The conversion is not built.
   - The preset country comes from the computer's language, such as `en-US`. A computer set to US English in India presets the United States.
@@ -212,7 +211,7 @@ Career pages come first in every country ([R5.30][R5.30]). The boards live in th
 | `places.suggest`: the 5 rows of [`place-picker.md` section 10.1][placepicker-10.1]; "bangalore" and "bengaluru" give 1 label; "Milpitas" is inside "Bay Area", "Tracy" and "Santa Cruz" aren't; an unknown string is kept as text | Rust unit | [R4.12][R4.12], [R4.13][R4.13] |
 | 10,000 random prefixes: p99 under 5 ms; the process's footprint grows at most 15 MB after the index loads; no socket opens (the test runs with networking denied) | Rust integration | [R4.14][R4.14] |
 | Save bumps the version; prefs round-trip | Rust integration | [R4.8][R4.8], [R4.9][R4.9] to [R4.11][R4.11], [R4.16][R4.16], [R4.17][R4.17] |
-| Onboarding: each of the 9 steps, a quit and resume mid-wizard, the AI step with no provider connected, Build my profile; My resume's 2 tabs with each warning. Light, dark, Arabic, axe | Playwright | [R4.18][R4.18], [`ui.md` section 5][ui-5] |
+| Onboarding: each of the 8 steps, a quit and resume mid-wizard, the AI step with no provider connected, Build my profile; My resume's 2 tabs with each warning. Light, dark, Arabic, axe | Playwright | [R4.18][R4.18], [`ui.md` section 5][ui-5] |
 | Build my profile: "Currently working here" ticked leaves the end date empty and the master resume writes that job as the current one | Playwright | [R4.25][R4.25] |
 | An upload and Build my profile end on the same profile card; Back and the page bar return to a finished page with its answers kept; the bar's "pages left" counts down from 3 to the last page | Playwright | [R4.26][R4.26] |
 | The wizard starts with language and country; no step asks a PAN; "san jose" ranks by the chosen country | Rust unit and Playwright | [R4.20][R4.20] |
@@ -233,7 +232,7 @@ Career pages come first in every country ([R5.30][R5.30]). The boards live in th
 | T4.3 | Migration 0004, the resume and prefs actions | T4.2 | The store and action tests pass |
 | T4.4 | The pickers: data carried with provenance, the index, metros, `contains`, the 2 suggest actions | Step 3 | The picker tests and the memory and latency test pass |
 | T4.5 | The editor component and `resume.css`, ported with their round-trip tests | Step 3 | The vitest round-trip suite passes |
-| T4.6 | My resume's 2 tabs, the onboarding wizard in the order of [R4.29][R4.29] (language, AI model, resume or Build my profile, what you want, Chrome, mailbox, LinkedIn, autopilot, done), suggested titles, job types, About's data credits; 13 languages | T4.3 to T4.5 | Screenshots of every state, looked at, axe clean |
+| T4.6 | My resume's 2 tabs, the onboarding wizard in the order of [R4.29][R4.29] (language, AI model, resume or Build my profile, what you want, Chrome, mailbox, LinkedIn, autopilot), suggested titles, job types, About's data credits; 13 languages | T4.3 to T4.5 | Screenshots of every state, looked at, axe clean |
 | T4.7 | The live import of the maintainer's resume | T4.6; the maintainer | The maintainer's comment on the issue |
 
 ## 8. Exit check
@@ -293,6 +292,7 @@ Career pages come first in every country ([R5.30][R5.30]). The boards live in th
 [s7]: #7-tasks
 [status]: ../../../finds-you-jobs/docs/internal/status.md
 [talk]: ../talk.md
+[ui-4.2]: ui.md#42-onboarding
 [ui-4.3]: ui.md#43-discover
 [ui-5]: ui.md#5-states-every-screen-shows
 [values-items]: ../VALUES.md#what-we-stand-for

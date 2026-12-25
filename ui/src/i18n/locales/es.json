@@ -9,14 +9,11 @@
     "spent": "{{spend}} en 7 días"
   },
   "onboarding": {
-    "title": "Prepara tu búsqueda de empleo",
-    "quit": "Sal cuando quieras. La app se abre donde lo dejaste.",
+    "title": "Prepara tu búsqueda de empleo.",
+    "ready": "{{done}} de {{all}} listos.",
+    "ready_skipped": "{{done}} de {{all}} listos, omitidos: {{skipped}}.",
     "saved": "Se guarda sobre la marcha",
-    "done": "{{done}} de {{all}} hechos",
-    "next": "Tu próximo paso: {{step}}",
-    "now": "Siguiente",
     "continue": "Continuar",
-    "back": "Todos los pasos",
     "number": "Paso {{number}} de {{all}}",
     "step": {
       "language": "Idioma y país",
@@ -25,13 +22,13 @@
       "wanted": "Lo que buscas"
     },
     "failed": "Este paso no terminó",
+    "needs_country": "Elige tu país para seguir.",
     "country_line": "Fija valores iniciales, como la moneda de tu sueldo y el primer lugar de tu búsqueda de empleo. Puedes cambiar cada uno en Ajustes.",
     "model_line": "Tu currículum va solo al proveedor que elijas.",
     "no_model": "Sin un modelo, escribes tú los puestos y los empleos no reciben puntuación. Puedes añadir un modelo más tarde en Ajustes.",
     "without": "Empezar sin IA",
-    "set": "Todo listo",
-    "set_line": "Sigue a una empresa en Descubrir y luego busca. Una búsqueda guarda solo los empleos nuevos que encajan con lo que buscas.",
-    "open": "Abrir Descubrir"
+    "skipped_model": "Omitido · los empleos no reciben puntuación",
+    "wanted_line": "Puestos, lugares, sueldo y tipos de empleo"
   },
   "discover": {
     "jobs": "Empleos encontrados",
@@ -385,7 +382,7 @@
       "other": "Otro"
     },
     "keep_one": "Al menos 1 queda activado.",
-    "more": "Más filtros",
+    "more": "Más filtros: antigüedad, empresas y palabras que omitir",
     "companies": "Empresas que quieres evitar",
     "add_company": "Añade una empresa",
     "words": "Palabras que quieres evitar",
@@ -765,7 +762,8 @@
     "empty_limit": "Un campo vacío significa sin límite.",
     "wrong": "Escribe un importe de 0 a {{most}}, como {{example}}.",
     "empty": "Nada ha costado dinero todavía",
-    "unread": "No se puede leer el uso"
+    "unread": "No se puede leer el uso",
+    "discover": "Abrir Descubrir"
   },
   "applicant": {
     "line": "Los formularios piden esto y quizá tu currículum no lo dice. Una respuesta gris viene de tu currículum. La app nunca adivina un dato.",

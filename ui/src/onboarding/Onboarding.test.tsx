@@ -25,9 +25,23 @@ async function launch(core: FakeCore, language = "en-US") {
   return userEvent.setup();
 }
 
-function heading(name: string): Promise<HTMLElement> {
-  return screen.findByRole("heading", { level: 1, name });
+/** Waits for the open step of the card, or for the title of a screen outside it. */
+function heading(name: string, level = 2): Promise<HTMLElement> {
+  return screen.findByRole("heading", { level, name });
 }
+
+/** Each row of the card as its parts, and the open row as its name alone. */
+function card(): string[] {
+  const list = screen.getByRole("list", { name: /^Set up your job search/ });
+  return [...list.children].map((row) =>
+    row.getAttribute("aria-current") === "step"
+      ? `[${row.querySelector("h2")?.textContent}]`
+      : [...(row.firstElementChild?.children ?? [])].map((part) => part.textContent).filter((text) => text !== "").join(" | "),
+  );
+}
+
+const resumeKinds = "PDF, DOCX, ODT, Markdown, or TXT";
+const wantedLine = "Titles, places, pay and job types";
 
 async function press(user: UserEvent, name: string | RegExp): Promise<void> {
   await user.click(await screen.findByRole("button", { name }));
@@ -57,7 +71,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-test("a new user walks from the language to Discover, and the app then opens without onboarding", async () => {
+test("a new user walks from the language to Discover in 1 card, and the app then opens without onboarding", async () => {
   const core = fakeCore({ settings: { country: null }, step: "language" });
   const user = await launch(core, "de-DE");
 
@@ -67,23 +81,23 @@ test("a new user walks from the language to Discover, and the app then opens wit
   await user.selectOptions(screen.getByRole("combobox", { name: "Sprache der App" }), "English");
   await heading("Language and country");
   await user.selectOptions(screen.getByRole("combobox", { name: "Your country" }), "India");
-  await press(user, "Continue");
-
-  await heading("Set up your job search");
-  expect(screen.getByText("1 of 4 done")).toBeTruthy();
-  expect(screen.getByText("Your next step: AI model")).toBeTruthy();
-  expect(core.settings()).toMatchObject({ language: "en", country: "IN" });
+  await heading("Set up your job search. 0 of 4 ready.", 1);
+  expect(screen.getByText("Step 1 of 4")).toBeTruthy();
+  expect(card()).toEqual(["[Language and country]", "2 | AI model", `3 | Your resume | ${resumeKinds}`, `4 | What you want | ${wantedLine}`]);
   await press(user, "Continue");
 
   await heading("AI model");
+  expect(core.settings()).toMatchObject({ language: "en", country: "IN" });
+  await heading("Set up your job search. 1 of 4 ready.", 1);
+  expect(card()).toEqual(["Language and country | English · India | Change", "[AI model]", `3 | Your resume | ${resumeKinds}`, `4 | What you want | ${wantedLine}`]);
   await press(user, "Set up, OpenRouter");
   await user.type(screen.getByLabelText("API key"), "sk-test-key-WXYZ");
   await press(user, "Save");
   await press(user, "Continue");
-  await heading("Set up your job search");
-  await press(user, "Continue");
 
   await heading("Your resume");
+  await heading("Set up your job search. 2 of 4 ready.", 1);
+  expect(card()).toEqual(["Language and country | English · India | Change", "AI model | OpenRouter | Change", "[Your resume]", `4 | What you want | ${wantedLine}`]);
   expect(button("Continue").disabled).toBe(true);
   await user.upload(screen.getByLabelText("Choose a file"), new File([resume.markdown], "asha.md"));
   expect(await screen.findByText("If an AI model is connected, it reads a new resume 1 time to suggest job titles. Your provider can charge you for that call.")).toBeTruthy();
@@ -92,26 +106,35 @@ test("a new user walks from the language to Discover, and the app then opens wit
   await vi.waitFor(() => expect(button("Continue").disabled).toBe(false));
   expect(core.wanted.calls()).toBe(1);
   await press(user, "Continue");
-  await heading("Set up your job search");
-  await press(user, "Continue");
 
   await heading("What you want");
+  await heading("Set up your job search. 3 of 4 ready.", 1);
+  expect(card()).toEqual(["Language and country | English · India | Change", "AI model | OpenRouter | Change", "Your resume | asha.md | Change", "[What you want]"]);
   await vi.waitFor(() => expect(chips("Job titles")).toEqual(["Backend Engineer", "Site Reliability Engineer"]));
   expect(screen.getByText("open/small read your resume. The call cost $0.0042, as the provider reports it.")).toBeTruthy();
   expect(chips("Places")).toEqual(["India"]);
   expect(screen.getByRole<HTMLSelectElement>("combobox", { name: "Currency" }).value).toBe("INR");
   await press(user, "Continue");
 
-  await heading("You're set");
+  await heading("Discover", 1);
   expect(core.wanted.step()).toBe("done");
-  await press(user, "Open Discover");
-  await heading("Discover");
   expect(screen.getByRole("navigation", { name: "Screens" })).toBeTruthy();
 
   await openPage();
-  await heading("Discover");
+  await heading("Discover", 1);
   expect(asked(core, "onboarding.complete")).toEqual(["language", "model", "resume", "wanted"].map((step) => ({ step })));
   expect(core.reported).toEqual([]);
+});
+
+test("a user with a resume at hand reaches Discover from launch with 1 click on each step", async () => {
+  const core = fakeCore({ step: "language", resume, prefs: { titles: ["Cook"] } });
+  const user = await launch(core);
+  for (const step of ["Language and country", "AI model", "Your resume", "What you want"]) {
+    await heading(step);
+    await vi.waitFor(() => expect(screen.queryByRole<HTMLButtonElement>("button", { name: /^(Continue|Start without AI)$/ })?.disabled).toBe(false));
+    await press(user, /^(Continue|Start without AI)$/);
+  }
+  await heading("Discover", 1);
 });
 
 test.each<[Step, string]>([
@@ -122,7 +145,82 @@ test.each<[Step, string]>([
 ])("a user who quit at the step %s comes back to it", async (step, title) => {
   await launch(fakeCore({ step }));
   expect(await heading(title)).toBeTruthy();
-  expect(document.activeElement).toBe(await heading(title));
+  expect(screen.getAllByRole("heading", { level: 2, name: title })).toHaveLength(1);
+});
+
+test("a step that opens takes the focus to its title and scrolls it into view", async () => {
+  const seen: string[] = [];
+  const core = fakeCore({ step: "model" });
+  const user = await launch(core);
+  await heading("AI model");
+  vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(function (this: Element) {
+    seen.push(this.textContent);
+  });
+  await press(user, "Start without AI");
+  const title = await heading("Your resume");
+  expect(document.activeElement).toBe(title);
+  expect(new Set(seen)).toEqual(new Set(["Your resume"]));
+});
+
+test("Change on the first row at step 3 opens step 1, and Save there comes back to step 3", async () => {
+  const core = fakeCore({ settings: { country: "IN" }, step: "resume" });
+  await connect(core);
+  const user = await launch(core);
+  await heading("Your resume");
+  await press(user, "Change, Language and country");
+  await heading("Language and country");
+  await heading("Set up your job search. 2 of 4 ready.", 1);
+  expect(card()).toEqual(["[Language and country]", "AI model | OpenRouter | Change", `3 | Your resume | ${resumeKinds}`, `4 | What you want | ${wantedLine}`]);
+  expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
+  await user.selectOptions(screen.getByRole("combobox", { name: "Your country" }), "Germany");
+  await press(user, "Save");
+  await heading("Your resume");
+  expect(card()[0]).toBe("Language and country | English · Germany | Change");
+  expect(core.wanted.step()).toBe("resume");
+});
+
+test("an AI model the user went without is a skipped row, and Set up opens it again", async () => {
+  const core = fakeCore({ settings: { country: "IN" }, step: "resume" });
+  const user = await launch(core);
+  await heading("Set up your job search. 1 of 4 ready, 1 skipped.", 1);
+  expect(card()[1]).toBe("AI model | Skipped · jobs get no score | Set up");
+  await press(user, "Set up, AI model");
+  await heading("AI model");
+  await press(user, "Set up, OpenRouter");
+  await user.type(screen.getByLabelText("API key"), "sk-test-key-WXYZ");
+  await press(user, "Save");
+  await press(user, "Continue");
+  await heading("Your resume");
+  await heading("Set up your job search. 2 of 4 ready.", 1);
+  expect(card()[1]).toBe("AI model | OpenRouter | Change");
+});
+
+test("a row says when the app could not read what the user chose there", async () => {
+  const core = fakeCore({ step: "wanted" });
+  const broke = { code: "store_failed", detail: "disk full" };
+  core.refusals.set("llm.providers.list", broke);
+  core.refusals.set("resume.get", broke);
+  await launch(core);
+  await heading("What you want");
+  await vi.waitFor(() => expect(card().slice(1, 3)).toEqual(["AI model | Your AI providers did not open | Change", "Your resume | Your resume did not open | Change"]));
+});
+
+test("a resume with no file name shows its version on its row", async () => {
+  await launch(fakeCore({ step: "wanted", resume: { ...resume, version: 3, source_format: "typed", source_filename: null } }));
+  await vi.waitFor(() => expect(card()[2]).toBe("Your resume | Version 3 | Change"));
+});
+
+test("while a step saves, no other row opens", async () => {
+  const core = fakeCore({ step: "model" });
+  const user = await launch(core);
+  await heading("AI model");
+  let answer = (): void => undefined;
+  core.holds.set("onboarding.complete", new Promise<void>((resolve) => (answer = resolve)));
+  await press(user, "Start without AI");
+  expect(button("Change, Language and country").disabled).toBe(true);
+  expect(button("Start without AI").disabled).toBe(true);
+  answer();
+  await heading("Your resume");
 });
 
 test("with a kept language and no country, the computer's language stays out once the user picked one", async () => {
@@ -142,8 +240,10 @@ test("a computer with no country the app lists leaves the country open, and Cont
   const country = screen.getByRole<HTMLSelectElement>("combobox", { name: "Your country" });
   expect(country.selectedOptions[0]?.text).toBe("Pick a country");
   expect(button("Continue").disabled).toBe(true);
+  expect(screen.getByText("Pick your country to go on.")).toBeTruthy();
   await user.selectOptions(country, "France");
   await vi.waitFor(() => expect(button("Continue").disabled).toBe(false));
+  expect(screen.queryByText("Pick your country to go on.")).toBeNull();
 });
 
 test("when the country does not save, the step stays and says why", async () => {
@@ -167,7 +267,8 @@ test("a step the core does not complete stays open with the reason, and Continue
   expect((await screen.findByRole("alert")).textContent).toContain("This step did not finish");
   core.refusals.clear();
   await press(user, "Start without AI");
-  await heading("Set up your job search");
+  await heading("Your resume");
+  expect(screen.queryByRole("alert")).toBeNull();
 });
 
 test("without a model there is no call: the user types a title, and the app says why it suggests none", async () => {
@@ -176,7 +277,6 @@ test("without a model there is no call: the user types a title, and the app says
   const user = await launch(core);
   await heading("Your resume");
   await vi.waitFor(() => expect(button("Continue").disabled).toBe(false));
-  await press(user, "Continue");
   await press(user, "Continue");
   await heading("What you want");
   expect(core.wanted.calls()).toBe(0);
@@ -190,7 +290,7 @@ test("without a model there is no call: the user types a title, and the app says
   await user.type(screen.getByRole("combobox", { name: "Add a title" }), "plat{Enter}");
   await vi.waitFor(() => expect(chips("Job titles")).toEqual(["Platform Engineer"]));
   await press(user, "Continue");
-  await heading("You're set");
+  await heading("Discover", 1);
   expect(core.wanted.prefs().titles).toEqual(["Platform Engineer"]);
 });
 
@@ -238,7 +338,6 @@ test("the user goes on while the model reads, and the titles arrive on the step"
   await heading("Your resume");
   await vi.waitFor(() => expect(button("Continue").disabled).toBe(false));
   await press(user, "Continue");
-  await press(user, "Continue");
   expect(await screen.findByText("Your AI model reads your resume now.")).toBeTruthy();
   await emit(eventChannel, core.wanted.end());
   await vi.waitFor(() => expect(chips("Job titles")).toEqual(["Backend Engineer", "Site Reliability Engineer"]));
@@ -246,23 +345,18 @@ test("the user goes on while the model reads, and the titles arrive on the step"
   expect(asked(core, "titles.from_resume")).toEqual([]);
 });
 
-test("the map takes the user back to a finished step, and a second Continue there costs no second call", async () => {
+test("Change on a kept resume goes back to it, and Save there costs no second call", async () => {
   const core = fakeCore({ step: "wanted", resume, prefs: { titles: ["Backend Engineer"], suggested: { titles: ["Backend Engineer"], is_old: false } } });
   await connect(core);
   expect(core.wanted.calls()).toBe(1);
   const user = await launch(core);
   await heading("What you want");
-  await press(user, "All steps");
-  await heading("Set up your job search");
-  expect(screen.getByText("3 of 4 done")).toBeTruthy();
   await press(user, "Change, Your resume");
   await heading("Your resume");
-  await vi.waitFor(() => expect(button("Continue").disabled).toBe(false));
-  await press(user, "Continue");
-  await heading("Set up your job search");
-  expect(core.wanted.calls()).toBe(1);
-  await press(user, "Continue");
+  await vi.waitFor(() => expect(button("Save").disabled).toBe(false));
+  await press(user, "Save");
   await heading("What you want");
+  expect(core.wanted.calls()).toBe(1);
 });
 
 test("a preference that did not save keeps the user on the step", async () => {
@@ -281,7 +375,7 @@ test("a preference that did not save keeps the user on the step", async () => {
   await vi.waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
   expect(core.wanted.prefs().workplaces).toEqual(["remote", "onsite"]);
   await press(user, "Continue");
-  await heading("You're set");
+  await heading("Discover", 1);
 });
 
 test("when the core can't say which step the user is at, the app says so and asks again", async () => {
@@ -294,18 +388,18 @@ test("when the core can't say which step the user is at, the app says so and ask
   await heading("AI model");
 });
 
-test.each(["en", "ar"] as const)("R1.18: axe finds no WCAG 2.2 AA violation on any screen of onboarding in %s", async (language) => {
+test.each(["en", "ar"] as const)("R1.18: axe finds no WCAG 2.2 AA violation on any step of onboarding in %s", async (language) => {
   const core = fakeCore({ settings: { language }, step: "language", resume, prefs: { suggested: { titles: ["Cook", "Baker"], is_old: true }, titles: ["Cook"] } });
   const user = await launch(core);
-  for (let screens = 0; screens < 8; screens += 1) {
-    await screen.findByRole("heading", { level: 1 });
+  for (let at = 0; at < 4; at += 1) {
+    await vi.waitFor(() => expect(document.querySelectorAll("li[aria-current=step] h2[tabindex]")).toHaveLength(1));
     await vi.waitFor(() => expect(document.querySelector("[aria-busy=true]")).toBeNull());
     expect(await violations()).toEqual([]);
     const next = screen.getAllByRole<HTMLButtonElement>("button").at(-1);
-    const before = document.querySelector("h1");
+    const before = document.querySelector("li[aria-current=step]");
     await vi.waitFor(() => expect(next?.disabled).toBe(false));
     await user.click(next as HTMLElement);
-    await vi.waitFor(() => expect(document.querySelector("h1")).not.toBe(before));
+    await vi.waitFor(() => expect(document.querySelector("li[aria-current=step]")).not.toBe(before));
   }
   expect(await screen.findByRole("navigation")).toBeTruthy();
 });

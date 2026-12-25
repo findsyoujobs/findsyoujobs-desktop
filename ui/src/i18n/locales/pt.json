@@ -9,14 +9,11 @@
     "spent": "{{spend}} em 7 dias"
   },
   "onboarding": {
-    "title": "Prepare sua busca de emprego",
-    "quit": "Saia quando quiser. O app abre onde você parou.",
+    "title": "Prepare sua busca de emprego.",
+    "ready": "{{done}} de {{all}} prontas.",
+    "ready_skipped": "{{done}} de {{all}} prontas, puladas: {{skipped}}.",
     "saved": "Salvo conforme você avança",
-    "done": "{{done}} de {{all}} prontas",
-    "next": "Sua próxima etapa: {{step}}",
-    "now": "Próxima",
     "continue": "Continuar",
-    "back": "Todas as etapas",
     "number": "Etapa {{number}} de {{all}}",
     "step": {
       "language": "Idioma e país",
@@ -25,13 +22,13 @@
       "wanted": "O que você procura"
     },
     "failed": "Esta etapa não terminou",
+    "needs_country": "Escolha seu país para continuar.",
     "country_line": "Ele define valores iniciais, como a moeda do seu salário e o primeiro lugar da sua busca de emprego. Você pode mudar cada um deles nas Configurações.",
     "model_line": "Seu currículo vai só para o provedor que você escolher.",
     "no_model": "Sem um modelo, você digita os cargos e as vagas não recebem pontuação. Você pode adicionar um modelo depois nas Configurações.",
     "without": "Começar sem IA",
-    "set": "Tudo pronto",
-    "set_line": "Siga uma empresa em Descobrir e depois faça uma busca. Ela guarda só as vagas novas que combinam com o que você procura.",
-    "open": "Abrir Descobrir"
+    "skipped_model": "Pulada · as vagas não recebem pontuação",
+    "wanted_line": "Cargos, lugares, salário e tipos de vaga"
   },
   "discover": {
     "jobs": "Vagas encontradas",
@@ -385,7 +382,7 @@
       "other": "Outro"
     },
     "keep_one": "Pelo menos 1 fica ligado.",
-    "more": "Mais filtros",
+    "more": "Mais filtros: data da vaga, empresas e palavras a ignorar",
     "companies": "Empresas a evitar",
     "add_company": "Adicione uma empresa",
     "words": "Palavras a evitar",
@@ -765,7 +762,8 @@
     "empty_limit": "Um campo vazio significa sem limite.",
     "wrong": "Digite um valor de 0 a {{most}}, como {{example}}.",
     "empty": "Nada custou nada ainda",
-    "unread": "Não foi possível ler o uso"
+    "unread": "Não foi possível ler o uso",
+    "discover": "Abrir Descobrir"
   },
   "applicant": {
     "line": "Os formulários pedem isto, e o seu currículo talvez não diga. Uma resposta cinza vem do seu currículo. O app nunca adivinha um dado.",

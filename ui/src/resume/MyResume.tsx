@@ -1,5 +1,5 @@
 import { type ReactNode, useSyncExternalStore } from "react";
-import type { Resume } from "../api/types";
+import type { Language, Resume } from "../api/types";
 import { Failure } from "../Failure";
 import { Icon } from "../icons";
 import type { Ready } from "../shell";
@@ -12,6 +12,11 @@ const quiet = "min-h-[34px] shrink-0 rounded-[9px] bg-panel px-[13px] text-[13px
 const strong = "min-h-[34px] shrink-0 rounded-[9px] bg-acc px-3.5 text-[13px] font-bold text-white disabled:opacity-50";
 
 type Props = { shell: Ready; store: ResumeStore };
+
+/** The kinds of file the app reads, as a list in the user's language. */
+export function fileKinds(language: Language): string {
+  return new Intl.ListFormat(language, { type: "disjunction" }).format(formats);
+}
 
 function FileButton({ words, primary, pick }: { words: string; primary?: boolean; pick: (file: File) => void }) {
   return (
@@ -35,7 +40,6 @@ function FileButton({ words, primary, pick }: { words: string; primary?: boolean
 }
 
 function Upload({ shell: { t, settings }, store }: Props) {
-  const either = new Intl.ListFormat(settings.language, { type: "disjunction" }).format(formats);
   const size = new Intl.NumberFormat(settings.language, { style: "unit", unit: "megabyte" }).format(20);
   return (
     <>
@@ -44,7 +48,7 @@ function Upload({ shell: { t, settings }, store }: Props) {
           <Icon name="upload" size={24} />
         </span>
         <h2 className="text-[16px] font-extrabold">{t("resume.upload")}</h2>
-        <p className="text-[12.5px] text-mute">{t("resume.limits", { formats: either, size })}</p>
+        <p className="text-[12.5px] text-mute">{t("resume.limits", { formats: fileKinds(settings.language), size })}</p>
         <FileButton primary words={t("resume.choose")} pick={store.pick} />
       </div>
       <p className="flex items-center justify-center gap-2 text-[12.5px] text-mute">

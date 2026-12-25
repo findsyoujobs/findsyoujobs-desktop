@@ -9,14 +9,11 @@
     "spent": "{{spend}} in 7 Tagen"
   },
   "onboarding": {
-    "title": "Richte deine Jobsuche ein",
-    "quit": "Du kannst jederzeit aufhören. Die App öffnet sich dort, wo du warst.",
+    "title": "Richte deine Jobsuche ein.",
+    "ready": "{{done}} von {{all}} fertig.",
+    "ready_skipped": "{{done}} von {{all}} fertig, {{skipped}} übersprungen.",
     "saved": "Wird laufend gespeichert",
-    "done": "{{done}} von {{all}} erledigt",
-    "next": "Dein nächster Schritt: {{step}}",
-    "now": "Als Nächstes",
     "continue": "Weiter",
-    "back": "Alle Schritte",
     "number": "Schritt {{number}} von {{all}}",
     "step": {
       "language": "Sprache und Land",
@@ -25,13 +22,13 @@
       "wanted": "Was du suchst"
     },
     "failed": "Dieser Schritt wurde nicht abgeschlossen",
+    "needs_country": "Wähle dein Land, um weiterzumachen.",
     "country_line": "Das legt Vorgaben fest, zum Beispiel die Währung deines Gehalts und den ersten Ort deiner Jobsuche. Du kannst jede davon in den Einstellungen ändern.",
     "model_line": "Dein Lebenslauf geht nur an den Anbieter, den du wählst.",
     "no_model": "Ohne Modell gibst du deine Jobtitel selbst ein, und Jobs bekommen keine Bewertung. Du kannst später in den Einstellungen ein Modell hinzufügen.",
     "without": "Ohne KI starten",
-    "set": "Alles bereit",
-    "set_line": "Folge in Entdecken einem Unternehmen und starte dann eine Suche. Eine Suche behält nur die neuen Jobs, die zu deiner Jobsuche passen.",
-    "open": "Entdecken öffnen"
+    "skipped_model": "Übersprungen · Jobs bekommen keine Bewertung",
+    "wanted_line": "Jobtitel, Orte, Gehalt und Jobarten"
   },
   "discover": {
     "jobs": "Gefundene Jobs",
@@ -385,7 +382,7 @@
       "other": "Andere"
     },
     "keep_one": "Mindestens 1 bleibt an.",
-    "more": "Weitere Filter",
+    "more": "Weitere Filter: Alter der Anzeige, Unternehmen und Wörter zum Auslassen",
     "companies": "Unternehmen, die du nicht willst",
     "add_company": "Unternehmen hinzufügen",
     "words": "Wörter, die du nicht willst",
@@ -765,7 +762,8 @@
     "empty_limit": "Ein leeres Feld bedeutet kein Limit.",
     "wrong": "Gib einen Betrag von 0 bis {{most}} ein, zum Beispiel {{example}}.",
     "empty": "Noch hat nichts etwas gekostet",
-    "unread": "Der Verbrauch ist nicht lesbar"
+    "unread": "Der Verbrauch ist nicht lesbar",
+    "discover": "Entdecken öffnen"
   },
   "applicant": {
     "line": "Danach fragen Formulare, und dein Lebenslauf sagt es vielleicht nicht. Eine graue Antwort stammt aus deinem Lebenslauf. Die App rät nie.",

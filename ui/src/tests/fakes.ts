@@ -168,8 +168,8 @@ export function fakeDisplay(first: { width?: number; dark?: boolean } = {}) {
   };
 }
 
-/** Gives jsdom's dialog the 2 methods it lacks. */
-function fakeDialogs(): void {
+/** Gives jsdom the methods it lacks: the dialog's 2, and `scrollIntoView`, because jsdom lays nothing out. */
+function fakeMethods(): void {
   Object.assign(HTMLDialogElement.prototype, {
     showModal(this: HTMLDialogElement) {
       this.open = true;
@@ -178,6 +178,7 @@ function fakeDialogs(): void {
       this.open = false;
     },
   });
+  Element.prototype.scrollIntoView = () => undefined;
 }
 
 export async function openPage(): Promise<void> {
@@ -188,7 +189,7 @@ export async function openPage(): Promise<void> {
   document.documentElement.lang = page.documentElement.lang;
   document.head.innerHTML = page.head.innerHTML;
   document.body.innerHTML = page.body.innerHTML;
-  fakeDialogs();
+  fakeMethods();
   vi.resetModules();
   await import("../main");
 }
