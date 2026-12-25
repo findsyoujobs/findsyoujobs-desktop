@@ -348,14 +348,11 @@ fn known_places(index: &Index, places: Vec<WantedPlace>) -> Result<Vec<WantedPla
     Ok(known)
 }
 
-/// The preferences in the form that the scan's filter reads.
-pub(crate) async fn wanted(ctx: &Ctx) -> Result<Preferences, CoreError> {
+/// The preferences in the form that the scan's filter reads, and the wanted places.
+pub(crate) async fn wanted(ctx: &Ctx) -> Result<(Preferences, Vec<WantedPlace>), CoreError> {
     let prefs = get(ctx.clone(), NoInput {}).await?;
-    let places: Vec<String> = prefs.places.iter().filter_map(WantedPlace::key).collect();
-    Ok(Preferences {
+    let preferences = Preferences {
         titles: prefs.titles,
-        only_remote: places.is_empty() && !prefs.places.is_empty(),
-        places,
         workplaces: prefs.workplaces.into_iter().map(Into::into).collect(),
         job_types: prefs.job_types.into_iter().map(Into::into).collect(),
         floor: prefs.pay_floor.map(|floor| Floor {
@@ -365,7 +362,8 @@ pub(crate) async fn wanted(ctx: &Ctx) -> Result<Preferences, CoreError> {
         max_age_days: prefs.freshness_days.map(Into::into),
         excluded_companies: prefs.exclude_companies,
         excluded_keywords: prefs.exclude_keywords,
-    })
+    };
+    Ok((preferences, prefs.places))
 }
 
 impl From<WantedWorkplace> for PostedWorkplace {

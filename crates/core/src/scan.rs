@@ -20,7 +20,7 @@ use tokio::task::JoinSet;
 use crate::app::NoInput;
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
-use crate::places::{self, Index};
+use crate::places::{self, Index, WantedPlace};
 use crate::prefs;
 use crate::runner::kinds::OpCtx;
 use crate::runner::{self, ListInput, Operation, OperationInput};
@@ -98,14 +98,15 @@ impl BoardReport {
 /// What decides whether a scan keeps a new job.
 struct Search {
     preferences: Preferences,
-    places: &'static Index,
+    places: Vec<WantedPlace>,
+    index: &'static Index,
     now: i64,
 }
 
 impl Search {
     fn wants(&self, posting: &Posting) -> bool {
-        self.places
-            .with_filter(|places| hidden_by(posting, &self.preferences, places, self.now).is_none())
+        let is_elsewhere = |posting: &Posting| self.index.is_elsewhere(&self.places, posting);
+        hidden_by(posting, &self.preferences, is_elsewhere, self.now).is_none()
     }
 }
 
@@ -156,9 +157,11 @@ pub(crate) async fn scan(ctx: OpCtx, _input: NoInput) -> Result<ScanReport, Core
 
 async fn read_boards(ctx: &OpCtx) -> Result<ScanReport, CoreError> {
     let core = &ctx.core;
+    let (preferences, places) = prefs::wanted(core).await?;
     let search = Arc::new(Search {
-        preferences: prefs::wanted(core).await?,
-        places: places::index().await?,
+        preferences,
+        places,
+        index: places::index().await?,
         now: core.clock.now(),
     });
     let sources = core.store.read(sources::enabled).await?;

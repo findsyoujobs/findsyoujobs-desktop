@@ -1,63 +1,9 @@
-use findsyoujobs_sources::filters::{Filter, Floor, Places, Preferences, hidden_by};
+use findsyoujobs_sources::filters::{Filter, Floor, Preferences, hidden_by};
 use findsyoujobs_sources::posting::{JobType, Posting, Workplace};
 use findsyoujobs_sources::salary::Salary;
 
 const DAY: i64 = 86_400_000;
 const NOW: i64 = 1_798_000_000_000;
-
-const WORLD: &[(&str, &[&str])] = &[
-    ("Pune", &["Maharashtra", "India"]),
-    ("Bengaluru", &["Karnataka", "India"]),
-    (
-        "Charlotte, NC",
-        &["NC", "North Carolina", "US", "USA", "United States"],
-    ),
-    (
-        "Raleigh, NC",
-        &["NC", "North Carolina", "US", "USA", "United States"],
-    ),
-    ("Austin, TX", &["TX", "Texas", "US", "USA", "United States"]),
-    (
-        "San Francisco, CA",
-        &["CA", "California", "US", "USA", "United States"],
-    ),
-    ("NY", &["US", "USA", "United States"]),
-    ("Washington, D.C.", &["D.C.", "US", "USA", "United States"]),
-    ("Maharashtra", &["India"]),
-    ("CA", &["US", "USA", "United States"]),
-    ("TX", &["US", "USA", "United States"]),
-    ("India", &["India", "APAC"]),
-    ("US", &["United States", "USA"]),
-    ("USA", &["United States", "US"]),
-    ("United States", &["USA", "US"]),
-    ("Germany", &[]),
-    ("Berlin", &["Germany"]),
-];
-
-fn contains(outer: &str, inner: &str) -> Option<bool> {
-    let known = |name: &str| {
-        WORLD
-            .iter()
-            .any(|(place, around)| *place == name || around.contains(&name))
-    };
-    if outer == inner {
-        return Some(true);
-    }
-    let around = WORLD
-        .iter()
-        .find(|(place, _)| *place == inner)
-        .map(|(_, around)| *around)?;
-    known(outer).then(|| around.contains(&outer))
-}
-
-fn is_region(name: &str) -> bool {
-    WORLD.iter().any(|(_, around)| around.contains(&name)) || name == "NY"
-}
-
-const INDEX: Places = Places {
-    contains: &contains,
-    is_region: &is_region,
-};
 
 fn strings(items: &[&str]) -> Vec<String> {
     items.iter().map(ToString::to_string).collect()
@@ -81,7 +27,7 @@ fn job() -> Posting {
 }
 
 fn verdict(posting: &Posting, preferences: &Preferences) -> Option<Filter> {
-    hidden_by(posting, preferences, &INDEX, NOW)
+    hidden_by(posting, preferences, |_| false, NOW)
 }
 
 #[test]
@@ -98,8 +44,6 @@ fn a_job_with_nothing_stated_passes_every_filter_but_the_title() {
     };
     let strict = Preferences {
         titles: strings(&["AI Engineer"]),
-        places: strings(&["Pune"]),
-        only_remote: true,
         workplaces: vec![Workplace::Remote],
         job_types: vec![JobType::FullTime],
         floor: Some(Floor {
@@ -364,21 +308,6 @@ fn a_stated_job_type_must_be_wanted_and_1_of_several_is_enough() {
 }
 
 #[test]
-fn a_remote_job_in_the_state_around_a_wanted_city_passes() {
-    let remote = |place: &str| Posting {
-        location_text: format!("Remote, {place}"),
-        workplace: Workplace::Remote,
-        ..job()
-    };
-    let preferences = Preferences {
-        places: strings(&["Austin, TX"]),
-        ..Preferences::default()
-    };
-    assert_eq!(verdict(&remote("TX"), &preferences), None);
-    assert_eq!(verdict(&remote("India"), &preferences), Some(Filter::Place));
-}
-
-#[test]
 fn only_a_stated_maximum_under_the_floor_in_the_same_currency_hides_a_job() {
     let floor = Preferences {
         floor: Some(Floor {
@@ -476,184 +405,24 @@ fn a_job_older_than_the_limit_is_hidden() {
 }
 
 #[test]
-fn a_job_passes_when_1_of_its_places_may_be_a_wanted_one() {
-    let wanted = Preferences {
-        places: strings(&["Maharashtra", "Germany"]),
+fn a_job_elsewhere_is_hidden_and_only_a_job_that_passes_the_rest_is_asked_about() {
+    let nothing = Preferences::default();
+    assert_eq!(
+        hidden_by(&job(), &nothing, |_| true, NOW),
+        Some(Filter::Place)
+    );
+    let another = Preferences {
+        titles: strings(&["Zookeeper"]),
         ..Preferences::default()
     };
-    for (location, expected) in [
-        ("Pune", None),
-        ("Maharashtra", None),
-        ("Bengaluru", Some(Filter::Place)),
-        ("India", None),
-        ("San Francisco, CA", Some(Filter::Place)),
-        ("San Francisco, CA; Berlin", None),
-        ("San Francisco, CA | Bengaluru", Some(Filter::Place)),
-        ("Bengaluru or Pune", None),
-        ("Bengaluru / Pune", None),
-        ("Hybrid - Bengaluru", Some(Filter::Place)),
-        ("Hybrid, Pune", None),
-        ("Bengaluru, Pune", None),
-        ("Atlantis", None),
-        ("", None),
-        (" ; ", None),
-    ] {
-        let posting = Posting {
-            location_text: location.to_string(),
-            ..job()
-        };
-        assert_eq!(verdict(&posting, &wanted), expected, "{location}");
-    }
-}
-
-#[test]
-fn a_city_decides_before_the_region_written_after_it() {
-    const HIDDEN: Option<Filter> = Some(Filter::Place);
-    for (location, wanted, expected) in [
-        ("Pune, India", "Germany", HIDDEN),
-        ("Pune, India", "Maharashtra", None),
-        ("Pune, India", "India", None),
-        ("Pune, Maharashtra, India", "Germany", HIDDEN),
-        ("Pune, Maharashtra, India", "Pune", None),
-        ("Berlin, Germany", "Pune", HIDDEN),
-        ("Bengaluru, India", "Pune", HIDDEN),
-        ("Bengaluru, Pune", "Germany", HIDDEN),
-        ("Bengaluru, Berlin", "Pune", HIDDEN),
-        ("Bengaluru, Berlin", "Germany", None),
-        ("India, Berlin", "Pune", None),
-        ("Bengaluru; India", "Pune", None),
-        ("Bengaluru; Germany", "Pune", HIDDEN),
-        ("Atlantis, India", "Germany", HIDDEN),
-        ("Atlantis, India", "Pune", None),
-        ("Atlantis, Narnia", "Pune", None),
-        ("Whitefield, Bengaluru, India", "Pune", HIDDEN),
-        ("Whitefield; Bengaluru", "Pune", None),
-        ("Pune, Germany", "Pune", None),
-        ("Pune - India", "Germany", HIDDEN),
-        ("Pune \u{2013} India", "Germany", HIDDEN),
-        ("Pune \u{2014} India", "Germany", HIDDEN),
-        ("Bengaluru - India", "Pune", HIDDEN),
-        ("Bengaluru - Karnataka - India", "Pune", HIDDEN),
-        ("Pune-India", "Germany", None),
-        ("Pune (India)", "Germany", HIDDEN),
-        ("Pune (India)", "Pune", None),
-        ("Pune [India]", "Germany", HIDDEN),
-        ("Pune: India", "Germany", HIDDEN),
-        ("Berlin (Germany)", "Pune", HIDDEN),
-        ("Berlin, Germany.", "Pune", HIDDEN),
-        ("Pune, India.", "Germany", HIDDEN),
-        ("San Francisco, CA.", "Pune", HIDDEN),
-        ("Washington, D.C.", "Pune", HIDDEN),
-        ("Washington, D.C.", "United States", None),
-        ("United States", "Pune", HIDDEN),
-        ("San Francisco, CA", "Pune", HIDDEN),
-        ("San Francisco, CA", "California", None),
-    ] {
-        let posting = Posting {
-            location_text: location.to_string(),
-            ..job()
-        };
-        let preferences = Preferences {
-            places: strings(&[wanted]),
-            ..Preferences::default()
-        };
-        assert_eq!(
-            verdict(&posting, &preferences),
-            expected,
-            "{location} for {wanted}"
-        );
-    }
-}
-
-#[test]
-fn each_mark_between_2_places_parts_them() {
-    let pune = Preferences {
-        places: strings(&["Pune"]),
-        ..Preferences::default()
+    let mut is_asked = false;
+    let is_elsewhere = |_: &Posting| {
+        is_asked = true;
+        true
     };
-    for location in [
-        "Bengaluru | Berlin",
-        "Bengaluru; Berlin",
-        "Bengaluru / Berlin",
-        "Bengaluru\nBerlin",
-        "Bengaluru or Berlin",
-        "Bengaluru OR Berlin",
-        "Remote-Friendly Bengaluru",
-        "Bengaluru (Travel Required)",
-    ] {
-        let posting = Posting {
-            location_text: location.to_string(),
-            ..job()
-        };
-        assert_eq!(verdict(&posting, &pune), Some(Filter::Place), "{location}");
-    }
-}
-
-#[test]
-fn a_remote_job_passes_when_its_place_is_a_wanted_one() {
-    for (location, wanted, expected) in [
-        ("Remote", "Pune", None),
-        ("Remote, Worldwide", "Pune", None),
-        ("Remote, Worldwide or India", "Germany", None),
-        ("Anywhere (100% remote)", "Pune", None),
-        ("Remote (Travel Required)", "Pune", None),
-        ("", "Pune", None),
-        ("Remote - USA only", "Pune", Some(Filter::Place)),
-        ("Remote - USA only", "United States", None),
-        ("Remote (US)", "Austin, TX", None),
-        ("Remote within India", "Bengaluru", None),
-        ("Remote in TX, CA, NY", "Austin, TX", None),
-        ("Remote in CA, NY", "Austin, TX", Some(Filter::Place)),
-        ("Remote in CA, NY", "United States", None),
-        ("Remote - CA; Remote - TX", "Austin, TX", None),
-        ("Remote - APAC", "India", None),
-        ("Remote - EMEA", "Pune", None),
-        ("Charlotte, NC", "North Carolina", None),
-        ("Charlotte, NC", "Pune", Some(Filter::Place)),
-        ("Remote anywhere in India", "Germany", Some(Filter::Place)),
-        ("Pune, India", "Germany", Some(Filter::Place)),
-        ("Atlantis, India", "Pune", None),
-        ("Atlantis, India", "Germany", Some(Filter::Place)),
-    ] {
-        let posting = Posting {
-            location_text: location.to_string(),
-            workplace: Workplace::Remote,
-            ..job()
-        };
-        let preferences = Preferences {
-            places: strings(&[wanted]),
-            ..Preferences::default()
-        };
-        assert_eq!(
-            verdict(&posting, &preferences),
-            expected,
-            "{location} for {wanted}"
-        );
-    }
-}
-
-#[test]
-fn remote_work_with_no_place_keeps_every_remote_job_and_no_job_elsewhere() {
-    let preferences = Preferences {
-        only_remote: true,
-        ..Preferences::default()
-    };
-    for (location, workplace, expected) in [
-        ("Remote - USA only", Workplace::Remote, None),
-        ("Pune, India", Workplace::Remote, None),
-        ("Pune, India", Workplace::Hybrid, Some(Filter::Place)),
-        ("Pune, India", Workplace::Unknown, Some(Filter::Place)),
-        ("", Workplace::Unknown, None),
-    ] {
-        let posting = Posting {
-            location_text: location.to_string(),
-            workplace,
-            ..job()
-        };
-        assert_eq!(
-            verdict(&posting, &preferences),
-            expected,
-            "{location} {workplace:?}"
-        );
-    }
+    assert_eq!(
+        hidden_by(&job(), &another, is_elsewhere, NOW),
+        Some(Filter::Title)
+    );
+    assert!(!is_asked);
 }
