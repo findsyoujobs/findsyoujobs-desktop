@@ -179,6 +179,7 @@ The lists are JSON because the core reads them whole and filters jobs in Rust; S
   - The preset country comes from the computer's language, such as `en-US`. A computer set to US English in India presets the United States.
   - The resume step shows the text of the resume in place of the profile card. The file card names no page count.
   - The upload box takes no drop. Tauri takes file drops itself until `dragDropEnabled` is off, and the QA driver can't drag a file from Finder to prove it.
+  - "Find jobs", the button of step 4, ends onboarding and queues the first scan in 1 write. So a crash leaves both or none, and a second press starts no second scan.
   - Build my profile, the profile card, the right to work question and the CAPTCHA solver key are not built.
 - Filters and preferences are 2 things for now. Discover's Filters narrow the list on screen, and "Job search" decides what a scan keeps.
 

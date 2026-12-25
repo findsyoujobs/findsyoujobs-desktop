@@ -2,7 +2,8 @@
 
 use std::fmt;
 
-use findsyoujobs_store::{onboarding, prefs, resume};
+use findsyoujobs_store::ops::RequestedBy;
+use findsyoujobs_store::{Connection, StoreError, onboarding, prefs, resume};
 #[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -11,6 +12,7 @@ use serde_json::json;
 use crate::app::NoInput;
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
+use crate::scan;
 use crate::scoring::no_resume;
 use crate::settings::known;
 
@@ -64,8 +66,18 @@ pub async fn state(ctx: Ctx, _input: NoInput) -> Result<At, CoreError> {
     })
 }
 
-/// Completes the step the user is at. One they completed before stays complete, and one they have not
-/// reached is refused.
+/// Ends onboarding in the write that queues the first scan, so a crash leaves both or none, and a
+/// second press queues no second scan.
+fn finish(db: &Connection, _scan: &str) -> Result<bool, StoreError> {
+    let is_first = onboarding::step(db)? == Step::Wanted.to_string();
+    if is_first {
+        onboarding::set_step(db, &Step::Done.to_string())?;
+    }
+    Ok(is_first)
+}
+
+/// Completes the step the user is at. The last one starts the first scan. One they completed before
+/// stays complete, and one they have not reached is refused.
 pub async fn complete(ctx: Ctx, At { step }: At) -> Result<At, CoreError> {
     let read = |db: &_| {
         let has_resume = resume::get(db)?.is_some();
@@ -89,6 +101,12 @@ pub async fn complete(ctx: Ctx, At { step }: At) -> Result<At, CoreError> {
         return Err(no_title());
     }
     let next = step.next();
+    if step == Step::Wanted {
+        ctx.runner
+            .submit_if(scan::KIND, RequestedBy::User, json!({}), finish)
+            .await?;
+        return Ok(At { step: next });
+    }
     ctx.store
         .write(move |db| onboarding::set_step(db, &next.to_string()))
         .await?;

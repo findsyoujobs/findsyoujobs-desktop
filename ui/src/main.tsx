@@ -28,7 +28,7 @@ createRoot(root).render(
   <StrictMode>
     <App
       store={startShell()}
-      onboarding={startOnboarding(models, resume, wanted)}
+      onboarding={startOnboarding(models, resume, wanted, discover)}
       discover={discover}
       applicant={applicant}
       applications={applications}

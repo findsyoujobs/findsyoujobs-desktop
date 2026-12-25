@@ -26,11 +26,13 @@ export type Act = "open" | "trash" | "restore" | "different" | "scan" | "unfollo
 export type Failed = { act: Act; error: unknown };
 
 /** `started` is the job whose application the user starts or started here, so its pane stays. */
-export type DiscoverState = { jobs: Jobs; view: View; older: boolean; detail: Detail | undefined; failed: Failed | undefined; started: string | undefined };
+export type DiscoverState = { jobs: Jobs; view: View; older: boolean; detail: Detail | undefined; failed: Failed | undefined; started: string | undefined; hushed: boolean };
 export type DiscoverStore = {
   read: () => DiscoverState;
   subscribe: (changed: () => void) => () => void;
   open: () => void;
+  /** Closes Casey's line about the first scan. */
+  hush: () => void;
   refresh: () => void;
   look: (change: Partial<View>) => void;
   more: () => void;
@@ -76,11 +78,12 @@ export function startDiscover(tracked: () => void): DiscoverStore {
   const watchers = new Set<() => void>();
   let state: DiscoverState = {
     jobs: { phase: "loading" },
-    view: { ...noFilters, days: 30, tab: "all", search: "", sort: "best_match", reversed: false },
+    view: { ...noFilters, tab: "all", search: "", sort: "best_match", reversed: false },
     older: false,
     detail: undefined,
     failed: undefined,
     started: undefined,
+    hushed: false,
   };
   let rows = page;
   let listening = false;
@@ -111,7 +114,7 @@ export function startDiscover(tracked: () => void): DiscoverStore {
       ]);
       if (view !== state.view) return;
       show({ jobs: { phase: "shown", list, scans: scansOf(operations), sources, lastScan: last_scan, scoring } });
-      const first = list.jobs.find((job) => !job.is_older)?.id;
+      const first = (list.jobs.find((job) => !job.is_older) ?? list.jobs[0])?.id;
       const id = state.detail?.id ?? first;
       if (id !== undefined) await detail(id);
       if (state.detail?.phase === "shown" && state.detail.job.is_tracked && state.detail.id !== state.started) {
@@ -181,9 +184,10 @@ export function startDiscover(tracked: () => void): DiscoverStore {
       };
     },
     open() {
-      show({ jobs: { phase: "loading" } });
+      show({ jobs: { phase: "loading" }, view: { ...state.view } });
       void reload();
     },
+    hush: () => show({ hushed: true }),
     refresh() {
       show({ started: undefined });
       void reload();

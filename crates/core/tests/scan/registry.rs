@@ -167,7 +167,7 @@ async fn the_end_of_a_scan_counts_the_boards_that_failed_and_the_next_scan_reads
     assert_eq!(last(&app.scan().await?, "state"), "succeeded");
     assert_eq!(
         app.last_scan().await?,
-        json!({ "unread": 2, "not_wanted": 0 })
+        json!({ "unread": 2, "read_none": false, "not_wanted": 0 })
     );
     assert_eq!(app.titles(json!({})).await?, ["Engineer"]);
 
@@ -176,9 +176,32 @@ async fn the_end_of_a_scan_counts_the_boards_that_failed_and_the_next_scan_reads
     app.scan().await?;
     assert_eq!(
         app.last_scan().await?,
-        json!({ "unread": 1, "not_wanted": 0 })
+        json!({ "unread": 1, "read_none": false, "not_wanted": 0 })
     );
     assert_eq!(app.companies().await?.len(), 2);
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_first_scan_that_reads_no_board_says_so_and_a_board_with_no_job_is_a_read_one() -> Outcome
+{
+    let boards = Boards::default();
+    boards.set(DATABRICKS_API, Page::Status(500));
+    boards.set(STRIPE_API, Page::Text("<html>We moved</html>".to_owned()));
+    let app = App::with_registry(boards, &[DATABRICKS, STRIPE]).await?;
+    app.scan().await?;
+    assert_eq!(
+        app.last_scan().await?,
+        json!({ "unread": 2, "read_none": true, "not_wanted": 0 })
+    );
+    assert_eq!(app.titles(json!({})).await?, Vec::<String>::new());
+
+    app.boards.set(STRIPE_API, board_of("stripe", &[]));
+    app.scan().await?;
+    assert_eq!(
+        app.last_scan().await?,
+        json!({ "unread": 1, "read_none": false, "not_wanted": 0 })
+    );
     Ok(())
 }
 

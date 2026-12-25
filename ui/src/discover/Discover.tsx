@@ -38,7 +38,14 @@ function IconButton({ icon, name, disabled, press }: { icon: IconName; name: str
   );
 }
 
-function Status({ shell: { t, settings }, scans: { going, ended } }: { shell: Ready; scans: Scans }) {
+/** The scan that ended with nothing to show for it, when no other one waits or runs. */
+function brokenScan({ scans: { going, ended }, lastScan }: Shown): Scans["ended"] {
+  if (going !== undefined || (ended?.state === "succeeded" && lastScan?.read_none !== true)) return undefined;
+  return ended;
+}
+
+function Status({ shell: { t, settings }, shown }: { shell: Ready; shown: Shown }) {
+  const { going, ended } = shown.scans;
   const { language } = settings;
   if (going !== undefined) {
     const [done, total, found] = (going.progress_note?.split("/") ?? []).map((number) => count(language, Number(number)));
@@ -46,22 +53,46 @@ function Status({ shell: { t, settings }, scans: { going, ended } }: { shell: Re
   }
   if (ended === undefined) return t("discover.never");
   const when = moment(language, ended.finished_at ?? ended.created_at);
-  return ended.state === "succeeded" ? t("discover.updated", { when }) : <span className="font-bold text-warnInk">{t("discover.scan_failed", { when })}</span>;
+  return brokenScan(shown) === undefined ? t("discover.updated", { when }) : <span className="font-bold text-warnInk">{t("discover.scan_failed", { when })}</span>;
 }
 
-function ScanFailure({ shell: { t, settings }, store, scans: { going, ended, good } }: Omit<Props, "state"> & { scans: Scans }) {
-  if (going !== undefined || ended === undefined || ended.state === "succeeded") return null;
+function ScanFailure({ shell: { t, settings }, store, shown }: Omit<Props, "state"> & { shown: Shown }) {
   const { language } = settings;
+  const { good } = shown.scans;
+  const broken = brokenScan(shown);
+  if (broken === undefined) return null;
+  const lines: Readonly<Partial<Record<string, string>>> = {
+    succeeded: t("discover.read_none", { number: count(language, shown.lastScan?.unread ?? 0) }),
+    interrupted: t("discover.interrupted"),
+    failed: broken.error_code === "network" ? t("discover.no_network") : undefined,
+  };
   return (
     <Failure
       t={t}
-      title={t("discover.scan_broke", { when: moment(language, ended.finished_at ?? ended.created_at) })}
-      holds={good && t("discover.kept", { when: moment(language, good.finished_at ?? good.created_at) })}
-      error={ended.error_code === null ? undefined : new CoreError("scan.run", ended.error_code, ended.id)}
-      line={ended.state === "interrupted" ? t("discover.interrupted") : undefined}
-      again={t("discover.scan")}
+      isWarning
+      title={t("discover.scan_broke", { when: moment(language, broken.finished_at ?? broken.created_at) })}
+      holds={good !== undefined && good !== broken ? t("discover.kept", { when: moment(language, good.finished_at ?? good.created_at) }) : undefined}
+      error={broken.error_code === null ? undefined : new CoreError("scan.run", broken.error_code, broken.id)}
+      line={lines[broken.state]}
+      again={t("failed.retry")}
       retry={store.scan}
     />
+  );
+}
+
+/** Casey counts the jobs of the first scan while it looks for more. */
+function FirstLook({ shell: { t, settings }, store, state, shown: { list, scans } }: Props & { shown: Shown }) {
+  if (state.hushed || scans.going === undefined || scans.good !== undefined) return null;
+  return (
+    <div className="flex items-center gap-2.5 rounded-xl bg-accSoft px-3 py-2">
+      <Casey width={44} />
+      <p className="min-w-0 flex-1 text-[13px] leading-[1.45] font-semibold text-accText">
+        {list.unfiltered === 0 ? t("discover.first_look") : t("discover.so_far", { number: count(settings.language, list.unfiltered) })}
+      </p>
+      <button type="button" aria-label={t("discover.follow.close")} title={t("discover.follow.close")} onClick={store.hush} className="grid size-[30px] shrink-0 place-items-center rounded-lg text-accText">
+        <Icon name="x" size={14} />
+      </button>
+    </div>
   );
 }
 
@@ -201,9 +232,26 @@ function step(event: KeyboardEvent<HTMLElement>, store: DiscoverStore, jobs: rea
   store.select(job.id);
 }
 
+/** Tells if the older jobs wait in a fold. A tab with only older jobs shows them. */
+function folds({ older, jobs }: Shown["list"]): boolean {
+  return older > 0 && !jobs.every((job) => job.is_older);
+}
+
+/** How many jobs of the tab have no row, and the press that shows them. */
+function OutOfSight({ words, action, press }: { words: string; action: string; press: () => void }) {
+  return (
+    <p className="flex items-center gap-2 text-[12.5px] text-ink2">
+      {words}
+      <button type="button" aria-label={`${words} ${action}`} onClick={press} className="min-h-[24px] font-bold text-accText">
+        {action}
+      </button>
+    </p>
+  );
+}
+
 function Rows({ shell, store, state, list }: Props & { list: Shown["list"] }) {
   const { t, settings } = shell;
-  const jobs = state.older ? list.jobs : list.jobs.filter((job) => !job.is_older);
+  const jobs = state.older || !folds(list) ? list.jobs : list.jobs.filter((job) => !job.is_older);
   const reached = jobs.some(({ id }) => id === state.detail?.id) ? state.detail?.id : jobs[0]?.id;
   const loadMore = ({ currentTarget: { scrollTop, clientHeight, scrollHeight } }: UIEvent<HTMLElement>): void => {
     if (scrollTop + clientHeight > scrollHeight - nearTheEnd) store.more();
@@ -215,7 +263,7 @@ function Rows({ shell, store, state, list }: Props & { list: Shown["list"] }) {
           <Row key={job.id} shell={shell} store={store} job={job} selected={job.id === state.detail?.id} reached={job.id === reached} />
         ))}
       </ul>
-      {list.older > 0 && (
+      {folds(list) && (
         <button
           type="button"
           aria-expanded={state.older}
@@ -296,6 +344,7 @@ function List({ shell, store, state, shown, set }: Props & { shown: Shown; set: 
   if (list.jobs.length > 0) return <Rows shell={shell} store={store} state={state} list={list} />;
   if (list.unfiltered === 0 && state.view.tab !== "trashed") {
     if (scans.going !== undefined) return <RowsSkeleton />;
+    if (brokenScan(shown) !== undefined) return null;
     if (lastScan !== null && lastScan.not_wanted > 0) {
       return <Empty words={t("discover.not_wanted")} action={t("discover.change_wanted")} press={() => set("wanted")} />;
     }
@@ -313,7 +362,7 @@ function Column({ shell, store, state, shown, open, set }: Props & { shown: Show
   const { list, scans, lastScan } = shown;
   const on = filtersOn(shell, view).length;
   const hasScanned = scans.going !== undefined || scans.ended !== undefined;
-  const unread = scans.going === undefined && scans.ended?.state === "succeeded" ? (lastScan?.unread ?? 0) : 0;
+  const unread = scans.going === undefined && scans.ended?.state === "succeeded" && brokenScan(shown) === undefined ? (lastScan?.unread ?? 0) : 0;
   return (
     <>
       <div className="flex flex-col gap-2.5 px-[18px] pt-[18px] pb-2.5">
@@ -324,7 +373,7 @@ function Column({ shell, store, state, shown, open, set }: Props & { shown: Show
             {hasScanned && <IconButton icon="refresh" name={t("discover.scan")} disabled={scans.going !== undefined} press={store.scan} />}
           </div>
           <p role="status" className="text-[12.5px] text-ink3">
-            <Status shell={shell} scans={scans} />
+            <Status shell={shell} shown={shown} />
           </p>
         </div>
         {unread > 0 && (
@@ -333,7 +382,7 @@ function Column({ shell, store, state, shown, open, set }: Props & { shown: Show
             {t("discover.unread", { number: count(settings.language, unread) })}
           </p>
         )}
-        <ScanFailure shell={shell} store={store} scans={scans} />
+        <ScanFailure shell={shell} store={store} shown={shown} />
         {failed?.act === "scan" && <Failure t={t} title={t("discover.failed.scan")} error={failed.error} />}
         <ScoringBar shell={shell} store={store} shown={shown} failed={failed} open={set} />
         <div className="flex gap-2">
@@ -362,6 +411,12 @@ function Column({ shell, store, state, shown, open, set }: Props & { shown: Show
           </div>
           <Sort shell={shell} store={store} view={view} />
         </div>
+        {list.hidden > 0 && list.jobs.length > 0 && (
+          <OutOfSight words={t("discover.hidden", { number: count(settings.language, list.hidden) })} action={t("discover.show_hidden")} press={() => store.look(noFilters)} />
+        )}
+        {folds(list) && !state.older && (
+          <OutOfSight words={t("discover.folded", { number: count(settings.language, list.older) })} action={t("discover.show_hidden")} press={store.fold} />
+        )}
         <div role="group" aria-label={t("discover.states")} className="flex flex-wrap gap-1">
           {tabs.map((tab) => (
             <button
@@ -376,6 +431,7 @@ function Column({ shell, store, state, shown, open, set }: Props & { shown: Show
             </button>
           ))}
         </div>
+        <FirstLook shell={shell} store={store} state={state} shown={shown} />
       </div>
       <List shell={shell} store={store} state={state} shown={shown} set={set} />
     </>
