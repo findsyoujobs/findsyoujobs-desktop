@@ -26,6 +26,8 @@ pub struct Source {
     pub(crate) detail: Option<Detail>,
     /// Where the site sends the link of a board it does not know, for a source that lists such a board as empty.
     pub(crate) unknown_board: Option<&'static str>,
+    /// What the title of a board's page says after the company's name, for a source whose jobs name no company.
+    pub(crate) after_company: Option<&'static str>,
 }
 
 /// Every kind of job board the app reads. A new kind is a row here and a module that reads it.
@@ -119,6 +121,25 @@ impl Board {
             .ok_or_else(|| SourceError::UnknownBoard {
                 url: url.to_string(),
             })
+    }
+
+    /// The company's name on the board's own page, or `None` when that page names nobody or the board's jobs name
+    /// the company themselves.
+    pub async fn company(&self, http: &Http) -> Result<Option<String>, SourceError> {
+        let Some(after) = self.source.after_company else {
+            return Ok(None);
+        };
+        let page = match http.get(&self.url, Agent::App).await {
+            Err(SourceError::Status {
+                status: 404 | 410, ..
+            }) => return Ok(None),
+            page => page?,
+        };
+        let title = page.body.split_once("<title>");
+        let title = title.and_then(|(_, rest)| rest.split_once("</title>"));
+        let title = title.map_or_else(String::new, |(title, _)| plain(title));
+        let name = title.strip_suffix(after).unwrap_or(&title).trim();
+        Ok((!name.is_empty()).then(|| name.to_owned()))
     }
 
     /// Every job on the board. A source with short listings leaves the description to [`Board::detail`].
