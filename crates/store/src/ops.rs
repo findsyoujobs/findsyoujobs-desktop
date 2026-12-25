@@ -175,8 +175,8 @@ pub struct Batch {
     pub total: u32,
     /// How many ended, whatever their end.
     pub done: u32,
-    /// The error codes of those that failed, each 1 time.
-    pub errors: Vec<String>,
+    /// Each error code of those that failed, with how many got it.
+    pub errors: Vec<(String, u32)>,
 }
 
 /// A row as the lists read it.
@@ -347,7 +347,10 @@ pub fn last_batch(db: &Connection, kind: &str) -> Result<Option<Batch>, StoreErr
             id: row.get(0)?,
             total: row.get(2)?,
             done: row.get(3)?,
-            errors: row.get::<_, Option<String>>(1)?.into_iter().collect(),
+            errors: match row.get(1)? {
+                Some(code) => vec![(code, row.get(2)?)],
+                None => Vec::new(),
+            },
         })
     })?;
     let mut last: Option<Batch> = None;

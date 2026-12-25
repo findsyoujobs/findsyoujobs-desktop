@@ -484,6 +484,32 @@ async fn an_error_that_every_call_would_get_stops_the_run() -> Outcome {
 }
 
 #[tokio::test]
+async fn a_lost_connection_fails_its_own_job_and_a_lost_network_stops_the_run() -> Outcome {
+    let titles: Vec<_> = (10..50)
+        .map(|number| format!("Engineer {number}"))
+        .collect();
+    let titles: Vec<_> = titles.iter().map(String::as_str).collect();
+    let app = App::with(&titles).await?;
+    app.fake.otherwise(|_| Reply::nothing());
+    for _ in 0..4 {
+        let before = app.asked().len();
+        app.run(json!({}), 40).await?;
+        assert_eq!(app.settled().await?["stopped_by"], "network");
+        assert!(app.asked().len() - before < 20);
+        assert_eq!(app.list(json!({})).await?["to_score"], 40);
+    }
+
+    app.fake.otherwise(by_title);
+    app.fake.script(Reply::nothing());
+    app.run(json!({}), 40).await?;
+    assert_eq!(app.settled().await?["stopped_by"], Value::Null);
+    let list = app.list(json!({})).await?;
+    assert_eq!(list["to_score"], 1);
+    assert_eq!(list["jobs"][39]["has_score_failed"], true);
+    Ok(())
+}
+
+#[tokio::test]
 async fn a_rate_limit_is_the_jobs_own_failure_and_uses_up_none_of_its_tries() -> Outcome {
     let app = App::with(&["Engineer 80"]).await?;
     app.fake.otherwise(|_| refused(429));

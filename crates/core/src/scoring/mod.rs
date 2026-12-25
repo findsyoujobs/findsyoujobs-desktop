@@ -25,6 +25,9 @@ pub const KIND: &str = "score";
 /// A shorter description says too little to judge a job by.
 const MIN_DESCRIPTION: usize = 200;
 
+/// A run in which this many jobs lost their connection ends.
+const MOST_LOST_CONNECTIONS: u32 = 3;
+
 /// The input of `scoring.score`: 1 job and the resume it is judged against, as text.
 #[derive(Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
@@ -335,14 +338,17 @@ pub async fn status(ctx: Ctx, _input: NoInput) -> Result<Scoring, CoreError> {
         Some(batch) => (None, batch.errors),
         None => (None, Vec::new()),
     };
-    let errors = errors
-        .iter()
-        .map(|code| known::<ErrorCode>("error_code", code))
-        .collect::<Result<Vec<_>, _>>()?;
+    let mut stopped_by = None;
+    for (code, jobs) in errors {
+        let code = known::<ErrorCode>("error_code", &code)?;
+        if stops_a_run(code, jobs) {
+            stopped_by = Some(code);
+        }
+    }
     Ok(Scoring {
         missing,
         run,
-        stopped_by: errors.into_iter().find(|code| fails_every_call(*code)),
+        stopped_by,
     })
 }
 
@@ -362,11 +368,19 @@ pub(crate) async fn run_one(run: OpCtx, input: JobInput) -> Result<NoOutput, Cor
     };
     let code = error.code();
     if code != ErrorCode::Cancelled {
-        let is_final = fails_every_call(code);
-        let counts = !is_final && code != ErrorCode::RateLimited;
-        let keep = move |db: &_| jobs::score_failed(db, &id, &code.to_string(), counts);
-        run.core.store.write(keep).await?;
-        if is_final {
+        let counts =
+            !matches!(code, ErrorCode::Network | ErrorCode::RateLimited) && !fails_every_call(code);
+        let keep = move |db: &_| {
+            let code = code.to_string();
+            jobs::score_failed(db, &id, &code, counts)?;
+            let failed = ops::last_batch(db, KIND)?.map_or(Vec::new(), |batch| batch.errors);
+            Ok(failed
+                .iter()
+                .find(|(of, _)| *of == code)
+                .map_or(0, |(_, jobs)| *jobs))
+        };
+        let failed_before = run.core.store.write(keep).await?;
+        if stops_a_run(code, failed_before + 1) {
             run.core.runner.cancel_queued(KIND).await?;
         }
     }
@@ -411,6 +425,11 @@ async fn score_kept(run: &OpCtx, JobInput { id }: JobInput) -> Result<NoOutput, 
     Ok(NoOutput {})
 }
 
+/// Whether a run ends once `jobs` of its jobs failed with `code`. 1 lost connection may be bad luck.
+fn stops_a_run(code: ErrorCode, jobs: u32) -> bool {
+    fails_every_call(code) || (code == ErrorCode::Network && jobs >= MOST_LOST_CONNECTIONS)
+}
+
 /// Whether the failure has nothing to do with the job, so the call for the next job fails too.
 fn fails_every_call(code: ErrorCode) -> bool {
     matches!(
@@ -425,7 +444,6 @@ fn fails_every_call(code: ErrorCode) -> bool {
             | ErrorCode::CreditsOut
             | ErrorCode::QuotaExceeded
             | ErrorCode::ModelUnavailable
-            | ErrorCode::Network
     )
 }
 

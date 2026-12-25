@@ -37,11 +37,11 @@ Preconditions:
 - **Read what is missing.** The snapshot has `To score jobs, the app needs your resume.` Run `qa.py shot --run <run> 1-no-resume`. Click "Open My resume". Upload and keep `crates/docs/tests/fixtures/resumes/libreoffice/marguerite-oyelaran.pdf` as in [My resume](./resume.md). Click "Discover". The bar has `To score jobs, the app needs an AI model.` Run `qa.py shot --run <run> 2-no-model`.
 - **Set a model.** Click "Open AI models". Connect OpenRouter with the key `sk-or-v1-fake-0123456789abcdef-GOOD` and the address `<fake>`, and test it, as in [AI models](./ai-models.md). Click "Discover".
 - **Read the count.** The bar has a text that starts with `Jobs to score:`, and the fake server has had no request with a posting. Run `qa.py shot --run <run> 3-to-score`.
-- **Score.** Click "Score now". Run `qa.py wait --run <run> --line 'status "Scoring, <n - 1> of <n> jobs"' --seconds 90`, where `<n>` is the count. Every row but 1 has its score. Run `qa.py shot --run <run> 4-running`.
+- **Score.** Click "Score now". Run `qa.py wait --run <run> --line 'text "Scoring, <n - 1> of <n> jobs"' --seconds 90`, where `<n>` is the count. Every row but 1 has its score. Run `qa.py shot --run <run> 4-running`.
 - **Stop.** Click "Stop". The bar has `Jobs to score: 1`.
 - **Read the Fit card.** The first row has the highest score. Click its button. The `region "Fit"` has the lists "What fits" and "What is missing", and each reason has words of the posting under it. Run `qa.py shot --run <run> 5-fit`. Click "Show the whole breakdown".
 - **Sort.** Click "Highest first". The first row has the lowest score, and the button says "Lowest first". Run `qa.py shot --run <run> 6-lowest-first`.
-- **Filter.** Click "Filters", then "75" under "Score at least". No row has a score under 75. Run `qa.py shot --run <run> 7-filter`.
+- **Filter.** Click "Filters", then "75" under "Score at least". No row has a score under 75. The job whose call you stopped has no score, and it stays. Run `qa.py shot --run <run> 7-filter`.
 - **Confirm the scores are kept.** Run `qa.py quit --run <run>`, `qa.py launch --run <run>` and `qa.py shot --run <run> 8-after-restart`. The rows have the same scores.
 
 ## Gotchas
