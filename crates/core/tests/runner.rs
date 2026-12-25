@@ -1101,6 +1101,9 @@ async fn r2_7_a_submit_whose_caller_left_still_runs() -> Outcome {
     let _loop = lab.run_loop();
     lab.submit("test.echo", RequestedBy::User).await?;
     lab.until(&["succeeded"], 1).await?;
+    let (caller, left) = mpsc::channel::<()>();
+    let until_the_caller_left = move |_: &_| while left.recv().is_ok() {};
+    lab.ctx.store.before_commit(until_the_caller_left)?;
     tokio::select! {
         biased;
         answer = lab.submit("test.echo", RequestedBy::User) => {
@@ -1108,6 +1111,7 @@ async fn r2_7_a_submit_whose_caller_left_still_runs() -> Outcome {
         }
         () = std::future::ready(()) => {}
     }
+    drop(caller);
     lab.until(&["succeeded"], 2).await
 }
 
