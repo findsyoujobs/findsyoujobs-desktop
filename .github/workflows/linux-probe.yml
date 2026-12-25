@@ -13,36 +13,49 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [fonts, apply, workspace]
+        part: [fonts, race, apply]
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - run: rustup toolchain install
       - name: The WebKitGTK packages Tauri links against
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libsoup-3.0-dev libdbus-1-dev
-          google-chrome --version
-      - name: tailoring with the runner's own fonts
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libsoup-3.0-dev libdbus-1-dev poppler-utils
+      - name: Font choices
         if: matrix.part == 'fonts'
         run: |
-          fc-list : family | sort -u
-          for lang in hi ar he; do echo "== $lang"; fc-list ":lang=$lang" family style; fc-match "sans-serif:lang=$lang"; done
-          cargo test -p findsyoujobs-core --test tailoring || echo "tailoring failed without the font packages"
-      - name: The fonts for the scripts the tests print
-        if: matrix.part != 'apply'
-        run: sudo apt-get install -y --no-install-recommends fonts-noto-core
-      - name: tailoring with them, 3 times
-        if: matrix.part == 'fonts'
+          css=crates/docs/resume.css
+          try() {
+            git checkout -q -- $css
+            sed -i "s/Helvetica, sans-serif/Helvetica, $2sans-serif/" $css
+            grep -n font-family $css | head -1
+            cargo test -q -p findsyoujobs-core --test tailoring export:: > out.log 2>&1 && echo "RESULT $1: passed" || { echo "RESULT $1: failed"; grep -E "FAILED|panicked" out.log; }
+          }
+          try "own fonts, DejaVu" '"DejaVu Sans", '
+          sudo apt-get install -y --no-install-recommends fonts-noto-core
+          try "noto-core, unchanged" ''
+          try "noto-core, DejaVu" '"DejaVu Sans", '
+          try "noto-core, Noto" '"Noto Sans Arabic", "Noto Sans Hebrew", '
+          sudo apt-get remove -y fonts-noto-core
+          sudo apt-get install -y --no-install-recommends fonts-lohit-deva
+          try "lohit, DejaVu" '"DejaVu Sans", '
+      - name: The submit race, before and after
+        if: matrix.part == 'race'
         run: |
-          for lang in hi ar he; do echo "== $lang"; fc-match "sans-serif:lang=$lang"; done
-          for run in 1 2 3; do cargo test -p findsyoujobs-core --test tailoring; done
-      - name: cdp, runner, and apply 3 times in a row
+          build() { cargo test -p findsyoujobs-core --test runner --no-run 2>&1 | grep -oE 'target/[^)]*runner-[0-9a-f]+' | tail -1; }
+          cp "$(build)" new
+          git checkout -q a2904e07 -- crates/core/tests/runner.rs
+          cp "$(build)" old
+          for v in old new; do
+            n=$(seq 1 3000 | xargs -P 8 -I{} sh -c "./$v --exact r2_7_a_submit_whose_caller_left_still_runs >/dev/null 2>&1 || echo fail" | wc -l)
+            echo "RESULT $v: $n failures in 3000"
+          done
+          f=0; for i in $(seq 1 30); do ./new > out.log 2>&1 || { f=$((f+1)); grep -E "FAILED|Error|panicked" out.log; }; done; echo "RESULT whole runner: $f failures in 30"
+      - name: cdp, and apply 3 times in a row
         if: matrix.part == 'apply'
         run: |
           cargo test -p findsyoujobs-cdp
-          cargo test -p findsyoujobs-core --test runner
           for run in 1 2 3; do cargo test -p findsyoujobs-core --test apply; done
-      - name: The whole workspace
-        if: matrix.part == 'workspace'
-        run: cargo test --workspace --no-fail-fast
