@@ -1,5 +1,7 @@
 //! The Applier on copies of the real forms: a real store on the disk, the real runner, the real
 //! Chrome, a server that plays the employer's system and one that answers as the model would.
+//! The app has no pipe to Chrome on Windows yet, so these run on macOS and Linux.
+#![cfg(unix)]
 
 #[path = "../common/model.rs"]
 mod model;
