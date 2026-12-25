@@ -27,6 +27,14 @@ export type ResumeStore = {
   save: (editing: Editing) => void;
 };
 
+/** The browser read a picked file and gave no base64 text. It is a bug, so it has no error code to show. */
+export class NoBase64 extends Error {
+  constructor(url: string) {
+    super(`the browser read the file as a data URL with no comma: ${url.slice(0, 80)}`);
+    this.name = "NoBase64";
+  }
+}
+
 async function base64(file: File): Promise<string> {
   if (file.size > mostBytes) {
     throw new CoreError("resume.import", "doc_too_large", `the file has ${file.size} bytes`);
@@ -37,7 +45,9 @@ async function base64(file: File): Promise<string> {
     reader.onerror = () => reject(reader.error ?? new Error("the file did not open"));
     reader.readAsDataURL(file);
   });
-  return url.split(",")[1] ?? "";
+  const [, bytes] = url.split(",");
+  if (bytes === undefined) throw new NoBase64(url);
+  return bytes;
 }
 
 /** Asks the core for the kept resume, and takes a file the user picks from its bytes to the kept resume. */

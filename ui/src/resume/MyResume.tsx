@@ -146,7 +146,6 @@ function Editor({ shell: { t }, store, editing }: Props & { editing: Editing }) 
   return (
     <>
       {error !== undefined && <Failure t={t} title={t("unsaved.title", { value: t("nav.resume") })} error={error} />}
-      <Check t={t} markdown={resume.markdown} warnings={resume.warnings} />
       <div className="flex items-center justify-end gap-3">
         <button type="button" disabled={saving} onClick={store.drop} className={quiet}>
           {t("resume.cancel")}
