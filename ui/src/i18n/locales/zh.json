@@ -47,6 +47,8 @@
     "scan_failed": "扫描失败:{{when}}",
     "scan_broke": "{{when}} 的扫描失败了",
     "interrupted": "应用在扫描过程中关闭了。",
+    "no_network": "应用无法连接到任何招聘网站。请检查网络。",
+    "read_none": "应用无法读取 {{number}} 个招聘网站中的任何一个。",
     "kept": "下面的职位来自 {{when}} 的扫描。",
     "unread": "未能完整读取的来源:{{number}}。下次扫描会重新读取。",
     "scan": "立即扫描",

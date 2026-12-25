@@ -49,6 +49,12 @@ impl ScanReport {
         let boards = self.boards.iter();
         boards.filter(|board| board.failure.is_some()).count() as u32
     }
+
+    /// Whether every board failed before it listed a job, so the scan says nothing about jobs.
+    pub fn read_none(&self) -> bool {
+        let mut boards = self.boards.iter();
+        !self.boards.is_empty() && boards.all(|board| board.failure.is_some() && board.fetched == 0)
+    }
 }
 
 /// What a scan did with 1 job board. Each job it fetched is inserted, seen again, waiting, dropped or

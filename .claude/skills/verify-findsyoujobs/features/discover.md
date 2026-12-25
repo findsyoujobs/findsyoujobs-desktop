@@ -5,6 +5,7 @@ Discover is the first screen. A user scans the 356 job boards that ship with the
 ## Sub-features
 
 - `discover-first-scan` starts when onboarding ends, with no company followed. Casey counts the jobs over the list. It shows grey rows until the first jobs land, then lists the jobs of each board as that board is read.
+- `discover-scan-failed` says why when a scan reached or read no board, and offers "Try again". With no job yet, it shows no `No jobs yet`.
 - `discover-follow` adds a company by its board's link and starts a scan.
 - `discover-refused` keeps a link the app can't read in the field and says why.
 - `discover-scan` shows how many sources the scan has read and how many new jobs it has, then the time when it ends and how many sources it did not fully read.

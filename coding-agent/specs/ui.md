@@ -376,7 +376,8 @@ The footer reads "18 of 23 jobs show", with "Clear all" and "Done" (primary).
 
 - The title row has 2 more buttons, "Companies you follow" and "Scan now". The dialog "Companies you follow" is 620 px wide. It has the field "Link to a company's job board" with "Follow", then each followed company with its board, the count of jobs, the time of the last read or why it failed, and "Stop following".
 - The line under the title reads "Updated Dec 25 at 11:02 AM", in place of "Updated 2h ago". A date stays true in a window that stands open for hours.
-- "Sources not fully read: 1" shows under the title when a board gave the last scan an error. It opens the dialog, which names the reason.
+- "Sources not fully read: 1" shows under the title when a board gave the last scan an error. The dialog names the reason for each followed company.
+- A scan that reached no board, or read none, failed. The card says "The app could not reach any job board. Check your network." or "The app could not read any of the 356 job boards.", with "Try again" in place of the board's "Scan now". With no job in the list, the card stands alone. "No jobs yet" never shows after a failed scan.
 - During the first scan, Casey (44 px) sits over the rows on `accSoft` and counts the jobs in the list: "I'm looking for your first jobs.", then "Jobs so far: 23. I'm still looking.". "Close" hides the line, and it goes when the scan ends. A later scan has no such line. The live count of the `OnbDone` board is here, because the app builds no "You're set." screen.
 - The tabs are "All", "New", "Closed" and "Trashed". "Queued" and "Applied" arrive with step 7. "Sort by" has "Best match" and "Newest".
 - The "+" button and the filters by commute, source and company arrive with the parts that fill them.

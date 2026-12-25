@@ -47,6 +47,8 @@
     "scan_failed": "Wyszukiwanie nie powiodło się: {{when}}",
     "scan_broke": "Wyszukiwanie z {{when}} nie powiodło się",
     "interrupted": "Aplikacja została zamknięta podczas wyszukiwania.",
+    "no_network": "Aplikacja nie mogła połączyć się z żadną tablicą ofert pracy. Sprawdź sieć.",
+    "read_none": "Aplikacja nie mogła odczytać żadnej z {{number}} tablic ofert pracy.",
     "kept": "Oferty poniżej pochodzą z wyszukiwania z {{when}}.",
     "unread": "Źródła nieodczytane w całości: {{number}}. Następne wyszukiwanie odczyta je ponownie.",
     "scan": "Szukaj teraz",

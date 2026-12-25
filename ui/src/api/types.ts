@@ -2346,6 +2346,10 @@ export interface LastScan {
    */
   not_wanted: number;
   /**
+   * Whether the app read no board at all, so the scan failed.
+   */
+  read_none: boolean;
+  /**
    * How many boards the app did not read whole. The next scan reads them again.
    */
   unread: number;
@@ -3192,9 +3196,10 @@ export function readLastRead(value: unknown, at: string, fail: Fail): LastRead {
 }
 
 export function readLastScan(value: unknown, at: string, fail: Fail): LastScan {
-  const fields = readFields(value, at, fail, ["not_wanted", "unread"]);
+  const fields = readFields(value, at, fail, ["not_wanted", "read_none", "unread"]);
   return {
     "not_wanted": readInteger(fields["not_wanted"], child(at, "not_wanted"), fail, 0, 4294967295),
+    "read_none": readBoolean(fields["read_none"], child(at, "read_none"), fail),
     "unread": readInteger(fields["unread"], child(at, "unread"), fail, 0, 4294967295),
   };
 }

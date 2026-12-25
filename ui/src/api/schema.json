@@ -2574,6 +2574,10 @@
           "minimum": 0,
           "type": "integer"
         },
+        "read_none": {
+          "description": "Whether the app read no board at all, so the scan failed.",
+          "type": "boolean"
+        },
         "unread": {
           "description": "How many boards the app did not read whole. The next scan reads them again.",
           "format": "uint32",
@@ -2583,6 +2587,7 @@
       },
       "required": [
         "unread",
+        "read_none",
         "not_wanted"
       ],
       "title": "LastScan",

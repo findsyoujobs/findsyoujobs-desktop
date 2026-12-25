@@ -47,6 +47,8 @@
     "scan_failed": "Échec de la recherche : {{when}}",
     "scan_broke": "La recherche du {{when}} a échoué",
     "interrupted": "L'app s'est fermée pendant la recherche.",
+    "no_network": "L'app n'a pu joindre aucun site d'emploi. Vérifiez votre réseau.",
+    "read_none": "L'app n'a pu lire aucun des {{number}} sites d'emploi.",
     "kept": "Les offres ci-dessous viennent de la recherche du {{when}}.",
     "unread": "Sources non lues en entier : {{number}}. La prochaine recherche les relira.",
     "scan": "Rechercher maintenant",

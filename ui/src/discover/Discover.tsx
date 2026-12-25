@@ -38,7 +38,14 @@ function IconButton({ icon, name, disabled, press }: { icon: IconName; name: str
   );
 }
 
-function Status({ shell: { t, settings }, scans: { going, ended } }: { shell: Ready; scans: Scans }) {
+/** The scan that ended with nothing to show for it, when no other one waits or runs. */
+function brokenScan({ scans: { going, ended }, lastScan }: Shown): Scans["ended"] {
+  if (going !== undefined || (ended?.state === "succeeded" && lastScan?.read_none !== true)) return undefined;
+  return ended;
+}
+
+function Status({ shell: { t, settings }, shown }: { shell: Ready; shown: Shown }) {
+  const { going, ended } = shown.scans;
   const { language } = settings;
   if (going !== undefined) {
     const [done, total, found] = (going.progress_note?.split("/") ?? []).map((number) => count(language, Number(number)));
@@ -46,20 +53,28 @@ function Status({ shell: { t, settings }, scans: { going, ended } }: { shell: Re
   }
   if (ended === undefined) return t("discover.never");
   const when = moment(language, ended.finished_at ?? ended.created_at);
-  return ended.state === "succeeded" ? t("discover.updated", { when }) : <span className="font-bold text-warnInk">{t("discover.scan_failed", { when })}</span>;
+  return brokenScan(shown) === undefined ? t("discover.updated", { when }) : <span className="font-bold text-warnInk">{t("discover.scan_failed", { when })}</span>;
 }
 
-function ScanFailure({ shell: { t, settings }, store, scans: { going, ended, good } }: Omit<Props, "state"> & { scans: Scans }) {
-  if (going !== undefined || ended === undefined || ended.state === "succeeded") return null;
+function ScanFailure({ shell: { t, settings }, store, shown }: Omit<Props, "state"> & { shown: Shown }) {
   const { language } = settings;
+  const { good } = shown.scans;
+  const broken = brokenScan(shown);
+  if (broken === undefined) return null;
+  const lines: Readonly<Partial<Record<string, string>>> = {
+    succeeded: t("discover.read_none", { number: count(language, shown.lastScan?.unread ?? 0) }),
+    interrupted: t("discover.interrupted"),
+    failed: broken.error_code === "network" ? t("discover.no_network") : undefined,
+  };
   return (
     <Failure
       t={t}
-      title={t("discover.scan_broke", { when: moment(language, ended.finished_at ?? ended.created_at) })}
-      holds={good && t("discover.kept", { when: moment(language, good.finished_at ?? good.created_at) })}
-      error={ended.error_code === null ? undefined : new CoreError("scan.run", ended.error_code, ended.id)}
-      line={ended.state === "interrupted" ? t("discover.interrupted") : undefined}
-      again={t("discover.scan")}
+      isWarning
+      title={t("discover.scan_broke", { when: moment(language, broken.finished_at ?? broken.created_at) })}
+      holds={good !== undefined && good !== broken ? t("discover.kept", { when: moment(language, good.finished_at ?? good.created_at) }) : undefined}
+      error={broken.error_code === null ? undefined : new CoreError("scan.run", broken.error_code, broken.id)}
+      line={lines[broken.state]}
+      again={t("failed.retry")}
       retry={store.scan}
     />
   );
@@ -312,6 +327,7 @@ function List({ shell, store, state, shown, set }: Props & { shown: Shown; set: 
   if (list.jobs.length > 0) return <Rows shell={shell} store={store} state={state} list={list} />;
   if (list.unfiltered === 0 && state.view.tab !== "trashed") {
     if (scans.going !== undefined) return <RowsSkeleton />;
+    if (brokenScan(shown) !== undefined) return null;
     if (lastScan !== null && lastScan.not_wanted > 0) {
       return <Empty words={t("discover.not_wanted")} action={t("discover.change_wanted")} press={() => set("wanted")} />;
     }
@@ -329,7 +345,7 @@ function Column({ shell, store, state, shown, open, set }: Props & { shown: Show
   const { list, scans, lastScan } = shown;
   const on = filtersOn(shell, view).length;
   const hasScanned = scans.going !== undefined || scans.ended !== undefined;
-  const unread = scans.going === undefined && scans.ended?.state === "succeeded" ? (lastScan?.unread ?? 0) : 0;
+  const unread = scans.going === undefined && scans.ended?.state === "succeeded" && brokenScan(shown) === undefined ? (lastScan?.unread ?? 0) : 0;
   return (
     <>
       <div className="flex flex-col gap-2.5 px-[18px] pt-[18px] pb-2.5">
@@ -340,7 +356,7 @@ function Column({ shell, store, state, shown, open, set }: Props & { shown: Show
             {hasScanned && <IconButton icon="refresh" name={t("discover.scan")} disabled={scans.going !== undefined} press={store.scan} />}
           </div>
           <p role="status" className="text-[12.5px] text-ink3">
-            <Status shell={shell} scans={scans} />
+            <Status shell={shell} shown={shown} />
           </p>
         </div>
         {unread > 0 && (
@@ -349,7 +365,7 @@ function Column({ shell, store, state, shown, open, set }: Props & { shown: Show
             {t("discover.unread", { number: count(settings.language, unread) })}
           </p>
         )}
-        <ScanFailure shell={shell} store={store} scans={scans} />
+        <ScanFailure shell={shell} store={store} shown={shown} />
         {failed?.act === "scan" && <Failure t={t} title={t("discover.failed.scan")} error={failed.error} />}
         <ScoringBar shell={shell} store={store} shown={shown} failed={failed} open={set} />
         <div className="flex gap-2">

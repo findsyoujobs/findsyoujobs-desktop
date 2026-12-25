@@ -47,6 +47,8 @@
     "scan_failed": "Zoeken mislukt: {{when}}",
     "scan_broke": "De zoekactie van {{when}} is mislukt",
     "interrupted": "De app sloot tijdens het zoeken.",
+    "no_network": "De app kon geen enkele vacaturesite bereiken. Controleer je netwerk.",
+    "read_none": "De app kon geen van de {{number}} vacaturesites lezen.",
     "kept": "De vacatures hieronder komen uit de zoekactie van {{when}}.",
     "unread": "Niet volledig gelezen bronnen: {{number}}. De volgende zoekopdracht leest ze opnieuw.",
     "scan": "Nu zoeken",

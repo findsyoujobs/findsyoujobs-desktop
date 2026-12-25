@@ -47,6 +47,8 @@
     "scan_failed": "Scan failed {{when}}",
     "scan_broke": "The scan of {{when}} failed",
     "interrupted": "The app closed during the scan.",
+    "no_network": "The app could not reach any job board. Check your network.",
+    "read_none": "The app could not read any of the {{number}} job boards.",
     "kept": "The jobs below are from the scan of {{when}}.",
     "unread": "Sources not fully read: {{number}}. The next scan reads them again.",
     "scan": "Scan now",

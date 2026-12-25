@@ -47,6 +47,8 @@
     "scan_failed": "Ricerca non riuscita: {{when}}",
     "scan_broke": "La ricerca del {{when}} non è riuscita",
     "interrupted": "L'app si è chiusa durante la ricerca.",
+    "no_network": "L'app non è riuscita a raggiungere nessuna bacheca di lavoro. Controlla la tua rete.",
+    "read_none": "L'app non è riuscita a leggere nessuna delle {{number}} bacheche di lavoro.",
     "kept": "Le offerte qui sotto vengono dalla ricerca del {{when}}.",
     "unread": "Fonti non lette per intero: {{number}}. La prossima ricerca le legge di nuovo.",
     "scan": "Cerca ora",

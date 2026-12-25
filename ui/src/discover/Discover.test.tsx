@@ -102,7 +102,7 @@ function full(): FakeCore {
   const core = fakeCore();
   core.answers.set("jobs.list", list(rows));
   core.answers.set("jobs.get", job());
-  core.answers.set("sources.list", { sources: [greenhouse, lever], last_scan: { unread: 1, not_wanted: 0 } });
+  core.answers.set("sources.list", { sources: [greenhouse, lever], last_scan: { unread: 1, read_none: false, not_wanted: 0 } });
   scans(core, scan("succeeded"));
   return core;
 }
@@ -209,7 +209,7 @@ test("the user follows a company by its link, and that starts a scan", async () 
 
 test("when the scan left out every job, Discover says none matches, and its button opens Job search", async () => {
   const core = fakeCore();
-  core.answers.set("sources.list", { sources: [{ ...greenhouse, last_read: { ...greenhouse.last_read, not_wanted: 3 } }], last_scan: { unread: 0, not_wanted: 900 } });
+  core.answers.set("sources.list", { sources: [{ ...greenhouse, last_read: { ...greenhouse.last_read, not_wanted: 3 } }], last_scan: { unread: 0, read_none: false, not_wanted: 900 } });
   scans(core, scan("succeeded"));
   const { user } = await launch(core);
   expect(screen.getByText("No new job matches your job search")).toBeTruthy();
@@ -405,9 +405,9 @@ test("other work that moves asks the core for no jobs", async () => {
 });
 
 test.each([
-  ["failed", { error_code: "network" }, "The app could not connect to the network."],
+  ["failed", { error_code: "network" }, "The app could not reach any job board. Check your network."],
   ["interrupted", {}, "The app closed during the scan."],
-] as const)("a scan that %s says why above the jobs of the last good scan, and Scan now runs another", async (state, more, why) => {
+] as const)("a scan that %s says why above the jobs of the last good scan, and Try again runs another", async (state, more, why) => {
   const core = full();
   scans(core, scan(state, more), scan("succeeded", { id: "scan-0" }));
   const { user } = await launch(core);
@@ -419,14 +419,38 @@ test.each([
 
   core.answers.set("scan.run", scan("queued"));
   scans(core, scan("queued"));
-  await user.click(within(alert).getByRole("button", { name: "Scan now" }));
+  await user.click(within(alert).getByRole("button", { name: "Try again" }));
   expect(await screen.findByText("Scanning")).toBeTruthy();
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test.each([
+  ["reached no board", scan("failed", { error_code: "network" }), null, "The app could not reach any job board. Check your network."],
+  ["read no board", scan("succeeded"), { unread: 356, read_none: true, not_wanted: 0 }, "The app could not read any of the 356 job boards."],
+])("a first scan that %s says so in place of an empty list, and Try again runs another", async (_, ended, lastScan, why) => {
+  const core = fakeCore();
+  core.answers.set("sources.list", { sources: [], last_scan: lastScan });
+  scans(core, ended);
+  const { user } = await launch(core);
+  const alert = screen.getByRole("alert");
+  expect(alert.textContent).toContain(why);
+  expect(alert.textContent).not.toContain("The jobs below");
+  expect(screen.getByText(/^Scan failed /)).toBeTruthy();
+  expect(screen.queryByText("No jobs yet")).toBeNull();
+  expect(screen.queryByText(/^Sources not fully read/)).toBeNull();
+  expect(await violations()).toEqual([]);
+
+  core.answers.set("scan.run", scan("queued"));
+  scans(core, scan("queued", { id: "scan-2" }), ended);
+  await user.click(within(alert).getByRole("button", { name: "Try again" }));
+  expect(await screen.findByText("Scanning")).toBeTruthy();
+  expect(sent(core, "scan.run")).toEqual([{}]);
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
 test("the end of a scan counts the sources it could not read, and says that the next scan reads them again", async () => {
   const core = full();
-  core.answers.set("sources.list", { sources: [greenhouse, lever], last_scan: { unread: 1200, not_wanted: 0 } });
+  core.answers.set("sources.list", { sources: [greenhouse, lever], last_scan: { unread: 1200, read_none: false, not_wanted: 0 } });
   await launch(core);
   const words = "Sources not fully read: 1,200. The next scan reads them again.";
   expect(screen.getByText(words)).toBeTruthy();

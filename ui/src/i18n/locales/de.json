@@ -47,6 +47,8 @@
     "scan_failed": "Suche fehlgeschlagen: {{when}}",
     "scan_broke": "Die Suche vom {{when}} ist fehlgeschlagen",
     "interrupted": "Die App wurde während der Suche geschlossen.",
+    "no_network": "Die App konnte keine Jobbörse erreichen. Prüfe deine Netzwerkverbindung.",
+    "read_none": "Die App konnte keine der {{number}} Jobbörsen lesen.",
     "kept": "Die Jobs unten stammen aus der Suche vom {{when}}.",
     "unread": "Nicht ganz gelesene Quellen: {{number}}. Die nächste Suche liest sie noch einmal.",
     "scan": "Jetzt suchen",
