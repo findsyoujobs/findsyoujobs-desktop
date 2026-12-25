@@ -31,7 +31,7 @@ Preconditions:
 - **Follow a Greenhouse board.** Run the same `fill` with `--value "https://job-boards.greenhouse.io/gitlab"`, and the same click on "Follow". Run `qa.py wait --run <run> --line 'button "Stop following GitLab"' --seconds 90`. The text beside it names Greenhouse, a count of jobs and the time.
 - **Follow a Lever board.** Run the same 2 steps with `--value "https://jobs.lever.co/palantir"`, and wait for `button "Stop following palantir"`.
 - **Read the list.** Run `qa.py click --run <run> --role button --name "Close"`, then `qa.py shot --run <run> discover-list`. The list "Jobs found" has jobs that name Greenhouse and jobs that name Lever.
-- **Search.** Run `qa.py fill --run <run> --role searchbox --name "Search jobs" --value "engineer"`. Every row has the word in its title, company or place, and the count on "All" falls.
+- **Search.** Run `qa.py fill --run <run> --role searchbox --name "Search jobs" --value "staff"`. Every row has the word in its title, company or place, and the count on "All" falls.
 - **Open a job.** Copy the whole name of a job's button from the snapshot, and run `qa.py click --run <run> --role button --name "<name>"`. The snapshot has an `- article` line with the job's title, and the posting's text under it.
 - **Trash it.** Run `qa.py click --run <run> --role button --name "Move to Trash"`, then `qa.py wait --run <run> --line 'button "Restore this job"'`. The row leaves the list, and "Trashed" counts 1.
 - **Confirm the jobs are kept.** Run `qa.py quit --run <run>`, `qa.py launch --run <run>` and `qa.py shot --run <run> discover-kept`. The list has the same jobs, and "Trashed" still counts 1.

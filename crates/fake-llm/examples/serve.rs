@@ -40,12 +40,13 @@ fn reply(name: &str) -> Result<Reply, String> {
     match name {
         "models" => Ok(models()),
         "answer" => Ok(answer("ready")),
+        "titles" => Ok(answer(TITLES)),
         "refused" => Ok(json_reply(
             401,
             &json!({ "error": { "code": 401, "message": "User not found." } }),
         )),
         _ => Err(format!(
-            "{name} is none of models, answer, refused, held and scores"
+            "{name} is none of models, answer, titles, refused, held and scores"
         )),
     }
 }

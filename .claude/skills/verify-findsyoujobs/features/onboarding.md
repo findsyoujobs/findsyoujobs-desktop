@@ -6,12 +6,15 @@ A new user meets onboarding on the first launch, before the rest of the app. It 
 
 - `onboarding-language` presets the country from the computer, and keeps both picks.
 - `onboarding-model` connects a provider, or goes on with "Start without AI".
-- `onboarding-resume` keeps a resume, and says what the call for job titles costs before it starts.
-- `onboarding-titles` fills the job titles that the model found in the resume.
+- `onboarding-resume` keeps a resume, and says before that a connected model reads it 1 time and that the call can cost money.
+- `onboarding-titles` fills the job titles that the model found in the resume, and says what the call cost.
+- `onboarding-titles-later` makes that call when the user connects the first provider after onboarding.
+- `onboarding-titles-once` makes no second call when the user opens the step again or edits the resume.
+- `onboarding-places` starts with the user's country as the only place.
 - `onboarding-wanted` keeps titles, places, workplaces, pay and job types.
 - `onboarding-quit` opens the app at the step the user left.
 - `onboarding-done` opens Discover, and a later launch shows no onboarding.
-- `onboarding-scan` keeps only the new jobs that match.
+- `onboarding-scan` keeps only the new jobs that match. The places decide, and the user's country removes no job.
 - `onboarding-settings` shows the same preferences in Settings, under "Job search".
 
 ## How to get to it (user POV)
@@ -21,7 +24,7 @@ A new user meets onboarding on the first launch, before the rest of the app. It 
 
 ## Driving it with qa.py
 
-Nobody has driven this recipe yet, nor the short way through. On 2026-12-25 the computer's screen was locked, `qa.py doctor` failed with "the page is hidden", and the run stopped at the first screen. Correct each step that does not match on the first full run, then delete this paragraph.
+Nobody has driven this recipe yet, nor the 2 parts after it. On 2026-12-25 the computer's screen was locked, `qa.py doctor` failed with "the page is hidden", and the run stopped at the first screen. Correct each step that does not match on the first full run, then delete this paragraph.
 
 Preconditions:
 
@@ -36,31 +39,48 @@ Preconditions:
   The file `$log` then holds its address, `<fake>` below.
 - A fresh launch. `qa.py doctor --run <run>` prints no `FAIL` line.
 - This computer is online. The recipe reads 1 public job board.
+- "Click" means `qa.py click --run <run> --role button --name "<name>"`. "Wait for" means `qa.py wait --run <run> --line '<line>'`.
 
-- **Pick the language and the country.** The snapshot has `- heading "Language and country" [level=1]` and no sidebar. Run `qa.py select --run <run> --role combobox --name "Your country" --option "Poland"` and `qa.py shot --run <run> 1-language`. Click "Continue".
-- **Read the map.** Run `qa.py wait --run <run> --line 'heading "Set up your job search"'` and `qa.py shot --run <run> 2-map`. The snapshot has `1 of 4 done` and `Your next step: AI model`. Click "Continue".
-- **Connect a model.** Set up OpenRouter with the key `sk-or-v1-fake-0123456789abcdef-GOOD` and the address `<fake>`, and test it, as in [AI models](./ai-models.md). Wait for `text "OpenRouter Ready"`. Run `qa.py shot --run <run> 3-model`.
-- **Quit half way.** Run `qa.py quit --run <run>` and `qa.py launch --run <run>`. The app opens on "AI model", with OpenRouter still ready. Click "Continue" 2 times.
-- **Keep a resume.** Run `qa.py upload --run <run> --role button --name "Choose a file" --file crates/docs/tests/fixtures/resumes/libreoffice/marguerite-oyelaran.pdf`, wait for `button "Use this resume"` and click it. The snapshot has a text that starts with "Continue asks", and names the model and the 1 call. Run `qa.py shot --run <run> 4-resume`. Click "Continue" 2 times.
-- **Read the titles.** Run `qa.py wait --run <run> --line 'button "Remove Backend Engineer"'`. The list "Job titles" has 4 titles, and "Currency" shows PLN.
-- **Say what you want.** Run `qa.py fill --run <run> --role combobox --name "Add a city, region or Remote" --value "Polen"`, wait for `option "Poland"` and click it. Fill "Lowest pay a year" with `100,000`. Click the switch "Internship". Run `qa.py shot --run <run> 5-wanted`. Click "Continue".
-- **Land on Discover.** Wait for `heading "You're set"`, and run `qa.py shot --run <run> 6-set`. Click "Open Discover".
-- **Scan a board.** Follow `https://job-boards.greenhouse.io/gitlab` as in [Discover](./discover.md). The dialog has a text that starts with "Left out, because they do not match your job search". Close it. Every job in the list has 1 of the 4 titles' words in its title, and Poland in its place. Run `qa.py shot --run <run> 7-discover`.
-- **Confirm onboarding is over.** Run `qa.py quit --run <run>` and `qa.py launch --run <run>`. The first screen is Discover. Open Settings, then "Job search". Every pick is there. Run `qa.py shot --run <run> 8-settings`.
+1. **Pick the language and the country.** Wait for `heading "Language and country"`. The snapshot has no sidebar. Run `qa.py select --run <run> --role combobox --name "Your country" --option "India"` and `qa.py shot --run <run> 1-language`. Click "Continue".
+2. **Read the map.** Wait for `heading "Set up your job search"`. The snapshot has `1 of 4 done` and `Your next step: AI model`. Run `qa.py shot --run <run> 2-map`. Click "Continue".
+3. **Connect a model.** Wait for `heading "AI model"`. Set up OpenRouter with the key `sk-or-v1-fake-0123456789abcdef-GOOD` and the address `<fake>`, and test it, as in [AI models](./ai-models.md). Wait for `text "OpenRouter Ready"`. Run `qa.py shot --run <run> 3-model`.
+4. **Quit half way.** Run `qa.py quit --run <run>` and `qa.py launch --run <run>`. The app opens on "AI model", with OpenRouter still ready. Click "Continue", wait for `heading "Set up your job search"`, and click "Continue".
+5. **Read what the resume costs.** Wait for `heading "Your resume"`. Run `qa.py upload --run <run> --role button --name "Choose a file" --file crates/docs/tests/fixtures/resumes/libreoffice/marguerite-oyelaran.pdf` and wait for `button "Use this resume"`. The snapshot has a text that starts with "If an AI model is connected, it reads a new resume 1 time". Run `qa.py shot --run <run> 4-resume`.
+6. **Keep the resume.** Click "Use this resume" and wait for `button "Edit"`. Click "Continue", wait for `heading "Set up your job search"`, and click "Continue".
+7. **Read the titles.** Wait for `button "Remove Backend Engineer"`. The list "Job titles" has Backend Engineer, Platform Engineer, Site Reliability Engineer and Software Engineer. The snapshot has `anthropic/claude-haiku-5.5 read your resume. The call cost $0.000034, as the provider reports it.` Run `qa.py shot --run <run> 5-titles`.
+8. **Read the default place.** The list "Places" has only India, and "Currency" shows INR.
+9. **Pick another country as the place.** Run `qa.py fill --run <run> --role combobox --name "Add a city, region or Remote" --value "Polen"`, wait for `option "Poland"`, and run `qa.py click --run <run> --role option --name "Poland"`. Wait for `button "Remove Poland"`, then click "Remove India".
+10. **Say the rest.** Run `qa.py fill --run <run> --role textbox --name "Lowest pay a year" --value "30,00,000"`. Run `qa.py click --run <run> --role switch --name "Internship"`. Run `qa.py shot --run <run> 6-wanted`. Click "Continue".
+11. **Land on Discover.** Wait for `heading "You're set"`, and run `qa.py shot --run <run> 7-set`. Click "Open Discover" and wait for `heading "Discover"`.
+12. **Scan a board.** Follow `https://job-boards.greenhouse.io/gitlab` as in [Discover](./discover.md). The dialog has a text that starts with "Left out, because they do not match your job search". Click "Close". Every job in the list has 1 of the 4 titles' words in its title and Poland in its place, although the user lives in India. Run `qa.py shot --run <run> 8-discover`.
+13. **Confirm onboarding is over.** Run `qa.py quit --run <run>` and `qa.py launch --run <run>`. The first screen is Discover.
+14. **Confirm the picks and the 1 call.** Click "Settings", then "Job search". Every pick is there, and the line with the cost is the same. Run `qa.py shot --run <run> 9-settings`.
+
+### Connect a model later
+
+This part needs a new run and a new fake server with the same arguments.
+
+1. Take [the short way through](#the-short-way-through).
+2. Click "Settings", then "Job search". The snapshot has `button "Suggest titles from my resume"` and no line about a call.
+3. Click "AI models". Set up OpenRouter with the key and the address of step 3 above, and click "Save". Do not test it.
+4. Click "Job search" and wait for `button "Add Backend Engineer"`. "Engineer" is still the only title of the user, and the line with the cost shows. Run `qa.py shot --run <run> later-1-titles`.
+5. Click "General", then "Job search". The same line shows, and no text says that the model reads the resume now.
+6. Edit the resume as in [My resume](./resume.md), then open "Job search" again. The snapshot has `Your resume changed after these suggestions.` and `button "Suggest again"`, and no new call ran.
 
 ### The short way through
 
-Every other recipe starts here on a new data folder. It uses no AI model.
+Every other recipe starts here on a new data folder. It uses no AI model. It leaves the title "Engineer" and no place, so a scan keeps every job with that word in its title, wherever the job is.
 
-1. Click "Continue", then wait for `heading "Set up your job search"`. Do the same wait after each step below.
+1. Click "Continue", then wait for `heading "Set up your job search"`. Do the same wait after steps 2 and 3.
 2. Click "Continue", wait for `button "Start without AI"`, and click it.
-3. Click "Continue". Upload `crates/docs/tests/fixtures/resumes/libreoffice/marguerite-oyelaran.pdf` with "Choose a file". Wait for "Use this resume", click it, wait for `button "Edit"`, and click "Continue".
-4. Click "Continue". Fill the combobox "Add a title" with `Engineer`, wait for a line that starts with `option`, and press Enter. Click "Continue".
-5. Wait for `heading "You're set"`, and click "Open Discover".
+3. Click "Continue". Upload `crates/docs/tests/fixtures/resumes/libreoffice/marguerite-oyelaran.pdf` with "Choose a file". Wait for `button "Use this resume"`, click it, wait for `button "Edit"`, and click "Continue".
+4. Click "Continue". Fill the combobox "Add a title" with `Engineer`, wait for a line that starts with `option`, and run `qa.py press --run <run> --key Enter`.
+5. Click the button that starts with "Remove" in the list "Places", such as "Remove United States". Wait for `text "With no place here, every place counts."`, and click "Continue".
+6. Wait for `heading "You're set"`, and click "Open Discover".
 
 ## Gotchas
 
-- A remote job limited to a country stays only when the user's country is that one. Pick the same country in step 1 and in the places. On 2026-12-25 India with Germany kept 0 of GitLab's 246 jobs, and Poland with Poland kept 8, for the titles Backend Engineer and Site Reliability Engineer.
+- The app shows the call for titles only on "What you want" and in "Job search". On 2026-12-25 a scan with no window, for a user in India and these 4 titles, kept 11 of GitLab's 246 jobs with Poland as the place, and 5 jobs, all in Bangalore, with no place picked.
 - The computer's language sets the preset country. A computer set to US English shows "United States" wherever it is.
 - A scan leaves out jobs that miss the preferences, so a recipe that counts jobs gets fewer than the board lists.
 - The driver's `fill` sends 1 input event for the whole text. A list of suggestions arrives after it, so wait for an `option` line before you press Enter.

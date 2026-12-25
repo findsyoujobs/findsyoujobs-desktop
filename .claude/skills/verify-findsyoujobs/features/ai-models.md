@@ -20,12 +20,12 @@ A user connects an AI provider here with an API key, and an address if it is not
 
 Preconditions:
 
-- **The fake server.** It gives 1 reply per request, in this order. `models` answers the list the app reads after a test that worked. The app reads no list before that, because this connection has a key and the user's own address.
+- **The fake server.** It gives 1 reply per request, in this order. The first answers the call for job titles, which the app makes by itself when a provider is first connected and the app has a resume. `models` answers the list the app reads after a test that worked. The app reads no list before that, because this connection has a key and the user's own address.
 
   ```sh
   cargo build -p findsyoujobs-fake-llm --example serve
   log="$(mktemp)"
-  sleep 3600 | ./target/debug/examples/serve refused answer models > "$log" &
+  sleep 3600 | ./target/debug/examples/serve refused refused answer models > "$log" &
   ```
 
   The file `$log` then holds its address, `<fake>` below.

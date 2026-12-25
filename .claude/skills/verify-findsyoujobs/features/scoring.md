@@ -21,12 +21,12 @@ The app asks the user's AI model how well each job in Discover fits their resume
 
 Preconditions:
 
-- **The fake server.** `held` starts 1 reply that never ends, so the run is still on the screen when you look. `scores` answers every later request.
+- **The fake server.** `titles` answers the call for job titles, which the app makes by itself when the model is first connected. `answer` and `models` answer the test. `held` starts 1 reply that never ends, so the run is still on the screen when you look. `scores` answers every later request.
 
   ```sh
   cargo build -p findsyoujobs-fake-llm --example serve
   log="$(mktemp)"
-  sleep 3600 | ./target/debug/examples/serve answer models held scores > "$log" &
+  sleep 3600 | ./target/debug/examples/serve titles answer models held scores > "$log" &
   ```
 
   The file `$log` then holds its address, `<fake>` below.
