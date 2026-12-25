@@ -8,6 +8,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc;
 use std::thread;
 
+use super::crash_handler::end_crash_handlers;
 use super::waits::{Failure, MINUTE};
 
 pub const CHROME: &str = if cfg!(target_os = "macos") {
@@ -66,6 +67,7 @@ impl Profile {
         reason = "the wait is on the end of the last process, and a process that stays fails the test instead of hanging it"
     )]
     pub fn wait_until_every_process_is_gone(&self) -> Result<String, Failure> {
+        end_crash_handlers(&self.folder.join("stderr"))?;
         Ok(self.stderr_ended.recv_timeout(MINUTE)??)
     }
 }

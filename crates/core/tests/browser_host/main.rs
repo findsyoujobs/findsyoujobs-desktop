@@ -1,6 +1,8 @@
 #![cfg(unix)]
 
 mod chrome;
+#[path = "../../../cdp/tests/crash_handler/mod.rs"]
+mod crash_handler;
 mod fields;
 mod form;
 mod hangs;

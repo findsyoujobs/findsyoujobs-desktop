@@ -9,10 +9,9 @@ use findsyoujobs_core::browser::{BrowserError, Host, Jar, Page, installed_at};
 use findsyoujobs_core::clock::{Clock, Deadline};
 use serde_json::json;
 use tempfile::TempDir;
-use tokio::select;
 
 use crate::rig::{Outcome, Rig, act, read, refused};
-use crate::waits::{MINUTE, within};
+use crate::waits::{Failure, MINUTE, within};
 
 const SET_COOKIE: &str = "document.cookie = 'who=asha; max-age=3600'";
 const COOKIE: &str = "document.cookie";
@@ -131,15 +130,13 @@ async fn chrome_closes_after_5_minutes_with_no_tab_and_not_before() -> Outcome {
         json!(1)
     );
     within(MINUTE, tab.close()).await??;
-    let mut gone = Box::pin(rig.every_chrome_is_gone());
     let closed = async {
-        loop {
-            select! {
-                biased;
-                gone = &mut gone => return gone,
-                () = tokio::task::yield_now() => hands.run(Duration::from_mins(1)),
-            }
+        while !rig.chromes("chrome")?.is_empty() {
+            hands.run(Duration::from_mins(1));
+            tokio::task::yield_now().await;
         }
+        Ok::<_, Failure>(())
     };
-    within(MINUTE, closed).await?
+    within(MINUTE, closed).await??;
+    rig.every_chrome_is_gone().await
 }
