@@ -3,6 +3,8 @@
 
 #[path = "../common/model.rs"]
 mod model;
+#[path = "../common/processes.rs"]
+mod processes;
 
 mod export;
 mod hostile;
@@ -10,7 +12,6 @@ mod write;
 
 use std::error::Error;
 use std::path::Path;
-use std::process::Command;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -23,6 +24,7 @@ use findsyoujobs_fake_llm::{FakeLlm, Received};
 use findsyoujobs_store::jobs::{self, Pay, ScannedJob};
 use findsyoujobs_store::{Connection, Store, StoreError};
 use model::{connect_to, streamed};
+use processes::chrome_is_gone;
 use serde_json::{Value, json};
 use tempfile::TempDir;
 use tokio::task::JoinHandle;
@@ -247,17 +249,7 @@ impl App {
     /// Ends the app's Chrome, and proves that none is left on its folder.
     async fn close_chrome(&self) -> Outcome {
         self.ctx.browser.close().await;
-        let listed = Command::new("ps")
-            .args(["-axww", "-o", "command="])
-            .output()?;
-        let listed = String::from_utf8(listed.stdout)?;
-        let folder = format!("--user-data-dir={}", self.folder().display());
-        let left: Vec<&str> = listed
-            .lines()
-            .filter(|line| line.contains(&folder))
-            .collect();
-        assert!(left.is_empty(), "{left:?}");
-        Ok(())
+        chrome_is_gone(self.folder()).await
     }
 }
 
