@@ -1,0 +1,19 @@
+# Where this data comes from
+
+The app answers every place and job title question from these files. It opens no connection for them.
+
+| File | What it holds | Source |
+|---|---|---|
+| `cities.tsv.gz` | 34,152 cities over 15,000 people: GeoNames id, name, division, country, population, county | [GeoNames](https://download.geonames.org/export/dump/) `cities15000.zip` |
+| `aliases.tsv.gz` | 70,433 other names of those cities, in lowercase with no accents | The same file |
+| `admin1.tsv.gz` | 3,865 states, provinces and regions | GeoNames `admin1CodesASCII.txt` |
+| `countries.tsv` | 249 countries: ISO 3166-1 codes, English name, ISO 4217 currency, continent, GeoNames id | GeoNames `countryInfo.txt`, read on 2026-12-25 |
+| `titles.tsv.gz` | 46,087 job titles with their O\*NET code | [O\*NET](https://www.onetcenter.org/database.html) 30.0, `Alternate Titles.txt` |
+| `areas.tsv` | 29 metros and groups of countries, each with its parts | Written by hand. The parts are GeoNames codes |
+| `names.tsv` | 68 short names that job postings use, such as `uk` and `nsw` | Written by hand |
+
+The old app's `sidecar/modules/geo/build_data.py` and `sidecar/modules/titles/build_data.py` cut the 4 packed files, at the old app's commit `da25ac6`. They are byte for byte the same here.
+
+`countries.tsv` differs from GeoNames in 2 ways. It leaves out Antarctica, which has no currency, and 2 countries that no longer exist, Serbia and Montenegro and the Netherlands Antilles. It gives Bulgaria the euro, which it uses since 2026-01-01, where GeoNames still says BGN.
+
+GeoNames and O\*NET publish their data under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). `THIRD_PARTY_NOTICES.md` credits both.

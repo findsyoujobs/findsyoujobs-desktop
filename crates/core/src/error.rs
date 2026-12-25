@@ -52,6 +52,8 @@ pub enum ErrorCode {
     KeyMissing,
     KeychainUnavailable,
     ScoreUnparseable,
+    TitlesUnparseable,
+    NoTitle,
     DocFormatUnsupported,
     DocTooLarge,
     DocEmpty,

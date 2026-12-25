@@ -16,6 +16,7 @@ findsyoujobs-cdp = { path = "../cdp" }
 findsyoujobs-docs = { path = "../docs" }
 findsyoujobs-sources = { path = "../sources" }
 findsyoujobs-store = { path = "../store" }
+flate2 = "1"
 futures-util = { version = "0.3", default-features = false, features = ["alloc"] }
 httpdate = "1"
 keyring-core = "1"

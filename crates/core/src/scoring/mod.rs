@@ -7,7 +7,6 @@ use findsyoujobs_store::ops::{self, RequestedBy, State, Subject};
 use findsyoujobs_store::{Connection, StoreError, llm as models, resume};
 #[cfg(feature = "schema")]
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
-use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -17,7 +16,7 @@ use crate::error::{CoreError, ErrorCode};
 use crate::jobs::{Job, JobInput, JobQuery, get, query};
 use crate::llm::{Kind, complete};
 use crate::runner::kinds::OpCtx;
-use crate::settings::known;
+use crate::settings::{known, stored};
 
 /// The kind of operation that scores 1 job.
 pub const KIND: &str = "score";
@@ -200,13 +199,6 @@ impl Fit {
     }
 }
 
-fn stored<T: DeserializeOwned>(column: &str, value: Value) -> Result<T, CoreError> {
-    serde_json::from_value(value).map_err(|error| {
-        let detail = format!("the stored {column} is broken: {error}");
-        CoreError::new(ErrorCode::StoreFailed, detail)
-    })
-}
-
 /// The input of `scoring.run`.
 #[derive(Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
@@ -267,7 +259,7 @@ impl Missing {
     }
 }
 
-fn no_resume() -> CoreError {
+pub(crate) fn no_resume() -> CoreError {
     CoreError::new(ErrorCode::NoResume, "the app keeps no resume")
 }
 

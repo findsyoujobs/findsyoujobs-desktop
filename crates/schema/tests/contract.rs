@@ -113,6 +113,8 @@ fn r1_6_the_contract_holds_the_error_codes_the_events_and_their_channel() -> Out
             "key_missing",
             "keychain_unavailable",
             "score_unparseable",
+            "titles_unparseable",
+            "no_title",
             "doc_format_unsupported",
             "doc_too_large",
             "doc_empty",

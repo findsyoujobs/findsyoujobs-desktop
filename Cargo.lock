@@ -1294,6 +1294,7 @@ dependencies = [
  "findsyoujobs-fake-llm",
  "findsyoujobs-sources",
  "findsyoujobs-store",
+ "flate2",
  "futures-util",
  "httpdate",
  "keyring-core",
