@@ -563,7 +563,7 @@ Each row is 1 J test: its case, what it checks, and the requirements it proves. 
 | <a id="j3"></a>ID | Case | Checks | Proves |
 |---|---|---|---|
 | J3.1 | Connect each of the 7 HTTP presets to the fake server and press Test | Each shows the model, the latency and the cost | [R3.2][sp3-2], [R3.3][sp3-3], [R3.10][sp3-10] |
-| J3.2 | Test each command, then time 1 out, then make the fake `codex` and the fake `agy` each announce a tool | The fake command records an empty new folder, the prompt only on standard input, and no API-key variable. After the timeout no process of its tree remains. Each tool's start event ends its call with `cli_tool_used`, kills its tree, and leaves no reply on any screen. The fake `agy` records 1 `conversations clean` per call | [R3.3][sp3-3], [R3.4][sp3-4] |
+| J3.2 | Test each command, then time 1 out, then make the fake `codex` and the fake `agy` each announce a tool | The fake command records an empty new folder, the prompt only on standard input, and no API-key variable. After the timeout no process of its tree remains. Each tool's start event ends its call with `unknown_reply`, kills its tree, and leaves no reply on any screen. The fake `agy` records 1 `conversations clean` per call | [R3.3][sp3-3], [R3.4][sp3-4] |
 | J3.3 | 1 call with a provider cost, 1 priced from the table, 1 with neither | Usage shows the provider's cost, the table's cost and "Not known", never $0 | [R3.5][sp3-5], [R3.6][sp3-6] |
 | J3.4 | The fake answers 429 with `Retry-After: 5`, then 5xx, then an empty reply | The app waits at least 5 s, and stops after 3 attempts | [R3.8][sp3-8] |
 | J3.5 | 5 calls in a row fail. Move the clock 60 s | The provider shows paused with the time left. Then exactly 1 probe goes through | [R3.9][sp3-9] |
@@ -598,7 +598,7 @@ Each row is 1 J test: its case, what it checks, and the requirements it proves. 
 | J4.8 | Type "san jose", pick the Bay Area, type a place that matches nothing | Both San Joses show. The metro and the typed text are kept. 0 requests leave the machine | [R4.12][sp4-12], [R4.13][sp4-13], [R4.14][sp4-14] |
 | J4.9 | Leave workplace alone, and set a salary floor in EUR | All 3 workplaces stay on, and the floor keeps its currency | [R4.10][sp4-10], [R4.11][sp4-11] |
 | J4.10 | Quit in the middle of the wizard, relaunch | It resumes at the same step with the same answers | [R4.18][sp4-18] |
-| J4.11 | Skip the LLM step and the captcha key | AI stays off, and the fake LLM receives 0 calls for the rest of the test | [R4.18][sp4-18], [R4.19][sp4-19] |
+| J4.11 | Skip the LLM step | The step asks no CAPTCHA key. AI stays off, and the fake LLM receives 0 calls for the rest of the test | [R4.18][sp4-18], [R4.19][sp4-19] |
 | J4.12 | Open About | It credits GeoNames and O*NET under CC BY 4.0 | [R4.15][sp4-15] |
 | J4.13 | Onboard as Hindi and India and type "bangalore". Onboard again as English and the United States and type "san jose" | Language and country come first. No step asks a PAN. The picker leads with Bengaluru, then with San Jose, California. Picking Germany suggests German, and the candidate can keep English | [R4.20][sp4-20] |
 | J4.14 | Import a resume with an LLM connected. Then onboard again, skip the LLM and connect it later | The fake receives 1 call, and its titles join the titles at once. The candidate removes 1 and edits 1. With the LLM skipped, the call comes when the LLM is first connected. Opening the step again makes no call, an edit of the resume makes none, and a new resume makes 1. Suggest opens the same list | [R4.21][sp4-21] |

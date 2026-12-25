@@ -236,22 +236,25 @@ The AI model comes before the resume, so Build my profile can call the model (Fl
 
 **Step 1, "Language and country".** 2 selects side by side: "The app's language", which lists the languages of [section 7][s-a11y], and "Your country", which lists every country. The line under them reads "Sets currency, dates and job boards. India, the US, Germany and Australia have their own defaults. Every other country gets the general ones. Change any of them in Settings." The button is "Continue". With no country picked it is disabled, beside "Pick your country to go on."
 
-**Step 2, "AI model".** The line "Your resume goes only to the provider you pick." heads a list of radio rows (radius 12).
+**Step 2, "AI model".** The line "Your resume goes only to the provider you pick." heads a list of 1 row per company (radius 12). A company's plan stands above its API key (Requirement, maintainer, 2026-12-26, which wins over the canvas's list). A company with 1 option is a radio row by itself. The rows are Anthropic, OpenAI, Google, xAI, OpenRouter, Z.ai, OpenCode and "A model on this computer". A company whose plan is signed in moves to the top.
 
-| Row | Its line | Its control |
+| Option | Its line | Its control |
 |---|---|---|
-| Claude (claude mark) | "Signed in as … through claude.ai · Max plan · until 1 Jan" | a "Ready" pill |
-| Codex (openai mark) | "Installed · 0.98.0 · Not signed in" | "Sign in", with the tooltip "Opens Terminal and runs codex login. Come back here when it says you're signed in." |
-| Gemini (gemini mark) | "Not installed on this Mac" | "How to install", with the tooltip "Shows the 1 line to paste in Terminal. The app checks again by itself." |
-| "Add another provider" | the openrouter, zai, opencode, ollama and key marks, with the tooltips "OpenRouter", "Z.ai", "OpenCode", "A model on this computer" and "Any other API key" | a down chevron |
-| "An API key" (key icon) | "OpenRouter, Anthropic, OpenAI, Z.ai, OpenCode, or a model on this computer" | "Add a key" |
+| "Claude Code", signed in | "asha.raman@example.com · Max plan · nothing extra to pay" | A "Ready" pill |
+| "Codex on your ChatGPT plan", signed out | "Installed, but not signed in. To sign in, type this in Terminal:", over `codex login` | "Try again" |
+| "Gemini", missing | "Not on this computer." in the quiet colour | "How to install" |
+| "Grok", signed in | "Signed in · nothing extra to pay" | A "Ready" pill |
+| "API key" | "You pay for each call." | "Add a key" |
+| "A model on this computer" | "It uses no key." | "Set up" |
 
-- "Add a key" opens a "Provider" select ("OpenRouter", "Anthropic", "OpenAI", "Z.ai", "Z.ai Coding Plan", "OpenCode", "On this computer"), an "API key" field and "Check key".
-- A bad key shows an alert: "OpenRouter says this key isn't valid." and "Nothing was charged.", with "Open OpenRouter keys", "Paste a new key" and "Show details", which turns to "Hide details" and shows the code line `401 Unauthorized · invalid_api_key · checked at 10:42 with 1 call`.
-- A good key shows "The key works.", "claude-haiku-5-5 answered through OpenRouter in 0.8 s. The check cost $0.00002." and "Saved in your Mac's Keychain."
-- A shield card offers "**CAPTCHA solver key**, optional. Without one, autopilot asks you when a form shows one." with "Add key".
-- With a resume kept and no provider connected, the form of a provider says above its "Save": "When you connect a provider, its model reads your resume 1 time to suggest job titles. Your provider can charge you for that call." The form of a model on this computer does not, because that model waits until the candidate picks it in Settings.
-- The buttons are "Continue with Claude" (the picked provider's name) and "Start without AI", over the line "Without a model, jobs get a keyword score. Autopilot applies the day you add one."
+- 1 company is open at a time. The step opens the first one whose plan is signed in. If there is none, it opens the first whose tool needs a sign-in.
+- With no signed-in plan, a line above the list says "No AI app is signed in on this computer. If you pay for Claude, ChatGPT, Gemini or Grok, open that company below and connect it. It costs nothing extra."
+- "Add a key" opens an "API key" field, "Check key" and "Open OpenRouter keys" inside the row. The app saves the key and checks it with 1 call. In Settings, "Advanced" holds the address.
+- A bad key shows an alert, "OpenRouter refused this key.", with "Details" over the provider's own words. The field for a new key stays open under it.
+- A good key shows "The key works.", then the model that answered, its time and the cost of the check.
+- With a resume kept and no provider connected, the form of a provider says above its "Check key": "When you connect a provider, its model reads your resume 1 time to suggest job titles. If you pay for each call, this one costs money." The form of a model on this computer does not, because that model waits until the candidate picks it.
+- The button names the provider that is picked, "Continue with Claude Code". It gives that provider every kind of work. "Start without AI" stays beside it until a provider works.
+- The CAPTCHA solver key is in Settings only ([R4.19][R4.19]).
 
 **Step 3, "Your resume".** A drop zone (250 px tall, radius 16) holds an upload circle, "Upload your latest resume", "Drag it here. PDF, Word, Pages or text, up to 20 MB." and "Choose a file". Under it come "or", "Fill in my profile by hand", "Paste the text", and the lock line "Read on this computer. Only its text goes to your AI model."
 
@@ -269,7 +272,7 @@ The AI model comes before the resume, so Build my profile can call the model (Fl
 |---|---|---|
 | No file, or an unreadable one with no good file before it | Disabled | "Add your resume to go on." |
 | Reading | Disabled | "Reading your resume." |
-| Read, or text in the box | On | "Continue saves it.", then with an AI model connected "After the save, claude-haiku-5-5 reads your resume 1 time to suggest job titles. Your provider can charge you for that call." |
+| Read, or text in the box | On | "Continue saves it.", then with an AI model connected "After the save, claude-haiku-5-5 reads your resume 1 time to suggest job titles. If you pay for each call, this one costs money." |
 | Not saved | On, and it tries again | The same line as Read |
 
 **Build my profile.** "Fill in my profile by hand" opens 4 pages, with a "Profile pages" row of pills ("You", "Jobs", "Education and skills", "Your resume") and "2 pages left", "1 page left" or "Last page".
@@ -952,7 +955,7 @@ The group "Which model does each job" gives each kind of work 2 selects: the pro
 
 The group "A puzzle on a form" holds "CAPTCHA solver key" (warn shield), "Not set. 1 application is waiting on you now.", and "Add a key". The row's tooltip reads "Autopilot asks you when a form shows a puzzle it cannot pass on its own." The group "How AI work waits" holds "Calls at once", a select of "4", "1", "2", "8", "20" and "No limit", with the tooltip "Above 8, your provider may refuse calls, and the app waits."
 
-**Built today, AI models.** A provider that a hold stops has the pill "Paused until" with the time, or "Paused" when it waits for the user. Its row has the reason, the provider's own words as a code line, and "Try again", or "Paste a new key" for a refused key ([step 3 section 5.7][s3-built]).
+**Built today, AI models.** A provider that a hold stops has the pill "Paused until" with the time, or "Paused" when it waits for the user. Its row has the reason, the provider's own words as a code line, and "Try again". A refused key keeps the field for a new key open on its row. The providers show as in step 2 of [onboarding][s-onb], with "Connect" on a plan and "Use for all work" on a provider that lacks some work ([step 3 section 5.7][s3-built]).
 
 **Job search.**
 
@@ -1405,6 +1408,7 @@ If the candidate quits during onboarding, the next launch reopens it at the firs
 [R4.5]: 04-onboarding.md#r4-5
 [R4.9]: 04-onboarding.md#r4-9
 [R4.28]: 04-onboarding.md#r4-28
+[R4.19]: 04-onboarding.md#r4-19
 [R5.29]: 05-discovery.md#r5-29
 [R6.22]: 06-scoring.md#r6-22
 [R6.23]: 06-scoring.md#r6-23
