@@ -1261,6 +1261,7 @@ dependencies = [
  "findsyoujobs",
  "findsyoujobs-core",
  "findsyoujobs-store",
+ "security-framework",
  "serde",
  "serde_json",
  "tauri",

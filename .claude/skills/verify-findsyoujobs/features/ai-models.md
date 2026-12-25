@@ -20,32 +20,16 @@ A user connects an AI provider here with an API key, and an address if it is not
 
 Preconditions:
 
-- **A home folder of its own, so the run never opens your keychain.** The app saves the key in the default keychain of `HOME`. In 1 shell, from the repo root:
-
-  ```sh
-  export CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}" RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}"
-  export npm_config_store_dir="$(dirname "$(pnpm store path)")"
-  export HOME="$(mktemp -d)"
-  mkdir -p "$HOME/Library/Preferences" "$HOME/Library/Keychains"
-  keychain="$HOME/Library/Keychains/qa.keychain-db"
-  security create-keychain -p qa "$keychain"
-  security default-keychain -s "$keychain"
-  security list-keychains -s "$keychain"
-  security set-keychain-settings "$keychain"
-  security unlock-keychain -p qa "$keychain"
-  security list-keychains
-  ```
-
-  The last command prints `qa.keychain-db` and `System.keychain`. If it prints `login.keychain-db`, stop.
-- **The fake server, in the same shell.** It gives 1 reply per request, in this order. `models` answers the list the app reads after each connect and at each opening of the screen.
+- **The fake server.** It gives 1 reply per request, in this order. `models` answers the list the app reads after each connect and at each opening of the screen.
 
   ```sh
   cargo build -p findsyoujobs-fake-llm --example serve
-  sleep 3600 | ./target/debug/examples/serve models refused models answer models > "$HOME/fake.log" &
+  log="$(mktemp)"
+  sleep 3600 | ./target/debug/examples/serve models refused models answer models > "$log" &
   ```
 
-  `$HOME/fake.log` then holds its address, `<fake>` below.
-- A fresh launch from the same shell. `qa.py doctor --run <run>` prints no `FAIL` line.
+  The file `$log` then holds its address, `<fake>` below.
+- A fresh launch. `qa.py doctor --run <run>` prints no `FAIL` line.
 - AI models is open: `qa.py click --run <run> --role button --name "Settings"`, then `qa.py click --run <run> --role button --name "AI models"`.
 
 - **Read the empty screen.** Run `qa.py wait --run <run> --line 'heading "Providers"'`, then `qa.py shot --run <run> 1-no-provider`. 7 rows say "Not set up". All 16 lists under "Which model does each job" are disabled.
@@ -59,5 +43,6 @@ Preconditions:
 
 - Never type a real key, and never leave "Address" empty here. A test without the fake server's address calls the real provider.
 - `qa.py` snapshots show what a password box holds. The picture shows dots.
-- If a screen stays busy after a restart, macOS may be asking whether the app may read the keychain. It asks when the binary changed since the key was saved. Quit the run, and connect again on the new build.
+- Each run has a keychain of its own, and `cleanup` deletes it. No run opens yours.
+- macOS gives a key only to the binary that saved it. If you change the code after you connect a provider, start a new run. The launcher turns the keychain's dialogs off, so the old run gets an error and nobody gets a question.
 - After its last scripted reply the fake server answers 599, which shows as `provider_error` or `unknown_reply`. Start it again with more replies, and give the provider its new address.

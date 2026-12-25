@@ -3,7 +3,8 @@
 
 A run is 1 app on 1 data folder. `launch` makes the run's folder under the QA home, which is
 FINDSYOUJOBS_QA_HOME or ~/.findsyoujobs-qa, and prints its path. Every other command takes that path as --run.
-The run's folder holds `data` (the app's data folder), `app.log`, `state.json` and `evidence`.
+The run's folder holds `data` (the app's data folder), `home` (its home folder, with a keychain of its own),
+`app.log`, `state.json` and `evidence`.
 
 The app runs through the QA launcher, crates/app/tests/qa.rs. Each drive command sends driver.js through the
 launcher's door, which runs it in the window's page. A wait here polls the page 10 times a second up to a
@@ -180,6 +181,25 @@ def _ready(state: dict) -> bool:
     return bool(page["alert"]) == state["expects_alert"]
 
 
+def _own_keychain(home: Path) -> None:
+    """Makes `home` a home folder with its own keychain, so no run opens the keychain of the person at this computer."""
+    keychain = home / "Library" / "Keychains" / "qa.keychain-db"
+    keychain.parent.mkdir(parents=True)
+    (home / "Library" / "Preferences").mkdir()
+    security = ["env", f"HOME={home}", "security"]
+    for words in (
+        ["create-keychain", "-p", "qa"],
+        ["default-keychain", "-s"],
+        ["list-keychains", "-s"],
+        ["set-keychain-settings"],
+        ["unlock-keychain", "-p", "qa"],
+    ):
+        _ran([*security, *words, str(keychain)])
+    default = _ran([*security, "default-keychain"]).strip().strip('"')
+    if Path(default).resolve() != keychain.resolve():
+        raise Failed(f"the run's keychain is {default}, not {keychain}")
+
+
 def launch(args: argparse.Namespace) -> None:
     source = _source()
     if args.run:
@@ -193,12 +213,13 @@ def launch(args: argparse.Namespace) -> None:
         (_home() / "runs").mkdir(parents=True, exist_ok=True)
         run = Path(tempfile.mkdtemp(prefix=f"{stamp}-{source}-", dir=_home() / "runs"))
         (run / "evidence").mkdir()
+        _own_keychain(run / "home")
     log = run / "app.log"
     logged = len(log.read_text(encoding="utf-8")) if log.exists() else 0
     with log.open("a", encoding="utf-8") as out:
         app = subprocess.Popen(
             [binary],
-            env={**os.environ, FOLDER_VARIABLE: str(run / "data")},
+            env={**os.environ, "HOME": str(run / "home"), FOLDER_VARIABLE: str(run / "data")},
             stdin=subprocess.DEVNULL,
             stdout=out,
             stderr=subprocess.STDOUT,
@@ -358,10 +379,11 @@ def quit_app(args: argparse.Namespace) -> None:
 def cleanup(args: argparse.Namespace) -> None:
     run, state = _state(args)
     _stop(state)
-    if (run / "data").exists():
-        shutil.rmtree(run / "data")
+    for folder in ("data", "home"):
+        if (run / folder).exists():
+            shutil.rmtree(run / folder)
     (run / "state.json").unlink()
-    print(f"the app ended and its data folder is gone. The proof stays in {run / 'evidence'} and {run / 'app.log'}")
+    print(f"the app ended, and its data folder and its keychain are gone. The proof stays in {run / 'evidence'} and {run / 'app.log'}")
 
 
 def _parser() -> argparse.ArgumentParser:

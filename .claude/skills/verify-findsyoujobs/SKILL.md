@@ -24,6 +24,7 @@ The drive does not use the operating system's accessibility interface. An agent'
 The launcher is a stand-in for the shipped binary. A run with this skill proves none of the steps below, since the launcher does them differently:
 
 - **The data folder.** The launcher takes it from `FINDSYOUJOBS_QA_FOLDER`. The shipped binary computes it from the operating system. The test `crates/app/tests/data_folder.rs` covers that.
+- **The home folder and the keychain.** Each run has its own `home` folder with its own keychain, so no run opens yours. The launcher also turns off the dialogs of the macOS keychain. The shipped binary uses your home folder and your keychain, and macOS may ask you about a key.
 - **Focus, the Dock and the window's place.** The launcher takes no focus and no Dock icon. It puts all of the window but a 2 point strip past the right edge of the screen, above other windows and on every Space. A window with nothing on screen counts as hidden, and a hidden page stops its animations.
 - **The build.** It is a debug build with the UI embedded, as `tauri build` embeds it. It is not a signed release, a bundle or an installer.
 - **Input.** The driver builds its events in the page. A native menu, a system shortcut, the Tab key's move, a drag, a hover style and a window resize are outside it. Name them as not driven in your report.
@@ -45,7 +46,7 @@ A failed launch prints the cleanup command for its run. A first build took 48 s 
 
 To drive a failure screen on purpose, add `--expect-alert`. Launch then passes only when the first screen shows an alert.
 
-To test what the app keeps across a restart, run `qa.py quit --run <run>` and then `qa.py launch --run <run>`. The app starts again on the same data folder. It is the same binary if the code has not changed. macOS signs a new debug build as another app, so its keychain would ask before it gives that build a key the old one saved.
+To test what the app keeps across a restart, run `qa.py quit --run <run>` and then `qa.py launch --run <run>`. The app starts again on the same data folder. It is the same binary if the code has not changed. To macOS, a rebuilt debug binary is another app, and it gets no key that the old one saved.
 
 2 runs never share a data folder, since each launch makes its own. 2 runs at the same time both work.
 
@@ -120,7 +121,7 @@ A proof meets these standards:
 
 ## Cleanup
 
-Run `qa.py cleanup --run <run>` for every run you launched, after a failure too. It ends the app with SIGTERM, the signal a quit sends, and deletes the run's `data` folder and `state.json`. It keeps `evidence` and `app.log`.
+Run `qa.py cleanup --run <run>` for every run you launched, after a failure too. It ends the app with SIGTERM, the signal a quit sends, and deletes the run's `data` folder, its `home` folder and `state.json`. It keeps `evidence` and `app.log`.
 
 - The helper stops only the process it started, by its process id, after it checks that the process is this run's launcher. Never stop the app by name.
 - If the app outlives SIGTERM by 10 s, the helper kills it and exits 1. Report that as a defect of the app.
