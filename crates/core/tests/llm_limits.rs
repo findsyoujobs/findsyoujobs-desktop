@@ -118,20 +118,21 @@ impl App {
             .await
     }
 
-    /// Asks where the scoring stands after each event, until `is_there` says so.
+    /// Asks where the scoring stands after each event, until `is_there` says so. Only 30 s with no
+    /// event is a failure, because each step of a run waits for the disk, and a slow disk makes a
+    /// long run longer.
     async fn until(&self, is_there: impl Fn(&Value) -> bool) -> Result<Value, Box<dyn Error>> {
-        let wait = async {
-            loop {
-                let mut events = self.ctx.events.subscribe();
-                let status = self.call("scoring.status", json!({})).await?;
-                if is_there(&status) {
-                    return Ok(status);
-                }
-                events.recv().await?;
+        let clock = Clock::start(0);
+        let silence = Deadline::lasting(Duration::from_secs(30));
+        loop {
+            let mut events = self.ctx.events.subscribe();
+            let status = self.call("scoring.status", json!({})).await?;
+            if is_there(&status) {
+                return Ok(status);
             }
-        };
-        let limit = Deadline::lasting(Duration::from_secs(30));
-        Clock::start(0).within(limit, wait).await?
+            let heard = clock.within(silence, events.recv()).await;
+            heard.map_err(|late| format!("{late}, and the scoring stands at {status}"))??;
+        }
     }
 
     /// The hold that the whole run waits for.
@@ -734,7 +735,9 @@ async fn r3_20_a_limit_that_is_no_amount_is_refused_and_a_new_app_has_25_and_3()
 
 const IN_ZONE: &str = "FINDSYOUJOBS_ZONE_TEST";
 
-/// A process reads its time zone once, so each zone gets a process of its own.
+/// A process reads its time zone once, so each zone gets a process of its own. Each name spells out
+/// its offset from UTC, because Windows reads no other form:
+/// <https://learn.microsoft.com/en-us/cpp/c-runtime-library/reference/tzset>.
 #[test]
 fn r3_20_the_limits_turn_at_midnight_where_the_user_is() -> Outcome {
     let this = "r3_20_the_limits_turn_at_midnight_where_the_user_is";
@@ -757,19 +760,19 @@ fn r3_20_the_limits_turn_at_midnight_where_the_user_is() -> Outcome {
     let one_hour_into_march_8 = MARCH_8_UTC + NEW_YORK_BEHIND + HOUR;
     let zones: [(&str, i64, i64, i64); 3] = [
         (
-            "Asia/Kolkata",
+            "IST-5:30",
             NOW,
             DECEMBER_24_UTC + 24 * HOUR - INDIA_AHEAD,
             JANUARY_1_UTC - INDIA_AHEAD,
         ),
         (
-            "America/Los_Angeles",
+            "PST8PDT",
             NOW,
             DECEMBER_24_UTC + 24 * HOUR + CALIFORNIA_BEHIND,
             JANUARY_1_UTC + CALIFORNIA_BEHIND,
         ),
         (
-            "America/New_York",
+            "EST5EDT",
             one_hour_into_march_8,
             MARCH_8_UTC + 24 * HOUR + NEW_YORK_BEHIND_IN_SUMMER,
             APRIL_1_UTC + NEW_YORK_BEHIND_IN_SUMMER,

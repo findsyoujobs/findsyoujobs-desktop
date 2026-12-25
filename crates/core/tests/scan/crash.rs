@@ -8,6 +8,15 @@ use super::*;
 
 const FOLDER: &str = "FINDSYOUJOBS_SCAN_CRASH_FOLDER";
 
+/// The exit code of a process that aborts. On macOS and Linux a signal ends it, and it has none.
+/// Windows gives it `STATUS_STACK_BUFFER_OVERRUN`:
+/// <https://learn.microsoft.com/en-us/cpp/intrinsics/fastfail>.
+const ABORTED: Option<i32> = if cfg!(windows) {
+    Some(0xC000_0409_u32.cast_signed())
+} else {
+    None
+};
+
 fn boards() -> Boards {
     let boards = Boards::default();
     boards.list(
@@ -53,7 +62,7 @@ fn a_crash_between_the_read_and_the_save_keeps_no_half_scan_and_the_next_scan_ge
         .env(FOLDER, folder.path())
         .output()?;
     assert!(!child.status.success());
-    assert_eq!(child.status.code(), None, "the child died by a signal");
+    assert_eq!(child.status.code(), ABORTED, "the child aborted");
     after_the_crash(folder)
 }
 

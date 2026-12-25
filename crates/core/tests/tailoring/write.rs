@@ -1,5 +1,7 @@
 use std::time::Duration;
 
+use findsyoujobs_core::browser::Host;
+use findsyoujobs_core::clock::Clock;
 use findsyoujobs_core::error::ErrorCode;
 use findsyoujobs_fake_llm::Reply;
 use findsyoujobs_store::jobs;
@@ -377,5 +379,23 @@ async fn r3_17_an_answer_about_another_resume_is_not_used_after_a_wait() -> Outc
     let text = resume["document"]["markdown"].as_str().ok_or("no text")?;
     assert!(text.contains("41 services"));
     assert_eq!(app.fake.requests().len(), 4);
+    Ok(())
+}
+
+#[tokio::test]
+async fn an_export_with_no_chrome_or_of_no_resume_says_so() -> Outcome {
+    let mut app = App::with(RESUME).await?;
+    let (_, resume) = app.written().await?;
+    let input = json!({ "id": resume["document"]["id"] });
+    let nowhere = vec![app.folder().join("no-chrome")];
+    let host = Host::new(nowhere, app.folder(), Clock::start(0).into());
+    app.ctx.browser = host.into();
+    let export = findsyoujobs_core::documents::export_pdf;
+    let of = |input: &Value| serde_json::from_value(input.clone());
+    let missing = export(app.ctx.clone(), of(&input)?).await;
+    assert_eq!(code(missing), Some(ErrorCode::BrowserMissing));
+    let none = json!({ "id": "none" });
+    let unknown = export(app.ctx.clone(), of(&none)?).await;
+    assert_eq!(code(unknown), Some(ErrorCode::UnknownDocument));
     Ok(())
 }

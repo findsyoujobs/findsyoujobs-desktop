@@ -3,8 +3,6 @@
 
 #[path = "../common/model.rs"]
 mod model;
-#[path = "../common/processes.rs"]
-mod processes;
 
 mod export;
 mod hostile;
@@ -24,7 +22,6 @@ use findsyoujobs_fake_llm::{FakeLlm, Received};
 use findsyoujobs_store::jobs::{self, Pay, ScannedJob};
 use findsyoujobs_store::{Connection, Store, StoreError};
 use model::{connect_to, streamed};
-use processes::chrome_is_gone;
 use serde_json::{Value, json};
 use tempfile::TempDir;
 use tokio::task::JoinHandle;
@@ -244,12 +241,6 @@ impl App {
 
     fn folder(&self) -> &Path {
         self.folder.path()
-    }
-
-    /// Ends the app's Chrome, and proves that none is left on its folder.
-    async fn close_chrome(&self) -> Outcome {
-        self.ctx.browser.close().await;
-        chrome_is_gone(self.folder()).await
     }
 }
 
