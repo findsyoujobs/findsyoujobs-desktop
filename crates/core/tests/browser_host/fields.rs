@@ -100,8 +100,9 @@ async fn a_click_that_opens_a_tab_gives_that_tab() -> Outcome {
                 let opener = page.find(opener).await?;
                 page.click(&opener, &path()).await
             };
-            let opened = act(&tab, press).await?.opened;
-            let opened = tab.beside(opened.ok_or(opener)?);
+            assert!(act(&tab, press).await?.opened, "{opener}");
+            let opened = act(&tab, |page| async move { page.opened().await }).await?;
+            let opened = tab.beside(opened);
             assert_eq!(heading(&opened).await?, "Next", "{opener}");
             within(MINUTE, opened.close()).await??;
         }
@@ -109,7 +110,7 @@ async fn a_click_that_opens_a_tab_gives_that_tab() -> Outcome {
             let stays = page.find("#stays").await?;
             page.click(&stays, &path()).await
         };
-        assert!(act(&tab, stay).await?.opened.is_none());
+        assert!(!act(&tab, stay).await?.opened);
     }
     Ok(())
 }

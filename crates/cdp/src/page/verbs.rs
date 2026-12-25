@@ -4,6 +4,7 @@ use std::time::Duration;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::join;
+use tokio::sync::broadcast::error::TryRecvError;
 
 use super::keys::{Key, Leave, TypingPlan, key_for, plain_key};
 use super::{Node, Page, PageError, Point, gone};
@@ -13,6 +14,8 @@ use crate::commands::input::{
     DispatchDragEvent, DispatchKeyEvent, DispatchMouseEvent, DragAction, DragData, InsertText,
     MouseAction,
 };
+use crate::commands::page::WindowOpen;
+use crate::error::CdpError;
 use crate::pace::pace;
 
 /// 1 point of a [`MousePath`], measured on the line from where the mouse is to where it goes.
@@ -48,15 +51,16 @@ impl MousePath {
 }
 
 /// What a node reads after a click reached it. The first 2 are `None` when the click left the page.
-#[derive(Clone, Default, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
 pub struct Pressed {
     /// Whether a checkbox, a radio button or a switch is on.
     pub checked: Option<bool>,
     /// Whether the list or the section it opens is open.
     pub expanded: Option<bool>,
-    /// The tab the click opened. It closes when the last clone of it drops.
+    /// Whether the page opened a tab by then. The tab waits for [`Page::opened`], as one that comes
+    /// later does.
     #[serde(skip)]
-    pub opened: Option<Page>,
+    pub opened: bool,
 }
 
 #[derive(Default, Deserialize)]
@@ -137,8 +141,8 @@ impl Page {
     /// Moves the mouse along `path` to the middle of `node` and clicks it. A checkbox or a radio
     /// button that the page draws through its label is clicked on that label.
     pub async fn click(&self, node: &Node, path: &MousePath) -> Result<Pressed, PageError> {
-        let windows = self.windows();
         let at = self.reach(node, path, "click").await?;
+        let mut events = self.0.client.events()?;
         let press = async {
             self.mouse_event(MouseAction::Press, at).await?;
             self.mouse_event(MouseAction::Release, at).await
@@ -152,8 +156,17 @@ impl Page {
             Err(PageError::NodeGone { .. }) => Pressed::default(),
             read => read?,
         };
-        if self.windows() > windows {
-            pressed.opened = Some(self.opened().await?);
+        loop {
+            match events.try_recv() {
+                Ok(event) => {
+                    let is_own = event.session.as_ref() == Some(&node.document.session);
+                    pressed.opened |= is_own && event.parse::<WindowOpen>()?.is_some();
+                }
+                Err(TryRecvError::Lagged(missed)) => {
+                    return Err(CdpError::EventsLost { missed }.into());
+                }
+                Err(TryRecvError::Empty | TryRecvError::Closed) => break,
+            }
         }
         Ok(pressed)
     }

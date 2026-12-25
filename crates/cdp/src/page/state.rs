@@ -10,7 +10,7 @@ use crate::commands::browser::DownloadWillBegin;
 use crate::commands::page::{
     DialogKind, Enable, Frame, FrameDetached, FrameNavigated, FrameTree, GetFrameTree,
     HandleJavaScriptDialog, JavaScriptDialogOpening, LifecycleEvent, LoaderId,
-    SetInterceptFileChooserDialog, SetLifecycleEventsEnabled, WindowOpen,
+    SetInterceptFileChooserDialog, SetLifecycleEventsEnabled,
 };
 use crate::commands::runtime::{FrameId, RunIfWaitingForDebugger};
 use crate::commands::target::{
@@ -57,8 +57,6 @@ pub(super) struct PageState {
     pub expected: Option<DialogAnswer>,
     pub dialogs: Vec<Dialog>,
     pub downloads: Vec<String>,
-    /// How many new windows the page asked for.
-    pub windows: usize,
     /// The tabs the page opened that the app has not taken yet, the oldest first.
     pub opened: VecDeque<TargetId>,
     pub ended: Option<CdpError>,
@@ -178,8 +176,6 @@ impl Listener {
             {
                 state.loaded = true;
             }
-        } else if event.parse::<WindowOpen>()?.is_some() {
-            state.windows += 1;
         } else if let Some(opened) = event.parse::<JavaScriptDialogOpening>()? {
             return Ok(Answer::Dialog(session.clone(), state.answer(opened)));
         } else if event.method == "Inspector.targetCrashed" {

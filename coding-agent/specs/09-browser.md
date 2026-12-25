@@ -110,7 +110,7 @@ impl Tab {
 }
 ```
 
-- A click returns the tab it opened, and `Page::opened` waits for a tab the page opens later. `Tab::beside` gives that page a lane of its own with the same cookies.
+- A click says whether the page opened a tab. The tab stays with the page until `Page::opened` takes it, and that call also waits for a tab the page opens later. `Tab::beside` gives that page a lane of its own with the same cookies.
 - Discovery reads 1 table with 1 row per OS, each row the install paths Google's installer uses on that OS, checked in order. `status` launches the `pdf` profile, reads `Browser.getVersion`, and returns the path, the version and 1 state: `ready`, `browser_missing` or `browser_too_old`. A launch that exits before Chrome's first reply maps its exit code: 126 or 127 from the shell is `browser_missing`, 21 is `profile_in_use`, and any other code is `launch_failed(n)`, with Chrome's last stderr line in the log. The minimum version is 1 constant, set by P9.3 of the [step 9 plan][plan] to the oldest Chrome for Testing major on which the [R9.3][R9.3] test and the page tests pass.
 - Each launch passes `--disable-features=MacAppCodeSignClone`. Without it, Chrome on macOS runs from a linked copy of its program in a temporary folder. In 2 of 29 runs of `crates/cdp/tests/real_chrome.rs`, a Chrome that started while another removed its copy aborted with "Library not loaded", and each Chrome the tests killed left its copy behind. With the flag, 26 runs passed and left no copy.
 - The `chrome` identity's user agent is the probe's `userAgent` with `HeadlessChrome` changed to `Chrome`. If a launch reports a different product from the probe's, Chrome updated while the app ran: the host closes that Chrome, probes again and relaunches once.

@@ -127,12 +127,14 @@ impl Drop for Rig {
     }
 }
 
-/// Runs `action` with the app's own deadline.
+/// Runs `action` with the app's own deadline. An error is printed at once, because the rig's own
+/// failure to end Chrome would hide it.
 pub async fn act<T, F>(tab: &Tab, action: impl FnOnce(Page) -> F) -> Result<T, Failure>
 where
     F: Future<Output = Result<T, PageError>>,
 {
-    Ok(within(MINUTE, tab.run(Deadline::PAGE_ACTION, action)).await??)
+    let done = within(MINUTE, tab.run(Deadline::PAGE_ACTION, action)).await?;
+    Ok(done.inspect_err(|error| eprintln!("the act failed: {error:?}"))?)
 }
 
 pub async fn refused<T>(

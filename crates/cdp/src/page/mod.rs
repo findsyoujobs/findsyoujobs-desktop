@@ -327,10 +327,6 @@ impl Page {
         Self::of(&self.0.client, target).await
     }
 
-    fn windows(&self) -> usize {
-        self.0.state.borrow().windows
-    }
-
     /// Answers the next dialog that says `answer.message` with `answer`.
     pub fn expect_dialog(&self, answer: Option<DialogAnswer>) {
         self.0.state.send_modify(|state| state.expected = answer);
