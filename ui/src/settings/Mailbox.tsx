@@ -199,10 +199,10 @@ function KeptMail({ shell: { t, settings }, store, mail, cards }: Props & { mail
   const isLoose = beside.length !== 1 && moved_to === null;
   return (
     <li className="flex flex-col gap-1 border-t border-line px-[15px] py-3 text-[12.5px] leading-[1.45] text-ink3 first:border-t-0">
-      <p dir="auto" className="text-[13.5px] font-semibold wrap-anywhere text-ink">
-        {subject}
+      <p className="text-[13.5px] font-semibold wrap-anywhere text-ink">
+        <bdi>{subject}</bdi>
       </p>
-      <p className="wrap-anywhere">{[t(`applications.mail.kind.${kind}`), sender_name || sender, moment(settings.language, received_at)].join(" · ")}</p>
+      <p className="wrap-anywhere">{[t(`applications.mail.kind.${kind}`), moment(settings.language, received_at), sender_name || sender].join(" · ")}</p>
       {beside.map(({ id: one, title, company }) => (
         <p key={one} className="wrap-anywhere">
           {[title, company].join(" · ")}

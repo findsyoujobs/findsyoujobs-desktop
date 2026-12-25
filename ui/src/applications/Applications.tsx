@@ -76,7 +76,7 @@ function Card({ shell, card, open }: { shell: Ready; card: ApplicationCard; open
           {t("applications.mail.new")}
         </span>
       )}
-      <span className="flex w-full items-center gap-2 text-[12px]">
+      <span className="flex w-full flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px]">
         <NextStep shell={shell} card={card} />
         {applied_at !== null && (
           <span className="ms-auto shrink-0 text-mute">{t("applications.sent", { date: shortDay(settings.language, applied_at) })}</span>

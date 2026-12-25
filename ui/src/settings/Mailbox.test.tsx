@@ -139,7 +139,7 @@ test("Check now shows that the app reads, and the mails it kept show when it is 
   await emit(eventChannel, core.mail.end([mail()]));
   await screen.findByText("Working");
   const [row] = within(screen.getByRole("list", { name: "Mail the app kept" })).getAllByRole("listitem");
-  expect(row?.textContent).toContain("Your application to TidelineRejection · Tideline");
+  expect(row?.textContent).toMatch(/^Your application to TidelineRejection · Dec 9, .* · TidelineIt fits no application/);
   expect(screen.getByText(/^Last read Dec 9/)).toBeTruthy();
   expect(await violations()).toEqual([]);
 });

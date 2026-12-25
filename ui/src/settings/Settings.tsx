@@ -19,8 +19,8 @@ type Props = { shell: Ready; models: ModelsStore; wanted: WantedStore; mailbox: 
 
 function Sections({ shell: { t, system }, section, open }: Pick<Props, "shell" | "section" | "open">) {
   const groups: readonly Group[] = [
-    { title: t("settings.start_here"), items: [{ section: "general", icon: "gear" }, { section: "models", icon: "spark" }, { section: "wanted", icon: "search" }] },
-    { title: t("settings.job_search"), items: [{ section: "mailbox", icon: "mail" }] },
+    { title: t("settings.start_here"), items: [{ section: "general", icon: "gear" }, { section: "models", icon: "spark" }] },
+    { title: t("settings.job_search"), items: [{ section: "wanted", icon: "search" }, { section: "mailbox", icon: "mail" }] },
     { title: t(`settings.computer.${system}`), items: [{ section: "about", icon: "info" }] },
   ];
   return (

@@ -69,8 +69,7 @@ test("R10.12: a card that mail moved keeps its mark until the user opens it, and
   await user.click(card);
   const dialog = within(await screen.findByRole("dialog", { name: "Application" }));
   const row = await dialog.findByRole("list", { name: "From your mail" });
-  expect(row.textContent).toContain("Your application to TidelineRejection · Tideline");
-  expect(row.textContent).toContain("Moved to Rejected");
+  expect(row.textContent).toMatch(/^Your application to TidelineRejection · Dec 9, 2026, .* · TidelineMoved to Rejected/);
   expect(dialog.getByText("Mail from Tideline, Dec 9: Your application to Tideline")).toBeTruthy();
   expect(dialog.getByText("Your mail")).toBeTruthy();
   expect(await violations()).toEqual([]);

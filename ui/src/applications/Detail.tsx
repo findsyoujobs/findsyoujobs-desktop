@@ -112,14 +112,14 @@ function MailRow({ shell: { t, settings }, mail, open }: { shell: Ready; mail: M
   const { kind, sender, sender_name, subject, received_at, code, link, due_on, moved_to, beside, sorted_by } = mail;
   const facts = [
     t(`applications.mail.kind.${kind}`),
-    sender_name || sender,
     new Intl.DateTimeFormat(settings.language, { dateStyle: "medium", timeStyle: "short" }).format(received_at),
     due_on && t("applications.mail.due", { date: dueDay(settings.language, due_on) }),
+    sender_name || sender,
   ];
   return (
     <li className="flex flex-col gap-1 border-t border-line px-3.5 py-2.5 text-[12.5px] leading-[1.45] text-ink3 first:border-t-0">
-      <p dir="auto" className="text-[13.5px] font-semibold wrap-anywhere text-ink">
-        {subject}
+      <p className="text-[13.5px] font-semibold wrap-anywhere text-ink">
+        <bdi>{subject}</bdi>
       </p>
       <p className="wrap-anywhere">{facts.filter(Boolean).join(" · ")}</p>
       {moved_to !== null && <p className="font-semibold text-ink2">{t("applications.history.stage_change", { stage: t(`applications.stage.${moved_to}`) })}</p>}
