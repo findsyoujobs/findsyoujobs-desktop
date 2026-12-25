@@ -1,10 +1,11 @@
 use std::time::{Duration, Instant};
 
 use findsyoujobs_core::browser::{BrowserError, Jar, Page, Tab};
-use findsyoujobs_core::clock::Deadline;
+use findsyoujobs_core::clock::{Clock, Deadline};
 use serde_json::json;
 
 use crate::rig::{Outcome, Rig, click, read, refused};
+use crate::waits::{Failure, MINUTE, within};
 
 const AFTER_THE_HANG_BEGAN: &str = "new Promise((done) => setTimeout(done, 10))";
 const HALF_A_SECOND: Deadline = Deadline::lasting(Duration::from_millis(500));
@@ -16,7 +17,7 @@ async fn still_works(tab: &Tab) -> Outcome {
 
 #[tokio::test]
 async fn work_on_a_page_that_hangs_fails_at_the_deadline_and_no_neighbour_waits() -> Outcome {
-    let rig = Rig::start().await?;
+    let rig = Rig::with_clock(Clock::start(0)).await?;
     let neighbour = rig.at(Jar::Profile, "blur.html").await?;
     for (hang, page_stays) in [("loop", true), ("request", false)] {
         let tab = rig.at(Jar::Profile, "hang.html").await?;
@@ -53,13 +54,21 @@ async fn work_on_a_page_that_hangs_fails_at_the_deadline_and_no_neighbour_waits(
 
 #[tokio::test]
 async fn a_load_that_never_ends_stops_at_its_deadline() -> Outcome {
-    let rig = Rig::start().await?;
+    let (clock, hands) = Clock::seam(0, 0);
+    let rig = Rig::with_clock(clock).await?;
     let tab = rig.at(Jar::Profile, "blur.html").await?;
     for path in ["never", "stuck.html"] {
         let url = rig.site.url(path);
         let load = |page: Page| async move { page.navigate(&url).await };
-        let refusal = refused(tab.run(HALF_A_SECOND, load)).await?;
-        assert_eq!(refusal, BrowserError::Deadline, "{path}");
+        let mut held = rig.site.held.subscribe();
+        let loads = async {
+            within(MINUTE, held.changed()).await??;
+            hands.run(Duration::from_millis(500));
+            Ok::<_, Failure>(())
+        };
+        let (refusal, loaded) = tokio::join!(refused(tab.run(HALF_A_SECOND, load)), loads);
+        loaded?;
+        assert_eq!(refusal?, BrowserError::Deadline, "{path}");
         still_works(&tab).await?;
     }
     Ok(())
