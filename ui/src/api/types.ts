@@ -153,6 +153,8 @@ export type OperationState =
 export type Provider =
   | "anthropic"
   | "openai"
+  | "google"
+  | "xai"
   | "openrouter"
   | "zai-coding"
   | "zai"
@@ -3661,7 +3663,7 @@ export function readPrefsPatch(value: unknown, at: string, fail: Fail): PrefsPat
 }
 
 export function readProvider(value: unknown, at: string, fail: Fail): Provider {
-  return readOneOf(value, at, fail, ["anthropic", "openai", "openrouter", "zai-coding", "zai", "opencode", "claude", "codex", "agy", "grok", "local"]);
+  return readOneOf(value, at, fail, ["anthropic", "openai", "google", "xai", "openrouter", "zai-coding", "zai", "opencode", "claude", "codex", "agy", "grok", "local"]);
 }
 
 export function readProviderInput(value: unknown, at: string, fail: Fail): ProviderInput {

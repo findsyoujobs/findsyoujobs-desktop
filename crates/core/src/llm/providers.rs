@@ -51,9 +51,13 @@ pub enum Provider {
     /// A Google AI plan, through Antigravity's `agy`.
     #[serde(rename = "agy")]
     Agy,
+    #[serde(rename = "google")]
+    Google,
     /// A Grok plan, through Grok Build.
     #[serde(rename = "grok")]
     Grok,
+    #[serde(rename = "xai")]
+    Xai,
     #[serde(rename = "openrouter")]
     OpenRouter,
     #[serde(rename = "zai-coding")]
@@ -81,13 +85,15 @@ pub(super) struct Preset {
 
 impl Provider {
     /// In the order the screens list them: by company, and a company's plan before its key.
-    pub(super) const ALL: [Self; 11] = [
+    pub(super) const ALL: [Self; 13] = [
         Self::Claude,
         Self::Anthropic,
         Self::Codex,
         Self::OpenAi,
         Self::Agy,
+        Self::Google,
         Self::Grok,
+        Self::Xai,
         Self::OpenRouter,
         Self::ZaiCoding,
         Self::Zai,
@@ -102,7 +108,9 @@ impl Provider {
             Self::Codex => "codex",
             Self::OpenAi => "openai",
             Self::Agy => "agy",
+            Self::Google => "google",
             Self::Grok => "grok",
+            Self::Xai => "xai",
             Self::OpenRouter => "openrouter",
             Self::ZaiCoding => "zai-coding",
             Self::Zai => "zai",
@@ -119,8 +127,8 @@ impl Provider {
         match self {
             Self::Claude | Self::Anthropic => Company::Anthropic,
             Self::Codex | Self::OpenAi => Company::OpenAi,
-            Self::Agy => Company::Google,
-            Self::Grok => Company::Xai,
+            Self::Agy | Self::Google => Company::Google,
+            Self::Grok | Self::Xai => Company::Xai,
             Self::OpenRouter => Company::OpenRouter,
             Self::ZaiCoding | Self::Zai => Company::Zai,
             Self::OpenCode => Company::OpenCode,
@@ -172,6 +180,27 @@ impl Provider {
                     "gpt-6.2-sol",
                     "gpt-6.3-astra",
                 ]),
+                messages: false,
+            },
+            Self::Google => Preset {
+                base_url: Some("https://generativelanguage.googleapis.com/v1beta/openai"),
+                keys_page: Some("https://aistudio.google.com/apikey"),
+                key_prefix: None,
+                default_model: Some("gemini-helium"),
+                models: Some(&[
+                    "gemini-helium",
+                    "gemini-4-hydrogen",
+                    "gemini-4-neon",
+                    "gemini-4-carbon",
+                ]),
+                messages: false,
+            },
+            Self::Xai => Preset {
+                base_url: Some("https://api.x.ai/v1"),
+                keys_page: Some("https://console.x.ai"),
+                key_prefix: Some("xai-"),
+                default_model: Some("grok-4.3"),
+                models: Some(&["grok-4.3", "grok-4.5", "grok-4.6", "grok-4.7"]),
                 messages: false,
             },
             Self::OpenRouter => Preset {

@@ -3837,6 +3837,8 @@
           "enum": [
             "anthropic",
             "openai",
+            "google",
+            "xai",
             "openrouter",
             "zai-coding",
             "zai",

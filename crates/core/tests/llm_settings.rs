@@ -164,7 +164,7 @@ fn refusal(status: u16, body: &str) -> Reply {
 }
 
 #[tokio::test]
-async fn r3_3_a_new_app_knows_11_providers_and_none_is_connected() -> Outcome {
+async fn r3_3_a_new_app_knows_13_providers_and_none_is_connected() -> Outcome {
     let app = App::new().await?;
     let list = app.call("llm.providers.list", json!({})).await?;
     let rows = list["providers"].as_array().ok_or("no providers")?;
@@ -177,7 +177,9 @@ async fn r3_3_a_new_app_knows_11_providers_and_none_is_connected() -> Outcome {
             "codex",
             "openai",
             "agy",
+            "google",
             "grok",
+            "xai",
             "openrouter",
             "zai-coding",
             "zai",

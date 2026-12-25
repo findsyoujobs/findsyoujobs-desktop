@@ -5,6 +5,9 @@
 //!   5-minute cache write
 //! - OpenAI: <https://developers.openai.com/api/docs/pricing>, with the price of a 30-minute cache
 //!   write
+//! - Google: <https://ai.google.dev/gemini-api/docs/pricing>, read on 2026-12-26. From 2027-01-12 a
+//!   cache write costs more than the input rate, so the price of a call that reports one is unknown
+//! - xAI: <https://docs.x.ai/developers/pricing>, read on 2026-12-26
 //! - Z.ai: <https://docs.z.ai/guides/overview/pricing>
 //! - OpenCode: <https://opencode.ai/docs/zen/>
 
@@ -48,7 +51,11 @@ impl CostSource {
     fn usual(provider: Provider) -> Self {
         match provider {
             Provider::OpenRouter | Provider::OpenCode => Self::Provider,
-            Provider::Anthropic | Provider::OpenAi | Provider::Zai => Self::PriceList,
+            Provider::Anthropic
+            | Provider::OpenAi
+            | Provider::Google
+            | Provider::Xai
+            | Provider::Zai => Self::PriceList,
             Provider::ZaiCoding
             | Provider::Claude
             | Provider::Codex
@@ -179,6 +186,23 @@ fn price_of(provider: Provider, model: &str) -> Option<Price> {
         (Provider::OpenAi, "gpt-6.3-astra") => (
             rates(8.0, 40.0, 0.40, 10.0),
             Some((272_000, rates(16.0, 60.0, 0.80, 20.0))),
+        ),
+        (Provider::Google, "gemini-helium" | "gemini-4-hydrogen") => {
+            (no_write(1.50, 7.50, 0.075), None)
+        }
+        (Provider::Google, "gemini-4-neon") => (no_write(3.0, 15.0, 0.15), None),
+        (Provider::Google, "gemini-4-carbon") => (no_write(4.0, 20.0, 0.20), None),
+        (Provider::Xai, "grok-4.3") => (
+            no_write(1.25, 2.50, 0.20),
+            Some((199_999, no_write(2.50, 5.0, 0.40))),
+        ),
+        (Provider::Xai, "grok-4.5") => (
+            no_write(2.0, 6.0, 0.30),
+            Some((199_999, no_write(4.0, 12.0, 0.60))),
+        ),
+        (Provider::Xai, "grok-4.6" | "grok-4.7") => (
+            no_write(2.0, 6.0, 0.50),
+            Some((199_999, no_write(4.0, 12.0, 1.0))),
         ),
         (Provider::Zai | Provider::OpenCode, "glm-5.3-flash") => (no_write(0.15, 0.50, 0.03), None),
         (Provider::Zai, "glm-5.3-flashx") => (no_write(0.37, 1.25, 0.075), None),
