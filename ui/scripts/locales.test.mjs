@@ -6,6 +6,8 @@ const schema = JSON.parse(readFileSync(new URL("../src/api/schema.json", import.
 const codes = ["en", "de", "es", "fr", "hi", "it", "ja", "nl", "pl", "pt", "ru", "zh", "ar"];
 
 const sameInEnglish = {
+  "applications.by.agent": codes,
+  "applications.by.app": ["de", "pl"],
   "about.version": codes,
   "about.licence": ["fr"],
   "about.licence_name": codes,

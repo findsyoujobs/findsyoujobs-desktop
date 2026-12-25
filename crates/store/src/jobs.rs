@@ -1,4 +1,4 @@
-use rusqlite::{Connection, named_params};
+use rusqlite::{Connection, OptionalExtension, named_params};
 
 use crate::{StoreError, new_id};
 
@@ -11,11 +11,20 @@ const INSERT: &str = "INSERT INTO jobs (
         :posted_at, :posted_text, :salary_text, :salary_min, :salary_max, :salary_currency,
         :source, :board_url, 'scan', :trust_flags, :now, :now, :now
     ) ON CONFLICT (canonical_url) DO UPDATE SET last_seen_at = :now, closed_at = NULL";
+const INSERT_MANUAL: &str = "INSERT INTO jobs (
+        id, canonical_url, content_hash, fingerprint, title, company, description,
+        source, origin, ingested_at, feed_since
+    ) VALUES (
+        :id, :canonical_url, :content_hash, :fingerprint, :title, :company, :description,
+        'manual', 'manual', :now, :now
+    )";
+const FIND: &str = "SELECT id FROM jobs WHERE canonical_url = ?1
+    UNION ALL SELECT id FROM jobs WHERE content_hash = ?2";
 const SEEN: &str = "UPDATE jobs SET last_seen_at = ?2, closed_at = NULL WHERE canonical_url = ?1";
 const CLOSE_UNLISTED: &str = "UPDATE jobs SET closed_at = ?2
     WHERE board_url = ?1 AND closed_at IS NULL AND last_seen_at IS NOT ?2";
 
-pub(crate) const STATEMENTS: &[&str] = &[INSERT, SEEN, CLOSE_UNLISTED];
+pub(crate) const STATEMENTS: &[&str] = &[INSERT, INSERT_MANUAL, FIND, SEEN, CLOSE_UNLISTED];
 
 /// A job a scan found.
 #[derive(Clone, Debug)]
@@ -43,6 +52,43 @@ pub struct ScannedJob {
     pub board_url: Option<String>,
     /// A JSON list of strings.
     pub trust_flags: String,
+}
+
+/// A job the candidate added by hand. The database refuses one with no link and no hash.
+#[derive(Clone, Debug)]
+pub struct ManualJob {
+    pub canonical_url: Option<String>,
+    /// The key of a job that has no link.
+    pub content_hash: Option<String>,
+    pub fingerprint: Option<i64>,
+    pub title: String,
+    pub company: String,
+    pub description: String,
+}
+
+/// The id of the job with this one's link or text. If the app has none, it keeps this one.
+pub fn find_or_insert(db: &Connection, job: &ManualJob, now: i64) -> Result<String, StoreError> {
+    let known = db.query_row(FIND, (&job.canonical_url, &job.content_hash), |row| {
+        row.get(0)
+    });
+    if let Some(id) = known.optional()? {
+        return Ok(id);
+    }
+    let id = new_id();
+    db.execute(
+        INSERT_MANUAL,
+        named_params! {
+            ":id": id,
+            ":canonical_url": job.canonical_url,
+            ":content_hash": job.content_hash,
+            ":fingerprint": job.fingerprint,
+            ":title": job.title,
+            ":company": job.company,
+            ":description": job.description,
+            ":now": now,
+        },
+    )?;
+    Ok(id)
 }
 
 /// Keeps a new job. If another board already listed the same link, that job is seen again instead.

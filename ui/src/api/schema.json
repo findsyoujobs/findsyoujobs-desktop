@@ -29,6 +29,216 @@
       "title": "AppInfo",
       "type": "object"
     },
+    "Application": {
+      "description": "A whole application, with its history, the newest event first.",
+      "properties": {
+        "card": {
+          "$ref": "#/$defs/ApplicationCard"
+        },
+        "history": {
+          "items": {
+            "$ref": "#/$defs/ApplicationEvent"
+          },
+          "type": "array"
+        },
+        "location": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "string"
+        },
+        "url": {
+          "description": "The link to its posting.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "card",
+        "url",
+        "location",
+        "notes",
+        "history"
+      ],
+      "title": "Application",
+      "type": "object"
+    },
+    "ApplicationCard": {
+      "description": "1 application on the board. The title and the company are its job's. A time is in milliseconds\nsince 1970, UTC.",
+      "properties": {
+        "applied_at": {
+          "description": "When it was sent, or null when the app does not know.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "company": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "origin": {
+          "$ref": "#/$defs/ApplicationOrigin"
+        },
+        "stage": {
+          "$ref": "#/$defs/ApplicationStage"
+        },
+        "stage_since": {
+          "description": "When it came to its stage.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": "integer"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "company",
+        "stage",
+        "origin",
+        "applied_at",
+        "stage_since"
+      ],
+      "title": "ApplicationCard",
+      "type": "object"
+    },
+    "ApplicationEvent": {
+      "description": "1 change in an application's history. A change of the notes names no stage.",
+      "properties": {
+        "at": {
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": "integer"
+        },
+        "from_stage": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ApplicationStage"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kind": {
+          "$ref": "#/$defs/ApplicationEventKind"
+        },
+        "made_by": {
+          "$ref": "#/$defs/RequestedBy"
+        },
+        "to_stage": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ApplicationStage"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "from_stage",
+        "to_stage",
+        "made_by",
+        "at"
+      ],
+      "title": "ApplicationEvent",
+      "type": "object"
+    },
+    "ApplicationEventKind": {
+      "description": "What an event in an application's history records.",
+      "enum": [
+        "logged",
+        "stage_change",
+        "notes"
+      ],
+      "title": "ApplicationEventKind",
+      "type": "string"
+    },
+    "ApplicationInput": {
+      "additionalProperties": false,
+      "description": "The application that `applications.get` is about.",
+      "properties": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "ApplicationInput",
+      "type": "object"
+    },
+    "ApplicationNotes": {
+      "additionalProperties": false,
+      "description": "The input of `applications.update`.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "notes"
+      ],
+      "title": "ApplicationNotes",
+      "type": "object"
+    },
+    "ApplicationOrigin": {
+      "description": "How an application came to be: from a job the app found, or logged by the candidate, who sent it\noutside the app.",
+      "enum": [
+        "discovered",
+        "manual"
+      ],
+      "title": "ApplicationOrigin",
+      "type": "string"
+    },
+    "ApplicationStage": {
+      "description": "The column an application sits in.",
+      "enum": [
+        "queued",
+        "seeking_referral",
+        "applied",
+        "interviewing",
+        "offer",
+        "rejected"
+      ],
+      "title": "ApplicationStage",
+      "type": "string"
+    },
+    "Applications": {
+      "description": "The output of `applications.list`: every application, the one that changed its stage last first.",
+      "properties": {
+        "applications": {
+          "items": {
+            "$ref": "#/$defs/ApplicationCard"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "applications"
+      ],
+      "title": "Applications",
+      "type": "object"
+    },
     "Axis": {
       "enum": [
         "hard_requirements",
@@ -314,7 +524,11 @@
         "board_closed",
         "board_unreachable",
         "board_busy",
-        "board_unreadable"
+        "board_unreadable",
+        "no_identity",
+        "not_a_web_link",
+        "already_tracked",
+        "unknown_application"
       ],
       "title": "ErrorCode",
       "type": "string"
@@ -670,6 +884,56 @@
       "title": "ListInput",
       "type": "object"
     },
+    "LogApplication": {
+      "additionalProperties": false,
+      "description": "The input of `applications.add_manual`: an application the candidate sent outside the app. It\nneeds a link to the posting or the posting's text.",
+      "properties": {
+        "applied_at": {
+          "description": "When it was sent, in milliseconds since 1970, UTC.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": "integer"
+        },
+        "company": {
+          "type": "string"
+        },
+        "notes": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "stage": {
+          "$ref": "#/$defs/ApplicationStage",
+          "description": "`applied` or a later stage."
+        },
+        "text": {
+          "description": "The posting's text.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "title": {
+          "type": "string"
+        },
+        "url": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "title",
+        "company",
+        "stage",
+        "applied_at"
+      ],
+      "title": "LogApplication",
+      "type": "object"
+    },
     "Method": {
       "description": "How a score was made.",
       "enum": [
@@ -700,6 +964,24 @@
         "checked"
       ],
       "title": "Models",
+      "type": "object"
+    },
+    "MoveApplication": {
+      "additionalProperties": false,
+      "description": "The input of `applications.move`.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "stage": {
+          "$ref": "#/$defs/ApplicationStage"
+        }
+      },
+      "required": [
+        "id",
+        "stage"
+      ],
+      "title": "MoveApplication",
       "type": "object"
     },
     "NoInput": {
@@ -983,7 +1265,7 @@
       "type": "object"
     },
     "RequestedBy": {
-      "description": "Who asked for an operation: the candidate, Casey, a schedule, or the app itself.",
+      "description": "Who asked for an operation or changed an application: the candidate, Casey, a schedule, or the app itself.",
       "enum": [
         "user",
         "agent",
@@ -1459,6 +1741,86 @@
           ],
           "type": "object"
         },
+        "applications.add_manual": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/LogApplication"
+            },
+            "output": {
+              "$ref": "#/$defs/Application"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "applications.get": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ApplicationInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Application"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "applications.list": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Applications"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "applications.move": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/MoveApplication"
+            },
+            "output": {
+              "$ref": "#/$defs/Application"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "applications.update": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ApplicationNotes"
+            },
+            "output": {
+              "$ref": "#/$defs/Application"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
         "llm.models.list": {
           "additionalProperties": false,
           "properties": {
@@ -1768,6 +2130,11 @@
         "app.info",
         "app.open_external",
         "app.ready",
+        "applications.add_manual",
+        "applications.get",
+        "applications.list",
+        "applications.move",
+        "applications.update",
         "llm.models.list",
         "llm.providers.connect",
         "llm.providers.disconnect",
