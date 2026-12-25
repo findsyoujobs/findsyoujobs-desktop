@@ -178,7 +178,7 @@ test("a title over 100 characters stays in the box with the reason, and goes in 
 
 test("a place or a company over 100 characters is not cut either, and stays with the reason", async () => {
   const { core, user } = await launch(fakeCore({ prefs: { titles: ["Cook"], places: [] } }));
-  await user.click(await screen.findByText("More filters"));
+  await user.click(await screen.findByText("More filters: how fresh, companies and words to skip"));
   for (const name of ["Add a city, region or Remote", "Add a company"]) {
     await user.click(field(name));
     await user.paste("c".repeat(101));
