@@ -51,6 +51,11 @@
     "read_none": "The app could not read any of the {{number}} job boards.",
     "kept": "The jobs below are from the scan of {{when}}.",
     "unread": "Sources not fully read: {{number}}. The next scan reads them again.",
+    "search_old": "Your job search changed after this scan. The next scan finds the jobs that match it.",
+    "gone": "Jobs that left this list because they do not match it: {{number}}.",
+    "no_title": "No posting has the title “{{title}}”.",
+    "title_elsewhere": "No job for “{{title}}” matches the rest of your job search. Postings with that title: {{number}}.",
+    "instead": "Look for {{title}} instead",
     "scan": "Scan now",
     "companies": "Companies you follow",
     "search": "Search jobs",
@@ -62,13 +67,15 @@
       "all": "All",
       "new": "New",
       "closed": "Closed",
-      "trashed": "Trashed"
+      "trashed": "Trashed",
+      "left_out": "Left out"
     },
     "chip": {
       "new": "New",
       "closed": "Closed",
       "trashed": "Trashed",
-      "duplicate": "Duplicate"
+      "duplicate": "Duplicate",
+      "misses": "Misses: {{part}}"
     },
     "older": "Show older jobs",
     "older_tip": "Older jobs: posted more than 14 days ago",
@@ -443,7 +450,7 @@
     "add_word": "Add a word",
     "unopened": "Your job search did not open",
     "unsaved": "Your job search did not save",
-    "next_scan": "Saved as you change it. The next scan uses it."
+    "next_scan": "Saved as you change it. Jobs that do not match leave your list at once, and the next scan finds new ones."
   },
   "settings": {
     "sections": "Settings sections",

@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use crate::app::{NoInput, NoOutput};
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
+use crate::prefs::{self, Prefs, spelled_out};
 use crate::scan::{self, BoardReport, ScanReport};
 
 /// The company to follow: its name, or a link into its job board or its own site.
@@ -52,12 +53,36 @@ pub struct Sources {
 #[derive(Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct LastScan {
-    /// How many boards the app did not read whole. The next scan reads them again.
-    pub unread: u32,
+    /// The boards the app did not read whole, by company. The next scan reads them again.
+    pub unread: Vec<UnreadBoard>,
     /// Whether the app read no board at all, so the scan failed.
     pub read_none: bool,
     /// How many new jobs the app left out, because they miss what the user looks for.
     pub not_wanted: u32,
+    /// Whether the user looks for other titles or places now.
+    pub is_search_old: bool,
+    /// The titles the user wants that no job of the list has.
+    pub empty_titles: Vec<EmptyTitle>,
+}
+
+/// A job board that the last scan did not read whole.
+#[derive(Serialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct UnreadBoard {
+    /// The company's name, or the board's link when the app has no name.
+    pub company: String,
+    pub failure: ErrorCode,
+}
+
+/// A wanted title that the last scan found no job for.
+#[derive(Serialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct EmptyTitle {
+    pub title: String,
+    /// How many postings name it that miss the rest of the user's search.
+    pub postings: u32,
+    /// Up to 3 titles like it that the user does not have, the nearest first.
+    pub nearest: Vec<String>,
 }
 
 /// A job board the candidate follows, and what the last scan got from it.
@@ -173,8 +198,17 @@ pub async fn unfollow(ctx: Ctx, input: Unfollow) -> Result<NoOutput, CoreError> 
 }
 
 pub async fn list(ctx: Ctx, _input: NoInput) -> Result<Sources, CoreError> {
-    let read = |db: &_| Ok((sources::followed(db)?, ops::last_result(db, scan::KIND)?));
-    let (followed, last) = ctx.store.read(read).await?;
+    let read = |db: &_| {
+        let last = ops::last_result(db, scan::KIND)?;
+        Ok((
+            sources::followed(db)?,
+            sources::enabled(db)?,
+            last,
+            prefs::read(db),
+        ))
+    };
+    let (followed, boards, last, wanted) = ctx.store.read(read).await?;
+    let wanted = wanted?;
     let last: Option<(i64, ScanReport)> = last
         .map(|(at, result)| serde_json::from_value(result).map(|report| (at, report)))
         .transpose()
@@ -198,10 +232,51 @@ pub async fn list(ctx: Ctx, _input: NoInput) -> Result<Sources, CoreError> {
             company: board.company,
         })
         .collect();
-    let last_scan = last.as_ref().map(|(_, report)| LastScan {
-        unread: report.unread(),
-        read_none: report.read_none(),
-        not_wanted: report.boards.iter().map(BoardReport::not_wanted).sum(),
-    });
+    let last_scan = last.map(|(_, report)| LastScan::of(report, &boards, &wanted));
     Ok(Sources { sources, last_scan })
+}
+
+impl LastScan {
+    fn of(report: ScanReport, boards: &[Source], wanted: &Prefs) -> Self {
+        let looked_for = report.titles.iter().map(|found| &found.title);
+        let read_none = report.read_none();
+        let is_search_old = !looked_for.eq(&wanted.titles) || report.places != wanted.places;
+        let company = |url: &str| {
+            let board = boards.iter().find(|board| board.url == url)?;
+            board.company.clone()
+        };
+        let mut unread: Vec<UnreadBoard> = report
+            .boards
+            .iter()
+            .filter_map(|board| {
+                let failure = board.failure.as_ref()?.code;
+                let company = company(&board.url).unwrap_or_else(|| board.url.clone());
+                Some(UnreadBoard { company, failure })
+            })
+            .collect();
+        unread.sort_by_key(|board| board.company.to_lowercase());
+        let is_wanted = |title: &String| {
+            let title = spelled_out(title);
+            wanted.titles.iter().any(|kept| spelled_out(kept) == title)
+        };
+        let empty = report.titles.into_iter();
+        let empty = empty.filter(|found| found.jobs == 0 && is_wanted(&found.title));
+        Self {
+            unread,
+            read_none,
+            not_wanted: report.boards.iter().map(BoardReport::not_wanted).sum(),
+            is_search_old,
+            empty_titles: empty
+                .map(|found| EmptyTitle {
+                    title: found.title,
+                    postings: found.postings,
+                    nearest: found
+                        .nearest
+                        .into_iter()
+                        .filter(|title| !is_wanted(title))
+                        .collect(),
+                })
+                .collect(),
+        }
+    }
 }

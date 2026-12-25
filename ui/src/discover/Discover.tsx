@@ -1,6 +1,6 @@
 import { type KeyboardEvent, type ReactNode, type UIEvent, useState, useSyncExternalStore } from "react";
 import { CoreError } from "../api/client";
-import type { JobRow, JobSort, JobTab } from "../api/types";
+import type { JobRow, JobSort, JobTab, LastScan, SearchPart } from "../api/types";
 import { Casey } from "../Casey";
 import { Failure } from "../Failure";
 import { Icon, type IconName } from "../icons";
@@ -15,10 +15,23 @@ import { JobDetail, type Tracking } from "./JobDetail";
 import { Badge } from "./Score";
 import { ago, boardName, count, moment, payEnds, place } from "./words";
 
-const tabs: readonly JobTab[] = ["all", "new", "closed", "trashed"];
+const tabs: readonly JobTab[] = ["all", "new", "closed", "trashed", "left_out"];
 const nearTheEnd = 800;
 const orders = { best_match: ["highest", "lowest"], newest: ["newest", "oldest"] } as const satisfies Record<JobSort, readonly [string, string]>;
 const sorts = ["best_match", "newest"] as const satisfies readonly JobSort[];
+
+const parts = {
+  title: "wanted.titles",
+  place: "wanted.places",
+  workplace: "discover.where",
+  job_type: "wanted.types",
+  pay: "wanted.pay",
+  company: "wanted.companies",
+  keyword: "wanted.words",
+  age: "discover.within",
+} as const satisfies Record<SearchPart, string>;
+const box = "flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl bg-fill px-3 py-2";
+const quiet = "min-h-[31px] shrink-0 rounded-[9px] bg-panel px-3 text-[12.5px] font-semibold shadow-flat";
 
 type Props = { shell: Ready; store: DiscoverStore; state: DiscoverState };
 type Open = "filters" | "companies";
@@ -62,7 +75,7 @@ function ScanFailure({ shell: { t, settings }, store, shown }: Omit<Props, "stat
   const broken = brokenScan(shown);
   if (broken === undefined) return null;
   const lines: Readonly<Partial<Record<string, string>>> = {
-    succeeded: t("discover.read_none", { number: count(language, shown.lastScan?.unread ?? 0) }),
+    succeeded: t("discover.read_none", { number: count(language, shown.lastScan?.unread.length ?? 0) }),
     interrupted: t("discover.interrupted"),
     failed: broken.error_code === "network" ? t("discover.no_network") : undefined,
   };
@@ -102,7 +115,6 @@ function ScoringBar({ shell, store, shown: { list, scoring }, failed, open }: Om
   const { missing, run, stopped_by } = scoring;
   const act = (["score", "stop"] as const).find((name) => name === failed?.act);
   const number = (value: number): string => count(settings.language, value);
-  const box = "flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl bg-fill px-3 py-2";
   const setting = stopped_by === "no_resume" ? "resume" : "models";
   return (
     <>
@@ -123,7 +135,7 @@ function ScoringBar({ shell, store, shown: { list, scoring }, failed, open }: Om
             {t(run.waits_for ? "discover.score.waits" : "discover.score.going", { done: number(run.done), total: number(run.total) })}
             {run.waits_for && <span className="block font-semibold text-warnInk">{joined(because(shell, run.waits_for), goesOn(shell, run.waits_for))}</span>}
           </p>
-          <button type="button" onClick={store.stopScoring} className="min-h-[31px] rounded-[9px] bg-panel px-3 text-[12.5px] font-semibold shadow-flat">
+          <button type="button" onClick={store.stopScoring} className={quiet}>
             {t("discover.score.stop")}
           </button>
         </div>
@@ -142,6 +154,49 @@ function ScoringBar({ shell, store, shown: { list, scoring }, failed, open }: Om
           )}
         </div>
       )}
+    </>
+  );
+}
+
+/** What the last scan could not read, what it did not look for, and the titles it found no job for. */
+function ScanNotes({ shell: { t, settings }, store, lastScan, leftOut }: Omit<Props, "state"> & { lastScan: LastScan; leftOut: number }) {
+  const number = (value: number): string => count(settings.language, value);
+  const { unread, is_search_old, empty_titles } = lastScan;
+  return (
+    <>
+      {unread.length > 0 && (
+        <details className="rounded-[9px] bg-warnSoft px-3 py-2 text-[12.5px] font-semibold text-warnInk">
+          <summary className="cursor-pointer">{t("discover.unread", { number: number(unread.length) })}</summary>
+          <ul className="max-h-40 overflow-y-auto pt-1.5 font-normal">
+            {unread.map(({ company, failure }, at) => (
+              <li key={at}>{`${company}: ${t(`error.${failure}`)}`}</li>
+            ))}
+          </ul>
+        </details>
+      )}
+      {is_search_old && (
+        <div role="status" className={box}>
+          <p className="min-w-0 flex-1 text-[13px] font-semibold">
+            {t("discover.search_old")}
+            {leftOut > 0 && ` ${t("discover.gone", { number: number(leftOut) })}`}
+          </p>
+          <button type="button" onClick={store.scan} className={quiet}>
+            {t("discover.scan")}
+          </button>
+        </div>
+      )}
+      {empty_titles.map(({ title, postings, nearest }) => (
+        <div key={title} className={box}>
+          <p className="min-w-0 flex-[1_1_200px] text-[13px] font-semibold">
+            {postings === 0 ? t("discover.no_title", { title }) : t("discover.title_elsewhere", { title, number: number(postings) })}
+          </p>
+          {nearest.map((other) => (
+            <button key={other} type="button" onClick={() => store.swapTitle(title, other)} className={quiet}>
+              {t("discover.instead", { title: other })}
+            </button>
+          ))}
+        </div>
+      ))}
     </>
   );
 }
@@ -212,6 +267,7 @@ function Row({ shell, store, job, selected, reached }: Omit<Props, "state"> & { 
             {job.is_closed && <Chip words={t("discover.chip.closed")} />}
             {job.is_trashed && <Chip words={t("discover.chip.trashed")} />}
             {job.is_duplicate && <Chip words={t("discover.chip.duplicate")} />}
+            {job.misses !== null && <Chip words={t("discover.chip.misses", { part: t(parts[job.misses]) })} />}
           </span>
         </span>
         <Badge shell={shell} job={job} />
@@ -362,7 +418,7 @@ function Column({ shell, store, state, shown, open, set }: Props & { shown: Show
   const { list, scans, lastScan } = shown;
   const on = filtersOn(shell, view).length;
   const hasScanned = scans.going !== undefined || scans.ended !== undefined;
-  const unread = scans.going === undefined && scans.ended?.state === "succeeded" && brokenScan(shown) === undefined ? (lastScan?.unread ?? 0) : 0;
+  const noted = scans.going === undefined && scans.ended?.state === "succeeded" && brokenScan(shown) === undefined ? lastScan : null;
   return (
     <>
       <div className="flex flex-col gap-2.5 px-[18px] pt-[18px] pb-2.5">
@@ -370,18 +426,13 @@ function Column({ shell, store, state, shown, open, set }: Props & { shown: Show
           <div className="flex items-start gap-2">
             <h1 className="min-w-0 flex-1 text-[26px] font-extrabold tracking-[-0.02em]">{t("nav.discover")}</h1>
             <IconButton icon="briefcase" name={t("discover.companies")} press={() => open("companies")} />
-            {hasScanned && <IconButton icon="refresh" name={t("discover.scan")} disabled={scans.going !== undefined} press={store.scan} />}
+            {hasScanned && noted?.is_search_old !== true && <IconButton icon="refresh" name={t("discover.scan")} disabled={scans.going !== undefined} press={store.scan} />}
           </div>
           <p role="status" className="text-[12.5px] text-ink3">
             <Status shell={shell} shown={shown} />
           </p>
         </div>
-        {unread > 0 && (
-          <p className="flex items-center gap-2 rounded-[9px] bg-warnSoft px-3 py-2 text-[12.5px] font-semibold text-warnInk">
-            <Icon name="alert" size={14} />
-            {t("discover.unread", { number: count(settings.language, unread) })}
-          </p>
-        )}
+        {noted !== null && <ScanNotes shell={shell} store={store} lastScan={noted} leftOut={list.counts.left_out} />}
         <ScanFailure shell={shell} store={store} shown={shown} />
         {failed?.act === "scan" && <Failure t={t} title={t("discover.failed.scan")} error={failed.error} />}
         <ScoringBar shell={shell} store={store} shown={shown} failed={failed} open={set} />
@@ -418,7 +469,7 @@ function Column({ shell, store, state, shown, open, set }: Props & { shown: Show
           <OutOfSight words={t("discover.folded", { number: count(settings.language, list.older) })} action={t("discover.show_hidden")} press={store.fold} />
         )}
         <div role="group" aria-label={t("discover.states")} className="flex flex-wrap gap-1">
-          {tabs.map((tab) => (
+          {tabs.filter((tab) => tab !== "left_out" || tab === view.tab || list.counts.left_out > 0).map((tab) => (
             <button
               key={tab}
               type="button"

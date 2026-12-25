@@ -47,6 +47,8 @@ export type DiscoverStore = {
   /** Follows a company by its name or a link, and scans when the user did not follow it yet. */
   follow: (company: string) => Promise<FollowedBoard>;
   unfollow: (url: string) => Promise<void>;
+  /** Puts a title in the place of another in the job search, and scans. */
+  swapTitle: (title: string, other: string) => void;
   score: () => void;
   stopScoring: () => void;
   rescore: (id: string) => void;
@@ -72,6 +74,11 @@ function scansOf(operations: readonly Operation[]): Scans {
     ended: operations.find(({ state }) => state === "succeeded" || state === "failed" || state === "interrupted"),
     good: operations.find(({ state }) => state === "succeeded"),
   };
+}
+
+/** Tells if the user tracks the job now, or if their new job search took it out of the tab. */
+function hasLeft({ is_tracked, misses }: Job, tab: JobTab): boolean {
+  return is_tracked || (misses !== null && (tab === "all" || tab === "new"));
 }
 
 /** Asks the core for the jobs the scans found, and asks again each time a scan or a score moves or the window gets the focus. `tracked` hears that a job became an application. */
@@ -118,7 +125,7 @@ export function startDiscover(tracked: () => void): DiscoverStore {
       const first = (list.jobs.find((job) => !job.is_older) ?? list.jobs[0])?.id;
       const id = state.detail?.id ?? first;
       if (id !== undefined) await detail(id);
-      if (state.detail?.phase === "shown" && state.detail.job.is_tracked && state.detail.id !== state.started) {
+      if (state.detail?.phase === "shown" && hasLeft(state.detail.job, view.tab) && state.detail.id !== state.started) {
         show({ detail: undefined });
         if (first !== undefined) await detail(first);
       }
@@ -169,6 +176,12 @@ export function startDiscover(tracked: () => void): DiscoverStore {
       throw error;
     }
     tracked();
+  }
+
+  async function swapTitle(title: string, other: string): Promise<void> {
+    const { titles } = await call("prefs.get", {});
+    await call("prefs.save", { titles: titles.map((each) => (each === title ? other : each)) });
+    await call("scan.run", {});
   }
 
   const scan = (): Promise<void> => act("scan", () => call("scan.run", {}));
@@ -227,6 +240,7 @@ export function startDiscover(tracked: () => void): DiscoverStore {
       await call("sources.unfollow", { url });
       await reload();
     },
+    swapTitle: (title, other) => void act("scan", () => swapTitle(title, other)),
     score() {
       const { jobs, view } = state;
       if (jobs.phase === "shown") void act("score", () => call("scoring.run", { jobs: query(view, rows), most: jobs.list.to_score }));

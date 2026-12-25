@@ -201,6 +201,68 @@ async fn r5_19_a_company_is_followed_by_its_name_or_by_any_link_that_names_it() 
     Ok(())
 }
 
+#[tokio::test]
+async fn r5_10_a_title_that_no_job_has_is_named_with_the_titles_nearest_to_it() -> Outcome {
+    let boards = Boards::default();
+    let titles = ["Engineering Manager", "Backend Engineer", "Account Manager"];
+    boards.set(DATABRICKS_API, board_of("databricks", &titles));
+    let app = App::with_registry(boards, &[DATABRICKS]).await?;
+    let berlin = json!({ "geonames_id": 2_950_159, "label": "Berlin", "kind": "city" });
+    let empty = async |app: &App| -> Result<Value, Box<dyn Error>> {
+        Ok(app.last_scan().await?["empty_titles"].clone())
+    };
+    let wanted = json!([
+        "EM",
+        "bakend enginer",
+        "Backend Engineer",
+        "Rust Backend Engineer",
+        "Xyzzy"
+    ]);
+    app.call("prefs.save", json!({ "titles": wanted })).await?;
+    app.scan().await?;
+    let found = empty(&app).await?;
+    let found = found.as_array().ok_or("no titles")?;
+    let first = |at: usize| {
+        (
+            &found[at]["title"],
+            &found[at]["postings"],
+            &found[at]["nearest"][0],
+        )
+    };
+    assert_eq!(found.len(), 4, "{found:?}");
+    assert_eq!(
+        first(0),
+        (&json!("EM"), &json!(0), &json!("Engineering Manager"))
+    );
+    assert_eq!(first(1).0, "bakend enginer");
+    assert_ne!(first(1).2, "Backend Engineer", "the user has that title");
+    assert_eq!(
+        found[3],
+        json!({ "title": "Xyzzy", "postings": 0, "nearest": [] })
+    );
+
+    app.call(
+        "prefs.save",
+        json!({ "titles": ["bakend enginer", "Account Manager"] }),
+    )
+    .await?;
+    app.scan().await?;
+    assert_eq!(empty(&app).await?[0]["nearest"][0], "Backend Engineer");
+    assert_eq!(empty(&app).await?[1], Value::Null);
+
+    app.call(
+        "prefs.save",
+        json!({ "titles": ["Account Manager"], "places": [berlin] }),
+    )
+    .await?;
+    app.scan().await?;
+    assert_eq!(empty(&app).await?[0]["postings"], 1, "the job is in Pune");
+    app.call("prefs.save", json!({ "titles": ["Designer"] }))
+        .await?;
+    assert_eq!(empty(&app).await?, json!([]), "the user dropped the title");
+    Ok(())
+}
+
 #[test]
 fn an_update_keeps_the_companies_the_user_follows_and_adds_the_shipped_boards() -> Outcome {
     let folder = TempDir::new()?;
@@ -247,7 +309,16 @@ async fn the_end_of_a_scan_counts_the_boards_that_failed_and_the_next_scan_reads
     assert_eq!(last(&app.scan().await?, "state"), "succeeded");
     assert_eq!(
         app.last_scan().await?,
-        json!({ "unread": 2, "read_none": false, "not_wanted": 0 })
+        json!({
+            "unread": [
+                { "company": "Meesho", "failure": "board_closed" },
+                { "company": "Stripe", "failure": "board_unreadable" },
+            ],
+            "read_none": false,
+            "not_wanted": 0,
+            "is_search_old": false,
+            "empty_titles": [],
+        })
     );
     assert_eq!(app.titles(json!({})).await?, ["Engineer"]);
 
@@ -256,7 +327,13 @@ async fn the_end_of_a_scan_counts_the_boards_that_failed_and_the_next_scan_reads
     app.scan().await?;
     assert_eq!(
         app.last_scan().await?,
-        json!({ "unread": 1, "read_none": false, "not_wanted": 0 })
+        json!({
+            "unread": [{ "company": "Meesho", "failure": "board_closed" }],
+            "read_none": false,
+            "not_wanted": 0,
+            "is_search_old": false,
+            "empty_titles": [],
+        })
     );
     assert_eq!(app.companies().await?.len(), 2);
     Ok(())
@@ -270,18 +347,16 @@ async fn a_first_scan_that_reads_no_board_says_so_and_a_board_with_no_job_is_a_r
     boards.set(STRIPE_API, Page::Text("<html>We moved</html>".to_owned()));
     let app = App::with_registry(boards, &[DATABRICKS, STRIPE]).await?;
     app.scan().await?;
-    assert_eq!(
-        app.last_scan().await?,
-        json!({ "unread": 2, "read_none": true, "not_wanted": 0 })
-    );
+    let last_scan = app.last_scan().await?;
+    assert_eq!(last_scan["read_none"], true);
+    assert_eq!(last_scan["unread"].as_array().map(Vec::len), Some(2));
     assert_eq!(app.titles(json!({})).await?, Vec::<String>::new());
 
     app.boards.set(STRIPE_API, board_of("stripe", &[]));
     app.scan().await?;
-    assert_eq!(
-        app.last_scan().await?,
-        json!({ "unread": 1, "read_none": false, "not_wanted": 0 })
-    );
+    let last_scan = app.last_scan().await?;
+    assert_eq!(last_scan["read_none"], false);
+    assert_eq!(last_scan["unread"].as_array().map(Vec::len), Some(1));
     Ok(())
 }
 

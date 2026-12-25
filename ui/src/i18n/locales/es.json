@@ -51,6 +51,11 @@
     "read_none": "La app no pudo leer ninguna de las {{number}} bolsas de empleo.",
     "kept": "Los empleos de abajo son de la búsqueda del {{when}}.",
     "unread": "Fuentes no leídas del todo: {{number}}. La próxima búsqueda las lee de nuevo.",
+    "search_old": "Cambiaste lo que buscas después de esta búsqueda. La próxima encuentra los empleos que encajan.",
+    "gone": "Empleos que salieron de esta lista porque no encajan: {{number}}.",
+    "no_title": "Ningún anuncio tiene el puesto “{{title}}”.",
+    "title_elsewhere": "Ningún empleo de “{{title}}” encaja con el resto de lo que buscas. Anuncios con ese puesto: {{number}}.",
+    "instead": "Buscar {{title}} en su lugar",
     "scan": "Buscar ahora",
     "companies": "Empresas que sigues",
     "search": "Buscar empleos",
@@ -62,13 +67,15 @@
       "all": "Todos",
       "new": "Nuevos",
       "closed": "Cerrados",
-      "trashed": "Papelera"
+      "trashed": "Papelera",
+      "left_out": "Descartados"
     },
     "chip": {
       "new": "Nuevo",
       "closed": "Cerrado",
       "trashed": "En la papelera",
-      "duplicate": "Duplicado"
+      "duplicate": "Duplicado",
+      "misses": "No encaja: {{part}}"
     },
     "older": "Mostrar empleos más antiguos",
     "older_tip": "Empleos más antiguos: publicados hace más de 14 días",
@@ -443,7 +450,7 @@
     "add_word": "Añade una palabra",
     "unopened": "Tu búsqueda de empleo no se abrió",
     "unsaved": "Tu búsqueda de empleo no se guardó",
-    "next_scan": "Se guarda cuando lo cambias. La próxima búsqueda lo usa."
+    "next_scan": "Se guarda cuando lo cambias. Los empleos que no encajan salen de tu lista al momento, y la próxima búsqueda encuentra otros."
   },
   "settings": {
     "sections": "Secciones de ajustes",

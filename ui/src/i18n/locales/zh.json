@@ -51,6 +51,11 @@
     "read_none": "应用无法读取 {{number}} 个招聘网站中的任何一个。",
     "kept": "下面的职位来自 {{when}} 的扫描。",
     "unread": "未能完整读取的来源:{{number}}。下次扫描会重新读取。",
+    "search_old": "这次扫描之后，你的求职条件有更改。下次扫描会查找符合条件的职位。",
+    "gone": "因不符合条件而离开此列表的职位：{{number}}。",
+    "no_title": "没有招聘信息使用职位名称“{{title}}”。",
+    "title_elsewhere": "没有“{{title}}”职位符合你的其他求职条件。使用该名称的招聘信息：{{number}}。",
+    "instead": "改为查找 {{title}}",
     "scan": "立即扫描",
     "companies": "你关注的公司",
     "search": "搜索职位",
@@ -62,13 +67,15 @@
       "all": "全部",
       "new": "新职位",
       "closed": "已关闭",
-      "trashed": "回收站"
+      "trashed": "回收站",
+      "left_out": "已略过"
     },
     "chip": {
       "new": "新",
       "closed": "已关闭",
       "trashed": "在回收站",
-      "duplicate": "重复"
+      "duplicate": "重复",
+      "misses": "不符合：{{part}}"
     },
     "older": "显示较早的职位",
     "older_tip": "较早的职位:发布超过 14 天",
@@ -443,7 +450,7 @@
     "add_word": "添加词",
     "unopened": "你的求职条件未能打开",
     "unsaved": "你的求职条件未保存",
-    "next_scan": "更改后立即保存，下次扫描时使用。"
+    "next_scan": "更改后立即保存。不符合条件的职位会马上离开列表，下次扫描会查找新职位。"
   },
   "settings": {
     "sections": "设置分类",

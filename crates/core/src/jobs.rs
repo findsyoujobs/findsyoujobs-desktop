@@ -12,6 +12,7 @@ use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
 use crate::places;
 use crate::scoring::Fit;
+use crate::search::SearchPart;
 use crate::settings::known;
 
 const DAY_MS: i64 = 86_400_000;
@@ -96,7 +97,7 @@ pub struct JobList {
     pub hidden: u32,
     /// How many jobs of this tab, on every page, `scoring.run` would score.
     pub to_score: u32,
-    /// Every open job outside the trash that has no application, before any filter.
+    /// Every open job outside the trash that has no application and fits the user's search, before any filter.
     pub unfiltered: u32,
     pub jobs: Vec<JobRow>,
 }
@@ -109,6 +110,8 @@ pub struct TabCounts {
     pub new: u32,
     pub closed: u32,
     pub trashed: u32,
+    /// The open jobs that miss a part of the user's search. The tabs `all` and `new` hold none of them.
+    pub left_out: u32,
 }
 
 /// 1 job in the list.
@@ -132,6 +135,8 @@ pub struct JobRow {
     pub is_older: bool,
     pub is_closed: bool,
     pub is_trashed: bool,
+    /// The part of the user's search that it misses, or null when it fits.
+    pub misses: Option<SearchPart>,
     pub is_duplicate: bool,
     /// From 0 to 100, or null before its first score.
     #[cfg_attr(feature = "schema", schemars(range(max = 100)))]
@@ -184,6 +189,8 @@ pub struct Job {
     pub closed_at: Option<i64>,
     #[cfg_attr(feature = "schema", schemars(range(min = LEAST, max = MOST)))]
     pub trashed_at: Option<i64>,
+    /// The part of the user's search that it misses, or null when it fits.
+    pub misses: Option<SearchPart>,
     /// The jobs of other boards that may be the same role.
     pub duplicates: Vec<Duplicate>,
     /// Whether the user has an application for it, so the list leaves it out.
@@ -289,6 +296,7 @@ pub async fn list(ctx: Ctx, input: JobQuery) -> Result<JobList, CoreError> {
             is_older: row.is_older,
             is_closed: row.is_closed,
             is_trashed: row.is_trashed,
+            misses: missed(row.misses)?,
             is_duplicate: row.is_duplicate,
             score: row.score,
             is_score_old: row.is_score_old,
@@ -303,12 +311,17 @@ pub async fn list(ctx: Ctx, input: JobQuery) -> Result<JobList, CoreError> {
             new: counts.new,
             closed: counts.closed,
             trashed: counts.trashed,
+            left_out: counts.left_out,
         },
         older: counts.older,
         hidden: counts.hidden,
         to_score: counts.to_score,
         unfiltered: counts.unfiltered,
     })
+}
+
+fn missed(part: Option<String>) -> Result<Option<SearchPart>, CoreError> {
+    part.map(|part| known("misses", &part)).transpose()
 }
 
 pub async fn get(ctx: Ctx, input: JobInput) -> Result<Job, CoreError> {
@@ -350,6 +363,7 @@ pub async fn get(ctx: Ctx, input: JobInput) -> Result<Job, CoreError> {
         last_seen_at: job.last_seen_at,
         closed_at: job.closed_at,
         trashed_at: job.trashed_at,
+        misses: missed(job.misses)?,
         is_tracked: job.is_tracked,
         can_score: job.can_score,
         fit: fit.transpose()?,

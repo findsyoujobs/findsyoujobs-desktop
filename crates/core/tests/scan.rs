@@ -426,7 +426,7 @@ async fn a_second_scan_adds_only_new_jobs_and_closes_the_ones_the_board_dropped(
     let list = app.call("jobs.list", json!({})).await?;
     assert_eq!(
         list["counts"],
-        json!({ "all": 2, "new": 1, "closed": 1, "trashed": 0 })
+        json!({ "all": 2, "new": 1, "closed": 1, "trashed": 0, "left_out": 0 })
     );
     let open: BTreeSet<_> = app.titles(json!({})).await?.into_iter().collect();
     assert_eq!(open, BTreeSet::from(["Comes", "Stays"].map(str::to_owned)));

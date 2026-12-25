@@ -51,6 +51,11 @@
     "read_none": "L'app non è riuscita a leggere nessuna delle {{number}} bacheche di lavoro.",
     "kept": "Le offerte qui sotto vengono dalla ricerca del {{when}}.",
     "unread": "Fonti non lette per intero: {{number}}. La prossima ricerca le legge di nuovo.",
+    "search_old": "Hai cambiato ciò che cerchi dopo questa ricerca. La prossima trova le offerte che corrispondono.",
+    "gone": "Offerte uscite da questo elenco perché non corrispondono: {{number}}.",
+    "no_title": "Nessun annuncio ha il ruolo “{{title}}”.",
+    "title_elsewhere": "Nessuna offerta per “{{title}}” corrisponde al resto di ciò che cerchi. Annunci con quel ruolo: {{number}}.",
+    "instead": "Cerca invece {{title}}",
     "scan": "Cerca ora",
     "companies": "Aziende che segui",
     "search": "Cerca tra le offerte",
@@ -62,13 +67,15 @@
       "all": "Tutte",
       "new": "Nuove",
       "closed": "Chiuse",
-      "trashed": "Cestino"
+      "trashed": "Cestino",
+      "left_out": "Escluse"
     },
     "chip": {
       "new": "Nuova",
       "closed": "Chiusa",
       "trashed": "Nel cestino",
-      "duplicate": "Doppione"
+      "duplicate": "Doppione",
+      "misses": "Non corrisponde: {{part}}"
     },
     "older": "Mostra le offerte meno recenti",
     "older_tip": "Offerte meno recenti: pubblicate più di 14 giorni fa",
@@ -443,7 +450,7 @@
     "add_word": "Aggiungi una parola",
     "unopened": "La tua ricerca di lavoro non si è aperta",
     "unsaved": "La tua ricerca di lavoro non è stata salvata",
-    "next_scan": "Salvato a ogni modifica. La prossima ricerca lo usa."
+    "next_scan": "Salvato a ogni modifica. Le offerte che non corrispondono escono subito dal tuo elenco, e la prossima ricerca ne trova di nuove."
   },
   "settings": {
     "sections": "Sezioni delle impostazioni",

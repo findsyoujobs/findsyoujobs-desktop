@@ -7,7 +7,7 @@ use findsyoujobs_sources::posting::{JobType as PostedType, Workplace as PostedWo
 use findsyoujobs_sources::title::title_words;
 use findsyoujobs_sources::words::fold;
 use findsyoujobs_store::prefs::{self, Preferences as Row};
-use findsyoujobs_store::{Connection, StoreError, onboarding, settings};
+use findsyoujobs_store::{Connection, onboarding, settings};
 #[cfg(feature = "schema")]
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::{Deserialize, Serialize};
@@ -19,6 +19,7 @@ use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
 use crate::onboarding::{Step, no_title};
 use crate::places::{self, Index, PlaceKind, WantedPlace};
+use crate::search;
 use crate::settings::{known, named, stored};
 use crate::titles::{FromResume, TitlesCall, last_call};
 
@@ -155,11 +156,12 @@ pub struct PrefsPatch {
 }
 
 pub async fn get(ctx: Ctx, _input: NoInput) -> Result<Prefs, CoreError> {
-    let read = |db: &_| {
-        let asked = (prefs::suggested(db)?, last_call(db)?);
-        Ok((prefs::get(db)?, asked, settings::get(db)?))
-    };
-    let (row, (suggested, call), settings) = ctx.store.read(read).await?;
+    ctx.store.read(|db| Ok(read(db))).await?
+}
+
+pub(crate) fn read(db: &Connection) -> Result<Prefs, CoreError> {
+    let (row, settings) = (prefs::get(db)?, settings::get(db)?);
+    let (suggested, call) = (prefs::suggested(db)?, last_call(db)?);
     let country = settings
         .country
         .as_deref()
@@ -216,10 +218,9 @@ pub async fn save(ctx: Ctx, patch: PrefsPatch) -> Result<Prefs, CoreError> {
         companies.transpose()?,
         keywords.transpose()?,
     );
-    let places = match patch.places {
-        Some(places) => Some(known_places(places::index().await?, places)?),
-        None => None,
-    };
+    let index = places::index().await?;
+    let places = patch.places.map(|places| known_places(index, places));
+    let places = places.transpose()?;
     if patch.workplaces.as_ref().is_some_and(Vec::is_empty) {
         return Err(refused("a search needs at least 1 workplace"));
     }
@@ -247,7 +248,7 @@ pub async fn save(ctx: Ctx, patch: PrefsPatch) -> Result<Prefs, CoreError> {
             return Err(no_title());
         }
     }
-    let write = move |db: &Connection| -> Result<(), StoreError> {
+    let write = move |db: &Connection| {
         let mut row = prefs::get(db)?;
         if let Some(titles) = titles {
             row.titles = json!(titles);
@@ -275,9 +276,9 @@ pub async fn save(ctx: Ctx, patch: PrefsPatch) -> Result<Prefs, CoreError> {
         if let Some(keywords) = keywords {
             row.exclude_keywords = json!(keywords);
         }
-        prefs::set(db, &row)
+        search::set(db, index, &row)
     };
-    ctx.store.write(write).await?;
+    ctx.store.write(write).await??;
     get(ctx, NoInput {}).await
 }
 
@@ -346,22 +347,22 @@ fn known_places(index: &Index, places: Vec<WantedPlace>) -> Result<Vec<WantedPla
     Ok(known)
 }
 
-/// The preferences in the form that the scan's filter reads, and the wanted places.
-pub(crate) async fn wanted(ctx: &Ctx) -> Result<(Preferences, Vec<WantedPlace>), CoreError> {
-    let prefs = get(ctx.clone(), NoInput {}).await?;
-    let preferences = Preferences {
-        titles: prefs.titles,
-        workplaces: prefs.workplaces.into_iter().map(Into::into).collect(),
-        job_types: prefs.job_types.into_iter().map(Into::into).collect(),
-        floor: prefs.pay_floor.map(|floor| Floor {
-            amount: floor.amount.into(),
-            currency: floor.currency,
-        }),
-        max_age_days: prefs.freshness_days.map(Into::into),
-        excluded_companies: prefs.exclude_companies,
-        excluded_keywords: prefs.exclude_keywords,
-    };
-    Ok((preferences, prefs.places))
+impl Prefs {
+    /// The preferences in the form that the filter reads. The places stand apart, because the index judges them.
+    pub(crate) fn filters(&self) -> Preferences {
+        Preferences {
+            titles: self.titles.clone(),
+            workplaces: self.workplaces.iter().copied().map(Into::into).collect(),
+            job_types: self.job_types.iter().copied().map(Into::into).collect(),
+            floor: self.pay_floor.as_ref().map(|floor| Floor {
+                amount: floor.amount.into(),
+                currency: floor.currency.clone(),
+            }),
+            max_age_days: self.freshness_days.map(Into::into),
+            excluded_companies: self.exclude_companies.clone(),
+            excluded_keywords: self.exclude_keywords.clone(),
+        }
+    }
 }
 
 impl From<WantedWorkplace> for PostedWorkplace {

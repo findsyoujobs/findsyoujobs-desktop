@@ -51,6 +51,11 @@
     "read_none": "O app não conseguiu ler nenhum dos {{number}} sites de vagas.",
     "kept": "As vagas abaixo são da busca de {{when}}.",
     "unread": "Fontes não lidas por completo: {{number}}. A próxima busca lê essas fontes de novo.",
+    "search_old": "O que você procura mudou depois desta busca. A próxima acha as vagas que combinam.",
+    "gone": "Vagas que saíram desta lista porque não combinam: {{number}}.",
+    "no_title": "Nenhum anúncio tem o cargo “{{title}}”.",
+    "title_elsewhere": "Nenhuma vaga de “{{title}}” combina com o resto do que você procura. Anúncios com esse cargo: {{number}}.",
+    "instead": "Procurar {{title}} em vez disso",
     "scan": "Buscar agora",
     "companies": "Empresas que você segue",
     "search": "Buscar vagas",
@@ -62,13 +67,15 @@
       "all": "Todas",
       "new": "Novas",
       "closed": "Encerradas",
-      "trashed": "Lixeira"
+      "trashed": "Lixeira",
+      "left_out": "Deixadas de fora"
     },
     "chip": {
       "new": "Nova",
       "closed": "Encerrada",
       "trashed": "Na lixeira",
-      "duplicate": "Duplicada"
+      "duplicate": "Duplicada",
+      "misses": "Não combina: {{part}}"
     },
     "older": "Mostrar vagas mais antigas",
     "older_tip": "Vagas mais antigas: publicadas há mais de 14 dias",
@@ -443,7 +450,7 @@
     "add_word": "Adicione uma palavra",
     "unopened": "Sua busca de emprego não abriu",
     "unsaved": "Sua busca de emprego não foi salva",
-    "next_scan": "Salvo a cada mudança. A próxima busca usa isto."
+    "next_scan": "Salvo a cada mudança. As vagas que não combinam saem da sua lista na hora, e a próxima busca acha outras."
   },
   "settings": {
     "sections": "Seções das configurações",

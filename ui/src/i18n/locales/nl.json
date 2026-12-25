@@ -51,6 +51,11 @@
     "read_none": "De app kon geen van de {{number}} vacaturesites lezen.",
     "kept": "De vacatures hieronder komen uit de zoekactie van {{when}}.",
     "unread": "Niet volledig gelezen bronnen: {{number}}. De volgende zoekopdracht leest ze opnieuw.",
+    "search_old": "Wat je zoekt is na deze zoekactie gewijzigd. De volgende vindt de vacatures die erbij passen.",
+    "gone": "Vacatures die uit deze lijst zijn omdat ze er niet bij passen: {{number}}.",
+    "no_title": "Geen vacature heeft de titel “{{title}}”.",
+    "title_elsewhere": "Geen vacature voor “{{title}}” past bij de rest van wat je zoekt. Vacatures met die titel: {{number}}.",
+    "instead": "Zoek in plaats daarvan {{title}}",
     "scan": "Nu zoeken",
     "companies": "Bedrijven die je volgt",
     "search": "Vacatures doorzoeken",
@@ -62,13 +67,15 @@
       "all": "Alle",
       "new": "Nieuw",
       "closed": "Gesloten",
-      "trashed": "Prullenbak"
+      "trashed": "Prullenbak",
+      "left_out": "Weggelaten"
     },
     "chip": {
       "new": "Nieuw",
       "closed": "Gesloten",
       "trashed": "In de prullenbak",
-      "duplicate": "Dubbel"
+      "duplicate": "Dubbel",
+      "misses": "Past niet: {{part}}"
     },
     "older": "Oudere vacatures tonen",
     "older_tip": "Oudere vacatures: meer dan 14 dagen geleden geplaatst",
@@ -443,7 +450,7 @@
     "add_word": "Woord toevoegen",
     "unopened": "Je zoektocht naar werk is niet geopend",
     "unsaved": "Je zoektocht naar werk is niet bewaard",
-    "next_scan": "Wordt bij elke wijziging bewaard. De volgende zoekopdracht gebruikt het."
+    "next_scan": "Wordt bij elke wijziging bewaard. Vacatures die niet passen verdwijnen meteen uit je lijst, en de volgende zoekopdracht vindt nieuwe."
   },
   "settings": {
     "sections": "Onderdelen van instellingen",

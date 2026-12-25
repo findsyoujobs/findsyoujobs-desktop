@@ -51,6 +51,11 @@
     "read_none": "Aplikacja nie mogła odczytać żadnej z {{number}} tablic ofert pracy.",
     "kept": "Oferty poniżej pochodzą z wyszukiwania z {{when}}.",
     "unread": "Źródła nieodczytane w całości: {{number}}. Następne wyszukiwanie odczyta je ponownie.",
+    "search_old": "Po tym wyszukiwaniu zmieniło się to, czego szukasz. Następne znajdzie pasujące oferty.",
+    "gone": "Oferty, które zniknęły z tej listy, bo nie pasują: {{number}}.",
+    "no_title": "Żadne ogłoszenie nie ma stanowiska „{{title}}”.",
+    "title_elsewhere": "Żadna oferta na „{{title}}” nie pasuje do reszty tego, czego szukasz. Ogłoszenia z tym stanowiskiem: {{number}}.",
+    "instead": "Szukaj zamiast tego: {{title}}",
     "scan": "Szukaj teraz",
     "companies": "Obserwowane firmy",
     "search": "Szukaj ofert",
@@ -62,13 +67,15 @@
       "all": "Wszystkie",
       "new": "Nowe",
       "closed": "Zamknięte",
-      "trashed": "Kosz"
+      "trashed": "Kosz",
+      "left_out": "Pominięte"
     },
     "chip": {
       "new": "Nowa",
       "closed": "Zamknięta",
       "trashed": "W koszu",
-      "duplicate": "Duplikat"
+      "duplicate": "Duplikat",
+      "misses": "Nie pasuje: {{part}}"
     },
     "older": "Pokaż starsze oferty",
     "older_tip": "Starsze oferty: dodane ponad 14 dni temu",
@@ -443,7 +450,7 @@
     "add_word": "Dodaj słowo",
     "unopened": "Ustawienia szukania pracy się nie otworzyły",
     "unsaved": "Ustawienia szukania pracy nie zostały zapisane",
-    "next_scan": "Zapisywane przy każdej zmianie. Użyje ich następne wyszukiwanie."
+    "next_scan": "Zapisywane przy każdej zmianie. Oferty, które nie pasują, od razu znikają z listy, a następne wyszukiwanie znajdzie nowe."
   },
   "settings": {
     "sections": "Sekcje ustawień",

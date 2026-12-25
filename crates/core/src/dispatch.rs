@@ -923,7 +923,7 @@ pub static ACTIONS: &[ActionSpec] = &[
     },
     ActionSpec {
         name: "sources.list",
-        description: "The job boards the candidate follows, each with what the last finished scan got from it",
+        description: "The job boards the candidate follows, each with what the last finished scan got from it, and what that scan could not read or find",
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,

@@ -56,7 +56,8 @@ pub fn hidden_by(
     [
         (
             Filter::Title,
-            !preferences.titles.is_empty() && !is_wanted(&posting.title, &preferences.titles),
+            !preferences.titles.is_empty()
+                && !named(&posting.title, &preferences.titles).contains(&true),
         ),
         (
             Filter::Company,
@@ -100,31 +101,32 @@ pub fn hidden_by(
     .or_else(|| is_elsewhere(posting).then_some(Filter::Place))
 }
 
-/// Whether a reading of the title names a reading of 1 of the wanted titles. A word that the wanted title repeats
-/// counts 1 time, so "AI Engineer (Artificial Intelligence Engineer)" keeps an AI Engineer.
-fn is_wanted(title: &str, wanted: &[String]) -> bool {
-    let wanted: Vec<Vec<String>> = wanted
-        .iter()
-        .flat_map(|wanted| readings(wanted))
-        .map(|wanted| {
-            let mut seen = HashSet::new();
-            let mut words = singular_words(wanted);
-            words.retain(|word| seen.insert(word.clone()));
-            words
-        })
-        .filter(|wanted| !wanted.is_empty())
-        .collect();
+/// For each wanted title, whether a reading of a posting's title names a reading of it. A word that the wanted
+/// title repeats counts 1 time, so "AI Engineer (Artificial Intelligence Engineer)" keeps an AI Engineer.
+pub fn named(title: &str, wanted: &[String]) -> Vec<bool> {
     let title = fold(title);
     let parts: Vec<Vec<Vec<String>>> = BETWEEN_PARTS.split(&title).map(readings).collect();
     let most = parts.iter().map(Vec::len).max().unwrap_or_default();
-    (0..most).any(|at| {
-        let reading = parts.iter().filter_map(|part| part.get(at).or(part.last()));
-        let parts: Vec<_> = reading.cloned().map(singular_words).collect();
-        let title = parts.concat();
-        wanted
-            .iter()
-            .any(|wanted| holds(&title, wanted) || is_turned(&parts, wanted))
-    })
+    let titles: Vec<(Vec<Vec<String>>, Vec<String>)> = (0..most)
+        .map(|at| {
+            let reading = parts.iter().filter_map(|part| part.get(at).or(part.last()));
+            let parts: Vec<_> = reading.cloned().map(singular_words).collect();
+            let title = parts.concat();
+            (parts, title)
+        })
+        .collect();
+    let is_named = |wanted: &String| {
+        readings(wanted).into_iter().any(|wanted| {
+            let mut seen = HashSet::new();
+            let mut wanted = singular_words(wanted);
+            wanted.retain(|word| seen.insert(word.clone()));
+            let names = |(parts, title): &(Vec<_>, Vec<_>)| {
+                holds(title, &wanted) || is_turned(parts, &wanted)
+            };
+            !wanted.is_empty() && titles.iter().any(names)
+        })
+    };
+    wanted.iter().map(is_named).collect()
 }
 
 /// The words with no "s" at the end, so "Solutions Architect" and "Solution Architect" are the same. A word of 3

@@ -51,6 +51,11 @@
     "read_none": "Die App konnte keine der {{number}} Jobbörsen lesen.",
     "kept": "Die Jobs unten stammen aus der Suche vom {{when}}.",
     "unread": "Nicht ganz gelesene Quellen: {{number}}. Die nächste Suche liest sie noch einmal.",
+    "search_old": "Deine Jobsuche hat sich nach dieser Suche geändert. Die nächste Suche findet die Jobs, die dazu passen.",
+    "gone": "Jobs, die diese Liste verlassen haben, weil sie nicht dazu passen: {{number}}.",
+    "no_title": "Keine Anzeige hat den Titel „{{title}}“.",
+    "title_elsewhere": "Kein Job für „{{title}}“ passt zum Rest deiner Jobsuche. Anzeigen mit diesem Titel: {{number}}.",
+    "instead": "Stattdessen {{title}} suchen",
     "scan": "Jetzt suchen",
     "companies": "Firmen, denen du folgst",
     "search": "Jobs durchsuchen",
@@ -62,13 +67,15 @@
       "all": "Alle",
       "new": "Neu",
       "closed": "Geschlossen",
-      "trashed": "Papierkorb"
+      "trashed": "Papierkorb",
+      "left_out": "Weggelassen"
     },
     "chip": {
       "new": "Neu",
       "closed": "Geschlossen",
       "trashed": "Im Papierkorb",
-      "duplicate": "Doppelt"
+      "duplicate": "Doppelt",
+      "misses": "Passt nicht: {{part}}"
     },
     "older": "Ältere Jobs zeigen",
     "older_tip": "Ältere Jobs: vor mehr als 14 Tagen veröffentlicht",
@@ -443,7 +450,7 @@
     "add_word": "Wort hinzufügen",
     "unopened": "Deine Jobsuche wurde nicht geöffnet",
     "unsaved": "Deine Jobsuche wurde nicht gespeichert",
-    "next_scan": "Wird bei jeder Änderung gespeichert. Die nächste Suche nutzt es."
+    "next_scan": "Wird bei jeder Änderung gespeichert. Jobs, die nicht passen, verlassen deine Liste sofort, und die nächste Suche findet neue."
   },
   "settings": {
     "sections": "Bereiche der Einstellungen",

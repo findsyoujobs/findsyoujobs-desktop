@@ -51,6 +51,11 @@
     "read_none": "L'app n'a pu lire aucun des {{number}} sites d'emploi.",
     "kept": "Les offres ci-dessous viennent de la recherche du {{when}}.",
     "unread": "Sources non lues en entier : {{number}}. La prochaine recherche les relira.",
+    "search_old": "Vous avez changé ce que vous cherchez après cette recherche. La prochaine trouvera les offres qui correspondent.",
+    "gone": "Offres sorties de cette liste, car elles ne correspondent pas : {{number}}.",
+    "no_title": "Aucune annonce n'a l'intitulé « {{title}} ».",
+    "title_elsewhere": "Aucune offre pour « {{title}} » ne correspond au reste de ce que vous cherchez. Annonces avec cet intitulé : {{number}}.",
+    "instead": "Chercher plutôt {{title}}",
     "scan": "Rechercher maintenant",
     "companies": "Entreprises que vous suivez",
     "search": "Chercher dans les offres",
@@ -62,13 +67,15 @@
       "all": "Toutes",
       "new": "Nouvelles",
       "closed": "Fermées",
-      "trashed": "Corbeille"
+      "trashed": "Corbeille",
+      "left_out": "Écartées"
     },
     "chip": {
       "new": "Nouvelle",
       "closed": "Fermée",
       "trashed": "À la corbeille",
-      "duplicate": "En double"
+      "duplicate": "En double",
+      "misses": "Ne correspond pas : {{part}}"
     },
     "older": "Afficher les offres plus anciennes",
     "older_tip": "Offres plus anciennes : publiées il y a plus de 14 jours",
@@ -443,7 +450,7 @@
     "add_word": "Ajouter un mot",
     "unopened": "Votre recherche d'emploi ne s'est pas ouverte",
     "unsaved": "Votre recherche d'emploi n'a pas été enregistrée",
-    "next_scan": "Enregistré à chaque changement. La prochaine recherche en tient compte."
+    "next_scan": "Enregistré à chaque changement. Les offres qui ne correspondent pas quittent votre liste aussitôt, et la prochaine recherche en trouve d'autres."
   },
   "settings": {
     "sections": "Sections des réglages",

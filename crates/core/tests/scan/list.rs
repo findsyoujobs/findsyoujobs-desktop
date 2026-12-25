@@ -58,7 +58,7 @@ async fn the_list_puts_older_jobs_last_and_leaves_closed_ones_to_their_own_tab()
     assert_eq!(list["older"], 2);
     assert_eq!(
         list["counts"],
-        json!({ "all": 5, "new": 5, "closed": 1, "trashed": 0 })
+        json!({ "all": 5, "new": 5, "closed": 1, "trashed": 0, "left_out": 0 })
     );
     assert_eq!(list["unfiltered"], 5, "the closed job is not in it");
     assert_eq!(
@@ -243,7 +243,7 @@ async fn a_trashed_job_leaves_every_other_tab_and_no_scan_brings_it_back() -> Ou
     let list = app.call("jobs.list", json!({ "tab": "trashed" })).await?;
     assert_eq!(
         list["counts"],
-        json!({ "all": 4, "new": 4, "closed": 1, "trashed": 1 })
+        json!({ "all": 4, "new": 4, "closed": 1, "trashed": 1, "left_out": 0 })
     );
     assert_eq!(list["jobs"][0]["id"], id);
     assert_eq!(app.titles(json!({ "limit": 1 })).await?, ["Designer"]);
@@ -272,7 +272,7 @@ async fn a_closed_job_the_user_trashed_is_in_the_trash_alone() -> Outcome {
     let list = app.call("jobs.list", json!({ "tab": "closed" })).await?;
     assert_eq!(
         list["counts"],
-        json!({ "all": 5, "new": 5, "closed": 0, "trashed": 1 })
+        json!({ "all": 5, "new": 5, "closed": 0, "trashed": 1, "left_out": 0 })
     );
     Ok(())
 }
@@ -291,7 +291,7 @@ async fn a_job_with_an_application_leaves_every_tab_and_count() -> Outcome {
     let list = app.call("jobs.list", json!({})).await?;
     assert_eq!(
         list["counts"],
-        json!({ "all": 3, "new": 3, "closed": 1, "trashed": 0 })
+        json!({ "all": 3, "new": 3, "closed": 1, "trashed": 0, "left_out": 0 })
     );
     assert_eq!(list["unfiltered"], 3);
     assert_eq!(list["jobs"][0]["title"], "No date");

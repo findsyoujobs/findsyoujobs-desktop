@@ -403,6 +403,10 @@ export type Changed = "posting" | "resume";
  */
 export type ReasonKind = "fit" | "gap";
 /**
+ * The part of the user's search that a job misses.
+ */
+export type SearchPart = "title" | "place" | "workplace" | "job_type" | "pay" | "company" | "keyword" | "age";
+/**
  * Where the work happens. `unknown` is a posting that does not say.
  */
 export type Workplace = "remote" | "hybrid" | "onsite" | "unknown";
@@ -420,7 +424,15 @@ export type JobSort =
  * A part of the list, by where its jobs stand. A job that its board has closed is in `Closed` alone,
  * and a trashed one is in `Trashed` alone.
  */
-export type JobTab = "all" | "new" | "closed" | "trashed";
+export type JobTab =
+  | "all"
+  | "new"
+  | "closed"
+  | "trashed"
+  /**
+   * The open jobs that miss a part of the user's search.
+   */
+  | "left_out";
 /**
  * Who says what a call cost.
  */
@@ -1524,6 +1536,10 @@ export interface Job {
   last_seen_at: number | null;
   location: string;
   /**
+   * The part of the user's search that it misses, or null when it fits.
+   */
+  misses: SearchPart | null;
+  /**
    * False when the board states no place, or only a word such as "Remote".
    */
   names_place: boolean;
@@ -1695,7 +1711,7 @@ export interface JobList {
    */
   to_score: number;
   /**
-   * Every open job outside the trash that has no application, before any filter.
+   * Every open job outside the trash that has no application and fits the user's search, before any filter.
    */
   unfiltered: number;
 }
@@ -1705,6 +1721,10 @@ export interface JobList {
 export interface TabCounts {
   all: number;
   closed: number;
+  /**
+   * The open jobs that miss a part of the user's search. The tabs `all` and `new` hold none of them.
+   */
+  left_out: number;
   new: number;
   trashed: number;
 }
@@ -1735,6 +1755,10 @@ export interface JobRow {
   is_scoring: boolean;
   is_trashed: boolean;
   location: string;
+  /**
+   * The part of the user's search that it misses, or null when it fits.
+   */
+  misses: SearchPart | null;
   /**
    * False when the board states no place, or only a word such as "Remote".
    */
@@ -2390,6 +2414,14 @@ export interface Sources {
  */
 export interface LastScan {
   /**
+   * The titles the user wants that no job of the list has.
+   */
+  empty_titles: EmptyTitle[];
+  /**
+   * Whether the user looks for other titles or places now.
+   */
+  is_search_old: boolean;
+  /**
    * How many new jobs the app left out, because they miss what the user looks for.
    */
   not_wanted: number;
@@ -2398,9 +2430,33 @@ export interface LastScan {
    */
   read_none: boolean;
   /**
-   * How many boards the app did not read whole. The next scan reads them again.
+   * The boards the app did not read whole, by company. The next scan reads them again.
    */
-  unread: number;
+  unread: UnreadBoard[];
+}
+/**
+ * A wanted title that the last scan found no job for.
+ */
+export interface EmptyTitle {
+  /**
+   * Up to 3 titles like it that the user does not have, the nearest first.
+   */
+  nearest: string[];
+  /**
+   * How many postings name it that miss the rest of the user's search.
+   */
+  postings: number;
+  title: string;
+}
+/**
+ * A job board that the last scan did not read whole.
+ */
+export interface UnreadBoard {
+  /**
+   * The company's name, or the board's link when the app has no name.
+   */
+  company: string;
+  failure: ErrorCode;
 }
 /**
  * A job board the candidate follows, and what the last scan got from it.
@@ -2886,6 +2942,15 @@ export function readEditDocument(value: unknown, at: string, fail: Fail): EditDo
   };
 }
 
+export function readEmptyTitle(value: unknown, at: string, fail: Fail): EmptyTitle {
+  const fields = readFields(value, at, fail, ["nearest", "postings", "title"]);
+  return {
+    "nearest": readList(fields["nearest"], child(at, "nearest"), fail, (item, at) => readString(item, at, fail)),
+    "postings": readInteger(fields["postings"], child(at, "postings"), fail, 0, 4294967295),
+    "title": readString(fields["title"], child(at, "title"), fail),
+  };
+}
+
 export function readErrorCode(value: unknown, at: string, fail: Fail): ErrorCode {
   return readOneOf(value, at, fail, ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "paused", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "no_resume", "address_invalid", "key_invalid", "key_missing", "keychain_unavailable", "score_unparseable", "posting_closed", "posting_empty", "resume_flat", "document_unparseable", "gate_failed", "unknown_document", "document_superseded", "browser_missing", "browser_failed", "browser_timed_out", "file_not_written", "titles_unparseable", "no_title", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "no_identity", "not_a_web_link", "already_tracked", "unknown_application", "unknown_question", "needs_answer", "file_needed", "account_needed", "captcha_shown", "email_code_needed", "form_not_found", "form_stuck", "field_not_filled", "submit_refused", "submit_unconfirmed", "already_sent", "application_rejected", "no_link", "resume_not_written", "answers_unparseable", "mail_off", "no_mailbox", "mail_refused", "mail_unreachable", "mail_unreadable", "mail_timeout", "mail_unparseable", "mail_moved", "unknown_mail", "email_invalid", "phone_invalid"]);
 }
@@ -3099,7 +3164,7 @@ export function readImportedResume(value: unknown, at: string, fail: Fail): Impo
 }
 
 export function readJob(value: unknown, at: string, fail: Fail): Job {
-  const fields = readFields(value, at, fail, ["can_score", "closed_at", "company", "description", "duplicates", "fit", "id", "is_tracked", "last_seen_at", "location", "names_place", "pay", "posted_at", "score_error", "scoring", "source", "title", "trashed_at", "url", "workplace"]);
+  const fields = readFields(value, at, fail, ["can_score", "closed_at", "company", "description", "duplicates", "fit", "id", "is_tracked", "last_seen_at", "location", "misses", "names_place", "pay", "posted_at", "score_error", "scoring", "source", "title", "trashed_at", "url", "workplace"]);
   return {
     "can_score": readBoolean(fields["can_score"], child(at, "can_score"), fail),
     "closed_at": (fields["closed_at"] === null ? null : readInteger(fields["closed_at"], child(at, "closed_at"), fail, -9007199254740991, 9007199254740991)),
@@ -3111,6 +3176,7 @@ export function readJob(value: unknown, at: string, fail: Fail): Job {
     "is_tracked": readBoolean(fields["is_tracked"], child(at, "is_tracked"), fail),
     "last_seen_at": (fields["last_seen_at"] === null ? null : readInteger(fields["last_seen_at"], child(at, "last_seen_at"), fail, -9007199254740991, 9007199254740991)),
     "location": readString(fields["location"], child(at, "location"), fail),
+    "misses": (fields["misses"] === null ? null : readSearchPart(fields["misses"], child(at, "misses"), fail)),
     "names_place": readBoolean(fields["names_place"], child(at, "names_place"), fail),
     "pay": (fields["pay"] === null ? null : readPay(fields["pay"], child(at, "pay"), fail)),
     "posted_at": (fields["posted_at"] === null ? null : readInteger(fields["posted_at"], child(at, "posted_at"), fail, -9007199254740991, 9007199254740991)),
@@ -3168,7 +3234,7 @@ export function readJobQuery(value: unknown, at: string, fail: Fail): JobQuery {
 }
 
 export function readJobRow(value: unknown, at: string, fail: Fail): JobRow {
-  const fields = readFields(value, at, fail, ["company", "has_score_failed", "id", "is_closed", "is_duplicate", "is_new", "is_older", "is_score_old", "is_scoring", "is_trashed", "location", "names_place", "pay", "posted_at", "score", "source", "title", "workplace"]);
+  const fields = readFields(value, at, fail, ["company", "has_score_failed", "id", "is_closed", "is_duplicate", "is_new", "is_older", "is_score_old", "is_scoring", "is_trashed", "location", "misses", "names_place", "pay", "posted_at", "score", "source", "title", "workplace"]);
   return {
     "company": readString(fields["company"], child(at, "company"), fail),
     "has_score_failed": readBoolean(fields["has_score_failed"], child(at, "has_score_failed"), fail),
@@ -3181,6 +3247,7 @@ export function readJobRow(value: unknown, at: string, fail: Fail): JobRow {
     "is_scoring": readBoolean(fields["is_scoring"], child(at, "is_scoring"), fail),
     "is_trashed": readBoolean(fields["is_trashed"], child(at, "is_trashed"), fail),
     "location": readString(fields["location"], child(at, "location"), fail),
+    "misses": (fields["misses"] === null ? null : readSearchPart(fields["misses"], child(at, "misses"), fail)),
     "names_place": readBoolean(fields["names_place"], child(at, "names_place"), fail),
     "pay": (fields["pay"] === null ? null : readPay(fields["pay"], child(at, "pay"), fail)),
     "posted_at": (fields["posted_at"] === null ? null : readInteger(fields["posted_at"], child(at, "posted_at"), fail, -9007199254740991, 9007199254740991)),
@@ -3209,7 +3276,7 @@ export function readJobSort(value: unknown, at: string, fail: Fail): JobSort {
 }
 
 export function readJobTab(value: unknown, at: string, fail: Fail): JobTab {
-  return readOneOf(value, at, fail, ["all", "new", "closed", "trashed"]);
+  return readOneOf(value, at, fail, ["all", "new", "closed", "trashed", "left_out"]);
 }
 
 export function readJobType(value: unknown, at: string, fail: Fail): JobType {
@@ -3258,11 +3325,13 @@ export function readLastRead(value: unknown, at: string, fail: Fail): LastRead {
 }
 
 export function readLastScan(value: unknown, at: string, fail: Fail): LastScan {
-  const fields = readFields(value, at, fail, ["not_wanted", "read_none", "unread"]);
+  const fields = readFields(value, at, fail, ["empty_titles", "is_search_old", "not_wanted", "read_none", "unread"]);
   return {
+    "empty_titles": readList(fields["empty_titles"], child(at, "empty_titles"), fail, (item, at) => readEmptyTitle(item, at, fail)),
+    "is_search_old": readBoolean(fields["is_search_old"], child(at, "is_search_old"), fail),
     "not_wanted": readInteger(fields["not_wanted"], child(at, "not_wanted"), fail, 0, 4294967295),
     "read_none": readBoolean(fields["read_none"], child(at, "read_none"), fail),
-    "unread": readInteger(fields["unread"], child(at, "unread"), fail, 0, 4294967295),
+    "unread": readList(fields["unread"], child(at, "unread"), fail, (item, at) => readUnreadBoard(item, at, fail)),
   };
 }
 
@@ -3743,6 +3812,10 @@ export function readScoringRun(value: unknown, at: string, fail: Fail): ScoringR
   };
 }
 
+export function readSearchPart(value: unknown, at: string, fail: Fail): SearchPart {
+  return readOneOf(value, at, fail, ["title", "place", "workplace", "job_type", "pay", "company", "keyword", "age"]);
+}
+
 export function readSetRoute(value: unknown, at: string, fail: Fail): SetRoute {
   const fields = readFields(value, at, fail, ["kind", "model", "provider"]);
   return {
@@ -3831,10 +3904,11 @@ export function readSuggestedTitles(value: unknown, at: string, fail: Fail): Sug
 }
 
 export function readTabCounts(value: unknown, at: string, fail: Fail): TabCounts {
-  const fields = readFields(value, at, fail, ["all", "closed", "new", "trashed"]);
+  const fields = readFields(value, at, fail, ["all", "closed", "left_out", "new", "trashed"]);
   return {
     "all": readInteger(fields["all"], child(at, "all"), fail, 0, 4294967295),
     "closed": readInteger(fields["closed"], child(at, "closed"), fail, 0, 4294967295),
+    "left_out": readInteger(fields["left_out"], child(at, "left_out"), fail, 0, 4294967295),
     "new": readInteger(fields["new"], child(at, "new"), fail, 0, 4294967295),
     "trashed": readInteger(fields["trashed"], child(at, "trashed"), fail, 0, 4294967295),
   };
@@ -3894,6 +3968,14 @@ export function readUnfollow(value: unknown, at: string, fail: Fail): Unfollow {
   const fields = readFields(value, at, fail, ["url"]);
   return {
     "url": readString(fields["url"], child(at, "url"), fail),
+  };
+}
+
+export function readUnreadBoard(value: unknown, at: string, fail: Fail): UnreadBoard {
+  const fields = readFields(value, at, fail, ["company", "failure"]);
+  return {
+    "company": readString(fields["company"], child(at, "company"), fail),
+    "failure": readErrorCode(fields["failure"], child(at, "failure"), fail),
   };
 }
 

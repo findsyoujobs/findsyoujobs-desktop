@@ -8,6 +8,8 @@ Discover is the first screen. A user scans the 356 job boards that ship with the
 - `discover-scan-failed` says why when a scan reached or read no board, and offers "Try again". With no job yet, it shows no `No jobs yet`.
 - `discover-follow` adds a company by its name or by a link, says which company it is, and starts a scan.
 - `discover-refused` keeps a name or a link the app does not know in the field and says what to paste.
+- `discover-left-out` takes the jobs that miss a changed job search out of the list, and shows them under "Left out" with the part they miss.
+- `discover-no-title` names a wanted title that no job has, and offers titles like it.
 - `discover-scan` shows how many sources the scan has read and how many new jobs it has, then the time when it ends and how many sources it did not fully read.
 - `discover-list` shows each job's title, company, place, date, board and pay. A job that names no place, or no country, says so.
 - `discover-filter` narrows the list by words, age, workplace and stated pay, and the counts follow.
@@ -41,6 +43,8 @@ Preconditions:
 - **Open the fold from the top.** Click the button that starts with `Posted more than 14 days ago:`. The line is gone, and the button "Show older jobs" has `[expanded]`.
 - **Open a job.** Copy the whole name of a job's button from the snapshot, and run `qa.py click --run <run> --role button --name "<name>"`. The snapshot has an `- article` line with the job's title, and the posting's text under it.
 - **Trash it.** Run `qa.py click --run <run> --role button --name "Move to Trash"`, then `qa.py wait --run <run> --line 'button "Restore this job"'`. The row leaves the list, and "Trashed" counts 1.
+- **Change the job search.** Click "Settings", then "Job search". Add the title "Accountant", remove the other titles, and click "Discover". The list is empty or has only accountants. The snapshot has a text that starts with "Your job search changed after this scan." and `button "Left out <count>"`. Click that button: each row says "Misses: Job titles". Bring the old titles back the same way, and every job is back.
+- **Look for a title that no posting has.** In "Job search", add the title "Bakend Enginer", click "Discover" and "Scan now", and wait for the end. The snapshot has `text "No posting has the title “Bakend Enginer”."` and `button "Look for Backend Engineer instead"`.
 - **Confirm the jobs are kept.** Run `qa.py quit --run <run>`, `qa.py launch --run <run>` and `qa.py shot --run <run> discover-kept`. The list has the same jobs, and "Trashed" still counts 1.
 
 ## Gotchas
