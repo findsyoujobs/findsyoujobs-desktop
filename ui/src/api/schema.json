@@ -1510,7 +1510,7 @@
       "description": "A job board the candidate follows, and what the last scan got from it.",
       "properties": {
         "company": {
-          "description": "The company's name in its own postings, or null until the app has 1 of its jobs.",
+          "description": "The company's name, or null until the app has 1 of its jobs.",
           "type": [
             "string",
             "null"
@@ -2561,6 +2561,29 @@
         "failure"
       ],
       "title": "LastRead",
+      "type": "object"
+    },
+    "LastScan": {
+      "description": "What the last finished scan did with all its job boards, followed or not.",
+      "properties": {
+        "not_wanted": {
+          "description": "How many new jobs the app left out, because they miss what the user looks for.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "unread": {
+          "description": "How many boards the app did not read whole. The next scan reads them again.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "unread",
+        "not_wanted"
+      ],
+      "title": "LastScan",
       "type": "object"
     },
     "LastTest": {
@@ -4412,6 +4435,17 @@
     "Sources": {
       "description": "The output of `sources.list`: the job boards the candidate follows, the oldest first.",
       "properties": {
+        "last_scan": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LastScan"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null until a scan finished."
+        },
         "sources": {
           "items": {
             "$ref": "#/$defs/FollowedSource"
@@ -4420,7 +4454,8 @@
         }
       },
       "required": [
-        "sources"
+        "sources",
+        "last_scan"
       ],
       "title": "Sources",
       "type": "object"

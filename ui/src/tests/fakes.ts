@@ -63,7 +63,7 @@ export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<Ap
       case "operations.list":
         return { operations: [], total: 0 };
       case "sources.list":
-        return { sources: [] };
+        return { sources: [], last_scan: null };
       case "resume.get":
         return resume;
       case "resume.import": {

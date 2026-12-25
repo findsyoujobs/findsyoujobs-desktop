@@ -41,8 +41,8 @@ function IconButton({ icon, name, disabled, press }: { icon: IconName; name: str
 function Status({ shell: { t, settings }, scans: { going, ended } }: { shell: Ready; scans: Scans }) {
   const { language } = settings;
   if (going !== undefined) {
-    const [done, total] = going.progress_note?.split("/") ?? [];
-    return <span className="font-bold text-accText">{total === undefined ? t("discover.scanning") : t("discover.scanning_of", { done, total })}</span>;
+    const [done, total, found] = (going.progress_note?.split("/") ?? []).map((number) => count(language, Number(number)));
+    return <span className="font-bold text-accText">{total === undefined ? t("discover.scanning") : t("discover.scanning_of", { done, total, found })}</span>;
   }
   if (ended === undefined) return t("discover.never");
   const when = moment(language, ended.finished_at ?? ended.created_at);
@@ -248,24 +248,55 @@ function Empty({ words, action, press, disabled }: { words: string; action?: str
   );
 }
 
-function Skeleton() {
+const bar = "rounded-md bg-fill";
+
+function RowsSkeleton() {
   return (
-    <div className="flex flex-col gap-2 px-2.5">
-      {Array.from({ length: 9 }, (_, at) => (
-        <div key={at} className="h-[66px] rounded-xl bg-fill" />
+    <div data-skeleton aria-hidden="true" className="flex flex-col gap-0.5 overflow-hidden px-2 pt-1">
+      {[72, 58, 80, 64, 76, 54, 70, 62].map((width) => (
+        <div key={width} className="flex items-center gap-[11px] p-2.5">
+          <div className="size-10 shrink-0 rounded-[10px] bg-fill" />
+          <div className="flex flex-1 flex-col gap-[7px]">
+            <div className={`h-[11px] ${bar}`} style={{ width: `${width}%` }} />
+            <div className={`h-[9px] ${bar}`} style={{ width: `${width - 18}%` }} />
+            <div className={`h-2 w-[30%] ${bar}`} />
+          </div>
+          <div className="h-7 w-[38px] shrink-0 rounded-lg bg-fill" />
+        </div>
       ))}
     </div>
   );
 }
 
-function List({ shell, store, state, shown, open, set }: Props & { shown: Shown; open: (dialog: Open) => void; set: (setting: Setting) => void }): ReactNode {
+function JobSkeleton() {
+  return (
+    <div data-skeleton aria-hidden="true" className="flex max-w-[860px] flex-col gap-[18px]">
+      <div className="flex items-center gap-4">
+        <div className="size-14 rounded-[14px] bg-fill" />
+        <div className="flex flex-1 flex-col gap-[9px]">
+          <div className={`h-[18px] w-[55%] ${bar}`} />
+          <div className={`h-3 w-[35%] ${bar}`} />
+        </div>
+        <div className="size-[72px] rounded-full bg-fill" />
+      </div>
+      <div className="flex gap-2">
+        <div className="h-10 w-[120px] rounded-[10px] bg-fill" />
+        <div className="h-10 w-[90px] rounded-[10px] bg-fill" />
+        <div className="h-10 w-[120px] rounded-[10px] bg-fill" />
+      </div>
+      <div className="h-[140px] rounded-2xl bg-fill" />
+      <div className="h-[220px] rounded-2xl bg-fill" />
+    </div>
+  );
+}
+
+function List({ shell, store, state, shown, set }: Props & { shown: Shown; set: (setting: Setting) => void }): ReactNode {
   const { t } = shell;
-  const { list, scans, sources } = shown;
+  const { list, scans, lastScan } = shown;
   if (list.jobs.length > 0) return <Rows shell={shell} store={store} state={state} list={list} />;
   if (list.unfiltered === 0 && state.view.tab !== "trashed") {
-    if (sources.length === 0) return <Empty words={t("discover.empty")} action={t("discover.follow.first")} press={() => open("companies")} />;
-    if (scans.going !== undefined) return <Skeleton />;
-    if (sources.some(({ last_read }) => last_read !== null && last_read.not_wanted > 0)) {
+    if (scans.going !== undefined) return <RowsSkeleton />;
+    if (lastScan !== null && lastScan.not_wanted > 0) {
       return <Empty words={t("discover.not_wanted")} action={t("discover.change_wanted")} press={() => set("wanted")} />;
     }
     return <Empty words={t("discover.empty")} action={t("discover.scan")} press={store.scan} />;
@@ -279,27 +310,28 @@ function List({ shell, store, state, shown, open, set }: Props & { shown: Shown;
 function Column({ shell, store, state, shown, open, set }: Props & { shown: Shown; open: (dialog: Open) => void; set: (setting: Setting) => void }) {
   const { t, settings } = shell;
   const { view, failed } = state;
-  const { list, scans, sources } = shown;
+  const { list, scans, lastScan } = shown;
   const on = filtersOn(shell, view).length;
-  const unread = sources.filter(({ last_read }) => last_read !== null && last_read.failure !== null).length;
+  const hasScanned = scans.going !== undefined || scans.ended !== undefined;
+  const unread = scans.going === undefined && scans.ended?.state === "succeeded" ? (lastScan?.unread ?? 0) : 0;
   return (
     <>
       <div className="flex flex-col gap-2.5 px-[18px] pt-[18px] pb-2.5">
-        <div className="flex items-start gap-2">
-          <div className="min-w-0 flex-1">
-            <h1 className="text-[26px] font-extrabold tracking-[-0.02em]">{t("nav.discover")}</h1>
-            <p role="status" className="text-[12.5px] text-ink3">
-              <Status shell={shell} scans={scans} />
-            </p>
+        <div>
+          <div className="flex items-start gap-2">
+            <h1 className="min-w-0 flex-1 text-[26px] font-extrabold tracking-[-0.02em]">{t("nav.discover")}</h1>
+            <IconButton icon="briefcase" name={t("discover.companies")} press={() => open("companies")} />
+            {hasScanned && <IconButton icon="refresh" name={t("discover.scan")} disabled={scans.going !== undefined} press={store.scan} />}
           </div>
-          <IconButton icon="briefcase" name={t("discover.companies")} press={() => open("companies")} />
-          <IconButton icon="refresh" name={t("discover.scan")} disabled={scans.going !== undefined || sources.length === 0} press={store.scan} />
+          <p role="status" className="text-[12.5px] text-ink3">
+            <Status shell={shell} scans={scans} />
+          </p>
         </div>
         {unread > 0 && (
-          <button type="button" onClick={() => open("companies")} className="flex min-h-[31px] items-center gap-2 self-start rounded-[9px] bg-warnSoft px-3 text-[12.5px] font-semibold text-warnInk">
+          <p className="flex items-center gap-2 rounded-[9px] bg-warnSoft px-3 py-2 text-[12.5px] font-semibold text-warnInk">
             <Icon name="alert" size={14} />
             {t("discover.unread", { number: count(settings.language, unread) })}
-          </button>
+          </p>
         )}
         <ScanFailure shell={shell} store={store} scans={scans} />
         {failed?.act === "scan" && <Failure t={t} title={t("discover.failed.scan")} error={failed.error} />}
@@ -345,7 +377,7 @@ function Column({ shell, store, state, shown, open, set }: Props & { shown: Show
           ))}
         </div>
       </div>
-      <List shell={shell} store={store} state={state} shown={shown} open={open} set={set} />
+      <List shell={shell} store={store} state={state} shown={shown} set={set} />
     </>
   );
 }
@@ -354,14 +386,9 @@ function Pane({ shell, store, state: { jobs, detail, failed }, set }: Props & { 
   const { t } = shell;
   switch (detail?.phase) {
     case undefined:
-      return null;
+      return jobs.phase === "shown" && jobs.scans.going !== undefined && jobs.list.unfiltered === 0 ? <JobSkeleton /> : null;
     case "loading":
-      return (
-        <div aria-busy="true" className="flex max-w-[860px] flex-col gap-4">
-          <div className="h-14 rounded-[14px] bg-fill" />
-          <div className="h-[220px] rounded-[14px] bg-fill" />
-        </div>
-      );
+      return <JobSkeleton />;
     case "unopened":
       return <Failure t={t} title={t("discover.job_unopened")} error={detail.error} again={t("failed.retry")} retry={() => store.select(detail.id)} />;
     case "shown":
@@ -399,7 +426,7 @@ export function Discover({ shell, store, wide, set, track }: Screen) {
           <>
             <h1 className="px-[18px] py-[18px] text-[26px] font-extrabold tracking-[-0.02em]">{t("nav.discover")}</h1>
             {jobs.phase === "loading" ? (
-              <Skeleton />
+              <RowsSkeleton />
             ) : (
               <div className="px-[18px]">
                 <Failure t={t} title={t("discover.unopened")} error={jobs.error} again={t("failed.retry")} retry={store.open} />

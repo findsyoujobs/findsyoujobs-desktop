@@ -40,14 +40,14 @@
   "discover": {
     "jobs": "見つかった求人",
     "scanning": "検索中",
-    "scanning_of": "検索中、{{total}} 件中 {{done}} 件のサイト",
+    "scanning_of": "検索中、{{total}} 件中 {{done}} 件のサイト。新しい求人: {{found}}",
     "never": "まだ検索していません",
     "updated": "更新: {{when}}",
     "scan_failed": "検索に失敗: {{when}}",
     "scan_broke": "{{when}} の検索は失敗しました",
     "interrupted": "検索の途中でアプリが閉じました。",
     "kept": "下の求人は {{when}} の検索で見つかったものです。",
-    "unread": "最後まで読めなかったサイト: {{number}}",
+    "unread": "最後まで読めなかったサイト: {{number}}。次の検索でもう一度読み込みます。",
     "scan": "今すぐ検索",
     "companies": "フォロー中の会社",
     "search": "求人を検索",
@@ -130,7 +130,6 @@
       "apply": "応募を始められませんでした"
     },
     "follow": {
-      "first": "会社をフォロー",
       "link": "会社の求人サイトのリンク",
       "add": "フォロー",
       "stop": "フォローを外す",

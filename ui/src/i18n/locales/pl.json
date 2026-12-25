@@ -40,14 +40,14 @@
   "discover": {
     "jobs": "Znalezione oferty",
     "scanning": "Trwa wyszukiwanie",
-    "scanning_of": "Trwa wyszukiwanie, źródła: {{done}} z {{total}}",
+    "scanning_of": "Trwa wyszukiwanie, źródła: {{done}} z {{total}}. Nowe oferty: {{found}}",
     "never": "Jeszcze nie było wyszukiwania",
     "updated": "Zaktualizowano: {{when}}",
     "scan_failed": "Wyszukiwanie nie powiodło się: {{when}}",
     "scan_broke": "Wyszukiwanie z {{when}} nie powiodło się",
     "interrupted": "Aplikacja została zamknięta podczas wyszukiwania.",
     "kept": "Oferty poniżej pochodzą z wyszukiwania z {{when}}.",
-    "unread": "Źródła nieodczytane w całości: {{number}}",
+    "unread": "Źródła nieodczytane w całości: {{number}}. Następne wyszukiwanie odczyta je ponownie.",
     "scan": "Szukaj teraz",
     "companies": "Obserwowane firmy",
     "search": "Szukaj ofert",
@@ -130,7 +130,6 @@
       "apply": "Zgłoszenie się nie rozpoczęło"
     },
     "follow": {
-      "first": "Obserwuj firmę",
       "link": "Link do strony z ofertami firmy",
       "add": "Obserwuj",
       "stop": "Przestań obserwować",

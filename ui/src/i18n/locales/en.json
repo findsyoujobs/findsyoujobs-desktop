@@ -40,14 +40,14 @@
   "discover": {
     "jobs": "Jobs found",
     "scanning": "Scanning",
-    "scanning_of": "Scanning, {{done}} of {{total}} sources",
+    "scanning_of": "Scanning, {{done}} of {{total}} sources. New jobs: {{found}}",
     "never": "No scan yet",
     "updated": "Updated {{when}}",
     "scan_failed": "Scan failed {{when}}",
     "scan_broke": "The scan of {{when}} failed",
     "interrupted": "The app closed during the scan.",
     "kept": "The jobs below are from the scan of {{when}}.",
-    "unread": "Sources not fully read: {{number}}",
+    "unread": "Sources not fully read: {{number}}. The next scan reads them again.",
     "scan": "Scan now",
     "companies": "Companies you follow",
     "search": "Search jobs",
@@ -130,7 +130,6 @@
       "apply": "The application did not start"
     },
     "follow": {
-      "first": "Follow a company",
       "link": "Link to a company's job board",
       "add": "Follow",
       "stop": "Stop following",

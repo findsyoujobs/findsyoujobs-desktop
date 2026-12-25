@@ -33,6 +33,7 @@ fn boards() -> Boards {
 async fn scan_and_die(folder: &Path) -> Outcome {
     let server = boards().serve().await?;
     let (ctx, _seam) = core(folder, server.http()?, NOW)?;
+    keep_boards(&ctx, &[]).await?;
     let dispatcher = Dispatcher::start(ACTIONS, || ctx.clone())?;
     dispatcher
         .dispatch("sources.follow", json!({ "url": GREENHOUSE }))
