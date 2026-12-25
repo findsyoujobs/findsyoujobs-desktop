@@ -32,7 +32,6 @@ export function wayOn(t: Translate, isFirstTime: boolean, { kept, work }: Resume
     case "editing":
       if (work.markdown.trim() === "") return needsOne;
       return work.resume === null ? withNew : { isOpen: true };
-    case "unread":
     case undefined:
       return kept.resume === null ? needsOne : { isOpen: true };
   }
@@ -101,29 +100,34 @@ function OrPaste({ shell: { t }, store }: Props) {
 /** The user's resume in the open step. The step's own button saves what is on the screen, so nothing here does. */
 export function ResumeBody({ shell, store }: Props): ReactNode {
   const { t } = shell;
-  const { kept, work } = useSyncExternalStore(store.subscribe, store.read);
+  const { kept, work, unread } = useSyncExternalStore(store.subscribe, store.read);
   if (kept.phase === "loading") return <Blocks />;
   if (kept.phase === "unopened") {
     return <Failure t={t} title={t("resume.unopened")} error={kept.error} again={t("failed.retry")} retry={store.open} />;
   }
+  const { resume } = kept;
   switch (work?.phase) {
     case "reading":
       return <Reading shell={shell} store={store} file={work.file} />;
     case "read":
-      return <ReadFile shell={shell} store={store} read={work} resume={kept.resume} />;
+      return (
+        <>
+          {unread && <Failure t={t} title={t("resume.unread", { file: unread.file.name })} error={unread.error} />}
+          <ReadFile shell={shell} store={store} read={work} resume={resume} />
+        </>
+      );
     case "editing":
       return <EditedText shell={shell} store={store} editing={work} />;
-    case "unread":
     case undefined:
       return (
         <>
-          {work && <Failure t={t} title={t("resume.unread", { file: work.file.name })} error={work.error} again={t("resume.paste")} retry={() => store.edit(null)} />}
-          {kept.resume === null ? (
-            <Upload short={work !== undefined} shell={shell} store={store}>
-              {work === undefined && <OrPaste shell={shell} store={store} />}
+          {unread && <Failure t={t} title={t("resume.unread", { file: unread.file.name })} error={unread.error} again={t("resume.paste")} retry={() => store.edit(null)} />}
+          {resume === null ? (
+            <Upload short={unread !== undefined} shell={shell} store={store}>
+              {unread === undefined && <OrPaste shell={shell} store={store} />}
             </Upload>
           ) : (
-            <KeptFile shell={shell} store={store} resume={kept.resume} />
+            <KeptFile shell={shell} store={store} resume={resume} />
           )}
         </>
       );

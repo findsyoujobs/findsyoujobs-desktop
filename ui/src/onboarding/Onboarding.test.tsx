@@ -469,6 +469,36 @@ test("a file the app could not read says why, and leaves the user a way to pick 
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
+test("an unreadable replacement leaves the unsaved good file, and Continue saves that one", async () => {
+  const core = fakeCore({ step: "resume" });
+  const user = await launch(core);
+  await screen.findByLabelText("Choose a file");
+  await pick(user, "Choose a file", "# Good", "good.md");
+  await screen.findByRole("article", { name: "good.md" });
+  core.refusals.set("resume.import", { code: "pdf_no_text", detail: "2 pages" });
+  await pick(user, "Replace file", "%PDF", "scan.pdf");
+  const alert = await screen.findByRole("alert");
+  expect(within(alert).getByRole("heading").textContent).toBe("The app could not read scan.pdf");
+  expect(within(alert).queryByRole("button")).toBeNull();
+  expect(screen.getByRole("article", { name: "good.md" })).toBeTruthy();
+  await press(user, "Continue");
+  await heading("What you want");
+  expect(asked(core, "resume.save")).toEqual([{ markdown: "# Good", source_format: "md", source_filename: "good.md" }]);
+});
+
+test("Cancel while the app reads a replacement brings the unsaved good file back", async () => {
+  const core = fakeCore({ step: "resume" });
+  const user = await launch(core);
+  await screen.findByLabelText("Choose a file");
+  await pick(user, "Choose a file", "# Good", "good.md");
+  await screen.findByRole("article", { name: "good.md" });
+  hold(core, "resume.import");
+  await pick(user, "Replace file", "# Slow", "slow.md");
+  await screen.findByText("Reading your resume.");
+  await press(user, "Cancel");
+  expect(await screen.findByRole("article", { name: "good.md" })).toBeTruthy();
+});
+
 test("a user with no file pastes the text of their resume, and Continue saves it", async () => {
   const core = fakeCore({ step: "resume" });
   await connect(core);

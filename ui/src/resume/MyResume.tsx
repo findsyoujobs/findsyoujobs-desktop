@@ -213,23 +213,28 @@ export function Blocks() {
 /** The kept resume, or the file on its way to it. */
 function ResumeWork({ shell, store }: Props): ReactNode {
   const { t } = shell;
-  const { kept, work } = useSyncExternalStore(store.subscribe, store.read);
+  const { kept, work, unread } = useSyncExternalStore(store.subscribe, store.read);
   if (kept.phase === "loading") return <Blocks />;
   if (kept.phase === "unopened") {
     return <Failure t={t} title={t("resume.unopened")} error={kept.error} again={t("failed.retry")} retry={store.open} />;
   }
+  const failure = unread && <Failure t={t} title={t("resume.unread", { file: unread.file.name })} error={unread.error} />;
   switch (work?.phase) {
     case "reading":
       return <Reading shell={shell} store={store} file={work.file} />;
     case "read":
-      return <ReadPage shell={shell} store={store} read={work} resume={kept.resume} />;
+      return (
+        <>
+          {failure}
+          <ReadPage shell={shell} store={store} read={work} resume={kept.resume} />
+        </>
+      );
     case "editing":
       return <Editor shell={shell} store={store} editing={work} />;
-    case "unread":
     case undefined:
       return (
         <>
-          {work && <Failure t={t} title={t("resume.unread", { file: work.file.name })} error={work.error} />}
+          {failure}
           {kept.resume === null ? <Upload shell={shell} store={store} /> : <KeptPage shell={shell} store={store} resume={kept.resume} />}
         </>
       );
@@ -239,7 +244,7 @@ function ResumeWork({ shell, store }: Props): ReactNode {
 function takesAFile({ kept, work }: ResumeState): boolean {
   if (kept.phase !== "kept") return false;
   if (work?.phase === "read") return !work.saving;
-  return kept.resume !== null && (work === undefined || work.phase === "unread");
+  return kept.resume !== null && work === undefined;
 }
 
 /** The button that picks another file, while the app can take one. */
