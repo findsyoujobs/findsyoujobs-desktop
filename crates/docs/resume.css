@@ -50,7 +50,6 @@
 
 .resume-page :is(ul, ol) {
   margin: 2pt 0 5pt;
-  padding-inline-start: 14pt;
 }
 
 .resume-page ul {
@@ -63,6 +62,7 @@
 
 .resume-page li {
   margin: 0 0 2pt;
+  margin-inline-start: 14pt;
   break-inside: avoid;
 }
 
