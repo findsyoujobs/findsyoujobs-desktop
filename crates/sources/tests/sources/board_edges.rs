@@ -435,7 +435,9 @@ async fn a_job_with_no_place_and_no_text_is_kept() -> Checked {
             let listing = shape
                 .read_with(|job| {
                     gone(job, shape.place);
-                    gone(job, "offices");
+                    for beside in ["offices", "country", "address"] {
+                        gone(job, beside);
+                    }
                     if let Some(text) = shape.text {
                         gone(job, text);
                     }
@@ -1115,7 +1117,8 @@ async fn a_detail_that_names_no_place_keeps_the_listed_one() -> Checked {
     for detail in &DETAILS[..3] {
         let body = fixture(detail.fixture)?
             .replace("\"location\"", "\"renamed\"")
-            .replace("\"additionalLocations\"", "\"more\"");
+            .replace("\"additionalLocations\"", "\"more\"")
+            .replace("\"country\"", "\"nation\"");
         let site = site(&[(detail.api, body)]).await?;
         let whole = Board::find(detail.board)?
             .detail(listed(detail.job), &site.http)
