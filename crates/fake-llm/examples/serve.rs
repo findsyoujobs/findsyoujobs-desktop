@@ -9,7 +9,8 @@
 //! other request gets `models` or `answer`. A resume with numbered lines gets a choice of those
 //! lines, to tailor it. That choice puts the lines with a word of the guidance first and leaves out
 //! the last line. Guidance that starts with `Add` stands for a model that lies: its answer holds
-//! the guidance as a line of its own.
+//! the guidance as a line of its own. `costly` is `scores` with each answer at $0.01, to reach a spend
+//! limit. `busy` asks the app to wait 10 minutes.
 
 use std::error::Error;
 use std::io;
@@ -18,6 +19,8 @@ use findsyoujobs_fake_llm::{FakeLlm, Received, Reply};
 use serde_json::{Value, json};
 
 const TITLES: &str = r#"{"titles": ["Backend Engineer", "Platform Engineer", "Site Reliability Engineer", "Software Engineer"]}"#;
+const CHEAP: f64 = 0.000_034;
+const COSTLY: f64 = 0.01;
 const MODELS: [&str; 2] = ["anthropic/claude-haiku-5.5", "a-model/from-the-fake-server"];
 
 fn json_reply(status: u16, body: &Value) -> Reply {
@@ -30,11 +33,15 @@ fn models() -> Reply {
 }
 
 fn answer(text: &str) -> Reply {
+    answer_for(CHEAP, text)
+}
+
+fn answer_for(cost: f64, text: &str) -> Reply {
     let word = json!({ "model": MODELS[0], "choices": [{ "delta": { "content": text } }] });
     let end = json!({
         "model": MODELS[0],
         "choices": [{ "delta": {}, "finish_reason": "stop" }],
-        "usage": { "prompt_tokens": 14, "completion_tokens": 4, "cost": 0.000_034 },
+        "usage": { "prompt_tokens": 14, "completion_tokens": 4, "cost": cost },
     });
     Reply::stream().chunk(format!("data: {word}\n\ndata: {end}\n\ndata: [DONE]\n\n"))
 }
@@ -48,8 +55,11 @@ fn reply(name: &str) -> Result<Reply, String> {
             401,
             &json!({ "error": { "code": 401, "message": "User not found." } }),
         )),
+        "busy" => Ok(Reply::new(429, &[("retry-after", "600")]).chunk(
+            json!({ "error": { "code": 429, "message": "Too many requests." } }).to_string(),
+        )),
         _ => Err(format!(
-            "{name} is none of models, answer, titles, refused, held and scores"
+            "{name} is none of models, answer, titles, refused, busy, held, scores and costly"
         )),
     }
 }
@@ -104,7 +114,7 @@ fn chosen_lines(guidance: &str, resume: &str) -> String {
     json!({ "lines": lines, "notes": notes }).to_string()
 }
 
-fn scores(request: &Received) -> Reply {
+fn scores(request: &Received, cost: f64) -> Reply {
     if request.path.ends_with("/models") {
         return models();
     }
@@ -125,9 +135,9 @@ fn scores(request: &Received) -> Reply {
     let (guidance, resume) = about.split_once("=== RESUME ===").unwrap_or(("", about));
     if resume.contains("\n[1] ") {
         let guidance = guidance.trim_start_matches("=== GUIDANCE ===").trim();
-        return answer(&chosen_lines(guidance, resume));
+        return answer_for(cost, &chosen_lines(guidance, resume));
     }
-    answer(&score(posting))
+    answer_for(cost, &score(posting))
 }
 
 #[tokio::main(flavor = "current_thread")]
@@ -136,7 +146,8 @@ async fn main() -> Result<(), Box<dyn Error>> {
     let mut held = Vec::new();
     for name in std::env::args().skip(1) {
         match name.as_str() {
-            "scores" => fake.otherwise(scores),
+            "scores" => fake.otherwise(|request| scores(request, CHEAP)),
+            "costly" => fake.otherwise(|request| scores(request, COSTLY)),
             "held" => {
                 let (reply, reached, release) = Reply::stream().hold();
                 held.push((reached, release));
