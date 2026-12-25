@@ -1128,6 +1128,7 @@ Both are 620 px dialogs (radius 18) with "Cancel" and a primary button. Boards: 
 - A picked file shows as a page under the resume check. The app saves nothing until the candidate presses "Use this resume". The check of an import knows that a PDF page is a picture, and the check of a save does not, because the markdown does not hold that fact.
 - "Check these in your resume" lists each finding of [R4.5][R4.5] with the words of its line.
 - "Edit" opens the markdown in a text field, and "Save" keeps it as the next version. Each save adds 1 to the version, so the app does not save while the candidate types. A change that is not saved stays while the candidate visits Settings, and quitting the app drops it.
+- The editor shows no finding, because the check has not read the text the candidate is typing. The check reads the text on "Save", and its findings then show over the page.
 
 ## 5. States every screen shows
 

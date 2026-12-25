@@ -32,7 +32,10 @@ export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<Ap
       case "resume.get":
         return resume;
       case "resume.import": {
-        const { bytes } = input as Input<"resume.import">;
+        const { filename, bytes } = input as Input<"resume.import">;
+        if (!filename.endsWith(".md")) {
+          throw new Error(`the fake core reads only .md files. Set the answer or the refusal the importer gives for ${filename}`);
+        }
         const markdown = new TextDecoder().decode(Uint8Array.from(atob(bytes), (letter) => letter.charCodeAt(0)));
         return { markdown, format: "md", warnings: [] };
       }
