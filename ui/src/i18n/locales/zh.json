@@ -4,6 +4,8 @@
     "discover": "发现",
     "applications": "求职申请",
     "resume": "我的简历",
+    "usage": "用量",
+    "spent": "7 天内 {{spend}}",
     "settings": "设置"
   },
   "onboarding": {
@@ -161,7 +163,8 @@
       "old": "此次评分后，招聘内容或您的简历有变化",
       "failed": "上次为此职位评分失败",
       "at_least": "最低分数",
-      "chip": "{{score}} 分以上"
+      "chip": "{{score}} 分以上",
+      "waits": "评分正在等待，{{done}}/{{total}} 个职位"
     },
     "fit": {
       "title": "匹配度",
@@ -393,7 +396,8 @@
       "untested": "未测试",
       "testing": "正在测试",
       "ready": "可用",
-      "failed": "无法使用"
+      "failed": "无法使用",
+      "paused": "已暂停"
     },
     "set_up": "设置",
     "test": "测试",
@@ -436,7 +440,11 @@
     "unsaved": "密钥未保存",
     "failed": "更改未成功",
     "unreachable": "应用无法连接到 AI 提供商。请检查它的地址和你的网络。",
-    "after_test": "{{name}}：按“测试”来加载它的模型。"
+    "after_test": "{{name}}：按“测试”来加载它的模型。",
+    "paused_until": "暂停至 {{when}}",
+    "waits": "AI 工作如何等待",
+    "at_once": "同时调用数",
+    "at_once_line": "应用同时评分的职位数量。超过 8 时，服务商可能会拒绝调用，应用会等待。"
   },
   "unsaved": {
     "title": "{{value}}未保存",
@@ -532,6 +540,81 @@
     "unexpected": "应用收到了意外的响应。",
     "unknown_job": "应用中已没有这个职位。",
     "titles_unparseable": "AI 模型的响应中没有应用可读取的职位名称。",
-    "no_title": "你的求职条件至少需要 1 个职位名称。"
+    "no_title": "你的求职条件至少需要 1 个职位名称。",
+    "paused": "AI 服务商连续出错，因此应用暂停了调用。"
+  },
+  "holds": {
+    "spend_limit_day": "已达到每日支出上限。",
+    "spend_limit_month": "已达到每月支出上限。",
+    "next": "下次尝试：{{when}}。",
+    "resets": "上限重置时间：{{when}}。",
+    "waiting": "等待中的工作：{{number}}。",
+    "raise": "提高上限",
+    "hide": "隐藏此消息"
+  },
+  "usage": {
+    "group": "支出分组方式",
+    "by": {
+      "day": "按天",
+      "week": "按周",
+      "month": "按月"
+    },
+    "spend": "支出",
+    "last_7": "过去 7 天：{{spend}}。",
+    "calls": "模型调用",
+    "paid": "付费：{{number}}。",
+    "plan": "套餐内：{{number}}。",
+    "local": "在此电脑上：{{number}}。",
+    "unpriced": "费用未知的调用：{{number}}。",
+    "runs": "运行次数",
+    "runs_line": "每次扫描、评分和其他工作，无论是否使用 AI 模型。",
+    "chart": {
+      "day": "每日支出",
+      "week": "每周支出，最近 4 周",
+      "month": "每月支出"
+    },
+    "range": "最低：{{low}}，{{low_when}}。最高：{{high}}，{{high_when}}。",
+    "so_far": "截至目前",
+    "filling": "最后一列仍在累计。",
+    "by_work": "按工作类型的去向",
+    "by_model": "按服务商和模型的去向",
+    "work_head": "工作类型",
+    "model_head": "服务商和模型",
+    "calls_head": "调用",
+    "tokens_in": "输入 令牌",
+    "tokens_out": "输出 令牌",
+    "from": "费用来源",
+    "no_call": "没有模型调用",
+    "all_work": "所有工作",
+    "all_models": "所有服务商",
+    "scan": "查找职位",
+    "llm_test": "测试服务商",
+    "source": {
+      "provider": "由服务商报告",
+      "price_list": "应用的价格表",
+      "plan": "套餐内",
+      "local": "在此电脑上",
+      "unknown": "未知"
+    },
+    "limits": "你的上限",
+    "limits_line": "达到上限后，应用自身的付费 AI 工作会等待，例如为你的列表评分。扫描会继续，你自己为单个职位评分也会继续。",
+    "limit": {
+      "day": "每日支出上限（美元）",
+      "month": "每月支出上限（美元）"
+    },
+    "spent": {
+      "day": "今日已支出：{{spend}}。",
+      "month": "本月已支出：{{spend}}。"
+    },
+    "spent_of": {
+      "day": "今日已支出：{{spend}}，上限 {{limit}}。",
+      "month": "本月已支出：{{spend}}，上限 {{limit}}。"
+    },
+    "uncounted": "因费用未知而未计入上限的调用：{{number}}。",
+    "no_limit": "无上限",
+    "empty_limit": "留空表示无上限。",
+    "wrong": "请输入 0 到 {{most}} 之间的金额，例如 {{example}}。",
+    "empty": "目前还没有任何花费",
+    "unread": "无法读取用量"
   }
 }

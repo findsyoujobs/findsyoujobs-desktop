@@ -243,3 +243,11 @@ test.each(["en", "ar"] as const)("R1.18: axe finds no WCAG 2.2 AA violation on J
   await screen.findByRole("listbox");
   expect(await violations()).toEqual([]);
 });
+
+test("a call for titles that waits says what for and when it goes out, and offers no second call", async () => {
+  const until = new Date(2026, 11, 26).getTime();
+  const waits_for = { reason: "rate_limited", provider: "openrouter", model: null, detail: "429", until, waiting: 1 } as const;
+  await launch(fakeCore({ prefs: { titles: ["Cook"], titles_call: { state: "waiting", error_code: null, model: null, cost_usd: null, cost_source: null, waits_for } } }));
+  expect(await screen.findByText("The AI provider got too many requests at once. Next try: Dec 26, 12:00 AM.")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Suggest titles from my resume" })).toBeNull();
+});

@@ -5,6 +5,7 @@ import html from "../../index.html?raw";
 import type { Input } from "../api/client";
 import type { AppInfo, Application, Prefs, Resume, Route, Settings, SettingsPatch, Step } from "../api/types";
 import { fakeModels } from "./fake-models";
+import { fakeUsage } from "./fake-usage";
 import { fakeWanted } from "./fake-wanted";
 import { fakeTracker } from "./tracker";
 
@@ -18,10 +19,11 @@ export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<Ap
   const refusals = new Map<string, unknown>();
   const answers = new Map<string, unknown>();
   const holds = new Map<string, Promise<void>>();
-  let settings: Settings = { country: "US", language: "en", theme: "system", operations_retention_days: 90, log_retention_days: 30, ...kept.settings };
+  let settings: Settings = { country: "US", language: "en", theme: "system", operations_retention_days: 90, log_retention_days: 30, scoring_cap: 4, spend_limit_month_usd: 25, spend_limit_day_usd: 3, ...kept.settings };
   let resume = kept.resume ?? null;
   const tracker = fakeTracker(kept.applications ?? []);
   const models = fakeModels();
+  const usage = fakeUsage();
   const wanted = fakeWanted(kept.step ?? "done", kept.prefs ?? {});
   vi.stubGlobal("reportError", (error: unknown) => {
     reported.push(error);
@@ -82,7 +84,7 @@ export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<Ap
         return answer;
       }
       default:
-        return wanted.run(name, input, settings.country) ?? tracker(name, input) ?? models.run(name, input);
+        return wanted.run(name, input, settings.country) ?? tracker(name, input) ?? usage.run(name, input, settings) ?? models.run(name, input);
     }
   }
 
@@ -94,6 +96,7 @@ export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<Ap
     holds,
     models,
     wanted,
+    usage,
     settings: () => settings,
     resume: () => resume,
     updates: () => sent.filter(({ name }) => name === "settings.update").map(({ input }) => input),

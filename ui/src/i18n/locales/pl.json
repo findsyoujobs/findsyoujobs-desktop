@@ -4,6 +4,8 @@
     "discover": "Odkrywaj",
     "applications": "Aplikacje",
     "resume": "Moje CV",
+    "usage": "Zużycie",
+    "spent": "{{spend}} w 7 dni",
     "settings": "Ustawienia"
   },
   "onboarding": {
@@ -161,7 +163,8 @@
       "old": "Ogłoszenie lub Twoje CV zmieniło się po tej ocenie",
       "failed": "Ostatnia próba oceny tej oferty się nie udała",
       "at_least": "Wynik co najmniej",
-      "chip": "Wynik od {{score}}"
+      "chip": "Wynik od {{score}}",
+      "waits": "Ocenianie czeka, {{done}} z {{total}} ofert"
     },
     "fit": {
       "title": "Dopasowanie",
@@ -393,7 +396,8 @@
       "untested": "Nie sprawdzono",
       "testing": "Sprawdzanie",
       "ready": "Gotowe",
-      "failed": "Nie działa"
+      "failed": "Nie działa",
+      "paused": "Wstrzymany"
     },
     "set_up": "Skonfiguruj",
     "test": "Sprawdź",
@@ -436,7 +440,11 @@
     "unsaved": "Klucz nie został zapisany",
     "failed": "Zmiana się nie powiodła",
     "unreachable": "Aplikacja nie mogła połączyć się z dostawcą AI. Sprawdź jego adres i swoją sieć.",
-    "after_test": "{{name}}: naciśnij „Sprawdź”, aby wczytać modele."
+    "after_test": "{{name}}: naciśnij „Sprawdź”, aby wczytać modele.",
+    "paused_until": "Wstrzymany do: {{when}}",
+    "waits": "Jak czeka praca AI",
+    "at_once": "Wywołania naraz",
+    "at_once_line": "Ile ofert aplikacja ocenia jednocześnie. Powyżej 8 dostawca może odrzucać wywołania, a aplikacja czeka."
   },
   "unsaved": {
     "title": "Nie zapisano: {{value}}",
@@ -532,6 +540,81 @@
     "unexpected": "Aplikacja dostała nieoczekiwaną odpowiedź.",
     "unknown_job": "Aplikacja nie ma już tej oferty.",
     "titles_unparseable": "Odpowiedź modelu AI nie zawierała stanowisk, które aplikacja może odczytać.",
-    "no_title": "Szukanie pracy wymaga co najmniej 1 stanowiska."
+    "no_title": "Szukanie pracy wymaga co najmniej 1 stanowiska.",
+    "paused": "Dostawca AI wciąż zawodził, więc aplikacja wstrzymała wywołania."
+  },
+  "holds": {
+    "spend_limit_day": "Dzienny limit wydatków został osiągnięty.",
+    "spend_limit_month": "Miesięczny limit wydatków został osiągnięty.",
+    "next": "Następna próba: {{when}}.",
+    "resets": "Limit odnowi się: {{when}}.",
+    "waiting": "Prace oczekujące: {{number}}.",
+    "raise": "Podnieś limit",
+    "hide": "Ukryj tę wiadomość"
+  },
+  "usage": {
+    "group": "Jak grupować wydatki",
+    "by": {
+      "day": "Według dni",
+      "week": "Według tygodni",
+      "month": "Według miesięcy"
+    },
+    "spend": "Wydatki",
+    "last_7": "W ostatnich 7 dniach: {{spend}}.",
+    "calls": "Wywołania modelu",
+    "paid": "Płatne: {{number}}.",
+    "plan": "W ramach planu: {{number}}.",
+    "local": "Na tym komputerze: {{number}}.",
+    "unpriced": "Wywołania o nieznanym koszcie: {{number}}.",
+    "runs": "Uruchomienia",
+    "runs_line": "Każde skanowanie, ocena i inna praca, z modelem AI lub bez.",
+    "chart": {
+      "day": "Wydatki dziennie",
+      "week": "Wydatki tygodniowo, ostatnie 4 tygodnie",
+      "month": "Wydatki miesięcznie"
+    },
+    "range": "Najniżej: {{low}}, {{low_when}}. Najwyżej: {{high}}, {{high_when}}.",
+    "so_far": "do tej pory",
+    "filling": "Ostatnia kolumna jeszcze rośnie.",
+    "by_work": "Na co poszło, według rodzaju pracy",
+    "by_model": "Na co poszło, według dostawcy i modelu",
+    "work_head": "Rodzaj pracy",
+    "model_head": "Dostawca i model",
+    "calls_head": "Wywołania",
+    "tokens_in": "Tokeny wejściowe",
+    "tokens_out": "Tokeny wyjściowe",
+    "from": "Źródło kosztu",
+    "no_call": "Bez wywołań modelu",
+    "all_work": "Cała praca",
+    "all_models": "Wszyscy dostawcy",
+    "scan": "Szukanie ofert",
+    "llm_test": "Test dostawcy",
+    "source": {
+      "provider": "Podany przez dostawcę",
+      "price_list": "Cennik aplikacji",
+      "plan": "W ramach planu",
+      "local": "Na tym komputerze",
+      "unknown": "Nieznany"
+    },
+    "limits": "Twoje limity",
+    "limits_line": "Po osiągnięciu limitu płatna praca AI aplikacji czeka, np. ocena twojej listy. Skanowanie trwa dalej, tak samo jak pojedyncza oferta, którą oceniasz samodzielnie.",
+    "limit": {
+      "day": "Dzienny limit wydatków, w dolarach",
+      "month": "Miesięczny limit wydatków, w dolarach"
+    },
+    "spent": {
+      "day": "Wydano dziś: {{spend}}.",
+      "month": "Wydano w tym miesiącu: {{spend}}."
+    },
+    "spent_of": {
+      "day": "Wydano dziś: {{spend}} z {{limit}}.",
+      "month": "Wydano w tym miesiącu: {{spend}} z {{limit}}."
+    },
+    "uncounted": "Wywołania, których limit nie liczy, bo ich koszt jest nieznany: {{number}}.",
+    "no_limit": "Bez limitu",
+    "empty_limit": "Puste pole oznacza brak limitu.",
+    "wrong": "Wpisz kwotę od 0 do {{most}}, na przykład {{example}}.",
+    "empty": "Nic jeszcze nie kosztowało",
+    "unread": "Nie można odczytać zużycia"
   }
 }

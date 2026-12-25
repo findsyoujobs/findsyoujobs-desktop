@@ -1,22 +1,12 @@
-import type { Language, Theme } from "../api/types";
+import type { Language } from "../api/types";
 import { byName } from "../countries";
 import { languages } from "../i18n/i18n";
-import { Icon, type IconName } from "../icons";
+import { Segments } from "../Segments";
 import { Select } from "../Select";
 import type { Ready } from "../shell";
 import { Card, Row } from "./Card";
 
 const codes = Object.keys(languages) as Language[];
-const themes: readonly { theme: Theme; icon: IconName }[] = [
-  { theme: "light", icon: "sun" },
-  { theme: "system", icon: "gear" },
-  { theme: "dark", icon: "moon" },
-];
-const pillUnder: Readonly<Record<Theme, string>> = {
-  light: "translate-x-0",
-  system: "translate-x-full rtl:-translate-x-full",
-  dark: "translate-x-[200%] rtl:translate-x-[-200%]",
-};
 
 type PickProps<T> = { labelledBy: string; value: T; pick: (value: T) => void };
 
@@ -64,30 +54,17 @@ export function General({ shell }: { shell: Ready }) {
         </div>
       </Row>
       <Row title={t("general.theme")} titleId="theme">
-        <div role="radiogroup" aria-labelledby="theme" className="relative grid grid-cols-3 rounded-[9px] bg-fill p-[3px]">
-          <span
-            className={`absolute inset-y-[3px] start-[3px] w-[calc((100%-6px)/3)] rounded-[7px] bg-segOn shadow-seg transition-transform duration-[.26s] ease-slide ${pillUnder[picked.theme]}`}
-          />
-          {themes.map(({ theme, icon }) => (
-            <label
-              key={theme}
-              className={`relative flex items-center justify-center gap-1.5 rounded-[7px] px-3 py-1.5 text-[12.5px] font-semibold outline-offset-2 outline-acc has-focus:outline-2 ${
-                theme === picked.theme ? "text-ink" : "text-ink2"
-              }`}
-            >
-              <input
-                type="radio"
-                name="theme"
-                value={theme}
-                checked={theme === picked.theme}
-                onChange={() => void save({ theme })}
-                className="absolute inset-0 appearance-none outline-none"
-              />
-              <Icon name={icon} size={14} />
-              {t(`general.${theme}`)}
-            </label>
-          ))}
-        </div>
+        <Segments
+          name="theme"
+          labelledBy="theme"
+          value={picked.theme}
+          segments={[
+            { value: "light", words: t("general.light"), icon: "sun" },
+            { value: "system", words: t("general.system"), icon: "gear" },
+            { value: "dark", words: t("general.dark"), icon: "moon" },
+          ]}
+          pick={(theme) => void save({ theme })}
+        />
       </Row>
     </Card>
   );

@@ -37,8 +37,11 @@ export function listsWithoutKey({ connection, default_base_url }: KnownProvider)
   return connection !== null && (!connection.has_key || connection.base_url === default_base_url);
 }
 
-/** Keeps the AI providers and the model of each kind of work in step with the core. It asks nothing before the first `open`. */
-export function startModels(): ModelsStore {
+/**
+ * Keeps the AI providers and the model of each kind of work in step with the core. It asks nothing before
+ * the first `open`. A change can end what a provider waits for, and `changed` says that one went through.
+ */
+export function startModels(changed: () => void): ModelsStore {
   const watchers = new Set<() => void>();
   let state: ModelsState = { phase: "loading" };
   let listening = false;
@@ -46,8 +49,8 @@ export function startModels(): ModelsStore {
 
   function show(next: ModelsState): void {
     state = next;
-    for (const changed of watchers) {
-      changed();
+    for (const watcher of watchers) {
+      watcher();
     }
   }
 
@@ -148,6 +151,7 @@ export function startModels(): ModelsStore {
       return;
     }
     changeForm(provider, undefined);
+    changed();
     if (state.phase !== "kept") return;
     change({ lists: { ...state.lists, [provider]: undefined } });
     if (state.providers.some((known) => known.provider === provider && listsWithoutKey(known))) await list(provider);
@@ -168,25 +172,31 @@ export function startModels(): ModelsStore {
     try {
       const { routes } = await call("llm.routes.set", next);
       if (turn === asked) change({ routes });
+      changed();
     } catch (error: unknown) {
       if (turn === asked) change({ routes: before });
       throw error;
     }
   }
 
+  async function disconnect(provider: Provider): Promise<void> {
+    await refresh(() => call("llm.providers.disconnect", { provider }));
+    changed();
+  }
+
   return {
     read: () => state,
-    subscribe(changed) {
-      watchers.add(changed);
+    subscribe(watcher) {
+      watchers.add(watcher);
       return () => {
-        watchers.delete(changed);
+        watchers.delete(watcher);
       };
     },
     open: () => void open(),
     list: (provider) => void list(provider),
     edit: (provider) => change({ form: provider && { provider, saving: false, error: undefined } }),
     connect: (input) => void connect(input),
-    disconnect: (provider) => void attempt(() => refresh(() => call("llm.providers.disconnect", { provider }))),
+    disconnect: (provider) => void attempt(() => disconnect(provider)),
     test: (provider) => void attempt(() => test(provider)),
     route: (next) => void attempt(() => route(next)),
   };

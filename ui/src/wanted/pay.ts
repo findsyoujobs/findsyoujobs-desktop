@@ -4,7 +4,7 @@ const mostPay = 2_000_000_000;
 /** The digit 0 of Arabic, Persian and Devanagari. The other 9 follow it. */
 const zeros = [0x660, 0x6f0, 0x966];
 
-function latin(digit: string): string {
+export function latin(digit: string): string {
   const code = digit.charCodeAt(0);
   const zero = zeros.find((first) => code >= first && code < first + 10);
   return zero === undefined ? digit : String(code - zero);

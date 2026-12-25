@@ -4,6 +4,8 @@
     "discover": "Scopri",
     "applications": "Candidature",
     "resume": "Il mio curriculum",
+    "usage": "Utilizzo",
+    "spent": "{{spend}} in 7 giorni",
     "settings": "Impostazioni"
   },
   "onboarding": {
@@ -161,7 +163,8 @@
       "old": "L'annuncio o il tuo curriculum è cambiato dopo questo punteggio",
       "failed": "L'ultimo tentativo di valutare questa offerta non è riuscito",
       "at_least": "Punteggio minimo",
-      "chip": "Punteggio da {{score}} in su"
+      "chip": "Punteggio da {{score}} in su",
+      "waits": "La valutazione attende, {{done}} offerte su {{total}}"
     },
     "fit": {
       "title": "Compatibilità",
@@ -393,7 +396,8 @@
       "untested": "Non provato",
       "testing": "Prova in corso",
       "ready": "Pronto",
-      "failed": "Non funziona"
+      "failed": "Non funziona",
+      "paused": "In pausa"
     },
     "set_up": "Configura",
     "test": "Prova",
@@ -436,7 +440,11 @@
     "unsaved": "La chiave non è stata salvata",
     "failed": "La modifica non è riuscita",
     "unreachable": "L'app non ha raggiunto il fornitore di IA. Controlla il suo indirizzo e la tua rete.",
-    "after_test": "{{name}}: premi «Prova» per caricare i suoi modelli."
+    "after_test": "{{name}}: premi «Prova» per caricare i suoi modelli.",
+    "paused_until": "In pausa fino a: {{when}}",
+    "waits": "Come attende il lavoro dell'IA",
+    "at_once": "Chiamate simultanee",
+    "at_once_line": "Quante offerte l'app valuta insieme. Oltre 8, il tuo fornitore può rifiutare le chiamate e l'app attende."
   },
   "unsaved": {
     "title": "{{value}} non è stato salvato",
@@ -532,6 +540,81 @@
     "unexpected": "L'app ha ricevuto una risposta inattesa.",
     "unknown_job": "L'app non ha più questo annuncio.",
     "titles_unparseable": "La risposta del modello di IA non conteneva ruoli leggibili dall'app.",
-    "no_title": "La tua ricerca di lavoro ha bisogno di almeno 1 ruolo."
+    "no_title": "La tua ricerca di lavoro ha bisogno di almeno 1 ruolo.",
+    "paused": "Il fornitore di IA ha continuato a fallire, quindi l'app ha sospeso le chiamate."
+  },
+  "holds": {
+    "spend_limit_day": "Hai raggiunto il limite di spesa giornaliero.",
+    "spend_limit_month": "Hai raggiunto il limite di spesa mensile.",
+    "next": "Prossimo tentativo: {{when}}.",
+    "resets": "Il limite riparte: {{when}}.",
+    "waiting": "Lavori in attesa: {{number}}.",
+    "raise": "Alza il limite",
+    "hide": "Nascondi questo messaggio"
+  },
+  "usage": {
+    "group": "Come raggruppare la spesa",
+    "by": {
+      "day": "Per giorno",
+      "week": "Per settimana",
+      "month": "Per mese"
+    },
+    "spend": "Spesa",
+    "last_7": "Negli ultimi 7 giorni: {{spend}}.",
+    "calls": "Chiamate al modello",
+    "paid": "A pagamento: {{number}}.",
+    "plan": "Con un piano: {{number}}.",
+    "local": "Su questo computer: {{number}}.",
+    "unpriced": "Chiamate dal costo sconosciuto: {{number}}.",
+    "runs": "Esecuzioni",
+    "runs_line": "Ogni ricerca, valutazione e altro lavoro, con o senza modello di IA.",
+    "chart": {
+      "day": "Spesa al giorno",
+      "week": "Spesa a settimana, le ultime 4 settimane",
+      "month": "Spesa al mese"
+    },
+    "range": "Minimo: {{low}}, {{low_when}}. Massimo: {{high}}, {{high_when}}.",
+    "so_far": "finora",
+    "filling": "L'ultima colonna è ancora in corso.",
+    "by_work": "Dove è andata, per tipo di lavoro",
+    "by_model": "Dove è andata, per fornitore e modello",
+    "work_head": "Tipo di lavoro",
+    "model_head": "Fornitore e modello",
+    "calls_head": "Chiamate",
+    "tokens_in": "Token in entrata",
+    "tokens_out": "Token in uscita",
+    "from": "Origine del costo",
+    "no_call": "Nessuna chiamata al modello",
+    "all_work": "Tutto il lavoro",
+    "all_models": "Tutti i fornitori",
+    "scan": "Ricerca di offerte",
+    "llm_test": "Prova di un fornitore",
+    "source": {
+      "provider": "Comunicato dal fornitore",
+      "price_list": "Il listino dell'app",
+      "plan": "Nel tuo piano",
+      "local": "Su questo computer",
+      "unknown": "Sconosciuto"
+    },
+    "limits": "I tuoi limiti",
+    "limits_line": "Raggiunto un limite, il lavoro di IA a pagamento dell'app attende, come la valutazione della tua lista. Le ricerche continuano, e anche una singola offerta che valuti tu.",
+    "limit": {
+      "day": "Limite di spesa al giorno, in dollari",
+      "month": "Limite di spesa al mese, in dollari"
+    },
+    "spent": {
+      "day": "Speso oggi: {{spend}}.",
+      "month": "Speso questo mese: {{spend}}."
+    },
+    "spent_of": {
+      "day": "Speso oggi: {{spend}} su {{limit}}.",
+      "month": "Speso questo mese: {{spend}} su {{limit}}."
+    },
+    "uncounted": "Chiamate che il limite non conta, perché il costo è sconosciuto: {{number}}.",
+    "no_limit": "Nessun limite",
+    "empty_limit": "Un campo vuoto significa nessun limite.",
+    "wrong": "Scrivi un importo da 0 a {{most}}, ad esempio {{example}}.",
+    "empty": "Finora non è costato nulla",
+    "unread": "Impossibile leggere l'utilizzo"
   }
 }

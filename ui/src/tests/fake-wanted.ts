@@ -14,7 +14,7 @@ const countries: Readonly<Record<string, WantedPlace>> = {
   IN: { geonames_id: 1269750, label: "India", kind: "country" },
   US: { geonames_id: 6252001, label: "United States", kind: "country" },
 };
-const running: TitlesCall = { state: "running", error_code: null, model: "open/small", cost_usd: null, cost_source: null };
+const running: TitlesCall = { state: "running", error_code: null, model: "open/small", cost_usd: null, cost_source: null, waits_for: null };
 const titles = ["Platform Engineer", "Platform Software Engineer", "Data Engineer"];
 
 /** The core's onboarding and search preferences as the app sees them. A model finds `resumeTitles` in the resume at once, unless the test holds it. */

@@ -4,6 +4,8 @@
     "discover": "Ontdekken",
     "applications": "Sollicitaties",
     "resume": "Mijn cv",
+    "usage": "Verbruik",
+    "spent": "{{spend}} in 7 dagen",
     "settings": "Instellingen"
   },
   "onboarding": {
@@ -161,7 +163,8 @@
       "old": "De vacature of je cv is na deze score veranderd",
       "failed": "De laatste poging om deze vacature te scoren is mislukt",
       "at_least": "Score minstens",
-      "chip": "Score {{score}} of hoger"
+      "chip": "Score {{score}} of hoger",
+      "waits": "Scoren wacht, {{done}} van {{total}} vacatures"
     },
     "fit": {
       "title": "Hoe goed het past",
@@ -393,7 +396,8 @@
       "untested": "Niet getest",
       "testing": "Bezig met testen",
       "ready": "Klaar",
-      "failed": "Werkt niet"
+      "failed": "Werkt niet",
+      "paused": "Gepauzeerd"
     },
     "set_up": "Instellen",
     "test": "Testen",
@@ -436,7 +440,11 @@
     "unsaved": "De sleutel is niet opgeslagen",
     "failed": "De wijziging is niet gelukt",
     "unreachable": "De app kon de AI-aanbieder niet bereiken. Controleer het adres en je netwerk.",
-    "after_test": "{{name}}: druk op ‘Testen’ om de modellen te laden."
+    "after_test": "{{name}}: druk op ‘Testen’ om de modellen te laden.",
+    "paused_until": "Gepauzeerd tot {{when}}",
+    "waits": "Hoe AI-werk wacht",
+    "at_once": "Aanroepen tegelijk",
+    "at_once_line": "Hoeveel vacatures de app tegelijk een score geeft. Boven 8 kan je aanbieder aanroepen weigeren, en dan wacht de app."
   },
   "unsaved": {
     "title": "{{value}} is niet bewaard",
@@ -532,6 +540,81 @@
     "unexpected": "De app kreeg een antwoord dat hij niet verwachtte.",
     "unknown_job": "De app heeft deze vacature niet meer.",
     "titles_unparseable": "Het antwoord van het AI-model bevatte geen functietitels die de app kan lezen.",
-    "no_title": "Je zoektocht naar werk heeft minstens 1 functietitel nodig."
+    "no_title": "Je zoektocht naar werk heeft minstens 1 functietitel nodig.",
+    "paused": "De AI-aanbieder bleef falen, dus de app heeft de aanroepen gepauzeerd."
+  },
+  "holds": {
+    "spend_limit_day": "Je daglimiet voor uitgaven is bereikt.",
+    "spend_limit_month": "Je maandlimiet voor uitgaven is bereikt.",
+    "next": "Volgende poging: {{when}}.",
+    "resets": "De limiet begint opnieuw: {{when}}.",
+    "waiting": "Werk dat wacht: {{number}}.",
+    "raise": "Limiet verhogen",
+    "hide": "Dit bericht verbergen"
+  },
+  "usage": {
+    "group": "Uitgaven groeperen",
+    "by": {
+      "day": "Per dag",
+      "week": "Per week",
+      "month": "Per maand"
+    },
+    "spend": "Uitgaven",
+    "last_7": "In de laatste 7 dagen: {{spend}}.",
+    "calls": "Modelaanroepen",
+    "paid": "Betaald: {{number}}.",
+    "plan": "Via een abonnement: {{number}}.",
+    "local": "Op deze computer: {{number}}.",
+    "unpriced": "Aanroepen zonder bekende kosten: {{number}}.",
+    "runs": "Uitvoeringen",
+    "runs_line": "Elke scan, score en andere taak, met of zonder AI-model.",
+    "chart": {
+      "day": "Uitgaven per dag",
+      "week": "Uitgaven per week, de laatste 4 weken",
+      "month": "Uitgaven per maand"
+    },
+    "range": "Laagste: {{low}}, {{low_when}}. Hoogste: {{high}}, {{high_when}}.",
+    "so_far": "tot nu toe",
+    "filling": "De laatste kolom loopt nog.",
+    "by_work": "Waar het heen ging, per soort werk",
+    "by_model": "Waar het heen ging, per aanbieder en model",
+    "work_head": "Soort werk",
+    "model_head": "Aanbieder en model",
+    "calls_head": "Aanroepen",
+    "tokens_in": "Tokens erin",
+    "tokens_out": "Tokens eruit",
+    "from": "Kosten volgens",
+    "no_call": "Geen modelaanroep",
+    "all_work": "Al het werk",
+    "all_models": "Alle aanbieders",
+    "scan": "Vacatures zoeken",
+    "llm_test": "Een aanbieder testen",
+    "source": {
+      "provider": "Gemeld door de aanbieder",
+      "price_list": "De prijslijst van de app",
+      "plan": "Via je abonnement",
+      "local": "Op deze computer",
+      "unknown": "Niet bekend"
+    },
+    "limits": "Je limieten",
+    "limits_line": "Bij een limiet wacht het betaalde AI-werk van de app, zoals het scoren van je lijst. Scans gaan door, en ook 1 vacature die je zelf laat scoren.",
+    "limit": {
+      "day": "Uitgavenlimiet per dag, in dollars",
+      "month": "Uitgavenlimiet per maand, in dollars"
+    },
+    "spent": {
+      "day": "Vandaag uitgegeven: {{spend}}.",
+      "month": "Deze maand uitgegeven: {{spend}}."
+    },
+    "spent_of": {
+      "day": "Vandaag uitgegeven: {{spend}} van {{limit}}.",
+      "month": "Deze maand uitgegeven: {{spend}} van {{limit}}."
+    },
+    "uncounted": "Aanroepen die de limiet niet telt, omdat de kosten onbekend zijn: {{number}}.",
+    "no_limit": "Geen limiet",
+    "empty_limit": "Een leeg veld betekent geen limiet.",
+    "wrong": "Typ een bedrag van 0 tot {{most}}, zoals {{example}}.",
+    "empty": "Nog niets heeft iets gekost",
+    "unread": "Het verbruik is niet te lezen"
   }
 }

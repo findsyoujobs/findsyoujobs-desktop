@@ -9,6 +9,7 @@ import { chosen, pill } from "../pill";
 import { Select } from "../Select";
 import type { Ready } from "../shell";
 import { Switch } from "../Switch";
+import { because, goesOn, joined } from "../usage/holds";
 import { amountOf, amountWords } from "./pay";
 import { Picker } from "./Picker";
 import { findPlaces, findTitles, type Kept, placeName, type WantedStore } from "./store";
@@ -63,6 +64,9 @@ function Suggested({ shell, store, state: { prefs, unasked } }: { shell: Ready; 
   const { t } = shell;
   const { titles_call: asked, suggested } = prefs;
   if (unasked) return <NoTitles shell={shell} store={store} error={unasked.error} />;
+  if (asked?.waits_for) {
+    return <p role="status" className="text-[12.5px] leading-[1.45] font-semibold text-warnInk">{joined(because(shell, asked.waits_for), goesOn(shell, asked.waits_for))}</p>;
+  }
   if (asked?.state === "queued" || asked?.state === "running") {
     return (
       <p role="status" className="flex items-center gap-1.5 text-[12.5px] font-semibold text-accText">

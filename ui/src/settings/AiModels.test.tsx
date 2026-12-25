@@ -4,7 +4,7 @@ import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { screen, waitFor, within } from "@testing-library/dom";
 import { type UserEvent, userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
-import { eventChannel, type ErrorCode, type Provider, type TestAnswer } from "../api/types";
+import { eventChannel, type ErrorCode, type Hold, type Provider, type TestAnswer } from "../api/types";
 import { goodAnswer } from "../tests/fake-models";
 import { type FakeCore, fakeCore, fakeDisplay, openPage, openSettings } from "../tests/fakes";
 
@@ -73,7 +73,7 @@ test("the launch and General ask nothing about AI models, so the keychain stays 
   fakeDisplay();
   await openPage();
   await openSettings(userEvent.setup());
-  expect(core.sent.filter(({ name }) => name.startsWith("llm."))).toEqual([]);
+  expect(core.sent.filter(({ name }) => name.startsWith("llm.") && name !== "llm.holds.list")).toEqual([]);
 });
 
 test("a pasted key connects the provider, gives it all the work, and the page keeps no copy of the key", async () => {
@@ -266,4 +266,71 @@ test("a new launch shows the provider, its last test and its models again", asyn
   await screen.findByRole("button", { name: "Test, OpenRouter" });
   expect(row("OpenRouter").textContent).toContain("Ready");
   await waitFor(() => expect(screen.getByRole<HTMLSelectElement>("combobox", { name: "Scoring jobs, model" }).options).toHaveLength(2));
+});
+
+const until = new Date(2026, 11, 26).getTime();
+
+function pausedCore(hold: Partial<Hold>): FakeCore {
+  const core = fakeCore();
+  core.models.run("llm.providers.connect", { provider: "openrouter", key, base_url: "" });
+  core.usage.hold({ reason: "paused", provider: "openrouter", model: null, detail: "503 overloaded", until, waiting: 4, ...hold });
+  return core;
+}
+
+test("a provider the app paused says until when, why and what waits, and Try again lets a call through", async () => {
+  const { core, user } = await launch(pausedCore({}));
+  await waitFor(() => expect(row("OpenRouter").textContent).toContain("Paused until Dec 26, 12:00 AM"));
+  expect(row("OpenRouter").textContent).toContain("The AI provider kept failing, so the app paused its calls. Next try: Dec 26, 12:00 AM. Work that waits: 4.");
+  expect(row("OpenRouter").textContent).toContain("paused · 503 overloaded");
+  await press(user, "Try again, OpenRouter");
+  await waitFor(() => expect(row("OpenRouter").textContent).toContain("Not tested"));
+  expect(asked(core, "llm.holds.retry")).toEqual([{ provider: "openrouter" }]);
+  expect(screen.queryByRole("button", { name: "Try again, OpenRouter" })).toBeNull();
+});
+
+test("a key refused 5 times in a row asks for a new one, and that ends the pause", async () => {
+  const { core, user } = await launch(pausedCore({ reason: "auth_failed", detail: "401" }));
+  await press(user, "Paste a new key, OpenRouter");
+  core.usage.hold();
+  await user.type(screen.getByLabelText("API key"), "sk-test-the-second-key-0001");
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(row("OpenRouter").textContent).toContain("Not tested"));
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("a hold on 1 model leaves its provider's state alone, and names the model", async () => {
+  await launch(pausedCore({ reason: "model_unavailable", model: "open/large", detail: "404", until: null }));
+  await waitFor(() => expect(row("OpenRouter").textContent).toContain("This AI model is not available. Work that waits: 4."));
+  expect(row("OpenRouter").textContent).toContain("model_unavailable · open/large · 404");
+  expect(row("OpenRouter").textContent).toContain("Not tested");
+});
+
+test("a Try again the core refuses says why and keeps the pause", async () => {
+  const core = pausedCore({});
+  core.refusals.set("llm.holds.retry", { code: "store_failed", detail: "the disk is full" });
+  const { user } = await launch(core);
+  await press(user, "Try again, OpenRouter");
+  await waitFor(() => expect(within(row("OpenRouter")).getByRole("alert").textContent).toContain("store_failed"));
+  expect(row("OpenRouter").textContent).toContain("Paused until");
+});
+
+test("the user picks how many jobs are scored at once, and No limit saves as null", async () => {
+  const { core, user } = await launch();
+  const menu = await screen.findByRole<HTMLSelectElement>("combobox", { name: "Calls at once" });
+  expect([...menu.options].map(({ text }) => text)).toEqual(["1", "2", "4", "8", "20", "No limit"]);
+  expect(menu.value).toBe("4");
+  await user.selectOptions(menu, "8");
+  await user.selectOptions(menu, "No limit");
+  await waitFor(() => expect(core.updates()).toEqual([{ scoring_cap: 8 }, { scoring_cap: null }]));
+  expect(menu.selectedOptions[0]?.text).toBe("No limit");
+});
+
+test("a number of calls that did not save says so, with the one the app still uses", async () => {
+  const core = fakeCore();
+  core.refusals.set("settings.update", { code: "store_failed", detail: "the disk is full" });
+  const { user } = await launch(core);
+  await user.selectOptions(await screen.findByRole("combobox", { name: "Calls at once" }), "20");
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toContain("Calls at once did not save");
+  expect(alert.textContent).toContain("The app still uses 4.");
 });
