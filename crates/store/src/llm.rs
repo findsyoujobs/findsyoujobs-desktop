@@ -10,9 +10,13 @@ use crate::{DueAt, StoreError};
 const PROVIDERS: &str = "SELECT provider, base_url, has_key, key_hint, test_id FROM llm_providers";
 const PROVIDER: &str = "SELECT provider, base_url, has_key, key_hint, test_id FROM llm_providers
     WHERE provider = ?1";
+const LAST_ERROR: &str = "SELECT error_code FROM llm_calls JOIN llm_providers USING (provider)
+    WHERE provider = ?1 AND state IN ('ok', 'failed') AND created_at >= added_at
+    ORDER BY llm_calls.rowid DESC LIMIT 1";
 const CONNECT: &str = "INSERT INTO llm_providers (provider, base_url, has_key, key_hint, added_at)
     VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT (provider) DO UPDATE SET base_url = excluded.base_url,
-    has_key = excluded.has_key, key_hint = excluded.key_hint, test_id = NULL";
+    has_key = excluded.has_key, key_hint = excluded.key_hint, test_id = NULL,
+    added_at = excluded.added_at";
 const DISCONNECT: &str = "DELETE FROM llm_providers WHERE provider = ?1";
 const SET_TEST: &str = "UPDATE llm_providers SET test_id = ?2 WHERE provider = ?1";
 const ROUTES: &str = "SELECT kind, provider, model FROM llm_routes ORDER BY rowid";
@@ -43,6 +47,7 @@ const UNSETTLED: &str = "SELECT id, provider FROM llm_calls WHERE state = 'sent'
 pub(crate) const STATEMENTS: &[&str] = &[
     PROVIDERS,
     PROVIDER,
+    LAST_ERROR,
     CONNECT,
     DISCONNECT,
     SET_TEST,
@@ -129,6 +134,13 @@ pub fn provider(db: &Connection, provider: &str) -> Result<Option<Provider>, Sto
     Ok(db
         .query_row(PROVIDER, [provider], provider_row)
         .optional()?)
+}
+
+/// The error of the last call to a provider since its key came, or `None` when that call worked or
+/// there is none.
+pub fn last_error(db: &Connection, provider: &str) -> Result<Option<String>, StoreError> {
+    let last = db.query_row(LAST_ERROR, [provider], |row| row.get(0));
+    Ok(last.optional()?.flatten())
 }
 
 /// Keeps a provider, or its new key and address. The first one connected gets every kind of work.

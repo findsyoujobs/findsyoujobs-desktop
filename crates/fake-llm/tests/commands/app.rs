@@ -143,8 +143,7 @@ async fn r3_3_a_signed_in_tool_is_connected_with_no_key_and_does_all_the_work_at
         let good = call(name, &lines(&answer(name, "OK")));
         app.folder.install(name, &plays(name, good))?;
         app.connect(name).await?;
-        let connected =
-            json!({ "base_url": null, "has_key": false, "key_hint": null, "last_test": null });
+        let connected = json!({ "base_url": null, "has_key": false, "key_hint": null, "refused": false, "last_test": null });
         assert_eq!(app.known(name).await?["connection"], connected);
         let routes = app.call("llm.routes.get", json!({})).await?;
         let routes = routes["routes"].as_array().ok_or("no routes")?;

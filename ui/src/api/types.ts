@@ -1863,6 +1863,11 @@ export interface ConnectedProvider {
    * Null until this connection is tested.
    */
   last_test: LastTest | null;
+  /**
+   * The last call since the key or the plan was connected ended in `auth_failed`, so no work can go
+   * through it until the candidate gives a new key or signs in again.
+   */
+  refused: boolean;
 }
 export interface LastTest {
   answer: TestAnswer | null;
@@ -2892,12 +2897,13 @@ export function readConnectMailbox(value: unknown, at: string, fail: Fail): Conn
 }
 
 export function readConnectedProvider(value: unknown, at: string, fail: Fail): ConnectedProvider {
-  const fields = readFields(value, at, fail, ["base_url", "has_key", "key_hint", "last_test"]);
+  const fields = readFields(value, at, fail, ["base_url", "has_key", "key_hint", "last_test", "refused"]);
   return {
     "base_url": (fields["base_url"] === null ? null : readString(fields["base_url"], child(at, "base_url"), fail)),
     "has_key": readBoolean(fields["has_key"], child(at, "has_key"), fail),
     "key_hint": (fields["key_hint"] === null ? null : readString(fields["key_hint"], child(at, "key_hint"), fail)),
     "last_test": (fields["last_test"] === null ? null : readLastTest(fields["last_test"], child(at, "last_test"), fail)),
+    "refused": readBoolean(fields["refused"], child(at, "refused"), fail),
   };
 }
 

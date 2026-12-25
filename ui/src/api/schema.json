@@ -909,12 +909,17 @@
             }
           ],
           "description": "Null until this connection is tested."
+        },
+        "refused": {
+          "description": "The last call since the key or the plan was connected ended in `auth_failed`, so no work can go\nthrough it until the candidate gives a new key or signs in again.",
+          "type": "boolean"
         }
       },
       "required": [
         "base_url",
         "has_key",
         "key_hint",
+        "refused",
         "last_test"
       ],
       "title": "ConnectedProvider",

@@ -201,6 +201,7 @@ async fn r3_10_a_good_key_is_tested_with_1_call_and_is_still_there_after_a_resta
         "base_url": fake.url(),
         "has_key": true,
         "key_hint": "sk-or-v1-…WXYZ",
+        "refused": false,
         "last_test": null,
     });
     assert_eq!(app.connection("openrouter").await?, connected);
@@ -257,6 +258,49 @@ async fn r3_10_a_test_that_fails_names_why_and_makes_no_second_call() -> Outcome
         assert_eq!(test["answer"], Value::Null, "{code}");
         assert_eq!(fake.requests().len(), before + 1, "{code}");
     }
+    Ok(())
+}
+
+/// The last call decides, whatever work it was for. So a key that is revoked later is refused too.
+#[tokio::test]
+async fn r3_10_a_refused_key_counts_as_refused_until_a_new_key_or_an_answer() -> Outcome {
+    let fake = FakeLlm::start().await?;
+    let app = App::new().await?;
+    let refused =
+        async || Ok::<_, Box<dyn Error>>(app.connection("openrouter").await?["refused"].clone());
+    let no_auth = r#"{"error":{"code":401,"message":"User not found."}}"#;
+    let posting = json!({
+        "resume": "a resume",
+        "posting": { "title": "a title", "description": "a".repeat(200) },
+    });
+    app.connect("openrouter", fake.url()).await?;
+
+    fake.script(refusal(401, no_auth));
+    app.test("openrouter").await?;
+    assert_eq!(refused().await?, true, "a test");
+    app.seam.run(Duration::from_secs(1));
+    app.connect("openrouter", fake.url()).await?;
+    assert_eq!(refused().await?, false, "a new key");
+
+    fake.script(streamed("OK"));
+    app.test("openrouter").await?;
+    fake.script(refusal(401, no_auth));
+    let score = app.refused("scoring.score", posting).await;
+    assert_eq!(score, Some(ErrorCode::AuthFailed));
+    assert_eq!(refused().await?, true, "real work");
+    fake.script(refusal(500, r#"{"error":{"message":"oops"}}"#));
+    app.test("openrouter").await?;
+    assert_eq!(
+        refused().await?,
+        false,
+        "a provider that broke refused nothing"
+    );
+
+    fake.script(refusal(401, no_auth));
+    app.test("openrouter").await?;
+    fake.script(streamed("OK"));
+    app.test("openrouter").await?;
+    assert_eq!(refused().await?, false, "an answer");
     Ok(())
 }
 
@@ -451,10 +495,11 @@ async fn r3_3_a_new_key_or_address_replaces_the_old_one_and_forgets_its_test() -
     assert_eq!(
         app.connection("anthropic").await?,
         json!({
-        "base_url": "https://api.anthropic.com",
-        "has_key": true,
-        "key_hint": null,
-        "last_test": null,
+            "base_url": "https://api.anthropic.com",
+            "has_key": true,
+            "key_hint": null,
+            "last_test": null,
+            "refused": false,
         })
     );
     Ok(())

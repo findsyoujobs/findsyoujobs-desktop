@@ -75,6 +75,9 @@ pub struct ConnectedProvider {
     /// The provider's public prefix, "…" and the key's last 4 characters, or null when that would
     /// leave too little of the key hidden.
     pub key_hint: Option<String>,
+    /// The last call since the key or the plan was connected ended in `auth_failed`, so no work can go
+    /// through it until the candidate gives a new key or signs in again.
+    pub refused: bool,
     /// Null until this connection is tested.
     pub last_test: Option<LastTest>,
 }
@@ -191,18 +194,20 @@ pub async fn providers(ctx: Ctx, _input: NoInput) -> Result<Providers, CoreError
                 },
                 None => None,
             };
-            connected.push((row, test));
+            let last_error = rows::last_error(db, &row.provider)?;
+            connected.push((row, last_error, test));
         }
         Ok(connected)
     });
     let mut connected = Vec::new();
-    for (row, test) in read.await? {
+    for (row, last_error, test) in read.await? {
         let provider: Provider = known("provider", &row.provider)?;
         let preset = provider.preset();
         let shown = ConnectedProvider {
             base_url: row.base_url.or(preset.base_url.map(str::to_owned)),
             has_key: row.has_key,
             key_hint: row.key_hint,
+            refused: last_error.is_some_and(|code| code == ErrorCode::AuthFailed.to_string()),
             last_test: test.map(last_test).transpose()?,
         };
         connected.push((provider, shown));
