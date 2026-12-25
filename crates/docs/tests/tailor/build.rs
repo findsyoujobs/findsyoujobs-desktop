@@ -132,7 +132,7 @@ fn a_job_keeps_a_line_and_the_skills_and_the_summary_stay_whole_or_go() -> Outco
     let cut = named(FindingCode::SummaryCut, "Profile");
     assert_eq!(found(&[pick(6, &[])]), empty);
     assert_eq!(found(std::slice::from_ref(&work)), []);
-    let with = |more: &[Pick]| found(&[&[work.clone()], more].concat());
+    let with = |more: &[Pick]| found(&[std::slice::from_ref(&work), more].concat());
     assert_eq!(with(&[pick(1, &[]), pick(2, &[])]), []);
     assert_eq!(with(&[pick(1, &[1, 2]), pick(2, &[])]), []);
     assert_eq!(with(&[pick(1, &[])]), cut);

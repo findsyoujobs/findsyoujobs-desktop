@@ -1,6 +1,3 @@
-// Prints a resume in markdown to a PDF with macOS, as "Save as PDF" of any Mac app does:
-// swift build_quartz.swift arabic.md arabic.pdf
-
 import AppKit
 
 let paths = CommandLine.arguments
