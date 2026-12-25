@@ -3,13 +3,14 @@ import type { UserEvent } from "@testing-library/user-event";
 import { vi } from "vitest";
 import html from "../../index.html?raw";
 import type { Input } from "../api/client";
-import type { AppInfo, Resume, Settings, SettingsPatch } from "../api/types";
+import type { AppInfo, Application, Resume, Settings, SettingsPatch } from "../api/types";
+import { fakeTracker } from "./tracker";
 
 type Sent = { name: string; input: unknown };
 
 const info: AppInfo = { version: "0.1.0", data_dir: "/data", os: "macos", arch: "aarch64", build: "release" };
 
-export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<AppInfo>; resume?: Resume } = {}) {
+export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<AppInfo>; resume?: Resume; applications?: Application[] } = {}) {
   const sent: Sent[] = [];
   const reported: unknown[] = [];
   const refusals = new Map<string, unknown>();
@@ -17,6 +18,7 @@ export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<Ap
   const holds = new Map<string, Promise<void>>();
   let settings: Settings = { language: "en", theme: "system", operations_retention_days: 90, log_retention_days: 30, ...kept.settings };
   let resume = kept.resume ?? null;
+  const tracker = fakeTracker(kept.applications ?? []);
   vi.stubGlobal("reportError", (error: unknown) => {
     reported.push(error);
   });
@@ -43,7 +45,7 @@ export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<Ap
         resume = { source_filename: null, ...(input as Input<"resume.save">), version: (resume?.version ?? 0) + 1, updated_at: 0, warnings: [] };
         return resume;
       default:
-        return {};
+        return tracker(name, input) ?? {};
     }
   }
 
@@ -117,6 +119,18 @@ export function fakeDisplay(first: { width?: number; dark?: boolean } = {}) {
   };
 }
 
+/** Gives jsdom's dialog the 2 methods it lacks. */
+function fakeDialogs(): void {
+  Object.assign(HTMLDialogElement.prototype, {
+    showModal(this: HTMLDialogElement) {
+      this.open = true;
+    },
+    close(this: HTMLDialogElement) {
+      this.open = false;
+    },
+  });
+}
+
 export async function openPage(): Promise<void> {
   const page = new DOMParser().parseFromString(html, "text/html");
   for (const { name } of [...document.documentElement.attributes]) {
@@ -125,6 +139,7 @@ export async function openPage(): Promise<void> {
   document.documentElement.lang = page.documentElement.lang;
   document.head.innerHTML = page.head.innerHTML;
   document.body.innerHTML = page.body.innerHTML;
+  fakeDialogs();
   vi.resetModules();
   await import("../main");
 }

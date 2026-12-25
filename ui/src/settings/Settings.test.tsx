@@ -379,7 +379,7 @@ test.each<[string, (core: FakeCore) => unknown, string]>([
 
 test("General saves each change at once, so it has no Save button and nothing that resets it", async () => {
   await launch();
-  expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["My resume", "Settings", "General", "About"]);
+  expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["Applications", "My resume", "Settings", "General", "About"]);
 });
 
 test("R1.16: a theme and a language picked leave nothing in the browser's storage", async () => {

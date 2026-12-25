@@ -1,0 +1,190 @@
+import { type ReactNode, useState, useSyncExternalStore } from "react";
+import type { ApplicationCard, ApplicationStage } from "../api/types";
+import { Casey } from "../Casey";
+import { Failure } from "../Failure";
+import { Icon } from "../icons";
+import type { Ready } from "../shell";
+import { Avatar } from "./Avatar";
+import { Detail } from "./Detail";
+import { shortDay } from "./dates";
+import { LogForm } from "./LogForm";
+import { type ApplicationsStore, inProgress, stages } from "./tracker";
+
+type Props = { shell: Ready; store: ApplicationsStore };
+
+function Card({ shell: { t, settings }, card, open }: { shell: Ready; card: ApplicationCard; open: () => void }) {
+  const { title, company, stage, origin, applied_at, stage_since } = card;
+  const stands = t(`applications.stage.${stage}`);
+  return (
+    <button type="button" onClick={open} className="flex shrink-0 flex-col gap-[9px] rounded-[14px] bg-panel p-3 text-start shadow-cardSh">
+      <span className="flex w-full items-start gap-[9px]">
+        <Avatar company={company} size="card" />
+        <span className="min-w-0 flex-1">
+          <strong dir="auto" className="block text-[13.5px] leading-[1.3] font-semibold wrap-anywhere">
+            {title}
+          </strong>
+          <span dir="auto" className="block truncate text-[12px] text-ink3">
+            {company}
+          </span>
+        </span>
+        {origin === "manual" && (
+          <span title={t("applications.unscored")} className="grid h-6 min-w-[34px] shrink-0 place-items-center rounded-lg bg-fill text-ink3">
+            <Icon name="minus" size={12} />
+          </span>
+        )}
+      </span>
+      {origin === "manual" && (
+        <span className="inline-flex min-h-[22px] items-center self-start rounded-full bg-fill px-[9px] text-[11.5px] font-bold text-ink2">{t("applications.logged_badge")}</span>
+      )}
+      <span className="flex w-full items-center gap-2 text-[12px]">
+        <span className={`truncate font-bold ${stage === "rejected" ? "text-mute" : "text-goodInk"}`}>
+          {stage === "applied" ? stands : `${stands} · ${shortDay(settings.language, stage_since)}`}
+        </span>
+        {applied_at !== null && (
+          <span className="ms-auto shrink-0 text-mute">{t("applications.sent", { date: shortDay(settings.language, applied_at) })}</span>
+        )}
+      </span>
+    </button>
+  );
+}
+
+function Column({ shell, stage, cards, searching, open }: { shell: Ready; stage: ApplicationStage; cards: readonly ApplicationCard[]; searching: boolean; open: (id: string) => void }) {
+  const { t, settings } = shell;
+  return (
+    <section aria-label={t(`applications.stage.${stage}`)} className="flex min-h-0 w-[236px] shrink-0 flex-col">
+      <div className="flex items-center gap-[7px] px-1 pb-[5px]">
+        <h2 className="text-[14px] font-bold">{t(`applications.stage.${stage}`)}</h2>
+        <span className="text-[12px] font-semibold text-ink3">{new Intl.NumberFormat(settings.language).format(cards.length)}</span>
+      </div>
+      <div className="-mx-1 flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto p-1">
+        {cards.map((card) => (
+          <Card key={card.id} shell={shell} card={card} open={() => open(card.id)} />
+        ))}
+        {cards.length === 0 && (
+          <div className="flex min-h-[132px] flex-1 flex-col items-center justify-center gap-2 rounded-[14px] border border-dashed border-ring p-3.5 text-center">
+            {stage === "offer" && !searching && <Casey width={64} />}
+            <p className="text-[12.5px] leading-[1.45] text-ink3">{t(searching ? "applications.no_match" : `applications.nothing.${stage}`)}</p>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function HideRejected({ words, on, change }: { words: string; on: boolean; change: (on: boolean) => void }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      onClick={() => change(!on)}
+      className="flex min-h-9 items-center gap-[9px] rounded-[10px] bg-panel px-3 text-[13px] font-semibold shadow-flat"
+    >
+      {words}
+      <span className={`flex h-[19px] w-8 items-center rounded-full p-0.5 ${on ? "justify-end bg-acc" : "justify-start bg-ringStrong"}`}>
+        <span className="size-[15px] rounded-full bg-white" />
+      </span>
+    </button>
+  );
+}
+
+function Board({ shell, store, cards }: Props & { cards: readonly ApplicationCard[] }) {
+  const { t, settings } = shell;
+  const [search, setSearch] = useState("");
+  const { hideRejected } = useSyncExternalStore(store.subscribe, store.read);
+  const words = search.trim().toLocaleLowerCase(settings.language);
+  const found = cards.filter(({ title, company }) => [title, company].some((text) => text.toLocaleLowerCase(settings.language).includes(words)));
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-2 pt-3 pe-[18px]">
+        <label className="flex h-9 w-60 items-center gap-2 rounded-[10px] bg-fill px-3 text-ink3 outline-offset-2 outline-acc has-focus-visible:outline-2">
+          <Icon name="search" size={15} />
+          <input
+            type="search"
+            aria-label={t("applications.search_name")}
+            placeholder={t("applications.search")}
+            value={search}
+            onChange={({ target }) => setSearch(target.value)}
+            className="min-w-0 flex-1 text-[13.5px] text-ink outline-none"
+          />
+        </label>
+        <HideRejected words={t("applications.hide_rejected")} on={hideRejected} change={store.hideRejected} />
+      </div>
+      <div className="mt-3 flex min-h-0 flex-1 gap-3.5 overflow-x-auto pe-[18px] pb-3.5">
+        {stages
+          .filter((stage) => stage !== "rejected" || !hideRejected)
+          .map((stage) => (
+            <Column key={stage} shell={shell} stage={stage} cards={found.filter((card) => card.stage === stage)} searching={words !== ""} open={store.open} />
+          ))}
+      </div>
+    </>
+  );
+}
+
+function AddButton({ words, add }: { words: string; add: () => void }) {
+  return (
+    <button type="button" onClick={add} className="flex min-h-[38px] shrink-0 items-center gap-[7px] rounded-[10px] bg-acc px-3.5 text-[13.5px] font-bold text-white">
+      <Icon name="plus" size={16} />
+      {words}
+    </button>
+  );
+}
+
+function Screen({ title, line, add, busy, children }: { title: string; line?: string; add?: ReactNode; busy?: boolean; children: ReactNode }) {
+  return (
+    <main aria-busy={busy} className="flex min-h-0 min-w-0 flex-col ps-[18px] pt-5">
+      <div className="flex min-h-[38px] items-center gap-2.5 pe-[18px]">
+        <h1 className="text-[26px] font-extrabold tracking-[-0.02em]">{title}</h1>
+        <p className="flex-1 text-[13px] text-ink3">{line}</p>
+        {add}
+      </div>
+      {children}
+    </main>
+  );
+}
+
+export function Applications({ shell, store }: Props) {
+  const { t, settings } = shell;
+  const { list, opened, logging, drafts } = useSyncExternalStore(store.subscribe, store.read);
+  const title = t("nav.applications");
+  const addButton = <AddButton words={t("applications.add")} add={store.startLogging} />;
+
+  if (list.phase === "loading") {
+    return (
+      <Screen title={title} busy>
+        <div className="flex gap-3.5 pt-[60px]">
+          {stages.slice(0, 4).map((stage) => (
+            <div key={stage} className="h-[118px] w-[236px] shrink-0 rounded-[14px] bg-fill" />
+          ))}
+        </div>
+      </Screen>
+    );
+  }
+  if (list.phase === "unopened") {
+    return (
+      <Screen title={title}>
+        <div className="max-w-[560px] pt-4 pe-[18px]">
+          <Failure t={t} title={t("applications.unopened")} error={list.error} again={t("failed.retry")} retry={store.load} />
+        </div>
+      </Screen>
+    );
+  }
+  const { cards } = list;
+  const empty = cards.length === 0;
+  const line = empty ? t("applications.none") : t("applications.in_progress", { number: new Intl.NumberFormat(settings.language).format(inProgress(cards)) });
+  return (
+    <Screen title={title} line={line} add={empty ? undefined : addButton}>
+      {empty ? (
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 pe-[18px] pb-6">
+          <Casey width={104} />
+          <p className="text-[17px] font-extrabold">{t("applications.empty")}</p>
+          {addButton}
+        </div>
+      ) : (
+        <Board shell={shell} store={store} cards={cards} />
+      )}
+      {opened && <Detail shell={shell} store={store} opened={opened} draft={drafts.get(opened.id)} />}
+      {logging && <LogForm shell={shell} store={store} logging={logging} />}
+    </Screen>
+  );
+}

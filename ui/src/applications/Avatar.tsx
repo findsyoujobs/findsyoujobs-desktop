@@ -1,0 +1,17 @@
+import type { CSSProperties } from "react";
+
+const sizes = { card: "size-[30px] rounded-[9px] text-[13px]", detail: "size-10 rounded-[11px] text-[16px]" };
+
+function hueOf(company: string): number {
+  return Array.from(company).reduce((hue, letter) => (hue * 31 + (letter.codePointAt(0) ?? 0)) % 360, 0);
+}
+
+/** The company's first letter, in a colour that stays the same for that company. */
+export function Avatar({ company, size }: { company: string; size: keyof typeof sizes }) {
+  const [initial] = company;
+  return (
+    <span aria-hidden="true" style={{ "--hue": hueOf(company) } as CSSProperties} className={`avatar grid shrink-0 place-items-center font-extrabold ${sizes[size]}`}>
+      {initial?.toUpperCase()}
+    </span>
+  );
+}

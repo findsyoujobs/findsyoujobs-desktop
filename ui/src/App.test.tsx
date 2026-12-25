@@ -53,11 +53,11 @@ test("the first launch opens on My resume in English, light on a light system, a
   expect(document.documentElement).toMatchObject({ lang: "en", dir: "ltr", dataset: { theme: "light" } });
 });
 
-test("the sidebar holds the wordmark, My resume and Settings, and no screen of a later step", async () => {
+test("the sidebar holds the wordmark, Applications, My resume and Settings, and no screen of a later step", async () => {
   await launch();
   const sidebar = within(await screen.findByRole("navigation", { name: "Screens" }));
   expect(sidebar.getByText("finds you jobs")).toBeTruthy();
-  expect(sidebar.getAllByRole("button").map((button) => button.textContent)).toEqual(["My resume", "Settings"]);
+  expect(sidebar.getAllByRole("button").map((button) => button.textContent)).toEqual(["Applications", "My resume", "Settings"]);
   expect(sidebar.getByRole("button", { name: "My resume", current: "page" }).title).toBe("My resume");
   expect(sidebar.getByRole("button", { name: "Settings" }).title).toBe("Settings");
   expect(screen.queryByRole("searchbox")).toBeNull();
@@ -196,6 +196,7 @@ test("Tab reaches every control in reading order, and nothing else", async () =>
     focused.push(document.activeElement);
   }
   expect(focused).toEqual([
+    screen.getByRole("button", { name: "Applications" }),
     screen.getByRole("button", { name: "My resume" }),
     screen.getByRole("button", { name: "Settings" }),
     screen.getByRole("button", { name: "General" }),
@@ -208,6 +209,7 @@ test("Tab reaches every control in reading order, and nothing else", async () =>
 test("a keyboard alone opens About and comes back to General", async () => {
   const { user } = await launch();
   await screen.findByRole("heading", { name: "My resume" });
+  await user.tab();
   await user.tab();
   await user.tab();
   await user.keyboard("{Enter}");
@@ -257,7 +259,7 @@ test.each(["en", "ar"] as const)("R1.18: axe finds no WCAG 2.2 AA violation on a
   expect(await violations()).toEqual([]);
 
   await openSettings(user);
-  const [, , general, about] = screen.getAllByRole("button");
+  const [, , , general, about] = screen.getAllByRole("button");
   expect(await violations()).toEqual([]);
 
   await user.click(about as HTMLElement);

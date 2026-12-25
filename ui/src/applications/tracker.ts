@@ -1,0 +1,184 @@
+import { call, type Input } from "../api/client";
+import type { Application, ApplicationCard, ApplicationStage } from "../api/types";
+
+/** The stages, in the order the board shows them. */
+export const stages: readonly ApplicationStage[] = ["queued", "seeking_referral", "applied", "interviewing", "offer", "rejected"];
+
+type Loading = { phase: "loading" };
+type Unopened = { phase: "unopened"; error: unknown };
+type Listed = { phase: "listed"; cards: readonly ApplicationCard[] };
+type Found = { phase: "found"; application: Application };
+/** An action on the open application that failed, and what runs it again. */
+export type Unsaved = { what: "stage" | "posting"; error: unknown; retry: () => void };
+/** The application the user opened. `moving` is the stage it goes to while the core has not answered. */
+export type Opened = { id: string; detail: Loading | Unopened | Found; moving?: ApplicationStage; unsaved?: Unsaved };
+/** Notes the app has not saved. `error` says why their last save failed. */
+export type Draft = { text: string; error: unknown };
+/** The form that logs an application. `error` says why its last save failed. */
+export type Logging = { saving: boolean; error: unknown };
+
+export type ApplicationsState = {
+  list: Loading | Unopened | Listed;
+  hideRejected: boolean;
+  drafts: ReadonlyMap<string, Draft>;
+  opened?: Opened;
+  logging?: Logging;
+};
+export type ApplicationsStore = {
+  read: () => ApplicationsState;
+  subscribe: (changed: () => void) => () => void;
+  load: () => void;
+  hideRejected: (hide: boolean) => void;
+  open: (id: string) => void;
+  close: () => void;
+  move: (id: string, stage: ApplicationStage) => void;
+  write: (id: string, notes: string) => void;
+  openPosting: (id: string, url: string) => void;
+  startLogging: () => void;
+  stopLogging: () => void;
+  log: (input: Input<"applications.add_manual">) => void;
+};
+
+/** How many applications no employer has rejected. */
+export function inProgress(cards: readonly ApplicationCard[]): number {
+  return cards.filter(({ stage }) => stage !== "rejected").length;
+}
+
+/** Asks the core for the applications, and sends it 1 change at a time, so that the last answer holds every change before it. */
+export function startApplications(): ApplicationsStore {
+  const watchers = new Set<() => void>();
+  let state: ApplicationsState = { list: { phase: "loading" }, hideRejected: true, drafts: new Map() };
+  let turn = Promise.resolve();
+
+  function show(next: Partial<ApplicationsState>): void {
+    state = { ...state, ...next };
+    for (const changed of watchers) {
+      changed();
+    }
+  }
+
+  function inTurn(work: () => Promise<void>): void {
+    turn = turn.then(work);
+  }
+
+  function showOpened(id: string, next: Partial<Opened>): void {
+    if (state.opened?.id === id) show({ opened: { ...state.opened, ...next } });
+  }
+
+  function putFirst(card: ApplicationCard): void {
+    if (state.list.phase !== "listed") return;
+    show({ list: { phase: "listed", cards: [card, ...state.list.cards.filter(({ id }) => id !== card.id)] } });
+  }
+
+  function setDraft(id: string, draft: Draft | undefined): void {
+    const drafts = new Map(state.drafts);
+    if (draft === undefined) drafts.delete(id);
+    else drafts.set(id, draft);
+    show({ drafts });
+  }
+
+  async function load(): Promise<void> {
+    try {
+      const { applications } = await call("applications.list", {});
+      show({ list: { phase: "listed", cards: applications } });
+    } catch (error: unknown) {
+      reportError(error);
+      show({ list: { phase: "unopened", error } });
+    }
+  }
+
+  async function open(id: string): Promise<void> {
+    try {
+      showOpened(id, { detail: { phase: "found", application: await call("applications.get", { id }) } });
+    } catch (error: unknown) {
+      reportError(error);
+      showOpened(id, { detail: { phase: "unopened", error } });
+    }
+  }
+
+  async function move(id: string, stage: ApplicationStage): Promise<void> {
+    try {
+      const application = await call("applications.move", { id, stage });
+      putFirst(application.card);
+      showOpened(id, { detail: { phase: "found", application }, moving: undefined });
+    } catch (error: unknown) {
+      reportError(error);
+      showOpened(id, { moving: undefined, unsaved: { what: "stage", error, retry: () => startMove(id, stage) } });
+    }
+  }
+
+  function startMove(id: string, stage: ApplicationStage): void {
+    showOpened(id, { moving: stage, unsaved: undefined });
+    inTurn(() => move(id, stage));
+  }
+
+  async function saveDraft(id: string): Promise<void> {
+    const text = state.drafts.get(id)?.text;
+    if (text === undefined) return;
+    try {
+      const application = await call("applications.update", { id, notes: text });
+      showOpened(id, { detail: { phase: "found", application } });
+      if (state.drafts.get(id)?.text === text) setDraft(id, undefined);
+    } catch (error: unknown) {
+      reportError(error);
+      setDraft(id, { text: state.drafts.get(id)?.text ?? text, error });
+    }
+  }
+
+  async function openPosting(id: string, url: string): Promise<void> {
+    try {
+      await call("app.open_external", { url });
+      showOpened(id, { unsaved: undefined });
+    } catch (error: unknown) {
+      reportError(error);
+      showOpened(id, { unsaved: { what: "posting", error, retry: () => void openPosting(id, url) } });
+    }
+  }
+
+  async function log(input: Input<"applications.add_manual">): Promise<void> {
+    try {
+      const { card } = await call("applications.add_manual", input);
+      putFirst(card);
+      show({ logging: undefined, hideRejected: state.hideRejected && card.stage !== "rejected" });
+    } catch (error: unknown) {
+      reportError(error);
+      show({ logging: { saving: false, error } });
+    }
+  }
+
+  function startLoad(): void {
+    show({ list: { phase: "loading" } });
+    inTurn(load);
+  }
+
+  startLoad();
+
+  return {
+    read: () => state,
+    subscribe(changed) {
+      watchers.add(changed);
+      return () => {
+        watchers.delete(changed);
+      };
+    },
+    load: startLoad,
+    hideRejected: (hideRejected) => show({ hideRejected }),
+    open(id) {
+      show({ opened: { id, detail: { phase: "loading" } } });
+      inTurn(() => open(id));
+    },
+    close: () => show({ opened: undefined }),
+    move: startMove,
+    write(id, text) {
+      setDraft(id, { text, error: undefined });
+      inTurn(() => saveDraft(id));
+    },
+    openPosting: (id, url) => void openPosting(id, url),
+    startLogging: () => show({ logging: { saving: false, error: undefined } }),
+    stopLogging: () => show({ logging: undefined }),
+    log(input) {
+      show({ logging: { saving: true, error: undefined } });
+      inTurn(() => log(input));
+    },
+  };
+}
