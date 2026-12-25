@@ -8,6 +8,7 @@ mod canonical;
 mod filters;
 mod http;
 mod identity;
+mod job_type;
 mod public_address;
 mod salary;
 mod server;

@@ -6,7 +6,7 @@ use crate::board::{
     Address, Page, Pay, Source, jobs, json, only_workplace, place, places, tenant, whole,
 };
 use crate::http::{Reply, SourceError};
-use crate::posting::Posting;
+use crate::posting::{JobType, Posting};
 use crate::text::{moment, plain};
 
 pub(crate) const SOURCE: Source = Source {
@@ -33,6 +33,7 @@ struct Job {
     remote: Option<bool>,
     hybrid: Option<bool>,
     on_site: Option<bool>,
+    employment_type_code: Option<String>,
     salary: Option<Range>,
     published_at: Option<String>,
     description: Option<String>,
@@ -85,6 +86,7 @@ fn posting(job: Job) -> Posting {
             job.hybrid == Some(true),
             job.on_site == Some(true),
         ),
+        job_types: JobType::from_text(&job.employment_type_code.unwrap_or_default()),
         description: plain(
             &[job.description, job.requirements]
                 .map(Option::unwrap_or_default)

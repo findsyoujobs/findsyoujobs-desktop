@@ -1,5 +1,5 @@
 use findsyoujobs_sources::filters::{Filter, Floor, Places, Preferences, hidden_by};
-use findsyoujobs_sources::posting::{Posting, Workplace};
+use findsyoujobs_sources::posting::{JobType, Posting, Workplace};
 use findsyoujobs_sources::salary::Salary;
 
 const DAY: i64 = 86_400_000;
@@ -101,6 +101,7 @@ fn a_job_with_nothing_stated_passes_every_filter_but_the_title() {
         places: strings(&["Pune"]),
         home: Some("Pune".to_string()),
         workplaces: vec![Workplace::Remote],
+        job_types: vec![JobType::FullTime],
         floor: Some(Floor {
             amount: 1_000_000,
             currency: "USD".to_string(),
@@ -196,6 +197,49 @@ fn a_stated_workplace_must_be_wanted() {
             "{workplace:?}"
         );
     }
+}
+
+#[test]
+fn a_stated_job_type_must_be_wanted_and_1_of_several_is_enough() {
+    use JobType::{Contract, FullTime, PartTime};
+    for (named, wanted, passes) in [
+        (vec![FullTime], vec![FullTime, Contract], true),
+        (vec![PartTime], vec![FullTime, Contract], false),
+        (vec![FullTime, PartTime], vec![PartTime], true),
+        (vec![], vec![Contract], true),
+        (vec![PartTime], vec![], true),
+    ] {
+        let posting = Posting {
+            job_types: named.clone(),
+            ..job()
+        };
+        let preferences = Preferences {
+            job_types: wanted.clone(),
+            ..Preferences::default()
+        };
+        let expected = (!passes).then_some(Filter::JobType);
+        assert_eq!(
+            verdict(&posting, &preferences),
+            expected,
+            "{named:?} {wanted:?}"
+        );
+    }
+}
+
+#[test]
+fn a_remote_job_in_a_part_of_the_candidates_country_passes() {
+    let remote = |place: &str| Posting {
+        location_text: format!("Remote, {place}"),
+        workplace: Workplace::Remote,
+        ..job()
+    };
+    let preferences = Preferences {
+        places: strings(&["Austin, TX"]),
+        home: Some("US".to_string()),
+        ..Preferences::default()
+    };
+    assert_eq!(verdict(&remote("TX"), &preferences), None);
+    assert_eq!(verdict(&remote("India"), &preferences), Some(Filter::Place));
 }
 
 #[test]
@@ -346,6 +390,8 @@ fn a_city_decides_before_the_region_written_after_it() {
         ("Atlantis, India", "Germany", HIDDEN),
         ("Atlantis, India", "Pune", None),
         ("Atlantis, Narnia", "Pune", None),
+        ("Whitefield, Bengaluru, India", "Pune", HIDDEN),
+        ("Whitefield; Bengaluru", "Pune", None),
         ("Pune, Germany", "Pune", None),
         ("Pune - India", "Germany", HIDDEN),
         ("Pune \u{2013} India", "Germany", HIDDEN),

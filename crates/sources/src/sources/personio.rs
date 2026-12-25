@@ -3,7 +3,7 @@ use url::Url;
 
 use crate::board::{Address, Page, Rejected, Source, places, section, tenant, whole, xml};
 use crate::http::{Reply, SourceError};
-use crate::posting::Posting;
+use crate::posting::{JobType, Posting};
 use crate::text::{moment, plain};
 
 pub(crate) const SOURCE: Source = Source {
@@ -41,6 +41,8 @@ struct Job {
     #[serde(default)]
     job_descriptions: Descriptions,
     created_at: Option<String>,
+    employment_type: Option<String>,
+    schedule: Option<String>,
 }
 
 #[derive(Default, Deserialize)]
@@ -102,6 +104,7 @@ fn posting(address: &Address, job: Job) -> Result<Posting, Rejected> {
             )
         })
         .collect();
+    let hired = [job.employment_type, job.schedule].map(Option::unwrap_or_default);
     Ok(Posting {
         url: Some(format!(
             "{}/job/{}",
@@ -111,6 +114,7 @@ fn posting(address: &Address, job: Job) -> Result<Posting, Rejected> {
         title: job.name.ok_or_else(|| missing("name"))?,
         company: job.subcompany.unwrap_or_default(),
         location_text: places(job.office.into_iter().chain(job.additional_offices.office)),
+        job_types: JobType::from_text(&hired.join(" ")),
         description: plain(&ad),
         posted_at: moment(&posted_text),
         posted_text,

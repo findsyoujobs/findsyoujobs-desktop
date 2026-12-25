@@ -4,7 +4,7 @@ use url::Url;
 
 use crate::board::{self, Address, Detail, Page, Request, Source, jobs, path, places};
 use crate::http::{Reply, SourceError};
-use crate::posting::Posting;
+use crate::posting::{JobType, Posting};
 use crate::text::{moment, plain};
 
 pub(crate) const SOURCE: Source = Source {
@@ -50,6 +50,7 @@ struct Info {
     location: Option<String>,
     additional_locations: Option<Vec<String>>,
     start_date: Option<String>,
+    time_type: Option<String>,
 }
 
 fn address(url: &Url) -> Option<Address> {
@@ -118,6 +119,7 @@ fn read_job(reply: &Reply, posting: Posting) -> Result<Posting, SourceError> {
             location_text
         },
         posted_at: moment(&info.start_date.unwrap_or_default()),
+        job_types: JobType::from_text(&info.time_type.unwrap_or_default()),
         ..posting
     })
 }

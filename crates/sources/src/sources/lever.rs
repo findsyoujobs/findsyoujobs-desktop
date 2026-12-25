@@ -3,7 +3,7 @@ use url::Url;
 
 use crate::board::{Address, Page, Pay, Source, jobs, json, path, places, section, whole};
 use crate::http::{Reply, SourceError};
-use crate::posting::{Posting, Workplace};
+use crate::posting::{JobType, Posting, Workplace};
 use crate::text::plain;
 
 pub(crate) const SOURCE: Source = Source {
@@ -31,10 +31,11 @@ struct Job {
     additional: Option<String>,
 }
 
-#[derive(Deserialize)]
+#[derive(Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Categories {
     location: Option<String>,
+    commitment: Option<String>,
     all_locations: Option<Vec<String>>,
 }
 
@@ -74,9 +75,11 @@ fn read(_address: &Address, reply: &Reply) -> Result<Page, SourceError> {
 }
 
 fn posting(job: Job) -> Posting {
-    let (first, all) = job
-        .categories
-        .map_or((None, None), |named| (named.location, named.all_locations));
+    let Categories {
+        location,
+        commitment,
+        all_locations,
+    } = job.categories.unwrap_or_default();
     let lists: String = job
         .lists
         .unwrap_or_default()
@@ -92,13 +95,14 @@ fn posting(job: Job) -> Posting {
     let posting = Posting {
         url: Some(job.hosted_url),
         title: job.text,
-        location_text: places(all.unwrap_or_else(|| first.into_iter().collect())),
+        location_text: places(all_locations.unwrap_or_else(|| location.into_iter().collect())),
         workplace: match job.workplace_type.as_deref() {
             Some("remote") => Workplace::Remote,
             Some("hybrid") => Workplace::Hybrid,
             Some("onsite" | "on-site") => Workplace::Onsite,
             _ => Workplace::Unknown,
         },
+        job_types: JobType::from_text(&commitment.unwrap_or_default()),
         description: plain(&parts.map(Option::unwrap_or_default).join("<br>")),
         posted_at: job.created_at,
         ..Posting::default()

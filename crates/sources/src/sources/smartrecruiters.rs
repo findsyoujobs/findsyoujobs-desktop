@@ -6,7 +6,7 @@ use crate::board::{
     Address, Detail, Page, Pay, Request, Source, jobs, json, only_workplace, path, section,
 };
 use crate::http::{Reply, SourceError};
-use crate::posting::Posting;
+use crate::posting::{JobType, Posting};
 use crate::text::{moment, plain};
 
 pub(crate) const SOURCE: Source = Source {
@@ -37,6 +37,12 @@ struct Job {
     company: Option<Company>,
     released_date: Option<String>,
     location: Option<Location>,
+    type_of_employment: Option<Employment>,
+}
+
+#[derive(Deserialize)]
+struct Employment {
+    label: String,
 }
 
 #[derive(Deserialize)]
@@ -124,6 +130,9 @@ fn read(address: &Address, reply: &Reply) -> Result<Page, SourceError> {
                 location.hybrid == Some(true),
                 false,
             ),
+            job_types: job
+                .type_of_employment
+                .map_or_else(Vec::new, |kind| JobType::from_text(&kind.label)),
             posted_at: moment(&posted_text),
             posted_text,
             ..Posting::default()

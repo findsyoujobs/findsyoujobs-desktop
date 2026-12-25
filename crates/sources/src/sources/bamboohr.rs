@@ -4,7 +4,7 @@ use url::Url;
 
 use crate::board::{Address, Detail, Page, Source, jobs, json, place, tenant, whole};
 use crate::http::{Reply, SourceError};
-use crate::posting::{Posting, Workplace};
+use crate::posting::{JobType, Posting, Workplace};
 use crate::salary::Salary;
 use crate::text::{moment, plain};
 
@@ -33,6 +33,7 @@ struct Job {
     job_opening_name: String,
     location: Option<Location>,
     location_type: Option<String>,
+    employment_status_label: Option<String>,
 }
 
 #[derive(Default, Deserialize)]
@@ -96,6 +97,7 @@ fn read(address: &Address, reply: &Reply) -> Result<Page, SourceError> {
             Some("2") => Workplace::Hybrid,
             _ => Workplace::Unknown,
         },
+        job_types: JobType::from_text(&job.employment_status_label.unwrap_or_default()),
         ..Posting::default()
     };
     Ok(Page {
