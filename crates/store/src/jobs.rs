@@ -28,7 +28,8 @@ const INSERT_MANUAL: &str = "INSERT INTO jobs (
 const FIND: &str = "SELECT id FROM jobs WHERE canonical_url = ?1
     UNION ALL SELECT id FROM jobs WHERE content_hash = ?2";
 const SEEN: &str = "UPDATE jobs SET last_seen_at = ?2, closed_at = NULL WHERE canonical_url = ?1
-    RETURNING title";
+    RETURNING title, iif(trashed_at IS NULL, page_read_at, NULL)";
+const PAGE_READ: &str = "UPDATE jobs SET page_read_at = ?2 WHERE canonical_url = ?1";
 const REFRESH: &str = "UPDATE jobs SET
         posting_version = posting_version + (title <> :title OR company <> :company
             OR location_text <> :location_text OR description <> :description),
@@ -178,6 +179,7 @@ pub(crate) const STATEMENTS: &[&str] = &[
     INSERT_MANUAL,
     FIND,
     SEEN,
+    PAGE_READ,
     REFRESH,
     CLOSE_UNLISTED,
     SAME_ROLE,
@@ -471,17 +473,36 @@ pub fn dismiss_pair(db: &Connection, id: &str, other: &str, now: i64) -> Result<
     Ok(())
 }
 
-/// Marks the job at this link as listed at `now`, and open. Returns the title the app keeps, or
+/// What the app keeps of a job that a board lists again.
+pub struct Kept {
+    pub title: String,
+    /// When the app last read the job's page, on a board that keeps the text there. `None` for a job
+    /// in the trash, which nobody reads.
+    pub page_read_at: Option<i64>,
+}
+
+/// Marks the job at this link as listed at `now`, and open. Returns what the app keeps of it, or
 /// `None` when it has no such job.
 pub fn see(
     db: &Connection,
     canonical_url: Option<&str>,
     now: i64,
-) -> Result<Option<String>, StoreError> {
+) -> Result<Option<Kept>, StoreError> {
     let mut seen = db.prepare_cached(SEEN)?;
-    Ok(seen
-        .query_row((canonical_url, now), |row| row.get(0))
-        .optional()?)
+    let kept = seen.query_row((canonical_url, now), |row| {
+        Ok(Kept {
+            title: row.get(0)?,
+            page_read_at: row.get(1)?,
+        })
+    });
+    Ok(kept.optional()?)
+}
+
+/// Keeps that the app read the page of the job at this link.
+pub fn page_read(db: &Connection, canonical_url: Option<&str>, now: i64) -> Result<(), StoreError> {
+    db.prepare_cached(PAGE_READ)?
+        .execute((canonical_url, now))?;
+    Ok(())
 }
 
 /// Writes what the board says now over what the app keeps, when they differ. New words raise the

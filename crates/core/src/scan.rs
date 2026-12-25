@@ -30,6 +30,8 @@ pub const KIND: &str = "scan";
 
 const BOARDS_AT_ONCE: usize = 8;
 const DESCRIPTIONS_A_BOARD: usize = 100;
+/// A scan reads the page of a job the app has at most this often, in milliseconds.
+const PAGE_READ_EVERY: i64 = 24 * 60 * 60 * 1_000;
 const SHORTEST_DESCRIPTION: usize = 200;
 const JOBS_A_WRITE: usize = 200;
 
@@ -60,7 +62,7 @@ pub struct BoardReport {
     pub failure: Option<BoardFailure>,
 }
 
-/// A job the board listed and the app did not keep.
+/// A job the board listed and the app did not keep, or 1 it has whose page it could not read again.
 #[derive(Serialize, Deserialize)]
 pub struct DroppedJob {
     /// The job's link, or its title when the board gave no link the app can read.
@@ -73,6 +75,14 @@ impl BoardReport {
     pub fn not_wanted(&self) -> u32 {
         let dropped = self.dropped.len() as u32;
         self.fetched - self.inserted - self.seen_again - self.waiting - dropped
+    }
+
+    /// Counts a job whose page this scan did not read.
+    fn left_for_later(&mut self, why: Why) {
+        match why {
+            Why::New => self.waiting += 1,
+            Why::Renamed | Why::Aged(_) => self.seen_again += 1,
+        }
     }
 }
 
@@ -210,14 +220,16 @@ async fn scan_board(
             reason: rejected.reason,
         })
         .collect();
-    let (whole, short): (Vec<_>, Vec<_>) = to_read(ctx, listing.postings, report, search)
+    let (whole, mut on_pages): (Vec<_>, Vec<_>) = to_read(ctx, listing.postings, report, search)
         .await?
         .into_iter()
-        .partition(is_described);
+        .partition(|(_, posting)| is_described(posting));
+    let whole = whole.into_iter().map(|(_, posting)| posting).collect();
     for batch in batches(whole) {
-        keep(ctx, batch, report, search).await?;
+        keep(ctx, batch, TextFrom::List, report, search).await?;
     }
-    let described = describe(ctx, &board, short, report, search).await?;
+    on_pages.sort_by_key(|(why, _)| *why);
+    let described = describe(ctx, &board, on_pages, report, search).await?;
     if is_complete {
         let closed = ctx
             .store
@@ -227,15 +239,26 @@ async fn scan_board(
     Ok(described.and(listing.stopped_by.map_or(Ok(()), Err)))
 }
 
+/// Why a scan reads the text of a job, in the order it reads them.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Why {
+    New,
+    /// The board lists a job the app has under another title.
+    Renamed,
+    /// The app read the page of a job it has at this time, a day ago or more. No list of a board
+    /// says that a posting's text changed.
+    Aged(i64),
+}
+
 /// Marks the jobs the app has as listed again, with what the board says of them now. Returns the
-/// new ones the user wants, and those with another title whose text is on a page of its own. If a
-/// board lists 1 link more than 1 time, its first posting counts.
+/// new ones the user wants, and those the app has whose page it reads again. If a board lists 1 link
+/// more than 1 time, its first posting counts.
 async fn to_read(
     ctx: &Ctx,
     postings: Vec<Posting>,
     report: &mut BoardReport,
     search: &Search,
-) -> Result<Vec<Posting>, CoreError> {
+) -> Result<Vec<(Why, Posting)>, CoreError> {
     let now = search.now;
     let total = postings.len();
     let mut links = HashSet::new();
@@ -251,14 +274,21 @@ async fn to_read(
             let mut left = Vec::new();
             let mut not_wanted = 0;
             for (is_wanted, posting) in batch {
-                match jobs::see(db, posting.url.as_deref(), now)? {
-                    None if is_wanted => left.push(posting),
-                    None => not_wanted += 1,
-                    Some(_) if is_described(&posting) => {
-                        refresh(db, &scanned(posting, now), now)?;
+                let Some(kept) = jobs::see(db, posting.url.as_deref(), now)? else {
+                    match is_wanted {
+                        true => left.push((Why::New, posting)),
+                        false => not_wanted += 1,
                     }
-                    Some(title) if title != posting.title => left.push(posting),
-                    Some(_) => {}
+                    continue;
+                };
+                if is_described(&posting) {
+                    refresh(db, &scanned(posting, now), now)?;
+                } else if kept.title != posting.title {
+                    left.push((Why::Renamed, posting));
+                } else if let Some(read_at) = kept.page_read_at
+                    && read_at <= now - PAGE_READ_EVERY
+                {
+                    left.push((Why::Aged(read_at), posting));
                 }
             }
             Ok((left, not_wanted))
@@ -276,16 +306,19 @@ async fn to_read(
 async fn describe(
     ctx: &Ctx,
     board: &Board,
-    short: Vec<Posting>,
+    on_pages: Vec<(Why, Posting)>,
     report: &mut BoardReport,
     search: &Search,
 ) -> Result<Result<(), SourceError>, CoreError> {
-    let mut left = short.len();
-    for posting in short.into_iter().take(DESCRIPTIONS_A_BOARD) {
-        let job = posting.url.clone().unwrap_or_else(|| posting.title.clone());
+    let now = search.now;
+    let mut end = Ok(());
+    let mut left = on_pages.into_iter();
+    for (why, posting) in left.by_ref().take(DESCRIPTIONS_A_BOARD) {
+        let url = posting.url.clone();
+        let job = url.clone().unwrap_or_else(|| posting.title.clone());
         let reason = match board.detail(posting, &ctx.http).await {
             Ok(posting) if is_described(&posting) => {
-                keep(ctx, vec![posting], report, search).await?;
+                keep(ctx, vec![posting], TextFrom::Page, report, search).await?;
                 None
             }
             Ok(_) => Some(format!(
@@ -297,24 +330,34 @@ async fn describe(
                 | SourceError::Timeout { .. }
                 | SourceError::Unreachable { .. }),
             ) => {
-                report.waiting = left as u32;
-                return Ok(Err(silent));
+                report.left_for_later(why);
+                end = Err(silent);
+                break;
             }
             Err(unread) => Some(unread.to_string()),
         };
-        left -= 1;
-        report
-            .dropped
-            .extend(reason.map(|reason| DroppedJob { job, reason }));
+        if let Some(reason) = reason {
+            let mark = move |db: &_| jobs::page_read(db, url.as_deref(), now);
+            ctx.store.write(mark).await?;
+            report.dropped.push(DroppedJob { job, reason });
+        }
     }
-    report.waiting = left as u32;
-    Ok(Ok(()))
+    left.for_each(|(why, _)| report.left_for_later(why));
+    Ok(end)
+}
+
+/// Where a board keeps the text of a posting.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum TextFrom {
+    List,
+    Page,
 }
 
 /// Adds each new job the user wants, and refreshes each one the app has.
 async fn keep(
     ctx: &Ctx,
     batch: Vec<Posting>,
+    text: TextFrom,
     report: &mut BoardReport,
     search: &Search,
 ) -> Result<(), CoreError> {
@@ -326,12 +369,16 @@ async fn keep(
     let kept = ctx.store.write(move |db| {
         let (mut inserted, mut seen_again) = (0, 0);
         for (is_wanted, job) in batch {
-            if refresh(db, &job, now)? {
+            if jobs::see(db, job.canonical_url.as_deref(), now)?.is_some() {
+                refresh(db, &job, now)?;
                 seen_again += 1;
             } else if is_wanted {
                 let id = jobs::insert(db, &job, now)?;
                 pair_twins(db, &id, &job, now)?;
                 inserted += 1;
+            }
+            if text == TextFrom::Page {
+                jobs::page_read(db, job.canonical_url.as_deref(), now)?;
             }
         }
         Ok((inserted, seen_again))
@@ -342,13 +389,12 @@ async fn keep(
     Ok(())
 }
 
-/// Says whether the board changed a job the app has.
-fn refresh(db: &Connection, job: &ScannedJob, now: i64) -> Result<bool, StoreError> {
-    let changed = jobs::refresh(db, job)?;
-    if let Some(id) = &changed {
-        pair_twins(db, id, job, now)?;
+/// Writes what the board changed of a job the app has.
+fn refresh(db: &Connection, job: &ScannedJob, now: i64) -> Result<(), StoreError> {
+    match jobs::refresh(db, job)? {
+        Some(id) => pair_twins(db, &id, job, now),
+        None => Ok(()),
     }
-    Ok(changed.is_some())
 }
 
 fn pair_twins(db: &Connection, id: &str, job: &ScannedJob, now: i64) -> Result<(), StoreError> {

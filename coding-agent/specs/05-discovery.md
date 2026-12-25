@@ -45,7 +45,7 @@ The app scans the job sources in its sources registry on a schedule the user pic
 |---|---|---|
 | <a id="r5-1"></a>R5.1 | Every source in the table of [section 5.2][s5.2] ships. Each returns normalized postings with a description, either in its list call or from a detail call | Requirement, [design section 19][brief]; old app D22 |
 | <a id="r5-2"></a>R5.2 | A posting with a description under 200 characters after the detail fetch is dropped, and its URL lands in the scan's per-source report | Requirement, old app D23 |
-| <a id="r5-3"></a>R5.3 | A scan fetches up to 100 detail pages per source | Requirement, old app D24 |
+| <a id="r5-3"></a>R5.3 | A scan fetches up to 100 detail pages per source: new jobs first, then jobs listed under another title, then the pages read longest ago. It reads the page of a job it has at most once a day | Requirement, old app D24. The order and the daily read are a Decision |
 | <a id="r5-4"></a>R5.4 | A scan fetches at most 8 sources at once, with a 20 s timeout and a 20 MB cap per request, and a 0.3 to 0.9 s jittered pause between pages of 1 source | Requirement, old app `http.py` |
 | <a id="r5-5"></a>R5.5 | A 429 puts its host on a cool-down: the `Retry-After` value, else 60 s, at most 15 minutes. A scan skips a cooling host and says so in the report | Requirement, old app F-M9 |
 | <a id="r5-6"></a>R5.6 | ATS and job board APIs get the user agent `findsyoujobs/<version>`; the search sources get standard browser headers | Requirement, old app `http.py` |
@@ -288,7 +288,10 @@ Progress: 1 `operation.changed` per finished source, naming the finished count a
 - A job with an application is not in the list, its tabs or its counts. If the scan finds another posting of that role, the posting's duplicate line says that the user tracks an application for it.
 - `jobs.get` with an id the store does not hold answers `unknown_job`.
 - A scan that finds a known posting again writes its title, pay, place and text over the old ones when they changed, and the job's score becomes old ([step 6 section 5.5][s6-built]). What the user did with the job stays.
-- BambooHR, Breezy, SmartRecruiters and Workday keep each posting's text on a page of its own. The scan reads that page again only when the listed title changed, so it misses an edit to the text alone.
+- BambooHR, Breezy, SmartRecruiters and Workday keep each posting's text on a page of its own. The scan reads that page again when the listed title changed, and when it last read the page 24 hours ago or more ([R5.3][R5.3]). `jobs.page_read_at` holds that time. A job in the trash is not read again.
+- Those 4 lists name no change of the text. The recorded lists in `fixtures/sources/` hold no updated date, no version and no hash. Breezy gives `published_date` and SmartRecruiters gives `releasedDate`, which say when the posting went up. Workday gives only words such as "Posted Today", and BambooHR gives no date. Hypothesis: neither date moves when an employer edits the text, so the scan does not use them.
+- The daily read costs 1 request a day for each kept job on those 4 boards, and at most 100 a board in 1 scan. A read of every page in every scan would cost 1 request for each kept job each time. A board with over 100 kept jobs needs more than 1 scan to read them all again, so an edit there can take longer than a day to show.
+- If a page breaks, the job keeps the text it has, the scan's report names it under `dropped`, and the next try comes a day later.
 - The rows load 100 at a time as the candidate scrolls, and the browser skips drawing the rows off screen. So the list needs no `@tanstack/react-virtual`.
 - "Follow a company" and "Stop following" sit in a dialog that opens from Discover, until Settings, Job search holds them. Following a company starts a scan at once.
 - Add a job, Add link, Delete forever, the search preferences, the order by salary, and the sources that are not job boards are not built.
