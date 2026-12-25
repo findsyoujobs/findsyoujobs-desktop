@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::sync::Arc;
 
 use tokio::sync::broadcast::Receiver;
@@ -10,11 +10,11 @@ use crate::commands::browser::DownloadWillBegin;
 use crate::commands::page::{
     DialogKind, Enable, Frame, FrameDetached, FrameNavigated, FrameTree, GetFrameTree,
     HandleJavaScriptDialog, JavaScriptDialogOpening, LifecycleEvent, LoaderId,
-    SetInterceptFileChooserDialog, SetLifecycleEventsEnabled,
+    SetInterceptFileChooserDialog, SetLifecycleEventsEnabled, WindowOpen,
 };
 use crate::commands::runtime::{FrameId, RunIfWaitingForDebugger};
 use crate::commands::target::{
-    AttachedToTarget, DetachedFromTarget, SetAutoAttach, TargetDestroyed, TargetId,
+    AttachedToTarget, DetachedFromTarget, SetAutoAttach, TargetCreated, TargetDestroyed, TargetId,
 };
 use crate::error::CdpError;
 
@@ -57,6 +57,10 @@ pub(super) struct PageState {
     pub expected: Option<DialogAnswer>,
     pub dialogs: Vec<Dialog>,
     pub downloads: Vec<String>,
+    /// How many new windows the page asked for.
+    pub windows: usize,
+    /// The tabs the page opened that the app has not taken yet, the oldest first.
+    pub opened: VecDeque<TargetId>,
     pub ended: Option<CdpError>,
     pub destroyed: bool,
 }
@@ -113,7 +117,14 @@ impl Listener {
     }
 
     fn hear(&self, state: &mut PageState, event: &Event) -> Result<Answer, CdpError> {
+        if let Some(TargetCreated { target_info: new }) = event.parse()? {
+            if new.kind == "page" && new.opener_id.as_ref() == Some(&self.target) {
+                state.opened.push_back(new.target_id);
+            }
+            return Ok(Answer::None);
+        }
         if let Some(destroyed) = event.parse::<TargetDestroyed>()? {
+            state.opened.retain(|opened| *opened != destroyed.target_id);
             if destroyed.target_id == self.target {
                 state.end(CdpError::TargetDestroyed);
                 state.destroyed = true;
@@ -167,6 +178,8 @@ impl Listener {
             {
                 state.loaded = true;
             }
+        } else if event.parse::<WindowOpen>()?.is_some() {
+            state.windows += 1;
         } else if let Some(opened) = event.parse::<JavaScriptDialogOpening>()? {
             return Ok(Answer::Dialog(session.clone(), state.answer(opened)));
         } else if event.method == "Inspector.targetCrashed" {

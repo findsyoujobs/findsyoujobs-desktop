@@ -1,0 +1,10 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>twins</title>
+<input class="name"><input class="name">
+<button id="late">Add</button>
+<script>
+  document.getElementById("late").addEventListener("click", () => {
+    document.body.insertAdjacentHTML("beforeend", "<p class=added>1</p><p class=added>2</p>");
+  });
+</script>

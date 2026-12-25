@@ -93,14 +93,17 @@ impl Drop for Tab {
             return;
         }
         let client = self.client.clone();
-        let close = CloseTarget {
-            target_id: self.target.clone(),
-        };
-        self.state.send_modify(|state| state.leaving = true);
+        let mut open = vec![self.target.clone()];
+        self.state.send_modify(|state| {
+            state.leaving = true;
+            open.extend(state.opened.drain(..));
+        });
         if let Ok(runtime) = Handle::try_current() {
             runtime.spawn(async move {
-                if let Err(error) = client.call(None, &close).await {
-                    eprintln!("a dropped tab did not close: {error}");
+                for target_id in open {
+                    if let Err(error) = client.call(None, &CloseTarget { target_id }).await {
+                        eprintln!("a dropped tab did not close: {error}");
+                    }
                 }
             });
         }
@@ -114,9 +117,13 @@ impl Page {
         client: &Client,
         context: Option<BrowserContextId>,
     ) -> Result<Self, PageError> {
-        let events = client.events()?;
         let create = CreateTarget::new("about:blank", context);
         let target = client.call(None, &create).await?.target_id;
+        Self::of(client, target).await
+    }
+
+    async fn of(client: &Client, target: TargetId) -> Result<Self, PageError> {
+        let events = client.events()?;
         let attach = AttachToTarget::new(target.clone());
         let session = client.call(None, &attach).await?.session_id;
         let state = Arc::new(watch::Sender::new(PageState::default()));
@@ -236,15 +243,21 @@ impl Page {
         Ok(found)
     }
 
-    /// The first node that matches `selector`.
+    /// The 1 node that matches `selector`.
     pub async fn find(&self, selector: &str) -> Result<Node, PageError> {
-        let found = self.query(selector).await?.into_iter().next();
-        found.ok_or_else(|| PageError::SelectorMissing {
-            selector: selector.into(),
-        })
+        let mut found = self.query(selector).await?;
+        let selector = selector.to_owned();
+        match (found.pop(), found.len()) {
+            (Some(node), 0) => Ok(node),
+            (None, _) => Err(PageError::SelectorMissing { selector }),
+            (Some(_), others) => Err(PageError::SelectorAmbiguous {
+                selector,
+                found: others + 1,
+            }),
+        }
     }
 
-    /// The first node that matches `selector`, as soon as there is one in any frame. It waits
+    /// The 1 node that matches `selector`, as soon as there is one in any frame. It waits
     /// through every load of the page, for as long as its caller lets it.
     pub async fn wait_for(&self, selector: &str) -> Result<Node, PageError> {
         let mut state = self.0.state.subscribe();
@@ -282,6 +295,23 @@ impl Page {
                 }
             }
         }
+    }
+
+    /// The oldest tab this page opened that nobody has taken yet, as soon as there is one. It may
+    /// still load, so its first read is a [`Page::wait_for`].
+    pub async fn opened(&self) -> Result<Self, PageError> {
+        self.until(|state| (!state.opened.is_empty()).then_some(()))
+            .await?;
+        let mut taken = None;
+        self.0
+            .state
+            .send_modify(|state| taken = state.opened.pop_front());
+        let target = taken.ok_or(CdpError::TargetDestroyed)?;
+        Self::of(&self.0.client, target).await
+    }
+
+    fn windows(&self) -> usize {
+        self.0.state.borrow().windows
     }
 
     /// Answers the next dialog that says `answer.message` with `answer`.

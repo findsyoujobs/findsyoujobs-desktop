@@ -1,6 +1,7 @@
 (() => {
   const SELECTABLE = new Set(["checkbox", "radio"]);
   const UNTYPED = new Set(["button", "checkbox", "color", "file", "hidden", "image", "radio", "range", "reset", "submit"]);
+  const PICKED = new Set(["date", "datetime-local", "month", "time", "week"]);
   const OFFERED = 50;
 
   const everyRoot = (root) =>
@@ -67,6 +68,25 @@
       .trim();
     const invalid = node.getAttribute("aria-invalid") === "true" || node.validity?.valid === false;
     return invalid ? { invalid: described || node.validationMessage || "" } : {};
+  };
+
+  const picked = (node) => node.localName === "input" && PICKED.has(node.type);
+
+  const fitting = (node, text) => {
+    const field = node.cloneNode();
+    field.value = text;
+    if (text === "" || field.value !== text) return { format: node.type };
+    return field.validity.valid ? { picked: true } : { outside: field.validationMessage };
+  };
+
+  const accepts = (accept, { ending, type }) => {
+    const wanted = accept
+      .toLowerCase()
+      .split(",")
+      .map((item) => item.trim())
+      .filter((item) => item.startsWith(".") || item.includes("/"));
+    const fits = (item) => item === ending || item === type || (item.endsWith("/*") && type.startsWith(item.slice(0, -1)));
+    return wanted.length === 0 || wanted.some(fits);
   };
 
   const listed = (files) => [...files].map(({ name, size }) => ({ name, size }));
@@ -163,14 +183,14 @@
       return { checked: own ? node.checked : node.getAttribute("aria-checked") === "true" };
     },
 
-    startTyping: (node, breaks) => {
+    startTyping: (node, breaks, text) => {
       const typed = node.isContentEditable || node.localName === "textarea";
       if (!typed && (node.localName !== "input" || UNTYPED.has(node.type))) {
         return { wrong: kind(node) };
       }
       if (disabled(node) || node.readOnly) return { disabled: true };
       if (breaks && !typed) return { breaks: true };
-      return {};
+      return picked(node) ? fitting(node, text) : {};
     },
 
     selectAll: (node) => {
@@ -181,6 +201,12 @@
       node.select();
       return { filled: node.value !== "" };
     },
+
+    hold: (node, text) => {
+      node.value = text;
+    },
+
+    leave: (node) => node.blur(),
 
     typed: async (node) => {
       await nextFrame();
@@ -206,10 +232,11 @@
       return { at: node.selectedIndex, value: node.selectedOptions[0]?.label.trim() ?? "", ...judge(node) };
     },
 
-    startUpload: (node, count) => {
+    startUpload: (node, files) => {
       if (kind(node) !== "input file") return { wrong: kind(node) };
       if (disabled(node)) return { disabled: true };
-      if (count > 1 && !node.multiple) return { wrong: "a file input that takes 1" };
+      if (files.length > 1 && !node.multiple) return { wrong: "a file input that takes 1" };
+      if (!files.every((file) => accepts(node.accept, file))) return { accept: node.accept };
       receive(node, "change", () => ({ files: listed(node.files) }));
       return {};
     },
