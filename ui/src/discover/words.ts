@@ -26,6 +26,11 @@ export function boardName(source: string): string {
   return name;
 }
 
+/** The company a job board belongs to, or the board's address while the app does not know its name. */
+export function companyName({ company, url }: { company: string | null; url: string }): string {
+  return company ?? url.replace("https://", "");
+}
+
 /** A moment as a date and a time, such as "Dec 25, 11:02 AM". It stays true while the window stands open. */
 export function moment(language: string, at: number): string {
   return new Intl.DateTimeFormat(language, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(at);

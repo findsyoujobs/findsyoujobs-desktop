@@ -1,12 +1,11 @@
 import { type FormEvent, useState } from "react";
 import type { FollowedSource } from "../api/types";
-import { Dialog } from "../Dialog";
+import { TitledDialog } from "../Dialog";
 import { Failure } from "../Failure";
-import { Icon } from "../icons";
 import type { Ready } from "../shell";
 import type { DiscoverStore, Failed } from "./store";
 import { Avatar } from "../Avatar";
-import { boardName, count, moment } from "./words";
+import { boardName, companyName, count, moment } from "./words";
 
 const example = "https://boards.greenhouse.io/company";
 
@@ -63,7 +62,7 @@ function Follow({ shell: { t }, store }: Pick<Props, "shell" | "store">) {
 
 function Company({ shell: { t, settings }, store, source }: Pick<Props, "shell" | "store"> & { source: FollowedSource }) {
   const { url, last_read } = source;
-  const name = source.company ?? url.replace("https://", "");
+  const name = companyName(source);
   const failure = last_read?.failure ?? null;
   return (
     <li className="flex items-center gap-3 py-2.5">
@@ -99,32 +98,18 @@ function Company({ shell: { t, settings }, store, source }: Pick<Props, "shell" 
 export function Companies({ shell, store, sources, failed, close }: Props) {
   const { t } = shell;
   return (
-    <Dialog name={t("discover.companies")} close={close} panel="w-full max-w-[620px] rounded-[18px]">
-      <div className="flex min-h-0 flex-col gap-4 p-6">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="text-[18px] font-extrabold tracking-[-0.01em]">{t("discover.companies")}</h2>
-          <button
-            type="button"
-            aria-label={t("discover.follow.close")}
-            title={t("discover.follow.close")}
-            onClick={close}
-            className="grid size-[34px] place-items-center rounded-[9px] bg-fill text-ink2"
-          >
-            <Icon name="x" size={16} />
-          </button>
-        </div>
-        <Follow shell={shell} store={store} />
-        {failed?.act === "unfollow" && <Failure t={t} title={t("discover.failed.unfollow")} error={failed.error} />}
-        {sources.length === 0 ? (
-          <p className="text-[13px] text-ink3">{t("discover.follow.none")}</p>
-        ) : (
-          <ul aria-label={t("discover.companies")} className="min-h-0 divide-y divide-line overflow-y-auto">
-            {sources.map((source) => (
-              <Company key={source.url} shell={shell} store={store} source={source} />
-            ))}
-          </ul>
-        )}
-      </div>
-    </Dialog>
+    <TitledDialog name={t("discover.companies")} closes={t("discover.follow.close")} close={close}>
+      <Follow shell={shell} store={store} />
+      {failed?.act === "unfollow" && <Failure t={t} title={t("discover.failed.unfollow")} error={failed.error} />}
+      {sources.length === 0 ? (
+        <p className="text-[13px] text-ink3">{t("discover.follow.none")}</p>
+      ) : (
+        <ul aria-label={t("discover.companies")} className="min-h-0 divide-y divide-line overflow-y-auto">
+          {sources.map((source) => (
+            <Company key={source.url} shell={shell} store={store} source={source} />
+          ))}
+        </ul>
+      )}
+    </TitledDialog>
   );
 }
