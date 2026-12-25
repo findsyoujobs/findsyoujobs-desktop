@@ -55,7 +55,7 @@ function ReadFile({ shell: { t, settings }, store, read, resume }: Props & { rea
         {!saving && <FileButton words={t("resume.replace")} pick={store.pick} />}
       </FileCard>
       <Check t={t} markdown={imported.markdown} warnings={imported.warnings} />
-      <Page short name={file.name} markdown={imported.markdown} />
+      <Page name={file.name} markdown={imported.markdown} />
     </>
   );
 }
@@ -72,7 +72,7 @@ function KeptFile({ shell, store, resume }: Props & { resume: Resume }) {
         <FileButton words={t("resume.replace")} pick={store.pick} />
       </FileCard>
       <Check t={t} markdown={resume.markdown} warnings={resume.warnings} />
-      <Page short name={name} markdown={resume.markdown} />
+      <Page name={name} markdown={resume.markdown} />
     </>
   );
 }

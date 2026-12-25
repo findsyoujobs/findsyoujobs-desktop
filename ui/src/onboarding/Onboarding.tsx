@@ -36,10 +36,9 @@ const marks: Readonly<Record<Mark, string>> = {
 };
 const names: Readonly<Record<Mark, string>> = { done: "font-semibold", skipped: "font-semibold text-ink2", todo: "text-ink3", here: "font-semibold", open: "" };
 
-/** Gives a step that opens the focus. The page moves only if the step's title is out of sight. */
+/** Gives a step that opens the focus. */
 function show(title: HTMLElement | null): void {
-  title?.focus({ preventScroll: true });
-  title?.scrollIntoView({ block: "nearest" });
+  title?.focus();
 }
 
 function Circle({ shell: { settings }, step, mark }: { shell: Ready; step: OpenStep; mark: Mark }) {
@@ -66,24 +65,24 @@ type StepProps = Props & {
   children: ReactNode;
 };
 
-/** The step the card has open: its body, and the way on, which stays in sight while the body scrolls. */
+/** The step the card has open: its body, which alone scrolls, and the way on, which stays in sight. */
 function OpenedStep({ shell, onboarding, going, step, go, words, disabled = false, before, failure, cancel, children }: StepProps) {
   const { t, settings } = shell;
   const id = useId();
   const number = (value: number): string => count(settings.language, value);
   return (
-    <section aria-labelledby={id}>
-      <div className="flex items-center gap-3 ps-[18px] pe-4 pt-4 pb-3">
+    <section aria-labelledby={id} className="flex min-h-0 flex-col">
+      <div className="flex items-center gap-3 ps-[18px] pe-4 pt-4 pb-2">
         <Circle shell={shell} step={step} mark="open" />
-        <h2 ref={show} id={id} tabIndex={-1} className="scroll-mt-4 text-[17px] font-extrabold outline-none">
+        <h2 ref={show} id={id} tabIndex={-1} className="text-[17px] font-extrabold outline-none">
           {t(`onboarding.step.${step}`)}
         </h2>
         <span className="ms-auto shrink-0 text-[12.5px] text-mute">
           {t("onboarding.number", { number: number(steps.indexOf(step) + 1), all: number(steps.length) })}
         </span>
       </div>
-      <div className="flex flex-col gap-3.5 ps-[54px] pe-[22px] pb-3.5">{children}</div>
-      <div className="sticky bottom-0 flex flex-col gap-3.5 rounded-b-2xl border-t border-line bg-panel ps-[54px] pe-[22px] py-3.5">
+      <div className="flex min-h-0 flex-col gap-3.5 overflow-y-auto ps-[54px] pe-[22px] pt-1 pb-3.5 *:shrink-0">{children}</div>
+      <div className="flex flex-col gap-3.5 border-t border-line ps-[54px] pe-[22px] py-3.5">
         {failure}
         {going.error !== undefined && <Failure t={t} title={t("onboarding.failed")} error={going.error} />}
         <div className="flex items-center gap-3.5">
@@ -322,15 +321,15 @@ export function Onboarding(props: Props) {
           {t("onboarding.saved")}
         </span>
       </header>
-      <main className="min-h-0 flex-1 scroll-pb-24 overflow-y-auto">
-        <div className="mx-auto flex max-w-[760px] flex-col gap-4 px-6 pt-[18px] pb-7">
+      <main className="flex min-h-0 flex-1 flex-col">
+        <div className="mx-auto flex min-h-0 w-full max-w-[760px] flex-col gap-4 px-6 pt-[18px] pb-7">
           <h1 id="setup" className="text-[28px] leading-[1.2] font-extrabold tracking-[-0.02em]">
             {`${t("onboarding.title")} `}
             <span className="text-ink3">{skipped === 0 ? t("onboarding.ready", ready) : t("onboarding.ready_skipped", { ...ready, skipped: number(skipped) })}</span>
           </h1>
-          <ol aria-labelledby="setup" className="rounded-2xl bg-panel shadow-cardSh">
+          <ol aria-labelledby="setup" className="flex min-h-0 flex-col rounded-2xl bg-panel shadow-cardSh">
             {rows.map((row) => (
-              <li key={row.step} aria-current={row.step === going.view ? "step" : undefined} className="border-t border-line first:border-t-0">
+              <li key={row.step} aria-current={row.step === going.view ? "step" : undefined} className="border-t border-line first:border-t-0 aria-[current=step]:flex aria-[current=step]:min-h-0 aria-[current=step]:flex-col">
                 {row.step === going.view ? body(props) : <ClosedStep {...props} row={row} />}
               </li>
             ))}

@@ -168,7 +168,7 @@ export function fakeDisplay(first: { width?: number; dark?: boolean } = {}) {
   };
 }
 
-/** Gives jsdom the methods it lacks: the dialog's 2, and `scrollIntoView`, because jsdom lays nothing out. */
+/** Gives jsdom the 2 methods of the dialog that it lacks. */
 function fakeMethods(): void {
   Object.assign(HTMLDialogElement.prototype, {
     showModal(this: HTMLDialogElement) {
@@ -178,7 +178,6 @@ function fakeMethods(): void {
       this.open = false;
     },
   });
-  Element.prototype.scrollIntoView = () => undefined;
 }
 
 export async function openPage(): Promise<void> {

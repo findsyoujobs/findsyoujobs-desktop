@@ -90,14 +90,14 @@ export function Reading({ shell: { t, settings }, store, file }: Props & { file:
   );
 }
 
-/** The resume as a page. A `short` one scrolls inside itself, so what follows it stays in sight. */
-export function Page({ name, markdown, short = false }: { name: string; markdown: string; short?: boolean }) {
+/** The resume as a page. It takes the focus, so the arrow keys scroll it. */
+export function Page({ name, markdown }: { name: string; markdown: string }) {
   return (
     <article
       dir="auto"
       aria-label={name}
-      tabIndex={short ? 0 : undefined}
-      className={`flex shrink-0 flex-col gap-2 rounded-[14px] bg-panel text-[13px] leading-[1.55] wrap-anywhere text-ink2 shadow-cardSh [&_:is(h2,h4,strong)]:text-ink ${short ? "max-h-[300px] overflow-y-auto px-6 py-5" : "px-10 py-[34px]"}`}
+      tabIndex={0}
+      className="flex shrink-0 flex-col gap-2 rounded-[14px] bg-panel text-[13px] leading-[1.55] wrap-anywhere text-ink2 shadow-cardSh [&_:is(h2,h4,strong)]:text-ink px-10 py-[34px]"
     >
       <Markdown text={markdown} />
     </article>

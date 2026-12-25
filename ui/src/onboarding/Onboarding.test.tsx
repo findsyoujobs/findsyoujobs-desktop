@@ -69,10 +69,10 @@ function button(name: string): HTMLButtonElement {
   return screen.getByRole<HTMLButtonElement>("button", { name });
 }
 
-/** The bar with the button of the open step, which stays in sight while the step scrolls. */
+/** The bar with the button of the open step. Only the step's body scrolls, and a sticky bar keeps old words on the screen in WebKit. */
 function foot(name: string): HTMLElement {
-  const bar = button(name).closest<HTMLElement>(".sticky.bottom-0");
-  if (bar === null) throw new Error(`the button ${name} scrolls out of sight`);
+  const bar = button(name).closest<HTMLElement>("section > :last-child");
+  if (bar === null || bar.closest(".overflow-y-auto, .sticky") !== null) throw new Error(`the button ${name} can scroll out of sight`);
   return bar;
 }
 
@@ -174,18 +174,14 @@ test.each<[Step, string]>([
   expect(screen.getAllByRole("heading", { level: 2, name: title })).toHaveLength(1);
 });
 
-test("a step that opens takes the focus to its title and scrolls it into view", async () => {
-  const seen: string[] = [];
+test("a step that opens takes the focus to its title, which does not scroll", async () => {
   const core = fakeCore({ step: "model" });
   const user = await launch(core);
   await heading("AI model");
-  vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(function (this: Element) {
-    seen.push(this.textContent);
-  });
   await press(user, "Start without AI");
   const title = await heading("Your resume");
   expect(document.activeElement).toBe(title);
-  expect(seen.at(-1)).toBe("Your resume");
+  expect(title.closest(".overflow-y-auto")).toBeNull();
 });
 
 test("Change on the first row at step 3 opens step 1, and Save there comes back to step 3", async () => {
@@ -899,7 +895,8 @@ test("when the kept resume does not open, the step offers no upload over it, and
 test("the button of the last step stays in sight below the titles and the filters", async () => {
   await launch(fakeCore({ step: "wanted", prefs: { titles: ["Cook"] } }));
   await screen.findByText("Job types");
-  expect(foot("Continue").contains(screen.getByRole("combobox", { name: "Add a title" }))).toBe(false);
+  expect(foot("Continue").previousElementSibling?.className).toContain("overflow-y-auto");
+  expect(foot("Continue").previousElementSibling?.contains(screen.getByRole("combobox", { name: "Add a title" }))).toBe(true);
 });
 
 test("a preference that did not save keeps the user on the step", async () => {
