@@ -5,7 +5,7 @@ A user connects an AI provider here with an API key, and an address if it is not
 ## Sub-features
 
 - `models-providers` lists 7 providers. Each has 1 of the states "Not set up", "Not tested", "Testing", "Ready", "Not working", "Paused" and "Paused until" with a time. [Usage](./usage.md) drives the last one.
-- `models-connect` saves a key and an address. The first provider gets all 8 kinds of work.
+- `models-connect` saves a key and an address. The first provider gets all 9 kinds of work.
 - `models-refused` shows "The AI provider refused your key." and the code `auth_failed`, and offers "Paste a new key".
 - `models-answered` shows the model that answered, its time and what the check cost.
 - `models-routes` gives each kind of work its provider and its model, or "Off".
@@ -32,11 +32,11 @@ Preconditions:
 - A fresh launch. `qa.py doctor --run <run>` prints no `FAIL` line.
 - AI models is open: `qa.py click --run <run> --role button --name "Settings"`, then `qa.py click --run <run> --role button --name "AI models"`.
 
-- **Read the empty screen.** Run `qa.py wait --run <run> --line 'heading "Providers"'`, then `qa.py shot --run <run> 1-no-provider`. 7 rows say "Not set up". All 16 lists under "Which model does each job" are disabled.
+- **Read the empty screen.** Run `qa.py wait --run <run> --line 'heading "Providers"'`, then `qa.py shot --run <run> 1-no-provider`. 7 rows say "Not set up". All 18 lists under "Which model does each job" are disabled.
 - **Connect with a key the server refuses.** Run `qa.py click --run <run> --role button --name "Set up, OpenRouter"`, `qa.py fill --run <run> --role textbox --name "API key" --value "sk-or-v1-fake-0123456789abcdef-BAD1"` and `qa.py fill --run <run> --role textbox --name "Address" --value "<fake>"`. Run `qa.py shot --run <run> 2-form`, then `qa.py click --run <run> --role button --name "Save"` and `qa.py wait --run <run> --line 'text "OpenRouter Not tested"'`. The row has `sk-or-v1-…BAD1, in your keychain.` Run `qa.py shot --run <run> 3-connected`.
 - **Test it.** Run `qa.py click --run <run> --role button --name "Test, OpenRouter"`, then `qa.py wait --run <run> --line 'text "OpenRouter Not working"'`. The row has `The AI provider refused your key.` and `auth_failed`. Run `qa.py shot --run <run> 4-refused`.
 - **Paste a good key.** Run `qa.py click --run <run> --role button --name "Paste a new key, OpenRouter"`. Fill "API key" with `sk-or-v1-fake-0123456789abcdef-GOOD`. The address is still there. Choose "Save", wait for `text "OpenRouter Not tested"`, and choose "Test, OpenRouter". Run `qa.py wait --run <run> --line 'text "OpenRouter Ready"'`. The row says that `anthropic/claude-haiku-5.5` answered, and that the check cost $0.000034. Run `qa.py shot --run <run> 5-answered`.
-- **Confirm it is kept.** Run `qa.py quit --run <run>` and `qa.py launch --run <run>`, open AI models again, and wait for `text "OpenRouter Ready"`. Run `qa.py shot --run <run> 6-after-restart`. "Scoring jobs" still has OpenRouter and `anthropic/claude-haiku-5.5`. The line "OpenRouter: press Test to load its models." shows below the 8 kinds of work.
+- **Confirm it is kept.** Run `qa.py quit --run <run>` and `qa.py launch --run <run>`, open AI models again, and wait for `text "OpenRouter Ready"`. Run `qa.py shot --run <run> 6-after-restart`. "Scoring jobs" still has OpenRouter and `anthropic/claude-haiku-5.5`. The line "OpenRouter: press Test to load its models." shows below the 9 kinds of work.
 - **Confirm the key left no copy.** Run `grep -rl "fake-0123456789abcdef" <run>/data <run>/app.log`. It prints nothing.
 
 ## Gotchas

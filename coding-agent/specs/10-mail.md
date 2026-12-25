@@ -30,7 +30,7 @@ After the user turns it on and says yes to a plain consent screen, the app reads
 | # | Requirement | Label, source |
 |---|---|---|
 | <a id="r10-1"></a>R10.1 | Mail access is read-only: each driver uses a read-only scope or `BODY.PEEK`, and never sends, stores flags, moves, deletes or expunges | Requirement, [`mail-access.md` section 1][mailaccess-1] |
-| <a id="r10-2"></a>R10.2 | Mail is off by default. Turning it on shows the consent screen ([section 5.4][s5.4]); the app reads nothing until the user agrees, and `mail_ack_at` records when | Constraint, [`VALUES.md` item 7][values-items]; [`mail-access.md` section 6][mailaccess-6] |
+| <a id="r10-2"></a>R10.2 | Mail is off by default. Turning it on shows the consent screen ([section 5.4][s5.4]); the app reads nothing until the user agrees, and `settings.mail_agreed_at` records when | Constraint, [`VALUES.md` item 7][values-items]; [`mail-access.md` section 6][mailaccess-6] |
 | <a id="r10-3"></a>R10.3 | When mail is off, the app makes no connection to any mail server. Every mail operation re-checks the switch when it starts | Requirement, [`mail-access.md` section 6][mailaccess-6] |
 | <a id="r10-4"></a>R10.4 | The candidate signs in through the provider's OAuth for Google and Microsoft. Any other provider, or a candidate who prefers it, uses IMAP with an app password. The refresh token or app password lives in the keychain (`mail/<provider>`). The database holds the address and a masked hint | Decision, maintainer, [Q-MAIL-ACCESS][q-mail-access], 2026-10-31 |
 | <a id="r10-4b"></a>R10.4b | A setting picks all mail (the default), 1 folder or 1 label. The app reads nothing outside it | Decision, maintainer, [design section 4.9][s4.9] |
@@ -62,59 +62,17 @@ After the user turns it on and says yes to a plain consent screen, the app reads
 - IMAP's `check()`: for each folder, `UID SEARCH UID <high-water>:*`, then `UID FETCH ... (BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE MESSAGE-ID)])`, then the body (`BODY.PEEK[TEXT]`) only for matches.
 - The IMAP client crate and the MIME parser crate are picked in T10.1, each with its 1-line dependency note. Both must be MIT or Apache, and pure Rust.
 
-### 5.2 Migration 0008
+### 5.2 The tables
 
-```sql
-CREATE TABLE mail_accounts (
-  id            INTEGER PRIMARY KEY CHECK (id = 1),          -- 1 mailbox per install
-  provider      TEXT NOT NULL CHECK (provider IN ('google','microsoft','imap')),
-  address       TEXT NOT NULL,
-  host          TEXT,                                        -- IMAP only
-  port          INTEGER,                                     -- IMAP only
-  read_scope    TEXT NOT NULL DEFAULT 'all' CHECK (read_scope IN ('all','folder','label')),
-  scope_name    TEXT,
-  key_hint      TEXT NOT NULL,
-  status        TEXT NOT NULL DEFAULT 'ok' CHECK (status IN ('ok','auth_failed','blocked')),
-  last_check_at INTEGER
-);
+[`0016_mail.sql`](../../crates/store/migrations/0016_mail.sql) holds them:
 
-CREATE TABLE mail_folders (
-  name          TEXT PRIMARY KEY,
-  uidvalidity   INTEGER,                                     -- IMAP only
-  cursor        TEXT NOT NULL                                -- UID, history id or delta token
-);
-
-CREATE TABLE mail_signals (
-  id             TEXT PRIMARY KEY,
-  message_id     TEXT,                    -- the Message-ID header, for dedupe across folders
-  folder         TEXT NOT NULL,
-  uid            TEXT NOT NULL,           -- the provider's message id
-  sender         TEXT NOT NULL,
-  sender_domain  TEXT NOT NULL,
-  subject        TEXT NOT NULL,
-  received_at    INTEGER NOT NULL,
-  kind           TEXT NOT NULL CHECK (kind IN ('verification','confirmation','interview','assessment','rejection','offer','alert','unknown')),
-  link           TEXT,                    -- purged per R10.8
-  code           TEXT,                    -- purged per R10.8
-  used_at        INTEGER,
-  application_id TEXT REFERENCES applications(id) ON DELETE SET NULL,
-  apply_run_id   TEXT,                    -- step 11's table; no FK until then
-  match_rule     TEXT CHECK (match_rule IN ('link','domain','window')),
-  moved_to       TEXT CHECK (moved_to IN ('applied','interviewing','offer','rejected')),
-  created_at     INTEGER NOT NULL,
-  UNIQUE (folder, uid)
-);
-CREATE INDEX ix_mail_signals_message ON mail_signals (message_id);
-CREATE INDEX ix_mail_signals_application ON mail_signals (application_id, kind);
-CREATE INDEX ix_mail_signals_kind_received ON mail_signals (kind, received_at);
-
-ALTER TABLE settings ADD COLUMN mail_enabled INTEGER NOT NULL DEFAULT 0 CHECK (mail_enabled IN (0,1));
-ALTER TABLE settings ADD COLUMN mail_ack_at INTEGER;
-ALTER TABLE settings ADD COLUMN mail_llm_classify INTEGER NOT NULL DEFAULT 0 CHECK (mail_llm_classify IN (0,1));
-
-INSERT INTO schedules (id, kind, interval_minutes, next_due_at, enabled)
-VALUES ('<a fixed UUIDv7 written in the file>', 'mail_check', 10, 0, 1);   -- the planner checks mail_enabled itself
-```
+- `mail_account` has 1 row at most: the mailbox, what the app may read, and how the last check ended. The password is in the keychain, under `mail/imap`.
+- `mail_folders` holds the cursor of each folder: its UIDVALIDITY and its last UID.
+- `mails` holds 1 row per mail that the app kept. It has no column for a text.
+- `mail_applications` ties a mail to each application it may be about, with the rule that found it. A mail tied to 2 applications moves neither. `seen_at` takes the mark off the card.
+- `application_events.mail_id` names the mail behind a move. A unique index on it lets 1 mail move an application 1 time only.
+- `settings` gains `mail_agreed_at`, `mail_is_on` and `mail_uses_model`.
+- `llm_routes` gains the kind of work `mail`, which starts on the model of `extract`.
 
 ### 5.3 Extraction and classification
 
@@ -138,12 +96,16 @@ Then the connect form: Sign in with Google, Sign in with Microsoft, or Use anoth
 
 | Action | Cost, reversibility | What it does |
 |---|---|---|
-| `mail.status` | Free, Read | On or off, the account, its status, the last check |
+| `mail.status` | Free, Read | On or off, the mailbox, what the app may read, the last check and its error |
 | `mail.enable`, `mail.disable` | Free, ReversibleWrite | [R10.2][R10.2], [R10.3][R10.3] |
-| `mail.connect`, `mail.disconnect` | Free, ReversibleWrite | Saves or deletes the account and its password; disconnect deletes every signal |
+| `mail.connect` | Free, ReversibleWrite | Signs in 1 time, and saves the mailbox and its password when the server took them |
+| `mail.disconnect` | Free, ReversibleWrite | Deletes the mailbox, its password and every mail. The applications stay where they are |
+| `mail.folders` | Free, Read | The folders or labels of the mailbox, for the read setting |
+| `mail.settings.set` | Free, ReversibleWrite | The read setting and the switch for the model |
 | `mail.check_now` | Free, Read | Queues `mail_check` |
-| `mail.signals` | Free, Read | Signals, filterable by kind and application |
-| `mail.settings.set` | Free, ReversibleWrite | The read setting and the LLM classification switch |
+| `mail.signals` | Free, Read | The newest 200 mails that the app kept, and how many there are |
+| `mail.attach` | Free, ReversibleWrite | [R10.17][R10.17]: ties a mail to the application the candidate picked, and moves it |
+| `mail.seen` | Free, ReversibleWrite | Takes the mail mark off a card |
 
 `wait_for_verification` is an internal function for step 11's runs, never an action: a wait has no meaning outside a run.
 
@@ -152,6 +114,28 @@ Then the connect form: Sign in with Google, Sign in with Microsoft, or Use anoth
 - **Settings, Data, Mail**: the consent screen, then the account row with its status, Check now, the LLM classification switch, and Disconnect.
 - **The card detail** (step 8) gains "From your mail": the signals tied to the card, newest first, each with its kind and received time. A card that mail moved says, for example, "Moved to Rejected: mail from <sender> on <date>". The candidate undoes the move by dragging the card back.
 - **Applications screen**: a card that mail moved shows a small mail mark until the candidate opens it.
+
+### 5.7 What is built
+
+**Built on 2026-12-25:** the IMAP reader, the matching, the moves, the read setting, the model switch, the wait for a code, the Mailbox section of Settings and the mails of an application. The code is in `crates/mail`, `crates/core/src/mail/`, `crates/store/src/mail.rs` and `ui/src/settings/Mailbox.tsx`. `crates/core/tests/mail/` proves it against `crates/fake-mail`, an IMAP server over TLS that runs inside the tests. No run has read a real mailbox yet, so that part is unproven.
+
+The build differs from this spec in these points:
+
+- The app reads nothing until the candidate picks what it may read, all mail or 1 folder. This spec makes all mail the default.
+- The sender list and the phrase lists are Rust tables, in `crates/mail/src/senders.rs` and `crates/mail/src/sort.rs`. No TOML file holds them.
+- A loop in `crates/core/src/mail/watch.rs` starts a check every 10 minutes. The app has no table of schedules yet.
+- A mail moves an application only forward: never out of Rejected, never back, and never past a later move of the candidate.
+- The app keeps no mail with a code or a link from a sender that it does not know from an application or from the sender list.
+- `crates/fake-mail` stands in for GreenMail, so the tests need no container.
+- A mail that fits no application shows in Settings, under Mailbox. The Activity screen does not exist yet.
+
+These parts are not built:
+
+- The sign-in with Google and Microsoft ([R10.4][R10.4]). It needs an app that we register with each of them, and Google's check of the restricted scope.
+- The third rule of [R10.9][R10.9], which uses the time of an apply run, and [R10.11][R10.11]. Both need the table of step 11.
+- The notification of [R10.12][R10.12] and [R10.18][R10.18].
+- Job alert mails as a source (R10.12a).
+- The live read of [section 6][s6].
 
 ## 6. Tests
 
@@ -180,7 +164,7 @@ Then the connect form: Sign in with Google, Sign in with Microsoft, or Use anoth
 |---|---|---|---|
 | T10.1 | Pick the OAuth, IMAP and MIME crates with their dependency notes; `crates/mail` connects to GreenMail in CI, and Google and Microsoft sign-in work | Step 9 | A CI test logs in and lists folders; the OAuth tests pass |
 | T10.2 | Record 20 ATS mails from the maintainer's inbox (Workday activation, Greenhouse, Lever and Ashby receipts, rejections, interview invites, 1 offer, 3 non-English), with names, addresses and links replaced; committed as `fixtures/mail/*.eml` with provenance | T10.1; needs the maintainer | Fixtures committed; a grep finds no real address |
-| T10.3 | Migration 0008, the check with high-water marks, extraction, the kinds tables, the purge | T10.2 | The check, extraction and purge tests pass |
+| T10.3 | The tables, the check with high-water marks, extraction, the kinds tables, the purge | T10.2 | The check, extraction and purge tests pass |
 | T10.4 | Correlation, stage moves from mail, receipt settling | T10.3 | The correlation and settle tests pass |
 | T10.5 | `wait_for_verification` | T10.3 | The wait test passes |
 | T10.6 | LLM classification behind its switch; redaction | T10.3 | Their tests pass |
@@ -205,6 +189,8 @@ Then the connect form: Sign in with Google, Sign in with Microsoft, or Use anoth
 [R10.15]: 10-mail.md#r10-15
 [R10.2]: 10-mail.md#r10-2
 [R10.3]: 10-mail.md#r10-3
+[R10.17]: 10-mail.md#r10-17
+[R10.18]: 10-mail.md#r10-18
 [R10.4]: 10-mail.md#r10-4
 [R10.5]: 10-mail.md#r10-5
 [R10.6]: 10-mail.md#r10-6
