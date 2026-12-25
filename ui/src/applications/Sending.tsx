@@ -62,13 +62,14 @@ function WasItSent({ t, store, run }: { t: Translate; store: SendingStore; run: 
   );
 }
 
-function Outcome({ shell: { t }, store, applicant, application, run }: Props & { applicant: ApplicantStore; application: string; run: FormRun }) {
+function Outcome({ shell, store, applicant, application, run }: Props & { applicant: ApplicantStore; application: string; run: FormRun }) {
+  const { t } = shell;
   const { status, code, detail, evidence } = run;
   return (
     <>
       {code !== null && code !== "cancelled" && status !== "unconfirmed" && <p className="text-[13px] leading-[1.45]">{t(`error.${code}`)}</p>}
       {code !== "needs_answer" && <Quote words={evidence === "" ? detail : evidence} />}
-      {status === "waiting_for_user" && <Questions t={t} store={applicant} of={application} />}
+      {status === "waiting_for_user" && <Questions shell={shell} store={applicant} of={application} />}
       {status === "unconfirmed" && <WasItSent t={t} store={store} run={run} />}
     </>
   );

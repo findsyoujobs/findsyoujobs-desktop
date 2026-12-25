@@ -1594,6 +1594,13 @@
             "null"
           ]
         },
+        "country": {
+          "description": "ISO 3166-1 alpha-2, when it asks if they may work there. Each option is then a [`RightToWork`].",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "key": {
           "type": "string"
         },
@@ -1614,7 +1621,8 @@
         "label",
         "options",
         "answer",
-        "application_id"
+        "application_id",
+        "country"
       ],
       "title": "FormQuestion",
       "type": "object"

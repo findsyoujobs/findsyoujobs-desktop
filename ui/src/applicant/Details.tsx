@@ -258,7 +258,7 @@ function Shown({ shell, store, known }: Props) {
             {t("applicant.questions")}
           </h3>
           <p className={small}>{t("applicant.questions_line")}</p>
-          <Questions t={t} store={store} />
+          <Questions shell={shell} store={store} />
         </section>
       )}
       <Group name={t("applicant.you")}>{typed(["first_name", "last_name", "preferred_name", "email", "phone"])}</Group>

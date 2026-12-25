@@ -73,7 +73,7 @@ const TOLD: [(&str, &str); 3] = [
     ("Do you have 8+ years of experience with Kafka?", "No"),
     ("Did you use AI tools to write this application?", "Yes"),
     (
-        "Thinking about the whole time that you would spend in this role, will you now or in the future require sponsorship to work in India?",
+        "Thinking about the whole time that you would spend in this role, will you now or in the future require sponsorship to work in India? in IN",
         "No",
     ),
 ];

@@ -12,6 +12,7 @@ use super::ask::{self, Material};
 use super::form::{Choice, Control, FieldKey, Sheet, Spot, same_text};
 use super::rules::{Decision, Fill, Me, Part, SOURCE, is_phone_code};
 use super::words::Said;
+use crate::applicant::{RIGHTS, country_of_right};
 use crate::browser::{BrowserError, PageError};
 use crate::clock::Deadline;
 use crate::documents;
@@ -182,15 +183,16 @@ impl Filler {
                 first.or_insert_with(|| spot.field.value.clone());
             }
             let mut new: Vec<Spot> = spots.into_iter().filter(|spot| self.is_new(spot)).collect();
+            let mut later = Vec::new();
             for first in [Control::File, Control::Checkbox] {
                 if new.iter().any(|spot| spot.field.control == first) {
-                    new.retain(|spot| spot.field.control == first);
+                    later.extend(new.extract_if(.., |spot| spot.field.control != first));
                 }
             }
             if new.is_empty() {
                 return self.verify().await;
             }
-            self.answer(new).await?;
+            self.answer(new, later).await?;
         }
         let detail = "the form asks more after each answer";
         Err(Stop::new(Status::Failed, ErrorCode::FormStuck, detail))
@@ -229,7 +231,8 @@ impl Filler {
     }
 
     /// Answers `spots`: by rule first, then by 1 call to a model for all the rest.
-    async fn answer(&mut self, spots: Vec<Spot>) -> Result<(), Stop> {
+    /// A stop for the candidate asks for the fields that come `later` too.
+    async fn answer(&mut self, spots: Vec<Spot>, later: Vec<Spot>) -> Result<(), Stop> {
         let mut asked = Vec::new();
         let mut unknown = Vec::new();
         let mut keys = Vec::new();
@@ -281,6 +284,13 @@ impl Filler {
             }
         }
         if !unknown.is_empty() {
+            for spot in later {
+                let options = self.options(&spot).await?;
+                let decided = self.me.decide(&spot.key, &spot.field, &options);
+                if matches!(decided, Decision::AskCandidate) {
+                    unknown.push((spot, options));
+                }
+            }
             return Err(self.ask_candidate(unknown).await?);
         }
         self.write().await?;
@@ -354,6 +364,7 @@ impl Filler {
             .map(|(spot, options)| {
                 let (key, label) = self.me.question(&spot.field, &options);
                 let options = match spot.field.control {
+                    _ if country_of_right(&key).is_some() => json!(RIGHTS),
                     Control::Checkbox => json!(["Yes", "No"]),
                     _ => json!(options),
                 };

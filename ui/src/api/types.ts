@@ -995,6 +995,10 @@ export interface FormQuestion {
    * The application that waits for it.
    */
   application_id: string | null;
+  /**
+   * ISO 3166-1 alpha-2, when it asks if they may work there. Each option is then a [`RightToWork`].
+   */
+  country: string | null;
   key: string;
   /**
    * The words of the form.
@@ -2969,10 +2973,11 @@ export function readFormAnswer(value: unknown, at: string, fail: Fail): FormAnsw
 }
 
 export function readFormQuestion(value: unknown, at: string, fail: Fail): FormQuestion {
-  const fields = readFields(value, at, fail, ["answer", "application_id", "key", "label", "options"]);
+  const fields = readFields(value, at, fail, ["answer", "application_id", "country", "key", "label", "options"]);
   return {
     "answer": (fields["answer"] === null ? null : readString(fields["answer"], child(at, "answer"), fail)),
     "application_id": (fields["application_id"] === null ? null : readString(fields["application_id"], child(at, "application_id"), fail)),
+    "country": (fields["country"] === null ? null : readString(fields["country"], child(at, "country"), fail)),
     "key": readString(fields["key"], child(at, "key"), fail),
     "label": readString(fields["label"], child(at, "label"), fail),
     "options": readList(fields["options"], child(at, "options"), fail, (item, at) => readString(item, at, fail)),

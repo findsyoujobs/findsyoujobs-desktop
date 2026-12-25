@@ -1,18 +1,19 @@
 import { useId, useSyncExternalStore } from "react";
-import type { FormQuestion } from "../api/types";
+import type { FormQuestion, RightToWork } from "../api/types";
+import { countryName } from "../countries";
 import { Failure } from "../Failure";
-import type { Translate } from "../i18n/i18n";
 import { Select } from "../Select";
+import type { Ready } from "../shell";
 import type { ApplicantStore } from "./store";
 
-type Props = { t: Translate; store: ApplicantStore };
+type Props = { shell: Ready; store: ApplicantStore };
 
-function Question({ t, store, question: { key, label, options, answer } }: Props & { question: FormQuestion }) {
+function Question({ shell: { t, settings }, store, question: { key, label, options, answer, country } }: Props & { question: FormQuestion }) {
   const id = useId();
   return (
     <li className="flex flex-col gap-1.5">
       <p id={id} dir="auto" className="text-[13px] leading-[1.45] font-semibold wrap-anywhere">
-        {label}
+        {country === null ? label : [t("applicant.rights"), countryName(settings.language, country)].join(" · ")}
       </p>
       {options.length > 0 ? (
         <Select labelledBy={id} value={answer ?? ""} pick={(picked) => store.answer(key, picked)}>
@@ -21,7 +22,7 @@ function Question({ t, store, question: { key, label, options, answer } }: Props
           </option>
           {options.map((option) => (
             <option key={option} value={option}>
-              {option}
+              {country === null ? option : t(`applicant.right.${option as RightToWork}`)}
             </option>
           ))}
         </Select>
@@ -55,7 +56,8 @@ function Question({ t, store, question: { key, label, options, answer } }: Props
 }
 
 /** Questions of forms that only the candidate can answer, those of 1 application when `of` names it. */
-export function Questions({ t, store, of }: Props & { of?: string }) {
+export function Questions({ shell, store, of }: Props & { of?: string }) {
+  const { t } = shell;
   const state = useSyncExternalStore(store.subscribe, store.read);
   if (state.phase !== "known") return null;
   const { applicant, unanswered } = state;
@@ -66,7 +68,7 @@ export function Questions({ t, store, of }: Props & { of?: string }) {
       {unanswered && <Failure t={t} title={t("applicant.unanswered")} error={unanswered.error} again={t("unsaved.retry")} retry={unanswered.retry} />}
       <ul aria-label={t("applicant.questions")} className="flex flex-col gap-4">
         {questions.map((question) => (
-          <Question key={question.key} t={t} store={store} question={question} />
+          <Question key={question.key} shell={shell} store={store} question={question} />
         ))}
       </ul>
     </>

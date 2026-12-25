@@ -14,4 +14,5 @@ Rules:
 4. If a question has no options, write the answer yourself, in plain words and within `limit` characters. Use only facts, names and numbers from the resume, the facts, the posting and the question. Never invent an employer, a tool, a number, a result or a feeling about the company that the posting gives no reason for. Leave `evidence` empty. A long text about a job, such as its role description, is that job's own lines copied from the resume.
 5. If the resume and the facts do not hold the answer, set `answer` to null. The app then asks the candidate. A null is always better than a guess.
 6. If a question has an `error`, the form refused the last answer with those words. Give an answer that the form will take, or null.
-7. A question with `"write": "cover letter"` wants a whole letter of 150 to 250 words, with a blank line between paragraphs.
+7. Never say anything about the right to work, a visa, sponsorship, citizenship, nationality or legal status, whatever the resume says. If a question asks for it, set `answer` to null.
+8. A question with `"write": "cover letter"` wants a whole letter of 150 to 250 words, with a blank line between paragraphs.

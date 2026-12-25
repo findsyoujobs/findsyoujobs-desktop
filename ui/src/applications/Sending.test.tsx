@@ -36,7 +36,7 @@ function run(more: Partial<FormRun> = {}): FormRun {
 }
 
 function question(more: Partial<FormQuestion> = {}): FormQuestion {
-  return { key: "licence", label: "What is your driving licence number?", options: [], answer: null, application_id: id, ...more };
+  return { key: "licence", label: "What is your driving licence number?", options: [], answer: null, application_id: id, country: null, ...more };
 }
 
 async function launch(form: Partial<ApplicationForm> = {}, core: FakeCore = fakeCore({ applications: [discovered()] })) {
@@ -137,6 +137,24 @@ test("a question that only the user can answer shows under the form that asked i
     ]),
   );
   expect(form.getByRole("button", { name: "Try again" })).toBeTruthy();
+});
+
+const waiting = run({ status: "waiting_for_user", code: "needs_answer", evidence: "" });
+
+test("a question about the right to work names the country and gives the 3 answers of the details", async () => {
+  const core = fakeCore({ applications: [discovered()] });
+  const options = ["unrestricted", "sponsorship_later", "sponsorship_now"];
+  core.applying.ask(question({ key: "right to work in DE", label: "Where you may work: Germany", options, country: "DE" }));
+  const { user, form } = await launch({ runs: [waiting] }, core);
+  const pick = await form.findByRole<HTMLSelectElement>("combobox", { name: "Where you may work · Germany" });
+  expect([...pick.options].map(({ text }) => text)).toEqual([
+    "Pick an answer",
+    "For any employer, with no visa from one",
+    "Now, but I need a visa from the employer later",
+    "Only with a visa from the employer",
+  ]);
+  await user.selectOptions(pick, "Now, but I need a visa from the employer later");
+  await waitFor(() => expect(sent(core, "applicant.answer")).toEqual([{ key: "right to work in DE", answer: "sponsorship_later" }]));
 });
 
 test("a form that may have gone out offers no second try, and only the user's word settles it", async () => {

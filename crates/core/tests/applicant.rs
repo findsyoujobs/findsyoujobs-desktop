@@ -4,9 +4,10 @@ mod common;
 
 use std::error::Error;
 
-use common::start;
-use findsyoujobs_core::dispatch::{ACTIONS, Dispatcher};
+use common::{context, start};
+use findsyoujobs_core::dispatch::{ACTIONS, Ctx, Dispatcher};
 use findsyoujobs_core::error::ErrorCode;
+use findsyoujobs_store::applicant::{Question, ask};
 use serde_json::{Value, json};
 
 type Outcome = Result<(), Box<dyn Error>>;
@@ -230,5 +231,94 @@ async fn a_notice_with_no_days_or_no_last_day_yet_is_kept_as_the_candidate_picke
         let code = refused.err().map(|error| error.code());
         assert_eq!(code, Some(ErrorCode::InvalidInput), "{wrong}");
     }
+    Ok(())
+}
+
+/// Keeps a question as a form asks it. The key says that the answer is the right to work in India.
+async fn asked(ctx: &Ctx, key: &str) -> Outcome {
+    let question = Question {
+        key: key.to_owned(),
+        label: "Where you may work: India".to_owned(),
+        options: json!(["unrestricted", "sponsorship_later", "sponsorship_now"]),
+        answer: None,
+        application_id: None,
+    };
+    let keep = move |db: &_| ask(db, &question, 1);
+    Ok(ctx.store.write(keep).await?)
+}
+
+#[tokio::test]
+async fn an_answer_about_the_right_to_work_becomes_the_fact_of_that_country_and_is_kept_once()
+-> Outcome {
+    let (ctx, _folder) = context()?;
+    let dispatcher = Dispatcher::start(ACTIONS, || ctx.clone())?;
+    let said = facts(&json!({
+        "city": "Pune",
+        "work_rights": [{ "country": "DE", "right": "sponsorship_now" }, { "country": "IN", "right": null }],
+    }));
+    dispatcher.dispatch("applicant.save", said).await?;
+    asked(&ctx, "right to work in IN").await?;
+    asked(&ctx, "right to work in US").await?;
+    let open = dispatcher.dispatch("applicant.get", json!({})).await?;
+    assert_eq!(open["questions"][0]["country"], "IN");
+    assert_eq!(open["questions"][0]["answer"], Value::Null);
+    for right in ["sponsorship_later", "unrestricted"] {
+        for country in ["IN", "US"] {
+            let key = format!("right to work in {country}");
+            let told = json!({ "key": key, "answer": right });
+            dispatcher.dispatch("applicant.answer", told).await?;
+        }
+        let known = dispatcher.dispatch("applicant.get", json!({})).await?;
+        assert_eq!(known["facts"]["city"], "Pune");
+        assert_eq!(
+            known["facts"]["work_rights"],
+            json!([
+                { "country": "DE", "right": "sponsorship_now" },
+                { "country": "IN", "right": right },
+                { "country": "US", "right": right },
+            ])
+        );
+        assert_eq!(known["questions"][0]["answer"], right);
+        assert_eq!(known["questions"][1]["answer"], right);
+    }
+    let gone = facts(&json!({ "work_rights": [{ "country": "IN", "right": "unrestricted" }] }));
+    let known = dispatcher.dispatch("applicant.save", gone).await?;
+    let open: Vec<&Value> = known["questions"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .collect();
+    assert_eq!(open.len(), 2);
+    assert_eq!(
+        (&open[0]["country"], &open[0]["answer"]),
+        (&json!("US"), &Value::Null)
+    );
+    assert_eq!(open[1]["answer"], "unrestricted");
+    Ok(())
+}
+
+#[tokio::test]
+async fn an_answer_that_is_no_right_to_work_or_that_no_form_asked_is_refused() -> Outcome {
+    let (ctx, _folder) = context()?;
+    let dispatcher = Dispatcher::start(ACTIONS, || ctx.clone())?;
+    asked(&ctx, "right to work in IN").await?;
+    for (key, answer, code) in [
+        ("right to work in IN", "Yes", ErrorCode::InvalidInput),
+        (
+            "right to work in DE",
+            "unrestricted",
+            ErrorCode::UnknownQuestion,
+        ),
+        (
+            "what is your quest",
+            "unrestricted",
+            ErrorCode::UnknownQuestion,
+        ),
+    ] {
+        let told = json!({ "key": key, "answer": answer });
+        let refused = dispatcher.dispatch("applicant.answer", told).await;
+        assert_eq!(refused.err().map(|error| error.code()), Some(code), "{key}");
+    }
+    assert_eq!(kept(&dispatcher).await?["work_rights"], json!([]));
     Ok(())
 }

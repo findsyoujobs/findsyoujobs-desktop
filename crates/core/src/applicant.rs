@@ -7,6 +7,7 @@ use findsyoujobs_store::{Connection, StoreError, resume};
 #[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 use url::Url;
 
 use crate::app::NoInput;
@@ -33,6 +34,10 @@ const PHONE_NAMES: &str = "mobile|phone|telephone|tel|cell|mob|ph|whatsapp|no|nu
 /// The `!` in the width of a Japanese letter. The signs up to `~` follow it in the same order.
 const WIDE: char = '\u{ff01}';
 
+/// The start of the key that a question about the right to work in a country has. The code of the
+/// country ends it in capitals, which the key of no question of a form holds.
+pub(crate) const RIGHT_KEY: &str = "right to work in ";
+
 /// Whether the candidate may work in a country.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
@@ -45,6 +50,11 @@ pub enum RightToWork {
     /// They need a visa from the employer to start.
     SponsorshipNow,
 }
+
+pub(crate) const RIGHTS: [RightToWork; 3] = {
+    use RightToWork::{SponsorshipLater, SponsorshipNow, Unrestricted};
+    [Unrestricted, SponsorshipLater, SponsorshipNow]
+};
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
@@ -133,6 +143,8 @@ pub struct FormQuestion {
     pub answer: Option<String>,
     /// The application that waits for it.
     pub application_id: Option<String>,
+    /// ISO 3166-1 alpha-2, when it asks if they may work there. Each option is then a [`RightToWork`].
+    pub country: Option<String>,
 }
 
 /// The input of `applicant.answer`.
@@ -145,6 +157,11 @@ pub struct AnswerQuestion {
 }
 
 impl Facts {
+    pub(crate) fn right_in(&self, country: &str) -> Option<RightToWork> {
+        let mut rights = self.work_rights.iter();
+        rights.find(|right| right.country == country)?.right
+    }
+
     /// What the resume says of the person.
     pub(crate) fn of_resume(about: &About) -> Self {
         let link = |host: &str| {
@@ -336,6 +353,12 @@ fn with_scheme(link: &str) -> String {
     }
 }
 
+/// The country whose right to work the question with this key asks.
+pub(crate) fn country_of_right(key: &str) -> Option<&str> {
+    let code = key.strip_prefix(RIGHT_KEY)?;
+    countries::find(code).is_ok().then_some(code)
+}
+
 /// The facts the candidate saved, and those of their resume.
 pub(crate) fn read(
     db: &Connection,
@@ -352,35 +375,63 @@ pub(crate) fn saved(facts: Option<serde_json::Value>) -> Result<Facts, CoreError
 pub async fn get(ctx: Ctx, _input: NoInput) -> Result<Applicant, CoreError> {
     let read = |db: &_| Ok((read(db)?, applicant::questions(db)?));
     let ((facts, about), questions) = ctx.store.read(read).await?;
+    let facts = saved(facts)?;
+    let read = |question| FormQuestion::of(question, &facts);
+    let questions = questions.into_iter().map(read);
+    let mut questions: Vec<FormQuestion> = questions.collect::<Result<_, _>>()?;
+    questions.sort_by_key(|question| question.answer.is_some());
     Ok(Applicant {
-        facts: saved(facts)?,
+        facts,
         from_resume: about.map_or(Facts::default(), |about| Facts::of_resume(&about)),
-        questions: questions
-            .into_iter()
-            .map(FormQuestion::of)
-            .collect::<Result<_, _>>()?,
+        questions,
     })
 }
 
 impl FormQuestion {
-    fn of(question: Question) -> Result<Self, CoreError> {
+    fn of(question: Question, facts: &Facts) -> Result<Self, CoreError> {
+        let country = country_of_right(&question.key).map(str::to_owned);
+        let known = |country: &String| {
+            let right = json!(facts.right_in(country));
+            right.as_str().map(str::to_owned)
+        };
         Ok(Self {
             key: question.key,
             label: question.label,
             options: stored("options", question.options)?,
-            answer: question.answer,
+            answer: country.as_ref().map_or(question.answer, known),
             application_id: question.application_id,
+            country,
         })
     }
 }
 
 /// Replaces every fact.
 pub async fn save(ctx: Ctx, input: Facts) -> Result<Applicant, CoreError> {
-    let facts = serde_json::json!(input.checked()?);
+    let facts = json!(input.checked()?);
     ctx.store
         .write(move |db| applicant::save(db, &facts))
         .await?;
     get(ctx, NoInput {}).await
+}
+
+/// Makes an answer about the right to work in `country` a fact, or says `false` when no form asked it.
+fn keep_right(db: &Connection, country: &str, answer: &str) -> Result<bool, CoreError> {
+    let refused =
+        |error: serde_json::Error| CoreError::new(ErrorCode::InvalidInput, error.to_string());
+    let right = serde_json::from_value(json!(answer)).map_err(refused)?;
+    let questions = applicant::questions(db)?;
+    let mut asked = questions.iter().map(|one| country_of_right(&one.key));
+    if !asked.any(|one| one == Some(country)) {
+        return Ok(false);
+    }
+    let mut facts = saved(applicant::facts(db)?)?;
+    facts.work_rights.retain(|one| one.country != country);
+    facts.work_rights.push(WorkRight {
+        country: country.to_owned(),
+        right: Some(right),
+    });
+    applicant::save(db, &json!(facts))?;
+    Ok(true)
 }
 
 /// Keeps the candidate's answer to a question of a form. Every later form that asks the same gets it.
@@ -391,8 +442,11 @@ pub async fn answer(ctx: Ctx, input: AnswerQuestion) -> Result<Applicant, CoreEr
         return Err(CoreError::new(ErrorCode::InvalidInput, detail));
     }
     let (key, now) = (input.key.clone(), ctx.clock.now());
-    let keep = move |db: &_| applicant::answer(db, &key, &answer, now);
-    if !ctx.store.write(keep).await? {
+    let keep = move |db: &_| match country_of_right(&key) {
+        Some(country) => Ok(keep_right(db, country, &answer)),
+        None => applicant::answer(db, &key, &answer, now).map(Ok),
+    };
+    if !ctx.store.write(keep).await?? {
         return Err(CoreError::new(ErrorCode::UnknownQuestion, input.key));
     }
     get(ctx, NoInput {}).await

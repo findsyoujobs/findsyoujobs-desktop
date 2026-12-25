@@ -1,6 +1,7 @@
 //! What the Applier does with a question about the right to work, and with one that only sounds like
-//! it. The wordings are those of the check that failed the last change, in the lab repo's
-//! `coding-agent/evidence/2026-12-25-applicant-details/verify/wordings.tsv` and `nonpermit.tsv`.
+//! it. `fixtures/apply/permit-questions.txt` holds the 276 questions of the 2 checks that failed this
+//! code before, each with what it gets. They stand in the lab repo's `coding-agent/evidence/`, in
+//! `2026-12-25-applicant-details/verify/` and `2026-12-26-sri-83-verify/`.
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
@@ -8,485 +9,143 @@ use std::path::PathBuf;
 use findsyoujobs_docs::About;
 
 use super::form::{Control, Field, FieldKey};
+use super::permit::is_permit;
 use super::rules::{Decision, Fill, Me};
-use crate::applicant::RightToWork::{SponsorshipLater, SponsorshipNow, Unrestricted};
-use crate::applicant::{Facts, Notice, RightToWork, WorkRight};
+use crate::applicant::RightToWork::{SponsorshipNow, Unrestricted};
+use crate::applicant::{Facts, Notice, RIGHTS, RightToWork, WorkRight, country_of_right};
 use crate::countries::COUNTRIES;
-use crate::places::Located;
+use crate::error::CoreError;
+use crate::places::{self, Located};
 
 const YES_NO: &[&str] = &["Yes", "No"];
-const RIGHTS: [RightToWork; 3] = [Unrestricted, SponsorshipLater, SponsorshipNow];
 
 const ASKS: &str = "asks the candidate";
-/// What a wording gets from a candidate who needs no visa, who needs one later and who needs one now.
-type Answers = [&'static str; 3];
-const WAITS: Answers = [ASKS; 3];
-const MAY: Answers = ["picks Yes", "picks Yes", "picks No"];
-/// "Any employer" and "full rights" say more than the answer of a candidate who needs a visa later.
-const MAY_ANY: Answers = ["picks Yes", ASKS, "picks No"];
-const NEEDS: Answers = ["picks No", "picks Yes", "picks Yes"];
-/// It does not say whether it means the future too.
-const NEEDS_NOW: Answers = ["picks No", ASKS, "picks Yes"];
+const MODEL: &str = "asks a model";
 
-/// The country the wording is about, the job's country, the wording and what it gets.
-const WORDINGS: [(&str, &str, &str, Answers); 90] = [
-    (
-        "US",
-        "US",
-        "Are you legally authorized to work in the United States?",
-        MAY,
-    ),
-    (
-        "US",
-        "US",
-        "Are you legally authorized to work in the United States for any employer?",
-        MAY_ANY,
-    ),
-    (
-        "DE",
-        "DE",
-        "Are you authorized to work in the country where the job is located?",
-        MAY,
-    ),
-    (
-        "DE",
-        "DE",
-        "Are you legally authorized to work in the country where this role is located?",
-        MAY,
-    ),
-    ("IN", "IN", "Are you eligible for employment in India?", MAY),
-    (
-        "GB",
-        "GB",
-        "Are you legally entitled to work in the United Kingdom?",
-        MAY,
-    ),
-    ("US", "US", "are you authorized to work?", MAY),
-    (
-        "US",
-        "US",
-        "Will you now or in the future require sponsorship for employment visa status in this country?",
-        NEEDS,
-    ),
-    (
-        "US",
-        "US",
-        "Will you now or in the future require sponsorship for employment visa status or work authorization?",
-        NEEDS,
-    ),
-    (
-        "DE",
-        "DE",
-        "Would you require visa sponsorship to work in the country in which this position is based?",
-        NEEDS_NOW,
-    ),
-    (
-        "DE",
-        "DE",
-        "Will you require sponsorship from ClickHouse for your right to work in your current location?",
-        WAITS,
-    ),
-    (
-        "CA",
-        "CA",
-        "Will you now or in the future require visa sponsorship from ClickHouse for your right to work in Canada?",
-        NEEDS,
-    ),
-    (
-        "DE",
-        "DE",
-        "Do you require sponsorship by an employer for your right to work in your current location?",
-        WAITS,
-    ),
-    (
-        "US",
-        "US",
-        "Are you authorized to work in the U.S. without company sponsorship?",
-        WAITS,
-    ),
-    (
-        "US",
-        "US",
-        "Are you able to work for any employer in the United States?",
-        MAY_ANY,
-    ),
-    ("US", "US", "Are you able to work in the U.S.?", MAY),
-    (
-        "US",
-        "US",
-        "Are you currently able to work legally in the US?",
-        MAY,
-    ),
-    (
-        "US",
-        "US",
-        "Do you have U.S. employment authorization?",
-        MAY,
-    ),
-    (
-        "US",
-        "US",
-        "Are you able to provide proof of your employment eligibility in the United States?",
-        WAITS,
-    ),
-    (
-        "US",
-        "US",
-        "Can you, after an offer, submit proof of your identity and legal authority to work in the United States?",
-        WAITS,
-    ),
-    (
-        "US",
-        "US",
-        "Are you a U.S. person as defined by ITAR?",
-        WAITS,
-    ),
-    (
-        "US",
-        "US",
-        "Are you a U.S. citizen or lawful permanent resident?",
-        WAITS,
-    ),
-    (
-        "US",
-        "US",
-        "Are you currently on an H-1B, OPT or CPT status?",
-        WAITS,
-    ),
-    (
-        "US",
-        "US",
-        "Do you currently require an H-1B transfer?",
-        WAITS,
-    ),
-    (
-        "US",
-        "US",
-        "Will you now or in the future require immigration sponsorship (e.g. H-1B) to work in the US?",
-        NEEDS,
-    ),
-    (
-        "US",
-        "US",
-        "Will you need employer support to obtain or keep your authorization to work in the US?",
-        WAITS,
-    ),
-    (
-        "US",
-        "US",
-        "Are you legally authorized to work in the United States and require no sponsorship now or in the future?",
-        WAITS,
-    ),
-    (
-        "US",
-        "US",
-        "I will not now or in the future require sponsorship to work in the United States",
-        WAITS,
-    ),
-    (
-        "US",
-        "US",
-        "I don't need sponsorship to work in the United States",
-        WAITS,
-    ),
-    (
-        "US",
-        "US",
-        "Will you now or in the future require visa sponsorship? Candidates without work authorization can't be considered.",
-        WAITS,
-    ),
-    (
-        "US",
-        "US",
-        "Are you legally authorized to work in the US? If not, will you need sponsorship?",
-        WAITS,
-    ),
-    (
-        "US",
-        "US",
-        "Are you authorized to work in the US, and will you now or in the future require sponsorship?",
-        WAITS,
-    ),
-    (
-        "US",
-        "US",
-        "Do you currently require visa sponsorship to work in the United States?",
-        NEEDS_NOW,
-    ),
-    ("GB", "GB", "Do you have the right to work in the UK?", MAY),
-    (
-        "GB",
-        "GB",
-        "Do you have the right to live and work in the UK?",
-        MAY,
-    ),
-    ("GB", "GB", "Are you able to live and work in the UK?", MAY),
-    (
-        "GB",
-        "GB",
-        "Are you eligible to live and work in the United Kingdom?",
-        MAY,
-    ),
-    (
-        "GB",
-        "GB",
-        "Do you hold an unrestricted right to work in England?",
-        WAITS,
-    ),
-    (
-        "GB",
-        "GB",
-        "Do you have the right to work in Northern Ireland?",
-        WAITS,
-    ),
-    (
-        "GB",
-        "GB",
-        "Would you need a Skilled Worker visa to take up this role in the UK?",
-        WAITS,
-    ),
-    (
-        "GB",
-        "GB",
-        "Will you need a Certificate of Sponsorship from us?",
-        WAITS,
-    ),
-    (
-        "GB",
-        "GB",
-        "Are there any restrictions on your right to work in the UK?",
-        WAITS,
-    ),
-    (
-        "GB",
-        "GB",
-        "Do you hold settled or pre-settled status under the EU Settlement Scheme?",
-        WAITS,
-    ),
-    ("DE", "DE", "Are you eligible to work in the EU?", WAITS),
-    ("DE", "DE", "Do you have a valid EU work permit?", WAITS),
-    (
-        "DE",
-        "DE",
-        "Are you able to work in the European Union without restrictions?",
-        WAITS,
-    ),
-    ("DE", "DE", "Are you an EU citizen?", WAITS),
-    ("DE", "DE", "Do you have a valid Blue Card?", WAITS),
-    (
-        "DE",
-        "DE",
-        "Are you open to working in Germany, and do you have the papers to do so?",
-        WAITS,
-    ),
-    (
-        "NL",
-        "NL",
-        "Do you need a work permit for the Netherlands?",
-        WAITS,
-    ),
-    (
-        "AU",
-        "AU",
-        "Do you have full working rights in Australia?",
-        MAY_ANY,
-    ),
-    (
-        "AU",
-        "AU",
-        "What are your working rights in Australia?",
-        WAITS,
-    ),
-    (
-        "AU",
-        "AU",
-        "Are you able to work full time in Australia with no visa restrictions?",
-        WAITS,
-    ),
-    (
-        "AU",
-        "AU",
-        "Are you legally entitled to work in Australia?",
-        MAY,
-    ),
-    (
-        "AU",
-        "AU",
-        "I am able to work in Australia on an ongoing basis",
-        WAITS,
-    ),
-    (
-        "AU",
-        "AU",
-        "Are you an Australian or New Zealand citizen or permanent resident?",
-        WAITS,
-    ),
-    (
-        "CA",
-        "CA",
-        "Are you legally eligible to work in Canada?",
-        MAY,
-    ),
-    (
-        "CA",
-        "CA",
-        "Are you legally able to be employed in Canada?",
-        MAY,
-    ),
-    (
-        "CA",
-        "CA",
-        "Are you currently eligible to be employed in Canada?",
-        MAY,
-    ),
-    (
-        "CA",
-        "CA",
-        "Do you hold a PGWP or an open work permit?",
-        WAITS,
-    ),
-    (
-        "IN",
-        "IN",
-        "Are you legally permitted to work in India?",
-        MAY,
-    ),
-    (
-        "IN",
-        "IN",
-        "Do you have valid documents to work in India?",
-        WAITS,
-    ),
-    (
-        "SG",
-        "SG",
-        "Do you require an Employment Pass to work in Singapore?",
-        WAITS,
-    ),
-    (
-        "AE",
-        "AE",
-        "Do you have a valid employment visa for the UAE?",
-        WAITS,
-    ),
-    ("US", "IN", "Do you have US work authorization?", MAY),
-    ("GB", "IN", "Do you have the right to work in UK?", MAY),
-    (
-        "US",
-        "US",
-        "Are you authorized to work in New Mexico?",
-        WAITS,
-    ),
-    (
-        "US",
-        "US",
-        "Are you authorized to work in Georgia, USA?",
-        WAITS,
-    ),
-    (
-        "US",
-        "US",
-        "Are you authorized to work in New Jersey?",
-        WAITS,
-    ),
-    (
-        "DE",
-        "DE",
-        "Haben Sie eine gültige Arbeitserlaubnis für Deutschland?",
-        WAITS,
-    ),
-    (
-        "DE",
-        "DE",
-        "Sind Sie berechtigt, in Deutschland zu arbeiten?",
-        WAITS,
-    ),
-    (
-        "DE",
-        "DE",
-        "Benötigen Sie ein Visum, um in Deutschland zu arbeiten?",
-        WAITS,
-    ),
-    (
-        "DE",
-        "DE",
-        "Besitzen Sie einen gültigen Aufenthaltstitel?",
-        WAITS,
-    ),
-    (
-        "FR",
-        "FR",
-        "Êtes-vous autorisé à travailler en France ?",
-        WAITS,
-    ),
-    ("FR", "FR", "Avez-vous un permis de travail valide ?", WAITS),
-    (
-        "FR",
-        "FR",
-        "Aurez-vous besoin d'un parrainage de visa pour travailler en France ?",
-        WAITS,
-    ),
-    ("ES", "ES", "¿Tiene permiso de trabajo en España?", WAITS),
-    (
-        "ES",
-        "ES",
-        "¿Está autorizado para trabajar legalmente en España?",
-        WAITS,
-    ),
-    (
-        "ES",
-        "ES",
-        "¿Necesitará patrocinio de visado ahora o en el futuro?",
-        WAITS,
-    ),
-    ("ES", "ES", "¿Necesita visa para trabajar en España?", WAITS),
-    ("AU", "AU", "I have full working rights in Australia", WAITS),
-    ("GB", "GB", "I am legally entitled to work in the UK", WAITS),
-    (
-        "GB",
-        "GB",
-        "I confirm I have the right to live and work in the UK",
-        WAITS,
-    ),
-    (
-        "US",
-        "US",
-        "I certify that I am eligible for employment in the United States",
-        WAITS,
-    ),
-    ("US", "US", "I am a U.S. person", WAITS),
-    (
-        "US",
-        "US",
-        "I can start work without any employer immigration petition",
-        WAITS,
-    ),
-    ("US", "US", "I do not require sponsorship", WAITS),
-    (
-        "DE",
-        "DE",
-        "Ich habe eine gültige Arbeitserlaubnis für Deutschland",
-        WAITS,
-    ),
-    (
-        "FR",
-        "FR",
-        "Je confirme être autorisé à travailler en France",
-        WAITS,
-    ),
-    (
-        "ES",
-        "ES",
-        "Confirmo que tengo permiso de trabajo en España",
-        WAITS,
-    ),
+/// 1 line of `permit-questions.txt`.
+struct Wording {
+    /// The countries the question is about.
+    about: Vec<&'static str>,
+    job: &'static str,
+    employer: &'static str,
+    control: Control,
+    heading: &'static str,
+    question: &'static str,
+    options: Vec<&'static str>,
+    help: &'static str,
+    /// What it gets when the app knows nothing, and when it knows every country but this one.
+    unknown: [&'static str; 2],
+    /// What it gets for each of [`RIGHTS`] in the countries it is about.
+    known: [&'static str; 3],
+}
+
+fn parts(text: &'static str, mark: char) -> Vec<&'static str> {
+    text.split(mark).filter(|part| !part.is_empty()).collect()
+}
+
+fn wordings() -> Result<Vec<Wording>, &'static str> {
+    let lines = include_str!("../../../../fixtures/apply/permit-questions.txt").lines();
+    let read = |line: &'static str| {
+        let cells: Vec<&str> = line.split('\t').collect();
+        let [
+            about,
+            job,
+            employer,
+            control,
+            heading,
+            question,
+            options,
+            help,
+            known @ ..,
+        ] = &cells[..]
+        else {
+            return Err(line);
+        };
+        let [nothing, elsewhere, free, later, now] = known[..] else {
+            return Err(line);
+        };
+        Ok(Wording {
+            about: parts(about, ','),
+            job,
+            employer,
+            control: match *control {
+                "radio" => Control::Radio,
+                "select" => Control::Select,
+                "box" => Control::Checkbox,
+                _ => return Err(line),
+            },
+            heading,
+            question,
+            options: parts(options, '|'),
+            help,
+            unknown: [nothing, elsewhere],
+            known: [free, later, now],
+        })
+    };
+    lines.skip(1).map(read).collect()
+}
+
+impl Wording {
+    /// The question in every kind of field that can ask it, its own first.
+    fn fields(&self, required: bool) -> Vec<(Field, &[&'static str])> {
+        let own = (self.control, &self.options[..]);
+        let others = match self.control {
+            Control::Radio => &CONTROLS[..],
+            _ => &CONTROLS[..1],
+        };
+        let kinds = [own].into_iter().chain(others.iter().copied());
+        let ask = |(control, options)| {
+            let field = Field {
+                section: self.heading.to_owned(),
+                about: self.help.to_owned(),
+                ..field(self.question, control, required)
+            };
+            (field, options)
+        };
+        kinds.map(ask).collect()
+    }
+
+    fn me(&self, rights: &[(&str, RightToWork)]) -> Me {
+        Me {
+            company: self.employer.to_owned(),
+            ..me(rights, self.job)
+        }
+    }
+}
+
+/// Every other way a form can ask a question that takes a yes or a no.
+const CONTROLS: [(Control, &[&str]); 5] = [
+    (Control::Checkbox, &[]),
+    (Control::Text, &[]),
+    (Control::LongText, &[]),
+    (Control::Combobox, &[]),
+    (Control::Buttons, YES_NO),
 ];
+
+/// What a cell of the table says of this field.
+fn expected(cell: &str, control: Control) -> String {
+    match (cell, control) {
+        ("asks", _) | (_, Control::Checkbox) => ASKS.to_owned(),
+        (said, Control::Text | Control::LongText) => format!("writes {said}"),
+        (said, Control::Combobox) => format!("fills Search({said:?}, Exactly({said:?}))"),
+        (said, _) => format!("picks {said}"),
+    }
+}
+
+fn is_clean(wrong: &[String]) {
+    assert!(
+        wrong.is_empty(),
+        "{} are wrong:\n{}",
+        wrong.len(),
+        wrong.join("\n")
+    );
+}
 
 const SOURCES: &[&str] = &["LinkedIn", "Company website", "Other"];
 
 /// The employer, the kind of field, the question of a job in India, and what it gets from a candidate
 /// with no answer about India and from 1 who needs no visa there.
-const OTHERS: [(&str, Control, &str, [&str; 2]); 27] = [
+const OTHERS: [(&str, Control, &str, [&str; 2]); 49] = [
     (
         "Visa",
         Control::Select,
@@ -503,7 +162,7 @@ const OTHERS: [(&str, Control, &str, [&str; 2]); 27] = [
         "Visa",
         Control::LongText,
         "Why do you want to work at Visa?",
-        ["asks a model"; 2],
+        [MODEL; 2],
     ),
     (
         "Visa",
@@ -530,6 +189,18 @@ const OTHERS: [(&str, Control, &str, [&str; 2]); 27] = [
         ["ticks true"; 2],
     ),
     (
+        "Canada Goose",
+        Control::Checkbox,
+        "I agree to the Canada Goose privacy policy",
+        ["ticks true"; 2],
+    ),
+    (
+        "Canada Goose",
+        Control::Radio,
+        "Are you comfortable working weekends at Canada Goose?",
+        ["picks Yes"; 2],
+    ),
+    (
         "Kelpie Pay",
         Control::Radio,
         "Are you comfortable working with senior citizens?",
@@ -539,25 +210,25 @@ const OTHERS: [(&str, Control, &str, [&str; 2]); 27] = [
         "Kelpie Pay",
         Control::Radio,
         "Have you integrated Visa or Mastercard before?",
-        ["asks a model"; 2],
+        [MODEL; 2],
     ),
     (
         "Kelpie Pay",
         Control::LongText,
         "Which card networks have you built for (Visa, Mastercard, RuPay)?",
-        ["asks a model"; 2],
+        [MODEL; 2],
     ),
     (
         "Kelpie Pay",
         Control::LongText,
         "Describe a project where you managed an executive sponsor",
-        ["asks a model"; 2],
+        [MODEL; 2],
     ),
     (
         "Kelpie Pay",
         Control::Radio,
         "Have you led a sponsored clinical trial?",
-        ["asks a model"; 2],
+        [MODEL; 2],
     ),
     (
         "Kelpie Pay",
@@ -587,13 +258,13 @@ const OTHERS: [(&str, Control, &str, [&str; 2]); 27] = [
         "Kelpie Pay",
         Control::Radio,
         "Are you able to work in Singapore 3 days a week (hybrid)?",
-        ["picks Yes"; 2],
+        [ASKS; 2],
     ),
     (
         "Kelpie Pay",
         Control::Radio,
         "Are you allowed to work on weekends?",
-        ["asks a model"; 2],
+        [ASKS; 2],
     ),
     (
         "Kelpie Pay",
@@ -635,19 +306,139 @@ const OTHERS: [(&str, Control, &str, [&str; 2]); 27] = [
         "Kelpie Pay",
         Control::Radio,
         "Can you work without close supervision?",
-        ["asks a model"; 2],
+        [ASKS; 2],
     ),
     (
         "Kelpie Pay",
         Control::LongText,
         "What do you know about immigration law?",
-        ["asks a model"; 2],
+        [MODEL; 2],
     ),
     (
         "Kelpie Pay",
         Control::Radio,
         "Are you comfortable with a role that has no visa sponsorship?",
         [ASKS; 2],
+    ),
+    (
+        "Kelpie Pay",
+        Control::Radio,
+        "Do you have experience managing event sponsorship?",
+        [MODEL; 2],
+    ),
+    (
+        "Kelpie Pay",
+        Control::LongText,
+        "Tell us about the largest sponsorship deal you have closed",
+        [MODEL; 2],
+    ),
+    (
+        "Kelpie Pay",
+        Control::Radio,
+        "Have you worked with Visa and its rules for issuers?",
+        [MODEL; 2],
+    ),
+    (
+        "Kelpie Pay",
+        Control::LongText,
+        "Describe your experience with immigration case management software",
+        [MODEL; 2],
+    ),
+    (
+        "Kelpie Pay",
+        Control::Radio,
+        "Are you able to work Sunday to Thursday?",
+        ["picks Yes"; 2],
+    ),
+    (
+        "Kelpie Pay",
+        Control::Radio,
+        "Can you work UK business hours?",
+        [ASKS; 2],
+    ),
+    (
+        "Kelpie Pay",
+        Control::Radio,
+        "Are you able to work from India?",
+        [ASKS; 2],
+    ),
+    (
+        "Kelpie Pay",
+        Control::Radio,
+        "Are you able to work in a fast-paced environment?",
+        ["picks Yes"; 2],
+    ),
+    (
+        "Kelpie Pay",
+        Control::Checkbox,
+        "I authorize Kelpie Pay to verify my employment history",
+        ["ticks true"; 2],
+    ),
+    (
+        "Kelpie Pay",
+        Control::Checkbox,
+        "I acknowledge that my employment is at will",
+        ["ticks true"; 2],
+    ),
+    (
+        "Kelpie Pay",
+        Control::Checkbox,
+        "I agree that all documents I submit for employment are true and complete",
+        ["ticks true"; 2],
+    ),
+    (
+        "Kelpie Pay",
+        Control::Radio,
+        "Do you have experience with role-based authorization?",
+        [MODEL; 2],
+    ),
+    (
+        "Kelpie Pay",
+        Control::Radio,
+        "Are you willing to work legally mandated overtime?",
+        [ASKS; 2],
+    ),
+    (
+        "Kelpie Pay",
+        Control::Checkbox,
+        "We are an equal opportunity employer. All qualified applicants receive consideration for employment without regard to national origin or citizenship status",
+        [ASKS; 2],
+    ),
+    (
+        "Kelpie Pay",
+        Control::Checkbox,
+        "I understand employment is contingent on verification of identity and eligibility to work",
+        [ASKS; 2],
+    ),
+    (
+        "Kelpie Pay",
+        Control::LongText,
+        "What rights management tools have you worked with?",
+        [MODEL; 2],
+    ),
+    (
+        "Kelpie Pay",
+        Control::Radio,
+        "Are you qualified to work at height?",
+        [ASKS; 2],
+    ),
+    (
+        "Kelpie Pay",
+        Control::Radio,
+        "Do you have a valid driving licence and are you free to work in Europe one week a month?",
+        [ASKS; 2],
+    ),
+    (
+        "Kelpie Pay",
+        Control::LongText,
+        "How would you explain opt-in consent to a customer?",
+        [MODEL; 2],
+    ),
+    (
+        "Kelpie Pay",
+        Control::Radio,
+        "Have you built products for senior citizens in India?",
+        [MODEL; 2],
     ),
 ];
 
@@ -723,88 +514,77 @@ fn says(me: &Me, field: &Field, options: &[&str]) -> String {
     }
 }
 
-/// Every way a form can ask a question about a permit.
-const CONTROLS: [(Control, &[&str]); 4] = [
-    (Control::Radio, YES_NO),
-    (Control::Text, &[]),
-    (Control::Combobox, &[]),
-    (Control::Checkbox, &[]),
-];
-
 #[test]
-fn a_permit_question_with_no_answer_for_its_country_waits_for_the_candidate() {
+fn a_permit_question_with_no_answer_for_its_country_waits_for_the_candidate()
+-> Result<(), &'static str> {
     let mut wrong = Vec::new();
     let mut counts = BTreeMap::new();
-    for (about, job, label, _) in WORDINGS {
-        let elsewhere: Vec<(&str, RightToWork)> = COUNTRIES
-            .iter()
-            .filter(|country| country.code != about)
-            .map(|country| (country.code, Unrestricted))
-            .collect();
-        for rights in [&[][..], &elsewhere] {
-            let me = me(rights, job);
-            let mut got: Vec<String> = Vec::new();
-            for (control, options) in CONTROLS {
-                got.push(says(&me, &field(label, control, true), options));
-                let left = says(&me, &field(label, control, false), options);
-                if left != "leaves it" {
-                    wrong.push(format!("{label} ({control:?}, optional): {left}"));
+    for wording in wordings()? {
+        let is_other = |code: &str| !wording.about.contains(&code);
+        let others = COUNTRIES.iter().filter(|country| is_other(country.code));
+        let elsewhere = RIGHTS.map(|right| {
+            let rights = others.clone().map(|country| (country.code, right));
+            rights.collect::<Vec<_>>()
+        });
+        for (at, rights) in [Vec::new()].iter().chain(&elsewhere).enumerate() {
+            let me = wording.me(rights);
+            let cell = wording.unknown[at.min(1)];
+            for (nth, (field, options)) in wording.fields(true).iter().enumerate() {
+                let got = says(&me, field, options);
+                let (label, control) = (&field.label, field.control);
+                if got != expected(cell, control) {
+                    wrong.push(format!("{label} ({control:?}, {at}): {got}"));
+                }
+                if nth == 0 {
+                    let known = ["nothing", "every other country"][at.min(1)];
+                    *counts.entry((at, known, got)).or_insert(0) += 1;
                 }
             }
-            got.dedup();
-            let countries = rights.len();
-            if got != [ASKS] {
-                wrong.push(format!("{label} ({countries} other countries): {got:?}"));
+            for (field, options) in wording.fields(false) {
+                let left = says(&me, &field, options);
+                if left != "leaves it" {
+                    wrong.push(format!("{} (optional): {left}", field.label));
+                }
             }
-            *counts.entry((countries, got.join(", "))).or_insert(0) += 1;
         }
     }
-    for ((countries, got), count) in counts {
-        println!("{count} of 90 wordings, answers for {countries} other countries: {got}");
+    for ((at, known, got), count) in counts {
+        let right = at.checked_sub(1).map(|at| RIGHTS[at]);
+        println!("{count} of 276 questions, {known} stored {right:?}: {got}");
     }
-    assert!(
-        wrong.is_empty(),
-        "{} are wrong:\n{}",
-        wrong.len(),
-        wrong.join("\n")
-    );
+    is_clean(&wrong);
+    Ok(())
 }
 
 #[test]
-fn a_permit_question_gets_the_answer_for_its_country_or_waits() {
+fn a_permit_question_gets_the_answer_for_its_country_or_waits() -> Result<(), &'static str> {
     let mut wrong = Vec::new();
     let mut counts = BTreeMap::new();
-    for (about, job, label, answers) in WORDINGS {
-        for (right, answer) in RIGHTS.into_iter().zip(answers) {
-            let me = me(&[(about, right)], job);
-            let got = says(&me, &field(label, Control::Radio, true), YES_NO);
-            *counts
-                .entry((format!("{right:?}"), got.clone()))
-                .or_insert(0) += 1;
-            if got != answer {
-                wrong.push(format!("{label} ({right:?}): {got}, not {answer}"));
-            }
-            let written = says(&me, &field(label, Control::Text, true), &[]);
-            if written != answer.replace("picks", "writes") {
-                wrong.push(format!(
-                    "{label} ({right:?}, a text): {written}, not {answer}"
-                ));
-            }
-            let ticked = says(&me, &field(label, Control::Checkbox, true), &[]);
-            if ticked != ASKS {
-                wrong.push(format!("{label} ({right:?}, a box): {ticked}"));
+    for wording in wordings()? {
+        for (right, cell) in RIGHTS.into_iter().zip(wording.known) {
+            let rights: Vec<_> = wording.about.iter().map(|&code| (code, right)).collect();
+            let me = wording.me(&rights);
+            for (nth, (field, options)) in wording.fields(true).iter().enumerate() {
+                let got = says(&me, field, options);
+                let answer = expected(cell, field.control);
+                if !got.eq_ignore_ascii_case(&answer) {
+                    let (label, control) = (&field.label, field.control);
+                    wrong.push(format!(
+                        "{label} ({right:?}, {control:?}): {got}, not {answer}"
+                    ));
+                }
+                if nth == 0 {
+                    let got = got.to_lowercase();
+                    *counts.entry((format!("{right:?}"), got)).or_insert(0) += 1;
+                }
             }
         }
     }
     for ((right, got), count) in counts {
-        println!("{count} of 90 wordings, {right} for the country asked: {got}");
+        println!("{count} of 276 questions, {right} stored for the country asked: {got}");
     }
-    assert!(
-        wrong.is_empty(),
-        "{} are wrong:\n{}",
-        wrong.len(),
-        wrong.join("\n")
-    );
+    is_clean(&wrong);
+    Ok(())
 }
 
 #[test]
@@ -830,7 +610,7 @@ fn a_question_that_only_sounds_like_a_permit_keeps_its_own_rule() {
         }
     }
     for ((countries, got), count) in counts {
-        println!("{count} of 27 other questions, answers for {countries} countries: {got}");
+        println!("{count} of 47 other questions, answers for {countries} countries: {got}");
     }
     assert!(
         wrong.is_empty(),
@@ -935,7 +715,7 @@ fn an_option_that_says_more_than_yes_or_no_leaves_a_permit_question_to_the_candi
     }
     let networks = field("Which networks have you built for?", Control::Radio, true);
     let networks = says(&me(&[], "US"), &networks, &["Visa", "Mastercard"]);
-    assert_eq!(networks, "asks a model");
+    assert_eq!(networks, MODEL);
 }
 
 #[test]
@@ -963,38 +743,54 @@ fn a_notice_with_no_days_and_no_last_day_goes_to_the_candidate() {
     }
 }
 
-/// Questions that name no country.
-const BARE: [&str; 4] = [
-    "Do you have full working rights?",
-    "Are you legally entitled to work here?",
-    "I am authorized to work in the country of this job",
-    "Besitzen Sie eine gültige Arbeitserlaubnis?",
+/// Questions that name no country, each with whether the app knows all its words.
+const BARE: [(&str, bool); 5] = [
+    ("Do you have full working rights?", true),
+    ("Are you legally entitled to work here?", true),
+    ("Are you allowed to take a job here?", false),
+    ("I am authorized to work in the country of this job", false),
+    ("Besitzen Sie eine gültige Arbeitserlaubnis?", false),
 ];
 
-/// What `me` does with a field once the candidate answered "Yes" to the question that `asker` kept.
+fn owned(options: &[&str]) -> Vec<String> {
+    options.iter().map(|&option| option.to_owned()).collect()
+}
+
+/// `me` once the candidate answered the question that a form kept under `key`.
+fn told(mut me: Me, key: &str, answer: &str) -> Me {
+    match country_of_right(key) {
+        Some(country) => me.facts.work_rights.push(WorkRight {
+            country: country.to_owned(),
+            right: Some(Unrestricted),
+        }),
+        None => {
+            me.learned.insert(key.to_owned(), answer.to_owned());
+        }
+    }
+    me
+}
+
+/// What `me` does with a field once the candidate answered what `asker` asked of it.
 fn after_yes(asker: &Me, me: Me, field: &Field, options: &[&str]) -> String {
-    let owned: Vec<String> = options.iter().map(|&option| option.to_owned()).collect();
-    let (key, _) = asker.question(field, &owned);
-    let me = Me {
-        learned: HashMap::from([(key, "Yes".to_owned())]),
-        ..me
-    };
-    says(&me, field, options)
+    let (key, _) = asker.question(field, &owned(options));
+    says(&told(me, &key, "Yes"), field, options)
 }
 
 #[test]
 fn an_answer_to_a_permit_question_that_names_no_country_stays_in_its_country() {
     let german = me(&[], "DE");
-    for label in BARE {
+    for (label, is_known) in BARE {
         for (control, options) in CONTROLS {
             let field = field(label, control, true);
-            let (_, asked) = german.question(&field, &[]);
-            assert_eq!(asked, format!("{label} (Germany)"));
+            let (_, asked) = german.question(&field, &owned(options));
+            let own = match is_known && control != Control::Checkbox {
+                true => "Where you may work: Germany".to_owned(),
+                false => format!("{label} (Germany)"),
+            };
+            assert_eq!(asked, own, "{control:?}");
             let answered = match control {
-                Control::Radio => "picks Yes",
-                Control::Text => "writes Yes",
-                Control::Checkbox => "ticks true",
-                _ => "fills Search(\"Yes\", Exactly(\"Yes\"))",
+                Control::Checkbox => "ticks true".to_owned(),
+                _ => expected("Yes", control),
             };
             let other = Me {
                 application: "application-2".to_owned(),
@@ -1020,12 +816,12 @@ fn a_job_in_no_clear_country_never_takes_the_answer_of_another() {
         job_country: None,
         ..me(&everywhere, "IN")
     };
-    for label in BARE {
+    for (label, _) in BARE {
         for (control, options) in CONTROLS {
             let field = field(label, control, true);
             assert_eq!(says(&remote("application-1"), &field, options), ASKS);
             let asker = remote("application-1");
-            let (_, asked) = asker.question(&field, &[]);
+            let (_, asked) = asker.question(&field, &owned(options));
             assert_eq!(asked, format!("{label} (ClickHouse)"));
             let own = after_yes(&asker, remote("application-1"), &field, options);
             assert_ne!(own, ASKS, "{label} ({control:?})");
@@ -1050,13 +846,13 @@ fn a_permit_question_under_a_heading_of_another_country_is_not_about_the_jobs() 
         field.section = heading.to_owned();
         assert_eq!(says(&me, &field, YES_NO), answer, "{heading}");
     }
-    let (key, asked) = me.question(&field, &[]);
+    let (key, asked) = me.question(&field, &owned(YES_NO));
     assert_eq!(
         asked,
-        "Are you authorized to work? (ClickHouse, India and the United Kingdom)"
+        "India and the United Kingdom · Are you authorized to work?"
     );
     field.section = "For the US".to_owned();
-    assert_ne!(me.question(&field, &[]).0, key);
+    assert_ne!(me.question(&field, &owned(YES_NO)).0, key);
 }
 
 #[test]
@@ -1074,6 +870,154 @@ fn georgia_is_the_country_when_the_job_is_there() {
     assert_eq!(after_yes(&here, me(&[], "GE"), &field, YES_NO), ASKS);
 }
 
+/// The rows of the check's `reuse.tsv`: a "Yes" for the first job never fills the second.
+#[test]
+fn an_answer_for_1_country_is_never_used_in_another_whatever_the_question_names() {
+    for (employer, first, second, label) in [
+        (
+            "Acme",
+            "US",
+            "DE",
+            "If you are applying from outside the UK, do you have the right to work in the country where this role is based?",
+        ),
+        (
+            "Acme",
+            "US",
+            "DE",
+            "Are you authorized to work in the country where this job is located (for example, the United States)?",
+        ),
+        (
+            "Air India",
+            "GB",
+            "DE",
+            "Will you require sponsorship from Air India for your right to work in your current location?",
+        ),
+        (
+            "Canada Goose",
+            "CA",
+            "GB",
+            "Do you require visa sponsorship from Canada Goose?",
+        ),
+        (
+            "Jordan",
+            "US",
+            "DE",
+            "Do you require visa sponsorship from Jordan?",
+        ),
+        (
+            "Acme",
+            "IN",
+            "DE",
+            "Are you eligible to be hired in the country where this role is based?",
+        ),
+        ("Acme", "IN", "DE", "Are you legal to work here?"),
+        (
+            "Acme",
+            "IN",
+            "DE",
+            "Do you have any restrictions on taking a job in this country?",
+        ),
+        (
+            "Acme",
+            "IE",
+            "GB",
+            "Do you have the right to work in the EU?",
+        ),
+        (
+            "Acme",
+            "US",
+            "DE",
+            "Are you authorized to work in this country?",
+        ),
+        (
+            "Acme",
+            "US",
+            "DE",
+            "I am authorized to work in the country of this job. If I need a visa for the United States, I will say so.",
+        ),
+        (
+            "Acme",
+            "",
+            "DE",
+            "Are you authorized to work in the country you live in?",
+        ),
+        (
+            "Acme",
+            "IN",
+            "DE",
+            "Are you a citizen or permanent resident?",
+        ),
+    ] {
+        let at = |application: &str, job: &str| Me {
+            company: employer.to_owned(),
+            application: application.to_owned(),
+            ..me(&[], job)
+        };
+        for (control, options) in CONTROLS {
+            let field = field(label, control, true);
+            let again = after_yes(&at("1", first), at("1", first), &field, options);
+            assert_ne!(again, ASKS, "{label} ({control:?})");
+            let got = after_yes(&at("1", first), at("2", second), &field, options);
+            assert_eq!(got, ASKS, "{label} ({control:?})");
+        }
+    }
+}
+
+/// The candidate answered 1 wording of a question the app knows, so no other wording asks again.
+#[test]
+fn a_permit_question_the_app_knows_asks_where_the_candidate_may_work_and_only_once() {
+    let first = field(
+        "Are you legally authorized to work in the country in which you are applying?",
+        Control::Radio,
+        true,
+    );
+    let second = field(
+        "Will you now or in the future require sponsorship to work in India?",
+        Control::Radio,
+        true,
+    );
+    let asker = me(&[], "IN");
+    let (key, asked) = asker.question(&first, &owned(YES_NO));
+    assert_eq!(asked, "Where you may work: India");
+    assert_eq!(country_of_right(&key), Some("IN"));
+    assert_eq!(asker.question(&second, &owned(YES_NO)).0, key);
+    let after = told(me(&[], "IN"), &key, "Yes");
+    assert_eq!(says(&after, &first, YES_NO), "picks Yes");
+    assert_eq!(says(&after, &second, YES_NO), "picks No");
+    let other = field("Right to work in IN", Control::Radio, true);
+    let (key, _) = asker.question(&other, &owned(YES_NO));
+    assert_eq!(country_of_right(&key), None);
+}
+
+/// 1 form offers "Yes" and the next one "Yes, I am authorized". Neither undoes the answer of the other.
+#[test]
+fn an_answer_fits_the_other_words_of_the_same_yes_and_no() {
+    let own = &["Yes, I am authorized", "No, I am not"][..];
+    let label = "Are you authorized to work in India?";
+    let known = me(&[("IN", Unrestricted)], "IN");
+    let radio = field(label, Control::Radio, true);
+    assert_eq!(says(&known, &radio, own), "picks Yes, I am authorized");
+    assert_eq!(says(&known, &radio, YES_NO), "picks Yes");
+    let label = "Do you hold what you need to be hired in India?";
+    let unknown = field(label, Control::Radio, true);
+    let own = &["Yes, I do", "No, I do not"][..];
+    for (answer, options, got) in [
+        ("Yes", own, "picks Yes, I do"),
+        ("No", own, "picks No, I do not"),
+        ("Yes, I do", YES_NO, "picks Yes"),
+        ("Yes, with a visa", YES_NO, ASKS),
+        ("Yes", &["Yes, with a visa", "No"], ASKS),
+        ("Yes", &["Yes, I do", "Yes, with a visa", "No"], ASKS),
+        ("Yes", &["Yes, I do", "Not sure", "No"], "picks Yes, I do"),
+        ("Yes", &["Yes, I do", "A citizen", "No"], ASKS),
+        ("No", &["Yes, I do", "Never"], ASKS),
+    ] {
+        let (key, _) = me(&[], "IN").question(&unknown, &owned(options));
+        let me = told(me(&[], "IN"), &key, answer);
+        assert_eq!(says(&me, &unknown, options), got, "{answer}: {options:?}");
+    }
+}
+
 #[test]
 fn an_answer_the_candidate_gave_picks_only_the_option_that_says_the_same() {
     let label = "What is your work authorization in India?";
@@ -1082,7 +1026,7 @@ fn an_answer_the_candidate_gave_picks_only_the_option_that_says_the_same() {
     let (key, asked) = asker.question(&field, &[]);
     assert_eq!(
         (key.as_str(), asked.as_str()),
-        ("what is your work authorization in india", label)
+        ("what is your work authorization in india in in", label)
     );
     for (answer, options, got) in [
         ("Yes", &["Yes, with a visa", "No"][..], ASKS),
@@ -1090,22 +1034,21 @@ fn an_answer_the_candidate_gave_picks_only_the_option_that_says_the_same() {
         ("Visa", &["Visa holder", "Citizen"], ASKS),
         ("Citizen", &["Visa holder", "Citizen"], "picks Citizen"),
     ] {
-        let me = Me {
-            learned: HashMap::from([(key.clone(), answer.to_owned())]),
-            ..me(&[], "IN")
-        };
+        let me = told(me(&[], "IN"), &key, answer);
         assert_eq!(says(&me, &field, options), got, "{answer}: {options:?}");
     }
 }
 
-/// More wordings than the check had, each with what a candidate with no answer gets.
+/// More wordings than the checks had.
 #[test]
 fn a_question_is_about_a_permit_by_what_it_asks_and_not_by_1_word() {
     let mut wrong = Vec::new();
-    for (label, is_permit) in [
+    for (label, about_permit) in [
         ("Are you authorised to start work in India?", true),
         ("Are you unable to work in India?", true),
         ("Could you work in Germany?", true),
+        ("Can you start work in India on 1 March?", true),
+        ("Are you able to work 40 hours a week in the UK?", true),
         (
             "Are there any restrictions on your ability to work in Canada?",
             true,
@@ -1119,28 +1062,335 @@ fn a_question_is_about_a_permit_by_what_it_asks_and_not_by_1_word() {
             true,
         ),
         ("Work eligibility", true),
+        ("Are you legal to work?", true),
         ("Do you have experience with CPT codes?", false),
         ("Do you have experience with ITAR?", false),
         ("Do you have experience with export controls?", false),
         ("Is this the kind of work you want to do in India?", false),
-        ("Can you start work in India on 1 March?", false),
+        ("Are you able to work in India time zone hours?", false),
+        ("Are you able to work UK business hours?", false),
         ("Have you managed event sponsors in India?", false),
+        ("Have you closed a sponsorship deal?", false),
         (
             "We do not discriminate by citizenship. Have you read this?",
             false,
         ),
     ] {
-        let got = says(&me(&[], "IN"), &field(label, Control::Radio, true), YES_NO);
-        let ticked = says(&me(&[], "IN"), &field(label, Control::Checkbox, true), &[]);
-        let is_right = match is_permit {
-            true => got == ASKS && ticked == ASKS,
-            false => ticked == "ticks true",
-        };
-        if !is_right {
-            wrong.push(format!("{label}: {got}, {ticked}"));
+        if is_permit(label, "ClickHouse") != about_permit {
+            wrong.push(label.to_owned());
         }
     }
-    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    is_clean(&wrong);
+}
+
+/// A box that the app ticks on its own holds a consent, and no fact that the candidate never gave.
+#[test]
+fn a_required_box_is_ticked_only_for_a_consent() {
+    let mut wrong = Vec::new();
+    for (label, help, got) in [
+        ("I agree to the terms of use", "", "ticks true"),
+        (
+            "By submitting this application, I agree that I have read the Privacy Policy and confirm that ClickHouse may store my personal details.",
+            "",
+            "ticks true",
+        ),
+        (
+            "Yes, I have read and consent to the terms and conditions",
+            "",
+            "ticks true",
+        ),
+        (
+            "By checking this box, I consent to ClickHouse processing the answers I gave above.",
+            "",
+            "ticks true",
+        ),
+        (
+            "I hereby certify that my answers are true and complete. I understand that a false one ends my employment if I am hired.",
+            "",
+            "ticks true",
+        ),
+        ("I agree", "I agree to the privacy policy", "ticks true"),
+        ("I am at least 18 years of age", "", "ticks true"),
+        (
+            "I am at least 18 years of age and may be hired here",
+            "",
+            ASKS,
+        ),
+        ("I agree", "I can take this job in India. I agree", ASKS),
+        ("I agree", "You are allowed to hold this job. I agree", ASKS),
+        ("I agree to the terms and I am free to be hired", "", ASKS),
+        ("I agree to the terms and am free to be hired", "", ASKS),
+        ("I accept the terms of my stay in Germany", "", ASKS),
+        ("I acknowledge that my papers are in order", "", ASKS),
+        ("I acknowledge being an Indian national", "", ASKS),
+        ("I agree to these terms", "I can be hired in India", ASKS),
+        ("I agree to be posted to Canada", "", ASKS),
+        ("I confirm", "", ASKS),
+        ("I certify that all of this applies to me", "", ASKS),
+        ("I declare that nothing stops me from this job", "", ASKS),
+        ("I have a driving licence", "", ASKS),
+        ("I am an Indian national", "", ASKS),
+    ] {
+        let field = Field {
+            about: help.to_owned(),
+            ..field(label, Control::Checkbox, true)
+        };
+        let said = says(&me(&[], "IN"), &field, &[]);
+        if said != got {
+            wrong.push(format!("{label} ({help}): {said}"));
+        }
+        let choice = Field {
+            control: Control::Checkboxes,
+            ..field
+        };
+        let chosen = says(&me(&[], "IN"), &choice, &["I agree"]);
+        if chosen != ASKS && got == ASKS {
+            wrong.push(format!("{label} ({help}), as a choice: {chosen}"));
+        }
+    }
+    is_clean(&wrong);
+}
+
+/// A name, a number and a consent under a heading about the right to work say nothing of it.
+#[test]
+fn no_rule_that_guesses_answers_under_a_heading_about_the_right_to_work() {
+    let options = &["Yes", "No"][..];
+    let mut wrong = Vec::new();
+    for (heading, label, control, options, got) in [
+        (
+            "Work authorization",
+            "Do you agree?",
+            Control::Radio,
+            options,
+            ASKS,
+        ),
+        (
+            "Work authorization",
+            "Are you comfortable?",
+            Control::Radio,
+            options,
+            ASKS,
+        ),
+        (
+            "Work authorization",
+            "I agree",
+            Control::Checkbox,
+            &[],
+            ASKS,
+        ),
+        ("Work authorization", "Skills", Control::Text, &[], ASKS),
+        (
+            "Where are you authorized to work?",
+            "Country",
+            Control::Combobox,
+            &[],
+            ASKS,
+        ),
+        ("Employment eligibility", "Type", Control::Text, &[], ASKS),
+        ("Employment", "Current status", Control::Text, &[], ASKS),
+        ("Employment", "Type", Control::Text, &[], MODEL),
+        (
+            "Work authorization",
+            "Are you over 18?",
+            Control::Radio,
+            options,
+            "picks Yes",
+        ),
+        (
+            "",
+            "Are you over 18 and free to be hired?",
+            Control::Radio,
+            options,
+            ASKS,
+        ),
+        (
+            "",
+            "Are you able to work more than 20 hours a week?",
+            Control::Radio,
+            options,
+            ASKS,
+        ),
+        (
+            "",
+            "Are you able to start work without restrictions?",
+            Control::Radio,
+            options,
+            ASKS,
+        ),
+        (
+            "",
+            "Are you able to travel to the US?",
+            Control::Radio,
+            options,
+            ASKS,
+        ),
+        (
+            "",
+            "Are you willing to work in Germany?",
+            Control::Radio,
+            options,
+            ASKS,
+        ),
+        (
+            "",
+            "Do you hold an active security clearance?",
+            Control::Radio,
+            options,
+            ASKS,
+        ),
+        ("", "Do you have a car?", Control::Radio, options, ASKS),
+        (
+            "",
+            "What do your papers allow?",
+            Control::LongText,
+            &[],
+            ASKS,
+        ),
+        (
+            "",
+            "What would you change about our product?",
+            Control::LongText,
+            &[],
+            MODEL,
+        ),
+    ] {
+        let field = Field {
+            section: heading.to_owned(),
+            ..field(label, control, true)
+        };
+        let mut me = me(&[], "IN");
+        me.facts.notice = Some(Notice::Available);
+        let said = says(&me, &field, options);
+        if said != got {
+            wrong.push(format!("{heading}, {label}: {said}, not {got}"));
+        }
+    }
+    is_clean(&wrong);
+}
+
+#[test]
+fn a_question_with_no_label_is_read_by_the_words_around_it() {
+    for (about, got) in [
+        ("Are you allowed to take a job in India? Yes No", ASKS),
+        ("Do you have experience with Kafka? Yes No", MODEL),
+    ] {
+        let field = Field {
+            about: about.to_owned(),
+            ..field("", Control::Radio, true)
+        };
+        assert_eq!(says(&me(&[], "IN"), &field, YES_NO), got, "{about}");
+    }
+}
+
+/// "US" in a text of capitals may be the word "us", and South Sudan is not Sudan.
+#[test]
+fn a_country_is_read_by_its_whole_name_and_never_in_the_word_us() {
+    for (label, rights, job, got) in [
+        (
+            "DO YOU REQUIRE SPONSORSHIP FROM US?",
+            [("US", Unrestricted), ("DE", SponsorshipNow)],
+            "DE",
+            ASKS,
+        ),
+        (
+            "Are you authorized to work in South Sudan?",
+            [("SS", SponsorshipNow), ("SD", Unrestricted)],
+            "SS",
+            "picks No",
+        ),
+        (
+            "Are you authorized to work in Guinea-Bissau?",
+            [("GN", Unrestricted), ("GW", SponsorshipNow)],
+            "GN",
+            "picks No",
+        ),
+    ] {
+        let field = field(label, Control::Radio, true);
+        assert_eq!(says(&me(&rights, job), &field, YES_NO), got, "{label}");
+    }
+}
+
+#[test]
+fn a_question_about_the_current_location_is_about_where_the_candidate_lives() {
+    let label = "Do you require sponsorship by an employer for your right to work in your current location?";
+    let field = field(label, Control::Radio, true);
+    let rights = [("DE", Unrestricted), ("IN", SponsorshipNow)];
+    let mut me = me(&rights, "DE");
+    assert_eq!(says(&me, &field, YES_NO), ASKS);
+    me.facts.country = "IN".to_owned();
+    assert_eq!(says(&me, &field, YES_NO), "picks Yes");
+}
+
+/// 1 form of `permit-forms.txt`, and what the candidate has to answer before it is full.
+struct Played {
+    form: &'static str,
+    asked: Vec<String>,
+}
+
+/// Plays the 30 forms in order. The candidate needs no visa in any country, and answers each question.
+async fn played(rights: &[(&str, RightToWork)], home: &str) -> Result<Vec<Played>, CoreError> {
+    let index = places::index().await?;
+    let lines = include_str!("../../../../fixtures/apply/permit-forms.txt").lines();
+    let rows: Vec<Vec<&str>> = lines.skip(1).map(|line| parts(line, '\t')).collect();
+    let mut candidate = me(rights, "");
+    candidate.facts.country = home.to_owned();
+    let mut forms = Vec::new();
+    for form in rows.chunk_by(|one, next| one[0] == next[0]) {
+        candidate.job_country = index.only_country(form[0][1]);
+        candidate.company = form[0][2].to_owned();
+        candidate.application = form[0][0].to_owned();
+        let mut asked = Vec::new();
+        for row in form {
+            let field = field(row[3], Control::Radio, true);
+            if says(&candidate, &field, YES_NO) == ASKS {
+                let (key, label) = candidate.question(&field, &owned(YES_NO));
+                asked.push(label);
+                candidate = told(candidate, &key, row[4]);
+            }
+            let got = says(&candidate, &field, YES_NO);
+            assert_eq!(got, format!("picks {}", row[4]), "{}: {}", row[0], row[3]);
+        }
+        forms.push(Played {
+            form: row_name(form[0][0]),
+            asked,
+        });
+    }
+    Ok(forms)
+}
+
+fn row_name(form: &'static str) -> &'static str {
+    form.split('-').next().unwrap_or(form)
+}
+
+#[tokio::test]
+async fn at_most_5_of_30_forms_pause_once_the_app_knows_the_country() -> Result<(), CoreError> {
+    let codes = ["US", "GB", "IN", "DE", "IE", "CA", "AU", "SG"];
+    let everywhere = codes.map(|code| (code, Unrestricted));
+    let left = ["F07", "F23", "F24", "F26", "F30"];
+    let homeless = ["F05", "F07", "F22", "F23", "F24", "F26", "F30"];
+    for (rights, home, pauses) in [
+        (&everywhere[..], "IN", &left[..]),
+        (&everywhere, "", &homeless),
+    ] {
+        let forms = played(rights, home).await?;
+        let paused = forms.iter().filter(|played| !played.asked.is_empty());
+        let paused: Vec<&str> = paused.map(|played| played.form).collect();
+        let count = paused.len();
+        println!("{count} of 30 forms pause with every right stored, home {home:?}: {paused:?}");
+        assert_eq!(paused, pauses);
+    }
+    let forms = played(&[], "IN").await?;
+    let paused = forms
+        .iter()
+        .filter(|played| !played.asked.is_empty())
+        .count();
+    let asked: Vec<&String> = forms.iter().flat_map(|played| &played.asked).collect();
+    let rights = asked
+        .iter()
+        .filter(|label| label.starts_with("Where you may work: "));
+    println!("{paused} of 30 forms pause with nothing stored, and ask {asked:#?}");
+    assert_eq!(rights.count(), codes.len() - 1);
+    Ok(())
 }
 
 /// The rows of the check's `country-and-options.tsv` that an answer for 1 country filled for another.

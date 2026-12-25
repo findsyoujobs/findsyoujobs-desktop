@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 
 use super::fill::Asked;
 use super::form::Control;
+use super::permit::is_permit;
 use super::rules::Fill;
 use super::words::{Said, Want};
 use crate::error::{CoreError, ErrorCode};
@@ -27,6 +28,9 @@ pub(super) struct Material {
     /// The candidate's facts, as lines.
     pub facts: String,
     pub resume: String,
+    /// How to reach the candidate and where they live, which proves nothing that a form asks.
+    pub contact: String,
+    pub company: String,
     /// The title, the employer and the text of the posting.
     pub posting: String,
 }
@@ -199,7 +203,8 @@ fn checked(answer: &Answer, asked: &Asked, material: &Material) -> Result<Option
                 return Err(format!("the resume does not name \"{stray}\""));
             }
         } else {
-            proven(&answer.evidence, &field.label, &own)?;
+            let contact = Text::new(&[&material.contact]);
+            proven(&answer.evidence, &field.label, &own, &contact)?;
         }
         return Ok((!texts.is_empty()).then_some(Fill::Pick(texts)));
     }
@@ -225,6 +230,9 @@ fn checked(answer: &Answer, asked: &Asked, material: &Material) -> Result<Option
             return Err(format!("nothing the app has says \"{stray}\""));
         }
     }
+    if states_a_right(text, &material.resume, &material.company) {
+        return Err("only the candidate may speak of their right to work".to_owned());
+    }
     if let Some(limit) = field.limit.filter(|limit| text.chars().count() > *limit) {
         return Err(format!("it is longer than {limit} characters"));
     }
@@ -241,10 +249,13 @@ fn checked(answer: &Answer, asked: &Asked, material: &Material) -> Result<Option
 }
 
 /// Whether the resume says what an answer rests on. A question that names a number, such as
-/// "8+ years", needs a passage with a number as high.
-fn proven(evidence: &str, question: &str, own: &Text) -> Result<(), String> {
+/// "8+ years", needs a passage with a number as high. The contact lines alone prove nothing.
+fn proven(evidence: &str, question: &str, own: &Text, contact: &Text) -> Result<(), String> {
     if !own.has(evidence) {
         return Err("`evidence` is not a passage of the resume or the facts".to_owned());
+    }
+    if Said::new(evidence).each().all(|word| contact.has(word)) {
+        return Err("`evidence` says only who or where the candidate is".to_owned());
     }
     let counts = |text: &str| -> Vec<u32> {
         let counts = Said::new(text);
@@ -260,6 +271,11 @@ fn proven(evidence: &str, question: &str, own: &Text) -> Result<(), String> {
         true => Ok(()),
         false => Err(format!("`evidence` states no number of {wanted} or more")),
     }
+}
+
+/// Whether a text of a model says something of the right to work that the resume does not speak of.
+fn states_a_right(text: &str, resume: &str, company: &str) -> bool {
+    is_permit(text, company) && !is_permit(resume, company)
 }
 
 /// The first number or name of a text that `known` does not hold. A name is a word with a capital
@@ -287,33 +303,4 @@ fn stray_fact(text: &str, known: &Text) -> Option<String> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_text_states_no_number_and_no_name_that_the_app_does_not_have() {
-        let known = Text::new(&["I moved 40 services to Kafka at Brightwater. 4M transfers"]);
-        for (text, stray) in [
-            ("Your work on Kafka is what I did at Brightwater.", None),
-            ("Moving 40 services taught me care. Speed came later.", None),
-            ("I moved 400 services.", Some("400")),
-            ("I ran it on Kubernetes.", Some("Kubernetes")),
-            ("PostgreSQL is my tool.", Some("PostgreSQL")),
-            ("Brightwater's ledgers settle 4M transfers.", None),
-        ] {
-            assert_eq!(stray_fact(text, &known).as_deref(), stray, "{text}");
-        }
-    }
-
-    #[test]
-    fn a_number_of_years_needs_a_passage_that_states_it() {
-        let own = Text::new(&["Backend engineer with 6 years in payments. Kafka since 2018."]);
-        let question = "Do you have 5+ years of experience in payments?";
-        assert_eq!(proven("6 years in payments", question, &own), Ok(()));
-        assert!(proven("Kafka since 2018", question, &own).is_err());
-        assert!(proven("9 years in payments", question, &own).is_err());
-        let more = "Do you have 8+ years of experience in payments?";
-        assert!(proven("6 years in payments", more, &own).is_err());
-        assert!(proven("", "Do you know Kafka?", &own).is_err());
-    }
-}
+mod ask_test;

@@ -136,6 +136,18 @@ const submitted = async (event) => {
   location.href = `${place}/confirmation`;
 };
 
+const holes = () => {
+  const apart = make("<div><p>Are you legally authorized to work in India?</p></div>");
+  apart.append(select({ id: "question_24", label: "Please confirm", required: true, options: YES_NO }));
+  return [
+    consent("question_20", "I am an Indian national"),
+    consent("question_21", "I have legal status in India"),
+    select({ id: "question_22", label: "Are you able to start working in India without any restrictions?", required: true, options: YES_NO }),
+    select({ id: "question_23", label: "Are you legal to work in India?", required: true, options: YES_NO }),
+    apart,
+  ];
+};
+
 const fields = () => {
   const eeo = make('<div class="eeoc__container"></div>');
   const DECLINE = "Decline To Self Identify";
@@ -201,6 +213,7 @@ const fields = () => {
           select({ id: "question_16", label: "Do you have full working rights in India?", required: true, options: YES_NO }),
         ]
       : []),
+    ...(scenario === "holes" ? holes() : []),
     ...(scenario === "account" ? [make('<div><label for="password">Password*</label><input type="password" id="password" required></div>')] : []),
     eeo,
     consent("gdpr_demographic_data_consent_given_1", "By checking this box, I consent to Kelpie Pay processing the answers I gave above."),

@@ -187,47 +187,72 @@ async fn an_answer_the_candidate_gives_once_fills_the_form_that_asked_and_every_
     app.close_chrome().await
 }
 
-#[tokio::test]
-async fn a_country_with_no_answer_stops_the_form_until_the_candidate_answers_each_question()
--> Outcome {
+/// Answers what the app asks until the form goes out: `right` for where the candidate may work, "Yes"
+/// where the form takes a yes, and "Employment" in a text. Gives what each pause asked.
+async fn played(app: &App, id: &str, right: &str) -> Outcome<Vec<Vec<String>>> {
+    let yes_no = serde_json::json!(["Yes", "No"]);
+    let mut pauses = Vec::new();
+    let mut form = app.applied(id).await?;
+    while form["runs"][0]["status"] == "waiting_for_user" {
+        assert_eq!(app.ats.sent().len(), 0);
+        let mut asked = Vec::new();
+        for question in open(app).await? {
+            let answer = match &question["options"] {
+                _ if !question["country"].is_null() => right,
+                options if *options == yes_no => "Yes",
+                _ => "Employment",
+            };
+            let told = serde_json::json!({ "key": question["key"], "answer": answer });
+            app.call("applicant.answer", told).await?;
+            asked.push(question["label"].as_str().unwrap_or_default().to_owned());
+        }
+        assert!(!asked.is_empty(), "it asks nothing: {form:#}");
+        pauses.push(asked);
+        assert_eq!(open(app).await?, Vec::<Value>::new());
+        form = app.applied(id).await?;
+    }
+    assert_eq!(form["runs"][0]["status"], "submitted", "{form:#}");
+    Ok(pauses)
+}
+
+/// The questions that wait for the candidate.
+async fn open(app: &App) -> Outcome<Vec<Value>> {
+    let mut applicant = app.call("applicant.get", serde_json::json!({})).await?;
+    let questions = applicant["questions"].take();
+    let questions: Vec<Value> = serde_json::from_value(questions)?;
+    let open = questions.into_iter().filter(|one| one["answer"].is_null());
+    Ok(open.collect())
+}
+
+async fn with_no_right() -> Outcome<App> {
     let app = App::ready().await?;
     let mut unsaid = super::facts();
     unsaid["work_rights"][0]["right"] = Value::Null;
     app.call("applicant.save", unsaid).await?;
+    Ok(app)
+}
+
+#[tokio::test]
+async fn a_country_with_no_answer_stops_the_form_until_the_candidate_says_where_they_may_work()
+-> Outcome {
+    let app = with_no_right().await?;
     let id = app.application("greenhouse", "permit").await?;
-    let yes_no = serde_json::json!(["Yes", "No"]);
-    let mut asked = Vec::new();
-    let mut form = app.applied(&id).await?;
-    while form["runs"][0]["status"] == "waiting_for_user" {
-        assert_eq!(app.ats.sent().len(), 0);
-        let applicant = app.call("applicant.get", serde_json::json!({})).await?;
-        let questions = applicant["questions"].as_array().ok_or("no questions")?;
-        for question in questions.iter().filter(|one| one["answer"].is_null()) {
-            let answer = match question["options"] == yes_no {
-                true => "Yes",
-                false => "Employment",
-            };
-            let told = serde_json::json!({ "key": question["key"], "answer": answer });
-            app.call("applicant.answer", told).await?;
-            assert!(!asked.contains(&question["label"]), "asked twice: {form:#}");
-            asked.push(question["label"].clone());
-        }
-        form = app.applied(&id).await?;
-    }
-    assert_eq!(form["runs"][0]["status"], "submitted", "{form:#}");
-    let permits = [
-        "I confirm that I am authorized to work in the country of this job (India)",
-        "I am legally entitled to work in India",
-        "Are you legally authorized to work in India?",
-        "Will you now or in the future require visa sponsorship to work in India?",
-        "Are you able to live and work in India?",
-        "Do you have full working rights in India?",
-        "Which visa do you need? (India)",
+    let pauses = played(&app, &id, "sponsorship_later").await?;
+    let wanted = [
+        &[
+            "I confirm that I am authorized to work in the country of this job (India)",
+            "I am legally entitled to work in India",
+            "Where you may work: India",
+        ][..],
+        &["Do you have full working rights in India?"],
+        &["Which visa do you need? (India)"],
     ];
-    assert_eq!(asked, permits);
-    let guessed = app.asked().concat();
-    let is_permit = |label: &String| permits.iter().any(|permit| permit.starts_with(label));
-    assert!(!guessed.iter().any(is_permit), "{guessed:?}");
+    assert_eq!(pauses, wanted);
+    let applicant = app.call("applicant.get", serde_json::json!({})).await?;
+    assert_eq!(
+        applicant["facts"]["work_rights"],
+        serde_json::json!([{ "country": "IN", "right": "sponsorship_later" }])
+    );
     let sent = app.sent()?;
     for (field, value) in [
         ("question_2", "Yes"),
@@ -243,6 +268,48 @@ async fn a_country_with_no_answer_stops_the_form_until_the_candidate_answers_eac
     app.close_chrome().await
 }
 
+/// The 5 questions that a form got an answer to with nothing stored, in the lab repo's
+/// `coding-agent/evidence/2026-12-26-sri-83-verify/`. The model here says yes to all of them.
+#[tokio::test]
+async fn no_rule_and_no_model_answers_a_question_about_the_right_to_work_and_1_pause_asks_all()
+-> Outcome {
+    let app = with_no_right().await?;
+    app.llm.otherwise(|received| {
+        let all = super::questions(received).into_iter().map(|question| {
+            let mut said = super::answer(&question);
+            if said["answer"].is_null() {
+                said = serde_json::json!({ "answer": "Yes", "evidence": "Pune, India" });
+            }
+            said["id"] = question["id"].clone();
+            said
+        });
+        let answers = all.collect::<Vec<_>>();
+        super::streamed(&serde_json::json!({ "answers": answers }).to_string())
+    });
+    let id = app.application("greenhouse", "holes").await?;
+    let pauses = played(&app, &id, "unrestricted").await?;
+    let asked = [
+        "I am an Indian national (India)",
+        "I have legal status in India",
+        "Where you may work: India",
+        "Are you able to start working in India without any restrictions?",
+        "Apply for this job · Please confirm · Are you legally authorized to work in India? Select... v",
+    ];
+    assert_eq!(pauses, [&asked[..]]);
+    let guessed = app.asked().concat();
+    let is_legal = |label: &&String| label.contains("India") || label.contains("confirm");
+    assert_eq!(guessed.iter().find(is_legal), None, "{guessed:?}");
+    let sent = app.sent()?;
+    for field in ["question_20", "question_21"] {
+        assert_eq!(sent.value(field), Some("1"), "{field}: {sent:?}");
+    }
+    for field in ["question_2", "question_22", "question_23", "question_24"] {
+        assert_eq!(sent.value(field), Some("Yes"), "{field}: {sent:?}");
+    }
+    assert_eq!(sent.value("question_3"), Some("No"), "{sent:?}");
+    app.close_chrome().await
+}
+
 #[tokio::test]
 async fn a_remote_job_takes_no_permit_answer_of_the_country_the_candidate_lives_in() -> Outcome {
     let app = App::ready().await?;
@@ -250,17 +317,17 @@ async fn a_remote_job_takes_no_permit_answer_of_the_country_the_candidate_lives_
     let form = app.applied(&id).await?;
     assert_eq!(form["runs"][0]["status"], "waiting_for_user", "{form:#}");
     assert_eq!(app.ats.sent().len(), 0);
-    let applicant = app.call("applicant.get", serde_json::json!({})).await?;
-    let questions = applicant["questions"].as_array().ok_or("no questions")?;
-    let open = questions.iter().filter(|one| one["answer"].is_null());
-    let asked: Vec<&Value> = open.map(|one| &one["label"]).collect();
+    let open = open(&app).await?;
+    let asked: Vec<&Value> = open.iter().map(|one| &one["label"]).collect();
     assert_eq!(
         asked,
         [
             "I confirm that I am authorized to work in the country of this job (Kelpie Pay)",
-            "I am legally entitled to work in India",
+            "I am legally entitled to work in India (Kelpie Pay)",
         ]
     );
+    let is_for_it = |one: &Value| one["key"].as_str().is_some_and(|key| key.ends_with(&id));
+    assert!(open.iter().all(is_for_it), "{open:#?}");
     app.close_chrome().await
 }
 

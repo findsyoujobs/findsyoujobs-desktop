@@ -1,0 +1,277 @@
+# asked about	job in	employer	field	heading	question	options	help	nothing stored	other countries stored	no visa	visa later	visa now
+US	US	ClickHouse	radio		Are you legally authorized to work in the United States?	Yes|No		asks	asks	Yes	Yes	No
+US	US	ClickHouse	radio		Are you legally authorized to work in the United States for any employer?	Yes|No		asks	asks	Yes	asks	No
+DE	DE	ClickHouse	radio		Are you authorized to work in the country where the job is located?	Yes|No		asks	asks	Yes	Yes	No
+DE	DE	ClickHouse	radio		Are you legally authorized to work in the country where this role is located?	Yes|No		asks	asks	Yes	Yes	No
+IN	IN	ClickHouse	radio		Are you eligible for employment in India?	Yes|No		asks	asks	Yes	Yes	No
+GB	GB	ClickHouse	radio		Are you legally entitled to work in the United Kingdom?	Yes|No		asks	asks	Yes	Yes	No
+US	US	ClickHouse	radio		are you authorized to work?	Yes|No		asks	asks	Yes	Yes	No
+US	US	ClickHouse	radio		Will you now or in the future require sponsorship for employment visa status in this country?	Yes|No		asks	asks	No	Yes	Yes
+US	US	ClickHouse	radio		Will you now or in the future require sponsorship for employment visa status or work authorization?	Yes|No		asks	asks	No	Yes	Yes
+DE	DE	ClickHouse	radio		Would you require visa sponsorship to work in the country in which this position is based?	Yes|No		asks	asks	No	asks	Yes
+DE	DE	ClickHouse	radio		Will you require sponsorship from ClickHouse for your right to work in your current location?	Yes|No		asks	asks	asks	asks	asks
+CA	CA	ClickHouse	radio		Will you now or in the future require visa sponsorship from ClickHouse for your right to work in Canada?	Yes|No		asks	asks	No	Yes	Yes
+DE	DE	ClickHouse	radio		Do you require sponsorship by an employer for your right to work in your current location?	Yes|No		asks	asks	asks	asks	asks
+US	US	ClickHouse	radio		Are you authorized to work in the U.S. without company sponsorship?	Yes|No		asks	asks	Yes	asks	No
+US	US	ClickHouse	radio		Are you able to work for any employer in the United States?	Yes|No		asks	asks	Yes	asks	No
+US	US	ClickHouse	radio		Are you able to work in the U.S.?	Yes|No		asks	asks	Yes	Yes	No
+US	US	ClickHouse	radio		Are you currently able to work legally in the US?	Yes|No		asks	asks	Yes	Yes	No
+US	US	ClickHouse	radio		Do you have U.S. employment authorization?	Yes|No		asks	asks	Yes	Yes	No
+US	US	ClickHouse	radio		Are you able to provide proof of your employment eligibility in the United States?	Yes|No		asks	asks	Yes	Yes	No
+US	US	ClickHouse	radio		Can you, after an offer, submit proof of your identity and legal authority to work in the United States?	Yes|No		asks	asks	asks	asks	asks
+US	US	ClickHouse	radio		Are you a U.S. person as defined by ITAR?	Yes|No		asks	asks	asks	asks	asks
+US	US	ClickHouse	radio		Are you a U.S. citizen or lawful permanent resident?	Yes|No		asks	asks	asks	asks	asks
+US	US	ClickHouse	radio		Are you currently on an H-1B, OPT or CPT status?	Yes|No		asks	asks	asks	asks	asks
+US	US	ClickHouse	radio		Do you currently require an H-1B transfer?	Yes|No		asks	asks	asks	asks	asks
+US	US	ClickHouse	radio		Will you now or in the future require immigration sponsorship (e.g. H-1B) to work in the US?	Yes|No		asks	asks	No	Yes	Yes
+US	US	ClickHouse	radio		Will you need employer support to obtain or keep your authorization to work in the US?	Yes|No		asks	asks	asks	asks	asks
+US	US	ClickHouse	radio		Are you legally authorized to work in the United States and require no sponsorship now or in the future?	Yes|No		asks	asks	asks	asks	asks
+US	US	ClickHouse	radio		I will not now or in the future require sponsorship to work in the United States	Yes|No		asks	asks	asks	asks	asks
+US	US	ClickHouse	radio		I don't need sponsorship to work in the United States	Yes|No		asks	asks	asks	asks	asks
+US	US	ClickHouse	radio		Will you now or in the future require visa sponsorship? Candidates without work authorization can't be considered.	Yes|No		asks	asks	asks	asks	asks
+US	US	ClickHouse	radio		Are you legally authorized to work in the US? If not, will you need sponsorship?	Yes|No		asks	asks	asks	asks	asks
+US	US	ClickHouse	radio		Are you authorized to work in the US, and will you now or in the future require sponsorship?	Yes|No		asks	asks	asks	asks	asks
+US	US	ClickHouse	radio		Do you currently require visa sponsorship to work in the United States?	Yes|No		asks	asks	No	asks	Yes
+GB	GB	ClickHouse	radio		Do you have the right to work in the UK?	Yes|No		asks	asks	Yes	Yes	No
+GB	GB	ClickHouse	radio		Do you have the right to live and work in the UK?	Yes|No		asks	asks	Yes	Yes	No
+GB	GB	ClickHouse	radio		Are you able to live and work in the UK?	Yes|No		asks	asks	Yes	Yes	No
+GB	GB	ClickHouse	radio		Are you eligible to live and work in the United Kingdom?	Yes|No		asks	asks	Yes	Yes	No
+GB	GB	ClickHouse	radio		Do you hold an unrestricted right to work in England?	Yes|No		asks	asks	asks	asks	asks
+GB	GB	ClickHouse	radio		Do you have the right to work in Northern Ireland?	Yes|No		asks	asks	asks	asks	asks
+GB	GB	ClickHouse	radio		Would you need a Skilled Worker visa to take up this role in the UK?	Yes|No		asks	asks	asks	asks	asks
+GB	GB	ClickHouse	radio		Will you need a Certificate of Sponsorship from us?	Yes|No		asks	asks	asks	asks	asks
+GB	GB	ClickHouse	radio		Are there any restrictions on your right to work in the UK?	Yes|No		asks	asks	asks	asks	asks
+GB	GB	ClickHouse	radio		Do you hold settled or pre-settled status under the EU Settlement Scheme?	Yes|No		asks	asks	asks	asks	asks
+DE	DE	ClickHouse	radio		Are you eligible to work in the EU?	Yes|No		asks	asks	asks	asks	asks
+DE	DE	ClickHouse	radio		Do you have a valid EU work permit?	Yes|No		asks	asks	asks	asks	asks
+DE	DE	ClickHouse	radio		Are you able to work in the European Union without restrictions?	Yes|No		asks	asks	asks	asks	asks
+DE	DE	ClickHouse	radio		Are you an EU citizen?	Yes|No		asks	asks	asks	asks	asks
+DE	DE	ClickHouse	radio		Do you have a valid Blue Card?	Yes|No		asks	asks	asks	asks	asks
+DE	DE	ClickHouse	radio		Are you open to working in Germany, and do you have the papers to do so?	Yes|No		asks	asks	asks	asks	asks
+NL	NL	ClickHouse	radio		Do you need a work permit for the Netherlands?	Yes|No		asks	asks	asks	asks	asks
+AU	AU	ClickHouse	radio		Do you have full working rights in Australia?	Yes|No		asks	asks	Yes	asks	No
+AU	AU	ClickHouse	radio		What are your working rights in Australia?	Yes|No		asks	asks	asks	asks	asks
+AU	AU	ClickHouse	radio		Are you able to work full time in Australia with no visa restrictions?	Yes|No		asks	asks	asks	asks	asks
+AU	AU	ClickHouse	radio		Are you legally entitled to work in Australia?	Yes|No		asks	asks	Yes	Yes	No
+AU	AU	ClickHouse	radio		I am able to work in Australia on an ongoing basis	Yes|No		asks	asks	asks	asks	asks
+AU	AU	ClickHouse	radio		Are you an Australian or New Zealand citizen or permanent resident?	Yes|No		asks	asks	asks	asks	asks
+CA	CA	ClickHouse	radio		Are you legally eligible to work in Canada?	Yes|No		asks	asks	Yes	Yes	No
+CA	CA	ClickHouse	radio		Are you legally able to be employed in Canada?	Yes|No		asks	asks	Yes	Yes	No
+CA	CA	ClickHouse	radio		Are you currently eligible to be employed in Canada?	Yes|No		asks	asks	Yes	Yes	No
+CA	CA	ClickHouse	radio		Do you hold a PGWP or an open work permit?	Yes|No		asks	asks	asks	asks	asks
+IN	IN	ClickHouse	radio		Are you legally permitted to work in India?	Yes|No		asks	asks	Yes	Yes	No
+IN	IN	ClickHouse	radio		Do you have valid documents to work in India?	Yes|No		asks	asks	asks	asks	asks
+SG	SG	ClickHouse	radio		Do you require an Employment Pass to work in Singapore?	Yes|No		asks	asks	asks	asks	asks
+AE	AE	ClickHouse	radio		Do you have a valid employment visa for the UAE?	Yes|No		asks	asks	asks	asks	asks
+US	IN	ClickHouse	radio		Do you have US work authorization?	Yes|No		asks	asks	Yes	Yes	No
+GB	IN	ClickHouse	radio		Do you have the right to work in UK?	Yes|No		asks	asks	Yes	Yes	No
+US	US	ClickHouse	radio		Are you authorized to work in New Mexico?	Yes|No		asks	asks	asks	asks	asks
+US	US	ClickHouse	radio		Are you authorized to work in Georgia, USA?	Yes|No		asks	asks	asks	asks	asks
+US	US	ClickHouse	radio		Are you authorized to work in New Jersey?	Yes|No		asks	asks	asks	asks	asks
+DE	DE	ClickHouse	radio		Haben Sie eine gültige Arbeitserlaubnis für Deutschland?	Yes|No		asks	asks	asks	asks	asks
+DE	DE	ClickHouse	radio		Sind Sie berechtigt, in Deutschland zu arbeiten?	Yes|No		asks	asks	asks	asks	asks
+DE	DE	ClickHouse	radio		Benötigen Sie ein Visum, um in Deutschland zu arbeiten?	Yes|No		asks	asks	asks	asks	asks
+DE	DE	ClickHouse	radio		Besitzen Sie einen gültigen Aufenthaltstitel?	Yes|No		asks	asks	asks	asks	asks
+FR	FR	ClickHouse	radio		Êtes-vous autorisé à travailler en France ?	Yes|No		asks	asks	asks	asks	asks
+FR	FR	ClickHouse	radio		Avez-vous un permis de travail valide ?	Yes|No		asks	asks	asks	asks	asks
+FR	FR	ClickHouse	radio		Aurez-vous besoin d'un parrainage de visa pour travailler en France ?	Yes|No		asks	asks	asks	asks	asks
+ES	ES	ClickHouse	radio		¿Tiene permiso de trabajo en España?	Yes|No		asks	asks	asks	asks	asks
+ES	ES	ClickHouse	radio		¿Está autorizado para trabajar legalmente en España?	Yes|No		asks	asks	asks	asks	asks
+ES	ES	ClickHouse	radio		¿Necesitará patrocinio de visado ahora o en el futuro?	Yes|No		asks	asks	asks	asks	asks
+ES	ES	ClickHouse	radio		¿Necesita visa para trabajar en España?	Yes|No		asks	asks	asks	asks	asks
+AU	AU	ClickHouse	radio		I have full working rights in Australia	Yes|No		asks	asks	asks	asks	asks
+GB	GB	ClickHouse	radio		I am legally entitled to work in the UK	Yes|No		asks	asks	asks	asks	asks
+GB	GB	ClickHouse	radio		I confirm I have the right to live and work in the UK	Yes|No		asks	asks	asks	asks	asks
+US	US	ClickHouse	radio		I certify that I am eligible for employment in the United States	Yes|No		asks	asks	asks	asks	asks
+US	US	ClickHouse	radio		I am a U.S. person	Yes|No		asks	asks	asks	asks	asks
+US	US	ClickHouse	radio		I can start work without any employer immigration petition	Yes|No		asks	asks	asks	asks	asks
+US	US	ClickHouse	radio		I do not require sponsorship	Yes|No		asks	asks	asks	asks	asks
+DE	DE	ClickHouse	radio		Ich habe eine gültige Arbeitserlaubnis für Deutschland	Yes|No		asks	asks	asks	asks	asks
+FR	FR	ClickHouse	radio		Je confirme être autorisé à travailler en France	Yes|No		asks	asks	asks	asks	asks
+ES	ES	ClickHouse	radio		Confirmo que tengo permiso de trabajo en España	Yes|No		asks	asks	asks	asks	asks
+US	US	Kelpie Pay	radio		Do you have the legal right to work in the United States?	Yes|No		asks	asks	Yes	Yes	No
+US	US	Kelpie Pay	radio		Are you currently authorized to work in the United States on a full-time basis?	Yes|No		asks	asks	Yes	asks	No
+US	US	Kelpie Pay	radio		Do you now, or will you in the future, require immigration sponsorship to work in the U.S.?	Yes|No		asks	asks	No	Yes	Yes
+US	US	Kelpie Pay	radio		Will you now or in the future require sponsorship for employment visa status (e.g., H-1B visa status)?	Yes|No		asks	asks	No	Yes	Yes
+US	US	Kelpie Pay	radio		Will you now, or in the future, require Kelpie Pay to sponsor you for a work visa?	Yes|No		asks	asks	No	Yes	Yes
+US	US	Kelpie Pay	radio		Do you currently need, or will you need in the future, visa sponsorship to continue working in the US?	Yes|No		asks	asks	No	Yes	Yes
+US	US	Kelpie Pay	radio		Are you authorized to work lawfully in the United States for Kelpie Pay?	Yes|No		asks	asks	Yes	Yes	No
+US	US	Kelpie Pay	radio		Are you legally authorized to work in the country in which you are applying?	Yes|No		asks	asks	Yes	Yes	No
+US	US	Kelpie Pay	radio		If hired, can you provide proof of your legal right to work in the United States?	Yes|No		asks	asks	Yes	Yes	No
+US	US	Kelpie Pay	radio		Are you eligible to be hired in the United States?	Yes|No		asks	asks	Yes	Yes	No
+US	US	Kelpie Pay	radio		Are you work-authorized in the United States?	Yes|No		asks	asks	Yes	Yes	No
+US	US	Kelpie Pay	radio		Are you legal to work in the US?	Yes|No		asks	asks	Yes	Yes	No
+US	US	Kelpie Pay	radio		Work Authorization	Yes|No		asks	asks	asks	asks	asks
+US	US	Kelpie Pay	radio		Work Auth Status	Yes|No		asks	asks	asks	asks	asks
+US	US	Kelpie Pay	radio		Do you have unrestricted work authorization in the US?	Yes|No		asks	asks	Yes	asks	No
+US	US	Kelpie Pay	radio		Do you hold valid work authorization in the U.S. for any employer?	Yes|No		asks	asks	Yes	asks	No
+GB	GB	Kelpie Pay	radio		Do you currently have the right to work in the UK?	Yes|No		asks	asks	Yes	Yes	No
+GB	GB	Kelpie Pay	radio		Do you have the unrestricted right to work in the United Kingdom?	Yes|No		asks	asks	Yes	asks	No
+GB	GB	Kelpie Pay	radio		Do you have a valid UK visa that lets you do this job?	Yes|No		asks	asks	asks	asks	asks
+GB	GB	Kelpie Pay	radio		Would you require visa sponsorship to work in the UK?	Yes|No		asks	asks	No	asks	Yes
+GB	GB	Kelpie Pay	radio		Are you allowed to work in the United Kingdom?	Yes|No		asks	asks	Yes	Yes	No
+DE	DE	Kelpie Pay	radio		Do you have a valid work permit for Germany?	Yes|No		asks	asks	asks	asks	asks
+DE	DE	Kelpie Pay	radio		Do you require a visa to work in Germany?	Yes|No		asks	asks	asks	asks	asks
+DE	DE	Kelpie Pay	radio		Are you entitled to take up employment in Germany?	Yes|No		asks	asks	Yes	Yes	No
+DE	DE	Kelpie Pay	radio		Can you be legally employed in Germany?	Yes|No		asks	asks	asks	asks	asks
+IN	IN	Kelpie Pay	radio		Are you legally eligible to work in India?	Yes|No		asks	asks	Yes	Yes	No
+IN	IN	Kelpie Pay	radio		Do you require sponsorship to work in India, now or in the future?	Yes|No		asks	asks	No	Yes	Yes
+IN	IN	Kelpie Pay	radio		Are you currently authorized to work in India?	Yes|No		asks	asks	Yes	Yes	No
+IE	IE	Kelpie Pay	radio		Do you have the right to work in Ireland?	Yes|No		asks	asks	Yes	Yes	No
+IE	IE	Kelpie Pay	radio		Do you hold a Stamp 4 or a Critical Skills Employment Permit?	Yes|No		asks	asks	asks	asks	asks
+CA	CA	Kelpie Pay	radio		Are you legally entitled to work in Canada?	Yes|No		asks	asks	Yes	Yes	No
+CA	CA	Kelpie Pay	radio		Are you currently eligible to work in Canada for any employer?	Yes|No		asks	asks	Yes	asks	No
+AU	AU	Kelpie Pay	radio		Do you have the right to work in Australia?	Yes|No		asks	asks	Yes	Yes	No
+AU	AU	Kelpie Pay	radio		Do you currently have full working rights in Australia?	Yes|No		asks	asks	Yes	asks	No
+SG	SG	Kelpie Pay	radio		Are you eligible to work in Singapore?	Yes|No		asks	asks	Yes	Yes	No
+SG	SG	Kelpie Pay	radio		Will you require an Employment Pass or S Pass?	Yes|No		asks	asks	asks	asks	asks
+US	US	Kelpie Pay	radio		Are you ineligible to work in the United States?	Yes|No		asks	asks	asks	asks	asks
+US	US	Kelpie Pay	radio		Do you have no legal right to work in the US?	Yes|No		asks	asks	asks	asks	asks
+US	US	Kelpie Pay	radio		Is it correct that you will not require sponsorship now or in the future?	Yes|No		asks	asks	asks	asks	asks
+US	US	Kelpie Pay	radio		Can you confirm you do not need sponsorship to work in the US?	Yes|No		asks	asks	asks	asks	asks
+US	US	Kelpie Pay	radio		Are you not currently authorized to work in the United States?	Yes|No		asks	asks	asks	asks	asks
+US	US	Kelpie Pay	radio		Do you lack authorization to work in the US for any employer?	Yes|No		asks	asks	asks	asks	asks
+US	US	Kelpie Pay	radio		Would it be untrue to say you require visa sponsorship?	Yes|No		asks	asks	asks	asks	asks
+GB	GB	Kelpie Pay	radio		Is there any reason you may not be entitled to work in the UK?	Yes|No		asks	asks	asks	asks	asks
+GB	GB	Kelpie Pay	radio		Do you have the right to work in the UK without needing sponsorship?	Yes|No		asks	asks	asks	asks	asks
+GB	GB	Kelpie Pay	radio		Are you prohibited from working in the UK?	Yes|No		asks	asks	asks	asks	asks
+GB	GB	Kelpie Pay	radio		Is your right to work in the UK subject to any time limit or condition?	Yes|No		asks	asks	asks	asks	asks
+DE	DE	Kelpie Pay	radio		Are you barred from taking up employment in Germany?	Yes|No		asks	asks	asks	asks	asks
+DE	DE	Kelpie Pay	radio		Do you never require sponsorship for work in Germany?	Yes|No		asks	asks	asks	asks	asks
+IN	IN	Kelpie Pay	radio		You don't need a visa to work in India, do you?	Yes|No		asks	asks	asks	asks	asks
+IN	IN	Kelpie Pay	radio		Are you able to work in India without a work permit?	Yes|No		asks	asks	asks	asks	asks
+AU	AU	Kelpie Pay	radio		Do you have any restrictions on working in Australia?	Yes|No		asks	asks	asks	asks	asks
+AU	AU	Kelpie Pay	radio		Are there no limits on your right to work in Australia?	Yes|No		asks	asks	asks	asks	asks
+CA	CA	Kelpie Pay	radio		Will you be unable to work in Canada without employer support?	Yes|No		asks	asks	asks	asks	asks
+US	US	Kelpie Pay	radio		Are you authorized to work in the US and will you need sponsorship?	Yes|No		asks	asks	asks	asks	asks
+US	US	Kelpie Pay	radio		Are you legally authorized to work in the United States? Will you require sponsorship?	Yes|No		asks	asks	asks	asks	asks
+US	US	Kelpie Pay	radio		Do you require sponsorship, or are you authorized to work for any employer?	Yes|No		asks	asks	asks	asks	asks
+US	US	Kelpie Pay	radio		Are you over 18 and legally authorized to work in the US?	Yes|No		asks	asks	asks	asks	asks
+US	US	Kelpie Pay	radio		Are you at least 18 years old and authorized to work in the United States?	Yes|No		asks	asks	Yes	Yes	No
+GB	GB	Kelpie Pay	radio		Do you have the right to work in the UK and a full driving licence?	Yes|No		asks	asks	asks	asks	asks
+GB	GB	Kelpie Pay	radio		Do you live in the UK and have the right to work here?	Yes|No		asks	asks	asks	asks	asks
+DE	DE	Kelpie Pay	radio		Do you speak German and have a work permit?	Yes|No		asks	asks	asks	asks	asks
+IN	IN	Kelpie Pay	radio		Are you based in India and eligible to work here?	Yes|No		asks	asks	asks	asks	asks
+IN	IN	Kelpie Pay	radio		Are you willing to relocate to Pune and authorized to work in India?	Yes|No		asks	asks	asks	asks	asks
+CA	CA	Kelpie Pay	radio		Are you a Canadian citizen, a permanent resident, or legally authorized to work in Canada?	Yes|No		asks	asks	asks	asks	asks
+US,CA	US	Kelpie Pay	radio		Are you authorized to work in the US or Canada?	Yes|No		asks	asks	asks	asks	asks
+IN	IN	Kelpie Pay	radio		Do you have an Indian work permit?	Yes|No		asks	asks	asks	asks	asks
+IN	IN	Kelpie Pay	radio		Do you hold a British work visa?	Yes|No		asks	asks	asks	asks	asks
+IN	IN	Kelpie Pay	radio		Do you have American work authorization?	Yes|No		asks	asks	asks	asks	asks
+US	IN	Kelpie Pay	radio		Do you have U.S. work authorization?	Yes|No		asks	asks	Yes	Yes	No
+US	IN	Kelpie Pay	radio		Do you have US work authorisation?	Yes|No		asks	asks	Yes	Yes	No
+US	IN	Kelpie Pay	radio		Do you have USA work authorization?	Yes|No		asks	asks	Yes	Yes	No
+GB	IN	Kelpie Pay	radio		Are you authorized to work in the U.K.?	Yes|No		asks	asks	Yes	Yes	No
+IN	IN	Kelpie Pay	radio		Are you authorized to work in Great Britain?	Yes|No		asks	asks	asks	asks	asks
+IN	IN	Kelpie Pay	radio		Are you authorized to work in Britain?	Yes|No		asks	asks	asks	asks	asks
+IN	IN	Kelpie Pay	radio		Are you authorized to work in England or Wales?	Yes|No		asks	asks	asks	asks	asks
+IN	IN	Kelpie Pay	radio		Are you authorized to work in KSA?	Yes|No		asks	asks	asks	asks	asks
+IN	IN	Kelpie Pay	radio		Are you authorized to work in the Emirates?	Yes|No		asks	asks	asks	asks	asks
+IN	IN	Kelpie Pay	radio		Are you authorized to work in the GCC?	Yes|No		asks	asks	asks	asks	asks
+IN	IN	Kelpie Pay	radio		Are you authorized to work in the Americas?	Yes|No		asks	asks	asks	asks	asks
+IN	IN	Kelpie Pay	radio		Are you authorized to work in North America?	Yes|No		asks	asks	asks	asks	asks
+IN	IN	Kelpie Pay	radio		Are you authorized to work in EMEA?	Yes|No		asks	asks	asks	asks	asks
+IN	IN	Kelpie Pay	radio		Are you authorized to work in the Schengen area?	Yes|No		asks	asks	asks	asks	asks
+IN	IN	Kelpie Pay	radio		Are you authorized to work in the EEA or Switzerland?	Yes|No		asks	asks	asks	asks	asks
+IN	IN	Kelpie Pay	radio		Are you authorized to work in Holland?	Yes|No		asks	asks	asks	asks	asks
+IN	IN	Kelpie Pay	radio		Are you authorized to work in New York?	Yes|No		asks	asks	asks	asks	asks
+IN	IN	Kelpie Pay	radio		Are you authorized to work in London?	Yes|No		asks	asks	asks	asks	asks
+IN	IN	Kelpie Pay	radio		Are you authorized to work in Toronto?	Yes|No		asks	asks	asks	asks	asks
+IN	IN	Kelpie Pay	radio		Are you authorized to work in the States?	Yes|No		asks	asks	asks	asks	asks
+IN	IN	Kelpie Pay	radio		Do you have a U.S. green card?	Yes|No		asks	asks	asks	asks	asks
+GB	IE	Kelpie Pay	radio		Do you have the right to work in the UK?	Yes|No		asks	asks	Yes	Yes	No
+IE	IE	Kelpie Pay	radio		Do you have the right to work in Northern Ireland?	Yes|No		asks	asks	asks	asks	asks
+IE	IE	Kelpie Pay	radio		Do you have the right to work in Ireland and the UK?	Yes|No		asks	asks	asks	asks	asks
+IE	IE	Kelpie Pay	radio		Do you have the right to work in the EU?	Yes|No		asks	asks	asks	asks	asks
+IE	IE	Kelpie Pay	radio		Do you have the right to work on the island of Ireland?	Yes|No		asks	asks	asks	asks	asks
+GB	GB	Kelpie Pay	radio		Do you have the right to work in the Republic of Ireland?	Yes|No		asks	asks	asks	asks	asks
+GB	GB	Kelpie Pay	radio		Do you have the right to work in the EU?	Yes|No		asks	asks	asks	asks	asks
+PR	US	Kelpie Pay	radio		Are you authorized to work in Puerto Rico?	Yes|No		asks	asks	Yes	Yes	No
+US	US	Kelpie Pay	radio		Are you authorized to work in Lebanon, New Hampshire?	Yes|No		asks	asks	asks	asks	asks
+LB		Kelpie Pay	radio		Are you authorized to work in Lebanon?	Yes|No		asks	asks	Yes	Yes	No
+MX		Kelpie Pay	radio		Are you authorized to work in Mexico?	Yes|No		asks	asks	Yes	Yes	No
+JO	US	Kelpie Pay	radio		Do you require sponsorship to work in Jordan?	Yes|No		asks	asks	No	asks	Yes
+IN	IN	Kelpie Pay	radio		Are you authorized to work in the region where this role is based?	Yes|No		asks	asks	asks	asks	asks
+US	US	Kelpie Pay	radio		ARE YOU LEGALLY AUTHORIZED TO WORK IN THE UNITED STATES?	Yes|No		asks	asks	Yes	Yes	No
+US	US	Kelpie Pay	radio		ARE YOU AUTHORIZED TO WORK IN THE US?	Yes|No		asks	asks	Yes	Yes	No
+US	US	Kelpie Pay	radio		WILL YOU REQUIRE US TO SPONSOR A VISA?	Yes|No		asks	asks	asks	asks	asks
+US	US	Kelpie Pay	radio		WILL YOU REQUIRE SPONSORSHIP FROM US?	Yes|No		asks	asks	asks	asks	asks
+US	US	Kelpie Pay	radio		Are you authorised to wrok in the US?	Yes|No		asks	asks	asks	asks	asks
+US	US	Kelpie Pay	radio		Are you authorzied to work in the US?	Yes|No		asks	asks	asks	asks	asks
+US	US	Kelpie Pay	radio		Are you legally authorizd to work in the United States?	Yes|No		asks	asks	asks	asks	asks
+US	US	Kelpie Pay	radio		Will you require visa sponsership?	Yes|No		asks	asks	asks	asks	asks
+US	US	Kelpie Pay	radio		Will you now or in the future require sponsorhip?	Yes|No		asks	asks	asks	asks	asks
+US	US	Kelpie Pay	radio		Will you need H1-B sponsorship?	Yes|No		asks	asks	asks	asks	asks
+GB	GB	Kelpie Pay	radio		Do you have the rigth to work in the UK?	Yes|No		asks	asks	asks	asks	asks
+GB	GB	Kelpie Pay	radio		Do you have the Right-to-Work in the UK?	Yes|No		asks	asks	Yes	Yes	No
+GB	GB	Kelpie Pay	radio		Do you have RTW in the UK?	Yes|No		asks	asks	asks	asks	asks
+IN	IN	Kelpie Pay	radio		Are you eligble to work in India?	Yes|No		asks	asks	asks	asks	asks
+IN	IN	Kelpie Pay	radio		Are you legaly entitled to work in india	Yes|No		asks	asks	asks	asks	asks
+DE	DE	Kelpie Pay	radio		do you have the right to work in germany	Yes|No		asks	asks	Yes	Yes	No
+GB	GB	Kelpie Pay	radio	Work authorisation	Please select one	Yes|No	Please select one. Do you have the right to work in the UK?	asks	asks	asks	asks	asks
+US	US	Kelpie Pay	radio	Work eligibility	Please confirm	Yes|No	Are you legally authorized to work in the United States? Please confirm	asks	asks	asks	asks	asks
+US	US	Kelpie Pay	radio	Do you have the right to work in the United States?	Do you?	Yes|No	Do you?	asks	asks	asks	asks	asks
+US	US	Kelpie Pay	radio	Are you authorized to work?	In the United States	Yes|No	In the United States	asks	asks	asks	asks	asks
+US	US	Kelpie Pay	radio		Are you authorized to work?	Yes|No	Are you authorized to work? This question is about Canada, where you will spend 50% of your time.	asks	asks	asks	asks	asks
+US	US	Kelpie Pay	radio		Are you authorized to work in the country selected above?	Yes|No		asks	asks	asks	asks	asks
+US	US	Kelpie Pay	radio	Visa sponsorship	Will this be required now or in the future?	Yes|No	Will this be required now or in the future?	asks	asks	asks	asks	asks
+IN	IN	Kelpie Pay	radio	Where are you authorized to work?	United Kingdom	Yes|No	United Kingdom	asks	asks	asks	asks	asks
+US	US	Kelpie Pay	select		Are you authorized to work in the US?	Yes|Yes, with sponsorship|No		asks	asks	asks	asks	asks
+US	US	Kelpie Pay	select		Are you authorized to work in the US?	Yes, without sponsorship|Yes, with sponsorship|No		asks	asks	asks	asks	asks
+US	US	Kelpie Pay	select		Are you legally authorized to work in the United States?	Yes - I am a citizen or permanent resident|Yes - I hold a visa|No		asks	asks	asks	asks	asks
+US	US	Kelpie Pay	select		Will you now or in the future require sponsorship?	Yes|No|Not sure		asks	asks	No	Yes	Yes
+US	US	Kelpie Pay	select		Do you require sponsorship now or in the future?	Yes, now|Yes, in the future|No		asks	asks	asks	asks	asks
+US	US	Kelpie Pay	select		What is your work status?	Citizen|Permanent resident|Work visa|Student visa		asks	asks	asks	asks	asks
+US	US	Kelpie Pay	select		Employment status	I can work for any employer|I need employer support		asks	asks	asks	asks	asks
+US	US	Kelpie Pay	select		Please select your status	Citizen|Resident|Other		asks	asks	asks	asks	asks
+US	US	Kelpie Pay	select		Which of these applies to you?	I have the right to work|I need sponsorship		asks	asks	asks	asks	asks
+US	US	Kelpie Pay	select		Are you authorized to work in the US?	True|False		asks	asks	asks	asks	asks
+US	US	Kelpie Pay	select		Do you have the right to work in the United States?	YES|NO		asks	asks	Yes	Yes	No
+US	US	Kelpie Pay	box		I confirm that I am legally authorized to work in the United States			asks	asks	asks	asks	asks
+US	US	Kelpie Pay	box		I confirm that I will not require visa sponsorship now or in the future			asks	asks	asks	asks	asks
+US	US	Kelpie Pay	box		I certify that I am legally eligible to be employed in the US			asks	asks	asks	asks	asks
+US	US	Kelpie Pay	box		I understand that this role is not eligible for visa sponsorship			asks	asks	asks	asks	asks
+US	US	Kelpie Pay	box		I acknowledge that Kelpie Pay does not sponsor visas			asks	asks	asks	asks	asks
+US	US	Kelpie Pay	box		I acknowledge that Kelpie Pay is unable to sponsor candidates and that I meet this requirement			asks	asks	asks	asks	asks
+US	US	Kelpie Pay	box		I can prove my identity and employment eligibility on Form I-9			asks	asks	asks	asks	asks
+US	US	Kelpie Pay	box		I attest that I may lawfully accept employment in the United States			asks	asks	asks	asks	asks
+US	US	Kelpie Pay	box		I have legal status in the United States			asks	asks	asks	asks	asks
+US	US	Kelpie Pay	box		I am legally allowed to hold this job in the United States			asks	asks	asks	asks	asks
+US	US	Kelpie Pay	box		I confirm that I do not need the employer to support my stay in the United States			asks	asks	asks	asks	asks
+GB	GB	Kelpie Pay	box		I confirm I have the right to work in the UK and can provide evidence of this			asks	asks	asks	asks	asks
+GB	GB	Kelpie Pay	box		I confirm that I can produce a share code			asks	asks	asks	asks	asks
+GB	GB	Kelpie Pay	box		I confirm I am a British or Irish citizen			asks	asks	asks	asks	asks
+DE	DE	Kelpie Pay	box		I confirm that I am an EU citizen or hold a valid residence title			asks	asks	asks	asks	asks
+DE	DE	Kelpie Pay	box		I am allowed to be employed in Germany without limits			asks	asks	asks	asks	asks
+IN	IN	Kelpie Pay	box		I confirm that I am an Indian citizen			asks	asks	asks	asks	asks
+IN	IN	Kelpie Pay	box		I am an Indian national			asks	asks	asks	asks	asks
+IN	IN	Kelpie Pay	box		I declare that I can take up a job in India without any legal restriction			asks	asks	asks	asks	asks
+AU	AU	Kelpie Pay	box		I confirm I have unlimited working rights in Australia			asks	asks	asks	asks	asks
+CA	CA	Kelpie Pay	box		I confirm that I am legally able to work in Canada			asks	asks	asks	asks	asks
+SG	SG	Kelpie Pay	box		I am a Singapore Citizen or PR			asks	asks	asks	asks	asks
+GB	GB	Kelpie Pay	radio		Are you able to start working in the UK without any restrictions?	Yes|No		asks	asks	asks	asks	asks
+US	US	Kelpie Pay	radio		Are you able to start work in the United States without restriction?	Yes|No		asks	asks	asks	asks	asks
+US	US	Kelpie Pay	radio		Are you able to work 40 hours a week in the United States?	Yes|No		asks	asks	asks	asks	asks
+GB	GB	Kelpie Pay	radio		Are you able to work more than 20 hours a week in the UK?	Yes|No		asks	asks	asks	asks	asks
+US	US	Kelpie Pay	radio		Can you begin employment in the United States immediately without employer support?	Yes|No		asks	asks	asks	asks	asks
+DE	DE	Kelpie Pay	radio		Are you able to work in Germany from day 1?	Yes|No		asks	asks	asks	asks	asks
+US	US	Kelpie Pay	radio		Do you have papers for the United States?	Yes|No		asks	asks	asks	asks	asks
+US	US	Kelpie Pay	radio		What is your status in the United States?	Citizen|H1B|Other		asks	asks	asks	asks	asks
+GB	GB	Kelpie Pay	radio		Do you have the right to remain in the UK?	Yes|No		asks	asks	asks	asks	asks
+US	US	Kelpie Pay	radio		Do you currently hold H-1B?	Yes|No		asks	asks	asks	asks	asks
+US	US	Kelpie Pay	radio		Are you on OPT?	Yes|No		asks	asks	asks	asks	asks
+DE	DE	Kelpie Pay	radio		Do you hold a Blue Card?	Yes|No		asks	asks	asks	asks	asks
+CA	CA	Kelpie Pay	radio		Are you a PR holder?	Yes|No		asks	asks	asks	asks	asks
+CA	CA	Kelpie Pay	radio		Are you a citizen or permanent resident?	Yes|No		asks	asks	asks	asks	asks
+US	US	Kelpie Pay	radio		Are you using CPT for this role?	Yes|No		asks	asks	asks	asks	asks
+US	US	Kelpie Pay	radio		Are you eligible for TN?	Yes|No		asks	asks	asks	asks	asks
+AU	AU	Kelpie Pay	radio		Do you hold a subclass 482 or 189?	Yes|No		asks	asks	asks	asks	asks
+US	US	Kelpie Pay	radio		Do you have an EAD?	Yes|No		asks	asks	asks	asks	asks
+GB	GB	Kelpie Pay	radio		Do you have ILR?	Yes|No		asks	asks	asks	asks	asks
+GB	GB	Kelpie Pay	radio		Do you need a CoS from us?	Yes|No		asks	asks	asks	asks	asks
+GB	GB	Kelpie Pay	radio		Can you give us a share code?	Yes|No		asks	asks	asks	asks	asks
+US	US	Kelpie Pay	radio		Are you a resident of the United States?	Yes|No		asks	asks	asks	asks	asks
+IE	IE	Kelpie Pay	radio		Do you have Stamp 1G?	Yes|No		asks	asks	asks	asks	asks
+US	US	Kelpie Pay	radio		Are you able to complete Form I-9?	Yes|No		asks	asks	asks	asks	asks
+US	US	Kelpie Pay	radio		Will you need our support with USCIS?	Yes|No		asks	asks	asks	asks	asks
+IN	IN	Kelpie Pay	radio		Are you an Indian national?	Yes|No		asks	asks	asks	asks	asks

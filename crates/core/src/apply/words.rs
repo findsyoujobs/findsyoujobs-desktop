@@ -37,6 +37,11 @@ const MONTHS: [&str; 12] = [
     "december",
 ];
 
+/// Whether a list with a `|` between its words has `word`.
+pub(super) fn is_in(list: &str, word: &str) -> bool {
+    list.split('|').any(|one| one == word)
+}
+
 /// A text as words alone, with a space at each end, so a search for " city " finds the word.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Said(String);
@@ -60,6 +65,16 @@ impl Said {
 
     pub fn has_any(&self, phrases: &[&str]) -> bool {
         phrases.iter().any(|phrase| self.has(phrase))
+    }
+
+    /// The same for phrases with a `|` between them.
+    pub fn has_one(&self, phrases: &str) -> bool {
+        phrases.split('|').any(|phrase| self.has(phrase))
+    }
+
+    /// Whether every word is 1 of these.
+    pub fn holds_only(&self, words: &str) -> bool {
+        self.each().all(|word| is_in(words, word))
     }
 
     pub fn is(&self, phrase: &str) -> bool {

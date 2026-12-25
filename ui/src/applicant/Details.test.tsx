@@ -227,7 +227,7 @@ test("the kept answer typed again takes the place of a refused one", async () =>
 
 test("the questions of every form stand first, and an answer can change", async () => {
   const core = fakeCore();
-  core.applying.ask({ key: "relative", label: "Do you have a relative here?", options: ["Yes", "No"], answer: "No", application_id: null });
+  core.applying.ask({ key: "relative", label: "Do you have a relative here?", options: ["Yes", "No"], answer: "No", application_id: null, country: null });
   const { user, details } = await launch(core);
   const pick = await details.findByRole<HTMLSelectElement>("combobox", { name: "Do you have a relative here?" });
   expect(pick.value).toBe("No");

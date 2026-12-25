@@ -258,6 +258,8 @@ async fn sent(run: OpCtx, run_id: &str, application: String, found: Found) -> Re
     let sheet = Arc::new(to_the_form(sheet).await?);
     me.today = sheet.today().await?;
     let material = Material {
+        contact: me.contact(|part| places.locate(part).is_some()),
+        company: found.job.company.clone(),
         facts: me.sheet(),
         resume: found.own,
         posting: format!(
