@@ -1,8 +1,15 @@
+use std::collections::HashSet;
+use std::sync::LazyLock;
+
+use regex::Regex;
+
 use crate::posting::{JobType, Posting, Workplace};
-use crate::words::words;
+use crate::salary::pattern;
+use crate::title::{ALSO_IN_A_WORD, title_words};
+use crate::words::{fold, words};
 
 const DAY: i64 = 86_400_000;
-const ALSO_IN_A_WORD: &[char] = &['+', '#'];
+static BETWEEN_PARTS: LazyLock<Regex> = LazyLock::new(|| pattern(r"[,()\[\]]|\s-|-\s"));
 const NOT_A_PLACE: &[&str] = &[
     "remote", "remotely", "hybrid", "onsite", "on", "site", "in", "office", "person", "fully",
     "100", "friendly", "first", "only", "within", "from", "the", "work", "home", "anywhere",
@@ -69,7 +76,7 @@ pub fn hidden_by(
     [
         (
             Filter::Title,
-            !preferences.titles.is_empty() && !names_any(&posting.title, &preferences.titles),
+            !preferences.titles.is_empty() && !is_wanted(&posting.title, &preferences.titles),
         ),
         (
             Filter::Company,
@@ -111,6 +118,51 @@ pub fn hidden_by(
     ]
     .into_iter()
     .find_map(|(filter, hides)| hides.then_some(filter))
+}
+
+/// Whether the title names 1 of the wanted titles. A word that the wanted title repeats counts 1 time, so
+/// "AI Engineer (Artificial Intelligence Engineer)" keeps an AI Engineer.
+fn is_wanted(title: &str, wanted: &[String]) -> bool {
+    let parts: Vec<_> = BETWEEN_PARTS
+        .split(&fold(title))
+        .map(singular_words)
+        .collect();
+    let title = parts.concat();
+    wanted.iter().any(|wanted| {
+        let mut seen = HashSet::new();
+        let mut wanted = singular_words(wanted);
+        wanted.retain(|word| seen.insert(word.clone()));
+        !wanted.is_empty() && (holds(&title, &wanted) || is_turned(&parts, &wanted))
+    })
+}
+
+/// The words of a title, with no "s" at the end, so "Solutions Architect" and "Solution Architect" are the same.
+/// A word of 3 letters or less and a word in "ss" keep theirs, as "iOS" and "Business" do.
+fn singular_words(title: &str) -> Vec<String> {
+    title_words(title)
+        .into_iter()
+        .map(|word| match word.strip_suffix('s') {
+            Some(one) if one.chars().count() > 2 && !one.ends_with('s') => one.to_owned(),
+            _ => word,
+        })
+        .collect()
+}
+
+/// Whether the title holds every wanted word, in order. Other words may stand between them, since a job that
+/// is no match costs the candidate 1 row and 1 score, and a hidden match costs them the job.
+fn holds(title: &[String], wanted: &[String]) -> bool {
+    let mut rest = title.iter();
+    wanted.iter().all(|word| rest.any(|other| other == word))
+}
+
+/// Whether a later part of the title starts the wanted title, as in "Software Engineer, Backend". The wanted
+/// words must end that part, so "Product Engineer - AI Finance" is no AI Engineer.
+fn is_turned(parts: &[Vec<String>], wanted: &[String]) -> bool {
+    (1..parts.len()).any(|at| {
+        let job = parts[..at].concat();
+        (1..wanted.len())
+            .any(|cut| parts[at].ends_with(&wanted[..cut]) && holds(&job, &wanted[cut..]))
+    })
 }
 
 fn names_any(text: &str, phrases: &[String]) -> bool {

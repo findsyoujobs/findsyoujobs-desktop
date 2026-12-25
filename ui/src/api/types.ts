@@ -2062,7 +2062,7 @@ export interface Prefs {
    */
   suggested: FromResume | null;
   /**
-   * A job passes when its title has the words of 1 of these, in order.
+   * A job passes when its title names 1 of these, in any of its spellings.
    */
   titles: string[];
   /**

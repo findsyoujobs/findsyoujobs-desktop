@@ -233,6 +233,8 @@ export function Wanted({ shell, store, inOnboarding = false, noReader }: { shell
   }
   const { prefs, unsaved } = state;
   const form: FormProps = { shell, prefs, save: store.save };
+  const read = new Set(prefs.suggested?.titles.map((title) => title.toLowerCase()));
+  const fromResume = prefs.titles.filter((title) => read.has(title.toLowerCase())).length;
   const column = inOnboarding ? "flex min-w-0 flex-col gap-3.5" : "contents";
   return (
     <>
@@ -245,6 +247,15 @@ export function Wanted({ shell, store, inOnboarding = false, noReader }: { shell
                 t={t}
                 name={t("wanted.titles")}
                 hint={t("wanted.add_title")}
+                note={
+                  fromResume > 0 && (
+                    <p className="flex items-center gap-1 text-[12px] text-mute">
+                      <Icon name="spark" size={12} />
+                      {t("wanted.from_resume", { number: fromResume })}
+                    </p>
+                  )
+                }
+                splits
                 items={prefs.titles}
                 words={(title) => title}
                 typed={(text) => text}
@@ -263,6 +274,7 @@ export function Wanted({ shell, store, inOnboarding = false, noReader }: { shell
                 words={(place) => placeName(t, place)}
                 typed={(label): WantedPlace => ({ geonames_id: null, label, kind: "typed" })}
                 find={(text) => findPlaces(t, text)}
+                suggestsFirst
                 put={(places) => store.save({ places })}
               />
               {prefs.places.length === 0 && <p className={small}>{t("wanted.any_place")}</p>}

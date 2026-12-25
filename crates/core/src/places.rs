@@ -155,7 +155,7 @@ pub(crate) fn unpacked(packed: &[u8]) -> Result<String, String> {
     Ok(text)
 }
 
-fn fields<const N: usize>(line: &str) -> Result<[&str; N], String> {
+pub(crate) fn fields<const N: usize>(line: &str) -> Result<[&str; N], String> {
     let fields: Vec<&str> = line.split('\t').collect();
     fields
         .try_into()

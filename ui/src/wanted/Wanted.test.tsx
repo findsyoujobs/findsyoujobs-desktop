@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
-import { screen, within } from "@testing-library/dom";
+import { fireEvent, screen, within } from "@testing-library/dom";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import type { Resume } from "../api/types";
@@ -27,6 +27,10 @@ function options(): string[] {
   return screen.queryAllByRole("option").filter((option) => option.closest("select") === null).map((option) => option.textContent);
 }
 
+function picked(): Element | null {
+  return screen.getByRole("listbox", { name: "Suggestions" }).querySelector("[aria-selected=true]");
+}
+
 function saved(core: FakeCore): unknown[] {
   return core.sent.filter(({ name }) => name === "prefs.save").map(({ input }) => input);
 }
@@ -51,15 +55,189 @@ test("R4.12: the arrows and Enter pick a place, and the last option is the text 
   await vi.waitFor(() => expect(core.wanted.prefs().places?.at(-1)).toEqual({ geonames_id: null, label: "berlin", kind: "typed" }));
 });
 
-test("Enter pressed before the suggestions arrive takes the best one, not the text", async () => {
-  const { core, user } = await launch();
-  await screen.findByRole("combobox", { name: "Add a title" });
+test("Enter pressed before the places arrive takes the best one, not the text", async () => {
+  const { core, user } = await launch(fakeCore({ prefs: { titles: ["Cook"], places: [] } }));
+  const box = await screen.findByRole("combobox", { name: "Add a city, region or Remote" });
   let answer = (): void => undefined;
-  core.holds.set("titles.suggest", new Promise<void>((resolve) => (answer = resolve)));
-  await user.type(field("Add a title"), "data{Enter}");
+  core.holds.set("places.suggest", new Promise<void>((resolve) => (answer = resolve)));
+  await user.type(box, "berl{Enter}");
   expect(saved(core)).toEqual([]);
   answer();
-  await vi.waitFor(() => expect(saved(core)).toEqual([{ titles: ["Cook", "Data Engineer"] }]));
+  await vi.waitFor(() => expect(saved(core)).toEqual([{ places: [{ geonames_id: 2950159, label: "Berlin, Germany", kind: "city" }] }]));
+});
+
+test("R4.9: the title as typed is the first option, Enter adds it, and the arrows go round the suggestions", async () => {
+  const { core, user } = await launch();
+  await user.type(await screen.findByRole("combobox", { name: "Add a title" }), "plat");
+  const rows = ["Add “plat” as you typed it", "Platform Engineer", "Platform Software Engineer"];
+  await vi.waitFor(() => expect(options()).toEqual(rows));
+  expect(picked()?.textContent).toBe(rows[0]);
+  expect(field("Add a title").getAttribute("aria-activedescendant")).toBe(picked()?.id);
+  await user.keyboard("{Enter}");
+  await vi.waitFor(() => expect(saved(core)).toEqual([{ titles: ["Cook", "plat"] }]));
+  expect([field("Add a title").value, options()]).toEqual(["", []]);
+
+  await user.type(field("Add a title"), "platf");
+  await vi.waitFor(() => expect(options()).toHaveLength(3));
+  await user.keyboard("{ArrowUp}");
+  expect(picked()?.textContent).toBe("Platform Software Engineer");
+  await user.keyboard("{ArrowDown}{ArrowDown}");
+  expect(picked()?.textContent).toBe("Platform Engineer");
+  await user.keyboard("{Enter}");
+  await vi.waitFor(() => expect(core.wanted.prefs().titles).toEqual(["Cook", "plat", "Platform Engineer"]));
+
+  await user.type(field("Add a title"), "data");
+  await vi.waitFor(() => expect(options()).toEqual(["Add “data” as you typed it", "Data Engineer"]));
+  await user.keyboard("{ArrowDown}{Escape}{Enter}");
+  await vi.waitFor(() => expect(core.wanted.prefs().titles).toEqual(["Cook", "plat", "Platform Engineer", "data"]));
+});
+
+test("R4.9: Enter adds the title as typed when the suggestions never arrive", async () => {
+  const { core, user } = await launch();
+  const box = await screen.findByRole("combobox", { name: "Add a title" });
+  core.holds.set("titles.suggest", new Promise<void>(() => undefined));
+  await user.type(box, "  Prompt Engineer {Enter}");
+  await vi.waitFor(() => expect(saved(core)).toEqual([{ titles: ["Cook", "Prompt Engineer"] }]));
+});
+
+test("a typed title that the list has takes the list's letters and shows once", async () => {
+  const { core, user } = await launch();
+  await user.type(await screen.findByRole("combobox", { name: "Add a title" }), "platform engineer");
+  await vi.waitFor(() => expect(options()).toEqual(["Platform Engineer"]));
+  await user.keyboard("{Enter}");
+  await vi.waitFor(() => expect(saved(core)).toEqual([{ titles: ["Cook", "Platform Engineer"] }]));
+
+  await user.type(field("Add a title"), "Data Engineer");
+  await vi.waitFor(() => expect(options()).toEqual(["Data Engineer"]));
+});
+
+test("Enter on a title that is already there adds no suggestion in its place, and empties the box", async () => {
+  const { core, user } = await launch(fakeCore({ prefs: { titles: ["Platform"] } }));
+  await user.type(await screen.findByRole("combobox", { name: "Add a title" }), "platform");
+  await vi.waitFor(() => expect(options()).toEqual(["Platform Engineer", "Platform Software Engineer"]));
+  expect(picked()).toBeNull();
+  expect(field("Add a title").hasAttribute("aria-activedescendant")).toBe(false);
+  await user.keyboard("{ArrowUp}");
+  expect(picked()?.textContent).toBe("Platform Software Engineer");
+  await user.type(field("Add a title"), "{Backspace}m{Enter}");
+  expect(field("Add a title").value).toBe("");
+  expect(saved(core)).toEqual([]);
+});
+
+test("a comma adds the title before it, in the comma of any of the app's languages", async () => {
+  const { core, user } = await launch();
+  const box = await screen.findByRole("combobox", { name: "Add a title" });
+  await user.type(box, "AI Engineer,");
+  await vi.waitFor(() => expect(core.wanted.prefs().titles).toEqual(["Cook", "AI Engineer"]));
+  expect(field("Add a title").value).toBe("");
+  await user.type(box, "エンジニア、");
+  await user.type(box, "مهندس،");
+  await vi.waitFor(() => expect(core.wanted.prefs().titles).toEqual(["Cook", "AI Engineer", "エンジニア", "مهندس"]));
+  await user.click(box);
+  await user.paste("Baker, , cook, baker, Data");
+  await vi.waitFor(() => expect(core.wanted.prefs().titles).toEqual(["Cook", "AI Engineer", "エンジニア", "مهندس", "Baker"]));
+  expect(field("Add a title").value).toBe(" Data");
+});
+
+test("a paste of 30 titles adds them all", async () => {
+  const { core, user } = await launch();
+  const titles = Array.from({ length: 30 }, (_, at) => `Specialist Engineer ${at + 1}`);
+  await user.click(await screen.findByRole("combobox", { name: "Add a title" }));
+  await user.paste(titles.join(", "));
+  await user.tab();
+  await vi.waitFor(() => expect(core.wanted.prefs().titles).toEqual(["Cook", ...titles]));
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("a title over 100 characters stays in the box with the reason, and goes in once it is shorter", async () => {
+  const { core, user } = await launch();
+  const box = await screen.findByRole<HTMLInputElement>("combobox", { name: "Add a title" });
+  const [fits, over] = ["𝒜".repeat(100), "b".repeat(101)];
+  await user.click(box);
+  await user.paste(`Baker,${over},${fits},plat`);
+  await vi.waitFor(() => expect(core.wanted.prefs().titles).toEqual(["Cook", "Baker", fits]));
+  expect(box.value).toBe(`${over},plat`);
+  expect(screen.getByRole("alert").textContent).toBe("An entry can have 100 characters at most. Shorten this one to add it.");
+  expect(box.getAttribute("aria-invalid")).toBe("true");
+
+  await user.click(await screen.findByRole("option", { name: "Platform Engineer" }));
+  await vi.waitFor(() => expect(core.wanted.prefs().titles).toEqual(["Cook", "Baker", fits, "Platform Engineer"]));
+  expect(box.value).toBe(over);
+  await user.type(box, "{Enter}");
+  await user.tab();
+  expect([box.value, options()]).toEqual([over, []]);
+  expect(core.wanted.prefs().titles).toHaveLength(4);
+
+  await user.type(box, "{Backspace}");
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(box.getAttribute("aria-invalid")).toBe("false");
+  await user.type(box, "{Enter}");
+  await vi.waitFor(() => expect(core.wanted.prefs().titles?.at(-1)).toBe("b".repeat(100)));
+  expect(box.value).toBe("");
+});
+
+test("a place or a company over 100 characters is not cut either, and stays with the reason", async () => {
+  const { core, user } = await launch(fakeCore({ prefs: { titles: ["Cook"], places: [] } }));
+  await user.click(await screen.findByText("More filters"));
+  for (const name of ["Add a city, region or Remote", "Add a company"]) {
+    await user.click(field(name));
+    await user.paste("c".repeat(101));
+    await user.keyboard("{Enter}");
+    expect([field(name).value.length, options()]).toEqual([101, []]);
+  }
+  expect(screen.getAllByRole("alert")).toHaveLength(2);
+  expect(saved(core)).toEqual([]);
+});
+
+test("a comma that an input method is still writing waits for the end of the word", async () => {
+  const { core } = await launch();
+  const box = await screen.findByRole("combobox", { name: "Add a title" });
+  fireEvent.input(box, { target: { value: "エンジニア、" }, isComposing: true });
+  expect(field("Add a title").value).toBe("エンジニア、");
+  expect(saved(core)).toEqual([]);
+  fireEvent.keyDown(box, { key: "Enter" });
+  await vi.waitFor(() => expect(saved(core)).toEqual([{ titles: ["Cook", "エンジニア"] }]));
+});
+
+test("a title left in the box is added, also when the user leaves it to remove another one", async () => {
+  const { core, user } = await launch();
+  await user.type(await screen.findByRole("combobox", { name: "Add a title" }), "Forward Deployed Engineer");
+  await user.tab();
+  await vi.waitFor(() => expect(saved(core)).toEqual([{ titles: ["Cook", "Forward Deployed Engineer"] }]));
+  expect([field("Add a title").value, options()]).toEqual(["", []]);
+
+  await user.type(field("Add a title"), "Baker");
+  await user.click(screen.getByRole("button", { name: "Remove Cook" }));
+  await vi.waitFor(() => expect(core.wanted.prefs().titles).toEqual(["Forward Deployed Engineer", "Baker"]));
+});
+
+test("a half typed title stays in the box when the user looks at another window", async () => {
+  const { core, user } = await launch();
+  const box = await screen.findByRole("combobox", { name: "Add a title" });
+  await user.type(box, "Forw");
+  await vi.waitFor(() => expect(options()).toHaveLength(1));
+  fireEvent.focusOut(box);
+  await vi.waitFor(() => expect(options()).toEqual([]));
+  expect(field("Add a title").value).toBe("Forw");
+  expect(saved(core)).toEqual([]);
+});
+
+test("a place left in the box waits for the user's pick, because the text alone names no place on the map", async () => {
+  const { core, user } = await launch(fakeCore({ prefs: { titles: ["Cook"], places: [] } }));
+  await user.type(await screen.findByRole("combobox", { name: "Add a city, region or Remote" }), "berlin");
+  await vi.waitFor(() => expect(options()).toHaveLength(3));
+  await user.tab();
+  expect([field("Add a city, region or Remote").value, options()]).toEqual(["berlin", []]);
+  expect(saved(core)).toEqual([]);
+});
+
+test("the titles that came from the resume are counted beside the name of the box", async () => {
+  const suggested = { titles: ["Cook", "Baker", "Chef"], is_old: false };
+  const { user } = await launch(fakeCore({ prefs: { titles: ["cook", "Pilot", "Baker"], suggested } }));
+  expect(await screen.findByText("2 suggested from your resume")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Remove cook" }));
+  await user.click(screen.getByRole("button", { name: "Remove Baker" }));
+  await vi.waitFor(() => expect(screen.queryByText(/^\d+ suggested from your resume$/)).toBeNull());
 });
 
 test("R4.10: the places start as the user's country, follow a new one, and stop once the user picks", async () => {
@@ -106,7 +284,7 @@ test("remote work is found by its name in the app's language", async () => {
 test("Escape closes the list, a title already there is not offered again, and a lookup that fails says why", async () => {
   const { core, user } = await launch(fakeCore({ prefs: { titles: ["Platform Engineer"] } }));
   await user.type(await screen.findByRole("combobox", { name: "Add a title" }), "platform");
-  await vi.waitFor(() => expect(options()).toEqual(["Platform Software Engineer", "Add “platform” as you typed it"]));
+  await vi.waitFor(() => expect(options()).toEqual(["Add “platform” as you typed it", "Platform Software Engineer"]));
   await user.keyboard("{Escape}");
   expect(options()).toEqual([]);
   await user.type(field("Add a title"), " engineer{Enter}");
@@ -212,11 +390,11 @@ test("More filters keeps how fresh, and the companies and the words to skip", as
   const { core, user } = await launch();
   await user.click(await screen.findByText("More filters: how fresh, companies and words to skip"));
   await user.click(screen.getByRole("button", { name: "7 days" }));
-  await user.type(field("Add a company"), "Acme{Enter}");
+  await user.type(field("Add a company"), "Acme, Inc.");
   await user.type(field("Add a word"), "<script>{Enter}");
-  await vi.waitFor(() => expect(saved(core)).toEqual([{ freshness_days: 7 }, { exclude_companies: ["Acme"] }, { exclude_keywords: ["<script>"] }]));
+  await vi.waitFor(() => expect(saved(core)).toEqual([{ freshness_days: 7 }, { exclude_companies: ["Acme, Inc."] }, { exclude_keywords: ["<script>"] }]));
   expect(document.querySelector("script[src]")?.closest("#root") ?? null).toBeNull();
-  await user.click(screen.getByRole("button", { name: "Remove Acme" }));
+  await user.click(screen.getByRole("button", { name: "Remove Acme, Inc." }));
   await vi.waitFor(() => expect(core.wanted.prefs().exclude_companies).toEqual([]));
   expect(document.activeElement).toBe(field("Add a company"));
 });

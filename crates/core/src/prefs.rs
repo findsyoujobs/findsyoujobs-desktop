@@ -4,6 +4,7 @@ use std::collections::HashSet;
 
 use findsyoujobs_sources::filters::{Floor, Preferences};
 use findsyoujobs_sources::posting::{JobType as PostedType, Workplace as PostedWorkplace};
+use findsyoujobs_sources::title::title_words;
 use findsyoujobs_sources::words::fold;
 use findsyoujobs_store::prefs::{self, Preferences as Row};
 use findsyoujobs_store::{Connection, StoreError, onboarding, settings};
@@ -69,7 +70,7 @@ pub struct PayFloor {
 #[derive(Serialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct Prefs {
-    /// A job passes when its title has the words of 1 of these, in order.
+    /// A job passes when its title names 1 of these, in any of its spellings.
     pub titles: Vec<String>,
     /// The user's country until they pick a place, and empty when any place will do.
     pub places: Vec<WantedPlace>,
@@ -165,8 +166,12 @@ pub async fn get(ctx: Ctx, _input: NoInput) -> Result<Prefs, CoreError> {
         .map(countries::find)
         .transpose()?;
     let (workplaces, job_types) = (workplaces(&row), stored("job_types", row.job_types)?);
+    let titles: Vec<String> = stored("titles", row.titles)?;
+    let suggested = suggested
+        .map(|row| FromResume::read(row, &titles))
+        .transpose()?;
     Ok(Prefs {
-        titles: stored("titles", row.titles)?,
+        titles,
         places: match row.places {
             Some(picked) => stored("places", picked)?,
             None => country.map(WantedPlace::from).into_iter().collect(),
@@ -180,7 +185,7 @@ pub async fn get(ctx: Ctx, _input: NoInput) -> Result<Prefs, CoreError> {
         exclude_companies: stored("exclude_companies", row.exclude_companies)?,
         exclude_keywords: stored("exclude_keywords", row.exclude_keywords)?,
         default_currency: country.map(|country| country.currency),
-        suggested: suggested.map(FromResume::try_from).transpose()?,
+        suggested,
         titles_call: call.map(TitlesCall::try_from).transpose()?,
     })
 }
@@ -197,13 +202,15 @@ fn workplaces(row: &Row) -> Vec<WantedWorkplace> {
 }
 
 pub async fn save(ctx: Ctx, patch: PrefsPatch) -> Result<Prefs, CoreError> {
-    let titles = patch.titles.map(|titles| listed("titles", titles));
+    let titles = patch
+        .titles
+        .map(|titles| listed("titles", titles, spelled_out));
     let companies = patch
         .exclude_companies
-        .map(|names| listed("exclude_companies", names));
+        .map(|names| listed("exclude_companies", names, str::to_lowercase));
     let keywords = patch
         .exclude_keywords
-        .map(|words| listed("exclude_keywords", words));
+        .map(|words| listed("exclude_keywords", words, str::to_lowercase));
     let (titles, companies, keywords) = (
         titles.transpose()?,
         companies.transpose()?,
@@ -278,17 +285,30 @@ fn refused(detail: &str) -> CoreError {
     CoreError::new(ErrorCode::InvalidInput, detail)
 }
 
-/// The texts of a list with 1 space between words, each 1 time in any letter case, and none empty.
-pub(crate) fn distinct(texts: impl Iterator<Item = String>) -> Vec<String> {
+/// A job title in 1 spelling, so "Back-End Engineer" is the same title as "Backend Engineer".
+pub(crate) fn spelled_out(title: &str) -> String {
+    title_words(title).join(" ")
+}
+
+/// The texts of a list with 1 space between words and none empty. Of 2 texts with the same `key`, it keeps the
+/// first.
+pub(crate) fn distinct(
+    texts: impl Iterator<Item = String>,
+    key: fn(&str) -> String,
+) -> Vec<String> {
     let mut seen = HashSet::new();
     texts
         .map(|text| text.split_whitespace().collect::<Vec<_>>().join(" "))
-        .filter(|text| !text.is_empty() && seen.insert(text.to_lowercase()))
+        .filter(|text| !text.is_empty() && seen.insert(key(text)))
         .collect()
 }
 
-fn listed(field: &str, texts: Vec<String>) -> Result<Vec<String>, CoreError> {
-    let texts = distinct(texts.into_iter());
+fn listed(
+    field: &str,
+    texts: Vec<String>,
+    key: fn(&str) -> String,
+) -> Result<Vec<String>, CoreError> {
+    let texts = distinct(texts.into_iter(), key);
     if texts.len() > MOST {
         let count = texts.len();
         return Err(refused(&format!("{field} has {count} items, over {MOST}")));
@@ -305,7 +325,7 @@ fn known_places(index: &Index, places: Vec<WantedPlace>) -> Result<Vec<WantedPla
     let mut known: Vec<WantedPlace> = Vec::new();
     for place in places {
         let place = if place.kind == PlaceKind::Typed {
-            let label = listed("places", vec![place.label])?.pop();
+            let label = listed("places", vec![place.label], str::to_lowercase)?.pop();
             WantedPlace {
                 label: label
                     .filter(|label| fold(label).contains(char::is_alphanumeric))

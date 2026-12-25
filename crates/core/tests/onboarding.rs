@@ -7,13 +7,14 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use common::start;
+use common::{Started, start};
 use findsyoujobs_core::clock::{Clock, Deadline};
 use findsyoujobs_core::dispatch::{ACTIONS, Ctx, Dispatcher};
 use findsyoujobs_core::error::ErrorCode;
 use findsyoujobs_core::runner::dispatch_loop;
 use findsyoujobs_core::secrets::Secrets;
 use findsyoujobs_fake_llm::{FakeLlm, Reply};
+use findsyoujobs_sources::title::title_words;
 use findsyoujobs_store::Store;
 use model::{connect_to, streamed, streamed_after};
 use serde_json::{Value, json};
@@ -187,9 +188,12 @@ async fn r4_9_the_preferences_start_open_and_a_save_changes_only_what_it_names()
     assert_eq!(app.dispatch("prefs.get", json!({})).await?, expected);
     for (patch, field, after) in [
         (
-            json!({ "titles": ["  Backend   Engineer ", "backend engineer", "", "SRE"] }),
+            json!({ "titles": [
+                "  Backend   Engineer ", "backend engineer", "", "SRE",
+                "Back-End Engineer", "Site Reliability Engineer", "C# Engineer", "C++ Engineer",
+            ] }),
             "titles",
-            json!(["Backend Engineer", "SRE"]),
+            json!(["Backend Engineer", "SRE", "C# Engineer", "C++ Engineer"]),
         ),
         (
             json!({ "places": [
@@ -224,9 +228,9 @@ async fn r4_9_the_preferences_start_open_and_a_save_changes_only_what_it_names()
         ),
         (json!({ "freshness_days": 7 }), "freshness_days", json!(7)),
         (
-            json!({ "exclude_companies": ["Acme"] }),
+            json!({ "exclude_companies": ["Acme", "acme", "HR", "Human Resources"] }),
             "exclude_companies",
-            json!(["Acme"]),
+            json!(["Acme", "HR", "Human Resources"]),
         ),
         (
             json!({ "exclude_keywords": ["clearance"] }),
@@ -435,7 +439,9 @@ async fn r4_21_a_resume_replaced_during_the_call_gets_its_own_titles_and_not_the
 async fn r4_21_a_second_suggestion_leaves_the_users_titles_alone() -> Outcome {
     let fake = FakeLlm::start().await?;
     fake.script(streamed("{\"titles\": [\"Backend Engineer\", \"SRE\"]}"));
-    fake.script(streamed("{\"titles\": [\"Platform Engineer\"]}"));
+    fake.script(streamed(
+        "{\"titles\": [\"Platform Engineer\", \"Site Reliability Engineer\"]}",
+    ));
     let (app, ctx, _folder) = connected(&fake).await?;
     app.dispatch("prefs.save", json!({ "titles": ["SRE"] }))
         .await?;
@@ -443,7 +449,7 @@ async fn r4_21_a_second_suggestion_leaves_the_users_titles_alone() -> Outcome {
     assert_eq!(prefs["titles"], json!(["SRE"]));
     assert_eq!(
         prefs["suggested"],
-        json!({ "titles": ["Platform Engineer"], "is_old": false })
+        json!({ "titles": ["Platform Engineer", "SRE"], "is_old": false })
     );
     Ok(())
 }
@@ -553,29 +559,141 @@ async fn r4_21_an_app_that_quit_during_the_call_says_so_and_does_not_ask_again()
     Ok(())
 }
 
+async fn suggested_titles(app: &Started, typed: &str) -> Result<Vec<String>, Box<dyn Error>> {
+    let found = app
+        .dispatch("titles.suggest", json!({ "text": typed }))
+        .await?;
+    Ok(serde_json::from_value(found["titles"].clone())?)
+}
+
 #[tokio::test]
-async fn r4_9_the_title_picker_finds_a_title_by_its_start_a_word_and_any_spacing() -> Outcome {
+async fn r4_9_the_title_that_most_employers_use_comes_first() -> Outcome {
     let app = start(ACTIONS)?;
-    for (typed, has) in [
-        ("softw", "Software Engineer"),
-        ("back end dev", "Back End Developer"),
-        ("backend", "Back End Developer"),
-        ("reliability", "Site Reliability Engineer"),
+    for (typed, first) in [
+        ("forward", "Forward Deployed Engineer"),
+        ("forward deployed", "Forward Deployed Engineer"),
+        ("soft", "Software Engineer"),
+        ("software", "Software Engineer"),
+        ("SRE", "Site Reliability Engineer"),
+        ("AI engineer", "AI Engineer"),
+        ("artificial intel", "AI Engineer"),
+        ("ML engineer", "Machine Learning Engineer"),
+        ("founding engineer", "Founding Engineer"),
+        ("chief of staff", "Chief of Staff"),
+        ("back e", "Backend Engineer"),
+        ("backe", "Backend Engineer"),
+        ("Front-End", "Frontend Engineer"),
+        ("registered nur", "Registered Nurse"),
+        ("  truck  driver ", "Truck Driver"),
+        ("RN", "Registered Nurse"),
+        ("CNA", "Certified Nursing Assistant"),
+        ("CFO", "Chief Financial Officer"),
+        ("AE", "Account Executive"),
+        ("QA", "QA Engineer"),
     ] {
-        let found = app
-            .dispatch("titles.suggest", json!({ "text": typed }))
-            .await?;
-        let titles = found["titles"].as_array().ok_or("no titles")?;
-        assert!(
-            titles.len() <= 8 && titles.contains(&json!(has)),
-            "{typed}: {found}"
-        );
+        let titles = suggested_titles(&app, typed).await?;
+        assert_eq!(titles.first().map(String::as_str), Some(first), "{typed}");
+        assert!(titles.len() <= 8, "{typed}: {titles:?}");
     }
-    for typed in ["", "s", "zzzzz", "<script>"] {
-        let found = app
-            .dispatch("titles.suggest", json!({ "text": typed }))
-            .await?;
-        assert_eq!(found, json!({ "titles": [] }), "{typed}");
+    Ok(())
+}
+
+#[tokio::test]
+async fn r4_9_the_first_letters_of_a_title_that_employers_use_find_it() -> Outcome {
+    let app = start(ACTIONS)?;
+    let titles = suggested_titles(&app, "pm").await?;
+    let expected = ["Product Manager", "Program Manager", "Project Manager"];
+    assert_eq!(titles.get(..3), Some(&expected.map(str::to_owned)[..]));
+    let titles = suggested_titles(&app, "np").await?;
+    assert!(
+        titles.iter().all(|title| title.contains("NP")),
+        "no employer uses NBA Player: {titles:?}"
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn r4_9_a_slip_in_a_long_word_still_finds_the_title() -> Outcome {
+    let app = start(ACTIONS)?;
+    for (typed, first) in [
+        ("sofware engineer", "Software Engineer"),
+        ("softwre eng", "Software Engineer"),
+        ("sotware", "Software Engineer"),
+        ("sooftware", "Software Engineer"),
+        ("sogtware", "Software Engineer"),
+        ("accountnat", "Accountant"),
+        ("admin assis", "Administrative Assistant"),
+        ("maths teacher", "Math Teacher"),
+        ("bakre", "Baker"),
+    ] {
+        let titles = suggested_titles(&app, typed).await?;
+        assert_eq!(titles.first().map(String::as_str), Some(first), "{typed}");
+    }
+    for typed in [
+        "sfotwrae",
+        "oftware",
+        "chfe",
+        "zzzzz engineer",
+        "accountnat xyz",
+    ] {
+        assert_eq!(suggested_titles(&app, typed).await?, [""; 0], "{typed}");
+    }
+    let titles = suggested_titles(&app, "scrum").await?;
+    assert!(
+        titles.iter().all(|title| title.contains("Scrum")),
+        "a word with no slip finds no Scrub Nurse: {titles:?}"
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn r4_9_a_title_is_found_by_the_start_of_a_word_and_never_by_letters_inside_one() -> Outcome {
+    let app = start(ACTIONS)?;
+    let titles = suggested_titles(&app, "reliability").await?;
+    assert!(titles.contains(&"Site Reliability Engineer".to_owned()));
+    let is_start: Vec<_> = titles
+        .iter()
+        .map(|title| title.starts_with("Reliability"))
+        .collect();
+    assert!(
+        is_start.contains(&true) && is_start.is_sorted_by(|one, next| one >= next),
+        "{titles:?}"
+    );
+    for title in suggested_titles(&app, "SRE").await? {
+        assert!(title.contains("Reliability"), "{title}");
+    }
+    for typed in ["", " ", "s", "zzzzz", "<>", "ngineer"] {
+        assert_eq!(suggested_titles(&app, typed).await?, [""; 0], "{typed}");
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn r4_9_no_suggestion_holds_a_bracket_or_repeats_a_title_in_another_spelling() -> Outcome {
+    let app = start(ACTIONS)?;
+    for typed in [
+        "software engineering",
+        "application software",
+        "general educational",
+        "registered rad",
+        "back end",
+        "full stack",
+        "machine learning",
+        "senior",
+        "site rel",
+    ] {
+        let titles = suggested_titles(&app, typed).await?;
+        assert!(!titles.is_empty(), "{typed}");
+        let mut spelled: Vec<_> = titles.iter().map(|title| title_words(title)).collect();
+        spelled.sort();
+        spelled.dedup();
+        assert_eq!(spelled.len(), titles.len(), "{typed}: {titles:?}");
+        assert!(
+            !titles
+                .iter()
+                .any(|title| title.contains(['(', ')', '[', ']'])),
+            "{typed}: {titles:?}"
+        );
     }
     Ok(())
 }

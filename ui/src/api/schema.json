@@ -3606,7 +3606,7 @@
           "description": "What a model suggested from the resume, or null before the first time."
         },
         "titles": {
-          "description": "A job passes when its title has the words of 1 of these, in order.",
+          "description": "A job passes when its title names 1 of these, in any of its spellings.",
           "items": {
             "type": "string"
           },
