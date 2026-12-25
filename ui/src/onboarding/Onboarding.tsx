@@ -241,6 +241,7 @@ function WantedStep(props: Props) {
     <OpenedStep
       {...props}
       step="wanted"
+      words={t("onboarding.find_jobs")}
       disabled={!hasTitle}
       before={state.phase === "kept" && !hasTitle ? t("error.no_title") : undefined}
       failure={state.phase === "kept" && state.unsaved && <Failure t={t} title={t("wanted.unsaved")} error={state.unsaved.error} again={t("unsaved.retry")} retry={state.unsaved.retry} />}

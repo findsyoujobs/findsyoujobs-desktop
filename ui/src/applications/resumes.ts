@@ -5,9 +5,10 @@ type Act = "generate" | "stop" | "export" | "link";
 type Detail = { phase: "loading" } | { phase: "unopened"; error: unknown } | { phase: "shown"; resume: ApplicationResume };
 /** The user's own text of a resume, until the core keeps it. `error` says why the last save failed. */
 export type Edit = { document: string; markdown: string; saving: boolean; error: unknown };
-/** The resume the user reads. `exported` is the name of the file its last export wrote. */
+/** The resume the user reads. `exported` is the name of the file its last export wrote. `again` asks at once what a new version should do differently. */
 export type Reading = {
   card: ApplicationCard;
+  again: boolean;
   detail: Detail;
   exporting: boolean;
   exported?: string;
@@ -18,7 +19,7 @@ export type TailoredState = { reading?: Reading; edits: ReadonlyMap<string, Edit
 export type TailoredStore = {
   read: () => TailoredState;
   subscribe: (changed: () => void) => () => void;
-  open: (card: ApplicationCard) => void;
+  open: (card: ApplicationCard, again?: boolean) => void;
   close: () => void;
   refresh: () => void;
   generate: (id: string, guidance: string) => void;
@@ -106,8 +107,8 @@ export function startTailored(saved: () => void): TailoredStore {
         watchers.delete(changed);
       };
     },
-    open(card) {
-      show({ reading: { card, detail: { phase: "loading" }, exporting: false } });
+    open(card, again = false) {
+      show({ reading: { card, again, detail: { phase: "loading" }, exporting: false } });
       inTurn(() => load(card.id));
     },
     close: () => show({ reading: undefined }),

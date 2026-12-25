@@ -1,6 +1,6 @@
 use std::error::Error;
 
-use findsyoujobs_store::applications::{self, EventKind, Logged, Origin, Stage};
+use findsyoujobs_store::applications::{self, EventKind, Origin, Stage};
 use findsyoujobs_store::documents::{self, Written};
 use findsyoujobs_store::jobs::ManualJob;
 use findsyoujobs_store::ops::{self, New, RequestedBy, State, Subject};
@@ -60,7 +60,7 @@ async fn started() -> Outcome<(TempDir, Store, String)> {
         let job = findsyoujobs_store::jobs::find_or_insert(db, &job("engineer"), 1)?;
         applications::start(db, &job, RequestedBy::User, 2)
     };
-    let id = store.write(start).await?;
+    let id = store.write(start).await?.ok_or("no application")?;
     Ok((folder, store, id))
 }
 
@@ -81,7 +81,7 @@ async fn a_started_application_is_queued_and_a_job_has_only_1() -> Outcome {
     let same = store.read(move |db| applications::of_job(db, &of));
     assert_eq!(same.await?, Some(id));
     let again = move |db: &_| applications::start(db, &job_id, RequestedBy::User, 3);
-    assert!(store.write(again).await.is_err());
+    assert_eq!(store.write(again).await?, None);
     Ok(())
 }
 
@@ -169,21 +169,20 @@ async fn an_application_has_1_writing_at_a_time_and_its_last_run_says_why_it_fai
 #[tokio::test]
 async fn the_history_of_an_older_version_stays_as_it_was() -> Outcome {
     let folder = TempDir::new()?;
-    let logged = Logged {
-        job: job("old"),
-        stage: Stage::Applied,
-        notes: String::new(),
-        applied_at: 1,
-    };
     let old = Store::open_with(folder.path(), &MIGRATIONS[..9])?;
-    let id = old
-        .write(move |db| {
-            let id = applications::log(db, &logged, 1)?.unwrap_or_default();
-            applications::change_stage(db, &id, Stage::Offer, RequestedBy::User, 2)?;
-            applications::write_notes(db, &id, "Call", RequestedBy::User, 3)?;
-            Ok(id)
-        })
-        .await?;
+    old.write(|db| {
+        findsyoujobs_store::jobs::find_or_insert(db, &job("old"), 1)?;
+        Ok(db.execute_batch(
+            "INSERT INTO applications (id, job_id, stage, origin, notes, applied_at)
+                SELECT 'old', id, 'offer', 'manual', 'Call', 1 FROM jobs;
+            INSERT INTO application_events
+                (id, application_id, kind, from_stage, to_stage, made_by, created_at)
+            VALUES ('1', 'old', 'logged', NULL, 'applied', 'user', 1),
+                ('2', 'old', 'stage_change', 'applied', 'offer', 'user', 2),
+                ('3', 'old', 'notes', NULL, NULL, 'user', 3)",
+        )?)
+    })
+    .await?;
     let events = |db: &Connection| {
         let mut query = db.prepare("SELECT rowid, * FROM application_events ORDER BY rowid")?;
         let rows = query.query_map([], |row| {
@@ -198,7 +197,7 @@ async fn the_history_of_an_older_version_stays_as_it_was() -> Outcome {
     let store = Store::open(folder.path())?;
     assert_eq!(before.len(), 3);
     assert_eq!(store.read(events).await?, before);
-    let found = store.read(move |db| applications::get(db, &id)).await?;
+    let found = store.read(|db| applications::get(db, "old")).await?;
     let (application, _) = found.ok_or("the application is gone")?;
     assert_eq!(
         (application.stage, application.stage_since),

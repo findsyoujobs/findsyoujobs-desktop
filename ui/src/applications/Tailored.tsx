@@ -3,6 +3,7 @@ import { CoreError } from "../api/client";
 import type { ApplicationCard, ApplicationResume, Changes, FailedWriting, TailoredResume } from "../api/types";
 import { Avatar } from "../Avatar";
 import { Dialog } from "../Dialog";
+import { dollars } from "../dollars";
 import { Failure } from "../Failure";
 import { Icon } from "../icons";
 import type { Ready } from "../shell";
@@ -12,12 +13,14 @@ import type { Edit, Reading, TailoredStore } from "./resumes";
 
 const quiet = "min-h-[34px] shrink-0 rounded-[9px] bg-fill px-3 text-[13px] font-semibold disabled:opacity-50";
 const strong = "min-h-[34px] shrink-0 rounded-[9px] bg-acc px-3.5 text-[13px] font-bold text-white disabled:opacity-50";
+const white = "min-h-[34px] shrink-0 rounded-[9px] bg-panel px-3 text-[13px] font-semibold shadow-flat";
 const label = "text-[11.5px] font-bold tracking-[.08em] text-ink3 uppercase";
 
 type Props = { shell: Ready; store: TailoredStore };
 
 /** Where the resume of an application stands, with the way to it. */
-export function ResumeRow({ shell: { t }, card, open }: { shell: Ready; card: ApplicationCard; open: () => void }) {
+export function ResumeRow({ shell: { t }, card, open }: { shell: Ready; card: ApplicationCard; open: (again?: boolean) => void }) {
+  const isOld = card.resume === "out_of_date";
   return (
     <section aria-label={t("tailored.title")} className="flex shrink-0 flex-wrap items-center gap-3 rounded-xl bg-bg px-3.5 py-3">
       <span className="grid size-9 shrink-0 place-items-center rounded-[9px] bg-accSoft text-accText">
@@ -25,11 +28,16 @@ export function ResumeRow({ shell: { t }, card, open }: { shell: Ready; card: Ap
       </span>
       <div className="min-w-0 flex-[1_1_200px]">
         <h3 className="text-[14px] font-bold">{t("tailored.title")}</h3>
-        <p role="status" className="text-[12.5px] text-ink3">{t(`tailored.state.${card.resume ?? "none"}`)}</p>
+        <p role="status" className={`text-[12.5px] ${isOld ? "font-semibold text-warnInk" : "text-ink3"}`}>{t(`tailored.state.${card.resume ?? "none"}`)}</p>
       </div>
-      <button type="button" onClick={open} className={strong}>
-        {t(card.resume === "ready" ? "tailored.read" : "tailored.open")}
+      <button type="button" onClick={() => open()} className={isOld ? white : strong}>
+        {t(card.resume === "ready" || isOld ? "tailored.read" : "tailored.open")}
       </button>
+      {isOld && (
+        <button type="button" title={t("tailored.cost")} onClick={() => open(true)} className={strong}>
+          {t("tailored.again")}
+        </button>
+      )}
     </section>
   );
 }
@@ -77,7 +85,7 @@ function WhatChanged({ shell: { t }, changes }: { shell: Ready; changes: Changes
 function Facts({ shell, document }: { shell: Ready; document: TailoredResume }) {
   const { t, settings } = shell;
   const when = (at: number): string => new Intl.DateTimeFormat(settings.language, { dateStyle: "medium", timeStyle: "short" }).format(at);
-  const cost = document.cost_usd === null ? t("tailored.cost_unknown") : new Intl.NumberFormat(settings.language, { style: "currency", currency: "USD", maximumFractionDigits: 4 }).format(document.cost_usd);
+  const cost = document.cost_usd === null ? t("tailored.cost_unknown") : dollars(settings.language, document.cost_usd);
   return (
     <aside tabIndex={0} aria-label={t("tailored.about")} className="flex w-[330px] shrink-0 flex-col gap-5 overflow-y-auto border-s border-line bg-panel p-5 outline-offset-[-2px]">
       <WhatChanged shell={shell} changes={document.changes} />
@@ -242,7 +250,7 @@ function Tools({ shell: { t }, store, reading, resume, document, edit, ask }: Pr
 /** The resume of 1 application, as the PDF shows it, with what the app did to it. */
 export function TailoredDialog({ shell, store, reading }: Props & { reading: Reading }) {
   const { t } = shell;
-  const [asking, setAsking] = useState(false);
+  const [asking, setAsking] = useState(reading.again);
   const { edits } = useSyncExternalStore(store.subscribe, store.read);
   const { card, detail } = reading;
   const edit = edits.get(card.id);
@@ -271,7 +279,7 @@ export function TailoredDialog({ shell, store, reading }: Props & { reading: Rea
           {document !== undefined && <Facts shell={shell} document={document} />}
         </div>
       </Dialog>
-      {asking && (
+      {asking && resume !== undefined && (
         <Guidance
           shell={shell}
           edited={document !== undefined && document.edited_at !== null}

@@ -14,6 +14,7 @@
     "ready_skipped": "{{done}} of {{all}} ready, {{skipped}} skipped.",
     "saved": "Each finished step is saved",
     "continue": "Continue",
+    "find_jobs": "Find jobs",
     "number": "Step {{number}} of {{all}}",
     "here": "You are here",
     "step": {
@@ -46,6 +47,8 @@
     "scan_failed": "Scan failed {{when}}",
     "scan_broke": "The scan of {{when}} failed",
     "interrupted": "The app closed during the scan.",
+    "no_network": "The app could not reach any job board. Check your network.",
+    "read_none": "The app could not read any of the {{number}} job boards.",
     "kept": "The jobs below are from the scan of {{when}}.",
     "unread": "Sources not fully read: {{number}}. The next scan reads them again.",
     "scan": "Scan now",
@@ -68,10 +71,15 @@
       "duplicate": "Duplicate"
     },
     "older": "Show older jobs",
-    "older_tip": "Older jobs: posted more than 14 days ago, or closed",
+    "older_tip": "Older jobs: posted more than 14 days ago",
+    "folded": "Posted more than 14 days ago: {{number}}",
     "empty": "No jobs yet",
+    "first_look": "I'm looking for your first jobs.",
+    "so_far": "Jobs so far: {{number}}. I'm still looking.",
     "none": "No jobs here",
     "filtered": "No job passes your search and filters",
+    "hidden": "Jobs your filters hide: {{number}}",
+    "show_hidden": "Show them",
     "clear": "Clear all",
     "unopened": "Your jobs did not open",
     "job_unopened": "This job did not open",
@@ -199,11 +207,13 @@
     },
     "not_wanted": "No new job matches your job search",
     "change_wanted": "Change your job search",
-    "apply": "Apply now",
-    "apply_tip": "Starts an application and writes a resume for this job. It sends nothing. It makes 1 to 3 calls to your AI model",
+    "apply": "Start application",
+    "apply_tip": "Writes a resume for this job and puts the job in Applications. It sends nothing. It makes 1 to 3 calls to your AI model",
     "applied": {
       "title": "Application started.",
-      "line": "The app is writing a resume for {{title}} at {{company}}. Nothing is sent.",
+      "writing": "The app is writing a resume for it. Nothing is sent.",
+      "ready": "Its resume is ready. Nothing is sent.",
+      "not_written": "It has no resume yet. Nothing is sent.",
       "open": "Open it"
     }
   },
@@ -246,7 +256,7 @@
       "close": "Close",
       "notes": "Your notes",
       "saved": "Saved {{time}}",
-      "no_cost": "No cost. Autopilot never ran on it."
+      "no_cost": "No cost."
     },
     "history": {
       "title": "History",
@@ -256,14 +266,14 @@
       "from": "From {{stage}}",
       "notes": "You wrote a note on this card",
       "free": "Free",
-      "started": "You pressed Apply now",
+      "started": "You started this application",
       "resume_written": "The app wrote a tailored resume",
       "resume_edited": "You edited the resume"
     },
     "by": {
       "user": "You",
       "agent": "Casey",
-      "app": "Autopilot",
+      "app": "The app",
       "mail": "Your mail"
     },
     "form": {
@@ -305,6 +315,29 @@
       "many": "This mail fits more than 1 application, so it moved none of them.",
       "by_model": "Sorted by your AI model",
       "caused": "Mail from {{sender}}, {{date}}: {{subject}}"
+    },
+    "archived_badge": "Archived",
+    "show_archived": "Show archived",
+    "rejected_hidden": "Rejected, not shown: {{number}}",
+    "undo": "Undo",
+    "put": {
+      "remove": "Remove",
+      "remove_tip": "Takes it off the board and puts the job back in Discover. Nothing was sent",
+      "archive": "Archive",
+      "archive_tip": "Takes it off the board. The app keeps it, because it was sent",
+      "restore": "Bring back",
+      "restore_tip": "Puts it back on the board"
+    },
+    "moved": {
+      "remove": "Removed.",
+      "remove_line": "{{title}} at {{company}} is back in Discover. Nothing was sent.",
+      "archive": "Archived.",
+      "archive_line": "{{title}} at {{company}} is off the board. Show archived finds it again."
+    },
+    "failed": {
+      "remove": "The application did not go away",
+      "archive": "The application was not archived",
+      "restore": "The application did not come back"
     }
   },
   "resume": {
@@ -619,6 +652,7 @@
     "submit_refused": "The page did not take the application.",
     "submit_unconfirmed": "The app pressed submit and can't tell if the application went out.",
     "already_sent": "This application went out already, or may have.",
+    "application_rejected": "This application stands in Rejected, so the app does not send it. Move it to Queued first.",
     "no_link": "The app has no link to this posting.",
     "resume_not_written": "This application has no resume yet. Write it first.",
     "answers_unparseable": "The AI model's answers for the form were not in a shape the app can read.",
@@ -640,11 +674,13 @@
       "none": "There is none yet.",
       "writing": "The app is writing it.",
       "ready": "It is ready.",
+      "out_of_date": "You changed My resume after the app wrote this one.",
       "not_written": "The app did not write it."
     },
     "badge": {
       "writing": "Writing the resume",
       "ready": "Resume ready",
+      "out_of_date": "Resume out of date",
       "not_written": "No resume"
     },
     "preview": "The resume as the PDF shows it",
@@ -832,9 +868,8 @@
   },
   "sending": {
     "title": "The employer's form",
-    "start": "Apply now",
-    "again": "Try again",
-    "start_tip": "Fills the form and sends it under your name. It can call your AI model for some answers",
+    "start": "Review and send",
+    "start_tip": "Shows what goes out and to whom. It sends nothing yet",
     "none": "The app has not opened it yet.",
     "unopened": "The state of the form did not open",
     "step": {
@@ -877,6 +912,15 @@
       "start": "The app did not start on the form",
       "stop": "The app did not stop",
       "settle": "Your answer did not save"
+    },
+    "review": {
+      "title": "Send this application?",
+      "to": "To",
+      "what": "What goes out",
+      "papers": "Your tailored resume, your contact details and an answer to each question of the form, under your name.",
+      "how": "The app fills the employer's form and presses submit by itself. You can stop it before that. After that, nobody can take it back. The app can call your AI model for some answers.",
+      "waits": "The resume is not done yet. The app waits for it first.",
+      "send": "Send to {{company}}"
     }
   },
   "mailbox": {

@@ -4,7 +4,7 @@ import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { screen, within } from "@testing-library/dom";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
-import { eventChannel, type Event, type Fit, type Job, type JobList, type JobRow, type Operation, type Scoring } from "../api/types";
+import { eventChannel, type Event, type Fit, type Job, type JobList, type JobRow, type Operation, type ResumeState, type Scoring } from "../api/types";
 import { type FakeCore, fakeCore, fakeDisplay, openPage } from "../tests/fakes";
 import { violations } from "../tests/axe";
 import { application } from "../tests/tracker";
@@ -41,12 +41,12 @@ function row(id: string, title: string, more: Partial<JobRow> = {}): JobRow {
 const rows = [
   row("1", "AI Engineer", { is_new: true, is_duplicate: true, pay: { min: 90_000, max: 120_000, currency: "EUR", text: "€90,000 to €120,000" } }),
   row("2", "Backend Engineer", { company: "Kestrel Data", source: "lever", pay: { min: null, max: null, currency: null, text: "competitive" } }),
-  row("3", "Data Engineer", { is_older: true, is_closed: true }),
+  row("3", "Data Engineer", { is_older: true }),
 ];
 
 function list(jobs: JobRow[], more: Partial<JobList> = {}): JobList {
   const older = jobs.filter((job) => job.is_older).length;
-  return { counts: { all: jobs.length, new: 1, closed: older, trashed: 0 }, older, to_score: 0, unfiltered: jobs.length, jobs, ...more };
+  return { counts: { all: jobs.length, new: 1, closed: older, trashed: 0 }, older, hidden: 0, to_score: 0, unfiltered: jobs.length, jobs, ...more };
 }
 
 function job(more: Partial<Job> = {}): Job {
@@ -102,7 +102,7 @@ function full(): FakeCore {
   const core = fakeCore();
   core.answers.set("jobs.list", list(rows));
   core.answers.set("jobs.get", job());
-  core.answers.set("sources.list", { sources: [greenhouse, lever], last_scan: { unread: 1, not_wanted: 0 } });
+  core.answers.set("sources.list", { sources: [greenhouse, lever], last_scan: { unread: 1, read_none: false, not_wanted: 0 } });
   scans(core, scan("succeeded"));
   return core;
 }
@@ -209,7 +209,7 @@ test("the user follows a company by its link, and that starts a scan", async () 
 
 test("when the scan left out every job, Discover says none matches, and its button opens Job search", async () => {
   const core = fakeCore();
-  core.answers.set("sources.list", { sources: [{ ...greenhouse, last_read: { ...greenhouse.last_read, not_wanted: 3 } }], last_scan: { unread: 0, not_wanted: 900 } });
+  core.answers.set("sources.list", { sources: [{ ...greenhouse, last_read: { ...greenhouse.last_read, not_wanted: 3 } }], last_scan: { unread: 0, read_none: false, not_wanted: 900 } });
   scans(core, scan("succeeded"));
   const { user } = await launch(core);
   expect(screen.getByText("No new job matches your job search")).toBeTruthy();
@@ -273,10 +273,59 @@ test("R5.29: older jobs wait in a fold that is closed at first", async () => {
   expect(fold.getAttribute("aria-expanded")).toBe("true");
 });
 
+test("the top of the list counts the jobs in the closed fold, and 1 press shows them", async () => {
+  const { user } = await launch();
+  expect(screen.getByText("Posted more than 14 days ago: 1")).toBeTruthy();
+  expect(await violations()).toEqual([]);
+  await user.click(press("Posted more than 14 days ago: 1 Show them"));
+  expect(titles()).toEqual(["AI Engineer", "Backend Engineer", "Data Engineer"]);
+  expect(screen.queryByText(/^Posted more than 14 days ago/)).toBeNull();
+  await user.click(screen.getByRole("button", { name: /Show older jobs/ }));
+  expect(screen.getByText("Posted more than 14 days ago: 1")).toBeTruthy();
+});
+
+test("the Closed tab lists the jobs their boards took down, each with its mark", async () => {
+  const { core, user } = await launch();
+  core.answers.set("jobs.list", list([row("4", "Nurse", { is_closed: true })], { counts: { all: 3, new: 1, closed: 1, trashed: 0 } }));
+  await user.click(screen.getByRole("button", { name: /^Closed ?1$/ }));
+  await vi.waitFor(() => expect(titles()).toEqual(["Nurse"]));
+  expect(within(jobButton("Nurse")).getByText("Closed")).toBeTruthy();
+  expect(sent(core, "jobs.list").at(-1)).toMatchObject({ tab: "closed" });
+});
+
+test("a tab with only older jobs shows them with no fold, and opens the first", async () => {
+  const core = full();
+  core.answers.set("jobs.list", list(rows.filter((job) => job.is_older)));
+  await launch(core);
+  expect(titles()).toEqual(["Data Engineer"]);
+  expect(jobButton("Data Engineer").getAttribute("aria-current")).toBe("true");
+  expect(screen.queryByRole("button", { name: /Show older jobs/ })).toBeNull();
+});
+
+test("the list counts the jobs its filters hide, and 1 press shows them and keeps the search", async () => {
+  const core = full();
+  const { user } = await launch(core);
+  expect(screen.queryByText(/^Jobs your filters hide/)).toBeNull();
+  await user.type(screen.getByRole("searchbox", { name: "Search jobs" }), "e");
+  core.answers.set("jobs.list", list(rows, { hidden: 2067 }));
+  await user.click(screen.getByRole("button", { name: /^Filters/ }));
+  const filters = within(screen.getByRole("dialog", { name: "Filters" }));
+  await user.click(filters.getByRole("button", { name: "30 days" }));
+  await user.click(filters.getByRole("switch", { name: "Only jobs that list pay" }));
+  await user.click(filters.getByRole("button", { name: "Done" }));
+  expect(await screen.findByText("Jobs your filters hide: 2,067")).toBeTruthy();
+  expect(await violations()).toEqual([]);
+
+  core.answers.set("jobs.list", list(rows));
+  await user.click(press("Jobs your filters hide: 2,067 Show them"));
+  await vi.waitFor(() => expect(screen.queryByText(/^Jobs your filters hide/)).toBeNull());
+  expect(sent(core, "jobs.list").at(-1)).toMatchObject({ search: "e", posted_within_days: null, only_with_pay: false });
+});
+
 test("R5.33: a search, a tab, a filter and the order each ask the core, and the list is what it answers", async () => {
   const { core, user } = await launch();
   const last = () => sent(core, "jobs.list").at(-1);
-  expect(last()).toEqual({ tab: "all", search: "", posted_within_days: 30, without_workplaces: [], only_with_pay: false, min_score: null, sort: "best_match", reversed: false, limit: 100 });
+  expect(last()).toEqual({ tab: "all", search: "", posted_within_days: null, without_workplaces: [], only_with_pay: false, min_score: null, sort: "best_match", reversed: false, limit: 100 });
 
   core.answers.set("jobs.list", list([rows[1] as JobRow]));
   await user.type(screen.getByRole("searchbox", { name: "Search jobs" }), "back");
@@ -290,9 +339,13 @@ test("R5.33: a search, a tab, a filter and the order each ask the core, and the 
   await vi.waitFor(() => expect(last()).toMatchObject({ sort: "newest", reversed: false }));
   await user.click(press("Newest first"));
   expect(press("Oldest first")).toBeTruthy();
-  await user.click(press("Remove filter: Posted within: 30 days"));
   await user.click(screen.getByRole("button", { name: /^Filters/ }));
   const filters = within(screen.getByRole("dialog", { name: "Filters" }));
+  expect(filters.getAllByRole("button", { name: "Any", pressed: true })).toHaveLength(2);
+  await user.click(filters.getByRole("button", { name: "30 days" }));
+  await vi.waitFor(() => expect(last()).toMatchObject({ posted_within_days: 30 }));
+  await user.click(press("Remove filter: Posted within: 30 days"));
+  await vi.waitFor(() => expect(last()).toMatchObject({ posted_within_days: null }));
   await user.click(filters.getByRole("button", { name: "24 hours" }));
   await user.click(filters.getByRole("button", { name: "75" }));
   await user.click(filters.getByRole("button", { name: "Remote" }));
@@ -327,9 +380,13 @@ test("a slow answer to an old search never replaces the answer to the new one", 
 
 test("filters that hide every job say so, and Clear all takes the search and the filters off", async () => {
   const core = full();
-  core.answers.set("jobs.list", list([], { unfiltered: 3 }));
   const { user } = await launch(core);
-  expect(screen.getByText("No job passes your search and filters")).toBeTruthy();
+  core.answers.set("jobs.list", list([], { unfiltered: 3, hidden: 3 }));
+  await user.click(screen.getByRole("button", { name: /^Filters/ }));
+  const filters = within(screen.getByRole("dialog", { name: "Filters" }));
+  await user.click(filters.getByRole("button", { name: "24 hours" }));
+  await user.click(filters.getByRole("button", { name: "Done" }));
+  expect(await screen.findByText("No job passes your search and filters")).toBeTruthy();
   core.answers.set("jobs.list", list(rows));
   await user.click(press("Clear all"));
   await vi.waitFor(() => expect(titles()).toEqual(["AI Engineer", "Backend Engineer"]));
@@ -356,6 +413,45 @@ test("a running scan shows its progress, its jobs land as it goes, and its end s
   expect(press("Scan now").disabled).toBe(false);
 });
 
+test("on the first scan Casey counts the jobs in the list, until the scan ends", async () => {
+  const core = full();
+  core.answers.set("jobs.list", list([]));
+  scans(core, scan("running", { progress_note: "0/356/0" }), scan("interrupted", { id: "scan-0" }));
+  await launch(core);
+  expect(screen.getByText("I'm looking for your first jobs.")).toBeTruthy();
+
+  core.answers.set("jobs.list", list(rows, { unfiltered: 1234 }));
+  await moved("running");
+  expect(await screen.findByText("Jobs so far: 1,234. I'm still looking.")).toBeTruthy();
+  expect(screen.queryByText("I'm looking for your first jobs.")).toBeNull();
+  expect(await violations()).toEqual([]);
+
+  scans(core, scan("succeeded"));
+  await moved("succeeded");
+  await vi.waitFor(() => expect(screen.queryByText(/I'm still looking/)).toBeNull());
+});
+
+test("the user closes Casey's line, and it stays closed on the way back to Discover", async () => {
+  const core = full();
+  scans(core, scan("running", { progress_note: "1/356/3" }));
+  const { user } = await launch(core);
+  expect(screen.getByText("Jobs so far: 3. I'm still looking.")).toBeTruthy();
+  await user.click(press("Close"));
+  expect(screen.queryByText(/I'm still looking/)).toBeNull();
+  await user.click(press("Applications"));
+  await user.click(screen.getByRole("button", { name: /^Discover/ }));
+  await screen.findByRole("list", { name: "Jobs found" });
+  expect(screen.queryByText(/I'm still looking/)).toBeNull();
+});
+
+test("a later scan has no line from Casey", async () => {
+  const core = full();
+  scans(core, scan("running", { progress_note: "1/356/3" }), scan("succeeded", { id: "scan-0" }));
+  await launch(core);
+  expect(screen.getByText("Scanning, 1 of 356 sources. New jobs: 3")).toBeTruthy();
+  expect(screen.queryByText(/I'm still looking/)).toBeNull();
+});
+
 test("other work that moves asks the core for no jobs", async () => {
   const { core } = await launch();
   await screen.findByRole("article");
@@ -366,9 +462,9 @@ test("other work that moves asks the core for no jobs", async () => {
 });
 
 test.each([
-  ["failed", { error_code: "network" }, "The app could not connect to the network."],
+  ["failed", { error_code: "network" }, "The app could not reach any job board. Check your network."],
   ["interrupted", {}, "The app closed during the scan."],
-] as const)("a scan that %s says why above the jobs of the last good scan, and Scan now runs another", async (state, more, why) => {
+] as const)("a scan that %s says why above the jobs of the last good scan, and Try again runs another", async (state, more, why) => {
   const core = full();
   scans(core, scan(state, more), scan("succeeded", { id: "scan-0" }));
   const { user } = await launch(core);
@@ -380,14 +476,38 @@ test.each([
 
   core.answers.set("scan.run", scan("queued"));
   scans(core, scan("queued"));
-  await user.click(within(alert).getByRole("button", { name: "Scan now" }));
+  await user.click(within(alert).getByRole("button", { name: "Try again" }));
   expect(await screen.findByText("Scanning")).toBeTruthy();
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test.each([
+  ["reached no board", scan("failed", { error_code: "network" }), null, "The app could not reach any job board. Check your network."],
+  ["read no board", scan("succeeded"), { unread: 356, read_none: true, not_wanted: 0 }, "The app could not read any of the 356 job boards."],
+])("a first scan that %s says so in place of an empty list, and Try again runs another", async (_, ended, lastScan, why) => {
+  const core = fakeCore();
+  core.answers.set("sources.list", { sources: [], last_scan: lastScan });
+  scans(core, ended);
+  const { user } = await launch(core);
+  const alert = screen.getByRole("alert");
+  expect(alert.textContent).toContain(why);
+  expect(alert.textContent).not.toContain("The jobs below");
+  expect(screen.getByText(/^Scan failed /)).toBeTruthy();
+  expect(screen.queryByText("No jobs yet")).toBeNull();
+  expect(screen.queryByText(/^Sources not fully read/)).toBeNull();
+  expect(await violations()).toEqual([]);
+
+  core.answers.set("scan.run", scan("queued"));
+  scans(core, scan("queued", { id: "scan-2" }), ended);
+  await user.click(within(alert).getByRole("button", { name: "Try again" }));
+  expect(await screen.findByText("Scanning")).toBeTruthy();
+  expect(sent(core, "scan.run")).toEqual([{}]);
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
 test("the end of a scan counts the sources it could not read, and says that the next scan reads them again", async () => {
   const core = full();
-  core.answers.set("sources.list", { sources: [greenhouse, lever], last_scan: { unread: 1200, not_wanted: 0 } });
+  core.answers.set("sources.list", { sources: [greenhouse, lever], last_scan: { unread: 1200, read_none: false, not_wanted: 0 } });
   await launch(core);
   const words = "Sources not fully read: 1,200. The next scan reads them again.";
   expect(screen.getByText(words)).toBeTruthy();
@@ -754,31 +874,95 @@ test("a job left open leaves the pane once the user tracks it, and the first job
   expect(jobButton("Backend Engineer").getAttribute("aria-current")).toBe("true");
 });
 
-test("Apply now makes the application, says that it sends nothing, and Open it shows it in Applications", async () => {
+function started(resume: ResumeState = "writing") {
   const made = application("AI Engineer", "Halcyon Labs", "queued");
-  const card = { ...made.card, origin: "discovered" as const, applied_at: null, resume: "writing" as const };
+  return { ...made, card: { ...made.card, job_id: "1", origin: "discovered" as const, applied_at: null, is_sent: false, resume } };
+}
+
+/** The core after it started an application for the job in the pane. */
+function tracks(core: FakeCore, resume?: ResumeState): void {
+  const made = started(resume);
+  core.answers.set("jobs.apply", made);
+  core.answers.set("applications.get", made);
+  core.answers.set("applications.list", { applications: [made.card] });
+  core.answers.set("jobs.list", list(rows.slice(1)));
+  core.answers.set("jobs.get", job({ is_tracked: true, can_score: false }));
+}
+
+test("Start application says that it sends nothing, follows the resume until it is ready, and Open it shows it in Applications", async () => {
   const { core, user } = await launch();
   expect(sent(core, "jobs.apply")).toEqual([]);
-  core.answers.set("jobs.apply", { ...made, card });
-  core.answers.set("applications.get", { ...made, card });
-  core.answers.set("jobs.list", list(rows.slice(1)));
-  await user.click(press("Apply now"));
-  expect(await screen.findByText("The app is writing a resume for AI Engineer at Halcyon Labs. Nothing is sent.")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Apply now" })).toBeNull();
+  tracks(core);
+  await user.click(press("Start application"));
+  expect(await screen.findByText("The app is writing a resume for it. Nothing is sent.")).toBeTruthy();
   expect(sent(core, "jobs.apply")).toEqual([{ id: "1" }]);
   expect(await violations()).toEqual([]);
+  tracks(core, "ready");
+  await emit(eventChannel, { type: "operation.changed", id: "op-1", kind: "tailor", state: "succeeded", progress: null, progress_note: null, error_code: null } satisfies Event);
+  expect(await screen.findByText("Its resume is ready. Nothing is sent.")).toBeTruthy();
   await user.click(press("Open it"));
   const dialog = within(await screen.findByRole("dialog", { name: "Application" }));
   expect(await dialog.findByRole("region", { name: "Tailored resume" })).toBeTruthy();
+});
+
+test("a job whose application just started does not say that its posting is too short to score", async () => {
+  const { core, user } = await launch();
+  tracks(core);
+  core.answers.set("jobs.get", job({ is_tracked: true, can_score: false }));
+  await user.click(press("Start application"));
+  await screen.findByText("Application started.");
+  await vi.waitFor(() => expect(screen.queryByRole("region", { name: "Fit" })).toBeNull());
+  expect(screen.queryByText("The posting says too little to judge the job by.")).toBeNull();
+});
+
+test("SRI-81: 3 fast clicks and a double click start 1 application, because the same job stays under the pointer", async () => {
+  const { core, user } = await launch();
+  tracks(core);
+  const button = press("Start application");
+  await user.tripleClick(button);
+  await screen.findByText("The app is writing a resume for it. Nothing is sent.");
+  await user.dblClick(press("Start application"));
+  expect(press("Start application")).toBe(button);
+  expect(button.disabled).toBe(true);
+  expect(screen.getByRole("article", { name: "AI Engineer" })).toBeTruthy();
+  expect(sent(core, "jobs.apply")).toEqual([{ id: "1" }]);
+});
+
+test("SRI-81: Undo beside the started application takes it back, and the job can start again", async () => {
+  const { core, user } = await launch();
+  tracks(core);
+  await user.click(press("Start application"));
+  await screen.findByText("The app is writing a resume for it. Nothing is sent.");
+  core.answers.set("applications.remove", {});
+  core.answers.set("applications.list", { applications: [] });
+  core.answers.set("jobs.list", list(rows));
+  core.answers.set("jobs.get", job());
+  await user.click(press("Undo"));
+  await vi.waitFor(() => expect(press("Start application").disabled).toBe(false));
+  expect(sent(core, "applications.remove")).toEqual([{ id: "AI Engineer" }]);
+  expect(screen.queryByText("Application started.")).toBeNull();
+  await user.click(press("Start application"));
+  expect(sent(core, "jobs.apply")).toHaveLength(2);
+});
+
+test("SRI-81: a role that has an application through another posting can't start a second one", async () => {
+  const core = full();
+  core.answers.set("jobs.get", job({ duplicates: [{ id: "9", company: "Halcyon Labs", source: "lever", found_at: now, same_percent: 98, is_tracked: true }] }));
+  await launch(core);
+  await screen.findByRole("article", { name: "AI Engineer" });
+  expect(press("Start application").disabled).toBe(true);
+  expect(screen.getByRole("button", { name: "They're different" })).toBeTruthy();
 });
 
 test.each([
   ["no_resume", "Open My resume", "My resume"],
   ["resume_flat", "Open My resume", "My resume"],
   ["no_model", "Open AI models", "AI models"],
-] as const)("Apply now with %s says why, and its button goes where the user can fix it", async (code, button, place) => {
+] as const)("Start application with %s says why, and its button goes where the user can fix it", async (code, button, place) => {
   const { core, user } = await launch();
   core.refusals.set("jobs.apply", { code, detail: "" });
-  await user.click(press("Apply now"));
+  await user.click(press("Start application"));
   const alert = within(await screen.findByRole("alert"));
   expect(alert.getByRole("heading", { name: "The application did not start" })).toBeTruthy();
   await user.click(alert.getByRole("button", { name: button }));
@@ -788,11 +972,10 @@ test.each([
 test.each([
   ["closed", { closed_at: now }],
   ["trashed", { trashed_at: now }],
-  ["tracked", { is_tracked: true }],
-] as const)("a %s job has no Apply now", async (_, more) => {
+] as const)("a %s job has no Start application", async (_, more) => {
   const core = full();
   core.answers.set("jobs.get", job(more));
   await launch(core);
   await screen.findByRole("heading", { name: "AI Engineer" });
-  expect(screen.queryByRole("button", { name: "Apply now" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Start application" })).toBeNull();
 });

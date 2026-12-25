@@ -14,6 +14,7 @@
     "ready_skipped": "Gotowe: {{done}} z {{all}}, pominięte: {{skipped}}.",
     "saved": "Każdy ukończony krok jest zapisany",
     "continue": "Dalej",
+    "find_jobs": "Znajdź oferty",
     "number": "Krok {{number}} z {{all}}",
     "here": "Jesteś tutaj",
     "step": {
@@ -46,6 +47,8 @@
     "scan_failed": "Wyszukiwanie nie powiodło się: {{when}}",
     "scan_broke": "Wyszukiwanie z {{when}} nie powiodło się",
     "interrupted": "Aplikacja została zamknięta podczas wyszukiwania.",
+    "no_network": "Aplikacja nie mogła połączyć się z żadną tablicą ofert pracy. Sprawdź sieć.",
+    "read_none": "Aplikacja nie mogła odczytać żadnej z {{number}} tablic ofert pracy.",
     "kept": "Oferty poniżej pochodzą z wyszukiwania z {{when}}.",
     "unread": "Źródła nieodczytane w całości: {{number}}. Następne wyszukiwanie odczyta je ponownie.",
     "scan": "Szukaj teraz",
@@ -68,10 +71,15 @@
       "duplicate": "Duplikat"
     },
     "older": "Pokaż starsze oferty",
-    "older_tip": "Starsze oferty: dodane ponad 14 dni temu albo zamknięte",
+    "older_tip": "Starsze oferty: dodane ponad 14 dni temu",
+    "folded": "Dodane ponad 14 dni temu: {{number}}",
     "empty": "Jeszcze nie ma ofert",
+    "first_look": "Szukam Twoich pierwszych ofert.",
+    "so_far": "Oferty do tej pory: {{number}}. Szukam dalej.",
     "none": "Nie ma tu ofert",
     "filtered": "Żadna oferta nie pasuje do wyszukiwania i filtrów",
+    "hidden": "Oferty ukryte przez Twoje filtry: {{number}}",
+    "show_hidden": "Pokaż je",
     "clear": "Wyczyść wszystko",
     "unopened": "Nie udało się otworzyć ofert",
     "job_unopened": "Nie udało się otworzyć tej oferty",
@@ -199,11 +207,13 @@
     },
     "not_wanted": "Żadna nowa oferta nie pasuje do tego, czego szukasz",
     "change_wanted": "Zmień, czego szukasz",
-    "apply": "Aplikuj teraz",
-    "apply_tip": "Zaczyna zgłoszenie i pisze CV pod tę ofertę. Niczego nie wysyła. To od 1 do 3 zapytań do Twojego modelu AI",
+    "apply": "Rozpocznij aplikację",
+    "apply_tip": "Pisze CV pod tę ofertę i przenosi ją do Aplikacji. Niczego nie wysyła. To od 1 do 3 zapytań do Twojego modelu AI",
     "applied": {
       "title": "Zgłoszenie rozpoczęte.",
-      "line": "Aplikacja pisze CV na stanowisko {{title}} w {{company}}. Nic nie jest wysyłane.",
+      "writing": "Aplikacja pisze do niej CV. Nic nie jest wysyłane.",
+      "ready": "CV jest gotowe. Nic nie jest wysyłane.",
+      "not_written": "Nie ma jeszcze CV. Nic nie jest wysyłane.",
       "open": "Zobacz"
     }
   },
@@ -246,7 +256,7 @@
       "close": "Zamknij",
       "notes": "Twoje notatki",
       "saved": "Zapisano {{time}}",
-      "no_cost": "Bez kosztów. Autopilot nigdy nad nią nie pracował."
+      "no_cost": "Bez kosztów."
     },
     "history": {
       "title": "Historia",
@@ -256,14 +266,14 @@
       "from": "Poprzednio: {{stage}}",
       "notes": "Dodano tu notatkę",
       "free": "Za darmo",
-      "started": "Naciśnięto Aplikuj teraz",
+      "started": "Rozpoczęto to zgłoszenie",
       "resume_written": "Aplikacja napisała dopasowane CV",
       "resume_edited": "Zmieniono CV ręcznie"
     },
     "by": {
       "user": "Ty",
       "agent": "Casey",
-      "app": "Autopilot",
+      "app": "Program",
       "mail": "Twoja poczta"
     },
     "form": {
@@ -305,6 +315,29 @@
       "many": "Ta wiadomość pasuje do więcej niż 1 zgłoszenia, więc nie przeniosła żadnego.",
       "by_model": "Rozpoznana przez Twój model AI",
       "caused": "Wiadomość od {{sender}}, {{date}}: {{subject}}"
+    },
+    "archived_badge": "W archiwum",
+    "show_archived": "Pokaż archiwum",
+    "rejected_hidden": "Odrzucone, ukryte: {{number}}",
+    "undo": "Cofnij",
+    "put": {
+      "remove": "Usuń",
+      "remove_tip": "Zdejmuje ją z tablicy i zwraca ofertę do Odkrywaj. Nic nie zostało wysłane",
+      "archive": "Archiwizuj",
+      "archive_tip": "Zdejmuje ją z tablicy. Program ją zachowuje, bo została wysłana",
+      "restore": "Przywróć",
+      "restore_tip": "Wraca na tablicę"
+    },
+    "moved": {
+      "remove": "Usunięto.",
+      "remove_line": "{{title}} w {{company}} jest znów w Odkrywaj. Nic nie zostało wysłane.",
+      "archive": "Zarchiwizowano.",
+      "archive_line": "{{title}} w {{company}} nie jest już na tablicy. Znajdziesz ją przez Pokaż archiwum."
+    },
+    "failed": {
+      "remove": "Nie udało się usunąć",
+      "archive": "Nie udało się zarchiwizować",
+      "restore": "Nie udało się przywrócić"
     }
   },
   "resume": {
@@ -619,6 +652,7 @@
     "submit_refused": "Strona nie przyjęła zgłoszenia.",
     "submit_unconfirmed": "Aplikacja nacisnęła Wyślij i nie wie, czy zgłoszenie poszło.",
     "already_sent": "To zgłoszenie już poszło albo mogło pójść.",
+    "application_rejected": "To zgłoszenie stoi w Odrzucona, więc program go nie wysyła. Najpierw przenieś je do W kolejce.",
     "no_link": "Aplikacja nie ma linku do tego ogłoszenia.",
     "resume_not_written": "To zgłoszenie nie ma jeszcze CV. Najpierw je napisz.",
     "answers_unparseable": "Aplikacja nie mogła odczytać odpowiedzi modelu AI do formularza.",
@@ -640,11 +674,13 @@
       "none": "Jeszcze go nie ma.",
       "writing": "Aplikacja właśnie je pisze.",
       "ready": "Jest gotowe.",
+      "out_of_date": "Moje CV zmieniło się po napisaniu tego.",
       "not_written": "Aplikacja go nie napisała."
     },
     "badge": {
       "writing": "CV w trakcie pisania",
       "ready": "CV gotowe",
+      "out_of_date": "CV nieaktualne",
       "not_written": "Brak CV"
     },
     "preview": "CV w takiej postaci, jak w pliku PDF",
@@ -832,9 +868,8 @@
   },
   "sending": {
     "title": "Formularz pracodawcy",
-    "start": "Aplikuj teraz",
-    "again": "Spróbuj ponownie",
-    "start_tip": "Wypełnia formularz i wysyła go w Twoim imieniu. Dla niektórych odpowiedzi może zapytać Twój model AI",
+    "start": "Sprawdź i wyślij",
+    "start_tip": "Pokazuje, co i do kogo trafi. Niczego jeszcze nie wysyła",
     "none": "Aplikacja jeszcze go nie otworzyła.",
     "unopened": "Stan formularza się nie otworzył",
     "step": {
@@ -877,6 +912,15 @@
       "start": "Aplikacja nie zaczęła formularza",
       "stop": "Aplikacja się nie zatrzymała",
       "settle": "Twoja odpowiedź się nie zapisała"
+    },
+    "review": {
+      "title": "Wysłać to zgłoszenie?",
+      "to": "Do",
+      "what": "Co zostanie wysłane",
+      "papers": "Twoje dopasowane CV, dane kontaktowe i odpowiedź na każde pytanie formularza, w Twoim imieniu.",
+      "how": "Program wypełnia formularz pracodawcy i sam go wysyła. Wcześniej możesz go zatrzymać. Potem nikt nie może tego cofnąć. Dla niektórych odpowiedzi może zapytać Twój model AI.",
+      "waits": "CV nie jest jeszcze gotowe. Program najpierw na nie poczeka.",
+      "send": "Wyślij do {{company}}"
     }
   },
   "mailbox": {

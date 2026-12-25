@@ -15,6 +15,9 @@ type Found = { phase: "found"; application: Application };
 export type Unsaved = { what: "stage" | "posting" | "link"; error: unknown; retry: () => void };
 /** The application the user opened. `moving` is the stage it goes to while the core has not answered. */
 export type Opened = { id: string; detail: Loading | Unopened | Found; moving?: ApplicationStage; unsaved?: Unsaved };
+type Away = "remove" | "archive" | "restore";
+/** The card the user last took off the board or tried to bring back. `error` says why it did not work. */
+export type Moved = { card: ApplicationCard; act: Away; error?: unknown };
 /** Notes the app has not saved. `error` says why their last save failed. */
 export type Draft = { text: string; error: unknown };
 /** The form that logs an application. `error` says why its last save failed. */
@@ -23,6 +26,8 @@ export type Logging = { saving: boolean; error: unknown };
 export type ApplicationsState = {
   list: Loading | Unopened | Listed;
   hideRejected: boolean;
+  showArchived: boolean;
+  moved?: Moved | undefined;
   drafts: ReadonlyMap<string, Draft>;
   opened?: Opened;
   logging?: Logging;
@@ -32,6 +37,11 @@ export type ApplicationsStore = {
   subscribe: (changed: () => void) => () => void;
   load: () => void;
   hideRejected: (hide: boolean) => void;
+  showArchived: (show: boolean) => void;
+  /** Takes a card off the board, or brings it back. */
+  put: (act: Away, card: ApplicationCard) => void;
+  /** Takes away the line that says what `put` did. */
+  forget: () => void;
   open: (id: string) => void;
   close: () => void;
   move: (id: string, stage: ApplicationStage) => void;
@@ -49,15 +59,15 @@ export type ApplicationsStore = {
   sending: SendingStore;
 };
 
-/** How many applications no employer has rejected. */
+/** How many applications no employer has rejected and the user did not put away. */
 export function inProgress(cards: readonly ApplicationCard[]): number {
-  return cards.filter(({ stage }) => stage !== "rejected").length;
+  return cards.filter(({ stage, is_archived }) => stage !== "rejected" && !is_archived).length;
 }
 
-/** Asks the core for the applications, again each time a resume moves or the app read new mail, and sends it 1 change at a time, so that the last answer holds every change before it. */
-export function startApplications(applicant: ApplicantStore): ApplicationsStore {
+/** Asks the core for the applications, again each time a resume moves or the app read new mail, and sends it 1 change at a time, so that the last answer holds every change before it. `putAway` hears that a job came back to Discover or left it. */
+export function startApplications(applicant: ApplicantStore, putAway: () => void): ApplicationsStore {
   const watchers = new Set<() => void>();
-  let state: ApplicationsState = { list: { phase: "loading" }, hideRejected: true, drafts: new Map() };
+  let state: ApplicationsState = { list: { phase: "loading" }, hideRejected: false, showArchived: false, drafts: new Map() };
   let turn = Promise.resolve();
   const tailored = startTailored(reload);
   const sending = startSending(applicant);
@@ -134,6 +144,21 @@ export function startApplications(applicant: ApplicantStore): ApplicationsStore 
     }
   }
 
+  async function put(act: Away, card: ApplicationCard): Promise<void> {
+    const { id } = card;
+    try {
+      if (act === "remove") await call("applications.remove", { id });
+      else await call(act === "archive" ? "applications.archive" : "applications.restore", { id });
+      show({ moved: act === "restore" ? undefined : { card, act } });
+      if (act === "restore" && state.opened?.id === id) await open(id);
+      await load();
+      putAway();
+    } catch (error: unknown) {
+      reportError(error);
+      show({ moved: { card, act, error } });
+    }
+  }
+
   function startMove(id: string, stage: ApplicationStage): void {
     showOpened(id, { moving: stage, unsaved: undefined });
     inTurn(() => move(id, stage));
@@ -205,6 +230,12 @@ export function startApplications(applicant: ApplicantStore): ApplicationsStore 
     },
     load: startLoad,
     hideRejected: (hideRejected) => show({ hideRejected }),
+    showArchived: (showArchived) => show({ showArchived }),
+    put(act, card) {
+      show({ moved: undefined, ...(act !== "restore" && { opened: undefined }) });
+      inTurn(() => put(act, card));
+    },
+    forget: () => show({ moved: undefined }),
     open(id) {
       show({ opened: { id, detail: { phase: "loading" } } });
       inTurn(() => open(id));

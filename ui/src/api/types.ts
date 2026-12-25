@@ -80,6 +80,10 @@ export type ResumeState =
   | "writing"
   | "ready"
   /**
+   * The candidate changed their own resume after the app wrote this one, and nothing is sent yet.
+   */
+  | "out_of_date"
+  /**
    * The writing failed or was stopped, and there is none.
    */
   | "not_written";
@@ -92,7 +96,7 @@ export type ApplicationEventKind =
   | "notes"
   | "resume_edited"
   /**
-   * The candidate pressed Apply on a job the app found.
+   * The candidate started it from a job the app found.
    */
   | "started"
   /**
@@ -290,6 +294,7 @@ export type ErrorCode =
   | "submit_refused"
   | "submit_unconfirmed"
   | "already_sent"
+  | "application_rejected"
   | "no_link"
   | "resume_not_written"
   | "answers_unparseable"
@@ -412,7 +417,8 @@ export type JobSort =
    */
   | "best_match";
 /**
- * A part of the list, by where its jobs stand.
+ * A part of the list, by where its jobs stand. A job that its board has closed is in `Closed` alone,
+ * and a trashed one is in `Trashed` alone.
  */
 export type JobTab = "all" | "new" | "closed" | "trashed";
 /**
@@ -628,6 +634,10 @@ export interface Contract {
       input: LogApplication;
       output: Application;
     };
+    "applications.archive": {
+      input: ApplicationInput;
+      output: Application;
+    };
     "applications.get": {
       input: ApplicationInput;
       output: Application;
@@ -638,6 +648,14 @@ export interface Contract {
     };
     "applications.move": {
       input: MoveApplication;
+      output: Application;
+    };
+    "applications.remove": {
+      input: ApplicationInput;
+      output: NoOutput;
+    };
+    "applications.restore": {
+      input: ApplicationInput;
       output: Application;
     };
     "applications.update": {
@@ -1059,6 +1077,15 @@ export interface ApplicationCard {
   has_new_mail: boolean;
   id: string;
   /**
+   * Whether the candidate put it away.
+   */
+  is_archived: boolean;
+  /**
+   * Whether the employer has it, or may have it. The app never removes such a one.
+   */
+  is_sent: boolean;
+  job_id: string;
+  /**
    * What the newest mail says that is about this application and no other.
    */
   news: ApplicationNews | null;
@@ -1150,7 +1177,7 @@ export interface MailApplication {
   title: string;
 }
 /**
- * The application that `applications.get` is about.
+ * The application that an action is about.
  */
 export interface ApplicationInput {
   id: string;
@@ -1649,9 +1676,13 @@ export interface JobQuery {
  */
 export interface JobList {
   counts: TabCounts;
+  /**
+   * How many jobs of this tab match the search and are not in the list, because of the filters.
+   */
+  hidden: number;
   jobs: JobRow[];
   /**
-   * How many jobs of this tab are older: posted more than 14 days ago, or closed.
+   * How many jobs of this tab are older: posted more than 14 days ago. The closed tab has none.
    */
   older: number;
   /**
@@ -1659,7 +1690,7 @@ export interface JobList {
    */
   to_score: number;
   /**
-   * Every job outside the trash that has no application, before any filter.
+   * Every open job outside the trash that has no application, before any filter.
    */
   unfiltered: number;
 }
@@ -2346,6 +2377,10 @@ export interface LastScan {
    */
   not_wanted: number;
   /**
+   * Whether the app read no board at all, so the scan failed.
+   */
+  read_none: boolean;
+  /**
    * How many boards the app did not read whole. The next scan reads them again.
    */
   unread: number;
@@ -2492,7 +2527,7 @@ export interface ModelUsage {
   used: Used;
 }
 
-export const errorCodes: readonly ErrorCode[] = ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "paused", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "no_resume", "address_invalid", "key_invalid", "key_missing", "keychain_unavailable", "score_unparseable", "posting_closed", "posting_empty", "resume_flat", "document_unparseable", "gate_failed", "unknown_document", "document_superseded", "browser_missing", "browser_failed", "browser_timed_out", "file_not_written", "titles_unparseable", "no_title", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "no_identity", "not_a_web_link", "already_tracked", "unknown_application", "unknown_question", "needs_answer", "file_needed", "account_needed", "captcha_shown", "email_code_needed", "form_not_found", "form_stuck", "field_not_filled", "submit_refused", "submit_unconfirmed", "already_sent", "no_link", "resume_not_written", "answers_unparseable", "mail_off", "no_mailbox", "mail_refused", "mail_unreachable", "mail_unreadable", "mail_timeout", "mail_unparseable", "mail_moved", "unknown_mail", "email_invalid", "phone_invalid"];
+export const errorCodes: readonly ErrorCode[] = ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "paused", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "no_resume", "address_invalid", "key_invalid", "key_missing", "keychain_unavailable", "score_unparseable", "posting_closed", "posting_empty", "resume_flat", "document_unparseable", "gate_failed", "unknown_document", "document_superseded", "browser_missing", "browser_failed", "browser_timed_out", "file_not_written", "titles_unparseable", "no_title", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "no_identity", "not_a_web_link", "already_tracked", "unknown_application", "unknown_question", "needs_answer", "file_needed", "account_needed", "captcha_shown", "email_code_needed", "form_not_found", "form_stuck", "field_not_filled", "submit_refused", "submit_unconfirmed", "already_sent", "application_rejected", "no_link", "resume_not_written", "answers_unparseable", "mail_off", "no_mailbox", "mail_refused", "mail_unreachable", "mail_unreadable", "mail_timeout", "mail_unparseable", "mail_moved", "unknown_mail", "email_invalid", "phone_invalid"];
 export const eventChannel: Contract["event_channel"] = "core-event";
 
 /** Called with the field of an answer that breaks the contract, and what the contract wants there. */
@@ -2601,12 +2636,15 @@ export function readApplication(value: unknown, at: string, fail: Fail): Applica
 }
 
 export function readApplicationCard(value: unknown, at: string, fail: Fail): ApplicationCard {
-  const fields = readFields(value, at, fail, ["applied_at", "company", "has_new_mail", "id", "news", "origin", "resume", "score", "stage", "stage_since", "title"]);
+  const fields = readFields(value, at, fail, ["applied_at", "company", "has_new_mail", "id", "is_archived", "is_sent", "job_id", "news", "origin", "resume", "score", "stage", "stage_since", "title"]);
   return {
     "applied_at": (fields["applied_at"] === null ? null : readInteger(fields["applied_at"], child(at, "applied_at"), fail, -9007199254740991, 9007199254740991)),
     "company": readString(fields["company"], child(at, "company"), fail),
     "has_new_mail": readBoolean(fields["has_new_mail"], child(at, "has_new_mail"), fail),
     "id": readString(fields["id"], child(at, "id"), fail),
+    "is_archived": readBoolean(fields["is_archived"], child(at, "is_archived"), fail),
+    "is_sent": readBoolean(fields["is_sent"], child(at, "is_sent"), fail),
+    "job_id": readString(fields["job_id"], child(at, "job_id"), fail),
     "news": (fields["news"] === null ? null : readApplicationNews(fields["news"], child(at, "news"), fail)),
     "origin": readApplicationOrigin(fields["origin"], child(at, "origin"), fail),
     "resume": (fields["resume"] === null ? null : readResumeState(fields["resume"], child(at, "resume"), fail)),
@@ -2826,7 +2864,7 @@ export function readEditDocument(value: unknown, at: string, fail: Fail): EditDo
 }
 
 export function readErrorCode(value: unknown, at: string, fail: Fail): ErrorCode {
-  return readOneOf(value, at, fail, ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "paused", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "no_resume", "address_invalid", "key_invalid", "key_missing", "keychain_unavailable", "score_unparseable", "posting_closed", "posting_empty", "resume_flat", "document_unparseable", "gate_failed", "unknown_document", "document_superseded", "browser_missing", "browser_failed", "browser_timed_out", "file_not_written", "titles_unparseable", "no_title", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "no_identity", "not_a_web_link", "already_tracked", "unknown_application", "unknown_question", "needs_answer", "file_needed", "account_needed", "captcha_shown", "email_code_needed", "form_not_found", "form_stuck", "field_not_filled", "submit_refused", "submit_unconfirmed", "already_sent", "no_link", "resume_not_written", "answers_unparseable", "mail_off", "no_mailbox", "mail_refused", "mail_unreachable", "mail_unreadable", "mail_timeout", "mail_unparseable", "mail_moved", "unknown_mail", "email_invalid", "phone_invalid"]);
+  return readOneOf(value, at, fail, ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "paused", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "no_resume", "address_invalid", "key_invalid", "key_missing", "keychain_unavailable", "score_unparseable", "posting_closed", "posting_empty", "resume_flat", "document_unparseable", "gate_failed", "unknown_document", "document_superseded", "browser_missing", "browser_failed", "browser_timed_out", "file_not_written", "titles_unparseable", "no_title", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "no_identity", "not_a_web_link", "already_tracked", "unknown_application", "unknown_question", "needs_answer", "file_needed", "account_needed", "captcha_shown", "email_code_needed", "form_not_found", "form_stuck", "field_not_filled", "submit_refused", "submit_unconfirmed", "already_sent", "application_rejected", "no_link", "resume_not_written", "answers_unparseable", "mail_off", "no_mailbox", "mail_refused", "mail_unreachable", "mail_unreadable", "mail_timeout", "mail_unparseable", "mail_moved", "unknown_mail", "email_invalid", "phone_invalid"]);
 }
 
 export function readEvent(value: unknown, at: string, fail: Fail): Event {
@@ -3068,9 +3106,10 @@ export function readJobInput(value: unknown, at: string, fail: Fail): JobInput {
 }
 
 export function readJobList(value: unknown, at: string, fail: Fail): JobList {
-  const fields = readFields(value, at, fail, ["counts", "jobs", "older", "to_score", "unfiltered"]);
+  const fields = readFields(value, at, fail, ["counts", "hidden", "jobs", "older", "to_score", "unfiltered"]);
   return {
     "counts": readTabCounts(fields["counts"], child(at, "counts"), fail),
+    "hidden": readInteger(fields["hidden"], child(at, "hidden"), fail, 0, 4294967295),
     "jobs": readList(fields["jobs"], child(at, "jobs"), fail, (item, at) => readJobRow(item, at, fail)),
     "older": readInteger(fields["older"], child(at, "older"), fail, 0, 4294967295),
     "to_score": readInteger(fields["to_score"], child(at, "to_score"), fail, 0, 4294967295),
@@ -3192,9 +3231,10 @@ export function readLastRead(value: unknown, at: string, fail: Fail): LastRead {
 }
 
 export function readLastScan(value: unknown, at: string, fail: Fail): LastScan {
-  const fields = readFields(value, at, fail, ["not_wanted", "unread"]);
+  const fields = readFields(value, at, fail, ["not_wanted", "read_none", "unread"]);
   return {
     "not_wanted": readInteger(fields["not_wanted"], child(at, "not_wanted"), fail, 0, 4294967295),
+    "read_none": readBoolean(fields["read_none"], child(at, "read_none"), fail),
     "unread": readInteger(fields["unread"], child(at, "unread"), fail, 0, 4294967295),
   };
 }
@@ -3596,7 +3636,7 @@ export function readResumeFormat(value: unknown, at: string, fail: Fail): Resume
 }
 
 export function readResumeState(value: unknown, at: string, fail: Fail): ResumeState {
-  return readOneOf(value, at, fail, ["writing", "ready", "not_written"]);
+  return readOneOf(value, at, fail, ["writing", "ready", "out_of_date", "not_written"]);
 }
 
 export function readResumeWarning(value: unknown, at: string, fail: Fail): ResumeWarning {
@@ -3909,9 +3949,12 @@ export const readOutput: { readonly [A in keyof Contract["actions"]]: (value: un
   "applicant.get": (value, fail) => readApplicant(value, "", fail),
   "applicant.save": (value, fail) => readApplicant(value, "", fail),
   "applications.add_manual": (value, fail) => readApplication(value, "", fail),
+  "applications.archive": (value, fail) => readApplication(value, "", fail),
   "applications.get": (value, fail) => readApplication(value, "", fail),
   "applications.list": (value, fail) => readApplications(value, "", fail),
   "applications.move": (value, fail) => readApplication(value, "", fail),
+  "applications.remove": (value, fail) => readNoOutput(value, "", fail),
+  "applications.restore": (value, fail) => readApplication(value, "", fail),
   "applications.update": (value, fail) => readApplication(value, "", fail),
   "apply.get": (value, fail) => readApplicationForm(value, "", fail),
   "apply.settle": (value, fail) => readApplicationForm(value, "", fail),

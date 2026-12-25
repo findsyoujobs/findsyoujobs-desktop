@@ -48,8 +48,9 @@ const TRACKED: &str = "SELECT a.id, job.company, job.title, job.location_text, j
       (SELECT json_group_array(json_array(m.sender, m.sender_name)) FROM mail_applications AS t
         JOIN mails AS m ON m.id = t.mail_id WHERE t.application_id = a.id AND t.rule = 'user')
     FROM applications AS a JOIN jobs AS job ON job.id = a.job_id
-    WHERE ?1 >= (SELECT min(created_at) FROM application_events WHERE application_id = a.id)
-      OR ?1 >= a.applied_at";
+    WHERE a.removed_at IS NULL
+      AND (?1 >= (SELECT min(created_at) FROM application_events WHERE application_id = a.id)
+        OR ?1 >= a.applied_at)";
 const HAS: &str =
     "SELECT EXISTS (SELECT 1 FROM mails WHERE folder = ?1 AND uid_validity = ?2 AND uid = ?3)
     OR EXISTS (SELECT 1 FROM mails WHERE message_id = ?4 AND sender = ?5 AND subject = ?6)
@@ -65,7 +66,8 @@ const TIE: &str = "INSERT INTO mail_applications (mail_id, application_id, rule,
 const UNTIE: &str = "DELETE FROM mail_applications WHERE mail_id = ?1";
 const TIES: &str = "SELECT t.mail_id, t.application_id, job.title, job.company
     FROM mail_applications AS t JOIN applications AS a ON a.id = t.application_id
-    JOIN jobs AS job ON job.id = a.job_id WHERE t.mail_id = ?1 ORDER BY t.application_id";
+    JOIN jobs AS job ON job.id = a.job_id
+    WHERE t.mail_id = ?1 AND a.removed_at IS NULL ORDER BY t.application_id";
 const RESORT: &str = "UPDATE mails SET kind = ?2, due_on = ?3, sorted_by = 'model'
     WHERE id = ?1 AND kind = 'unknown'";
 const SEE: &str =
