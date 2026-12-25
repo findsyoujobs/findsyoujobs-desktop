@@ -189,8 +189,8 @@ function ModelStep(props: Props) {
   const { t } = shell;
   const state = useSyncExternalStore(models.subscribe, models.read);
   const { kept } = useSyncExternalStore(resume.subscribe, resume.read);
-  const startsRead = kept.phase === "kept" && kept.resume !== null && readerOf(state) === null;
   const isWithout = state.phase === "kept" && state.providers.every(({ connection }) => connection === null);
+  const startsRead = isWithout && kept.phase === "kept" && kept.resume !== null;
   return (
     <OpenedStep
       {...props}
@@ -236,9 +236,10 @@ function ResumeStep(props: Props) {
 }
 
 function WantedStep(props: Props) {
-  const { shell, wanted } = props;
+  const { shell, models, wanted } = props;
   const { t } = shell;
   const state = useSyncExternalStore(wanted.subscribe, wanted.read);
+  const reader = readerOf(useSyncExternalStore(models.subscribe, models.read));
   const hasTitle = state.phase === "kept" && state.prefs.titles.length > 0;
   return (
     <OpenedStep
@@ -248,7 +249,7 @@ function WantedStep(props: Props) {
       before={state.phase === "kept" && !hasTitle ? t("error.no_title") : undefined}
       failure={state.phase === "kept" && state.unsaved && <Failure t={t} title={t("wanted.unsaved")} error={state.unsaved.error} again={t("unsaved.retry")} retry={state.unsaved.retry} />}
     >
-      <Wanted shell={shell} store={wanted} inOnboarding />
+      <Wanted shell={shell} store={wanted} inOnboarding noReader={reader === null ? t("onboarding.no_reader", { row: t("onboarding.step.model") }) : undefined} />
     </OpenedStep>
   );
 }

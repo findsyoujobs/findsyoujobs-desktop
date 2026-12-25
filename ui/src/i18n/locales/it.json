@@ -28,6 +28,7 @@
     "model_line": "Il tuo curriculum va solo al fornitore che scegli.",
     "connecting_reads": "Quando colleghi un fornitore, il suo modello legge il tuo curriculum 1 volta per suggerire i ruoli. Il tuo fornitore può addebitarti questa chiamata.",
     "no_model": "Senza un modello, scrivi tu i ruoli e le offerte non ricevono un punteggio. Puoi aggiungere un modello più tardi nelle Impostazioni.",
+    "no_reader": "Nessun modello di IA è collegato, quindi l'app non suggerisce ruoli. Puoi collegarne uno nella riga \"{{row}}\", o più tardi nelle Impostazioni.",
     "without": "Inizia senza IA",
     "needs_resume": "Aggiungi il tuo curriculum per continuare.",
     "reading_resume": "Lettura del tuo curriculum in corso.",

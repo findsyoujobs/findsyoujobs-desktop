@@ -16,7 +16,7 @@ import { exampleAddress, type Kept, listsWithoutKey, type ModelsStore } from "./
 const wantsANewKey: readonly (ErrorCode | null)[] = ["auth_failed", "key_missing"];
 
 type Props = { shell: Ready; store: ModelsStore };
-type WaitingProps = Props & { usage: UsageStore; /** What connecting a provider starts at once. */ starts?: string | undefined };
+type WaitingProps = Props & { usage: UsageStore; /** What the app does once the first provider has a key. A model on this computer waits until the user picks it. */ starts?: string | undefined };
 type Health = "none" | "untested" | "testing" | "ready" | "failed" | "paused";
 const callsAtOnce: readonly Settings["scoring_cap"][] = [1, 2, 4, 8, 20, null];
 const looks: Readonly<Record<Health, string>> = {
@@ -214,7 +214,7 @@ function ProviderRow({ shell, store, usage, starts, known, kept }: WaitingProps 
         <div role="status">{connection?.last_test && <TestResult shell={shell} test={connection.last_test} pricesChecked={kept.pricesChecked} />}</div>
       </div>
       {!form && <Buttons shell={shell} store={store} known={known} health={health} holds={holds} retry={() => usage.retry(provider)} />}
-      {form && <ConnectForm shell={shell} store={store} starts={starts} known={known} form={form} />}
+      {form && <ConnectForm shell={shell} store={store} starts={provider === "local" ? undefined : starts} known={known} form={form} />}
     </li>
   );
 }

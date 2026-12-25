@@ -28,6 +28,7 @@
     "model_line": "Tu currículum va solo al proveedor que elijas.",
     "connecting_reads": "Cuando conectas un proveedor, su modelo lee tu currículum 1 vez para sugerir puestos. Tu proveedor puede cobrarte esa llamada.",
     "no_model": "Sin un modelo, escribes tú los puestos y los empleos no reciben puntuación. Puedes añadir un modelo más tarde en Ajustes.",
+    "no_reader": "No hay ningún modelo de IA conectado, así que la app no sugiere puestos. Puedes conectar uno en la fila «{{row}}», o más tarde en Ajustes.",
     "without": "Empezar sin IA",
     "needs_resume": "Añade tu currículum para seguir.",
     "reading_resume": "Leyendo tu currículum.",

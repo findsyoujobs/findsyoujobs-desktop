@@ -28,6 +28,7 @@
     "model_line": "Your resume goes only to the provider you pick.",
     "connecting_reads": "When you connect a provider, its model reads your resume 1 time to suggest job titles. Your provider can charge you for that call.",
     "no_model": "Without a model, you type your job titles yourself, and jobs get no score. You can add a model later in Settings.",
+    "no_reader": "No AI model is connected, so the app suggests no titles. You can connect one in the row “{{row}}”, or later in Settings.",
     "without": "Start without AI",
     "needs_resume": "Add your resume to go on.",
     "reading_resume": "Reading your resume.",

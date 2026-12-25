@@ -28,6 +28,7 @@
     "model_line": "Votre CV ne va qu'au fournisseur que vous choisissez.",
     "connecting_reads": "Quand vous connectez un fournisseur, son modèle lit votre CV 1 fois pour proposer des intitulés de poste. Votre fournisseur peut vous facturer cet appel.",
     "no_model": "Sans modèle, vous saisissez vous-même vos intitulés de poste, et les offres n'ont pas de score. Vous pouvez ajouter un modèle plus tard dans les Réglages.",
+    "no_reader": "Aucun modèle d'IA n'est connecté, donc l'application ne propose aucun intitulé. Vous pouvez en connecter un sur la ligne « {{row}} », ou plus tard dans les Réglages.",
     "without": "Commencer sans IA",
     "needs_resume": "Ajoutez votre CV pour continuer.",
     "reading_resume": "Lecture de votre CV.",

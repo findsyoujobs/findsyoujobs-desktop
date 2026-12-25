@@ -28,6 +28,7 @@
     "model_line": "Twoje CV trafia tylko do dostawcy, którego wybierzesz.",
     "connecting_reads": "Gdy połączysz dostawcę, jego model czyta Twoje CV 1 raz, aby zaproponować stanowiska. Dostawca może pobrać opłatę za to wywołanie.",
     "no_model": "Bez modelu wpisujesz stanowiska samodzielnie, a oferty nie dostają oceny. Model możesz dodać później w Ustawieniach.",
+    "no_reader": "Żaden model AI nie jest połączony, więc aplikacja nie proponuje stanowisk. Możesz go połączyć w wierszu „{{row}}” albo później w Ustawieniach.",
     "without": "Zacznij bez AI",
     "needs_resume": "Dodaj swoje CV, aby przejść dalej.",
     "reading_resume": "Trwa odczyt Twojego CV.",

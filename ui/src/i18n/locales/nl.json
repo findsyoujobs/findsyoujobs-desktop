@@ -28,6 +28,7 @@
     "model_line": "Je cv gaat alleen naar de aanbieder die je kiest.",
     "connecting_reads": "Als je een aanbieder verbindt, leest het model daarvan je cv 1 keer om functietitels voor te stellen. Je aanbieder kan die aanroep in rekening brengen.",
     "no_model": "Zonder model typ je je functietitels zelf en krijgen vacatures geen score. Je kunt later in Instellingen een model toevoegen.",
+    "no_reader": "Er is geen AI-model verbonden, dus de app stelt geen functietitels voor. Je kunt er een verbinden in de rij \"{{row}}\", of later in Instellingen.",
     "without": "Beginnen zonder AI",
     "needs_resume": "Voeg je cv toe om door te gaan.",
     "reading_resume": "Je cv wordt gelezen.",

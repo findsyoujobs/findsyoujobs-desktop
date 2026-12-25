@@ -28,6 +28,7 @@
     "model_line": "Dein Lebenslauf geht nur an den Anbieter, den du wählst.",
     "connecting_reads": "Wenn du einen Anbieter verbindest, liest sein Modell deinen Lebenslauf 1 Mal, um Jobtitel vorzuschlagen. Dein Anbieter kann dir diesen Aufruf berechnen.",
     "no_model": "Ohne Modell gibst du deine Jobtitel selbst ein, und Jobs bekommen keine Bewertung. Du kannst später in den Einstellungen ein Modell hinzufügen.",
+    "no_reader": "Es ist kein KI-Modell verbunden, deshalb schlägt die App keine Jobtitel vor. Du kannst eins in der Zeile „{{row}}“ verbinden, oder später in den Einstellungen.",
     "without": "Ohne KI starten",
     "needs_resume": "Füge deinen Lebenslauf hinzu, um weiterzumachen.",
     "reading_resume": "Dein Lebenslauf wird gelesen.",

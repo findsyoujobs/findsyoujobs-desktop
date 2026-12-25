@@ -285,6 +285,10 @@ test("with a resume kept, the form of a provider says before Save that the model
   const form = await screen.findByRole("form", { name: "OpenRouter" });
   expect(within(form).getByText(connectingReads)).toBeTruthy();
   expect(core.wanted.calls()).toBe(0);
+  await press(user, "Set up, A model on this computer");
+  await screen.findByRole("form", { name: "A model on this computer" });
+  expect(screen.queryByText(connectingReads)).toBeNull();
+  await press(user, "Set up, OpenRouter");
   await user.type(screen.getByLabelText("API key"), "sk-test-key-WXYZ");
   await press(user, "Save");
   await vi.waitFor(() => expect(core.wanted.calls()).toBe(1));
@@ -376,7 +380,6 @@ test("a step the core does not complete stays open with the reason, and Continue
 
 test("without a model there is no call: the user types a title, and the app says why it suggests none", async () => {
   const core = fakeCore({ step: "resume", resume });
-  core.refusals.set("titles.from_resume", { code: "no_model", detail: "extract" });
   const user = await launch(core);
   await heading("Your resume");
   await vi.waitFor(() => expect(button("Continue").disabled).toBe(false));
@@ -386,15 +389,30 @@ test("without a model there is no call: the user types a title, and the app says
   expect(await screen.findByText("Your job search needs at least 1 job title.")).toBeTruthy();
   expect(button("Continue").disabled).toBe(true);
 
-  await press(user, "Suggest titles from my resume");
-  expect(await screen.findByText("No AI model is connected. You can type your job titles yourself.")).toBeTruthy();
-  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.getByText("No AI model is connected, so the app suggests no titles. You can connect one in the row “AI model”, or later in Settings.")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Suggest titles from my resume" })).toBeNull();
 
   await user.type(screen.getByRole("combobox", { name: "Add a title" }), "plat{Enter}");
   await vi.waitFor(() => expect(chips("Job titles")).toEqual(["Platform Engineer"]));
   await press(user, "Continue");
   await heading("Discover", 1);
   expect(core.wanted.prefs().titles).toEqual(["Platform Engineer"]);
+});
+
+test("old suggestions offer no new call without a model, and a connected model offers it", async () => {
+  const core = fakeCore({ step: "wanted", resume, prefs: { titles: ["Cook"], suggested: { titles: ["Cook"], is_old: true } } });
+  const user = await launch(core);
+  expect(await screen.findByText(/^No AI model is connected, so/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Suggest again" })).toBeNull();
+  await press(user, "Set up, AI model");
+  await press(user, "Set up, OpenRouter");
+  core.wanted.hold();
+  await user.type(screen.getByLabelText("API key"), "sk-test-key-WXYZ");
+  await press(user, "Save");
+  await emit(eventChannel, core.wanted.end("titles_unparseable"));
+  await press(user, "Continue");
+  await heading("What you want");
+  expect(screen.queryByText(/^No AI model is connected, so/)).toBeNull();
 });
 
 test("a call that failed says why and what it cost, and the user types titles by hand or tries again", async () => {

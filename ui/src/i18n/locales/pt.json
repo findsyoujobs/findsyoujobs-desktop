@@ -28,6 +28,7 @@
     "model_line": "Seu currículo vai só para o provedor que você escolher.",
     "connecting_reads": "Quando você conecta um provedor, o modelo dele lê seu currículo 1 vez para sugerir cargos. Seu provedor pode cobrar por essa chamada.",
     "no_model": "Sem um modelo, você digita os cargos e as vagas não recebem pontuação. Você pode adicionar um modelo depois nas Configurações.",
+    "no_reader": "Nenhum modelo de IA está conectado, então o app não sugere cargos. Você pode conectar um na linha \"{{row}}\", ou depois nas Configurações.",
     "without": "Começar sem IA",
     "needs_resume": "Adicione seu currículo para continuar.",
     "reading_resume": "Lendo seu currículo.",

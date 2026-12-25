@@ -28,7 +28,8 @@ function turned<T>(all: readonly T[], on: readonly T[], item: T): T[] {
   return all.filter((other) => (other === item) !== on.includes(other));
 }
 
-function Ask({ shell: { t }, words, suggest }: { shell: Ready; words: string; suggest: () => void }) {
+function Ask({ shell: { t }, words, noReader, suggest }: { shell: Ready; words: string; noReader: string | undefined; suggest: () => void }) {
+  if (noReader !== undefined) return <p className={small}>{noReader}</p>;
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
       <button type="button" onClick={suggest} className={`${quiet} flex items-center gap-1.5`}>
@@ -57,7 +58,7 @@ function NoTitles({ shell, store, error, line }: { shell: Ready; store: WantedSt
 }
 
 /** The titles the user's AI model finds in their resume: how the call goes, what it cost, and what to add. */
-function Suggested({ shell, store, state: { prefs, unasked } }: { shell: Ready; store: WantedStore; state: Kept }) {
+function Suggested({ shell, store, noReader, state: { prefs, unasked } }: { shell: Ready; store: WantedStore; noReader: string | undefined; state: Kept }) {
   const { t } = shell;
   const { titles_call: asked, suggested } = prefs;
   if (unasked) return <NoTitles shell={shell} store={store} error={unasked.error} />;
@@ -82,7 +83,7 @@ function Suggested({ shell, store, state: { prefs, unasked } }: { shell: Ready; 
       </>
     );
   }
-  if (suggested === null) return <Ask shell={shell} words={t("wanted.suggest")} suggest={store.suggest} />;
+  if (suggested === null) return <Ask shell={shell} words={t("wanted.suggest")} noReader={noReader} suggest={store.suggest} />;
   const taken = new Set(prefs.titles.map((title) => title.toLowerCase()));
   const rest = suggested.titles.filter((title) => !taken.has(title.toLowerCase()));
   return (
@@ -113,7 +114,7 @@ function Suggested({ shell, store, state: { prefs, unasked } }: { shell: Ready; 
       {suggested.is_old && (
         <>
           <p className={small}>{t("wanted.old")}</p>
-          <Ask shell={shell} words={t("wanted.again")} suggest={store.suggest} />
+          <Ask shell={shell} words={t("wanted.again")} noReader={noReader} suggest={store.suggest} />
         </>
       )}
     </>
@@ -220,9 +221,10 @@ function More({ shell: { t, settings }, prefs, save }: FormProps) {
 
 /**
  * What the user looks for, which every scan applies. In Settings it is a card, and the last title stays in place.
- * In onboarding it fills the open step in 2 columns, and the step waits for a title.
+ * In onboarding it fills the open step in 2 columns, and the step waits for a title. `noReader` says why no AI model
+ * can suggest titles, and takes the place of the button that asks one.
  */
-export function Wanted({ shell, store, inOnboarding = false }: { shell: Ready; store: WantedStore; inOnboarding?: boolean }) {
+export function Wanted({ shell, store, inOnboarding = false, noReader }: { shell: Ready; store: WantedStore; inOnboarding?: boolean; noReader?: string | undefined }) {
   const { t } = shell;
   const state = useSyncExternalStore(store.subscribe, store.read);
   if (state.phase === "loading") return <div aria-busy="true" className="h-[320px] shrink-0 rounded-2xl bg-fill" />;
@@ -250,7 +252,7 @@ export function Wanted({ shell, store, inOnboarding = false }: { shell: Ready; s
                 needsOne={inOnboarding ? undefined : t("error.no_title")}
                 put={(titles) => store.save({ titles })}
               />
-              <Suggested shell={shell} store={store} state={state} />
+              <Suggested shell={shell} store={store} noReader={noReader} state={state} />
             </div>
             <div className="flex flex-col gap-1.5">
               <Picker
