@@ -25,3 +25,14 @@ export function Row({ title, titleId, line, icon, accent, children }: RowProps) 
     </div>
   );
 }
+
+export function Group({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+  return (
+    <section aria-labelledby={id} className="flex shrink-0 flex-col gap-2">
+      <h3 id={id} className="text-[11px] font-bold tracking-[.09em] text-mute uppercase">
+        {title}
+      </h3>
+      {children}
+    </section>
+  );
+}

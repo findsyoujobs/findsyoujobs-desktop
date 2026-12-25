@@ -260,7 +260,8 @@
     "by": {
       "user": "Tu",
       "agent": "Casey",
-      "app": "Pilota automatico"
+      "app": "Pilota automatico",
+      "mail": "Le tue email"
     },
     "form": {
       "title": "Aggiungi una candidatura che hai inviato tu",
@@ -276,7 +277,32 @@
       "local": "Resta su questo computer.",
       "log": "Registrala"
     },
-    "score": "Quanto il lavoro è adatto a te, su 100"
+    "score": "Quanto il lavoro è adatto a te, su 100",
+    "next": {
+      "test": "Prova di codice, entro il {{date}}",
+      "test_open": "Prova di codice",
+      "replied": "Risposta il {{date}}"
+    },
+    "mail": {
+      "title": "Dalle tue email",
+      "new": "Nuova email",
+      "kind": {
+        "verification": "Codice o link",
+        "confirmation": "Conferma di ricezione",
+        "interview": "Colloquio",
+        "assessment": "Prova di codice o compito",
+        "rejection": "Rifiuto",
+        "offer": "Offerta",
+        "unknown": "Non chiara"
+      },
+      "due": "Entro il {{date}}",
+      "code": "Codice",
+      "open_link": "Apri il link",
+      "link_unopened": "Il link non si è aperto",
+      "many": "Questa email corrisponde a più di 1 candidatura, quindi non ne ha spostata nessuna.",
+      "by_model": "Ordinata dal tuo modello di IA",
+      "caused": "Email da {{sender}}, {{date}}: {{subject}}"
+    }
   },
   "resume": {
     "import": "Importa un curriculum",
@@ -380,7 +406,9 @@
     "models": "Modelli di IA",
     "about": "Informazioni",
     "saved": "Salvato a ogni modifica",
-    "wanted": "Ricerca di lavoro"
+    "wanted": "Ricerca di lavoro",
+    "job_search": "La tua ricerca di lavoro",
+    "mailbox": "Casella di posta"
   },
   "general": {
     "language": "Lingua dell'app",
@@ -440,7 +468,9 @@
       "extract": "Leggere il tuo curriculum",
       "draft": "Messaggi per le segnalazioni",
       "apply": "Compilare le candidature",
-      "chat": "Casey"
+      "chat": "Casey",
+      "mail": "Ordinare le email poco chiare",
+      "mail_check": "Leggere la tua casella di posta"
     },
     "provider_of": "{{work}}, fornitore",
     "model_of": "{{work}}, modello",
@@ -564,7 +594,16 @@
     "browser_failed": "Google Chrome non è riuscito a creare il PDF.",
     "browser_timed_out": "Google Chrome ha impiegato troppo tempo a creare il PDF.",
     "file_not_written": "L'app non è riuscita a scrivere il file nella cartella Download.",
-    "paused": "Il fornitore di IA ha continuato a fallire, quindi l'app ha sospeso le chiamate."
+    "paused": "Il fornitore di IA ha continuato a fallire, quindi l'app ha sospeso le chiamate.",
+    "mail_off": "La lettura delle email è disattivata. Attivala nelle Impostazioni, in Casella di posta.",
+    "no_mailbox": "Nessuna casella di posta è pronta. Collegane una e scegli cosa può leggere l'app.",
+    "mail_refused": "Il server di posta ha rifiutato l'indirizzo o la password per le app.",
+    "mail_unreachable": "L'app non ha raggiunto il server di posta. Controlla il nome, la porta e la tua rete.",
+    "mail_unreadable": "L'app non è riuscita a leggere ciò che ha inviato il server di posta.",
+    "mail_timeout": "Non è arrivata in tempo nessuna email con un codice o un link.",
+    "mail_unparseable": "La risposta del modello di IA su questa email non aveva la forma che l'app sa leggere.",
+    "mail_moved": "Questa email ha già spostato una candidatura, quindi resta con quella.",
+    "unknown_mail": "L'app non ha più questa email."
   },
   "tailored": {
     "title": "Curriculum su misura",
@@ -711,5 +750,67 @@
     "wrong": "Scrivi un importo da 0 a {{most}}, ad esempio {{example}}.",
     "empty": "Finora non è costato nulla",
     "unread": "Impossibile leggere l'utilizzo"
+  },
+  "mailbox": {
+    "line": "L'unico indirizzo che usa tutta la tua ricerca di lavoro.",
+    "unopened": "Le impostazioni della tua casella di posta non si sono aperte",
+    "consent": {
+      "title": "Lascia che l'app legga le email di lavoro",
+      "reads": "Cosa legge",
+      "reads_text": "L'app si collega alla tua casella di posta e legge soltanto. Apre un'email solo quando il mittente o l'oggetto sembrano una risposta a una candidatura.",
+      "keeps": "Cosa conserva",
+      "keeps_text": "Il mittente, l'oggetto, la data, il tipo di risposta e un codice o un link. Restano su questo computer. L'app non conserva il testo delle email.",
+      "leaves": "Cosa lascia questo computer",
+      "leaves_text": "Solo la connessione al tuo fornitore di posta. Se lasci anche che l'IA ordini le email poco chiare, il mittente, l'oggetto e i primi 2.000 caratteri di queste email vanno al tuo fornitore di IA.",
+      "stops": "Come fermarla",
+      "stops_text": "Disattivala e l'app smette subito di leggere. Scollega elimina la password e tutte le email che l'app ha conservato.",
+      "which": "Quale casella di posta",
+      "which_text": "La scelta migliore è un indirizzo nuovo solo per la ricerca di lavoro. Se colleghi un'altra casella, scegli 1 cartella o etichetta che l'app può leggere."
+    },
+    "turn_on": "Lascia che l'app legga le mie email",
+    "form": {
+      "title": "La tua casella di posta, con una password per le app",
+      "address": "Indirizzo email",
+      "host": "Server IMAP",
+      "port": "Porta",
+      "password": "Password per le app",
+      "password_note": "Non è la tua password normale. La crea per te il tuo fornitore di posta.",
+      "how": "Come crearne una per Gmail",
+      "connect": "Collega e controlla",
+      "connecting": "Collegamento…",
+      "unconnected": "La casella di posta non si è collegata"
+    },
+    "yours": "La tua casella di posta",
+    "last_read": "Ultima lettura: {{time}}.",
+    "never_read": "Non ancora letta.",
+    "state": {
+      "working": "Funziona",
+      "checking": "Lettura in corso",
+      "unpicked": "In attesa della tua scelta",
+      "failed": "Non funziona"
+    },
+    "check_now": "Controlla ora",
+    "reconnect": "Ricollega",
+    "disconnect": "Scollega",
+    "disconnect_line": "Elimina la password e tutte le email che l'app ha conservato. Le tue candidature restano dove sono.",
+    "not_read": "L'app non è riuscita a leggere la tua casella di posta",
+    "reads": "Cosa legge",
+    "reads_line": "Con tutte le email, l'app trova ogni conferma di ricezione, da qualunque indirizzo arrivi.",
+    "all": "Tutte le email",
+    "one_folder": "1 cartella o etichetta",
+    "folder": "Cartella o etichetta",
+    "pick": "Scegline una",
+    "unlisted": "Le cartelle non si sono caricate",
+    "foot": "L'app non invia mai email dal tuo indirizzo.",
+    "uses_model": "Lascia che l'IA ordini le email poco chiare",
+    "uses_model_line": "Quando l'app non capisce cosa dice un'email, il mittente, l'oggetto e i primi 2.000 caratteri vanno al tuo fornitore di IA, con la tua chiave.",
+    "turn_off": "Disattiva",
+    "turn_off_line": "L'app smette subito di leggere e conserva la casella di posta e ciò che ha trovato.",
+    "kept": "Email che l'app ha conservato",
+    "kept_none": "Ancora niente. La risposta a una candidatura compare qui quando l'app l'ha letta.",
+    "kept_some": "Le {{shown}} più recenti di {{total}}.",
+    "fits_none": "Non corrisponde a nessuna candidatura.",
+    "attach": "Associa a una candidatura",
+    "attach_name": "Associa \"{{subject}}\" a una candidatura"
   }
 }

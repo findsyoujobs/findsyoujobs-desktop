@@ -1,4 +1,4 @@
-import type { Application, ApplicationEvent, ApplicationStage, RequestedBy } from "../api/types";
+import type { Application, ApplicationEvent, ApplicationStage, MailSignal, RequestedBy } from "../api/types";
 import { Dialog } from "../Dialog";
 import { Failure } from "../Failure";
 import type { Translate } from "../i18n/i18n";
@@ -6,13 +6,16 @@ import { Icon } from "../icons";
 import type { Ready } from "../shell";
 import { Avatar } from "../Avatar";
 import { CloseButton } from "./CloseButton";
+import { dueDay, shortDay } from "./dates";
 import { ResumeRow } from "./Tailored";
 import { type ApplicationsStore, type Draft, type Opened, stages } from "./tracker";
 
 type Props = { shell: Ready; store: ApplicationsStore; opened: Opened; draft: Draft | undefined };
 type FoundProps = Props & { application: Application };
 
-const makers: Readonly<Record<RequestedBy, { name: "user" | "agent" | "app"; look: string }>> = {
+type Maker = { name: "user" | "agent" | "app" | "mail"; look: string };
+const byMail: Maker = { name: "mail", look: "bg-accSoft text-accText" };
+const makers: Readonly<Record<RequestedBy, Maker>> = {
   user: { name: "user", look: "bg-fill text-ink2" },
   agent: { name: "agent", look: "bg-accSoft text-accText" },
   schedule: { name: "app", look: "bg-goodSoft text-goodInk" },
@@ -60,7 +63,7 @@ function Header({ shell: { t, settings }, store, opened, application }: Omit<Fou
       </div>
       <StagePicker t={t} stage={opened.moving ?? card.stage} move={(stage) => store.move(card.id, stage)} />
       {url !== null && (
-        <button type="button" onClick={() => store.openPosting(card.id, url)} className="flex min-h-[34px] shrink-0 items-center gap-1.5 rounded-[9px] bg-fill px-3 text-[13px] font-semibold">
+        <button type="button" onClick={() => store.openLink(card.id, url, "posting")} className="flex min-h-[34px] shrink-0 items-center gap-1.5 rounded-[9px] bg-fill px-3 text-[13px] font-semibold">
           {t("applications.detail.open_posting")}
           <Icon name="external" size={13} />
         </button>
@@ -105,9 +108,60 @@ function Notes({ shell: { t, settings }, store, draft, application }: Omit<Found
   );
 }
 
+function MailRow({ shell: { t, settings }, mail, open }: { shell: Ready; mail: MailSignal; open: (link: string) => void }) {
+  const { kind, sender, sender_name, subject, received_at, code, link, due_on, moved_to, beside, sorted_by } = mail;
+  const facts = [
+    t(`applications.mail.kind.${kind}`),
+    sender_name || sender,
+    new Intl.DateTimeFormat(settings.language, { dateStyle: "medium", timeStyle: "short" }).format(received_at),
+    due_on && t("applications.mail.due", { date: dueDay(settings.language, due_on) }),
+  ];
+  return (
+    <li className="flex flex-col gap-1 border-t border-line px-3.5 py-2.5 text-[12.5px] leading-[1.45] text-ink3 first:border-t-0">
+      <p dir="auto" className="text-[13.5px] font-semibold wrap-anywhere text-ink">
+        {subject}
+      </p>
+      <p className="wrap-anywhere">{facts.filter(Boolean).join(" · ")}</p>
+      {moved_to !== null && <p className="font-semibold text-ink2">{t("applications.history.stage_change", { stage: t(`applications.stage.${moved_to}`) })}</p>}
+      {sorted_by === "model" && <p>{t("applications.mail.by_model")}</p>}
+      {beside.length > 1 && <p className="text-warnInk">{t("applications.mail.many")}</p>}
+      {code !== null && (
+        <p className="flex items-baseline gap-2 text-ink2">
+          {t("applications.mail.code")}
+          <span dir="ltr" className="font-mono text-[14px] font-bold text-ink select-text">
+            {code}
+          </span>
+        </p>
+      )}
+      {link !== null && (
+        <button type="button" onClick={() => open(link)} className="flex min-h-[30px] items-center gap-1.5 self-start rounded-[9px] bg-fill px-3 text-[12.5px] font-semibold text-ink">
+          {t("applications.mail.open_link")}
+          <Icon name="external" size={13} />
+        </button>
+      )}
+    </li>
+  );
+}
+
+function Mails({ shell, store, application: { card, mails } }: { shell: Ready; store: ApplicationsStore; application: Application }) {
+  if (mails.length === 0) return null;
+  return (
+    <section aria-labelledby="mails" className="flex shrink-0 flex-col gap-2">
+      <h3 id="mails" className="text-[11.5px] font-bold tracking-[.08em] text-ink3 uppercase">
+        {shell.t("applications.mail.title")}
+      </h3>
+      <ul aria-labelledby="mails" className="rounded-xl bg-bg">
+        {mails.map((mail) => (
+          <MailRow key={mail.id} shell={shell} mail={mail} open={(link) => store.openLink(card.id, link, "link")} />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function HistoryRow({ shell: { t, settings }, event }: { shell: Ready; event: ApplicationEvent }) {
-  const { kind, from_stage, to_stage, made_by, at } = event;
-  const { name, look } = makers[made_by];
+  const { kind, from_stage, to_stage, made_by, at, mail } = event;
+  const { name, look } = mail ? byMail : makers[made_by];
   const title = kind === "stage_change" ? t("applications.history.stage_change", { stage: t(`applications.stage.${to_stage ?? "queued"}`) }) : t(`applications.history.${kind}`);
   const isFree = name === "user" && kind !== "started" && kind !== "resume_written";
   return (
@@ -116,6 +170,11 @@ function HistoryRow({ shell: { t, settings }, event }: { shell: Ready; event: Ap
       <div className="min-w-0 flex-1">
         <p className="text-[13px] leading-[1.4] font-semibold">{title}</p>
         {from_stage && <p className="mt-0.5 text-[12px] text-ink3">{t("applications.history.from", { stage: t(`applications.stage.${from_stage}`) })}</p>}
+        {mail && (
+          <p className="mt-0.5 text-[12px] wrap-anywhere text-ink3">
+            {t("applications.mail.caused", { sender: mail.sender_name || mail.sender, date: shortDay(settings.language, mail.received_at), subject: mail.subject })}
+          </p>
+        )}
         <div className="mt-[5px] flex items-center gap-[7px] text-[11.5px]">
           <span className={`rounded-full px-[7px] py-0.5 text-[11px] font-bold ${look}`}>{t(`applications.by.${name}`)}</span>
           <span className="text-ink3">{new Intl.DateTimeFormat(settings.language, { dateStyle: "medium", timeStyle: "short" }).format(at)}</span>
@@ -162,9 +221,9 @@ export function Detail({ shell, store, opened, draft }: Props) {
           {unsaved && (
             <Failure
               t={t}
-              title={unsaved.what === "posting" ? t("applications.detail.posting_unopened") : t("unsaved.title", { value: t("applications.detail.stage") })}
+              title={{ posting: t("applications.detail.posting_unopened"), link: t("applications.mail.link_unopened"), stage: t("unsaved.title", { value: t("applications.detail.stage") }) }[unsaved.what]}
               error={unsaved.error}
-              again={t(unsaved.what === "posting" ? "failed.retry" : "unsaved.retry")}
+              again={t(unsaved.what === "stage" ? "unsaved.retry" : "failed.retry")}
               retry={unsaved.retry}
             />
           )}
@@ -172,6 +231,7 @@ export function Detail({ shell, store, opened, draft }: Props) {
             <Failure t={t} title={t("applications.detail.unopened")} error={detail.error} again={t("failed.retry")} retry={() => store.open(opened.id)} />
           )}
           {card?.origin === "discovered" && <ResumeRow shell={shell} card={card} open={() => store.tailored.open(card)} />}
+          {detail.phase === "found" && <Mails shell={shell} store={store} application={detail.application} />}
           {detail.phase === "found" && <Notes shell={shell} store={store} draft={draft} application={detail.application} />}
         </div>
         {detail.phase === "found" && <History shell={shell} application={detail.application} />}

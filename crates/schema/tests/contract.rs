@@ -147,7 +147,16 @@ fn r1_6_the_contract_holds_the_error_codes_the_events_and_their_channel() -> Out
             "no_identity",
             "not_a_web_link",
             "already_tracked",
-            "unknown_application"
+            "unknown_application",
+            "mail_off",
+            "no_mailbox",
+            "mail_refused",
+            "mail_unreachable",
+            "mail_unreadable",
+            "mail_timeout",
+            "mail_unparseable",
+            "mail_moved",
+            "unknown_mail"
         ]))
     );
     let events = target(&contract, &properties["event"]).ok_or("the event names no schema")?;

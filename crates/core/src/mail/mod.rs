@@ -6,7 +6,7 @@ mod sort;
 mod wait;
 mod watch;
 
-use findsyoujobs_mail::imap::{Failure, Holds, Mailbox, SignIn, Trust};
+use findsyoujobs_mail::imap::{Failure, Holds, Mailbox, SignIn, Trust, label};
 use findsyoujobs_store::applications::Stage;
 use findsyoujobs_store::mail::{self as rows, Attached, Kind, SortedBy};
 use findsyoujobs_store::ops::RequestedBy;
@@ -93,7 +93,10 @@ pub struct MailboxStatus {
 #[derive(Serialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct MailScope {
+    /// The server's own name for the folder.
     pub folder: Option<String>,
+    /// The folder's name as the candidate knows it.
+    pub label: Option<String>,
 }
 
 /// The mail that the candidate lets the app read: 1 folder or label, or all mail when it names none.
@@ -106,11 +109,13 @@ pub struct PickedScope {
 
 impl From<rows::Reads> for MailScope {
     fn from(reads: rows::Reads) -> Self {
+        let folder = match reads {
+            rows::Reads::All => None,
+            rows::Reads::Folder(name) => Some(name),
+        };
         Self {
-            folder: match reads {
-                rows::Reads::All => None,
-                rows::Reads::Folder(name) => Some(name),
-            },
+            label: folder.as_deref().map(label),
+            folder,
         }
     }
 }

@@ -62,7 +62,7 @@ test("before the first key, 7 providers wait to be set up and every kind of work
   const { core } = await launch();
   expect(await screen.findAllByText("Not set up")).toHaveLength(7);
   const menus = within(screen.getByRole("region", { name: "Which model does each job" })).getAllByRole<HTMLSelectElement>("combobox");
-  expect(menus).toHaveLength(16);
+  expect(menus).toHaveLength(18);
   expect(menus.filter(({ disabled }) => !disabled)).toEqual([]);
   expect(asked(core, "llm.models.list")).toEqual([]);
 });

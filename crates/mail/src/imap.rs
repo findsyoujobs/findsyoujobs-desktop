@@ -137,25 +137,30 @@ pub struct Folder {
 }
 
 impl Folder {
-    /// The name as the candidate knows it. IMAP writes a letter outside ASCII as UTF-16 in base 64,
-    /// between `&` and `-` (RFC 3501, section 5.1.3).
+    /// The name as the candidate knows it.
     pub fn label(&self) -> String {
-        let mut label = String::new();
-        let mut rest = self.name.as_str();
-        while let Some((plain, coded)) = rest.split_once('&') {
-            let Some((coded, after)) = coded.split_once('-') else {
-                return self.name.clone();
-            };
-            label.push_str(plain);
-            match decoded(coded) {
-                Some(_) if coded.is_empty() => label.push('&'),
-                Some(letters) => label.push_str(&letters),
-                None => return self.name.clone(),
-            }
-            rest = after;
-        }
-        label + rest
+        label(&self.name)
     }
+}
+
+/// The name of a folder as the candidate knows it. IMAP writes a letter outside ASCII as UTF-16 in
+/// base 64, between `&` and `-` (RFC 3501, section 5.1.3).
+pub fn label(name: &str) -> String {
+    let mut label = String::new();
+    let mut rest = name;
+    while let Some((plain, coded)) = rest.split_once('&') {
+        let Some((coded, after)) = coded.split_once('-') else {
+            return name.to_owned();
+        };
+        label.push_str(plain);
+        match decoded(coded) {
+            Some(_) if coded.is_empty() => label.push('&'),
+            Some(letters) => label.push_str(&letters),
+            None => return name.to_owned(),
+        }
+        rest = after;
+    }
+    label + rest
 }
 
 fn decoded(coded: &str) -> Option<String> {

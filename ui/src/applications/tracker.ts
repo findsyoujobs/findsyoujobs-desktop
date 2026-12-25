@@ -10,7 +10,7 @@ type Unopened = { phase: "unopened"; error: unknown };
 type Listed = { phase: "listed"; cards: readonly ApplicationCard[] };
 type Found = { phase: "found"; application: Application };
 /** An action on the open application that failed, and what runs it again. */
-export type Unsaved = { what: "stage" | "posting"; error: unknown; retry: () => void };
+export type Unsaved = { what: "stage" | "posting" | "link"; error: unknown; retry: () => void };
 /** The application the user opened. `moving` is the stage it goes to while the core has not answered. */
 export type Opened = { id: string; detail: Loading | Unopened | Found; moving?: ApplicationStage; unsaved?: Unsaved };
 /** Notes the app has not saved. `error` says why their last save failed. */
@@ -34,7 +34,10 @@ export type ApplicationsStore = {
   close: () => void;
   move: (id: string, stage: ApplicationStage) => void;
   write: (id: string, notes: string) => void;
-  openPosting: (id: string, url: string) => void;
+  /** Opens the posting of an application, or a link an employer sent for it, in the user's browser. */
+  openLink: (id: string, url: string, what: "posting" | "link") => void;
+  /** Asks the core again, after a change made elsewhere. */
+  refresh: () => void;
   startLogging: () => void;
   stopLogging: () => void;
   log: (input: Input<"applications.add_manual">) => void;
@@ -47,7 +50,7 @@ export function inProgress(cards: readonly ApplicationCard[]): number {
   return cards.filter(({ stage }) => stage !== "rejected").length;
 }
 
-/** Asks the core for the applications, again each time a resume moves, and sends it 1 change at a time, so that the last answer holds every change before it. */
+/** Asks the core for the applications, again each time a resume moves or the app read new mail, and sends it 1 change at a time, so that the last answer holds every change before it. */
 export function startApplications(): ApplicationsStore {
   const watchers = new Set<() => void>();
   let state: ApplicationsState = { list: { phase: "loading" }, hideRejected: true, drafts: new Map() };
@@ -93,11 +96,25 @@ export function startApplications(): ApplicationsStore {
 
   async function open(id: string): Promise<void> {
     try {
-      showOpened(id, { detail: { phase: "found", application: await call("applications.get", { id }) } });
+      const application = await call("applications.get", { id });
+      showOpened(id, { detail: { phase: "found", application } });
+      if (application.card.has_new_mail && state.opened?.id === id) await see(id);
     } catch (error: unknown) {
       reportError(error);
       showOpened(id, { detail: { phase: "unopened", error } });
     }
+  }
+
+  /** Takes the mail mark off a card, because the user has its mails in front of them. */
+  async function see(id: string): Promise<void> {
+    try {
+      await call("mail.seen", { id });
+    } catch (error: unknown) {
+      reportError(error);
+      return;
+    }
+    if (state.list.phase !== "listed") return;
+    show({ list: { phase: "listed", cards: state.list.cards.map((card) => (card.id === id ? { ...card, has_new_mail: false } : card)) } });
   }
 
   async function move(id: string, stage: ApplicationStage): Promise<void> {
@@ -129,13 +146,13 @@ export function startApplications(): ApplicationsStore {
     }
   }
 
-  async function openPosting(id: string, url: string): Promise<void> {
+  async function openLink(id: string, url: string, what: "posting" | "link"): Promise<void> {
     try {
       await call("app.open_external", { url });
       showOpened(id, { unsaved: undefined });
     } catch (error: unknown) {
       reportError(error);
-      showOpened(id, { unsaved: { what: "posting", error, retry: () => void openPosting(id, url) } });
+      showOpened(id, { unsaved: { what, error, retry: () => void openLink(id, url, what) } });
     }
   }
 
@@ -162,7 +179,8 @@ export function startApplications(): ApplicationsStore {
   }
 
   startLoad();
-  on("operation.changed", ({ kind, progress }) => {
+  on("operation.changed", ({ kind, state: now, progress }) => {
+    if ((kind === "mail_check" || kind === "mail") && now !== "queued" && now !== "running") reload();
     if (kind !== "tailor" || progress !== null) return;
     reload();
     tailored.refresh();
@@ -189,7 +207,8 @@ export function startApplications(): ApplicationsStore {
       setDraft(id, { text, error: undefined });
       inTurn(() => saveDraft(id));
     },
-    openPosting: (id, url) => void openPosting(id, url),
+    openLink: (id, url, what) => void openLink(id, url, what),
+    refresh: reload,
     startLogging: () => show({ logging: { saving: false, error: undefined } }),
     stopLogging: () => show({ logging: undefined }),
     log(input) {

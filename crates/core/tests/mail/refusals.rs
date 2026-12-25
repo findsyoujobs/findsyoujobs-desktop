@@ -61,7 +61,8 @@ async fn r10_15_a_refused_password_is_tried_once_and_the_checks_stop_until_a_rec
     app.until(done, 1).await?;
     let status = app.settled().await?;
     assert_eq!(status["mailbox"]["error_code"], Value::Null);
-    assert_eq!(status["mailbox"]["reads"], json!({ "folder": null }));
+    let reads = json!({ "folder": null, "label": null });
+    assert_eq!(status["mailbox"]["reads"], reads);
     Ok(())
 }
 

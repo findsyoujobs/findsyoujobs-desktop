@@ -6,16 +6,38 @@ import { Icon } from "../icons";
 import type { Ready } from "../shell";
 import { Avatar } from "../Avatar";
 import { Detail } from "./Detail";
-import { shortDay } from "./dates";
+import { dueDay, shortDay } from "./dates";
 import { LogForm } from "./LogForm";
 import { TailoredDialog } from "./Tailored";
 import { type ApplicationsStore, inProgress, stages } from "./tracker";
 
 type Props = { shell: Ready; store: ApplicationsStore };
 
-function Card({ shell: { t, settings }, card, open }: { shell: Ready; card: ApplicationCard; open: () => void }) {
-  const { title, company, stage, origin, applied_at, stage_since, resume, score } = card;
+/** What comes next for an application, or where it stands. */
+function NextStep({ shell: { t, settings }, card: { stage, stage_since, news } }: { shell: Ready; card: ApplicationCard }) {
+  const { language } = settings;
   const stands = t(`applications.stage.${stage}`);
+  if (stage === "interviewing" && news?.kind === "assessment") {
+    return (
+      <span className="truncate font-bold text-warnInk">
+        {news.due_on === null ? t("applications.next.test_open") : t("applications.next.test", { date: dueDay(language, news.due_on) })}
+      </span>
+    );
+  }
+  if (stage === "interviewing" && news?.kind === "interview") {
+    return <span className="truncate font-bold text-goodInk">{t("applications.next.replied", { date: shortDay(language, news.received_at) })}</span>;
+  }
+  const since = stage === "rejected" && news?.kind === "rejection" ? news.received_at : stage_since;
+  return (
+    <span className={`truncate font-bold ${stage === "rejected" ? "text-mute" : "text-goodInk"}`}>
+      {stage === "applied" ? stands : `${stands} · ${shortDay(language, since)}`}
+    </span>
+  );
+}
+
+function Card({ shell, card, open }: { shell: Ready; card: ApplicationCard; open: () => void }) {
+  const { t, settings } = shell;
+  const { title, company, origin, applied_at, resume, score, has_new_mail } = card;
   return (
     <button type="button" onClick={open} className="flex shrink-0 flex-col gap-[9px] rounded-[14px] bg-panel p-3 text-start shadow-cardSh">
       <span className="flex w-full items-start gap-[9px]">
@@ -48,10 +70,14 @@ function Card({ shell: { t, settings }, card, open }: { shell: Ready; card: Appl
           {t(`tailored.badge.${resume}`)}
         </span>
       )}
-      <span className="flex w-full items-center gap-2 text-[12px]">
-        <span className={`truncate font-bold ${stage === "rejected" ? "text-mute" : "text-goodInk"}`}>
-          {stage === "applied" ? stands : `${stands} · ${shortDay(settings.language, stage_since)}`}
+      {has_new_mail && (
+        <span className="inline-flex min-h-[22px] items-center gap-1.5 self-start rounded-full bg-accSoft px-[9px] text-[11.5px] font-bold text-accText">
+          <Icon name="mail" size={12} />
+          {t("applications.mail.new")}
         </span>
+      )}
+      <span className="flex w-full items-center gap-2 text-[12px]">
+        <NextStep shell={shell} card={card} />
         {applied_at !== null && (
           <span className="ms-auto shrink-0 text-mute">{t("applications.sent", { date: shortDay(settings.language, applied_at) })}</span>
         )}

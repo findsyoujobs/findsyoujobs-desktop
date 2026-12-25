@@ -260,7 +260,8 @@
     "by": {
       "user": "Du",
       "agent": "Casey",
-      "app": "Autopilot"
+      "app": "Autopilot",
+      "mail": "Deine Mail"
     },
     "form": {
       "title": "Eine Bewerbung eintragen, die du selbst gesendet hast",
@@ -276,7 +277,32 @@
       "local": "Das bleibt auf diesem Computer.",
       "log": "Eintragen"
     },
-    "score": "Wie gut die Stelle zu dir passt, von 100"
+    "score": "Wie gut die Stelle zu dir passt, von 100",
+    "next": {
+      "test": "Programmiertest, fällig am {{date}}",
+      "test_open": "Programmiertest",
+      "replied": "Antwort am {{date}}"
+    },
+    "mail": {
+      "title": "Aus deinen Mails",
+      "new": "Neue Mail",
+      "kind": {
+        "verification": "Code oder Link",
+        "confirmation": "Eingangsbestätigung",
+        "interview": "Vorstellungsgespräch",
+        "assessment": "Programmiertest oder Aufgabe",
+        "rejection": "Absage",
+        "offer": "Angebot",
+        "unknown": "Unklar"
+      },
+      "due": "Fällig am {{date}}",
+      "code": "Code",
+      "open_link": "Link öffnen",
+      "link_unopened": "Der Link ließ sich nicht öffnen",
+      "many": "Diese Mail passt zu mehr als 1 Bewerbung und hat deshalb keine verschoben.",
+      "by_model": "Von deinem KI-Modell eingeordnet",
+      "caused": "Mail von {{sender}}, {{date}}: {{subject}}"
+    }
   },
   "resume": {
     "import": "Lebenslauf importieren",
@@ -380,7 +406,9 @@
     "models": "KI-Modelle",
     "about": "Über die App",
     "saved": "Wird sofort gespeichert",
-    "wanted": "Jobsuche"
+    "wanted": "Jobsuche",
+    "job_search": "Deine Jobsuche",
+    "mailbox": "Postfach"
   },
   "general": {
     "language": "Sprache der App",
@@ -440,7 +468,9 @@
       "extract": "Deinen Lebenslauf lesen",
       "draft": "Nachrichten für Empfehlungen",
       "apply": "Bewerbungen ausfüllen",
-      "chat": "Casey"
+      "chat": "Casey",
+      "mail": "Unklare Mails einordnen",
+      "mail_check": "Dein Postfach lesen"
     },
     "provider_of": "{{work}}, Anbieter",
     "model_of": "{{work}}, Modell",
@@ -564,7 +594,16 @@
     "browser_failed": "Google Chrome konnte das PDF nicht erstellen.",
     "browser_timed_out": "Google Chrome brauchte zu lange für das PDF.",
     "file_not_written": "Die App konnte die Datei nicht in deinen Ordner Downloads schreiben.",
-    "paused": "Der KI-Anbieter hat wiederholt versagt, daher pausiert die App ihre Aufrufe."
+    "paused": "Der KI-Anbieter hat wiederholt versagt, daher pausiert die App ihre Aufrufe.",
+    "mail_off": "Das Lesen von Mails ist aus. Schalte es in den Einstellungen unter Postfach ein.",
+    "no_mailbox": "Kein Postfach ist bereit. Verbinde eines und wähle, was die App lesen darf.",
+    "mail_refused": "Der Mailserver hat die Adresse oder das App-Passwort abgelehnt.",
+    "mail_unreachable": "Die App konnte den Mailserver nicht erreichen. Prüfe seinen Namen, den Port und dein Netzwerk.",
+    "mail_unreadable": "Die App konnte nicht lesen, was der Mailserver geschickt hat.",
+    "mail_timeout": "Es kam nicht rechtzeitig eine Mail mit einem Code oder Link.",
+    "mail_unparseable": "Die Antwort des KI-Modells zu dieser Mail hatte nicht die Form, die die App lesen kann.",
+    "mail_moved": "Diese Mail hat schon eine Bewerbung verschoben und bleibt deshalb bei ihr.",
+    "unknown_mail": "Die App hat diese Mail nicht mehr."
   },
   "tailored": {
     "title": "Angepasster Lebenslauf",
@@ -711,5 +750,67 @@
     "wrong": "Gib einen Betrag von 0 bis {{most}} ein, zum Beispiel {{example}}.",
     "empty": "Noch hat nichts etwas gekostet",
     "unread": "Der Verbrauch ist nicht lesbar"
+  },
+  "mailbox": {
+    "line": "Die 1 Adresse für deine ganze Jobsuche.",
+    "unopened": "Die Einstellungen für dein Postfach ließen sich nicht öffnen",
+    "consent": {
+      "title": "Lass die App deine Job-Mails lesen",
+      "reads": "Was sie liest",
+      "reads_text": "Die App verbindet sich mit deinem Postfach und liest nur. Sie öffnet eine Mail nur, wenn Absender oder Betreff nach einer Antwort auf eine Bewerbung aussehen.",
+      "keeps": "Was sie behält",
+      "keeps_text": "Absender, Betreff, Datum, die Art der Antwort und einen Code oder Link. Das bleibt auf diesem Computer. Den Text einer Mail behält die App nicht.",
+      "leaves": "Was diesen Computer verlässt",
+      "leaves_text": "Nur die Verbindung zu deinem Mailanbieter. Wenn du zusätzlich die KI unklare Mails einordnen lässt, gehen Absender, Betreff und die ersten 2.000 Zeichen einer solchen Mail an deinen KI-Anbieter.",
+      "stops": "Wie du es beendest",
+      "stops_text": "Schalte es aus, und die App hört sofort auf zu lesen. Trennen löscht das Passwort und jede Mail, die die App behalten hat.",
+      "which": "Welches Postfach",
+      "which_text": "Am besten ist eine neue Adresse nur für deine Jobsuche. Wenn du ein anderes Postfach verbindest, wähle 1 Ordner oder Label, das die App lesen darf."
+    },
+    "turn_on": "Die App darf meine Mails lesen",
+    "form": {
+      "title": "Dein Postfach, mit einem App-Passwort",
+      "address": "E-Mail-Adresse",
+      "host": "IMAP-Server",
+      "port": "Port",
+      "password": "App-Passwort",
+      "password_note": "Das ist nicht dein normales Passwort. Dein Mailanbieter erstellt es für dich.",
+      "how": "So erstellst du eines für Gmail",
+      "connect": "Verbinden und prüfen",
+      "connecting": "Wird verbunden…",
+      "unconnected": "Das Postfach ließ sich nicht verbinden"
+    },
+    "yours": "Dein Postfach",
+    "last_read": "Zuletzt gelesen: {{time}}.",
+    "never_read": "Noch nicht gelesen.",
+    "state": {
+      "working": "Funktioniert",
+      "checking": "Liest gerade",
+      "unpicked": "Wartet auf deine Auswahl",
+      "failed": "Funktioniert nicht"
+    },
+    "check_now": "Jetzt prüfen",
+    "reconnect": "Neu verbinden",
+    "disconnect": "Trennen",
+    "disconnect_line": "Löscht das Passwort und jede Mail, die die App behalten hat. Deine Bewerbungen bleiben, wo sie sind.",
+    "not_read": "Die App konnte dein Postfach nicht lesen",
+    "reads": "Was sie liest",
+    "reads_line": "Mit allen Mails findet die App jede Eingangsbestätigung, egal von welcher Adresse sie kommt.",
+    "all": "Alle Mails",
+    "one_folder": "1 Ordner oder Label",
+    "folder": "Ordner oder Label",
+    "pick": "Wähle eines",
+    "unlisted": "Die Ordner ließen sich nicht laden",
+    "foot": "Die App sendet nie Mails von deiner Adresse.",
+    "uses_model": "KI darf unklare Mails einordnen",
+    "uses_model_line": "Wenn die App nicht erkennt, was eine Mail sagt, gehen Absender, Betreff und die ersten 2.000 Zeichen mit deinem Schlüssel an deinen KI-Anbieter.",
+    "turn_off": "Ausschalten",
+    "turn_off_line": "Die App hört sofort auf zu lesen. Das Postfach und was sie gefunden hat, bleiben.",
+    "kept": "Mails, die die App behalten hat",
+    "kept_none": "Noch nichts. Eine Antwort auf eine Bewerbung steht hier, sobald die App sie gelesen hat.",
+    "kept_some": "Die neuesten {{shown}} von {{total}}.",
+    "fits_none": "Sie passt zu keiner Bewerbung.",
+    "attach": "Einer Bewerbung zuordnen",
+    "attach_name": "„{{subject}}“ einer Bewerbung zuordnen"
   }
 }

@@ -9,12 +9,10 @@ import { Select } from "../Select";
 import type { Ready } from "../shell";
 import { because, goesOn, joined } from "../usage/holds";
 import type { UsageStore } from "../usage/store";
-import { Card, Row } from "./Card";
+import { Card, Group, Row } from "./Card";
+import { field, quiet, strong } from "./controls";
 import { exampleAddress, type Kept, listsWithoutKey, type ModelsStore } from "./models";
 
-const quiet = "min-h-[34px] shrink-0 rounded-[9px] bg-panel px-[13px] text-[13px] font-semibold shadow-flat disabled:opacity-50";
-const strong = "min-h-[34px] shrink-0 rounded-[9px] bg-acc px-3.5 text-[13px] font-bold text-white disabled:opacity-50";
-const field = "h-[34px] w-full rounded-[9px] bg-fill px-3 text-[13px]";
 const wantsANewKey: readonly (ErrorCode | null)[] = ["auth_failed", "key_missing"];
 
 type Props = { shell: Ready; store: ModelsStore };
@@ -306,17 +304,6 @@ function WaitForTest({ shell: { t }, kept }: { shell: Ready; kept: Kept }) {
       {t("models.after_test", { name: t(`models.name.${provider}`) })}
     </p>
   ));
-}
-
-function Group({ id, title, children }: { id: string; title: string; children: ReactNode }) {
-  return (
-    <section aria-labelledby={id} className="flex shrink-0 flex-col gap-2">
-      <h3 id={id} className="text-[11px] font-bold tracking-[.09em] text-mute uppercase">
-        {title}
-      </h3>
-      {children}
-    </section>
-  );
 }
 
 type OpenedProps = Props & { children: (kept: Kept) => ReactNode };

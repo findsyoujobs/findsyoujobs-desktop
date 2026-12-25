@@ -889,16 +889,12 @@ async fn r3_17_a_call_for_titles_that_waits_names_its_hold_and_a_second_press_ad
     Ok(())
 }
 
-/// The app's own call for the titles of a new resume, stopped by a month limit of $0.
+/// The app's own call for the titles of the resume, stopped by a month limit of $0.
 async fn titles_at_a_limit() -> Result<App, Box<dyn Error>> {
     let app = App::with(0).await?;
     app.set(json!({ "spend_limit_month_usd": 0 })).await?;
     let model = json!({ "kind": "extract", "provider": "openrouter", "model": "a-model" });
     app.call("llm.routes.set", model).await?;
-    let resume = json!({
-        "markdown": "# Asha Verma\n\nPilot.", "source_format": "typed", "source_filename": null,
-    });
-    app.call("resume.save", resume).await?;
     app.rests().await?;
     let call = app.call("prefs.get", json!({})).await?["titles_call"].clone();
     assert_eq!(call["state"], "waiting");

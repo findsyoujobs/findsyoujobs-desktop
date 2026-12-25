@@ -1,3 +1,4 @@
+import type { ApplicationsStore } from "../applications/tracker";
 import { Icon, type IconName } from "../icons";
 import type { Ready } from "../shell";
 import type { UsageStore } from "../usage/store";
@@ -6,17 +7,20 @@ import type { WantedStore } from "../wanted/store";
 import { About } from "./About";
 import { AiModels } from "./AiModels";
 import { General } from "./General";
+import { Mailbox } from "./Mailbox";
+import type { MailboxStore } from "./mail";
 import type { ModelsStore } from "./models";
 import { NotSaved } from "./NotSaved";
 
-export type Section = "general" | "models" | "wanted" | "about";
+export type Section = "general" | "models" | "wanted" | "mailbox" | "about";
 
 type Group = { title: string; items: readonly { section: Section; icon: IconName }[] };
-type Props = { shell: Ready; models: ModelsStore; wanted: WantedStore; usage: UsageStore; wide: boolean; section: Section; open: (section: Section) => void };
+type Props = { shell: Ready; models: ModelsStore; wanted: WantedStore; mailbox: MailboxStore; applications: ApplicationsStore; usage: UsageStore; wide: boolean; section: Section; open: (section: Section) => void };
 
-function Sections({ shell: { t, system }, section, open }: Omit<Props, "wide" | "models" | "wanted" | "usage">) {
+function Sections({ shell: { t, system }, section, open }: Pick<Props, "shell" | "section" | "open">) {
   const groups: readonly Group[] = [
     { title: t("settings.start_here"), items: [{ section: "general", icon: "gear" }, { section: "models", icon: "spark" }, { section: "wanted", icon: "search" }] },
+    { title: t("settings.job_search"), items: [{ section: "mailbox", icon: "mail" }] },
     { title: t(`settings.computer.${system}`), items: [{ section: "about", icon: "info" }] },
   ];
   return (
@@ -48,7 +52,7 @@ function Sections({ shell: { t, system }, section, open }: Omit<Props, "wide" | 
   );
 }
 
-export function Settings({ shell, models, wanted, usage, wide, section, open }: Props) {
+export function Settings({ shell, models, wanted, mailbox, applications, usage, wide, section, open }: Props) {
   const { t, unsaved } = shell;
   const title = t(`settings.${section}`);
   return (
@@ -74,6 +78,7 @@ export function Settings({ shell, models, wanted, usage, wide, section, open }: 
               <p className="text-[12.5px] text-ink3">{t("wanted.next_scan")}</p>
             </>
           )}
+          {section === "mailbox" && <Mailbox shell={shell} store={mailbox} applications={applications} />}
           {section === "about" && <About shell={shell} />}
         </div>
       </section>

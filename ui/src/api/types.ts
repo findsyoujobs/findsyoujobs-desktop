@@ -1568,7 +1568,14 @@ export interface MailboxStatus {
  * The mail that the app may read: 1 folder or label, or all mail when it names none.
  */
 export interface MailScope {
+  /**
+   * The server's own name for the folder.
+   */
   folder: string | null;
+  /**
+   * The folder's name as the candidate knows it.
+   */
+  label: string | null;
 }
 /**
  * The input of `mail.connect`. It has no `Debug`, because it holds the password.
@@ -2812,9 +2819,10 @@ export function readMailKind(value: unknown, at: string, fail: Fail): MailKind {
 }
 
 export function readMailScope(value: unknown, at: string, fail: Fail): MailScope {
-  const fields = readFields(value, at, fail, ["folder"]);
+  const fields = readFields(value, at, fail, ["folder", "label"]);
   return {
     "folder": (fields["folder"] === null ? null : readString(fields["folder"], child(at, "folder"), fail)),
+    "label": (fields["label"] === null ? null : readString(fields["label"], child(at, "label"), fail)),
   };
 }
 

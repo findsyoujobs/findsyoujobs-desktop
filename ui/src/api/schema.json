@@ -2338,6 +2338,14 @@
       "description": "The mail that the app may read: 1 folder or label, or all mail when it names none.",
       "properties": {
         "folder": {
+          "description": "The server's own name for the folder.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "label": {
+          "description": "The folder's name as the candidate knows it.",
           "type": [
             "string",
             "null"
@@ -2345,7 +2353,8 @@
         }
       },
       "required": [
-        "folder"
+        "folder",
+        "label"
       ],
       "title": "MailScope",
       "type": "object"

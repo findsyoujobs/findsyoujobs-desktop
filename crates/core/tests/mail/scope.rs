@@ -57,8 +57,9 @@ async fn r10_4b_the_app_reads_nothing_before_a_pick_and_only_the_picked_folder_a
     ] });
     assert_eq!(folders, expected);
     let reads = json!({ "reads": { "folder": folder } });
-    let status = app.call("mail.settings.set", reads.clone()).await?;
-    assert_eq!(status["mailbox"]["reads"], reads["reads"]);
+    let status = app.call("mail.settings.set", reads).await?;
+    let picked = json!({ "folder": folder, "label": "Bewerbungen & Übersicht" });
+    assert_eq!(status["mailbox"]["reads"], picked);
     app.mail.forget_commands();
     app.check().await?;
     assert_eq!(app.stage(&id).await?, "applied");
