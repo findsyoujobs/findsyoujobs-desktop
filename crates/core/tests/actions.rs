@@ -62,6 +62,26 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
             ),
             ("app.ready", Cost::Free, Reversibility::Read, true),
             (
+                "jobs.dismiss_duplicate",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            ("jobs.get", Cost::Free, Reversibility::Read, true),
+            ("jobs.list", Cost::Free, Reversibility::Read, true),
+            (
+                "jobs.restore",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
+                "jobs.trash",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
                 "operations.cancel",
                 Cost::Free,
                 Reversibility::ReversibleWrite,
@@ -94,6 +114,13 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
             ),
             (
                 "sources.follow",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            ("sources.list", Cost::Free, Reversibility::Read, true),
+            (
+                "sources.unfollow",
                 Cost::Free,
                 Reversibility::ReversibleWrite,
                 true
@@ -163,6 +190,11 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
                 VALUES ('operation-1', 'maintenance', 'queued', 'app', 0)",
                 [],
             )?;
+            db.execute(
+                "INSERT INTO jobs (id, content_hash, title, source, origin, ingested_at, feed_since)
+                VALUES ('job-1', 'hash', 'Engineer', 'manual', 'manual', 0, 0)",
+                [],
+            )?;
             Ok(())
         })
         .await?;
@@ -176,6 +208,8 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
         let input = match action.name {
             "app.open_external" => json!({ "url": "https://a.b/c" }),
             "resume.import" => json!({ "filename": "resume.txt", "bytes": "QWRh" }),
+            "jobs.get" | "jobs.restore" | "jobs.trash" => json!({ "id": "job-1" }),
+            "jobs.dismiss_duplicate" => json!({ "id": "job-1", "other_id": "job-2" }),
             "operations.cancel" | "operations.get" | "operations.retry" => {
                 json!({ "id": "operation-1" })
             }
@@ -184,7 +218,7 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
                 "posting": { "title": "a title", "description": "a".repeat(200) },
             }),
             "resume.save" => json!({ "markdown": "# Asha Raman", "source_format": "typed" }),
-            "sources.follow" => json!({ "url": "https://jobs.lever.co/acme" }),
+            "sources.follow" | "sources.unfollow" => json!({ "url": "https://jobs.lever.co/acme" }),
             _ => json!({}),
         };
         let schema = serde_json::to_value((action.input_schema)())?;

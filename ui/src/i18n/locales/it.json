@@ -115,6 +115,7 @@
     "text_not_utf8": "L'app non è riuscita a leggere le lettere di questo file di testo. Salvalo come UTF-8.",
     "pages_no_preview": "Questo file di Pages non contiene un'anteprima. Esportalo da Pages come PDF.",
     "pdf_no_text": "Questo PDF contiene immagini di testo, non testo. Esportalo di nuovo dal programma con cui è stato creato.",
+    "unknown_job": "L'app non ha più questo annuncio.",
     "board_unknown": "L'app non può leggere una bacheca di lavoro a questo link.",
     "board_closed": "Questa bacheca di lavoro è chiusa, oppure non esiste.",
     "board_unreachable": "L'app non è riuscita a raggiungere questa bacheca di lavoro.",

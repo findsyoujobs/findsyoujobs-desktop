@@ -115,6 +115,7 @@
     "text_not_utf8": "Aplikacja nie mogła odczytać liter z tego pliku tekstowego. Zapisz go jako UTF-8.",
     "pages_no_preview": "Ten plik Pages nie ma podglądu. Wyeksportuj go z Pages jako PDF.",
     "pdf_no_text": "Ten PDF zawiera obrazy tekstu, a nie tekst. Wyeksportuj go ponownie z programu, w którym powstał.",
+    "unknown_job": "Aplikacja nie ma już tej oferty.",
     "board_unknown": "Aplikacja nie może odczytać tablicy ofert pracy pod tym linkiem.",
     "board_closed": "Ta tablica ofert pracy jest zamknięta albo nie istnieje.",
     "board_unreachable": "Aplikacja nie mogła połączyć się z tą tablicą ofert pracy.",

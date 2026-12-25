@@ -42,94 +42,6 @@
       "title": "Axis",
       "type": "string"
     },
-    "BoardFailure": {
-      "properties": {
-        "code": {
-          "$ref": "#/$defs/ErrorCode"
-        },
-        "detail": {
-          "description": "For the log, never for a screen.",
-          "type": "string"
-        }
-      },
-      "required": [
-        "code",
-        "detail"
-      ],
-      "title": "BoardFailure",
-      "type": "object"
-    },
-    "BoardReport": {
-      "description": "What a scan did with 1 job board. Each job it fetched is inserted, seen again, waiting or dropped.",
-      "properties": {
-        "closed": {
-          "description": "The jobs the app had that the board no longer lists.",
-          "format": "uint32",
-          "minimum": 0,
-          "type": "integer"
-        },
-        "dropped": {
-          "items": {
-            "$ref": "#/$defs/DroppedJob"
-          },
-          "type": "array"
-        },
-        "failure": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/BoardFailure"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Why the app did not read the whole board, or null when it did."
-        },
-        "fetched": {
-          "format": "uint32",
-          "minimum": 0,
-          "type": "integer"
-        },
-        "inserted": {
-          "description": "The new jobs the app kept.",
-          "format": "uint32",
-          "minimum": 0,
-          "type": "integer"
-        },
-        "seen_again": {
-          "description": "The jobs the app already had.",
-          "format": "uint32",
-          "minimum": 0,
-          "type": "integer"
-        },
-        "source": {
-          "description": "The kind of job board, such as `greenhouse`.",
-          "type": "string"
-        },
-        "url": {
-          "type": "string"
-        },
-        "waiting": {
-          "description": "The new jobs whose descriptions a later scan reads, because 1 scan reads at most 100 a board.",
-          "format": "uint32",
-          "minimum": 0,
-          "type": "integer"
-        }
-      },
-      "required": [
-        "url",
-        "source",
-        "fetched",
-        "inserted",
-        "seen_again",
-        "waiting",
-        "dropped",
-        "closed",
-        "failure"
-      ],
-      "title": "BoardReport",
-      "type": "object"
-    },
     "Build": {
       "description": "How the running binary was built.",
       "enum": [
@@ -139,22 +51,40 @@
       "title": "Build",
       "type": "string"
     },
-    "DroppedJob": {
-      "description": "A job the board listed and the app did not keep.",
+    "Duplicate": {
+      "description": "Another job that may be the same role.",
       "properties": {
-        "job": {
-          "description": "The job's link, or its title when the board gave no link the app can read.",
+        "company": {
           "type": "string"
         },
-        "reason": {
+        "found_at": {
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": "integer"
+        },
+        "id": {
+          "type": "string"
+        },
+        "same_percent": {
+          "description": "How much of the 2 texts is the same.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "source": {
           "type": "string"
         }
       },
       "required": [
-        "job",
-        "reason"
+        "id",
+        "company",
+        "source",
+        "found_at",
+        "same_percent"
       ],
-      "title": "DroppedJob",
+      "title": "Duplicate",
       "type": "object"
     },
     "ErrorCode": {
@@ -209,6 +139,7 @@
         "text_not_utf8",
         "pages_no_preview",
         "pdf_no_text",
+        "unknown_job",
         "board_unknown",
         "board_closed",
         "board_unreachable",
@@ -300,7 +231,7 @@
     },
     "Follow": {
       "additionalProperties": false,
-      "description": "The input of `sources.follow`: any link into a job board.",
+      "description": "The board that `sources.follow` or `sources.unfollow` is about: any link into it.",
       "properties": {
         "url": {
           "type": "string"
@@ -331,6 +262,44 @@
       "title": "FollowedBoard",
       "type": "object"
     },
+    "FollowedSource": {
+      "description": "A job board the candidate follows, and what the last scan got from it.",
+      "properties": {
+        "company": {
+          "description": "The company's name in its own postings, or null until the app has 1 of its jobs.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "last_read": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LastRead"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null when the last finished scan did not include this board."
+        },
+        "source": {
+          "description": "The kind of job board, such as `greenhouse`.",
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "url",
+        "source",
+        "company",
+        "last_read"
+      ],
+      "title": "FollowedSource",
+      "type": "object"
+    },
     "ImportedResume": {
       "description": "A resume as markdown, ready to store.",
       "properties": {
@@ -353,6 +322,332 @@
         "warnings"
       ],
       "title": "ImportedResume",
+      "type": "object"
+    },
+    "Job": {
+      "description": "A whole job. A time is in milliseconds since 1970, UTC.",
+      "properties": {
+        "closed_at": {
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "company": {
+          "type": "string"
+        },
+        "description": {
+          "description": "The posting's text, 1 line for each paragraph and \"- \" before a list item.",
+          "type": "string"
+        },
+        "duplicates": {
+          "description": "The jobs of other boards that may be the same role.",
+          "items": {
+            "$ref": "#/$defs/Duplicate"
+          },
+          "type": "array"
+        },
+        "id": {
+          "type": "string"
+        },
+        "last_seen_at": {
+          "description": "When a scan last saw it on its board.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "location": {
+          "type": "string"
+        },
+        "pay": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Pay"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "posted_at": {
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "source": {
+          "description": "The kind of job board, such as `greenhouse`.",
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "trashed_at": {
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "url": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "workplace": {
+          "$ref": "#/$defs/Workplace"
+        }
+      },
+      "required": [
+        "id",
+        "url",
+        "title",
+        "company",
+        "location",
+        "workplace",
+        "description",
+        "posted_at",
+        "source",
+        "pay",
+        "last_seen_at",
+        "closed_at",
+        "trashed_at",
+        "duplicates"
+      ],
+      "title": "Job",
+      "type": "object"
+    },
+    "JobInput": {
+      "additionalProperties": false,
+      "description": "The job that `jobs.get`, `jobs.trash` or `jobs.restore` is about.",
+      "properties": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "JobInput",
+      "type": "object"
+    },
+    "JobList": {
+      "description": "1 page of jobs, and the counts for the same filters. The older jobs come after all others.",
+      "properties": {
+        "counts": {
+          "$ref": "#/$defs/TabCounts"
+        },
+        "jobs": {
+          "items": {
+            "$ref": "#/$defs/JobRow"
+          },
+          "type": "array"
+        },
+        "older": {
+          "description": "How many jobs of this tab are older: posted more than 14 days ago, or closed.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "unfiltered": {
+          "description": "Every job outside the trash, before any filter.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "counts",
+        "older",
+        "unfiltered",
+        "jobs"
+      ],
+      "title": "JobList",
+      "type": "object"
+    },
+    "JobPair": {
+      "additionalProperties": false,
+      "description": "The input of `jobs.dismiss_duplicate`: 2 jobs that are different.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "other_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "other_id"
+      ],
+      "title": "JobPair",
+      "type": "object"
+    },
+    "JobQuery": {
+      "additionalProperties": false,
+      "description": "The input of `jobs.list`. A field it leaves out filters nothing.",
+      "properties": {
+        "limit": {
+          "description": "The most jobs to return, 100 when it is left out.",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "offset": {
+          "description": "How many jobs to skip, 0 when it is left out.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "oldest_first": {
+          "description": "The newest come first when it is left out.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "only_with_pay": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "posted_within_days": {
+          "description": "A job with no date passes.",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "search": {
+          "description": "Each word must be in the title, the company or the place.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tab": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/JobTab"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "`all` when it is left out."
+        },
+        "without_workplaces": {
+          "description": "The workplaces to leave out.",
+          "items": {
+            "$ref": "#/$defs/Workplace"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "title": "JobQuery",
+      "type": "object"
+    },
+    "JobRow": {
+      "description": "1 job in the list.",
+      "properties": {
+        "company": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "is_closed": {
+          "type": "boolean"
+        },
+        "is_duplicate": {
+          "type": "boolean"
+        },
+        "is_new": {
+          "description": "The app found it in the last 24 hours, and it is open.",
+          "type": "boolean"
+        },
+        "is_older": {
+          "type": "boolean"
+        },
+        "is_trashed": {
+          "type": "boolean"
+        },
+        "location": {
+          "type": "string"
+        },
+        "pay": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Pay"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "posted_at": {
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "source": {
+          "description": "The kind of job board, such as `greenhouse`.",
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "workplace": {
+          "$ref": "#/$defs/Workplace"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "company",
+        "location",
+        "workplace",
+        "posted_at",
+        "source",
+        "pay",
+        "is_new",
+        "is_older",
+        "is_closed",
+        "is_trashed",
+        "is_duplicate"
+      ],
+      "title": "JobRow",
       "type": "object"
     },
     "JobScore": {
@@ -410,6 +705,17 @@
       "title": "JobScore",
       "type": "object"
     },
+    "JobTab": {
+      "description": "A part of the list, by where its jobs stand.",
+      "enum": [
+        "all",
+        "new",
+        "closed",
+        "trashed"
+      ],
+      "title": "JobTab",
+      "type": "string"
+    },
     "KeptResume": {
       "anyOf": [
         {
@@ -441,6 +747,42 @@
       ],
       "title": "Language",
       "type": "string"
+    },
+    "LastRead": {
+      "description": "What the last finished scan got from 1 job board.",
+      "properties": {
+        "at": {
+          "description": "Milliseconds since 1970, UTC.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "failure": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorCode"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why the app did not read the whole board, or null when it did."
+        },
+        "jobs": {
+          "description": "How many jobs the board listed.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "at",
+        "jobs",
+        "failure"
+      ],
+      "title": "LastRead",
+      "type": "object"
     },
     "ListInput": {
       "additionalProperties": false,
@@ -691,6 +1033,48 @@
       "title": "Operations",
       "type": "object"
     },
+    "Pay": {
+      "description": "The pay a posting states.",
+      "properties": {
+        "currency": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "max": {
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "min": {
+          "description": "A year's pay. Null when the posting's words state no amount the app is sure of.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "text": {
+          "description": "The posting's own words.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "min",
+        "max",
+        "currency",
+        "text"
+      ],
+      "title": "Pay",
+      "type": "object"
+    },
     "PostingText": {
       "additionalProperties": false,
       "description": "A job as its posting words it.",
@@ -896,22 +1280,6 @@
       "title": "SaveResume",
       "type": "object"
     },
-    "ScanReport": {
-      "description": "The output of `scan.run`.",
-      "properties": {
-        "boards": {
-          "items": {
-            "$ref": "#/$defs/BoardReport"
-          },
-          "type": "array"
-        }
-      },
-      "required": [
-        "boards"
-      ],
-      "title": "ScanReport",
-      "type": "object"
-    },
     "ScoreInput": {
       "additionalProperties": false,
       "description": "The input of `scoring.score`: 1 job and the resume it is judged against, as text.",
@@ -1015,6 +1383,55 @@
       "title": "SourceFormat",
       "type": "string"
     },
+    "Sources": {
+      "description": "The output of `sources.list`: the job boards the candidate follows, the oldest first.",
+      "properties": {
+        "sources": {
+          "items": {
+            "$ref": "#/$defs/FollowedSource"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "sources"
+      ],
+      "title": "Sources",
+      "type": "object"
+    },
+    "TabCounts": {
+      "description": "How many jobs pass the filters in each tab.",
+      "properties": {
+        "all": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "closed": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "new": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "trashed": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "all",
+        "new",
+        "closed",
+        "trashed"
+      ],
+      "title": "TabCounts",
+      "type": "object"
+    },
     "Theme": {
       "description": "How the app looks. `system` follows the operating system's own theme.",
       "enum": [
@@ -1023,6 +1440,17 @@
         "dark"
       ],
       "title": "Theme",
+      "type": "string"
+    },
+    "Workplace": {
+      "description": "Where the work happens. `unknown` is a posting that does not say.",
+      "enum": [
+        "remote",
+        "hybrid",
+        "onsite",
+        "unknown"
+      ],
+      "title": "Workplace",
       "type": "string"
     }
   },
@@ -1073,6 +1501,86 @@
             },
             "output": {
               "$ref": "#/$defs/NoOutput"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "jobs.dismiss_duplicate": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/JobPair"
+            },
+            "output": {
+              "$ref": "#/$defs/NoOutput"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "jobs.get": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/JobInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Job"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "jobs.list": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/JobQuery"
+            },
+            "output": {
+              "$ref": "#/$defs/JobList"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "jobs.restore": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/JobInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Job"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "jobs.trash": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/JobInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Job"
             }
           },
           "required": [
@@ -1200,7 +1708,7 @@
               "$ref": "#/$defs/NoInput"
             },
             "output": {
-              "$ref": "#/$defs/ScanReport"
+              "$ref": "#/$defs/Operation"
             }
           },
           "required": [
@@ -1272,12 +1780,49 @@
             "output"
           ],
           "type": "object"
+        },
+        "sources.list": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Sources"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "sources.unfollow": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/Follow"
+            },
+            "output": {
+              "$ref": "#/$defs/NoOutput"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
         }
       },
       "required": [
         "app.info",
         "app.open_external",
         "app.ready",
+        "jobs.dismiss_duplicate",
+        "jobs.get",
+        "jobs.list",
+        "jobs.restore",
+        "jobs.trash",
         "operations.cancel",
         "operations.get",
         "operations.list",
@@ -1289,7 +1834,9 @@
         "scoring.score",
         "settings.get",
         "settings.update",
-        "sources.follow"
+        "sources.follow",
+        "sources.list",
+        "sources.unfollow"
       ],
       "type": "object"
     },

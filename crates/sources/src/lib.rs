@@ -8,4 +8,4 @@ pub mod salary;
 mod sources;
 pub mod text;
 pub mod trust;
-mod words;
+pub mod words;

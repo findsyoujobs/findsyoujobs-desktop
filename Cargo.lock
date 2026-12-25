@@ -1174,6 +1174,7 @@ dependencies = [
  "futures-util",
  "httpdate",
  "open",
+ "rcgen",
  "reqwest",
  "rustls",
  "schemars 1.2.3",
@@ -1181,6 +1182,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "tokio",
+ "tokio-rustls",
  "tokio-util",
  "url",
 ]

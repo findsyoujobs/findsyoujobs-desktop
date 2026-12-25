@@ -119,6 +119,7 @@ fn r1_6_the_contract_holds_the_error_codes_the_events_and_their_channel() -> Out
             "text_not_utf8",
             "pages_no_preview",
             "pdf_no_text",
+            "unknown_job",
             "board_unknown",
             "board_closed",
             "board_unreachable",

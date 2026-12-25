@@ -356,12 +356,10 @@ test("R1.6: a reference outside $defs stops codegen, even when $defs has a type 
 });
 
 test.each([
-  ["a boolean", { type: "boolean" }, "$defs.AppInfo.properties.os has type boolean, and codegen reads no such type"],
+  ["a boolean with a default", { type: "boolean", default: false }, "$defs.AppInfo.properties.os has default, and codegen reads no such keyword there"],
   ["a number with a bound", { type: "number", minimum: 0 }, "$defs.AppInfo.properties.os has minimum, and codegen reads no such keyword there"],
   ["a list of anything", { type: "array" }, "$defs.AppInfo.properties.os has no items, and codegen reads only a list whose items it can read"],
-  ["a list of booleans", { type: "array", items: { type: "boolean" } }, "$defs.AppInfo.properties.os.items has type boolean, and codegen reads no such type"],
   ["a list with a length", { type: "array", items: { type: "string" }, maxItems: 5 }, "$defs.AppInfo.properties.os has maxItems, and codegen reads no such keyword there"],
-  ["a boolean that may be null", { type: ["boolean", "null"] }, "$defs.AppInfo.properties.os has type boolean, and codegen reads no such type"],
   ["a value of 2 types", { type: ["string", "integer"] }, '$defs.AppInfo.properties.os has type ["string","integer"], and codegen reads no such type'],
   ["a string with a pattern", { type: "string", pattern: "^mac" }, "$defs.AppInfo.properties.os has pattern, and codegen reads no such keyword there"],
   ["a string with a format", { type: "string", format: "uri" }, "$defs.AppInfo.properties.os has format, and codegen reads no such keyword there"],
@@ -410,6 +408,14 @@ async function readOs(schema) {
   const { readAppInfo } = run(await types(withInteger));
   return (os) => readAppInfo({ ...appInfo, os }, "", fail);
 }
+
+test("R1.6: a boolean is read as itself, and nothing else passes as 1", async () => {
+  const read = await readOs({ type: "boolean" });
+  expect([true, false].map((value) => read(value).os)).toEqual([true, false]);
+  for (const wrong of ["true", 1, null, undefined]) {
+    expect(broken(() => read(wrong))).toEqual({ field: "os", expected: "true or false" });
+  }
+});
 
 test.each([
   ["u8", { type: "integer", format: "uint8", minimum: 0, maximum: 255 }, 0, 255],

@@ -15,6 +15,14 @@ export type Build = "release" | "debug";
  */
 export type NoOutput = Record<string, never>;
 /**
+ * Where the work happens. `unknown` is a posting that does not say.
+ */
+export type Workplace = "remote" | "hybrid" | "onsite" | "unknown";
+/**
+ * A part of the list, by where its jobs stand.
+ */
+export type JobTab = "all" | "new" | "closed" | "trashed";
+/**
  * Why an action failed. The UI shows the translation of `error.<code>`.
  */
 export type ErrorCode =
@@ -67,6 +75,7 @@ export type ErrorCode =
   | "text_not_utf8"
   | "pages_no_preview"
   | "pdf_no_text"
+  | "unknown_job"
   | "board_unknown"
   | "board_closed"
   | "board_unreachable"
@@ -172,6 +181,26 @@ export interface Contract {
       input: NoInput;
       output: NoOutput;
     };
+    "jobs.dismiss_duplicate": {
+      input: JobPair;
+      output: NoOutput;
+    };
+    "jobs.get": {
+      input: JobInput;
+      output: Job;
+    };
+    "jobs.list": {
+      input: JobQuery;
+      output: JobList;
+    };
+    "jobs.restore": {
+      input: JobInput;
+      output: Job;
+    };
+    "jobs.trash": {
+      input: JobInput;
+      output: Job;
+    };
     "operations.cancel": {
       input: OperationInput;
       output: Operation;
@@ -202,7 +231,7 @@ export interface Contract {
     };
     "scan.run": {
       input: NoInput;
-      output: ScanReport;
+      output: Operation;
     };
     "scoring.score": {
       input: ScoreInput;
@@ -219,6 +248,14 @@ export interface Contract {
     "sources.follow": {
       input: Follow;
       output: FollowedBoard;
+    };
+    "sources.list": {
+      input: NoInput;
+      output: Sources;
+    };
+    "sources.unfollow": {
+      input: Follow;
+      output: NoOutput;
     };
   };
   error_code: ErrorCode;
@@ -246,6 +283,160 @@ export interface OpenExternal {
  */
 export interface OpenedLink {
   url: string;
+}
+/**
+ * The input of `jobs.dismiss_duplicate`: 2 jobs that are different.
+ */
+export interface JobPair {
+  id: string;
+  other_id: string;
+}
+/**
+ * The job that `jobs.get`, `jobs.trash` or `jobs.restore` is about.
+ */
+export interface JobInput {
+  id: string;
+}
+/**
+ * A whole job. A time is in milliseconds since 1970, UTC.
+ */
+export interface Job {
+  closed_at: number | null;
+  company: string;
+  /**
+   * The posting's text, 1 line for each paragraph and "- " before a list item.
+   */
+  description: string;
+  /**
+   * The jobs of other boards that may be the same role.
+   */
+  duplicates: Duplicate[];
+  id: string;
+  /**
+   * When a scan last saw it on its board.
+   */
+  last_seen_at: number | null;
+  location: string;
+  pay: Pay | null;
+  posted_at: number | null;
+  /**
+   * The kind of job board, such as `greenhouse`.
+   */
+  source: string;
+  title: string;
+  trashed_at: number | null;
+  url: string | null;
+  workplace: Workplace;
+}
+/**
+ * Another job that may be the same role.
+ */
+export interface Duplicate {
+  company: string;
+  found_at: number;
+  id: string;
+  /**
+   * How much of the 2 texts is the same.
+   */
+  same_percent: number;
+  source: string;
+}
+/**
+ * The pay a posting states.
+ */
+export interface Pay {
+  currency: string | null;
+  max: number | null;
+  /**
+   * A year's pay. Null when the posting's words state no amount the app is sure of.
+   */
+  min: number | null;
+  /**
+   * The posting's own words.
+   */
+  text: string;
+}
+/**
+ * The input of `jobs.list`. A field it leaves out filters nothing.
+ */
+export interface JobQuery {
+  /**
+   * The most jobs to return, 100 when it is left out.
+   */
+  limit?: number | null;
+  /**
+   * How many jobs to skip, 0 when it is left out.
+   */
+  offset?: number | null;
+  /**
+   * The newest come first when it is left out.
+   */
+  oldest_first?: boolean | null;
+  only_with_pay?: boolean | null;
+  /**
+   * A job with no date passes.
+   */
+  posted_within_days?: number | null;
+  /**
+   * Each word must be in the title, the company or the place.
+   */
+  search?: string | null;
+  /**
+   * `all` when it is left out.
+   */
+  tab?: JobTab | null;
+  /**
+   * The workplaces to leave out.
+   */
+  without_workplaces?: Workplace[] | null;
+}
+/**
+ * 1 page of jobs, and the counts for the same filters. The older jobs come after all others.
+ */
+export interface JobList {
+  counts: TabCounts;
+  jobs: JobRow[];
+  /**
+   * How many jobs of this tab are older: posted more than 14 days ago, or closed.
+   */
+  older: number;
+  /**
+   * Every job outside the trash, before any filter.
+   */
+  unfiltered: number;
+}
+/**
+ * How many jobs pass the filters in each tab.
+ */
+export interface TabCounts {
+  all: number;
+  closed: number;
+  new: number;
+  trashed: number;
+}
+/**
+ * 1 job in the list.
+ */
+export interface JobRow {
+  company: string;
+  id: string;
+  is_closed: boolean;
+  is_duplicate: boolean;
+  /**
+   * The app found it in the last 24 hours, and it is open.
+   */
+  is_new: boolean;
+  is_older: boolean;
+  is_trashed: boolean;
+  location: string;
+  pay: Pay | null;
+  posted_at: number | null;
+  /**
+   * The kind of job board, such as `greenhouse`.
+   */
+  source: string;
+  title: string;
+  workplace: Workplace;
 }
 /**
  * The operation that `operations.get`, `operations.cancel` or `operations.retry` is about.
@@ -349,61 +540,6 @@ export interface SaveResume {
   source_format: SourceFormat;
 }
 /**
- * The output of `scan.run`.
- */
-export interface ScanReport {
-  boards: BoardReport[];
-}
-/**
- * What a scan did with 1 job board. Each job it fetched is inserted, seen again, waiting or dropped.
- */
-export interface BoardReport {
-  /**
-   * The jobs the app had that the board no longer lists.
-   */
-  closed: number;
-  dropped: DroppedJob[];
-  /**
-   * Why the app did not read the whole board, or null when it did.
-   */
-  failure: BoardFailure | null;
-  fetched: number;
-  /**
-   * The new jobs the app kept.
-   */
-  inserted: number;
-  /**
-   * The jobs the app already had.
-   */
-  seen_again: number;
-  /**
-   * The kind of job board, such as `greenhouse`.
-   */
-  source: string;
-  url: string;
-  /**
-   * The new jobs whose descriptions a later scan reads, because 1 scan reads at most 100 a board.
-   */
-  waiting: number;
-}
-/**
- * A job the board listed and the app did not keep.
- */
-export interface DroppedJob {
-  /**
-   * The job's link, or its title when the board gave no link the app can read.
-   */
-  job: string;
-  reason: string;
-}
-export interface BoardFailure {
-  code: ErrorCode;
-  /**
-   * For the log, never for a screen.
-   */
-  detail: string;
-}
-/**
  * The input of `scoring.score`: 1 job and the resume it is judged against, as text.
  */
 export interface ScoreInput {
@@ -486,7 +622,7 @@ export interface SettingsPatch {
   theme?: Theme;
 }
 /**
- * The input of `sources.follow`: any link into a job board.
+ * The board that `sources.follow` or `sources.unfollow` is about: any link into it.
  */
 export interface Follow {
   url: string;
@@ -504,8 +640,49 @@ export interface FollowedBoard {
    */
   url: string;
 }
+/**
+ * The output of `sources.list`: the job boards the candidate follows, the oldest first.
+ */
+export interface Sources {
+  sources: FollowedSource[];
+}
+/**
+ * A job board the candidate follows, and what the last scan got from it.
+ */
+export interface FollowedSource {
+  /**
+   * The company's name in its own postings, or null until the app has 1 of its jobs.
+   */
+  company: string | null;
+  /**
+   * Null when the last finished scan did not include this board.
+   */
+  last_read: LastRead | null;
+  /**
+   * The kind of job board, such as `greenhouse`.
+   */
+  source: string;
+  url: string;
+}
+/**
+ * What the last finished scan got from 1 job board.
+ */
+export interface LastRead {
+  /**
+   * Milliseconds since 1970, UTC.
+   */
+  at: number;
+  /**
+   * Why the app did not read the whole board, or null when it did.
+   */
+  failure: ErrorCode | null;
+  /**
+   * How many jobs the board listed.
+   */
+  jobs: number;
+}
 
-export const errorCodes: readonly ErrorCode[] = ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "score_unparseable", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable"];
+export const errorCodes: readonly ErrorCode[] = ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "score_unparseable", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable"];
 export const eventChannel: Contract["event_channel"] = "core-event";
 
 /** Called with the field of an answer that breaks the contract, and what the contract wants there. */
@@ -557,6 +734,10 @@ function readNumber(value: unknown, at: string, fail: Fail): number {
   return typeof value === "number" ? value : fail(at, "a number");
 }
 
+function readBoolean(value: unknown, at: string, fail: Fail): boolean {
+  return typeof value === "boolean" ? value : fail(at, "true or false");
+}
+
 function readList<T>(value: unknown, at: string, fail: Fail, readItem: (item: unknown, at: string) => T): T[] {
   return Array.isArray(value) ? value.map((item: unknown, index) => readItem(item, `${at}[${index}]`)) : fail(at, "a list");
 }
@@ -576,43 +757,23 @@ export function readAxis(value: unknown, at: string, fail: Fail): Axis {
   return readOneOf(value, at, fail, ["hard_requirements", "core_stack", "years", "level", "location_preference", "logistics", "nice_to_haves"]);
 }
 
-export function readBoardFailure(value: unknown, at: string, fail: Fail): BoardFailure {
-  const fields = readFields(value, at, fail, ["code", "detail"]);
-  return {
-    "code": readErrorCode(fields["code"], child(at, "code"), fail),
-    "detail": readString(fields["detail"], child(at, "detail"), fail),
-  };
-}
-
-export function readBoardReport(value: unknown, at: string, fail: Fail): BoardReport {
-  const fields = readFields(value, at, fail, ["closed", "dropped", "failure", "fetched", "inserted", "seen_again", "source", "url", "waiting"]);
-  return {
-    "closed": readInteger(fields["closed"], child(at, "closed"), fail, 0, 4294967295),
-    "dropped": readList(fields["dropped"], child(at, "dropped"), fail, (item, at) => readDroppedJob(item, at, fail)),
-    "failure": (fields["failure"] === null ? null : readBoardFailure(fields["failure"], child(at, "failure"), fail)),
-    "fetched": readInteger(fields["fetched"], child(at, "fetched"), fail, 0, 4294967295),
-    "inserted": readInteger(fields["inserted"], child(at, "inserted"), fail, 0, 4294967295),
-    "seen_again": readInteger(fields["seen_again"], child(at, "seen_again"), fail, 0, 4294967295),
-    "source": readString(fields["source"], child(at, "source"), fail),
-    "url": readString(fields["url"], child(at, "url"), fail),
-    "waiting": readInteger(fields["waiting"], child(at, "waiting"), fail, 0, 4294967295),
-  };
-}
-
 export function readBuild(value: unknown, at: string, fail: Fail): Build {
   return readOneOf(value, at, fail, ["release", "debug"]);
 }
 
-export function readDroppedJob(value: unknown, at: string, fail: Fail): DroppedJob {
-  const fields = readFields(value, at, fail, ["job", "reason"]);
+export function readDuplicate(value: unknown, at: string, fail: Fail): Duplicate {
+  const fields = readFields(value, at, fail, ["company", "found_at", "id", "same_percent", "source"]);
   return {
-    "job": readString(fields["job"], child(at, "job"), fail),
-    "reason": readString(fields["reason"], child(at, "reason"), fail),
+    "company": readString(fields["company"], child(at, "company"), fail),
+    "found_at": readInteger(fields["found_at"], child(at, "found_at"), fail, -9007199254740991, 9007199254740991),
+    "id": readString(fields["id"], child(at, "id"), fail),
+    "same_percent": readInteger(fields["same_percent"], child(at, "same_percent"), fail, 0, 255),
+    "source": readString(fields["source"], child(at, "source"), fail),
   };
 }
 
 export function readErrorCode(value: unknown, at: string, fail: Fail): ErrorCode {
-  return readOneOf(value, at, fail, ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "score_unparseable", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable"]);
+  return readOneOf(value, at, fail, ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "score_unparseable", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable"]);
 }
 
 export function readEvent(value: unknown, at: string, fail: Fail): Event {
@@ -658,12 +819,100 @@ export function readFollowedBoard(value: unknown, at: string, fail: Fail): Follo
   };
 }
 
+export function readFollowedSource(value: unknown, at: string, fail: Fail): FollowedSource {
+  const fields = readFields(value, at, fail, ["company", "last_read", "source", "url"]);
+  return {
+    "company": (fields["company"] === null ? null : readString(fields["company"], child(at, "company"), fail)),
+    "last_read": (fields["last_read"] === null ? null : readLastRead(fields["last_read"], child(at, "last_read"), fail)),
+    "source": readString(fields["source"], child(at, "source"), fail),
+    "url": readString(fields["url"], child(at, "url"), fail),
+  };
+}
+
 export function readImportedResume(value: unknown, at: string, fail: Fail): ImportedResume {
   const fields = readFields(value, at, fail, ["format", "markdown", "warnings"]);
   return {
     "format": readResumeFormat(fields["format"], child(at, "format"), fail),
     "markdown": readString(fields["markdown"], child(at, "markdown"), fail),
     "warnings": readList(fields["warnings"], child(at, "warnings"), fail, (item, at) => readResumeWarning(item, at, fail)),
+  };
+}
+
+export function readJob(value: unknown, at: string, fail: Fail): Job {
+  const fields = readFields(value, at, fail, ["closed_at", "company", "description", "duplicates", "id", "last_seen_at", "location", "pay", "posted_at", "source", "title", "trashed_at", "url", "workplace"]);
+  return {
+    "closed_at": (fields["closed_at"] === null ? null : readInteger(fields["closed_at"], child(at, "closed_at"), fail, -9007199254740991, 9007199254740991)),
+    "company": readString(fields["company"], child(at, "company"), fail),
+    "description": readString(fields["description"], child(at, "description"), fail),
+    "duplicates": readList(fields["duplicates"], child(at, "duplicates"), fail, (item, at) => readDuplicate(item, at, fail)),
+    "id": readString(fields["id"], child(at, "id"), fail),
+    "last_seen_at": (fields["last_seen_at"] === null ? null : readInteger(fields["last_seen_at"], child(at, "last_seen_at"), fail, -9007199254740991, 9007199254740991)),
+    "location": readString(fields["location"], child(at, "location"), fail),
+    "pay": (fields["pay"] === null ? null : readPay(fields["pay"], child(at, "pay"), fail)),
+    "posted_at": (fields["posted_at"] === null ? null : readInteger(fields["posted_at"], child(at, "posted_at"), fail, -9007199254740991, 9007199254740991)),
+    "source": readString(fields["source"], child(at, "source"), fail),
+    "title": readString(fields["title"], child(at, "title"), fail),
+    "trashed_at": (fields["trashed_at"] === null ? null : readInteger(fields["trashed_at"], child(at, "trashed_at"), fail, -9007199254740991, 9007199254740991)),
+    "url": (fields["url"] === null ? null : readString(fields["url"], child(at, "url"), fail)),
+    "workplace": readWorkplace(fields["workplace"], child(at, "workplace"), fail),
+  };
+}
+
+export function readJobInput(value: unknown, at: string, fail: Fail): JobInput {
+  const fields = readFields(value, at, fail, ["id"]);
+  return {
+    "id": readString(fields["id"], child(at, "id"), fail),
+  };
+}
+
+export function readJobList(value: unknown, at: string, fail: Fail): JobList {
+  const fields = readFields(value, at, fail, ["counts", "jobs", "older", "unfiltered"]);
+  return {
+    "counts": readTabCounts(fields["counts"], child(at, "counts"), fail),
+    "jobs": readList(fields["jobs"], child(at, "jobs"), fail, (item, at) => readJobRow(item, at, fail)),
+    "older": readInteger(fields["older"], child(at, "older"), fail, 0, 4294967295),
+    "unfiltered": readInteger(fields["unfiltered"], child(at, "unfiltered"), fail, 0, 4294967295),
+  };
+}
+
+export function readJobPair(value: unknown, at: string, fail: Fail): JobPair {
+  const fields = readFields(value, at, fail, ["id", "other_id"]);
+  return {
+    "id": readString(fields["id"], child(at, "id"), fail),
+    "other_id": readString(fields["other_id"], child(at, "other_id"), fail),
+  };
+}
+
+export function readJobQuery(value: unknown, at: string, fail: Fail): JobQuery {
+  const fields = readFields(value, at, fail, ["limit", "offset", "oldest_first", "only_with_pay", "posted_within_days", "search", "tab", "without_workplaces"]);
+  return {
+    ...(fields["limit"] === undefined ? {} : { "limit": (fields["limit"] === null ? null : readInteger(fields["limit"], child(at, "limit"), fail, 0, 65535)) }),
+    ...(fields["offset"] === undefined ? {} : { "offset": (fields["offset"] === null ? null : readInteger(fields["offset"], child(at, "offset"), fail, 0, 4294967295)) }),
+    ...(fields["oldest_first"] === undefined ? {} : { "oldest_first": (fields["oldest_first"] === null ? null : readBoolean(fields["oldest_first"], child(at, "oldest_first"), fail)) }),
+    ...(fields["only_with_pay"] === undefined ? {} : { "only_with_pay": (fields["only_with_pay"] === null ? null : readBoolean(fields["only_with_pay"], child(at, "only_with_pay"), fail)) }),
+    ...(fields["posted_within_days"] === undefined ? {} : { "posted_within_days": (fields["posted_within_days"] === null ? null : readInteger(fields["posted_within_days"], child(at, "posted_within_days"), fail, 0, 65535)) }),
+    ...(fields["search"] === undefined ? {} : { "search": (fields["search"] === null ? null : readString(fields["search"], child(at, "search"), fail)) }),
+    ...(fields["tab"] === undefined ? {} : { "tab": (fields["tab"] === null ? null : readJobTab(fields["tab"], child(at, "tab"), fail)) }),
+    ...(fields["without_workplaces"] === undefined ? {} : { "without_workplaces": (fields["without_workplaces"] === null ? null : readList(fields["without_workplaces"], child(at, "without_workplaces"), fail, (item, at) => readWorkplace(item, at, fail))) }),
+  };
+}
+
+export function readJobRow(value: unknown, at: string, fail: Fail): JobRow {
+  const fields = readFields(value, at, fail, ["company", "id", "is_closed", "is_duplicate", "is_new", "is_older", "is_trashed", "location", "pay", "posted_at", "source", "title", "workplace"]);
+  return {
+    "company": readString(fields["company"], child(at, "company"), fail),
+    "id": readString(fields["id"], child(at, "id"), fail),
+    "is_closed": readBoolean(fields["is_closed"], child(at, "is_closed"), fail),
+    "is_duplicate": readBoolean(fields["is_duplicate"], child(at, "is_duplicate"), fail),
+    "is_new": readBoolean(fields["is_new"], child(at, "is_new"), fail),
+    "is_older": readBoolean(fields["is_older"], child(at, "is_older"), fail),
+    "is_trashed": readBoolean(fields["is_trashed"], child(at, "is_trashed"), fail),
+    "location": readString(fields["location"], child(at, "location"), fail),
+    "pay": (fields["pay"] === null ? null : readPay(fields["pay"], child(at, "pay"), fail)),
+    "posted_at": (fields["posted_at"] === null ? null : readInteger(fields["posted_at"], child(at, "posted_at"), fail, -9007199254740991, 9007199254740991)),
+    "source": readString(fields["source"], child(at, "source"), fail),
+    "title": readString(fields["title"], child(at, "title"), fail),
+    "workplace": readWorkplace(fields["workplace"], child(at, "workplace"), fail),
   };
 }
 
@@ -680,12 +929,25 @@ export function readJobScore(value: unknown, at: string, fail: Fail): JobScore {
   };
 }
 
+export function readJobTab(value: unknown, at: string, fail: Fail): JobTab {
+  return readOneOf(value, at, fail, ["all", "new", "closed", "trashed"]);
+}
+
 export function readKeptResume(value: unknown, at: string, fail: Fail): KeptResume {
   return (value === null ? null : readResume(value, at, fail));
 }
 
 export function readLanguage(value: unknown, at: string, fail: Fail): Language {
   return readOneOf(value, at, fail, ["en", "de", "es", "fr", "hi", "it", "ja", "nl", "pl", "pt", "ru", "zh", "ar"]);
+}
+
+export function readLastRead(value: unknown, at: string, fail: Fail): LastRead {
+  const fields = readFields(value, at, fail, ["at", "failure", "jobs"]);
+  return {
+    "at": readInteger(fields["at"], child(at, "at"), fail, 0, 9007199254740991),
+    "failure": (fields["failure"] === null ? null : readErrorCode(fields["failure"], child(at, "failure"), fail)),
+    "jobs": readInteger(fields["jobs"], child(at, "jobs"), fail, 0, 4294967295),
+  };
 }
 
 export function readListInput(value: unknown, at: string, fail: Fail): ListInput {
@@ -763,6 +1025,16 @@ export function readOperations(value: unknown, at: string, fail: Fail): Operatio
   };
 }
 
+export function readPay(value: unknown, at: string, fail: Fail): Pay {
+  const fields = readFields(value, at, fail, ["currency", "max", "min", "text"]);
+  return {
+    "currency": (fields["currency"] === null ? null : readString(fields["currency"], child(at, "currency"), fail)),
+    "max": (fields["max"] === null ? null : readInteger(fields["max"], child(at, "max"), fail, -9007199254740991, 9007199254740991)),
+    "min": (fields["min"] === null ? null : readInteger(fields["min"], child(at, "min"), fail, -9007199254740991, 9007199254740991)),
+    "text": readString(fields["text"], child(at, "text"), fail),
+  };
+}
+
 export function readPostingText(value: unknown, at: string, fail: Fail): PostingText {
   const fields = readFields(value, at, fail, ["company", "description", "location", "title"]);
   return {
@@ -822,13 +1094,6 @@ export function readSaveResume(value: unknown, at: string, fail: Fail): SaveResu
   };
 }
 
-export function readScanReport(value: unknown, at: string, fail: Fail): ScanReport {
-  const fields = readFields(value, at, fail, ["boards"]);
-  return {
-    "boards": readList(fields["boards"], child(at, "boards"), fail, (item, at) => readBoardReport(item, at, fail)),
-  };
-}
-
 export function readScoreInput(value: unknown, at: string, fail: Fail): ScoreInput {
   const fields = readFields(value, at, fail, ["posting", "preferences", "resume"]);
   return {
@@ -862,8 +1127,29 @@ export function readSourceFormat(value: unknown, at: string, fail: Fail): Source
   return readOneOf(value, at, fail, ["pdf", "docx", "odt", "rtf", "pages", "md", "txt", "typed"]);
 }
 
+export function readSources(value: unknown, at: string, fail: Fail): Sources {
+  const fields = readFields(value, at, fail, ["sources"]);
+  return {
+    "sources": readList(fields["sources"], child(at, "sources"), fail, (item, at) => readFollowedSource(item, at, fail)),
+  };
+}
+
+export function readTabCounts(value: unknown, at: string, fail: Fail): TabCounts {
+  const fields = readFields(value, at, fail, ["all", "closed", "new", "trashed"]);
+  return {
+    "all": readInteger(fields["all"], child(at, "all"), fail, 0, 4294967295),
+    "closed": readInteger(fields["closed"], child(at, "closed"), fail, 0, 4294967295),
+    "new": readInteger(fields["new"], child(at, "new"), fail, 0, 4294967295),
+    "trashed": readInteger(fields["trashed"], child(at, "trashed"), fail, 0, 4294967295),
+  };
+}
+
 export function readTheme(value: unknown, at: string, fail: Fail): Theme {
   return readOneOf(value, at, fail, ["light", "system", "dark"]);
+}
+
+export function readWorkplace(value: unknown, at: string, fail: Fail): Workplace {
+  return readOneOf(value, at, fail, ["remote", "hybrid", "onsite", "unknown"]);
 }
 
 /** Reads the output of each action, and calls `fail` at the first field that breaks the contract. */
@@ -871,6 +1157,11 @@ export const readOutput: { readonly [A in keyof Contract["actions"]]: (value: un
   "app.info": (value, fail) => readAppInfo(value, "", fail),
   "app.open_external": (value, fail) => readOpenedLink(value, "", fail),
   "app.ready": (value, fail) => readNoOutput(value, "", fail),
+  "jobs.dismiss_duplicate": (value, fail) => readNoOutput(value, "", fail),
+  "jobs.get": (value, fail) => readJob(value, "", fail),
+  "jobs.list": (value, fail) => readJobList(value, "", fail),
+  "jobs.restore": (value, fail) => readJob(value, "", fail),
+  "jobs.trash": (value, fail) => readJob(value, "", fail),
   "operations.cancel": (value, fail) => readOperation(value, "", fail),
   "operations.get": (value, fail) => readOperation(value, "", fail),
   "operations.list": (value, fail) => readOperations(value, "", fail),
@@ -878,9 +1169,11 @@ export const readOutput: { readonly [A in keyof Contract["actions"]]: (value: un
   "resume.get": (value, fail) => readKeptResume(value, "", fail),
   "resume.import": (value, fail) => readImportedResume(value, "", fail),
   "resume.save": (value, fail) => readResume(value, "", fail),
-  "scan.run": (value, fail) => readScanReport(value, "", fail),
+  "scan.run": (value, fail) => readOperation(value, "", fail),
   "scoring.score": (value, fail) => readJobScore(value, "", fail),
   "settings.get": (value, fail) => readSettings(value, "", fail),
   "settings.update": (value, fail) => readSettings(value, "", fail),
   "sources.follow": (value, fail) => readFollowedBoard(value, "", fail),
+  "sources.list": (value, fail) => readSources(value, "", fail),
+  "sources.unfollow": (value, fail) => readNoOutput(value, "", fail),
 };

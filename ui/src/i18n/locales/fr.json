@@ -115,6 +115,7 @@
     "text_not_utf8": "L'app n'a pas pu lire les lettres de ce fichier texte. Enregistre-le en UTF-8.",
     "pages_no_preview": "Ce fichier Pages ne contient pas d'aperçu. Exporte-le en PDF depuis Pages.",
     "pdf_no_text": "Ce PDF contient des images de texte, pas du texte. Exporte-le à nouveau depuis le logiciel qui l'a créé.",
+    "unknown_job": "L'app n'a plus cette offre.",
     "board_unknown": "L'app ne peut pas lire de site d'emploi à ce lien.",
     "board_closed": "Ce site d'emploi est fermé, ou il n'existe pas.",
     "board_unreachable": "L'app n'a pas pu joindre ce site d'emploi.",

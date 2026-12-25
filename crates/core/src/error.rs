@@ -58,6 +58,7 @@ pub enum ErrorCode {
     TextNotUtf8,
     PagesNoPreview,
     PdfNoText,
+    UnknownJob,
     BoardUnknown,
     BoardClosed,
     BoardUnreachable,

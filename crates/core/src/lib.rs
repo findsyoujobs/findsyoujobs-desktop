@@ -3,6 +3,7 @@ pub mod clock;
 pub mod dispatch;
 pub mod error;
 pub mod event;
+pub mod jobs;
 pub mod link;
 pub mod llm;
 pub mod resume;

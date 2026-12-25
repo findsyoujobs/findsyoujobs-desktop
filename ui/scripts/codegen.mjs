@@ -55,6 +55,9 @@ const readersWrittenWhenCalled = {
   readNumber: `function readNumber(value: unknown, at: string, fail: Fail): number {
   return typeof value === "number" ? value : fail(at, "a number");
 }`,
+  readBoolean: `function readBoolean(value: unknown, at: string, fail: Fail): boolean {
+  return typeof value === "boolean" ? value : fail(at, "true or false");
+}`,
   readList: `function readList<T>(value: unknown, at: string, fail: Fail, readItem: (item: unknown, at: string) => T): T[] {
   return Array.isArray(value) ? value.map((item: unknown, index) => readItem(item, \`\${at}[\${index}]\`)) : fail(at, "a list");
 }`,
@@ -244,6 +247,9 @@ function readExpression(contract, schema, value, at, where) {
     case "number":
       onlyKeywords(schema, ["type", "format"], where);
       return `readNumber(${value}, ${at}, fail)`;
+    case "boolean":
+      onlyKeywords(schema, ["type"], where);
+      return `readBoolean(${value}, ${at}, fail)`;
     case "array":
       onlyKeywords(schema, ["type", "items"], where);
       if (schema.items === undefined) {

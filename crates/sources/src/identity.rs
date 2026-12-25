@@ -36,6 +36,17 @@ fn hash(run: &str) -> u64 {
     u64::from_be_bytes(Blake2b::<U8>::digest(run).into())
 }
 
+/// The same text for 2 postings of 1 role at 1 company, or `None` for a posting that names no company.
+pub fn role_key(company: &str, title: &str) -> Option<String> {
+    let company = words(company, &[]).join(" ");
+    (!company.is_empty()).then(|| format!("{company}\n{}", words(title, &[]).join(" ")))
+}
+
+/// How much of 2 texts is the same, in percent of their fingerprints.
+pub fn same_percent(one: i64, other: i64) -> u8 {
+    ((u64::BITS - (one ^ other).count_ones()) * 100 / u64::BITS) as u8
+}
+
 /// True for the same company, the same title and texts that agree on 90% of their fingerprint.
 ///
 /// Similar text alone is not enough: 2 jobs of 1 employer share most of their words.
@@ -43,9 +54,8 @@ pub fn is_duplicate(first: &JobKey, second: &JobKey) -> bool {
     let (Some(one), Some(other)) = (first.fingerprint, second.fingerprint) else {
         return false;
     };
-    let company = words(first.company, &[]);
+    let role = role_key(first.company, first.title);
     (one ^ other).count_ones() <= MOST_DIFFERENT_BITS
-        && !company.is_empty()
-        && company == words(second.company, &[])
-        && words(first.title, &[]) == words(second.title, &[])
+        && role.is_some()
+        && role == role_key(second.company, second.title)
 }

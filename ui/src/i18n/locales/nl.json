@@ -115,6 +115,7 @@
     "text_not_utf8": "De app kon de letters van dit tekstbestand niet lezen. Sla het op als UTF-8.",
     "pages_no_preview": "Dit Pages-bestand heeft geen voorvertoning. Exporteer het vanuit Pages als PDF.",
     "pdf_no_text": "Deze PDF bevat afbeeldingen van tekst, geen tekst. Exporteer hem opnieuw vanuit het programma waarmee hij is gemaakt.",
+    "unknown_job": "De app heeft deze vacature niet meer.",
     "board_unknown": "De app kan op deze link geen vacaturesite lezen.",
     "board_closed": "Deze vacaturesite is gesloten, of bestaat niet.",
     "board_unreachable": "De app kon deze vacaturesite niet bereiken.",

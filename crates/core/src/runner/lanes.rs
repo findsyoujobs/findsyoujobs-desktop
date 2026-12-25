@@ -15,4 +15,8 @@ pub static LANES: &[Lane] = &[
         name: "data",
         cap: 1,
     },
+    Lane {
+        name: "scan",
+        cap: 1,
+    },
 ];
