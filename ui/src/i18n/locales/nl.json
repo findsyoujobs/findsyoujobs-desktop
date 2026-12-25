@@ -87,6 +87,9 @@
     "within": "Geplaatst binnen",
     "any": "Maakt niet uit",
     "where": "Waar je werkt",
+    "no_place": "Geen plaats vermeld",
+    "no_country": "Geen land vermeld",
+    "where_stay": "Vacatures die niet zeggen waar je werkt, blijven staan.",
     "without": "Geen {{place}}",
     "workplace": {
       "remote": "Op afstand",
@@ -179,6 +182,7 @@
       "old": "De vacature of je cv is na deze score veranderd",
       "failed": "De laatste poging om deze vacature te scoren is mislukt",
       "at_least": "Score minstens",
+      "stay": "Vacatures zonder score blijven staan.",
       "chip": "Score {{score}} of hoger",
       "waits": "Scoren wacht, {{done}} van {{total}} vacatures"
     },

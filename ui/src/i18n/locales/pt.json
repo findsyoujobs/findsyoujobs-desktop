@@ -87,6 +87,9 @@
     "within": "Publicada nos últimos",
     "any": "Qualquer",
     "where": "Onde você trabalha",
+    "no_place": "Local não informado",
+    "no_country": "País não informado",
+    "where_stay": "Vagas que não dizem onde você trabalha continuam.",
     "without": "Sem {{place}}",
     "workplace": {
       "remote": "Remoto",
@@ -179,6 +182,7 @@
       "old": "O anúncio ou o seu currículo mudou depois desta nota",
       "failed": "A última tentativa de avaliar esta vaga falhou",
       "at_least": "Nota mínima",
+      "stay": "Vagas ainda sem nota continuam.",
       "chip": "Nota {{score}} ou mais",
       "waits": "A avaliação espera, {{done}} de {{total}} vagas"
     },

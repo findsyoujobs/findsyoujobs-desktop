@@ -1977,6 +1977,10 @@
         "location": {
           "type": "string"
         },
+        "names_place": {
+          "description": "False when the board states no place, or only a word such as \"Remote\".",
+          "type": "boolean"
+        },
         "pay": {
           "anyOf": [
             {
@@ -2050,6 +2054,7 @@
         "title",
         "company",
         "location",
+        "names_place",
         "workplace",
         "description",
         "posted_at",
@@ -2287,6 +2292,10 @@
         "location": {
           "type": "string"
         },
+        "names_place": {
+          "description": "False when the board states no place, or only a word such as \"Remote\".",
+          "type": "boolean"
+        },
         "pay": {
           "anyOf": [
             {
@@ -2332,6 +2341,7 @@
         "title",
         "company",
         "location",
+        "names_place",
         "workplace",
         "posted_at",
         "source",

@@ -87,6 +87,9 @@
     "within": "Publicado en",
     "any": "Cualquiera",
     "where": "Dónde trabajas",
+    "no_place": "No indica el lugar",
+    "no_country": "No indica el país",
+    "where_stay": "Los empleos que no dicen dónde se trabaja no se quitan.",
     "without": "Sin {{place}}",
     "workplace": {
       "remote": "Remoto",
@@ -179,6 +182,7 @@
       "old": "El anuncio o tu currículum cambió después de esta puntuación",
       "failed": "El último intento de puntuar este empleo falló",
       "at_least": "Puntuación mínima",
+      "stay": "Los empleos sin puntuación no se quitan.",
       "chip": "Puntuación {{score}} o más",
       "waits": "La puntuación espera, {{done}} de {{total}} empleos"
     },

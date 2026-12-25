@@ -87,6 +87,9 @@
     "within": "Dodana w ciągu",
     "any": "Dowolnie",
     "where": "Miejsce pracy",
+    "no_place": "Nie podano miejsca",
+    "no_country": "Nie podano kraju",
+    "where_stay": "Oferty bez podanego miejsca pracy zostają.",
     "without": "Bez: {{place}}",
     "workplace": {
       "remote": "Zdalnie",
@@ -179,6 +182,7 @@
       "old": "Ogłoszenie lub Twoje CV zmieniło się po tej ocenie",
       "failed": "Ostatnia próba oceny tej oferty się nie udała",
       "at_least": "Wynik co najmniej",
+      "stay": "Oferty bez wyniku zostają.",
       "chip": "Wynik od {{score}}",
       "waits": "Ocenianie czeka, {{done}} z {{total}} ofert"
     },

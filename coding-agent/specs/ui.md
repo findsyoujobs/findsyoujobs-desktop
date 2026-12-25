@@ -380,6 +380,7 @@ The footer reads "18 of 23 jobs show", with "Clear all" and "Done" (primary).
 - "Posted more than 14 days ago: 847" counts the closed fold in the same place, and "Show them" opens it. On 2026-12-26 a first scan for "Software Engineer" in India kept 933 jobs, and the fold held 847 of them, below 86 rows.
 - A tab that holds only older jobs shows them with no fold, because a closed fold alone would look like an empty list.
 - "Sources not fully read: 1" shows under the title when a board gave the last scan an error. The dialog names the reason for each followed company.
+- A job that names no place says "No place stated", and a remote job that names no country says "No country stated".
 - A scan that reached no board, or read none, failed. The card says "The app could not reach any job board. Check your network." or "The app could not read any of the 356 job boards.", with "Try again" in place of the board's "Scan now". With no job in the list, the card stands alone. "No jobs yet" never shows after a failed scan.
 - During the first scan, Casey (44 px) sits over the rows on `accSoft` and counts the jobs in the list: "I'm looking for your first jobs.", then "Jobs so far: 23. I'm still looking.". "Close" hides the line, and it goes when the scan ends. A later scan has no such line. The live count of the `OnbDone` board is here, because the app builds no "You're set." screen.
 - The tabs are "All", "New", "Closed" and "Trashed". "Queued" and "Applied" arrive with step 7. "Sort by" has "Best match" and "Newest".

@@ -158,6 +158,7 @@ async fn a_row_carries_its_place_its_pay_and_its_date() -> Outcome {
     assert_eq!(row["company"], "Acme");
     assert_eq!(row["location"], "Remote - India");
     assert_eq!(row["workplace"], "remote");
+    assert_eq!(row["names_place"], true);
     assert_eq!(row["source"], "greenhouse");
     assert_eq!(row["posted_at"], 1_797_984_000_000_i64);
     assert_eq!(row["is_new"], true);
@@ -165,6 +166,39 @@ async fn a_row_carries_its_place_its_pay_and_its_date() -> Outcome {
         row["pay"],
         json!({ "min": 120_000, "max": 150_000, "currency": "USD", "text": "Pay $120,000 to $150,000 USD" })
     );
+    Ok(())
+}
+
+#[tokio::test]
+async fn r5_10_a_job_that_names_no_place_says_so_in_the_list_and_on_its_page() -> Outcome {
+    let boards = Boards::default();
+    let places = [
+        ("Pune, India", true),
+        ("Remote - EMEA", true),
+        ("Worldwide", true),
+        ("Embassy Tech Village", true),
+        ("", false),
+        ("Remote", false),
+        ("Hybrid", false),
+        ("Multiple locations", false),
+    ];
+    let jobs: Vec<Value> = places
+        .iter()
+        .zip(1..)
+        .map(|((place, _), at)| greenhouse_job(at, "Engineer", place, "2026-12-22T00:00:00Z"))
+        .collect();
+    boards.list(GREENHOUSE_API, &jobs);
+    let app = App::open(boards).await?;
+    app.follow(&[GREENHOUSE]).await?;
+    app.scan().await?;
+    let rows = app.jobs(json!({})).await?;
+    for (place, names_place) in places {
+        let row = rows.iter().find(|row| row["location"] == place);
+        let row = row.ok_or(place)?;
+        assert_eq!(row["names_place"], names_place, "{place}");
+        let job = app.call("jobs.get", json!({ "id": row["id"] })).await?;
+        assert_eq!(job["names_place"], names_place, "{place}");
+    }
     Ok(())
 }
 

@@ -87,6 +87,9 @@
     "within": "Posted within",
     "any": "Any",
     "where": "Where you work",
+    "no_place": "No place stated",
+    "no_country": "No country stated",
+    "where_stay": "Jobs that do not say where you work stay in.",
     "without": "No {{place}}",
     "workplace": {
       "remote": "Remote",
@@ -179,6 +182,7 @@
       "old": "The posting or your resume changed after this score",
       "failed": "The last try to score this job failed",
       "at_least": "Score at least",
+      "stay": "Jobs with no score yet stay in.",
       "chip": "Score {{score}}+",
       "waits": "Scoring waits, {{done}} of {{total}} jobs"
     },

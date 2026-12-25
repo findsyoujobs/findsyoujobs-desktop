@@ -21,6 +21,7 @@ function row(id: string, title: string, more: Partial<JobRow> = {}): JobRow {
     title,
     company: "Halcyon Labs",
     location: "Berlin",
+    names_place: true,
     workplace: "hybrid",
     posted_at: now - 2 * day,
     source: "greenhouse",
@@ -56,6 +57,7 @@ function job(more: Partial<Job> = {}): Job {
     title: "AI Engineer",
     company: "Halcyon Labs",
     location: "Berlin",
+    names_place: true,
     workplace: "hybrid",
     description: "Build the agents.\n- Write Rust\n- Ship weekly\nApply in English.",
     posted_at: now - 2 * day,
@@ -370,6 +372,27 @@ test("R5.33: a search, a tab, a filter and the order each ask the core, and the 
   await user.click(screen.getByRole("button", { name: /^Filters/ }));
   await user.click(screen.getByRole("dialog", { name: "Filters" }));
   expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("R5.10: a job that names no place says so in its row and on its page", async () => {
+  const core = full();
+  const nowhere = { location: "", names_place: false, workplace: "unknown" } as const;
+  const remote = { location: "Remote", names_place: false, workplace: "remote" } as const;
+  core.answers.set("jobs.list", list([row("1", "AI Engineer", nowhere), row("2", "Backend Engineer", remote)]));
+  core.answers.set("jobs.get", job(nowhere));
+  await launch(core);
+  expect(jobButton("AI Engineer").textContent).toContain("Halcyon Labs · No place stated");
+  expect(jobButton("Backend Engineer").textContent).toContain("Halcyon Labs · Remote · No country stated");
+  const detail = within(await screen.findByRole("article", { name: "AI Engineer" }));
+  expect(detail.getByText("Halcyon Labs · No place stated")).toBeTruthy();
+});
+
+test("the filters say which jobs they never hide", async () => {
+  const { user } = await launch();
+  await user.click(screen.getByRole("button", { name: /^Filters/ }));
+  const filters = within(screen.getByRole("dialog", { name: "Filters" }));
+  expect(filters.getByText("Jobs with no score yet stay in.")).toBeTruthy();
+  expect(filters.getByText("Jobs that do not say where you work stay in.")).toBeTruthy();
 });
 
 test("a slow answer to an old search never replaces the answer to the new one", async () => {

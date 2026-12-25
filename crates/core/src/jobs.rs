@@ -1,4 +1,5 @@
 use findsyoujobs_sources::identity::same_percent;
+use findsyoujobs_sources::place::names_a_place;
 use findsyoujobs_sources::words::words;
 use findsyoujobs_store::jobs::{self, Query, Tab};
 use findsyoujobs_store::ops::State;
@@ -116,6 +117,8 @@ pub struct JobRow {
     pub title: String,
     pub company: String,
     pub location: String,
+    /// False when the board states no place, or only a word such as "Remote".
+    pub names_place: bool,
     pub workplace: Workplace,
     #[cfg_attr(feature = "schema", schemars(range(min = LEAST, max = MOST)))]
     pub posted_at: Option<i64>,
@@ -162,6 +165,8 @@ pub struct Job {
     pub title: String,
     pub company: String,
     pub location: String,
+    /// False when the board states no place, or only a word such as "Remote".
+    pub names_place: bool,
     pub workplace: Workplace,
     /// The posting's text, 1 line for each paragraph and "- " before a list item.
     pub description: String,
@@ -267,6 +272,7 @@ pub async fn list(ctx: Ctx, input: JobQuery) -> Result<JobList, CoreError> {
             id: row.id,
             title: row.title,
             company: row.company,
+            names_place: names_a_place(&row.location_text),
             location: row.location_text,
             posted_at: row.posted_at,
             source: row.source,
@@ -327,6 +333,7 @@ pub async fn get(ctx: Ctx, input: JobInput) -> Result<Job, CoreError> {
         url: job.canonical_url,
         title: job.title,
         company: job.company,
+        names_place: names_a_place(&job.location_text),
         location: job.location_text,
         description: job.description,
         posted_at: job.posted_at,

@@ -1523,6 +1523,10 @@ export interface Job {
    */
   last_seen_at: number | null;
   location: string;
+  /**
+   * False when the board states no place, or only a word such as "Remote".
+   */
+  names_place: boolean;
   pay: Pay | null;
   posted_at: number | null;
   /**
@@ -1730,6 +1734,10 @@ export interface JobRow {
   is_scoring: boolean;
   is_trashed: boolean;
   location: string;
+  /**
+   * False when the board states no place, or only a word such as "Remote".
+   */
+  names_place: boolean;
   pay: Pay | null;
   posted_at: number | null;
   /**
@@ -3090,7 +3098,7 @@ export function readImportedResume(value: unknown, at: string, fail: Fail): Impo
 }
 
 export function readJob(value: unknown, at: string, fail: Fail): Job {
-  const fields = readFields(value, at, fail, ["can_score", "closed_at", "company", "description", "duplicates", "fit", "id", "is_tracked", "last_seen_at", "location", "pay", "posted_at", "score_error", "scoring", "source", "title", "trashed_at", "url", "workplace"]);
+  const fields = readFields(value, at, fail, ["can_score", "closed_at", "company", "description", "duplicates", "fit", "id", "is_tracked", "last_seen_at", "location", "names_place", "pay", "posted_at", "score_error", "scoring", "source", "title", "trashed_at", "url", "workplace"]);
   return {
     "can_score": readBoolean(fields["can_score"], child(at, "can_score"), fail),
     "closed_at": (fields["closed_at"] === null ? null : readInteger(fields["closed_at"], child(at, "closed_at"), fail, -9007199254740991, 9007199254740991)),
@@ -3102,6 +3110,7 @@ export function readJob(value: unknown, at: string, fail: Fail): Job {
     "is_tracked": readBoolean(fields["is_tracked"], child(at, "is_tracked"), fail),
     "last_seen_at": (fields["last_seen_at"] === null ? null : readInteger(fields["last_seen_at"], child(at, "last_seen_at"), fail, -9007199254740991, 9007199254740991)),
     "location": readString(fields["location"], child(at, "location"), fail),
+    "names_place": readBoolean(fields["names_place"], child(at, "names_place"), fail),
     "pay": (fields["pay"] === null ? null : readPay(fields["pay"], child(at, "pay"), fail)),
     "posted_at": (fields["posted_at"] === null ? null : readInteger(fields["posted_at"], child(at, "posted_at"), fail, -9007199254740991, 9007199254740991)),
     "score_error": (fields["score_error"] === null ? null : readErrorCode(fields["score_error"], child(at, "score_error"), fail)),
@@ -3158,7 +3167,7 @@ export function readJobQuery(value: unknown, at: string, fail: Fail): JobQuery {
 }
 
 export function readJobRow(value: unknown, at: string, fail: Fail): JobRow {
-  const fields = readFields(value, at, fail, ["company", "has_score_failed", "id", "is_closed", "is_duplicate", "is_new", "is_older", "is_score_old", "is_scoring", "is_trashed", "location", "pay", "posted_at", "score", "source", "title", "workplace"]);
+  const fields = readFields(value, at, fail, ["company", "has_score_failed", "id", "is_closed", "is_duplicate", "is_new", "is_older", "is_score_old", "is_scoring", "is_trashed", "location", "names_place", "pay", "posted_at", "score", "source", "title", "workplace"]);
   return {
     "company": readString(fields["company"], child(at, "company"), fail),
     "has_score_failed": readBoolean(fields["has_score_failed"], child(at, "has_score_failed"), fail),
@@ -3171,6 +3180,7 @@ export function readJobRow(value: unknown, at: string, fail: Fail): JobRow {
     "is_scoring": readBoolean(fields["is_scoring"], child(at, "is_scoring"), fail),
     "is_trashed": readBoolean(fields["is_trashed"], child(at, "is_trashed"), fail),
     "location": readString(fields["location"], child(at, "location"), fail),
+    "names_place": readBoolean(fields["names_place"], child(at, "names_place"), fail),
     "pay": (fields["pay"] === null ? null : readPay(fields["pay"], child(at, "pay"), fail)),
     "posted_at": (fields["posted_at"] === null ? null : readInteger(fields["posted_at"], child(at, "posted_at"), fail, -9007199254740991, 9007199254740991)),
     "score": (fields["score"] === null ? null : readInteger(fields["score"], child(at, "score"), fail, 0, 100)),

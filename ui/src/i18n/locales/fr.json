@@ -87,6 +87,9 @@
     "within": "Publiée depuis moins de",
     "any": "Peu importe",
     "where": "Où vous travaillez",
+    "no_place": "Lieu non indiqué",
+    "no_country": "Pays non indiqué",
+    "where_stay": "Les offres qui ne disent pas où l'on travaille restent.",
     "without": "Sans {{place}}",
     "workplace": {
       "remote": "Télétravail",
@@ -179,6 +182,7 @@
       "old": "L'annonce ou votre CV a changé après ce score",
       "failed": "Le dernier essai d'évaluer cette offre a échoué",
       "at_least": "Score minimum",
+      "stay": "Les offres sans score restent.",
       "chip": "Score de {{score}} ou plus",
       "waits": "L'évaluation attend, {{done}} offres sur {{total}}"
     },

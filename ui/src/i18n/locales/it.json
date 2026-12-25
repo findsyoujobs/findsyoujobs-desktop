@@ -87,6 +87,9 @@
     "within": "Pubblicata negli ultimi",
     "any": "Qualsiasi",
     "where": "Dove lavori",
+    "no_place": "Luogo non indicato",
+    "no_country": "Paese non indicato",
+    "where_stay": "Le offerte che non dicono dove si lavora restano.",
     "without": "Senza {{place}}",
     "workplace": {
       "remote": "Da remoto",
@@ -179,6 +182,7 @@
       "old": "L'annuncio o il tuo curriculum è cambiato dopo questo punteggio",
       "failed": "L'ultimo tentativo di valutare questa offerta non è riuscito",
       "at_least": "Punteggio minimo",
+      "stay": "Le offerte senza punteggio restano.",
       "chip": "Punteggio da {{score}} in su",
       "waits": "La valutazione attende, {{done}} offerte su {{total}}"
     },

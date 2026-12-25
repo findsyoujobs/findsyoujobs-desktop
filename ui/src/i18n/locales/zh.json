@@ -87,6 +87,9 @@
     "within": "发布时间不超过",
     "any": "不限",
     "where": "工作地点",
+    "no_place": "未写明地点",
+    "no_country": "未写明国家",
+    "where_stay": "没有写明工作地点的职位会保留。",
     "without": "不含{{place}}",
     "workplace": {
       "remote": "远程",
@@ -179,6 +182,7 @@
       "old": "此次评分后，招聘内容或您的简历有变化",
       "failed": "上次为此职位评分失败",
       "at_least": "最低分数",
+      "stay": "还没有分数的职位会保留。",
       "chip": "{{score}} 分以上",
       "waits": "评分正在等待，{{done}}/{{total}} 个职位"
     },

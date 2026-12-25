@@ -87,6 +87,9 @@
     "within": "Veröffentlicht innerhalb von",
     "any": "Egal",
     "where": "Arbeitsort",
+    "no_place": "Kein Ort angegeben",
+    "no_country": "Kein Land angegeben",
+    "where_stay": "Jobs ohne Angabe zum Arbeitsort bleiben dabei.",
     "without": "Ohne {{place}}",
     "workplace": {
       "remote": "Homeoffice",
@@ -179,6 +182,7 @@
       "old": "Die Anzeige oder dein Lebenslauf hat sich nach dieser Bewertung geändert",
       "failed": "Der letzte Versuch, diesen Job zu bewerten, ist fehlgeschlagen",
       "at_least": "Mindestpunktzahl",
+      "stay": "Jobs ohne Bewertung bleiben dabei.",
       "chip": "Ab {{score}} Punkten",
       "waits": "Bewertung wartet, {{done}} von {{total}} Jobs"
     },
