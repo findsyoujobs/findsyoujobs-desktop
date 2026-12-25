@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 import { Icon } from "./icons";
 
-type Props = { name?: string; labelledBy?: string; describedBy?: string; value: string; pick: (value: string) => void; children: ReactNode };
+type Props = { name?: string; labelledBy?: string; describedBy?: string; value: string; tall?: boolean; pick: (value: string) => void; children: ReactNode };
 
-export function Select({ name, labelledBy, describedBy, value, pick, children }: Props) {
+export function Select({ name, labelledBy, describedBy, value, tall = false, pick, children }: Props) {
   return (
     <div className="relative">
       <select
@@ -12,7 +12,7 @@ export function Select({ name, labelledBy, describedBy, value, pick, children }:
         aria-describedby={describedBy}
         value={value}
         onChange={({ target }) => pick(target.value)}
-        className="h-[34px] w-full appearance-none truncate rounded-[9px] bg-fill ps-3 pe-8 text-[13px] font-semibold"
+        className={`w-full appearance-none truncate bg-fill ps-3 pe-8 ${tall ? "h-[42px] rounded-[10px] text-[14px]" : "h-[34px] rounded-[9px] text-[13px] font-semibold"}`}
       >
         {children}
       </select>

@@ -9,15 +9,13 @@
     "spent": "{{spend}} in 7 giorni"
   },
   "onboarding": {
-    "title": "Prepara la tua ricerca di lavoro",
-    "quit": "Esci quando vuoi. L'app si apre dove eri rimasto.",
-    "saved": "Salvato man mano",
-    "done": "{{done}} di {{all}} fatti",
-    "next": "Il tuo prossimo passo: {{step}}",
-    "now": "Prossimo",
+    "title": "Prepara la tua ricerca di lavoro.",
+    "ready": "{{done}} di {{all}} pronti.",
+    "ready_skipped": "{{done}} di {{all}} pronti, saltati: {{skipped}}.",
+    "saved": "Ogni passaggio completato è salvato",
     "continue": "Continua",
-    "back": "Tutti i passi",
     "number": "Passo {{number}} di {{all}}",
+    "here": "Sei qui",
     "step": {
       "language": "Lingua e paese",
       "model": "Modello di IA",
@@ -25,13 +23,19 @@
       "wanted": "Cosa cerchi"
     },
     "failed": "Questo passo non è finito",
+    "needs_country": "Scegli il tuo paese per continuare.",
     "country_line": "Imposta i valori iniziali, come la valuta della tua paga e il primo luogo della tua ricerca di lavoro. Puoi cambiarli tutti nelle Impostazioni.",
     "model_line": "Il tuo curriculum va solo al fornitore che scegli.",
+    "connecting_reads": "Quando colleghi un fornitore, il suo modello legge il tuo curriculum 1 volta per suggerire i ruoli. Il tuo fornitore può addebitarti questa chiamata.",
     "no_model": "Senza un modello, scrivi tu i ruoli e le offerte non ricevono un punteggio. Puoi aggiungere un modello più tardi nelle Impostazioni.",
+    "no_reader": "Nessun modello di IA è collegato, quindi l'app non suggerisce ruoli. Puoi collegarne uno nella riga \"{{row}}\", o più tardi nelle Impostazioni.",
     "without": "Inizia senza IA",
-    "set": "Tutto pronto",
-    "set_line": "Segui un'azienda in Scopri, poi avvia una ricerca. Una ricerca tiene solo le nuove offerte che corrispondono a ciò che cerchi.",
-    "open": "Apri Scopri"
+    "needs_resume": "Aggiungi il tuo curriculum per continuare.",
+    "reading_resume": "Lettura del tuo curriculum in corso.",
+    "saves": "\"Continua\" lo salva.",
+    "then_reads": "Dopo il salvataggio, {{model}} legge il tuo curriculum 1 volta per suggerire i ruoli. Il tuo fornitore può addebitarti questa chiamata.",
+    "skipped_model": "Saltato · le offerte non ricevono un punteggio",
+    "wanted_line": "Ruoli, luoghi, paga e tipi di lavoro"
   },
   "discover": {
     "jobs": "Offerte trovate",
@@ -308,8 +312,11 @@
     "import": "Importa un curriculum",
     "upload": "Carica il tuo curriculum più recente",
     "choose": "Scegli un file",
+    "replace": "Sostituisci file",
+    "or": "oppure",
+    "paste": "Incolla il testo",
     "limits": "{{formats}}, fino a {{size}}.",
-    "local": "L'app lo legge e lo conserva su questo computer.",
+    "local": "Letto su questo computer. Solo il testo va al tuo modello di IA.",
     "reading": "Lettura in corso",
     "cancel": "Annulla",
     "unread": "L'app non è riuscita a leggere {{file}}",
@@ -324,6 +331,7 @@
     "edit": "Modifica",
     "save": "Salva",
     "text": "Il testo del tuo curriculum, in Markdown",
+    "takes": "Va bene anche il testo semplice. In Markdown, # inizia un titolo e - inizia un punto elenco.",
     "check": {
       "title": "Controlla questi punti nel tuo curriculum",
       "clean": "Il controllo del curriculum non ha trovato nulla da correggere.",
@@ -385,7 +393,7 @@
       "other": "Altro"
     },
     "keep_one": "Almeno 1 resta attivo.",
-    "more": "Altri filtri",
+    "more": "Altri filtri: data di pubblicazione, aziende e parole da escludere",
     "companies": "Aziende da evitare",
     "add_company": "Aggiungi un'azienda",
     "words": "Parole da evitare",
@@ -765,7 +773,8 @@
     "empty_limit": "Un campo vuoto significa nessun limite.",
     "wrong": "Scrivi un importo da 0 a {{most}}, ad esempio {{example}}.",
     "empty": "Finora non è costato nulla",
-    "unread": "Impossibile leggere l'utilizzo"
+    "unread": "Impossibile leggere l'utilizzo",
+    "discover": "Apri Scopri"
   },
   "applicant": {
     "line": "I moduli lo chiedono e il tuo curriculum potrebbe non dirlo. Una risposta grigia viene dal tuo curriculum. L'app non indovina mai un dato.",

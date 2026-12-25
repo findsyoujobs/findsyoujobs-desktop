@@ -9,15 +9,13 @@
     "spent": "{{spend}} in 7 Tagen"
   },
   "onboarding": {
-    "title": "Richte deine Jobsuche ein",
-    "quit": "Du kannst jederzeit aufhören. Die App öffnet sich dort, wo du warst.",
-    "saved": "Wird laufend gespeichert",
-    "done": "{{done}} von {{all}} erledigt",
-    "next": "Dein nächster Schritt: {{step}}",
-    "now": "Als Nächstes",
+    "title": "Richte deine Jobsuche ein.",
+    "ready": "{{done}} von {{all}} fertig.",
+    "ready_skipped": "{{done}} von {{all}} fertig, {{skipped}} übersprungen.",
+    "saved": "Jeder fertige Schritt ist gespeichert",
     "continue": "Weiter",
-    "back": "Alle Schritte",
     "number": "Schritt {{number}} von {{all}}",
+    "here": "Du bist hier",
     "step": {
       "language": "Sprache und Land",
       "model": "KI-Modell",
@@ -25,13 +23,19 @@
       "wanted": "Was du suchst"
     },
     "failed": "Dieser Schritt wurde nicht abgeschlossen",
+    "needs_country": "Wähle dein Land, um weiterzumachen.",
     "country_line": "Das legt Vorgaben fest, zum Beispiel die Währung deines Gehalts und den ersten Ort deiner Jobsuche. Du kannst jede davon in den Einstellungen ändern.",
     "model_line": "Dein Lebenslauf geht nur an den Anbieter, den du wählst.",
+    "connecting_reads": "Wenn du einen Anbieter verbindest, liest sein Modell deinen Lebenslauf 1 Mal, um Jobtitel vorzuschlagen. Dein Anbieter kann dir diesen Aufruf berechnen.",
     "no_model": "Ohne Modell gibst du deine Jobtitel selbst ein, und Jobs bekommen keine Bewertung. Du kannst später in den Einstellungen ein Modell hinzufügen.",
+    "no_reader": "Es ist kein KI-Modell verbunden, deshalb schlägt die App keine Jobtitel vor. Du kannst eins in der Zeile „{{row}}“ verbinden, oder später in den Einstellungen.",
     "without": "Ohne KI starten",
-    "set": "Alles bereit",
-    "set_line": "Folge in Entdecken einem Unternehmen und starte dann eine Suche. Eine Suche behält nur die neuen Jobs, die zu deiner Jobsuche passen.",
-    "open": "Entdecken öffnen"
+    "needs_resume": "Füge deinen Lebenslauf hinzu, um weiterzumachen.",
+    "reading_resume": "Dein Lebenslauf wird gelesen.",
+    "saves": "„Weiter“ speichert ihn.",
+    "then_reads": "Nach dem Speichern liest {{model}} deinen Lebenslauf 1 Mal, um Jobtitel vorzuschlagen. Dein Anbieter kann dir diesen Aufruf berechnen.",
+    "skipped_model": "Übersprungen · Jobs bekommen keine Bewertung",
+    "wanted_line": "Jobtitel, Orte, Gehalt und Jobarten"
   },
   "discover": {
     "jobs": "Gefundene Jobs",
@@ -308,8 +312,11 @@
     "import": "Lebenslauf importieren",
     "upload": "Lade deinen aktuellen Lebenslauf hoch",
     "choose": "Datei auswählen",
+    "replace": "Datei ersetzen",
+    "or": "oder",
+    "paste": "Text einfügen",
     "limits": "{{formats}}, bis {{size}}.",
-    "local": "Die App liest und speichert ihn auf diesem Computer.",
+    "local": "Wird auf diesem Computer gelesen. Nur der Text geht an dein KI-Modell.",
     "reading": "Wird gelesen",
     "cancel": "Abbrechen",
     "unread": "Die App konnte {{file}} nicht lesen",
@@ -324,6 +331,7 @@
     "edit": "Bearbeiten",
     "save": "Speichern",
     "text": "Der Text deines Lebenslaufs in Markdown",
+    "takes": "Reiner Text geht auch. In Markdown beginnt # eine Überschrift und - einen Aufzählungspunkt.",
     "check": {
       "title": "Prüfe das in deinem Lebenslauf",
       "clean": "Die Prüfung des Lebenslaufs hat nichts gefunden.",
@@ -385,7 +393,7 @@
       "other": "Andere"
     },
     "keep_one": "Mindestens 1 bleibt an.",
-    "more": "Weitere Filter",
+    "more": "Weitere Filter: Alter der Anzeige, Unternehmen und Wörter zum Auslassen",
     "companies": "Unternehmen, die du nicht willst",
     "add_company": "Unternehmen hinzufügen",
     "words": "Wörter, die du nicht willst",
@@ -765,7 +773,8 @@
     "empty_limit": "Ein leeres Feld bedeutet kein Limit.",
     "wrong": "Gib einen Betrag von 0 bis {{most}} ein, zum Beispiel {{example}}.",
     "empty": "Noch hat nichts etwas gekostet",
-    "unread": "Der Verbrauch ist nicht lesbar"
+    "unread": "Der Verbrauch ist nicht lesbar",
+    "discover": "Entdecken öffnen"
   },
   "applicant": {
     "line": "Danach fragen Formulare, und dein Lebenslauf sagt es vielleicht nicht. Eine graue Antwort stammt aus deinem Lebenslauf. Die App rät nie.",

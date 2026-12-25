@@ -207,18 +207,24 @@ From v0.1.1 the workspace's name joins the bottom row above Usage and opens Work
 
 ### 4.2 Onboarding
 
-Onboarding fills the window, with no sidebar, before the candidate first sees Discover. A 56 px header holds Casey (happy, `carry`, 44 px), the wordmark, and "Saved as you go" with a check at the right. The main column is at most 760 px wide.
+Onboarding fills the window, with no sidebar, before the candidate first sees Discover. A 56 px header holds Casey (happy, `carry`, 44 px), the wordmark, and "Each finished step is saved" with a check at the right. The canvas draws "Saved as you go", which is false while a picked file waits for "Continue" (Decision taken by the agent). The main column is at most 760 px wide.
 
-Boards: `Onboarding`, `OnbLanguageDark`, `OnbAI`, `OnbAIDark`, `OnbAIKeyBad`, `OnbAIKeyChecked`, `OnbResumeDrop`, `OnbResumeReading`, `OnbResume`, `OnbResumeDark`, `OnbResumeError`, `OnbPrefs`, `OnbPrefsDark`, `OnbChrome`, `OnbChromeDark`, `OnbChromeMissing`, `OnbMailbox`, `OnbMailboxDark`, `OnbMailboxImap`, `OnbLinkedIn`, `OnbLinkedInDark`, `OnbAutopilot`, `OnbAutopilotDark`, `OnbDone`, `OnbDoneDark`, `OnbBuildStart`, `OnbBuildJob`, `OnbBuildEdu`, `OnbBuildReview`, `OnbBuildReviewDark`, `OnbBuildResume`.
+Boards: `Onboarding`, `OnbLanguageDark`, `OnbAI`, `OnbAIDark`, `OnbAIKeyBad`, `OnbAIKeyChecked`, `OnbResumeDrop`, `OnbResumeReading`, `OnbResume`, `OnbResumeDark`, `OnbResumeError`, `OnbPrefs`, `OnbPrefsDark`, `OnbChrome`, `OnbChromeDark`, `OnbChromeMissing`, `OnbMailbox`, `OnbMailboxDark`, `OnbMailboxImap`, `OnbLinkedIn`, `OnbLinkedInDark`, `OnbAutopilot`, `OnbAutopilotDark`, `OnbBuildStart`, `OnbBuildJob`, `OnbBuildEdu`, `OnbBuildReview`, `OnbBuildReviewDark`, `OnbBuildResume`.
 
-The title reads "Set up your job search." with "3 of 8 ready." under it, or "3 of 8 ready, 1 skipped.". All the steps sit in 1 card (radius 16) as 46 px rows. A row has a 24 px circle, the step's name (14 px), an "Optional" pill where it applies, a line, and "Change" on a done step or "Set up" on a skipped one.
+The title reads "Set up your job search." with "3 of 8 ready." after it in `ink3`, or "3 of 8 ready, 1 skipped.". All the steps sit in 1 card (radius 16) as 46 px rows. A row has a 24 px circle, the step's name (14 px), an "Optional" pill where it applies, a line, and "Change" on a done step or "Set up" on a skipped one.
 
-The circle is a check on `goodSoft` when done, a minus on `fill` when skipped, and the step's number in a `ringStrong` ring when to do. The open step's circle is `acc`, or a warning when Chrome is missing. The open step shows its title (17 px, 800), "Step 4 of 8", and its body.
+The circle is a check on `goodSoft` when done, a minus on `fill` when skipped, and the step's number in a `ringStrong` ring when to do. The open step's circle is `acc`, or a warning when Chrome is missing. The open step shows its title (17 px, 800), "Step 4 of 8", and its body. The body ends with the step's button, and a line beside the button says what the press does or what the step still needs. The card is never taller than the window. Only the open step's body scrolls, so every row, the step's title and its button stay in sight. The reason for a failed save shows above the button, outside the part that scrolls. The bar with the button is not `position: sticky`, because on 2026-12-25 WebKit kept the bar's old words on the screen after they changed (Decision taken by the agent).
+
+- "Change" and "Set up" open a finished step in the card. The card then goes back to the step the candidate was on. That step's row keeps its number in an `acc` ring, with the line "You are here". The button of steps 1 and 3 reads "Save". Step 2 keeps "Continue", because the form of each provider has its own "Save".
+- "Cancel" beside the button goes back too. On step 1 it brings back the language and the country from before. On step 2 it closes an open form, and a provider the candidate saved stays connected. Step 3 has no "Cancel" while a new file or an edit waits, because "Keep the old one", or the editor's own "Cancel", drops it.
+- If the candidate leaves step 3 for another row, the app first saves the file or the text there. A failed save keeps the step open. While the app reads a file, no other row opens.
+- A step that opens takes the focus to its title.
+- The last step's button opens Discover. The app builds no journey screen between 2 steps and no "You're set." screen, which the `OnbPath` and `OnbDone` boards draw (Decision, maintainer, 2026-12-25).
 
 | # | Step | Its line before | Its line when done |
 |---|---|---|---|
 | 1 | "Language and country" | none | "English · India" |
-| 2 | "AI model" | "Found Claude on this Mac, signed in" | "Claude, signed in · Max plan" |
+| 2 | "AI model" | "Found Claude on this Mac, signed in" | "Claude, signed in · Max plan", or "Skipped · jobs get no score" after "Start without AI" |
 | 3 | "Your resume" | "PDF, Word, Pages or text, or build one here" | "Asha_Raman_Resume.pdf · 2 pages" |
 | 4 | "What you want" | "Titles, places, pay and job types" | "4 titles · 4 places · all job types" |
 | 5 | "Google Chrome" | none | "Found on this Mac · version 143" |
@@ -228,7 +234,7 @@ The circle is a check on `goodSoft` when done, a minus on `fill` when skipped, a
 
 The AI model comes before the resume, so Build my profile can call the model (FlowBuildProfile). Chrome found when the app started shows as done.
 
-**Step 1, "Language and country".** 2 selects side by side: "The app's language", which lists the languages of [section 7][s-a11y], and "Your country", which lists every country. The line under them reads "Sets currency, dates and job boards. India, the US, Germany and Australia have their own defaults. Every other country gets the general ones. Change any of them in Settings." The button is "Continue".
+**Step 1, "Language and country".** 2 selects side by side: "The app's language", which lists the languages of [section 7][s-a11y], and "Your country", which lists every country. The line under them reads "Sets currency, dates and job boards. India, the US, Germany and Australia have their own defaults. Every other country gets the general ones. Change any of them in Settings." The button is "Continue". With no country picked it is disabled, beside "Pick your country to go on."
 
 **Step 2, "AI model".** The line "Your resume goes only to the provider you pick." heads a list of radio rows (radius 12).
 
@@ -244,15 +250,27 @@ The AI model comes before the resume, so Build my profile can call the model (Fl
 - A bad key shows an alert: "OpenRouter says this key isn't valid." and "Nothing was charged.", with "Open OpenRouter keys", "Paste a new key" and "Show details", which turns to "Hide details" and shows the code line `401 Unauthorized · invalid_api_key · checked at 10:42 with 1 call`.
 - A good key shows "The key works.", "claude-haiku-5-5 answered through OpenRouter in 0.8 s. The check cost $0.00002." and "Saved in your Mac's Keychain."
 - A shield card offers "**CAPTCHA solver key**, optional. Without one, autopilot asks you when a form shows one." with "Add key".
+- With a resume kept and no provider connected, the form of a provider says above its "Save": "When you connect a provider, its model reads your resume 1 time to suggest job titles. Your provider can charge you for that call." The form of a model on this computer does not, because that model waits until the candidate picks it in Settings.
 - The buttons are "Continue with Claude" (the picked provider's name) and "Start without AI", over the line "Without a model, jobs get a keyword score. Autopilot applies the day you add one."
 
-**Step 3, "Your resume".** A drop zone (250 px tall, radius 16) holds an upload circle, "Upload your latest resume", "Drag it here. PDF, Word, Pages or text, up to 20 MB." and "Choose a file". Under it come "or", "Fill in my profile by hand", and the lock line "Read on this computer. Only its text goes to your AI model."
+**Step 3, "Your resume".** A drop zone (250 px tall, radius 16) holds an upload circle, "Upload your latest resume", "Drag it here. PDF, Word, Pages or text, up to 20 MB." and "Choose a file". Under it come "or", "Fill in my profile by hand", "Paste the text", and the lock line "Read on this computer. Only its text goes to your AI model."
 
 | State | What the step shows |
 |---|---|
 | Reading | A file card "Asha_Raman_Resume.pdf", "186 KB · Reading page 2 of 2", "Cancel", a 4 px bar, and skeleton fields Name, Latest role, Experience and Skills |
-| Read | The file card with "2 pages · read in 1.4 s" and "Replace file". A note "2 things a recruiter would miss". The profile card (You, Jobs, Education and skills, each with "Edit"). A checks box: "It is a resume.", "9 of 12 bullets carry no number. My resume shows which 9." and "No hidden instructions. No white or 0-size text aimed at an AI reader." Then "Continue" |
-| Unreadable | An alert: "Asha_Raman_Scan.pdf has no text the app can read." and "Save it again from Word or Google Docs, or paste the text.", with "Paste the text" and "Show details" over the code `pdf_no_text · 2 pages, 0 words found · 1.1 MB` |
+| Read | The file card with "2 pages · read in 1.4 s" and "Replace file". A note "2 things a recruiter would miss". The profile card (You, Jobs, Education and skills, each with "Edit"). A checks box: "It is a resume.", "9 of 12 bullets carry no number. My resume shows which 9." and "No hidden instructions. No white or 0-size text aimed at an AI reader." |
+| Not saved | The reason, above the button. The file stays |
+| Pasting | "The text of your resume, in markdown" over "Plain text works too. In markdown, # starts a heading and - starts a bullet point.", a text box for the whole resume, the resume check of the text in it, and "Cancel" |
+| Unreadable | An alert: "Asha_Raman_Scan.pdf has no text the app can read." and "Save it again from Word or Google Docs, or paste the text.", with "Paste the text" and "Show details" over the code `pdf_no_text · 2 pages, 0 words found · 1.1 MB`. A good file that is not saved yet stays under the alert, which then offers no "Paste the text" |
+
+"Continue" saves the resume that shows, waits for the save, then opens step 4. The step has no other button that saves. The line beside "Continue" says what the press does or what is missing:
+
+| State | "Continue" | The line |
+|---|---|---|
+| No file, or an unreadable one with no good file before it | Disabled | "Add your resume to go on." |
+| Reading | Disabled | "Reading your resume." |
+| Read, or text in the box | On | "Continue saves it.", then with an AI model connected "After the save, claude-haiku-5-5 reads your resume 1 time to suggest job titles. Your provider can charge you for that call." |
+| Not saved | On, and it tries again | The same line as Read |
 
 **Build my profile.** "Fill in my profile by hand" opens 4 pages, with a "Profile pages" row of pills ("You", "Jobs", "Education and skills", "Your resume") and "2 pages left", "1 page left" or "Last page".
 
@@ -273,6 +291,7 @@ The buttons on every page are "Back" and "Next".
 - **Right.** "Where you work" with toggles "Remote", "Hybrid", "On-site".
 - "Lowest pay you'd take · optional", with a currency select ("INR", "EUR", "AUD", "USD"), an amount, "a year", and the line "Converted at today's rate: about €30,700, A$54,100 or $35,400. Jobs that list no pay stay in."
 - "Job types" with "A job that names no type always stays in." and 8 switches in 4 columns: "Full time", "Part time", "Contract", "Temporary", "Internship", "Volunteer", "Per diem", "Other".
+- With no AI model connected, the left column offers no "Suggest titles from my resume". It reads "No AI model is connected, so the app suggests no titles. You can connect one in the row “AI model”, or later in Settings."
 - The buttons are "Continue" and "More filters: how fresh, companies and words to skip".
 
 **Step 5, "Google Chrome".** Found, a card reads "Google Chrome 143.0.7499.110", "/Applications/Google Chrome.app · found when the app started" and "Ready", over "Chrome runs in the background on a profile of its own. Your own windows, tabs and sign-ins stay as they are." Missing, an alert reads "Google Chrome isn't on this Mac." and "Install Chrome, and this step checks itself. Other browsers don't work yet.", with "Download Chrome" and "Check again". Under it come "Scans and applications start once Chrome is found." and "Continue without Chrome for now".
@@ -303,17 +322,6 @@ The build shows `RefOff`'s second line in place of "Sends each a connection invi
 | "No, only when I press Apply now" | "The app applies to a job only when you press Apply now on it." |
 
 "Look for new jobs" is a segmented control with "Every hour", "Every 4 hours", "Every day" and "On app open", over "The first scan runs right after setup." "Minimum score" shows its badge and "Great fits only", "Good fits and better" or "Weak fits included" above a slider from "Targeted · 95" to "Broad · 50" in steps of 5, over "Jobs below this score still show in Discover." The button is "Finish setup".
-
-**Done.** The title turns to "You're set." with "8 ready, 0 skipped.". A section "What happens next" shows Casey (joy, 96 px) and the rows below. The button "Open Discover" opens Discover in its empty state.
-
-| Row | Its line |
-|---|---|
-| "In 2 minutes" | "The first scan: 19 job sources, for 4 titles in 4 places." |
-| "As jobs arrive" | "Each job gets a score from 0 to 100, and shows in Discover." |
-| "Score 75 or more" | "Autopilot tailors your resume and applies on the employer's own form." |
-| "Every 4 hours" | "A new scan, so a job posted this morning reaches you today." |
-
-The `OnbPath` board draws the same steps as a path of 9 stops. Every step board uses the card list, so the app builds the card list (Decision taken by the agent, implied by the canvas).
 
 ### 4.3 Discover
 
@@ -1261,8 +1269,7 @@ Each flow is numbered steps that name the screens and controls of [section 4][s-
 6. Step 5, "Google Chrome", shows as done when Chrome was found. Otherwise the candidate presses "Download Chrome", installs it, and the step checks itself.
 7. Step 6, "Job-search mailbox", is optional. The candidate presses "Sign in with Google", "Sign in with Microsoft" or "Other mailbox", or "Skip this step".
 8. Step 7, "LinkedIn", is optional. The candidate presses "Connect LinkedIn" or "Skip this step".
-9. Step 8, "Autopilot and schedule". The candidate picks "Yes, apply for me" or "No, only when I press Apply now", how often to look, and the minimum score, then presses "Finish setup".
-10. "You're set." shows "What happens next". The candidate presses "Open Discover", and the first scan starts ([section 8.2][s-flow-scan]).
+9. Step 8, "Autopilot and schedule". The candidate picks "Yes, apply for me" or "No, only when I press Apply now", how often to look, and the minimum score, then presses "Finish setup". Discover opens, and the first scan starts ([section 8.2][s-flow-scan]).
 
 If the candidate quits during onboarding, the next launch reopens it at the first unfinished step with the answers kept ([R4.28][R4.28]).
 

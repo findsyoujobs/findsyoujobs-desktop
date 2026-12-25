@@ -210,7 +210,7 @@ test("a resume saved after the suggestion offers a new one with its cost, and a 
 
 test("More filters keeps how fresh, and the companies and the words to skip", async () => {
   const { core, user } = await launch();
-  await user.click(await screen.findByText("More filters"));
+  await user.click(await screen.findByText("More filters: how fresh, companies and words to skip"));
   await user.click(screen.getByRole("button", { name: "7 days" }));
   await user.type(field("Add a company"), "Acme{Enter}");
   await user.type(field("Add a word"), "<script>{Enter}");

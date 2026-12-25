@@ -240,7 +240,7 @@ function Empty({ shell: { t }, open }: { shell: Ready; open: () => void }) {
       <Casey width={104} />
       <p className="text-[15px] font-extrabold">{t("usage.empty")}</p>
       <button type="button" onClick={open} className="min-h-10 rounded-[10px] bg-acc px-5 text-[14px] font-bold text-white">
-        {t("onboarding.open")}
+        {t("usage.discover")}
       </button>
     </div>
   );

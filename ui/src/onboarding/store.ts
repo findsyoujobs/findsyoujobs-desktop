@@ -1,5 +1,6 @@
 import { call } from "../api/client";
 import type { Step } from "../api/types";
+import type { ResumeStore } from "../resume/resume";
 import type { ModelsStore } from "../settings/models";
 import type { WantedStore } from "../wanted/store";
 
@@ -8,21 +9,26 @@ export type OpenStep = (typeof steps)[number];
 
 type Loading = { phase: "loading" };
 type Unopened = { phase: "unopened"; error: unknown };
-/** The user is at `step`, and the window shows `view`: a step, the map of the steps, or the last screen. */
-export type Going = { phase: "going"; step: Step; view: OpenStep | "map" | "set"; saving: boolean; error: unknown };
+/** The user is at `step`, and the card has `view` open: that step, or an earlier one the user changes. */
+export type Going = { phase: "going"; step: OpenStep; view: OpenStep; saving: boolean; error: unknown };
 type Finished = { phase: "finished" };
 export type OnboardingState = Loading | Unopened | Going | Finished;
 export type OnboardingStore = {
   read: () => OnboardingState;
   subscribe: (changed: () => void) => () => void;
   open: () => void;
-  look: (view: OpenStep | "map") => void;
+  /** Opens `view` in the card, once the core has kept the resume the user leaves. */
+  look: (view: OpenStep) => void;
   complete: (step: OpenStep) => void;
-  finish: () => void;
 };
 
-/** Keeps the step the user is at in step with the core, and loads what each step shows. */
-export function startOnboarding(models: ModelsStore, wanted: WantedStore): OnboardingStore {
+/** Tells if the user is past `step` when they are at `at`. */
+export function isPast(step: OpenStep, at: OpenStep): boolean {
+  return steps.indexOf(step) < steps.indexOf(at);
+}
+
+/** Keeps the step the user is at in step with the core, and loads what the card shows. */
+export function startOnboarding(models: ModelsStore, resume: ResumeStore, wanted: WantedStore): OnboardingStore {
   const watchers = new Set<() => void>();
   let state: OnboardingState = { phase: "loading" };
 
@@ -37,36 +43,56 @@ export function startOnboarding(models: ModelsStore, wanted: WantedStore): Onboa
     if (state.phase === "going") show({ ...state, ...next });
   }
 
-  function load(view: Going["view"]): void {
-    if (view === "model") models.open();
+  /** Loads `view` into the card, and closes the form of a provider. The row of the AI model names the user's providers, so they load for it too. */
+  function load(view: OpenStep): void {
+    if (state.phase !== "going") return;
+    change({ view, saving: false, error: undefined });
+    models.edit(undefined);
+    if (view === "model" || (isPast("model", state.step) && models.read().phase === "loading")) models.open();
     if (view === "wanted") wanted.open();
+  }
+
+  /** Opens the step the core says the user is at, or the app after the last one. */
+  function goTo(step: Step): void {
+    if (step === "done") {
+      show({ phase: "finished" });
+      return;
+    }
+    show({ phase: "going", step, view: step, saving: false, error: undefined });
+    load(step);
+  }
+
+  async function look(view: OpenStep): Promise<void> {
+    if (state.phase !== "going") return;
+    change({ saving: true, error: undefined });
+    if (state.view !== "resume" || (await resume.keep())) load(view);
+    else change({ saving: false });
   }
 
   async function open(): Promise<void> {
     show({ phase: "loading" });
     try {
-      const { step } = await call("onboarding.state", {});
-      if (step === "done") {
-        show({ phase: "finished" });
-        return;
-      }
-      show({ phase: "going", step, view: step, saving: false, error: undefined });
-      load(step);
+      goTo((await call("onboarding.state", {})).step);
     } catch (error: unknown) {
       reportError(error);
       show({ phase: "unopened", error });
     }
   }
 
-  async function complete(done: OpenStep): Promise<void> {
+  /** Saves what `step` still holds, and tells if the core kept it. */
+  async function keep(step: OpenStep): Promise<boolean> {
+    if (step === "resume") return resume.keep();
+    return step !== "wanted" || wanted.saved();
+  }
+
+  async function complete(step: OpenStep): Promise<void> {
     change({ saving: true, error: undefined });
     try {
-      if (done === "wanted" && !(await wanted.saved())) {
+      if (!(await keep(step))) {
         change({ saving: false });
         return;
       }
-      const { step } = await call("onboarding.complete", { step: done });
-      change({ step, view: step === "done" ? "set" : "map", saving: false });
+      goTo((await call("onboarding.complete", { step })).step);
     } catch (error: unknown) {
       reportError(error);
       change({ saving: false, error });
@@ -84,11 +110,7 @@ export function startOnboarding(models: ModelsStore, wanted: WantedStore): Onboa
       };
     },
     open: () => void open(),
-    look(view) {
-      change({ view, error: undefined });
-      load(view);
-    },
+    look: (view) => void look(view),
     complete: (step) => void complete(step),
-    finish: () => show({ phase: "finished" }),
   };
 }

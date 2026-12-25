@@ -9,15 +9,13 @@
     "spent": "{{spend}} in 7 days"
   },
   "onboarding": {
-    "title": "Set up your job search",
-    "quit": "Quit any time. The app opens where you left off.",
-    "saved": "Saved as you go",
-    "done": "{{done}} of {{all}} done",
-    "next": "Your next step: {{step}}",
-    "now": "Next",
+    "title": "Set up your job search.",
+    "ready": "{{done}} of {{all}} ready.",
+    "ready_skipped": "{{done}} of {{all}} ready, {{skipped}} skipped.",
+    "saved": "Each finished step is saved",
     "continue": "Continue",
-    "back": "All steps",
     "number": "Step {{number}} of {{all}}",
+    "here": "You are here",
     "step": {
       "language": "Language and country",
       "model": "AI model",
@@ -25,13 +23,19 @@
       "wanted": "What you want"
     },
     "failed": "This step did not finish",
+    "needs_country": "Pick your country to go on.",
     "country_line": "It sets defaults, such as the currency of your pay and the first place in your job search. You can change each of them in Settings.",
     "model_line": "Your resume goes only to the provider you pick.",
+    "connecting_reads": "When you connect a provider, its model reads your resume 1 time to suggest job titles. Your provider can charge you for that call.",
     "no_model": "Without a model, you type your job titles yourself, and jobs get no score. You can add a model later in Settings.",
+    "no_reader": "No AI model is connected, so the app suggests no titles. You can connect one in the row “{{row}}”, or later in Settings.",
     "without": "Start without AI",
-    "set": "You're set",
-    "set_line": "Follow a company in Discover, then scan. A scan keeps only the new jobs that match your job search.",
-    "open": "Open Discover"
+    "needs_resume": "Add your resume to go on.",
+    "reading_resume": "Reading your resume.",
+    "saves": "Continue saves it.",
+    "then_reads": "After the save, {{model}} reads your resume 1 time to suggest job titles. Your provider can charge you for that call.",
+    "skipped_model": "Skipped · jobs get no score",
+    "wanted_line": "Titles, places, pay and job types"
   },
   "discover": {
     "jobs": "Jobs found",
@@ -308,8 +312,11 @@
     "import": "Import a resume file",
     "upload": "Upload your latest resume",
     "choose": "Choose a file",
+    "replace": "Replace file",
+    "or": "or",
+    "paste": "Paste the text",
     "limits": "{{formats}}, up to {{size}}.",
-    "local": "The app reads and keeps it on this computer.",
+    "local": "Read on this computer. Only its text goes to your AI model.",
     "reading": "Reading",
     "cancel": "Cancel",
     "unread": "The app could not read {{file}}",
@@ -324,6 +331,7 @@
     "edit": "Edit",
     "save": "Save",
     "text": "The text of your resume, in markdown",
+    "takes": "Plain text works too. In markdown, # starts a heading and - starts a bullet point.",
     "check": {
       "title": "Check these in your resume",
       "clean": "The resume check found nothing to fix.",
@@ -385,7 +393,7 @@
       "other": "Other"
     },
     "keep_one": "At least 1 stays on.",
-    "more": "More filters",
+    "more": "More filters: how fresh, companies and words to skip",
     "companies": "Companies to skip",
     "add_company": "Add a company",
     "words": "Words to skip",
@@ -765,7 +773,8 @@
     "empty_limit": "An empty field means no limit.",
     "wrong": "Type an amount from 0 to {{most}}, such as {{example}}.",
     "empty": "Nothing has cost anything yet",
-    "unread": "Usage cannot be read"
+    "unread": "Usage cannot be read",
+    "discover": "Open Discover"
   },
   "applicant": {
     "line": "Forms ask this, and your resume may not say it. A grey answer comes from your resume. The app never guesses a fact.",

@@ -9,15 +9,13 @@
     "spent": "{{spend}} en 7 jours"
   },
   "onboarding": {
-    "title": "Préparez votre recherche d'emploi",
-    "quit": "Quittez quand vous voulez. L'app s'ouvre là où vous en étiez.",
-    "saved": "Enregistré au fur et à mesure",
-    "done": "{{done}} sur {{all}} terminées",
-    "next": "Votre prochaine étape : {{step}}",
-    "now": "Suivante",
+    "title": "Préparez votre recherche d'emploi.",
+    "ready": "{{done}} sur {{all}} prêtes.",
+    "ready_skipped": "{{done}} sur {{all}} prêtes, ignorées : {{skipped}}.",
+    "saved": "Chaque étape terminée est enregistrée",
     "continue": "Continuer",
-    "back": "Toutes les étapes",
     "number": "Étape {{number}} sur {{all}}",
+    "here": "Vous êtes ici",
     "step": {
       "language": "Langue et pays",
       "model": "Modèle d'IA",
@@ -25,13 +23,19 @@
       "wanted": "Ce que vous cherchez"
     },
     "failed": "Cette étape n'est pas terminée",
+    "needs_country": "Choisissez votre pays pour continuer.",
     "country_line": "Il fixe des valeurs de départ, comme la devise de votre salaire et le premier lieu de votre recherche d'emploi. Vous pouvez changer chacune d'elles dans les Réglages.",
     "model_line": "Votre CV ne va qu'au fournisseur que vous choisissez.",
+    "connecting_reads": "Quand vous connectez un fournisseur, son modèle lit votre CV 1 fois pour proposer des intitulés de poste. Votre fournisseur peut vous facturer cet appel.",
     "no_model": "Sans modèle, vous saisissez vous-même vos intitulés de poste, et les offres n'ont pas de score. Vous pouvez ajouter un modèle plus tard dans les Réglages.",
+    "no_reader": "Aucun modèle d'IA n'est connecté, donc l'application ne propose aucun intitulé. Vous pouvez en connecter un sur la ligne « {{row}} », ou plus tard dans les Réglages.",
     "without": "Commencer sans IA",
-    "set": "Tout est prêt",
-    "set_line": "Suivez une entreprise dans Découvrir, puis lancez une recherche. Elle ne garde que les nouvelles offres qui correspondent à ce que vous cherchez.",
-    "open": "Ouvrir Découvrir"
+    "needs_resume": "Ajoutez votre CV pour continuer.",
+    "reading_resume": "Lecture de votre CV.",
+    "saves": "« Continuer » l'enregistre.",
+    "then_reads": "Après l'enregistrement, {{model}} lit votre CV 1 fois pour proposer des intitulés de poste. Votre fournisseur peut vous facturer cet appel.",
+    "skipped_model": "Ignorée · les offres n'ont pas de score",
+    "wanted_line": "Intitulés de poste, lieux, salaire et types de contrat"
   },
   "discover": {
     "jobs": "Offres trouvées",
@@ -308,8 +312,11 @@
     "import": "Importer un CV",
     "upload": "Importez votre CV le plus récent",
     "choose": "Choisir un fichier",
+    "replace": "Remplacer le fichier",
+    "or": "ou",
+    "paste": "Coller le texte",
     "limits": "{{formats}}, jusqu'à {{size}}.",
-    "local": "L'app le lit et le garde sur cet ordinateur.",
+    "local": "Lu sur cet ordinateur. Seul son texte va à votre modèle d'IA.",
     "reading": "Lecture en cours",
     "cancel": "Annuler",
     "unread": "L'app n'a pas pu lire {{file}}",
@@ -324,6 +331,7 @@
     "edit": "Modifier",
     "save": "Enregistrer",
     "text": "Le texte de votre CV, en Markdown",
+    "takes": "Le texte brut convient aussi. En Markdown, # commence un titre et - commence une puce.",
     "check": {
       "title": "Vérifiez ces points dans votre CV",
       "clean": "La vérification du CV n'a rien trouvé à corriger.",
@@ -385,7 +393,7 @@
       "other": "Autre"
     },
     "keep_one": "Au moins 1 reste activé.",
-    "more": "Plus de filtres",
+    "more": "Plus de filtres : ancienneté, entreprises et mots à écarter",
     "companies": "Entreprises à éviter",
     "add_company": "Ajouter une entreprise",
     "words": "Mots à éviter",
@@ -765,7 +773,8 @@
     "empty_limit": "Un champ vide signifie aucune limite.",
     "wrong": "Saisissez un montant de 0 à {{most}}, par exemple {{example}}.",
     "empty": "Rien n'a encore rien coûté",
-    "unread": "L'utilisation est illisible"
+    "unread": "L'utilisation est illisible",
+    "discover": "Ouvrir Découvrir"
   },
   "applicant": {
     "line": "Les formulaires le demandent, et votre CV ne le dit peut-être pas. Une réponse grise vient de votre CV. L'app ne devine jamais un fait.",

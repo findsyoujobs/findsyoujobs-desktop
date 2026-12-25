@@ -1,19 +1,23 @@
 import { type ReactNode, useSyncExternalStore } from "react";
-import type { Resume } from "../api/types";
+import type { Language, Resume } from "../api/types";
 import { Failure } from "../Failure";
 import { Icon } from "../icons";
+import { quiet, strong } from "../settings/controls";
 import type { Ready } from "../shell";
 import { Check } from "./Check";
 import { Markdown } from "./Markdown";
-import type { Editing, Read, ResumeState, ResumeStore } from "./resume";
+import { type Editing, isChanged, type Read, type ResumeState, type ResumeStore } from "./resume";
 
 const formats = ["PDF", "DOCX", "ODT", "Markdown", "TXT"];
-const quiet = "min-h-[34px] shrink-0 rounded-[9px] bg-panel px-[13px] text-[13px] font-semibold shadow-flat disabled:opacity-50";
-const strong = "min-h-[34px] shrink-0 rounded-[9px] bg-acc px-3.5 text-[13px] font-bold text-white disabled:opacity-50";
 
 type Props = { shell: Ready; store: ResumeStore };
 
-function FileButton({ words, primary, pick }: { words: string; primary?: boolean; pick: (file: File) => void }) {
+/** The kinds of file the app reads, as a list in the user's language. */
+export function fileKinds(language: Language): string {
+  return new Intl.ListFormat(language, { type: "disjunction" }).format(formats);
+}
+
+export function FileButton({ words, primary, pick }: { words: string; primary?: boolean; pick: (file: File) => void }) {
   return (
     <label
       className={`relative inline-flex shrink-0 items-center overflow-hidden outline-offset-2 outline-acc has-focus-visible:outline-2 ${
@@ -34,19 +38,20 @@ function FileButton({ words, primary, pick }: { words: string; primary?: boolean
   );
 }
 
-function Upload({ shell: { t, settings }, store }: Props) {
-  const either = new Intl.ListFormat(settings.language, { type: "disjunction" }).format(formats);
+/** Asks for a resume file. `children` are the other ways to give one. */
+export function Upload({ shell: { t, settings }, store, short = false, children }: Props & { short?: boolean; children?: ReactNode }) {
   const size = new Intl.NumberFormat(settings.language, { style: "unit", unit: "megabyte" }).format(20);
   return (
     <>
-      <div className="flex min-h-[250px] flex-col items-center justify-center gap-2.5 rounded-2xl border-[1.5px] border-dashed border-ring bg-listBg px-5 text-center">
+      <div className={`flex flex-col items-center justify-center gap-2.5 rounded-2xl border-[1.5px] border-dashed border-ringStrong bg-listBg px-5 text-center ${short ? "min-h-[200px]" : "min-h-[250px]"}`}>
         <span className="grid size-[52px] place-items-center rounded-full bg-accSoft text-accText">
           <Icon name="upload" size={24} />
         </span>
         <h2 className="text-[16px] font-extrabold">{t("resume.upload")}</h2>
-        <p className="text-[12.5px] text-mute">{t("resume.limits", { formats: either, size })}</p>
+        <p className="text-[12.5px] text-mute">{t("resume.limits", { formats: fileKinds(settings.language), size })}</p>
         <FileButton primary words={t("resume.choose")} pick={store.pick} />
       </div>
+      {children}
       <p className="flex items-center justify-center gap-2 text-[12.5px] text-mute">
         <Icon name="lock" size={14} />
         {t("resume.local")}
@@ -55,30 +60,44 @@ function Upload({ shell: { t, settings }, store }: Props) {
   );
 }
 
-function Reading({ shell: { t, settings }, store, file }: Props & { file: File }) {
-  const size = new Intl.NumberFormat(settings.language, { style: "unit", unit: "kilobyte", maximumFractionDigits: 0 });
+export function sizeWords(language: Language, file: File): string {
+  return new Intl.NumberFormat(language, { style: "unit", unit: "kilobyte", maximumFractionDigits: 0 }).format(Math.ceil(file.size / 1024));
+}
+
+/** A resume file by its name, with a line on it. `isRead` marks the one the app has read. */
+export function FileCard({ name, line, isRead = false, children }: { name: string; line: string; isRead?: boolean; children: ReactNode }) {
   return (
     <div className="flex items-center gap-3 rounded-[14px] bg-listBg px-4 py-3.5 shadow-flat">
-      <span className="grid size-9 shrink-0 place-items-center rounded-[9px] bg-fill text-ink2">
+      <span className={`grid size-9 shrink-0 place-items-center rounded-[9px] ${isRead ? "bg-goodSoft text-goodInk" : "bg-fill text-ink2"}`}>
         <Icon name="doc" size={18} />
       </span>
       <div role="status" className="min-w-0 flex-1">
-        <p dir="auto" className="truncate text-[14px] font-bold">{file.name}</p>
-        <p className="text-[12.5px] text-mute">{`${size.format(Math.ceil(file.size / 1024))} · ${t("resume.reading")}`}</p>
+        <p dir="auto" className="truncate text-[14px] font-bold">{name}</p>
+        <p className="text-[12.5px] text-mute">{line}</p>
       </div>
-      <button type="button" onClick={store.drop} className={quiet}>
-        {t("resume.cancel")}
-      </button>
+      {children}
     </div>
   );
 }
 
-function Page({ name, markdown }: { name: string; markdown: string }) {
+export function Reading({ shell: { t, settings }, store, file }: Props & { file: File }) {
+  return (
+    <FileCard name={file.name} line={`${sizeWords(settings.language, file)} · ${t("resume.reading")}`}>
+      <button type="button" onClick={store.drop} className={quiet}>
+        {t("resume.cancel")}
+      </button>
+    </FileCard>
+  );
+}
+
+/** The resume as a page. It takes the focus, so the arrow keys scroll it. */
+export function Page({ name, markdown }: { name: string; markdown: string }) {
   return (
     <article
       dir="auto"
       aria-label={name}
-      className="flex shrink-0 flex-col gap-2 rounded-[14px] bg-panel px-10 py-[34px] text-[13px] leading-[1.55] wrap-anywhere text-ink2 shadow-cardSh [&_:is(h2,h4,strong)]:text-ink"
+      tabIndex={0}
+      className="flex shrink-0 flex-col gap-2 rounded-[14px] bg-panel text-[13px] leading-[1.55] wrap-anywhere text-ink2 shadow-cardSh [&_:is(h2,h4,strong)]:text-ink px-10 py-[34px]"
     >
       <Markdown text={markdown} />
     </article>
@@ -124,9 +143,15 @@ function ReadPage({ shell, store, read, resume }: Props & { read: Read; resume: 
   );
 }
 
-function KeptPage({ shell: { t, settings }, store, resume }: Props & { resume: Resume }) {
-  const saved = new Intl.DateTimeFormat(settings.language, { dateStyle: "medium", timeStyle: "short" }).format(resume.updated_at);
-  const facts = [t("resume.version", { version: resume.version }), saved, resume.source_filename];
+/** The version of a kept resume and when the app saved it. */
+export function savedWords({ t, settings }: Ready, { version, updated_at }: Resume): string {
+  const saved = new Intl.DateTimeFormat(settings.language, { dateStyle: "medium", timeStyle: "short" }).format(updated_at);
+  return `${t("resume.version", { version })} · ${saved}`;
+}
+
+function KeptPage({ shell, store, resume }: Props & { resume: Resume }) {
+  const { t } = shell;
+  const facts = [savedWords(shell, resume), resume.source_filename];
   return (
     <>
       <Check t={t} markdown={resume.markdown} warnings={resume.warnings} />
@@ -141,9 +166,26 @@ function KeptPage({ shell: { t, settings }, store, resume }: Props & { resume: R
   );
 }
 
-function Editor({ shell: { t }, store, editing }: Props & { editing: Editing }) {
-  const { resume, markdown, saving, error } = editing;
-  const nothingToSave = markdown === resume.markdown || markdown.trim() === "";
+/** The box with the text. A `short` one leaves room for what follows it. */
+export function Text({ shell: { t }, store, editing, short = false, describedBy }: Props & { editing: Editing; short?: boolean; describedBy?: string }) {
+  return (
+    <textarea
+      autoFocus
+      dir="auto"
+      aria-label={t("resume.text")}
+      aria-describedby={describedBy}
+      readOnly={editing.saving}
+      value={editing.markdown}
+      onChange={({ target }) => store.write(editing, target.value)}
+      className={`flex-1 resize-none rounded-[14px] bg-panel px-6 py-5 font-mono text-[13px] leading-[1.6] shadow-cardSh outline-offset-[-2px] ${short ? "min-h-[180px]" : "min-h-[360px]"}`}
+    />
+  );
+}
+
+function Editor({ shell, store, editing }: Props & { editing: Editing }) {
+  const { t } = shell;
+  const { markdown, saving, error } = editing;
+  const nothingToSave = !isChanged(editing) || markdown.trim() === "";
   return (
     <>
       {error !== undefined && <Failure t={t} title={t("unsaved.title", { value: t("nav.resume") })} error={error} />}
@@ -155,15 +197,7 @@ function Editor({ shell: { t }, store, editing }: Props & { editing: Editing }) 
           {t("resume.save")}
         </button>
       </div>
-      <textarea
-        autoFocus
-        dir="auto"
-        aria-label={t("resume.text")}
-        readOnly={saving}
-        value={markdown}
-        onChange={({ target }) => store.write(editing, target.value)}
-        className="min-h-[360px] flex-1 resize-none rounded-[14px] bg-panel px-6 py-5 font-mono text-[13px] leading-[1.6] shadow-cardSh outline-offset-[-2px]"
-      />
+      <Text shell={shell} store={store} editing={editing} />
     </>
   );
 }
@@ -179,25 +213,30 @@ export function Blocks() {
 }
 
 /** The kept resume, or the file on its way to it. */
-export function ResumeWork({ shell, store }: Props): ReactNode {
+function ResumeWork({ shell, store }: Props): ReactNode {
   const { t } = shell;
-  const { kept, work } = useSyncExternalStore(store.subscribe, store.read);
+  const { kept, work, unread } = useSyncExternalStore(store.subscribe, store.read);
   if (kept.phase === "loading") return <Blocks />;
   if (kept.phase === "unopened") {
     return <Failure t={t} title={t("resume.unopened")} error={kept.error} again={t("failed.retry")} retry={store.open} />;
   }
+  const failure = unread && <Failure t={t} title={t("resume.unread", { file: unread.file.name })} error={unread.error} />;
   switch (work?.phase) {
     case "reading":
       return <Reading shell={shell} store={store} file={work.file} />;
     case "read":
-      return <ReadPage shell={shell} store={store} read={work} resume={kept.resume} />;
+      return (
+        <>
+          {failure}
+          <ReadPage shell={shell} store={store} read={work} resume={kept.resume} />
+        </>
+      );
     case "editing":
       return <Editor shell={shell} store={store} editing={work} />;
-    case "unread":
     case undefined:
       return (
         <>
-          {work && <Failure t={t} title={t("resume.unread", { file: work.file.name })} error={work.error} />}
+          {failure}
           {kept.resume === null ? <Upload shell={shell} store={store} /> : <KeptPage shell={shell} store={store} resume={kept.resume} />}
         </>
       );
@@ -207,11 +246,11 @@ export function ResumeWork({ shell, store }: Props): ReactNode {
 function takesAFile({ kept, work }: ResumeState): boolean {
   if (kept.phase !== "kept") return false;
   if (work?.phase === "read") return !work.saving;
-  return kept.resume !== null && (work === undefined || work.phase === "unread");
+  return kept.resume !== null && work === undefined;
 }
 
 /** The button that picks another file, while the app can take one. */
-export function ImportFile({ shell, store }: Props) {
+function ImportFile({ shell, store }: Props) {
   const state = useSyncExternalStore(store.subscribe, store.read);
   return takesAFile(state) && <FileButton words={shell.t("resume.import")} pick={store.pick} />;
 }
