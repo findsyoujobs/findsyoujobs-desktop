@@ -430,6 +430,37 @@ async fn the_same_job_on_2_boards_is_flagged_on_both_until_the_user_says_they_di
 }
 
 #[tokio::test]
+async fn a_board_that_lists_1_role_twice_in_1_place_has_both_flagged() -> Outcome {
+    let boards = Boards::default();
+    let job = |number, place| greenhouse_job(number, "Engineer", place, "2026-12-20T00:00:00Z");
+    boards.list(
+        GREENHOUSE_API,
+        &[job(1, "Pune"), job(2, "Pune"), job(3, "Berlin")],
+    );
+    let app = App::open(boards).await?;
+    app.follow(&[GREENHOUSE]).await?;
+    app.scan().await?;
+    let mut flagged: Vec<_> = app
+        .jobs(json!({}))
+        .await?
+        .iter()
+        .map(|job| {
+            (
+                job["location"].to_string(),
+                job["is_duplicate"] == json!(true),
+            )
+        })
+        .collect();
+    flagged.sort();
+    let expected = [("Berlin", false), ("Pune", true), ("Pune", true)];
+    assert_eq!(
+        flagged,
+        expected.map(|(place, twin)| (json!(place).to_string(), twin))
+    );
+    Ok(())
+}
+
+#[tokio::test]
 async fn a_link_that_2_boards_list_is_1_job() -> Outcome {
     let boards = Boards::default();
     let link = "https://acme.example/careers?gh_jid=7";

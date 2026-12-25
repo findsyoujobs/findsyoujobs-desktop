@@ -178,7 +178,7 @@ test("a link the app can't read stays in the field with the reason, and no scan 
 test("each row shows the title, the company, the place, the date, the board and the pay, and the first job opens", async () => {
   await launch();
   const first = jobButton("AI Engineer");
-  expect(first.textContent).toBe("HAI EngineerHalcyon Labs · Berlin2d ago · Greenhouse · €90K–€120K a yearNewDuplicate");
+  expect(first.textContent).toBe("HAI EngineerHalcyon Labs · Berlin2d ago · Greenhouse · €90K–€120KNewDuplicate");
   expect(jobButton("Backend Engineer").textContent).toContain("Lever · competitive");
   expect(first.getAttribute("aria-current")).toBe("true");
   const detail = within(await screen.findByRole("article", { name: "AI Engineer" }));
@@ -188,6 +188,20 @@ test("each row shows the title, the company, the place, the date, the board and 
   expect(detail.getByText("Build the agents.")).toBeTruthy();
   expect(detail.getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Write Rust", "Ship weekly"]);
   expect(press("Discover").textContent).toBe("Discover3");
+});
+
+test.each([
+  [{ min: 90_000, max: null, currency: "EUR", text: "" }, "From €90K a year"],
+  [{ min: null, max: 90_000, currency: "EUR", text: "" }, "Up to €90K a year"],
+  [{ min: 90_000, max: 90_000, currency: "EUR", text: "" }, "€90K a year"],
+  [{ min: 90_000, max: null, currency: null, text: "90,000 a year" }, "90,000 a year"],
+])("the detail of a job that pays %j says %s", async (pay, words) => {
+  const core = full();
+  core.answers.set("jobs.get", job({ pay, location: "Remote, India", workplace: "remote" }));
+  await launch(core);
+  const detail = within(await screen.findByRole("article"));
+  expect(detail.getByText(words)).toBeTruthy();
+  expect(detail.getByText("Halcyon Labs · Remote, India")).toBeTruthy();
 });
 
 test("R5.29: older jobs wait in a fold that is closed at first", async () => {

@@ -40,18 +40,27 @@ export function ago(language: string, at: number, style: "long" | "narrow"): str
   return words.format(Math.round(days / 365), "year");
 }
 
-/** A year's pay in the user's own number format, or the posting's own words when the core is not sure of the amount. */
-export function payWords(t: Translate, language: string, { min, max, currency, text }: Pay): string {
-  if (currency === null || (min === null && max === null)) return text;
+/** The 2 ends of a year's pay, such as "$113K–$159K", or nothing when the core is not sure of the amount. */
+export function payEnds(language: string, { min, max, currency }: Pay): string | undefined {
+  const amounts = [min, max].filter((amount) => amount !== null);
+  if (currency === null || amounts.length === 0) return undefined;
   const money = new Intl.NumberFormat(language, { style: "currency", currency, notation: "compact", maximumFractionDigits: 1 });
-  if (max === null) return t("discover.pay.from", { pay: money.format(min ?? 0) });
-  if (min === null) return t("discover.pay.up_to", { pay: money.format(max) });
-  const ends = [...new Set([money.format(min), money.format(max)])];
-  return t("discover.pay.year", { pay: ends.join("–") });
+  return [...new Set(amounts.map((amount) => money.format(amount)))].join("–");
+}
+
+/** A year's pay in the user's own number format, or the posting's own words when the core is not sure of the amount. */
+export function payWords(t: Translate, language: string, pay: Pay): string {
+  const ends = payEnds(language, pay);
+  if (ends === undefined) return pay.text;
+  if (pay.max === null) return t("discover.pay.from", { pay: ends });
+  if (pay.min === null) return t("discover.pay.up_to", { pay: ends });
+  return t("discover.pay.year", { pay: ends });
 }
 
 export function place(t: Translate, company: string, location: string, workplace: Workplace): string {
-  return [company, location, workplace === "unknown" ? "" : t(`discover.workplace.${workplace}`)].filter((part) => part !== "").join(" · ");
+  const saysRemote = workplace === "remote" && /\bremote\b/i.test(location);
+  const how = workplace === "unknown" || saysRemote ? "" : t(`discover.workplace.${workplace}`);
+  return [company, location, how].filter((part) => part !== "").join(" · ");
 }
 
 export function daysWords(language: string, days: number): string {

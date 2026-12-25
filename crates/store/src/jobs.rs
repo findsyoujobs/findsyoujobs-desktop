@@ -24,7 +24,8 @@ const CLOSE_UNLISTED: &str = "UPDATE jobs SET closed_at = ?2
 const SAME_ROLE: &str = "SELECT other.id, other.company, other.title, other.source,
         other.ingested_at, other.fingerprint
     FROM jobs AS new JOIN jobs AS other ON other.role_key = new.role_key AND other.id <> new.id
-    WHERE new.id = ?1 AND other.board_url IS NOT new.board_url
+    WHERE new.id = ?1
+        AND (other.board_url IS NOT new.board_url OR other.location_text = new.location_text)
         AND other.closed_at IS NULL AND other.trashed_at IS NULL";
 const PAIR: &str = "INSERT INTO job_duplicates (id, job_id, other_job_id, detected_at)
     VALUES (?1, ?2, ?3, ?4)";

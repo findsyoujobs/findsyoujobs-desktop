@@ -212,7 +212,8 @@ test("a second file names the version it replaces, and Keep the old one leaves t
   const { core, user } = await launch(fakeCore({ resume: kept }));
   await screen.findByRole("article", { name: "My resume" });
   await user.upload(picker(), file());
-  expect((await screen.findByRole("status")).textContent).toBe("The app read zoë.mdIt replaces version 7 when you use it.");
+  await screen.findByRole("article", { name: "zoë.md" });
+  expect(screen.getByRole("status").textContent).toBe("The app read zoë.mdIt replaces version 7 when you use it.");
   await user.click(press("Keep the old one"));
   expect(await screen.findByRole("heading", { name: "Asha Raman" })).toBeTruthy();
   expect(core.resume()).toEqual(kept);

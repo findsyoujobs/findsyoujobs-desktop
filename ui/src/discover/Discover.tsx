@@ -10,7 +10,7 @@ import { Companies } from "./Companies";
 import { type DiscoverState, type DiscoverStore, noFilters, type Scans, type Shown } from "./store";
 import { Chips, Filters, filtersOn } from "./Filters";
 import { JobDetail } from "./JobDetail";
-import { ago, boardName, count, moment, payWords, place } from "./words";
+import { ago, boardName, count, moment, payEnds, place } from "./words";
 
 const tabs: readonly JobTab[] = ["all", "new", "closed", "trashed"];
 const nearTheEnd = 800;
@@ -70,7 +70,7 @@ function Row({ shell: { t, settings }, store, job, selected, reached }: Omit<Pro
   const facts = [
     job.posted_at === null ? "" : ago(language, job.posted_at, "narrow"),
     boardName(job.source),
-    job.pay === null ? "" : payWords(t, language, job.pay),
+    job.pay === null ? "" : (payEnds(language, job.pay) ?? job.pay.text),
   ];
   return (
     <li className="[contain-intrinsic-size:auto_78px] [content-visibility:auto]">
