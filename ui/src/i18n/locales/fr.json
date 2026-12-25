@@ -1,8 +1,79 @@
 {
   "nav": {
     "screens": "Écrans",
+    "applications": "Candidatures",
     "resume": "Mon CV",
     "settings": "Réglages"
+  },
+  "applications": {
+    "in_progress": "{{number}} en cours",
+    "none": "aucune pour l'instant",
+    "add": "Ajouter une candidature",
+    "search_name": "Chercher une candidature par poste ou entreprise",
+    "search": "Rechercher",
+    "hide_rejected": "Masquer les refus",
+    "no_match": "Rien ne correspond ici.",
+    "empty": "Pas encore de candidature",
+    "unopened": "Vos candidatures ne se sont pas ouvertes",
+    "stage": {
+      "queued": "En attente",
+      "seeking_referral": "Recherche de recommandation",
+      "applied": "Envoyée",
+      "interviewing": "En entretien",
+      "offer": "Offre",
+      "rejected": "Refusée"
+    },
+    "nothing": {
+      "queued": "Rien n'attend d'être envoyé.",
+      "seeking_referral": "Rien n'attend une recommandation.",
+      "applied": "Rien d'envoyé pour l'instant.",
+      "interviewing": "Pas encore d'entretien.",
+      "offer": "Votre première offre arrivera ici.",
+      "rejected": "Pas encore de refus."
+    },
+    "sent": "Envoyée le {{date}}",
+    "logged_badge": "Notée par vous",
+    "unscored": "Sans score. Vous l'avez notée vous-même",
+    "detail": {
+      "name": "Candidature",
+      "logged_on": "vous l'avez notée le {{date}}",
+      "stage": "Où elle en est",
+      "open_posting": "Ouvrir l'annonce",
+      "posting_unopened": "L'annonce ne s'est pas ouverte",
+      "unopened": "Cette candidature ne s'est pas ouverte",
+      "close": "Fermer",
+      "notes": "Vos notes",
+      "saved": "Enregistré {{time}}",
+      "no_cost": "Aucun coût. Le pilote automatique n'y a jamais travaillé."
+    },
+    "history": {
+      "title": "Historique",
+      "newest": "Le plus récent d'abord",
+      "logged": "Vous avez noté cette candidature",
+      "stage_change": "Passée à : {{stage}}",
+      "from": "Avant : {{stage}}",
+      "notes": "Vous avez écrit une note ici",
+      "free": "Gratuit"
+    },
+    "by": {
+      "user": "Vous",
+      "agent": "Casey",
+      "app": "Pilote automatique"
+    },
+    "form": {
+      "title": "Ajouter une candidature que vous avez envoyée",
+      "sub": "Rien n'est envoyé. Ceci note ce que vous avez fait.",
+      "link": "Lien vers l'annonce, ou collez le texte ci-dessous",
+      "text": "Le texte de l'annonce",
+      "text_hint": "Collez tout ce que la page dit du poste.",
+      "job": "Intitulé du poste",
+      "company": "Entreprise",
+      "date": "Date d'envoi",
+      "notes": "Notes, si vous en avez",
+      "notes_hint": "Ce que vous voulez retenir de celle-ci.",
+      "local": "Ceci reste sur cet ordinateur.",
+      "log": "La noter"
+    }
   },
   "resume": {
     "import": "Importer un CV",
@@ -138,6 +209,10 @@
     "board_unreachable": "L'app n'a pas pu joindre ce site d'emploi.",
     "board_busy": "Ce site d'emploi a demandé à l'app d'attendre. Réessaie plus tard.",
     "board_unreadable": "L'app n'a pas pu lire ce que ce site d'emploi a envoyé.",
+    "no_identity": "Rien ici n'indique le poste. Ajoutez le lien ou collez le texte de l'annonce.",
+    "not_a_web_link": "Ce n'est pas un lien vers une page web. Copiez-le depuis la barre d'adresse du navigateur.",
+    "already_tracked": "Ce poste est déjà dans vos candidatures.",
+    "unknown_application": "L'app n'a plus cette candidature.",
     "unexpected": "L'app a reçu une réponse inattendue."
   }
 }

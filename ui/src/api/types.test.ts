@@ -79,6 +79,10 @@ test("R1.5: the UI holds each of the core's error codes, and reads each", () => 
     "board_unreachable",
     "board_busy",
     "board_unreadable",
+    "no_identity",
+    "not_a_web_link",
+    "already_tracked",
+    "unknown_application",
   ]);
   expect(errorCodes.map((code) => readErrorCode(code, "code", fail))).toEqual(errorCodes);
 });

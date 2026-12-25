@@ -1,8 +1,79 @@
 {
   "nav": {
     "screens": "Schermate",
+    "applications": "Candidature",
     "resume": "Il mio curriculum",
     "settings": "Impostazioni"
+  },
+  "applications": {
+    "in_progress": "{{number}} in corso",
+    "none": "ancora nessuna",
+    "add": "Aggiungi candidatura",
+    "search_name": "Cerca candidature per ruolo o azienda",
+    "search": "Cerca",
+    "hide_rejected": "Nascondi rifiutate",
+    "no_match": "Nessuna corrispondenza qui.",
+    "empty": "Ancora nessuna candidatura",
+    "unopened": "Le tue candidature non si sono aperte",
+    "stage": {
+      "queued": "In coda",
+      "seeking_referral": "Cerca una segnalazione",
+      "applied": "Inviata",
+      "interviewing": "In colloquio",
+      "offer": "Offerta",
+      "rejected": "Rifiutata"
+    },
+    "nothing": {
+      "queued": "Niente in attesa di invio.",
+      "seeking_referral": "Niente in attesa di una segnalazione.",
+      "applied": "Ancora niente di inviato.",
+      "interviewing": "Ancora nessun colloquio.",
+      "offer": "La tua prima offerta arriverà qui.",
+      "rejected": "Ancora nessun rifiuto."
+    },
+    "sent": "Inviata il {{date}}",
+    "logged_badge": "Registrata da te",
+    "unscored": "Senza punteggio. L'hai registrata tu",
+    "detail": {
+      "name": "Candidatura",
+      "logged_on": "l'hai registrata il {{date}}",
+      "stage": "A che punto è",
+      "open_posting": "Apri l'annuncio",
+      "posting_unopened": "L'annuncio non si è aperto",
+      "unopened": "Questa candidatura non si è aperta",
+      "close": "Chiudi",
+      "notes": "Le tue note",
+      "saved": "Salvato {{time}}",
+      "no_cost": "Nessun costo. Il pilota automatico non ci ha mai lavorato."
+    },
+    "history": {
+      "title": "Cronologia",
+      "newest": "Prima i più recenti",
+      "logged": "Hai registrato questa candidatura",
+      "stage_change": "Passata a: {{stage}}",
+      "from": "Prima: {{stage}}",
+      "notes": "Hai scritto una nota qui",
+      "free": "Gratis"
+    },
+    "by": {
+      "user": "Tu",
+      "agent": "Casey",
+      "app": "Pilota automatico"
+    },
+    "form": {
+      "title": "Aggiungi una candidatura che hai inviato tu",
+      "sub": "Non viene inviato nulla. Questo registra ciò che hai fatto.",
+      "link": "Link all'annuncio, oppure incolla il testo qui sotto",
+      "text": "Il testo dell'annuncio",
+      "text_hint": "Incolla tutto ciò che la pagina dice del lavoro.",
+      "job": "Ruolo",
+      "company": "Azienda",
+      "date": "Data di invio",
+      "notes": "Note, se ne hai",
+      "notes_hint": "Quello che vuoi ricordare di questa.",
+      "local": "Resta su questo computer.",
+      "log": "Registrala"
+    }
   },
   "resume": {
     "import": "Importa un curriculum",
@@ -138,6 +209,10 @@
     "board_unreachable": "L'app non è riuscita a raggiungere questa bacheca di lavoro.",
     "board_busy": "Questa bacheca di lavoro ha chiesto all'app di aspettare. Riprova più tardi.",
     "board_unreadable": "L'app non è riuscita a leggere ciò che ha inviato questa bacheca di lavoro.",
+    "no_identity": "Niente qui indica quale lavoro è. Aggiungi il link o incolla il testo dell'annuncio.",
+    "not_a_web_link": "Questo non è un link a una pagina web. Copialo dalla barra degli indirizzi del browser.",
+    "already_tracked": "Questo lavoro è già tra le tue candidature.",
+    "unknown_application": "L'app non ha più questa candidatura.",
     "unexpected": "L'app ha ricevuto una risposta inattesa."
   }
 }

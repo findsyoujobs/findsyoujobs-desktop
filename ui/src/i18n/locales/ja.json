@@ -1,8 +1,79 @@
 {
   "nav": {
     "screens": "画面",
+    "applications": "応募",
     "resume": "マイ履歴書",
     "settings": "設定"
+  },
+  "applications": {
+    "in_progress": "進行中 {{number}} 件",
+    "none": "まだありません",
+    "add": "応募を追加",
+    "search_name": "職種名か会社名で応募を検索",
+    "search": "検索",
+    "hide_rejected": "不採用を隠す",
+    "no_match": "ここに一致する応募はありません。",
+    "empty": "まだ応募がありません",
+    "unopened": "応募を開けませんでした",
+    "stage": {
+      "queued": "待機中",
+      "seeking_referral": "紹介を依頼中",
+      "applied": "応募済み",
+      "interviewing": "面接中",
+      "offer": "内定",
+      "rejected": "不採用"
+    },
+    "nothing": {
+      "queued": "送信待ちはありません。",
+      "seeking_referral": "紹介待ちはありません。",
+      "applied": "まだ何も送っていません。",
+      "interviewing": "まだ面接はありません。",
+      "offer": "最初の内定がここに入ります。",
+      "rejected": "まだ不採用はありません。"
+    },
+    "sent": "{{date}}に送信",
+    "logged_badge": "自分で記録",
+    "unscored": "スコアなし。自分で記録した応募です",
+    "detail": {
+      "name": "応募の詳細",
+      "logged_on": "{{date}}に自分で記録",
+      "stage": "現在の状況",
+      "open_posting": "求人を開く",
+      "posting_unopened": "求人を開けませんでした",
+      "unopened": "この応募を開けませんでした",
+      "close": "閉じる",
+      "notes": "自分のメモ",
+      "saved": "{{time}}に保存",
+      "no_cost": "費用なし。オートパイロットは一度も動いていません。"
+    },
+    "history": {
+      "title": "履歴",
+      "newest": "新しい順",
+      "logged": "この応募を記録しました",
+      "stage_change": "{{stage}}に移動",
+      "from": "移動前: {{stage}}",
+      "notes": "ここにメモを書きました",
+      "free": "無料"
+    },
+    "by": {
+      "user": "自分",
+      "agent": "Casey",
+      "app": "オートパイロット"
+    },
+    "form": {
+      "title": "自分で送った応募を追加",
+      "sub": "何も送信しません。自分がしたことを記録します。",
+      "link": "求人へのリンク。または下に本文を貼り付け",
+      "text": "求人の本文",
+      "text_hint": "ページにある仕事の説明をすべて貼り付けてください。",
+      "job": "職種名",
+      "company": "会社",
+      "date": "送った日",
+      "notes": "メモ(あれば)",
+      "notes_hint": "この応募について覚えておきたいこと。",
+      "local": "このコンピューターの中だけに残ります。",
+      "log": "記録する"
+    }
   },
   "resume": {
     "import": "履歴書ファイルを読み込む",
@@ -138,6 +209,10 @@
     "board_unreachable": "アプリがこの求人サイトに接続できませんでした。",
     "board_busy": "この求人サイトから、待つように求められました。後でもう一度お試しください。",
     "board_unreadable": "この求人サイトから届いた内容を、アプリが読み取れませんでした。",
+    "no_identity": "どの求人か分かりません。リンクを追加するか、求人の本文を貼り付けてください。",
+    "not_a_web_link": "これはウェブページへのリンクではありません。ブラウザーのアドレスバーからコピーしてください。",
+    "already_tracked": "この求人はすでに応募にあります。",
+    "unknown_application": "アプリにこの応募はもうありません。",
     "unexpected": "アプリが予期しない応答を受け取りました。"
   }
 }

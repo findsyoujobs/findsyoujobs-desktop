@@ -63,6 +63,10 @@ pub enum ErrorCode {
     BoardUnreachable,
     BoardBusy,
     BoardUnreadable,
+    NoIdentity,
+    NotAWebLink,
+    AlreadyTracked,
+    UnknownApplication,
 }
 
 impl fmt::Display for ErrorCode {

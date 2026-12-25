@@ -1,8 +1,79 @@
 {
   "nav": {
     "screens": "Ekrany",
+    "applications": "Aplikacje",
     "resume": "Moje CV",
     "settings": "Ustawienia"
+  },
+  "applications": {
+    "in_progress": "W toku: {{number}}",
+    "none": "jeszcze brak",
+    "add": "Dodaj aplikację",
+    "search_name": "Szukaj aplikacji po stanowisku lub firmie",
+    "search": "Szukaj",
+    "hide_rejected": "Ukryj odrzucone",
+    "no_match": "Nic tu nie pasuje.",
+    "empty": "Nie ma jeszcze aplikacji",
+    "unopened": "Nie udało się otworzyć twoich aplikacji",
+    "stage": {
+      "queued": "W kolejce",
+      "seeking_referral": "Szuka polecenia",
+      "applied": "Wysłana",
+      "interviewing": "Rozmowy",
+      "offer": "Oferta",
+      "rejected": "Odrzucona"
+    },
+    "nothing": {
+      "queued": "Nic nie czeka na wysłanie.",
+      "seeking_referral": "Nic nie czeka na polecenie.",
+      "applied": "Nic jeszcze nie wysłano.",
+      "interviewing": "Nie ma jeszcze rozmowy.",
+      "offer": "Tu trafi twoja pierwsza oferta.",
+      "rejected": "Nie ma jeszcze odmowy."
+    },
+    "sent": "Wysłana {{date}}",
+    "logged_badge": "Wpisana przez ciebie",
+    "unscored": "Bez oceny. Ta aplikacja jest wpisana ręcznie",
+    "detail": {
+      "name": "Aplikacja",
+      "logged_on": "wpisana przez ciebie {{date}}",
+      "stage": "Na jakim jest etapie",
+      "open_posting": "Otwórz ogłoszenie",
+      "posting_unopened": "Nie udało się otworzyć ogłoszenia",
+      "unopened": "Nie udało się otworzyć tej aplikacji",
+      "close": "Zamknij",
+      "notes": "Twoje notatki",
+      "saved": "Zapisano {{time}}",
+      "no_cost": "Bez kosztów. Autopilot nigdy nad nią nie pracował."
+    },
+    "history": {
+      "title": "Historia",
+      "newest": "Od najnowszych",
+      "logged": "Wpisano tę aplikację",
+      "stage_change": "Nowy etap: {{stage}}",
+      "from": "Poprzednio: {{stage}}",
+      "notes": "Dodano tu notatkę",
+      "free": "Za darmo"
+    },
+    "by": {
+      "user": "Ty",
+      "agent": "Casey",
+      "app": "Autopilot"
+    },
+    "form": {
+      "title": "Dodaj aplikację wysłaną samodzielnie",
+      "sub": "Nic nie zostanie wysłane. To zapis tego, co już zrobione.",
+      "link": "Link do ogłoszenia albo wklej tekst poniżej",
+      "text": "Tekst ogłoszenia",
+      "text_hint": "Wklej wszystko, co strona mówi o tej pracy.",
+      "job": "Stanowisko",
+      "company": "Firma",
+      "date": "Data wysłania",
+      "notes": "Notatki, jeśli są",
+      "notes_hint": "Co chcesz o niej zapamiętać.",
+      "local": "To zostaje na tym komputerze.",
+      "log": "Wpisz"
+    }
   },
   "resume": {
     "import": "Importuj plik CV",
@@ -138,6 +209,10 @@
     "board_unreachable": "Aplikacja nie mogła połączyć się z tą tablicą ofert pracy.",
     "board_busy": "Ta tablica ofert pracy poprosiła aplikację, żeby zaczekała. Spróbuj ponownie później.",
     "board_unreadable": "Aplikacja nie mogła odczytać tego, co wysłała ta tablica ofert pracy.",
+    "no_identity": "Nic tu nie mówi, o jaką pracę chodzi. Dodaj link albo wklej tekst ogłoszenia.",
+    "not_a_web_link": "To nie jest link do strony internetowej. Skopiuj go z paska adresu przeglądarki.",
+    "already_tracked": "Ta praca jest już w twoich aplikacjach.",
+    "unknown_application": "Aplikacja nie ma już tego zgłoszenia.",
     "unexpected": "Aplikacja dostała nieoczekiwaną odpowiedź."
   }
 }

@@ -1,8 +1,79 @@
 {
   "nav": {
     "screens": "Screens",
+    "applications": "Applications",
     "resume": "My resume",
     "settings": "Settings"
+  },
+  "applications": {
+    "in_progress": "{{number}} in progress",
+    "none": "none yet",
+    "add": "Add application",
+    "search_name": "Search applications by title or company",
+    "search": "Search",
+    "hide_rejected": "Hide rejected",
+    "no_match": "No match here.",
+    "empty": "No applications yet",
+    "unopened": "Your applications did not open",
+    "stage": {
+      "queued": "Queued",
+      "seeking_referral": "Seeking referral",
+      "applied": "Applied",
+      "interviewing": "Interviewing",
+      "offer": "Offer",
+      "rejected": "Rejected"
+    },
+    "nothing": {
+      "queued": "Nothing waiting to go out.",
+      "seeking_referral": "Nothing waiting on a referral.",
+      "applied": "Nothing sent yet.",
+      "interviewing": "No interview yet.",
+      "offer": "Your first offer lands here.",
+      "rejected": "No rejection yet."
+    },
+    "sent": "Sent {{date}}",
+    "logged_badge": "You logged this one",
+    "unscored": "Not scored. You logged this one yourself",
+    "detail": {
+      "name": "Application",
+      "logged_on": "you logged it on {{date}}",
+      "stage": "Where it stands",
+      "open_posting": "Open posting",
+      "posting_unopened": "The posting did not open",
+      "unopened": "This application did not open",
+      "close": "Close",
+      "notes": "Your notes",
+      "saved": "Saved {{time}}",
+      "no_cost": "No cost. Autopilot never ran on it."
+    },
+    "history": {
+      "title": "History",
+      "newest": "Newest first",
+      "logged": "You logged this application",
+      "stage_change": "Moved to {{stage}}",
+      "from": "From {{stage}}",
+      "notes": "You wrote a note on this card",
+      "free": "Free"
+    },
+    "by": {
+      "user": "You",
+      "agent": "Casey",
+      "app": "Autopilot"
+    },
+    "form": {
+      "title": "Add an application you sent yourself",
+      "sub": "Nothing is sent. This records what you did.",
+      "link": "Link to the posting, or paste the text below",
+      "text": "The posting's text",
+      "text_hint": "Paste everything the page says about the job.",
+      "job": "Job title",
+      "company": "Company",
+      "date": "Date you sent it",
+      "notes": "Notes, if any",
+      "notes_hint": "What you want to remember about this one.",
+      "local": "This stays on this computer.",
+      "log": "Log it"
+    }
   },
   "resume": {
     "import": "Import a resume file",
@@ -138,6 +209,10 @@
     "board_unreachable": "The app could not reach this job board.",
     "board_busy": "This job board asked the app to wait. Try again later.",
     "board_unreadable": "The app could not read what this job board sent.",
+    "no_identity": "Nothing here names the job. Add the link, or paste the posting text.",
+    "not_a_web_link": "This is not a link to a web page. Copy it from your browser's address bar.",
+    "already_tracked": "This job is already in your applications.",
+    "unknown_application": "The app no longer has this application.",
     "unexpected": "The app got an answer it did not expect."
   }
 }

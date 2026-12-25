@@ -1,8 +1,79 @@
 {
   "nav": {
     "screens": "页面",
+    "applications": "求职申请",
     "resume": "我的简历",
     "settings": "设置"
+  },
+  "applications": {
+    "in_progress": "{{number}} 个进行中",
+    "none": "还没有",
+    "add": "添加申请",
+    "search_name": "按职位或公司搜索申请",
+    "search": "搜索",
+    "hide_rejected": "隐藏已拒绝",
+    "no_match": "这里没有匹配的申请。",
+    "empty": "还没有申请",
+    "unopened": "无法打开你的申请",
+    "stage": {
+      "queued": "排队中",
+      "seeking_referral": "寻求内推",
+      "applied": "已申请",
+      "interviewing": "面试中",
+      "offer": "录用",
+      "rejected": "已拒绝"
+    },
+    "nothing": {
+      "queued": "没有等待发送的申请。",
+      "seeking_referral": "没有等待内推的申请。",
+      "applied": "还没有发送任何申请。",
+      "interviewing": "还没有面试。",
+      "offer": "你的第一份录用会出现在这里。",
+      "rejected": "还没有被拒绝。"
+    },
+    "sent": "{{date}}发送",
+    "logged_badge": "由你记录",
+    "unscored": "没有评分。这是你自己记录的",
+    "detail": {
+      "name": "申请详情",
+      "logged_on": "你在{{date}}记录",
+      "stage": "目前进展",
+      "open_posting": "打开职位",
+      "posting_unopened": "无法打开职位",
+      "unopened": "无法打开此申请",
+      "close": "关闭",
+      "notes": "你的备注",
+      "saved": "{{time}}已保存",
+      "no_cost": "没有费用。自动驾驶从未处理过它。"
+    },
+    "history": {
+      "title": "历史记录",
+      "newest": "最新在前",
+      "logged": "你记录了此申请",
+      "stage_change": "移至{{stage}}",
+      "from": "之前:{{stage}}",
+      "notes": "你在这里写了备注",
+      "free": "免费"
+    },
+    "by": {
+      "user": "你",
+      "agent": "Casey",
+      "app": "自动驾驶"
+    },
+    "form": {
+      "title": "添加你自己发送的申请",
+      "sub": "不会发送任何内容。这里只记录你做过的事。",
+      "link": "职位链接,或在下方粘贴正文",
+      "text": "职位正文",
+      "text_hint": "粘贴页面上关于这份工作的全部内容。",
+      "job": "职位名称",
+      "company": "公司",
+      "date": "发送日期",
+      "notes": "备注(如有)",
+      "notes_hint": "关于这份申请你想记住的事。",
+      "local": "这些内容只留在这台电脑上。",
+      "log": "记录"
+    }
   },
   "resume": {
     "import": "导入简历文件",
@@ -138,6 +209,10 @@
     "board_unreachable": "应用无法连接到这个招聘网站。",
     "board_busy": "这个招聘网站要求应用等待。请稍后再试。",
     "board_unreadable": "应用无法读取这个招聘网站发来的内容。",
+    "no_identity": "这里没有说明是哪个职位。请添加链接,或粘贴职位正文。",
+    "not_a_web_link": "这不是网页链接。请从浏览器的地址栏复制。",
+    "already_tracked": "这个职位已在你的申请中。",
+    "unknown_application": "应用中已没有此申请。",
     "unexpected": "应用收到了意外的响应。"
   }
 }

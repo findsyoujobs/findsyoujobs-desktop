@@ -1,8 +1,79 @@
 {
   "nav": {
     "screens": "Schermen",
+    "applications": "Sollicitaties",
     "resume": "Mijn cv",
     "settings": "Instellingen"
+  },
+  "applications": {
+    "in_progress": "{{number}} lopen",
+    "none": "nog geen",
+    "add": "Sollicitatie toevoegen",
+    "search_name": "Zoek sollicitaties op functie of bedrijf",
+    "search": "Zoeken",
+    "hide_rejected": "Afwijzingen verbergen",
+    "no_match": "Hier past niets.",
+    "empty": "Nog geen sollicitaties",
+    "unopened": "Je sollicitaties gingen niet open",
+    "stage": {
+      "queued": "In de wachtrij",
+      "seeking_referral": "Zoekt aanbeveling",
+      "applied": "Gesolliciteerd",
+      "interviewing": "In gesprek",
+      "offer": "Aanbod",
+      "rejected": "Afgewezen"
+    },
+    "nothing": {
+      "queued": "Niets wacht op verzending.",
+      "seeking_referral": "Niets wacht op een aanbeveling.",
+      "applied": "Nog niets verstuurd.",
+      "interviewing": "Nog geen gesprek.",
+      "offer": "Je eerste aanbod komt hier.",
+      "rejected": "Nog geen afwijzing."
+    },
+    "sent": "Verstuurd {{date}}",
+    "logged_badge": "Door jou genoteerd",
+    "unscored": "Geen score. Je hebt deze zelf genoteerd",
+    "detail": {
+      "name": "Sollicitatie",
+      "logged_on": "door jou genoteerd op {{date}}",
+      "stage": "Hoe het ervoor staat",
+      "open_posting": "Vacature openen",
+      "posting_unopened": "De vacature ging niet open",
+      "unopened": "Deze sollicitatie ging niet open",
+      "close": "Sluiten",
+      "notes": "Je notities",
+      "saved": "Bewaard {{time}}",
+      "no_cost": "Geen kosten. De automatische piloot heeft hier nooit aan gewerkt."
+    },
+    "history": {
+      "title": "Geschiedenis",
+      "newest": "Nieuwste eerst",
+      "logged": "Je hebt deze sollicitatie genoteerd",
+      "stage_change": "Verplaatst naar: {{stage}}",
+      "from": "Eerst: {{stage}}",
+      "notes": "Je schreef hier een notitie",
+      "free": "Gratis"
+    },
+    "by": {
+      "user": "Jij",
+      "agent": "Casey",
+      "app": "Automatische piloot"
+    },
+    "form": {
+      "title": "Voeg een sollicitatie toe die je zelf hebt verstuurd",
+      "sub": "Er wordt niets verstuurd. Dit legt vast wat je hebt gedaan.",
+      "link": "Link naar de vacature, of plak de tekst hieronder",
+      "text": "De tekst van de vacature",
+      "text_hint": "Plak alles wat de pagina over de baan zegt.",
+      "job": "Functie",
+      "company": "Bedrijf",
+      "date": "Datum van verzending",
+      "notes": "Notities, als je die hebt",
+      "notes_hint": "Wat je hiervan wilt onthouden.",
+      "local": "Dit blijft op deze computer.",
+      "log": "Noteren"
+    }
   },
   "resume": {
     "import": "Een cv importeren",
@@ -138,6 +209,10 @@
     "board_unreachable": "De app kon deze vacaturesite niet bereiken.",
     "board_busy": "Deze vacaturesite vroeg de app om te wachten. Probeer het later nog eens.",
     "board_unreadable": "De app kon niet lezen wat deze vacaturesite stuurde.",
+    "no_identity": "Hier staat niet om welke baan het gaat. Voeg de link toe of plak de tekst van de vacature.",
+    "not_a_web_link": "Dit is geen link naar een webpagina. Kopieer hem uit de adresbalk van je browser.",
+    "already_tracked": "Deze baan staat al bij je sollicitaties.",
+    "unknown_application": "De app heeft deze sollicitatie niet meer.",
     "unexpected": "De app kreeg een antwoord dat hij niet verwachtte."
   }
 }
