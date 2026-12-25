@@ -532,25 +532,71 @@ test("a scanned file offers to paste the text, and Cancel brings the upload back
   expect(asked(core, "resume.save")).toEqual([]);
 });
 
-test("text the user pasted and left behind waits in My resume, where Save keeps it as the next version", async () => {
+test("a new file the user leaves for another row is saved, and a restart still has it", async () => {
   const core = fakeCore({ step: "wanted", resume, prefs: { titles: ["Cook"] } });
-  core.refusals.set("resume.import", { code: "pdf_no_text", detail: "2 pages" });
   const user = await launch(core);
   await press(user, "Change, Your resume");
   await screen.findByRole("article", { name: "My resume" });
-  await pick(user, "Replace file", "%PDF", "scan.pdf");
-  await press(user, "Paste the text");
-  await user.type(await editor(), "# Typed");
+  await pick(user, "Replace file", "# New", "new.md");
+  await screen.findByRole("article", { name: "new.md" });
+  const answer = hold(core, "resume.save");
   await press(user, "Change, Language and country");
+  expect(screen.queryByRole("heading", { level: 2, name: "Language and country" })).toBeNull();
+  answer();
+  await heading("Language and country");
+  expect(card()[2]).toBe("Your resume | new.md | Change");
   await press(user, "Save");
   await heading("What you want");
   await press(user, "Continue");
   await heading("Discover", 1);
+  expect(core.resume()).toMatchObject({ source_filename: "new.md", version: 2 });
+
+  await openPage();
   await openResume(user);
-  expect((await editor()).value).toBe("# Typed");
+  await screen.findByRole("heading", { name: "New" });
+  expect(asked(core, "resume.save")).toHaveLength(1);
+});
+
+test("text the user pasted and left for another row is saved, and a box with no text is not", async () => {
+  const core = fakeCore({ step: "resume" });
+  const user = await launch(core);
+  await press(user, "Paste the text");
+  await user.type(await editor(), "  ");
+  await press(user, "Change, Language and country");
+  await heading("Language and country");
+  expect(asked(core, "resume.save")).toEqual([]);
   await press(user, "Save");
-  await screen.findByRole("article", { name: "My resume" });
-  expect(core.resume()).toMatchObject({ markdown: "# Typed", source_format: "typed", source_filename: null, version: 2 });
+  await press(user, "Paste the text");
+  await user.type(await editor(), "# Typed");
+  await press(user, "Change, Language and country");
+  await heading("Language and country");
+  expect(core.resume()).toMatchObject({ markdown: "# Typed", source_format: "typed", version: 1 });
+});
+
+test("a new file that does not save keeps the user on the resume step with the reason", async () => {
+  const core = fakeCore({ step: "resume" });
+  const user = await launch(core);
+  await screen.findByLabelText("Choose a file");
+  await pick(user, "Choose a file", "# New", "new.md");
+  await screen.findByRole("article", { name: "new.md" });
+  core.refusals.set("resume.save", broke);
+  await press(user, "Change, Language and country");
+  expect(within(await screen.findByRole("alert")).getByRole("heading").textContent).toBe("new.md did not save");
+  expect(screen.getByRole("heading", { level: 2, name: "Your resume" })).toBeTruthy();
+  expect(button("Change, Language and country").disabled).toBe(false);
+});
+
+test("while the app reads a file, no other row opens", async () => {
+  const core = fakeCore({ step: "resume" });
+  const answer = hold(core, "resume.import");
+  const user = await launch(core);
+  await screen.findByLabelText("Choose a file");
+  await pick(user, "Choose a file", "# New", "new.md");
+  await screen.findByText("Reading your resume.");
+  expect(button("Change, Language and country").disabled).toBe(true);
+  answer();
+  await screen.findByRole("article", { name: "new.md" });
+  expect(button("Change, Language and country").disabled).toBe(false);
 });
 
 test("a new file over a kept resume waits for Save, and Keep the old one drops it", async () => {

@@ -17,6 +17,7 @@ export type OnboardingStore = {
   read: () => OnboardingState;
   subscribe: (changed: () => void) => () => void;
   open: () => void;
+  /** Opens `view` in the card, once the core has kept the resume the user leaves. */
   look: (view: OpenStep) => void;
   complete: (step: OpenStep) => void;
 };
@@ -42,10 +43,10 @@ export function startOnboarding(models: ModelsStore, resume: ResumeStore, wanted
     if (state.phase === "going") show({ ...state, ...next });
   }
 
-  /** Opens `view` in the card. The row of the AI model names the user's providers, so they load for it too. */
-  function look(view: OpenStep): void {
+  /** Loads `view` into the card. The row of the AI model names the user's providers, so they load for it too. */
+  function load(view: OpenStep): void {
     if (state.phase !== "going") return;
-    change({ view, error: undefined });
+    change({ view, saving: false, error: undefined });
     if (view === "model" || (isPast("model", state.step) && models.read().phase === "loading")) models.open();
     if (view === "wanted") wanted.open();
   }
@@ -57,7 +58,14 @@ export function startOnboarding(models: ModelsStore, resume: ResumeStore, wanted
       return;
     }
     show({ phase: "going", step, view: step, saving: false, error: undefined });
-    look(step);
+    load(step);
+  }
+
+  async function look(view: OpenStep): Promise<void> {
+    if (state.phase !== "going") return;
+    change({ saving: true, error: undefined });
+    if (state.view !== "resume" || (await resume.keep())) load(view);
+    else change({ saving: false });
   }
 
   async function open(): Promise<void> {
@@ -101,7 +109,7 @@ export function startOnboarding(models: ModelsStore, resume: ResumeStore, wanted
       };
     },
     open: () => void open(),
-    look,
+    look: (view) => void look(view),
     complete: (step) => void complete(step),
   };
 }

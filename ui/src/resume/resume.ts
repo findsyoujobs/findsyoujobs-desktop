@@ -27,7 +27,7 @@ export type ResumeStore = {
   edit: (resume: Resume | null) => void;
   write: (editing: Editing, markdown: string) => void;
   save: (editing: Editing) => void;
-  /** Saves the file or the edit on the screen, if there is one, and tells if the core then holds a resume. */
+  /** Saves the file or the edit on the screen, if there is one, and tells if nothing is left to save. */
   keep: () => Promise<boolean>;
 };
 
@@ -121,9 +121,9 @@ export function startResume(): ResumeStore {
 
   async function keep(): Promise<boolean> {
     const { kept, work } = state;
-    if (work?.phase === "read" || (work?.phase === "editing" && isChanged(work))) return save(work);
+    if (work?.phase === "read" || (work?.phase === "editing" && isChanged(work) && work.markdown.trim() !== "")) return save(work);
     show({ kept });
-    return kept.phase === "kept" && kept.resume !== null;
+    return true;
   }
 
   void open();

@@ -96,8 +96,9 @@ function OpenedStep({ shell, onboarding, going, step, go, words, disabled = fals
 }
 
 /** A step the card has closed: what the user did there, or what it will ask. */
-function ClosedStep({ shell, onboarding, going, row: { step, mark, line } }: Props & { row: Row }) {
+function ClosedStep({ shell, onboarding, resume, going, row: { step, mark, line } }: Props & { row: Row }) {
   const { t } = shell;
+  const { work } = useSyncExternalStore(resume.subscribe, resume.read);
   const name = t(`onboarding.step.${step}`);
   const words = t(mark === "skipped" ? "models.set_up" : "models.change");
   return (
@@ -109,7 +110,7 @@ function ClosedStep({ shell, onboarding, going, row: { step, mark, line } }: Pro
         <button
           type="button"
           aria-label={`${words}, ${name}`}
-          disabled={going.saving}
+          disabled={going.saving || work?.phase === "reading"}
           onClick={() => onboarding.look(step)}
           className="shrink-0 rounded-lg bg-fill px-[11px] py-1.5 text-[12.5px] font-semibold text-ink2 disabled:opacity-50"
         >
