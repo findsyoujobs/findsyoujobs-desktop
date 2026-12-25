@@ -55,6 +55,14 @@ impl CostSource {
     }
 }
 
+/// Whether a call to this provider can add to the spend, whatever its address.
+pub(super) fn costs_money(provider: Provider) -> bool {
+    matches!(
+        CostSource::usual(provider),
+        CostSource::Provider | CostSource::PriceList
+    )
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Cost {
     pub usd: Option<f64>,

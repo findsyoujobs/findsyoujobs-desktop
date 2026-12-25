@@ -38,6 +38,9 @@ fn row(operations: impl Into<Value>, logs: impl Into<Value>) -> Value {
         "country": null,
         "operations_retention_days": operations.into(),
         "log_retention_days": logs.into(),
+        "scoring_cap": 4,
+        "spend_limit_month_usd": 25.0,
+        "spend_limit_day_usd": 3.0,
     })
 }
 
@@ -48,6 +51,9 @@ fn arabic_and_dark() -> Value {
         "country": "AE",
         "operations_retention_days": 365,
         "log_retention_days": 7,
+        "scoring_cap": 4,
+        "spend_limit_month_usd": 25.0,
+        "spend_limit_day_usd": 3.0,
     })
 }
 

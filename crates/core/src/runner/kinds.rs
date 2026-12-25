@@ -1,9 +1,12 @@
+use std::sync::{Arc, OnceLock};
+
+use findsyoujobs_store::ops::RequestedBy;
 use serde_json::Value;
 use tokio_util::sync::CancellationToken;
 
 use super::OperationId;
 use crate::dispatch::{BoxFuture, Ctx, json_call};
-use crate::error::CoreError;
+use crate::error::{CoreError, ErrorCode};
 use crate::llm;
 use crate::{scan, scoring};
 
@@ -64,10 +67,36 @@ pub struct OpCtx {
     /// The candidate stopped the run. Each wait of a run also waits on it, because the runner drops
     /// a run that goes on for 2 s after it.
     pub cancel: CancellationToken,
+    pub requested_by: RequestedBy,
+    pub(super) parking: Parking,
     pub core: Ctx,
 }
 
+/// Where a run says which hold it met.
+#[derive(Clone, Default)]
+pub(super) struct Parking {
+    hold_id: Arc<OnceLock<String>>,
+    is_set: CancellationToken,
+}
+
+impl Parking {
+    /// The hold that the run met. It does not end while the run meets none.
+    pub async fn hold(&self) -> String {
+        self.is_set.cancelled().await;
+        self.hold_id.get().cloned().unwrap_or_default()
+    }
+}
+
 impl OpCtx {
+    /// Makes the run wait for the end of a hold. The runner drops the run, frees its lane and starts
+    /// it again from its input later, so this ends only when the user cancels the run.
+    pub(crate) async fn park(&self, hold_id: &str) -> CoreError {
+        self.parking.hold_id.get_or_init(|| hold_id.to_owned());
+        self.parking.is_set.cancel();
+        self.cancel.cancelled().await;
+        CoreError::new(ErrorCode::Cancelled, "the run was cancelled")
+    }
+
     /// Tells the window how far the run is, from 0 to 1, and what it does now. Nothing is stored,
     /// and a call after the run's end does nothing.
     pub fn progress(&self, done: f32, note: impl Into<String>) {

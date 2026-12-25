@@ -102,6 +102,13 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
                 Reversibility::ReversibleWrite,
                 true
             ),
+            ("llm.holds.list", Cost::Free, Reversibility::Read, true),
+            (
+                "llm.holds.retry",
+                Cost::LlmSpend,
+                Reversibility::ReversibleWrite,
+                true
+            ),
             ("llm.models.list", Cost::Free, Reversibility::Read, true),
             (
                 "llm.providers.connect",
@@ -214,6 +221,7 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
                 true
             ),
             ("titles.suggest", Cost::Free, Reversibility::Read, true),
+            ("usage.summary", Cost::Free, Reversibility::Read, true),
         ]
     );
 }
@@ -324,7 +332,8 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
             "jobs.dismiss_duplicate" => json!({ "id": "job-1", "other_id": "job-2" }),
             "llm.providers.connect" => json!({ "provider": "anthropic", "key": "a-key" }),
             "llm.models.list" | "llm.providers.disconnect" => json!({ "provider": "anthropic" }),
-            "llm.providers.test" => json!({ "provider": "openrouter" }),
+            "llm.holds.retry" | "llm.providers.test" => json!({ "provider": "openrouter" }),
+            "usage.summary" => json!({ "by": "day" }),
             "llm.routes.set" => json!({ "kind": "chat" }),
             "operations.cancel" | "operations.get" | "operations.retry" => {
                 json!({ "id": "operation-1" })

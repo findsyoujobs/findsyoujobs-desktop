@@ -43,6 +43,7 @@ use crate::secrets::Secrets;
 use crate::settings;
 use crate::sources;
 use crate::titles;
+use crate::usage;
 
 /// A boxed future that can move between threads.
 pub type BoxFuture<T> = Pin<Box<dyn Future<Output = T> + Send>>;
@@ -252,6 +253,30 @@ pub static ACTIONS: &[ActionSpec] = &[
         #[cfg(feature = "schema")]
         output_schema: output_schema::<jobs::Job>,
         call: |ctx, input| json_call(ctx, input, jobs::trash),
+    },
+    ActionSpec {
+        name: "llm.holds.list",
+        description: "What stops the app's model calls now: a provider that can't serve, or a spend limit. Each one says why, until when, and how many runs wait for it",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<llm::holds::Holds>,
+        call: |ctx, input| json_call(ctx, input, llm::holds::list),
+    },
+    ActionSpec {
+        name: "llm.holds.retry",
+        description: "Lets 1 waiting run try a held provider now. If it answers, the others go on too. Returns every hold",
+        cost: Cost::LlmSpend,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<llm::settings::ProviderInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<llm::holds::Holds>,
+        call: |ctx, input| json_call(ctx, input, llm::holds::retry),
     },
     ActionSpec {
         name: "llm.models.list",
@@ -636,6 +661,18 @@ pub static ACTIONS: &[ActionSpec] = &[
         #[cfg(feature = "schema")]
         output_schema: output_schema::<titles::SuggestedTitles>,
         call: |ctx, input| json_call(ctx, input, titles::suggest),
+    },
+    ActionSpec {
+        name: "usage.summary",
+        description: "What the app's model work used and cost, by day, week or month: the spend, the calls, the runs, each kind of work, each model, and how much of the 2 spend limits is used",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<usage::UsageInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<usage::UsageSummary>,
+        call: |ctx, input| json_call(ctx, input, usage::summary),
     },
 ];
 

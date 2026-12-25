@@ -20,6 +20,7 @@ pub mod secrets;
 pub mod settings;
 pub mod sources;
 pub mod titles;
+pub mod usage;
 
 pub struct Identity {
     pub name: &'static str,

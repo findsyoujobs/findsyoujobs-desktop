@@ -95,6 +95,7 @@ fn r1_6_the_contract_holds_the_error_codes_the_events_and_their_channel() -> Out
             "credits_out",
             "refused_content",
             "quota_exceeded",
+            "paused",
             "rate_limited",
             "provider_error",
             "timeout",

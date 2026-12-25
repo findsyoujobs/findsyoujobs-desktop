@@ -1,20 +1,22 @@
 //! 1 call to a connected model, and its row in the ledger (`coding-agent/specs/03-llm.md`, R3.5).
 
+use findsyoujobs_store::holds::Hold;
 use findsyoujobs_store::llm::{self as rows, Sent, Settled};
-use findsyoujobs_store::new_id;
+use findsyoujobs_store::{DueAt, new_id};
 use tokio_util::sync::CancellationToken;
 
+use super::gate::{self, Asker, Gate, MOST_ATTEMPTS, Next};
 use super::prices::{Cost, cost};
 use super::settings::{Target, routed};
-use super::{Call, Progress, Provider, Reach, Reply, Request, Usage};
+use super::{Call, Progress, Provider, Reach, Reply, Request, Usage, holds};
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
 use crate::runner::kinds::OpCtx;
 
-/// Who asks a model: an action, or the run of an operation, which can be cancelled.
+/// Who asks a model: an action that the user pressed, or the run of an operation.
 pub struct Caller<'a> {
     pub(super) ctx: &'a Ctx,
-    operation_id: Option<&'a str>,
+    run: Option<&'a OpCtx>,
     cancel: CancellationToken,
 }
 
@@ -22,7 +24,7 @@ impl<'a> From<&'a Ctx> for Caller<'a> {
     fn from(ctx: &'a Ctx) -> Self {
         Self {
             ctx,
-            operation_id: None,
+            run: None,
             cancel: CancellationToken::new(),
         }
     }
@@ -32,10 +34,44 @@ impl<'a> From<&'a OpCtx> for Caller<'a> {
     fn from(run: &'a OpCtx) -> Self {
         Self {
             ctx: &run.core,
-            operation_id: Some(&run.id),
+            run: Some(run),
             cancel: run.cancel.clone(),
         }
     }
+}
+
+impl Caller<'_> {
+    fn asker(&self) -> Asker {
+        self.run.map_or(Asker::Press, |run| {
+            Asker::Run(run.id.clone(), run.requested_by)
+        })
+    }
+
+    /// Waits for `due`, or fails when the user cancels first.
+    async fn wait(&self, due: DueAt) -> Result<(), CoreError> {
+        tokio::select! {
+            biased;
+            () = self.cancel.cancelled() => Err(cancelled()),
+            () = self.ctx.clock.until(due) => Ok(()),
+        }
+    }
+
+    /// Stops at a hold. A run leaves its lane and starts again from its input once the hold ends, so
+    /// this returns only when the run is cancelled. The user waits a short hold out, and `why` says
+    /// why nothing came of a longer one.
+    async fn wait_out(&self, hold: &Hold, why: CoreError) -> Result<(), CoreError> {
+        if let Some(run) = self.run {
+            return Err(run.park(&hold.id).await);
+        }
+        match hold.due() {
+            Some(due) if gate::is_short(hold, self.ctx.clock.now()) => self.wait(due).await,
+            _ => Err(why),
+        }
+    }
+}
+
+fn cancelled() -> CoreError {
+    CoreError::new(ErrorCode::Cancelled, "the run was cancelled")
 }
 
 /// A complete answer, what it cost and how long it took.
@@ -45,43 +81,96 @@ pub(super) struct Answer {
     pub latency_ms: i64,
 }
 
-/// Asks the model that the candidate chose for this kind of work, and keeps the call in the ledger.
+/// How 1 call ended.
+enum Ended {
+    Answered(Answer),
+    /// The hold that stopped it before it left.
+    Stopped(Box<Hold>),
+    Failed(CoreError, Next),
+}
+
+/// Asks the model that the candidate chose for this kind of work, and keeps each call in the ledger.
 /// The cost in the reply is the ledger's. Every feature that needs a model calls this 1 function,
 /// with its `&Ctx`, or with the `&OpCtx` of its run.
+///
+/// It retries a call that may work the next time, up to 3 calls in all. While the provider can't
+/// serve, or once the app reached a spend limit, a run waits here and holds no lane.
 pub async fn complete<'a>(
     caller: impl Into<Caller<'a>>,
     request: &Request,
 ) -> Result<Reply, CoreError> {
     let caller = caller.into();
     let target = routed(caller.ctx, request.kind).await?;
-    let mut answer = ask(&caller, &target, request).await?;
-    answer.reply.usage.cost_usd = answer.cost.usd;
-    Ok(answer.reply)
+    let asker = caller.asker();
+    let mut attempt = 1;
+    loop {
+        match call(&caller, &asker, &target, request, attempt).await? {
+            Ended::Answered(mut answer) => {
+                answer.reply.usage.cost_usd = answer.cost.usd;
+                return Ok(answer.reply);
+            }
+            Ended::Stopped(hold) => {
+                let why = CoreError::new(holds::code_of(hold.reason), hold.detail.clone());
+                caller.wait_out(&hold, why).await?;
+                continue;
+            }
+            Ended::Failed(error, Next::Fail) => return Err(error),
+            Ended::Failed(_, Next::Retry(due)) => caller.wait(due).await?,
+            Ended::Failed(error, Next::Held(_))
+                if caller.run.is_none() && attempt == MOST_ATTEMPTS =>
+            {
+                return Err(error);
+            }
+            Ended::Failed(error, Next::Held(hold)) => caller.wait_out(&hold, error).await?,
+        }
+        attempt += 1;
+    }
 }
 
-/// The row is on the disk before the request leaves, so a crash in between loses no call.
-pub(super) async fn ask(
-    caller: &Caller<'_>,
+/// Tests a provider: 1 call that no hold and no limit stops. An answer ends the provider's holds.
+pub(super) async fn try_once(
+    run: &OpCtx,
     target: &Target,
     request: &Request,
 ) -> Result<Answer, CoreError> {
+    match call(&Caller::from(run), &Asker::Test, target, request, 1).await? {
+        Ended::Answered(answer) => Ok(answer),
+        Ended::Failed(error, _) => Err(error),
+        Ended::Stopped(hold) => Err(CoreError::new(holds::code_of(hold.reason), hold.detail)),
+    }
+}
+
+/// The row is on the disk before the request leaves, so a crash in between loses no call.
+async fn call(
+    caller: &Caller<'_>,
+    asker: &Asker,
+    target: &Target,
+    request: &Request,
+    attempt: u8,
+) -> Result<Ended, CoreError> {
     let ctx = caller.ctx;
     if caller.cancel.is_cancelled() {
-        return Err(CoreError::new(
-            ErrorCode::Cancelled,
-            "the run was cancelled before its call",
-        ));
+        return Err(cancelled());
     }
-    let id = new_id();
     let sent = Sent {
-        id: id.clone(),
-        operation_id: caller.operation_id.map(str::to_owned),
+        id: new_id(),
+        operation_id: caller.run.map(|run| run.id.clone()),
         kind: request.kind.name().to_owned(),
         provider: target.provider.name().to_owned(),
         model: target.model.clone(),
+        attempt,
         created_at: ctx.clock.now(),
     };
-    ctx.store.write(move |db| rows::sent(db, &sent)).await?;
+    let id = sent.id.clone();
+    let (provider, kind, entering) = (target.provider, request.kind, asker.clone());
+    let enter = move |db: &_| {
+        let gate = gate::enter(db, &entering, provider, kind, &sent)?;
+        Ok((gate, sent))
+    };
+    let (tried, sent) = match ctx.store.write(enter).await? {
+        (Gate::Open(tried), sent) => (tried, sent),
+        (Gate::Held(hold), _) => return Ok(Ended::Stopped(hold)),
+    };
 
     let call = Call {
         provider: target.provider,
@@ -135,17 +224,25 @@ pub(super) async fn ask(
         latency_ms: Some(latency_ms),
         ..settled(&usage, cost)
     };
-    ctx.store
-        .write(move |db| rows::settle(db, &id, &end))
-        .await?;
-    match ended {
-        Ok(reply) => Ok(Answer {
+    let failure = ended.as_ref().err().cloned();
+    let (now, asker) = (ctx.clock.now(), asker.clone());
+    let settle = move |db: &_| {
+        rows::settle(db, &sent.id, &end)?;
+        match failure {
+            None => Ok((Next::Fail, gate::answered(db, &tried, now)?)),
+            Some(_) if matches!(asker, Asker::Test) => Ok((Next::Fail, Vec::new())),
+            Some(failure) => gate::failed(db, &asker, &sent, &tried, &failure, now),
+        }
+    };
+    let next = ctx.runner.moving(settle).await?;
+    Ok(match ended {
+        Ok(reply) => Ended::Answered(Answer {
             reply,
             cost,
             latency_ms,
         }),
-        Err(failure) => Err(failure.error),
-    }
+        Err(failure) => Ended::Failed(failure.error, next),
+    })
 }
 
 async fn keep_reference(ctx: Ctx, id: String, reference: String) {

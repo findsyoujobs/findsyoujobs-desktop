@@ -4,7 +4,7 @@ mod llm;
 
 use findsyoujobs_store::jobs::{self, Score};
 use findsyoujobs_store::ops::{self, RequestedBy, State, Subject};
-use findsyoujobs_store::{Connection, StoreError, llm as models, resume};
+use findsyoujobs_store::{Connection, StoreError, holds, llm as models, resume};
 #[cfg(feature = "schema")]
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::{Deserialize, Serialize};
@@ -14,6 +14,7 @@ use crate::app::{NoInput, NoOutput};
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
 use crate::jobs::{Job, JobInput, JobQuery, get, query};
+use crate::llm::holds::Hold;
 use crate::llm::{Kind, complete};
 use crate::runner::kinds::OpCtx;
 use crate::settings::{known, stored};
@@ -23,9 +24,6 @@ pub const KIND: &str = "score";
 
 /// A shorter description says too little to judge a job by.
 const MIN_DESCRIPTION: usize = 200;
-
-/// A run in which this many jobs lost their connection ends.
-const MOST_LOST_CONNECTIONS: u32 = 3;
 
 /// The input of `scoring.score`: 1 job and the resume it is judged against, as text.
 #[derive(Deserialize)]
@@ -236,6 +234,8 @@ pub struct ScoringRun {
     /// How many of its jobs ended, with or without a score.
     pub done: u32,
     pub total: u32,
+    /// What all of its other jobs wait for, or null while 1 of them goes on.
+    pub waits_for: Option<Hold>,
 }
 
 impl Missing {
@@ -304,7 +304,7 @@ pub async fn rescore(ctx: Ctx, input: JobInput) -> Result<Job, CoreError> {
         let Some((job, _)) = jobs::get(db, &id)? else {
             return Ok(Vec::new());
         };
-        if job.scoring == Some(State::Queued) {
+        if matches!(job.scoring, Some(State::Queued | State::Waiting)) {
             ops::hurry(db, KIND, &id, RequestedBy::User)?;
         }
         let is_needed = job.scoring.is_none() && !job.is_score_current;
@@ -317,13 +317,20 @@ pub async fn rescore(ctx: Ctx, input: JobInput) -> Result<Job, CoreError> {
 }
 
 pub async fn status(ctx: Ctx, _input: NoInput) -> Result<Scoring, CoreError> {
-    let read = |db: &_| Ok((Missing::find(db)?, ops::last_batch(db, KIND)?));
-    let (missing, batch) = ctx.store.read(read).await?;
+    let read = |db: &_| {
+        Ok((
+            Missing::find(db)?,
+            ops::last_batch(db, KIND)?,
+            holds::of_waiting(db, KIND)?,
+        ))
+    };
+    let (missing, batch, hold) = ctx.store.read(read).await?;
     let (run, errors) = match batch {
         Some(batch) if batch.done < batch.total => {
             let run = ScoringRun {
                 done: batch.done,
                 total: batch.total,
+                waits_for: hold.map(Hold::of).transpose()?,
             };
             (Some(run), Vec::new())
         }
@@ -331,9 +338,9 @@ pub async fn status(ctx: Ctx, _input: NoInput) -> Result<Scoring, CoreError> {
         None => (None, Vec::new()),
     };
     let mut stopped_by = None;
-    for (code, jobs) in errors {
+    for (code, _) in errors {
         let code = known::<ErrorCode>("error_code", &code)?;
-        if stops_a_run(code, jobs) {
+        if fails_every_call(code) {
             stopped_by = Some(code);
         }
     }
@@ -360,19 +367,14 @@ pub(crate) async fn run_one(run: OpCtx, input: JobInput) -> Result<NoOutput, Cor
     };
     let code = error.code();
     if code != ErrorCode::Cancelled {
-        let counts =
-            !matches!(code, ErrorCode::Network | ErrorCode::RateLimited) && !fails_every_call(code);
+        let is_of_the_provider = matches!(code, ErrorCode::AuthFailed | ErrorCode::RateLimited);
+        let counts = !is_of_the_provider && !fails_every_call(code);
         let keep = move |db: &_| {
             let code = code.to_string();
-            jobs::score_failed(db, &id, &code, counts)?;
-            let failed = ops::last_batch(db, KIND)?.map_or(Vec::new(), |batch| batch.errors);
-            Ok(failed
-                .iter()
-                .find(|(of, _)| *of == code)
-                .map_or(0, |(_, jobs)| *jobs))
+            jobs::score_failed(db, &id, &code, counts)
         };
-        let failed_before = run.core.store.write(keep).await?;
-        if stops_a_run(code, failed_before + 1) {
+        run.core.store.write(keep).await?;
+        if fails_every_call(code) {
             run.core.runner.cancel_queued(KIND).await?;
         }
     }
@@ -417,12 +419,8 @@ async fn score_kept(run: &OpCtx, JobInput { id }: JobInput) -> Result<NoOutput, 
     Ok(NoOutput {})
 }
 
-/// Whether a run ends once `jobs` of its jobs failed with `code`. 1 lost connection may be bad luck.
-fn stops_a_run(code: ErrorCode, jobs: u32) -> bool {
-    fails_every_call(code) || (code == ErrorCode::Network && jobs >= MOST_LOST_CONNECTIONS)
-}
-
-/// Whether the failure has nothing to do with the job, so the call for the next job fails too.
+/// Whether the failure has nothing to do with the job, so the next job fails too. A provider that
+/// can't serve is not one: the run waits for it.
 fn fails_every_call(code: ErrorCode) -> bool {
     matches!(
         code,
@@ -431,11 +429,6 @@ fn fails_every_call(code: ErrorCode) -> bool {
             | ErrorCode::KeyMissing
             | ErrorCode::KeychainUnavailable
             | ErrorCode::AddressInvalid
-            | ErrorCode::AuthFailed
-            | ErrorCode::KeyLimit
-            | ErrorCode::CreditsOut
-            | ErrorCode::QuotaExceeded
-            | ErrorCode::ModelUnavailable
     )
 }
 

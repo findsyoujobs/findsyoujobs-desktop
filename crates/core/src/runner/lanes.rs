@@ -5,6 +5,9 @@ pub struct Lane {
     pub cap: usize,
 }
 
+/// The lane of the app's own scoring. The user's "Calls at once" is its cap.
+pub(super) const SCORING: &str = "scoring";
+
 /// Every lane, in the order the dispatch loop fills them.
 pub static LANES: &[Lane] = &[
     Lane {
@@ -24,7 +27,7 @@ pub static LANES: &[Lane] = &[
         cap: 1,
     },
     Lane {
-        name: "scoring",
-        cap: 4,
+        name: SCORING,
+        cap: usize::MAX,
     },
 ];

@@ -34,6 +34,7 @@ pub enum ErrorCode {
     CreditsOut,
     RefusedContent,
     QuotaExceeded,
+    Paused,
     RateLimited,
     ProviderError,
     Timeout,

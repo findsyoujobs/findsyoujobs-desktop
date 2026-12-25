@@ -277,7 +277,10 @@ async fn a_run_scores_each_job_once_and_the_scores_are_there_after_a_restart() -
     assert_eq!(list["to_score"], 3);
     assert_eq!(list["jobs"][0]["score"], Value::Null);
     let started = app.run(json!({}), 3).await?;
-    assert_eq!(started["run"], json!({ "done": 0, "total": 3 }));
+    assert_eq!(
+        started["run"],
+        json!({ "done": 0, "total": 3, "waits_for": null })
+    );
     let nothing_left = json!({ "missing": null, "run": null, "stopped_by": null });
     assert_eq!(app.settled().await?, nothing_left);
 
@@ -454,58 +457,26 @@ async fn a_failed_job_names_its_error_and_the_others_get_their_scores() -> Outco
 }
 
 #[tokio::test]
-async fn an_error_that_every_call_would_get_stops_the_run() -> Outcome {
-    for (status, code) in [(401, "auth_failed"), (402, "credits_out")] {
-        let titles: Vec<_> = (10..50)
-            .map(|number| format!("Engineer {number}"))
-            .collect();
-        let titles: Vec<_> = titles.iter().map(String::as_str).collect();
-        let app = App::with(&titles).await?;
-        app.fake.otherwise(move |_| refused(status));
-        app.run(json!({}), 40).await?;
-        let stopped = app.settled().await?;
-        assert_eq!(stopped["stopped_by"], code);
-        let asked = app.asked().len();
-        assert!(asked < 40, "{asked} calls after {code}");
-        for _ in 0..3 {
-            app.run(json!({}), 1).await?;
-            app.settled().await?;
-        }
-        assert_eq!(app.list(json!({})).await?["to_score"], 40, "{code}");
-
-        app.fake.otherwise(by_title);
-        app.run(json!({}), 40).await?;
-        assert_eq!(app.settled().await?["stopped_by"], Value::Null);
-        let list = app.list(json!({})).await?;
-        assert_eq!(list["to_score"], 0);
-        assert_eq!(list["jobs"][0]["has_score_failed"], false);
-    }
-    Ok(())
-}
-
-#[tokio::test]
-async fn a_lost_connection_fails_its_own_job_and_a_lost_network_stops_the_run() -> Outcome {
+async fn an_error_that_no_wait_can_mend_stops_the_run_and_uses_up_no_try() -> Outcome {
     let titles: Vec<_> = (10..50)
         .map(|number| format!("Engineer {number}"))
         .collect();
     let titles: Vec<_> = titles.iter().map(String::as_str).collect();
     let app = App::with(&titles).await?;
-    app.fake.otherwise(|_| Reply::nothing());
+    app.ctx.secrets.delete("llm/openrouter".to_owned()).await?;
     for _ in 0..4 {
-        let before = app.asked().len();
         app.run(json!({}), 40).await?;
-        assert_eq!(app.settled().await?["stopped_by"], "network");
-        assert!(app.asked().len() - before < 20);
+        assert_eq!(app.settled().await?["stopped_by"], "key_missing");
         assert_eq!(app.list(json!({})).await?["to_score"], 40);
     }
+    assert_eq!(app.asked().len(), 0);
 
-    app.fake.otherwise(by_title);
-    app.fake.script(Reply::nothing());
+    connect_to(&app.fake, &app.ctx).await?;
     app.run(json!({}), 40).await?;
     assert_eq!(app.settled().await?["stopped_by"], Value::Null);
     let list = app.list(json!({})).await?;
-    assert_eq!(list["to_score"], 1);
-    assert_eq!(list["jobs"][39]["has_score_failed"], true);
+    assert_eq!(list["to_score"], 0);
+    assert_eq!(list["jobs"][0]["has_score_failed"], false);
     Ok(())
 }
 
@@ -513,10 +484,13 @@ async fn a_lost_connection_fails_its_own_job_and_a_lost_network_stops_the_run() 
 async fn a_rate_limit_is_the_jobs_own_failure_and_uses_up_none_of_its_tries() -> Outcome {
     let app = App::with(&["Engineer 80"]).await?;
     app.fake.otherwise(|_| refused(429));
-    for _ in 0..4 {
+    for run in 1..5 {
         assert_eq!(app.list(json!({})).await?["to_score"], 1);
         app.run(json!({}), 1).await?;
-        assert_eq!(app.settled().await?["stopped_by"], Value::Null);
+        while app.call("scoring.status", json!({})).await?["run"] != Value::Null {
+            app.seam.run(Duration::from_secs(1));
+        }
+        assert_eq!(app.asked().len(), 3 * run);
     }
     assert_eq!(app.job("Engineer 80").await?["score_error"], "rate_limited");
     Ok(())

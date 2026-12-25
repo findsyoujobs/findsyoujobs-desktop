@@ -8,7 +8,7 @@ pub mod lanes;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use findsyoujobs_store::ops::{self, Claimed, End, Ended, New, RequestedBy, State, Subject};
+use findsyoujobs_store::ops::{self, Claimed, End, Moved, New, RequestedBy, State, Subject};
 use findsyoujobs_store::{Connection, Store, StoreError, llm as calls, new_id};
 #[cfg(feature = "schema")]
 use schemars::JsonSchema;
@@ -170,12 +170,12 @@ impl Runner {
         Ok(())
     }
 
-    /// Stops every queued operation of `kind`. The running ones go on.
+    /// Stops every operation of `kind` that is queued or waits for a hold. The running ones go on.
     pub async fn cancel_queued(&self, kind: &str) -> Result<(), CoreError> {
         self.cancel_kind(kind, |_, _| ()).await
     }
 
-    /// Stops every queued operation of `kind`, and tells the running ones to stop.
+    /// Stops every operation of `kind` that is queued or waits for a hold, and tells the running ones to stop.
     pub async fn cancel_all(&self, kind: &str) -> Result<(), CoreError> {
         self.cancel_kind(kind, News::cancel_running).await
     }
@@ -188,9 +188,9 @@ impl Runner {
             .write_then(
                 move |db| {
                     let end = End::Cancelled { code: None };
-                    ops::queued(db, &queued)?
+                    ops::not_started(db, &queued)?
                         .iter()
-                        .map(|id| ops::end(db, id, State::Queued, &end, now_ms, running_ms))
+                        .map(|(id, state)| ops::end(db, id, *state, &end, now_ms, running_ms))
                         .collect::<Result<Vec<_>, _>>()
                 },
                 move |ended| {
@@ -202,6 +202,20 @@ impl Runner {
             )
             .await?;
         Ok(())
+    }
+
+    /// Writes, tells the window of each operation that the write moved, and looks at the queue and
+    /// the holds again.
+    pub(crate) async fn moving<T: Send + 'static>(
+        &self,
+        job: impl FnOnce(&Connection) -> Result<(T, Vec<Moved>), StoreError> + Send + 'static,
+    ) -> Result<T, StoreError> {
+        let news = Arc::clone(&self.news);
+        let written = self.store.write_then(job, move |(_, moved)| {
+            news.moved(moved);
+            news.wake.notify_one();
+        });
+        written.await.map(|(answer, _)| answer)
     }
 
     /// Queues a failed, cancelled or interrupted operation again, as a new one that asks the same.
@@ -336,11 +350,18 @@ impl News {
         });
     }
 
-    fn ended(&self, ended: &Ended, error_code: Option<ErrorCode>) {
+    fn ended(&self, ended: &Moved, error_code: Option<ErrorCode>) {
         self.running.send_modify(|running| {
             running.remove(&ended.id);
         });
         self.changed(&ended.id, &ended.kind, ended.state, None, error_code);
+    }
+
+    fn moved(&self, moved: &[Moved]) {
+        for moved in moved {
+            self.changed(&moved.id, &moved.kind, moved.state, None, None);
+            self.wake.notify_one();
+        }
     }
 
     /// Tells a run to stop. `false` says that no run has this id.

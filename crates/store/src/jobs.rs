@@ -82,7 +82,7 @@ macro_rules! passing {
                     AND NOT ",
             is_current!(),
             " AND id NOT IN (SELECT job_id FROM operations
-                        WHERE kind = 'score' AND state IN ('queued', 'running')) AS is_to_score
+                        WHERE kind = 'score' AND state IN ('queued', 'running', 'waiting')) AS is_to_score
             FROM jobs
             WHERE id NOT IN (SELECT job_id FROM applications)
                 AND (:posted_since IS NULL OR posted_at IS NULL OR posted_at >= :posted_since)
@@ -131,7 +131,7 @@ const PAGE: &str = concat!(
     is_current!(),
     " AS is_score_old, score_error IS NOT NULL AS has_score_failed,
         EXISTS (SELECT 1 FROM operations WHERE job_id = jobs.id
-            AND kind = 'score' AND state IN ('queued', 'running')) AS is_scoring,
+            AND kind = 'score' AND state IN ('queued', 'running', 'waiting')) AS is_scoring,
         EXISTS (SELECT 1 FROM job_twins JOIN jobs AS twin ON twin.id = twin_id
             WHERE job_id = jobs.id AND twin.trashed_at IS NULL) AS is_duplicate
     FROM tab JOIN jobs ON jobs.rowid = tab.at",
@@ -157,7 +157,7 @@ const GET: &str = concat!(
     is_current!(),
     " AS is_current,
         (SELECT state FROM operations WHERE job_id = jobs.id
-            AND kind = 'score' AND state IN ('queued', 'running')) AS scoring
+            AND kind = 'score' AND state IN ('queued', 'running', 'waiting')) AS scoring
     FROM jobs WHERE id = ?1"
 );
 const SET_SCORE: &str = "UPDATE jobs SET score = :score, score_reasons = :reasons,

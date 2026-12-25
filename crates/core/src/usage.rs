@@ -1,0 +1,240 @@
+//! What the app's model work used and cost, and how much is left of the user's limits
+//! (`coding-agent/specs/03-llm.md`, R3.18 and R3.20).
+
+use findsyoujobs_store::usage::{self as rows, Period, Total};
+use findsyoujobs_store::{Connection, StoreError, settings};
+#[cfg(feature = "schema")]
+use schemars::JsonSchema;
+use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
+
+use crate::dispatch::Ctx;
+use crate::error::{CoreError, ErrorCode};
+use crate::llm::{CostSource, Provider};
+use crate::settings::known;
+
+const DAY: i64 = 24 * 60 * 60 * 1_000;
+#[cfg(feature = "schema")]
+const MOST: i64 = (1 << 53) - 1;
+
+/// The input of `usage.summary`.
+#[derive(Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct UsageInput {
+    pub by: By,
+}
+
+/// The span that 1 column of the chart covers.
+#[derive(Clone, Copy, Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum UsageBy {
+    /// Each day of this month.
+    Day,
+    /// Each of the last 4 weeks. A week starts on Monday.
+    Week,
+    /// Each month since the first call.
+    Month,
+}
+
+/// The calls and the runs since the first column of the chart starts, in the user's time zone.
+#[derive(Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+pub struct UsageSummary {
+    pub total: Used,
+    pub last_7_days_usd: f64,
+    /// How many operations started, with and without a model call.
+    pub runs: u32,
+    /// The oldest first. The last one still fills.
+    pub columns: Vec<Column>,
+    /// The kind of work that cost the most first.
+    pub kinds: Vec<KindUsage>,
+    /// The model that cost the most first.
+    pub models: Vec<ModelUsage>,
+    pub month: LimitUse,
+    pub day: LimitUse,
+}
+
+/// What a group of calls used and cost.
+#[derive(Default, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+pub struct Used {
+    pub calls: u32,
+    /// The calls whose dollars are in the spend.
+    pub paid: u32,
+    /// The calls that a plan covers.
+    pub plan: u32,
+    /// The calls to a model on this computer.
+    pub local: u32,
+    /// The calls whose cost nobody knows. The spend leaves them out.
+    pub unpriced: u32,
+    #[cfg_attr(feature = "schema", schemars(range(min = 0, max = MOST)))]
+    pub tokens_in: i64,
+    #[cfg_attr(feature = "schema", schemars(range(min = 0, max = MOST)))]
+    pub tokens_out: i64,
+    pub spend_usd: f64,
+}
+
+#[derive(Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+pub struct Column {
+    /// The date it starts on, as YYYY-MM-DD.
+    pub starts_on: String,
+    pub spend_usd: f64,
+}
+
+#[derive(Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+pub struct KindUsage {
+    /// A kind of operation or of model work, such as `scan` or `score`.
+    pub kind: String,
+    pub runs: u32,
+    /// The models that did it, and none for work without a model.
+    pub models: Vec<String>,
+    pub used: Used,
+}
+
+#[derive(Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+pub struct ModelUsage {
+    pub provider: Provider,
+    pub model: String,
+    pub cost_sources: Vec<CostSource>,
+    pub used: Used,
+}
+
+/// How far 1 spend limit is used.
+#[derive(Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+pub struct LimitUse {
+    pub spend_usd: f64,
+    /// The calls of this period whose cost nobody knows, so the limit does not count them.
+    pub unpriced: u32,
+    /// When the next period starts, in milliseconds since 1970, UTC.
+    #[cfg_attr(feature = "schema", schemars(range(min = 0, max = MOST)))]
+    pub resets_at: i64,
+    /// The limit from the settings, or null when it is off.
+    #[cfg_attr(feature = "schema", schemars(schema_with = "crate::settings::limit"))]
+    pub limit_usd: Option<f64>,
+}
+
+impl From<Total> for Used {
+    fn from(total: Total) -> Self {
+        Self {
+            calls: total.calls,
+            paid: total.paid,
+            plan: total.plan,
+            local: total.local,
+            unpriced: total.unpriced,
+            tokens_in: total.tokens_in,
+            tokens_out: total.tokens_out,
+            spend_usd: total.spend_usd,
+        }
+    }
+}
+
+struct Read {
+    total: Total,
+    last_7_days: Total,
+    columns: Vec<(String, f64)>,
+    kinds: Vec<rows::OfKind>,
+    runs: Vec<(String, u32)>,
+    models: Vec<rows::OfModel>,
+    month: LimitUse,
+    day: LimitUse,
+}
+
+fn read(db: &Connection, by: Period, now_ms: i64) -> Result<Read, StoreError> {
+    let limits = settings::get(db)?;
+    let limit_use = |period, limit_usd| {
+        let (start, resets_at) = rows::calendar(db, period, now_ms)?;
+        let used = rows::total(db, start)?;
+        Ok::<_, StoreError>(LimitUse {
+            spend_usd: used.spend_usd,
+            unpriced: used.unpriced,
+            resets_at,
+            limit_usd,
+        })
+    };
+    let (since, columns) = rows::columns(db, by, now_ms)?;
+    Ok(Read {
+        total: rows::total(db, since)?,
+        last_7_days: rows::total(db, now_ms - 7 * DAY)?,
+        columns,
+        kinds: rows::by_kind(db, since)?,
+        runs: rows::runs(db, since)?,
+        models: rows::by_model(db, since)?,
+        month: limit_use(Period::Month, limits.spend_limit_month_usd)?,
+        day: limit_use(Period::Day, limits.spend_limit_day_usd)?,
+    })
+}
+
+pub async fn summary(ctx: Ctx, input: UsageInput) -> Result<UsageSummary, CoreError> {
+    let by = match input.by {
+        By::Day => Period::Day,
+        By::Week => Period::Week,
+        By::Month => Period::Month,
+    };
+    let now_ms = ctx.clock.now();
+    let read = ctx.store.read(move |db| read(db, by, now_ms)).await?;
+    let columns = read.columns.into_iter();
+    let models = read.models.into_iter().map(|row| {
+        Ok(ModelUsage {
+            provider: known("provider", &row.provider)?,
+            model: row.model,
+            cost_sources: listed("cost_source", &row.cost_sources)?,
+            used: row.total.into(),
+        })
+    });
+    Ok(UsageSummary {
+        total: read.total.into(),
+        last_7_days_usd: read.last_7_days.spend_usd,
+        runs: read.runs.iter().map(|(_, runs)| runs).sum(),
+        columns: columns
+            .map(|(starts_on, spend_usd)| Column {
+                starts_on,
+                spend_usd,
+            })
+            .collect(),
+        kinds: kinds(read.kinds, read.runs)?,
+        models: models.collect::<Result<_, CoreError>>()?,
+        month: read.month,
+        day: read.day,
+    })
+}
+
+/// 1 row for each kind of work that ran or called a model.
+fn kinds(
+    called: Vec<rows::OfKind>,
+    mut ran: Vec<(String, u32)>,
+) -> Result<Vec<KindUsage>, CoreError> {
+    let mut kinds = Vec::new();
+    for row in called {
+        let place = ran.iter().position(|(kind, _)| *kind == row.kind);
+        kinds.push(KindUsage {
+            runs: place.map_or(0, |place| ran.swap_remove(place).1),
+            models: listed("model", &row.models)?,
+            used: row.total.into(),
+            kind: row.kind,
+        });
+    }
+    kinds.extend(ran.into_iter().map(|(kind, runs)| KindUsage {
+        kind,
+        runs,
+        models: Vec::new(),
+        used: Used::default(),
+    }));
+    kinds.sort_by(|one, other| {
+        let by_spend = other.used.spend_usd.total_cmp(&one.used.spend_usd);
+        by_spend.then_with(|| one.kind.cmp(&other.kind))
+    });
+    Ok(kinds)
+}
+
+fn listed<T: DeserializeOwned>(column: &str, json: &str) -> Result<Vec<T>, CoreError> {
+    serde_json::from_str(json).map_err(|error| {
+        let detail = format!("the stored {column} is broken: {error}");
+        CoreError::new(ErrorCode::StoreFailed, detail)
+    })
+}

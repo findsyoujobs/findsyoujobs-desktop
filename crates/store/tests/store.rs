@@ -207,6 +207,7 @@ fn r2_3_every_table_of_the_latest_schema_has_a_writer() -> Outcome {
             "jobs",
             "kind_lanes",
             "llm_calls",
+            "llm_holds",
             "llm_providers",
             "llm_routes",
             "onboarding",
@@ -1578,6 +1579,9 @@ async fn r2_40_a_settings_write_that_panics_before_its_commit_keeps_the_old_valu
                     language: "ar".to_owned(),
                     theme: "dark".to_owned(),
                     country: Some("IN".to_owned()),
+                    scoring_cap: None,
+                    spend_limit_month_usd: None,
+                    spend_limit_day_usd: None,
                 },
             )?;
             panic!("broke before the commit")
@@ -1603,6 +1607,9 @@ async fn r2_12_the_settings_a_job_sets_read_back_and_null_means_for_good() -> Ou
             language: language.to_owned(),
             theme: theme.to_owned(),
             country: country.map(str::to_owned),
+            scoring_cap: country.map(|_| 8),
+            spend_limit_month_usd: country.map(|_| 12.5),
+            spend_limit_day_usd: country.map(|_| 0.0),
         };
         let sent = asked.clone();
         store.write(move |db| settings::set(db, &sent)).await?;

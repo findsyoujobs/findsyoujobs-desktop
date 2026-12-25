@@ -12,6 +12,7 @@ test-seams = ["findsyoujobs-store/test-seams"]
 [dependencies]
 base64 = "0.23"
 open = "5.4.5"
+fastrand = "2"
 findsyoujobs-cdp = { path = "../cdp" }
 findsyoujobs-docs = { path = "../docs" }
 findsyoujobs-sources = { path = "../sources" }

@@ -1,8 +1,10 @@
 //! The connected AI providers, the model of each kind of work, and the ledger of every call.
 
+use std::time::Duration;
+
 use rusqlite::{Connection, OptionalExtension, Row};
 
-use crate::StoreError;
+use crate::{DueAt, StoreError};
 
 const PROVIDERS: &str = "SELECT provider, base_url, has_key, key_hint, test_id FROM llm_providers";
 const PROVIDER: &str = "SELECT provider, base_url, has_key, key_hint, test_id FROM llm_providers
@@ -18,7 +20,11 @@ const SET_ROUTE: &str = "UPDATE llm_routes SET provider = ?2, model = ?3 WHERE k
 const ROUTE_ALL: &str = "UPDATE llm_routes SET provider = ?1, model = ?2";
 const UNROUTE: &str = "UPDATE llm_routes SET provider = NULL, model = NULL WHERE provider = ?1";
 const SENT: &str = "INSERT INTO llm_calls
-    (id, operation_id, kind, provider, model, state, created_at) VALUES (?1, ?2, ?3, ?4, ?5, 'sent', ?6)";
+    (id, operation_id, kind, provider, model, attempt, state, created_at)
+    VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'sent', ?7)";
+const RETRIES_AT: &str = "UPDATE llm_calls SET retry_at = ?2 WHERE id = ?1";
+const LAST_ERRORS: &str = "SELECT ifnull(error_code, '') FROM llm_calls
+    WHERE provider = ?1 AND state IN ('ok', 'failed') ORDER BY rowid DESC LIMIT ?2";
 const SET_REFERENCE: &str = "UPDATE llm_calls SET provider_ref = ?2 WHERE id = ?1";
 const SETTLE: &str = "UPDATE llm_calls SET state = ?2, error_code = ?3, tokens_in = ?4,
     tokens_out = ?5, tokens_cache_read = ?6, tokens_cache_write = ?7, cost_usd = ?8,
@@ -37,6 +43,8 @@ pub(crate) const STATEMENTS: &[&str] = &[
     ROUTE_ALL,
     UNROUTE,
     SENT,
+    RETRIES_AT,
+    LAST_ERRORS,
     SET_REFERENCE,
     SETTLE,
     UNSETTLED,
@@ -71,6 +79,8 @@ pub struct Sent {
     pub kind: String,
     pub provider: String,
     pub model: String,
+    /// From 1 to 3.
+    pub attempt: u8,
     pub created_at: i64,
 }
 
@@ -155,6 +165,7 @@ pub fn sent(db: &Connection, call: &Sent) -> Result<(), StoreError> {
             &call.kind,
             &call.provider,
             &call.model,
+            call.attempt,
             call.created_at,
         ),
     )?;
@@ -187,6 +198,26 @@ pub fn settle(db: &Connection, id: &str, end: &Settled) -> Result<(), StoreError
         |_| Ok(()),
     )?;
     Ok(())
+}
+
+/// Keeps when the next attempt after this one starts, and returns that time to wait for.
+pub fn retries_at(
+    db: &Connection,
+    id: &str,
+    now_ms: i64,
+    gap: Duration,
+) -> Result<DueAt, StoreError> {
+    let due = DueAt::after(now_ms, gap);
+    db.execute(RETRIES_AT, (id, due.at_ms()))?;
+    Ok(due)
+}
+
+/// How the provider's last calls ended, the newest first: each one's error code, or an empty text
+/// for a call that worked.
+pub fn last_errors(db: &Connection, provider: &str, most: u8) -> Result<Vec<String>, StoreError> {
+    let mut last = db.prepare(LAST_ERRORS)?;
+    let rows = last.query_map((provider, most), |row| row.get(0))?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
 /// Ends each call that is still `sent` with the end that `end_of` gives for its provider.

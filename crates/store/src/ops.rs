@@ -36,17 +36,17 @@ const NEXT: &str =
     WHERE o.state = 'queued' AND l.lane = ?1
     ORDER BY o.requested_by IN ('user', 'agent') DESC, p.value, o.rowid LIMIT 1";
 const CLAIM: &str = "UPDATE operations SET state = 'running', started_at = ?2
-    WHERE id = ?1 AND state = 'queued' RETURNING id, kind, input";
+    WHERE id = ?1 AND state = 'queued' RETURNING id, kind, input, requested_by";
 const END: &str = "UPDATE operations SET state = ?3, result = ?4, error_code = ?5,
-    error_detail = ?6, finished_at = ?7, finished_running_ms = ?8
+    error_detail = ?6, finished_at = ?7, finished_running_ms = ?8, hold_id = NULL
     WHERE id = ?1 AND state = ?2 RETURNING id, kind, state";
 const RECOVER: &str = "UPDATE operations SET state = 'interrupted', finished_at = ?1,
     finished_running_ms = ?2 WHERE state = 'running'";
 const INPUT: &str = "SELECT input FROM operations WHERE id = ?1";
-const QUEUED: &str =
-    "SELECT id FROM operations WHERE kind = ?1 AND state = 'queued' ORDER BY rowid";
-const HURRY: &str = "UPDATE operations SET requested_by = ?3
-    WHERE kind = ?1 AND job_id = ?2 AND state = 'queued'";
+const NOT_STARTED: &str = "SELECT id, state FROM operations
+    WHERE kind = ?1 AND state IN ('queued', 'waiting') ORDER BY rowid";
+const HURRY: &str = "UPDATE operations SET requested_by = ?3, state = 'queued', hold_id = NULL
+    WHERE kind = ?1 AND job_id = ?2 AND state IN ('queued', 'waiting')";
 const LAST_BATCH: &str = "SELECT batch_id, error_code, count(*), count(finished_at) FROM operations
     WHERE batch_id = (SELECT batch_id FROM operations
         WHERE kind = ?1 AND batch_id IS NOT NULL ORDER BY rowid DESC LIMIT 1)
@@ -74,7 +74,7 @@ pub(crate) const STATEMENTS: &[&str] = &[
     END,
     RECOVER,
     INPUT,
-    QUEUED,
+    NOT_STARTED,
     HURRY,
     LAST_BATCH,
     LAST_RESULT,
@@ -199,6 +199,7 @@ pub struct Claimed {
     pub id: String,
     pub kind: String,
     pub input: Value,
+    pub requested_by: RequestedBy,
 }
 
 /// How an operation ends.
@@ -214,8 +215,8 @@ pub enum End {
     },
 }
 
-/// A row that just got its final state.
-pub struct Ended {
+/// A row that just got another state.
+pub struct Moved {
     pub id: String,
     pub kind: String,
     pub state: State,
@@ -268,6 +269,7 @@ pub fn claim(db: &Connection, id: &str, now_ms: i64) -> Result<Claimed, StoreErr
             id: row.get(0)?,
             kind: row.get(1)?,
             input: row.get(2)?,
+            requested_by: row.get(3)?,
         })
     })?)
 }
@@ -281,7 +283,7 @@ pub fn end(
     end: &End,
     now_ms: i64,
     running_ms: i64,
-) -> Result<Ended, StoreError> {
+) -> Result<Moved, StoreError> {
     let (state, result, code, detail) = match end {
         End::Succeeded(result) => (State::Succeeded, Some(result.to_string()), None, None),
         End::Failed { code, detail } => (State::Failed, None, Some(code), Some(detail)),
@@ -297,13 +299,7 @@ pub fn end(
         now_ms,
         running_ms,
     );
-    let ended = db.query_row(END, row, |row| {
-        Ok(Ended {
-            id: row.get(0)?,
-            kind: row.get(1)?,
-            state: row.get(2)?,
-        })
-    })?;
+    let ended = db.query_row(END, row, moved)?;
     db.execute(SET_RUNNING_MS, [running_ms])?;
     Ok(ended)
 }
@@ -320,15 +316,15 @@ pub fn input(db: &Connection, id: &str) -> Result<Value, StoreError> {
     Ok(db.query_row(INPUT, [id], |row| row.get(0))?)
 }
 
-/// The queued operations of `kind`, the oldest first.
-pub fn queued(db: &Connection, kind: &str) -> Result<Vec<String>, StoreError> {
-    let mut queued = db.prepare(QUEUED)?;
-    let ids = queued.query_map([kind], |row| row.get(0))?;
-    Ok(ids.collect::<rusqlite::Result<_>>()?)
+/// The operations of `kind` that are queued or wait on a hold, with which of both, the oldest first.
+pub fn not_started(db: &Connection, kind: &str) -> Result<Vec<(String, State)>, StoreError> {
+    let mut not_started = db.prepare(NOT_STARTED)?;
+    let rows = not_started.query_map([kind], |row| Ok((row.get(0)?, row.get(1)?)))?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
-/// Gives the queued operation of `kind` about this job to `requested_by`, so it goes on in their
-/// lane.
+/// Gives the operation of `kind` about this job to `requested_by`, so it goes on in their lane. One
+/// that waits on a hold is queued again, because the hold may not stop them.
 pub fn hurry(
     db: &Connection,
     kind: &str,
@@ -404,6 +400,14 @@ pub fn list(
         .query_map((&filter.kind, &states, limit, offset), operation)?
         .collect::<rusqlite::Result<_>>()?;
     Ok((total, page))
+}
+
+pub(crate) fn moved(row: &Row<'_>) -> rusqlite::Result<Moved> {
+    Ok(Moved {
+        id: row.get("id")?,
+        kind: row.get("kind")?,
+        state: row.get("state")?,
+    })
 }
 
 fn operation(row: &Row<'_>) -> rusqlite::Result<Operation> {
