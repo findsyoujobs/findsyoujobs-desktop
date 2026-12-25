@@ -28,6 +28,9 @@ const LATER: [&str; 4] = [
     "CREATE INDEX notes_by_body ON notes (body);",
 ];
 
+/// The 1 table whose rows the app ships. A migration that brings a new kind of work adds rows to it.
+const LANES: &str = "kind_lanes";
+
 type Note = (i64, String, Option<f64>, Option<Vec<u8>>);
 type Rows = BTreeMap<String, Vec<Vec<Value>>>;
 
@@ -185,7 +188,11 @@ fn migrates(left: &Left, version: usize, schema: &[&str]) -> TestCaseResult {
 
     let state = format!("P22: from version {version}");
     let after = read_only(&folder.join(FILE_NAME))?;
-    prop_assert_eq!(&rows(&after, &left.tables)?, &left.rows, "{}", state);
+    let mut kept = rows(&after, &left.tables)?;
+    if let Some(lanes) = kept.get_mut(LANES) {
+        lanes.retain(|lane| left.rows[LANES].contains(lane));
+    }
+    prop_assert_eq!(&kept, &left.rows, "{}", state);
     let backup = read_only(&folder.join("backups").join(format!("{version}.sqlite")))?;
     prop_assert_eq!(&tables(&backup)?, &left.tables, "{}", state);
     prop_assert_eq!(&rows(&backup, &left.tables)?, &left.rows, "{}", state);
