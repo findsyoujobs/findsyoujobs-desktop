@@ -28,7 +28,7 @@ pub use limits::MAX_TEXT_BYTES;
 use limits::{Deadline, MAX_FILE_BYTES, MAX_TIME, at_most};
 pub use page::{html, page};
 use sniff::Content;
-pub use tailor::{Changes, Finding, FindingCode, Master, Pick, Shortened, changes};
+pub use tailor::{Changes, Finding, FindingCode, Master, Pick, Shortened, changes, name};
 
 /// The kind of file a resume came from. The file's content decides it. Its name only tells
 /// markdown from plain text.

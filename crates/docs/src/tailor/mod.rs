@@ -61,6 +61,12 @@ impl Finding {
     }
 }
 
+/// The name at the top of a resume: its first heading that names no section, or its first line that
+/// is no contact.
+pub fn name(markdown: &str) -> Option<String> {
+    outline::name(markdown)
+}
+
 /// The candidate's own resume, taken apart.
 pub struct Master(Outline);
 

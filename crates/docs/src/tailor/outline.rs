@@ -200,6 +200,18 @@ pub(super) fn bare(line: &str) -> &str {
     line.trim_matches(['#', '*', ' ', '\t'])
 }
 
+pub(super) fn name(markdown: &str) -> Option<String> {
+    let lines = match Outline::read(markdown) {
+        Some(outline) => outline.header,
+        None => lines(markdown),
+    };
+    let lines = lines.iter().filter(|line| !is_contact(line));
+    let lines: Vec<&String> = lines.collect();
+    let titled = lines.iter().find(|line| heading(line).is_some());
+    let name = bare(titled.or(lines.first())?);
+    (!name.is_empty()).then(|| name.to_owned())
+}
+
 impl Outline {
     /// `None` when the resume has no section.
     pub fn read(markdown: &str) -> Option<Self> {
