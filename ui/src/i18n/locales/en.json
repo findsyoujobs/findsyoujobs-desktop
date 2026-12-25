@@ -350,6 +350,7 @@
     "add": "Add {{name}}",
     "suggestions": "Suggestions",
     "suggested": "Suggested from your resume",
+    "from_resume": "{{number}} suggested from your resume",
     "suggest": "Suggest titles from my resume",
     "again": "Suggest again",
     "cost": "This is 1 call to your AI model, and your provider can charge you for it.",

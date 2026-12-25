@@ -350,6 +350,7 @@
     "add": "Adicionar {{name}}",
     "suggestions": "Sugestões",
     "suggested": "Sugeridos a partir do seu currículo",
+    "from_resume": "Sugeridos a partir do seu currículo: {{number}}",
     "suggest": "Sugerir cargos a partir do meu currículo",
     "again": "Sugerir de novo",
     "cost": "É 1 chamada ao seu modelo de IA, e seu provedor pode cobrar por ela.",

@@ -350,6 +350,7 @@
     "add": "{{name}} hinzufügen",
     "suggestions": "Vorschläge",
     "suggested": "Aus deinem Lebenslauf vorgeschlagen",
+    "from_resume": "{{number}} aus deinem Lebenslauf vorgeschlagen",
     "suggest": "Titel aus meinem Lebenslauf vorschlagen",
     "again": "Neu vorschlagen",
     "cost": "Das ist 1 Aufruf deines KI-Modells, den dein Anbieter dir berechnen kann.",

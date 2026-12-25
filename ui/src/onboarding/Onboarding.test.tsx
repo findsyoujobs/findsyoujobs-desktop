@@ -187,7 +187,7 @@ test("without a model there is no call: the user types a title, and the app says
   expect(await screen.findByText("No AI model is connected. You can type your job titles yourself.")).toBeTruthy();
   expect(screen.queryByRole("alert")).toBeNull();
 
-  await user.type(screen.getByRole("combobox", { name: "Add a title" }), "plat{Enter}");
+  await user.type(screen.getByRole("combobox", { name: "Add a title" }), "Platform Engineer{Enter}");
   await vi.waitFor(() => expect(chips("Job titles")).toEqual(["Platform Engineer"]));
   await press(user, "Continue");
   await heading("You're set");

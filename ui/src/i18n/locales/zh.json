@@ -350,6 +350,7 @@
     "add": "添加{{name}}",
     "suggestions": "建议",
     "suggested": "根据你的简历建议",
+    "from_resume": "根据你的简历建议了 {{number}} 个",
     "suggest": "根据我的简历建议职位名称",
     "again": "重新建议",
     "cost": "这会调用 1 次你的 AI 模型，你的提供商可能会收费。",

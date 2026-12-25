@@ -228,6 +228,8 @@ export function Wanted({ shell, store, needsTitle = true }: { shell: Ready; stor
   }
   const { prefs, unsaved } = state;
   const form: FormProps = { shell, prefs, save: store.save };
+  const read = new Set(prefs.suggested?.titles.map((title) => title.toLowerCase()));
+  const fromResume = prefs.titles.filter((title) => read.has(title.toLowerCase())).length;
   return (
     <>
       {unsaved && <Failure t={t} title={t("wanted.unsaved")} error={unsaved.error} again={t("unsaved.retry")} retry={unsaved.retry} />}
@@ -237,6 +239,15 @@ export function Wanted({ shell, store, needsTitle = true }: { shell: Ready; stor
             t={t}
             name={t("wanted.titles")}
             hint={t("wanted.add_title")}
+            note={
+              fromResume > 0 && (
+                <p className="flex items-center gap-1 text-[12px] text-mute">
+                  <Icon name="spark" size={12} />
+                  {t("wanted.from_resume", { number: fromResume })}
+                </p>
+              )
+            }
+            splits
             items={prefs.titles}
             words={(title) => title}
             typed={(text) => text}
@@ -255,6 +266,7 @@ export function Wanted({ shell, store, needsTitle = true }: { shell: Ready; stor
             words={(place) => placeName(t, place)}
             typed={(label): WantedPlace => ({ geonames_id: null, label, kind: "typed" })}
             find={(text) => findPlaces(t, text)}
+            suggestsFirst
             put={(places) => store.save({ places })}
           />
           {prefs.places.length === 0 && <p className={small}>{t("wanted.any_place")}</p>}

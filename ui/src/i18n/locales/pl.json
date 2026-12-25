@@ -350,6 +350,7 @@
     "add": "Dodaj: {{name}}",
     "suggestions": "Podpowiedzi",
     "suggested": "Podpowiedzi z Twojego CV",
+    "from_resume": "Podpowiedzi z Twojego CV: {{number}}",
     "suggest": "Podpowiedz stanowiska z mojego CV",
     "again": "Podpowiedz ponownie",
     "cost": "To 1 wywołanie Twojego modelu AI, za które dostawca może pobrać opłatę.",

@@ -1,13 +1,14 @@
-import { type KeyboardEvent, useId, useRef, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useId, useRef, useState } from "react";
 import { CoreError } from "../api/client";
 import type { Translate } from "../i18n/i18n";
 import { Icon } from "../icons";
 
 const longest = 100;
+const commas = /[,،，、]/;
 
-/** What the list under the field holds. `endsAsTyped` tells if its last option is the text as typed. */
-type Offer<T> = { options: T[]; endsAsTyped: boolean };
-const nothing = { options: [], endsAsTyped: false };
+/** What the list under the field holds. `own` is the option for the text as typed, when no suggestion says the same. `best` is what Enter takes, or -1 for no option. */
+type Offer<T> = { options: T[]; own: T | undefined; best: number };
+const nothing = { options: [], own: undefined, best: -1 };
 
 type Props<T> = {
   t: Translate;
@@ -15,26 +16,37 @@ type Props<T> = {
   name: string;
   /** What the field asks for, such as "Add a title". */
   hint: string;
+  /** What stands beside the name. */
+  note?: ReactNode;
   items: readonly T[];
   words: (item: T) => string;
   /** The item for a text the core does not know. */
   typed: (text: string) => T;
   find?: (text: string) => Promise<T[]>;
+  /** Whether Enter takes the best suggestion before the text as typed. Leaving the field then adds nothing. */
+  suggestsFirst?: boolean;
+  /** Whether a comma ends an item, as Enter does. */
+  splits?: boolean;
   /** Why the last item can't go, when the list needs 1. */
   needsOne?: string;
   put: (items: T[]) => void;
 };
 
-/** A list of chips, with a field that suggests what to add. Enter takes the first suggestion, and the last one is the text as typed. */
-export function Picker<T>({ t, name, hint, items, words, typed, find, needsOne, put }: Props<T>) {
+/** A list of chips, with a field that suggests what to add. Enter, and leaving the field, add the text as typed. */
+export function Picker<T>({ t, name, hint, note, items, words, typed, find, suggestsFirst = false, splits = false, needsOne, put }: Props<T>) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const asked = useRef<Promise<Offer<T>>>(Promise.resolve(nothing));
   const [text, setText] = useState("");
-  const [{ options, endsAsTyped }, setOffer] = useState<Offer<T>>(nothing);
-  const [at, setAt] = useState(0);
+  const [{ options, own, best }, setOffer] = useState<Offer<T>>(nothing);
+  const [moved, setMoved] = useState<number>();
   const [failed, setFailed] = useState<{ error: unknown }>();
   const locked = needsOne !== undefined && items.length === 1 ? needsOne : undefined;
+  const at = moved ?? best;
+  const picked = options[at];
+
+  const isSame = (one: T, other: T): boolean => words(one).toLowerCase() === words(other).toLowerCase();
+  const has = (list: readonly T[], item: T): boolean => list.some((other) => isSame(other, item));
 
   async function offer(next: string): Promise<Offer<T>> {
     if (next.trim() === "") return nothing;
@@ -47,15 +59,16 @@ export function Picker<T>({ t, name, hint, items, words, typed, find, needsOne, 
       setFailed({ error });
     }
     const own = typed(next.trim());
-    const has = (list: readonly T[], item: T): boolean => list.some((other) => words(other).toLowerCase() === words(item).toLowerCase());
     const fresh = found.filter((item) => !has(items, item));
-    const endsAsTyped = !has(items, own) && !has(found, own);
-    return { options: endsAsTyped ? [...fresh, own] : fresh, endsAsTyped };
+    if (!has(items, own) && !has(found, own)) return { options: suggestsFirst ? [...fresh, own] : [own, ...fresh], own, best: 0 };
+    if (suggestsFirst) return { options: fresh, own: undefined, best: 0 };
+    const named = fresh.filter((item) => isSame(item, own));
+    return { options: [...named, ...fresh.filter((item) => !isSame(item, own))], own: undefined, best: named.length - 1 };
   }
 
   function look(next: string): void {
     setText(next);
-    setAt(0);
+    setMoved(undefined);
     const answer = offer(next);
     asked.current = answer;
     void answer.then((found) => {
@@ -66,29 +79,68 @@ export function Picker<T>({ t, name, hint, items, words, typed, find, needsOne, 
   function close(): void {
     asked.current = Promise.resolve(nothing);
     setOffer(nothing);
+    setMoved(undefined);
   }
 
-  function take(item: T): void {
-    put([...items, item]);
+  function empty(): void {
     setText("");
     close();
   }
 
-  async function takeFirst(): Promise<void> {
-    const item = (await asked.current).options[at];
+  function take(item: T): void {
+    put([...items, item]);
+    empty();
+  }
+
+  async function takeBest(): Promise<void> {
+    const found = await asked.current;
+    const item = found.options[moved ?? found.best];
     if (item !== undefined) take(item);
+  }
+
+  /** Adds each text that is not there yet, in the letters of the suggestion that says the same. */
+  function add(texts: readonly string[]): void {
+    const fresh: T[] = [];
+    for (const text of texts.map((text) => text.trim())) {
+      const item = options.find((option) => isSame(option, typed(text))) ?? typed(text);
+      if (text !== "" && !has([...items, ...fresh], item)) fresh.push(item);
+    }
+    if (fresh.length > 0) put([...items, ...fresh]);
+  }
+
+  const parts = (all: string): string[] => (splits ? all.split(commas) : [all]);
+
+  function addTyped(): void {
+    add(parts(text));
+    empty();
+  }
+
+  function change(next: string, isComposing: boolean): void {
+    const texts = isComposing ? [next] : parts(next);
+    add(texts.slice(0, -1));
+    look(texts.at(-1) ?? "");
+  }
+
+  /** A window that loses the focus blurs its field too, and that field stays the document's active one. */
+  function leave(): void {
+    if (suggestsFirst || document.activeElement === input.current) close();
+    else addTyped();
   }
 
   function press(event: KeyboardEvent<HTMLInputElement>): void {
     if (event.nativeEvent.isComposing) return;
-    const by = { ArrowDown: 1, ArrowUp: -1 }[event.key];
-    if (by !== undefined && options.length > 0) {
+    if (event.key === "ArrowDown" && options.length > 0) {
       event.preventDefault();
-      setAt((at + by + options.length) % options.length);
+      setMoved((at + 1) % options.length);
+    }
+    if (event.key === "ArrowUp" && options.length > 0) {
+      event.preventDefault();
+      setMoved((at <= 0 ? options.length : at) - 1);
     }
     if (event.key === "Enter") {
       event.preventDefault();
-      void takeFirst();
+      if (suggestsFirst || moved !== undefined) void takeBest();
+      else addTyped();
     }
     if (event.key === "Escape") close();
   }
@@ -100,7 +152,10 @@ export function Picker<T>({ t, name, hint, items, words, typed, find, needsOne, 
 
   return (
     <section aria-label={name} className="flex flex-col gap-1.5">
-      <h3 className="text-[13px] font-bold">{name}</h3>
+      <div className="flex flex-wrap items-baseline gap-x-2">
+        <h3 className="text-[13px] font-bold">{name}</h3>
+        {note}
+      </div>
       <div className="relative">
         <div className="flex flex-wrap gap-1.5 rounded-[10px] bg-fill p-[7px] outline-offset-2 outline-acc has-[input:focus-visible]:outline-2">
           <ul aria-label={name} className="contents">
@@ -130,21 +185,21 @@ export function Picker<T>({ t, name, hint, items, words, typed, find, needsOne, 
             aria-autocomplete="list"
             aria-expanded={options.length > 0}
             aria-controls={options.length > 0 ? id : undefined}
-            aria-activedescendant={options.length > 0 ? `${id}-${at}` : undefined}
+            aria-activedescendant={picked === undefined ? undefined : `${id}-${at}`}
             autoComplete="off"
             spellCheck={false}
             maxLength={longest}
             placeholder={hint}
             value={text}
-            onChange={({ target }) => look(target.value)}
+            onChange={({ target, nativeEvent }) => change(target.value, nativeEvent instanceof InputEvent && nativeEvent.isComposing)}
             onFocus={() => look(text)}
-            onBlur={close}
+            onBlur={leave}
             onKeyDown={press}
             className="h-7 min-w-[90px] flex-[1_1_160px] bg-transparent px-1 text-[13px] outline-none placeholder:text-ink3"
           />
         </div>
         {options.length > 0 && (
-          <ul id={id} role="listbox" aria-label={t("wanted.suggestions")} className="absolute inset-x-0 top-full z-10 mt-1.5 rounded-xl bg-win p-1.5 shadow-winSh">
+          <ul id={id} role="listbox" aria-label={t("wanted.suggestions")} className="absolute inset-x-0 top-full z-10 mt-1.5 flex flex-col gap-px rounded-xl bg-win p-1.5 shadow-winSh">
             {options.map((item, spot) => (
               <li
                 key={words(item)}
@@ -153,10 +208,10 @@ export function Picker<T>({ t, name, hint, items, words, typed, find, needsOne, 
                 aria-selected={spot === at}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => take(item)}
-                className={`flex min-h-[34px] cursor-pointer items-center rounded-lg px-2.5 text-[13.5px] ${spot === at ? "bg-rowSel font-semibold" : ""}`}
+                className={`flex min-h-[34px] cursor-pointer items-center rounded-lg px-2.5 ${item === own ? "text-[13px]" : "text-[13.5px]"} ${spot === at ? "bg-rowSel font-semibold" : item === own ? "text-ink3" : ""} ${spot > 0 && (item === own || options[spot - 1] === own) ? "border-t border-line" : ""}`}
               >
                 <span dir="auto" className="min-w-0 wrap-anywhere">
-                  {endsAsTyped && spot === options.length - 1 ? t("wanted.typed", { text: words(item) }) : words(item)}
+                  {item === own ? t("wanted.typed", { text: words(item) }) : words(item)}
                 </span>
               </li>
             ))}

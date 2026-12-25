@@ -350,6 +350,7 @@
     "add": "Ajouter {{name}}",
     "suggestions": "Suggestions proposées",
     "suggested": "Suggérés d'après votre CV",
+    "from_resume": "Suggérés d'après votre CV : {{number}}",
     "suggest": "Suggérer des intitulés d'après mon CV",
     "again": "Suggérer à nouveau",
     "cost": "C'est 1 appel à votre modèle d'IA, que votre fournisseur peut vous facturer.",

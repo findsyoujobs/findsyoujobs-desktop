@@ -350,6 +350,7 @@
     "add": "{{name}} toevoegen",
     "suggestions": "Suggesties",
     "suggested": "Voorgesteld op basis van je cv",
+    "from_resume": "{{number}} voorgesteld op basis van je cv",
     "suggest": "Titels voorstellen op basis van mijn cv",
     "again": "Opnieuw voorstellen",
     "cost": "Dit is 1 aanroep van je AI-model, die je aanbieder in rekening kan brengen.",
