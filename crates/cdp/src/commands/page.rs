@@ -215,6 +215,28 @@ impl EventKind for FrameNavigated {
     const METHOD: &'static str = "Page.frameNavigated";
 }
 
+/// A frame asked for a new document, or asked for one to open elsewhere. From then until the new
+/// document comes, Chrome answers no read of the old one.
+#[derive(Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FrameRequestedNavigation {
+    pub frame_id: FrameId,
+    pub disposition: Disposition,
+}
+
+/// Where a new document goes.
+#[derive(Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Disposition {
+    CurrentTab,
+    #[serde(other)]
+    Elsewhere,
+}
+
+impl EventKind for FrameRequestedNavigation {
+    const METHOD: &'static str = "Page.frameRequestedNavigation";
+}
+
 /// A frame left the session: the page removed it, or it moved to a session of its own.
 #[derive(Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]

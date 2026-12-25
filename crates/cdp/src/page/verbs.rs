@@ -3,8 +3,8 @@ use std::time::Duration;
 
 use serde::Deserialize;
 use serde_json::{Value, json};
-use tokio::join;
 use tokio::sync::broadcast::error::TryRecvError;
+use tokio::{join, select};
 
 use super::keys::{Key, Leave, TypingPlan, key_for, plain_key};
 use super::{Node, Page, PageError, Point, gone};
@@ -143,6 +143,7 @@ impl Page {
     pub async fn click(&self, node: &Node, path: &MousePath) -> Result<Pressed, PageError> {
         let at = self.reach(node, path, "click").await?;
         let mut events = self.0.client.events()?;
+        let asked = self.asked();
         let press = async {
             self.mouse_event(MouseAction::Press, at).await?;
             self.mouse_event(MouseAction::Release, at).await
@@ -152,7 +153,11 @@ impl Page {
         if !receipt?.is_some_and(|click| click.trusted) {
             return Err(PageError::ClickNotReceived);
         }
-        let mut pressed: Pressed = match self.on(node, "pressed", vec![]).await {
+        let read = select! {
+            read = self.on(node, "pressed", vec![]) => read,
+            left = self.leaves(node, asked) => left.map(|()| Pressed::default()),
+        };
+        let mut pressed: Pressed = match read {
             Err(PageError::NodeGone { .. }) => Pressed::default(),
             read => read?,
         };
@@ -398,12 +403,17 @@ impl Page {
         node: &Node,
         act: impl Future<Output = Result<(), PageError>>,
     ) -> (Result<Option<Receipt>, PageError>, Result<(), PageError>) {
+        let asked = self.asked();
         let receipt = self.on::<Option<Receipt>>(node, "receipt", vec![]);
         let act = async {
             self.on::<Value>(node, "awaited", vec![]).await?;
             let sent = act.await;
-            match self.on::<Value>(node, "giveUp", vec![]).await {
-                Ok(_) | Err(PageError::NodeGone { .. }) => sent,
+            let gave_up = select! {
+                gave_up = self.on::<Value>(node, "giveUp", vec![]) => gave_up.map(drop),
+                left = self.leaves(node, asked) => left,
+            };
+            match gave_up {
+                Ok(()) | Err(PageError::NodeGone { .. }) => sent,
                 Err(error) => Err(error),
             }
         };
@@ -415,6 +425,10 @@ impl Page {
         self.call(&event).await?;
         self.mouse_is_at(at);
         Ok(())
+    }
+
+    fn asked(&self) -> usize {
+        self.0.state.borrow().asked.len()
     }
 
     async fn focus(&self, node: &Node) -> Result<(), PageError> {

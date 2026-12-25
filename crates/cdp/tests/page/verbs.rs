@@ -97,6 +97,20 @@ async fn a_file_is_dropped_on_a_zone_and_a_deaf_zone_is_named() -> Outcome {
 }
 
 #[tokio::test]
+async fn a_click_that_sends_a_form_ends_before_the_server_answers() -> Outcome {
+    let rig = Rig::start().await?;
+    let page = rig.at("slow-form.html").await?;
+    let at_once = MousePath::straight(0, Duration::ZERO);
+    for turn in 0..30 {
+        let send = done(page.find("#send")).await?;
+        let clicked = done(page.click(&send, &at_once)).await;
+        clicked.map_err(|error| format!("click {turn}: {error}"))?;
+        done(page.stop_loading()).await?;
+    }
+    Ok(())
+}
+
+#[tokio::test]
 async fn a_click_that_leaves_the_page_is_received_every_time() -> Outcome {
     let rig = Rig::start().await?;
     let page = rig.at("next.html").await?;

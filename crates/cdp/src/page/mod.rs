@@ -492,7 +492,7 @@ impl Page {
         let read = CallFunctionOn::new(&list, read, vec![]);
         let read = client.call(session, &read).await.map_err(lost)?;
         let read: Vec<T> = parsed(read.into_value()?)?;
-        self.release(&document.session, list).await;
+        self.release(&document.session, list);
         Ok(nodes.into_iter().zip(read).collect())
     }
 
@@ -530,17 +530,38 @@ impl Page {
                 document: document.clone(),
                 id: node.backend_node_id,
             });
-            self.release(&document.session, object_id).await;
+            self.release(&document.session, object_id);
         }
-        self.release(&document.session, list).await;
+        self.release(&document.session, list);
         Ok(nodes)
     }
 
-    async fn release(&self, session: &SessionId, object_id: RemoteObjectId) {
-        let release = ReleaseObject { object_id };
-        if let Err(error) = self.0.client.call(Some(session), &release).await {
-            eprintln!("Chrome forgot an object with its document: {error}");
+    fn release(&self, session: &SessionId, object_id: RemoteObjectId) {
+        let (client, session) = (self.0.client.clone(), session.clone());
+        tokio::spawn(async move {
+            let release = ReleaseObject { object_id };
+            if let Err(error) = client.call(Some(&session), &release).await {
+                eprintln!("Chrome forgot an object with its document: {error}");
+            }
+        });
+    }
+
+    /// Ends once the document of `node`, or one around it, is about to give way to a new one. `asked`
+    /// is how many documents the page's frames had asked for before the act.
+    async fn leaves(&self, node: &Node, asked: usize) -> Result<(), PageError> {
+        let documents = self.documents()?;
+        let mut frames = vec![node.document.frame.clone()];
+        let mut parent = node.document.parent.clone();
+        while let Some(frame) = parent {
+            let above = documents.iter().find(|above| above.frame == frame);
+            parent = above.and_then(|above| above.parent.clone());
+            frames.push(frame);
         }
+        let is_leaving = |state: &PageState| {
+            let mut since = state.asked.iter().skip(asked);
+            since.any(|frame| frames.contains(frame)).then_some(())
+        };
+        self.until(is_leaving).await
     }
 
     fn still_there(&self, node: &Node) -> Result<(), PageError> {
@@ -599,7 +620,7 @@ impl Page {
         let call = CallFunctionOn::new(&object, &function, arguments);
         let answer = self.0.client.call(Some(session), &call).await;
         let answer = answer.map_err(lost)?.into_value()?;
-        self.release(session, object).await;
+        self.release(session, object);
         match answer {
             Value::Object(mut answer) if !answer.contains_key("gone") => {
                 parsed(answer.remove("done").unwrap_or(Value::Null))
