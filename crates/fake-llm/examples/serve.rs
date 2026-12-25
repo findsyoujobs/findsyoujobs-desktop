@@ -95,8 +95,8 @@ async fn main() -> Result<(), Box<dyn Error>> {
         match name.as_str() {
             "scores" => fake.otherwise(scores),
             "held" => {
-                let (reply, _, release) = Reply::stream().hold();
-                held.push(release);
+                let (reply, reached, release) = Reply::stream().hold();
+                held.push((reached, release));
                 fake.script(reply);
             }
             _ => fake.script(reply(&name)?),
