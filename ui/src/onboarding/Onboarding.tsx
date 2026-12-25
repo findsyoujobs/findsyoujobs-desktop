@@ -12,6 +12,7 @@ import type { ResumeState, ResumeStore } from "../resume/resume";
 import { fixWords, Providers, whyNot } from "../settings/Providers";
 import { quiet } from "../settings/controls";
 import { CountrySelect, LanguageSelect } from "../settings/General";
+import { readsResume } from "../settings/cost";
 import { type ModelsState, type ModelsStore, pickOf, readerOf, works } from "../settings/models";
 import { NotSaved } from "../settings/NotSaved";
 import type { Ready } from "../shell";
@@ -94,7 +95,7 @@ function OpenedStep({ shell, onboarding, going, step, go, words, disabled = fals
       <div className="flex flex-col gap-3.5 border-t border-line ps-[54px] pe-[22px] py-3.5">
         {failure}
         {going.error !== undefined && <Failure t={t} title={t("onboarding.failed")} error={going.error} />}
-        <div className="flex items-center gap-3.5">
+        <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2.5">
           <button
             type="button"
             disabled={disabled || going.saving}
@@ -109,7 +110,7 @@ function OpenedStep({ shell, onboarding, going, step, go, words, disabled = fals
               {t("resume.cancel")}
             </button>
           )}
-          {before !== undefined && <p className="min-w-0 flex-1 text-[12.5px] leading-[1.45] text-mute">{before}</p>}
+          {before && <p className="min-w-0 flex-[1_1_220px] text-[12.5px] leading-[1.45] text-mute">{before}</p>}
         </div>
       </div>
     </section>
@@ -194,15 +195,12 @@ function LanguageStep(props: Props) {
 }
 
 function ModelStep(props: Props) {
-  const { shell, onboarding, models, resume, usage, going } = props;
+  const { shell, onboarding, models, usage, going } = props;
   const { t } = shell;
   const state = useSyncExternalStore(models.subscribe, models.read);
-  const { kept } = useSyncExternalStore(resume.subscribe, resume.read);
   const pick = state.phase === "kept" ? pickOf(state) : undefined;
   const isChecking = ["queued", "running", "waiting"].includes(pick?.connection?.last_test?.state ?? "");
-  const hasNone = state.phase === "kept" && state.providers.every(({ connection }) => connection === null);
   const isReady = state.phase === "kept" && state.providers.some(works);
-  const reads = hasNone && kept.phase === "kept" && kept.resume !== null ? t("onboarding.connecting_reads") : undefined;
   const without = t("onboarding.without");
   return (
     <OpenedStep
@@ -211,7 +209,7 @@ function ModelStep(props: Props) {
       disabled={state.phase === "loading" || isChecking}
       words={pick ? t("onboarding.continue_with", { name: t(`models.name.${pick.provider}`) }) : without}
       go={() => onboarding.complete("model", pick?.provider)}
-      before={pick ? reads : t("onboarding.no_model")}
+      before={state.phase === "kept" && pick ? readsResume(t, state, pick) : t("onboarding.no_model")}
       other={
         pick &&
         !isReady && (
@@ -223,7 +221,7 @@ function ModelStep(props: Props) {
       cancel={() => onboarding.look(going.step)}
     >
       <p className="text-[14px] leading-[1.55] text-ink2">{t("onboarding.model_line")}</p>
-      <Providers shell={shell} store={models} usage={usage} inOnboarding starts={reads} />
+      <Providers shell={shell} store={models} usage={usage} inOnboarding />
     </OpenedStep>
   );
 }

@@ -1,6 +1,6 @@
 import { type ReactNode, useSyncExternalStore } from "react";
 import { call } from "../api/client";
-import type { Company, ErrorCode, Hold, KnownProvider } from "../api/types";
+import type { Billing, Company, ErrorCode, Hold, KnownProvider } from "../api/types";
 import { count, moment } from "../discover/words";
 import { dollars } from "../dollars";
 import { Failure } from "../Failure";
@@ -11,7 +11,8 @@ import { because, goesOn, joined } from "../usage/holds";
 import type { UsageStore } from "../usage/store";
 import { Group } from "./Card";
 import { quiet, strong } from "./controls";
-import { exampleAddress, type Kept, type ModelsStore, pickOf, subscriptionOf } from "./models";
+import { checkCost, readsResume } from "./cost";
+import { exampleAddress, hasNoProvider, type Kept, type ModelsStore, pickOf, subscriptionOf } from "./models";
 import { Opened } from "./Opened";
 
 type Props = {
@@ -20,8 +21,6 @@ type Props = {
   usage: UsageStore;
   /** In onboarding the user picks 1 provider for all the work. In Settings they can connect many. */
   inOnboarding?: boolean;
-  /** What the app does once the first provider has a key. A model on this computer waits until the user picks it. */
-  starts?: string | undefined;
 };
 type KeptProps = Props & { kept: Kept };
 type OptionProps = KeptProps & { known: KnownProvider };
@@ -44,6 +43,7 @@ const looks: Readonly<Record<Health, string>> = {
   failed: "bg-badSoft text-bad",
   paused: "bg-badSoft text-bad",
 };
+const payers = { per_call: "models.pays", plan: "models.plan_pays", free: "models.key_none" } as const satisfies Record<Billing, string>;
 const field = "h-10 w-full min-w-0 rounded-[10px] bg-fill px-3 font-mono text-[13.5px]";
 /** A ring of 18 px with a dot of 10 px once it is picked, also in a window without the focus, where macOS greys its own. */
 const dot =
@@ -111,11 +111,11 @@ function planLine({ shell: { t }, kept, known: { provider } }: OptionProps): str
 
 function lineOf(props: OptionProps): string {
   const { shell, known } = props;
-  const { provider, command, connection } = known;
+  const { command, connection, billing } = known;
   if (command !== null) return planLine(props);
   if (connection?.key_hint) return shell.t("models.key_hint", { hint: connection.key_hint });
   if (connection?.has_key) return shell.t("models.key_kept");
-  return shell.t(provider === "local" ? "models.key_none" : "models.pays");
+  return shell.t(payers[billing]);
 }
 
 function Pill({ health, children }: { health: Health; children: ReactNode }) {
@@ -179,10 +179,11 @@ function Address({ shell: { t }, known: { provider, connection, default_base_url
 }
 
 function KeyForm(props: OptionProps & { form: Kept["form"] }) {
-  const { shell, store, inOnboarding, starts, known, form } = props;
+  const { shell, store, inOnboarding, kept, known, form } = props;
   const { t } = shell;
-  const { provider, connection } = known;
+  const { provider, connection, billing } = known;
   const isLocal = provider === "local";
+  const reads = !isLocal && hasNoProvider(kept) ? readsResume(t, kept, known) : "";
   const isSaving = form?.saving ?? false;
   return (
     <form
@@ -220,8 +221,8 @@ function KeyForm(props: OptionProps & { form: Kept["form"] }) {
           </div>
         </details>
       )}
-      <p className={small}>{joined(t("models.key_note"), isLocal ? "" : t("models.check_note"))}</p>
-      {starts !== undefined && !isLocal && <p className="text-[12.5px] leading-[1.45] text-ink2">{starts}</p>}
+      <p className={small}>{joined(t("models.key_note"), ...(isLocal ? [] : [t("models.check_note"), checkCost(t, billing)]))}</p>
+      {reads !== "" && <p className="text-[12.5px] leading-[1.45] text-ink2">{reads}</p>}
       <div className="flex flex-wrap gap-2">
         <KeysLink {...props} />
         {form && (
@@ -308,8 +309,9 @@ function SignIn({ shell: { t }, store, known: { provider, command } }: OptionPro
 }
 
 function Buttons({ shell: { t }, store, usage, inOnboarding, kept, known, holds, health }: OptionProps & { holds: readonly Hold[]; health: Health }) {
-  const { provider, command, connection } = known;
+  const { provider, command, connection, billing } = known;
   const name = t(`models.name.${provider}`);
+  const note = (text: string): ReactNode => text !== "" && <p className={`basis-full ${small} ${inOnboarding ? "ps-[30px]" : ""}`}>{text}</p>;
   const button = (words: string, press: () => void, look = quiet, disabled = false): ReactNode => (
     <button type="button" aria-label={`${words}, ${name}`} disabled={disabled} onClick={press} className={look}>
       {words}
@@ -319,17 +321,27 @@ function Buttons({ shell: { t }, store, usage, inOnboarding, kept, known, holds,
   if (command !== null) {
     const state = subscriptionOf(kept, provider)?.state;
     if (state === "missing") return button(t("models.plan.install"), () => openLink(command.install_page));
-    if (state === "signed_in" && !inOnboarding && (connection === null || connection.refused)) return button(t("models.plan.connect"), () => store.connect({ provider }), strong);
+    if (state === "signed_in" && !inOnboarding && (connection === null || connection.refused)) {
+      return (
+        <>
+          {button(t("models.plan.connect"), () => store.connect({ provider }), strong)}
+          {hasNoProvider(kept) && note(readsResume(t, kept, known))}
+        </>
+      );
+    }
   }
   if (connection === null) return command === null && button(t(provider === "local" ? "models.set_up" : "models.add_key"), edit);
-  const hasAllWork = kept.routes.every((route) => route.provider === provider && route.model !== null);
+  const canGetWork = !inOnboarding && health === "ready" && !kept.routes.every((route) => route.provider === provider && route.model !== null);
+  const canTest = (!inOnboarding || health === "failed") && !needsKey(known);
   return (
     <>
       {holds.length > 0 && button(t("failed.retry"), () => usage.retry(provider))}
-      {!inOnboarding && health === "ready" && !hasAllWork && button(t("models.use_for_all"), () => void store.use(provider))}
-      {(!inOnboarding || health === "failed") && !needsKey(known) && button(t("models.test"), () => store.test(provider), quiet, health === "testing")}
+      {canGetWork && button(t("models.use_for_all"), () => void store.use(provider))}
+      {canTest && button(t("models.test"), () => store.test(provider), quiet, health === "testing")}
       {command === null && !needsKey(known) && button(t("models.change"), edit)}
       {button(t("models.remove"), () => store.disconnect(provider))}
+      {canGetWork && note(readsResume(t, kept, known))}
+      {canTest && health !== "testing" && !connection.last_test?.answer && note(joined(t("models.test_note"), checkCost(t, billing)))}
     </>
   );
 }

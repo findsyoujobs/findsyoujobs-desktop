@@ -1,9 +1,9 @@
 import type { Input } from "../api/client";
 import { CoreError } from "../api/client";
-import type { Company, ErrorCode, Kind, KnownProvider, LastTest, Operation, Provider, Providers, Route, Subscription, TestAnswer } from "../api/types";
+import type { Billing, Company, ErrorCode, Kind, KnownProvider, LastTest, Operation, Provider, Providers, Route, Subscription, TestAnswer } from "../api/types";
 
 const kinds: readonly Kind[] = ["score", "tailor", "cover", "research", "extract", "draft", "apply", "chat", "mail"];
-type Preset = { company: Company; address?: string; sign_in?: string };
+type Preset = { company: Company; address?: string; sign_in?: string; billing?: Billing };
 const presets: Readonly<Record<Provider, Preset>> = {
   claude: { company: "anthropic", sign_in: "claude auth login" },
   anthropic: { company: "anthropic", address: "https://anthropic.example" },
@@ -14,10 +14,10 @@ const presets: Readonly<Record<Provider, Preset>> = {
   grok: { company: "xai", sign_in: "grok login" },
   xai: { company: "xai", address: "https://xai.example/v1" },
   openrouter: { company: "openrouter", address: "https://openrouter.example/v1" },
-  "zai-coding": { company: "zai", address: "https://coding.example/v4" },
+  "zai-coding": { company: "zai", address: "https://coding.example/v4", billing: "plan" },
   zai: { company: "zai", address: "https://zai.example/v4" },
   opencode: { company: "opencode", address: "https://opencode.example/v1" },
-  local: { company: "local" },
+  local: { company: "local", billing: "free" },
 };
 const offered: Readonly<Record<Provider, readonly string[]>> = {
   claude: ["claude-small", "claude-large"],
@@ -36,8 +36,8 @@ const offered: Readonly<Record<Provider, readonly string[]>> = {
 };
 export const goodAnswer: TestAnswer = { model: "open/small", latency_ms: 1240, cost_usd: 0.0000123, cost_source: "provider" };
 
-/** The core's AI models as the app sees them: what each connect, test and route leaves behind. */
-export function fakeModels() {
+/** The core's AI models as the app sees them: what each connect, test and route leaves behind. `waits` tells if a kept resume was not read yet. */
+export function fakeModels(waits: () => boolean) {
   const connected = new Map<Provider, NonNullable<KnownProvider["connection"]>>();
   const plans = new Map<Provider, Partial<Subscription>>();
   /** How the next tests of a provider end. With nothing here each one works at once, and "waits" leaves it to `end`. */
@@ -50,10 +50,10 @@ export function fakeModels() {
     return {
       prices_checked: "2026-12-24",
       providers: names.map((provider) => {
-        const { company, address = null, sign_in } = presets[provider];
+        const { company, address = null, sign_in, billing = sign_in === undefined ? "per_call" : "plan" } = presets[provider];
         const command = sign_in === undefined ? null : { sign_in, install_page: `https://${provider}.example/install` };
         const keys_page = address && `https://${provider}.example/keys`;
-        return { provider, company, default_base_url: address, keys_page, command, connection: connected.get(provider) ?? null };
+        return { provider, company, billing, default_base_url: address, keys_page, command, connection: connected.get(provider) ?? null };
       }),
     };
   }
@@ -74,10 +74,9 @@ export function fakeModels() {
   }
 
   /** A model on this computer has no default one, as in the core. */
-  function routeAll({ provider, model }: Input<"llm.routes.set_all">): { routes: Route[] } {
+  function routeAll({ provider, model }: Input<"llm.routes.set_all">): void {
     const next = model ?? (provider === "local" ? null : (offered[provider][0] ?? null));
     routes = kinds.map((kind) => ({ kind, provider, model: next }));
-    return { routes };
   }
 
   function disconnect(provider: Provider): Providers {
@@ -117,10 +116,9 @@ export function fakeModels() {
     };
   }
 
-  function route({ kind, provider = null, model }: Input<"llm.routes.set">): { routes: Route[] } {
+  function route({ kind, provider = null, model }: Input<"llm.routes.set">): void {
     const next = model ?? (provider && (offered[provider][0] ?? null));
     routes = routes.map((old) => (old.kind === kind ? { kind, provider, model: next } : old));
-    return { routes };
   }
 
   function end(provider: Provider, how: TestAnswer | ErrorCode) {
@@ -153,14 +151,16 @@ export function fakeModels() {
           return test((input as Input<"llm.providers.test">).provider);
         case "llm.models.list":
           return { models: offered[(input as Input<"llm.models.list">).provider], checked: null };
-        case "llm.routes.get":
-          return { routes };
         case "llm.subscriptions.check":
           return check((input as Input<"llm.subscriptions.check">).provider);
         case "llm.routes.set_all":
-          return routeAll(input as Input<"llm.routes.set_all">);
+          routeAll(input as Input<"llm.routes.set_all">);
+          return {};
         case "llm.routes.set":
-          return route(input as Input<"llm.routes.set">);
+          route(input as Input<"llm.routes.set">);
+          return {};
+        case "llm.routes.get":
+          return { routes, resume_waits: waits() };
         default:
           return {};
       }

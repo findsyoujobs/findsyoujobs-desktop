@@ -372,10 +372,18 @@ test.each(["en", "de", "es", "fr", "hi", "it", "ja", "nl", "pl", "pt", "ru", "zh
   }
 });
 
+test("the button that asks a plan's model for titles says that the call costs nothing extra", async () => {
+  const core = fakeCore({ prefs: { titles: ["Cook"], suggested: { titles: ["Cook", "Baker"], is_old: true } } });
+  core.models.plans.set("claude", { state: "signed_in" });
+  await core.answer("dispatch", { name: "llm.providers.connect", input: { provider: "claude" } });
+  await launch(core);
+  expect(await screen.findByText("This is 1 call to your AI model. This call uses your plan and costs nothing extra.")).toBeTruthy();
+});
+
 test("a resume saved after the suggestion offers a new one with its cost, and a tap adds a suggested title", async () => {
   const { core, user } = await launch(fakeCore({ prefs: { titles: ["Cook"], suggested: { titles: ["Cook", "Baker"], is_old: true } } }));
   expect(await screen.findByText("Your resume changed after these suggestions.")).toBeTruthy();
-  expect(screen.getByText("This is 1 call to your AI model. It costs money if you pay for each call.")).toBeTruthy();
+  expect(screen.getByText("This is 1 call to your AI model. On a plan, this call costs nothing extra. If you pay for each call, it likely costs less than 2 cents.")).toBeTruthy();
   const suggested = within(screen.getByRole("list", { name: "Suggested from your resume" }));
   expect(suggested.getAllByRole("button").map((chip) => chip.getAttribute("aria-label"))).toEqual(["Add Baker"]);
   await user.click(suggested.getByRole("button"));

@@ -1,5 +1,5 @@
 import { call, on } from "../api/client";
-import type { Company, Connect, KnownProvider, Provider, Providers, Route, SetRoute, Subscription } from "../api/types";
+import type { Billing, Company, Connect, KnownProvider, Provider, Providers, Route, SetRoute, Subscription } from "../api/types";
 
 type Plan = { phase: "known"; subscription: Subscription } | { phase: "failed"; error: unknown };
 type List = { phase: "loading" } | { phase: "listed"; models: string[] } | { phase: "unlisted"; error: unknown };
@@ -11,6 +11,8 @@ export type Kept = {
   providers: KnownProvider[];
   pricesChecked: string;
   routes: Route[];
+  /** The core keeps a resume that no model was asked to read. The next model that gets that work reads it. */
+  resumeWaits: boolean;
   lists: Partial<Record<Provider, List | undefined>>;
   /** What the tool behind each plan said about its sign-in, once it answered. */
   plans: Partial<Record<Provider, Plan>>;
@@ -51,11 +53,17 @@ export function works({ connection }: KnownProvider): boolean {
   return connection !== null && !connection.refused && connection.last_test?.state !== "failed";
 }
 
-/** The model that reads a resume, or null if none is connected. It is unknown until the providers open. */
-export function readerOf(models: ModelsState): string | null | undefined {
+/** The model that reads a resume and who pays for it, or null if none is connected. It is unknown until the providers open. */
+export function readerOf(models: ModelsState): { model: string; billing: Billing } | null | undefined {
   if (models.phase !== "kept") return undefined;
   const route = models.routes.find(({ kind }) => kind === "extract");
-  return models.providers.some((known) => known.provider === route?.provider && works(known)) ? (route?.model ?? null) : null;
+  const known = models.providers.find((each) => each.provider === route?.provider && works(each));
+  return known && route?.model ? { model: route.model, billing: known.billing } : null;
+}
+
+/** Tells if the core keeps no provider yet. The first one gets every kind of work. */
+export function hasNoProvider({ providers }: Kept): boolean {
+  return providers.every(({ connection }) => connection === null);
 }
 
 export function subscriptionOf({ plans }: Kept, provider: Provider): Subscription | undefined {
@@ -117,9 +125,9 @@ export function startModels(changed: () => void): ModelsStore {
     asked += 1;
     const turn = asked;
     const { providers, prices_checked } = await ask();
-    const { routes } = await call("llm.routes.get", {});
+    const { routes, resume_waits } = await call("llm.routes.get", {});
     if (turn !== asked) return;
-    const kept = { providers, pricesChecked: prices_checked, routes };
+    const kept = { providers, pricesChecked: prices_checked, routes, resumeWaits: resume_waits };
     show(state.phase === "kept" ? { ...state, ...kept } : { phase: "kept", ...kept, lists: {}, plans: {}, picked: undefined, unfolded: undefined, form: undefined, failed: undefined });
   }
 
@@ -213,7 +221,8 @@ export function startModels(changed: () => void): ModelsStore {
       if (known?.command && (known.connection === null || known.connection.refused)) await refresh(() => call("llm.providers.connect", { provider }));
       if (state.phase === "kept" && state.routes.some((route) => route.provider !== provider || route.model === null)) {
         const model = provider === "local" ? (known?.connection?.last_test?.answer?.model ?? null) : null;
-        change({ routes: (await call("llm.routes.set_all", { provider, model })).routes });
+        const { routes, resume_waits } = await call("llm.routes.set_all", { provider, model });
+        change({ routes, resumeWaits: resume_waits });
       }
     } catch (error: unknown) {
       refused(error);
@@ -259,8 +268,8 @@ export function startModels(changed: () => void): ModelsStore {
     asked += 1;
     const turn = asked;
     try {
-      const { routes } = await call("llm.routes.set", next);
-      if (turn === asked) change({ routes });
+      const { routes, resume_waits } = await call("llm.routes.set", next);
+      if (turn === asked) change({ routes, resumeWaits: resume_waits });
       changed();
     } catch (error: unknown) {
       if (turn === asked) change({ routes: before });

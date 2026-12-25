@@ -1,11 +1,12 @@
 import { useSyncExternalStore } from "react";
 import { CoreError } from "../api/client";
-import type { ErrorCode, JobType, Prefs, PrefsPatch, TitlesCall, WantedPlace, WantedWorkplace } from "../api/types";
+import type { Billing, ErrorCode, JobType, Prefs, PrefsPatch, TitlesCall, WantedPlace, WantedWorkplace } from "../api/types";
 import { daysWords } from "../discover/words";
 import { dollars } from "../dollars";
 import { Failure } from "../Failure";
 import { Icon } from "../icons";
 import { chosen, pill } from "../pill";
+import { readCost } from "../settings/cost";
 import { type ModelsStore, readerOf } from "../settings/models";
 import { fixWords } from "../settings/Providers";
 import type { Ready } from "../shell";
@@ -41,7 +42,7 @@ function turned<T>(all: readonly T[], on: readonly T[], item: T): T[] {
   return all.filter((other) => (other === item) !== on.includes(other));
 }
 
-function Ask({ shell: { t }, words, noReader, suggest }: { shell: Ready; words: string; noReader: string | undefined; suggest: () => void }) {
+function Ask({ shell: { t }, words, noReader, billing, suggest }: { shell: Ready; words: string; noReader: string | undefined; billing: Billing | undefined; suggest: () => void }) {
   if (noReader !== undefined) return <p className={small}>{noReader}</p>;
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
@@ -49,7 +50,7 @@ function Ask({ shell: { t }, words, noReader, suggest }: { shell: Ready; words: 
         <Icon name="spark" size={14} />
         {words}
       </button>
-      <p className={`min-w-0 flex-[1_1_200px] ${small}`}>{t("wanted.cost")}</p>
+      <p className={`min-w-0 flex-[1_1_200px] ${small}`}>{joined(t("wanted.one_call"), readCost(t, billing))}</p>
     </div>
   );
 }
@@ -71,7 +72,7 @@ function NoTitles({ shell, store, fix, error, line }: { shell: Ready; store: Wan
 }
 
 /** The titles the user's AI model finds in their resume: how the call goes, what it cost, and what to add. */
-function Suggested({ shell, store, noReader, fix, state: { prefs, unasked } }: { shell: Ready; store: WantedStore; noReader: string | undefined; fix: Fix; state: Kept }) {
+function Suggested({ shell, store, noReader, billing, fix, state: { prefs, unasked } }: { shell: Ready; store: WantedStore; noReader: string | undefined; billing: Billing | undefined; fix: Fix; state: Kept }) {
   const { t } = shell;
   const { titles_call: asked, suggested } = prefs;
   if (unasked) return <NoTitles shell={shell} store={store} fix={fix} error={unasked.error} />;
@@ -96,7 +97,7 @@ function Suggested({ shell, store, noReader, fix, state: { prefs, unasked } }: {
       </>
     );
   }
-  if (suggested === null) return <Ask shell={shell} words={t("wanted.suggest")} noReader={noReader} suggest={store.suggest} />;
+  if (suggested === null) return <Ask shell={shell} words={t("wanted.suggest")} noReader={noReader} billing={billing} suggest={store.suggest} />;
   const taken = new Set(prefs.titles.map((title) => title.toLowerCase()));
   const rest = suggested.titles.filter((title) => !taken.has(title.toLowerCase()));
   return (
@@ -127,7 +128,7 @@ function Suggested({ shell, store, noReader, fix, state: { prefs, unasked } }: {
       {suggested.is_old && (
         <>
           <p className={small}>{t("wanted.old")}</p>
-          <Ask shell={shell} words={t("wanted.again")} noReader={noReader} suggest={store.suggest} />
+          <Ask shell={shell} words={t("wanted.again")} noReader={noReader} billing={billing} suggest={store.suggest} />
         </>
       )}
     </>
@@ -241,7 +242,8 @@ export function Wanted({ shell, store, models, fix, inOnboarding = false, noRead
   const { t } = shell;
   const state = useSyncExternalStore(store.subscribe, store.read);
   const known = useSyncExternalStore(models.subscribe, models.read);
-  const refused = known.phase === "kept" && readerOf(known) === null ? known.providers.find(({ connection }) => connection?.refused) : undefined;
+  const reader = readerOf(known);
+  const refused = known.phase === "kept" && reader === null ? known.providers.find(({ connection }) => connection?.refused) : undefined;
   if (state.phase === "loading") return <div aria-busy="true" className="h-[320px] shrink-0 rounded-2xl bg-fill" />;
   if (state.phase === "unopened") {
     return <Failure t={t} title={t("wanted.unopened")} error={state.error} again={t("failed.retry")} retry={store.open} />;
@@ -278,7 +280,7 @@ export function Wanted({ shell, store, models, fix, inOnboarding = false, noRead
                 needsOne={inOnboarding ? undefined : t("error.no_title")}
                 put={(titles) => store.save({ titles })}
               />
-              <Suggested shell={shell} store={store} noReader={noReader} fix={refused && { words: fixWords(t, refused), go: fix }} state={state} />
+              <Suggested shell={shell} store={store} noReader={noReader} billing={reader?.billing} fix={refused && { words: fixWords(t, refused), go: fix }} state={state} />
             </div>
             <div className="flex flex-col gap-1.5">
               <Picker

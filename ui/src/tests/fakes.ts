@@ -24,11 +24,11 @@ export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<Ap
   let settings: Settings = { country: "US", language: "en", theme: "system", operations_retention_days: 90, log_retention_days: 30, scoring_cap: 4, spend_limit_month_usd: 25, spend_limit_day_usd: 3, ...kept.settings };
   let resume = kept.resume ?? null;
   const tracker = fakeTracker(kept.applications ?? []);
-  const models = fakeModels();
   const usage = fakeUsage();
   const applying = fakeApplying();
   const mail = fakeMail();
   const wanted = fakeWanted(kept.step ?? "done", kept.prefs ?? {});
+  const models = fakeModels(() => resume !== null && wanted.prefs().titles_call === null);
   vi.stubGlobal("reportError", (error: unknown) => {
     reported.push(error);
   });
@@ -83,11 +83,10 @@ export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<Ap
       }
       case "llm.providers.connect":
       case "llm.routes.set_all":
-      case "llm.routes.set": {
-        const answer = models.run(name, input);
+      case "llm.routes.set":
+        models.run(name, input);
         askForTitles();
-        return answer;
-      }
+        return models.run(name === "llm.providers.connect" ? "llm.providers.list" : "llm.routes.get", {});
       default:
         return wanted.run(name, input, settings.country) ?? tracker(name, input) ?? applying.run(name, input) ?? mail.run(name, input) ?? usage.run(name, input, settings) ?? models.run(name, input);
     }
