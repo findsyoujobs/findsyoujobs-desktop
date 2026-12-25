@@ -13,12 +13,13 @@ const FIRST_BYTE: Duration = Duration::from_secs(300);
 const IDLE: Duration = Duration::from_secs(60);
 const NIGHT: Duration = Duration::from_hours(10);
 
-/// No event says when the client has read a part of an error reply, so that test lets the time pass
-/// this many times. The last one comes long after the client read what the fake sent.
+/// No event says when the client has read a part of an error reply or of a keep-alive, so those
+/// tests let the client look this many times. The last look comes long after the client read what
+/// the fake sent.
 const LOOKS: usize = 1_000;
 
-/// More than the 2 sockets of a connection hold between them, so the server finishes writing it
-/// only after the client has read a part of it.
+/// More than the 2 sockets of a connection hold between them on macOS and Linux, so the server
+/// finishes writing it only after the client has read a part of it. Windows holds all of it.
 const LONG_KEEP_ALIVE: usize = 16 * 1024 * 1024;
 
 #[tokio::test]
@@ -104,6 +105,9 @@ async fn r3_2_a_keep_alive_starts_the_wait_for_the_next_byte_again() -> Outcome 
         rig.seam.run(IDLE - TICK);
         go_on(open)?;
         written.await?;
+        for _ in 0..LOOKS {
+            the_call_looks().await;
+        }
         rig.seam.run(IDLE - TICK);
         the_call_looks().await;
         go_on(open_again)
