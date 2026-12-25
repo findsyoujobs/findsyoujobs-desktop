@@ -290,7 +290,8 @@
     "unlisted": "Les modèles de {{name}} ne se sont pas chargés",
     "unsaved": "La clé n'a pas été enregistrée",
     "failed": "Le changement n'a pas abouti",
-    "unreachable": "L'app n'a pas pu joindre le fournisseur d'IA. Vérifiez son adresse et votre réseau."
+    "unreachable": "L'app n'a pas pu joindre le fournisseur d'IA. Vérifiez son adresse et votre réseau.",
+    "after_test": "{{name}} : appuyez sur « Tester » pour charger ses modèles."
   },
   "unsaved": {
     "title": "{{value}} n'a pas été enregistré",

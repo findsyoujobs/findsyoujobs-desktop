@@ -290,7 +290,8 @@
     "unlisted": "Die Modelle von {{name}} wurden nicht geladen",
     "unsaved": "Der Schlüssel wurde nicht gespeichert",
     "failed": "Die Änderung hat nicht geklappt",
-    "unreachable": "Die App konnte den KI-Anbieter nicht erreichen. Prüfe seine Adresse und dein Netzwerk."
+    "unreachable": "Die App konnte den KI-Anbieter nicht erreichen. Prüfe seine Adresse und dein Netzwerk.",
+    "after_test": "{{name}}: Drücke „Testen“, um die Modelle zu laden."
   },
   "unsaved": {
     "title": "{{value}} wurde nicht gespeichert",

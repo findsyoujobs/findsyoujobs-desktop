@@ -218,6 +218,33 @@ test("a model list that does not load names its provider, keeps the chosen model
   await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
 });
 
+test("a provider with a key at the user's own address lists its models only after a test that worked", async () => {
+  const core = fakeCore();
+  const typed = { key, address: "https://proxy.example/v1" };
+  const { user } = await launch(core);
+  await connect(user, "OpenRouter", typed);
+  const wait = "OpenRouter: press Test to load its models.";
+  await screen.findByText(wait);
+  expect(asked(core, "llm.models.list")).toEqual([]);
+
+  await press(user, "Test, OpenRouter");
+  await waitFor(() => expect(row("OpenRouter").textContent).toContain("Testing"));
+  await endTest(core, "openrouter", "auth_failed");
+  await waitFor(() => expect(row("OpenRouter").textContent).toContain("Not working"));
+  expect(asked(core, "llm.models.list")).toEqual([]);
+
+  await press(user, "Test, OpenRouter");
+  await waitFor(() => expect(row("OpenRouter").textContent).toContain("Testing"));
+  await endTest(core, "openrouter", goodAnswer);
+  await waitFor(() => expect(screen.queryByText(wait)).toBeNull());
+  expect(asked(core, "llm.models.list")).toEqual([{ provider: "openrouter" }]);
+
+  await launch(core);
+  await screen.findByText(wait);
+  expect(chosen("Scoring jobs")).toEqual(["openrouter", "open/small"]);
+  expect(asked(core, "llm.models.list")).toHaveLength(1);
+});
+
 test("providers that do not open say why, and open on the next try", async () => {
   const core = fakeCore();
   core.refusals.set("llm.providers.list", { code: "keychain_unavailable", detail: "locked" });

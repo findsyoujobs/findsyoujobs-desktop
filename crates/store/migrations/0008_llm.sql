@@ -1,6 +1,8 @@
 CREATE TABLE llm_providers (
   provider TEXT PRIMARY KEY,
   base_url TEXT,
+  has_key  INTEGER NOT NULL CHECK (has_key IN (0, 1)),
+  key_hint TEXT CHECK (key_hint IS NULL OR has_key = 1),
   test_id  TEXT,
   added_at INTEGER NOT NULL
 );

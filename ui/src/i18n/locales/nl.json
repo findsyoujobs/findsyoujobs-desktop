@@ -290,7 +290,8 @@
     "unlisted": "De modellen van {{name}} zijn niet geladen",
     "unsaved": "De sleutel is niet opgeslagen",
     "failed": "De wijziging is niet gelukt",
-    "unreachable": "De app kon de AI-aanbieder niet bereiken. Controleer het adres en je netwerk."
+    "unreachable": "De app kon de AI-aanbieder niet bereiken. Controleer het adres en je netwerk.",
+    "after_test": "{{name}}: druk op ‘Testen’ om de modellen te laden."
   },
   "unsaved": {
     "title": "{{value}} is niet bewaard",

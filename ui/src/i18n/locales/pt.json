@@ -290,7 +290,8 @@
     "unlisted": "Os modelos de {{name}} não carregaram",
     "unsaved": "A chave não foi salva",
     "failed": "A alteração não foi feita",
-    "unreachable": "O app não conseguiu acessar o provedor de IA. Verifique o endereço dele e sua rede."
+    "unreachable": "O app não conseguiu acessar o provedor de IA. Verifique o endereço dele e sua rede.",
+    "after_test": "{{name}}: toque em “Testar” para carregar os modelos."
   },
   "unsaved": {
     "title": "{{value}} não foi salvo",

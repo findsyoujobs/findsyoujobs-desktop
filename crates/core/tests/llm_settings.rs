@@ -65,9 +65,14 @@ impl App {
     }
 
     async fn restarted(self) -> Result<Self, Box<dyn Error>> {
+        let secrets = self.ctx.secrets.clone();
+        self.restarted_with(secrets).await
+    }
+
+    async fn restarted_with(self, secrets: Secrets) -> Result<Self, Box<dyn Error>> {
         self.queue.abort();
         self.ctx.store.close()?;
-        Self::on(self.folder, self.ctx.secrets).await
+        Self::on(self.folder, secrets).await
     }
 
     async fn call(&self, action: &str, input: Value) -> Result<Value, CoreError> {
@@ -391,13 +396,39 @@ async fn r3_12_a_keychain_that_refuses_is_named_and_leaves_no_row() -> Outcome {
     Ok(())
 }
 
+/// `Secrets::locked` refuses every use, so an action that touches the keychain fails here.
+#[tokio::test]
+async fn r3_12_what_the_screen_opens_with_touches_no_key_and_a_test_reads_it() -> Outcome {
+    let fake = FakeLlm::start().await?;
+    let app = App::new().await?;
+    app.connect("openrouter", fake.url()).await?;
+    let local = json!({ "provider": "local", "base_url": fake.url() });
+    app.call("llm.providers.connect", local).await?;
+    let connected = app.call("llm.providers.list", json!({})).await?;
+
+    let app = app.restarted_with(Secrets::locked()).await?;
+    assert_eq!(app.call("llm.providers.list", json!({})).await?, connected);
+    assert_eq!(
+        app.connection("openrouter").await?["key_hint"],
+        "sk-or-v1-…WXYZ"
+    );
+    app.call("llm.routes.get", json!({})).await?;
+    fake.script(refusal(200, r#"{"data":[{"id":"a"}]}"#));
+    let list = app
+        .call("llm.models.list", json!({ "provider": "local" }))
+        .await?;
+    assert_eq!(list["models"], json!(["a"]));
+    let test = app.test("openrouter").await?;
+    assert_eq!(test["error_code"], "keychain_unavailable");
+    Ok(())
+}
+
 #[tokio::test]
 async fn r3_12_a_key_deleted_outside_the_app_is_named_and_makes_no_call() -> Outcome {
     let fake = FakeLlm::start().await?;
     let app = App::new().await?;
     app.connect("openrouter", fake.url()).await?;
     app.ctx.secrets.delete("llm/openrouter".to_owned()).await?;
-    assert_eq!(app.connection("openrouter").await?["has_key"], false);
     assert_eq!(app.test("openrouter").await?["error_code"], "key_missing");
     assert!(fake.requests().is_empty());
     assert_eq!(app.ledger().await?, Vec::<Value>::new());

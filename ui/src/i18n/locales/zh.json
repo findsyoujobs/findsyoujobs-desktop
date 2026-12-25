@@ -290,7 +290,8 @@
     "unlisted": "无法加载 {{name}} 的模型",
     "unsaved": "密钥未保存",
     "failed": "更改未成功",
-    "unreachable": "应用无法连接到 AI 提供商。请检查它的地址和你的网络。"
+    "unreachable": "应用无法连接到 AI 提供商。请检查它的地址和你的网络。",
+    "after_test": "{{name}}：按“测试”来加载它的模型。"
   },
   "unsaved": {
     "title": "{{value}}未保存",

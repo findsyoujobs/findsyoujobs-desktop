@@ -290,7 +290,8 @@
     "unlisted": "The models of {{name}} did not load",
     "unsaved": "The key did not save",
     "failed": "The change did not go through",
-    "unreachable": "The app could not reach the AI provider. Check its address and your network."
+    "unreachable": "The app could not reach the AI provider. Check its address and your network.",
+    "after_test": "{{name}}: press Test to load its models."
   },
   "unsaved": {
     "title": "{{value}} did not save",

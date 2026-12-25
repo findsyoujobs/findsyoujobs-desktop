@@ -296,6 +296,7 @@
           "type": "string"
         },
         "has_key": {
+          "description": "The candidate gave a key when they connected it.",
           "type": "boolean"
         },
         "key_hint": {
