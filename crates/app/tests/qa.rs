@@ -11,7 +11,14 @@
 //! With the variable unset, it is the test of that door and of the skill's `driver.js`. A
 //! `cargo test` build embeds no UI, and a webview whose page never loaded answers no script. So the
 //! test serves an empty page, opens it in place of the UI with `FINDSYOUJOBS_QA_PAGE`, and builds
-//! its own controls there. The test's window stays hidden.
+//! its own controls there. The test's window stays hidden, except on Linux. GTK gives a hidden
+//! window no size, so there it shows on the test's own X server.
+
+#[expect(
+    dead_code,
+    reason = "the launcher sets up its own window, so this file needs only the X server"
+)]
+mod real_window;
 
 use std::error::Error;
 use std::ffi::OsString;
@@ -23,6 +30,7 @@ use std::sync::{Once, mpsc};
 use std::time::Duration;
 use std::{env, io, process, thread};
 
+use real_window::{Helper, Screen};
 #[cfg(target_os = "macos")]
 use security_framework::os::macos::keychain::SecKeychain;
 use serde_json::{Value, json};
@@ -60,7 +68,7 @@ fn app(folder: OsString) -> Outcome {
     }
     for window in &mut context.config_mut().app.windows {
         window.focus = false;
-        window.visible = !in_a_test;
+        window.visible = !in_a_test || cfg!(target_os = "linux");
         window.visible_on_all_workspaces = true;
         window.x = Some(PAST_EVERY_SCREEN);
         window.y = Some(0.0);
@@ -140,33 +148,8 @@ fn answer(window: &WebviewWindow, mut visitor: TcpStream) -> Outcome {
     Ok(())
 }
 
-struct Running(Child);
-
-impl Drop for Running {
-    fn drop(&mut self) {
-        if let Err(error) = self.0.kill().and_then(|()| self.0.wait()) {
-            eprintln!("a process the test started still runs: {error}");
-        }
-    }
-}
-
-fn screen() -> Result<Option<(Running, String)>, Box<dyn Error>> {
-    if !cfg!(target_os = "linux") {
-        return Ok(None);
-    }
-    let mut server = Running(
-        Command::new("Xvfb")
-            .args(["-displayfd", "1"])
-            .stdout(Stdio::piped())
-            .spawn()
-            .map_err(|error| format!("Xvfb did not start: {error}"))?,
-    );
-    let number = first_line(&mut server.0, "Xvfb")?;
-    Ok(Some((server, format!(":{number}"))))
-}
-
-fn first_line(child: &mut Child, name: &str) -> Result<String, Box<dyn Error>> {
-    let output = child.stdout.take().ok_or("the process has no stdout")?;
+fn first_line(app: &mut Child) -> Result<String, Box<dyn Error>> {
+    let output = app.stdout.take().ok_or("the app has no stdout")?;
     let (said, heard) = mpsc::channel();
     thread::spawn(move || {
         let mut line = String::new();
@@ -174,10 +157,10 @@ fn first_line(child: &mut Child, name: &str) -> Result<String, Box<dyn Error>> {
     });
     #[expect(
         clippy::disallowed_methods,
-        reason = "the wait is on the process's first line, and a process that never writes it fails the test after 30 s instead of hanging it"
+        reason = "the wait is on the app's first line, and an app that never writes it fails the test after 30 s instead of hanging it"
     )]
     let line = heard.recv_timeout(WAIT);
-    let line = line.map_err(|error| format!("{name} wrote no line in {WAIT:?}: {error}"))??;
+    let line = line.map_err(|error| format!("the app wrote no line in {WAIT:?}: {error}"))??;
     Ok(line.trim().to_owned())
 }
 
@@ -474,17 +457,16 @@ fn cases() -> Vec<Case> {
 }
 
 fn the_door_runs_the_driver_on_a_page() -> Outcome {
-    let screen = screen()?;
+    let screen = Screen::start()?;
     let home = TempDir::new()?;
-    let mut app = Command::new(env::current_exe()?);
-    app.env(FOLDER, home.path().join("findsyoujobs"))
+    let app = Command::new(env::current_exe()?)
+        .env(FOLDER, home.path().join("findsyoujobs"))
         .env(PAGE, serve_an_empty_page()?)
-        .stdout(Stdio::piped());
-    if let Some((_, display)) = &screen {
-        app.env("DISPLAY", display);
-    }
-    let mut app = Running(app.spawn()?);
-    let said = first_line(&mut app.0, "the app")?;
+        .envs(screen.env())
+        .stdout(Stdio::piped())
+        .spawn()?;
+    let mut app = Helper(app);
+    let said = first_line(&mut app.0)?;
     let port: u16 = said
         .strip_prefix(DOOR)
         .ok_or(format!("the app said {said:?} and no door"))?
