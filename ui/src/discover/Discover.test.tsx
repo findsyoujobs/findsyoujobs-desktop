@@ -573,17 +573,17 @@ test("a run that does not start says why", async () => {
 test.each([
   ["resume", "To score jobs, the app needs your resume.", "Open My resume", "My resume"],
   ["model", "To score jobs, the app needs an AI model.", "Open AI models", "AI models"],
-] as const)("with no %s, the list and the job say what is missing, and the button opens the place to set it", async (missing, line, name, title) => {
+] as const)("with no %s, the list says what is missing, 1 time, and its button opens the place to set it", async (missing, line, name, title) => {
   const core = full();
   core.answers.set("jobs.list", list(rows, { to_score: 2 }));
   scoring(core, { missing });
   const { user } = await launch(core);
-  const detail = within(await screen.findByRole("article"));
-  expect(detail.getByText(line)).toBeTruthy();
-  expect(screen.getAllByText(line)).toHaveLength(2);
+  await screen.findByRole("article");
+  expect(screen.getAllByText(line)).toHaveLength(1);
+  expect(screen.queryByRole("region", { name: "Fit" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Score now" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Score this job" })).toBeNull();
-  await user.click(detail.getByRole("button", { name }));
+  await user.click(press(name));
   expect((await screen.findAllByRole("heading", { name: title })).length).toBeGreaterThan(0);
 });
 

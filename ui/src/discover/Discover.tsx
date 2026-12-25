@@ -362,7 +362,7 @@ function Pane({ shell, store, state: { jobs, detail, failed }, set }: Props & { 
     case "unopened":
       return <Failure t={t} title={t("discover.job_unopened")} error={detail.error} again={t("failed.retry")} retry={() => store.select(detail.id)} />;
     case "shown":
-      return <JobDetail shell={shell} store={store} job={detail.job} failed={failed} missing={jobs.phase === "shown" ? jobs.scoring.missing : null} open={set} />;
+      return <JobDetail shell={shell} store={store} job={detail.job} failed={failed} missing={jobs.phase === "shown" ? jobs.scoring.missing : null} />;
   }
 }
 

@@ -14,14 +14,13 @@ const axes = ["location_preference", "hard_requirements", "core_stack", "years",
 const kinds = ["fit", "gap"] as const satisfies readonly ReasonKind[];
 const button = "min-h-[34px] shrink-0 rounded-[9px] px-3.5 text-[13px] font-bold";
 const primary = `${button} bg-acc text-white`;
-const quiet = `${button} bg-fill`;
 
 /** What the user must set before the app can score, with the way there. */
 export function Needs({ shell: { t }, missing, open }: { shell: Ready; missing: Missing; open: (setting: Setting) => void }) {
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
       <p className="min-w-0 flex-[1_1_180px] text-[13px] leading-[1.5]">{t(`discover.score.no_${missing}`)}</p>
-      <button type="button" onClick={() => open(missing === "resume" ? "resume" : "models")} className={quiet}>
+      <button type="button" onClick={() => open(missing === "resume" ? "resume" : "models")} className={`${button} bg-panel shadow-flat`}>
         {t(`discover.score.add_${missing}`)}
       </button>
     </div>
@@ -111,20 +110,20 @@ function Breakdown({ shell: { t }, text }: { shell: Ready; text: string }) {
   );
 }
 
-type Props = { shell: Ready; store: DiscoverStore; job: Job; missing: Missing | null; failed: Failed | undefined; open: (setting: Setting) => void };
+type Props = { shell: Ready; store: DiscoverStore; job: Job; missing: Missing | null; failed: Failed | undefined };
 
 /** Where the job's next score stands, with the 1 thing the user can do about it. */
-function Next({ shell, store, job, missing, failed, open }: Props): ReactNode {
+function Next({ shell, store, job, missing, failed }: Props): ReactNode {
   const { t } = shell;
   if (job.scoring !== null) return <p role="status" className="text-[13px] font-semibold text-accText">{t(job.scoring === "running" ? "discover.fit.running" : "discover.score.waiting")}</p>;
   if (!job.can_score) return job.closed_at === null && job.trashed_at === null && <p className="text-[13px] text-ink2">{t("discover.fit.short")}</p>;
   if (job.fit !== null && job.fit.out_of_date === null && job.score_error === null) return null;
-  if (missing !== null) return <Needs shell={shell} missing={missing} open={open} />;
   const again = (): void => store.rescore(job.id);
   if (failed?.act === "rescore") return <Failure t={t} title={t("discover.failed.rescore")} error={failed.error} again={t("failed.retry")} retry={again} />;
   if (job.score_error !== null) {
     return <Failure t={t} title={t("discover.failed.rescore")} error={new CoreError("scoring.rescore", job.score_error, job.id)} again={t("failed.retry")} retry={again} />;
   }
+  if (missing !== null) return null;
   const line = job.fit?.out_of_date;
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -150,10 +149,12 @@ function Scored({ shell, fit }: { shell: Ready; fit: FitOf }) {
 
 /** Why the job got its score, or how to get 1. */
 export function Fit(props: Props) {
-  const { shell, job } = props;
+  const { shell, job, missing, failed } = props;
   const { t, settings } = shell;
   const { fit } = job;
-  if (fit === null && job.scoring === null && (job.closed_at !== null || job.trashed_at !== null)) return null;
+  const isIdle = fit === null && job.scoring === null;
+  if (isIdle && (job.closed_at !== null || job.trashed_at !== null)) return null;
+  if (isIdle && job.can_score && missing !== null && job.score_error === null && failed?.act !== "rescore") return null;
   return (
     <section aria-label={t("discover.fit.title")} className="flex flex-col gap-3.5 rounded-2xl bg-panel px-[18px] py-4 shadow-cardSh">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">

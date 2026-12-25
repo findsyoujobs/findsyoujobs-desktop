@@ -4,7 +4,7 @@ import { Failure } from "../Failure";
 import { Icon, type IconName } from "../icons";
 import type { Ready } from "../shell";
 import { Avatar } from "../Avatar";
-import { Fit, type Setting } from "./Fit";
+import { Fit } from "./Fit";
 import { Ring } from "./Score";
 import type { DiscoverStore, Failed } from "./store";
 import { ago, boardName, moment, payWords, place } from "./words";
@@ -111,8 +111,8 @@ function Posting({ shell: { t, settings }, job }: Props) {
 
 const shownHere = ["open", "trash", "restore", "different"] as const;
 
-export function JobDetail(props: Props & { failed: Failed | undefined; missing: Missing | null; open: (setting: Setting) => void }) {
-  const { shell, store, job, failed, missing, open } = props;
+export function JobDetail(props: Props & { failed: Failed | undefined; missing: Missing | null }) {
+  const { shell, store, job, failed, missing } = props;
   const { t, settings } = shell;
   const { language } = settings;
   const { url } = job;
@@ -153,7 +153,7 @@ export function JobDetail(props: Props & { failed: Failed | undefined; missing: 
       </div>
       {act !== undefined && <Failure t={t} title={t(`discover.failed.${act}`)} error={failed?.error} />}
       <States shell={shell} store={store} job={job} />
-      <Fit shell={shell} store={store} job={job} missing={missing} failed={failed} open={open} />
+      <Fit shell={shell} store={store} job={job} missing={missing} failed={failed} />
       <Posting shell={shell} store={store} job={job} />
     </article>
   );
