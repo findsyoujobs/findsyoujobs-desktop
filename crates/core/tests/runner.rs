@@ -1081,6 +1081,40 @@ async fn r2_16_progress_is_heard_while_a_long_write_holds_the_writer() -> Outcom
 }
 
 #[tokio::test]
+async fn r2_33_a_wake_while_the_store_keeps_an_end_still_tries_the_lost_network() -> Outcome {
+    let lab = Lab::open(&[("test.gate", "one"), ("test.echo", "other")]).await?;
+    lab.sql(
+        "INSERT INTO llm_holds (id, provider, reason, detail, until_at, wait_ms, created_at)
+        VALUES ('lost', 'local', 'network', 'no route', ?1 + 3600000, 3600000, ?1)",
+        ["1766448000000"],
+    )
+    .await?;
+    lab.sql(
+        "INSERT INTO operations (id, kind, state, requested_by, input, created_at, started_at, hold_id)
+        VALUES ('waits', 'test.echo', 'waiting', 'app', '{}', 1, 2, 'lost')",
+        [],
+    )
+    .await?;
+    lab.submit("test.gate", RequestedBy::User).await?;
+    let (keeps, mut kept) = watch::channel(false);
+    let (release, released) = mpsc::channel::<()>();
+    lab.ctx.store.before_commit(move |db| {
+        let sql = "SELECT EXISTS (SELECT 1 FROM operations WHERE kind = 'test.gate'
+            AND state = 'succeeded')";
+        if db.query_row(sql, [], |row| row.get(0)) == Ok(true) {
+            keeps.send_replace(true);
+            while released.recv().is_ok() {}
+        }
+    })?;
+    let _loop = lab.run_loop();
+    lab.probe.gate.add_permits(1);
+    bounded(kept.wait_for(|keeps| *keeps)).await??;
+    lab.seam.sleep(Duration::from_secs(1));
+    drop(release);
+    lab.until(&["succeeded"], 2).await
+}
+
+#[tokio::test]
 async fn r2_16_nothing_is_heard_of_a_run_after_its_end() -> Outcome {
     let mut lab = Lab::open(&[("test.late", "one")]).await?;
     let id = lab.submit("test.late", RequestedBy::User).await?;
