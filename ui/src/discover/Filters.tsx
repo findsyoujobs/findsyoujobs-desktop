@@ -6,15 +6,17 @@ import { type DiscoverStore, noFilters, type Shown, type View } from "./store";
 import { count, daysWords } from "./words";
 
 const spans = [null, 1, 7, 30] as const;
+const scores = [null, 60, 75, 85] as const;
 const workplaces = ["remote", "hybrid", "onsite"] as const satisfies readonly Workplace[];
 
 type Props = { shell: Ready; store: DiscoverStore; view: View };
 type On = { name: string; off: Partial<View> };
 
 /** The filters that are on, each with the change that turns it off. */
-export function filtersOn({ t, settings }: Ready, { days, without, onlyWithPay }: View): On[] {
+export function filtersOn({ t, settings }: Ready, { days, without, onlyWithPay, minScore }: View): On[] {
   return [
     ...(days === null ? [] : [{ name: `${t("discover.within")}: ${daysWords(settings.language, days)}`, off: { days: null } }]),
+    ...(minScore === null ? [] : [{ name: t("discover.score.chip", { score: count(settings.language, minScore) }), off: { minScore: null } }]),
     ...workplaces
       .filter((workplace) => without.includes(workplace))
       .map((workplace) => ({
@@ -65,6 +67,22 @@ export function Filters({ shell, store, view, list, wide, close }: Props & { lis
             {spans.map((days) => (
               <button key={days} type="button" aria-pressed={view.days === days} onClick={() => store.look({ days })} className={`${pill} ${chosen(view.days === days)}`}>
                 {days === null ? t("discover.any") : daysWords(language, days)}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend className="float-start w-full pb-1.5 text-[12.5px] font-semibold text-ink2">{t("discover.score.at_least")}</legend>
+          <div className="clear-both flex flex-wrap gap-1.5">
+            {scores.map((minScore) => (
+              <button
+                key={minScore}
+                type="button"
+                aria-pressed={view.minScore === minScore}
+                onClick={() => store.look({ minScore })}
+                className={`${pill} ${chosen(view.minScore === minScore)}`}
+              >
+                {minScore === null ? t("discover.any") : count(language, minScore)}
               </button>
             ))}
           </div>

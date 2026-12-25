@@ -34,7 +34,9 @@ export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<Ap
         settings = { ...settings, ...(input as SettingsPatch) };
         return settings;
       case "jobs.list":
-        return { counts: { all: 0, new: 0, closed: 0, trashed: 0 }, older: 0, unfiltered: 0, jobs: [] };
+        return { counts: { all: 0, new: 0, closed: 0, trashed: 0 }, older: 0, to_score: 0, unfiltered: 0, jobs: [] };
+      case "scoring.status":
+        return { missing: null, run: null, stopped_by: null };
       case "operations.list":
         return { operations: [], total: 0 };
       case "sources.list":

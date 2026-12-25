@@ -1,5 +1,5 @@
 import { call, on } from "../api/client";
-import type { FollowedSource, Job, JobList, JobQuery, JobTab, Operation, Workplace } from "../api/types";
+import type { FollowedSource, Job, JobList, JobQuery, JobSort, JobTab, Operation, Scoring, Workplace } from "../api/types";
 
 const page = 100;
 
@@ -10,17 +10,19 @@ export type View = {
   days: number | null;
   without: readonly Workplace[];
   onlyWithPay: boolean;
-  oldestFirst: boolean;
+  minScore: number | null;
+  sort: JobSort;
+  reversed: boolean;
 };
-export type Filters = Pick<View, "days" | "without" | "onlyWithPay">;
-export const noFilters: Filters = { days: null, without: [], onlyWithPay: false };
+export type Filters = Pick<View, "days" | "without" | "onlyWithPay" | "minScore">;
+export const noFilters: Filters = { days: null, without: [], onlyWithPay: false, minScore: null };
 
 /** The scan that waits or runs, the newest that ended by itself, and the newest that did its work. */
 export type Scans = { going: Operation | undefined; ended: Operation | undefined; good: Operation | undefined };
-export type Shown = { phase: "shown"; list: JobList; scans: Scans; sources: FollowedSource[] };
+export type Shown = { phase: "shown"; list: JobList; scans: Scans; sources: FollowedSource[]; scoring: Scoring };
 type Jobs = { phase: "loading" } | { phase: "unopened"; error: unknown } | Shown;
 export type Detail = { id: string } & ({ phase: "loading" } | { phase: "unopened"; error: unknown } | { phase: "shown"; job: Job });
-export type Act = "open" | "trash" | "restore" | "different" | "scan" | "unfollow";
+export type Act = "open" | "trash" | "restore" | "different" | "scan" | "unfollow" | "score" | "stop" | "rescore";
 export type Failed = { act: Act; error: unknown };
 
 export type DiscoverState = { jobs: Jobs; view: View; older: boolean; detail: Detail | undefined; failed: Failed | undefined };
@@ -40,16 +42,21 @@ export type DiscoverStore = {
   scan: () => void;
   follow: (url: string) => Promise<void>;
   unfollow: (url: string) => void;
+  score: () => void;
+  stopScoring: () => void;
+  rescore: (id: string) => void;
 };
 
-function query({ tab, search, days, without, onlyWithPay, oldestFirst }: View, limit: number): JobQuery {
+function query({ tab, search, days, without, onlyWithPay, minScore, sort, reversed }: View, limit: number): JobQuery {
   return {
     tab,
     search,
     posted_within_days: days,
     without_workplaces: [...without],
     only_with_pay: onlyWithPay,
-    oldest_first: oldestFirst,
+    min_score: minScore,
+    sort,
+    reversed,
     limit,
   };
 }
@@ -62,12 +69,12 @@ function scansOf(operations: readonly Operation[]): Scans {
   };
 }
 
-/** Asks the core for the jobs the scans found, and asks again each time a scan moves or the window gets the focus. */
+/** Asks the core for the jobs the scans found, and asks again each time a scan or a score moves or the window gets the focus. */
 export function startDiscover(): DiscoverStore {
   const watchers = new Set<() => void>();
   let state: DiscoverState = {
     jobs: { phase: "loading" },
-    view: { ...noFilters, days: 30, tab: "all", search: "", oldestFirst: false },
+    view: { ...noFilters, days: 30, tab: "all", search: "", sort: "best_match", reversed: false },
     older: false,
     detail: undefined,
     failed: undefined,
@@ -89,19 +96,25 @@ export function startDiscover(): DiscoverStore {
     try {
       if (!listening) {
         await on("operation.changed", ({ kind }) => {
-          if (kind === "scan") void reload();
+          if (kind === "scan" || kind === "score") void reload();
         });
         listening = true;
       }
-      const [list, { operations }, { sources }] = await Promise.all([
+      const [list, { operations }, { sources }, scoring] = await Promise.all([
         call("jobs.list", query(view, rows)),
         call("operations.list", { kind: "scan", limit: 20 }),
         call("sources.list", {}),
+        call("scoring.status", {}),
       ]);
       if (view !== state.view) return;
-      show({ jobs: { phase: "shown", list, scans: scansOf(operations), sources } });
-      const id = state.detail?.id ?? list.jobs.find((job) => !job.is_older)?.id;
+      show({ jobs: { phase: "shown", list, scans: scansOf(operations), sources, scoring } });
+      const first = list.jobs.find((job) => !job.is_older)?.id;
+      const id = state.detail?.id ?? first;
       if (id !== undefined) await detail(id);
+      if (state.detail?.phase === "shown" && state.detail.job.is_tracked) {
+        show({ detail: undefined });
+        if (first !== undefined) await detail(first);
+      }
     } catch (error: unknown) {
       reportError(error);
       show({ jobs: { phase: "unopened", error } });
@@ -182,5 +195,11 @@ export function startDiscover(): DiscoverStore {
       await scan();
     },
     unfollow: (url) => void act("unfollow", () => call("sources.unfollow", { url })),
+    score() {
+      const { jobs, view } = state;
+      if (jobs.phase === "shown") void act("score", () => call("scoring.run", { jobs: query(view, rows), most: jobs.list.to_score }));
+    },
+    stopScoring: () => void act("stop", () => call("scoring.stop", {})),
+    rescore: (id) => void act("rescore", () => call("scoring.rescore", { id })),
   };
 }

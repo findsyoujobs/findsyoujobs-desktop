@@ -35,7 +35,7 @@ type Place = Exclude<Screen, "settings"> | Section;
 function Main({ shell, discover, applications, resume, models, wide, place, open }: Stores & { shell: Ready; wide: boolean; place: Place; open: (place: Place) => void }) {
   switch (place) {
     case "discover":
-      return <Discover shell={shell} store={discover} wide={wide} />;
+      return <Discover shell={shell} store={discover} wide={wide} set={open} />;
     case "applications":
       return <Applications shell={shell} store={applications} />;
     case "resume":

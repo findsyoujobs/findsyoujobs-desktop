@@ -5,7 +5,7 @@ import { screen, within } from "@testing-library/dom";
 import { userEvent } from "@testing-library/user-event";
 import axe from "axe-core";
 import { afterEach, expect, test, vi } from "vitest";
-import { eventChannel, type Event, type Job, type JobList, type JobRow, type Operation } from "../api/types";
+import { eventChannel, type Event, type Fit, type Job, type JobList, type JobRow, type Operation, type Scoring } from "../api/types";
 import { type FakeCore, fakeCore, fakeDisplay, openPage } from "../tests/fakes";
 
 const day = 86_400_000;
@@ -29,6 +29,10 @@ function row(id: string, title: string, more: Partial<JobRow> = {}): JobRow {
     is_closed: false,
     is_trashed: false,
     is_duplicate: false,
+    score: null,
+    is_score_old: false,
+    has_score_failed: false,
+    is_scoring: false,
     ...more,
   };
 }
@@ -41,7 +45,7 @@ const rows = [
 
 function list(jobs: JobRow[], more: Partial<JobList> = {}): JobList {
   const older = jobs.filter((job) => job.is_older).length;
-  return { counts: { all: jobs.length, new: 1, closed: older, trashed: 0 }, older, unfiltered: jobs.length, jobs, ...more };
+  return { counts: { all: jobs.length, new: 1, closed: older, trashed: 0 }, older, to_score: 0, unfiltered: jobs.length, jobs, ...more };
 }
 
 function job(more: Partial<Job> = {}): Job {
@@ -60,6 +64,11 @@ function job(more: Partial<Job> = {}): Job {
     closed_at: null,
     trashed_at: null,
     duplicates: [],
+    is_tracked: false,
+    can_score: true,
+    fit: null,
+    scoring: null,
+    score_error: null,
     ...more,
   };
 }
@@ -95,6 +104,28 @@ function full(): FakeCore {
   core.answers.set("sources.list", { sources: [greenhouse, lever] });
   scans(core, scan("succeeded"));
   return core;
+}
+
+const fit: Fit = {
+  score: 86,
+  reasons: [
+    { kind: "gap", text: "Your resume names no Go", quote: "and Go" },
+    { kind: "fit", text: "You ran a billing service", quote: "own the billing service" },
+  ],
+  factors: [
+    { axis: "nice_to_haves", value: 0.2, evidence: "No Kafka" },
+    { axis: "hard_requirements", value: 0.75, evidence: "Python and SQL" },
+    { axis: "years", value: 0.5, evidence: "3 of 5 years" },
+  ],
+  breakdown_md: "The gap is **Go**.\n[Apply here](https://evil.example)",
+  model: "claude-haiku-5.5",
+  scored_at: now,
+  out_of_date: null,
+};
+
+function scoring(core: FakeCore, more: Partial<Scoring>): void {
+  const status: Scoring = { missing: null, run: null, stopped_by: null, ...more };
+  for (const name of ["scoring.status", "scoring.run", "scoring.stop"] as const) core.answers.set(name, status);
 }
 
 async function launch(core: FakeCore = full(), width = 1280) {
@@ -178,7 +209,7 @@ test("a link the app can't read stays in the field with the reason, and no scan 
 test("each row shows the title, the company, the place, the date, the board and the pay, and the first job opens", async () => {
   await launch();
   const first = jobButton("AI Engineer");
-  expect(first.textContent).toBe("HAI EngineerHalcyon Labs · Berlin2d ago · Greenhouse · €90K–€120KNewDuplicate");
+  expect(first.textContent).toBe("HAI EngineerHalcyon Labs · Berlin2d ago · Greenhouse · €90K–€120KNewDuplicate–");
   expect(jobButton("Backend Engineer").textContent).toContain("Lever · competitive");
   expect(first.getAttribute("aria-current")).toBe("true");
   const detail = within(await screen.findByRole("article", { name: "AI Engineer" }));
@@ -217,7 +248,7 @@ test("R5.29: older jobs wait in a fold that is closed at first", async () => {
 test("R5.33: a search, a tab, a filter and the order each ask the core, and the list is what it answers", async () => {
   const { core, user } = await launch();
   const last = () => sent(core, "jobs.list").at(-1);
-  expect(last()).toEqual({ tab: "all", search: "", posted_within_days: 30, without_workplaces: [], only_with_pay: false, oldest_first: false, limit: 100 });
+  expect(last()).toEqual({ tab: "all", search: "", posted_within_days: 30, without_workplaces: [], only_with_pay: false, min_score: null, sort: "best_match", reversed: false, limit: 100 });
 
   core.answers.set("jobs.list", list([rows[1] as JobRow]));
   await user.type(screen.getByRole("searchbox", { name: "Search jobs" }), "back");
@@ -225,20 +256,27 @@ test("R5.33: a search, a tab, a filter and the order each ask the core, and the 
   expect(last()).toMatchObject({ search: "back" });
 
   await user.click(screen.getByRole("button", { name: /^New ?1$/ }));
+  await user.click(press("Highest first"));
+  await vi.waitFor(() => expect(last()).toMatchObject({ sort: "best_match", reversed: true }));
+  await user.selectOptions(screen.getByRole("combobox", { name: "Sort by" }), "Newest");
+  await vi.waitFor(() => expect(last()).toMatchObject({ sort: "newest", reversed: false }));
   await user.click(press("Newest first"));
+  expect(press("Oldest first")).toBeTruthy();
   await user.click(press("Remove filter: Posted within: 30 days"));
   await user.click(screen.getByRole("button", { name: /^Filters/ }));
   const filters = within(screen.getByRole("dialog", { name: "Filters" }));
   await user.click(filters.getByRole("button", { name: "24 hours" }));
+  await user.click(filters.getByRole("button", { name: "75" }));
   await user.click(filters.getByRole("button", { name: "Remote" }));
   await user.click(filters.getByRole("switch", { name: "Only jobs that list pay" }));
-  const wanted = { tab: "new", search: "back", posted_within_days: 1, without_workplaces: ["remote"], only_with_pay: true, oldest_first: true, limit: 100 };
+  const wanted = { tab: "new", search: "back", posted_within_days: 1, without_workplaces: ["remote"], only_with_pay: true, min_score: 75, sort: "newest", reversed: true, limit: 100 };
   await vi.waitFor(() => expect(last()).toEqual(wanted));
   expect(press("Remove filter: No Remote")).toBeTruthy();
   expect(press("Remove filter: Lists pay")).toBeTruthy();
+  expect(press("Remove filter: Score 75+")).toBeTruthy();
 
   await user.click(filters.getByRole("button", { name: "Clear all" }));
-  await vi.waitFor(() => expect(last()).toEqual({ ...wanted, posted_within_days: null, without_workplaces: [], only_with_pay: false }));
+  await vi.waitFor(() => expect(last()).toEqual({ ...wanted, posted_within_days: null, without_workplaces: [], only_with_pay: false, min_score: null }));
   await user.click(filters.getByRole("button", { name: "Done" }));
   expect(screen.queryByRole("dialog")).toBeNull();
   await user.click(screen.getByRole("button", { name: /^Filters/ }));
@@ -458,13 +496,16 @@ test("a job that does not open leaves the list, and Try again opens it", async (
 test.each(["en", "ar"] as const)("R1.18: axe finds no WCAG 2.2 AA violation on any state of Discover in %s", async (language) => {
   const core = full();
   core.answers.set("settings.get", { language, theme: "system", operations_retention_days: 90, log_retention_days: 30 });
-  core.answers.set("jobs.get", job({ closed_at: now, trashed_at: now, duplicates: [{ id: "2", company: "Kestrel", source: "lever", found_at: now, is_tracked: false, same_percent: 93 }] }));
+  core.answers.set("jobs.get", job({ closed_at: now, trashed_at: now, fit: { ...fit, out_of_date: "posting" }, duplicates: [{ id: "2", company: "Kestrel", source: "lever", found_at: now, is_tracked: false, same_percent: 93 }] }));
   scans(core, scan("failed", { error_code: "network" }), scan("succeeded", { id: "scan-0" }));
+  core.answers.set("jobs.list", list([row("1", "AI Engineer", { score: 86 }), row("2", "Designer", { score: 40, is_score_old: true }), row("3", "Cook", { has_score_failed: true })], { to_score: 2 }));
+  scoring(core, { stopped_by: "credits_out" });
   const { user } = await launch(core, language === "ar" ? 1024 : 1280);
   await screen.findByRole("article");
   expect(await violations()).toEqual([]);
 
-  const [, , , , companies, , , , filters] = screen.getAllByRole("button");
+  const [companies] = within(screen.getByRole("main")).getAllByRole("button");
+  const filters = screen.getAllByRole("button").find((button) => button.getAttribute("aria-haspopup") === "dialog");
   await user.click(companies as HTMLElement);
   await screen.findByRole("dialog");
   expect(await violations()).toEqual([]);
@@ -472,4 +513,192 @@ test.each(["en", "ar"] as const)("R1.18: axe finds no WCAG 2.2 AA violation on a
   await user.click(filters as HTMLElement);
   await screen.findByRole("switch");
   expect(await violations()).toEqual([]);
+});
+
+test.each([
+  [{ score: 86 }, "86", "Score 86 of 100, Great fit"],
+  [{ score: 85 }, "85", "Score 85 of 100, Great fit"],
+  [{ score: 84 }, "84", "Score 84 of 100, Good fit"],
+  [{ score: 70 }, "70", "Score 70 of 100, Good fit"],
+  [{ score: 69 }, "69", "Score 69 of 100, Weak fit"],
+  [{ score: 0 }, "0", "Score 0 of 100, Weak fit"],
+  [{ score: 86, is_score_old: true }, "86", "Score 86 of 100, Great fit. The posting or your resume changed after this score"],
+  [{ score: 86, is_scoring: true }, "", "Waiting for its score"],
+  [{ has_score_failed: true }, "!", "The last try to score this job failed"],
+  [{}, "–", "No score yet"],
+] satisfies [Partial<JobRow>, string, string][])("a row with %j shows %s, named %s", async (more, shown, name) => {
+  const core = full();
+  core.answers.set("jobs.list", list([row("1", "AI Engineer", more)]));
+  await launch(core);
+  expect(within(jobButton("AI Engineer")).getByRole("img", { name }).textContent).toBe(shown);
+});
+
+test("the list says how many jobs a run scores, a press runs those, and Stop ends it", async () => {
+  const core = full();
+  core.answers.set("jobs.list", list(rows, { to_score: 40 }));
+  const { user } = await launch(core);
+  expect(screen.getByText("Jobs to score: 40")).toBeTruthy();
+  expect(press("Score now").title).toBe("Each job is 1 call to your AI model, and your provider charges you for it");
+  expect(sent(core, "scoring.run")).toEqual([]);
+
+  scoring(core, { run: { done: 0, total: 40 } });
+  await user.click(press("Score now"));
+  expect(await screen.findByText("Scoring, 0 of 40 jobs")).toBeTruthy();
+  expect(sent(core, "scoring.run")).toEqual([{ most: 40, jobs: sent(core, "jobs.list")[0] }]);
+  expect(screen.queryByRole("button", { name: "Score now" })).toBeNull();
+
+  scoring(core, { run: { done: 12, total: 40 } });
+  core.answers.set("jobs.list", list([row("1", "AI Engineer", { score: 91 })], { to_score: 28 }));
+  await moved("succeeded", "score");
+  expect(await screen.findByText("Scoring, 12 of 40 jobs")).toBeTruthy();
+  expect(screen.getByRole("img", { name: "Score 91 of 100, Great fit" })).toBeTruthy();
+
+  scoring(core, {});
+  await user.click(press("Stop"));
+  expect(await screen.findByText("Jobs to score: 28")).toBeTruthy();
+  expect(sent(core, "scoring.stop")).toEqual([{}]);
+});
+
+test("a run that does not start says why", async () => {
+  const core = full();
+  core.answers.set("jobs.list", list(rows, { to_score: 2 }));
+  core.refusals.set("scoring.run", broke);
+  const { user } = await launch(core);
+  await user.click(press("Score now"));
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toContain("Scoring did not start");
+  expect(alert.textContent).toContain("store_failed");
+});
+
+test.each([
+  ["resume", "To score jobs, the app needs your resume.", "Open My resume", "My resume"],
+  ["model", "To score jobs, the app needs an AI model.", "Open AI models", "AI models"],
+] as const)("with no %s, the list and the job say what is missing, and the button opens the place to set it", async (missing, line, name, title) => {
+  const core = full();
+  core.answers.set("jobs.list", list(rows, { to_score: 2 }));
+  scoring(core, { missing });
+  const { user } = await launch(core);
+  const detail = within(await screen.findByRole("article"));
+  expect(detail.getByText(line)).toBeTruthy();
+  expect(screen.getAllByText(line)).toHaveLength(2);
+  expect(screen.queryByRole("button", { name: "Score now" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Score this job" })).toBeNull();
+  await user.click(detail.getByRole("button", { name }));
+  expect((await screen.findAllByRole("heading", { name: title })).length).toBeGreaterThan(0);
+});
+
+test.each([
+  ["credits_out", "Open AI models"],
+  ["network", undefined],
+] as const)("a run that %s stopped says so, with the way to fix it, and the rest can be scored again", async (stopped_by, name) => {
+  const core = full();
+  core.answers.set("jobs.list", list(rows, { to_score: 2 }));
+  scoring(core, { stopped_by });
+  await launch(core);
+  const alert = screen.getByRole("alert");
+  expect(alert.textContent).toContain("Scoring stopped");
+  expect(alert.textContent).toContain(stopped_by);
+  expect(within(alert).queryAllByRole("button").map((button) => button.textContent)).toEqual(name === undefined ? [] : [name]);
+  expect(press("Score now")).toBeTruthy();
+});
+
+test("the Fit card shows the score, each reason with the posting's words, the factors and what was not judged", async () => {
+  const core = full();
+  core.answers.set("jobs.get", job({ fit }));
+  const { user } = await launch(core);
+  const detail = within(await screen.findByRole("article"));
+  expect(detail.getByRole("img", { name: "Score 86 of 100, Great fit" }).textContent).toBe("86Great fit");
+  const card = within(detail.getByRole("region", { name: "Fit" }));
+  expect(card.getByText(/^Scored by claude-haiku-5\.5, /)).toBeTruthy();
+  const items = (name: string) => within(card.getByRole("list", { name })).getAllByRole("listitem").map((item) => item.textContent);
+  expect(items("What fits")).toEqual(["You ran a billing serviceown the billing service"]);
+  expect(items("What is missing")).toEqual(["!Your resume names no Goand Go"]);
+  expect(card.getByText("Skills").parentElement?.textContent).toBe("SkillsPython and SQLMatch");
+  expect(card.getByText("Years").parentElement?.textContent).toBe("Years3 of 5 years~Partly");
+  expect(card.getByText("Nice-to-haves").parentElement?.textContent).toBe("Nice-to-havesNo Kafka!Miss");
+  expect(card.getByText("Not judged: Location, Main tools, Level, Visa and move")).toBeTruthy();
+  expect(card.queryByRole("button", { name: "Score it again" })).toBeNull();
+
+  expect(card.queryByText("Go")).toBeNull();
+  await user.click(card.getByRole("button", { name: "Show the whole breakdown" }));
+  expect(card.getByText("Go").tagName).toBe("STRONG");
+  expect(card.getByText(/Apply here/)).toBeTruthy();
+  expect(card.queryByRole("link")).toBeNull();
+});
+
+test("a job with no score can be scored by itself, and the card follows it", async () => {
+  const core = full();
+  const { user } = await launch(core);
+  const card = within(await screen.findByRole("region", { name: "Fit" }));
+  expect(card.getByText("This job has no score yet.")).toBeTruthy();
+  core.answers.set("scoring.rescore", job({ scoring: "queued" }));
+  core.answers.set("jobs.get", job({ scoring: "queued" }));
+  await user.click(card.getByRole("button", { name: "Score this job" }));
+  expect(await card.findByText("Waiting for its score")).toBeTruthy();
+  expect(sent(core, "scoring.rescore")).toEqual([{ id: "1" }]);
+  core.answers.set("jobs.get", job({ scoring: "running" }));
+  await moved("running", "score");
+  expect(await card.findByText("The model reads this job now.")).toBeTruthy();
+  core.answers.set("jobs.get", job({ fit }));
+  await moved("succeeded", "score");
+  expect(await screen.findByText("You ran a billing service")).toBeTruthy();
+  expect(card.queryByRole("status")).toBeNull();
+});
+
+test.each([
+  ["posting", "The posting changed after this score."],
+  ["resume", "Your resume changed after this score."],
+] as const)("a score that the %s outdated stays and says so", async (out_of_date, line) => {
+  const core = full();
+  core.answers.set("jobs.get", job({ fit: { ...fit, out_of_date } }));
+  await launch(core);
+  expect(await screen.findByText(line)).toBeTruthy();
+  expect(press("Score it again")).toBeTruthy();
+  expect(screen.getByText("You ran a billing service")).toBeTruthy();
+});
+
+test("a job the model could not score names the error, and Try again scores it", async () => {
+  const core = full();
+  core.answers.set("jobs.get", job({ score_error: "score_unparseable" }));
+  const { user } = await launch(core);
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toContain("This job got no new score");
+  expect(alert.textContent).toContain("score_unparseable");
+  core.refusals.set("scoring.rescore", broke);
+  await user.click(within(alert).getByRole("button", { name: "Try again" }));
+  expect(await screen.findByText("store_failed")).toBeTruthy();
+  core.refusals.clear();
+  core.answers.set("scoring.rescore", job());
+  core.answers.set("jobs.get", job({ scoring: "queued" }));
+  await user.click(press("Try again"));
+  expect(await screen.findByText("Waiting for its score")).toBeTruthy();
+});
+
+test("a posting that says too little offers no score, and a closed job with no score has no Fit card", async () => {
+  const core = full();
+  core.answers.set("jobs.get", job({ can_score: false }));
+  await launch(core);
+  expect(await screen.findByText("The posting says too little to judge the job by.")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Score this job" })).toBeNull();
+  core.answers.set("jobs.get", job({ can_score: false, closed_at: now }));
+  await moved("succeeded");
+  await vi.waitFor(() => expect(screen.queryByRole("region", { name: "Fit" })).toBeNull());
+});
+
+test("a job left open leaves the pane once the user tracks it, and the first job of the list opens", async () => {
+  const core = full();
+  const { user } = await launch(core);
+  await screen.findByRole("article", { name: "AI Engineer" });
+  await user.click(press("Applications"));
+  const answer = core.answer;
+  core.answers.set("jobs.list", list([rows[1] as JobRow]));
+  mockIPC((command, payload) => {
+    const { name, input } = payload as { name: string; input: { id?: string } };
+    if (name !== "jobs.get") return answer(command, payload);
+    return input.id === "1" ? job({ is_tracked: true, can_score: false }) : job({ id: "2", title: "Backend Engineer" });
+  }, { shouldMockEvents: true });
+  await user.click(screen.getByRole("button", { name: /^Discover/ }));
+  expect(await screen.findByRole("article", { name: "Backend Engineer" })).toBeTruthy();
+  expect(screen.queryByRole("article", { name: "AI Engineer" })).toBeNull();
+  expect(jobButton("Backend Engineer").getAttribute("aria-current")).toBe("true");
 });
