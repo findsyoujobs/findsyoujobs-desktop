@@ -6,6 +6,7 @@ This folder is the maintained source for verifying what a user can see and do in
 
 - Run every command from the repo root. `qa.py` means `python3 .claude/skills/verify-findsyoujobs/qa.py`.
 - Start from `qa.py launch`, which gives the run a new empty data folder. `<run>` is the folder it prints.
+- A new data folder opens [onboarding](./onboarding.md). Every other recipe starts after it, so take [the short way through](./onboarding.md#the-short-way-through) first. It leaves a resume, 1 job title and no AI model.
 - Require `qa.py doctor --run <run>` to print no `FAIL` line.
 - Drive only a run you launched in this session.
 
@@ -43,6 +44,7 @@ Keep how the code works out of the map. Name only user paths, stable names, requ
 Each file covers 1 part of the app, named as in [the test plan's list of parts](../../../../coding-agent/docs/test.md#21-the-parts). Add a file when a part gains its first screen.
 
 - [The window and the sidebar](./window.md) covers the launch, the window's title and size, the first screen, the sidebar and the screen that says the app could not start.
+- [Onboarding](./onboarding.md) covers the 4 steps of a first launch, the map between them, a quit half way, and Settings' Job search.
 - [Discover](./discover.md) covers the companies a user follows, the scan, the list with its filters, a job's detail and what a restart keeps.
 - [Scoring](./scoring.md) covers what a score needs, a run over the list, the score in each row, the Fit card, the order and the filter by score, and what a restart keeps.
 - [Applications](./applications.md) covers logging an application, the board, the search, the stage, the notes, the history and what a restart keeps.
