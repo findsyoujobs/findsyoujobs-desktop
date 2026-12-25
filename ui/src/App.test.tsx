@@ -4,7 +4,7 @@ import { screen, within } from "@testing-library/dom";
 import { userEvent } from "@testing-library/user-event";
 import axe from "axe-core";
 import { afterEach, expect, test, vi } from "vitest";
-import { type FakeCore, fakeCore, fakeDisplay, openPage } from "./tests/fakes";
+import { type FakeCore, fakeCore, fakeDisplay, openPage, openSettings } from "./tests/fakes";
 
 const panicked = { code: "action_panicked", detail: "settings.get panicked: the core broke" };
 
@@ -41,8 +41,11 @@ afterEach(() => {
   history.replaceState(null, "", "/");
 });
 
-test("the first launch opens on Settings, General, in English, light on a light system, with System chosen", async () => {
-  await launch();
+test("the first launch opens on My resume in English, light on a light system, and Settings opens on General with System chosen", async () => {
+  const { user } = await launch();
+  expect(await screen.findByRole("heading", { name: "My resume", level: 1 })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Upload your latest resume", level: 2 })).toBeTruthy();
+  await openSettings(user);
   expect(await screen.findByRole("heading", { name: "Settings", level: 1 })).toBeTruthy();
   expect(screen.getByRole("heading", { name: "General", level: 2 })).toBeTruthy();
   expect(screen.getByRole<HTMLSelectElement>("combobox", { name: "The app's language" }).selectedOptions[0]?.text).toBe("English");
@@ -50,12 +53,13 @@ test("the first launch opens on Settings, General, in English, light on a light 
   expect(document.documentElement).toMatchObject({ lang: "en", dir: "ltr", dataset: { theme: "light" } });
 });
 
-test("the sidebar holds the wordmark and Settings, and no screen of a later step", async () => {
+test("the sidebar holds the wordmark, My resume and Settings, and no screen of a later step", async () => {
   await launch();
   const sidebar = within(await screen.findByRole("navigation", { name: "Screens" }));
   expect(sidebar.getByText("finds you jobs")).toBeTruthy();
-  expect(sidebar.getAllByRole("button").map((button) => button.textContent)).toEqual(["Settings"]);
-  expect(sidebar.getByRole("button", { name: "Settings", current: "page" }).title).toBe("Settings");
+  expect(sidebar.getAllByRole("button").map((button) => button.textContent)).toEqual(["My resume", "Settings"]);
+  expect(sidebar.getByRole("button", { name: "My resume", current: "page" }).title).toBe("My resume");
+  expect(sidebar.getByRole("button", { name: "Settings" }).title).toBe("Settings");
   expect(screen.queryByRole("searchbox")).toBeNull();
 });
 
@@ -67,7 +71,7 @@ test("while the core has not answered, the window shows a busy screen with no wo
   expect((await screen.findByRole("main")).getAttribute("aria-busy")).toBe("true");
   expect(document.body.textContent?.trim()).toBe("");
   open();
-  expect(await screen.findByRole("heading", { name: "General" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "My resume" })).toBeTruthy();
   expect(screen.getByRole("main").getAttribute("aria-busy")).not.toBe("true");
 });
 
@@ -97,7 +101,7 @@ test("R1.17: the UI sends app.ready once, when its first screen stands, and not 
   await vi.waitFor(() => expect(core.sent.map(({ name }) => name)).toContain("app.info"));
   expect(readies(core)).toEqual([]);
   open();
-  await user.click(await screen.findByRole("button", { name: "About" }));
+  await user.click(await screen.findByRole("button", { name: "Settings" }));
   expect(readies(core)).toEqual([{ name: "app.ready", input: {} }]);
 });
 
@@ -115,7 +119,7 @@ test.each(["settings.get", "app.info"])("when %s fails at launch, the window say
 
   core.refusals.clear();
   await user.click(within(alert).getByRole("button", { name: "Try again" }));
-  expect(await screen.findByRole("heading", { name: "General" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "My resume" })).toBeTruthy();
   expect(screen.queryByRole("alert")).toBeNull();
   expect(readies(core)).toHaveLength(1);
 });
@@ -162,7 +166,8 @@ test("a core that names a language the app lacks stops the launch, and nothing f
 });
 
 test("in a window under 1180 px the sidebar drops its words, and Settings keeps its name and tooltip", async () => {
-  const { display } = await launch(fakeCore(), fakeDisplay({ width: 1179 }));
+  const { display, user } = await launch(fakeCore(), fakeDisplay({ width: 1179 }));
+  await openSettings(user);
   const settings = await screen.findByRole("button", { name: "Settings", current: "page" });
   expect(settings.textContent).toBe("");
   expect(settings.getAttribute("aria-label")).toBe("Settings");
@@ -180,7 +185,8 @@ test("in a window under 1180 px the sidebar drops its words, and Settings keeps 
 
 test("Tab reaches every control in reading order, and nothing else", async () => {
   const { user } = await launch();
-  await screen.findByRole("heading", { name: "General" });
+  await openSettings(user);
+  screen.getByRole("button", { name: "Settings" }).blur();
   const focused = [];
   for (;;) {
     await user.tab();
@@ -190,6 +196,7 @@ test("Tab reaches every control in reading order, and nothing else", async () =>
     focused.push(document.activeElement);
   }
   expect(focused).toEqual([
+    screen.getByRole("button", { name: "My resume" }),
     screen.getByRole("button", { name: "Settings" }),
     screen.getByRole("button", { name: "General" }),
     screen.getByRole("button", { name: "About" }),
@@ -200,8 +207,11 @@ test("Tab reaches every control in reading order, and nothing else", async () =>
 
 test("a keyboard alone opens About and comes back to General", async () => {
   const { user } = await launch();
-  await screen.findByRole("heading", { name: "General" });
+  await screen.findByRole("heading", { name: "My resume" });
   await user.tab();
+  await user.tab();
+  await user.keyboard("{Enter}");
+  await screen.findByRole("heading", { name: "General" });
   await user.tab();
   await user.tab();
   await user.keyboard("{Enter}");
@@ -214,6 +224,7 @@ test("a keyboard alone opens About and comes back to General", async () => {
 
 test("the Settings button in the sidebar brings General back from About", async () => {
   const { user } = await launch();
+  await openSettings(user);
   await user.click(await screen.findByRole("button", { name: "About" }));
   await screen.findByRole("heading", { name: "About" });
   await user.click(screen.getByRole("button", { name: "Settings" }));
@@ -221,7 +232,8 @@ test("the Settings button in the sidebar brings General back from About", async 
 });
 
 test("a screen reader finds 2 named navigations and 1 main, with the open screen and section marked", async () => {
-  await launch();
+  const { user } = await launch();
+  await openSettings(user);
   const sections = await screen.findByRole("navigation", { name: "Settings sections" });
   expect(screen.getAllByRole("navigation")).toHaveLength(2);
   expect(within(screen.getByRole("main")).getByRole("region", { name: "General" })).toBeTruthy();
@@ -241,7 +253,11 @@ test.each(["en", "ar"] as const)("R1.18: axe finds no WCAG 2.2 AA violation on a
   expect(await violations()).toEqual([]);
 
   open();
-  const [, general, about] = await screen.findAllByRole("button");
+  await screen.findAllByRole("button");
+  expect(await violations()).toEqual([]);
+
+  await openSettings(user);
+  const [, , general, about] = screen.getAllByRole("button");
   expect(await violations()).toEqual([]);
 
   await user.click(about as HTMLElement);

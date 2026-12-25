@@ -3,11 +3,13 @@ import type { Resume } from "../api/types";
 import { Failure } from "../Failure";
 import { Icon } from "../icons";
 import type { Ready } from "../shell";
+import { Check } from "./Check";
 import { Markdown } from "./Markdown";
-import type { Read, ResumeStore } from "./resume";
+import type { Editing, Read, ResumeState, ResumeStore } from "./resume";
 
-const formats = ["Markdown", "TXT"];
-const quiet = "min-h-[34px] rounded-[9px] bg-panel px-[13px] text-[13px] font-semibold shadow-flat";
+const formats = ["PDF", "DOCX", "ODT", "Markdown", "TXT"];
+const quiet = "min-h-[34px] shrink-0 rounded-[9px] bg-panel px-[13px] text-[13px] font-semibold shadow-flat disabled:opacity-50";
+const strong = "min-h-[34px] shrink-0 rounded-[9px] bg-acc px-3.5 text-[13px] font-bold text-white disabled:opacity-50";
 
 type Props = { shell: Ready; store: ResumeStore };
 
@@ -83,41 +85,26 @@ function Page({ name, markdown }: { name: string; markdown: string }) {
   );
 }
 
-function Replacement({ shell: { t }, store, read, resume }: Props & { read: Read; resume: Resume }) {
+function Found({ shell: { t }, store, read, resume }: Props & { read: Read; resume: Resume | null }) {
   return (
     <div className="flex flex-wrap items-center gap-3 rounded-[14px] bg-accSoft px-4 py-3.5">
       <div role="status" className="min-w-0 flex-[1_1_260px]">
-        <h2 className="text-[14px] font-extrabold">{t("resume.read", { file: read.file.name })}</h2>
-        <p className="text-[12.5px] text-ink2">{t("resume.replaces", { version: resume.version })}</p>
+        <h2 className="text-[14px] font-extrabold wrap-anywhere">{t("resume.read", { file: read.file.name })}</h2>
+        <p className="text-[12.5px] text-ink2">{resume === null ? t("resume.unkept") : t("resume.replaces", { version: resume.version })}</p>
       </div>
-      <button type="button" onClick={store.drop} className={quiet}>
-        {t("resume.keep")}
+      <button type="button" disabled={read.saving} onClick={store.drop} className={quiet}>
+        {t(resume === null ? "resume.cancel" : "resume.keep")}
       </button>
-      <button
-        type="button"
-        disabled={read.saving}
-        onClick={() => store.use(read)}
-        className="min-h-[34px] rounded-[9px] bg-acc px-3.5 text-[13px] font-bold text-white"
-      >
+      <button type="button" disabled={read.saving} onClick={() => store.use(read)} className={strong}>
         {t("resume.use")}
       </button>
     </div>
   );
 }
 
-function KeptPage({ shell: { t, settings }, resume }: { shell: Ready; resume: Resume }) {
-  const saved = new Intl.DateTimeFormat(settings.language, { dateStyle: "medium", timeStyle: "short" }).format(resume.updated_at);
-  const facts = [t("resume.version", { version: resume.version }), saved, resume.source_filename];
-  return (
-    <>
-      <p className="text-[12px] text-mute">{facts.filter((fact) => fact !== null).join(" · ")}</p>
-      <Page name={t("nav.resume")} markdown={resume.markdown} />
-    </>
-  );
-}
-
 function ReadPage({ shell, store, read, resume }: Props & { read: Read; resume: Resume | null }) {
   const { t } = shell;
+  const { markdown, warnings } = read.imported;
   return (
     <>
       {read.error !== undefined && (
@@ -129,8 +116,54 @@ function ReadPage({ shell, store, read, resume }: Props & { read: Read; resume: 
           retry={() => store.use(read)}
         />
       )}
-      {resume !== null && <Replacement shell={shell} store={store} read={read} resume={resume} />}
-      <Page name={read.file.name} markdown={read.imported.markdown} />
+      <Found shell={shell} store={store} read={read} resume={resume} />
+      <Check t={t} markdown={markdown} warnings={warnings} />
+      <Page name={read.file.name} markdown={markdown} />
+    </>
+  );
+}
+
+function KeptPage({ shell: { t, settings }, store, resume }: Props & { resume: Resume }) {
+  const saved = new Intl.DateTimeFormat(settings.language, { dateStyle: "medium", timeStyle: "short" }).format(resume.updated_at);
+  const facts = [t("resume.version", { version: resume.version }), saved, resume.source_filename];
+  return (
+    <>
+      <Check t={t} markdown={resume.markdown} warnings={resume.warnings} />
+      <div className="flex items-center gap-3">
+        <p className="min-w-0 flex-1 text-[12px] wrap-anywhere text-mute">{facts.filter((fact) => fact !== null).join(" · ")}</p>
+        <button type="button" onClick={() => store.edit(resume)} className={quiet}>
+          {t("resume.edit")}
+        </button>
+      </div>
+      <Page name={t("nav.resume")} markdown={resume.markdown} />
+    </>
+  );
+}
+
+function Editor({ shell: { t }, store, editing }: Props & { editing: Editing }) {
+  const { resume, markdown, saving, error } = editing;
+  const nothingToSave = markdown === resume.markdown || markdown.trim() === "";
+  return (
+    <>
+      {error !== undefined && <Failure t={t} title={t("unsaved.title", { value: t("nav.resume") })} error={error} />}
+      <Check t={t} markdown={resume.markdown} warnings={resume.warnings} />
+      <div className="flex items-center justify-end gap-3">
+        <button type="button" disabled={saving} onClick={store.drop} className={quiet}>
+          {t("resume.cancel")}
+        </button>
+        <button type="button" disabled={saving || nothingToSave} onClick={() => store.save(editing)} className={strong}>
+          {t("resume.save")}
+        </button>
+      </div>
+      <textarea
+        autoFocus
+        dir="auto"
+        aria-label={t("resume.text")}
+        readOnly={saving}
+        value={markdown}
+        onChange={({ target }) => store.write(editing, target.value)}
+        className="min-h-[360px] flex-1 resize-none rounded-[14px] bg-panel px-6 py-5 font-mono text-[13px] leading-[1.6] shadow-cardSh outline-offset-[-2px]"
+      />
     </>
   );
 }
@@ -145,37 +178,44 @@ export function Blocks() {
   );
 }
 
-function shown({ shell, store }: Props, state: ReturnType<ResumeStore["read"]>): ReactNode {
+function shown({ shell, store }: Props, { kept, work }: ResumeState): ReactNode {
   const { t } = shell;
-  const { kept, picked } = state;
-  switch (kept.phase) {
-    case "loading":
-      return <Blocks />;
-    case "unopened":
-      return <Failure t={t} title={t("resume.unopened")} error={kept.error} again={t("failed.retry")} retry={store.open} />;
-    case "kept": {
-      if (picked?.phase === "reading") return <Reading shell={shell} store={store} file={picked.file} />;
-      if (picked?.phase === "read") return <ReadPage shell={shell} store={store} read={picked} resume={kept.resume} />;
+  if (kept.phase === "loading") return <Blocks />;
+  if (kept.phase === "unopened") {
+    return <Failure t={t} title={t("resume.unopened")} error={kept.error} again={t("failed.retry")} retry={store.open} />;
+  }
+  switch (work?.phase) {
+    case "reading":
+      return <Reading shell={shell} store={store} file={work.file} />;
+    case "read":
+      return <ReadPage shell={shell} store={store} read={work} resume={kept.resume} />;
+    case "editing":
+      return <Editor shell={shell} store={store} editing={work} />;
+    case "unread":
+    case undefined:
       return (
         <>
-          {picked && <Failure t={t} title={t("resume.unread", { file: picked.file.name })} error={picked.error} />}
-          {kept.resume === null ? <Upload shell={shell} store={store} /> : <KeptPage shell={shell} resume={kept.resume} />}
+          {work && <Failure t={t} title={t("resume.unread", { file: work.file.name })} error={work.error} />}
+          {kept.resume === null ? <Upload shell={shell} store={store} /> : <KeptPage shell={shell} store={store} resume={kept.resume} />}
         </>
       );
-    }
   }
+}
+
+function takesAFile({ kept, work }: ResumeState): boolean {
+  if (kept.phase !== "kept") return false;
+  if (work?.phase === "read") return !work.saving;
+  return kept.resume !== null && (work === undefined || work.phase === "unread");
 }
 
 export function MyResume(props: Props) {
   const { shell, store } = props;
   const state = useSyncExternalStore(store.subscribe, store.read);
-  const { kept, picked } = state;
-  const pageShows = kept.phase === "kept" && picked?.phase !== "reading" && (kept.resume !== null || picked?.phase === "read");
   return (
-    <main aria-busy={kept.phase === "loading"} className="flex min-h-0 flex-col">
+    <main aria-busy={state.kept.phase === "loading"} className="flex min-h-0 flex-col">
       <div className="flex min-h-[52px] items-start justify-between gap-4 px-7 pt-[18px]">
         <h1 className="text-[26px] font-extrabold tracking-[-0.02em]">{shell.t("nav.resume")}</h1>
-        {pageShows && <FileButton words={shell.t("resume.import")} pick={store.pick} />}
+        {takesAFile(state) && <FileButton words={shell.t("resume.import")} pick={store.pick} />}
       </div>
       <div className="flex min-h-0 max-w-[976px] flex-1 flex-col gap-4 overflow-y-auto px-7 pt-4 pb-[26px]">{shown(props, state)}</div>
     </main>

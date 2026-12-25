@@ -231,6 +231,7 @@ document.body.innerHTML = `
     <h2>Fixture</h2>
     <label for="name">Name</label> <input id="name">
     <label>Theme <select id="theme"><option>Light</option><option>Dark</option></select></label>
+    <label>Photo <input type="file" id="photo" style="opacity: 0"></label>
     <button id="count">Count</button>
     <button disabled>Off</button>
     <div style="position: relative; width: 120px">
@@ -261,6 +262,10 @@ document.getElementById("name").addEventListener("input", (event) => {
 document.getElementById("theme").addEventListener("change", (event) => {
   echo.textContent = `picked ${event.target.value}`;
 });
+document.getElementById("photo").addEventListener("change", (event) => {
+  const [file] = event.target.files;
+  echo.textContent = `holds ${file.name}, ${file.size} bytes`;
+});
 document.body.animate([{ opacity: 1 }], { duration: 1000, iterations: Infinity });
 document.body.animate([{ opacity: 1 }], { duration: 1000000 });
 document.addEventListener("keydown", (event) => {
@@ -286,6 +291,8 @@ const FIRST_SNAPSHOT: &str = r#"- navigation "Screens"
   - combobox "Theme" [value="Light"]
     - option "Light" [selected]
     - option "Dark"
+  - text "Photo"
+  - button "Photo"
   - button "Count"
   - button "Off" [disabled]
   - button "Under"
@@ -403,6 +410,18 @@ fn cases() -> Vec<Case> {
                     "has no option \"Sepia\". It has \"Light\", \"Dark\"",
                 )
             },
+        ),
+        (
+            "an_upload_hands_the_file_to_the_picker_and_the_page_hears_it",
+            "upload",
+            json!({"role": "button", "name": "Photo", "filename": "asha.pdf", "bytes": "AP8="}),
+            |answer| snapshot_has(answer, "- text \"holds asha.pdf, 2 bytes\"\n"),
+        ),
+        (
+            "an_upload_to_a_button_that_picks_no_file_fails",
+            "upload",
+            json!({"role": "button", "name": "Clicked 1", "filename": "asha.pdf", "bytes": ""}),
+            |answer| fails_with(answer, "picks no file"),
         ),
         (
             "a_press_sends_the_key_to_the_page",
