@@ -7,5 +7,6 @@ pub mod posting;
 pub mod salary;
 mod sources;
 pub mod text;
+pub mod title;
 pub mod trust;
 pub mod words;

@@ -1,8 +1,14 @@
+use std::sync::LazyLock;
+
+use regex::Regex;
+
 use crate::posting::{JobType, Posting, Workplace};
+use crate::salary::pattern;
+use crate::title::{ALSO_IN_A_WORD, title_words};
 use crate::words::words;
 
 const DAY: i64 = 86_400_000;
-const ALSO_IN_A_WORD: &[char] = &['+', '#'];
+static IN_BRACKETS: LazyLock<Regex> = LazyLock::new(|| pattern(r"\([^()]*\)"));
 const NOT_A_PLACE: &[&str] = &[
     "remote", "remotely", "hybrid", "onsite", "on", "site", "in", "office", "person", "fully",
     "100", "friendly", "first", "only", "within", "from", "the", "work", "home", "anywhere",
@@ -69,7 +75,7 @@ pub fn hidden_by(
     [
         (
             Filter::Title,
-            !preferences.titles.is_empty() && !names_any(&posting.title, &preferences.titles),
+            !preferences.titles.is_empty() && !is_wanted(&posting.title, &preferences.titles),
         ),
         (
             Filter::Company,
@@ -111,6 +117,22 @@ pub fn hidden_by(
     ]
     .into_iter()
     .find_map(|(filter, hides)| hides.then_some(filter))
+}
+
+/// Whether the title holds every word of a wanted title, in order. Other words may stand between them, since
+/// a job that is no match costs the candidate 1 row, and a hidden match costs them the job.
+fn is_wanted(title: &str, wanted: &[String]) -> bool {
+    let title = title_words(title);
+    wanted.iter().any(|wanted| {
+        let outside = title_words(&IN_BRACKETS.replace_all(wanted, " "));
+        let wanted = if outside.is_empty() {
+            title_words(wanted)
+        } else {
+            outside
+        };
+        let mut rest = title.iter();
+        !wanted.is_empty() && wanted.iter().all(|word| rest.any(|other| other == word))
+    })
 }
 
 fn names_any(text: &str, phrases: &[String]) -> bool {

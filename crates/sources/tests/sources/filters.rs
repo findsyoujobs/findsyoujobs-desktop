@@ -113,6 +113,24 @@ fn a_job_with_nothing_stated_passes_every_filter_but_the_title() {
     assert_eq!(verdict(&blank, &strict), None);
 }
 
+fn keeps_title(title: &str, wanted: &str) -> bool {
+    let posting = Posting {
+        title: title.to_string(),
+        ..job()
+    };
+    let preferences = Preferences {
+        titles: strings(&["Zookeeper", wanted]),
+        ..Preferences::default()
+    };
+    match verdict(&posting, &preferences) {
+        None => true,
+        verdict => {
+            assert_eq!(verdict, Some(Filter::Title));
+            false
+        }
+    }
+}
+
 #[test]
 fn a_title_matches_as_whole_words_in_order() {
     for (title, wanted, passes) in [
@@ -122,7 +140,8 @@ fn a_title_matches_as_whole_words_in_order() {
             true,
         ),
         ("Software Engineer, AI", "Software Engineer", true),
-        ("Software Test Engineer", "Software Engineer", false),
+        ("Software Test Engineer", "Software Engineer", true),
+        ("Engineer, Software", "Software Engineer", false),
         ("Software Engineering Manager", "Software Engineer", false),
         ("C++ Developer", "C Developer", false),
         ("C# Developer", "c# developer", true),
@@ -130,20 +149,48 @@ fn a_title_matches_as_whole_words_in_order() {
         ("Engineer", "Software Engineer", false),
         ("Engineer", "  ", false),
     ] {
-        let posting = Posting {
-            title: title.to_string(),
-            ..job()
-        };
-        let preferences = Preferences {
-            titles: strings(&["Zookeeper", wanted]),
-            ..Preferences::default()
-        };
-        let expected = if passes { None } else { Some(Filter::Title) };
-        assert_eq!(
-            verdict(&posting, &preferences),
-            expected,
-            "{title} for {wanted}"
-        );
+        assert_eq!(keeps_title(title, wanted), passes, "{title} for {wanted}");
+    }
+}
+
+#[test]
+fn a_wanted_title_keeps_a_job_under_another_spelling_of_it() {
+    for (wanted, title) in [
+        (
+            "AI Engineer (Artificial Intelligence Engineer)",
+            "AI Engineer",
+        ),
+        ("Back End Engineer", "Backend Engineer"),
+        ("Full Stack Engineer", "Fullstack Engineer"),
+        ("Machine Learning Engineer", "ML Engineer"),
+        ("Software Engineer", "Software Development Engineer II"),
+        ("Forward Deployed Engineer", "Forward Deployed AI Engineer"),
+        ("AI Engineer", "Senior AI Engineer, Platform"),
+        ("Back End Engineer", "Back-End Engineer"),
+        ("SRE", "Site Reliability Engineer II"),
+        (
+            "Site Reliability Engineer",
+            "Site Reliability Platform Engineer",
+        ),
+        ("Senior Software Engineer", "Sr. Software Engineer"),
+        ("(Senior) Engineer", "Engineer"),
+        ("(Engineer)", "Engineer"),
+        ("Developpeur IA", "Développeur IA"),
+    ] {
+        assert!(keeps_title(title, wanted), "{title} for {wanted}");
+    }
+}
+
+#[test]
+fn a_wanted_title_still_hides_another_job() {
+    for (wanted, title) in [
+        ("Software Engineer", "Sales Manager"),
+        ("Software Engineer", "Software Sales Manager"),
+        ("ML Engineer", "Machine Operator"),
+        ("Back End Engineer", "Frontend Engineer"),
+        ("AI Engineer (Artificial Intelligence Engineer)", "Engineer"),
+    ] {
+        assert!(!keeps_title(title, wanted), "{title} for {wanted}");
     }
 }
 
