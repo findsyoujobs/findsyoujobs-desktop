@@ -4956,7 +4956,15 @@
           "type": "string"
         },
         "right": {
-          "$ref": "#/$defs/RightToWork"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RightToWork"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null until the candidate says it."
         }
       },
       "required": [

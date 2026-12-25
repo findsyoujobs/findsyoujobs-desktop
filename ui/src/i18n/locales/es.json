@@ -793,6 +793,7 @@
       "sponsorship_later": "Ahora sí, pero más adelante necesito un visado de la empresa",
       "sponsorship_now": "Solo con un visado de la empresa"
     },
+    "right_missing": "Aún no hay respuesta. Elige una, o la app te preguntará cuando un formulario la necesite.",
     "job": "Tu empleo actual",
     "notice": "Cuándo puedes empezar",
     "not_said": "Sin indicar",

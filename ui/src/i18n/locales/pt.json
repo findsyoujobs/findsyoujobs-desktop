@@ -793,6 +793,7 @@
       "sponsorship_later": "Agora sim, mas depois preciso de um visto da empresa",
       "sponsorship_now": "Só com um visto da empresa"
     },
+    "right_missing": "Ainda sem resposta. Escolha uma, ou o app perguntará quando um formulário precisar dela.",
     "job": "Seu emprego atual",
     "notice": "Quando você pode começar",
     "not_said": "Não informado",

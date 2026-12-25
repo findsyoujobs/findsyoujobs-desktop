@@ -793,6 +793,7 @@
       "sponsorship_later": "Now, but I need a visa from the employer later",
       "sponsorship_now": "Only with a visa from the employer"
     },
+    "right_missing": "No answer yet. Pick one, or the app asks you when a form needs it.",
     "job": "The job you have now",
     "notice": "When you can start",
     "not_said": "Not said",

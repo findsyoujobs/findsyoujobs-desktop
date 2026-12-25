@@ -978,7 +978,10 @@ export interface WorkRight {
    * ISO 3166-1 alpha-2.
    */
   country: string;
-  right: RightToWork;
+  /**
+   * Null until the candidate says it.
+   */
+  right: RightToWork | null;
 }
 export interface FormQuestion {
   answer: string | null;
@@ -3849,7 +3852,7 @@ export function readWorkRight(value: unknown, at: string, fail: Fail): WorkRight
   const fields = readFields(value, at, fail, ["country", "right"]);
   return {
     "country": readString(fields["country"], child(at, "country"), fail),
-    "right": readRightToWork(fields["right"], child(at, "right"), fail),
+    "right": (fields["right"] === null ? null : readRightToWork(fields["right"], child(at, "right"), fail)),
   };
 }
 

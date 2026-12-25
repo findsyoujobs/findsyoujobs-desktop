@@ -793,6 +793,7 @@
       "sponsorship_later": "Maintenant, mais il me faudra plus tard un visa de l'employeur",
       "sponsorship_now": "Seulement avec un visa de l'employeur"
     },
+    "right_missing": "Pas encore de réponse. Choisissez-en une, ou l'app vous la demandera quand un formulaire en aura besoin.",
     "job": "Votre emploi actuel",
     "notice": "Quand vous pouvez commencer",
     "not_said": "Non précisé",

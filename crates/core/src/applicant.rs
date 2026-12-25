@@ -35,10 +35,12 @@ pub enum RightToWork {
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "schema", schemars(extend("required" = ["country", "right"])))]
 pub struct WorkRight {
     /// ISO 3166-1 alpha-2.
     pub country: String,
-    pub right: RightToWork,
+    /// Null until the candidate says it.
+    pub right: Option<RightToWork>,
 }
 
 /// When the candidate can leave the job they have.

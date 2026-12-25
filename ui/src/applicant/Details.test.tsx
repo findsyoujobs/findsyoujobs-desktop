@@ -47,6 +47,19 @@ test("the user says where they may work, 1 country at a time", async () => {
   await waitFor(() => expect(core.applying.facts().work_rights).toEqual([]));
 });
 
+test("a new country starts with no answer, and its row says so until the user picks one", async () => {
+  const { core, user, details } = await launch();
+  await user.selectOptions(await details.findByRole("combobox", { name: "Add a country" }), "Germany");
+  const germany = await details.findByRole<HTMLSelectElement>("combobox", { name: "Germany" });
+  expect(germany.selectedOptions[0]?.textContent).toBe("Pick an answer");
+  const line = "No answer yet. Pick one, or the app asks you when a form needs it.";
+  expect(details.getByText(line).id).toBe(germany.getAttribute("aria-describedby"));
+  await waitFor(() => expect(core.applying.facts().work_rights).toEqual([{ country: "DE", right: null }]));
+  await user.selectOptions(germany, "For any employer, with no visa from one");
+  await waitFor(() => expect(core.applying.facts().work_rights).toEqual([{ country: "DE", right: "unrestricted" }]));
+  expect(details.queryByText(line)).toBeNull();
+});
+
 test("a notice period is saved only once the user typed its days", async () => {
   const { core, user, details } = await launch();
   await user.selectOptions(await details.findByRole("combobox", { name: "When you can start" }), "After a notice period");

@@ -793,6 +793,7 @@
       "sponsorship_later": "现在可以，但以后需要雇主办签证",
       "sponsorship_now": "只有雇主办签证才可以"
     },
+    "right_missing": "还没有答案。请选择一个，否则申请表需要时应用会问你。",
     "job": "你现在的工作",
     "notice": "你何时可以入职",
     "not_said": "未填写",

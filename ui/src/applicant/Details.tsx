@@ -17,6 +17,7 @@ const rights = ["unrestricted", "sponsorship_later", "sponsorship_now"] as const
 const notices = ["available", "working", "serving"] as const satisfies readonly Notice["type"][];
 const mostNoticeDays = 730;
 const field = "h-[34px] w-full rounded-[9px] bg-fill px-3 text-[13px] placeholder:text-ink3";
+const unsaid = "text-[12px] leading-[1.45] font-semibold text-warnInk";
 const small = "text-[12px] leading-[1.45] text-mute";
 
 function Group({ name, children }: { name: string; children: ReactNode }) {
@@ -53,42 +54,63 @@ function Typed({ shell: { t }, store, known: { applicant }, name }: Props & { na
   );
 }
 
-function Rights({ shell: { t, settings, countries }, store, known }: Props) {
+function Right({ shell: { t, settings }, store, known, work: { country, right: given } }: Props & { work: WorkRight }) {
+  const id = useId();
   const { work_rights } = known.applicant.facts;
-  const save = (rights: WorkRight[]): void => store.save({ work_rights: rights });
+  const name = countryName(settings.language, country);
+  return (
+    <li className="flex flex-wrap items-center gap-2">
+      <span className="min-w-0 flex-[1_1_140px] text-[13px] font-semibold">{name}</span>
+      <div className="min-w-0 flex-[2_1_240px]">
+        <Select
+          name={name}
+          describedBy={given === null ? id : undefined}
+          value={given ?? ""}
+          pick={(picked) => store.save({ work_rights: work_rights.map((one) => (one.country === country ? { country, right: picked as RightToWork } : one)) })}
+        >
+          {given === null && (
+            <option value="" disabled>
+              {t("applicant.pick")}
+            </option>
+          )}
+          {rights.map((one) => (
+            <option key={one} value={one}>
+              {t(`applicant.right.${one}`)}
+            </option>
+          ))}
+        </Select>
+      </div>
+      <button
+        type="button"
+        aria-label={t("wanted.remove", { name })}
+        onClick={() => store.save({ work_rights: work_rights.filter((one) => one.country !== country) })}
+        className="grid size-[34px] shrink-0 place-items-center rounded-[9px] bg-fill text-ink2"
+      >
+        <Icon name="x" size={14} />
+      </button>
+      {given === null && (
+        <p id={id} className={`basis-full ${unsaid}`}>
+          {t("applicant.right_missing")}
+        </p>
+      )}
+    </li>
+  );
+}
+
+function Rights({ shell, store, known }: Props) {
+  const { t, settings, countries } = shell;
+  const { work_rights } = known.applicant.facts;
   const others = byName(settings.language, countries).filter(({ code }) => work_rights.every(({ country }) => country !== code));
   return (
     <fieldset className="shrink-0 rounded-2xl bg-panel p-5 shadow-cardSh">
       <legend className="float-start pb-1.5 text-[14.5px] font-bold">{t("applicant.rights")}</legend>
       <p className={`clear-both pb-3 ${small}`}>{t("applicant.rights_line")}</p>
       <ul className="flex flex-col gap-2">
-        {work_rights.map(({ country, right: given }) => {
-          const name = countryName(settings.language, country);
-          return (
-            <li key={country} className="flex flex-wrap items-center gap-2">
-              <span className="min-w-0 flex-[1_1_140px] text-[13px] font-semibold">{name}</span>
-              <div className="min-w-0 flex-[2_1_240px]">
-                <Select name={name} value={given} pick={(picked) => save(work_rights.map((one) => (one.country === country ? { country, right: picked as RightToWork } : one)))}>
-                  {rights.map((one) => (
-                    <option key={one} value={one}>
-                      {t(`applicant.right.${one}`)}
-                    </option>
-                  ))}
-                </Select>
-              </div>
-              <button
-                type="button"
-                aria-label={t("wanted.remove", { name })}
-                onClick={() => save(work_rights.filter((one) => one.country !== country))}
-                className="grid size-[34px] shrink-0 place-items-center rounded-[9px] bg-fill text-ink2"
-              >
-                <Icon name="x" size={14} />
-              </button>
-            </li>
-          );
-        })}
+        {work_rights.map((work) => (
+          <Right key={work.country} shell={shell} store={store} known={known} work={work} />
+        ))}
         <li>
-          <Select name={t("applicant.add_country")} value="" pick={(country) => save([...work_rights, { country, right: "unrestricted" }])}>
+          <Select name={t("applicant.add_country")} value="" pick={(country) => store.save({ work_rights: [...work_rights, { country, right: null }] })}>
             <option value="" disabled>
               {t("applicant.add_country")}
             </option>

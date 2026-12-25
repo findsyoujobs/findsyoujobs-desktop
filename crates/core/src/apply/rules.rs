@@ -857,7 +857,7 @@ impl Me {
         let country = named.or_else(of_job)?;
         let rights = self.facts.work_rights.iter();
         let mut rights = rights.filter(|right| right.country == country.code);
-        rights.next().map(|right| right.right)
+        rights.next()?.right
     }
 
     fn days_left(&self) -> Option<u32> {
@@ -995,9 +995,10 @@ impl Me {
         let mut sheet = vec![format!("Name: {} {}", facts.first_name, facts.last_name)];
         for right in &facts.work_rights {
             let says = match right.right {
-                RightToWork::Unrestricted => "may work there with no visa from an employer",
-                RightToWork::SponsorshipLater => "may work there now and needs a visa later",
-                RightToWork::SponsorshipNow => "needs a visa from the employer to start",
+                None => continue,
+                Some(RightToWork::Unrestricted) => "may work there with no visa from an employer",
+                Some(RightToWork::SponsorshipLater) => "may work there now and needs a visa later",
+                Some(RightToWork::SponsorshipNow) => "needs a visa from the employer to start",
             };
             sheet.push(format!("Right to work in {}: {says}", right.country));
         }
