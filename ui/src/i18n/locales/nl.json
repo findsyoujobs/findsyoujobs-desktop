@@ -1,8 +1,109 @@
 {
   "nav": {
     "screens": "Schermen",
+    "discover": "Ontdekken",
     "resume": "Mijn cv",
     "settings": "Instellingen"
+  },
+  "discover": {
+    "jobs": "Gevonden vacatures",
+    "scanning": "Aan het zoeken",
+    "scanning_of": "Aan het zoeken, {{done}} van {{total}} bronnen",
+    "never": "Nog niet gezocht",
+    "updated": "Bijgewerkt: {{when}}",
+    "scan_failed": "Zoeken mislukt: {{when}}",
+    "scan_broke": "De zoekactie van {{when}} is mislukt",
+    "interrupted": "De app sloot tijdens het zoeken.",
+    "kept": "De vacatures hieronder komen uit de zoekactie van {{when}}.",
+    "unread": "Niet volledig gelezen bronnen: {{number}}",
+    "scan": "Nu zoeken",
+    "companies": "Bedrijven die je volgt",
+    "search": "Vacatures doorzoeken",
+    "filters": "Filters",
+    "newest": "Nieuwste eerst",
+    "oldest": "Oudste eerst",
+    "states": "Status van de vacature",
+    "tab": {
+      "all": "Alle",
+      "new": "Nieuw",
+      "closed": "Gesloten",
+      "trashed": "Prullenbak"
+    },
+    "chip": {
+      "new": "Nieuw",
+      "closed": "Gesloten",
+      "trashed": "In de prullenbak",
+      "duplicate": "Dubbel"
+    },
+    "older": "Oudere vacatures tonen",
+    "older_tip": "Oudere vacatures: meer dan 14 dagen geleden geplaatst, of gesloten",
+    "empty": "Nog geen vacatures",
+    "none": "Geen vacatures hier",
+    "filtered": "Geen vacature past bij je zoekopdracht en filters",
+    "clear": "Alles wissen",
+    "unopened": "Je vacatures gingen niet open",
+    "job_unopened": "Deze vacature ging niet open",
+    "remove": "Filter verwijderen: {{filter}}",
+    "within": "Geplaatst binnen",
+    "any": "Maakt niet uit",
+    "where": "Waar je werkt",
+    "without": "Geen {{place}}",
+    "workplace": {
+      "remote": "Op afstand",
+      "hybrid": "Hybride",
+      "onsite": "Op locatie"
+    },
+    "only_pay": "Alleen vacatures met salaris",
+    "lists_pay": "Met salaris",
+    "shows": "{{shown}} van {{all}} vacatures zichtbaar",
+    "done": "Klaar",
+    "pay": {
+      "year": "{{pay}} per jaar",
+      "from": "Vanaf {{pay}} per jaar",
+      "up_to": "Tot {{pay}} per jaar"
+    },
+    "posted": "Geplaatst {{when}} op {{board}}",
+    "on": "Van {{board}}",
+    "read": "Van {{board}}. Gelezen: {{when}}.",
+    "open": "Vacature openen",
+    "open_tip": "Vacature openen in je browser",
+    "trash": "Naar de prullenbak",
+    "posting": "Vacaturetekst",
+    "closed": {
+      "title": "Gesloten.",
+      "line": "De zoekactie van {{when}} vond deze vacature niet meer op {{board}}."
+    },
+    "duplicate": {
+      "title": "Dubbel.",
+      "line": "De app vond dezelfde functie bij {{company}} op {{board}} {{when}}. {{percent}} van de tekst is gelijk.",
+      "other": "De andere tonen",
+      "different": "Ze zijn verschillend"
+    },
+    "trashed": {
+      "title": "In de prullenbak.",
+      "line": "Je gooide deze vacature weg: {{when}}. De volgende zoekactie brengt haar niet terug.",
+      "restore": "Deze vacature terugzetten"
+    },
+    "failed": {
+      "open": "De vacature ging niet open",
+      "trash": "De vacature ging niet naar de prullenbak",
+      "restore": "De vacature kwam niet terug",
+      "different": "De app bewaarde je antwoord niet",
+      "scan": "Het zoeken begon niet",
+      "unfollow": "De app volgt dit bedrijf nog"
+    },
+    "follow": {
+      "first": "Een bedrijf volgen",
+      "link": "Link naar de vacaturesite van een bedrijf",
+      "add": "Volgen",
+      "stop": "Niet meer volgen",
+      "stop_company": "{{company}} niet meer volgen",
+      "failed": "De app volgt dit bedrijf niet",
+      "unread": "Nog niet gelezen",
+      "read": "Vacatures: {{number}}, gelezen: {{when}}",
+      "none": "De app leest de open vacatures van elk bedrijf dat je volgt.",
+      "close": "Sluiten"
+    }
   },
   "resume": {
     "import": "Een cv importeren",

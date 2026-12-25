@@ -1,8 +1,109 @@
 {
   "nav": {
     "screens": "Ansichten",
+    "discover": "Entdecken",
     "resume": "Mein Lebenslauf",
     "settings": "Einstellungen"
+  },
+  "discover": {
+    "jobs": "Gefundene Jobs",
+    "scanning": "Suche läuft",
+    "scanning_of": "Suche läuft, {{done}} von {{total}} Quellen",
+    "never": "Noch keine Suche",
+    "updated": "Aktualisiert: {{when}}",
+    "scan_failed": "Suche fehlgeschlagen: {{when}}",
+    "scan_broke": "Die Suche vom {{when}} ist fehlgeschlagen",
+    "interrupted": "Die App wurde während der Suche geschlossen.",
+    "kept": "Die Jobs unten stammen aus der Suche vom {{when}}.",
+    "unread": "Nicht ganz gelesene Quellen: {{number}}",
+    "scan": "Jetzt suchen",
+    "companies": "Firmen, denen du folgst",
+    "search": "Jobs durchsuchen",
+    "filters": "Filter",
+    "newest": "Neueste zuerst",
+    "oldest": "Älteste zuerst",
+    "states": "Stand des Jobs",
+    "tab": {
+      "all": "Alle",
+      "new": "Neu",
+      "closed": "Geschlossen",
+      "trashed": "Papierkorb"
+    },
+    "chip": {
+      "new": "Neu",
+      "closed": "Geschlossen",
+      "trashed": "Im Papierkorb",
+      "duplicate": "Doppelt"
+    },
+    "older": "Ältere Jobs zeigen",
+    "older_tip": "Ältere Jobs: vor mehr als 14 Tagen veröffentlicht oder geschlossen",
+    "empty": "Noch keine Jobs",
+    "none": "Hier sind keine Jobs",
+    "filtered": "Kein Job passt zu deiner Suche und deinen Filtern",
+    "clear": "Alle entfernen",
+    "unopened": "Deine Jobs konnten nicht geöffnet werden",
+    "job_unopened": "Dieser Job konnte nicht geöffnet werden",
+    "remove": "Filter entfernen: {{filter}}",
+    "within": "Veröffentlicht innerhalb von",
+    "any": "Egal",
+    "where": "Arbeitsort",
+    "without": "Ohne {{place}}",
+    "workplace": {
+      "remote": "Homeoffice",
+      "hybrid": "Hybrid",
+      "onsite": "Vor Ort"
+    },
+    "only_pay": "Nur Jobs mit Gehaltsangabe",
+    "lists_pay": "Mit Gehalt",
+    "shows": "{{shown}} von {{all}} Jobs sichtbar",
+    "done": "Fertig",
+    "pay": {
+      "year": "{{pay}} im Jahr",
+      "from": "Ab {{pay}} im Jahr",
+      "up_to": "Bis zu {{pay}} im Jahr"
+    },
+    "posted": "Veröffentlicht {{when}} auf {{board}}",
+    "on": "Von {{board}}",
+    "read": "Von {{board}}. Gelesen: {{when}}.",
+    "open": "Anzeige öffnen",
+    "open_tip": "Anzeige in deinem Browser öffnen",
+    "trash": "In den Papierkorb",
+    "posting": "Anzeige",
+    "closed": {
+      "title": "Geschlossen.",
+      "line": "Die Suche vom {{when}} fand diesen Job nicht mehr auf {{board}}."
+    },
+    "duplicate": {
+      "title": "Doppelt.",
+      "line": "Die App fand dieselbe Stelle bei {{company}} auf {{board}} {{when}}. {{percent}} des Textes sind gleich.",
+      "other": "Den anderen zeigen",
+      "different": "Das sind verschiedene Jobs"
+    },
+    "trashed": {
+      "title": "Im Papierkorb.",
+      "line": "Du hast diesen Job weggeworfen: {{when}}. Die nächste Suche bringt ihn nicht zurück.",
+      "restore": "Diesen Job wiederherstellen"
+    },
+    "failed": {
+      "open": "Die Anzeige wurde nicht geöffnet",
+      "trash": "Der Job kam nicht in den Papierkorb",
+      "restore": "Der Job kam nicht zurück",
+      "different": "Die App hat deine Antwort nicht gespeichert",
+      "scan": "Die Suche ist nicht gestartet",
+      "unfollow": "Die App folgt dieser Firma weiter"
+    },
+    "follow": {
+      "first": "Einer Firma folgen",
+      "link": "Link zur Jobseite einer Firma",
+      "add": "Folgen",
+      "stop": "Nicht mehr folgen",
+      "stop_company": "{{company}} nicht mehr folgen",
+      "failed": "Die App folgt dieser Firma nicht",
+      "unread": "Noch nicht gelesen",
+      "read": "Jobs: {{number}}, gelesen: {{when}}",
+      "none": "Die App liest die offenen Jobs jeder Firma, der du folgst.",
+      "close": "Schließen"
+    }
   },
   "resume": {
     "import": "Lebenslauf importieren",

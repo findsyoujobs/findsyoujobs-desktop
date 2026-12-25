@@ -1,11 +1,12 @@
 import { Casey } from "./Casey";
-import type { Translate } from "./i18n/i18n";
+import { count } from "./discover/words";
 import { Icon, type IconName } from "./icons";
+import type { Ready } from "./shell";
 
-type Screen = "resume" | "settings";
-type Props = { t: Translate; wide: boolean; open: Screen; go: (screen: Screen) => void };
+export type Screen = "discover" | "resume" | "settings";
+type Props = { shell: Ready; wide: boolean; open: Screen; jobs: number; go: (screen: Screen) => void };
 
-export function Sidebar({ t, wide, open, go }: Props) {
+export function Sidebar({ shell: { t, settings }, wide, open, jobs, go }: Props) {
   function item(screen: Screen, icon: IconName, size: string, iconSize: number) {
     const name = t(`nav.${screen}`);
     return (
@@ -21,6 +22,7 @@ export function Sidebar({ t, wide, open, go }: Props) {
       >
         <Icon name={icon} size={iconSize} />
         {wide && name}
+        {wide && screen === "discover" && jobs > 0 && <span className="ms-auto text-[12px] font-medium text-ink3">{count(settings.language, jobs)}</span>}
       </button>
     );
   }
@@ -35,7 +37,10 @@ export function Sidebar({ t, wide, open, go }: Props) {
           </span>
         )}
       </div>
-      <div className="mt-3">{item("resume", "doc", "min-h-10 text-[14px]", 18)}</div>
+      <div className="mt-3 flex flex-col gap-0.5">
+        {item("discover", "search", "min-h-10 text-[14px]", 18)}
+        {item("resume", "doc", "min-h-10 text-[14px]", 18)}
+      </div>
       <div className="mt-auto border-t border-line pt-1">{item("settings", "gear", "min-h-[38px] text-[13.5px]", 17)}</div>
     </nav>
   );

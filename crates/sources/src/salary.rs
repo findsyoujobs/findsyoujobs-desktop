@@ -124,7 +124,7 @@ impl Salary {
     ) -> Option<Salary> {
         let currency = currency
             .map(|code| code.trim().to_uppercase())
-            .filter(|code| !code.is_empty());
+            .filter(|code| code.len() == 3 && code.bytes().all(|byte| byte.is_ascii_uppercase()));
         let least = least(currency.as_deref());
         let year = |amount: Option<f64>| {
             let year = amount? * period.times_a_year();

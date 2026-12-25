@@ -2,11 +2,11 @@ import { CoreError } from "./api/client";
 import type { Translate } from "./i18n/i18n";
 import { Icon } from "./icons";
 
-type Props = { t: Translate; title: string; holds?: string; error: unknown; again?: string; retry?: () => void };
+type Props = { t: Translate; title: string; holds?: string; error: unknown; line?: string; again?: string; retry?: () => void };
 
-export function Failure({ t, title, holds, error, again, retry }: Props) {
+export function Failure({ t, title, holds, error, line, again, retry }: Props) {
   const code = error instanceof CoreError ? error.code : undefined;
-  const sentence = t(`error.${code ?? "unexpected"}`);
+  const sentence = line ?? t(`error.${code ?? "unexpected"}`);
   return (
     <div role="alert" className="rounded-[14px] bg-badSoft px-4 py-3.5">
       <h2 className="flex items-center gap-2 text-[14px] font-extrabold text-bad">

@@ -9,6 +9,8 @@ const sameInEnglish = {
   "about.version": codes,
   "about.licence": ["fr"],
   "about.licence_name": codes,
+  "discover.filters": ["nl"],
+  "discover.workplace.hybrid": ["de"],
   "general.system": ["de"],
   "settings.general": ["es"],
 };

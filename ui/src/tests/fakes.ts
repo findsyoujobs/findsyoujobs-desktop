@@ -29,6 +29,12 @@ export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<Ap
       case "settings.update":
         settings = { ...settings, ...(input as SettingsPatch) };
         return settings;
+      case "jobs.list":
+        return { counts: { all: 0, new: 0, closed: 0, trashed: 0 }, older: 0, unfiltered: 0, jobs: [] };
+      case "operations.list":
+        return { operations: [], total: 0 };
+      case "sources.list":
+        return { sources: [] };
       case "resume.get":
         return resume;
       case "resume.import": {
@@ -53,7 +59,8 @@ export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<Ap
     settings: () => settings,
     resume: () => resume,
     updates: () => sent.filter(({ name }) => name === "settings.update").map(({ input }) => input),
-    async answer(_command: string, payload: unknown): Promise<unknown> {
+    async answer(command: string, payload: unknown): Promise<unknown> {
+      if (command === "plugin:event|listen") return 1;
       const call = payload as Sent;
       sent.push({ name: call.name, input: call.input });
       await holds.get(call.name);
@@ -123,7 +130,19 @@ export async function openPage(): Promise<void> {
   document.head.innerHTML = page.head.innerHTML;
   document.body.innerHTML = page.body.innerHTML;
   vi.resetModules();
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false;
+  };
   await import("../main");
+}
+
+/** Presses My resume, the second button of the sidebar. */
+export async function openResume(user: UserEvent): Promise<void> {
+  const [sidebar] = await screen.findAllByRole("navigation");
+  await user.click(within(sidebar as HTMLElement).getAllByRole("button")[1] as HTMLElement);
 }
 
 /** Presses Settings, the last button of the sidebar, and waits for General. */

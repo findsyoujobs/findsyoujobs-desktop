@@ -1,8 +1,109 @@
 {
   "nav": {
     "screens": "页面",
+    "discover": "发现",
     "resume": "我的简历",
     "settings": "设置"
+  },
+  "discover": {
+    "jobs": "找到的职位",
+    "scanning": "正在扫描",
+    "scanning_of": "正在扫描,已完成 {{done}} 个来源,共 {{total}} 个",
+    "never": "还没有扫描过",
+    "updated": "更新于 {{when}}",
+    "scan_failed": "扫描失败:{{when}}",
+    "scan_broke": "{{when}} 的扫描失败了",
+    "interrupted": "应用在扫描过程中关闭了。",
+    "kept": "下面的职位来自 {{when}} 的扫描。",
+    "unread": "未能完整读取的来源:{{number}}",
+    "scan": "立即扫描",
+    "companies": "你关注的公司",
+    "search": "搜索职位",
+    "filters": "筛选",
+    "newest": "最新在前",
+    "oldest": "最早在前",
+    "states": "职位状态",
+    "tab": {
+      "all": "全部",
+      "new": "新职位",
+      "closed": "已关闭",
+      "trashed": "回收站"
+    },
+    "chip": {
+      "new": "新",
+      "closed": "已关闭",
+      "trashed": "在回收站",
+      "duplicate": "重复"
+    },
+    "older": "显示较早的职位",
+    "older_tip": "较早的职位:发布超过 14 天,或已关闭",
+    "empty": "还没有职位",
+    "none": "这里没有职位",
+    "filtered": "没有职位符合你的搜索和筛选",
+    "clear": "全部清除",
+    "unopened": "无法打开你的职位",
+    "job_unopened": "无法打开这个职位",
+    "remove": "移除筛选:{{filter}}",
+    "within": "发布时间不超过",
+    "any": "不限",
+    "where": "工作地点",
+    "without": "不含{{place}}",
+    "workplace": {
+      "remote": "远程",
+      "hybrid": "混合",
+      "onsite": "现场办公"
+    },
+    "only_pay": "只看写明薪资的职位",
+    "lists_pay": "写明薪资",
+    "shows": "显示 {{shown}} 个职位,共 {{all}} 个",
+    "done": "完成",
+    "pay": {
+      "year": "每年 {{pay}}",
+      "from": "每年 {{pay}} 起",
+      "up_to": "每年最高 {{pay}}"
+    },
+    "posted": "{{when}}发布于 {{board}}",
+    "on": "来自 {{board}}",
+    "read": "来自 {{board}}。读取时间:{{when}}。",
+    "open": "打开招聘页面",
+    "open_tip": "在浏览器中打开招聘页面",
+    "trash": "移到回收站",
+    "posting": "招聘内容",
+    "closed": {
+      "title": "已关闭。",
+      "line": "{{when}} 的扫描在 {{board}} 上没有再找到这个职位。"
+    },
+    "duplicate": {
+      "title": "重复。",
+      "line": "应用{{when}}在 {{board}} 上找到了 {{company}} 的同一职位。{{percent}} 的文字相同。",
+      "other": "显示另一个",
+      "different": "它们不同"
+    },
+    "trashed": {
+      "title": "在回收站。",
+      "line": "你移除这个职位的时间:{{when}}。下次扫描不会把它带回来。",
+      "restore": "恢复这个职位"
+    },
+    "failed": {
+      "open": "招聘页面没有打开",
+      "trash": "职位没有移到回收站",
+      "restore": "职位没有恢复",
+      "different": "应用没有保存你的回答",
+      "scan": "扫描没有开始",
+      "unfollow": "应用仍在关注这家公司"
+    },
+    "follow": {
+      "first": "关注一家公司",
+      "link": "公司招聘网站的链接",
+      "add": "关注",
+      "stop": "取消关注",
+      "stop_company": "取消关注 {{company}}",
+      "failed": "应用没有关注这家公司",
+      "unread": "尚未读取",
+      "read": "{{number}} 个职位,读取时间:{{when}}",
+      "none": "应用会读取你关注的每家公司的在招职位。",
+      "close": "关闭"
+    }
   },
   "resume": {
     "import": "导入简历文件",

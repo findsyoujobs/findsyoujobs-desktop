@@ -1,0 +1,441 @@
+/** @vitest-environment jsdom */
+import { emit } from "@tauri-apps/api/event";
+import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
+import { screen, within } from "@testing-library/dom";
+import { userEvent } from "@testing-library/user-event";
+import axe from "axe-core";
+import { afterEach, expect, test, vi } from "vitest";
+import { eventChannel, type Event, type Job, type JobList, type JobRow, type Operation } from "../api/types";
+import { type FakeCore, fakeCore, fakeDisplay, openPage } from "../tests/fakes";
+
+const day = 86_400_000;
+const now = Date.now();
+const broke = { code: "store_failed", detail: "the disk is full" };
+const greenhouse = { url: "https://boards.greenhouse.io/halcyon", source: "greenhouse", company: "Halcyon Labs", last_read: { at: now, jobs: 3, failure: null } };
+const lever = { url: "https://jobs.lever.co/kestrel", source: "lever", company: "Kestrel Data", last_read: { at: now, jobs: 0, failure: "board_closed" } };
+
+function row(id: string, title: string, more: Partial<JobRow> = {}): JobRow {
+  return {
+    id,
+    title,
+    company: "Halcyon Labs",
+    location: "Berlin",
+    workplace: "hybrid",
+    posted_at: now - 2 * day,
+    source: "greenhouse",
+    pay: null,
+    is_new: false,
+    is_older: false,
+    is_closed: false,
+    is_trashed: false,
+    is_duplicate: false,
+    ...more,
+  };
+}
+
+const rows = [
+  row("1", "AI Engineer", { is_new: true, is_duplicate: true, pay: { min: 90_000, max: 120_000, currency: "EUR", text: "€90,000 to €120,000" } }),
+  row("2", "Backend Engineer", { company: "Kestrel Data", source: "lever", pay: { min: null, max: null, currency: null, text: "competitive" } }),
+  row("3", "Data Engineer", { is_older: true, is_closed: true }),
+];
+
+function list(jobs: JobRow[], more: Partial<JobList> = {}): JobList {
+  const older = jobs.filter((job) => job.is_older).length;
+  return { counts: { all: jobs.length, new: 1, closed: older, trashed: 0 }, older, unfiltered: jobs.length, jobs, ...more };
+}
+
+function job(more: Partial<Job> = {}): Job {
+  return {
+    id: "1",
+    url: "https://boards.greenhouse.io/halcyon/jobs/1",
+    title: "AI Engineer",
+    company: "Halcyon Labs",
+    location: "Berlin",
+    workplace: "hybrid",
+    description: "Build the agents.\n- Write Rust\n- Ship weekly\nApply in English.",
+    posted_at: now - 2 * day,
+    source: "greenhouse",
+    pay: { min: 90_000, max: 120_000, currency: "EUR", text: "€90,000 to €120,000" },
+    last_seen_at: now,
+    closed_at: null,
+    trashed_at: null,
+    duplicates: [],
+    ...more,
+  };
+}
+
+function scan(state: Operation["state"], more: Partial<Operation> = {}): Operation {
+  return {
+    id: "scan-1",
+    kind: "scan",
+    state,
+    requested_by: "user",
+    created_at: now,
+    started_at: now,
+    finished_at: state === "running" ? null : now,
+    progress: null,
+    progress_note: null,
+    error_code: null,
+    retried_as: null,
+    application_id: null,
+    contact_id: null,
+    job_id: null,
+    ...more,
+  };
+}
+
+function scans(core: FakeCore, ...operations: Operation[]): void {
+  core.answers.set("operations.list", { operations, total: operations.length });
+}
+
+function full(): FakeCore {
+  const core = fakeCore();
+  core.answers.set("jobs.list", list(rows));
+  core.answers.set("jobs.get", job());
+  core.answers.set("sources.list", { sources: [greenhouse, lever] });
+  scans(core, scan("succeeded"));
+  return core;
+}
+
+async function launch(core: FakeCore = full(), width = 1280) {
+  mockIPC(core.answer, { shouldMockEvents: true });
+  fakeDisplay({ width });
+  await openPage();
+  await screen.findAllByRole("navigation");
+  await vi.waitFor(() => expect(screen.getByRole("main").getAttribute("aria-busy")).toBe("false"));
+  return { core, user: userEvent.setup() };
+}
+
+function moved(state: Event["state"], kind = "scan"): Promise<void> {
+  const event: Event = { type: "operation.changed", id: "scan-1", kind, state, progress: null, progress_note: null, error_code: null };
+  return emit(eventChannel, event);
+}
+
+function sent(core: FakeCore, action: string): unknown[] {
+  return core.sent.filter(({ name }) => name === action).map(({ input }) => input);
+}
+
+function press(name: string): HTMLButtonElement {
+  return screen.getByRole<HTMLButtonElement>("button", { name });
+}
+
+function titles(): string[] {
+  const jobs = within(screen.getByRole("list", { name: "Jobs found" }));
+  return jobs.getAllByRole("button").map((button) => button.querySelector("span[dir]")?.textContent ?? "");
+}
+
+function jobButton(title: string): HTMLButtonElement {
+  const jobs = within(screen.getByRole("list", { name: "Jobs found" }));
+  return jobs.getByRole<HTMLButtonElement>("button", { name: new RegExp(title) });
+}
+
+async function violations(): Promise<string[]> {
+  const { violations: found } = await axe.run(document, {
+    runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] },
+    rules: { "color-contrast": { enabled: false } },
+  });
+  return found.map(({ id, nodes }) => `${id}: ${nodes.map(({ html }) => html).join(" ")}`);
+}
+
+afterEach(() => {
+  clearMocks();
+  vi.unstubAllGlobals();
+});
+
+test("with no company followed, Discover says so and asks for one, and following it starts a scan", async () => {
+  const { core, user } = await launch(fakeCore());
+  expect(screen.getByText("No jobs yet")).toBeTruthy();
+  expect(screen.getByText("No scan yet")).toBeTruthy();
+  expect(press("Scan now").disabled).toBe(true);
+
+  await user.click(press("Follow a company"));
+  const dialog = within(screen.getByRole("dialog", { name: "Companies you follow" }));
+  const field = dialog.getByRole<HTMLInputElement>("textbox", { name: "Link to a company's job board" });
+  core.answers.set("sources.follow", { url: greenhouse.url, source: "greenhouse" });
+  core.answers.set("scan.run", scan("queued"));
+  core.answers.set("sources.list", { sources: [{ ...greenhouse, company: null, last_read: null }] });
+  await user.type(field, ` ${greenhouse.url}/jobs/1 {Enter}`);
+  expect(await dialog.findByText("boards.greenhouse.io/halcyon")).toBeTruthy();
+  expect(dialog.getByText("Greenhouse · Not read yet")).toBeTruthy();
+  expect(sent(core, "sources.follow")).toEqual([{ url: `${greenhouse.url}/jobs/1` }]);
+  expect(sent(core, "scan.run")).toEqual([{}]);
+  await vi.waitFor(() => expect(field.value).toBe(""));
+});
+
+test("a link the app can't read stays in the field with the reason, and no scan starts", async () => {
+  const core = fakeCore();
+  core.refusals.set("sources.follow", { code: "board_unknown", detail: "example.com" });
+  const { user } = await launch(core);
+  await user.click(press("Follow a company"));
+  const field = screen.getByRole<HTMLInputElement>("textbox", { name: "Link to a company's job board" });
+  await user.type(field, "https://example.com{Enter}");
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toContain("The app can't read a job board at this link.");
+  expect(field.value).toBe("https://example.com");
+  expect(sent(core, "scan.run")).toEqual([]);
+});
+
+test("each row shows the title, the company, the place, the date, the board and the pay, and the first job opens", async () => {
+  await launch();
+  const first = jobButton("AI Engineer");
+  expect(first.textContent).toBe("HAI EngineerHalcyon Labs · Berlin2d ago · Greenhouse · €90K–€120K a yearNewDuplicate");
+  expect(jobButton("Backend Engineer").textContent).toContain("Lever · competitive");
+  expect(first.getAttribute("aria-current")).toBe("true");
+  const detail = within(await screen.findByRole("article", { name: "AI Engineer" }));
+  expect(detail.getByText("Halcyon Labs · Berlin · Hybrid")).toBeTruthy();
+  expect(detail.getByText("Posted 2 days ago on Greenhouse")).toBeTruthy();
+  expect(detail.getByText("€90K–€120K a year")).toBeTruthy();
+  expect(detail.getByText("Build the agents.")).toBeTruthy();
+  expect(detail.getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Write Rust", "Ship weekly"]);
+  expect(press("Discover").textContent).toBe("Discover3");
+});
+
+test("R5.29: older jobs wait in a fold that is closed at first", async () => {
+  const { user } = await launch();
+  expect(titles()).toEqual(["AI Engineer", "Backend Engineer"]);
+  const fold = screen.getByRole("button", { name: /Show older jobs/ });
+  expect(fold.getAttribute("aria-expanded")).toBe("false");
+  await user.click(fold);
+  expect(titles()).toEqual(["AI Engineer", "Backend Engineer", "Data Engineer"]);
+  expect(fold.getAttribute("aria-expanded")).toBe("true");
+});
+
+test("R5.33: a search, a tab, a filter and the order each ask the core, and the list is what it answers", async () => {
+  const { core, user } = await launch();
+  const last = () => sent(core, "jobs.list").at(-1);
+  expect(last()).toEqual({ tab: "all", search: "", posted_within_days: 30, without_workplaces: [], only_with_pay: false, oldest_first: false, limit: 100 });
+
+  core.answers.set("jobs.list", list([rows[1] as JobRow]));
+  await user.type(screen.getByRole("searchbox", { name: "Search jobs" }), "back");
+  await vi.waitFor(() => expect(titles()).toEqual(["Backend Engineer"]));
+  expect(last()).toMatchObject({ search: "back" });
+
+  await user.click(screen.getByRole("button", { name: /^New ?1$/ }));
+  await user.click(press("Newest first"));
+  await user.click(press("Remove filter: Posted within: 30 days"));
+  await user.click(screen.getByRole("button", { name: /^Filters/ }));
+  const filters = within(screen.getByRole("dialog", { name: "Filters" }));
+  await user.click(filters.getByRole("button", { name: "24 hours" }));
+  await user.click(filters.getByRole("button", { name: "Remote" }));
+  await user.click(filters.getByRole("switch", { name: "Only jobs that list pay" }));
+  const wanted = { tab: "new", search: "back", posted_within_days: 1, without_workplaces: ["remote"], only_with_pay: true, oldest_first: true, limit: 100 };
+  await vi.waitFor(() => expect(last()).toEqual(wanted));
+  expect(press("Remove filter: No Remote")).toBeTruthy();
+  expect(press("Remove filter: Lists pay")).toBeTruthy();
+
+  await user.click(filters.getByRole("button", { name: "Clear all" }));
+  await vi.waitFor(() => expect(last()).toEqual({ ...wanted, posted_within_days: null, without_workplaces: [], only_with_pay: false }));
+  await user.click(filters.getByRole("button", { name: "Done" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("a slow answer to an old search never replaces the answer to the new one", async () => {
+  const { core, user } = await launch();
+  let release = (): void => undefined;
+  core.holds.set("jobs.list", new Promise((resolve) => (release = resolve)));
+  const search = screen.getByRole("searchbox", { name: "Search jobs" });
+  await user.type(search, "a");
+  await user.type(search, "b");
+  core.answers.set("jobs.list", list([rows[1] as JobRow]));
+  release();
+  await vi.waitFor(() => expect(titles()).toEqual(["Backend Engineer"]));
+  expect(sent(core, "jobs.list").at(-1)).toMatchObject({ search: "ab" });
+});
+
+test("filters that hide every job say so, and Clear all takes the search and the filters off", async () => {
+  const core = full();
+  core.answers.set("jobs.list", list([], { unfiltered: 3 }));
+  const { user } = await launch(core);
+  expect(screen.getByText("No job passes your search and filters")).toBeTruthy();
+  core.answers.set("jobs.list", list(rows));
+  await user.click(press("Clear all"));
+  await vi.waitFor(() => expect(titles()).toEqual(["AI Engineer", "Backend Engineer"]));
+  expect(sent(core, "jobs.list").at(-1)).toMatchObject({ search: "", posted_within_days: null });
+});
+
+test("a running scan shows its progress, its jobs land as it goes, and its end shows the time", async () => {
+  const core = full();
+  core.answers.set("jobs.list", list([]));
+  scans(core, scan("running", { progress_note: "0/2" }));
+  await launch(core);
+  expect(screen.getByText("Scanning, 0 of 2 sources")).toBeTruthy();
+  expect(press("Scan now").disabled).toBe(true);
+
+  scans(core, scan("running", { progress_note: "1/2" }));
+  core.answers.set("jobs.list", list(rows));
+  await moved("running");
+  expect(await screen.findByText("Scanning, 1 of 2 sources")).toBeTruthy();
+  expect(titles()).toEqual(["AI Engineer", "Backend Engineer"]);
+
+  scans(core, scan("succeeded"));
+  await moved("succeeded");
+  expect(await screen.findByText(/^Updated /)).toBeTruthy();
+  expect(press("Scan now").disabled).toBe(false);
+});
+
+test("other work that moves asks the core for no jobs", async () => {
+  const { core } = await launch();
+  await screen.findByRole("article");
+  const before = sent(core, "jobs.list").length;
+  await moved("succeeded", "data_export");
+  await moved("succeeded");
+  await vi.waitFor(() => expect(sent(core, "jobs.list")).toHaveLength(before + 1));
+});
+
+test.each([
+  ["failed", { error_code: "network" }, "The app could not connect to the network."],
+  ["interrupted", {}, "The app closed during the scan."],
+] as const)("a scan that %s says why above the jobs of the last good scan, and Scan now runs another", async (state, more, why) => {
+  const core = full();
+  scans(core, scan(state, more), scan("succeeded", { id: "scan-0" }));
+  const { user } = await launch(core);
+  const alert = screen.getByRole("alert");
+  expect(alert.textContent).toContain(why);
+  expect(alert.textContent).toMatch(/The jobs below are from the scan of /);
+  expect(screen.getByText(/^Scan failed /)).toBeTruthy();
+  expect(titles()).toEqual(["AI Engineer", "Backend Engineer"]);
+
+  core.answers.set("scan.run", scan("queued"));
+  scans(core, scan("queued"));
+  await user.click(within(alert).getByRole("button", { name: "Scan now" }));
+  expect(await screen.findByText("Scanning")).toBeTruthy();
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("a source the scan could not read shows under the title, and opens the companies with the reason", async () => {
+  const { core, user } = await launch();
+  await user.click(press("Sources not fully read: 1"));
+  const dialog = within(screen.getByRole("dialog", { name: "Companies you follow" }));
+  expect(dialog.getByText("This job board is closed, or it does not exist.")).toBeTruthy();
+  core.answers.set("sources.list", { sources: [greenhouse] });
+  await user.click(dialog.getByRole("button", { name: "Stop following Kestrel Data" }));
+  await vi.waitFor(() => expect(dialog.queryByText("Kestrel Data")).toBeNull());
+  expect(sent(core, "sources.unfollow")).toEqual([{ url: lever.url }]);
+  await user.click(dialog.getByRole("button", { name: "Close" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("a click opens a job, Up and Down move to the next one, and the detail follows", async () => {
+  const { core, user } = await launch();
+  core.answers.set("jobs.get", job({ id: "2", title: "Backend Engineer", posted_at: null, pay: null }));
+  await user.click(jobButton("Backend Engineer"));
+  expect(await screen.findByRole("article", { name: "Backend Engineer" })).toBeTruthy();
+  expect(sent(core, "jobs.get").at(-1)).toEqual({ id: "2" });
+  expect(screen.getByText("From Greenhouse")).toBeTruthy();
+
+  await user.keyboard("{ArrowDown}");
+  expect(document.activeElement).toBe(jobButton("Backend Engineer"));
+  core.answers.set("jobs.get", job());
+  await user.keyboard("{ArrowUp}");
+  expect(document.activeElement).toBe(jobButton("AI Engineer"));
+  expect(await screen.findByRole("article", { name: "AI Engineer" })).toBeTruthy();
+});
+
+test("Open posting opens the job's own link, and a refusal shows with its reason", async () => {
+  const { core, user } = await launch();
+  await screen.findByRole("article");
+  core.refusals.set("app.open_external", { code: "link_not_opened", detail: "no browser" });
+  await user.click(press("Open posting"));
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toContain("The posting did not open");
+  expect(sent(core, "app.open_external")).toEqual([{ url: "https://boards.greenhouse.io/halcyon/jobs/1" }]);
+});
+
+test("a trashed job stays open with the way back", async () => {
+  const { core, user } = await launch();
+  await screen.findByRole("article");
+  core.answers.set("jobs.trash", job({ trashed_at: now }));
+  core.answers.set("jobs.get", job({ trashed_at: now }));
+  core.answers.set("jobs.list", list(rows.slice(1)));
+  await user.click(press("Move to Trash"));
+  expect(await screen.findByText(/^Trashed\./)).toBeTruthy();
+  expect(titles()).toEqual(["Backend Engineer"]);
+  expect(screen.queryByRole("button", { name: "Move to Trash" })).toBeNull();
+
+  core.answers.set("jobs.restore", job());
+  core.answers.set("jobs.get", job());
+  await user.click(press("Restore this job"));
+  await vi.waitFor(() => expect(screen.queryByText(/^Trashed\./)).toBeNull());
+  expect([sent(core, "jobs.trash"), sent(core, "jobs.restore")]).toEqual([[{ id: "1" }], [{ id: "1" }]]);
+});
+
+test("a closed job says when its board dropped it, and a duplicate names the other posting", async () => {
+  const core = full();
+  const twin = { id: "2", company: "Kestrel Data", source: "lever", found_at: now - 12 * day, same_percent: 93 };
+  core.answers.set("jobs.get", job({ closed_at: now, duplicates: [twin] }));
+  const { user } = await launch(core);
+  expect(await screen.findByText(/no longer found this job on Greenhouse\.$/)).toBeTruthy();
+  expect(screen.getByText(/The app found the same role at Kestrel Data on Lever 12 days ago\. 93% of the text is the same\./)).toBeTruthy();
+
+  core.answers.set("jobs.get", job());
+  await user.click(press("They're different"));
+  await vi.waitFor(() => expect(screen.queryByText(/93%/)).toBeNull());
+  expect(sent(core, "jobs.dismiss_duplicate")).toEqual([{ id: "1", other_id: "2" }]);
+});
+
+test("Show the other one opens the other posting", async () => {
+  const core = full();
+  core.answers.set("jobs.get", job({ duplicates: [{ id: "2", company: "Kestrel Data", source: "lever", found_at: now, same_percent: 93 }] }));
+  const { user } = await launch(core);
+  await user.click(await screen.findByRole("button", { name: "Show the other one" }));
+  await vi.waitFor(() => expect(sent(core, "jobs.get").at(-1)).toEqual({ id: "2" }));
+});
+
+test("the end of the list asks for 100 more jobs, and a list that is whole asks for none", async () => {
+  const core = full();
+  const many = Array.from({ length: 100 }, (_, at) => row(String(at), `Engineer ${at}`));
+  core.answers.set("jobs.list", list(many, { counts: { all: 130, new: 0, closed: 0, trashed: 0 } }));
+  await launch(core);
+  const box = screen.getByRole("list", { name: "Jobs found" }).parentElement as HTMLElement;
+  core.answers.set("jobs.list", list([...many, ...Array.from({ length: 30 }, (_, at) => row(`x${at}`, `Late ${at}`))]));
+  box.dispatchEvent(new Event("scroll", { bubbles: true }));
+  await vi.waitFor(() => expect(titles()).toHaveLength(130));
+  expect(sent(core, "jobs.list").at(-1)).toMatchObject({ limit: 200 });
+  const before = sent(core, "jobs.list").length;
+  box.dispatchEvent(new Event("scroll", { bubbles: true }));
+  await moved("succeeded");
+  await vi.waitFor(() => expect(sent(core, "jobs.list")).toHaveLength(before + 1));
+});
+
+test("jobs that do not open say why, and Try again opens them", async () => {
+  const core = full();
+  core.refusals.set("jobs.list", broke);
+  const { user } = await launch(core);
+  const alert = screen.getByRole("alert");
+  expect(alert.textContent).toContain("Your jobs did not open");
+  expect(alert.textContent).toContain("store_failed");
+  core.refusals.clear();
+  await user.click(within(alert).getByRole("button", { name: "Try again" }));
+  await vi.waitFor(() => expect(titles()).toEqual(["AI Engineer", "Backend Engineer"]));
+});
+
+test("a job that does not open leaves the list, and Try again opens it", async () => {
+  const core = full();
+  core.refusals.set("jobs.get", broke);
+  const { user } = await launch(core);
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toContain("This job did not open");
+  expect(titles()).toEqual(["AI Engineer", "Backend Engineer"]);
+  core.refusals.clear();
+  await user.click(within(alert).getByRole("button", { name: "Try again" }));
+  expect(await screen.findByRole("article", { name: "AI Engineer" })).toBeTruthy();
+});
+
+test.each(["en", "ar"] as const)("R1.18: axe finds no WCAG 2.2 AA violation on any state of Discover in %s", async (language) => {
+  const core = full();
+  core.answers.set("settings.get", { language, theme: "system", operations_retention_days: 90, log_retention_days: 30 });
+  core.answers.set("jobs.get", job({ closed_at: now, trashed_at: now, duplicates: [{ id: "2", company: "Kestrel", source: "lever", found_at: now, same_percent: 93 }] }));
+  scans(core, scan("failed", { error_code: "network" }), scan("succeeded", { id: "scan-0" }));
+  const { user } = await launch(core, language === "ar" ? 1024 : 1280);
+  await screen.findByRole("article");
+  expect(await violations()).toEqual([]);
+
+  const [, , , companies, , , , filters] = screen.getAllByRole("button");
+  await user.click(companies as HTMLElement);
+  await screen.findByRole("dialog");
+  expect(await violations()).toEqual([]);
+  await user.click(within(screen.getByRole("dialog")).getAllByRole("button")[0] as HTMLElement);
+  await user.click(filters as HTMLElement);
+  await screen.findByRole("switch");
+  expect(await violations()).toEqual([]);
+});
