@@ -6,6 +6,7 @@ mod model;
 
 mod export;
 mod hostile;
+mod one;
 mod write;
 
 use std::error::Error;
@@ -204,6 +205,22 @@ impl App {
                 let resume = self.resume(application).await?;
                 if is_there(&resume) {
                     return Ok(resume);
+                }
+                events.recv().await?;
+            }
+        };
+        let limit = Deadline::lasting(Duration::from_secs(30));
+        Clock::start(0).within(limit, wait).await?
+    }
+
+    /// Waits until an operation is in this state.
+    async fn until_it_is(&self, operation: &Value, state: &str) -> Outcome {
+        let wait = async {
+            loop {
+                let mut events = self.ctx.events.subscribe();
+                let input = json!({ "id": operation });
+                if self.call("operations.get", input).await?["state"] == state {
+                    return Ok(());
                 }
                 events.recv().await?;
             }

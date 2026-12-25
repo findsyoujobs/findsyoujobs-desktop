@@ -207,11 +207,13 @@
     },
     "not_wanted": "Geen nieuwe vacature past bij wat je zoekt",
     "change_wanted": "Wijzigen wat je zoekt",
-    "apply": "Nu solliciteren",
-    "apply_tip": "Begint een sollicitatie en schrijft een cv voor deze baan. Er wordt niets verstuurd. Het zijn 1 tot 3 aanvragen aan je AI-model",
+    "apply": "Sollicitatie beginnen",
+    "apply_tip": "Schrijft een cv voor deze baan en zet de baan in Sollicitaties. Er wordt niets verstuurd. Het zijn 1 tot 3 aanvragen aan je AI-model",
     "applied": {
       "title": "Sollicitatie begonnen.",
-      "line": "De app schrijft een cv voor {{title}} bij {{company}}. Er wordt niets verstuurd.",
+      "writing": "De app schrijft er een cv voor. Er wordt niets verstuurd.",
+      "ready": "Het cv is klaar. Er wordt niets verstuurd.",
+      "not_written": "Er is nog geen cv voor. Er wordt niets verstuurd.",
       "open": "Bekijken"
     }
   },
@@ -254,7 +256,7 @@
       "close": "Sluiten",
       "notes": "Je notities",
       "saved": "Bewaard {{time}}",
-      "no_cost": "Geen kosten. De automatische piloot heeft hier nooit aan gewerkt."
+      "no_cost": "Geen kosten."
     },
     "history": {
       "title": "Geschiedenis",
@@ -264,14 +266,14 @@
       "from": "Eerst: {{stage}}",
       "notes": "Je schreef hier een notitie",
       "free": "Gratis",
-      "started": "Je drukte op Nu solliciteren",
+      "started": "Je bent deze sollicitatie begonnen",
       "resume_written": "De app schreef een cv op maat",
       "resume_edited": "Je hebt het cv bewerkt"
     },
     "by": {
       "user": "Jij",
       "agent": "Casey",
-      "app": "Automatische piloot",
+      "app": "De app",
       "mail": "Je mail"
     },
     "form": {
@@ -313,6 +315,29 @@
       "many": "Deze mail past bij meer dan 1 sollicitatie en heeft er daarom geen verplaatst.",
       "by_model": "Ingedeeld door je AI-model",
       "caused": "Mail van {{sender}}, {{date}}: {{subject}}"
+    },
+    "archived_badge": "Gearchiveerd",
+    "show_archived": "Archief tonen",
+    "rejected_hidden": "Afgewezen, verborgen: {{number}}",
+    "undo": "Ongedaan maken",
+    "put": {
+      "remove": "Verwijderen",
+      "remove_tip": "Haalt haar van het bord en zet de baan terug in Ontdekken. Er is niets verstuurd",
+      "archive": "Archiveren",
+      "archive_tip": "Haalt haar van het bord. De app bewaart haar, want ze is verstuurd",
+      "restore": "Terughalen",
+      "restore_tip": "Zet haar terug op het bord"
+    },
+    "moved": {
+      "remove": "Verwijderd.",
+      "remove_line": "{{title}} bij {{company}} staat weer in Ontdekken. Er is niets verstuurd.",
+      "archive": "Gearchiveerd.",
+      "archive_line": "{{title}} bij {{company}} staat niet meer op het bord. Archief tonen vindt haar terug."
+    },
+    "failed": {
+      "remove": "De sollicitatie is niet verwijderd",
+      "archive": "De sollicitatie is niet gearchiveerd",
+      "restore": "De sollicitatie kwam niet terug"
     }
   },
   "resume": {
@@ -627,6 +652,7 @@
     "submit_refused": "De pagina nam de sollicitatie niet aan.",
     "submit_unconfirmed": "De app drukte op verzenden en weet niet of de sollicitatie verstuurd is.",
     "already_sent": "Deze sollicitatie is al verstuurd, of misschien wel.",
+    "application_rejected": "Deze sollicitatie staat in Afgewezen, dus de app verstuurt haar niet. Zet haar eerst in In de wachtrij.",
     "no_link": "De app heeft geen link naar deze vacature.",
     "resume_not_written": "Deze sollicitatie heeft nog geen cv. Schrijf dat eerst.",
     "answers_unparseable": "De app kon de antwoorden van het AI-model voor het formulier niet lezen.",
@@ -648,11 +674,13 @@
       "none": "Er is er nog geen.",
       "writing": "De app schrijft het nu.",
       "ready": "Het is klaar.",
+      "out_of_date": "Je hebt Mijn cv gewijzigd nadat de app dit schreef.",
       "not_written": "De app heeft het niet geschreven."
     },
     "badge": {
       "writing": "Cv wordt geschreven",
       "ready": "Cv klaar",
+      "out_of_date": "Cv verouderd",
       "not_written": "Geen cv"
     },
     "preview": "Het cv zoals de pdf het toont",
@@ -840,10 +868,9 @@
   },
   "sending": {
     "title": "Het formulier van de werkgever",
-    "start": "Nu solliciteren",
-    "again": "Opnieuw proberen",
-    "go_on": "Als elke vraag een antwoord heeft, probeer het opnieuw. De app vult het formulier dan in en verstuurt het.",
-    "start_tip": "Vult het formulier in en verstuurt het onder jouw naam. Voor sommige antwoorden kan het je AI-model vragen",
+    "start": "Nakijken en versturen",
+    "start_tip": "Toont wat er naar wie gaat. Er wordt nog niets verstuurd",
+    "go_on": "Als elke vraag een antwoord heeft, druk dan op ‘{{button}}’.",
     "none": "De app heeft het nog niet geopend.",
     "unopened": "De stand van het formulier ging niet open",
     "step": {
@@ -886,6 +913,15 @@
       "start": "De app is niet aan het formulier begonnen",
       "stop": "De app is niet gestopt",
       "settle": "Je antwoord is niet opgeslagen"
+    },
+    "review": {
+      "title": "Deze sollicitatie versturen?",
+      "to": "Aan",
+      "what": "Wat er verstuurd wordt",
+      "papers": "Je cv op maat, je contactgegevens en een antwoord op elke vraag van het formulier, onder jouw naam.",
+      "how": "De app vult het formulier van de werkgever in en verstuurt het zelf. Daarvoor kun je haar stoppen. Daarna kan niemand het terughalen. Voor sommige antwoorden kan ze je AI-model vragen.",
+      "waits": "Het cv is nog niet klaar. De app wacht daar eerst op.",
+      "send": "Versturen naar {{company}}"
     }
   },
   "mailbox": {

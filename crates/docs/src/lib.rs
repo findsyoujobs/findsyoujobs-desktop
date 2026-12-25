@@ -64,7 +64,7 @@ pub struct Imported {
     pub warnings: Vec<Warning>,
 }
 
-#[cfg(panic = "abort")]
+#[cfg(all(panic = "abort", not(kani)))]
 compile_error!("the importer contains a parser's panic, so the app has to unwind");
 
 /// Imports a resume file on a blocking thread, so the caller's thread stays free.

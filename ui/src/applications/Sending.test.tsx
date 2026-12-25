@@ -4,7 +4,7 @@ import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { screen, waitFor, within } from "@testing-library/dom";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
-import { type Application, type ApplicationForm, eventChannel, type Event, type FormQuestion, type FormRun } from "../api/types";
+import { type Application, type ApplicationCard, type ApplicationForm, eventChannel, type Event, type FormQuestion, type FormRun } from "../api/types";
 import { violations } from "../tests/axe";
 import { formOf } from "../tests/fake-applying";
 import { type FakeCore, fakeCore, fakeDisplay, openPage } from "../tests/fakes";
@@ -13,9 +13,9 @@ import { application } from "../tests/tracker";
 const id = "Backend Engineer";
 const going = { operation_id: "op-1", state: "running", waits_for: null } as const;
 
-function discovered(): Application {
+function discovered(card: Partial<ApplicationCard> = {}): Application {
   const made = application(id, "Tideline", "queued");
-  return { ...made, card: { ...made.card, origin: "discovered", applied_at: null, score: 86, resume: "ready" } };
+  return { ...made, card: { ...made.card, origin: "discovered", applied_at: null, is_sent: false, score: 86, resume: "ready", ...card } };
 }
 
 function run(more: Partial<FormRun> = {}): FormRun {
@@ -66,14 +66,56 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-test("Apply now starts the form, the screen says each step, and the page's own words prove the end", async () => {
+async function review(user: ReturnType<typeof userEvent.setup>, form: ReturnType<typeof within>) {
+  await user.click(form.getByRole("button", { name: "Review and send" }));
+  return within(await screen.findByRole("dialog", { name: "Send this application?" }));
+}
+
+test("before anything goes out, the app names what it sends and to whom, and Cancel sends nothing", async () => {
+  const { core, user, form } = await launch();
+  const dialog = await review(user, form);
+  expect(dialog.getByText("To").nextElementSibling).toBe(dialog.getByText("Backend Engineer · Tideline"));
+  expect(dialog.getByText("tideline.example")).toBeDefined();
+  expect(dialog.getByText("What goes out").nextElementSibling?.textContent).toContain("Your tailored resume");
+  expect(dialog.getByText(/After that, nobody can take it back/)).toBeTruthy();
+  expect(dialog.queryByText(/You changed My resume/)).toBeNull();
+  expect(await violations()).toEqual([]);
+  await user.click(dialog.getByRole("button", { name: "Cancel" }));
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Send this application?" })).toBeNull());
+  expect(sent(core, "apply.start")).toEqual([]);
+});
+
+test("a double click on the button that sends starts the form once", async () => {
+  const { core, user, form } = await launch();
+  const dialog = await review(user, form);
+  await user.dblClick(dialog.getByRole("button", { name: "Send to Tideline" }));
+  await waitFor(() => expect(sent(core, "apply.start")).toEqual([{ id }]));
+});
+
+test("a resume older than My resume says so beside the button that sends, with the way to a new one", async () => {
+  const { user, form, core } = await launch({}, fakeCore({ applications: [discovered({ resume: "out_of_date" })] }));
+  const dialog = await review(user, form);
+  expect(dialog.getByText("You changed My resume after the app wrote this one. Write it again to use the change.")).toBeTruthy();
+  await user.click(dialog.getByRole("button", { name: "Write it again" }));
+  expect(await screen.findByRole("dialog", { name: "Tailored resume" })).toBeTruthy();
+  expect(sent(core, "apply.start")).toEqual([]);
+});
+
+test("a rejected application offers nothing that sends, and says what to do first", async () => {
+  const { form } = await launch({ refused: "application_rejected" }, fakeCore({ applications: [discovered({ stage: "rejected" })] }));
+  expect(form.getByText("This application stands in Rejected, so the app does not send it. Move it to Queued first.")).toBeTruthy();
+  expect(form.queryByRole("button")).toBeNull();
+});
+
+test("Send starts the form, the screen says each step, and the page's own words prove the end", async () => {
   const { core, user, form } = await launch();
   expect(form.getByText("The app has not opened it yet.")).toBeTruthy();
   core.answers.set("apply.start", formOf(id, { going }));
-  await user.click(form.getByRole("button", { name: "Apply now" }));
+  const dialog = await review(user, form);
+  await user.click(dialog.getByRole("button", { name: "Send to Tideline" }));
   expect(sent(core, "apply.start")).toEqual([{ id }]);
   expect(await form.findByText("It starts soon.")).toBeTruthy();
-  expect(form.queryByRole("button", { name: "Apply now" })).toBeNull();
+  expect(form.queryByRole("button", { name: "Review and send" })).toBeNull();
   await heard({ progress: 0.3, progress_note: "filling" });
   expect(await form.findByText("The app fills the form.")).toBeTruthy();
   await heard({ id: "op-2", progress: 0.9, progress_note: "sending" });
@@ -110,7 +152,7 @@ test("Stop cancels the run", async () => {
   await user.click(form.getByRole("button", { name: "Stop" }));
   expect(await form.findByText("Not sent. You stopped it.")).toBeTruthy();
   expect(sent(core, "operations.cancel")).toEqual([{ id: "op-1" }]);
-  expect(form.getByRole("button", { name: "Try again" })).toBeTruthy();
+  expect(form.getByRole("button", { name: "Review and send" })).toBeTruthy();
 });
 
 test("a question that only the user can answer shows under the form that asked it, and the answer is kept", async () => {
@@ -136,7 +178,7 @@ test("a question that only the user can answer shows under the form that asked i
       { key: "relative", answer: "No" },
     ]),
   );
-  expect(form.getByRole("button", { name: "Try again" })).toBeTruthy();
+  expect(form.getByRole("button", { name: "Review and send" })).toBeTruthy();
 });
 
 const waiting = run({ status: "waiting_for_user", code: "needs_answer", evidence: "" });
@@ -162,20 +204,21 @@ test("a form that waits for answers says how to go on, below its questions", asy
   core.applying.ask(question());
   const { user, form } = await launch({ runs: [waiting] }, core);
   const asked = await form.findByRole("textbox");
-  const line = form.getByText("When every question has its answer, try again. The app then fills the form and sends it.");
-  const again = form.getByRole("button", { name: "Try again" });
+  const line = form.getByText("When every question has its answer, press “Review and send”.");
+  const again = form.getByRole("button", { name: "Review and send" });
   expect(asked.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(line.compareDocumentPosition(again) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   core.answers.set("apply.start", formOf(id, { going }));
-  await user.click(again);
+  const dialog = await review(user, form);
+  await user.click(dialog.getByRole("button", { name: "Send to Tideline" }));
   expect(sent(core, "apply.start")).toEqual([{ id }]);
 });
 
 test("a form that waits for answers offers no second try when the posting closed", async () => {
   const { form } = await launch({ refused: "posting_closed", runs: [waiting] });
   expect(form.getByText("The job board closed this posting.")).toBeTruthy();
-  expect(form.queryByRole("button", { name: "Try again" })).toBeNull();
-  expect(form.queryByText("When every question has its answer, try again. The app then fills the form and sends it.")).toBeNull();
+  expect(form.queryByRole("button", { name: "Review and send" })).toBeNull();
+  expect(form.queryByText("When every question has its answer, press “Review and send”.")).toBeNull();
 });
 
 test("a form that may have gone out offers no second try, and only the user's word settles it", async () => {
@@ -184,7 +227,7 @@ test("a form that may have gone out offers no second try, and only the user's wo
     runs: [run({ status: "unconfirmed", code: "submit_unconfirmed", detail: "the page said nothing in time", evidence: "" })],
   });
   expect(form.getByText("The app pressed submit and can't tell if it went out.")).toBeTruthy();
-  expect(form.queryByRole("button", { name: "Try again" })).toBeNull();
+  expect(form.queryByRole("button", { name: "Review and send" })).toBeNull();
   core.refusals.set("apply.settle", { code: "store_failed", detail: "the disk is full" });
   await user.click(form.getByRole("button", { name: "No, it did not arrive" }));
   const alert = within(await form.findByRole("alert"));
@@ -197,7 +240,7 @@ test("a form that may have gone out offers no second try, and only the user's wo
     { run_id: "run-1", sent: false },
     { run_id: "run-1", sent: false },
   ]);
-  expect(form.getByRole("button", { name: "Try again" })).toBeTruthy();
+  expect(form.getByRole("button", { name: "Review and send" })).toBeTruthy();
 });
 
 test("a wall says what the page wants, and an application that can't start says why", async () => {
@@ -213,7 +256,7 @@ test("a state that does not open says so and opens again on request", async () =
   const { user, form } = await launch({}, core);
   core.refusals.clear();
   await user.click(form.getByRole("button", { name: "Try again" }));
-  expect(await form.findByRole("button", { name: "Apply now" })).toBeTruthy();
+  expect(await form.findByRole("button", { name: "Review and send" })).toBeTruthy();
 });
 
 test("the form breaks no rule of accessibility", async () => {

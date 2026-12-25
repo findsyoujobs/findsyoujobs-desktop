@@ -21,9 +21,9 @@ const usage = startUsage();
 const models = startModels(usage.refresh);
 const resume = startResume();
 const wanted = startWanted();
-const discover = startDiscover();
 const applicant = startApplicant();
-const applications = startApplications(applicant);
+const discover = startDiscover(() => applications.refresh());
+const applications = startApplications(applicant, discover.refresh);
 createRoot(root).render(
   <StrictMode>
     <App

@@ -1,7 +1,8 @@
-import { type ReactNode, useSyncExternalStore } from "react";
-import type { ApplicationForm, FormAnswer, FormRun } from "../api/types";
+import { type ReactNode, useState, useSyncExternalStore } from "react";
+import type { ApplicationCard, ApplicationForm, FormAnswer, FormRun } from "../api/types";
 import { Questions } from "../applicant/Questions";
 import type { ApplicantStore } from "../applicant/store";
+import { Dialog } from "../Dialog";
 import { Failure } from "../Failure";
 import type { Translate } from "../i18n/i18n";
 import { Icon } from "../icons";
@@ -72,7 +73,7 @@ function Outcome({ shell, store, applicant, start, application, run }: Props & {
       {status === "waiting_for_user" && <Questions shell={shell} store={applicant} of={application} />}
       {status === "waiting_for_user" && start && (
         <div className="flex flex-wrap items-center gap-3">
-          <p className="min-w-0 flex-[1_1_200px] text-[13px] leading-[1.45]">{t("sending.go_on")}</p>
+          <p className="min-w-0 flex-[1_1_200px] text-[13px] leading-[1.45]">{t("sending.go_on", { button: t("sending.start") })}</p>
           {start}
         </div>
       )}
@@ -114,15 +115,55 @@ function Shown({ shell, store, applicant, start, form, step }: Props & { applica
   );
 }
 
+type What = { card: ApplicationCard; url: string | null; again: () => void };
+
+/** What goes out and to whom, before the app starts on the form. */
+function Review({ shell: { t }, card, url, again, send, close }: What & { shell: Ready; send: () => void; close: () => void }) {
+  const { title, company, resume } = card;
+  const facts = [
+    { name: t("sending.review.to"), words: [title, company].filter(Boolean).join(" · "), host: url === null ? undefined : new URL(url).hostname },
+    { name: t("sending.review.what"), words: t("sending.review.papers"), host: undefined },
+  ];
+  return (
+    <Dialog name={t("sending.review.title")} panel="w-full max-w-[540px] rounded-[18px]" close={close}>
+      <div className="flex flex-col gap-3.5 overflow-y-auto p-5">
+        <h2 className="text-[18px] font-extrabold">{t("sending.review.title")}</h2>
+        <dl className="flex flex-col gap-3 rounded-xl bg-bg px-3.5 py-3">
+          {facts.map(({ name, words, host }) => (
+            <div key={name} className="flex flex-col gap-0.5">
+              <dt className="text-[12px] text-ink3">{name}</dt>
+              <dd dir="auto" className="text-[13.5px] leading-[1.45] font-semibold wrap-anywhere">{words}{host !== undefined && <bdi className="block">{host}</bdi>}</dd>
+            </div>
+          ))}
+        </dl>
+        {resume === "out_of_date" && (
+          <div className="flex flex-wrap items-center gap-3 rounded-[10px] bg-warnSoft px-3.5 py-3">
+            <p className="min-w-0 flex-[1_1_220px] text-[13px] leading-[1.45] font-semibold text-warnInk">{t("tailored.out_of_date")}</p>
+            <button type="button" title={t("tailored.cost")} onClick={again} className={quiet}>{t("tailored.again")}</button>
+          </div>
+        )}
+        {resume === "writing" && <p className="text-[13px] leading-[1.45] text-ink2">{t("sending.review.waits")}</p>}
+        <p className="text-[13px] leading-[1.45] text-ink2">{t("sending.review.how")}</p>
+        <div className="flex flex-wrap justify-end gap-2">
+          <button type="button" onClick={close} className={quiet}>{t("resume.cancel")}</button>
+          <button type="button" onClick={send} className={`${strong} min-w-0 wrap-anywhere`}>{t("sending.review.send", { company })}</button>
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
 /** The employer's own form for 1 application: what the app does with it, and what became of it. */
-export function Sending({ shell, store, applicant }: Props & { applicant: ApplicantStore }) {
+export function Sending({ shell, store, applicant, ...what }: Props & What & { applicant: ApplicantStore }) {
+  const [reviewing, setReviewing] = useState(false);
   const { t } = shell;
   const { id, form, step, failed } = useSyncExternalStore(store.subscribe, store.read);
   const shown = form.phase === "shown" ? form.form : undefined;
   const [run] = shown?.runs ?? [];
-  const start = shown?.going === null && shown.refused === null && (
-    <button type="button" title={t("sending.start_tip")} onClick={store.start} className={strong}>
-      {t(run === undefined ? "sending.start" : "sending.again")}
+  const canStart = shown !== undefined && shown.going === null && shown.refused === null;
+  const start = canStart && (
+    <button type="button" title={t("sending.start_tip")} onClick={() => setReviewing(true)} className={strong}>
+      {t("sending.start")}
     </button>
   );
   let line: ReactNode = null;
@@ -142,6 +183,21 @@ export function Sending({ shell, store, applicant }: Props & { applicant: Applic
       {form.phase === "unopened" && id !== undefined && <Failure t={t} title={t("sending.unopened")} error={form.error} again={t("failed.retry")} retry={() => store.open(id)} />}
       {failed !== undefined && <Failure t={t} title={t(`sending.failed.${failed.act}`)} error={failed.error} again={t("failed.retry")} retry={failed.retry} />}
       {shown !== undefined && <Shown shell={shell} store={store} applicant={applicant} start={start} form={shown} step={step} />}
+      {reviewing && canStart && (
+        <Review
+          shell={shell}
+          {...what}
+          again={() => {
+            setReviewing(false);
+            what.again();
+          }}
+          send={() => {
+            setReviewing(false);
+            store.start();
+          }}
+          close={() => setReviewing(false)}
+        />
+      )}
     </section>
   );
 }

@@ -58,7 +58,6 @@ test.each([
   await openPage();
   const user = userEvent.setup();
   await user.click(await screen.findByRole("button", { name: "Applications" }));
-  await user.click(await screen.findByRole("switch", { name: "Hide rejected" }));
   const card = await screen.findByRole("button", { name: new RegExp(title) });
   expect(within(card).getByText(words)).toBeTruthy();
 });

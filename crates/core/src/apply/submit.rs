@@ -7,6 +7,7 @@ use findsyoujobs_store::apply::{self, End, EvidenceFrom, Status};
 use tokio::sync::oneshot;
 
 use super::form::{FieldKey, Sheet, Sight, Spot};
+use super::refusal;
 use super::words::Said;
 use crate::browser::{BrowserError, Node, PageError};
 use crate::clock::Deadline;
@@ -367,12 +368,16 @@ async fn clicked(
     told: impl FnOnce(),
 ) -> Result<Clicked, CoreError> {
     let (id, now) = (run_id.to_owned(), ctx.clock.now());
-    if !ctx
-        .store
-        .write(move |db| apply::submitting(db, &id, now))
-        .await?
-    {
-        return Err(CoreError::new(ErrorCode::AlreadySent, run_id));
+    let pass = move |db: &_| {
+        if apply::submitting(db, &id, now)? {
+            return Ok(None);
+        }
+        let run = apply::get(db, &id)?;
+        let refused = run.map_or(Ok(None), |run| refusal(db, &run.application_id))?;
+        Ok(Some(refused.unwrap_or((ErrorCode::AlreadySent, id))))
+    };
+    if let Some((code, detail)) = ctx.store.write(pass).await? {
+        return Err(CoreError::new(code, detail));
     }
     let back = async || {
         let id = run_id.to_owned();

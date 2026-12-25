@@ -16,7 +16,7 @@ function tracked(resume: ResumeState | null): Application {
   const made = application(id, "Tideline", "queued");
   return {
     ...made,
-    card: { ...made.card, origin: "discovered", applied_at: null, score: 86, resume },
+    card: { ...made.card, origin: "discovered", applied_at: null, is_sent: false, score: 86, resume },
     history: [{ kind: "started", from_stage: null, to_stage: "queued", made_by: "user", at: made.card.stage_since, mail: null }],
   };
 }
@@ -96,6 +96,32 @@ test("words that My resume does not hold show as not in it, and the line that sa
   expect(dialog.queryByText(/^Nothing added/)).toBeNull();
   expect(dialog.getByText(/^You edited it /)).toBeTruthy();
   expect(dialog.getByText("claude-haiku-5.5 · cost unknown")).toBeTruthy();
+});
+
+test("a resume that cost less than a cent says how much, in the same digits as Usage", async () => {
+  const { dialog } = await launch(resume({ document: tailored({ cost_usd: 0.0000339 }) }));
+  expect(dialog.getByText("claude-haiku-5.5 · $0.0000339")).toBeTruthy();
+});
+
+test("an application whose resume is older than My resume says so on the card and in the detail, and Write it again asks at once", async () => {
+  const core = fakeCore({ applications: [tracked("out_of_date")] });
+  core.answers.set("documents.get", resume({ document: tailored({ is_out_of_date: true, guidance: "Lead with Kafka" }) }));
+  mockIPC(core.answer, { shouldMockEvents: true });
+  fakeDisplay();
+  await openPage();
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: "Applications" }));
+  const card = await screen.findByRole("button", { name: /Backend Engineer/ });
+  expect(within(card).getByText("Resume out of date")).toBeTruthy();
+  await user.click(card);
+  const row = within(await screen.findByRole("region", { name: "Tailored resume" }));
+  expect(row.getByText("You changed My resume after the app wrote this one.")).toBeTruthy();
+  expect(row.queryByText("It is ready.")).toBeNull();
+  await user.click(row.getByRole("button", { name: "Write it again" }));
+  const ask = within(await screen.findByRole("dialog", { name: "Write it again" }));
+  expect(ask.getByRole<HTMLTextAreaElement>("textbox").value).toBe("Lead with Kafka");
+  await user.click(ask.getByRole("button", { name: "Write it" }));
+  await waitFor(() => expect(sent(core, "documents.generate")).toEqual([{ application_id: id, guidance: "Lead with Kafka" }]));
 });
 
 test("a link in the resume opens outside the app", async () => {
