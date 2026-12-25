@@ -535,7 +535,7 @@ An application the candidate logged (`AppDetailManual`) reads "Tideline Systems 
 
 **Built today.** A card shows the job's score and 1 pill in place of the 4 segments: "Writing the resume", "Resume ready" or "No resume". The dialog is named "Tailored resume" and has no cover letter tab ([step 7 section 5.6][s7-built]). These parts differ from the boards (Decisions taken by the agent):
 
-- The left column is the resume, drawn as the PDF draws it. The right column lists what changed from My resume under "Not in My resume", "Moved up", "Shortened" and "Left out", then the model's reasons, the model and the cost. The user's own resume is not beside it, because a list of the changes is shorter to check.
+- The left column is the resume, drawn as the PDF draws it. The right column lists what changed from My resume under "Not in My resume", "Moved up", "Shortened or in a new order" and "Left out", then the model's reasons, the model and the cost. The user's own resume is not beside it, because a list of the changes is shorter to check.
 - "Edit" opens the text in markdown with "Save" and "Cancel". The words stay when a save fails or the dialog closes.
 - A resume that was held back is not shown. The dialog lists what the check found, and "Try again" sends the same request.
 

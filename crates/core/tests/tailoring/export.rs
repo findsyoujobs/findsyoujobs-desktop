@@ -65,6 +65,16 @@ fn has_only_embedded_fonts(pdf: &[u8]) -> bool {
     files > 0 && files == count(pdf, "/Subtype /CIDFontType2") && outside == 0
 }
 
+/// How many lines of the resume a model can choose.
+fn count_lines(resume: &str) -> Outcome<usize> {
+    let master = findsyoujobs_docs::Master::read(resume).ok_or("no sections")?;
+    let numbered = master.numbered();
+    Ok(numbered
+        .lines()
+        .filter(|line| line.starts_with('['))
+        .count())
+}
+
 fn whole(lines: usize) -> String {
     let lines: Vec<Value> = (1..=lines).map(|id| json!({ "id": id })).collect();
     json!({ "lines": lines }).to_string()
@@ -105,16 +115,71 @@ async fn a_resume_in_devanagari_keeps_its_letters_in_the_pdf() -> Outcome {
     let fixture = "../docs/tests/fixtures/resumes/libreoffice/kaveri-nandgiri.md";
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join(fixture);
     let resume = std::fs::read_to_string(fixture)?;
-    let master = findsyoujobs_docs::Master::read(&resume).ok_or("no sections")?;
-    let lines = master
-        .numbered()
-        .lines()
-        .filter(|line| line.starts_with('['))
-        .count();
-    let (pdf, read, html) = printed(&resume, &whole(lines)).await?;
+    let (pdf, read, html) = printed(&resume, &whole(count_lines(&resume)?)).await?;
     assert!(read.chars().any(|c| ('\u{900}'..='\u{97f}').contains(&c)));
     assert_eq!(letters(&read), shown(&html));
     assert!(has_only_embedded_fonts(&pdf));
+    Ok(())
+}
+
+const ARABIC: &str = "\
+# ليلى حداد
+
+layla@example.com | +971 50 123 4567 | دبي، الإمارات
+
+## الملخص
+
+مهندسة برمجيات لديها 6 سنوات من الخبرة في أنظمة الدفع. بنت دفاتر تسوي 4 ملايين تحويل يوميًا.
+
+## الخبرة
+
+**مهندسة أولى، شركة النور، 2021 - 2024**
+
+- نقلت 40 خدمة إلى Apache Kafka دون فقدان أي رسالة، ثم كتبت الدليل الذي تستخدمه 5 فرق أخرى اليوم عند نقل خدماتها من الخادم القديم إلى الجديد
+- خفضت زمن التشغيل الليلي بنسبة 85% من 6 ساعات (360 دقيقة) إلى 54 دقيقة
+- البريد الإلكتروني للفريق payments@noor.example والموقع noor.example/jobs
+
+**مهندسة، بنك الميناء، 2018 - 2021**
+
+- كتبت خدمة المبالغ المستردة بلغة Go
+
+## التعليم
+
+بكالوريوس علوم الحاسوب، جامعة الشارقة، 2018
+
+## المهارات
+
+- **البيانات:** Redis، Postgres، Kafka
+";
+const HEBREW: &str = "\
+# נועה לוי
+
+noa@example.com | +972 50 123 4567 | תל אביב
+
+## Summary
+
+מהנדסת תוכנה עם 6 שנות ניסיון במערכות תשלום.
+
+## Experience
+
+**מהנדסת בכירה, אור בע\"מ, 2021 - 2024**
+
+- העבירה 40 שירותים אל Apache Kafka בלי לאבד הודעה
+- קיצרה את הריצה הלילית ב-85% (360 דקות) עד 54 דקות
+- Wrote the refunds service for בנק הנמל in Go
+
+## Skills
+
+- **Data:** Redis, Postgres, Kafka
+";
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_resume_written_from_right_to_left_reads_back_as_it_was_written() -> Outcome {
+    for resume in [ARABIC, HEBREW] {
+        let (pdf, read, _) = printed(resume, &whole(count_lines(resume)?)).await?;
+        assert_eq!(read, resume);
+        assert!(has_only_embedded_fonts(&pdf));
+    }
     Ok(())
 }
 

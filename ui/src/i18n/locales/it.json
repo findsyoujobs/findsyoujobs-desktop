@@ -599,6 +599,9 @@
       "unknown_part": "Il modello di IA ha scelto una parte che la riga {{text}} non ha.",
       "parts_apart": "Il modello di IA ha tolto dal loro ordine le frasi della riga {{text}}.",
       "nothing_picked": "Il modello di IA non ha scelto nessuna riga.",
+      "job_empty": "Il modello di IA ha lasciato questo lavoro senza righe: {{text}}",
+      "skills_cut": "Il modello di IA ha tolto una competenza dalla riga {{text}}.",
+      "summary_cut": "Il modello di IA ha tenuto solo una parte del tuo riepilogo: {{text}}",
       "not_in_resume": "Il tuo curriculum non dice questo: {{text}}",
       "missing": "Questo manca o non è al suo posto: {{text}}"
     },
@@ -617,7 +620,7 @@
       "same": "Ha le stesse righe nello stesso ordine.",
       "added": "Non è in Il mio curriculum",
       "moved_up": "Spostato in alto",
-      "shortened": "Accorciato",
+      "shortened": "Accorciato o in un nuovo ordine",
       "left_out": "Lasciato fuori"
     },
     "notes": "Perché queste righe",

@@ -82,7 +82,7 @@ test("the user reads the resume as the PDF shows it, with each change against My
   const about = within(dialog.getByRole("complementary", { name: "About this version" }));
   expect(about.getByText("Nothing added. Every line is from My resume.")).toBeTruthy();
   expect(within(about.getByRole("list", { name: "Moved up" })).getByText("Moved billing to Kafka.")).toBeTruthy();
-  const shortened = within(about.getByRole("list", { name: "Shortened" }));
+  const shortened = within(about.getByRole("list", { name: "Shortened or in a new order" }));
   expect(shortened.getByRole("deletion").textContent).toBe("Ran it. Led 4 people.");
   expect(shortened.getByRole("insertion").textContent).toBe("Led 4 people.");
   expect(within(about.getByRole("list", { name: "Left out" })).getByText("Barista")).toBeTruthy();
@@ -113,11 +113,12 @@ test("Edit opens the text, Save keeps it, and the page and the history show the 
   const save = dialog.getByRole<HTMLButtonElement>("button", { name: "Save" });
   expect(save.disabled).toBe(true);
   await user.type(text, "- Led 9 people.");
-  core.answers.set("documents.update", resume({ document: tailored({ html: "<p>Led 9 people.</p>" }) }));
+  core.answers.set("documents.update", resume({ document: tailored({ html: "<p>Led 9 people.</p>", changes: { added: ["Led 9 people."], moved_up: [], shortened: [], left_out: [] } }) }));
   const lists = sent(core, "applications.get").length;
   await user.click(save);
-  expect(await dialog.findByRole("article")).toBeTruthy();
-  expect(dialog.getByText("Led 9 people.")).toBeTruthy();
+  expect(within(await dialog.findByRole("article")).getByText("Led 9 people.")).toBeTruthy();
+  expect(within(dialog.getByRole("list", { name: "Not in My resume" })).getByText("Led 9 people.")).toBeTruthy();
+  expect(dialog.queryByText(/^Nothing added/)).toBeNull();
   expect(sent(core, "documents.update")).toEqual([{ id: "doc-1", markdown: `${markdown}- Led 9 people.` }]);
   await waitFor(() => expect(sent(core, "applications.get").length).toBe(lists + 1));
 });

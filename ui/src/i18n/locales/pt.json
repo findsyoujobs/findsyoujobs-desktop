@@ -599,6 +599,9 @@
       "unknown_part": "O modelo de IA escolheu uma parte que a linha {{text}} não tem.",
       "parts_apart": "O modelo de IA tirou as frases da linha {{text}} da ordem.",
       "nothing_picked": "O modelo de IA não escolheu nenhuma linha.",
+      "job_empty": "O modelo de IA deixou este emprego sem nenhuma linha: {{text}}",
+      "skills_cut": "O modelo de IA tirou uma competência da linha {{text}}.",
+      "summary_cut": "O modelo de IA manteve só uma parte do seu resumo: {{text}}",
       "not_in_resume": "Seu currículo não diz isto: {{text}}",
       "missing": "Isto falta ou está fora do lugar: {{text}}"
     },
@@ -617,7 +620,7 @@
       "same": "Tem as mesmas linhas na mesma ordem.",
       "added": "Não está em Meu currículo",
       "moved_up": "Subiu",
-      "shortened": "Encurtado",
+      "shortened": "Encurtado ou em nova ordem",
       "left_out": "Deixado de fora"
     },
     "notes": "Por que estas linhas",

@@ -12,11 +12,11 @@ asha@example.com | +91 98765 43210 | Pune, India
 
 ## Summary
 
-Built ledgers that settle 4M transfers a day.
+Backend engineer with 6 years in payments. Built ledgers that settle 4M transfers a day.
 
 ## Skills
 
-- **Data:** Kafka, Postgres
+- **Data:** Kafka, Postgres, Redis
 
 ## Experience
 
@@ -51,11 +51,7 @@ async fn apply_now_starts_an_application_with_a_resume_that_is_there_after_a_res
             "added": [],
             "moved_up": ["Skills", "Moved 40 services to Kafka with no lost message"],
             "shortened": [
-                {
-                    "before": "Backend engineer with 6 years in payments. Built ledgers that settle 4M transfers a day.",
-                    "after": "Built ledgers that settle 4M transfers a day.",
-                },
-                { "before": "**Data:** Redis, PostgreSQL, Kafka", "after": "**Data:** Kafka, Postgres" },
+                { "before": "**Data:** Redis, PostgreSQL, Kafka", "after": "**Data:** Kafka, Postgres, Redis" },
             ],
             "left_out": ["Reported to the CTO"],
         })
@@ -154,7 +150,8 @@ async fn a_new_resume_follows_the_guidance_and_takes_the_place_of_the_edited_one
     let added = &after["document"]["changes"]["added"];
     assert_eq!(*added, json!(["Wrote the refunds service in Go and Rust"]));
 
-    app.fake.script(streamed(r#"{"lines":[{"id":3}]}"#));
+    app.fake
+        .script(streamed(r#"{"lines":[{"id":3},{"id":5}]}"#));
     let going = app.again(&id, "  Lead with the Kafka work ").await?;
     assert_eq!(going["document"]["markdown"], edited);
     let second = app.settled(&id).await?;

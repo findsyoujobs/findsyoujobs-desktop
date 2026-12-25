@@ -214,6 +214,15 @@ fn again(findings: &[Finding]) -> String {
                 "- `keep` of the line [{text}] is a run of sentences. They must be neighbours, in their own order."
             ),
             FindingCode::NothingPicked => "- `lines` is empty.".to_owned(),
+            FindingCode::JobEmpty => {
+                format!("- This job has lines in the resume and you chose none of them: {text}")
+            }
+            FindingCode::SkillsCut => format!(
+                "- `keep` of the line [{text}] leaves out a skill. Name all its parts, or leave out the whole line."
+            ),
+            FindingCode::SummaryCut => format!(
+                "- You kept only a part of this summary: {text}. Choose all of its lines without `keep`, or none of them."
+            ),
             FindingCode::NotInResume => format!("- The resume does not say this: {text}"),
             FindingCode::Missing => format!("- This is gone or out of its place: {text}"),
         }
