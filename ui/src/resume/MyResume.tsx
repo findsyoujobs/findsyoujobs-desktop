@@ -166,16 +166,18 @@ function KeptPage({ shell, store, resume }: Props & { resume: Resume }) {
   );
 }
 
-export function Text({ shell: { t }, store, editing }: Props & { editing: Editing }) {
+/** The box with the text. A `short` one leaves room for what follows it. */
+export function Text({ shell: { t }, store, editing, short = false, describedBy }: Props & { editing: Editing; short?: boolean; describedBy?: string }) {
   return (
     <textarea
       autoFocus
       dir="auto"
       aria-label={t("resume.text")}
+      aria-describedby={describedBy}
       readOnly={editing.saving}
       value={editing.markdown}
       onChange={({ target }) => store.write(editing, target.value)}
-      className="min-h-[360px] flex-1 resize-none rounded-[14px] bg-panel px-6 py-5 font-mono text-[13px] leading-[1.6] shadow-cardSh outline-offset-[-2px]"
+      className={`flex-1 resize-none rounded-[14px] bg-panel px-6 py-5 font-mono text-[13px] leading-[1.6] shadow-cardSh outline-offset-[-2px] ${short ? "min-h-[240px]" : "min-h-[360px]"}`}
     />
   );
 }

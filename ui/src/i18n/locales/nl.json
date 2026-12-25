@@ -329,6 +329,7 @@
     "edit": "Bewerken",
     "save": "Bewaren",
     "text": "De tekst van je cv, in Markdown",
+    "takes": "Platte tekst werkt ook. In Markdown begint # een kop en - een opsommingsteken.",
     "check": {
       "title": "Controleer dit in je cv",
       "clean": "De cv-controle vond niets om te verbeteren.",

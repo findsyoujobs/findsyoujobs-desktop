@@ -329,6 +329,7 @@
     "edit": "Bearbeiten",
     "save": "Speichern",
     "text": "Der Text deines Lebenslaufs in Markdown",
+    "takes": "Reiner Text geht auch. In Markdown beginnt # eine Überschrift und - einen Aufzählungspunkt.",
     "check": {
       "title": "Prüfe das in deinem Lebenslauf",
       "clean": "Die Prüfung des Lebenslaufs hat nichts gefunden.",

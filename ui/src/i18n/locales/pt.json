@@ -329,6 +329,7 @@
     "edit": "Editar",
     "save": "Salvar",
     "text": "O texto do seu currículo, em Markdown",
+    "takes": "Texto simples também funciona. Em Markdown, # inicia um título e - inicia um marcador.",
     "check": {
       "title": "Confira isto no seu currículo",
       "clean": "A verificação do currículo não encontrou nada para corrigir.",

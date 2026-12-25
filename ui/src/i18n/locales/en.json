@@ -329,6 +329,7 @@
     "edit": "Edit",
     "save": "Save",
     "text": "The text of your resume, in markdown",
+    "takes": "Plain text works too. In markdown, # starts a heading and - starts a bullet point.",
     "check": {
       "title": "Check these in your resume",
       "clean": "The resume check found nothing to fix.",

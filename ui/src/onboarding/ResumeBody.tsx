@@ -1,4 +1,4 @@
-import { type ReactNode, useSyncExternalStore } from "react";
+import { type ReactNode, useId, useSyncExternalStore } from "react";
 import type { Resume } from "../api/types";
 import { Failure } from "../Failure";
 import type { Translate } from "../i18n/i18n";
@@ -79,10 +79,20 @@ function KeptFile({ shell, store, resume }: Props & { resume: Resume }) {
 
 function EditedText({ shell, store, editing }: Props & { editing: Editing }) {
   const { t } = shell;
+  const id = useId();
+  const { check, saving } = editing;
   return (
     <>
-      <Text shell={shell} store={store} editing={editing} />
-      <button type="button" disabled={editing.saving} onClick={store.drop} className={`${quiet} self-end`}>
+      <div>
+        <p className="text-[13px] font-semibold text-ink2">{t("resume.text")}</p>
+        <p id={id} className="text-[12.5px] leading-[1.45] text-mute">
+          {t("resume.takes")}
+        </p>
+      </div>
+      <Text short shell={shell} store={store} editing={editing} describedBy={id} />
+      {check && "error" in check && <Failure t={t} title={t("resume.unread", { file: t("nav.resume") })} error={check.error} />}
+      {check && "imported" in check && <Check t={t} markdown={check.imported.markdown} warnings={check.imported.warnings} />}
+      <button type="button" disabled={saving} onClick={store.drop} className={`${quiet} self-end`}>
         {t("resume.cancel")}
       </button>
     </>

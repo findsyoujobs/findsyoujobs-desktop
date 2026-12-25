@@ -329,6 +329,7 @@
     "edit": "Modifica",
     "save": "Salva",
     "text": "Il testo del tuo curriculum, in Markdown",
+    "takes": "Va bene anche il testo semplice. In Markdown, # inizia un titolo e - inizia un punto elenco.",
     "check": {
       "title": "Controlla questi punti nel tuo curriculum",
       "clean": "Il controllo del curriculum non ha trovato nulla da correggere.",

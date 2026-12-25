@@ -549,6 +549,66 @@ test("a user with no file pastes the text of their resume, and Continue saves it
   expect(card()[2]).toBe("Your resume | Version 1 | Change");
 });
 
+test("the paste box says what it takes, and shows the resume check of the pasted text before Continue", async () => {
+  const core = fakeCore({ step: "resume" });
+  const user = await launch(core);
+  await press(user, "Paste the text");
+  const text = await editor();
+  expect(screen.getByText("The text of your resume, in markdown")).toBeTruthy();
+  const hint = screen.getByText("Plain text works too. In markdown, # starts a heading and - starts a bullet point.");
+  expect(text.getAttribute("aria-describedby")).toBe(hint.id);
+  expect(screen.queryByText("The resume check found nothing to fix.")).toBeNull();
+
+  core.answers.set("resume.import", { markdown: "Asha Raman", format: "md", warnings: [{ code: "flat", line: null }] });
+  await user.click(text);
+  await user.paste("Asha Raman");
+  const check = await screen.findByRole("region", { name: "Check these in your resume" });
+  expect(within(check).getAllByRole("listitem").map((row) => row.textContent)).toEqual(["It has no headings and no bullet points."]);
+  expect(asked(core, "resume.import")).toEqual([{ filename: "resume.md", bytes: btoa("Asha Raman") }]);
+
+  core.answers.clear();
+  await user.paste("\n# Work");
+  expect(await screen.findByText("The resume check found nothing to fix.")).toBeTruthy();
+  await user.clear(text);
+  expect(screen.queryByText("The resume check found nothing to fix.")).toBeNull();
+  await user.paste("# Asha");
+  await press(user, "Continue");
+  await heading("What you want");
+  expect(core.resume()?.markdown).toBe("# Asha");
+});
+
+test("a late check of older text never shows over the check of the newer text", async () => {
+  const core = fakeCore({ step: "resume" });
+  const user = await launch(core);
+  await press(user, "Paste the text");
+  await user.click(await editor());
+  core.answers.set("resume.import", { markdown: "Asha", format: "md", warnings: [{ code: "flat", line: null }] });
+  const answer = hold(core, "resume.import");
+  await user.paste("Asha");
+  await vi.waitFor(() => expect(asked(core, "resume.import")).toHaveLength(1));
+  core.holds.clear();
+  core.answers.clear();
+  await user.paste("\n# Work");
+  await screen.findByText("The resume check found nothing to fix.");
+  core.answers.set("resume.import", { markdown: "Asha", format: "md", warnings: [{ code: "flat", line: null }] });
+  answer();
+  await user.tab();
+  expect(screen.getByText("The resume check found nothing to fix.")).toBeTruthy();
+});
+
+test("pasted text the app can't check says why, and stays in the box", async () => {
+  const core = fakeCore({ step: "resume" });
+  const user = await launch(core);
+  await press(user, "Paste the text");
+  await user.click(await editor());
+  core.refusals.set("resume.import", { code: "doc_too_large", detail: "1000001 bytes" });
+  await user.paste("# Asha");
+  const alert = await screen.findByRole("alert");
+  expect(within(alert).getByRole("heading").textContent).toBe("The app could not read My resume");
+  expect(alert.textContent).toContain("doc_too_large");
+  expect((await editor()).value).toBe("# Asha");
+});
+
 test("a scanned file offers to paste the text, and Cancel brings the upload back", async () => {
   const core = fakeCore({ step: "resume" });
   core.refusals.set("resume.import", { code: "pdf_no_text", detail: "2 pages" });

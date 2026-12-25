@@ -329,6 +329,7 @@
     "edit": "Editar",
     "save": "Guardar",
     "text": "El texto de tu currículum, en Markdown",
+    "takes": "El texto sin formato también sirve. En Markdown, # inicia un título y - inicia una viñeta.",
     "check": {
       "title": "Revisa esto en tu currículum",
       "clean": "La revisión del currículum no encontró nada que corregir.",

@@ -329,6 +329,7 @@
     "edit": "Edytuj",
     "save": "Zapisz",
     "text": "Tekst Twojego CV w formacie Markdown",
+    "takes": "Zwykły tekst też działa. W formacie Markdown # zaczyna nagłówek, a - zaczyna punkt listy.",
     "check": {
       "title": "Sprawdź to w swoim CV",
       "clean": "Sprawdzanie CV nie znalazło nic do poprawy.",

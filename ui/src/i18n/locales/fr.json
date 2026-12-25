@@ -329,6 +329,7 @@
     "edit": "Modifier",
     "save": "Enregistrer",
     "text": "Le texte de votre CV, en Markdown",
+    "takes": "Le texte brut convient aussi. En Markdown, # commence un titre et - commence une puce.",
     "check": {
       "title": "Vérifiez ces points dans votre CV",
       "clean": "La vérification du CV n'a rien trouvé à corriger.",
