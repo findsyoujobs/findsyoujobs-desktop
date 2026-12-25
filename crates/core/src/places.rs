@@ -22,6 +22,7 @@ const DIVISIONS: &[u8] = include_bytes!("../data/admin1.tsv.gz");
 const ALIASES: &[u8] = include_bytes!("../data/aliases.tsv.gz");
 const AREAS: &str = include_str!("../data/areas.tsv");
 const NAMES: &str = include_str!("../data/names.tsv");
+const COUNTRY_NAMES: &str = include_str!("../data/country_names.tsv");
 
 const MOST: usize = 8;
 const LEAST_LETTERS: usize = 2;
@@ -221,6 +222,11 @@ impl Index {
             let [name, id] = fields(line)?;
             let spot = index.id(id)?;
             index.names.push((name.into(), spot));
+        }
+        for line in COUNTRY_NAMES.lines() {
+            let [name, code] = fields(line)?;
+            let spot = Spot::Country(index.country(code)?);
+            index.name(name, spot);
         }
         for line in NAMES.lines() {
             let [name, place] = fields(line)?;

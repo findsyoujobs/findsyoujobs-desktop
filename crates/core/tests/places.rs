@@ -46,6 +46,13 @@ async fn r4_12_a_place_is_found_by_its_name_its_other_name_and_what_is_around_it
         ("uk", "United Kingdom"),
         ("germ", "Germany"),
         ("rem", "Remote"),
+        ("Deutschland", "Germany"),
+        ("nederland", "The Netherlands"),
+        ("netherl", "The Netherlands"),
+        ("भारत", "India"),
+        ("Герм", "Germany"),
+        ("日本", "Japan"),
+        ("ألمانيا", "Germany"),
     ] {
         let labels = suggested(&app, typed).await?;
         assert_eq!(

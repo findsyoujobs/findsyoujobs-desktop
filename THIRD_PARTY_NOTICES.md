@@ -38,6 +38,12 @@ Core is AGPL-3.0-only. This file records carried material, with its license and 
 - **Source:** the [O\*NET 30.0 Database](https://www.onetcenter.org/database.html) by the U.S. Department of Labor, Employment and Training Administration (USDOL/ETA). O\*NET is a trademark of USDOL/ETA. We changed the data, and USDOL/ETA has not approved, endorsed or tested the change.
 - **License:** [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
+## Unicode CLDR: the names of the countries
+
+- **Carried:** `country_names.tsv` in `crates/core/data`, the names of the countries in 13 languages.
+- **Source:** the [Unicode Common Locale Data Repository](https://cldr.unicode.org), release 48.
+- **License:** [Unicode License v3](https://www.unicode.org/license.txt), copyright 1991-2026 Unicode, Inc. The full text is in `crates/core/data/unicode-LICENSE`.
+
 ## The old app: the place and title pickers
 
 - **Carried:** `crates/core/src/places.rs` and `crates/core/src/titles.rs` keep the ranking of `sidecar/modules/geo/suggest.py` and `sidecar/modules/titles/suggest.py`. `areas.tsv` and `names.tsv` start from `sidecar/modules/geo/regions.py`.
