@@ -34,7 +34,7 @@ async function launch(core: FakeCore = fakeCore(), display = fakeDisplay()) {
 }
 
 function picker(): HTMLSelectElement {
-  return screen.getByRole<HTMLSelectElement>("combobox");
+  return screen.getAllByRole<HTMLSelectElement>("combobox")[0] as HTMLSelectElement;
 }
 
 function chosenTheme(): string | undefined {
@@ -272,7 +272,7 @@ test("a pick sends only the setting it changes, so a retention set elsewhere mea
   await core.answer("dispatch", { name: "settings.update", input: { log_retention_days: 7 } });
   await user.click(screen.getByRole("radio", { name: "Dark" }));
   await vi.waitFor(() => expect(shownTheme()).toBe("dark"));
-  expect(core.settings()).toEqual({ language: "en", theme: "dark", operations_retention_days: 90, log_retention_days: 7 });
+  expect(core.settings()).toEqual({ country: "US", language: "en", theme: "dark", operations_retention_days: 90, log_retention_days: 7 });
 });
 
 test("a language whose words do not load is not saved, and the window says so in the old language", async () => {
@@ -379,7 +379,7 @@ test.each<[string, (core: FakeCore) => unknown, string]>([
 
 test("General saves each change at once, so it has no Save button and nothing that resets it", async () => {
   await launch();
-  expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["Discover", "Applications", "My resume", "Settings", "General", "AI models", "About"]);
+  expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["Discover", "Applications", "My resume", "Settings", "General", "AI models", "Job search", "About"]);
 });
 
 test("R1.16: a theme and a language picked leave nothing in the browser's storage", async () => {
@@ -412,7 +412,7 @@ test.each([
   expect(about.getByText("Licence")).toBeTruthy();
   expect(about.getByText("AGPL-3.0.")).toBeTruthy();
   expect(about.getByText("Credits")).toBeTruthy();
-  expect(about.getByText("The 2 fonts are SIL OFL 1.1.")).toBeTruthy();
+  expect(about.getByText("The 2 fonts are SIL OFL 1.1. Places come from GeoNames and job titles from O*NET, both under CC BY 4.0. The app changed the data.")).toBeTruthy();
   expect(about.getByText("No sign-in, no account and no server of ours.")).toBeTruthy();
   if (os !== "macos") {
     expect(document.body.textContent).not.toMatch(/Mac/);

@@ -6,6 +6,31 @@
     "resume": "Mein Lebenslauf",
     "settings": "Einstellungen"
   },
+  "onboarding": {
+    "title": "Richte deine Jobsuche ein",
+    "quit": "Du kannst jederzeit aufhören. Die App öffnet sich dort, wo du warst.",
+    "saved": "Wird laufend gespeichert",
+    "done": "{{done}} von {{all}} erledigt",
+    "next": "Dein nächster Schritt: {{step}}",
+    "now": "Als Nächstes",
+    "continue": "Weiter",
+    "back": "Alle Schritte",
+    "number": "Schritt {{number}} von {{all}}",
+    "step": {
+      "language": "Sprache und Land",
+      "model": "KI-Modell",
+      "resume": "Dein Lebenslauf",
+      "wanted": "Was du suchst"
+    },
+    "failed": "Dieser Schritt wurde nicht abgeschlossen",
+    "country_line": "Das legt Vorgaben fest, zum Beispiel die Währung deines Gehalts und den ersten Ort deiner Jobsuche. Du kannst jede davon in den Einstellungen ändern.",
+    "model_line": "Dein Lebenslauf geht nur an den Anbieter, den du wählst.",
+    "no_model": "Ohne Modell gibst du deine Jobtitel selbst ein, und Jobs bekommen keine Bewertung. Du kannst später in den Einstellungen ein Modell hinzufügen.",
+    "without": "Ohne KI starten",
+    "set": "Alles bereit",
+    "set_line": "Folge in Entdecken einem Unternehmen und starte dann eine Suche. Eine Suche behält nur die neuen Jobs, die zu deiner Jobsuche passen.",
+    "open": "Entdecken öffnen"
+  },
   "discover": {
     "jobs": "Gefundene Jobs",
     "scanning": "Suche läuft",
@@ -108,7 +133,8 @@
       "unread": "Noch nicht gelesen",
       "read": "Jobs: {{number}}, gelesen: {{when}}",
       "none": "Die App liest die offenen Jobs jeder Firma, der du folgst.",
-      "close": "Schließen"
+      "close": "Schließen",
+      "left_out": "Weggelassen, weil sie nicht zu deiner Jobsuche passen: {{number}}"
     },
     "sort": "Sortieren nach",
     "best_match": "Beste Übereinstimmung",
@@ -165,6 +191,8 @@
         "nice_to_haves": "Pluspunkte"
       }
     },
+    "not_wanted": "Kein neuer Job passt zu deiner Jobsuche",
+    "change_wanted": "Jobsuche ändern",
     "apply": "Jetzt bewerben",
     "apply_tip": "Beginnt eine Bewerbung und schreibt einen Lebenslauf für diese Stelle. Es wird nichts gesendet. Das sind 1 bis 3 Anfragen an dein KI-Modell",
     "applied": {
@@ -263,6 +291,7 @@
     "use": "Diesen Lebenslauf verwenden",
     "keep": "Den alten behalten",
     "unkept": "Er ist noch nicht gespeichert.",
+    "asks": "Wenn ein KI-Modell verbunden ist, liest es einen neuen Lebenslauf 1 Mal, um Jobtitel vorzuschlagen. Dein Anbieter kann dir diesen Aufruf berechnen.",
     "edit": "Bearbeiten",
     "save": "Speichern",
     "text": "Der Text deines Lebenslaufs in Markdown",
@@ -281,6 +310,61 @@
       "picture": "Eine Seite der PDF ist ein Bild, deshalb fehlt ihr Text."
     }
   },
+  "wanted": {
+    "titles": "Jobtitel",
+    "add_title": "Titel hinzufügen",
+    "places": "Orte",
+    "add_place": "Stadt, Region oder Homeoffice hinzufügen",
+    "any_place": "Ohne Ort hier zählt jeder Ort.",
+    "typed": "„{{text}}“ so hinzufügen, wie du es getippt hast",
+    "remove": "{{name}} entfernen",
+    "add": "{{name}} hinzufügen",
+    "suggestions": "Vorschläge",
+    "suggested": "Aus deinem Lebenslauf vorgeschlagen",
+    "suggest": "Titel aus meinem Lebenslauf vorschlagen",
+    "again": "Neu vorschlagen",
+    "cost": "Das ist 1 Aufruf deines KI-Modells, den dein Anbieter dir berechnen kann.",
+    "reading": "Dein KI-Modell liest gerade deinen Lebenslauf.",
+    "read": "{{model}} hat deinen Lebenslauf gelesen.",
+    "paid": {
+      "provider": "Der Aufruf hat laut Anbieter {{cost}} gekostet.",
+      "price_list": "Der Aufruf hat nach der Preisliste der App {{cost}} gekostet.",
+      "plan": "Dein Tarif deckt den Aufruf ab.",
+      "local": "Der Aufruf hat nichts gekostet.",
+      "unknown": "Die Kosten des Aufrufs sind nicht bekannt."
+    },
+    "interrupted": "Die App wurde während des Aufrufs geschlossen, deshalb ist die Antwort verloren.",
+    "failed": "Dein KI-Modell hat keine Titel vorgeschlagen",
+    "old": "Dein Lebenslauf hat sich nach diesen Vorschlägen geändert.",
+    "by_hand": "Du kannst deine Jobtitel selbst eingeben.",
+    "pay": "Das niedrigste Gehalt, das du annimmst",
+    "currency": "Währung",
+    "amount": "Niedrigstes Gehalt im Jahr",
+    "a_year": "im Jahr",
+    "pay_line": "Optional. Jobs ohne Gehaltsangabe oder mit Gehalt in einer anderen Währung bleiben dabei.",
+    "pay_wrong": "Gib eine ganze Zahl ein, zum Beispiel {{example}}.",
+    "types": "Jobarten",
+    "types_line": "Ein Job ohne genannte Art bleibt dabei.",
+    "type": {
+      "full_time": "Vollzeit",
+      "part_time": "Teilzeit",
+      "contract": "Freier Vertrag",
+      "temporary": "Befristet",
+      "internship": "Praktikum",
+      "volunteer": "Ehrenamt",
+      "per_diem": "Auf Tagesbasis",
+      "other": "Andere"
+    },
+    "keep_one": "Mindestens 1 bleibt an.",
+    "more": "Weitere Filter",
+    "companies": "Unternehmen, die du nicht willst",
+    "add_company": "Unternehmen hinzufügen",
+    "words": "Wörter, die du nicht willst",
+    "add_word": "Wort hinzufügen",
+    "unopened": "Deine Jobsuche wurde nicht geöffnet",
+    "unsaved": "Deine Jobsuche wurde nicht gespeichert",
+    "next_scan": "Wird bei jeder Änderung gespeichert. Die nächste Suche nutzt es."
+  },
   "settings": {
     "sections": "Bereiche der Einstellungen",
     "start_here": "Hier anfangen",
@@ -292,14 +376,17 @@
     "general": "Allgemein",
     "models": "KI-Modelle",
     "about": "Über die App",
-    "saved": "Wird sofort gespeichert"
+    "saved": "Wird sofort gespeichert",
+    "wanted": "Jobsuche"
   },
   "general": {
     "language": "Sprache der App",
     "theme": "Aussehen",
     "light": "Hell",
     "system": "System",
-    "dark": "Dunkel"
+    "dark": "Dunkel",
+    "country": "Dein Land",
+    "pick_country": "Land wählen"
   },
   "models": {
     "providers": "Anbieter",
@@ -383,7 +470,8 @@
     "licence_name": "AGPL-3.0.",
     "credits": "Danksagungen",
     "fonts": "Die 2 Schriften stehen unter der SIL OFL 1.1.",
-    "no_server": "Keine Anmeldung, kein Konto und kein Server von uns."
+    "no_server": "Keine Anmeldung, kein Konto und kein Server von uns.",
+    "data": "Orte stammen von GeoNames und Jobtitel von O*NET, beide unter CC BY 4.0. Die App hat die Daten verändert."
   },
   "failed": {
     "title": "Die App konnte nicht starten",
@@ -455,6 +543,8 @@
     "unknown_application": "Die App hat diese Bewerbung nicht mehr.",
     "unexpected": "Die App hat eine unerwartete Antwort bekommen.",
     "unknown_job": "Die App hat diese Stelle nicht mehr.",
+    "titles_unparseable": "Die Antwort des KI-Modells enthielt keine Jobtitel, die die App lesen kann.",
+    "no_title": "Deine Jobsuche braucht mindestens 1 Jobtitel.",
     "posting_closed": "Die Jobbörse hat diese Anzeige geschlossen, darum schreibt die App keinen Lebenslauf dafür.",
     "posting_empty": "Die App hat keinen Text dieser Anzeige und kann keinen Lebenslauf daran anpassen.",
     "resume_flat": "Dein Lebenslauf hat keine Überschriften. Ergänze welche in Mein Lebenslauf, etwa Berufserfahrung und Kenntnisse.",

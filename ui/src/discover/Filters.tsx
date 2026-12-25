@@ -2,6 +2,8 @@ import type { Workplace } from "../api/types";
 import { Dialog } from "../Dialog";
 import { Icon } from "../icons";
 import type { Ready } from "../shell";
+import { Switch } from "../Switch";
+import { chosen, pill } from "../pill";
 import { type DiscoverStore, noFilters, type Shown, type View } from "./store";
 import { count, daysWords } from "./words";
 
@@ -41,12 +43,6 @@ export function Chips({ shell, store, view }: Props) {
       <Icon name="x" size={13} />
     </button>
   ));
-}
-
-const pill = "min-h-[30px] rounded-full px-3 text-[12.5px] font-semibold";
-
-function chosen(on: boolean): string {
-  return on ? "bg-accSoft text-accText" : "bg-fill text-ink2";
 }
 
 export function Filters({ shell, store, view, list, wide, close }: Props & { list: Shown["list"]; wide: boolean; close: () => void }) {
@@ -110,13 +106,7 @@ export function Filters({ shell, store, view, list, wide, close }: Props & { lis
         </fieldset>
         <label className="flex items-center justify-between gap-3 text-[13px] font-semibold">
           {t("discover.only_pay")}
-          <input
-            type="checkbox"
-            role="switch"
-            checked={view.onlyWithPay}
-            onChange={({ target }) => store.look({ onlyWithPay: target.checked })}
-            className="relative h-[18px] w-[30px] shrink-0 appearance-none rounded-full bg-segTodo before:absolute before:start-0.5 before:top-0.5 before:size-3.5 before:rounded-full before:bg-white before:transition-transform before:duration-[220ms] before:ease-slide checked:bg-good checked:before:translate-x-3 rtl:checked:before:-translate-x-3"
-          />
+          <Switch on={view.onlyWithPay} turn={(onlyWithPay) => store.look({ onlyWithPay })} />
         </label>
         <div className="flex items-center gap-2 border-t border-line pt-3">
           <p role="status" className="min-w-0 flex-1 text-[12px] text-ink3">

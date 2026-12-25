@@ -6,6 +6,31 @@
     "resume": "Mon CV",
     "settings": "Réglages"
   },
+  "onboarding": {
+    "title": "Préparez votre recherche d'emploi",
+    "quit": "Quittez quand vous voulez. L'app s'ouvre là où vous en étiez.",
+    "saved": "Enregistré au fur et à mesure",
+    "done": "{{done}} sur {{all}} terminées",
+    "next": "Votre prochaine étape : {{step}}",
+    "now": "Suivante",
+    "continue": "Continuer",
+    "back": "Toutes les étapes",
+    "number": "Étape {{number}} sur {{all}}",
+    "step": {
+      "language": "Langue et pays",
+      "model": "Modèle d'IA",
+      "resume": "Votre CV",
+      "wanted": "Ce que vous cherchez"
+    },
+    "failed": "Cette étape n'est pas terminée",
+    "country_line": "Il fixe des valeurs de départ, comme la devise de votre salaire et le premier lieu de votre recherche d'emploi. Vous pouvez changer chacune d'elles dans les Réglages.",
+    "model_line": "Votre CV ne va qu'au fournisseur que vous choisissez.",
+    "no_model": "Sans modèle, vous saisissez vous-même vos intitulés de poste, et les offres n'ont pas de score. Vous pouvez ajouter un modèle plus tard dans les Réglages.",
+    "without": "Commencer sans IA",
+    "set": "Tout est prêt",
+    "set_line": "Suivez une entreprise dans Découvrir, puis lancez une recherche. Elle ne garde que les nouvelles offres qui correspondent à ce que vous cherchez.",
+    "open": "Ouvrir Découvrir"
+  },
   "discover": {
     "jobs": "Offres trouvées",
     "scanning": "Recherche en cours",
@@ -108,7 +133,8 @@
       "unread": "Pas encore lue",
       "read": "Offres : {{number}}, lue : {{when}}",
       "none": "L'app lit les offres ouvertes de chaque entreprise que vous suivez.",
-      "close": "Fermer"
+      "close": "Fermer",
+      "left_out": "Écartées, car elles ne correspondent pas à ce que vous cherchez : {{number}}"
     },
     "sort": "Trier par",
     "best_match": "Meilleure correspondance",
@@ -165,6 +191,8 @@
         "nice_to_haves": "Atouts"
       }
     },
+    "not_wanted": "Aucune nouvelle offre ne correspond à ce que vous cherchez",
+    "change_wanted": "Changer ce que vous cherchez",
     "apply": "Postuler maintenant",
     "apply_tip": "Commence une candidature et écrit un CV pour cette offre. Rien n'est envoyé. Cela fait 1 à 3 appels à votre modèle d'IA",
     "applied": {
@@ -263,6 +291,7 @@
     "use": "Utiliser ce CV",
     "keep": "Garder l'ancien",
     "unkept": "Il n'est pas encore enregistré.",
+    "asks": "Si un modèle d'IA est connecté, il lit un nouveau CV 1 fois pour proposer des intitulés de poste. Votre fournisseur peut vous facturer cet appel.",
     "edit": "Modifier",
     "save": "Enregistrer",
     "text": "Le texte de votre CV, en Markdown",
@@ -281,6 +310,61 @@
       "picture": "Une page du PDF est une image, donc son texte manque."
     }
   },
+  "wanted": {
+    "titles": "Intitulés de poste",
+    "add_title": "Ajouter un intitulé",
+    "places": "Lieux",
+    "add_place": "Ajouter une ville, une région ou Télétravail",
+    "any_place": "Sans lieu ici, tous les lieux comptent.",
+    "typed": "Ajouter « {{text}} » tel que saisi",
+    "remove": "Retirer {{name}}",
+    "add": "Ajouter {{name}}",
+    "suggestions": "Suggestions proposées",
+    "suggested": "Suggérés d'après votre CV",
+    "suggest": "Suggérer des intitulés d'après mon CV",
+    "again": "Suggérer à nouveau",
+    "cost": "C'est 1 appel à votre modèle d'IA, que votre fournisseur peut vous facturer.",
+    "reading": "Votre modèle d'IA lit votre CV.",
+    "read": "{{model}} a lu votre CV.",
+    "paid": {
+      "provider": "L'appel a coûté {{cost}}, selon le fournisseur.",
+      "price_list": "L'appel a coûté {{cost}}, selon la liste de prix de l'app.",
+      "plan": "Votre forfait couvre l'appel.",
+      "local": "L'appel n'a rien coûté.",
+      "unknown": "Le coût de l'appel n'est pas connu."
+    },
+    "interrupted": "L'app s'est fermée pendant l'appel, la réponse est donc perdue.",
+    "failed": "Votre modèle d'IA n'a suggéré aucun intitulé",
+    "old": "Votre CV a changé après ces suggestions.",
+    "by_hand": "Vous pouvez saisir vous-même vos intitulés de poste.",
+    "pay": "Le salaire le plus bas que vous accepteriez",
+    "currency": "Devise",
+    "amount": "Salaire minimum par an",
+    "a_year": "par an",
+    "pay_line": "Facultatif. Les offres sans salaire, ou avec un salaire dans une autre devise, restent.",
+    "pay_wrong": "Saisissez un nombre entier, comme {{example}}.",
+    "types": "Types d'emploi",
+    "types_line": "Une offre qui ne nomme aucun type reste.",
+    "type": {
+      "full_time": "Temps plein",
+      "part_time": "Temps partiel",
+      "contract": "Contrat",
+      "temporary": "Intérim",
+      "internship": "Stage",
+      "volunteer": "Bénévolat",
+      "per_diem": "À la journée",
+      "other": "Autre"
+    },
+    "keep_one": "Au moins 1 reste activé.",
+    "more": "Plus de filtres",
+    "companies": "Entreprises à éviter",
+    "add_company": "Ajouter une entreprise",
+    "words": "Mots à éviter",
+    "add_word": "Ajouter un mot",
+    "unopened": "Votre recherche d'emploi ne s'est pas ouverte",
+    "unsaved": "Votre recherche d'emploi n'a pas été enregistrée",
+    "next_scan": "Enregistré à chaque changement. La prochaine recherche en tient compte."
+  },
   "settings": {
     "sections": "Sections des réglages",
     "start_here": "Pour commencer",
@@ -292,14 +376,17 @@
     "general": "Général",
     "models": "Modèles d'IA",
     "about": "À propos",
-    "saved": "Enregistré à chaque changement"
+    "saved": "Enregistré à chaque changement",
+    "wanted": "Recherche d'emploi"
   },
   "general": {
     "language": "Langue de l'app",
     "theme": "Apparence",
     "light": "Clair",
     "system": "Système",
-    "dark": "Sombre"
+    "dark": "Sombre",
+    "country": "Votre pays",
+    "pick_country": "Choisissez un pays"
   },
   "models": {
     "providers": "Fournisseurs",
@@ -383,7 +470,8 @@
     "licence_name": "AGPL-3.0.",
     "credits": "Crédits",
     "fonts": "Les 2 polices sont sous licence SIL OFL 1.1.",
-    "no_server": "Pas de connexion, pas de compte et aucun serveur à nous."
+    "no_server": "Pas de connexion, pas de compte et aucun serveur à nous.",
+    "data": "Les lieux viennent de GeoNames et les intitulés de poste d'O*NET, tous deux sous CC BY 4.0. L'app a modifié les données."
   },
   "failed": {
     "title": "L'app n'a pas pu démarrer",
@@ -455,6 +543,8 @@
     "unknown_application": "L'app n'a plus cette candidature.",
     "unexpected": "L'app a reçu une réponse inattendue.",
     "unknown_job": "L'app n'a plus cette offre.",
+    "titles_unparseable": "La réponse du modèle d'IA ne contenait aucun intitulé de poste lisible par l'app.",
+    "no_title": "Votre recherche d'emploi a besoin d'au moins 1 intitulé de poste.",
     "posting_closed": "Le site d'emploi a fermé cette offre, donc l'app n'écrit pas de CV pour elle.",
     "posting_empty": "L'app n'a pas le texte de cette offre et ne peut pas y adapter un CV.",
     "resume_flat": "Votre CV n'a pas de titres. Ajoutez-en dans Mon CV, comme Expérience et Compétences.",

@@ -79,6 +79,8 @@ test("R1.5: the UI holds each of the core's error codes, and reads each", () => 
     "browser_failed",
     "browser_timed_out",
     "file_not_written",
+    "titles_unparseable",
+    "no_title",
     "doc_format_unsupported",
     "doc_too_large",
     "doc_empty",
@@ -138,7 +140,7 @@ test.each([
 test.each([
   ["a log window nobody offers", { log_retention_days: 365 }, "input.log_retention_days: one of 7, 30, 90, null"],
   ["an operations window nobody offers", { operations_retention_days: 7 }, "input.operations_retention_days: one of 30, 90, 365, null"],
-  ["a field the contract lacks", { country: "IN" }, "input.country: no such field"],
+  ["a field the contract lacks", { mood: "calm" }, "input.mood: no such field"],
   ["no object", null, "input: an object"],
   ["a language nobody offers", { language: "ko" }, 'input.language: one of "en", "de", "es", "fr", "hi", "it", "ja", "nl", "pl", "pt", "ru", "zh", "ar"'],
   ["a theme nobody offers", { theme: "sepia" }, 'input.theme: one of "light", "system", "dark"'],

@@ -2,6 +2,7 @@ pub mod app;
 pub mod applications;
 pub mod browser;
 pub mod clock;
+pub mod countries;
 pub mod dispatch;
 pub mod documents;
 pub mod error;
@@ -9,6 +10,9 @@ pub mod event;
 pub mod jobs;
 pub mod link;
 pub mod llm;
+pub mod onboarding;
+pub mod places;
+pub mod prefs;
 pub mod resume;
 pub mod runner;
 pub mod scan;
@@ -16,6 +20,7 @@ pub mod scoring;
 pub mod secrets;
 pub mod settings;
 pub mod sources;
+pub mod titles;
 
 pub struct Identity {
     pub name: &'static str,

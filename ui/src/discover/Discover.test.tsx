@@ -3,17 +3,17 @@ import { emit } from "@tauri-apps/api/event";
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { screen, within } from "@testing-library/dom";
 import { userEvent } from "@testing-library/user-event";
-import axe from "axe-core";
 import { afterEach, expect, test, vi } from "vitest";
 import { eventChannel, type Event, type Fit, type Job, type JobList, type JobRow, type Operation, type Scoring } from "../api/types";
 import { type FakeCore, fakeCore, fakeDisplay, openPage } from "../tests/fakes";
+import { violations } from "../tests/axe";
 import { application } from "../tests/tracker";
 
 const day = 86_400_000;
 const now = Date.now();
 const broke = { code: "store_failed", detail: "the disk is full" };
-const greenhouse = { url: "https://boards.greenhouse.io/halcyon", source: "greenhouse", company: "Halcyon Labs", last_read: { at: now, jobs: 3, failure: null } };
-const lever = { url: "https://jobs.lever.co/kestrel", source: "lever", company: "Kestrel Data", last_read: { at: now, jobs: 0, failure: "board_closed" } };
+const greenhouse = { url: "https://boards.greenhouse.io/halcyon", source: "greenhouse", company: "Halcyon Labs", last_read: { at: now, jobs: 3, not_wanted: 0, failure: null } };
+const lever = { url: "https://jobs.lever.co/kestrel", source: "lever", company: "Kestrel Data", last_read: { at: now, jobs: 0, not_wanted: 0, failure: "board_closed" } };
 
 function row(id: string, title: string, more: Partial<JobRow> = {}): JobRow {
   return {
@@ -161,14 +161,6 @@ function jobButton(title: string): HTMLButtonElement {
   return jobs.getByRole<HTMLButtonElement>("button", { name: new RegExp(title) });
 }
 
-async function violations(): Promise<string[]> {
-  const { violations: found } = await axe.run(document, {
-    runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] },
-    rules: { "color-contrast": { enabled: false } },
-  });
-  return found.map(({ id, nodes }) => `${id}: ${nodes.map(({ html }) => html).join(" ")}`);
-}
-
 afterEach(() => {
   clearMocks();
   vi.unstubAllGlobals();
@@ -192,6 +184,20 @@ test("with no company followed, Discover says so and asks for one, and following
   expect(sent(core, "sources.follow")).toEqual([{ url: `${greenhouse.url}/jobs/1` }]);
   expect(sent(core, "scan.run")).toEqual([{}]);
   await vi.waitFor(() => expect(field.value).toBe(""));
+});
+
+test("when the scan left out every job, Discover says none matches, and its button opens Job search", async () => {
+  const core = fakeCore();
+  core.answers.set("sources.list", { sources: [{ ...greenhouse, last_read: { ...greenhouse.last_read, not_wanted: 3 } }] });
+  scans(core, scan("succeeded"));
+  const { user } = await launch(core);
+  expect(screen.getByText("No new job matches your job search")).toBeTruthy();
+  await user.click(press("Companies you follow"));
+  expect(await screen.findByText("Left out, because they do not match your job search: 3")).toBeTruthy();
+  await user.click(press("Close"));
+  await user.click(press("Change your job search"));
+  expect(await screen.findByRole("heading", { level: 2, name: "Job search" })).toBeTruthy();
+  expect(await screen.findByRole("combobox", { name: "Add a title" })).toBeTruthy();
 });
 
 test("a link the app can't read stays in the field with the reason, and no scan starts", async () => {
@@ -496,7 +502,7 @@ test("a job that does not open leaves the list, and Try again opens it", async (
 
 test.each(["en", "ar"] as const)("R1.18: axe finds no WCAG 2.2 AA violation on any state of Discover in %s", async (language) => {
   const core = full();
-  core.answers.set("settings.get", { language, theme: "system", operations_retention_days: 90, log_retention_days: 30 });
+  core.answers.set("settings.get", { country: "US", language, theme: "system", operations_retention_days: 90, log_retention_days: 30 });
   core.answers.set("jobs.get", job({ closed_at: now, trashed_at: now, fit: { ...fit, out_of_date: "posting" }, duplicates: [{ id: "2", company: "Kestrel", source: "lever", found_at: now, is_tracked: false, same_percent: 93 }] }));
   scans(core, scan("failed", { error_code: "network" }), scan("succeeded", { id: "scan-0" }));
   core.answers.set("jobs.list", list([row("1", "AI Engineer", { score: 86 }), row("2", "Designer", { score: 40, is_score_old: true }), row("3", "Cook", { has_score_failed: true })], { to_score: 2 }));

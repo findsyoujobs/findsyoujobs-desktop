@@ -7,6 +7,8 @@ mod crash;
 mod list;
 #[path = "common/model.rs"]
 mod model;
+#[path = "scan/preferences.rs"]
+mod preferences;
 #[path = "scan/refresh.rs"]
 mod refresh;
 #[path = "../../sources/tests/sources/server.rs"]
@@ -320,7 +322,7 @@ async fn a_board_that_is_gone_or_broken_is_named_and_loses_no_job() -> Outcome {
     app.follow(&[GREENHOUSE, LEVER]).await?;
     assert_eq!(app.followed().await?[0]["last_read"], Value::Null);
     assert_eq!(last(&app.scan().await?, "state"), "succeeded");
-    let read = |jobs: u32, failure: Value| json!({ "at": NOW, "jobs": jobs, "failure": failure });
+    let read = |jobs: u32, failure: Value| json!({ "at": NOW, "jobs": jobs, "not_wanted": 0, "failure": failure });
     let followed = app.followed().await?;
     assert_eq!(followed[0]["last_read"], read(1, Value::Null));
     assert_eq!(followed[0]["company"], "Acme");

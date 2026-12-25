@@ -7,7 +7,7 @@ use url::Url;
 
 use crate::board::{Address, Page, Source, jobs, json, path, whole};
 use crate::http::{Reply, SourceError};
-use crate::posting::{Posting, Workplace};
+use crate::posting::{JobType, Posting, Workplace};
 use crate::salary::{Salary, pattern};
 use crate::text::{moment, plain, unescape};
 
@@ -83,6 +83,7 @@ fn read(_address: &Address, reply: &Reply) -> Result<Page, SourceError> {
 }
 
 fn posting(job: Job) -> Posting {
+    let fields = job.metadata.unwrap_or_default();
     let html = unescape(job.content.as_deref().unwrap_or_default()).into_owned();
     let pay: Vec<String> = PAY
         .captures_iter(&html)
@@ -98,7 +99,8 @@ fn posting(job: Job) -> Posting {
             .location
             .and_then(|location| location.name)
             .unwrap_or_default(),
-        workplace: stated_workplace(job.metadata.unwrap_or_default()),
+        workplace: stated_workplace(&fields),
+        job_types: stated_job_types(&fields),
         description: plain(&html),
         posted_at: moment(&posted_text),
         posted_text,
@@ -108,7 +110,21 @@ fn posting(job: Job) -> Posting {
     }
 }
 
-fn stated_workplace(fields: Vec<Field>) -> Workplace {
+fn stated_job_types(fields: &[Field]) -> Vec<JobType> {
+    fields
+        .iter()
+        .filter(|field| {
+            ["employment type", "job type", "time type"]
+                .iter()
+                .any(|name| field.name.to_lowercase().contains(name))
+        })
+        .filter_map(|field| field.value.as_str())
+        .map(JobType::from_text)
+        .find(|named| !named.is_empty())
+        .unwrap_or_default()
+}
+
+fn stated_workplace(fields: &[Field]) -> Workplace {
     fields
         .iter()
         .filter(|field| {

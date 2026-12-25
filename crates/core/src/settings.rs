@@ -3,12 +3,13 @@ use std::fmt;
 use findsyoujobs_store::settings::{self, Settings as Row};
 #[cfg(feature = "schema")]
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
-use serde::de::IntoDeserializer;
 use serde::de::value::Error as UnknownWord;
+use serde::de::{DeserializeOwned, IntoDeserializer};
 use serde::{Deserialize, Deserializer, Serialize};
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::app::NoInput;
+use crate::countries;
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
 
@@ -65,6 +66,8 @@ impl fmt::Display for Theme {
 pub struct Settings {
     pub language: Language,
     pub theme: Theme,
+    /// ISO 3166-1 alpha-2, or null until the user picks 1.
+    pub country: Option<String>,
     #[cfg_attr(feature = "schema", schemars(schema_with = "operations_retention"))]
     pub operations_retention_days: Days,
     #[cfg_attr(feature = "schema", schemars(schema_with = "log_retention"))]
@@ -95,6 +98,13 @@ pub struct SettingsPatch {
         deserialize_with = "named",
         skip_serializing_if = "Option::is_none"
     )]
+    #[cfg_attr(feature = "schema", schemars(with = "String"))]
+    pub country: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "named",
+        skip_serializing_if = "Option::is_none"
+    )]
     #[cfg_attr(feature = "schema", schemars(schema_with = "operations_retention"))]
     pub operations_retention_days: Option<Days>,
     #[serde(
@@ -113,6 +123,7 @@ impl TryFrom<Row> for Settings {
         Ok(Self {
             language: known("language", &row.language)?,
             theme: known("theme", &row.theme)?,
+            country: row.country,
             operations_retention_days: row.operations_retention_days,
             log_retention_days: row.log_retention_days,
         })
@@ -131,6 +142,14 @@ pub(crate) fn known<'de, T: Deserialize<'de>>(
     })
 }
 
+/// The value of a JSON column.
+pub(crate) fn stored<T: DeserializeOwned>(column: &str, value: Value) -> Result<T, CoreError> {
+    serde_json::from_value(value).map_err(|error| {
+        let detail = format!("the stored {column} is broken: {error}");
+        CoreError::new(ErrorCode::StoreFailed, detail)
+    })
+}
+
 pub async fn get(ctx: Ctx, _input: NoInput) -> Result<Settings, CoreError> {
     ctx.store.read(settings::get).await?.try_into()
 }
@@ -144,6 +163,9 @@ pub async fn update(ctx: Ctx, patch: SettingsPatch) -> Result<Settings, CoreErro
         OPERATIONS_RETENTION,
     )?;
     offered("log_retention_days", logs, LOG_RETENTION)?;
+    if let Some(country) = &patch.country {
+        countries::find(country)?;
+    }
     let row = ctx.store.write(move |db| {
         let old = settings::get(db)?;
         let new = Row {
@@ -153,6 +175,7 @@ pub async fn update(ctx: Ctx, patch: SettingsPatch) -> Result<Settings, CoreErro
                 .language
                 .map_or(old.language, |language| language.to_string()),
             theme: patch.theme.map_or(old.theme, |theme| theme.to_string()),
+            country: patch.country.or(old.country),
         };
         settings::set(db, &new)?;
         Ok(new)
@@ -174,7 +197,9 @@ fn offered(field: &str, asked: Option<Days>, windows: [Days; 4]) -> Result<(), C
     }
 }
 
-fn named<'de, D: Deserializer<'de>, T: Deserialize<'de>>(field: D) -> Result<Option<T>, D::Error> {
+pub(crate) fn named<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
+    field: D,
+) -> Result<Option<T>, D::Error> {
     T::deserialize(field).map(Some)
 }
 

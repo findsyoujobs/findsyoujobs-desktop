@@ -111,6 +111,8 @@ export type ErrorCode =
   | "browser_failed"
   | "browser_timed_out"
   | "file_not_written"
+  | "titles_unparseable"
+  | "no_title"
   | "doc_format_unsupported"
   | "doc_too_large"
   | "doc_empty"
@@ -232,6 +234,44 @@ export type CostSource =
  */
 export type Kind = "score" | "tailor" | "cover" | "research" | "extract" | "draft" | "apply" | "chat";
 /**
+ * A step of onboarding, in the order the user meets them.
+ */
+export type Step =
+  /**
+   * The app's language and the user's country.
+   */
+  | "language"
+  /**
+   * The AI model.
+   */
+  | "model"
+  /**
+   * The user's resume.
+   */
+  | "resume"
+  /**
+   * What the user looks for.
+   */
+  | "wanted"
+  /**
+   * The user finished, and sees onboarding no more.
+   */
+  | "done";
+/**
+ * What a place is. An `area` is a metro such as "Bay Area", or several countries, such as "EMEA".
+ * The app does not know a `typed` one, and matches it by its words.
+ */
+export type PlaceKind = "remote" | "area" | "country" | "region" | "city" | "typed";
+/**
+ * How the work is hired.
+ */
+export type JobType =
+  "full_time" | "part_time" | "contract" | "temporary" | "internship" | "volunteer" | "per_diem" | "other";
+/**
+ * Where the work happens.
+ */
+export type WantedWorkplace = "remote" | "hybrid" | "onsite";
+/**
  * The output of `resume.get`: `null` before the first save.
  */
 export type KeptResume = Resume | null;
@@ -341,6 +381,10 @@ export interface Contract {
       input: ApplicationNotes;
       output: Application;
     };
+    "countries.list": {
+      input: NoInput;
+      output: Countries;
+    };
     "documents.export_pdf": {
       input: DocumentInput;
       output: ExportedFile;
@@ -409,6 +453,14 @@ export interface Contract {
       input: SetRoute;
       output: Routes;
     };
+    "onboarding.complete": {
+      input: At;
+      output: At;
+    };
+    "onboarding.state": {
+      input: NoInput;
+      output: At;
+    };
     "operations.cancel": {
       input: OperationInput;
       output: Operation;
@@ -424,6 +476,18 @@ export interface Contract {
     "operations.retry": {
       input: OperationInput;
       output: Operation;
+    };
+    "places.suggest": {
+      input: Typed;
+      output: SuggestedPlaces;
+    };
+    "prefs.get": {
+      input: NoInput;
+      output: Prefs;
+    };
+    "prefs.save": {
+      input: PrefsPatch;
+      output: Prefs;
     };
     "resume.get": {
       input: NoInput;
@@ -480,6 +544,14 @@ export interface Contract {
     "sources.unfollow": {
       input: Follow;
       output: NoOutput;
+    };
+    "titles.from_resume": {
+      input: NoInput;
+      output: Prefs;
+    };
+    "titles.suggest": {
+      input: Typed;
+      output: SuggestedTitles;
     };
   };
   error_code: ErrorCode;
@@ -605,6 +677,25 @@ export interface MoveApplication {
 export interface ApplicationNotes {
   id: string;
   notes: string;
+}
+/**
+ * The output of `countries.list`.
+ */
+export interface Countries {
+  countries: ListedCountry[];
+}
+/**
+ * 1 country. The UI names it in the user's language.
+ */
+export interface ListedCountry {
+  /**
+   * ISO 3166-1 alpha-2.
+   */
+  code: string;
+  /**
+   * The currency people are paid in there, by ISO 4217.
+   */
+  currency: string;
 }
 /**
  * The document that `documents.export_pdf` is about.
@@ -1153,6 +1244,13 @@ export interface SetRoute {
   provider?: Provider | null;
 }
 /**
+ * The step the user is at: the output of `onboarding.state` and `onboarding.complete`, and the input
+ * of `onboarding.complete`.
+ */
+export interface At {
+  step: Step;
+}
+/**
  * The operation that `operations.get`, `operations.cancel` or `operations.retry` is about.
  */
 export interface OperationInput {
@@ -1182,6 +1280,121 @@ export interface Operations {
    * How many operations match, on every page together.
    */
   total: number;
+}
+/**
+ * The input of `places.suggest` and `titles.suggest`: what the user typed so far.
+ */
+export interface Typed {
+  text: string;
+}
+/**
+ * The output of `places.suggest`: up to 8 places, the best first.
+ */
+export interface SuggestedPlaces {
+  places: WantedPlace[];
+}
+/**
+ * 1 place the user wants to work in.
+ */
+export interface WantedPlace {
+  /**
+   * Null for a place that GeoNames does not list: remote work, an area and a typed place.
+   */
+  geonames_id: number | null;
+  kind: PlaceKind;
+  label: string;
+}
+/**
+ * The output of `prefs.get` and `prefs.save`.
+ */
+export interface Prefs {
+  /**
+   * The currency of the user's country, or null until they pick a country.
+   */
+  default_currency: string | null;
+  exclude_companies: string[];
+  exclude_keywords: string[];
+  /**
+   * How many days old a posting may be, or null for any age.
+   */
+  freshness_days: null | 1 | 3 | 7 | 14 | 30;
+  job_types: JobType[];
+  /**
+   * Null when any pay will do.
+   */
+  pay_floor: PayFloor | null;
+  /**
+   * The user's country until they pick a place, and empty when any place will do.
+   */
+  places: WantedPlace[];
+  /**
+   * What a model suggested from the resume, or null before the first time.
+   */
+  suggested: FromResume | null;
+  /**
+   * A job passes when its title has the words of 1 of these, in order.
+   */
+  titles: string[];
+  /**
+   * The call for those titles, or null while the app has made none for the kept resume.
+   */
+  titles_call: TitlesCall | null;
+  workplaces: WantedWorkplace[];
+}
+/**
+ * The least pay a year the user accepts. The amount keeps the currency they typed it in.
+ */
+export interface PayFloor {
+  /**
+   * In whole units of the currency.
+   */
+  amount: number;
+  /**
+   * ISO 4217.
+   */
+  currency: string;
+}
+/**
+ * The titles a model suggested, for the screen that shows the preferences.
+ */
+export interface FromResume {
+  /**
+   * Whether the user saved another resume after the model read it.
+   */
+  is_old: boolean;
+  titles: string[];
+}
+/**
+ * The call for the titles of the kept resume.
+ */
+export interface TitlesCall {
+  /**
+   * Null until the call ends, and when no request left.
+   */
+  cost_source: CostSource | null;
+  /**
+   * In US dollars, or null when nobody knows.
+   */
+  cost_usd: number | null;
+  error_code: ErrorCode | null;
+  /**
+   * The model that the app asked, or null when no request left.
+   */
+  model: string | null;
+  state: OperationState;
+}
+/**
+ * The input of `prefs.save`. A field it leaves out stays as it is.
+ */
+export interface PrefsPatch {
+  exclude_companies?: string[];
+  exclude_keywords?: string[];
+  freshness_days?: null | 1 | 3 | 7 | 14 | 30;
+  job_types?: JobType[];
+  pay_floor?: PayFloor | null;
+  places?: WantedPlace[];
+  titles?: string[];
+  workplaces?: WantedWorkplace[];
 }
 /**
  * The user's resume. Its version goes up by 1 with each save.
@@ -1224,6 +1437,11 @@ export interface ImportedResume {
  * The input of `resume.save`. A typed resume has no file name.
  */
 export interface SaveResume {
+  /**
+   * Whether this changes the text of the kept resume. Without it this is a new resume, and a
+   * connected model reads it once for the job titles it fits.
+   */
+  is_edit?: boolean;
   markdown: string;
   source_filename?: string | null;
   source_format: SourceFormat;
@@ -1322,6 +1540,10 @@ export interface JobScore {
  * The output of `settings.get` and `settings.update`. A retention of `null` keeps things for good.
  */
 export interface Settings {
+  /**
+   * ISO 3166-1 alpha-2, or null until the user picks 1.
+   */
+  country: string | null;
   language: Language;
   log_retention_days: 7 | 30 | 90 | null;
   operations_retention_days: 30 | 90 | 365 | null;
@@ -1331,6 +1553,7 @@ export interface Settings {
  * The input of `settings.update`. A field it leaves out stays as it is.
  */
 export interface SettingsPatch {
+  country?: string;
   language?: Language;
   log_retention_days?: 7 | 30 | 90 | null;
   operations_retention_days?: 30 | 90 | 365 | null;
@@ -1395,9 +1618,19 @@ export interface LastRead {
    * How many jobs the board listed.
    */
   jobs: number;
+  /**
+   * How many new jobs the app left out, because they miss what the user looks for.
+   */
+  not_wanted: number;
+}
+/**
+ * The output of `titles.suggest`: up to 8 job titles, the best first.
+ */
+export interface SuggestedTitles {
+  titles: string[];
 }
 
-export const errorCodes: readonly ErrorCode[] = ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "no_resume", "address_invalid", "key_invalid", "key_missing", "keychain_unavailable", "score_unparseable", "posting_closed", "posting_empty", "resume_flat", "document_unparseable", "gate_failed", "unknown_document", "document_superseded", "browser_missing", "browser_failed", "browser_timed_out", "file_not_written", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "no_identity", "not_a_web_link", "already_tracked", "unknown_application"];
+export const errorCodes: readonly ErrorCode[] = ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "no_resume", "address_invalid", "key_invalid", "key_missing", "keychain_unavailable", "score_unparseable", "posting_closed", "posting_empty", "resume_flat", "document_unparseable", "gate_failed", "unknown_document", "document_superseded", "browser_missing", "browser_failed", "browser_timed_out", "file_not_written", "titles_unparseable", "no_title", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "no_identity", "not_a_web_link", "already_tracked", "unknown_application"];
 export const eventChannel: Contract["event_channel"] = "core-event";
 
 /** Called with the field of an answer that breaks the contract, and what the contract wants there. */
@@ -1550,6 +1783,13 @@ export function readApplications(value: unknown, at: string, fail: Fail): Applic
   };
 }
 
+export function readAt(value: unknown, at: string, fail: Fail): At {
+  const fields = readFields(value, at, fail, ["step"]);
+  return {
+    "step": readStep(fields["step"], child(at, "step"), fail),
+  };
+}
+
 export function readAxis(value: unknown, at: string, fail: Fail): Axis {
   return readOneOf(value, at, fail, ["hard_requirements", "core_stack", "years", "level", "location_preference", "logistics", "nice_to_haves"]);
 }
@@ -1595,6 +1835,13 @@ export function readCostSource(value: unknown, at: string, fail: Fail): CostSour
   return readOneOf(value, at, fail, ["unknown", "provider", "price_list", "plan", "local"]);
 }
 
+export function readCountries(value: unknown, at: string, fail: Fail): Countries {
+  const fields = readFields(value, at, fail, ["countries"]);
+  return {
+    "countries": readList(fields["countries"], child(at, "countries"), fail, (item, at) => readListedCountry(item, at, fail)),
+  };
+}
+
 export function readDocumentInput(value: unknown, at: string, fail: Fail): DocumentInput {
   const fields = readFields(value, at, fail, ["id"]);
   return {
@@ -1623,7 +1870,7 @@ export function readEditDocument(value: unknown, at: string, fail: Fail): EditDo
 }
 
 export function readErrorCode(value: unknown, at: string, fail: Fail): ErrorCode {
-  return readOneOf(value, at, fail, ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "no_resume", "address_invalid", "key_invalid", "key_missing", "keychain_unavailable", "score_unparseable", "posting_closed", "posting_empty", "resume_flat", "document_unparseable", "gate_failed", "unknown_document", "document_superseded", "browser_missing", "browser_failed", "browser_timed_out", "file_not_written", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "no_identity", "not_a_web_link", "already_tracked", "unknown_application"]);
+  return readOneOf(value, at, fail, ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "no_resume", "address_invalid", "key_invalid", "key_missing", "keychain_unavailable", "score_unparseable", "posting_closed", "posting_empty", "resume_flat", "document_unparseable", "gate_failed", "unknown_document", "document_superseded", "browser_missing", "browser_failed", "browser_timed_out", "file_not_written", "titles_unparseable", "no_title", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "no_identity", "not_a_web_link", "already_tracked", "unknown_application"]);
 }
 
 export function readEvent(value: unknown, at: string, fail: Fail): Event {
@@ -1719,6 +1966,14 @@ export function readFollowedSource(value: unknown, at: string, fail: Fail): Foll
     "last_read": (fields["last_read"] === null ? null : readLastRead(fields["last_read"], child(at, "last_read"), fail)),
     "source": readString(fields["source"], child(at, "source"), fail),
     "url": readString(fields["url"], child(at, "url"), fail),
+  };
+}
+
+export function readFromResume(value: unknown, at: string, fail: Fail): FromResume {
+  const fields = readFields(value, at, fail, ["is_old", "titles"]);
+  return {
+    "is_old": readBoolean(fields["is_old"], child(at, "is_old"), fail),
+    "titles": readList(fields["titles"], child(at, "titles"), fail, (item, at) => readString(item, at, fail)),
   };
 }
 
@@ -1850,6 +2105,10 @@ export function readJobTab(value: unknown, at: string, fail: Fail): JobTab {
   return readOneOf(value, at, fail, ["all", "new", "closed", "trashed"]);
 }
 
+export function readJobType(value: unknown, at: string, fail: Fail): JobType {
+  return readOneOf(value, at, fail, ["full_time", "part_time", "contract", "temporary", "internship", "volunteer", "per_diem", "other"]);
+}
+
 export function readKeptResume(value: unknown, at: string, fail: Fail): KeptResume {
   return (value === null ? null : readResume(value, at, fail));
 }
@@ -1872,11 +2131,12 @@ export function readLanguage(value: unknown, at: string, fail: Fail): Language {
 }
 
 export function readLastRead(value: unknown, at: string, fail: Fail): LastRead {
-  const fields = readFields(value, at, fail, ["at", "failure", "jobs"]);
+  const fields = readFields(value, at, fail, ["at", "failure", "jobs", "not_wanted"]);
   return {
     "at": readInteger(fields["at"], child(at, "at"), fail, 0, 9007199254740991),
     "failure": (fields["failure"] === null ? null : readErrorCode(fields["failure"], child(at, "failure"), fail)),
     "jobs": readInteger(fields["jobs"], child(at, "jobs"), fail, 0, 4294967295),
+    "not_wanted": readInteger(fields["not_wanted"], child(at, "not_wanted"), fail, 0, 4294967295),
   };
 }
 
@@ -1897,6 +2157,14 @@ export function readListInput(value: unknown, at: string, fail: Fail): ListInput
     ...(fields["limit"] === undefined ? {} : { "limit": (fields["limit"] === null ? null : readInteger(fields["limit"], child(at, "limit"), fail, 0, 255)) }),
     ...(fields["offset"] === undefined ? {} : { "offset": (fields["offset"] === null ? null : readInteger(fields["offset"], child(at, "offset"), fail, 0, 4294967295)) }),
     ...(fields["states"] === undefined ? {} : { "states": (fields["states"] === null ? null : readList(fields["states"], child(at, "states"), fail, (item, at) => readOperationState(item, at, fail))) }),
+  };
+}
+
+export function readListedCountry(value: unknown, at: string, fail: Fail): ListedCountry {
+  const fields = readFields(value, at, fail, ["code", "currency"]);
+  return {
+    "code": readString(fields["code"], child(at, "code"), fail),
+    "currency": readString(fields["currency"], child(at, "currency"), fail),
   };
 }
 
@@ -2008,6 +2276,18 @@ export function readPay(value: unknown, at: string, fail: Fail): Pay {
   };
 }
 
+export function readPayFloor(value: unknown, at: string, fail: Fail): PayFloor {
+  const fields = readFields(value, at, fail, ["amount", "currency"]);
+  return {
+    "amount": readInteger(fields["amount"], child(at, "amount"), fail, 1, 2000000000),
+    "currency": readString(fields["currency"], child(at, "currency"), fail),
+  };
+}
+
+export function readPlaceKind(value: unknown, at: string, fail: Fail): PlaceKind {
+  return readOneOf(value, at, fail, ["remote", "area", "country", "region", "city", "typed"]);
+}
+
 export function readPostingText(value: unknown, at: string, fail: Fail): PostingText {
   const fields = readFields(value, at, fail, ["company", "description", "location", "title"]);
   return {
@@ -2015,6 +2295,37 @@ export function readPostingText(value: unknown, at: string, fail: Fail): Posting
     "description": readString(fields["description"], child(at, "description"), fail),
     ...(fields["location"] === undefined ? {} : { "location": readString(fields["location"], child(at, "location"), fail) }),
     "title": readString(fields["title"], child(at, "title"), fail),
+  };
+}
+
+export function readPrefs(value: unknown, at: string, fail: Fail): Prefs {
+  const fields = readFields(value, at, fail, ["default_currency", "exclude_companies", "exclude_keywords", "freshness_days", "job_types", "pay_floor", "places", "suggested", "titles", "titles_call", "workplaces"]);
+  return {
+    "default_currency": (fields["default_currency"] === null ? null : readString(fields["default_currency"], child(at, "default_currency"), fail)),
+    "exclude_companies": readList(fields["exclude_companies"], child(at, "exclude_companies"), fail, (item, at) => readString(item, at, fail)),
+    "exclude_keywords": readList(fields["exclude_keywords"], child(at, "exclude_keywords"), fail, (item, at) => readString(item, at, fail)),
+    "freshness_days": readOneOf(fields["freshness_days"], child(at, "freshness_days"), fail, [null, 1, 3, 7, 14, 30]),
+    "job_types": readList(fields["job_types"], child(at, "job_types"), fail, (item, at) => readJobType(item, at, fail)),
+    "pay_floor": (fields["pay_floor"] === null ? null : readPayFloor(fields["pay_floor"], child(at, "pay_floor"), fail)),
+    "places": readList(fields["places"], child(at, "places"), fail, (item, at) => readWantedPlace(item, at, fail)),
+    "suggested": (fields["suggested"] === null ? null : readFromResume(fields["suggested"], child(at, "suggested"), fail)),
+    "titles": readList(fields["titles"], child(at, "titles"), fail, (item, at) => readString(item, at, fail)),
+    "titles_call": (fields["titles_call"] === null ? null : readTitlesCall(fields["titles_call"], child(at, "titles_call"), fail)),
+    "workplaces": readList(fields["workplaces"], child(at, "workplaces"), fail, (item, at) => readWantedWorkplace(item, at, fail)),
+  };
+}
+
+export function readPrefsPatch(value: unknown, at: string, fail: Fail): PrefsPatch {
+  const fields = readFields(value, at, fail, ["exclude_companies", "exclude_keywords", "freshness_days", "job_types", "pay_floor", "places", "titles", "workplaces"]);
+  return {
+    ...(fields["exclude_companies"] === undefined ? {} : { "exclude_companies": readList(fields["exclude_companies"], child(at, "exclude_companies"), fail, (item, at) => readString(item, at, fail)) }),
+    ...(fields["exclude_keywords"] === undefined ? {} : { "exclude_keywords": readList(fields["exclude_keywords"], child(at, "exclude_keywords"), fail, (item, at) => readString(item, at, fail)) }),
+    ...(fields["freshness_days"] === undefined ? {} : { "freshness_days": readOneOf(fields["freshness_days"], child(at, "freshness_days"), fail, [null, 1, 3, 7, 14, 30]) }),
+    ...(fields["job_types"] === undefined ? {} : { "job_types": readList(fields["job_types"], child(at, "job_types"), fail, (item, at) => readJobType(item, at, fail)) }),
+    ...(fields["pay_floor"] === undefined ? {} : { "pay_floor": (fields["pay_floor"] === null ? null : readPayFloor(fields["pay_floor"], child(at, "pay_floor"), fail)) }),
+    ...(fields["places"] === undefined ? {} : { "places": readList(fields["places"], child(at, "places"), fail, (item, at) => readWantedPlace(item, at, fail)) }),
+    ...(fields["titles"] === undefined ? {} : { "titles": readList(fields["titles"], child(at, "titles"), fail, (item, at) => readString(item, at, fail)) }),
+    ...(fields["workplaces"] === undefined ? {} : { "workplaces": readList(fields["workplaces"], child(at, "workplaces"), fail, (item, at) => readWantedWorkplace(item, at, fail)) }),
   };
 }
 
@@ -2111,8 +2422,9 @@ export function readRoutes(value: unknown, at: string, fail: Fail): Routes {
 }
 
 export function readSaveResume(value: unknown, at: string, fail: Fail): SaveResume {
-  const fields = readFields(value, at, fail, ["markdown", "source_filename", "source_format"]);
+  const fields = readFields(value, at, fail, ["is_edit", "markdown", "source_filename", "source_format"]);
   return {
+    ...(fields["is_edit"] === undefined ? {} : { "is_edit": readBoolean(fields["is_edit"], child(at, "is_edit"), fail) }),
     "markdown": readString(fields["markdown"], child(at, "markdown"), fail),
     ...(fields["source_filename"] === undefined ? {} : { "source_filename": (fields["source_filename"] === null ? null : readString(fields["source_filename"], child(at, "source_filename"), fail)) }),
     "source_format": readSourceFormat(fields["source_format"], child(at, "source_format"), fail),
@@ -2163,8 +2475,9 @@ export function readSetRoute(value: unknown, at: string, fail: Fail): SetRoute {
 }
 
 export function readSettings(value: unknown, at: string, fail: Fail): Settings {
-  const fields = readFields(value, at, fail, ["language", "log_retention_days", "operations_retention_days", "theme"]);
+  const fields = readFields(value, at, fail, ["country", "language", "log_retention_days", "operations_retention_days", "theme"]);
   return {
+    "country": (fields["country"] === null ? null : readString(fields["country"], child(at, "country"), fail)),
     "language": readLanguage(fields["language"], child(at, "language"), fail),
     "log_retention_days": readOneOf(fields["log_retention_days"], child(at, "log_retention_days"), fail, [7, 30, 90, null]),
     "operations_retention_days": readOneOf(fields["operations_retention_days"], child(at, "operations_retention_days"), fail, [30, 90, 365, null]),
@@ -2173,8 +2486,9 @@ export function readSettings(value: unknown, at: string, fail: Fail): Settings {
 }
 
 export function readSettingsPatch(value: unknown, at: string, fail: Fail): SettingsPatch {
-  const fields = readFields(value, at, fail, ["language", "log_retention_days", "operations_retention_days", "theme"]);
+  const fields = readFields(value, at, fail, ["country", "language", "log_retention_days", "operations_retention_days", "theme"]);
   return {
+    ...(fields["country"] === undefined ? {} : { "country": readString(fields["country"], child(at, "country"), fail) }),
     ...(fields["language"] === undefined ? {} : { "language": readLanguage(fields["language"], child(at, "language"), fail) }),
     ...(fields["log_retention_days"] === undefined ? {} : { "log_retention_days": readOneOf(fields["log_retention_days"], child(at, "log_retention_days"), fail, [7, 30, 90, null]) }),
     ...(fields["operations_retention_days"] === undefined ? {} : { "operations_retention_days": readOneOf(fields["operations_retention_days"], child(at, "operations_retention_days"), fail, [30, 90, 365, null]) }),
@@ -2198,6 +2512,24 @@ export function readSources(value: unknown, at: string, fail: Fail): Sources {
   const fields = readFields(value, at, fail, ["sources"]);
   return {
     "sources": readList(fields["sources"], child(at, "sources"), fail, (item, at) => readFollowedSource(item, at, fail)),
+  };
+}
+
+export function readStep(value: unknown, at: string, fail: Fail): Step {
+  return readOneOf(value, at, fail, ["language", "model", "resume", "wanted", "done"]);
+}
+
+export function readSuggestedPlaces(value: unknown, at: string, fail: Fail): SuggestedPlaces {
+  const fields = readFields(value, at, fail, ["places"]);
+  return {
+    "places": readList(fields["places"], child(at, "places"), fail, (item, at) => readWantedPlace(item, at, fail)),
+  };
+}
+
+export function readSuggestedTitles(value: unknown, at: string, fail: Fail): SuggestedTitles {
+  const fields = readFields(value, at, fail, ["titles"]);
+  return {
+    "titles": readList(fields["titles"], child(at, "titles"), fail, (item, at) => readString(item, at, fail)),
   };
 }
 
@@ -2242,6 +2574,37 @@ export function readTheme(value: unknown, at: string, fail: Fail): Theme {
   return readOneOf(value, at, fail, ["light", "system", "dark"]);
 }
 
+export function readTitlesCall(value: unknown, at: string, fail: Fail): TitlesCall {
+  const fields = readFields(value, at, fail, ["cost_source", "cost_usd", "error_code", "model", "state"]);
+  return {
+    "cost_source": (fields["cost_source"] === null ? null : readCostSource(fields["cost_source"], child(at, "cost_source"), fail)),
+    "cost_usd": (fields["cost_usd"] === null ? null : readNumber(fields["cost_usd"], child(at, "cost_usd"), fail)),
+    "error_code": (fields["error_code"] === null ? null : readErrorCode(fields["error_code"], child(at, "error_code"), fail)),
+    "model": (fields["model"] === null ? null : readString(fields["model"], child(at, "model"), fail)),
+    "state": readOperationState(fields["state"], child(at, "state"), fail),
+  };
+}
+
+export function readTyped(value: unknown, at: string, fail: Fail): Typed {
+  const fields = readFields(value, at, fail, ["text"]);
+  return {
+    "text": readString(fields["text"], child(at, "text"), fail),
+  };
+}
+
+export function readWantedPlace(value: unknown, at: string, fail: Fail): WantedPlace {
+  const fields = readFields(value, at, fail, ["geonames_id", "kind", "label"]);
+  return {
+    "geonames_id": (fields["geonames_id"] === null ? null : readInteger(fields["geonames_id"], child(at, "geonames_id"), fail, 0, 4294967295)),
+    "kind": readPlaceKind(fields["kind"], child(at, "kind"), fail),
+    "label": readString(fields["label"], child(at, "label"), fail),
+  };
+}
+
+export function readWantedWorkplace(value: unknown, at: string, fail: Fail): WantedWorkplace {
+  return readOneOf(value, at, fail, ["remote", "hybrid", "onsite"]);
+}
+
 export function readWorkplace(value: unknown, at: string, fail: Fail): Workplace {
   return readOneOf(value, at, fail, ["remote", "hybrid", "onsite", "unknown"]);
 }
@@ -2264,6 +2627,7 @@ export const readOutput: { readonly [A in keyof Contract["actions"]]: (value: un
   "applications.list": (value, fail) => readApplications(value, "", fail),
   "applications.move": (value, fail) => readApplication(value, "", fail),
   "applications.update": (value, fail) => readApplication(value, "", fail),
+  "countries.list": (value, fail) => readCountries(value, "", fail),
   "documents.export_pdf": (value, fail) => readExportedFile(value, "", fail),
   "documents.generate": (value, fail) => readApplicationResume(value, "", fail),
   "documents.get": (value, fail) => readApplicationResume(value, "", fail),
@@ -2281,10 +2645,15 @@ export const readOutput: { readonly [A in keyof Contract["actions"]]: (value: un
   "llm.providers.test": (value, fail) => readOperation(value, "", fail),
   "llm.routes.get": (value, fail) => readRoutes(value, "", fail),
   "llm.routes.set": (value, fail) => readRoutes(value, "", fail),
+  "onboarding.complete": (value, fail) => readAt(value, "", fail),
+  "onboarding.state": (value, fail) => readAt(value, "", fail),
   "operations.cancel": (value, fail) => readOperation(value, "", fail),
   "operations.get": (value, fail) => readOperation(value, "", fail),
   "operations.list": (value, fail) => readOperations(value, "", fail),
   "operations.retry": (value, fail) => readOperation(value, "", fail),
+  "places.suggest": (value, fail) => readSuggestedPlaces(value, "", fail),
+  "prefs.get": (value, fail) => readPrefs(value, "", fail),
+  "prefs.save": (value, fail) => readPrefs(value, "", fail),
   "resume.get": (value, fail) => readKeptResume(value, "", fail),
   "resume.import": (value, fail) => readImportedResume(value, "", fail),
   "resume.save": (value, fail) => readResume(value, "", fail),
@@ -2299,4 +2668,6 @@ export const readOutput: { readonly [A in keyof Contract["actions"]]: (value: un
   "sources.follow": (value, fail) => readFollowedBoard(value, "", fail),
   "sources.list": (value, fail) => readSources(value, "", fail),
   "sources.unfollow": (value, fail) => readNoOutput(value, "", fail),
+  "titles.from_resume": (value, fail) => readPrefs(value, "", fail),
+  "titles.suggest": (value, fail) => readSuggestedTitles(value, "", fail),
 };

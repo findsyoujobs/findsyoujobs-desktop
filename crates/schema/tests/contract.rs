@@ -124,6 +124,8 @@ fn r1_6_the_contract_holds_the_error_codes_the_events_and_their_channel() -> Out
             "browser_failed",
             "browser_timed_out",
             "file_not_written",
+            "titles_unparseable",
+            "no_title",
             "doc_format_unsupported",
             "doc_too_large",
             "doc_empty",

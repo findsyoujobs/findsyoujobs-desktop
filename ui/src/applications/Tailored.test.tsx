@@ -3,9 +3,9 @@ import { emit } from "@tauri-apps/api/event";
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { screen, waitFor, within } from "@testing-library/dom";
 import { userEvent } from "@testing-library/user-event";
-import axe from "axe-core";
 import { afterEach, expect, test, vi } from "vitest";
 import { type Application, type ApplicationResume, eventChannel, type Event, type FailedWriting, type ResumeState, type TailoredResume } from "../api/types";
+import { violations } from "../tests/axe";
 import { type FakeCore, fakeCore, fakeDisplay, openPage } from "../tests/fakes";
 import { application } from "../tests/tracker";
 
@@ -68,14 +68,6 @@ function sent(core: FakeCore, action: string): unknown[] {
 function moved(state: Event["state"], kind = "tailor"): Promise<void> {
   const event: Event = { type: "operation.changed", id: "op-1", kind, state, progress: null, progress_note: null, error_code: null };
   return emit(eventChannel, event);
-}
-
-async function violations(): Promise<string[]> {
-  const { violations: found } = await axe.run(document, {
-    runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] },
-    rules: { "color-contrast": { enabled: false } },
-  });
-  return found.map(({ id: rule, nodes }) => `${rule}: ${nodes.map(({ html }) => html).join(" ")}`);
 }
 
 afterEach(() => {

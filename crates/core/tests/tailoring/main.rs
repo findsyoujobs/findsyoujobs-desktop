@@ -124,11 +124,13 @@ impl App {
         Self::on(TempDir::new()?, fake, Secrets::in_memory()?).await
     }
 
-    /// With this resume and a model.
+    /// With this resume and a model that names no job titles, so each call is about a tailored resume.
     async fn with(resume: &str) -> Outcome<Self> {
         let app = Self::empty().await?;
-        app.save(resume).await?;
         connect_to(&app.fake, &app.ctx).await?;
+        app.call("llm.routes.set", json!({ "kind": "extract" }))
+            .await?;
+        app.save(resume).await?;
         Ok(app)
     }
 

@@ -3,6 +3,7 @@ use std::iter;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use findsyoujobs_sources::board::Board;
+use findsyoujobs_sources::filters::{Preferences, hidden_by};
 use findsyoujobs_sources::http::SourceError;
 use findsyoujobs_sources::identity::{JobKey, fingerprint, is_duplicate, role_key};
 use findsyoujobs_sources::posting::{Posting, Workplace};
@@ -19,6 +20,8 @@ use serde_json::json;
 use crate::app::NoInput;
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
+use crate::places::{self, Index};
+use crate::prefs;
 use crate::runner::kinds::OpCtx;
 use crate::runner::{self, ListInput, Operation, OperationInput};
 
@@ -36,7 +39,8 @@ pub struct ScanReport {
     pub boards: Vec<BoardReport>,
 }
 
-/// What a scan did with 1 job board. Each job it fetched is inserted, seen again, waiting or dropped.
+/// What a scan did with 1 job board. Each job it fetched is inserted, seen again, waiting, dropped or
+/// [not wanted](BoardReport::not_wanted).
 #[derive(Default, Serialize, Deserialize)]
 pub struct BoardReport {
     pub url: String,
@@ -62,6 +66,28 @@ pub struct DroppedJob {
     /// The job's link, or its title when the board gave no link the app can read.
     pub job: String,
     pub reason: String,
+}
+
+impl BoardReport {
+    /// How many of the board's new jobs miss what the user looks for. The app does not keep them.
+    pub fn not_wanted(&self) -> u32 {
+        let dropped = self.dropped.len() as u32;
+        self.fetched - self.inserted - self.seen_again - self.waiting - dropped
+    }
+}
+
+/// What decides whether a scan keeps a new job.
+struct Search {
+    preferences: Preferences,
+    places: &'static Index,
+    now: i64,
+}
+
+impl Search {
+    fn wants(&self, posting: &Posting) -> bool {
+        self.places
+            .with_filter(|places| hidden_by(posting, &self.preferences, places, self.now).is_none())
+    }
 }
 
 #[derive(Serialize, Deserialize)]
@@ -111,7 +137,12 @@ pub(crate) async fn scan(ctx: OpCtx, _input: NoInput) -> Result<ScanReport, Core
 
 async fn read_boards(ctx: &OpCtx) -> Result<ScanReport, CoreError> {
     let core = &ctx.core;
-    let now = core.clock.now();
+    let search = Search {
+        preferences: prefs::wanted(core).await?,
+        places: places::index().await?,
+        now: core.clock.now(),
+    };
+    let search = &search;
     let sources = core.store.read(sources::enabled).await?;
     let total = sources.len();
     let finished = AtomicUsize::new(0);
@@ -124,7 +155,7 @@ async fn read_boards(ctx: &OpCtx) -> Result<ScanReport, CoreError> {
     tell(0);
     let boards: Vec<_> = stream::iter(sources)
         .map(|source| async {
-            let report = read_board(core, source, now).await?;
+            let report = read_board(core, source, search).await?;
             tell(finished.fetch_add(1, Ordering::Relaxed) + 1);
             Ok::<_, CoreError>(report)
         })
@@ -142,13 +173,13 @@ async fn read_boards(ctx: &OpCtx) -> Result<ScanReport, CoreError> {
     Ok(ScanReport { boards })
 }
 
-async fn read_board(ctx: &Ctx, source: Source, now: i64) -> Result<BoardReport, CoreError> {
+async fn read_board(ctx: &Ctx, source: Source, search: &Search) -> Result<BoardReport, CoreError> {
     let mut report = BoardReport {
         url: source.url,
         source: source.source,
         ..BoardReport::default()
     };
-    if let Err(failure) = scan_board(ctx, &mut report, now).await? {
+    if let Err(failure) = scan_board(ctx, &mut report, search).await? {
         report.failure = Some(failure.into());
     }
     Ok(report)
@@ -158,8 +189,9 @@ async fn read_board(ctx: &Ctx, source: Source, now: i64) -> Result<BoardReport, 
 async fn scan_board(
     ctx: &Ctx,
     report: &mut BoardReport,
-    now: i64,
+    search: &Search,
 ) -> Result<Result<(), SourceError>, CoreError> {
+    let now = search.now;
     let board = match Board::find(&report.url) {
         Ok(board) => board,
         Err(unknown) => return Ok(Err(unknown)),
@@ -178,15 +210,14 @@ async fn scan_board(
             reason: rejected.reason,
         })
         .collect();
-    let (whole, short): (Vec<_>, Vec<_>) = to_read(ctx, listing.postings, now)
+    let (whole, short): (Vec<_>, Vec<_>) = to_read(ctx, listing.postings, report, search)
         .await?
         .into_iter()
         .partition(is_described);
-    report.seen_again = report.fetched - (report.dropped.len() + whole.len() + short.len()) as u32;
     for batch in batches(whole) {
-        keep(ctx, batch, report, now).await?;
+        keep(ctx, batch, report, search).await?;
     }
-    let described = describe(ctx, &board, short, report, now).await?;
+    let described = describe(ctx, &board, short, report, search).await?;
     if is_complete {
         let closed = ctx
             .store
@@ -197,18 +228,32 @@ async fn scan_board(
 }
 
 /// Marks the jobs the app has as listed again, with what the board says of them now. Returns the
-/// new ones, and those with another title whose text is on a page of its own. If a board lists 1
-/// link more than 1 time, its first posting counts.
-async fn to_read(ctx: &Ctx, postings: Vec<Posting>, now: i64) -> Result<Vec<Posting>, CoreError> {
+/// new ones the user wants, and those with another title whose text is on a page of its own. If a
+/// board lists 1 link more than 1 time, its first posting counts.
+async fn to_read(
+    ctx: &Ctx,
+    postings: Vec<Posting>,
+    report: &mut BoardReport,
+    search: &Search,
+) -> Result<Vec<Posting>, CoreError> {
+    let now = search.now;
+    let total = postings.len();
     let mut links = HashSet::new();
     let mut to_read = Vec::new();
+    let mut not_wanted: usize = 0;
     let is_first = |posting: &Posting| links.insert(posting.url.clone());
     for batch in batches(postings.into_iter().filter(is_first).collect()) {
+        let batch: Vec<(bool, Posting)> = batch
+            .into_iter()
+            .map(|posting| (search.wants(&posting), posting))
+            .collect();
         let left = ctx.store.write(move |db| {
             let mut left = Vec::new();
-            for posting in batch {
+            let mut not_wanted = 0;
+            for (is_wanted, posting) in batch {
                 match jobs::see(db, posting.url.as_deref(), now)? {
-                    None => left.push(posting),
+                    None if is_wanted => left.push(posting),
+                    None => not_wanted += 1,
                     Some(_) if is_described(&posting) => {
                         refresh(db, &scanned(posting, now), now)?;
                     }
@@ -216,10 +261,13 @@ async fn to_read(ctx: &Ctx, postings: Vec<Posting>, now: i64) -> Result<Vec<Post
                     Some(_) => {}
                 }
             }
-            Ok(left)
+            Ok((left, not_wanted))
         });
-        to_read.extend(left.await?);
+        let (left, missed) = left.await?;
+        to_read.extend(left);
+        not_wanted += missed;
     }
+    report.seen_again = (total - to_read.len() - not_wanted) as u32;
     Ok(to_read)
 }
 
@@ -230,14 +278,14 @@ async fn describe(
     board: &Board,
     short: Vec<Posting>,
     report: &mut BoardReport,
-    now: i64,
+    search: &Search,
 ) -> Result<Result<(), SourceError>, CoreError> {
     let mut left = short.len();
     for posting in short.into_iter().take(DESCRIPTIONS_A_BOARD) {
         let job = posting.url.clone().unwrap_or_else(|| posting.title.clone());
         let reason = match board.detail(posting, &ctx.http).await {
             Ok(posting) if is_described(&posting) => {
-                keep(ctx, vec![posting], report, now).await?;
+                keep(ctx, vec![posting], report, search).await?;
                 None
             }
             Ok(_) => Some(format!(
@@ -263,28 +311,34 @@ async fn describe(
     Ok(Ok(()))
 }
 
+/// Adds each new job the user wants, and refreshes each one the app has.
 async fn keep(
     ctx: &Ctx,
     batch: Vec<Posting>,
     report: &mut BoardReport,
-    now: i64,
+    search: &Search,
 ) -> Result<(), CoreError> {
-    let total = batch.len() as u32;
-    let inserted = ctx.store.write(move |db| {
-        let mut inserted = 0;
-        for posting in batch {
-            let job = scanned(posting, now);
-            if !refresh(db, &job, now)? {
+    let now = search.now;
+    let batch: Vec<(bool, ScannedJob)> = batch
+        .into_iter()
+        .map(|posting| (search.wants(&posting), scanned(posting, now)))
+        .collect();
+    let kept = ctx.store.write(move |db| {
+        let (mut inserted, mut seen_again) = (0, 0);
+        for (is_wanted, job) in batch {
+            if refresh(db, &job, now)? {
+                seen_again += 1;
+            } else if is_wanted {
                 let id = jobs::insert(db, &job, now)?;
                 pair_twins(db, &id, &job, now)?;
                 inserted += 1;
             }
         }
-        Ok(inserted)
+        Ok((inserted, seen_again))
     });
-    let inserted = inserted.await?;
+    let (inserted, seen_again) = kept.await?;
     report.inserted += inserted;
-    report.seen_again += total - inserted;
+    report.seen_again += seen_again;
     Ok(())
 }
 

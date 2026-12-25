@@ -6,6 +6,31 @@
     "resume": "Il mio curriculum",
     "settings": "Impostazioni"
   },
+  "onboarding": {
+    "title": "Prepara la tua ricerca di lavoro",
+    "quit": "Esci quando vuoi. L'app si apre dove eri rimasto.",
+    "saved": "Salvato man mano",
+    "done": "{{done}} di {{all}} fatti",
+    "next": "Il tuo prossimo passo: {{step}}",
+    "now": "Prossimo",
+    "continue": "Continua",
+    "back": "Tutti i passi",
+    "number": "Passo {{number}} di {{all}}",
+    "step": {
+      "language": "Lingua e paese",
+      "model": "Modello di IA",
+      "resume": "Il tuo curriculum",
+      "wanted": "Cosa cerchi"
+    },
+    "failed": "Questo passo non è finito",
+    "country_line": "Imposta i valori iniziali, come la valuta della tua paga e il primo luogo della tua ricerca di lavoro. Puoi cambiarli tutti nelle Impostazioni.",
+    "model_line": "Il tuo curriculum va solo al fornitore che scegli.",
+    "no_model": "Senza un modello, scrivi tu i ruoli e le offerte non ricevono un punteggio. Puoi aggiungere un modello più tardi nelle Impostazioni.",
+    "without": "Inizia senza IA",
+    "set": "Tutto pronto",
+    "set_line": "Segui un'azienda in Scopri, poi avvia una ricerca. Una ricerca tiene solo le nuove offerte che corrispondono a ciò che cerchi.",
+    "open": "Apri Scopri"
+  },
   "discover": {
     "jobs": "Offerte trovate",
     "scanning": "Ricerca in corso",
@@ -108,7 +133,8 @@
       "unread": "Non ancora letta",
       "read": "Offerte: {{number}}, letta: {{when}}",
       "none": "L'app legge le offerte aperte di ogni azienda che segui.",
-      "close": "Chiudi"
+      "close": "Chiudi",
+      "left_out": "Escluse, perché non corrispondono a ciò che cerchi: {{number}}"
     },
     "sort": "Ordina per",
     "best_match": "Più adatte",
@@ -165,6 +191,8 @@
         "nice_to_haves": "Requisiti graditi"
       }
     },
+    "not_wanted": "Nessuna nuova offerta corrisponde a ciò che cerchi",
+    "change_wanted": "Cambia ciò che cerchi",
     "apply": "Candidati ora",
     "apply_tip": "Inizia una candidatura e scrive un curriculum per questo lavoro. Non invia nulla. Fa da 1 a 3 chiamate al tuo modello di IA",
     "applied": {
@@ -263,6 +291,7 @@
     "use": "Usa questo curriculum",
     "keep": "Tieni quello vecchio",
     "unkept": "Non è ancora salvato.",
+    "asks": "Se è collegato un modello di IA, legge un nuovo curriculum 1 volta per suggerire i ruoli. Il tuo fornitore può addebitarti questa chiamata.",
     "edit": "Modifica",
     "save": "Salva",
     "text": "Il testo del tuo curriculum, in Markdown",
@@ -281,6 +310,61 @@
       "picture": "Una pagina del PDF è un'immagine, quindi manca il suo testo."
     }
   },
+  "wanted": {
+    "titles": "Ruoli",
+    "add_title": "Aggiungi un ruolo",
+    "places": "Luoghi",
+    "add_place": "Aggiungi una città, una regione o Da remoto",
+    "any_place": "Senza un luogo qui, vale ogni luogo.",
+    "typed": "Aggiungi “{{text}}” come l'hai scritto",
+    "remove": "Togli {{name}}",
+    "add": "Aggiungi {{name}}",
+    "suggestions": "Suggerimenti",
+    "suggested": "Suggeriti dal tuo curriculum",
+    "suggest": "Suggerisci ruoli dal mio curriculum",
+    "again": "Suggerisci di nuovo",
+    "cost": "È 1 chiamata al tuo modello di IA, e il tuo fornitore può addebitartela.",
+    "reading": "Il tuo modello di IA sta leggendo il tuo curriculum.",
+    "read": "{{model}} ha letto il tuo curriculum.",
+    "paid": {
+      "provider": "La chiamata è costata {{cost}}, secondo il fornitore.",
+      "price_list": "La chiamata è costata {{cost}}, secondo il listino prezzi dell'app.",
+      "plan": "Il tuo piano copre la chiamata.",
+      "local": "La chiamata non è costata nulla.",
+      "unknown": "Il costo della chiamata non è noto."
+    },
+    "interrupted": "L'app si è chiusa durante la chiamata, quindi la risposta è andata persa.",
+    "failed": "Il tuo modello di IA non ha suggerito ruoli",
+    "old": "Il tuo curriculum è cambiato dopo questi suggerimenti.",
+    "by_hand": "Puoi scrivere tu i ruoli.",
+    "pay": "La paga più bassa che accetteresti",
+    "currency": "Valuta",
+    "amount": "Paga minima all'anno",
+    "a_year": "all'anno",
+    "pay_line": "Facoltativo. Le offerte senza paga, o con la paga in un'altra valuta, restano.",
+    "pay_wrong": "Scrivi un numero intero, come {{example}}.",
+    "types": "Tipi di lavoro",
+    "types_line": "Un'offerta che non indica un tipo resta.",
+    "type": {
+      "full_time": "Tempo pieno",
+      "part_time": "Part-time",
+      "contract": "Contratto",
+      "temporary": "Temporaneo",
+      "internship": "Tirocinio",
+      "volunteer": "Volontariato",
+      "per_diem": "A giornata",
+      "other": "Altro"
+    },
+    "keep_one": "Almeno 1 resta attivo.",
+    "more": "Altri filtri",
+    "companies": "Aziende da evitare",
+    "add_company": "Aggiungi un'azienda",
+    "words": "Parole da evitare",
+    "add_word": "Aggiungi una parola",
+    "unopened": "La tua ricerca di lavoro non si è aperta",
+    "unsaved": "La tua ricerca di lavoro non è stata salvata",
+    "next_scan": "Salvato a ogni modifica. La prossima ricerca lo usa."
+  },
   "settings": {
     "sections": "Sezioni delle impostazioni",
     "start_here": "Inizia da qui",
@@ -292,14 +376,17 @@
     "general": "Generali",
     "models": "Modelli di IA",
     "about": "Informazioni",
-    "saved": "Salvato a ogni modifica"
+    "saved": "Salvato a ogni modifica",
+    "wanted": "Ricerca di lavoro"
   },
   "general": {
     "language": "Lingua dell'app",
     "theme": "Aspetto",
     "light": "Chiaro",
     "system": "Sistema",
-    "dark": "Scuro"
+    "dark": "Scuro",
+    "country": "Il tuo paese",
+    "pick_country": "Scegli un paese"
   },
   "models": {
     "providers": "Fornitori",
@@ -383,7 +470,8 @@
     "licence_name": "AGPL-3.0.",
     "credits": "Riconoscimenti",
     "fonts": "I 2 font sono sotto licenza SIL OFL 1.1.",
-    "no_server": "Nessun accesso, nessun account e nessun server nostro."
+    "no_server": "Nessun accesso, nessun account e nessun server nostro.",
+    "data": "I luoghi vengono da GeoNames e i ruoli da O*NET, entrambi sotto CC BY 4.0. L'app ha modificato i dati."
   },
   "failed": {
     "title": "L'app non è riuscita ad avviarsi",
@@ -455,6 +543,8 @@
     "unknown_application": "L'app non ha più questa candidatura.",
     "unexpected": "L'app ha ricevuto una risposta inattesa.",
     "unknown_job": "L'app non ha più questo annuncio.",
+    "titles_unparseable": "La risposta del modello di IA non conteneva ruoli leggibili dall'app.",
+    "no_title": "La tua ricerca di lavoro ha bisogno di almeno 1 ruolo.",
     "posting_closed": "Il sito ha chiuso questo annuncio, quindi l'app non scrive un curriculum per esso.",
     "posting_empty": "L'app non ha il testo di questo annuncio e non può adattarvi un curriculum.",
     "resume_flat": "Il tuo curriculum non ha titoli. Aggiungine alcuni in Il mio curriculum, come Esperienza e Competenze.",

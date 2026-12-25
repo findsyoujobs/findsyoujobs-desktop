@@ -23,6 +23,7 @@ use crate::app;
 use crate::applications;
 use crate::browser::{Host, installed_at};
 use crate::clock::Clock;
+use crate::countries;
 use crate::documents;
 use crate::error::{CoreError, ErrorCode};
 use crate::event::Event;
@@ -30,6 +31,9 @@ use crate::jobs;
 use crate::link;
 use crate::link::ExternalLink;
 use crate::llm;
+use crate::onboarding;
+use crate::places;
+use crate::prefs;
 use crate::resume;
 use crate::runner::kinds::KINDS;
 use crate::runner::lanes::LANES;
@@ -39,6 +43,7 @@ use crate::scoring;
 use crate::secrets::Secrets;
 use crate::settings;
 use crate::sources;
+use crate::titles;
 
 /// A boxed future that can move between threads.
 pub type BoxFuture<T> = Pin<Box<dyn Future<Output = T> + Send>>;
@@ -178,6 +183,18 @@ pub static ACTIONS: &[ActionSpec] = &[
         call: |ctx, input| json_call(ctx, input, applications::update),
     },
     ActionSpec {
+        name: "countries.list",
+        description: "Every country by its ISO 3166-1 code, with the currency people are paid in there",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<countries::Countries>,
+        call: |ctx, input| json_call(ctx, input, countries::list),
+    },
+    ActionSpec {
         name: "documents.export_pdf",
         description: "Prints 1 tailored resume to a PDF and puts it in the Downloads folder. It replaces no file",
         cost: Cost::Free,
@@ -311,7 +328,7 @@ pub static ACTIONS: &[ActionSpec] = &[
     },
     ActionSpec {
         name: "llm.providers.connect",
-        description: "Connects an AI provider with its key and, if the candidate has one, their own address for it. The key goes to the keychain. The first provider connected gets every kind of work. Returns every provider",
+        description: "Connects an AI provider with its key and, if the candidate has one, their own address for it. The key goes to the keychain. The first provider connected gets every kind of work. When the app keeps a resume whose job titles no model was asked for, it queues that 1 call. Returns every provider",
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
@@ -371,7 +388,7 @@ pub static ACTIONS: &[ActionSpec] = &[
     },
     ActionSpec {
         name: "llm.routes.set",
-        description: "Gives 1 kind of work to a connected provider and 1 of its models, or turns it off with no provider. With no model, it takes the provider's default one. Returns every route",
+        description: "Gives 1 kind of work to a connected provider and 1 of its models, or turns it off with no provider. With no model, it takes the provider's default one. A first model for `extract` queues the 1 call for the job titles of a kept resume. Returns every route",
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
@@ -380,6 +397,30 @@ pub static ACTIONS: &[ActionSpec] = &[
         #[cfg(feature = "schema")]
         output_schema: output_schema::<llm::settings::Routes>,
         call: |ctx, input| json_call(ctx, input, llm::settings::set_route),
+    },
+    ActionSpec {
+        name: "onboarding.complete",
+        description: "Completes the step of onboarding the user is at, and returns the next one. A step they completed before changes nothing, and one they have not reached is refused. The resume step needs a kept resume, and the last one a job title",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<onboarding::At>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<onboarding::At>,
+        call: |ctx, input| json_call(ctx, input, onboarding::complete),
+    },
+    ActionSpec {
+        name: "onboarding.state",
+        description: "The step of onboarding the user is at, or done",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<onboarding::At>,
+        call: |ctx, input| json_call(ctx, input, onboarding::state),
     },
     ActionSpec {
         name: "operations.cancel",
@@ -430,6 +471,42 @@ pub static ACTIONS: &[ActionSpec] = &[
         call: |ctx, input| json_call(ctx, input, runner::retry),
     },
     ActionSpec {
+        name: "places.suggest",
+        description: "Up to 8 places for what the user typed so far: cities, states, countries, areas such as Bay Area, and remote work. Places in the user's country come sooner",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<places::Typed>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<places::SuggestedPlaces>,
+        call: |ctx, input| json_call(ctx, input, places::suggest),
+    },
+    ActionSpec {
+        name: "prefs.get",
+        description: "What the user looks for: job titles, places, workplaces, job types, the least pay, the age of a posting, and what to skip. A scan keeps only the new jobs that match",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<prefs::Prefs>,
+        call: |ctx, input| json_call(ctx, input, prefs::get),
+    },
+    ActionSpec {
+        name: "prefs.save",
+        description: "Changes what the user looks for. A field it leaves out stays, and jobs the app already has stay too. Returns every preference",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<prefs::PrefsPatch>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<prefs::Prefs>,
+        call: |ctx, input| json_call(ctx, input, prefs::save),
+    },
+    ActionSpec {
         name: "resume.get",
         description: "The user's resume as markdown, with its version, the file it came from and what its check found, or null before the first save",
         cost: Cost::Free,
@@ -455,7 +532,7 @@ pub static ACTIONS: &[ActionSpec] = &[
     },
     ActionSpec {
         name: "resume.save",
-        description: "Replaces the user's resume, raises its version by 1 and returns it with what its check found. A finding never stops a save",
+        description: "Replaces the user's resume, raises its version by 1 and returns it with what its check found. A finding never stops a save. A new resume queues 1 model call for the job titles it fits, once a model is connected, and an edit queues none",
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
@@ -596,6 +673,30 @@ pub static ACTIONS: &[ActionSpec] = &[
         #[cfg(feature = "schema")]
         output_schema: output_schema::<app::NoOutput>,
         call: |ctx, input| json_call(ctx, input, sources::unfollow),
+    },
+    ActionSpec {
+        name: "titles.from_resume",
+        description: "Queues 1 call that asks the connected model which job titles the kept resume fits, and keeps up to 8. They become the user's titles only when the user has none. Returns every preference, and `titles_call` says how the call goes",
+        cost: Cost::LlmSpend,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<prefs::Prefs>,
+        call: |ctx, input| json_call(ctx, input, titles::from_resume),
+    },
+    ActionSpec {
+        name: "titles.suggest",
+        description: "Up to 8 job titles for what the user typed so far, the ones that start with it first",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<places::Typed>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<titles::SuggestedTitles>,
+        call: |ctx, input| json_call(ctx, input, titles::suggest),
     },
 ];
 

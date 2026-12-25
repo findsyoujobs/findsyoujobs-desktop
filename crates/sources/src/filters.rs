@@ -1,4 +1,4 @@
-use crate::posting::{Posting, Workplace};
+use crate::posting::{JobType, Posting, Workplace};
 use crate::words::words;
 
 const DAY: i64 = 86_400_000;
@@ -22,9 +22,10 @@ pub struct Preferences {
     pub titles: Vec<String>,
     /// Wanted places, in the form the [`Places`] index reads.
     pub places: Vec<String>,
-    /// Where the candidate lives, which decides a remote job limited to a region.
-    pub home: Option<String>,
+    /// The candidate named remote work and no place, so only a remote job may name a place.
+    pub only_remote: bool,
     pub workplaces: Vec<Workplace>,
+    pub job_types: Vec<JobType>,
     pub floor: Option<Floor>,
     pub max_age_days: Option<u32>,
     pub excluded_companies: Vec<String>,
@@ -50,6 +51,7 @@ pub enum Filter {
     Company,
     Keyword,
     Workplace,
+    JobType,
     Place,
     Salary,
     Age,
@@ -83,6 +85,15 @@ pub fn hidden_by(
                 && posting.workplace != Workplace::Unknown
                 && !wanted.contains(&posting.workplace),
         ),
+        (
+            Filter::JobType,
+            !preferences.job_types.is_empty()
+                && !posting.job_types.is_empty()
+                && !posting
+                    .job_types
+                    .iter()
+                    .any(|named| preferences.job_types.contains(named)),
+        ),
         (Filter::Place, is_elsewhere(posting, preferences, places)),
         (
             Filter::Salary,
@@ -103,6 +114,9 @@ pub fn hidden_by(
 }
 
 fn names_any(text: &str, phrases: &[String]) -> bool {
+    if phrases.is_empty() {
+        return false;
+    }
     let text = words(text, ALSO_IN_A_WORD);
     phrases
         .iter()
@@ -134,21 +148,17 @@ fn is_elsewhere(posting: &Posting, preferences: &Preferences, places: &Places) -
             .map(|(outer, inner)| (places.contains)(outer, inner))
             .fold(Some(false), either)
     };
-    let from_home = |place: &str| match &preferences.home {
-        Some(home) => (places.contains)(place, home),
-        None => Some(true),
+    let suits = |forms: &Vec<String>| forms.iter().find_map(|form| is_wanted(form));
+    let may_suit = |option: &Vec<Vec<String>>| {
+        let answers: Vec<Option<bool>> = option.iter().map(suits).collect();
+        answers.contains(&Some(true)) || answers.iter().all(Option::is_none)
     };
-    let suits = |forms: &Vec<String>| {
-        let first = |ask: &dyn Fn(&str) -> Option<bool>| {
-            forms.iter().find_map(|form| ask(form)).unwrap_or(true)
-        };
-        match (posting.workplace, forms.as_slice()) {
-            (Workplace::Remote, [region]) if (places.is_region)(region) => first(&from_home),
-            (Workplace::Remote, _) => first(&from_home) || first(&is_wanted),
-            _ => first(&is_wanted),
-        }
-    };
-    !preferences.places.is_empty() && !named.is_empty() && !named.iter().any(suits)
+    if preferences.places.is_empty() {
+        return preferences.only_remote
+            && !named.is_empty()
+            && posting.workplace != Workplace::Remote;
+    }
+    !named.is_empty() && !named.iter().any(may_suit)
 }
 
 fn either(one: Option<bool>, other: Option<bool>) -> Option<bool> {
@@ -159,13 +169,16 @@ fn either(one: Option<bool>, other: Option<bool>) -> Option<bool> {
     }
 }
 
-fn named_places(location: &str, places: &Places) -> Vec<Vec<String>> {
-    let mut named: Vec<Vec<String>> = Vec::new();
+/// The places of each option that a location gives, each in every form to ask about. "Whitefield,
+/// Bengaluru or Pune" gives 2 options, and the first has 2 places.
+fn named_places(location: &str, places: &Places) -> Vec<Vec<Vec<String>>> {
+    let mut options = Vec::new();
     for option in location
         .split([';', '|', '/', '\n'])
         .flat_map(|part| part.split(" or "))
         .flat_map(|part| part.split(" OR "))
     {
+        let mut named: Vec<Vec<String>> = Vec::new();
         let mut in_a_city = false;
         for part in option
             .split([',', '(', ')', '[', ']', ':', '\u{2013}', '\u{2014}'])
@@ -178,7 +191,11 @@ fn named_places(location: &str, places: &Places) -> Vec<Vec<String>> {
             .filter(|part| !part.is_empty())
         {
             let is_region = (places.is_region)(&part);
-            match named.last_mut().filter(|_| in_a_city && is_region) {
+            let is_around = |city: &String| (places.contains)(&part, city) == Some(true);
+            match named
+                .last_mut()
+                .filter(|place| in_a_city && (is_region || place.first().is_some_and(is_around)))
+            {
                 Some(place) => place.push(part),
                 None => {
                     in_a_city = !is_region;
@@ -186,8 +203,11 @@ fn named_places(location: &str, places: &Places) -> Vec<Vec<String>> {
                 }
             }
         }
+        if !named.is_empty() {
+            options.push(named.iter().map(|parts| names(parts)).collect());
+        }
     }
-    named.iter().map(|parts| names(parts)).collect()
+    options
 }
 
 fn names(parts: &[String]) -> Vec<String> {

@@ -1,6 +1,8 @@
 import type { Language, Theme } from "../api/types";
+import { byName } from "../countries";
 import { languages } from "../i18n/i18n";
 import { Icon, type IconName } from "../icons";
+import { Select } from "../Select";
 import type { Ready } from "../shell";
 import { Card, Row } from "./Card";
 
@@ -16,26 +18,49 @@ const pillUnder: Readonly<Record<Theme, string>> = {
   dark: "translate-x-[200%] rtl:translate-x-[-200%]",
 };
 
-export function General({ shell: { t, picked, save } }: { shell: Ready }) {
+type PickProps<T> = { labelledBy: string; value: T; pick: (value: T) => void };
+
+export function LanguageSelect({ labelledBy, value, pick }: PickProps<Language>) {
+  return (
+    <Select labelledBy={labelledBy} value={value} pick={(picked) => pick(picked as Language)}>
+      {codes.map((code) => (
+        <option key={code} value={code} lang={code}>
+          {languages[code].name}
+        </option>
+      ))}
+    </Select>
+  );
+}
+
+export function CountrySelect({ shell: { t, settings, countries }, describedBy, labelledBy, value, pick }: PickProps<string> & { shell: Ready; describedBy?: string }) {
+  return (
+    <Select labelledBy={labelledBy} describedBy={describedBy} value={value} pick={pick}>
+      {value === "" && (
+        <option value="" disabled>
+          {t("general.pick_country")}
+        </option>
+      )}
+      {byName(settings.language, countries).map(({ code, name }) => (
+        <option key={code} value={code}>
+          {name}
+        </option>
+      ))}
+    </Select>
+  );
+}
+
+export function General({ shell }: { shell: Ready }) {
+  const { t, picked, save } = shell;
   return (
     <Card>
       <Row title={t("general.language")} titleId="language">
-        <div className="relative max-w-[300px]">
-          <select
-            aria-labelledby="language"
-            value={picked.language}
-            onChange={(event) => save({ language: codes[event.target.selectedIndex] })}
-            className="h-[34px] w-full appearance-none rounded-[9px] bg-fill ps-3 pe-8 text-[13px] font-semibold"
-          >
-            {codes.map((code) => (
-              <option key={code} value={code} lang={code}>
-                {languages[code].name}
-              </option>
-            ))}
-          </select>
-          <span className="pointer-events-none absolute inset-y-0 end-2.5 grid place-items-center text-ink3">
-            <Icon name="down" size={15} />
-          </span>
+        <div className="w-[300px] max-w-full">
+          <LanguageSelect labelledBy="language" value={picked.language} pick={(language) => void save({ language })} />
+        </div>
+      </Row>
+      <Row title={t("general.country")} titleId="country">
+        <div className="w-[300px] max-w-full">
+          <CountrySelect shell={shell} labelledBy="country" value={picked.country ?? ""} pick={(country) => void save({ country })} />
         </div>
       </Row>
       <Row title={t("general.theme")} titleId="theme">
@@ -55,7 +80,7 @@ export function General({ shell: { t, picked, save } }: { shell: Ready }) {
                 name="theme"
                 value={theme}
                 checked={theme === picked.theme}
-                onChange={() => save({ theme })}
+                onChange={() => void save({ theme })}
                 className="absolute inset-0 appearance-none outline-none"
               />
               <Icon name={icon} size={14} />

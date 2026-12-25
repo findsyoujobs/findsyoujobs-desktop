@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use findsyoujobs_sources::board::{Board, Listing};
 use findsyoujobs_sources::http::{Http, SourceError};
-use findsyoujobs_sources::posting::{Posting, Workplace};
+use findsyoujobs_sources::posting::{JobType, Posting, Workplace};
 use findsyoujobs_sources::salary::Salary;
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
@@ -212,6 +212,7 @@ async fn lever() -> Checked {
         location_text: location.to_string(),
         workplace,
         posted_at: Some(posted_at),
+        job_types: vec![JobType::FullTime],
         source: "lever",
         board_url: Some("https://jobs.lever.co/palantir".to_string()),
         ..Posting::default()
@@ -312,6 +313,7 @@ async fn ashby() -> Checked {
                 posted_text: posted.to_string(),
                 salary_text: pay_text.to_string(),
                 salary,
+                job_types: vec![JobType::FullTime],
                 source: "ashby",
                 board_url: Some("https://jobs.ashbyhq.com/langchain".to_string()),
                 ..Posting::default()
@@ -421,6 +423,7 @@ async fn workday_and_its_detail() -> Checked {
         description: whole.description.clone(),
         location_text: "Israel, Tel Aviv; Israel, Raanana".to_string(),
         posted_at: at("2026-12-23T00:00:00Z"),
+        job_types: vec![JobType::FullTime],
         ..listed
     };
     assert_eq!(whole, expected);
@@ -451,6 +454,7 @@ async fn smartrecruiters_and_its_detail() -> Checked {
         workplace: Workplace::Hybrid,
         posted_at: at("2026-11-23T22:01:11Z").map(|moment| moment + 63),
         posted_text: "2026-11-23T22:01:11.063Z".to_string(),
+        job_types: vec![JobType::FullTime],
         source: "smartrecruiters",
         board_url: Some("https://jobs.smartrecruiters.com/Freshworks".to_string()),
         ..Posting::default()
@@ -527,6 +531,7 @@ async fn workable() -> Checked {
             workplace: Workplace::Remote,
             posted_at: at("2026-05-29T00:00:00Z"),
             posted_text: "2026-05-29".to_string(),
+            job_types: vec![JobType::FullTime],
             source: "workable",
             board_url: Some("https://apply.workable.com/huggingface".to_string()),
             ..Posting::default()
@@ -574,6 +579,7 @@ async fn bamboohr_and_its_detail() -> Checked {
         company: "thelabnyc".to_string(),
         location_text: "New York, New York".to_string(),
         workplace: Workplace::Hybrid,
+        job_types: vec![JobType::FullTime],
         source: "bamboohr",
         board_url: Some("https://thelabnyc.bamboohr.com".to_string()),
         ..Posting::default()
@@ -634,6 +640,7 @@ async fn breezy_and_its_detail() -> Checked {
         workplace: Workplace::Remote,
         posted_at: at("2026-12-18T18:38:05Z").map(|moment| moment + 159),
         posted_text: "2026-12-18T18:38:05.159Z".to_string(),
+        job_types: vec![JobType::FullTime],
         source: "breezy",
         board_url: Some("https://aimpoint-digital.breezy.hr".to_string()),
         ..Posting::default()
@@ -684,6 +691,7 @@ async fn personio() -> Checked {
             location_text: "München; Berlin; London; Amsterdam; Mailand; Paris".to_string(),
             posted_at: at("2026-03-02T14:07:09Z"),
             posted_text: "2026-03-02T14:07:09+00:00".to_string(),
+            job_types: vec![JobType::FullTime],
             source: "personio",
             board_url: Some("https://ommax.jobs.personio.de".to_string()),
             ..Posting::default()
@@ -720,6 +728,7 @@ async fn recruitee() -> Checked {
             posted_text: "2026-11-03 15:04:47 UTC".to_string(),
             salary_text: "130000 to 200000 USD year".to_string(),
             salary: pay(130_000, 200_000, "USD"),
+            job_types: vec![JobType::FullTime],
             source: "recruitee",
             board_url: Some("https://causalens.recruitee.com".to_string()),
             ..Posting::default()

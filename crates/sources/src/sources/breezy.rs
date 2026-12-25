@@ -3,7 +3,7 @@ use url::Url;
 
 use crate::board::{Address, Detail, Page, Source, bad_reply, jobs, json, places, tenant, whole};
 use crate::http::{Reply, SourceError};
-use crate::posting::{Posting, Workplace};
+use crate::posting::{JobType, Posting, Workplace};
 use crate::text::{moment, plain};
 
 pub(crate) const SOURCE: Source = Source {
@@ -24,9 +24,16 @@ struct Job {
     name: String,
     url: String,
     published_date: Option<String>,
+    #[serde(rename = "type")]
+    job_type: Option<Named>,
     company: Option<Company>,
     location: Option<Location>,
     locations: Option<Vec<Location>>,
+}
+
+#[derive(Deserialize)]
+struct Named {
+    name: String,
 }
 
 #[derive(Deserialize)]
@@ -89,6 +96,9 @@ fn posting(job: Job) -> Posting {
             Some("hybrid") => Workplace::Hybrid,
             _ => Workplace::Unknown,
         },
+        job_types: job
+            .job_type
+            .map_or_else(Vec::new, |job_type| JobType::from_text(&job_type.name)),
         posted_at: moment(&posted_text),
         posted_text,
         ..Posting::default()

@@ -1,23 +1,27 @@
 import { call } from "./api/client";
-import type { AppInfo, Language, Settings } from "./api/types";
+import type { AppInfo, Language, ListedCountry, Settings, SettingsPatch } from "./api/types";
+import { computersLanguage } from "./countries";
 import { languages, type Translate, translator } from "./i18n/i18n";
 
 const systems = ["macos", "windows", "linux"] as const;
 export type System = (typeof systems)[number];
 
 type Picks = Pick<Settings, "language" | "theme">;
+export type Change = Pick<SettingsPatch, "language" | "theme" | "country">;
 type Waiting = { phase: "waiting" };
 type Failed = { phase: "failed"; t: Translate; settings: Picks; error: unknown; retry: () => void };
-export type Unsaved = { change: Partial<Picks>; error: unknown; retry: () => void };
+export type Unsaved = { change: Change; error: unknown; retry: () => void };
 export type Ready = {
   phase: "ready";
   t: Translate;
   settings: Settings;
   picked: Settings;
   info: AppInfo;
+  countries: readonly ListedCountry[];
   system: System;
   unsaved: Unsaved | undefined;
-  save: (change: Partial<Picks>) => void;
+  /** Tells if the core kept the change. */
+  save: (change: Change) => Promise<boolean>;
 };
 export type Shell = Waiting | Failed | Ready;
 export type ShellStore = { read: () => Shell; subscribe: (changed: () => void) => () => void };
@@ -38,6 +42,12 @@ function systemOf(info: AppInfo): System {
     throw new Error(`app.info names the OS ${info.os}, and the app ships for ${systems.join(", ")}`);
   }
   return system;
+}
+
+/** Takes the computer's language until the user picks a language or a country, which keeps a country. */
+async function firstLanguage(kept: Settings): Promise<Settings> {
+  const language = computersLanguage();
+  return kept.country !== null || language === undefined || language === kept.language ? kept : call("settings.update", { language });
 }
 
 /** Asks the core for the settings and the app's info, and keeps the page's language, direction and theme in step with them. */
@@ -63,33 +73,38 @@ export function startShell(): ShellStore {
     }
   }
 
-  function run(t: Translate, settings: Settings, info: AppInfo): void {
-    let now: Ready = { phase: "ready", t, settings, picked: settings, info, system: systemOf(info), unsaved: undefined, save };
-    let saves = Promise.resolve();
+  function run(t: Translate, settings: Settings, info: AppInfo, countries: readonly ListedCountry[]): void {
+    let now: Ready = { phase: "ready", t, settings, picked: settings, info, countries, system: systemOf(info), unsaved: undefined, save };
+    let saves: Promise<unknown> = Promise.resolve();
     let queued = 0;
 
-    function save(change: Partial<Picks>): void {
+    function save(change: Change): Promise<boolean> {
       queued += 1;
-      saves = saves.then(() => keep(change));
+      const saved = saves.then(() => keep(change));
+      saves = saved;
       now = { ...now, picked: { ...now.picked, ...change } };
       show(now);
+      return saved;
     }
 
-    async function keep(change: Partial<Picks>): Promise<void> {
+    async function keep(change: Change): Promise<boolean> {
+      let isKept = false;
       try {
         await languages[change.language ?? now.settings.language].load();
         const kept = await call("settings.update", change);
         const words = await translator(kept.language);
         now = { ...now, t: words, settings: kept, unsaved: undefined };
+        isKept = true;
       } catch (error: unknown) {
         reportError(error);
-        now = { ...now, unsaved: { change, error, retry: () => save(change) } };
+        now = { ...now, unsaved: { change, error, retry: () => void save(change) } };
       }
       queued -= 1;
       if (queued === 0) {
         now = { ...now, picked: now.settings };
       }
       show(now);
+      return isKept;
     }
 
     show(now);
@@ -99,10 +114,11 @@ export function startShell(): ShellStore {
     show({ phase: "waiting" });
     let settings: Picks = { ...untilTheCoreAnswers, language: "en" };
     try {
-      const kept = await call("settings.get", {});
+      const kept = await firstLanguage(await call("settings.get", {}));
       const t = await translator(kept.language);
       settings = kept;
-      run(t, kept, await call("app.info", {}));
+      const [info, { countries }] = await Promise.all([call("app.info", {}), call("countries.list", {})]);
+      run(t, kept, info, countries);
     } catch (error: unknown) {
       reportError(error);
       show({ phase: "failed", t: await translator(settings.language), settings, error, retry: () => void open() });

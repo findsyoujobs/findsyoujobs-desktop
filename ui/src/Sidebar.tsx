@@ -2,6 +2,7 @@ import { Casey } from "./Casey";
 import { count } from "./discover/words";
 import { Icon, type IconName } from "./icons";
 import type { Ready } from "./shell";
+import { Wordmark } from "./Wordmark";
 
 export type Screen = "discover" | "applications" | "resume" | "settings";
 type Props = { shell: Ready; wide: boolean; open: Screen; jobs: number; applications: number; go: (screen: Screen) => void };
@@ -31,11 +32,7 @@ export function Sidebar({ shell: { t, settings }, wide, open, jobs, applications
     <nav aria-label={t("nav.screens")} className="flex min-h-0 flex-col border-e border-line px-2.5 pt-3.5 pb-3">
       <div className={`flex min-h-11 items-center gap-1.5 px-1 ${wide ? "justify-start" : "justify-center"}`}>
         <Casey width={wide ? 52 : 44} />
-        {wide && (
-          <span dir="ltr" className="font-wordmark text-[17px] font-semibold whitespace-nowrap">
-            finds you jobs<span className="text-accText">.</span>
-          </span>
-        )}
+        {wide && <Wordmark />}
       </div>
       <div className="mt-3 flex flex-col gap-0.5">
         {item("discover", "search", "min-h-10 text-[14px]", 18, jobs)}

@@ -137,8 +137,8 @@ async fn apply_now_says_what_is_missing_and_starts_nothing() -> Outcome {
     assert_eq!(refusal(&trashed).await, Some(ErrorCode::InvalidInput));
     assert_eq!(refusal("no such job").await, Some(ErrorCode::UnknownJob));
     assert_eq!(app.count("SELECT count(*) FROM applications").await?, 0);
-    assert_eq!(app.count("SELECT count(*) FROM operations").await?, 0);
-    assert_eq!(app.fake.requests().len(), 0);
+    let tailored = "SELECT count(*) FROM operations WHERE kind = 'tailor'";
+    assert_eq!(app.count(tailored).await?, 0);
     Ok(())
 }
 

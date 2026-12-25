@@ -81,6 +81,7 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
                 Reversibility::ReversibleWrite,
                 true
             ),
+            ("countries.list", Cost::Free, Reversibility::Read, true),
             (
                 "documents.export_pdf",
                 Cost::Free,
@@ -154,6 +155,13 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
                 true
             ),
             (
+                "onboarding.complete",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            ("onboarding.state", Cost::Free, Reversibility::Read, true),
+            (
                 "operations.cancel",
                 Cost::Free,
                 Reversibility::ReversibleWrite,
@@ -163,6 +171,14 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
             ("operations.list", Cost::Free, Reversibility::Read, true),
             (
                 "operations.retry",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            ("places.suggest", Cost::Free, Reversibility::Read, true),
+            ("prefs.get", Cost::Free, Reversibility::Read, true),
+            (
+                "prefs.save",
                 Cost::Free,
                 Reversibility::ReversibleWrite,
                 true
@@ -216,6 +232,13 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
                 Reversibility::ReversibleWrite,
                 true
             ),
+            (
+                "titles.from_resume",
+                Cost::LlmSpend,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            ("titles.suggest", Cost::Free, Reversibility::Read, true),
         ]
     );
 }
@@ -312,6 +335,7 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
     fake.script(streamed(
         "===SCORE===\n78\n===REASONS===\n- fit | a reason | \"a title\"\n===BREAKDOWN===\na table",
     ));
+    fake.script(streamed("{\"titles\": [\"a title\"]}"));
     connect_to(&fake, &ctx).await?;
     let dispatcher = Dispatcher::start(ACTIONS, || ctx)?;
     for action in ACTIONS {
@@ -347,6 +371,8 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
                 "resume": "a resume",
                 "posting": { "title": "a title", "description": "a".repeat(200) },
             }),
+            "onboarding.complete" => json!({ "step": "language" }),
+            "places.suggest" | "titles.suggest" => json!({ "text": "a" }),
             "resume.save" => json!({ "markdown": "# Asha Raman", "source_format": "typed" }),
             "sources.follow" | "sources.unfollow" => json!({ "url": "https://jobs.lever.co/acme" }),
             _ => json!({}),

@@ -338,6 +338,20 @@
       "title": "Applications",
       "type": "object"
     },
+    "At": {
+      "additionalProperties": false,
+      "description": "The step the user is at: the output of `onboarding.state` and `onboarding.complete`, and the input\nof `onboarding.complete`.",
+      "properties": {
+        "step": {
+          "$ref": "#/$defs/Step"
+        }
+      },
+      "required": [
+        "step"
+      ],
+      "title": "At",
+      "type": "object"
+    },
     "Axis": {
       "enum": [
         "hard_requirements",
@@ -506,6 +520,22 @@
       ],
       "title": "CostSource"
     },
+    "Countries": {
+      "description": "The output of `countries.list`.",
+      "properties": {
+        "countries": {
+          "items": {
+            "$ref": "#/$defs/ListedCountry"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "countries"
+      ],
+      "title": "Countries",
+      "type": "object"
+    },
     "DocumentInput": {
       "additionalProperties": false,
       "description": "The document that `documents.export_pdf` is about.",
@@ -636,6 +666,8 @@
         "browser_failed",
         "browser_timed_out",
         "file_not_written",
+        "titles_unparseable",
+        "no_title",
         "doc_format_unsupported",
         "doc_too_large",
         "doc_empty",
@@ -988,6 +1020,27 @@
         "last_read"
       ],
       "title": "FollowedSource",
+      "type": "object"
+    },
+    "FromResume": {
+      "description": "The titles a model suggested, for the screen that shows the preferences.",
+      "properties": {
+        "is_old": {
+          "description": "Whether the user saved another resume after the model read it.",
+          "type": "boolean"
+        },
+        "titles": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "titles",
+        "is_old"
+      ],
+      "title": "FromResume",
       "type": "object"
     },
     "Generate": {
@@ -1541,6 +1594,21 @@
       "title": "JobTab",
       "type": "string"
     },
+    "JobType": {
+      "description": "How the work is hired.",
+      "enum": [
+        "full_time",
+        "part_time",
+        "contract",
+        "temporary",
+        "internship",
+        "volunteer",
+        "per_diem",
+        "other"
+      ],
+      "title": "JobType",
+      "type": "string"
+    },
     "KeptResume": {
       "anyOf": [
         {
@@ -1646,11 +1714,18 @@
           "format": "uint32",
           "minimum": 0,
           "type": "integer"
+        },
+        "not_wanted": {
+          "description": "How many new jobs the app left out, because they miss what the user looks for.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
         }
       },
       "required": [
         "at",
         "jobs",
+        "not_wanted",
         "failure"
       ],
       "title": "LastRead",
@@ -1734,6 +1809,25 @@
         }
       },
       "title": "ListInput",
+      "type": "object"
+    },
+    "ListedCountry": {
+      "description": "1 country. The UI names it in the user's language.",
+      "properties": {
+        "code": {
+          "description": "ISO 3166-1 alpha-2.",
+          "type": "string"
+        },
+        "currency": {
+          "description": "The currency people are paid in there, by ISO 4217.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "currency"
+      ],
+      "title": "ListedCountry",
       "type": "object"
     },
     "LogApplication": {
@@ -2085,6 +2179,42 @@
       "title": "Pay",
       "type": "object"
     },
+    "PayFloor": {
+      "additionalProperties": false,
+      "description": "The least pay a year the user accepts. The amount keeps the currency they typed it in.",
+      "properties": {
+        "amount": {
+          "description": "In whole units of the currency.",
+          "format": "uint32",
+          "maximum": 2000000000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "currency": {
+          "description": "ISO 4217.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "amount",
+        "currency"
+      ],
+      "title": "PayFloor",
+      "type": "object"
+    },
+    "PlaceKind": {
+      "description": "What a place is. An `area` is a metro such as \"Bay Area\", or several countries, such as \"EMEA\".\nThe app does not know a `typed` one, and matches it by its words.",
+      "enum": [
+        "remote",
+        "area",
+        "country",
+        "region",
+        "city",
+        "typed"
+      ],
+      "title": "PlaceKind",
+      "type": "string"
+    },
     "PostingText": {
       "additionalProperties": false,
       "description": "A job as its posting words it.",
@@ -2107,6 +2237,179 @@
         "description"
       ],
       "title": "PostingText",
+      "type": "object"
+    },
+    "Prefs": {
+      "description": "The output of `prefs.get` and `prefs.save`.",
+      "properties": {
+        "default_currency": {
+          "description": "The currency of the user's country, or null until they pick a country.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "exclude_companies": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "exclude_keywords": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "freshness_days": {
+          "description": "How many days old a posting may be, or null for any age.",
+          "enum": [
+            null,
+            1,
+            3,
+            7,
+            14,
+            30
+          ]
+        },
+        "job_types": {
+          "items": {
+            "$ref": "#/$defs/JobType"
+          },
+          "type": "array"
+        },
+        "pay_floor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PayFloor"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null when any pay will do."
+        },
+        "places": {
+          "description": "The user's country until they pick a place, and empty when any place will do.",
+          "items": {
+            "$ref": "#/$defs/WantedPlace"
+          },
+          "type": "array"
+        },
+        "suggested": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FromResume"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What a model suggested from the resume, or null before the first time."
+        },
+        "titles": {
+          "description": "A job passes when its title has the words of 1 of these, in order.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "titles_call": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TitlesCall"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The call for those titles, or null while the app has made none for the kept resume."
+        },
+        "workplaces": {
+          "items": {
+            "$ref": "#/$defs/WantedWorkplace"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "titles",
+        "places",
+        "workplaces",
+        "job_types",
+        "pay_floor",
+        "freshness_days",
+        "exclude_companies",
+        "exclude_keywords",
+        "default_currency",
+        "suggested",
+        "titles_call"
+      ],
+      "title": "Prefs",
+      "type": "object"
+    },
+    "PrefsPatch": {
+      "additionalProperties": false,
+      "description": "The input of `prefs.save`. A field it leaves out stays as it is.",
+      "properties": {
+        "exclude_companies": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "exclude_keywords": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "freshness_days": {
+          "enum": [
+            null,
+            1,
+            3,
+            7,
+            14,
+            30
+          ]
+        },
+        "job_types": {
+          "items": {
+            "$ref": "#/$defs/JobType"
+          },
+          "type": "array"
+        },
+        "pay_floor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PayFloor"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "places": {
+          "items": {
+            "$ref": "#/$defs/WantedPlace"
+          },
+          "type": "array"
+        },
+        "titles": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "workplaces": {
+          "items": {
+            "$ref": "#/$defs/WantedWorkplace"
+          },
+          "type": "array"
+        }
+      },
+      "title": "PrefsPatch",
       "type": "object"
     },
     "Provider": {
@@ -2424,6 +2727,10 @@
       "additionalProperties": false,
       "description": "The input of `resume.save`. A typed resume has no file name.",
       "properties": {
+        "is_edit": {
+          "description": "Whether this changes the text of the kept resume. Without it this is a new resume, and a\nconnected model reads it once for the job titles it fits.",
+          "type": "boolean"
+        },
         "markdown": {
           "type": "string"
         },
@@ -2588,6 +2895,13 @@
     "Settings": {
       "description": "The output of `settings.get` and `settings.update`. A retention of `null` keeps things for good.",
       "properties": {
+        "country": {
+          "description": "ISO 3166-1 alpha-2, or null until the user picks 1.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "language": {
           "$ref": "#/$defs/Language"
         },
@@ -2614,6 +2928,7 @@
       "required": [
         "language",
         "theme",
+        "country",
         "operations_retention_days",
         "log_retention_days"
       ],
@@ -2624,6 +2939,9 @@
       "additionalProperties": false,
       "description": "The input of `settings.update`. A field it leaves out stays as it is.",
       "properties": {
+        "country": {
+          "type": "string"
+        },
         "language": {
           "$ref": "#/$defs/Language"
         },
@@ -2695,6 +3013,69 @@
         "sources"
       ],
       "title": "Sources",
+      "type": "object"
+    },
+    "Step": {
+      "description": "A step of onboarding, in the order the user meets them.",
+      "oneOf": [
+        {
+          "const": "language",
+          "description": "The app's language and the user's country.",
+          "type": "string"
+        },
+        {
+          "const": "model",
+          "description": "The AI model.",
+          "type": "string"
+        },
+        {
+          "const": "resume",
+          "description": "The user's resume.",
+          "type": "string"
+        },
+        {
+          "const": "wanted",
+          "description": "What the user looks for.",
+          "type": "string"
+        },
+        {
+          "const": "done",
+          "description": "The user finished, and sees onboarding no more.",
+          "type": "string"
+        }
+      ],
+      "title": "Step"
+    },
+    "SuggestedPlaces": {
+      "description": "The output of `places.suggest`: up to 8 places, the best first.",
+      "properties": {
+        "places": {
+          "items": {
+            "$ref": "#/$defs/WantedPlace"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "places"
+      ],
+      "title": "SuggestedPlaces",
+      "type": "object"
+    },
+    "SuggestedTitles": {
+      "description": "The output of `titles.suggest`: up to 8 job titles, the best first.",
+      "properties": {
+        "titles": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "titles"
+      ],
+      "title": "SuggestedTitles",
       "type": "object"
     },
     "TabCounts": {
@@ -2846,6 +3227,110 @@
         "dark"
       ],
       "title": "Theme",
+      "type": "string"
+    },
+    "TitlesCall": {
+      "description": "The call for the titles of the kept resume.",
+      "properties": {
+        "cost_source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CostSource"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null until the call ends, and when no request left."
+        },
+        "cost_usd": {
+          "description": "In US dollars, or null when nobody knows.",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "error_code": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorCode"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "model": {
+          "description": "The model that the app asked, or null when no request left.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "state": {
+          "$ref": "#/$defs/OperationState"
+        }
+      },
+      "required": [
+        "state",
+        "error_code",
+        "model",
+        "cost_usd",
+        "cost_source"
+      ],
+      "title": "TitlesCall",
+      "type": "object"
+    },
+    "Typed": {
+      "additionalProperties": false,
+      "description": "The input of `places.suggest` and `titles.suggest`: what the user typed so far.",
+      "properties": {
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "title": "Typed",
+      "type": "object"
+    },
+    "WantedPlace": {
+      "additionalProperties": false,
+      "description": "1 place the user wants to work in.",
+      "properties": {
+        "geonames_id": {
+          "description": "Null for a place that GeoNames does not list: remote work, an area and a typed place.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "kind": {
+          "$ref": "#/$defs/PlaceKind"
+        },
+        "label": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "geonames_id",
+        "label",
+        "kind"
+      ],
+      "title": "WantedPlace",
+      "type": "object"
+    },
+    "WantedWorkplace": {
+      "description": "Where the work happens.",
+      "enum": [
+        "remote",
+        "hybrid",
+        "onsite"
+      ],
+      "title": "WantedWorkplace",
       "type": "string"
     },
     "Workplace": {
@@ -3004,6 +3489,22 @@
             },
             "output": {
               "$ref": "#/$defs/Application"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "countries.list": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Countries"
             }
           },
           "required": [
@@ -3284,6 +3785,38 @@
           ],
           "type": "object"
         },
+        "onboarding.complete": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/At"
+            },
+            "output": {
+              "$ref": "#/$defs/At"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "onboarding.state": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/At"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
         "operations.cancel": {
           "additionalProperties": false,
           "properties": {
@@ -3340,6 +3873,54 @@
             },
             "output": {
               "$ref": "#/$defs/Operation"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "places.suggest": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/Typed"
+            },
+            "output": {
+              "$ref": "#/$defs/SuggestedPlaces"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "prefs.get": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Prefs"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "prefs.save": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/PrefsPatch"
+            },
+            "output": {
+              "$ref": "#/$defs/Prefs"
             }
           },
           "required": [
@@ -3571,6 +4152,38 @@
             "output"
           ],
           "type": "object"
+        },
+        "titles.from_resume": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Prefs"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "titles.suggest": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/Typed"
+            },
+            "output": {
+              "$ref": "#/$defs/SuggestedTitles"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
         }
       },
       "required": [
@@ -3582,6 +4195,7 @@
         "applications.list",
         "applications.move",
         "applications.update",
+        "countries.list",
         "documents.export_pdf",
         "documents.generate",
         "documents.get",
@@ -3599,10 +4213,15 @@
         "llm.providers.test",
         "llm.routes.get",
         "llm.routes.set",
+        "onboarding.complete",
+        "onboarding.state",
         "operations.cancel",
         "operations.get",
         "operations.list",
         "operations.retry",
+        "places.suggest",
+        "prefs.get",
+        "prefs.save",
         "resume.get",
         "resume.import",
         "resume.save",
@@ -3616,7 +4235,9 @@
         "settings.update",
         "sources.follow",
         "sources.list",
-        "sources.unfollow"
+        "sources.unfollow",
+        "titles.from_resume",
+        "titles.suggest"
       ],
       "type": "object"
     },

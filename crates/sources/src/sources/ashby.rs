@@ -4,7 +4,7 @@ use url::Url;
 
 use crate::board::{Address, Page, Source, jobs, json, path, places, whole};
 use crate::http::{Reply, SourceError};
-use crate::posting::{Posting, Workplace};
+use crate::posting::{JobType, Posting, Workplace};
 use crate::salary::{Period, Salary};
 use crate::text::{moment, plain};
 
@@ -31,6 +31,7 @@ struct Job {
     location: Option<String>,
     secondary_locations: Option<Vec<Location>>,
     workplace_type: Option<String>,
+    employment_type: Option<String>,
     published_at: Option<String>,
     description_html: Option<String>,
     compensation: Option<Compensation>,
@@ -115,6 +116,7 @@ fn posting(job: Job) -> Posting {
             Some("OnSite") => Workplace::Onsite,
             _ => Workplace::Unknown,
         },
+        job_types: JobType::from_text(&job.employment_type.unwrap_or_default()),
         description: plain(&job.description_html.unwrap_or_default()),
         posted_at: moment(&posted_text),
         posted_text,

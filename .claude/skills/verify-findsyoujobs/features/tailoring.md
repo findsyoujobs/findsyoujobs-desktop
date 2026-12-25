@@ -21,14 +21,16 @@ A press of "Apply now" on a job makes an application and writes a resume for tha
 
 ## Driving it with qa.py
 
+Nobody has driven this recipe yet. On 2026-12-25 the computer's screen was locked, `qa.py doctor` failed with "the page is hidden", and the run stopped at the first screen. Correct each step that does not match on the first full run, then delete this paragraph.
+
 Preconditions:
 
-- **The fake server.** `scores` answers every request after the connection test. For a tailored resume it chooses lines: the ones with a word of the guidance come first, and the last line is left out. Guidance that starts with "Add" makes it answer with a line of its own, as a model that lies does.
+- **The fake server.** `titles` answers the call for job titles, which the app makes by itself when the model is first connected. `answer` and `models` answer the test. `scores` answers every later request. For a tailored resume it chooses lines: the ones with a word of the guidance come first, and the last line is left out. Guidance that starts with "Add" makes it answer with a line of its own, as a model that lies does.
 
   ```sh
   cargo build -p findsyoujobs-fake-llm --example serve
   log="$(mktemp)"
-  sleep 3600 | ./target/debug/examples/serve answer models scores > "$log" &
+  sleep 3600 | ./target/debug/examples/serve titles answer models scores > "$log" &
   ```
 
   The file `$log` then holds its address, `<fake>` below.

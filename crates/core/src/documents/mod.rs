@@ -20,8 +20,8 @@ use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
 use crate::jobs::JobInput;
 use crate::llm::Kind;
-use crate::scoring::{Missing, stored};
-use crate::settings::known;
+use crate::scoring::Missing;
+use crate::settings::{known, stored};
 
 pub use export::{ExportedFile, pdf as export_pdf};
 pub(crate) use tailor::run;

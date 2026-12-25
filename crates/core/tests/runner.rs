@@ -814,6 +814,7 @@ async fn r2_14_every_kind_has_its_4_rows_and_every_lane_has_a_cap() -> Outcome {
         "scan",
         "score",
         "tailor",
+        "titles",
     ];
     assert_eq!(
         requesters,

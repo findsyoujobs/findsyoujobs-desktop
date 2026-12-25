@@ -4,6 +4,8 @@ import { type ApplicationsStore, inProgress } from "./applications/tracker";
 import { Discover } from "./discover/Discover";
 import type { DiscoverStore } from "./discover/store";
 import { Failure } from "./Failure";
+import { Onboarding } from "./onboarding/Onboarding";
+import type { OnboardingStore } from "./onboarding/store";
 import { sendReady } from "./ready";
 import { Blocks, MyResume } from "./resume/MyResume";
 import type { ResumeStore } from "./resume/resume";
@@ -12,6 +14,7 @@ import { type Section, Settings } from "./settings/Settings";
 import type { Ready, ShellStore } from "./shell";
 import { type Screen, Sidebar } from "./Sidebar";
 import { useWide } from "./useWide";
+import type { WantedStore } from "./wanted/store";
 
 function columns(wide: boolean): string {
   return `grid h-screen ${wide ? "grid-cols-[216px_minmax(0,1fr)]" : "grid-cols-[68px_minmax(0,1fr)]"}`;
@@ -28,11 +31,11 @@ function Waiting({ wide }: { wide: boolean }) {
   );
 }
 
-type Stores = { discover: DiscoverStore; applications: ApplicationsStore; resume: ResumeStore; models: ModelsStore };
+type Stores = { discover: DiscoverStore; applications: ApplicationsStore; resume: ResumeStore; models: ModelsStore; wanted: WantedStore };
 
 type Place = Exclude<Screen, "settings"> | Section;
 
-function Main({ shell, discover, applications, resume, models, wide, place, open }: Stores & { shell: Ready; wide: boolean; place: Place; open: (place: Place) => void }) {
+function Main({ shell, discover, applications, resume, models, wanted, wide, place, open }: Stores & { shell: Ready; wide: boolean; place: Place; open: (place: Place) => void }) {
   function track(id: string): void {
     applications.open(id);
     open("applications");
@@ -47,12 +50,13 @@ function Main({ shell, discover, applications, resume, models, wide, place, open
       return <MyResume shell={shell} store={resume} />;
     case "general":
     case "models":
+    case "wanted":
     case "about":
-      return <Settings shell={shell} models={models} wide={wide} section={place} open={open} />;
+      return <Settings shell={shell} models={models} wanted={wanted} wide={wide} section={place} open={open} />;
   }
 }
 
-function Screens({ shell, discover, applications, resume, models, wide }: Stores & { shell: Ready; wide: boolean }) {
+function Screens({ shell, discover, applications, resume, models, wanted, wide }: Stores & { shell: Ready; wide: boolean }) {
   const [place, setPlace] = useState<Place>("discover");
   const { jobs } = useSyncExternalStore(discover.subscribe, discover.read);
   const { list } = useSyncExternalStore(applications.subscribe, applications.read);
@@ -64,6 +68,7 @@ function Screens({ shell, discover, applications, resume, models, wide }: Stores
 
   function open(next: Place): void {
     if (next === "models") models.open();
+    if (next === "wanted") wanted.open();
     setPlace(next);
   }
 
@@ -72,29 +77,38 @@ function Screens({ shell, discover, applications, resume, models, wide }: Stores
       <Sidebar
         shell={shell}
         wide={wide}
-        open={place === "general" || place === "models" || place === "about" ? "settings" : place}
+        open={place === "general" || place === "models" || place === "wanted" || place === "about" ? "settings" : place}
         jobs={jobs.phase === "shown" ? jobs.list.unfiltered : 0}
         applications={list.phase === "listed" ? inProgress(list.cards) : 0}
         go={go}
       />
-      <Main shell={shell} discover={discover} applications={applications} resume={resume} models={models} wide={wide} place={place} open={open} />
+      <Main shell={shell} discover={discover} applications={applications} resume={resume} models={models} wanted={wanted} wide={wide} place={place} open={open} />
     </div>
   );
 }
 
-export function App({ store, discover, applications, resume, models }: Stores & { store: ShellStore }) {
+function Broken({ shell: { t }, error, retry }: { shell: Pick<Ready, "t">; error: unknown; retry: () => void }) {
+  return (
+    <main ref={sendReady} className="mx-auto flex h-screen max-w-[560px] flex-col justify-center px-7">
+      <Failure t={t} title={t("failed.title")} error={error} again={t("failed.retry")} retry={retry} />
+    </main>
+  );
+}
+
+export function App({ store, onboarding, ...stores }: Stores & { store: ShellStore; onboarding: OnboardingStore }) {
   const shell = useSyncExternalStore(store.subscribe, store.read);
+  const start = useSyncExternalStore(onboarding.subscribe, onboarding.read);
   const wide = useWide();
-  switch (shell.phase) {
-    case "waiting":
+  if (shell.phase === "failed") return <Broken shell={shell} error={shell.error} retry={shell.retry} />;
+  if (shell.phase === "waiting") return <Waiting wide={wide} />;
+  switch (start.phase) {
+    case "loading":
       return <Waiting wide={wide} />;
-    case "failed":
-      return (
-        <main ref={sendReady} className="mx-auto flex h-screen max-w-[560px] flex-col justify-center px-7">
-          <Failure t={shell.t} title={shell.t("failed.title")} error={shell.error} again={shell.t("failed.retry")} retry={shell.retry} />
-        </main>
-      );
-    case "ready":
-      return <Screens shell={shell} discover={discover} applications={applications} resume={resume} models={models} wide={wide} />;
+    case "unopened":
+      return <Broken shell={shell} error={start.error} retry={onboarding.open} />;
+    case "going":
+      return <Onboarding shell={shell} onboarding={onboarding} going={start} {...stores} />;
+    case "finished":
+      return <Screens shell={shell} {...stores} wide={wide} />;
   }
 }

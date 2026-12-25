@@ -63,6 +63,8 @@ pub enum ErrorCode {
     BrowserFailed,
     BrowserTimedOut,
     FileNotWritten,
+    TitlesUnparseable,
+    NoTitle,
     DocFormatUnsupported,
     DocTooLarge,
     DocEmpty,

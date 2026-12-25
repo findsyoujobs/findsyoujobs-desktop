@@ -6,6 +6,31 @@
     "resume": "Moje CV",
     "settings": "Ustawienia"
   },
+  "onboarding": {
+    "title": "Przygotuj swoje szukanie pracy",
+    "quit": "Możesz wyjść w każdej chwili. Aplikacja otworzy się tam, gdzie skończysz.",
+    "saved": "Zapisywane na bieżąco",
+    "done": "Gotowe: {{done}} z {{all}}",
+    "next": "Następny krok: {{step}}",
+    "now": "Następny",
+    "continue": "Dalej",
+    "back": "Wszystkie kroki",
+    "number": "Krok {{number}} z {{all}}",
+    "step": {
+      "language": "Język i kraj",
+      "model": "Model AI",
+      "resume": "Twoje CV",
+      "wanted": "Czego szukasz"
+    },
+    "failed": "Ten krok nie został ukończony",
+    "country_line": "Ustala wartości początkowe, na przykład walutę wynagrodzenia i pierwsze miejsce, w którym szukasz pracy. Każdą z nich możesz zmienić w Ustawieniach.",
+    "model_line": "Twoje CV trafia tylko do dostawcy, którego wybierzesz.",
+    "no_model": "Bez modelu wpisujesz stanowiska samodzielnie, a oferty nie dostają oceny. Model możesz dodać później w Ustawieniach.",
+    "without": "Zacznij bez AI",
+    "set": "Wszystko gotowe",
+    "set_line": "Zacznij obserwować firmę w sekcji Odkrywaj, a potem uruchom wyszukiwanie. Zachowa ono tylko nowe oferty pasujące do tego, czego szukasz.",
+    "open": "Otwórz Odkrywaj"
+  },
   "discover": {
     "jobs": "Znalezione oferty",
     "scanning": "Trwa wyszukiwanie",
@@ -108,7 +133,8 @@
       "unread": "Jeszcze nie odczytano",
       "read": "Oferty: {{number}}, odczytano: {{when}}",
       "none": "Aplikacja czyta otwarte oferty każdej obserwowanej firmy.",
-      "close": "Zamknij"
+      "close": "Zamknij",
+      "left_out": "Pominięte, bo nie pasują do tego, czego szukasz: {{number}}"
     },
     "sort": "Sortuj według",
     "best_match": "Najlepsze dopasowanie",
@@ -165,6 +191,8 @@
         "nice_to_haves": "Mile widziane"
       }
     },
+    "not_wanted": "Żadna nowa oferta nie pasuje do tego, czego szukasz",
+    "change_wanted": "Zmień, czego szukasz",
     "apply": "Aplikuj teraz",
     "apply_tip": "Zaczyna zgłoszenie i pisze CV pod tę ofertę. Niczego nie wysyła. To od 1 do 3 zapytań do Twojego modelu AI",
     "applied": {
@@ -263,6 +291,7 @@
     "use": "Użyj tego CV",
     "keep": "Zachowaj stare",
     "unkept": "Nie jest jeszcze zapisane.",
+    "asks": "Jeśli model AI jest połączony, czyta nowe CV 1 raz, aby zaproponować stanowiska. Dostawca może pobrać opłatę za to wywołanie.",
     "edit": "Edytuj",
     "save": "Zapisz",
     "text": "Tekst Twojego CV w formacie Markdown",
@@ -281,6 +310,61 @@
       "picture": "Jedna strona pliku PDF jest obrazem, więc brakuje jej tekstu."
     }
   },
+  "wanted": {
+    "titles": "Stanowiska",
+    "add_title": "Dodaj stanowisko",
+    "places": "Miejsca",
+    "add_place": "Dodaj miasto, region lub Zdalnie",
+    "any_place": "Bez miejsca na liście pasuje każde miejsce.",
+    "typed": "Dodaj „{{text}}” tak, jak wpisano",
+    "remove": "Usuń: {{name}}",
+    "add": "Dodaj: {{name}}",
+    "suggestions": "Podpowiedzi",
+    "suggested": "Podpowiedzi z Twojego CV",
+    "suggest": "Podpowiedz stanowiska z mojego CV",
+    "again": "Podpowiedz ponownie",
+    "cost": "To 1 wywołanie Twojego modelu AI, za które dostawca może pobrać opłatę.",
+    "reading": "Twój model AI czyta teraz Twoje CV.",
+    "read": "{{model}} przeczytał Twoje CV.",
+    "paid": {
+      "provider": "Według dostawcy wywołanie kosztowało {{cost}}.",
+      "price_list": "Według cennika aplikacji wywołanie kosztowało {{cost}}.",
+      "plan": "Wywołanie obejmuje Twój plan.",
+      "local": "Wywołanie nic nie kosztowało.",
+      "unknown": "Koszt wywołania nie jest znany."
+    },
+    "interrupted": "Aplikacja została zamknięta podczas wywołania, więc odpowiedź przepadła.",
+    "failed": "Twój model AI nie podpowiedział stanowisk",
+    "old": "Twoje CV zmieniło się po tych podpowiedziach.",
+    "by_hand": "Możesz wpisać stanowiska samodzielnie.",
+    "pay": "Najniższe wynagrodzenie, które przyjmiesz",
+    "currency": "Waluta",
+    "amount": "Najniższe wynagrodzenie rocznie",
+    "a_year": "rocznie",
+    "pay_line": "Opcjonalne. Oferty bez wynagrodzenia lub z wynagrodzeniem w innej walucie zostają.",
+    "pay_wrong": "Wpisz liczbę całkowitą, na przykład {{example}}.",
+    "types": "Rodzaje pracy",
+    "types_line": "Oferta bez podanego rodzaju zostaje.",
+    "type": {
+      "full_time": "Pełny etat",
+      "part_time": "Część etatu",
+      "contract": "Kontrakt",
+      "temporary": "Praca tymczasowa",
+      "internship": "Staż",
+      "volunteer": "Wolontariat",
+      "per_diem": "Praca na dniówki",
+      "other": "Inne"
+    },
+    "keep_one": "Co najmniej 1 pozostaje włączony.",
+    "more": "Więcej filtrów",
+    "companies": "Firmy do pominięcia",
+    "add_company": "Dodaj firmę",
+    "words": "Słowa do pominięcia",
+    "add_word": "Dodaj słowo",
+    "unopened": "Ustawienia szukania pracy się nie otworzyły",
+    "unsaved": "Ustawienia szukania pracy nie zostały zapisane",
+    "next_scan": "Zapisywane przy każdej zmianie. Użyje ich następne wyszukiwanie."
+  },
   "settings": {
     "sections": "Sekcje ustawień",
     "start_here": "Zacznij tutaj",
@@ -292,14 +376,17 @@
     "general": "Ogólne",
     "models": "Modele AI",
     "about": "O aplikacji",
-    "saved": "Zapisuje się od razu"
+    "saved": "Zapisuje się od razu",
+    "wanted": "Szukanie pracy"
   },
   "general": {
     "language": "Język aplikacji",
     "theme": "Wygląd",
     "light": "Jasny",
     "system": "Systemowy",
-    "dark": "Ciemny"
+    "dark": "Ciemny",
+    "country": "Twój kraj",
+    "pick_country": "Wybierz kraj"
   },
   "models": {
     "providers": "Dostawcy",
@@ -383,7 +470,8 @@
     "licence_name": "AGPL-3.0.",
     "credits": "Podziękowania",
     "fonts": "Oba kroje pisma są na licencji SIL OFL 1.1.",
-    "no_server": "Bez logowania, bez konta i bez naszego serwera."
+    "no_server": "Bez logowania, bez konta i bez naszego serwera.",
+    "data": "Miejsca pochodzą z GeoNames, a stanowiska z O*NET, oba na licencji CC BY 4.0. Aplikacja zmieniła te dane."
   },
   "failed": {
     "title": "Nie udało się uruchomić aplikacji",
@@ -455,6 +543,8 @@
     "unknown_application": "Aplikacja nie ma już tego zgłoszenia.",
     "unexpected": "Aplikacja dostała nieoczekiwaną odpowiedź.",
     "unknown_job": "Aplikacja nie ma już tej oferty.",
+    "titles_unparseable": "Odpowiedź modelu AI nie zawierała stanowisk, które aplikacja może odczytać.",
+    "no_title": "Szukanie pracy wymaga co najmniej 1 stanowiska.",
     "posting_closed": "Portal zamknął to ogłoszenie, więc aplikacja nie pisze dla niego CV.",
     "posting_empty": "Aplikacja nie ma tekstu tego ogłoszenia i nie może dopasować do niego CV.",
     "resume_flat": "Twoje CV nie ma nagłówków. Dodaj je w Moim CV, na przykład Doświadczenie i Umiejętności.",

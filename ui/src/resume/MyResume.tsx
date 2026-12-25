@@ -91,6 +91,7 @@ function Found({ shell: { t }, store, read, resume }: Props & { read: Read; resu
       <div role="status" className="min-w-0 flex-[1_1_260px]">
         <h2 className="text-[14px] font-extrabold wrap-anywhere">{t("resume.read", { file: read.file.name })}</h2>
         <p className="text-[12.5px] text-ink2">{resume === null ? t("resume.unkept") : t("resume.replaces", { version: resume.version })}</p>
+        <p className="text-[12.5px] text-ink2">{t("resume.asks")}</p>
       </div>
       <button type="button" disabled={read.saving} onClick={store.drop} className={quiet}>
         {t(resume === null ? "resume.cancel" : "resume.keep")}
@@ -177,8 +178,10 @@ export function Blocks() {
   );
 }
 
-function shown({ shell, store }: Props, { kept, work }: ResumeState): ReactNode {
+/** The kept resume, or the file on its way to it. */
+export function ResumeWork({ shell, store }: Props): ReactNode {
   const { t } = shell;
+  const { kept, work } = useSyncExternalStore(store.subscribe, store.read);
   if (kept.phase === "loading") return <Blocks />;
   if (kept.phase === "unopened") {
     return <Failure t={t} title={t("resume.unopened")} error={kept.error} again={t("failed.retry")} retry={store.open} />;
@@ -207,16 +210,24 @@ function takesAFile({ kept, work }: ResumeState): boolean {
   return kept.resume !== null && (work === undefined || work.phase === "unread");
 }
 
+/** The button that picks another file, while the app can take one. */
+export function ImportFile({ shell, store }: Props) {
+  const state = useSyncExternalStore(store.subscribe, store.read);
+  return takesAFile(state) && <FileButton words={shell.t("resume.import")} pick={store.pick} />;
+}
+
 export function MyResume(props: Props) {
   const { shell, store } = props;
-  const state = useSyncExternalStore(store.subscribe, store.read);
+  const { kept } = useSyncExternalStore(store.subscribe, store.read);
   return (
-    <main aria-busy={state.kept.phase === "loading"} className="flex min-h-0 flex-col">
+    <main aria-busy={kept.phase === "loading"} className="flex min-h-0 flex-col">
       <div className="flex min-h-[52px] items-start justify-between gap-4 px-7 pt-[18px]">
         <h1 className="text-[26px] font-extrabold tracking-[-0.02em]">{shell.t("nav.resume")}</h1>
-        {takesAFile(state) && <FileButton words={shell.t("resume.import")} pick={store.pick} />}
+        <ImportFile {...props} />
       </div>
-      <div className="flex min-h-0 max-w-[976px] flex-1 flex-col gap-4 overflow-y-auto px-7 pt-4 pb-[26px]">{shown(props, state)}</div>
+      <div className="flex min-h-0 max-w-[976px] flex-1 flex-col gap-4 overflow-y-auto px-7 pt-4 pb-[26px]">
+        <ResumeWork {...props} />
+      </div>
     </main>
   );
 }

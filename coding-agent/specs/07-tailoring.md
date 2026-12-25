@@ -159,7 +159,7 @@ A document's state is computed, never stored ([`AGENTS.md`][agents] 1 source of 
 - The liveness check reads no job board. It uses the last scan, and a job which that scan found closed gets no resume.
 - An answer that is not the JSON object ends as `document_unparseable`, with no second call.
 - The PDF goes to the Downloads folder with no save dialog. Its name is "Asha Raman Resume - Tideline.pdf".
-- The schema is `crates/store/migrations/0010_documents.sql`.
+- The schema is `crates/store/migrations/0012_documents.sql`.
 
 ## 6. Tests
 

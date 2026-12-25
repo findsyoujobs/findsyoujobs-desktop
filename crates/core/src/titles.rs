@@ -1,0 +1,300 @@
+//! The job titles the user can pick, and those a model suggests from their resume
+//! (`coding-agent/specs/04-onboarding.md`).
+
+use std::sync::LazyLock;
+
+use findsyoujobs_sources::words::fold;
+use findsyoujobs_store::llm::{self, CallOf};
+use findsyoujobs_store::ops::{self, RequestedBy, State};
+use findsyoujobs_store::{Connection, StoreError, prefs as rows, resume};
+#[cfg(feature = "schema")]
+use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
+use serde::{Deserialize, Serialize};
+use serde_json::json;
+
+use crate::app::{NoInput, NoOutput};
+use crate::dispatch::Ctx;
+use crate::error::{CoreError, ErrorCode};
+use crate::llm::{CostSource, Kind, Message, Request, Role, complete};
+use crate::places::{Typed, unpacked};
+use crate::prefs::{self, Prefs};
+use crate::runner::kinds::OpCtx;
+use crate::scoring::no_resume;
+use crate::settings::{known, stored};
+
+/// The kind of operation that asks a model for the titles a resume fits.
+pub const KIND: &str = "titles";
+
+const TITLES: &[u8] = include_bytes!("../data/titles.tsv.gz");
+const PROMPT: &str = include_str!("titles.md");
+/// Room for the titles and for a model that thinks before it writes.
+const MAX_TOKENS: u32 = 4_096;
+const MOST: usize = 8;
+const LEAST_LETTERS: usize = 2;
+
+struct Title {
+    title: Box<str>,
+    folded: Box<str>,
+    /// Without spaces and hyphens, so "backend" finds "Back End".
+    compact: Box<str>,
+}
+
+/// The shortest title first.
+static INDEX: LazyLock<Result<Vec<Title>, String>> = LazyLock::new(|| {
+    let text = unpacked(TITLES)?;
+    let mut titles: Vec<Title> = text
+        .lines()
+        .filter_map(|line| line.split('\t').next())
+        .map(|title| {
+            let folded = fold(title);
+            Title {
+                title: title.into(),
+                compact: compact(&folded).into(),
+                folded: folded.into(),
+            }
+        })
+        .collect();
+    titles.sort_by_cached_key(|title| (title.title.chars().count(), title.folded.clone()));
+    Ok(titles)
+});
+
+fn compact(folded: &str) -> String {
+    folded.replace([' ', '-'], "")
+}
+
+/// The output of `titles.suggest`: up to 8 job titles, the best first.
+#[derive(Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+pub struct SuggestedTitles {
+    pub titles: Vec<String>,
+}
+
+pub async fn suggest(_ctx: Ctx, input: Typed) -> Result<SuggestedTitles, CoreError> {
+    let broken = |detail: String| CoreError::new(ErrorCode::ActionPanicked, detail);
+    tokio::task::spawn_blocking(move || {
+        let titles = INDEX.as_ref().map(|index| matching(index, &input.text));
+        titles.map(|titles| SuggestedTitles { titles })
+    })
+    .await
+    .map_err(|stopped| broken(stopped.to_string()))?
+    .map_err(|error| broken(format!("the title data is broken: {error}")))
+}
+
+/// A title that starts with what the user typed, then one with a word that does, then the rest.
+fn matching(index: &[Title], text: &str) -> Vec<String> {
+    let typed = fold(text);
+    if typed.chars().count() < LEAST_LETTERS {
+        return Vec::new();
+    }
+    let (tight, word) = (compact(&typed), format!(" {typed}"));
+    let mut found: [Vec<&str>; 3] = Default::default();
+    for title in index {
+        let place = if title.compact.starts_with(&tight) {
+            0
+        } else if title.folded.contains(&word) {
+            1
+        } else if title.compact.contains(&tight) {
+            2
+        } else {
+            continue;
+        };
+        found[place].push(&title.title);
+        if found[0].len() == MOST {
+            break;
+        }
+    }
+    let found = found.concat().into_iter().take(MOST);
+    found.map(str::to_owned).collect()
+}
+
+/// Queues the call that the user asked for. A call that waits or runs is the one they asked for.
+pub async fn from_resume(ctx: Ctx, input: NoInput) -> Result<Prefs, CoreError> {
+    let read = |db: &_| Ok((resume::titles_id(db)?, has_model(db)?));
+    let (kept, has_model) = ctx.store.read(read).await?;
+    kept.ok_or_else(no_resume)?;
+    if !has_model {
+        let detail = "no model does the work extract";
+        return Err(CoreError::new(ErrorCode::NoModel, detail));
+    }
+    let claim = |db: &Connection, id: &str| {
+        let last = match resume::titles_id(db)?.flatten() {
+            Some(last) => ops::get(db, &last)?,
+            None => None,
+        };
+        let is_open = last.is_some_and(|last| matches!(last.state, State::Queued | State::Running));
+        if !is_open {
+            resume::set_titles_id(db, id)?;
+        }
+        Ok(!is_open)
+    };
+    ctx.runner
+        .submit_if(KIND, RequestedBy::User, json!({}), claim)
+        .await?;
+    prefs::get(ctx, input).await
+}
+
+/// Queues the 1 call that the app makes by itself for each resume, once the app has the resume and a
+/// model to read it. A call that failed counts, so the app never repeats it by itself.
+pub(crate) async fn ask_once(ctx: &Ctx) -> Result<(), CoreError> {
+    let claim = |db: &Connection, id: &str| {
+        let is_due = resume::titles_id(db)? == Some(None) && has_model(db)?;
+        if is_due {
+            resume::set_titles_id(db, id)?;
+        }
+        Ok(is_due)
+    };
+    ctx.runner
+        .submit_if(KIND, RequestedBy::App, json!({}), claim)
+        .await
+}
+
+fn has_model(db: &Connection) -> Result<bool, StoreError> {
+    Ok(llm::route(db, Kind::Extract.name())?.model.is_some())
+}
+
+/// Asks the connected model which titles the kept resume fits, and keeps its answer. When the user has
+/// no title yet, the answer becomes their titles. A resume that replaced the one this run was queued
+/// for has a run of its own, so this one makes no call or drops its answer.
+pub(crate) async fn run(run: OpCtx, _input: NoInput) -> Result<NoOutput, CoreError> {
+    let id = run.id.clone();
+    let find = move |db: &_| Ok((is_current(db, &id)?, resume::get(db)?));
+    let (true, Some(kept)) = run.core.store.read(find).await? else {
+        return Ok(NoOutput {});
+    };
+    let request = Request {
+        kind: Kind::Extract,
+        system: PROMPT.to_owned(),
+        messages: vec![Message {
+            role: Role::User,
+            text: format!("=== RESUME ===\n{}", kept.source.markdown.trim()),
+        }],
+        max_tokens: MAX_TOKENS,
+    };
+    let titles = json!(read(&complete(&run, &request).await?.text)?);
+    let id = run.id.clone();
+    run.core
+        .store
+        .write(move |db| {
+            if !is_current(db, &id)? {
+                return Ok(());
+            }
+            rows::suggest(db, &titles, kept.version)?;
+            let mut preferences = rows::get(db)?;
+            if preferences.titles == json!([]) {
+                preferences.titles = titles;
+                rows::set(db, &preferences)?;
+            }
+            Ok(())
+        })
+        .await?;
+    Ok(NoOutput {})
+}
+
+fn is_current(db: &Connection, id: &str) -> Result<bool, StoreError> {
+    Ok(resume::titles_id(db)?.flatten().as_deref() == Some(id))
+}
+
+/// The call for the titles of the kept resume.
+#[derive(Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+pub struct TitlesCall {
+    pub state: State,
+    pub error_code: Option<ErrorCode>,
+    /// The model that the app asked, or null when no request left.
+    pub model: Option<String>,
+    /// In US dollars, or null when nobody knows.
+    #[cfg_attr(feature = "schema", schemars(schema_with = "dollars"))]
+    pub cost_usd: Option<f64>,
+    /// Null until the call ends, and when no request left.
+    pub cost_source: Option<CostSource>,
+}
+
+/// The rows behind a [`TitlesCall`].
+pub(crate) type CallRows = (ops::Operation, Option<CallOf>);
+
+pub(crate) fn last_call(db: &Connection) -> Result<Option<CallRows>, StoreError> {
+    let Some(id) = resume::titles_id(db)?.flatten() else {
+        return Ok(None);
+    };
+    let Some(operation) = ops::get(db, &id)? else {
+        return Ok(None);
+    };
+    Ok(Some((operation, llm::call_of(db, &id)?)))
+}
+
+impl TryFrom<CallRows> for TitlesCall {
+    type Error = CoreError;
+
+    fn try_from((operation, call): CallRows) -> Result<Self, CoreError> {
+        let error_code = operation.error_code.as_deref();
+        let source = call.as_ref().and_then(|call| call.cost_source.as_deref());
+        Ok(Self {
+            state: operation.state,
+            error_code: error_code
+                .map(|code| known("error_code", code))
+                .transpose()?,
+            cost_usd: call.as_ref().and_then(|call| call.cost_usd),
+            cost_source: source
+                .map(|source| known("cost_source", source))
+                .transpose()?,
+            model: call.map(|call| call.model),
+        })
+    }
+}
+
+#[cfg(feature = "schema")]
+fn dollars(_: &mut SchemaGenerator) -> Schema {
+    json_schema!({ "type": ["number", "null"] })
+}
+
+#[derive(Deserialize)]
+struct Answer {
+    titles: Vec<String>,
+}
+
+/// The first 8 titles of a reply. It drops a title that is no job title, such as one with a tag in it,
+/// and a reply with none left is no answer.
+fn read(reply: &str) -> Result<Vec<String>, CoreError> {
+    let unparseable = |detail: String| CoreError::new(ErrorCode::TitlesUnparseable, detail);
+    let object = reply
+        .find('{')
+        .zip(reply.rfind('}'))
+        .and_then(|(start, end)| reply.get(start..=end))
+        .ok_or_else(|| unparseable("the reply has no JSON object".to_owned()))?;
+    let answer: Answer = serde_json::from_str(object)
+        .map_err(|error| unparseable(format!("the reply is not a list of titles: {error}")))?;
+    let titles = answer.titles.into_iter().filter(|title| is_title(title));
+    let mut titles = prefs::distinct(titles);
+    titles.truncate(MOST);
+    if titles.is_empty() {
+        return Err(unparseable("the reply names no job title".to_owned()));
+    }
+    Ok(titles)
+}
+
+fn is_title(text: &str) -> bool {
+    let is_markup = |letter: char| "<>{}[]\\`".contains(letter) || letter.is_control();
+    text.contains(char::is_alphabetic)
+        && !text.contains(is_markup)
+        && text.trim().chars().count() <= prefs::LONGEST
+}
+
+/// The titles a model suggested, for the screen that shows the preferences.
+#[derive(Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+pub struct FromResume {
+    pub titles: Vec<String>,
+    /// Whether the user saved another resume after the model read it.
+    pub is_old: bool,
+}
+
+impl TryFrom<rows::Suggested> for FromResume {
+    type Error = CoreError;
+
+    fn try_from(row: rows::Suggested) -> Result<Self, CoreError> {
+        Ok(Self {
+            titles: stored("suggested_titles", row.titles)?,
+            is_old: row.is_old,
+        })
+    }
+}

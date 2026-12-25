@@ -6,6 +6,31 @@
     "resume": "Mijn cv",
     "settings": "Instellingen"
   },
+  "onboarding": {
+    "title": "Stel je zoektocht naar werk in",
+    "quit": "Stop wanneer je wilt. De app opent waar je was gebleven.",
+    "saved": "Wordt tussendoor bewaard",
+    "done": "{{done}} van {{all}} klaar",
+    "next": "Je volgende stap: {{step}}",
+    "now": "Volgende",
+    "continue": "Doorgaan",
+    "back": "Alle stappen",
+    "number": "Stap {{number}} van {{all}}",
+    "step": {
+      "language": "Taal en land",
+      "model": "AI-model",
+      "resume": "Je cv",
+      "wanted": "Wat je zoekt"
+    },
+    "failed": "Deze stap is niet afgerond",
+    "country_line": "Dit bepaalt beginwaarden, zoals de valuta van je salaris en de eerste plaats in je zoektocht naar werk. Je kunt ze allemaal wijzigen in Instellingen.",
+    "model_line": "Je cv gaat alleen naar de aanbieder die je kiest.",
+    "no_model": "Zonder model typ je je functietitels zelf en krijgen vacatures geen score. Je kunt later in Instellingen een model toevoegen.",
+    "without": "Beginnen zonder AI",
+    "set": "Je bent klaar",
+    "set_line": "Volg een bedrijf in Ontdekken en start dan een zoekopdracht. Die houdt alleen de nieuwe vacatures die passen bij wat je zoekt.",
+    "open": "Ontdekken openen"
+  },
   "discover": {
     "jobs": "Gevonden vacatures",
     "scanning": "Aan het zoeken",
@@ -108,7 +133,8 @@
       "unread": "Nog niet gelezen",
       "read": "Vacatures: {{number}}, gelezen: {{when}}",
       "none": "De app leest de open vacatures van elk bedrijf dat je volgt.",
-      "close": "Sluiten"
+      "close": "Sluiten",
+      "left_out": "Weggelaten, omdat ze niet passen bij wat je zoekt: {{number}}"
     },
     "sort": "Sorteren op",
     "best_match": "Beste match",
@@ -165,6 +191,8 @@
         "nice_to_haves": "Pluspunten"
       }
     },
+    "not_wanted": "Geen nieuwe vacature past bij wat je zoekt",
+    "change_wanted": "Wijzigen wat je zoekt",
     "apply": "Nu solliciteren",
     "apply_tip": "Begint een sollicitatie en schrijft een cv voor deze baan. Er wordt niets verstuurd. Het zijn 1 tot 3 aanvragen aan je AI-model",
     "applied": {
@@ -263,6 +291,7 @@
     "use": "Dit cv gebruiken",
     "keep": "Het oude houden",
     "unkept": "Het is nog niet bewaard.",
+    "asks": "Als er een AI-model verbonden is, leest het een nieuw cv 1 keer om functietitels voor te stellen. Je aanbieder kan die aanroep in rekening brengen.",
     "edit": "Bewerken",
     "save": "Bewaren",
     "text": "De tekst van je cv, in Markdown",
@@ -281,6 +310,61 @@
       "picture": "Een pagina van de pdf is een afbeelding, dus de tekst ervan ontbreekt."
     }
   },
+  "wanted": {
+    "titles": "Functietitels",
+    "add_title": "Titel toevoegen",
+    "places": "Plaatsen",
+    "add_place": "Stad, regio of op afstand toevoegen",
+    "any_place": "Zonder plaats hier telt elke plaats.",
+    "typed": "“{{text}}” toevoegen zoals getypt",
+    "remove": "{{name}} verwijderen",
+    "add": "{{name}} toevoegen",
+    "suggestions": "Suggesties",
+    "suggested": "Voorgesteld op basis van je cv",
+    "suggest": "Titels voorstellen op basis van mijn cv",
+    "again": "Opnieuw voorstellen",
+    "cost": "Dit is 1 aanroep van je AI-model, die je aanbieder in rekening kan brengen.",
+    "reading": "Je AI-model leest nu je cv.",
+    "read": "{{model}} heeft je cv gelezen.",
+    "paid": {
+      "provider": "De aanroep kostte {{cost}}, volgens de aanbieder.",
+      "price_list": "De aanroep kostte {{cost}}, volgens de prijslijst van de app.",
+      "plan": "Je abonnement dekt de aanroep.",
+      "local": "De aanroep kostte niets.",
+      "unknown": "De kosten van de aanroep zijn niet bekend."
+    },
+    "interrupted": "De app sloot tijdens de aanroep, dus het antwoord is verloren.",
+    "failed": "Je AI-model stelde geen titels voor",
+    "old": "Je cv is na deze suggesties gewijzigd.",
+    "by_hand": "Je kunt je functietitels zelf typen.",
+    "pay": "Het laagste salaris dat je zou aannemen",
+    "currency": "Valuta",
+    "amount": "Laagste salaris per jaar",
+    "a_year": "per jaar",
+    "pay_line": "Niet verplicht. Vacatures zonder salaris, of met een salaris in een andere valuta, blijven staan.",
+    "pay_wrong": "Typ een heel getal, zoals {{example}}.",
+    "types": "Soorten werk",
+    "types_line": "Een vacature die geen soort noemt, blijft staan.",
+    "type": {
+      "full_time": "Voltijd",
+      "part_time": "Deeltijd",
+      "contract": "Contract op projectbasis",
+      "temporary": "Tijdelijk",
+      "internship": "Stage",
+      "volunteer": "Vrijwilligerswerk",
+      "per_diem": "Per dag",
+      "other": "Anders"
+    },
+    "keep_one": "Er blijft minstens 1 aan.",
+    "more": "Meer filters",
+    "companies": "Bedrijven om over te slaan",
+    "add_company": "Bedrijf toevoegen",
+    "words": "Woorden om over te slaan",
+    "add_word": "Woord toevoegen",
+    "unopened": "Je zoektocht naar werk is niet geopend",
+    "unsaved": "Je zoektocht naar werk is niet bewaard",
+    "next_scan": "Wordt bij elke wijziging bewaard. De volgende zoekopdracht gebruikt het."
+  },
   "settings": {
     "sections": "Onderdelen van instellingen",
     "start_here": "Begin hier",
@@ -292,14 +376,17 @@
     "general": "Algemeen",
     "models": "AI-modellen",
     "about": "Over de app",
-    "saved": "Wordt meteen bewaard"
+    "saved": "Wordt meteen bewaard",
+    "wanted": "Zoektocht naar werk"
   },
   "general": {
     "language": "Taal van de app",
     "theme": "Weergave",
     "light": "Licht",
     "system": "Systeem",
-    "dark": "Donker"
+    "dark": "Donker",
+    "country": "Je land",
+    "pick_country": "Kies een land"
   },
   "models": {
     "providers": "Aanbieders",
@@ -383,7 +470,8 @@
     "licence_name": "AGPL-3.0.",
     "credits": "Dankbetuigingen",
     "fonts": "De 2 lettertypen vallen onder SIL OFL 1.1.",
-    "no_server": "Geen login, geen account en geen server van ons."
+    "no_server": "Geen login, geen account en geen server van ons.",
+    "data": "Plaatsen komen van GeoNames en functietitels van O*NET, beide onder CC BY 4.0. De app heeft de gegevens aangepast."
   },
   "failed": {
     "title": "De app kon niet starten",
@@ -455,6 +543,8 @@
     "unknown_application": "De app heeft deze sollicitatie niet meer.",
     "unexpected": "De app kreeg een antwoord dat hij niet verwachtte.",
     "unknown_job": "De app heeft deze vacature niet meer.",
+    "titles_unparseable": "Het antwoord van het AI-model bevatte geen functietitels die de app kan lezen.",
+    "no_title": "Je zoektocht naar werk heeft minstens 1 functietitel nodig.",
     "posting_closed": "De vacaturesite heeft deze vacature gesloten, dus de app schrijft er geen cv voor.",
     "posting_empty": "De app heeft geen tekst van deze vacature en kan er geen cv op afstemmen.",
     "resume_flat": "Je cv heeft geen koppen. Voeg er een paar toe in Mijn cv, zoals Ervaring en Vaardigheden.",

@@ -3,27 +3,35 @@ import type { UserEvent } from "@testing-library/user-event";
 import { vi } from "vitest";
 import html from "../../index.html?raw";
 import type { Input } from "../api/client";
-import type { AppInfo, Application, Resume, Settings, SettingsPatch } from "../api/types";
+import type { AppInfo, Application, Prefs, Resume, Route, Settings, SettingsPatch, Step } from "../api/types";
 import { fakeModels } from "./fake-models";
+import { fakeWanted } from "./fake-wanted";
 import { fakeTracker } from "./tracker";
 
 type Sent = { name: string; input: unknown };
 
 const info: AppInfo = { version: "0.1.0", data_dir: "/data", os: "macos", arch: "aarch64", build: "release" };
 
-export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<AppInfo>; resume?: Resume; applications?: Application[] } = {}) {
+export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<AppInfo>; resume?: Resume; applications?: Application[]; step?: Step; prefs?: Partial<Prefs> } = {}) {
   const sent: Sent[] = [];
   const reported: unknown[] = [];
   const refusals = new Map<string, unknown>();
   const answers = new Map<string, unknown>();
   const holds = new Map<string, Promise<void>>();
-  let settings: Settings = { language: "en", theme: "system", operations_retention_days: 90, log_retention_days: 30, ...kept.settings };
+  let settings: Settings = { country: "US", language: "en", theme: "system", operations_retention_days: 90, log_retention_days: 30, ...kept.settings };
   let resume = kept.resume ?? null;
   const tracker = fakeTracker(kept.applications ?? []);
   const models = fakeModels();
+  const wanted = fakeWanted(kept.step ?? "done", kept.prefs ?? {});
   vi.stubGlobal("reportError", (error: unknown) => {
     reported.push(error);
   });
+
+  /** Asks a model for titles once the core has a resume and a model to read it, as the core does by itself. */
+  function askForTitles(): void {
+    const { routes } = models.run("llm.routes.get", {}) as { routes: Route[] };
+    if (resume !== null && routes.some(({ kind, model }) => kind === "extract" && model !== null)) wanted.askOnce();
+  }
 
   function run({ name, input }: Sent): unknown {
     switch (name) {
@@ -33,6 +41,15 @@ export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<Ap
       case "settings.update":
         settings = { ...settings, ...(input as SettingsPatch) };
         return settings;
+      case "countries.list":
+        return {
+          countries: [
+            { code: "DE", currency: "EUR" },
+            { code: "FR", currency: "EUR" },
+            { code: "IN", currency: "INR" },
+            { code: "US", currency: "USD" },
+          ],
+        };
       case "jobs.list":
         return { counts: { all: 0, new: 0, closed: 0, trashed: 0 }, older: 0, to_score: 0, unfiltered: 0, jobs: [] };
       case "scoring.status":
@@ -51,11 +68,21 @@ export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<Ap
         const markdown = new TextDecoder().decode(Uint8Array.from(atob(bytes), (letter) => letter.charCodeAt(0)));
         return { markdown, format: "md", warnings: [] };
       }
-      case "resume.save":
-        resume = { source_filename: null, ...(input as Input<"resume.save">), version: (resume?.version ?? 0) + 1, updated_at: 0, warnings: [] };
+      case "resume.save": {
+        const { is_edit = false, ...source } = input as Input<"resume.save">;
+        resume = { source_filename: null, ...source, version: (resume?.version ?? 0) + 1, updated_at: 0, warnings: [] };
+        wanted.resumeSaved(is_edit);
+        askForTitles();
         return resume;
+      }
+      case "llm.providers.connect":
+      case "llm.routes.set": {
+        const answer = models.run(name, input);
+        askForTitles();
+        return answer;
+      }
       default:
-        return tracker(name, input) ?? models.run(name, input);
+        return wanted.run(name, input, settings.country) ?? tracker(name, input) ?? models.run(name, input);
     }
   }
 
@@ -66,6 +93,7 @@ export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<Ap
     answers,
     holds,
     models,
+    wanted,
     settings: () => settings,
     resume: () => resume,
     updates: () => sent.filter(({ name }) => name === "settings.update").map(({ input }) => input),
@@ -166,5 +194,5 @@ export async function openResume(user: UserEvent): Promise<void> {
 export async function openSettings(user: UserEvent): Promise<void> {
   const [sidebar] = await screen.findAllByRole("navigation");
   await user.click(within(sidebar as HTMLElement).getAllByRole("button").at(-1) as HTMLElement);
-  await screen.findByRole("combobox");
+  await screen.findAllByRole("combobox");
 }

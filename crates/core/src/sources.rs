@@ -58,6 +58,8 @@ pub struct LastRead {
     pub at: i64,
     /// How many jobs the board listed.
     pub jobs: u32,
+    /// How many new jobs the app left out, because they miss what the user looks for.
+    pub not_wanted: u32,
     /// Why the app did not read the whole board, or null when it did.
     pub failure: Option<ErrorCode>,
 }
@@ -99,6 +101,7 @@ pub async fn list(ctx: Ctx, _input: NoInput) -> Result<Sources, CoreError> {
         Some(LastRead {
             at: *at,
             jobs: board.fetched,
+            not_wanted: board.not_wanted(),
             failure: board.failure.as_ref().map(|failure| failure.code),
         })
     };

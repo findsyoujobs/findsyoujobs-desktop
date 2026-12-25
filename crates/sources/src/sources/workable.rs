@@ -4,7 +4,7 @@ use url::Url;
 
 use crate::board::{Address, Page, Source, jobs, json, only_workplace, path, place, places, whole};
 use crate::http::{Reply, SourceError};
-use crate::posting::Posting;
+use crate::posting::{JobType, Posting};
 use crate::text::{moment, plain};
 
 pub(crate) const SOURCE: Source = Source {
@@ -29,6 +29,7 @@ struct Job {
     url: String,
     locations: Option<Vec<Location>>,
     telecommuting: Option<bool>,
+    employment_type: Option<String>,
     published_on: Option<String>,
     description: Option<String>,
 }
@@ -64,6 +65,7 @@ fn read(_address: &Address, reply: &Reply) -> Result<Page, SourceError> {
             company: company.clone(),
             location_text: places(locations.map(|at| place(at.city, at.region, at.country))),
             workplace: only_workplace(job.telecommuting == Some(true), false, false),
+            job_types: JobType::from_text(&job.employment_type.unwrap_or_default()),
             description: plain(&job.description.unwrap_or_default()),
             posted_at: moment(&posted_text),
             posted_text,

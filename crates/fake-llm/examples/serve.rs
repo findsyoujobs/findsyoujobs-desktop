@@ -5,10 +5,11 @@
 //! `sleep 3600 | cargo run -p findsyoujobs-fake-llm --example serve -- models answer refused`
 //!
 //! `held` starts a reply that never ends. `scores` stands for every request after the replies in
-//! front of it: a posting gets a score whose reasons quote it, and any other request gets `models`,
-//! `answer`, or for a resume with numbered lines a choice of those lines. That choice puts the
-//! lines with a word of the guidance first and leaves out the last line. Guidance that starts with
-//! `Add` stands for a model that lies: its answer holds the guidance as a line of its own.
+//! front of it: a posting gets a score whose reasons quote it, a resume gets job titles, and any
+//! other request gets `models` or `answer`. A resume with numbered lines gets a choice of those
+//! lines, to tailor it. That choice puts the lines with a word of the guidance first and leaves out
+//! the last line. Guidance that starts with `Add` stands for a model that lies: its answer holds
+//! the guidance as a line of its own.
 
 use std::error::Error;
 use std::io;
@@ -16,6 +17,7 @@ use std::io;
 use findsyoujobs_fake_llm::{FakeLlm, Received, Reply};
 use serde_json::{Value, json};
 
+const TITLES: &str = r#"{"titles": ["Backend Engineer", "Platform Engineer", "Site Reliability Engineer", "Software Engineer"]}"#;
 const MODELS: [&str; 2] = ["anthropic/claude-haiku-5.5", "a-model/from-the-fake-server"];
 
 fn json_reply(status: u16, body: &Value) -> Reply {
@@ -41,12 +43,13 @@ fn reply(name: &str) -> Result<Reply, String> {
     match name {
         "models" => Ok(models()),
         "answer" => Ok(answer("ready")),
+        "titles" => Ok(answer(TITLES)),
         "refused" => Ok(json_reply(
             401,
             &json!({ "error": { "code": 401, "message": "User not found." } }),
         )),
         _ => Err(format!(
-            "{name} is none of models, answer, refused, held and scores"
+            "{name} is none of models, answer, titles, refused, held and scores"
         )),
     }
 }
@@ -106,6 +109,12 @@ fn scores(request: &Received) -> Reply {
         return models();
     }
     let asked = request.json().unwrap_or_default();
+    if asked["messages"][0]["content"]
+        .as_str()
+        .is_some_and(|prompt| prompt.contains("name the job titles"))
+    {
+        return answer(TITLES);
+    }
     let question = asked["messages"]
         .as_array()
         .and_then(|messages| messages.last()?["content"].as_str())

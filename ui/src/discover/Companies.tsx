@@ -78,6 +78,9 @@ function Company({ shell: { t, settings }, store, source }: Pick<Props, "shell" 
               : t("discover.follow.read", { number: count(settings.language, last_read.jobs), when: moment(settings.language, last_read.at) }),
           ].join(" · ")}
         </p>
+        {last_read !== null && last_read.not_wanted > 0 && (
+          <p className="text-[12px] text-ink3">{t("discover.follow.left_out", { number: count(settings.language, last_read.not_wanted) })}</p>
+        )}
         {failure !== null && <p className="text-[12px] text-bad">{t(`error.${failure}`)}</p>}
       </div>
       <button

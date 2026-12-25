@@ -8,7 +8,7 @@ import type { Ready } from "../shell";
 import type { DiscoverStore, Failed } from "./store";
 import { moment } from "./words";
 
-export type Setting = "resume" | "models";
+export type Setting = "resume" | "models" | "wanted";
 
 const axes = ["location_preference", "hard_requirements", "core_stack", "years", "level", "logistics", "nice_to_haves"] as const satisfies readonly Axis[];
 const kinds = ["fit", "gap"] as const satisfies readonly ReasonKind[];
