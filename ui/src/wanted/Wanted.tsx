@@ -6,6 +6,8 @@ import { dollars } from "../dollars";
 import { Failure } from "../Failure";
 import { Icon } from "../icons";
 import { chosen, pill } from "../pill";
+import { type ModelsStore, readerOf } from "../settings/models";
+import { fixWords } from "../settings/Providers";
 import type { Ready } from "../shell";
 import { Switch } from "../Switch";
 import { because, goesOn, joined } from "../usage/holds";
@@ -21,6 +23,17 @@ const quiet = "min-h-[34px] shrink-0 rounded-[9px] bg-panel px-[13px] text-[13px
 const heading = "text-[13px] font-bold";
 const small = "text-[12px] leading-[1.45] text-mute";
 
+/** The way to an AI model that its provider refused. */
+type Fix = { words: string; go: () => void } | undefined;
+type Props = {
+  shell: Ready;
+  store: WantedStore;
+  models: ModelsStore;
+  /** Leads to the AI models. */
+  fix: () => void;
+  inOnboarding?: boolean;
+  noReader?: string | undefined;
+};
 type FormProps = { shell: Ready; prefs: Prefs; save: (patch: PrefsPatch) => void };
 
 /** `all` with `item` turned on or off, in the order of `all`. */
@@ -49,19 +62,19 @@ function Paid({ shell: { t, settings }, asked: { model, cost_usd, cost_source, s
   return <p className={small}>{`${read}${t(`wanted.paid.${cost_source}`, { cost })}`}</p>;
 }
 
-function NoTitles({ shell, store, error, line }: { shell: Ready; store: WantedStore; error: unknown; line?: string | undefined }) {
+function NoTitles({ shell, store, fix, error, line }: { shell: Ready; store: WantedStore; fix: Fix; error: unknown; line?: string | undefined }) {
   const { t } = shell;
   if (error instanceof CoreError && nothingToAsk.includes(error.code)) {
     return <p role="status" className={small}>{`${t(`error.${error.code}`)} ${t("wanted.by_hand")}`}</p>;
   }
-  return <Failure t={t} title={t("wanted.failed")} holds={t("wanted.by_hand")} error={error} line={line} again={t("failed.retry")} retry={store.suggest} />;
+  return <Failure t={t} title={t("wanted.failed")} holds={t("wanted.by_hand")} error={error} line={line} again={fix?.words ?? t("failed.retry")} retry={fix?.go ?? store.suggest} />;
 }
 
 /** The titles the user's AI model finds in their resume: how the call goes, what it cost, and what to add. */
-function Suggested({ shell, store, noReader, state: { prefs, unasked } }: { shell: Ready; store: WantedStore; noReader: string | undefined; state: Kept }) {
+function Suggested({ shell, store, noReader, fix, state: { prefs, unasked } }: { shell: Ready; store: WantedStore; noReader: string | undefined; fix: Fix; state: Kept }) {
   const { t } = shell;
   const { titles_call: asked, suggested } = prefs;
-  if (unasked) return <NoTitles shell={shell} store={store} error={unasked.error} />;
+  if (unasked) return <NoTitles shell={shell} store={store} fix={fix} error={unasked.error} />;
   if (asked?.waits_for) {
     return <p role="status" className="text-[12.5px] leading-[1.45] font-semibold text-warnInk">{joined(because(shell, asked.waits_for), goesOn(shell, asked.waits_for))}</p>;
   }
@@ -78,7 +91,7 @@ function Suggested({ shell, store, noReader, state: { prefs, unasked } }: { shel
     const error = error_code === null ? undefined : new CoreError("titles.from_resume", error_code, "");
     return (
       <>
-        <NoTitles shell={shell} store={store} error={error} line={error_code === null ? t("wanted.interrupted") : undefined} />
+        <NoTitles shell={shell} store={store} fix={fix} error={error} line={error_code === null ? t("wanted.interrupted") : undefined} />
         <Paid shell={shell} asked={asked} />
       </>
     );
@@ -224,9 +237,11 @@ function More({ shell: { t, settings }, prefs, save }: FormProps) {
  * In onboarding it fills the open step in 2 columns, and the step waits for a title. `noReader` says why no AI model
  * can suggest titles, and takes the place of the button that asks one.
  */
-export function Wanted({ shell, store, inOnboarding = false, noReader }: { shell: Ready; store: WantedStore; inOnboarding?: boolean; noReader?: string | undefined }) {
+export function Wanted({ shell, store, models, fix, inOnboarding = false, noReader }: Props) {
   const { t } = shell;
   const state = useSyncExternalStore(store.subscribe, store.read);
+  const known = useSyncExternalStore(models.subscribe, models.read);
+  const refused = known.phase === "kept" && readerOf(known) === null ? known.providers.find(({ connection }) => connection?.refused) : undefined;
   if (state.phase === "loading") return <div aria-busy="true" className="h-[320px] shrink-0 rounded-2xl bg-fill" />;
   if (state.phase === "unopened") {
     return <Failure t={t} title={t("wanted.unopened")} error={state.error} again={t("failed.retry")} retry={store.open} />;
@@ -263,7 +278,7 @@ export function Wanted({ shell, store, inOnboarding = false, noReader }: { shell
                 needsOne={inOnboarding ? undefined : t("error.no_title")}
                 put={(titles) => store.save({ titles })}
               />
-              <Suggested shell={shell} store={store} noReader={noReader} state={state} />
+              <Suggested shell={shell} store={store} noReader={noReader} fix={refused && { words: fixWords(t, refused), go: fix }} state={state} />
             </div>
             <div className="flex flex-col gap-1.5">
               <Picker

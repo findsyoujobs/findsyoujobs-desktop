@@ -1,6 +1,7 @@
 import { call, on } from "../api/client";
-import type { Connect, KnownProvider, Provider, Providers, Route, SetRoute } from "../api/types";
+import type { Company, Connect, KnownProvider, Provider, Providers, Route, SetRoute, Subscription } from "../api/types";
 
+type Plan = { phase: "known"; subscription: Subscription } | { phase: "failed"; error: unknown };
 type List = { phase: "loading" } | { phase: "listed"; models: string[] } | { phase: "unlisted"; error: unknown };
 type Loading = { phase: "loading" };
 type Unopened = { phase: "unopened"; error: unknown };
@@ -11,6 +12,12 @@ export type Kept = {
   pricesChecked: string;
   routes: Route[];
   lists: Partial<Record<Provider, List | undefined>>;
+  /** What the tool behind each plan said about its sign-in, once it answered. */
+  plans: Partial<Record<Provider, Plan>>;
+  /** The provider the user picked for all the work. */
+  picked: Provider | undefined;
+  /** The company whose options show, or null once the user folded it. */
+  unfolded: Company | null | undefined;
   /** The provider whose key and address the user types. */
   form: Form | undefined;
   /** Why the last change did not happen. */
@@ -30,7 +37,43 @@ export type ModelsStore = {
   disconnect: (provider: Provider) => void;
   test: (provider: Provider) => void;
   route: (route: SetRoute) => void;
+  pick: (provider: Provider) => void;
+  unfold: (company: Company | null) => void;
+  /** Connects the plan if it needs that, and gives the provider every kind of work. Tells if it went through. */
+  use: (provider: Provider) => Promise<boolean>;
+  check: (provider: Provider) => void;
+  /** Asks about each plan that is not signed in, now and each time the window gets the focus, until the call of what it returns. */
+  watch: () => () => void;
 };
+
+/** Tells if calls can go through a connected provider, as far as its last call and its last test say. */
+export function works({ connection }: KnownProvider): boolean {
+  return connection !== null && !connection.refused && connection.last_test?.state !== "failed";
+}
+
+/** The model that reads a resume, or null if none is connected. It is unknown until the providers open. */
+export function readerOf(models: ModelsState): string | null | undefined {
+  if (models.phase !== "kept") return undefined;
+  const route = models.routes.find(({ kind }) => kind === "extract");
+  return models.providers.some((known) => known.provider === route?.provider && works(known)) ? (route?.model ?? null) : null;
+}
+
+export function subscriptionOf({ plans }: Kept, provider: Provider): Subscription | undefined {
+  const plan = plans[provider];
+  return plan?.phase === "known" ? plan.subscription : undefined;
+}
+
+/** The provider that all the work goes to once the user goes on: their own pick, the one that has work now, or the first plan the app found. */
+export function pickOf(kept: Kept): KnownProvider | undefined {
+  const { providers, routes, picked } = kept;
+  const canWork = (known: KnownProvider): boolean => {
+    const state = subscriptionOf(kept, known.provider)?.state;
+    return state === undefined ? works(known) : state === "signed_in";
+  };
+  const usable = providers.filter(canWork);
+  const named = [picked, ...routes.map((route) => route.provider)];
+  return named.map((name) => usable.find(({ provider }) => provider === name)).find((known) => known !== undefined) ?? usable.find(({ command }) => command !== null);
+}
 
 /** Tells if the core lists the provider's models without its key. The rest wait for a test, because only a test and a model call may read the keychain. */
 export function listsWithoutKey({ connection, default_base_url }: KnownProvider): boolean {
@@ -44,6 +87,7 @@ export function listsWithoutKey({ connection, default_base_url }: KnownProvider)
 export function startModels(changed: () => void): ModelsStore {
   const watchers = new Set<() => void>();
   let state: ModelsState = { phase: "loading" };
+  const checking = new Set<Provider>();
   let listening = false;
   let asked = 0;
 
@@ -76,7 +120,7 @@ export function startModels(changed: () => void): ModelsStore {
     const { routes } = await call("llm.routes.get", {});
     if (turn !== asked) return;
     const kept = { providers, pricesChecked: prices_checked, routes };
-    show(state.phase === "kept" ? { ...state, ...kept } : { phase: "kept", ...kept, lists: {}, form: undefined, failed: undefined });
+    show(state.phase === "kept" ? { ...state, ...kept } : { phase: "kept", ...kept, lists: {}, plans: {}, picked: undefined, unfolded: undefined, form: undefined, failed: undefined });
   }
 
   const relist = (): Promise<void> => refresh(() => call("llm.providers.list", {}));
@@ -94,8 +138,10 @@ export function startModels(changed: () => void): ModelsStore {
     if (listening) return;
     listening = true;
     try {
-      await on("operation.changed", ({ id, kind, state: now }) => {
-        if (kind === "llm_test" && now !== "queued" && now !== "running") void showTest(id).catch(refused);
+      await on("operation.changed", ({ id, kind, state: now, error_code }) => {
+        if (now === "queued" || now === "running") return;
+        if (kind === "llm_test") void showTest(id).catch(refused);
+        else if (error_code === "auth_failed") void relist().catch(refused);
       });
     } catch (error: unknown) {
       listening = false;
@@ -153,8 +199,51 @@ export function startModels(changed: () => void): ModelsStore {
     changeForm(provider, undefined);
     changed();
     if (state.phase !== "kept") return;
-    change({ lists: { ...state.lists, [provider]: undefined } });
-    if (state.providers.some((known) => known.provider === provider && listsWithoutKey(known))) await list(provider);
+    change({ picked: provider, lists: { ...state.lists, [provider]: undefined } });
+    const known = state.providers.find((each) => each.provider === provider);
+    const listing = known && listsWithoutKey(known) ? list(provider) : undefined;
+    if (known?.command === null) await attempt(() => test(provider));
+    await listing;
+  }
+
+  async function use(provider: Provider): Promise<boolean> {
+    change({ failed: undefined });
+    try {
+      const known = state.phase === "kept" ? state.providers.find((each) => each.provider === provider) : undefined;
+      if (known?.command && (known.connection === null || known.connection.refused)) await refresh(() => call("llm.providers.connect", { provider }));
+      if (state.phase === "kept" && state.routes.some((route) => route.provider !== provider || route.model === null)) {
+        const model = provider === "local" ? (known?.connection?.last_test?.answer?.model ?? null) : null;
+        change({ routes: (await call("llm.routes.set_all", { provider, model })).routes });
+      }
+    } catch (error: unknown) {
+      refused(error);
+      return false;
+    }
+    changed();
+    return true;
+  }
+
+  async function check(provider: Provider): Promise<void> {
+    const put = (plan: Plan): void => {
+      if (state.phase === "kept") change({ plans: { ...state.plans, [provider]: plan } });
+    };
+    if (checking.has(provider)) return;
+    checking.add(provider);
+    try {
+      put({ phase: "known", subscription: await call("llm.subscriptions.check", { provider }) });
+    } catch (error: unknown) {
+      reportError(error);
+      put({ phase: "failed", error });
+    } finally {
+      checking.delete(provider);
+    }
+  }
+
+  function look(): void {
+    if (state.phase !== "kept") return;
+    for (const { provider, command } of state.providers) {
+      if (command !== null && subscriptionOf(state, provider)?.state !== "signed_in") void check(provider);
+    }
   }
 
   async function test(provider: Provider): Promise<void> {
@@ -195,6 +284,15 @@ export function startModels(changed: () => void): ModelsStore {
     open: () => void open(),
     list: (provider) => void list(provider),
     edit: (provider) => change({ form: provider && { provider, saving: false, error: undefined } }),
+    pick: (provider) => change({ picked: provider }),
+    unfold: (company) => change({ unfolded: company, form: undefined }),
+    use,
+    check: (provider) => void check(provider),
+    watch() {
+      look();
+      window.addEventListener("focus", look);
+      return () => window.removeEventListener("focus", look);
+    },
     connect: (input) => void connect(input),
     disconnect: (provider) => void attempt(() => disconnect(provider)),
     test: (provider) => void attempt(() => test(provider)),

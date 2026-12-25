@@ -78,7 +78,7 @@ function Screens({ shell, discover, applicant, applications, resume, models, wan
   }
 
   function open(next: Place): void {
-    if (next === "models") models.open();
+    if (next === "models" || next === "wanted") models.open();
     if (next === "wanted") wanted.open();
     if (next === "applicant") applicant.open();
     if (next === "mailbox") mailbox.open();

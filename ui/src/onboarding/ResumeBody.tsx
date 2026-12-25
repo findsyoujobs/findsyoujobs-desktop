@@ -6,17 +6,12 @@ import { Check } from "../resume/Check";
 import { Blocks, FileButton, FileCard, Page, Reading, savedWords, sizeWords, Text, Upload } from "../resume/MyResume";
 import type { Editing, Read, ResumeState, ResumeStore } from "../resume/resume";
 import { quiet } from "../settings/controls";
-import type { ModelsState } from "../settings/models";
+import { type ModelsState, readerOf } from "../settings/models";
 import type { Ready } from "../shell";
 
 type Props = { shell: Ready; store: ResumeStore };
 /** Tells if the user can go on, and the line beside the button that takes them. */
 type Way = { isOpen: boolean; before?: string | undefined };
-
-/** The model that reads a resume, or null if none is connected. It is unknown until the providers open. */
-export function readerOf(models: ModelsState): string | null | undefined {
-  return models.phase === "kept" ? (models.routes.find(({ kind }) => kind === "extract")?.model ?? null) : undefined;
-}
 
 /** What the AI model does with a new resume, and that the call can cost money. */
 function readsIt(t: Translate, models: ModelsState): string | undefined {

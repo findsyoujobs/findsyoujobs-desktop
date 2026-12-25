@@ -79,7 +79,7 @@ export function Settings({ shell, applicant, models, wanted, mailbox, applicatio
           {section === "models" && <AiModels shell={shell} store={models} usage={usage} />}
           {section === "wanted" && (
             <>
-              <Wanted shell={shell} store={wanted} />
+              <Wanted shell={shell} store={wanted} models={models} fix={() => open("models")} />
               <p className="text-[12.5px] text-ink3">{t("wanted.next_scan")}</p>
             </>
           )}

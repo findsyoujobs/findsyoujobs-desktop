@@ -115,10 +115,10 @@ test("a new user walks from the language to Discover in 1 card, and the app then
   expect(core.settings()).toMatchObject({ language: "en", country: "IN" });
   await heading("Set up your job search. 1 of 4 ready.", 1);
   expect(card()).toEqual(["Language and country | English · India | Change", "[AI model]", `3 | Your resume | ${resumeKinds}`, `4 | What you want | ${wantedLine}`]);
-  await press(user, "Set up, OpenRouter");
+  await press(user, "Add a key, OpenRouter");
   await user.type(screen.getByLabelText("API key"), "sk-test-key-WXYZ");
-  await press(user, "Save");
-  await press(user, "Continue");
+  await press(user, "Check key");
+  await press(user, "Continue with OpenRouter");
 
   await heading("Your resume");
   await heading("Set up your job search. 2 of 4 ready.", 1);
@@ -248,12 +248,12 @@ test.each(["Cancel", "Start without AI", "Change, Your resume"])("%s on the AI m
   const core = fakeCore({ step: "wanted", resume, prefs: { titles: ["Cook"] } });
   const user = await launch(core);
   await press(user, "Set up, AI model");
-  await press(user, "Set up, OpenRouter");
+  await press(user, "Add a key, OpenRouter");
   await screen.findByRole("form", { name: "OpenRouter" });
   await user.click(way === "Cancel" ? within(foot("Start without AI")).getByRole("button", { name: way }) : button(way));
   await heading(way === "Change, Your resume" ? "Your resume" : "What you want");
   await press(user, "Set up, AI model");
-  await screen.findByRole("button", { name: "Set up, OpenRouter" });
+  await screen.findByRole("button", { name: "Add a key, OpenRouter" });
   expect(screen.queryByRole("form")).toBeNull();
 });
 
@@ -264,10 +264,10 @@ test("an AI model the user went without is a skipped row, and Set up opens it ag
   expect(card()[1]).toBe("AI model | Skipped · jobs get no score | Set up");
   await press(user, "Set up, AI model");
   await heading("AI model");
-  await press(user, "Set up, OpenRouter");
+  await press(user, "Add a key, OpenRouter");
   await user.type(screen.getByLabelText("API key"), "sk-test-key-WXYZ");
-  await press(user, "Save");
-  await press(user, "Continue");
+  await press(user, "Check key");
+  await press(user, "Continue with OpenRouter");
   await heading("Your resume");
   await heading("Set up your job search. 2 of 4 ready.", 1);
   expect(card()[1]).toBe("AI model | OpenRouter | Change");
@@ -277,25 +277,26 @@ test("with a resume kept, the form of a provider says before Save that the model
   const core = fakeCore({ step: "wanted", resume, prefs: { titles: ["Cook"] } });
   const user = await launch(core);
   await press(user, "Set up, AI model");
-  await press(user, "Set up, OpenRouter");
+  await press(user, "Add a key, OpenRouter");
   const form = await screen.findByRole("form", { name: "OpenRouter" });
   expect(within(form).getByText(connectingReads)).toBeTruthy();
   expect(core.wanted.calls()).toBe(0);
   await press(user, "Set up, A model on this computer");
   await screen.findByRole("form", { name: "A model on this computer" });
   expect(screen.queryByText(connectingReads)).toBeNull();
-  await press(user, "Set up, OpenRouter");
+  await press(user, "Add a key, OpenRouter");
   await user.type(screen.getByLabelText("API key"), "sk-test-key-WXYZ");
-  await press(user, "Save");
+  await press(user, "Check key");
   await vi.waitFor(() => expect(core.wanted.calls()).toBe(1));
-  await press(user, "Set up, An OpenAI API key");
+  await press(user, /^OpenAI/);
+  await press(user, "Add a key, An OpenAI API key");
   await screen.findByRole("form", { name: "An OpenAI API key" });
   expect(screen.queryByText(connectingReads)).toBeNull();
 });
 
 test("with no resume yet, the form of a provider names no call", async () => {
   const user = await launch(fakeCore({ step: "model" }));
-  await press(user, "Set up, OpenRouter");
+  await press(user, "Add a key, OpenRouter");
   await screen.findByRole("form", { name: "OpenRouter" });
   expect(screen.queryByText(connectingReads)).toBeNull();
 });
@@ -401,12 +402,12 @@ test("old suggestions offer no new call without a model, and a connected model o
   expect(await screen.findByText(/^No AI model is connected, so/)).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Suggest again" })).toBeNull();
   await press(user, "Set up, AI model");
-  await press(user, "Set up, OpenRouter");
+  await press(user, "Add a key, OpenRouter");
   core.wanted.hold();
   await user.type(screen.getByLabelText("API key"), "sk-test-key-WXYZ");
-  await press(user, "Save");
+  await press(user, "Check key");
   await emit(eventChannel, core.wanted.end("titles_unparseable"));
-  await press(user, "Continue");
+  await press(user, "Continue with OpenRouter");
   await heading("What you want");
   expect(screen.queryByText(/^No AI model is connected, so/)).toBeNull();
 });

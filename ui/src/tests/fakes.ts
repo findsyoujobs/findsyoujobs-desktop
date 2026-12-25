@@ -82,6 +82,7 @@ export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<Ap
         return resume;
       }
       case "llm.providers.connect":
+      case "llm.routes.set_all":
       case "llm.routes.set": {
         const answer = models.run(name, input);
         askForTitles();
@@ -178,6 +179,7 @@ function fakeMethods(): void {
       this.open = false;
     },
   });
+  Object.assign(HTMLElement.prototype, { scrollIntoView: () => undefined });
 }
 
 export async function openPage(): Promise<void> {

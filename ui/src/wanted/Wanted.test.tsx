@@ -256,7 +256,7 @@ test("R4.10: the places start as the user's country, follow a new one, and stop 
   await user.click(screen.getByRole("button", { name: "General" }));
   await user.selectOptions(screen.getByRole("combobox", { name: "Your country" }), "India");
   await user.click(screen.getByRole("button", { name: "Job search" }));
-  await vi.waitFor(() => expect(core.sent.at(-1)?.name).toBe("prefs.get"));
+  await vi.waitFor(() => expect(core.sent.filter(({ name }) => ["settings.update", "prefs.get"].includes(name)).at(-1)?.name).toBe("prefs.get"));
   expect(screen.getByText("With no place here, every place counts.")).toBeTruthy();
 });
 
@@ -265,9 +265,9 @@ test("a provider connected in Settings starts the 1 call for a kept resume, and 
   const { core, user } = await launch(fakeCore({ resume, prefs: { titles: ["Cook"] } }));
   expect(core.wanted.calls()).toBe(0);
   await user.click(screen.getByRole("button", { name: "AI models" }));
-  await user.click(await screen.findByRole("button", { name: "Set up, OpenRouter" }));
+  await user.click(await screen.findByRole("button", { name: "Add a key, OpenRouter" }));
   await user.type(screen.getByLabelText("API key"), "sk-test-key-WXYZ");
-  await user.click(screen.getByRole("button", { name: "Save" }));
+  await user.click(screen.getByRole("button", { name: "Check key" }));
   await vi.waitFor(() => expect(core.wanted.calls()).toBe(1));
   await user.click(screen.getByRole("button", { name: "Job search" }));
   expect(await screen.findByRole("button", { name: "Add Backend Engineer" })).toBeTruthy();
