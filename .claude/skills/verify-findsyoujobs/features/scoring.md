@@ -31,9 +31,9 @@ Preconditions:
 
   The file `$log` then holds its address, `<fake>` below.
 - A fresh launch. `qa.py doctor --run <run>` prints no `FAIL` line.
-- This computer is online. The recipe reads 1 public job board.
+- This computer is online. The first scan reads 356 public job boards.
 
-- **Get jobs.** Run `qa.py click --run <run> --role button --name "Companies you follow"`, `qa.py fill --run <run> --role textbox --name "Link to a company's job board" --value "https://job-boards.greenhouse.io/gitlab"` and `qa.py click --run <run> --role button --name "Follow"`. Run `qa.py wait --run <run> --line 'button "Stop following GitLab"' --seconds 90`, then click "Close".
+- **Get jobs.** Run `qa.py click --run <run> --role button --name "Companies you follow"`, `qa.py fill --run <run> --role textbox --name "Link to a company's job board" --value "https://job-boards.greenhouse.io/gitlab"` and `qa.py click --run <run> --role button --name "Follow"`. Run `qa.py wait --run <run> --line 'button "Stop following GitLab"' --seconds 90`, then click "Close". Wait for the end of the scan. Fill the searchbox "Search jobs" with `gitlab`, so the run scores only those jobs.
 - **Read what is missing.** The bar has `To score jobs, the app needs an AI model.` Run `qa.py shot --run <run> 1-no-model`.
 - **Set a model.** Click "Open AI models". Connect OpenRouter with the key `sk-or-v1-fake-0123456789abcdef-GOOD` and the address `<fake>`, and test it, as in [AI models](./ai-models.md). Click "Discover".
 - **Read the count.** The bar has a text that starts with `Jobs to score:`, and the fake server has had no request with a posting. Run `qa.py shot --run <run> 3-to-score`.
@@ -48,4 +48,4 @@ Preconditions:
 
 - Never type a real key, and never leave "Address" empty. A run without the fake server's address pays the real provider for each job.
 - The fake server's score follows the length of the job's title. It says nothing about how well a real model judges.
-- The list shows jobs posted in the last 30 days until you remove that filter, and "Score now" scores only the jobs that the list shows.
+- "Score now" scores the jobs of the tab that pass the search and the filters, those in the closed fold "Show older jobs" too. Turn a filter on first to score fewer.

@@ -61,6 +61,24 @@ async fn a_page_that_never_loads_ends_at_the_callers_deadline_and_the_tab_loads_
 }
 
 #[tokio::test]
+async fn a_load_stops_also_while_its_document_takes_the_page() -> Outcome {
+    let rig = Rig::start().await?;
+    let page = rig.blank().await?;
+    let stuck = rig.site.url("stuck.html");
+    for step in 0..60 {
+        let load = page.navigate(&stuck);
+        assert!(
+            within(Duration::from_micros(step * 150), load)
+                .await
+                .is_err()
+        );
+        done(page.stop_loading()).await?;
+        done(page.navigate(&rig.site.url("blur.html"))).await?;
+    }
+    Ok(())
+}
+
+#[tokio::test]
 async fn a_download_is_refused_and_the_page_stays() -> Outcome {
     let rig = Rig::start().await?;
     let page = rig.at("download.html").await?;

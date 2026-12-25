@@ -41,6 +41,7 @@ const WORLD: &str = "findsyoujobs";
 const VERBS: &str = include_str!("verbs.js").trim_ascii_end();
 const ARRIVAL: &str = "({url: location.href, status: performance.getEntriesByType('navigation')[0]?.responseStatus ?? 0})";
 const NAVIGATED: &str = "the page moved on or removed it";
+const SWAPPING: &str = "Not attached to an active page";
 
 /// An open tab. Its clones share it, and the tab closes when the last one drops.
 #[derive(Clone)]
@@ -348,10 +349,15 @@ impl Page {
         self.0.state.borrow().ended.clone()
     }
 
-    /// Gives up the loads that still run.
+    /// Gives up the loads that still run. Chrome refuses while a new document takes the page, and the
+    /// event of that document can come before Chrome is done, so this asks until Chrome does it.
     pub async fn stop_loading(&self) -> Result<(), PageError> {
-        self.call(&StopLoading {}).await?;
-        Ok(())
+        loop {
+            match self.call(&StopLoading {}).await {
+                Err(PageError::Cdp(CdpError::Refused { message, .. })) if message == SWAPPING => {}
+                stopped => return stopped.map(|_| ()),
+            }
+        }
     }
 
     /// Ends the script that runs now.

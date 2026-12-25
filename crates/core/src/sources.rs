@@ -41,6 +41,8 @@ pub struct Sources {
 pub struct LastScan {
     /// How many boards the app did not read whole. The next scan reads them again.
     pub unread: u32,
+    /// Whether the app read no board at all, so the scan failed.
+    pub read_none: bool,
     /// How many new jobs the app left out, because they miss what the user looks for.
     pub not_wanted: u32,
 }
@@ -124,6 +126,7 @@ pub async fn list(ctx: Ctx, _input: NoInput) -> Result<Sources, CoreError> {
         .collect();
     let last_scan = last.as_ref().map(|(_, report)| LastScan {
         unread: report.unread(),
+        read_none: report.read_none(),
         not_wanted: report.boards.iter().map(BoardReport::not_wanted).sum(),
     });
     Ok(Sources { sources, last_scan })
