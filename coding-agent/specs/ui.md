@@ -334,7 +334,7 @@ The list column (`panel`, a `line` border on its right) holds, from the top:
 3. The filters that are on, as 28 px chips with an x, such as "Last 30 days", "Score 75+", "No Remote", "Commute 30 min or less" and "Lists pay". Each x is named for its filter, such as "Remove filter: commute 30 minutes or less" or "Remove filter: only jobs that list pay". At the right, a "Sort by" select with "Best match", "Newest" and "Salary", and a 30 px flip button named "Highest first", "Lowest first", "Newest first" or "Oldest first".
 4. Tabs named "Job state", each with its count: "All", "New", "Queued", "Applied", "Closed" and "Trashed".
 5. The job rows.
-6. The fold "Show older jobs" with its count, closed by default. Its tooltip reads "Older jobs: posted more than 14 days ago, or closed". The Closed tab folds nothing ([R5.29][R5.29]).
+6. The fold "Show older jobs" with its count, closed by default. Its tooltip reads "Older jobs: posted more than 14 days ago". The Closed tab folds nothing, and no other tab but "Trashed" holds a closed job ([R5.29][R5.29]).
 
 **A job row.** A 40 px avatar (radius 10), the title (14 px, 600), "Company · Place" (12.5 px), and "2d · Greenhouse" (11.5 px) with the row's chips and flag icons in their colours. The score badge sits at the right: at least 38 by 28 px, radius 8, 14 px, 700, in its tone ([section 3.5][s-tones]). The selected row is `rowSel`, and a closed or trashed row that isn't selected shows at 0.6 opacity.
 

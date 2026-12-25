@@ -71,7 +71,7 @@
       "duplicate": "Duplicado"
     },
     "older": "Mostrar empleos más antiguos",
-    "older_tip": "Empleos más antiguos: publicados hace más de 14 días, o cerrados",
+    "older_tip": "Empleos más antiguos: publicados hace más de 14 días",
     "folded": "Publicados hace más de 14 días: {{number}}",
     "empty": "Aún no hay empleos",
     "first_look": "Estoy buscando tus primeros empleos.",

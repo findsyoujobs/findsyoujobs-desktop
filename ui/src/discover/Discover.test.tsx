@@ -41,7 +41,7 @@ function row(id: string, title: string, more: Partial<JobRow> = {}): JobRow {
 const rows = [
   row("1", "AI Engineer", { is_new: true, is_duplicate: true, pay: { min: 90_000, max: 120_000, currency: "EUR", text: "€90,000 to €120,000" } }),
   row("2", "Backend Engineer", { company: "Kestrel Data", source: "lever", pay: { min: null, max: null, currency: null, text: "competitive" } }),
-  row("3", "Data Engineer", { is_older: true, is_closed: true }),
+  row("3", "Data Engineer", { is_older: true }),
 ];
 
 function list(jobs: JobRow[], more: Partial<JobList> = {}): JobList {
@@ -282,6 +282,15 @@ test("the top of the list counts the jobs in the closed fold, and 1 press shows 
   expect(screen.queryByText(/^Posted more than 14 days ago/)).toBeNull();
   await user.click(screen.getByRole("button", { name: /Show older jobs/ }));
   expect(screen.getByText("Posted more than 14 days ago: 1")).toBeTruthy();
+});
+
+test("the Closed tab lists the jobs their boards took down, each with its mark", async () => {
+  const { core, user } = await launch();
+  core.answers.set("jobs.list", list([row("4", "Nurse", { is_closed: true })], { counts: { all: 3, new: 1, closed: 1, trashed: 0 } }));
+  await user.click(screen.getByRole("button", { name: /^Closed ?1$/ }));
+  await vi.waitFor(() => expect(titles()).toEqual(["Nurse"]));
+  expect(within(jobButton("Nurse")).getByText("Closed")).toBeTruthy();
+  expect(sent(core, "jobs.list").at(-1)).toMatchObject({ tab: "closed" });
 });
 
 test("a tab with only older jobs shows them with no fold, and opens the first", async () => {

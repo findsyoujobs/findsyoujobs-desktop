@@ -71,7 +71,7 @@
       "duplicate": "Duplicate"
     },
     "older": "Show older jobs",
-    "older_tip": "Older jobs: posted more than 14 days ago, or closed",
+    "older_tip": "Older jobs: posted more than 14 days ago",
     "folded": "Posted more than 14 days ago: {{number}}",
     "empty": "No jobs yet",
     "first_look": "I'm looking for your first jobs.",

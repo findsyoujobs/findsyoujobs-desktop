@@ -24,7 +24,7 @@ mod registry;
 )]
 mod server;
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::error::Error;
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -417,6 +417,7 @@ async fn a_second_scan_adds_only_new_jobs_and_closes_the_ones_the_board_dropped(
     let app = App::open(boards).await?;
     app.follow(&[GREENHOUSE]).await?;
     app.scan().await?;
+    assert_eq!(app.titles(json!({})).await?.len(), 2);
     app.boards
         .list(GREENHOUSE_API, &[job(1, "Stays"), job(3, "Comes")]);
     app.seam.move_wall(DAY + 1);
@@ -424,10 +425,19 @@ async fn a_second_scan_adds_only_new_jobs_and_closes_the_ones_the_board_dropped(
     let list = app.call("jobs.list", json!({})).await?;
     assert_eq!(
         list["counts"],
-        json!({ "all": 3, "new": 1, "closed": 1, "trashed": 0 })
+        json!({ "all": 2, "new": 1, "closed": 1, "trashed": 0 })
     );
+    let open: BTreeSet<_> = app.titles(json!({})).await?.into_iter().collect();
+    assert_eq!(open, BTreeSet::from(["Comes", "Stays"].map(str::to_owned)));
     assert_eq!(app.titles(json!({ "tab": "closed" })).await?, ["Goes"]);
     assert_eq!(app.titles(json!({ "tab": "new" })).await?, ["Comes"]);
+
+    app.boards
+        .list(GREENHOUSE_API, &[job(1, "Stays"), job(2, "Goes")]);
+    app.seam.move_wall(1);
+    app.scan().await?;
+    let back: BTreeSet<_> = app.titles(json!({})).await?.into_iter().collect();
+    assert_eq!(back, BTreeSet::from(["Goes", "Stays"].map(str::to_owned)));
     Ok(())
 }
 

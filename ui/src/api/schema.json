@@ -2073,7 +2073,7 @@
           "type": "array"
         },
         "older": {
-          "description": "How many jobs of this tab are older: posted more than 14 days ago, or closed.",
+          "description": "How many jobs of this tab are older: posted more than 14 days ago. The closed tab has none.",
           "format": "uint32",
           "minimum": 0,
           "type": "integer"
@@ -2085,7 +2085,7 @@
           "type": "integer"
         },
         "unfiltered": {
-          "description": "Every job outside the trash that has no application, before any filter.",
+          "description": "Every open job outside the trash that has no application, before any filter.",
           "format": "uint32",
           "minimum": 0,
           "type": "integer"
@@ -2394,7 +2394,7 @@
       "title": "JobSort"
     },
     "JobTab": {
-      "description": "A part of the list, by where its jobs stand.",
+      "description": "A part of the list, by where its jobs stand. A job that its board has closed is in `Closed` alone,\nand a trashed one is in `Trashed` alone.",
       "enum": [
         "all",
         "new",

@@ -74,7 +74,7 @@ macro_rules! is_current {
 macro_rules! in_tab {
     () => {
         "is_trashed = (:tab = 'trashed') AND (:tab <> 'new' OR is_new)
-            AND (:tab <> 'closed' OR is_closed)"
+            AND (is_trashed OR is_closed = (:tab = 'closed'))"
     };
 }
 
@@ -86,7 +86,7 @@ macro_rules! searched {
             SELECT rowid AS at, posted_at, score AS listed_score, trashed_at IS NOT NULL AS is_trashed,
                 closed_at IS NOT NULL AS is_closed,
                 closed_at IS NULL AND ingested_at >= :new_since AS is_new,
-                closed_at IS NOT NULL OR ifnull(posted_at < :older_before, 0) AS is_older,
+                ifnull(posted_at < :older_before, 0) AS is_older,
                 closed_at IS NULL AND trashed_at IS NULL AND has_text AND score_attempts < 3
                     AND NOT ",
             is_current!(),
@@ -120,7 +120,7 @@ macro_rules! in_order {
 
 const COUNTS: &str = concat!(
     searched!(),
-    "SELECT count(*) FILTER (WHERE passes AND NOT is_trashed),
+    "SELECT count(*) FILTER (WHERE passes AND NOT is_trashed AND NOT is_closed),
         count(*) FILTER (WHERE passes AND NOT is_trashed AND is_new),
         count(*) FILTER (WHERE passes AND NOT is_trashed AND is_closed),
         count(*) FILTER (WHERE passes AND is_trashed),
@@ -130,7 +130,8 @@ const COUNTS: &str = concat!(
         (SELECT count(*) FROM tab WHERE is_older),
         (SELECT count(*) FROM tab WHERE is_to_score),
         (SELECT count(*) FROM jobs
-            WHERE trashed_at IS NULL AND id NOT IN (SELECT job_id FROM applications))
+            WHERE trashed_at IS NULL AND closed_at IS NULL
+                AND id NOT IN (SELECT job_id FROM applications))
     FROM searched"
 );
 const PAGE: &str = concat!(
@@ -243,7 +244,8 @@ pub struct Pay {
     pub text: String,
 }
 
-/// A part of the list, by where its jobs stand.
+/// A part of the list, by where its jobs stand. A job that its board has closed is in `Closed` alone,
+/// and a trashed one is in `Trashed` alone.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(
     feature = "schema",
@@ -303,7 +305,7 @@ pub struct Counts {
     pub older: u32,
     /// The ones in the tab of the query that a scoring run would score.
     pub to_score: u32,
-    /// Every job outside the trash, with no filter.
+    /// Every open job outside the trash, with no filter.
     pub unfiltered: u32,
 }
 

@@ -71,7 +71,7 @@
       "duplicate": "Duplikat"
     },
     "older": "Pokaż starsze oferty",
-    "older_tip": "Starsze oferty: dodane ponad 14 dni temu albo zamknięte",
+    "older_tip": "Starsze oferty: dodane ponad 14 dni temu",
     "folded": "Dodane ponad 14 dni temu: {{number}}",
     "empty": "Jeszcze nie ma ofert",
     "first_look": "Szukam Twoich pierwszych ofert.",

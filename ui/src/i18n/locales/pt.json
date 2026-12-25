@@ -71,7 +71,7 @@
       "duplicate": "Duplicada"
     },
     "older": "Mostrar vagas mais antigas",
-    "older_tip": "Vagas mais antigas: publicadas há mais de 14 dias, ou encerradas",
+    "older_tip": "Vagas mais antigas: publicadas há mais de 14 dias",
     "folded": "Publicadas há mais de 14 dias: {{number}}",
     "empty": "Nenhuma vaga ainda",
     "first_look": "Estou procurando suas primeiras vagas.",

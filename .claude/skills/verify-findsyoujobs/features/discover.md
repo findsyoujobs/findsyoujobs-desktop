@@ -13,6 +13,7 @@ Discover is the first screen. A user scans the 356 job boards that ship with the
 - `discover-filter` narrows the list by words, age, workplace and stated pay, and the counts follow.
 - `discover-hidden` counts the jobs that the filters hide, and "Show them" takes the filters off. No filter is on at first.
 - `discover-detail` shows the posting's text for the chosen job.
+- `discover-closed` moves a job that its board took down to the "Closed" tab after the next scan. No recipe drives it, since it needs a board to drop a job. `crates/core/tests/scan.rs` covers it.
 - `discover-trash` moves a job to the Trash and brings it back.
 - `discover-kept` shows the same jobs after a quit and a new start.
 

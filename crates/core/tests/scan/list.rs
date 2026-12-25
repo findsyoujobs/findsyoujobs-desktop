@@ -29,7 +29,7 @@ async fn filled() -> Result<App, Box<dyn Error>> {
 }
 
 #[tokio::test]
-async fn the_list_puts_older_and_closed_jobs_last_and_counts_them() -> Outcome {
+async fn the_list_puts_older_jobs_last_and_leaves_closed_ones_to_their_own_tab() -> Outcome {
     let app = filled().await?;
     let list = app.call("jobs.list", json!({})).await?;
     let rows: Vec<_> = list["jobs"]
@@ -49,13 +49,16 @@ async fn the_list_puts_older_and_closed_jobs_last_and_counts_them() -> Outcome {
             ("Rust Engineer", false),
             ("Designer", false),
             ("No date", false),
-            ("Gone", true),
             ("20 days old", true),
             ("40 days old", true),
         ]
     );
-    assert_eq!(list["older"], 3);
-    assert_eq!(list["unfiltered"], 6);
+    assert_eq!(list["older"], 2);
+    assert_eq!(
+        list["counts"],
+        json!({ "all": 5, "new": 5, "closed": 1, "trashed": 0 })
+    );
+    assert_eq!(list["unfiltered"], 5, "the closed job is not in it");
     assert_eq!(
         app.titles(json!({ "sort": "newest", "reversed": true }))
             .await?,
@@ -64,12 +67,13 @@ async fn the_list_puts_older_and_closed_jobs_last_and_counts_them() -> Outcome {
             "Rust Engineer",
             "No date",
             "40 days old",
-            "20 days old",
-            "Gone"
+            "20 days old"
         ]
     );
     let closed = app.call("jobs.list", json!({ "tab": "closed" })).await?;
     assert_eq!(closed["older"], 0);
+    assert_eq!(closed["jobs"].as_array().map(Vec::len), Some(1));
+    assert_eq!(closed["jobs"][0]["title"], "Gone");
     assert_eq!(closed["jobs"][0]["is_older"], false);
     Ok(())
 }
@@ -80,28 +84,22 @@ async fn each_filter_narrows_the_rows_the_counts_and_the_fold_together() -> Outc
     for (query, titles, older, hidden) in [
         (
             json!({ "posted_within_days": 30 }),
-            vec![
-                "Rust Engineer",
-                "Designer",
-                "No date",
-                "Gone",
-                "20 days old",
-            ],
-            2,
+            vec!["Rust Engineer", "Designer", "No date", "20 days old"],
+            1,
             1,
         ),
-        (json!({ "posted_within_days": 1 }), vec!["No date"], 0, 5),
+        (json!({ "posted_within_days": 1 }), vec!["No date"], 0, 4),
         (
             json!({ "without_workplaces": ["remote", "hybrid"] }),
-            vec!["No date", "Gone", "20 days old", "40 days old"],
-            3,
+            vec!["No date", "20 days old", "40 days old"],
+            2,
             2,
         ),
         (
             json!({ "only_with_pay": true }),
             vec!["Rust Engineer"],
             0,
-            5,
+            4,
         ),
         (json!({ "search": "são DESIGN" }), vec!["Designer"], 0, 0),
         (json!({ "search": "SÃO acme" }), vec!["Designer"], 0, 0),
@@ -117,11 +115,10 @@ async fn each_filter_narrows_the_rows_the_counts_and_the_fold_together() -> Outc
                 "Rust Engineer",
                 "Designer",
                 "No date",
-                "Gone",
                 "20 days old",
                 "40 days old",
             ],
-            3,
+            2,
             0,
         ),
         (json!({ "search": "100%" }), vec![], 0, 0),
@@ -131,7 +128,7 @@ async fn each_filter_narrows_the_rows_the_counts_and_the_fold_together() -> Outc
         assert_eq!(list["counts"]["all"], titles.len(), "{query}");
         assert_eq!(list["older"], older, "{query}");
         assert_eq!(list["hidden"], hidden, "{query}");
-        assert_eq!(list["unfiltered"], 6, "{query}");
+        assert_eq!(list["unfiltered"], 5, "{query}");
     }
     let closed = json!({ "tab": "closed", "only_with_pay": true });
     let closed = app.call("jobs.list", closed).await?;
@@ -148,8 +145,8 @@ async fn each_filter_narrows_the_rows_the_counts_and_the_fold_together() -> Outc
 async fn the_pages_of_the_list_join_into_the_whole_list() -> Outcome {
     let app = filled().await?;
     let whole = app.jobs(json!({})).await?;
-    let mut joined = app.jobs(json!({ "limit": 4 })).await?;
-    joined.extend(app.jobs(json!({ "offset": 4, "limit": 4 })).await?);
+    let mut joined = app.jobs(json!({ "limit": 3 })).await?;
+    joined.extend(app.jobs(json!({ "offset": 3, "limit": 3 })).await?);
     assert_eq!(joined, whole);
     Ok(())
 }
@@ -181,7 +178,7 @@ async fn a_trashed_job_leaves_every_other_tab_and_no_scan_brings_it_back() -> Ou
     let list = app.call("jobs.list", json!({ "tab": "trashed" })).await?;
     assert_eq!(
         list["counts"],
-        json!({ "all": 5, "new": 4, "closed": 1, "trashed": 1 })
+        json!({ "all": 4, "new": 4, "closed": 1, "trashed": 1 })
     );
     assert_eq!(list["jobs"][0]["id"], id);
     assert_eq!(app.titles(json!({ "limit": 1 })).await?, ["Designer"]);
@@ -201,6 +198,21 @@ async fn log(app: &App, title: &str, field: &str, posting: &Value) -> Outcome {
 }
 
 #[tokio::test]
+async fn a_closed_job_the_user_trashed_is_in_the_trash_alone() -> Outcome {
+    let app = filled().await?;
+    let closed = app.jobs(json!({ "tab": "closed" })).await?;
+    app.call("jobs.trash", json!({ "id": closed[0]["id"] }))
+        .await?;
+    assert_eq!(app.titles(json!({ "tab": "trashed" })).await?, ["Gone"]);
+    let list = app.call("jobs.list", json!({ "tab": "closed" })).await?;
+    assert_eq!(
+        list["counts"],
+        json!({ "all": 5, "new": 5, "closed": 0, "trashed": 1 })
+    );
+    Ok(())
+}
+
+#[tokio::test]
 async fn a_job_with_an_application_leaves_every_tab_and_count() -> Outcome {
     let app = filled().await?;
     let jobs = app.jobs(json!({})).await?;
@@ -214,9 +226,9 @@ async fn a_job_with_an_application_leaves_every_tab_and_count() -> Outcome {
     let list = app.call("jobs.list", json!({})).await?;
     assert_eq!(
         list["counts"],
-        json!({ "all": 4, "new": 3, "closed": 1, "trashed": 0 })
+        json!({ "all": 3, "new": 3, "closed": 1, "trashed": 0 })
     );
-    assert_eq!(list["unfiltered"], 4);
+    assert_eq!(list["unfiltered"], 3);
     assert_eq!(list["jobs"][0]["title"], "No date");
     Ok(())
 }

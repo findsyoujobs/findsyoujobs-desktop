@@ -412,7 +412,8 @@ export type JobSort =
    */
   | "best_match";
 /**
- * A part of the list, by where its jobs stand.
+ * A part of the list, by where its jobs stand. A job that its board has closed is in `Closed` alone,
+ * and a trashed one is in `Trashed` alone.
  */
 export type JobTab = "all" | "new" | "closed" | "trashed";
 /**
@@ -1655,7 +1656,7 @@ export interface JobList {
   hidden: number;
   jobs: JobRow[];
   /**
-   * How many jobs of this tab are older: posted more than 14 days ago, or closed.
+   * How many jobs of this tab are older: posted more than 14 days ago. The closed tab has none.
    */
   older: number;
   /**
@@ -1663,7 +1664,7 @@ export interface JobList {
    */
   to_score: number;
   /**
-   * Every job outside the trash that has no application, before any filter.
+   * Every open job outside the trash that has no application, before any filter.
    */
   unfiltered: number;
 }
