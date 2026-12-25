@@ -12,7 +12,7 @@
     "title": "仕事探しの準備をしましょう。",
     "ready": "{{all}}件中{{done}}件完了。",
     "ready_skipped": "{{all}}件中{{done}}件完了、{{skipped}}件スキップ。",
-    "saved": "進めるたびに保存されます",
+    "saved": "終えたステップは保存されます",
     "continue": "続ける",
     "number": "ステップ {{number}} / {{all}}",
     "here": "現在のステップ",

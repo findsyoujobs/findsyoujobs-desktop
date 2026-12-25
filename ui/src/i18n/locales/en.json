@@ -12,7 +12,7 @@
     "title": "Set up your job search.",
     "ready": "{{done}} of {{all}} ready.",
     "ready_skipped": "{{done}} of {{all}} ready, {{skipped}} skipped.",
-    "saved": "Saved as you go",
+    "saved": "Each finished step is saved",
     "continue": "Continue",
     "number": "Step {{number}} of {{all}}",
     "here": "You are here",

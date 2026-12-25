@@ -12,7 +12,7 @@
     "title": "Richte deine Jobsuche ein.",
     "ready": "{{done}} von {{all}} fertig.",
     "ready_skipped": "{{done}} von {{all}} fertig, {{skipped}} übersprungen.",
-    "saved": "Wird laufend gespeichert",
+    "saved": "Jeder fertige Schritt ist gespeichert",
     "continue": "Weiter",
     "number": "Schritt {{number}} von {{all}}",
     "here": "Du bist hier",

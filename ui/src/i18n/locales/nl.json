@@ -12,7 +12,7 @@
     "title": "Stel je zoektocht naar werk in.",
     "ready": "{{done}} van {{all}} klaar.",
     "ready_skipped": "{{done}} van {{all}} klaar, {{skipped}} overgeslagen.",
-    "saved": "Wordt tussendoor bewaard",
+    "saved": "Elke afgeronde stap is bewaard",
     "continue": "Doorgaan",
     "number": "Stap {{number}} van {{all}}",
     "here": "Je bent hier",

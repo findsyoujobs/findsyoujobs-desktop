@@ -12,7 +12,7 @@
     "title": "جهّز بحثك عن عمل.",
     "ready": "{{done}} من {{all}} جاهزة.",
     "ready_skipped": "{{done}} من {{all}} جاهزة، وتم تخطي {{skipped}}.",
-    "saved": "يُحفظ أولًا بأول",
+    "saved": "كل خطوة مكتملة محفوظة",
     "continue": "متابعة",
     "number": "الخطوة {{number}} من {{all}}",
     "here": "أنت هنا",

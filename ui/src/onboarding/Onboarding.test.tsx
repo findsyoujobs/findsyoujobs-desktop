@@ -480,6 +480,24 @@ test("Change on a kept resume goes back to it, and Save there costs no second ca
   expect(core.wanted.calls()).toBe(1);
 });
 
+test("the header promises only what a quit keeps: a finished step stays, and a file before Continue does not", async () => {
+  const core = fakeCore({ step: "resume" });
+  const user = await launch(core);
+  await screen.findByLabelText("Choose a file");
+  await pick(user, "Choose a file", resume.markdown, "asha.md");
+  await screen.findByRole("article", { name: "asha.md" });
+  expect(within(screen.getByRole("banner")).getByText("Each finished step is saved")).toBeTruthy();
+  await openPage();
+  expect(await screen.findByLabelText("Choose a file")).toBeTruthy();
+
+  await pick(user, "Choose a file", resume.markdown, "asha.md");
+  await press(user, "Continue");
+  await heading("What you want");
+  await openPage();
+  await heading("What you want");
+  await vi.waitFor(() => expect(card()[2]).toBe("Your resume | asha.md | Change"));
+});
+
 test("the resume step says what it waits for, and Continue opens once the app has read a file", async () => {
   const core = fakeCore({ step: "resume" });
   const answer = hold(core, "resume.import");

@@ -12,7 +12,7 @@
     "title": "Préparez votre recherche d'emploi.",
     "ready": "{{done}} sur {{all}} prêtes.",
     "ready_skipped": "{{done}} sur {{all}} prêtes, ignorées : {{skipped}}.",
-    "saved": "Enregistré au fur et à mesure",
+    "saved": "Chaque étape terminée est enregistrée",
     "continue": "Continuer",
     "number": "Étape {{number}} sur {{all}}",
     "here": "Vous êtes ici",

@@ -12,7 +12,7 @@
     "title": "Prepare sua busca de emprego.",
     "ready": "{{done}} de {{all}} prontas.",
     "ready_skipped": "{{done}} de {{all}} prontas, puladas: {{skipped}}.",
-    "saved": "Salvo conforme você avança",
+    "saved": "Cada etapa concluída fica salva",
     "continue": "Continuar",
     "number": "Etapa {{number}} de {{all}}",
     "here": "Você está aqui",

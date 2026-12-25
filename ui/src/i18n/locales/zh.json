@@ -12,7 +12,7 @@
     "title": "设置你的求职搜索。",
     "ready": "已完成 {{done}} / {{all}}。",
     "ready_skipped": "已完成 {{done}} / {{all}}，跳过 {{skipped}}。",
-    "saved": "随时自动保存",
+    "saved": "完成的每一步都会保存",
     "continue": "继续",
     "number": "第 {{number}} 步，共 {{all}} 步",
     "here": "你在这一步",
