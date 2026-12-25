@@ -1,4 +1,4 @@
-import type { Application, ApplicationEvent, ApplicationStage, MailSignal, RequestedBy } from "../api/types";
+import type { Application, ApplicationCard, ApplicationEvent, ApplicationStage, MailSignal, RequestedBy } from "../api/types";
 import type { ApplicantStore } from "../applicant/store";
 import { Dialog } from "../Dialog";
 import { Failure } from "../Failure";
@@ -49,6 +49,20 @@ function StagePicker({ t, stage, move }: { t: Translate; stage: ApplicationStage
   );
 }
 
+const awayIcons = { remove: "trash", archive: "inbox", restore: "undo" } as const;
+
+/** The way off the board: an application that nothing was sent for goes, and one that went out is only put away. */
+function AwayButton({ t, card, put }: { t: Translate; card: ApplicationCard; put: ApplicationsStore["put"] }) {
+  const away = card.is_sent ? "archive" : "remove";
+  const act = card.is_archived ? "restore" : away;
+  return (
+    <button type="button" title={t(`applications.put.${act}_tip`)} onClick={() => put(act, card)} className="flex min-h-[34px] shrink-0 items-center gap-1.5 rounded-[9px] bg-fill px-3 text-[13px] font-semibold">
+      <Icon name={awayIcons[act]} size={14} />
+      {t(`applications.put.${act}`)}
+    </button>
+  );
+}
+
 function Header({ shell: { t, settings }, store, opened, application }: Omit<FoundProps, "draft">) {
   const { card, url, location, history } = application;
   const logged = history.find(({ kind, made_by }) => kind === "logged" && made_by === "user");
@@ -70,6 +84,7 @@ function Header({ shell: { t, settings }, store, opened, application }: Omit<Fou
           <Icon name="external" size={13} />
         </button>
       )}
+      <AwayButton t={t} card={card} put={store.put} />
     </>
   );
 }
@@ -232,8 +247,8 @@ export function Detail({ shell, store, applicant, opened, draft }: Props & { app
           {detail.phase === "unopened" && (
             <Failure t={t} title={t("applications.detail.unopened")} error={detail.error} again={t("failed.retry")} retry={() => store.open(opened.id)} />
           )}
-          {card?.origin === "discovered" && <ResumeRow shell={shell} card={card} open={() => store.tailored.open(card)} />}
-          {card?.origin === "discovered" && <Sending shell={shell} store={store.sending} applicant={applicant} />}
+          {card?.origin === "discovered" && <ResumeRow shell={shell} card={card} open={(again) => store.tailored.open(card, again)} />}
+          {card?.origin === "discovered" && <Sending shell={shell} store={store.sending} applicant={applicant} card={card} url={detail.phase === "found" ? detail.application.url : null} again={() => store.tailored.open(card, true)} />}
           {detail.phase === "found" && <Mails shell={shell} store={store} application={detail.application} />}
           {detail.phase === "found" && <Notes shell={shell} store={store} draft={draft} application={detail.application} />}
         </div>

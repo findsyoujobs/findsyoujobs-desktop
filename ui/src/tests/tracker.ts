@@ -7,7 +7,7 @@ type Change = Pick<ApplicationEvent, "kind" | "from_stage" | "to_stage">;
 export function application(title = "Backend Engineer", company = "Tideline", stage: ApplicationStage = "applied"): Application {
   const at = Date.UTC(2026, 10, 30, 12);
   return {
-    card: { id: title, title, company, stage, origin: "manual", applied_at: Date.UTC(2026, 10, 28, 12), stage_since: at, score: null, resume: null, news: null, has_new_mail: false },
+    card: { id: title, job_id: title, title, company, stage, origin: "manual", applied_at: Date.UTC(2026, 10, 28, 12), is_sent: true, is_archived: false, stage_since: at, score: null, resume: null, news: null, has_new_mail: false },
     url: "https://tideline.example/jobs/7",
     location: "Pune",
     notes: "",
@@ -19,6 +19,7 @@ export function application(title = "Backend Engineer", company = "Tideline", st
 /** The applications of a fake core. An action it does not hold answers undefined. */
 export function fakeTracker(applications: Application[]) {
   let kept = applications;
+  let removed: Application[] = [];
 
   function change(id: string, next: Partial<Application>, event: Change): Application {
     const found = find(id);
@@ -57,6 +58,22 @@ export function fakeTracker(applications: Application[]) {
         const { id, stage } = input as Input<"applications.move">;
         const { card } = find(id);
         return change(id, { card: { ...card, stage, stage_since: Date.now() } }, { kind: "stage_change", from_stage: card.stage, to_stage: stage });
+      }
+      case "applications.remove": {
+        const gone = find((input as Input<"applications.remove">).id);
+        removed = [gone, ...removed];
+        kept = kept.filter((one) => one !== gone);
+        return {};
+      }
+      case "applications.archive":
+      case "applications.restore": {
+        const { id } = input as Input<"applications.archive">;
+        kept = [...removed.filter(({ card }) => card.id === id), ...kept];
+        removed = removed.filter(({ card }) => card.id !== id);
+        const found = find(id);
+        const put = { ...found, card: { ...found.card, is_archived: name === "applications.archive" } };
+        kept = kept.map((one) => (one === found ? put : one));
+        return put;
       }
       case "applications.update": {
         const { id, notes } = input as Input<"applications.update">;

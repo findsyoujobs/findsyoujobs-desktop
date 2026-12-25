@@ -1,6 +1,6 @@
 import { type KeyboardEvent, type ReactNode, type UIEvent, useState, useSyncExternalStore } from "react";
 import { CoreError } from "../api/client";
-import type { ApplicationCard, JobRow, JobSort, JobTab } from "../api/types";
+import type { JobRow, JobSort, JobTab } from "../api/types";
 import { Casey } from "../Casey";
 import { Failure } from "../Failure";
 import { Icon, type IconName } from "../icons";
@@ -11,7 +11,7 @@ import { Companies } from "./Companies";
 import { type DiscoverState, type DiscoverStore, type Failed, noFilters, type Scans, type Shown } from "./store";
 import { Chips, Filters, filtersOn } from "./Filters";
 import { Needs, type Setting } from "./Fit";
-import { JobDetail, State } from "./JobDetail";
+import { JobDetail, type Tracking } from "./JobDetail";
 import { Badge } from "./Score";
 import { ago, boardName, count, moment, payEnds, place } from "./words";
 
@@ -382,7 +382,7 @@ function Column({ shell, store, state, shown, open, set }: Props & { shown: Show
   );
 }
 
-function Pane({ shell, store, state: { jobs, detail, failed }, set }: Props & { set: (setting: Setting) => void }): ReactNode {
+function Pane({ shell, store, state: { jobs, detail, failed, started }, set, applications, track }: Props & Tracking & { set: (setting: Setting) => void }): ReactNode {
   const { t } = shell;
   switch (detail?.phase) {
     case undefined:
@@ -392,30 +392,17 @@ function Pane({ shell, store, state: { jobs, detail, failed }, set }: Props & { 
     case "unopened":
       return <Failure t={t} title={t("discover.job_unopened")} error={detail.error} again={t("failed.retry")} retry={() => store.select(detail.id)} />;
     case "shown":
-      return <JobDetail shell={shell} store={store} job={detail.job} failed={failed} missing={jobs.phase === "shown" ? jobs.scoring.missing : null} set={set} />;
+      return <JobDetail shell={shell} store={store} job={detail.job} failed={failed} missing={jobs.phase === "shown" ? jobs.scoring.missing : null} set={set} starting={started === detail.id} applications={applications} track={track} />;
   }
 }
 
-/** What Apply now did. The list no longer holds the job, so this says where it went. */
-function Applied({ shell: { t }, card, track }: { shell: Ready; card: ApplicationCard; track: (id: string) => void }) {
-  return (
-    <div role="status" className="mb-4 max-w-[860px]">
-      <State icon="check" title={t("discover.applied.title")} line={t("discover.applied.line", { title: card.title, company: card.company })}>
-        <button type="button" onClick={() => track(card.id)} className="min-h-[34px] shrink-0 rounded-[9px] bg-acc px-3.5 text-[13px] font-bold text-white">
-          {t("discover.applied.open")}
-        </button>
-      </State>
-    </div>
-  );
-}
+type Screen = { shell: Ready; store: DiscoverStore; wide: boolean; set: (setting: Setting) => void } & Tracking;
 
-type Screen = { shell: Ready; store: DiscoverStore; wide: boolean; set: (setting: Setting) => void; track: (id: string) => void };
-
-export function Discover({ shell, store, wide, set, track }: Screen) {
+export function Discover({ shell, store, wide, set, applications, track }: Screen) {
   const state = useSyncExternalStore(store.subscribe, store.read);
   const [open, setOpen] = useState<Open>();
   const { t } = shell;
-  const { jobs, view, failed, detail, applied } = state;
+  const { jobs, view, failed, detail } = state;
   const close = (): void => setOpen(undefined);
   return (
     <main aria-busy={jobs.phase === "loading"} className={`grid min-h-0 ${wide ? "grid-cols-[380px_minmax(0,1fr)]" : "grid-cols-[320px_minmax(0,1fr)]"}`}>
@@ -436,8 +423,7 @@ export function Discover({ shell, store, wide, set, track }: Screen) {
         )}
       </div>
       <div key={detail?.id} className="min-h-0 overflow-y-auto px-8 pt-6 pb-12">
-        {applied !== undefined && <Applied shell={shell} card={applied} track={track} />}
-        <Pane shell={shell} store={store} state={state} set={set} />
+        <Pane shell={shell} store={store} state={state} set={set} applications={applications} track={track} />
       </div>
       {jobs.phase === "shown" && open === "filters" && <Filters shell={shell} store={store} view={view} list={jobs.list} wide={wide} close={close} />}
       {jobs.phase === "shown" && open === "companies" && <Companies shell={shell} store={store} sources={jobs.sources} failed={failed} close={close} />}

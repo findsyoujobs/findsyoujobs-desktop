@@ -199,11 +199,13 @@
     },
     "not_wanted": "没有新职位符合你的求职条件",
     "change_wanted": "更改求职条件",
-    "apply": "立即申请",
-    "apply_tip": "开始一份申请，并为这个职位写一份简历。不会发送任何内容。会调用你的 AI 模型 1 到 3 次",
+    "apply": "开始申请",
+    "apply_tip": "为这个职位写一份简历，并把职位放进“求职申请”。不会发送任何内容。会调用你的 AI 模型 1 到 3 次",
     "applied": {
       "title": "申请已开始。",
-      "line": "应用正在为 {{company}} 的 {{title}} 写简历。不会发送任何内容。",
+      "writing": "应用正在为它写简历。不会发送任何内容。",
+      "ready": "它的简历已经写好。不会发送任何内容。",
+      "not_written": "它还没有简历。不会发送任何内容。",
       "open": "去看看"
     }
   },
@@ -246,7 +248,7 @@
       "close": "关闭",
       "notes": "你的备注",
       "saved": "{{time}}已保存",
-      "no_cost": "没有费用。自动驾驶从未处理过它。"
+      "no_cost": "没有费用。"
     },
     "history": {
       "title": "历史记录",
@@ -256,14 +258,14 @@
       "from": "之前:{{stage}}",
       "notes": "你在这里写了备注",
       "free": "免费",
-      "started": "你点了“立即申请”",
+      "started": "你开始了这份申请",
       "resume_written": "应用写了一份针对职位的简历",
       "resume_edited": "你修改了简历"
     },
     "by": {
       "user": "你",
       "agent": "Casey",
-      "app": "自动驾驶",
+      "app": "应用",
       "mail": "你的邮件"
     },
     "form": {
@@ -305,6 +307,29 @@
       "many": "这封邮件符合不止 1 个申请，所以没有移动任何申请。",
       "by_model": "由你的 AI 模型归类",
       "caused": "{{sender}}的邮件，{{date}}：{{subject}}"
+    },
+    "archived_badge": "已归档",
+    "show_archived": "显示已归档",
+    "rejected_hidden": "已拒绝，未显示：{{number}}",
+    "undo": "撤销",
+    "put": {
+      "remove": "移除",
+      "remove_tip": "从看板上拿掉，并把职位放回“发现”。没有发送过任何内容",
+      "archive": "归档",
+      "archive_tip": "从看板上拿掉。它已经发出，所以应用会保留它",
+      "restore": "恢复",
+      "restore_tip": "放回看板"
+    },
+    "moved": {
+      "remove": "已移除。",
+      "remove_line": "{{company}} 的 {{title}} 已回到“发现”。没有发送过任何内容。",
+      "archive": "已归档。",
+      "archive_line": "{{company}} 的 {{title}} 已不在看板上。用“显示已归档”可以再找到它。"
+    },
+    "failed": {
+      "remove": "申请没有移除",
+      "archive": "申请没有归档",
+      "restore": "申请没有恢复"
     }
   },
   "resume": {
@@ -619,6 +644,7 @@
     "submit_refused": "页面没有接受申请。",
     "submit_unconfirmed": "应用已点击提交，但无法确认申请是否发出。",
     "already_sent": "这份申请已发出，或可能已发出。",
+    "application_rejected": "这份申请在“已拒绝”中，所以应用不会发送它。请先把它移到“排队中”。",
     "no_link": "应用没有这个职位的链接。",
     "resume_not_written": "这份申请还没有简历，请先写一份。",
     "answers_unparseable": "应用无法读取 AI 模型为申请表给出的答案。",
@@ -640,11 +666,13 @@
       "none": "还没有。",
       "writing": "应用正在写。",
       "ready": "已经写好。",
+      "out_of_date": "应用写完这份之后，你改了“我的简历”。",
       "not_written": "应用没有写成。"
     },
     "badge": {
       "writing": "正在写简历",
       "ready": "简历已就绪",
+      "out_of_date": "简历已过时",
       "not_written": "没有简历"
     },
     "preview": "简历在 PDF 中的样子",
@@ -832,9 +860,8 @@
   },
   "sending": {
     "title": "雇主的申请表",
-    "start": "立即申请",
-    "again": "再试一次",
-    "start_tip": "填写申请表并以你的名义发送。部分答案可能会调用你的 AI 模型",
+    "start": "检查并发送",
+    "start_tip": "显示要发送什么、发给谁。现在还不会发送",
     "none": "应用还没有打开它。",
     "unopened": "申请表的状态没有打开",
     "step": {
@@ -877,6 +904,15 @@
       "start": "应用没有开始填写申请表",
       "stop": "应用没有停止",
       "settle": "你的回答没有保存"
+    },
+    "review": {
+      "title": "发送这份申请？",
+      "to": "发给",
+      "what": "发送的内容",
+      "papers": "以你的名义发送针对职位的简历、你的联系方式，以及申请表中每个问题的答案。",
+      "how": "应用会填写雇主的申请表，并自己点提交。在那之前你可以停止。在那之后，谁也无法撤回。部分答案可能会调用你的 AI 模型。",
+      "waits": "简历还没写好。应用会先等它写完。",
+      "send": "发送给 {{company}}"
     }
   },
   "mailbox": {

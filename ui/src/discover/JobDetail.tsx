@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useSyncExternalStore } from "react";
+import type { ApplicationsStore } from "../applications/tracker";
 import { CoreError } from "../api/client";
 import type { Duplicate, ErrorCode, Job, Missing } from "../api/types";
 import { Failure } from "../Failure";
@@ -114,7 +115,7 @@ const shownHere = ["open", "trash", "restore", "different"] as const;
 
 const needs: Partial<Record<ErrorCode, Setting>> = { no_resume: "resume", resume_flat: "resume", no_model: "models" };
 
-/** Why Apply now did nothing, with the way to what it needs. */
+/** Why no application started, with the way to what it needs. */
 function NotApplied({ shell: { t }, error, set }: { shell: Ready; error: unknown; set: (setting: Setting) => void }) {
   const setting = error instanceof CoreError ? needs[error.code] : undefined;
   return (
@@ -128,8 +129,35 @@ function NotApplied({ shell: { t }, error, set }: { shell: Ready; error: unknown
   );
 }
 
-export function JobDetail(props: Props & { failed: Failed | undefined; missing: Missing | null; set: (setting: Setting) => void }) {
-  const { shell, store, job, failed, missing, set } = props;
+/** The applications, and the way to 1 of them. */
+export type Tracking = { applications: ApplicationsStore; track: (id: string) => void };
+
+const written = { writing: "discover.applied.writing", ready: "discover.applied.ready", out_of_date: "discover.applied.ready", not_written: "discover.applied.not_written" } as const;
+
+/** The application of this job: how far its resume is, the way to it and the way back. */
+function Started({ shell: { t }, job, applications, track }: { shell: Ready; job: Job } & Tracking) {
+  const { list, moved } = useSyncExternalStore(applications.subscribe, applications.read);
+  const card = list.phase === "listed" ? list.cards.find(({ job_id }) => job_id === job.id) : undefined;
+  if (card === undefined) return null;
+  return (
+    <div role="status" className="flex flex-col gap-2">
+      <State icon="check" title={t("discover.applied.title")} line={t(written[card.resume ?? "not_written"])}>
+        {!card.is_sent && (
+          <button type="button" title={t("applications.put.remove_tip")} onClick={() => applications.put("remove", card)} className={small}>
+            {t("applications.undo")}
+          </button>
+        )}
+        <button type="button" onClick={() => track(card.id)} className="min-h-[31px] shrink-0 rounded-[9px] bg-acc px-3.5 text-[12.5px] font-bold text-white">
+          {t("discover.applied.open")}
+        </button>
+      </State>
+      {moved?.error !== undefined && moved.card.id === card.id && <Failure t={t} title={t(`applications.failed.${moved.act}`)} error={moved.error} />}
+    </div>
+  );
+}
+
+export function JobDetail(props: Props & Tracking & { failed: Failed | undefined; missing: Missing | null; set: (setting: Setting) => void; starting: boolean }) {
+  const { shell, store, job, failed, missing, set, starting, applications, track } = props;
   const { t, settings } = shell;
   const { language } = settings;
   const { url } = job;
@@ -155,8 +183,14 @@ export function JobDetail(props: Props & { failed: Failed | undefined; missing: 
         </p>
       )}
       <div className="flex flex-wrap gap-2">
-        {job.closed_at === null && job.trashed_at === null && !job.is_tracked && (
-          <button type="button" title={t("discover.apply_tip")} onClick={() => store.apply(job.id)} className="flex min-h-[38px] shrink-0 items-center gap-2 rounded-[10px] bg-acc px-4 text-[13.5px] font-bold text-white">
+        {job.closed_at === null && job.trashed_at === null && (
+          <button
+            type="button"
+            title={t("discover.apply_tip")}
+            disabled={starting || job.is_tracked || job.duplicates.some(({ is_tracked }) => is_tracked)}
+            onClick={() => store.apply(job.id)}
+            className="flex min-h-[38px] shrink-0 items-center gap-2 rounded-[10px] bg-acc px-4 text-[13.5px] font-bold text-white disabled:opacity-50"
+          >
             {t("discover.apply")}
           </button>
         )}
@@ -166,7 +200,7 @@ export function JobDetail(props: Props & { failed: Failed | undefined; missing: 
             {t("discover.open")}
           </button>
         )}
-        {job.trashed_at === null && (
+        {job.trashed_at === null && !job.is_tracked && (
           <button type="button" onClick={() => store.trash(job.id)} className={quiet}>
             <Icon name="trash" size={16} />
             {t("discover.trash")}
@@ -175,6 +209,7 @@ export function JobDetail(props: Props & { failed: Failed | undefined; missing: 
       </div>
       {act !== undefined && <Failure t={t} title={t(`discover.failed.${act}`)} error={failed?.error} />}
       {failed?.act === "apply" && <NotApplied shell={shell} error={failed.error} set={set} />}
+      {job.is_tracked && <Started shell={shell} job={job} applications={applications} track={track} />}
       <States shell={shell} store={store} job={job} />
       <Fit shell={shell} store={store} job={job} missing={missing} failed={failed} />
       <Posting shell={shell} store={store} job={job} />

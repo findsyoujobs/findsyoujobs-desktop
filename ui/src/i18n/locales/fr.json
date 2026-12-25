@@ -199,11 +199,13 @@
     },
     "not_wanted": "Aucune nouvelle offre ne correspond à ce que vous cherchez",
     "change_wanted": "Changer ce que vous cherchez",
-    "apply": "Postuler maintenant",
-    "apply_tip": "Commence une candidature et écrit un CV pour cette offre. Rien n'est envoyé. Cela fait 1 à 3 appels à votre modèle d'IA",
+    "apply": "Commencer la candidature",
+    "apply_tip": "Écrit un CV pour cette offre et la place dans Candidatures. Rien n'est envoyé. Cela fait 1 à 3 appels à votre modèle d'IA",
     "applied": {
       "title": "Candidature commencée.",
-      "line": "L'app écrit un CV pour {{title}} chez {{company}}. Rien n'est envoyé.",
+      "writing": "L'app écrit un CV pour elle. Rien n'est envoyé.",
+      "ready": "Son CV est prêt. Rien n'est envoyé.",
+      "not_written": "Elle n'a pas encore de CV. Rien n'est envoyé.",
       "open": "La voir"
     }
   },
@@ -246,7 +248,7 @@
       "close": "Fermer",
       "notes": "Vos notes",
       "saved": "Enregistré {{time}}",
-      "no_cost": "Aucun coût. Le pilote automatique n'y a jamais travaillé."
+      "no_cost": "Aucun coût."
     },
     "history": {
       "title": "Historique",
@@ -256,14 +258,14 @@
       "from": "Avant : {{stage}}",
       "notes": "Vous avez écrit une note ici",
       "free": "Gratuit",
-      "started": "Vous avez appuyé sur Postuler maintenant",
+      "started": "Vous avez commencé cette candidature",
       "resume_written": "L'app a écrit un CV adapté",
       "resume_edited": "Vous avez modifié le CV"
     },
     "by": {
       "user": "Vous",
       "agent": "Casey",
-      "app": "Pilote automatique",
+      "app": "L'app",
       "mail": "Vos mails"
     },
     "form": {
@@ -305,6 +307,29 @@
       "many": "Ce mail correspond à plus d'une candidature, il n'en a donc déplacé aucune.",
       "by_model": "Trié par votre modèle d'IA",
       "caused": "Mail de {{sender}}, {{date}} : {{subject}}"
+    },
+    "archived_badge": "Archivée",
+    "show_archived": "Afficher les archives",
+    "rejected_hidden": "Refusées, masquées : {{number}}",
+    "undo": "Annuler",
+    "put": {
+      "remove": "Retirer",
+      "remove_tip": "La retire du tableau et remet l'offre dans Découvrir. Rien n'a été envoyé",
+      "archive": "Archiver",
+      "archive_tip": "La retire du tableau. L'app la garde, car elle a été envoyée",
+      "restore": "Ramener",
+      "restore_tip": "La remet sur le tableau"
+    },
+    "moved": {
+      "remove": "Retirée.",
+      "remove_line": "{{title}} chez {{company}} est de retour dans Découvrir. Rien n'a été envoyé.",
+      "archive": "Archivée.",
+      "archive_line": "{{title}} chez {{company}} n'est plus sur le tableau. Afficher les archives la retrouve."
+    },
+    "failed": {
+      "remove": "La candidature n'a pas été retirée",
+      "archive": "La candidature n'a pas été archivée",
+      "restore": "La candidature n'est pas revenue"
     }
   },
   "resume": {
@@ -619,6 +644,7 @@
     "submit_refused": "La page n'a pas accepté la candidature.",
     "submit_unconfirmed": "L'app a appuyé sur Envoyer et ne sait pas si la candidature est partie.",
     "already_sent": "Cette candidature est déjà partie, ou peut-être.",
+    "application_rejected": "Cette candidature est dans Refusée, donc l'app ne l'envoie pas. Déplacez-la d'abord vers En attente.",
     "no_link": "L'app n'a pas de lien vers cette offre.",
     "resume_not_written": "Cette candidature n'a pas encore de CV. Écrivez-le d'abord.",
     "answers_unparseable": "L'app n'a pas pu lire les réponses du modèle d'IA pour le formulaire.",
@@ -640,11 +666,13 @@
       "none": "Il n'y en a pas encore.",
       "writing": "L'app est en train de l'écrire.",
       "ready": "Il est prêt.",
+      "out_of_date": "Vous avez modifié Mon CV après l'écriture de celui-ci.",
       "not_written": "L'app ne l'a pas écrit."
     },
     "badge": {
       "writing": "CV en cours d'écriture",
       "ready": "CV prêt",
+      "out_of_date": "CV dépassé",
       "not_written": "Pas de CV"
     },
     "preview": "Le CV tel que le PDF le montre",
@@ -832,9 +860,8 @@
   },
   "sending": {
     "title": "Le formulaire de l'employeur",
-    "start": "Postuler maintenant",
-    "again": "Réessayer",
-    "start_tip": "Remplit le formulaire et l'envoie en votre nom. Il peut appeler votre modèle d'IA pour certaines réponses",
+    "start": "Vérifier et envoyer",
+    "start_tip": "Montre ce qui part et à qui. Rien n'est encore envoyé",
     "none": "L'app ne l'a pas encore ouvert.",
     "unopened": "L'état du formulaire ne s'est pas ouvert",
     "step": {
@@ -877,6 +904,15 @@
       "start": "L'app n'a pas commencé le formulaire",
       "stop": "L'app ne s'est pas arrêtée",
       "settle": "Votre réponse n'a pas été enregistrée"
+    },
+    "review": {
+      "title": "Envoyer cette candidature ?",
+      "to": "À",
+      "what": "Ce qui part",
+      "papers": "Votre CV adapté, vos coordonnées et une réponse à chaque question du formulaire, en votre nom.",
+      "how": "L'app remplit le formulaire de l'employeur et l'envoie elle-même. Vous pouvez l'arrêter avant. Après, personne ne peut le reprendre. Elle peut appeler votre modèle d'IA pour certaines réponses.",
+      "waits": "Le CV n'est pas encore fini. L'app l'attend d'abord.",
+      "send": "Envoyer à {{company}}"
     }
   },
   "mailbox": {

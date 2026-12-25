@@ -199,11 +199,13 @@
     },
     "not_wanted": "Nessuna nuova offerta corrisponde a ciò che cerchi",
     "change_wanted": "Cambia ciò che cerchi",
-    "apply": "Candidati ora",
-    "apply_tip": "Inizia una candidatura e scrive un curriculum per questo lavoro. Non invia nulla. Fa da 1 a 3 chiamate al tuo modello di IA",
+    "apply": "Inizia candidatura",
+    "apply_tip": "Scrive un curriculum per questo lavoro e lo mette in Candidature. Non invia nulla. Fa da 1 a 3 chiamate al tuo modello di IA",
     "applied": {
       "title": "Candidatura iniziata.",
-      "line": "L'app sta scrivendo un curriculum per {{title}} presso {{company}}. Non viene inviato nulla.",
+      "writing": "L'app sta scrivendo un curriculum per questa. Non viene inviato nulla.",
+      "ready": "Il curriculum è pronto. Non viene inviato nulla.",
+      "not_written": "Non ha ancora un curriculum. Non viene inviato nulla.",
       "open": "Aprila"
     }
   },
@@ -246,7 +248,7 @@
       "close": "Chiudi",
       "notes": "Le tue note",
       "saved": "Salvato {{time}}",
-      "no_cost": "Nessun costo. Il pilota automatico non ci ha mai lavorato."
+      "no_cost": "Nessun costo."
     },
     "history": {
       "title": "Cronologia",
@@ -256,14 +258,14 @@
       "from": "Prima: {{stage}}",
       "notes": "Hai scritto una nota qui",
       "free": "Gratis",
-      "started": "Hai premuto Candidati ora",
+      "started": "Hai iniziato questa candidatura",
       "resume_written": "L'app ha scritto un Curriculum su misura",
       "resume_edited": "Hai modificato il curriculum"
     },
     "by": {
       "user": "Tu",
       "agent": "Casey",
-      "app": "Pilota automatico",
+      "app": "L'app",
       "mail": "Le tue email"
     },
     "form": {
@@ -305,6 +307,29 @@
       "many": "Questa email corrisponde a più di 1 candidatura, quindi non ne ha spostata nessuna.",
       "by_model": "Ordinata dal tuo modello di IA",
       "caused": "Email da {{sender}}, {{date}}: {{subject}}"
+    },
+    "archived_badge": "Archiviata",
+    "show_archived": "Mostra archiviate",
+    "rejected_hidden": "Rifiutate, nascoste: {{number}}",
+    "undo": "Annulla",
+    "put": {
+      "remove": "Rimuovi",
+      "remove_tip": "La toglie dalla bacheca e riporta il lavoro in Scopri. Non è stato inviato nulla",
+      "archive": "Archivia",
+      "archive_tip": "La toglie dalla bacheca. L'app la conserva, perché è stata inviata",
+      "restore": "Riporta",
+      "restore_tip": "La rimette sulla bacheca"
+    },
+    "moved": {
+      "remove": "Rimossa.",
+      "remove_line": "{{title}} presso {{company}} è di nuovo in Scopri. Non è stato inviato nulla.",
+      "archive": "Archiviata.",
+      "archive_line": "{{title}} presso {{company}} non è più sulla bacheca. Mostra archiviate la ritrova."
+    },
+    "failed": {
+      "remove": "La candidatura non è stata rimossa",
+      "archive": "La candidatura non è stata archiviata",
+      "restore": "La candidatura non è tornata"
     }
   },
   "resume": {
@@ -619,6 +644,7 @@
     "submit_refused": "La pagina non ha accettato la candidatura.",
     "submit_unconfirmed": "L'app ha premuto invia e non sa se la candidatura è partita.",
     "already_sent": "Questa candidatura è già partita, o forse sì.",
+    "application_rejected": "Questa candidatura è in Rifiutata, quindi l'app non la invia. Spostala prima in In coda.",
     "no_link": "L'app non ha un link a questo annuncio.",
     "resume_not_written": "Questa candidatura non ha ancora un curriculum. Scrivilo prima.",
     "answers_unparseable": "L'app non ha potuto leggere le risposte del modello di IA per il modulo.",
@@ -640,11 +666,13 @@
       "none": "Non ce n'è ancora uno.",
       "writing": "L'app lo sta scrivendo.",
       "ready": "È pronto.",
+      "out_of_date": "Hai cambiato Il mio curriculum dopo che l'app ha scritto questo.",
       "not_written": "L'app non lo ha scritto."
     },
     "badge": {
       "writing": "Curriculum in scrittura",
       "ready": "Curriculum pronto",
+      "out_of_date": "Curriculum non aggiornato",
       "not_written": "Nessun curriculum"
     },
     "preview": "Il curriculum come lo mostra il PDF",
@@ -832,9 +860,8 @@
   },
   "sending": {
     "title": "Il modulo dell'azienda",
-    "start": "Candidati ora",
-    "again": "Riprova",
-    "start_tip": "Compila il modulo e lo invia a tuo nome. Può chiamare il tuo modello di IA per alcune risposte",
+    "start": "Controlla e invia",
+    "start_tip": "Mostra cosa parte e a chi. Non invia ancora nulla",
     "none": "L'app non l'ha ancora aperto.",
     "unopened": "Lo stato del modulo non si è aperto",
     "step": {
@@ -877,6 +904,15 @@
       "start": "L'app non ha iniziato il modulo",
       "stop": "L'app non si è fermata",
       "settle": "La tua risposta non è stata salvata"
+    },
+    "review": {
+      "title": "Inviare questa candidatura?",
+      "to": "A",
+      "what": "Cosa parte",
+      "papers": "Il tuo curriculum su misura, i tuoi contatti e una risposta a ogni domanda del modulo, a tuo nome.",
+      "how": "L'app compila il modulo dell'azienda e lo invia da sola. Prima puoi fermarla. Dopo, nessuno può ritirarlo. Può chiamare il tuo modello di IA per alcune risposte.",
+      "waits": "Il curriculum non è ancora finito. L'app lo aspetta prima.",
+      "send": "Invia a {{company}}"
     }
   },
   "mailbox": {
