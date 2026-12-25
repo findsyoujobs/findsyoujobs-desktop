@@ -71,10 +71,18 @@ macro_rules! is_current {
     };
 }
 
-macro_rules! passing {
+macro_rules! in_tab {
+    () => {
+        "is_trashed = (:tab = 'trashed') AND (:tab <> 'new' OR is_new)
+            AND (:tab <> 'closed' OR is_closed)"
+    };
+}
+
+/// `searched` holds the jobs that match the words, and says of each if it passes the filters. `tab` holds those of the tab that pass.
+macro_rules! searched {
     () => {
         concat!(
-            "WITH passing AS (
+            "WITH searched AS (
             SELECT rowid AS at, posted_at, score AS listed_score, trashed_at IS NOT NULL AS is_trashed,
                 closed_at IS NOT NULL AS is_closed,
                 closed_at IS NULL AND ingested_at >= :new_since AS is_new,
@@ -83,22 +91,21 @@ macro_rules! passing {
                     AND NOT ",
             is_current!(),
             " AND id NOT IN (SELECT job_id FROM operations
-                        WHERE kind = 'score' AND state IN ('queued', 'running', 'waiting')) AS is_to_score
+                        WHERE kind = 'score' AND state IN ('queued', 'running', 'waiting')) AS is_to_score,
+                (:posted_since IS NULL OR posted_at IS NULL OR posted_at >= :posted_since)
+                    AND workplace NOT IN (SELECT value FROM json_each(:without_workplaces))
+                    AND (NOT :only_with_pay OR salary_text <> '')
+                    AND (:min_score IS NULL OR score IS NULL OR score >= :min_score) AS passes
             FROM jobs
             WHERE id NOT IN (SELECT job_id FROM applications)
-                AND (:posted_since IS NULL OR posted_at IS NULL OR posted_at >= :posted_since)
-                AND workplace NOT IN (SELECT value FROM json_each(:without_workplaces))
-                AND (NOT :only_with_pay OR salary_text <> '')
-                AND (:min_score IS NULL OR score IS NULL OR score >= :min_score)
                 AND NOT EXISTS (
                     SELECT 1 FROM json_each(:words) WHERE instr(search_text, value) = 0)
         ), tab AS (
             SELECT at, posted_at, listed_score, is_new, is_to_score,
                 is_older AND :tab <> 'closed' AS is_older
-            FROM passing
-            WHERE is_trashed = (:tab = 'trashed') AND (:tab <> 'new' OR is_new)
-                AND (:tab <> 'closed' OR is_closed)
-        ) "
+            FROM searched WHERE passes AND ",
+            in_tab!(),
+            ") "
         )
     };
 }
@@ -112,19 +119,22 @@ macro_rules! in_order {
 }
 
 const COUNTS: &str = concat!(
-    passing!(),
-    "SELECT count(*) FILTER (WHERE NOT is_trashed),
-        count(*) FILTER (WHERE NOT is_trashed AND is_new),
-        count(*) FILTER (WHERE NOT is_trashed AND is_closed),
-        count(*) FILTER (WHERE is_trashed),
+    searched!(),
+    "SELECT count(*) FILTER (WHERE passes AND NOT is_trashed),
+        count(*) FILTER (WHERE passes AND NOT is_trashed AND is_new),
+        count(*) FILTER (WHERE passes AND NOT is_trashed AND is_closed),
+        count(*) FILTER (WHERE passes AND is_trashed),
+        count(*) FILTER (WHERE NOT passes AND ",
+    in_tab!(),
+    "),
         (SELECT count(*) FROM tab WHERE is_older),
         (SELECT count(*) FROM tab WHERE is_to_score),
         (SELECT count(*) FROM jobs
             WHERE trashed_at IS NULL AND id NOT IN (SELECT job_id FROM applications))
-    FROM passing"
+    FROM searched"
 );
 const PAGE: &str = concat!(
-    passing!(),
+    searched!(),
     "SELECT jobs.id, title, company, location_text, workplace, jobs.posted_at, source,
         salary_min, salary_max, salary_currency, salary_text, is_new, is_older,
         closed_at IS NOT NULL AS is_closed, trashed_at IS NOT NULL AS is_trashed, jobs.score,
@@ -140,7 +150,7 @@ const PAGE: &str = concat!(
     "LIMIT :limit OFFSET :offset"
 );
 const TO_SCORE: &str = concat!(
-    passing!(),
+    searched!(),
     "SELECT jobs.id FROM tab JOIN jobs ON jobs.rowid = tab.at WHERE is_to_score",
     in_order!(),
     "LIMIT :most"
@@ -287,6 +297,8 @@ pub struct Counts {
     pub new: u32,
     pub closed: u32,
     pub trashed: u32,
+    /// The ones in the tab of the query that match its words and miss a filter.
+    pub hidden: u32,
     /// The older ones in the tab of the query.
     pub older: u32,
     /// The ones in the tab of the query that a scoring run would score.
@@ -585,9 +597,10 @@ pub fn list(db: &Connection, query: &Query) -> Result<(Counts, Vec<Listed>), Sto
             new: row.get(1)?,
             closed: row.get(2)?,
             trashed: row.get(3)?,
-            older: row.get(4)?,
-            to_score: row.get(5)?,
-            unfiltered: row.get(6)?,
+            hidden: row.get(4)?,
+            older: row.get(5)?,
+            to_score: row.get(6)?,
+            unfiltered: row.get(7)?,
         })
     })?;
     let order: [(&str, &dyn ToSql); 4] = [

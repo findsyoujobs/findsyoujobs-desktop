@@ -77,7 +77,7 @@ export function startDiscover(): DiscoverStore {
   const watchers = new Set<() => void>();
   let state: DiscoverState = {
     jobs: { phase: "loading" },
-    view: { ...noFilters, days: 30, tab: "all", search: "", sort: "best_match", reversed: false },
+    view: { ...noFilters, tab: "all", search: "", sort: "best_match", reversed: false },
     older: false,
     detail: undefined,
     failed: undefined,
@@ -113,7 +113,7 @@ export function startDiscover(): DiscoverStore {
       ]);
       if (view !== state.view) return;
       show({ jobs: { phase: "shown", list, scans: scansOf(operations), sources, lastScan: last_scan, scoring } });
-      const first = list.jobs.find((job) => !job.is_older)?.id;
+      const first = (list.jobs.find((job) => !job.is_older) ?? list.jobs[0])?.id;
       const id = state.detail?.id ?? first;
       if (id !== undefined) await detail(id);
       if (state.detail?.phase === "shown" && state.detail.job.is_tracked) {

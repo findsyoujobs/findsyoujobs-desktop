@@ -77,7 +77,7 @@ async fn the_list_puts_older_and_closed_jobs_last_and_counts_them() -> Outcome {
 #[tokio::test]
 async fn each_filter_narrows_the_rows_the_counts_and_the_fold_together() -> Outcome {
     let app = filled().await?;
-    for (query, titles, older) in [
+    for (query, titles, older, hidden) in [
         (
             json!({ "posted_within_days": 30 }),
             vec![
@@ -88,16 +88,29 @@ async fn each_filter_narrows_the_rows_the_counts_and_the_fold_together() -> Outc
                 "20 days old",
             ],
             2,
+            1,
         ),
-        (json!({ "posted_within_days": 1 }), vec!["No date"], 0),
+        (json!({ "posted_within_days": 1 }), vec!["No date"], 0, 5),
         (
             json!({ "without_workplaces": ["remote", "hybrid"] }),
             vec!["No date", "Gone", "20 days old", "40 days old"],
             3,
+            2,
         ),
-        (json!({ "only_with_pay": true }), vec!["Rust Engineer"], 0),
-        (json!({ "search": "são DESIGN" }), vec!["Designer"], 0),
-        (json!({ "search": "SÃO acme" }), vec!["Designer"], 0),
+        (
+            json!({ "only_with_pay": true }),
+            vec!["Rust Engineer"],
+            0,
+            5,
+        ),
+        (json!({ "search": "são DESIGN" }), vec!["Designer"], 0, 0),
+        (json!({ "search": "SÃO acme" }), vec!["Designer"], 0, 0),
+        (
+            json!({ "search": "acme old", "posted_within_days": 30 }),
+            vec!["20 days old"],
+            1,
+            1,
+        ),
         (
             json!({ "search": "  " }),
             vec![
@@ -109,15 +122,25 @@ async fn each_filter_narrows_the_rows_the_counts_and_the_fold_together() -> Outc
                 "40 days old",
             ],
             3,
+            0,
         ),
-        (json!({ "search": "100%" }), vec![], 0),
+        (json!({ "search": "100%" }), vec![], 0, 0),
     ] {
         let list = app.call("jobs.list", query.clone()).await?;
         assert_eq!(app.titles(query.clone()).await?, titles, "{query}");
         assert_eq!(list["counts"]["all"], titles.len(), "{query}");
         assert_eq!(list["older"], older, "{query}");
+        assert_eq!(list["hidden"], hidden, "{query}");
         assert_eq!(list["unfiltered"], 6, "{query}");
     }
+    let closed = json!({ "tab": "closed", "only_with_pay": true });
+    let closed = app.call("jobs.list", closed).await?;
+    assert_eq!(
+        (&closed["counts"]["closed"], &closed["hidden"]),
+        (&json!(0), &json!(1))
+    );
+    let trashed = json!({ "tab": "trashed", "only_with_pay": true });
+    assert_eq!(app.call("jobs.list", trashed).await?["hidden"], 0);
     Ok(())
 }
 

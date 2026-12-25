@@ -2060,6 +2060,12 @@
         "counts": {
           "$ref": "#/$defs/TabCounts"
         },
+        "hidden": {
+          "description": "How many jobs of this tab match the search and are not in the list, because of the filters.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
         "jobs": {
           "items": {
             "$ref": "#/$defs/JobRow"
@@ -2088,6 +2094,7 @@
       "required": [
         "counts",
         "older",
+        "hidden",
         "to_score",
         "unfiltered",
         "jobs"

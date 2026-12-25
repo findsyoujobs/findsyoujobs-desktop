@@ -353,7 +353,7 @@ The list is virtualized, as the old app's list is with `@tanstack/react-virtual`
 
 | Filter | Options |
 |---|---|
-| "Posted within" | "Any", "24 h", "7 days", "30 days" (the default) |
+| "Posted within" | "Any" (the default), "24 h", "7 days", "30 days". A job with no date passes each of them. The default was 30 days until 2026-12-26: after 1 first scan it showed 497 of 2,564 jobs (Decision taken by the agent, on SRI-85) |
 | "Score at least" | "Any", "60", "75", "85" |
 | "Commute at most" | "Any", "30 min", "45 min", "60 min", over "The faster of car and public transport, arriving 9:30. Remote jobs and jobs in other cities stay in." |
 | "Where you work" | Toggle pills "Remote", "Hybrid", "On-site", each with a check or a plus |
@@ -376,6 +376,9 @@ The footer reads "18 of 23 jobs show", with "Clear all" and "Done" (primary).
 
 - The title row has 2 more buttons, "Companies you follow" and "Scan now". The dialog "Companies you follow" is 620 px wide. It has the field "Link to a company's job board" with "Follow", then each followed company with its board, the count of jobs, the time of the last read or why it failed, and "Stop following".
 - The line under the title reads "Updated Dec 25 at 11:02 AM", in place of "Updated 2h ago". A date stays true in a window that stands open for hours.
+- Under the filters that are on, "Jobs your filters hide: 2,067" counts the jobs of the tab that match the search and miss a filter. "Show them" takes every filter off and keeps the search. With no row to show, "Clear all" takes its place.
+- "Posted more than 14 days ago: 847" counts the closed fold in the same place, and "Show them" opens it. On 2026-12-26 a first scan for "Software Engineer" in India kept 933 jobs, and the fold held 847 of them, below 86 rows.
+- A tab that holds only older jobs shows them with no fold, because a closed fold alone would look like an empty list.
 - "Sources not fully read: 1" shows under the title when a board gave the last scan an error. The dialog names the reason for each followed company.
 - A scan that reached no board, or read none, failed. The card says "The app could not reach any job board. Check your network." or "The app could not read any of the 356 job boards.", with "Try again" in place of the board's "Scan now". With no job in the list, the card stands alone. "No jobs yet" never shows after a failed scan.
 - During the first scan, Casey (44 px) sits over the rows on `accSoft` and counts the jobs in the list: "I'm looking for your first jobs.", then "Jobs so far: 23. I'm still looking.". "Close" hides the line, and it goes when the scan ends. A later scan has no such line. The live count of the `OnbDone` board is here, because the app builds no "You're set." screen.

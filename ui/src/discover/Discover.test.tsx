@@ -46,7 +46,7 @@ const rows = [
 
 function list(jobs: JobRow[], more: Partial<JobList> = {}): JobList {
   const older = jobs.filter((job) => job.is_older).length;
-  return { counts: { all: jobs.length, new: 1, closed: older, trashed: 0 }, older, to_score: 0, unfiltered: jobs.length, jobs, ...more };
+  return { counts: { all: jobs.length, new: 1, closed: older, trashed: 0 }, older, hidden: 0, to_score: 0, unfiltered: jobs.length, jobs, ...more };
 }
 
 function job(more: Partial<Job> = {}): Job {
@@ -273,10 +273,50 @@ test("R5.29: older jobs wait in a fold that is closed at first", async () => {
   expect(fold.getAttribute("aria-expanded")).toBe("true");
 });
 
+test("the top of the list counts the jobs in the closed fold, and 1 press shows them", async () => {
+  const { user } = await launch();
+  expect(screen.getByText("Posted more than 14 days ago: 1")).toBeTruthy();
+  expect(await violations()).toEqual([]);
+  await user.click(press("Posted more than 14 days ago: 1 Show them"));
+  expect(titles()).toEqual(["AI Engineer", "Backend Engineer", "Data Engineer"]);
+  expect(screen.queryByText(/^Posted more than 14 days ago/)).toBeNull();
+  await user.click(screen.getByRole("button", { name: /Show older jobs/ }));
+  expect(screen.getByText("Posted more than 14 days ago: 1")).toBeTruthy();
+});
+
+test("a tab with only older jobs shows them with no fold, and opens the first", async () => {
+  const core = full();
+  core.answers.set("jobs.list", list(rows.filter((job) => job.is_older)));
+  await launch(core);
+  expect(titles()).toEqual(["Data Engineer"]);
+  expect(jobButton("Data Engineer").getAttribute("aria-current")).toBe("true");
+  expect(screen.queryByRole("button", { name: /Show older jobs/ })).toBeNull();
+});
+
+test("the list counts the jobs its filters hide, and 1 press shows them and keeps the search", async () => {
+  const core = full();
+  const { user } = await launch(core);
+  expect(screen.queryByText(/^Jobs your filters hide/)).toBeNull();
+  await user.type(screen.getByRole("searchbox", { name: "Search jobs" }), "e");
+  core.answers.set("jobs.list", list(rows, { hidden: 2067 }));
+  await user.click(screen.getByRole("button", { name: /^Filters/ }));
+  const filters = within(screen.getByRole("dialog", { name: "Filters" }));
+  await user.click(filters.getByRole("button", { name: "30 days" }));
+  await user.click(filters.getByRole("switch", { name: "Only jobs that list pay" }));
+  await user.click(filters.getByRole("button", { name: "Done" }));
+  expect(await screen.findByText("Jobs your filters hide: 2,067")).toBeTruthy();
+  expect(await violations()).toEqual([]);
+
+  core.answers.set("jobs.list", list(rows));
+  await user.click(press("Jobs your filters hide: 2,067 Show them"));
+  await vi.waitFor(() => expect(screen.queryByText(/^Jobs your filters hide/)).toBeNull());
+  expect(sent(core, "jobs.list").at(-1)).toMatchObject({ search: "e", posted_within_days: null, only_with_pay: false });
+});
+
 test("R5.33: a search, a tab, a filter and the order each ask the core, and the list is what it answers", async () => {
   const { core, user } = await launch();
   const last = () => sent(core, "jobs.list").at(-1);
-  expect(last()).toEqual({ tab: "all", search: "", posted_within_days: 30, without_workplaces: [], only_with_pay: false, min_score: null, sort: "best_match", reversed: false, limit: 100 });
+  expect(last()).toEqual({ tab: "all", search: "", posted_within_days: null, without_workplaces: [], only_with_pay: false, min_score: null, sort: "best_match", reversed: false, limit: 100 });
 
   core.answers.set("jobs.list", list([rows[1] as JobRow]));
   await user.type(screen.getByRole("searchbox", { name: "Search jobs" }), "back");
@@ -290,9 +330,13 @@ test("R5.33: a search, a tab, a filter and the order each ask the core, and the 
   await vi.waitFor(() => expect(last()).toMatchObject({ sort: "newest", reversed: false }));
   await user.click(press("Newest first"));
   expect(press("Oldest first")).toBeTruthy();
-  await user.click(press("Remove filter: Posted within: 30 days"));
   await user.click(screen.getByRole("button", { name: /^Filters/ }));
   const filters = within(screen.getByRole("dialog", { name: "Filters" }));
+  expect(filters.getAllByRole("button", { name: "Any", pressed: true })).toHaveLength(2);
+  await user.click(filters.getByRole("button", { name: "30 days" }));
+  await vi.waitFor(() => expect(last()).toMatchObject({ posted_within_days: 30 }));
+  await user.click(press("Remove filter: Posted within: 30 days"));
+  await vi.waitFor(() => expect(last()).toMatchObject({ posted_within_days: null }));
   await user.click(filters.getByRole("button", { name: "24 hours" }));
   await user.click(filters.getByRole("button", { name: "75" }));
   await user.click(filters.getByRole("button", { name: "Remote" }));
@@ -327,9 +371,13 @@ test("a slow answer to an old search never replaces the answer to the new one", 
 
 test("filters that hide every job say so, and Clear all takes the search and the filters off", async () => {
   const core = full();
-  core.answers.set("jobs.list", list([], { unfiltered: 3 }));
   const { user } = await launch(core);
-  expect(screen.getByText("No job passes your search and filters")).toBeTruthy();
+  core.answers.set("jobs.list", list([], { unfiltered: 3, hidden: 3 }));
+  await user.click(screen.getByRole("button", { name: /^Filters/ }));
+  const filters = within(screen.getByRole("dialog", { name: "Filters" }));
+  await user.click(filters.getByRole("button", { name: "24 hours" }));
+  await user.click(filters.getByRole("button", { name: "Done" }));
+  expect(await screen.findByText("No job passes your search and filters")).toBeTruthy();
   core.answers.set("jobs.list", list(rows));
   await user.click(press("Clear all"));
   await vi.waitFor(() => expect(titles()).toEqual(["AI Engineer", "Backend Engineer"]));

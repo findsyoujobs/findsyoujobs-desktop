@@ -11,6 +11,7 @@ Discover is the first screen. A user scans the 356 job boards that ship with the
 - `discover-scan` shows how many sources the scan has read and how many new jobs it has, then the time when it ends and how many sources it did not fully read.
 - `discover-list` shows each job's title, company, place, date, board and pay.
 - `discover-filter` narrows the list by words, age, workplace and stated pay, and the counts follow.
+- `discover-hidden` counts the jobs that the filters hide, and "Show them" takes the filters off. No filter is on at first.
 - `discover-detail` shows the posting's text for the chosen job.
 - `discover-trash` moves a job to the Trash and brings it back.
 - `discover-kept` shows the same jobs after a quit and a new start.
@@ -35,6 +36,8 @@ Preconditions:
 - **Follow a Lever board that does not ship with it.** Run the same 2 steps with `--value "https://jobs.lever.co/palantir"`, and wait for `button "Stop following jobs.lever.co/palantir"`. After the next scan the button reads "Stop following Palantir Technologies", the name on the board's own page. The text beside it names Lever, a count of jobs and the time.
 - **Read the list.** Run `qa.py click --run <run> --role button --name "Close"`, then `qa.py shot --run <run> discover-list`. The list "Jobs found" has jobs that name Greenhouse and jobs that name Lever.
 - **Search.** Run `qa.py fill --run <run> --role searchbox --name "Search jobs" --value "staff"`. Every row has the word in its title, company or place, and the count on "All" falls.
+- **Hide jobs and show them.** Clear the search box. Run `qa.py click --run <run> --role button --name "Filters"`, then the same for "24 hours" and "Done". The snapshot has a text that starts with "Jobs your filters hide:", and that count plus the count on "All" is the count from before. Run `qa.py click --run <run> --role button --name "Jobs your filters hide: <n> Show them"`, with the count of the snapshot for `<n>`. The count on "All" is back.
+- **Open the fold from the top.** Click the button that starts with `Posted more than 14 days ago:`. The line is gone, and the button "Show older jobs" has `[expanded]`.
 - **Open a job.** Copy the whole name of a job's button from the snapshot, and run `qa.py click --run <run> --role button --name "<name>"`. The snapshot has an `- article` line with the job's title, and the posting's text under it.
 - **Trash it.** Run `qa.py click --run <run> --role button --name "Move to Trash"`, then `qa.py wait --run <run> --line 'button "Restore this job"'`. The row leaves the list, and "Trashed" counts 1.
 - **Confirm the jobs are kept.** Run `qa.py quit --run <run>`, `qa.py launch --run <run>` and `qa.py shot --run <run> discover-kept`. The list has the same jobs, and "Trashed" still counts 1.
@@ -43,6 +46,6 @@ Preconditions:
 
 - A board on the open web changes. A company that leaves its board shows "This job board is closed, or it does not exist." Pick another company.
 - 2 jobs can share a whole name. The driver then refuses the click, so pick a job whose name is alone.
-- The list shows jobs posted in the last 30 days until you remove that filter. So its count is lower than the count of new jobs in the status, which has jobs of any age.
+- The count on "All" holds the jobs in the fold "Show older jobs" too. The fold is closed at first, so the list draws fewer rows than the count.
 - A followed company's line in the dialog changes only when the whole scan ends. Its jobs are in the list sooner, because its board is read first.
 - "Open posting" opens the system's browser. Do not drive it on a computer someone uses.

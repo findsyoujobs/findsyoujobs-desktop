@@ -1649,6 +1649,10 @@ export interface JobQuery {
  */
 export interface JobList {
   counts: TabCounts;
+  /**
+   * How many jobs of this tab match the search and are not in the list, because of the filters.
+   */
+  hidden: number;
   jobs: JobRow[];
   /**
    * How many jobs of this tab are older: posted more than 14 days ago, or closed.
@@ -3072,9 +3076,10 @@ export function readJobInput(value: unknown, at: string, fail: Fail): JobInput {
 }
 
 export function readJobList(value: unknown, at: string, fail: Fail): JobList {
-  const fields = readFields(value, at, fail, ["counts", "jobs", "older", "to_score", "unfiltered"]);
+  const fields = readFields(value, at, fail, ["counts", "hidden", "jobs", "older", "to_score", "unfiltered"]);
   return {
     "counts": readTabCounts(fields["counts"], child(at, "counts"), fail),
+    "hidden": readInteger(fields["hidden"], child(at, "hidden"), fail, 0, 4294967295),
     "jobs": readList(fields["jobs"], child(at, "jobs"), fail, (item, at) => readJobRow(item, at, fail)),
     "older": readInteger(fields["older"], child(at, "older"), fail, 0, 4294967295),
     "to_score": readInteger(fields["to_score"], child(at, "to_score"), fail, 0, 4294967295),

@@ -89,6 +89,8 @@ pub struct JobList {
     pub counts: TabCounts,
     /// How many jobs of this tab are older: posted more than 14 days ago, or closed.
     pub older: u32,
+    /// How many jobs of this tab match the search and are not in the list, because of the filters.
+    pub hidden: u32,
     /// How many jobs of this tab, on every page, `scoring.run` would score.
     pub to_score: u32,
     /// Every job outside the trash that has no application, before any filter.
@@ -289,6 +291,7 @@ pub async fn list(ctx: Ctx, input: JobQuery) -> Result<JobList, CoreError> {
             trashed: counts.trashed,
         },
         older: counts.older,
+        hidden: counts.hidden,
         to_score: counts.to_score,
         unfiltered: counts.unfiltered,
     })

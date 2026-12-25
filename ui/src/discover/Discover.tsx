@@ -232,9 +232,26 @@ function step(event: KeyboardEvent<HTMLElement>, store: DiscoverStore, jobs: rea
   store.select(job.id);
 }
 
+/** Tells if the older jobs wait in a fold. A tab with only older jobs shows them. */
+function folds({ older, jobs }: Shown["list"]): boolean {
+  return older > 0 && !jobs.every((job) => job.is_older);
+}
+
+/** How many jobs of the tab have no row, and the press that shows them. */
+function OutOfSight({ words, action, press }: { words: string; action: string; press: () => void }) {
+  return (
+    <p className="flex items-center gap-2 text-[12.5px] text-ink2">
+      {words}
+      <button type="button" aria-label={`${words} ${action}`} onClick={press} className="min-h-[24px] font-bold text-accText">
+        {action}
+      </button>
+    </p>
+  );
+}
+
 function Rows({ shell, store, state, list }: Props & { list: Shown["list"] }) {
   const { t, settings } = shell;
-  const jobs = state.older ? list.jobs : list.jobs.filter((job) => !job.is_older);
+  const jobs = state.older || !folds(list) ? list.jobs : list.jobs.filter((job) => !job.is_older);
   const reached = jobs.some(({ id }) => id === state.detail?.id) ? state.detail?.id : jobs[0]?.id;
   const loadMore = ({ currentTarget: { scrollTop, clientHeight, scrollHeight } }: UIEvent<HTMLElement>): void => {
     if (scrollTop + clientHeight > scrollHeight - nearTheEnd) store.more();
@@ -246,7 +263,7 @@ function Rows({ shell, store, state, list }: Props & { list: Shown["list"] }) {
           <Row key={job.id} shell={shell} store={store} job={job} selected={job.id === state.detail?.id} reached={job.id === reached} />
         ))}
       </ul>
-      {list.older > 0 && (
+      {folds(list) && (
         <button
           type="button"
           aria-expanded={state.older}
@@ -394,6 +411,12 @@ function Column({ shell, store, state, shown, open, set }: Props & { shown: Show
           </div>
           <Sort shell={shell} store={store} view={view} />
         </div>
+        {list.hidden > 0 && list.jobs.length > 0 && (
+          <OutOfSight words={t("discover.hidden", { number: count(settings.language, list.hidden) })} action={t("discover.show_hidden")} press={() => store.look(noFilters)} />
+        )}
+        {folds(list) && !state.older && (
+          <OutOfSight words={t("discover.folded", { number: count(settings.language, list.older) })} action={t("discover.show_hidden")} press={store.fold} />
+        )}
         <div role="group" aria-label={t("discover.states")} className="flex flex-wrap gap-1">
           {tabs.map((tab) => (
             <button
