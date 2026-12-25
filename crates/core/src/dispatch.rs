@@ -178,6 +178,18 @@ pub static ACTIONS: &[ActionSpec] = &[
         call: |ctx, input| json_call(ctx, input, applications::add_manual),
     },
     ActionSpec {
+        name: "applications.archive",
+        description: "Puts 1 application away. It keeps its stage, its history and its mail, and its job stays out of Discover. `applications.restore` brings it back",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<applications::ApplicationInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<applications::Application>,
+        call: |ctx, input| json_call(ctx, input, applications::archive),
+    },
+    ActionSpec {
         name: "applications.get",
         description: "1 application by its id: its job, its stage, its notes and its history, the newest event first",
         cost: Cost::Free,
@@ -212,6 +224,30 @@ pub static ACTIONS: &[ActionSpec] = &[
         #[cfg(feature = "schema")]
         output_schema: output_schema::<applications::Application>,
         call: |ctx, input| json_call(ctx, input, applications::change_stage),
+    },
+    ActionSpec {
+        name: "applications.remove",
+        description: "Takes 1 application that nothing was sent for off the board, stops the work on it, and puts its job back in Discover. `applications.restore` undoes it. It refuses one that the employer has or may have",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<applications::ApplicationInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<app::NoOutput>,
+        call: |ctx, input| json_call(ctx, input, applications::remove),
+    },
+    ActionSpec {
+        name: "applications.restore",
+        description: "Brings back 1 application that was removed or archived, as it was. If the removal stopped the writing of its resume, that starts again. It refuses one whose role has another application since",
+        cost: Cost::LlmSpend,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<applications::ApplicationInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<applications::Application>,
+        call: |ctx, input| json_call(ctx, input, documents::restore),
     },
     ActionSpec {
         name: "applications.update",

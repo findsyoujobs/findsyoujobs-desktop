@@ -133,6 +133,47 @@ async fn a_cancel_before_the_click_sends_nothing_and_the_form_can_go_out_later()
 }
 
 #[tokio::test]
+async fn a_removal_while_the_app_fills_the_form_sends_nothing() -> Outcome {
+    let app = App::ready().await?;
+    let id = app.application("greenhouse", "open").await?;
+    let (never, asked, _go_on) = Reply::stream().hold();
+    app.llm.script(never);
+    app.call("apply.start", json!({ "id": id })).await?;
+    soon(async { Ok(asked.await?) }).await??;
+    app.call("applications.remove", json!({ "id": id })).await?;
+    let gone = app.form(&id).await.map_err(|error| error.code());
+    assert_eq!(gone, Err(ErrorCode::UnknownApplication));
+    app.call("applications.restore", json!({ "id": id }))
+        .await?;
+    let form = app.ended(&id).await?;
+    assert_eq!(form["runs"][0]["status"], "cancelled", "{form:#}");
+    assert_eq!(app.ats.sent().len(), 0);
+    app.close_chrome().await
+}
+
+#[tokio::test]
+async fn an_application_that_went_out_or_may_have_is_never_removed() -> Outcome {
+    let app = App::ready().await?;
+    let id = app.application("greenhouse", "held").await?;
+    app.sending(&id).await?;
+    soon(async { Ok(app.ats.until_sent(1).await?) }).await??;
+    let removal = json!({ "id": id });
+    let refused = app.call("applications.remove", removal.clone()).await;
+    assert_eq!(
+        refused.map_err(|error| error.code()),
+        Err(ErrorCode::AlreadySent)
+    );
+    app.seam.run(PAST_THE_DEADLINE);
+    is_unconfirmed_for_good(&app, &id).await?;
+    let refused = app.call("applications.remove", removal).await;
+    assert_eq!(
+        refused.map_err(|error| error.code()),
+        Err(ErrorCode::AlreadySent)
+    );
+    app.close_chrome().await
+}
+
+#[tokio::test]
 async fn a_crash_before_the_click_starts_the_form_again_and_sends_it_once() -> Outcome {
     let app = App::ready().await?;
     let id = app.application("greenhouse", "open").await?;

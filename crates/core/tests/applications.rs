@@ -126,11 +126,14 @@ async fn r8_8_a_logged_application_is_listed_opens_whole_and_survives_a_restart(
         json!({
             "card": {
                 "id": id,
+                "job_id": logged["card"]["job_id"],
                 "title": "Backend Engineer",
                 "company": "Tideline Systems",
                 "stage": "applied",
                 "origin": "manual",
                 "applied_at": SENT,
+                "is_sent": true,
+                "is_archived": false,
                 "stage_since": at,
                 "score": null,
                 "resume": null,
@@ -576,5 +579,31 @@ async fn a_link_with_no_scheme_is_the_same_posting_as_the_whole_link() -> Outcom
         app.run("applications.add_manual", tideline()).await,
         Err(ErrorCode::AlreadyTracked)
     );
+    Ok(())
+}
+
+#[tokio::test]
+async fn an_application_the_candidate_sent_and_logged_is_archived_and_never_removed() -> Outcome {
+    let folder = TempDir::new()?;
+    let app = Opened::at(&folder)?;
+    let id = app.log(tideline()).await?;
+    let refused = app.run("applications.remove", json!({ "id": id })).await;
+    assert_eq!(refused, Err(ErrorCode::AlreadySent));
+    let archive = json!({ "id": id });
+    let archived = app.dispatcher.dispatch("applications.archive", archive);
+    let archived = archived.await?;
+    assert_eq!(archived["card"]["is_archived"], true);
+    let nobody = json!({ "id": NOBODY });
+    for action in [
+        "applications.remove",
+        "applications.archive",
+        "applications.restore",
+    ] {
+        assert_eq!(
+            app.run(action, nobody.clone()).await,
+            Err(ErrorCode::UnknownApplication),
+            "{action}"
+        );
+    }
     Ok(())
 }

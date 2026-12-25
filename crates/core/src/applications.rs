@@ -12,7 +12,7 @@ use findsyoujobs_store::{Connection, StoreError};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::app::NoInput;
+use crate::app::{NoInput, NoOutput};
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
 use crate::mail::{self, MailSignal};
@@ -30,6 +30,7 @@ pub struct Applications {
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct ApplicationCard {
     pub id: String,
+    pub job_id: String,
     pub title: String,
     pub company: String,
     pub stage: Stage,
@@ -49,6 +50,10 @@ pub struct ApplicationCard {
     /// How well its job fits the candidate, from 0 to 100.
     #[cfg_attr(feature = "schema", schemars(range(max = 100)))]
     pub score: Option<u8>,
+    /// Whether the employer has it, or may have it. The app never removes such a one.
+    pub is_sent: bool,
+    /// Whether the candidate put it away.
+    pub is_archived: bool,
     /// Where its tailored resume stands, or null when nobody asked for one.
     pub resume: Option<ResumeState>,
     /// What the newest mail says that is about this application and no other.
@@ -78,6 +83,8 @@ pub struct ApplicationNews {
 pub enum ResumeState {
     Writing,
     Ready,
+    /// The candidate changed their own resume after the app wrote this one, and nothing is sent yet.
+    OutOfDate,
     /// The writing failed or was stopped, and there is none.
     NotWritten,
 }
@@ -86,6 +93,7 @@ impl ResumeState {
     fn of(row: &Row) -> Option<Self> {
         match row.tailoring {
             Some(State::Queued | State::Running | State::Waiting) => Some(Self::Writing),
+            _ if row.is_resume_old && !row.is_sent => Some(Self::OutOfDate),
             _ if row.has_resume => Some(Self::Ready),
             Some(_) => Some(Self::NotWritten),
             None => None,
@@ -160,7 +168,7 @@ pub struct LogApplication {
     pub notes: Option<String>,
 }
 
-/// The application that `applications.get` is about.
+/// The application that an action is about.
 #[derive(Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(deny_unknown_fields)]
@@ -192,11 +200,14 @@ impl From<Row> for ApplicationCard {
             resume: ResumeState::of(&row),
             score: row.score,
             id: row.id,
+            job_id: row.job_id,
             title: row.title,
             company: row.company,
             stage: row.stage,
             origin: row.origin,
             applied_at: row.applied_at,
+            is_sent: row.is_sent,
+            is_archived: row.is_archived,
             stage_since: row.stage_since,
             news: row.news.map(|news| ApplicationNews {
                 kind: news.kind,
@@ -290,7 +301,37 @@ pub async fn update(ctx: Ctx, input: ApplicationNotes) -> Result<Application, Co
     known(written.await?, input.id)
 }
 
-fn known(found: Option<Found>, id: String) -> Result<Application, CoreError> {
+/// Takes an application off the board and stops the work on it. Its job is back in Discover.
+pub async fn remove(ctx: Ctx, input: ApplicationInput) -> Result<NoOutput, CoreError> {
+    let (id, now) = (input.id.clone(), ctx.clock.now());
+    let removed = ctx.store.write(move |db| {
+        let Some((row, _)) = applications::get(db, &id)? else {
+            return Ok(Err(ErrorCode::UnknownApplication));
+        };
+        if row.is_sent {
+            return Ok(Err(ErrorCode::AlreadySent));
+        }
+        applications::remove(db, &id, now).map(Ok)
+    });
+    let going = removed
+        .await?
+        .map_err(|code| CoreError::new(code, input.id))?;
+    for operation in going {
+        ctx.runner.cancel(&operation).await?;
+    }
+    Ok(NoOutput {})
+}
+
+pub async fn archive(ctx: Ctx, input: ApplicationInput) -> Result<Application, CoreError> {
+    let (id, now) = (input.id.clone(), ctx.clock.now());
+    let archived = ctx.store.write(move |db| {
+        applications::archive(db, &id, now)?;
+        find(db, &id)
+    });
+    known(archived.await?, input.id)
+}
+
+pub(crate) fn known(found: Option<Found>, id: String) -> Result<Application, CoreError> {
     found
         .map(Application::from)
         .ok_or_else(|| CoreError::new(ErrorCode::UnknownApplication, id))

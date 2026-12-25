@@ -27,7 +27,8 @@ const LEAVE: &str = "UPDATE apply_runs SET status = 'interrupted', ended_at = ?2
     WHERE application_id = ?1 AND status = 'filling'";
 const SUBMITTING: &str = "UPDATE apply_runs
     SET status = 'submitting', submitted_at = ?2, clicks = clicks + 1
-    WHERE id = ?1 AND status = 'filling'";
+    WHERE id = ?1 AND status = 'filling' AND application_id IN (SELECT id FROM applications
+        WHERE removed_at IS NULL AND stage IN ('queued', 'seeking_referral'))";
 const NOT_SENT: &str = "UPDATE apply_runs SET status = 'filling', submitted_at = NULL
     WHERE id = ?1 AND status = 'submitting'";
 const CANCELLED: &str =
@@ -55,7 +56,8 @@ const GET: &str = concat!(run!(), " WHERE id = ?1");
 const SENT: &str = "SELECT EXISTS (SELECT 1 FROM apply_runs WHERE application_id = ?1
     AND status IN ('submitting', 'submitted', 'already_applied', 'unconfirmed'))";
 const TO_RESUME: &str = "SELECT a.id, a.job_id FROM applications AS a
-    WHERE (SELECT status FROM apply_runs WHERE application_id = a.id ORDER BY rowid DESC LIMIT 1)
+    WHERE a.removed_at IS NULL
+        AND (SELECT status FROM apply_runs WHERE application_id = a.id ORDER BY rowid DESC LIMIT 1)
             = 'interrupted'
         AND (SELECT status FROM apply_runs WHERE application_id = a.id
             ORDER BY rowid DESC LIMIT 1 OFFSET 1) IS NOT 'interrupted'
@@ -267,7 +269,8 @@ pub fn start(
     Ok(id)
 }
 
-/// Passes the point of no return, before the click. `false` says that the run may not click.
+/// Passes the point of no return, before the click. `false` says that the run may not click: it
+/// clicked before, or its application was removed or moved to a stage that sends nothing.
 pub fn submitting(db: &Connection, id: &str, now: i64) -> Result<bool, StoreError> {
     Ok(db.execute(SUBMITTING, (id, now))? == 1)
 }

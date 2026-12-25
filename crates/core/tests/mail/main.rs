@@ -155,7 +155,8 @@ impl App {
             let job = jobs::insert(db, &job, DEC_1)?;
             applications::start(db, &job, RequestedBy::User, DEC_1)
         };
-        Ok(self.ctx.store.write(start).await?)
+        let id = self.ctx.store.write(start).await?;
+        Ok(id.ok_or("the job has an application")?)
     }
 
     /// Puts a fixture in the inbox, as if it came this many days after December 1.

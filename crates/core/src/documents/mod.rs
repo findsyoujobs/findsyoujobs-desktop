@@ -193,7 +193,8 @@ pub(crate) fn is_going(run: &Run) -> bool {
 }
 
 /// Starts the application of a job and queues its resume, both or none. A job that has an
-/// application gives that one back, and nothing is queued.
+/// application gives that one back, and nothing is queued. A role that has one through another
+/// posting is refused.
 pub async fn apply(ctx: Ctx, input: JobInput) -> Result<Application, CoreError> {
     let id = input.id.clone();
     let read = move |db: &_| {
@@ -210,11 +211,12 @@ pub async fn apply(ctx: Ctx, input: JobInput) -> Result<Application, CoreError> 
         }
         let (id, now) = (input.id.clone(), ctx.clock.now());
         let start = move |db: &_| {
-            if applications::of_job(db, &id)?.is_some() {
+            let Some(application) = applications::start(db, &id, RequestedBy::User, now)? else {
                 return Ok(Vec::new());
-            }
-            let application = applications::start(db, &id, RequestedBy::User, now)?;
-            Ok(vec![one(&id, &application, "")])
+            };
+            let has_resume = documents::newest(db, &application)?.is_some();
+            let new = (!has_resume).then(|| one(&id, &application, ""));
+            Ok(new.into_iter().collect())
         };
         ctx.runner
             .submit_batch(KIND, RequestedBy::User, start)
@@ -228,7 +230,27 @@ pub async fn apply(ctx: Ctx, input: JobInput) -> Result<Application, CoreError> 
     let started = ctx.store.read(read).await?;
     started
         .map(Application::from)
-        .ok_or_else(|| CoreError::new(ErrorCode::UnknownJob, input.id))
+        .ok_or_else(|| CoreError::new(ErrorCode::AlreadyTracked, input.id))
+}
+
+/// Brings back an application that was removed or archived. If the removal stopped the writing of
+/// its resume, that starts again.
+pub async fn restore(ctx: Ctx, input: ApplicationInput) -> Result<Application, CoreError> {
+    let id = input.id.clone();
+    let restore = move |db: &_| {
+        let stopped = applications::restore(db, &id)?;
+        Ok(stopped.map(|job| one(&job, &id, "")).into_iter().collect())
+    };
+    ctx.runner
+        .submit_batch(KIND, RequestedBy::User, restore)
+        .await?;
+    let id = input.id.clone();
+    let read = move |db: &_| Ok((tracker::find(db, &id)?, applications::is_removed(db, &id)?));
+    let (found, is_removed) = ctx.store.read(read).await?;
+    if is_removed {
+        return Err(CoreError::new(ErrorCode::AlreadyTracked, input.id));
+    }
+    tracker::known(found, input.id)
 }
 
 /// Queues a new resume for an application. The one before it stays until the new one passes every

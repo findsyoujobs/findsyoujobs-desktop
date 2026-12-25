@@ -9,7 +9,7 @@ mod run;
 mod submit;
 mod words;
 
-use findsyoujobs_store::applications;
+use findsyoujobs_store::applications::{self, Stage};
 use findsyoujobs_store::apply::{self, AnswerState, EvidenceFrom, Source, Status};
 use findsyoujobs_store::documents;
 use findsyoujobs_store::jobs;
@@ -119,11 +119,14 @@ fn refusal(db: &Connection, id: &str) -> Result<Option<(ErrorCode, String)>, Sto
     let Some((application, _)) = applications::get(db, id)? else {
         return because(ErrorCode::UnknownApplication, id);
     };
-    if apply::is_sent(db, id)? || application.applied_at.is_some() {
+    if application.is_sent {
         return because(
             ErrorCode::AlreadySent,
             "the employer has it, or may have it",
         );
+    }
+    if application.stage == Stage::Rejected {
+        return because(ErrorCode::ApplicationRejected, "it stands in Rejected");
     }
     let job = jobs::get(db, &application.job_id)?;
     if job.is_some_and(|(job, _)| job.closed_at.is_some()) {

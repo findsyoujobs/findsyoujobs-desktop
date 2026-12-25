@@ -16,7 +16,13 @@ macro_rules! cards {
         "SELECT a.id, job.title, job.company, a.stage, a.origin, a.applied_at,
             last.created_at AS stage_since, job.canonical_url, job.location_text, a.notes,
             a.job_id, job.score,
+            a.archived_at IS NOT NULL AS is_archived,
+            a.applied_at IS NOT NULL OR a.stage IN ('applied', 'interviewing', 'offer')
+                OR EXISTS (SELECT 1 FROM apply_runs WHERE application_id = a.id AND status IN
+                    ('submitting', 'submitted', 'already_applied', 'unconfirmed')) AS is_sent,
             EXISTS (SELECT 1 FROM documents WHERE application_id = a.id) AS has_resume,
+            EXISTS (SELECT 1 FROM documents AS d JOIN resume AS own ON own.version > d.resume_version
+                WHERE d.application_id = a.id AND d.superseded_by IS NULL) AS is_resume_old,
             (SELECT state FROM operations WHERE application_id = a.id AND kind = 'tailor'
                 ORDER BY rowid DESC LIMIT 1) AS tailoring,
             news.kind AS news_kind, news.received_at AS news_at, news.due_on AS news_due,
@@ -30,22 +36,44 @@ macro_rules! cards {
             SELECT m.id FROM mails AS m JOIN mail_applications AS t ON t.mail_id = m.id
             WHERE t.application_id = a.id AND m.kind <> 'unknown'
                 AND (SELECT count(*) FROM mail_applications WHERE mail_id = m.id) = 1
-            ORDER BY m.received_at DESC, m.rowid DESC LIMIT 1)"
+            ORDER BY m.received_at DESC, m.rowid DESC LIMIT 1)
+        WHERE a.removed_at IS NULL"
     };
 }
 
 const INSERT: &str = "INSERT INTO applications (id, job_id, stage, origin, notes, applied_at)
-    VALUES (:id, :job_id, :stage, :origin, :notes, :applied_at) ON CONFLICT (job_id) DO NOTHING";
-const START: &str = "INSERT INTO applications (id, job_id, stage, origin) VALUES (?1, ?2, ?3, ?4)";
+    VALUES (:id, :job_id, :stage, :origin, :notes, :applied_at) ON CONFLICT (job_id) DO UPDATE
+    SET stage = :stage, origin = :origin, notes = :notes, applied_at = :applied_at, removed_at = NULL
+    WHERE removed_at IS NOT NULL RETURNING id";
+const START: &str = "INSERT INTO applications (id, job_id, stage, origin)
+    SELECT ?1, ?2, ?3, ?4 WHERE NOT EXISTS (SELECT 1 FROM job_twins AS t
+        JOIN applications AS a ON a.job_id = t.twin_id WHERE t.job_id = ?2 AND a.removed_at IS NULL)
+    ON CONFLICT (job_id) DO UPDATE SET stage = ?3, origin = ?4, removed_at = NULL
+    WHERE removed_at IS NOT NULL RETURNING id";
+const REMOVE: &str = "UPDATE applications SET removed_at = ?2, archived_at = NULL WHERE id = ?1";
+const ARCHIVE: &str = "UPDATE applications SET archived_at = ?2
+    WHERE id = ?1 AND removed_at IS NULL AND archived_at IS NULL";
+const RESTORE: &str = "UPDATE applications SET removed_at = NULL, archived_at = NULL
+    WHERE id = ?1 AND NOT EXISTS (SELECT 1 FROM job_twins AS t
+        JOIN applications AS a ON a.job_id = t.twin_id
+        WHERE t.job_id = applications.job_id AND a.removed_at IS NULL
+            AND applications.removed_at IS NOT NULL)";
+const STOPPED: &str = "SELECT job_id FROM applications AS a WHERE id = ?1
+    AND NOT EXISTS (SELECT 1 FROM documents WHERE application_id = a.id)
+    AND (SELECT state = 'cancelled' AND finished_at >= a.removed_at FROM operations
+        WHERE application_id = a.id AND kind = 'tailor' ORDER BY rowid DESC LIMIT 1)";
+const GOING: &str = "SELECT id FROM operations
+    WHERE application_id = ?1 AND state IN ('queued', 'running', 'waiting')";
+const IS_REMOVED: &str = "SELECT removed_at IS NOT NULL FROM applications WHERE id = ?1";
 const EVENT: &str = "INSERT INTO application_events
     (id, application_id, kind, from_stage, to_stage, made_by, created_at)
     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)";
 const FOLLOW: &str = "INSERT INTO application_events
     (id, application_id, kind, from_stage, to_stage, made_by, created_at, mail_id)
     VALUES (?1, ?2, 'stage_change', ?3, ?4, 'app', ?5, ?6)";
-const OF_JOB: &str = "SELECT id FROM applications WHERE job_id = ?1";
+const OF_JOB: &str = "SELECT id FROM applications WHERE job_id = ?1 AND removed_at IS NULL";
 const LIST: &str = concat!(cards!(), " ORDER BY last.rowid DESC");
-const GET: &str = concat!(cards!(), " WHERE a.id = ?1");
+const GET: &str = concat!(cards!(), " AND a.id = ?1");
 const HISTORY: &str = "SELECT e.kind, e.from_stage, e.to_stage, e.made_by, e.created_at,
       m.sender, m.sender_name, m.subject, m.received_at
     FROM application_events AS e LEFT JOIN mails AS m ON m.id = e.mail_id
@@ -54,11 +82,13 @@ const LAST_WORD: &str = "SELECT max(ifnull(m.received_at, e.created_at))
     FROM application_events AS e LEFT JOIN mails AS m ON m.id = e.mail_id
     WHERE e.application_id = ?1 AND e.kind = 'stage_change'
       AND (e.made_by = 'user' OR e.mail_id IS NOT NULL)";
-const STAGE: &str = "SELECT stage FROM applications WHERE id = ?1";
+const STAGE: &str = "SELECT stage FROM applications WHERE id = ?1 AND removed_at IS NULL";
 const MOVE: &str = "UPDATE applications SET stage = ?2,
-    applied_at = CASE WHEN ?2 = 'applied' THEN ifnull(applied_at, ?3) ELSE applied_at END
+    applied_at = CASE WHEN ?2 = 'applied' THEN ifnull(applied_at, ?3) ELSE applied_at END,
+    archived_at = CASE WHEN ?2 = 'rejected' THEN archived_at END
     WHERE id = ?1";
-const WRITE_NOTES: &str = "UPDATE applications SET notes = ?2 WHERE id = ?1 AND notes <> ?2";
+const WRITE_NOTES: &str = "UPDATE applications SET notes = ?2
+    WHERE id = ?1 AND notes <> ?2 AND removed_at IS NULL";
 const SAME_CHANGE: &str = "UPDATE application_events SET created_at = ?3
     WHERE rowid = (SELECT max(rowid) FROM application_events WHERE application_id = ?1)
         AND kind = ?4 AND made_by = ?2";
@@ -66,6 +96,12 @@ const SAME_CHANGE: &str = "UPDATE application_events SET created_at = ?3
 pub(crate) const STATEMENTS: &[&str] = &[
     INSERT,
     START,
+    REMOVE,
+    ARCHIVE,
+    RESTORE,
+    STOPPED,
+    GOING,
+    IS_REMOVED,
     EVENT,
     LIST,
     GET,
@@ -120,7 +156,7 @@ pub enum Origin {
 #[serde(rename_all = "snake_case")]
 pub enum EventKind {
     Logged,
-    /// The candidate pressed Apply on a job the app found.
+    /// The candidate started it from a job the app found.
     Started,
     StageChange,
     Notes,
@@ -192,8 +228,14 @@ pub struct Application {
     pub notes: String,
     /// How well its job fits the candidate, from 0 to 100.
     pub score: Option<u8>,
+    /// Whether the candidate put it away.
+    pub is_archived: bool,
+    /// Whether the employer has it, or may have it.
+    pub is_sent: bool,
     /// Whether the app keeps a tailored resume for it.
     pub has_resume: bool,
+    /// Whether the candidate changed their own resume after the app wrote this one.
+    pub is_resume_old: bool,
     /// The state of the newest operation that was to write one.
     pub tailoring: Option<State>,
     /// The newest mail that is about it and no other application.
@@ -258,24 +300,24 @@ pub fn get(db: &Connection, id: &str) -> Result<Option<(Application, Vec<Event>)
 }
 
 /// Keeps an application the candidate sent, and returns its id. If its job already has an
-/// application, it changes nothing and returns `None`.
+/// application, it changes nothing and returns `None`. A removed application comes back as this one.
 pub fn log(db: &Connection, logged: &Logged, now: i64) -> Result<Option<String>, StoreError> {
-    let id = new_id();
     let job_id = jobs::find_or_insert(db, &logged.job, now)?;
-    let added = db.execute(
+    let added = db.query_row(
         INSERT,
         named_params! {
-            ":id": id,
+            ":id": new_id(),
             ":job_id": job_id,
             ":stage": logged.stage.to_string(),
             ":origin": Origin::Manual.to_string(),
             ":notes": logged.notes,
             ":applied_at": logged.applied_at,
         },
-    )?;
-    if added == 0 {
+        |row| row.get::<_, String>(0),
+    );
+    let Some(id) = added.optional()? else {
         return Ok(None);
-    }
+    };
     let stages = (None, Some(logged.stage));
     write_event(db, &id, EventKind::Logged, stages, RequestedBy::User, now)?;
     Ok(Some(id))
@@ -287,25 +329,22 @@ pub fn of_job(db: &Connection, job_id: &str) -> Result<Option<String>, StoreErro
     Ok(found.optional()?)
 }
 
-/// Starts an application for a job the app found, and returns its id. The database refuses a job
-/// that has one.
+/// Starts an application for a job the app found, and returns its id. If the job has an application,
+/// or another posting of the same role has one, it changes nothing and returns `None`. A removed
+/// application of the job starts again.
 pub fn start(
     db: &Connection,
     job_id: &str,
     made_by: RequestedBy,
     now: i64,
-) -> Result<String, StoreError> {
-    let id = new_id();
+) -> Result<Option<String>, StoreError> {
     let stage = Stage::Queued;
-    db.execute(
-        START,
-        (
-            &id,
-            job_id,
-            stage.to_string(),
-            Origin::Discovered.to_string(),
-        ),
-    )?;
+    let origin = Origin::Discovered.to_string();
+    let of = (new_id(), job_id, stage.to_string(), origin);
+    let started = db.query_row(START, of, |row| row.get::<_, String>(0));
+    let Some(id) = started.optional()? else {
+        return Ok(None);
+    };
     write_event(
         db,
         &id,
@@ -314,7 +353,36 @@ pub fn start(
         made_by,
         now,
     )?;
-    Ok(id)
+    Ok(Some(id))
+}
+
+/// Takes an application off the board, and returns its operations that still go on.
+pub fn remove(db: &Connection, id: &str, now: i64) -> Result<Vec<String>, StoreError> {
+    db.execute(REMOVE, (id, now))?;
+    let mut going = db.prepare(GOING)?;
+    let rows = going.query_map([id], |row| row.get(0))?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+/// Puts an application away. It keeps its stage and its job.
+pub fn archive(db: &Connection, id: &str, now: i64) -> Result<(), StoreError> {
+    db.execute(ARCHIVE, (id, now))?;
+    Ok(())
+}
+
+/// Brings back an application that was removed or archived. A removed one stays gone when another
+/// posting of the same role has an application since. It returns the job whose resume the removal
+/// stopped.
+pub fn restore(db: &Connection, id: &str) -> Result<Option<String>, StoreError> {
+    let stopped = db.query_row(STOPPED, [id], |row| row.get(0)).optional()?;
+    let is_back = db.execute(RESTORE, [id])? == 1;
+    Ok(stopped.filter(|_| is_back))
+}
+
+/// Whether the app keeps this application out of sight, as one the candidate removed.
+pub fn is_removed(db: &Connection, id: &str) -> Result<bool, StoreError> {
+    let found = db.query_row(IS_REMOVED, [id], |row| row.get(0));
+    Ok(found.optional()?.unwrap_or(false))
 }
 
 /// Moves an application to `to` and writes the move in its history. The first move into Applied
@@ -464,7 +532,10 @@ fn application(row: &Row<'_>) -> rusqlite::Result<Application> {
         location: row.get("location_text")?,
         notes: row.get("notes")?,
         score: row.get("score")?,
+        is_archived: row.get("is_archived")?,
+        is_sent: row.get("is_sent")?,
         has_resume: row.get("has_resume")?,
+        is_resume_old: row.get("is_resume_old")?,
         tailoring: row.get("tailoring")?,
         news: news(row)?,
         has_new_mail: row.get("has_new_mail")?,

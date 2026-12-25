@@ -29,7 +29,8 @@ fn database() -> Outcome<(Connection, String)> {
         role_key: None,
     };
     let job = jobs::find_or_insert(&db, &job, 1)?;
-    let application = applications::start(&db, &job, RequestedBy::User, 1)?;
+    let application =
+        applications::start(&db, &job, RequestedBy::User, 1)?.ok_or("no application")?;
     Ok((db, application))
 }
 
@@ -74,8 +75,12 @@ fn an_application_that_went_out_or_may_have_takes_no_second_submit() -> Outcome 
         assert!(apply::is_sent(&db, &application)?, "{status}");
         let second = start(&db, &application, 6)?;
         let refused = apply::submitting(&db, &second, 7);
-        assert!(refused.is_err(), "{status}: the database let it through");
         let moved = status != Status::Unconfirmed;
+        if moved {
+            assert!(!refused?, "{status}: it stands in Applied");
+        } else {
+            assert!(refused.is_err(), "{status}: the database let it through");
+        }
         assert_eq!(stage(&db, &application)? == Stage::Applied, moved);
     }
     Ok(())
@@ -99,6 +104,22 @@ fn an_application_that_did_not_go_out_can_be_sent_later() -> Outcome {
         assert!(apply::submitting(&db, &second, 7)?, "{status}");
         assert_eq!(stage(&db, &application)?, Stage::Queued);
     }
+    Ok(())
+}
+
+#[test]
+fn an_application_that_was_removed_or_left_the_queue_never_passes_the_click() -> Outcome {
+    let (db, application) = database()?;
+    let run = start(&db, &application, 2)?;
+    applications::remove(&db, &application, 3)?;
+    assert!(!apply::submitting(&db, &run, 4)?);
+    applications::restore(&db, &application)?;
+    for stage in [Stage::Rejected, Stage::Interviewing, Stage::Applied] {
+        applications::change_stage(&db, &application, stage, RequestedBy::User, 5)?;
+        assert!(!apply::submitting(&db, &run, 6)?, "{stage}");
+    }
+    applications::change_stage(&db, &application, Stage::Queued, RequestedBy::User, 7)?;
+    assert!(apply::submitting(&db, &run, 8)?);
     Ok(())
 }
 
