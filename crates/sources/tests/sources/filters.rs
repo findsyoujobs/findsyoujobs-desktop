@@ -126,29 +126,64 @@ fn a_wanted_title_keeps_a_job_under_another_spelling_of_it() {
 }
 
 #[test]
-fn every_short_spelling_and_its_words_keep_the_same_jobs() {
+fn every_short_form_and_its_words_keep_the_same_jobs() {
     for (short, words) in [
+        ("ae", "account executive"),
         ("ai", "artificial intelligence"),
+        ("asst", "assistant"),
+        ("ba", "business analyst"),
         ("backend", "back end"),
         ("bdr", "business development representative"),
+        ("bi", "business intelligence"),
         ("cfo", "chief financial officer"),
         ("cna", "certified nursing assistant"),
+        ("csm", "customer success manager"),
+        ("cto", "chief technology officer"),
+        ("dba", "database administrator"),
+        ("dev", "developer"),
+        ("dev", "development"),
         ("devops", "dev ops"),
+        ("eng", "engineer"),
+        ("eng", "engineering"),
+        ("engr", "engineer"),
         ("fde", "forward deployed engineer"),
+        ("forklift", "fork lift"),
+        ("forward deployment", "forward deployed"),
         ("frontend", "front end"),
         ("fullstack", "full stack"),
+        ("genai", "generative ai"),
         ("gtm", "go to market"),
         ("hr", "human resources"),
         ("it", "information technology"),
+        ("i.t.", "information technology"),
         ("jr", "junior"),
+        ("jr.", "junior"),
+        ("math", "mathematics"),
+        ("mfg", "manufacturing"),
+        ("mgr", "manager"),
         ("ml", "machine learning"),
+        ("mle", "machine learning engineer"),
+        ("nodejs", "node.js"),
+        ("np", "nurse practitioner"),
+        ("ops", "operations"),
+        ("pm", "product manager"),
+        ("pm", "program manager"),
+        ("pm", "project manager"),
+        ("programme", "program"),
         ("qa", "quality assurance"),
+        ("q.a.", "quality assurance"),
+        ("rep", "representative"),
         ("rn", "registered nurse"),
         ("sde", "software development engineer"),
+        ("sde", "software engineer"),
+        ("sdet", "software development engineer in test"),
         ("sdr", "sales development representative"),
         ("sr", "senior"),
+        ("sr.", "senior"),
         ("sre", "site reliability engineer"),
+        ("svp", "senior vice president"),
         ("swe", "software engineer"),
+        ("tpm", "technical product manager"),
         ("tpm", "technical program manager"),
         ("ui", "user interface"),
         ("ux", "user experience"),
@@ -158,6 +193,51 @@ fn every_short_spelling_and_its_words_keep_the_same_jobs() {
             assert!(keeps_title(title, wanted), "{title} for {wanted}");
         }
     }
+}
+
+#[test]
+fn a_short_form_inside_a_title_reads_as_its_words() {
+    for (wanted, title, passes) in [
+        ("PM", "Senior Product Manager, Payments", true),
+        ("PM", "Group PM", true),
+        ("Product Manager", "Group PM", true),
+        ("Technical PM", "Technical Program Manager", true),
+        ("PM", "Night Shift Nurse (7 PM - 7 AM)", false),
+        ("Product Manager", "Nurse, 7PM to 7AM", false),
+        ("PM", "Laboratory Scientist, Oncology (PM Shift)", false),
+        ("PM", "Property Accountant", false),
+        ("SDE", "Software Engineer II", true),
+        ("SWE", "Sr. Software Engineer", true),
+        ("Senior SWE", "Sr. SDE", true),
+        ("Jr. Dev", "Junior Web Developer", true),
+        ("Web Dev", "Web Developer", true),
+        (
+            "Business Dev Rep",
+            "Business Development Representative",
+            true,
+        ),
+        ("Backend Dev", "Dev Ops Lead, Back-End", false),
+        ("DevOps Engineer", "DevSecOps Engineer", true),
+        ("Developer", "DevOps Engineer", false),
+        ("Developer", "Dev Ops Engineer", false),
+        ("ML Engineer", "MLE, Search", true),
+        ("QA Tester", "Q.A. Tester", true),
+        ("IT Support", "I.T. Support Technician", true),
+        ("FDE", "Forward-Deployed AI Engineer", true),
+        ("Account Exec", "AE, Mid-Market", false),
+        ("AE", "Account Executive, Mid-Market", true),
+        ("Ops Manager", "Operations Manager", true),
+        ("Manager", "Retail Store Mgr", true),
+    ] {
+        assert_eq!(keeps_title(title, wanted), passes, "{title} for {wanted}");
+    }
+}
+
+#[test]
+fn a_title_of_nothing_but_short_forms_is_read_at_once() {
+    let wanted = ["PM"; 25].join(" SDE ");
+    assert!(keeps_title("PM", "PM"));
+    assert!(!keeps_title("Product Manager", &wanted));
 }
 
 #[test]

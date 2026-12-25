@@ -605,9 +605,13 @@ async fn r4_9_the_first_letters_of_a_title_that_employers_use_find_it() -> Outco
     let expected = ["Product Manager", "Program Manager", "Project Manager"];
     assert_eq!(titles.get(..3), Some(&expected.map(str::to_owned)[..]));
     let titles = suggested_titles(&app, "np").await?;
+    assert_eq!(
+        titles.first().map(String::as_str),
+        Some("Nurse Practitioner")
+    );
     assert!(
-        titles.iter().all(|title| title.contains("NP")),
-        "no employer uses NBA Player: {titles:?}"
+        !titles.contains(&"NBA Player".to_owned()),
+        "no employer uses it: {titles:?}"
     );
     Ok(())
 }

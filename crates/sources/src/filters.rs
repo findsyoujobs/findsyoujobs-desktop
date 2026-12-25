@@ -5,7 +5,7 @@ use regex::Regex;
 
 use crate::posting::{JobType, Posting, Workplace};
 use crate::salary::pattern;
-use crate::title::{ALSO_IN_A_WORD, title_words};
+use crate::title::{ALSO_IN_A_WORD, readings};
 use crate::words::{fold, words};
 
 const DAY: i64 = 86_400_000;
@@ -100,26 +100,37 @@ pub fn hidden_by(
     .or_else(|| is_elsewhere(posting).then_some(Filter::Place))
 }
 
-/// Whether the title names 1 of the wanted titles. A word that the wanted title repeats counts 1 time, so
-/// "AI Engineer (Artificial Intelligence Engineer)" keeps an AI Engineer.
+/// Whether a reading of the title names a reading of 1 of the wanted titles. A word that the wanted title repeats
+/// counts 1 time, so "AI Engineer (Artificial Intelligence Engineer)" keeps an AI Engineer.
 fn is_wanted(title: &str, wanted: &[String]) -> bool {
-    let parts: Vec<_> = BETWEEN_PARTS
-        .split(&fold(title))
-        .map(singular_words)
+    let wanted: Vec<Vec<String>> = wanted
+        .iter()
+        .flat_map(|wanted| readings(wanted))
+        .map(|wanted| {
+            let mut seen = HashSet::new();
+            let mut words = singular_words(wanted);
+            words.retain(|word| seen.insert(word.clone()));
+            words
+        })
+        .filter(|wanted| !wanted.is_empty())
         .collect();
-    let title = parts.concat();
-    wanted.iter().any(|wanted| {
-        let mut seen = HashSet::new();
-        let mut wanted = singular_words(wanted);
-        wanted.retain(|word| seen.insert(word.clone()));
-        !wanted.is_empty() && (holds(&title, &wanted) || is_turned(&parts, &wanted))
+    let title = fold(title);
+    let parts: Vec<Vec<Vec<String>>> = BETWEEN_PARTS.split(&title).map(readings).collect();
+    let most = parts.iter().map(Vec::len).max().unwrap_or_default();
+    (0..most).any(|at| {
+        let reading = parts.iter().filter_map(|part| part.get(at).or(part.last()));
+        let parts: Vec<_> = reading.cloned().map(singular_words).collect();
+        let title = parts.concat();
+        wanted
+            .iter()
+            .any(|wanted| holds(&title, wanted) || is_turned(&parts, wanted))
     })
 }
 
-/// The words of a title, with no "s" at the end, so "Solutions Architect" and "Solution Architect" are the same.
-/// A word of 3 letters or less and a word in "ss" keep theirs, as "iOS" and "Business" do.
-fn singular_words(title: &str) -> Vec<String> {
-    title_words(title)
+/// The words with no "s" at the end, so "Solutions Architect" and "Solution Architect" are the same. A word of 3
+/// letters or less and a word in "ss" keep theirs, as "iOS" and "Business" do.
+fn singular_words(words: Vec<String>) -> Vec<String> {
+    words
         .into_iter()
         .map(|word| match word.strip_suffix('s') {
             Some(one) if one.chars().count() > 2 && !one.ends_with('s') => one.to_owned(),
