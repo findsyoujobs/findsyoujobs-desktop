@@ -53,9 +53,9 @@ const FREE_1: &str = "UPDATE operations SET state = 'queued', hold_id = NULL
         ORDER BY requested_by IN ('user', 'agent') DESC, rowid LIMIT 1)
     RETURNING id, kind, state";
 const PARK: &str = "UPDATE operations SET started_at = NULL,
-    (state, hold_id) = (SELECT iif(is_open, 'waiting', 'queued'), iif(is_open, ?2, NULL)
-        FROM (SELECT EXISTS (SELECT 1 FROM llm_holds
-            WHERE id = ?2 AND cleared_at IS NULL) AS is_open))
+    (state, hold_id) = (SELECT iif(stops, 'waiting', 'queued'), iif(stops, ?2, NULL)
+        FROM (SELECT EXISTS (SELECT 1 FROM llm_holds WHERE id = ?2 AND cleared_at IS NULL
+            AND (provider IS NOT NULL OR requested_by <> 'user')) AS stops))
     WHERE id = ?1 AND state = 'running' RETURNING id, kind, state";
 const OF_WAITING: &str = "SELECT hold_id FROM operations
     WHERE kind = ?1 AND state = 'waiting' AND hold_id IS NOT NULL
@@ -293,7 +293,8 @@ pub fn next_due(db: &Connection, now_ms: i64) -> Result<Option<Hold>, StoreError
         .min_by_key(|hold| hold.until_at))
 }
 
-/// Makes a running operation wait for a hold. If the hold ended by now, the operation is queued.
+/// Makes a running operation wait for a hold. If the hold ended by now, the operation is queued. So is
+/// one that the user took over just now at a spend limit, which never stops what they ask for.
 pub fn park(db: &Connection, operation_id: &str, id: &str) -> Result<Moved, StoreError> {
     Ok(db.query_row(PARK, (operation_id, id), moved)?)
 }

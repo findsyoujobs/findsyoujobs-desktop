@@ -13,10 +13,19 @@ pub async fn listen(listener: TcpListener, acceptor: TlsAcceptor, state: Arc<Mut
         locked(&state).connections += 1;
         let (acceptor, state) = (acceptor.clone(), Arc::clone(&state));
         tokio::spawn(async move {
-            if let Err(error) = talk(stream, acceptor, &state).await {
+            let talked = talk(stream, acceptor, &state).await;
+            if let Err(error) = talked.or_else(left) {
                 eprintln!("a session with the fake mail server broke: {error}");
             }
         });
+    }
+}
+
+/// A client may leave without a goodbye.
+fn left(error: io::Error) -> io::Result<()> {
+    match error.kind() {
+        io::ErrorKind::UnexpectedEof => Ok(()),
+        _ => Err(error),
     }
 }
 

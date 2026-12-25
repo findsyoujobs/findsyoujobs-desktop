@@ -3,7 +3,7 @@
 mod llm;
 
 use findsyoujobs_store::jobs::{self, Score};
-use findsyoujobs_store::ops::{self, RequestedBy, State, Subject};
+use findsyoujobs_store::ops::{self, RequestedBy, Subject};
 use findsyoujobs_store::{Connection, StoreError, holds, llm as models, resume};
 #[cfg(feature = "schema")]
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
@@ -306,8 +306,8 @@ pub async fn rescore(ctx: Ctx, input: JobInput) -> Result<Job, CoreError> {
         let Some((job, _)) = jobs::get(db, &id)? else {
             return Ok(Vec::new());
         };
-        if matches!(job.scoring, Some(State::Queued | State::Waiting)) {
-            ops::hurry(db, KIND, &id, RequestedBy::User)?;
+        if let Some(asked) = ops::unfinished(db, KIND, &id)? {
+            ops::hurry(db, &asked, RequestedBy::User)?;
         }
         let is_needed = job.scoring.is_none() && !job.is_score_current;
         Ok(is_needed.then(|| one(id)).into_iter().collect())

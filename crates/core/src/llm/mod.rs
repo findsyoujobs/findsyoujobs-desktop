@@ -104,6 +104,7 @@ pub enum Role {
 ///     println!("{reply:?}");
 /// }
 /// ```
+#[derive(Clone, Serialize, Deserialize)]
 pub struct Reply {
     pub text: String,
     /// The model that answered, by the provider's name for it.
@@ -112,7 +113,7 @@ pub struct Reply {
 }
 
 /// What a call used, as the provider reports it. `None` means that it reported no number.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Usage {
     /// The whole prompt, with the tokens read from and written to a cache.
     pub tokens_in: Option<u64>,

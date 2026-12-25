@@ -44,6 +44,13 @@
         "location": {
           "type": "string"
         },
+        "mails": {
+          "description": "The mails beside it, the newest first.",
+          "items": {
+            "$ref": "#/$defs/MailSignal"
+          },
+          "type": "array"
+        },
         "notes": {
           "type": "string"
         },
@@ -60,7 +67,8 @@
         "url",
         "location",
         "notes",
-        "history"
+        "history",
+        "mails"
       ],
       "title": "Application",
       "type": "object"
@@ -81,8 +89,23 @@
         "company": {
           "type": "string"
         },
+        "has_new_mail": {
+          "description": "Whether a mail came that the candidate did not see yet.",
+          "type": "boolean"
+        },
         "id": {
           "type": "string"
+        },
+        "news": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ApplicationNews"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the newest mail says that is about this application and no other."
         },
         "origin": {
           "$ref": "#/$defs/ApplicationOrigin"
@@ -131,7 +154,9 @@
         "applied_at",
         "stage_since",
         "score",
-        "resume"
+        "resume",
+        "news",
+        "has_new_mail"
       ],
       "title": "ApplicationCard",
       "type": "object"
@@ -161,6 +186,17 @@
         "made_by": {
           "$ref": "#/$defs/RequestedBy"
         },
+        "mail": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CausingMail"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The mail that made the app write it, or null."
+        },
         "to_stage": {
           "anyOf": [
             {
@@ -177,7 +213,8 @@
         "from_stage",
         "to_stage",
         "made_by",
-        "at"
+        "at",
+        "mail"
       ],
       "title": "ApplicationEvent",
       "type": "object"
@@ -219,6 +256,34 @@
         "id"
       ],
       "title": "ApplicationInput",
+      "type": "object"
+    },
+    "ApplicationNews": {
+      "description": "What a mail said of an application.",
+      "properties": {
+        "due_on": {
+          "description": "The last day of a coding test or another task, as YYYY-MM-DD.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kind": {
+          "$ref": "#/$defs/MailKind"
+        },
+        "received_at": {
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "kind",
+        "received_at",
+        "due_on"
+      ],
+      "title": "ApplicationNews",
       "type": "object"
     },
     "ApplicationNotes": {
@@ -352,6 +417,24 @@
       "title": "At",
       "type": "object"
     },
+    "AttachMail": {
+      "additionalProperties": false,
+      "description": "The input of `mail.attach`.",
+      "properties": {
+        "application_id": {
+          "type": "string"
+        },
+        "mail_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "mail_id",
+        "application_id"
+      ],
+      "title": "AttachMail",
+      "type": "object"
+    },
     "Axis": {
       "enum": [
         "hard_requirements",
@@ -373,6 +456,34 @@
       ],
       "title": "Build",
       "type": "string"
+    },
+    "CausingMail": {
+      "description": "The mail behind a change.",
+      "properties": {
+        "received_at": {
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": "integer"
+        },
+        "sender": {
+          "type": "string"
+        },
+        "sender_name": {
+          "type": "string"
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "sender",
+        "sender_name",
+        "subject",
+        "received_at"
+      ],
+      "title": "CausingMail",
+      "type": "object"
     },
     "Changed": {
       "description": "What makes a score old.",
@@ -466,6 +577,49 @@
         "provider"
       ],
       "title": "Connect",
+      "type": "object"
+    },
+    "ConnectMailbox": {
+      "additionalProperties": false,
+      "description": "The input of `mail.connect`. It has no `Debug`, because it holds the password.",
+      "properties": {
+        "address": {
+          "type": "string"
+        },
+        "host": {
+          "description": "The name of the IMAP server, such as `imap.gmail.com`.",
+          "type": "string"
+        },
+        "password": {
+          "description": "An app password. It goes to the keychain.",
+          "type": "string"
+        },
+        "port": {
+          "description": "Its port for TLS, which is 993 at almost every provider.",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "reads": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PickedScope"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the app may read. Without it, the app connects and reads nothing until\n`mail.settings.set` names it."
+        }
+      },
+      "required": [
+        "address",
+        "host",
+        "port",
+        "password"
+      ],
+      "title": "ConnectMailbox",
       "type": "object"
     },
     "ConnectedProvider": {
@@ -707,7 +861,16 @@
         "no_identity",
         "not_a_web_link",
         "already_tracked",
-        "unknown_application"
+        "unknown_application",
+        "mail_off",
+        "no_mailbox",
+        "mail_refused",
+        "mail_unreachable",
+        "mail_unreadable",
+        "mail_timeout",
+        "mail_unparseable",
+        "mail_moved",
+        "unknown_mail"
       ],
       "title": "ErrorCode",
       "type": "string"
@@ -1786,7 +1949,8 @@
         "extract",
         "draft",
         "apply",
-        "chat"
+        "chat",
+        "mail"
       ],
       "title": "Kind",
       "type": "string"
@@ -2100,6 +2264,325 @@
         "applied_at"
       ],
       "title": "LogApplication",
+      "type": "object"
+    },
+    "MailApplication": {
+      "properties": {
+        "company": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "company"
+      ],
+      "title": "MailApplication",
+      "type": "object"
+    },
+    "MailFolder": {
+      "properties": {
+        "label": {
+          "description": "The name as the candidate knows it.",
+          "type": "string"
+        },
+        "name": {
+          "description": "The server's own name for it, which `mail.settings.set` takes.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "label"
+      ],
+      "title": "MailFolder",
+      "type": "object"
+    },
+    "MailFolders": {
+      "description": "The folders or labels of the connected mailbox.",
+      "properties": {
+        "folders": {
+          "items": {
+            "$ref": "#/$defs/MailFolder"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "folders"
+      ],
+      "title": "MailFolders",
+      "type": "object"
+    },
+    "MailKind": {
+      "description": "What a mail says about an application.",
+      "enum": [
+        "verification",
+        "confirmation",
+        "interview",
+        "assessment",
+        "rejection",
+        "offer",
+        "unknown"
+      ],
+      "title": "MailKind",
+      "type": "string"
+    },
+    "MailScope": {
+      "description": "The mail that the app may read: 1 folder or label, or all mail when it names none.",
+      "properties": {
+        "folder": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "folder"
+      ],
+      "title": "MailScope",
+      "type": "object"
+    },
+    "MailSettings": {
+      "additionalProperties": false,
+      "description": "The input of `mail.settings.set`. A field it leaves out stays as it is.",
+      "properties": {
+        "reads": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PickedScope"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "uses_model": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      },
+      "title": "MailSettings",
+      "type": "object"
+    },
+    "MailSignal": {
+      "description": "What the app kept of 1 mail. The text is not here, because the app does not keep it.",
+      "properties": {
+        "beside": {
+          "description": "The applications it may be about. The app moves 1 only when it is the only one.",
+          "items": {
+            "$ref": "#/$defs/MailApplication"
+          },
+          "type": "array"
+        },
+        "code": {
+          "description": "A code that finishes an application, until it is used or 7 days old.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "due_on": {
+          "description": "The last day of a coding test or another task, as YYYY-MM-DD.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/MailKind"
+        },
+        "link": {
+          "description": "A link that does the same.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "moved_to": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ApplicationStage"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The stage it moved its application to, or null when it moved none."
+        },
+        "received_at": {
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": "integer"
+        },
+        "sender": {
+          "type": "string"
+        },
+        "sender_name": {
+          "type": "string"
+        },
+        "sorted_by": {
+          "$ref": "#/$defs/SortedBy"
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "sender",
+        "sender_name",
+        "subject",
+        "received_at",
+        "kind",
+        "sorted_by",
+        "code",
+        "link",
+        "due_on",
+        "moved_to",
+        "beside"
+      ],
+      "title": "MailSignal",
+      "type": "object"
+    },
+    "MailSignals": {
+      "description": "The newest mails that the app kept, at most 200.",
+      "properties": {
+        "signals": {
+          "items": {
+            "$ref": "#/$defs/MailSignal"
+          },
+          "type": "array"
+        },
+        "total": {
+          "description": "How many there are in all.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "total",
+        "signals"
+      ],
+      "title": "MailSignals",
+      "type": "object"
+    },
+    "MailStatus": {
+      "description": "The output of `mail.status` and of each action that changes it.",
+      "properties": {
+        "agreed_at": {
+          "description": "When they agreed to it, in milliseconds since 1970, UTC.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "is_checking": {
+          "type": "boolean"
+        },
+        "is_on": {
+          "description": "Whether the candidate turned mail on. The app reads no mail while it is off.",
+          "type": "boolean"
+        },
+        "mailbox": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MailboxStatus"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "uses_model": {
+          "description": "Whether a model may read a mail that no rule of the app can sort.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "is_on",
+        "agreed_at",
+        "uses_model",
+        "mailbox",
+        "is_checking"
+      ],
+      "title": "MailStatus",
+      "type": "object"
+    },
+    "MailboxStatus": {
+      "description": "The connected mailbox. Its password never leaves the core.",
+      "properties": {
+        "address": {
+          "type": "string"
+        },
+        "error_code": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorCode"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why the last check failed. After `mail_refused` the app tries no more until the candidate\nconnects the mailbox again."
+        },
+        "host": {
+          "type": "string"
+        },
+        "port": {
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "read_at": {
+          "description": "When the app last read the mailbox to its end.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "reads": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MailScope"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the app may read, or null until the candidate picks it. It reads nothing before that."
+        }
+      },
+      "required": [
+        "address",
+        "host",
+        "port",
+        "reads",
+        "read_at",
+        "error_code"
+      ],
+      "title": "MailboxStatus",
       "type": "object"
     },
     "Method": {
@@ -2449,6 +2932,20 @@
         "currency"
       ],
       "title": "PayFloor",
+      "type": "object"
+    },
+    "PickedScope": {
+      "additionalProperties": false,
+      "description": "The mail that the candidate lets the app read: 1 folder or label, or all mail when it names none.",
+      "properties": {
+        "folder": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "title": "PickedScope",
       "type": "object"
     },
     "PlaceKind": {
@@ -3295,6 +3792,15 @@
       "title": "Shortened",
       "type": "object"
     },
+    "SortedBy": {
+      "description": "Who found out what a mail says.",
+      "enum": [
+        "rule",
+        "model"
+      ],
+      "title": "SortedBy",
+      "type": "string"
+    },
     "SourceFormat": {
       "description": "Where the text of a resume came from: a file of 1 of these kinds, or the user's own typing.",
       "enum": [
@@ -3832,6 +4338,16 @@
           "type": "string"
         },
         {
+          "const": "mail",
+          "description": "Reading a mail that no rule can sort.",
+          "type": "string"
+        },
+        {
+          "const": "mail_check",
+          "description": "Reading the mailbox, with no model.",
+          "type": "string"
+        },
+        {
           "const": "llm_test",
           "description": "The test of a provider.",
           "type": "string"
@@ -4335,6 +4851,182 @@
           ],
           "type": "object"
         },
+        "mail.attach": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/AttachMail"
+            },
+            "output": {
+              "$ref": "#/$defs/MailSignal"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "mail.check_now": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/MailStatus"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "mail.connect": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ConnectMailbox"
+            },
+            "output": {
+              "$ref": "#/$defs/MailStatus"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "mail.disable": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/MailStatus"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "mail.disconnect": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/MailStatus"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "mail.enable": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/MailStatus"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "mail.folders": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/MailFolders"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "mail.seen": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ApplicationInput"
+            },
+            "output": {
+              "$ref": "#/$defs/NoOutput"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "mail.settings.set": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/MailSettings"
+            },
+            "output": {
+              "$ref": "#/$defs/MailStatus"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "mail.signals": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/MailSignals"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "mail.status": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/MailStatus"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
         "onboarding.complete": {
           "additionalProperties": false,
           "properties": {
@@ -4781,6 +5473,17 @@
         "llm.providers.test",
         "llm.routes.get",
         "llm.routes.set",
+        "mail.attach",
+        "mail.check_now",
+        "mail.connect",
+        "mail.disable",
+        "mail.disconnect",
+        "mail.enable",
+        "mail.folders",
+        "mail.seen",
+        "mail.settings.set",
+        "mail.signals",
+        "mail.status",
         "onboarding.complete",
         "onboarding.state",
         "operations.cancel",

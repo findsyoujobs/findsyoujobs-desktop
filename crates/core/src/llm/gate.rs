@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use findsyoujobs_store::holds::{self, Hold, Put, Reason};
 use findsyoujobs_store::llm::{self as rows, Sent};
-use findsyoujobs_store::ops::{Moved, RequestedBy};
+use findsyoujobs_store::ops::{self, Moved, RequestedBy};
 use findsyoujobs_store::usage::{self, Period};
 use findsyoujobs_store::{Connection, DueAt, StoreError, settings};
 
@@ -36,7 +36,7 @@ pub(super) enum Asker {
     /// An action that the user pressed and waits for.
     Press,
     /// The run of an operation, which can wait for days.
-    Run(String, RequestedBy),
+    Run(String),
 }
 
 /// Whether a call may leave.
@@ -69,7 +69,7 @@ pub(super) fn enter(
             over.iter().find(|hold| stops_a_press(hold, now)),
             Some(&call.id),
         ),
-        Asker::Run(id, _) => {
+        Asker::Run(id) => {
             let is_let = |hold: &&Hold| {
                 hold.probe_id.as_ref() == Some(id) || (hold.is_due(now) && !hold.is_probed)
             };
@@ -79,9 +79,9 @@ pub(super) fn enter(
     if let Some(hold) = stopped {
         return Ok(Gate::Held(Box::new(hold.clone())));
     }
-    if let Asker::Run(_, requested_by) = asker
-        && is_limited(*requested_by, kind)
+    if let Asker::Run(id) = asker
         && costs_money(provider)
+        && is_limited(ops::requested_by(db, id)?, kind)
         && let Some(hold) = reached_limit(db, now)?
     {
         return Ok(Gate::Held(Box::new(hold)));

@@ -468,6 +468,7 @@ pub fn take(db: &Connection, new: &New, now: i64) -> Result<bool, StoreError> {
             &new.message_id,
             &new.sender,
             &new.subject,
+            new.received_at,
         ),
         |row| row.get(0),
     )?;

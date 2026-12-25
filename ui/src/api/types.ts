@@ -19,6 +19,10 @@ export type NoOutput = Record<string, never>;
  */
 export type ApplicationStage = "queued" | "seeking_referral" | "applied" | "interviewing" | "offer" | "rejected";
 /**
+ * What a mail says about an application.
+ */
+export type MailKind = "verification" | "confirmation" | "interview" | "assessment" | "rejection" | "offer" | "unknown";
+/**
  * How an application came to be: from a job the app found, or logged by the candidate, who sent it
  * outside the app.
  */
@@ -53,6 +57,10 @@ export type ApplicationEventKind =
  * Who asked for an operation or changed an application: the candidate, Casey, a schedule, or the app itself.
  */
 export type RequestedBy = "user" | "agent" | "schedule" | "app";
+/**
+ * Who found out what a mail says.
+ */
+export type SortedBy = "rule" | "model";
 /**
  * Why an action failed. The UI shows the translation of `error.<code>`.
  */
@@ -134,7 +142,16 @@ export type ErrorCode =
   | "no_identity"
   | "not_a_web_link"
   | "already_tracked"
-  | "unknown_application";
+  | "unknown_application"
+  | "mail_off"
+  | "no_mailbox"
+  | "mail_refused"
+  | "mail_unreachable"
+  | "mail_unreadable"
+  | "mail_timeout"
+  | "mail_unparseable"
+  | "mail_moved"
+  | "unknown_mail";
 export type FindingCode =
   | "line_twice"
   | "nothing_picked"
@@ -280,7 +297,7 @@ export type CostSource =
 /**
  * The work a call is for. Each kind but the test has a route to a provider and a model.
  */
-export type Kind = "score" | "tailor" | "cover" | "research" | "extract" | "draft" | "apply" | "chat";
+export type Kind = "score" | "tailor" | "cover" | "research" | "extract" | "draft" | "apply" | "chat" | "mail";
 /**
  * A step of onboarding, in the order the user meets them.
  */
@@ -408,6 +425,14 @@ export type Work =
    * Reading the resume.
    */
   | "extract"
+  /**
+   * Reading a mail that no rule can sort.
+   */
+  | "mail"
+  /**
+   * Reading the mailbox, with no model.
+   */
+  | "mail_check"
   /**
    * The test of a provider.
    */
@@ -544,6 +569,50 @@ export interface Contract {
     "llm.routes.set": {
       input: SetRoute;
       output: Routes;
+    };
+    "mail.attach": {
+      input: AttachMail;
+      output: MailSignal;
+    };
+    "mail.check_now": {
+      input: NoInput;
+      output: MailStatus;
+    };
+    "mail.connect": {
+      input: ConnectMailbox;
+      output: MailStatus;
+    };
+    "mail.disable": {
+      input: NoInput;
+      output: MailStatus;
+    };
+    "mail.disconnect": {
+      input: NoInput;
+      output: MailStatus;
+    };
+    "mail.enable": {
+      input: NoInput;
+      output: MailStatus;
+    };
+    "mail.folders": {
+      input: NoInput;
+      output: MailFolders;
+    };
+    "mail.seen": {
+      input: ApplicationInput;
+      output: NoOutput;
+    };
+    "mail.settings.set": {
+      input: MailSettings;
+      output: MailStatus;
+    };
+    "mail.signals": {
+      input: NoInput;
+      output: MailSignals;
+    };
+    "mail.status": {
+      input: NoInput;
+      output: MailStatus;
     };
     "onboarding.complete": {
       input: At;
@@ -705,6 +774,10 @@ export interface Application {
   card: ApplicationCard;
   history: ApplicationEvent[];
   location: string;
+  /**
+   * The mails beside it, the newest first.
+   */
+  mails: MailSignal[];
   notes: string;
   /**
    * The link to its posting.
@@ -721,7 +794,15 @@ export interface ApplicationCard {
    */
   applied_at: number | null;
   company: string;
+  /**
+   * Whether a mail came that the candidate did not see yet.
+   */
+  has_new_mail: boolean;
   id: string;
+  /**
+   * What the newest mail says that is about this application and no other.
+   */
+  news: ApplicationNews | null;
   origin: ApplicationOrigin;
   /**
    * Where its tailored resume stands, or null when nobody asked for one.
@@ -739,6 +820,17 @@ export interface ApplicationCard {
   title: string;
 }
 /**
+ * What a mail said of an application.
+ */
+export interface ApplicationNews {
+  /**
+   * The last day of a coding test or another task, as YYYY-MM-DD.
+   */
+  due_on: string | null;
+  kind: MailKind;
+  received_at: number;
+}
+/**
  * 1 change in an application's history. A change of the notes names no stage.
  */
 export interface ApplicationEvent {
@@ -746,7 +838,57 @@ export interface ApplicationEvent {
   from_stage: ApplicationStage | null;
   kind: ApplicationEventKind;
   made_by: RequestedBy;
+  /**
+   * The mail that made the app write it, or null.
+   */
+  mail: CausingMail | null;
   to_stage: ApplicationStage | null;
+}
+/**
+ * The mail behind a change.
+ */
+export interface CausingMail {
+  received_at: number;
+  sender: string;
+  sender_name: string;
+  subject: string;
+}
+/**
+ * What the app kept of 1 mail. The text is not here, because the app does not keep it.
+ */
+export interface MailSignal {
+  /**
+   * The applications it may be about. The app moves 1 only when it is the only one.
+   */
+  beside: MailApplication[];
+  /**
+   * A code that finishes an application, until it is used or 7 days old.
+   */
+  code: string | null;
+  /**
+   * The last day of a coding test or another task, as YYYY-MM-DD.
+   */
+  due_on: string | null;
+  id: string;
+  kind: MailKind;
+  /**
+   * A link that does the same.
+   */
+  link: string | null;
+  /**
+   * The stage it moved its application to, or null when it moved none.
+   */
+  moved_to: ApplicationStage | null;
+  received_at: number;
+  sender: string;
+  sender_name: string;
+  sorted_by: SortedBy;
+  subject: string;
+}
+export interface MailApplication {
+  company: string;
+  id: string;
+  title: string;
 }
 /**
  * The application that `applications.get` is about.
@@ -1376,6 +1518,121 @@ export interface SetRoute {
   provider?: Provider | null;
 }
 /**
+ * The input of `mail.attach`.
+ */
+export interface AttachMail {
+  application_id: string;
+  mail_id: string;
+}
+/**
+ * The output of `mail.status` and of each action that changes it.
+ */
+export interface MailStatus {
+  /**
+   * When they agreed to it, in milliseconds since 1970, UTC.
+   */
+  agreed_at: number | null;
+  is_checking: boolean;
+  /**
+   * Whether the candidate turned mail on. The app reads no mail while it is off.
+   */
+  is_on: boolean;
+  mailbox: MailboxStatus | null;
+  /**
+   * Whether a model may read a mail that no rule of the app can sort.
+   */
+  uses_model: boolean;
+}
+/**
+ * The connected mailbox. Its password never leaves the core.
+ */
+export interface MailboxStatus {
+  address: string;
+  /**
+   * Why the last check failed. After `mail_refused` the app tries no more until the candidate
+   * connects the mailbox again.
+   */
+  error_code: ErrorCode | null;
+  host: string;
+  port: number;
+  /**
+   * When the app last read the mailbox to its end.
+   */
+  read_at: number | null;
+  /**
+   * What the app may read, or null until the candidate picks it. It reads nothing before that.
+   */
+  reads: MailScope | null;
+}
+/**
+ * The mail that the app may read: 1 folder or label, or all mail when it names none.
+ */
+export interface MailScope {
+  folder: string | null;
+}
+/**
+ * The input of `mail.connect`. It has no `Debug`, because it holds the password.
+ */
+export interface ConnectMailbox {
+  address: string;
+  /**
+   * The name of the IMAP server, such as `imap.gmail.com`.
+   */
+  host: string;
+  /**
+   * An app password. It goes to the keychain.
+   */
+  password: string;
+  /**
+   * Its port for TLS, which is 993 at almost every provider.
+   */
+  port: number;
+  /**
+   * What the app may read. Without it, the app connects and reads nothing until
+   * `mail.settings.set` names it.
+   */
+  reads?: PickedScope | null;
+}
+/**
+ * The mail that the candidate lets the app read: 1 folder or label, or all mail when it names none.
+ */
+export interface PickedScope {
+  folder?: string | null;
+}
+/**
+ * The folders or labels of the connected mailbox.
+ */
+export interface MailFolders {
+  folders: MailFolder[];
+}
+export interface MailFolder {
+  /**
+   * The name as the candidate knows it.
+   */
+  label: string;
+  /**
+   * The server's own name for it, which `mail.settings.set` takes.
+   */
+  name: string;
+}
+/**
+ * The input of `mail.settings.set`. A field it leaves out stays as it is.
+ */
+export interface MailSettings {
+  reads?: PickedScope | null;
+  uses_model?: boolean | null;
+}
+/**
+ * The newest mails that the app kept, at most 200.
+ */
+export interface MailSignals {
+  signals: MailSignal[];
+  /**
+   * How many there are in all.
+   */
+  total: number;
+}
+/**
  * The step the user is at: the output of `onboarding.state` and `onboarding.complete`, and the input
  * of `onboarding.complete`.
  */
@@ -1882,7 +2139,7 @@ export interface ModelUsage {
   used: Used;
 }
 
-export const errorCodes: readonly ErrorCode[] = ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "paused", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "no_resume", "address_invalid", "key_invalid", "key_missing", "keychain_unavailable", "score_unparseable", "posting_closed", "posting_empty", "resume_flat", "document_unparseable", "gate_failed", "unknown_document", "document_superseded", "browser_missing", "browser_failed", "browser_timed_out", "file_not_written", "titles_unparseable", "no_title", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "no_identity", "not_a_web_link", "already_tracked", "unknown_application"];
+export const errorCodes: readonly ErrorCode[] = ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "paused", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "no_resume", "address_invalid", "key_invalid", "key_missing", "keychain_unavailable", "score_unparseable", "posting_closed", "posting_empty", "resume_flat", "document_unparseable", "gate_failed", "unknown_document", "document_superseded", "browser_missing", "browser_failed", "browser_timed_out", "file_not_written", "titles_unparseable", "no_title", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "no_identity", "not_a_web_link", "already_tracked", "unknown_application", "mail_off", "no_mailbox", "mail_refused", "mail_unreachable", "mail_unreadable", "mail_timeout", "mail_unparseable", "mail_moved", "unknown_mail"];
 export const eventChannel: Contract["event_channel"] = "core-event";
 
 /** Called with the field of an answer that breaks the contract, and what the contract wants there. */
@@ -1954,22 +2211,25 @@ export function readAppInfo(value: unknown, at: string, fail: Fail): AppInfo {
 }
 
 export function readApplication(value: unknown, at: string, fail: Fail): Application {
-  const fields = readFields(value, at, fail, ["card", "history", "location", "notes", "url"]);
+  const fields = readFields(value, at, fail, ["card", "history", "location", "mails", "notes", "url"]);
   return {
     "card": readApplicationCard(fields["card"], child(at, "card"), fail),
     "history": readList(fields["history"], child(at, "history"), fail, (item, at) => readApplicationEvent(item, at, fail)),
     "location": readString(fields["location"], child(at, "location"), fail),
+    "mails": readList(fields["mails"], child(at, "mails"), fail, (item, at) => readMailSignal(item, at, fail)),
     "notes": readString(fields["notes"], child(at, "notes"), fail),
     "url": (fields["url"] === null ? null : readString(fields["url"], child(at, "url"), fail)),
   };
 }
 
 export function readApplicationCard(value: unknown, at: string, fail: Fail): ApplicationCard {
-  const fields = readFields(value, at, fail, ["applied_at", "company", "id", "origin", "resume", "score", "stage", "stage_since", "title"]);
+  const fields = readFields(value, at, fail, ["applied_at", "company", "has_new_mail", "id", "news", "origin", "resume", "score", "stage", "stage_since", "title"]);
   return {
     "applied_at": (fields["applied_at"] === null ? null : readInteger(fields["applied_at"], child(at, "applied_at"), fail, -9007199254740991, 9007199254740991)),
     "company": readString(fields["company"], child(at, "company"), fail),
+    "has_new_mail": readBoolean(fields["has_new_mail"], child(at, "has_new_mail"), fail),
     "id": readString(fields["id"], child(at, "id"), fail),
+    "news": (fields["news"] === null ? null : readApplicationNews(fields["news"], child(at, "news"), fail)),
     "origin": readApplicationOrigin(fields["origin"], child(at, "origin"), fail),
     "resume": (fields["resume"] === null ? null : readResumeState(fields["resume"], child(at, "resume"), fail)),
     "score": (fields["score"] === null ? null : readInteger(fields["score"], child(at, "score"), fail, 0, 100)),
@@ -1980,12 +2240,13 @@ export function readApplicationCard(value: unknown, at: string, fail: Fail): App
 }
 
 export function readApplicationEvent(value: unknown, at: string, fail: Fail): ApplicationEvent {
-  const fields = readFields(value, at, fail, ["at", "from_stage", "kind", "made_by", "to_stage"]);
+  const fields = readFields(value, at, fail, ["at", "from_stage", "kind", "made_by", "mail", "to_stage"]);
   return {
     "at": readInteger(fields["at"], child(at, "at"), fail, -9007199254740991, 9007199254740991),
     "from_stage": (fields["from_stage"] === null ? null : readApplicationStage(fields["from_stage"], child(at, "from_stage"), fail)),
     "kind": readApplicationEventKind(fields["kind"], child(at, "kind"), fail),
     "made_by": readRequestedBy(fields["made_by"], child(at, "made_by"), fail),
+    "mail": (fields["mail"] === null ? null : readCausingMail(fields["mail"], child(at, "mail"), fail)),
     "to_stage": (fields["to_stage"] === null ? null : readApplicationStage(fields["to_stage"], child(at, "to_stage"), fail)),
   };
 }
@@ -1998,6 +2259,15 @@ export function readApplicationInput(value: unknown, at: string, fail: Fail): Ap
   const fields = readFields(value, at, fail, ["id"]);
   return {
     "id": readString(fields["id"], child(at, "id"), fail),
+  };
+}
+
+export function readApplicationNews(value: unknown, at: string, fail: Fail): ApplicationNews {
+  const fields = readFields(value, at, fail, ["due_on", "kind", "received_at"]);
+  return {
+    "due_on": (fields["due_on"] === null ? null : readString(fields["due_on"], child(at, "due_on"), fail)),
+    "kind": readMailKind(fields["kind"], child(at, "kind"), fail),
+    "received_at": readInteger(fields["received_at"], child(at, "received_at"), fail, -9007199254740991, 9007199254740991),
   };
 }
 
@@ -2042,12 +2312,30 @@ export function readAt(value: unknown, at: string, fail: Fail): At {
   };
 }
 
+export function readAttachMail(value: unknown, at: string, fail: Fail): AttachMail {
+  const fields = readFields(value, at, fail, ["application_id", "mail_id"]);
+  return {
+    "application_id": readString(fields["application_id"], child(at, "application_id"), fail),
+    "mail_id": readString(fields["mail_id"], child(at, "mail_id"), fail),
+  };
+}
+
 export function readAxis(value: unknown, at: string, fail: Fail): Axis {
   return readOneOf(value, at, fail, ["hard_requirements", "core_stack", "years", "level", "location_preference", "logistics", "nice_to_haves"]);
 }
 
 export function readBuild(value: unknown, at: string, fail: Fail): Build {
   return readOneOf(value, at, fail, ["release", "debug"]);
+}
+
+export function readCausingMail(value: unknown, at: string, fail: Fail): CausingMail {
+  const fields = readFields(value, at, fail, ["received_at", "sender", "sender_name", "subject"]);
+  return {
+    "received_at": readInteger(fields["received_at"], child(at, "received_at"), fail, -9007199254740991, 9007199254740991),
+    "sender": readString(fields["sender"], child(at, "sender"), fail),
+    "sender_name": readString(fields["sender_name"], child(at, "sender_name"), fail),
+    "subject": readString(fields["subject"], child(at, "subject"), fail),
+  };
 }
 
 export function readChanged(value: unknown, at: string, fail: Fail): Changed {
@@ -2078,6 +2366,17 @@ export function readConnect(value: unknown, at: string, fail: Fail): Connect {
     ...(fields["base_url"] === undefined ? {} : { "base_url": (fields["base_url"] === null ? null : readString(fields["base_url"], child(at, "base_url"), fail)) }),
     ...(fields["key"] === undefined ? {} : { "key": (fields["key"] === null ? null : readString(fields["key"], child(at, "key"), fail)) }),
     "provider": readProvider(fields["provider"], child(at, "provider"), fail),
+  };
+}
+
+export function readConnectMailbox(value: unknown, at: string, fail: Fail): ConnectMailbox {
+  const fields = readFields(value, at, fail, ["address", "host", "password", "port", "reads"]);
+  return {
+    "address": readString(fields["address"], child(at, "address"), fail),
+    "host": readString(fields["host"], child(at, "host"), fail),
+    "password": readString(fields["password"], child(at, "password"), fail),
+    "port": readInteger(fields["port"], child(at, "port"), fail, 0, 65535),
+    ...(fields["reads"] === undefined ? {} : { "reads": (fields["reads"] === null ? null : readPickedScope(fields["reads"], child(at, "reads"), fail)) }),
   };
 }
 
@@ -2130,7 +2429,7 @@ export function readEditDocument(value: unknown, at: string, fail: Fail): EditDo
 }
 
 export function readErrorCode(value: unknown, at: string, fail: Fail): ErrorCode {
-  return readOneOf(value, at, fail, ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "paused", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "no_resume", "address_invalid", "key_invalid", "key_missing", "keychain_unavailable", "score_unparseable", "posting_closed", "posting_empty", "resume_flat", "document_unparseable", "gate_failed", "unknown_document", "document_superseded", "browser_missing", "browser_failed", "browser_timed_out", "file_not_written", "titles_unparseable", "no_title", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "no_identity", "not_a_web_link", "already_tracked", "unknown_application"]);
+  return readOneOf(value, at, fail, ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "paused", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "no_resume", "address_invalid", "key_invalid", "key_missing", "keychain_unavailable", "score_unparseable", "posting_closed", "posting_empty", "resume_flat", "document_unparseable", "gate_failed", "unknown_document", "document_superseded", "browser_missing", "browser_failed", "browser_timed_out", "file_not_written", "titles_unparseable", "no_title", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "no_identity", "not_a_web_link", "already_tracked", "unknown_application", "mail_off", "no_mailbox", "mail_refused", "mail_unreachable", "mail_unreadable", "mail_timeout", "mail_unparseable", "mail_moved", "unknown_mail"]);
 }
 
 export function readEvent(value: unknown, at: string, fail: Fail): Event {
@@ -2397,7 +2696,7 @@ export function readKeptResume(value: unknown, at: string, fail: Fail): KeptResu
 }
 
 export function readKind(value: unknown, at: string, fail: Fail): Kind {
-  return readOneOf(value, at, fail, ["score", "tailor", "cover", "research", "extract", "draft", "apply", "chat"]);
+  return readOneOf(value, at, fail, ["score", "tailor", "cover", "research", "extract", "draft", "apply", "chat", "mail"]);
 }
 
 export function readKindUsage(value: unknown, at: string, fail: Fail): KindUsage {
@@ -2481,6 +2780,98 @@ export function readLogApplication(value: unknown, at: string, fail: Fail): LogA
     ...(fields["text"] === undefined ? {} : { "text": (fields["text"] === null ? null : readString(fields["text"], child(at, "text"), fail)) }),
     "title": readString(fields["title"], child(at, "title"), fail),
     ...(fields["url"] === undefined ? {} : { "url": (fields["url"] === null ? null : readString(fields["url"], child(at, "url"), fail)) }),
+  };
+}
+
+export function readMailApplication(value: unknown, at: string, fail: Fail): MailApplication {
+  const fields = readFields(value, at, fail, ["company", "id", "title"]);
+  return {
+    "company": readString(fields["company"], child(at, "company"), fail),
+    "id": readString(fields["id"], child(at, "id"), fail),
+    "title": readString(fields["title"], child(at, "title"), fail),
+  };
+}
+
+export function readMailFolder(value: unknown, at: string, fail: Fail): MailFolder {
+  const fields = readFields(value, at, fail, ["label", "name"]);
+  return {
+    "label": readString(fields["label"], child(at, "label"), fail),
+    "name": readString(fields["name"], child(at, "name"), fail),
+  };
+}
+
+export function readMailFolders(value: unknown, at: string, fail: Fail): MailFolders {
+  const fields = readFields(value, at, fail, ["folders"]);
+  return {
+    "folders": readList(fields["folders"], child(at, "folders"), fail, (item, at) => readMailFolder(item, at, fail)),
+  };
+}
+
+export function readMailKind(value: unknown, at: string, fail: Fail): MailKind {
+  return readOneOf(value, at, fail, ["verification", "confirmation", "interview", "assessment", "rejection", "offer", "unknown"]);
+}
+
+export function readMailScope(value: unknown, at: string, fail: Fail): MailScope {
+  const fields = readFields(value, at, fail, ["folder"]);
+  return {
+    "folder": (fields["folder"] === null ? null : readString(fields["folder"], child(at, "folder"), fail)),
+  };
+}
+
+export function readMailSettings(value: unknown, at: string, fail: Fail): MailSettings {
+  const fields = readFields(value, at, fail, ["reads", "uses_model"]);
+  return {
+    ...(fields["reads"] === undefined ? {} : { "reads": (fields["reads"] === null ? null : readPickedScope(fields["reads"], child(at, "reads"), fail)) }),
+    ...(fields["uses_model"] === undefined ? {} : { "uses_model": (fields["uses_model"] === null ? null : readBoolean(fields["uses_model"], child(at, "uses_model"), fail)) }),
+  };
+}
+
+export function readMailSignal(value: unknown, at: string, fail: Fail): MailSignal {
+  const fields = readFields(value, at, fail, ["beside", "code", "due_on", "id", "kind", "link", "moved_to", "received_at", "sender", "sender_name", "sorted_by", "subject"]);
+  return {
+    "beside": readList(fields["beside"], child(at, "beside"), fail, (item, at) => readMailApplication(item, at, fail)),
+    "code": (fields["code"] === null ? null : readString(fields["code"], child(at, "code"), fail)),
+    "due_on": (fields["due_on"] === null ? null : readString(fields["due_on"], child(at, "due_on"), fail)),
+    "id": readString(fields["id"], child(at, "id"), fail),
+    "kind": readMailKind(fields["kind"], child(at, "kind"), fail),
+    "link": (fields["link"] === null ? null : readString(fields["link"], child(at, "link"), fail)),
+    "moved_to": (fields["moved_to"] === null ? null : readApplicationStage(fields["moved_to"], child(at, "moved_to"), fail)),
+    "received_at": readInteger(fields["received_at"], child(at, "received_at"), fail, -9007199254740991, 9007199254740991),
+    "sender": readString(fields["sender"], child(at, "sender"), fail),
+    "sender_name": readString(fields["sender_name"], child(at, "sender_name"), fail),
+    "sorted_by": readSortedBy(fields["sorted_by"], child(at, "sorted_by"), fail),
+    "subject": readString(fields["subject"], child(at, "subject"), fail),
+  };
+}
+
+export function readMailSignals(value: unknown, at: string, fail: Fail): MailSignals {
+  const fields = readFields(value, at, fail, ["signals", "total"]);
+  return {
+    "signals": readList(fields["signals"], child(at, "signals"), fail, (item, at) => readMailSignal(item, at, fail)),
+    "total": readInteger(fields["total"], child(at, "total"), fail, 0, 4294967295),
+  };
+}
+
+export function readMailStatus(value: unknown, at: string, fail: Fail): MailStatus {
+  const fields = readFields(value, at, fail, ["agreed_at", "is_checking", "is_on", "mailbox", "uses_model"]);
+  return {
+    "agreed_at": (fields["agreed_at"] === null ? null : readInteger(fields["agreed_at"], child(at, "agreed_at"), fail, -9007199254740991, 9007199254740991)),
+    "is_checking": readBoolean(fields["is_checking"], child(at, "is_checking"), fail),
+    "is_on": readBoolean(fields["is_on"], child(at, "is_on"), fail),
+    "mailbox": (fields["mailbox"] === null ? null : readMailboxStatus(fields["mailbox"], child(at, "mailbox"), fail)),
+    "uses_model": readBoolean(fields["uses_model"], child(at, "uses_model"), fail),
+  };
+}
+
+export function readMailboxStatus(value: unknown, at: string, fail: Fail): MailboxStatus {
+  const fields = readFields(value, at, fail, ["address", "error_code", "host", "port", "read_at", "reads"]);
+  return {
+    "address": readString(fields["address"], child(at, "address"), fail),
+    "error_code": (fields["error_code"] === null ? null : readErrorCode(fields["error_code"], child(at, "error_code"), fail)),
+    "host": readString(fields["host"], child(at, "host"), fail),
+    "port": readInteger(fields["port"], child(at, "port"), fail, 0, 65535),
+    "read_at": (fields["read_at"] === null ? null : readInteger(fields["read_at"], child(at, "read_at"), fail, -9007199254740991, 9007199254740991)),
+    "reads": (fields["reads"] === null ? null : readMailScope(fields["reads"], child(at, "reads"), fail)),
   };
 }
 
@@ -2594,6 +2985,13 @@ export function readPayFloor(value: unknown, at: string, fail: Fail): PayFloor {
   return {
     "amount": readInteger(fields["amount"], child(at, "amount"), fail, 1, 2000000000),
     "currency": readString(fields["currency"], child(at, "currency"), fail),
+  };
+}
+
+export function readPickedScope(value: unknown, at: string, fail: Fail): PickedScope {
+  const fields = readFields(value, at, fail, ["folder"]);
+  return {
+    ...(fields["folder"] === undefined ? {} : { "folder": (fields["folder"] === null ? null : readString(fields["folder"], child(at, "folder"), fail)) }),
   };
 }
 
@@ -2824,6 +3222,10 @@ export function readShortened(value: unknown, at: string, fail: Fail): Shortened
   };
 }
 
+export function readSortedBy(value: unknown, at: string, fail: Fail): SortedBy {
+  return readOneOf(value, at, fail, ["rule", "model"]);
+}
+
 export function readSourceFormat(value: unknown, at: string, fail: Fail): SourceFormat {
   return readOneOf(value, at, fail, ["pdf", "docx", "odt", "rtf", "pages", "md", "txt", "typed"]);
 }
@@ -2966,7 +3368,7 @@ export function readWantedWorkplace(value: unknown, at: string, fail: Fail): Wan
 }
 
 export function readWork(value: unknown, at: string, fail: Fail): Work {
-  return readOneOf(value, at, fail, ["scan", "score", "tailor", "cover", "research", "draft", "apply", "chat", "extract", "llm_test"]);
+  return readOneOf(value, at, fail, ["scan", "score", "tailor", "cover", "research", "draft", "apply", "chat", "extract", "mail", "mail_check", "llm_test"]);
 }
 
 export function readWorkplace(value: unknown, at: string, fail: Fail): Workplace {
@@ -3012,6 +3414,17 @@ export const readOutput: { readonly [A in keyof Contract["actions"]]: (value: un
   "llm.providers.test": (value, fail) => readOperation(value, "", fail),
   "llm.routes.get": (value, fail) => readRoutes(value, "", fail),
   "llm.routes.set": (value, fail) => readRoutes(value, "", fail),
+  "mail.attach": (value, fail) => readMailSignal(value, "", fail),
+  "mail.check_now": (value, fail) => readMailStatus(value, "", fail),
+  "mail.connect": (value, fail) => readMailStatus(value, "", fail),
+  "mail.disable": (value, fail) => readMailStatus(value, "", fail),
+  "mail.disconnect": (value, fail) => readMailStatus(value, "", fail),
+  "mail.enable": (value, fail) => readMailStatus(value, "", fail),
+  "mail.folders": (value, fail) => readMailFolders(value, "", fail),
+  "mail.seen": (value, fail) => readNoOutput(value, "", fail),
+  "mail.settings.set": (value, fail) => readMailStatus(value, "", fail),
+  "mail.signals": (value, fail) => readMailSignals(value, "", fail),
+  "mail.status": (value, fail) => readMailStatus(value, "", fail),
   "onboarding.complete": (value, fail) => readAt(value, "", fail),
   "onboarding.state": (value, fail) => readAt(value, "", fail),
   "operations.cancel": (value, fail) => readOperation(value, "", fail),

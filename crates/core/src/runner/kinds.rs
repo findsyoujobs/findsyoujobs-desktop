@@ -1,6 +1,5 @@
 use std::sync::{Arc, OnceLock};
 
-use findsyoujobs_store::ops::RequestedBy;
 use serde_json::Value;
 use tokio_util::sync::CancellationToken;
 
@@ -95,7 +94,6 @@ pub struct OpCtx {
     /// The candidate stopped the run. Each wait of a run also waits on it, because the runner drops
     /// a run that goes on for 2 s after it.
     pub cancel: CancellationToken,
-    pub requested_by: RequestedBy,
     pub(super) parking: Parking,
     pub core: Ctx,
 }

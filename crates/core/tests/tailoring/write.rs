@@ -315,3 +315,67 @@ async fn a_new_resume_of_the_user_makes_the_tailored_one_out_of_date() -> Outcom
     assert!(text.contains("41 services"));
     Ok(())
 }
+
+const NO_LINES: &str = "{\"lines\":[]}";
+
+/// A bad first answer, then a provider that asks for 60 s. A model that hears what was wrong gives a
+/// good answer, and one that is asked the first question again gives the bad one again.
+async fn held_after_an_answer() -> Outcome<(App, String)> {
+    let app = App::with(RESUME).await?;
+    app.fake.script(streamed(NO_LINES));
+    app.fake
+        .script(Reply::new(429, &[("retry-after", "60")]).chunk("{}"));
+    app.fake.otherwise(|request| {
+        let hears_what_was_wrong = messages(request).len() > 2;
+        streamed(if hears_what_was_wrong { GOOD } else { NO_LINES })
+    });
+    let id = app.applied().await?;
+    app.until_it_waits(&id).await?;
+    assert_eq!(app.fake.requests().len(), 2);
+    Ok((app, id))
+}
+
+const ANSWERS_KEPT: &str = "SELECT count(*) FROM llm_calls WHERE answer IS NOT NULL";
+
+async fn goes_on_from_its_second_question(app: App, id: &str) -> Outcome {
+    app.seam.run(Duration::from_mins(1));
+    let resume = app.settled(id).await?;
+    assert_eq!(resume["document"]["markdown"], TAILORED);
+    let asked = app.fake.requests();
+    assert_eq!(asked.len(), 3);
+    assert_eq!(messages(&asked[2]), messages(&asked[1]));
+    assert_eq!(resume["document"]["cost_usd"], 0.0084);
+    assert_eq!(
+        app.count(ANSWERS_KEPT).await?,
+        0,
+        "a run that ended needs none"
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn r3_17_a_writing_that_waited_goes_on_from_the_answer_it_has() -> Outcome {
+    let (app, id) = held_after_an_answer().await?;
+    goes_on_from_its_second_question(app, &id).await
+}
+
+#[tokio::test]
+async fn r3_17_a_writing_that_waited_through_a_restart_goes_on_from_the_answer_it_has() -> Outcome {
+    let (app, id) = held_after_an_answer().await?;
+    let app = app.restarted().await?;
+    goes_on_from_its_second_question(app, &id).await
+}
+
+/// The answer names lines of the old resume by their numbers, so it says nothing about the new one.
+#[tokio::test]
+async fn r3_17_an_answer_about_another_resume_is_not_used_after_a_wait() -> Outcome {
+    let (app, id) = held_after_an_answer().await?;
+    app.save(&RESUME.replace("40 services", "41 services"))
+        .await?;
+    app.seam.run(Duration::from_mins(1));
+    let resume = app.settled(&id).await?;
+    let text = resume["document"]["markdown"].as_str().ok_or("no text")?;
+    assert!(text.contains("41 services"));
+    assert_eq!(app.fake.requests().len(), 4);
+    Ok(())
+}

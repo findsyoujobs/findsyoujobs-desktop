@@ -20,7 +20,7 @@ async fn r10_1_the_app_sends_only_commands_that_read() -> Outcome {
         app.mail.commands(),
         [
             "LOGIN",
-            "LIST \"\" \"*\"",
+            "LIST \"\" *",
             "EXAMINE \"INBOX\"",
             "UID SEARCH SINCE 15-Nov-2026",
             &format!("UID FETCH 1,2,3 {headers}"),

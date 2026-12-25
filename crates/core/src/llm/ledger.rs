@@ -3,15 +3,18 @@
 use findsyoujobs_store::holds::Hold;
 use findsyoujobs_store::llm::{self as rows, Sent, Settled};
 use findsyoujobs_store::{DueAt, new_id};
+use serde_json::json;
+use sha2::{Digest, Sha256};
 use tokio_util::sync::CancellationToken;
 
 use super::gate::{self, Asker, Gate, MOST_ATTEMPTS, Next};
 use super::prices::{Cost, cost};
 use super::settings::{Target, routed};
-use super::{Call, Progress, Provider, Reach, Reply, Request, Usage, holds};
+use super::{Call, Progress, Provider, Reach, Reply, Request, Role, Usage, holds};
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
 use crate::runner::kinds::OpCtx;
+use crate::settings::stored;
 
 /// Who asks a model: an action that the user pressed, or the run of an operation.
 pub struct Caller<'a> {
@@ -42,9 +45,8 @@ impl<'a> From<&'a OpCtx> for Caller<'a> {
 
 impl Caller<'_> {
     fn asker(&self) -> Asker {
-        self.run.map_or(Asker::Press, |run| {
-            Asker::Run(run.id.clone(), run.requested_by)
-        })
+        self.run
+            .map_or(Asker::Press, |run| Asker::Run(run.id.clone()))
     }
 
     /// Waits for `due`, or fails when the user cancels first.
@@ -94,7 +96,8 @@ enum Ended {
 /// with its `&Ctx`, or with the `&OpCtx` of its run.
 ///
 /// It retries a call that may work the next time, up to 3 calls in all. While the provider can't
-/// serve, or once the app reached a spend limit, a run waits here and holds no lane.
+/// serve, or once the app reached a spend limit, a run waits here and holds no lane. A run that
+/// starts again after that gets each answer it already has from the ledger, with no call.
 pub async fn complete<'a>(
     caller: impl Into<Caller<'a>>,
     request: &Request,
@@ -102,6 +105,11 @@ pub async fn complete<'a>(
     let caller = caller.into();
     let target = routed(caller.ctx, request.kind).await?;
     let asker = caller.asker();
+    if let Some(run) = caller.run
+        && let Some(reply) = kept_answer(run, request).await?
+    {
+        return Ok(reply);
+    }
     let mut attempt = 1;
     loop {
         match call(&caller, &asker, &target, request, attempt).await? {
@@ -125,6 +133,29 @@ pub async fn complete<'a>(
         }
         attempt += 1;
     }
+}
+
+async fn kept_answer(run: &OpCtx, request: &Request) -> Result<Option<Reply>, CoreError> {
+    let (id, hash) = (run.id.clone(), hash(request));
+    let read = move |db: &_| rows::answer_to(db, &id, &hash);
+    let kept = run.core.store.read(read).await?;
+    kept.map(|answer| stored("answer", answer)).transpose()
+}
+
+/// The same for the same words to a model, and for no others.
+fn hash(request: &Request) -> String {
+    let messages = request.messages.iter();
+    let messages: Vec<_> = messages
+        .map(|message| (message.role == Role::User, &message.text))
+        .collect();
+    let words = json!([
+        request.kind.name(),
+        request.system,
+        messages,
+        request.max_tokens
+    ]);
+    let digest = Sha256::digest(words.to_string());
+    digest.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 /// Tests a provider: 1 call that no hold and no limit stops. An answer ends the provider's holds.
@@ -225,9 +256,20 @@ async fn call(
         ..settled(&usage, cost)
     };
     let failure = ended.as_ref().err().cloned();
+    let answer = match (&ended, asker) {
+        (Ok(reply), Asker::Run(_)) => {
+            let mut reply = reply.clone();
+            reply.usage.cost_usd = cost.usd;
+            Some((hash(request), json!(reply)))
+        }
+        _ => None,
+    };
     let (now, asker) = (ctx.clock.now(), asker.clone());
     let settle = move |db: &_| {
         rows::settle(db, &sent.id, &end)?;
+        if let Some((hash, answer)) = &answer {
+            rows::save_answer(db, &sent.id, hash, answer)?;
+        }
         match failure {
             None => Ok((Next::Fail, gate::answered(db, &tried, now)?)),
             Some(_) if matches!(asker, Asker::Test) => Ok((Next::Fail, Vec::new())),

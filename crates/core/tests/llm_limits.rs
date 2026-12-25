@@ -888,3 +888,64 @@ async fn r3_17_a_call_for_titles_that_waits_names_its_hold_and_a_second_press_ad
     assert_eq!(app.fake.requests().len(), 2);
     Ok(())
 }
+
+/// The app's own call for the titles of a new resume, stopped by a month limit of $0.
+async fn titles_at_a_limit() -> Result<App, Box<dyn Error>> {
+    let app = App::with(0).await?;
+    app.set(json!({ "spend_limit_month_usd": 0 })).await?;
+    let model = json!({ "kind": "extract", "provider": "openrouter", "model": "a-model" });
+    app.call("llm.routes.set", model).await?;
+    let resume = json!({
+        "markdown": "# Asha Verma\n\nPilot.", "source_format": "typed", "source_filename": null,
+    });
+    app.call("resume.save", resume).await?;
+    app.rests().await?;
+    let call = app.call("prefs.get", json!({})).await?["titles_call"].clone();
+    assert_eq!(call["state"], "waiting");
+    assert_eq!(call["waits_for"]["reason"], "spend_limit_month");
+    assert_eq!(app.fake.requests().len(), 0);
+    Ok(app)
+}
+
+#[tokio::test]
+async fn r3_20_titles_the_user_asks_for_go_out_while_the_apps_own_call_waits_on_a_limit() -> Outcome
+{
+    let app = titles_at_a_limit().await?;
+    app.fake.script(streamed("{\"titles\": [\"Pilot\"]}"));
+    app.call("titles.from_resume", json!({})).await?;
+    app.rests().await?;
+    assert_eq!(app.fake.requests().len(), 1);
+    let prefs = app.call("prefs.get", json!({})).await?;
+    assert_eq!(prefs["titles"], json!(["Pilot"]));
+    assert_eq!(prefs["titles_call"]["state"], "succeeded");
+    let open = "SELECT count(*) FROM operations WHERE kind = 'titles' AND finished_at IS NULL";
+    assert_eq!(
+        app.count(open).await?,
+        0,
+        "no call of the app is left to pay"
+    );
+    app.set(json!({ "spend_limit_month_usd": 25 })).await?;
+    app.rests().await?;
+    assert_eq!(app.fake.requests().len(), 1);
+    Ok(())
+}
+
+/// The user joins a call that is under way, and only its next attempt meets the limit.
+#[tokio::test]
+async fn r3_20_titles_the_user_asks_for_are_retried_past_a_limit_the_first_attempt_did_not_meet()
+-> Outcome {
+    let app = titles_at_a_limit().await?;
+    app.fake.script(Reply::new(500, &[]).chunk("{}"));
+    app.fake.script(streamed("{\"titles\": [\"Pilot\"]}"));
+    app.set(json!({ "spend_limit_month_usd": 25 })).await?;
+    app.rests().await?;
+    assert_eq!(app.fake.requests().len(), 1);
+    app.set(json!({ "spend_limit_month_usd": 0 })).await?;
+    app.call("titles.from_resume", json!({})).await?;
+    app.seam.run(Duration::from_secs(4));
+    app.rests().await?;
+    assert_eq!(app.fake.requests().len(), 2);
+    let prefs = app.call("prefs.get", json!({})).await?;
+    assert_eq!(prefs["titles"], json!(["Pilot"]));
+    Ok(())
+}

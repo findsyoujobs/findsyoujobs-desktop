@@ -106,9 +106,9 @@ pub struct SignIn {
 
 /// Whether a server that refused a sign-in says that the password is not why (RFC 5530).
 fn is_busy(answer: &str) -> bool {
-    ["UNAVAILABLE", "INUSE", "LIMIT", "SERVERBUG"]
+    ["[UNAVAILABLE]", "[INUSE]", "[LIMIT]", "[SERVERBUG]"]
         .iter()
-        .any(|code| answer.to_uppercase().contains(code))
+        .any(|code| answer.contains(code))
 }
 
 /// A day as IMAP writes it, such as `1-Dec-2026`.

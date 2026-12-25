@@ -3,6 +3,7 @@
 use std::time::Duration;
 
 use rusqlite::{Connection, OptionalExtension, Row};
+use serde_json::Value;
 
 use crate::{DueAt, StoreError};
 
@@ -29,6 +30,12 @@ const SET_REFERENCE: &str = "UPDATE llm_calls SET provider_ref = ?2 WHERE id = ?
 const SETTLE: &str = "UPDATE llm_calls SET state = ?2, error_code = ?3, tokens_in = ?4,
     tokens_out = ?5, tokens_cache_read = ?6, tokens_cache_write = ?7, cost_usd = ?8,
     cost_source = ?9, latency_ms = ?10 WHERE id = ?1 AND state = 'sent' RETURNING id";
+const SAVE_ANSWER: &str = "UPDATE llm_calls SET request_hash = ?2, answer = ?3 WHERE id = ?1";
+const ANSWER_TO: &str = "SELECT answer FROM llm_calls
+    WHERE operation_id = ?1 AND request_hash = ?2 AND answer IS NOT NULL LIMIT 1";
+const FORGET_ANSWERS: &str = "UPDATE llm_calls SET request_hash = NULL, answer = NULL
+    WHERE answer IS NOT NULL
+        AND operation_id IN (SELECT id FROM operations WHERE finished_at IS NOT NULL)";
 const CALL_OF: &str = "SELECT model, cost_usd, cost_source FROM llm_calls WHERE operation_id = ?1
     ORDER BY created_at DESC, id DESC LIMIT 1";
 const UNSETTLED: &str = "SELECT id, provider FROM llm_calls WHERE state = 'sent'";
@@ -49,6 +56,9 @@ pub(crate) const STATEMENTS: &[&str] = &[
     LAST_ERRORS,
     SET_REFERENCE,
     SETTLE,
+    SAVE_ANSWER,
+    ANSWER_TO,
+    FORGET_ANSWERS,
     CALL_OF,
     UNSETTLED,
 ];
@@ -209,6 +219,33 @@ pub fn settle(db: &Connection, id: &str, end: &Settled) -> Result<(), StoreError
         ),
         |_| Ok(()),
     )?;
+    Ok(())
+}
+
+/// Keeps the answer to a request of an operation, so a run that starts again does not pay for it again.
+pub fn save_answer(
+    db: &Connection,
+    id: &str,
+    request_hash: &str,
+    answer: &Value,
+) -> Result<(), StoreError> {
+    db.execute(SAVE_ANSWER, (id, request_hash, answer))?;
+    Ok(())
+}
+
+/// The answer that an unfinished operation already has to this request.
+pub fn answer_to(
+    db: &Connection,
+    operation_id: &str,
+    request_hash: &str,
+) -> Result<Option<Value>, StoreError> {
+    let answer = db.query_row(ANSWER_TO, (operation_id, request_hash), |row| row.get(0));
+    Ok(answer.optional()?)
+}
+
+/// Drops the answers of the operations that ended. They hold the user's words, and no run needs them.
+pub(crate) fn forget_answers(db: &Connection) -> Result<(), StoreError> {
+    db.execute(FORGET_ANSWERS, [])?;
     Ok(())
 }
 

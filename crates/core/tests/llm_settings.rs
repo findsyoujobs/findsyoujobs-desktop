@@ -28,8 +28,8 @@ const START: i64 = 1_798_156_800_000;
 const KEY: &str = "sk-or-v1-0123456789abcdef0123456789abcdefWXYZ";
 const FIRST_BYTE: Duration = Duration::from_secs(300);
 const IDLE: Duration = Duration::from_secs(60);
-const KINDS: [&str; 8] = [
-    "score", "tailor", "cover", "research", "extract", "draft", "apply", "chat",
+const KINDS: [&str; 9] = [
+    "score", "tailor", "cover", "research", "extract", "draft", "apply", "chat", "mail",
 ];
 
 /// The app on 1 data folder and 1 keychain, with its queue running.

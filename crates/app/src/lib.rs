@@ -11,6 +11,7 @@ use findsyoujobs_core::clock::Clock;
 use findsyoujobs_core::dispatch::{ACTIONS, Ctx, Dispatcher};
 use findsyoujobs_core::error::{CoreError, ErrorCode};
 use findsyoujobs_core::identity;
+use findsyoujobs_core::mail;
 use findsyoujobs_core::runner::dispatch_loop;
 use findsyoujobs_store::{Store, ops};
 use serde::{Deserialize, Serialize};
@@ -129,10 +130,19 @@ pub fn start<R: Runtime>(
         downloads: dirs::download_dir(),
         ..Ctx::new(data_folder.to_owned(), Arc::clone(&store), Arc::new(clock))?
     };
+    #[cfg(feature = "test-seams")]
+    let ctx = match std::env::var_os(seams::MAIL_AUTHORITY) {
+        Some(file) => Ctx {
+            mail: Arc::new(seams::postbox(&file)?),
+            ..ctx
+        },
+        None => ctx,
+    };
     let dispatcher = Dispatcher::start(ACTIONS, || ctx.clone())?;
     let mut app = with_core(builder, dispatcher).build(context)?;
     before_launch(&mut app);
     tauri::async_runtime::block_on(ctx.runner.recover())?;
+    tauri::async_runtime::spawn(mail::watch(ctx.clone()));
     tauri::async_runtime::spawn(dispatch_loop(ctx));
     #[cfg(unix)]
     tauri::async_runtime::spawn(signals::quit_on(signals, app.handle().clone()));

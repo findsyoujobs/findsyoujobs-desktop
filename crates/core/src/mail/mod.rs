@@ -90,10 +90,17 @@ pub struct MailboxStatus {
 }
 
 /// The mail that the app may read: 1 folder or label, or all mail when it names none.
-#[derive(Deserialize, Serialize)]
+#[derive(Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+pub struct MailScope {
+    pub folder: Option<String>,
+}
+
+/// The mail that the candidate lets the app read: 1 folder or label, or all mail when it names none.
+#[derive(Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(deny_unknown_fields)]
-pub struct MailScope {
+pub struct PickedScope {
     pub folder: Option<String>,
 }
 
@@ -108,8 +115,8 @@ impl From<rows::Reads> for MailScope {
     }
 }
 
-impl From<MailScope> for rows::Reads {
-    fn from(scope: MailScope) -> Self {
+impl From<PickedScope> for rows::Reads {
+    fn from(scope: PickedScope) -> Self {
         scope.folder.map_or(Self::All, Self::Folder)
     }
 }
@@ -128,7 +135,7 @@ pub struct ConnectMailbox {
     pub password: String,
     /// What the app may read. Without it, the app connects and reads nothing until
     /// `mail.settings.set` names it.
-    pub reads: Option<MailScope>,
+    pub reads: Option<PickedScope>,
 }
 
 /// The input of `mail.settings.set`. A field it leaves out stays as it is.
@@ -136,7 +143,7 @@ pub struct ConnectMailbox {
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct MailSettings {
-    pub reads: Option<MailScope>,
+    pub reads: Option<PickedScope>,
     pub uses_model: Option<bool>,
 }
 
