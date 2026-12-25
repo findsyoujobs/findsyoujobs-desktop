@@ -1,10 +1,15 @@
 use std::collections::HashSet;
+use std::sync::LazyLock;
+
+use regex::Regex;
 
 use crate::posting::{JobType, Posting, Workplace};
+use crate::salary::pattern;
 use crate::title::{ALSO_IN_A_WORD, title_words};
-use crate::words::words;
+use crate::words::{fold, words};
 
 const DAY: i64 = 86_400_000;
+static BETWEEN_PARTS: LazyLock<Regex> = LazyLock::new(|| pattern(r"[,()\[\]]|\s-|-\s"));
 const NOT_A_PLACE: &[&str] = &[
     "remote", "remotely", "hybrid", "onsite", "on", "site", "in", "office", "person", "fully",
     "100", "friendly", "first", "only", "within", "from", "the", "work", "home", "anywhere",
@@ -115,18 +120,33 @@ pub fn hidden_by(
     .find_map(|(filter, hides)| hides.then_some(filter))
 }
 
-/// Whether the title holds every word of a wanted title, in order. Other words may stand between them, since
-/// a job that is no match costs the candidate 1 row and 1 score, and a hidden match costs them the job. A
-/// word that the wanted title repeats counts 1 time, so "AI Engineer (Artificial Intelligence Engineer)"
-/// keeps an AI Engineer.
+/// Whether the title names 1 of the wanted titles. A word that the wanted title repeats counts 1 time, so
+/// "AI Engineer (Artificial Intelligence Engineer)" keeps an AI Engineer.
 fn is_wanted(title: &str, wanted: &[String]) -> bool {
-    let title = title_words(title);
+    let parts: Vec<_> = BETWEEN_PARTS.split(&fold(title)).map(title_words).collect();
+    let title = parts.concat();
     wanted.iter().any(|wanted| {
         let mut seen = HashSet::new();
         let mut wanted = title_words(wanted);
         wanted.retain(|word| seen.insert(word.clone()));
-        let mut rest = title.iter();
-        !wanted.is_empty() && wanted.iter().all(|word| rest.any(|other| other == word))
+        !wanted.is_empty() && (holds(&title, &wanted) || is_turned(&parts, &wanted))
+    })
+}
+
+/// Whether the title holds every wanted word, in order. Other words may stand between them, since a job that
+/// is no match costs the candidate 1 row and 1 score, and a hidden match costs them the job.
+fn holds(title: &[String], wanted: &[String]) -> bool {
+    let mut rest = title.iter();
+    wanted.iter().all(|word| rest.any(|other| other == word))
+}
+
+/// Whether a later part of the title starts the wanted title, as in "Software Engineer, Backend". The wanted
+/// words must end that part, so "Product Engineer - AI Finance" is no AI Engineer.
+fn is_turned(parts: &[Vec<String>], wanted: &[String]) -> bool {
+    (1..parts.len()).any(|at| {
+        let job = parts[..at].concat();
+        (1..wanted.len())
+            .any(|cut| parts[at].ends_with(&wanted[..cut]) && holds(&job, &wanted[cut..]))
     })
 }
 

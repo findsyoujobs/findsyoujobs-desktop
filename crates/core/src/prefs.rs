@@ -69,7 +69,7 @@ pub struct PayFloor {
 #[derive(Serialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct Prefs {
-    /// A job passes when its title has the words of 1 of these, in order.
+    /// A job passes when its title names 1 of these, in any of its spellings.
     pub titles: Vec<String>,
     /// The user's country until they pick a place, and empty when any place will do.
     pub places: Vec<WantedPlace>,

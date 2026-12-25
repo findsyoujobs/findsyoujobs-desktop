@@ -141,7 +141,6 @@ fn a_title_matches_as_whole_words_in_order() {
         ),
         ("Software Engineer, AI", "Software Engineer", true),
         ("Software Test Engineer", "Software Engineer", true),
-        ("Engineer, Software", "Software Engineer", false),
         ("Software Engineering Manager", "Software Engineer", false),
         ("C++ Developer", "C Developer", false),
         ("C# Developer", "c# developer", true),
@@ -195,6 +194,43 @@ fn a_wanted_title_still_hides_another_job() {
         ("(Senior) Engineer", "Engineer"),
     ] {
         assert!(!keeps_title(title, wanted), "{title} for {wanted}");
+    }
+}
+
+#[test]
+fn a_title_may_name_the_kind_of_job_after_the_job() {
+    for (wanted, title, passes) in [
+        ("Software Engineer", "Engineer, Software", true),
+        (
+            "Backend Engineer",
+            "Senior Software Engineer, Backend",
+            true,
+        ),
+        ("Backend Engineer", "Software Engineer II - Backend", true),
+        (
+            "Backend Engineer",
+            "Software Engineer \u{2013} Back-End",
+            true,
+        ),
+        ("Backend Engineer", "Software Engineer- Backend", true),
+        ("Backend Engineer", "Software Engineer (Backend)", true),
+        (
+            "Backend Engineer",
+            "Engineer [Payments], Backend (Berlin)",
+            true,
+        ),
+        ("Engineering Manager", "Manager, Engineering", true),
+        ("Engineering Manager", "Manager, Software Engineering", true),
+        ("Senior Data Engineer", "Engineer, Senior Data", true),
+        ("AI Engineer", "Product Engineer - AI Finance", false),
+        ("Sales Manager", "Manager, Sales Development", false),
+        ("Backend Engineer", "Engineer Backend", false),
+        ("Backend Engineer", "Backend, Android", false),
+        ("Backend Engineer", "Manager, Backend", false),
+        ("Sales Engineer", "Engineer, Pre-Sales Support", false),
+        ("Engineer", "Manager, Engineering", false),
+    ] {
+        assert_eq!(keeps_title(title, wanted), passes, "{title} for {wanted}");
     }
 }
 
