@@ -258,13 +258,16 @@ function Skeleton() {
   );
 }
 
-function List({ shell, store, state, shown, open }: Props & { shown: Shown; open: (dialog: Open) => void }): ReactNode {
+function List({ shell, store, state, shown, open, set }: Props & { shown: Shown; open: (dialog: Open) => void; set: (setting: Setting) => void }): ReactNode {
   const { t } = shell;
   const { list, scans, sources } = shown;
   if (list.jobs.length > 0) return <Rows shell={shell} store={store} state={state} list={list} />;
   if (list.unfiltered === 0 && state.view.tab !== "trashed") {
     if (sources.length === 0) return <Empty words={t("discover.empty")} action={t("discover.follow.first")} press={() => open("companies")} />;
     if (scans.going !== undefined) return <Skeleton />;
+    if (sources.some(({ last_read }) => last_read !== null && last_read.not_wanted > 0)) {
+      return <Empty words={t("discover.not_wanted")} action={t("discover.change_wanted")} press={() => set("wanted")} />;
+    }
     return <Empty words={t("discover.empty")} action={t("discover.scan")} press={store.scan} />;
   }
   if (state.view.search !== "" || filtersOn(shell, state.view).length > 0) {
@@ -342,7 +345,7 @@ function Column({ shell, store, state, shown, open, set }: Props & { shown: Show
           ))}
         </div>
       </div>
-      <List shell={shell} store={store} state={state} shown={shown} open={open} />
+      <List shell={shell} store={store} state={state} shown={shown} open={open} set={set} />
     </>
   );
 }

@@ -1,20 +1,21 @@
-import { Failure } from "../Failure";
-import { languages } from "../i18n/i18n";
 import { Icon, type IconName } from "../icons";
-import type { Ready, Unsaved } from "../shell";
+import type { Ready } from "../shell";
+import { Wanted } from "../wanted/Wanted";
+import type { WantedStore } from "../wanted/store";
 import { About } from "./About";
 import { AiModels } from "./AiModels";
 import { General } from "./General";
 import type { ModelsStore } from "./models";
+import { NotSaved } from "./NotSaved";
 
-export type Section = "general" | "models" | "about";
+export type Section = "general" | "models" | "wanted" | "about";
 
 type Group = { title: string; items: readonly { section: Section; icon: IconName }[] };
-type Props = { shell: Ready; models: ModelsStore; wide: boolean; section: Section; open: (section: Section) => void };
+type Props = { shell: Ready; models: ModelsStore; wanted: WantedStore; wide: boolean; section: Section; open: (section: Section) => void };
 
-function Sections({ shell: { t, system }, section, open }: Omit<Props, "wide" | "models">) {
+function Sections({ shell: { t, system }, section, open }: Omit<Props, "wide" | "models" | "wanted">) {
   const groups: readonly Group[] = [
-    { title: t("settings.start_here"), items: [{ section: "general", icon: "gear" }, { section: "models", icon: "spark" }] },
+    { title: t("settings.start_here"), items: [{ section: "general", icon: "gear" }, { section: "models", icon: "spark" }, { section: "wanted", icon: "search" }] },
     { title: t(`settings.computer.${system}`), items: [{ section: "about", icon: "info" }] },
   ];
   return (
@@ -46,24 +47,7 @@ function Sections({ shell: { t, system }, section, open }: Omit<Props, "wide" | 
   );
 }
 
-function NotSaved({ shell: { t, settings }, unsaved: { change, error, retry } }: { shell: Ready; unsaved: Unsaved }) {
-  const [wanted, kept] =
-    change.language === undefined
-      ? [t(`general.${change.theme ?? settings.theme}`), t(`general.${settings.theme}`)]
-      : [languages[change.language].name, languages[settings.language].name];
-  return (
-    <Failure
-      t={t}
-      title={t("unsaved.title", { value: wanted })}
-      holds={t("unsaved.still", { value: kept })}
-      error={error}
-      again={t("unsaved.retry")}
-      retry={retry}
-    />
-  );
-}
-
-export function Settings({ shell, models, wide, section, open }: Props) {
+export function Settings({ shell, models, wanted, wide, section, open }: Props) {
   const { t, unsaved } = shell;
   const title = t(`settings.${section}`);
   return (
@@ -80,9 +64,15 @@ export function Settings({ shell, models, wide, section, open }: Props) {
           )}
         </div>
         <div className="flex min-h-0 max-w-[776px] flex-1 flex-col gap-4 overflow-y-auto px-7 pt-4 pb-[26px]">
-          {unsaved && <NotSaved shell={shell} unsaved={unsaved} />}
+          <NotSaved shell={shell} />
           {section === "general" && <General shell={shell} />}
           {section === "models" && <AiModels shell={shell} store={models} />}
+          {section === "wanted" && (
+            <>
+              <Wanted shell={shell} store={wanted} />
+              <p className="text-[12.5px] text-ink3">{t("wanted.next_scan")}</p>
+            </>
+          )}
           {section === "about" && <About shell={shell} />}
         </div>
       </section>

@@ -13,7 +13,7 @@ export function About({ shell: { t, info, system } }: { shell: Ready }) {
           line={`${t(`about.build.${info.build}`)} ${t(`about.system.${system}`, { chip })}`}
         />
         <Row icon="doc" title={t("about.licence")} line={t("about.licence_name")} />
-        <Row icon="people" title={t("about.credits")} line={t("about.fonts")} />
+        <Row icon="people" title={t("about.credits")} line={`${t("about.fonts")} ${t("about.data")}`} />
       </Card>
       <p className="px-0.5 pt-2 text-[12px] text-ink3">{t("about.no_server")}</p>
     </div>

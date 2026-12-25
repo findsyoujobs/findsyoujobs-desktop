@@ -6,6 +6,32 @@
     "resume": "我的简历",
     "settings": "设置"
   },
+  "onboarding": {
+    "title": "设置你的求职搜索",
+    "quit": "可以随时退出。应用会从你离开的地方打开。",
+    "saved": "随时自动保存",
+    "done": "已完成 {{done}} / {{all}}",
+    "next": "你的下一步：{{step}}",
+    "now": "下一步",
+    "continue": "继续",
+    "back": "所有步骤",
+    "number": "第 {{number}} 步，共 {{all}} 步",
+    "step": {
+      "language": "语言和国家",
+      "model": "AI 模型",
+      "resume": "你的简历",
+      "wanted": "你想要的工作"
+    },
+    "failed": "这一步没有完成",
+    "country_line": "它会设定默认值，例如薪资的货币。每一项都可以在设置中更改。",
+    "model_line": "你的简历只会发送给你选择的提供商。",
+    "no_model": "没有模型时，你需要自己输入职位名称，职位也不会有评分。你可以稍后在设置中添加模型。",
+    "without": "不使用 AI 开始",
+    "resume_call": "点击“继续”会向 {{model}} 询问适合你简历的职位名称。这是 1 次调用，你的提供商可能会收费。",
+    "set": "设置完成",
+    "set_line": "在“发现”中关注一家公司，然后扫描。扫描只保留符合你求职条件的新职位。",
+    "open": "打开“发现”"
+  },
   "discover": {
     "jobs": "找到的职位",
     "scanning": "正在扫描",
@@ -107,7 +133,8 @@
       "unread": "尚未读取",
       "read": "{{number}} 个职位,读取时间:{{when}}",
       "none": "应用会读取你关注的每家公司的在招职位。",
-      "close": "关闭"
+      "close": "关闭",
+      "left_out": "因不符合你的求职条件而略过：{{number}}"
     },
     "sort": "排序方式",
     "best_match": "最匹配",
@@ -163,7 +190,9 @@
         "logistics": "签证与搬迁",
         "nice_to_haves": "加分项"
       }
-    }
+    },
+    "not_wanted": "没有新职位符合你的求职条件",
+    "change_wanted": "更改求职条件"
   },
   "applications": {
     "in_progress": "{{number}} 个进行中",
@@ -269,6 +298,52 @@
       "picture": "PDF 有一页是图片，所以缺少那一页的文字。"
     }
   },
+  "wanted": {
+    "titles": "职位名称",
+    "add_title": "添加职位名称",
+    "places": "地点",
+    "add_place": "添加城市、地区或远程",
+    "any_place": "这里没有地点时，任何地点都可以。",
+    "typed": "按输入内容添加“{{text}}”",
+    "remove": "移除{{name}}",
+    "add": "添加{{name}}",
+    "suggestions": "建议",
+    "suggested": "根据你的简历建议",
+    "suggest": "根据我的简历建议职位名称",
+    "again": "重新建议",
+    "cost": "这会调用 1 次你的 AI 模型，你的提供商可能会收费。",
+    "reading": "你的 AI 模型正在读取你的简历。",
+    "failed": "你的 AI 模型没有建议职位名称",
+    "old": "这些建议之后，你的简历有了变化。",
+    "by_hand": "你可以自己输入职位名称。",
+    "pay": "你能接受的最低薪资",
+    "currency": "货币",
+    "amount": "最低年薪",
+    "a_year": "每年",
+    "pay_line": "可选。没有写明薪资或使用其他货币的职位会保留。",
+    "pay_wrong": "请输入整数，例如 {{example}}。",
+    "types": "工作类型",
+    "types_line": "没有写明类型的职位会保留。",
+    "type": {
+      "full_time": "全职",
+      "part_time": "兼职",
+      "contract": "合同制",
+      "temporary": "临时",
+      "internship": "实习",
+      "volunteer": "志愿者",
+      "per_diem": "按日计酬",
+      "other": "其他"
+    },
+    "keep_one": "至少保留 1 项开启。",
+    "more": "更多筛选",
+    "companies": "要跳过的公司",
+    "add_company": "添加公司",
+    "words": "要跳过的词",
+    "add_word": "添加词",
+    "unopened": "你的求职条件未能打开",
+    "unsaved": "你的求职条件未保存",
+    "next_scan": "更改后立即保存，下次扫描时使用。"
+  },
   "settings": {
     "sections": "设置分类",
     "start_here": "从这里开始",
@@ -280,14 +355,17 @@
     "general": "通用",
     "models": "AI 模型",
     "about": "关于",
-    "saved": "更改后立即保存"
+    "saved": "更改后立即保存",
+    "wanted": "求职条件"
   },
   "general": {
     "language": "应用语言",
     "theme": "外观",
     "light": "浅色",
     "system": "跟随系统",
-    "dark": "深色"
+    "dark": "深色",
+    "country": "你的国家",
+    "pick_country": "选择国家"
   },
   "models": {
     "providers": "提供商",
@@ -371,7 +449,8 @@
     "licence_name": "AGPL-3.0.",
     "credits": "致谢",
     "fonts": "2 款字体均采用 SIL OFL 1.1 许可。",
-    "no_server": "无需登录，无需账号，也没有我们的服务器。"
+    "no_server": "无需登录，无需账号，也没有我们的服务器。",
+    "data": "地点来自 GeoNames，职位名称来自 O*NET，均采用 CC BY 4.0 许可。应用修改了这些数据。"
   },
   "failed": {
     "title": "应用无法启动",
@@ -442,6 +521,8 @@
     "already_tracked": "这个职位已在你的申请中。",
     "unknown_application": "应用中已没有此申请。",
     "unexpected": "应用收到了意外的响应。",
-    "unknown_job": "应用中已没有这个职位。"
+    "unknown_job": "应用中已没有这个职位。",
+    "titles_unparseable": "AI 模型的响应中没有应用可读取的职位名称。",
+    "no_title": "你的求职条件至少需要 1 个职位名称。"
   }
 }

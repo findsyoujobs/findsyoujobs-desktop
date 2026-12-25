@@ -126,6 +126,8 @@ test.each([
   ["the stage and the date on a card", "goodInk", ["panel"]],
   ["the badge of an application the user logged, and who made a change", "ink2", ["panel/fill", "bg/fill"]],
   ["who made a change, for Casey", "accText", ["bg/accSoft"]],
+  ["a line of the job search form", "mute", ["panel"]],
+  ["a wrong amount of pay", "bad", ["panel"]],
   ["a provider that is not set up or not tested", "ink2", ["panel/fill"]],
   ["a provider that works", "goodInk", ["panel", "panel/goodSoft"]],
   ["a provider that does not work", "bad", ["panel", "panel/badSoft"]],
@@ -141,7 +143,7 @@ test.each([
 
 test("no component holds a word a user reads or hears", () => {
   const found = components().flatMap((file) => literals(file).map((text) => ({ file, text })));
-  expect(found.filter(({ file, text }) => file !== "ui/src/Sidebar.tsx" || !wordmark.includes(text))).toEqual([]);
+  expect(found.filter(({ file, text }) => file !== "ui/src/Wordmark.tsx" || !wordmark.includes(text))).toEqual([]);
   expect(found.map(({ text }) => text)).toEqual(wordmark);
 });
 

@@ -6,6 +6,32 @@
     "resume": "Mi currículum",
     "settings": "Ajustes"
   },
+  "onboarding": {
+    "title": "Prepara tu búsqueda de empleo",
+    "quit": "Sal cuando quieras. La app se abre donde lo dejaste.",
+    "saved": "Se guarda sobre la marcha",
+    "done": "{{done}} de {{all}} hechos",
+    "next": "Tu próximo paso: {{step}}",
+    "now": "Siguiente",
+    "continue": "Continuar",
+    "back": "Todos los pasos",
+    "number": "Paso {{number}} de {{all}}",
+    "step": {
+      "language": "Idioma y país",
+      "model": "Modelo de IA",
+      "resume": "Tu currículum",
+      "wanted": "Lo que buscas"
+    },
+    "failed": "Este paso no terminó",
+    "country_line": "Fija valores iniciales, como la moneda de tu sueldo. Puedes cambiar cada uno en Ajustes.",
+    "model_line": "Tu currículum va solo al proveedor que elijas.",
+    "no_model": "Sin un modelo, escribes tú los puestos y los empleos no reciben puntuación. Puedes añadir un modelo más tarde en Ajustes.",
+    "without": "Empezar sin IA",
+    "resume_call": "Continuar le pide a {{model}} puestos que encajen con tu currículum. Es 1 llamada, y tu proveedor puede cobrártela.",
+    "set": "Todo listo",
+    "set_line": "Sigue a una empresa en Descubrir y luego busca. Una búsqueda guarda solo los empleos nuevos que encajan con lo que buscas.",
+    "open": "Abrir Descubrir"
+  },
   "discover": {
     "jobs": "Empleos encontrados",
     "scanning": "Buscando",
@@ -107,7 +133,8 @@
       "unread": "Aún sin leer",
       "read": "Empleos: {{number}}, leído: {{when}}",
       "none": "La app lee los empleos abiertos de cada empresa que sigues.",
-      "close": "Cerrar"
+      "close": "Cerrar",
+      "left_out": "Descartados porque no encajan con lo que buscas: {{number}}"
     },
     "sort": "Ordenar por",
     "best_match": "Mejor encaje",
@@ -163,7 +190,9 @@
         "logistics": "Visado y mudanza",
         "nice_to_haves": "Se valora"
       }
-    }
+    },
+    "not_wanted": "Ningún empleo nuevo encaja con lo que buscas",
+    "change_wanted": "Cambiar lo que buscas"
   },
   "applications": {
     "in_progress": "{{number}} en curso",
@@ -269,6 +298,52 @@
       "picture": "Una página del PDF es una imagen, así que falta su texto."
     }
   },
+  "wanted": {
+    "titles": "Puestos",
+    "add_title": "Añade un puesto",
+    "places": "Lugares",
+    "add_place": "Añade una ciudad, región o Remoto",
+    "any_place": "Sin ningún lugar aquí, vale cualquier lugar.",
+    "typed": "Añadir “{{text}}” tal como lo escribiste",
+    "remove": "Quitar {{name}}",
+    "add": "Añadir {{name}}",
+    "suggestions": "Sugerencias",
+    "suggested": "Sugeridos a partir de tu currículum",
+    "suggest": "Sugerir puestos a partir de mi currículum",
+    "again": "Sugerir de nuevo",
+    "cost": "Es 1 llamada a tu modelo de IA, y tu proveedor puede cobrártela.",
+    "reading": "Tu modelo de IA está leyendo tu currículum.",
+    "failed": "Tu modelo de IA no sugirió ningún puesto",
+    "old": "Tu currículum cambió después de estas sugerencias.",
+    "by_hand": "Puedes escribir tú los puestos.",
+    "pay": "El sueldo más bajo que aceptarías",
+    "currency": "Moneda",
+    "amount": "Sueldo mínimo al año",
+    "a_year": "al año",
+    "pay_line": "Opcional. Los empleos sin sueldo, o con sueldo en otra moneda, no se quitan.",
+    "pay_wrong": "Escribe un número entero, como {{example}}.",
+    "types": "Tipos de empleo",
+    "types_line": "Un empleo que no nombra ningún tipo no se quita.",
+    "type": {
+      "full_time": "Tiempo completo",
+      "part_time": "Tiempo parcial",
+      "contract": "Contrato",
+      "temporary": "Temporal",
+      "internship": "Prácticas",
+      "volunteer": "Voluntariado",
+      "per_diem": "Por día",
+      "other": "Otro"
+    },
+    "keep_one": "Al menos 1 queda activado.",
+    "more": "Más filtros",
+    "companies": "Empresas que quieres evitar",
+    "add_company": "Añade una empresa",
+    "words": "Palabras que quieres evitar",
+    "add_word": "Añade una palabra",
+    "unopened": "Tu búsqueda de empleo no se abrió",
+    "unsaved": "Tu búsqueda de empleo no se guardó",
+    "next_scan": "Se guarda cuando lo cambias. La próxima búsqueda lo usa."
+  },
   "settings": {
     "sections": "Secciones de ajustes",
     "start_here": "Empieza aquí",
@@ -280,14 +355,17 @@
     "general": "General",
     "models": "Modelos de IA",
     "about": "Acerca de la app",
-    "saved": "Se guarda al cambiarlo"
+    "saved": "Se guarda al cambiarlo",
+    "wanted": "Búsqueda de empleo"
   },
   "general": {
     "language": "Idioma de la app",
     "theme": "Apariencia",
     "light": "Claro",
     "system": "Sistema",
-    "dark": "Oscuro"
+    "dark": "Oscuro",
+    "country": "Tu país",
+    "pick_country": "Elige un país"
   },
   "models": {
     "providers": "Proveedores",
@@ -371,7 +449,8 @@
     "licence_name": "AGPL-3.0.",
     "credits": "Créditos",
     "fonts": "Las 2 fuentes usan la licencia SIL OFL 1.1.",
-    "no_server": "Sin inicio de sesión, sin cuenta y sin servidor nuestro."
+    "no_server": "Sin inicio de sesión, sin cuenta y sin servidor nuestro.",
+    "data": "Los lugares vienen de GeoNames y los puestos de O*NET, ambos bajo CC BY 4.0. La app modificó los datos."
   },
   "failed": {
     "title": "La app no pudo arrancar",
@@ -442,6 +521,8 @@
     "already_tracked": "Este empleo ya está en tus candidaturas.",
     "unknown_application": "La app ya no tiene esta candidatura.",
     "unexpected": "La app recibió una respuesta que no esperaba.",
-    "unknown_job": "La app ya no tiene este empleo."
+    "unknown_job": "La app ya no tiene este empleo.",
+    "titles_unparseable": "La respuesta del modelo de IA no tenía puestos que la app pueda leer.",
+    "no_title": "Tu búsqueda de empleo necesita al menos 1 puesto."
   }
 }

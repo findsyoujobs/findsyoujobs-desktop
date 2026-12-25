@@ -153,7 +153,7 @@ test.each([
 });
 
 test("R2.12: settings.update sends only the fields it names, null included, and returns the whole row", async () => {
-  const row: Settings = { language: "ar", theme: "dark", operations_retention_days: null, log_retention_days: 30 };
+  const row: Settings = { country: null, language: "ar", theme: "dark", operations_retention_days: null, log_retention_days: 30 };
   const sent = fakeCore(() => row);
   const answer: Settings = await call("settings.update", { operations_retention_days: null });
   expect(answer).toEqual(row);
@@ -173,13 +173,13 @@ test("R2.12: a window the setting does not offer fails tsc and arrives as the co
   expect(error).toMatchObject({ action: "settings.update", code: "invalid_input", detail });
 });
 
-const picks = { language: "en", theme: "system" };
+const picks = { country: "IN", language: "en", theme: "system" };
 
 test.each([
   ["a window nobody offers", { ...picks, operations_retention_days: 31, log_retention_days: 30 }, "operations_retention_days", "one of 30, 90, 365, null"],
   ["a window as text", { ...picks, operations_retention_days: 90, log_retention_days: "30" }, "log_retention_days", "one of 7, 30, 90, null"],
   ["no window", { ...picks, operations_retention_days: 90 }, "log_retention_days", "one of 7, 30, 90, null"],
-  ["a field the contract lacks", { ...picks, operations_retention_days: 90, log_retention_days: 30, country: "IN" }, "country", "no such field"],
+  ["a field the contract lacks", { ...picks, operations_retention_days: 90, log_retention_days: 30, mood: "calm" }, "mood", "no such field"],
   ["a theme nobody offers", { ...picks, theme: "sepia", operations_retention_days: 90, log_retention_days: 30 }, "theme", 'one of "light", "system", "dark"'],
   ["a language nobody offers", { ...picks, language: "ko", operations_retention_days: 90, log_retention_days: 30 }, "language", 'one of "en", "de", "es", "fr", "hi", "it", "ja", "nl", "pl", "pt", "ru", "zh", "ar"'],
 ])("R2.12: settings.get and settings.update answering with %s fail loud as a MalformedAnswer that names the field", async (_kind, output, field, expected) => {

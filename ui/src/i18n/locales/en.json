@@ -6,6 +6,32 @@
     "resume": "My resume",
     "settings": "Settings"
   },
+  "onboarding": {
+    "title": "Set up your job search",
+    "quit": "Quit any time. The app opens where you left off.",
+    "saved": "Saved as you go",
+    "done": "{{done}} of {{all}} done",
+    "next": "Your next step: {{step}}",
+    "now": "Next",
+    "continue": "Continue",
+    "back": "All steps",
+    "number": "Step {{number}} of {{all}}",
+    "step": {
+      "language": "Language and country",
+      "model": "AI model",
+      "resume": "Your resume",
+      "wanted": "What you want"
+    },
+    "failed": "This step did not finish",
+    "country_line": "It sets defaults, such as the currency of your pay. You can change each of them in Settings.",
+    "model_line": "Your resume goes only to the provider you pick.",
+    "no_model": "Without a model, you type your job titles yourself, and jobs get no score. You can add a model later in Settings.",
+    "without": "Start without AI",
+    "resume_call": "Continue asks {{model}} for job titles that fit your resume. This is 1 call, and your provider can charge you for it.",
+    "set": "You're set",
+    "set_line": "Follow a company in Discover, then scan. A scan keeps only the new jobs that match your job search.",
+    "open": "Open Discover"
+  },
   "discover": {
     "jobs": "Jobs found",
     "scanning": "Scanning",
@@ -107,7 +133,8 @@
       "unread": "Not read yet",
       "read": "{{number}} jobs, read {{when}}",
       "none": "The app reads the open jobs of each company you follow.",
-      "close": "Close"
+      "close": "Close",
+      "left_out": "Left out, because they do not match your job search: {{number}}"
     },
     "sort": "Sort by",
     "best_match": "Best match",
@@ -163,7 +190,9 @@
         "logistics": "Visa and move",
         "nice_to_haves": "Nice-to-haves"
       }
-    }
+    },
+    "not_wanted": "No new job matches your job search",
+    "change_wanted": "Change your job search"
   },
   "applications": {
     "in_progress": "{{number}} in progress",
@@ -269,6 +298,52 @@
       "picture": "A page of the PDF is a picture, so its text is missing."
     }
   },
+  "wanted": {
+    "titles": "Job titles",
+    "add_title": "Add a title",
+    "places": "Places",
+    "add_place": "Add a city, region or Remote",
+    "any_place": "With no place here, every place counts.",
+    "typed": "Add “{{text}}” as you typed it",
+    "remove": "Remove {{name}}",
+    "add": "Add {{name}}",
+    "suggestions": "Suggestions",
+    "suggested": "Suggested from your resume",
+    "suggest": "Suggest titles from my resume",
+    "again": "Suggest again",
+    "cost": "This is 1 call to your AI model, and your provider can charge you for it.",
+    "reading": "Your AI model reads your resume now.",
+    "failed": "Your AI model suggested no titles",
+    "old": "Your resume changed after these suggestions.",
+    "by_hand": "You can type your job titles yourself.",
+    "pay": "Lowest pay you would take",
+    "currency": "Currency",
+    "amount": "Lowest pay a year",
+    "a_year": "a year",
+    "pay_line": "Optional. Jobs that list no pay, or pay in another currency, stay in.",
+    "pay_wrong": "Type a whole number, such as {{example}}.",
+    "types": "Job types",
+    "types_line": "A job that names no type stays in.",
+    "type": {
+      "full_time": "Full time",
+      "part_time": "Part time",
+      "contract": "Contract",
+      "temporary": "Temporary",
+      "internship": "Internship",
+      "volunteer": "Volunteer",
+      "per_diem": "Per diem",
+      "other": "Other"
+    },
+    "keep_one": "At least 1 stays on.",
+    "more": "More filters",
+    "companies": "Companies to skip",
+    "add_company": "Add a company",
+    "words": "Words to skip",
+    "add_word": "Add a word",
+    "unopened": "Your job search did not open",
+    "unsaved": "Your job search did not save",
+    "next_scan": "Saved as you change it. The next scan uses it."
+  },
   "settings": {
     "sections": "Settings sections",
     "start_here": "Start here",
@@ -280,14 +355,17 @@
     "general": "General",
     "models": "AI models",
     "about": "About",
-    "saved": "Saved as you change it"
+    "saved": "Saved as you change it",
+    "wanted": "Job search"
   },
   "general": {
     "language": "The app's language",
     "theme": "How it looks",
     "light": "Light",
     "system": "System",
-    "dark": "Dark"
+    "dark": "Dark",
+    "country": "Your country",
+    "pick_country": "Pick a country"
   },
   "models": {
     "providers": "Providers",
@@ -371,7 +449,8 @@
     "licence_name": "AGPL-3.0.",
     "credits": "Credits",
     "fonts": "The 2 fonts are SIL OFL 1.1.",
-    "no_server": "No sign-in, no account and no server of ours."
+    "no_server": "No sign-in, no account and no server of ours.",
+    "data": "Places come from GeoNames and job titles from O*NET, both under CC BY 4.0. The app changed the data."
   },
   "failed": {
     "title": "The app could not start",
@@ -442,6 +521,8 @@
     "already_tracked": "This job is already in your applications.",
     "unknown_application": "The app no longer has this application.",
     "unexpected": "The app got an answer it did not expect.",
-    "unknown_job": "The app no longer has this job."
+    "unknown_job": "The app no longer has this job.",
+    "titles_unparseable": "The AI model's answer held no job titles the app can read.",
+    "no_title": "Your job search needs at least 1 job title."
   }
 }

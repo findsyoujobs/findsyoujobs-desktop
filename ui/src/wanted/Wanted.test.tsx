@@ -1,0 +1,210 @@
+/** @vitest-environment jsdom */
+import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
+import { screen, within } from "@testing-library/dom";
+import { userEvent } from "@testing-library/user-event";
+import { afterEach, expect, test, vi } from "vitest";
+import { violations } from "../tests/axe";
+import { type FakeCore, fakeCore, fakeDisplay, openPage, openSettings } from "../tests/fakes";
+import { amountOf, amountWords } from "./pay";
+
+async function launch(core: FakeCore = fakeCore({ prefs: { titles: ["Cook"] } })) {
+  mockIPC(core.answer);
+  fakeDisplay();
+  await openPage();
+  const user = userEvent.setup();
+  await openSettings(user);
+  const [nav] = screen.getAllByRole("navigation").slice(1);
+  await user.click(within(nav as HTMLElement).getAllByRole("button")[2] as HTMLElement);
+  return { core, user };
+}
+
+function field(name: string): HTMLInputElement {
+  return screen.getByRole<HTMLInputElement>("combobox", { name });
+}
+
+function options(): string[] {
+  return screen.queryAllByRole("option").filter((option) => option.closest("select") === null).map((option) => option.textContent);
+}
+
+function saved(core: FakeCore): unknown[] {
+  return core.sent.filter(({ name }) => name === "prefs.save").map(({ input }) => input);
+}
+
+afterEach(() => {
+  clearMocks();
+  vi.unstubAllGlobals();
+});
+
+test("R4.12: the arrows and Enter pick a place, and the last option is the text as typed", async () => {
+  const { core, user } = await launch();
+  await user.type(await screen.findByRole("combobox", { name: "Add a city, region or Remote" }), "berlin");
+  await vi.waitFor(() => expect(options()).toEqual(["Berlin, Germany", "Berlin, New Hampshire, United States", "Add “berlin” as you typed it"]));
+  await user.keyboard("{ArrowDown}{Enter}");
+  await vi.waitFor(() => expect(saved(core)).toEqual([{ places: [{ geonames_id: 5083330, label: "Berlin, New Hampshire, United States", kind: "city" }] }]));
+  expect(field("Add a city, region or Remote").value).toBe("");
+  expect(options()).toEqual([]);
+
+  await user.type(field("Add a city, region or Remote"), "berlin");
+  await vi.waitFor(() => expect(options()).toEqual(["Berlin, Germany", "Add “berlin” as you typed it"]));
+  await user.click(screen.getByRole("option", { name: "Add “berlin” as you typed it" }));
+  await vi.waitFor(() => expect(core.wanted.prefs().places.at(-1)).toEqual({ geonames_id: null, label: "berlin", kind: "typed" }));
+});
+
+test("Enter pressed before the suggestions arrive takes the best one, not the text", async () => {
+  const { core, user } = await launch();
+  await screen.findByRole("combobox", { name: "Add a title" });
+  let answer = (): void => undefined;
+  core.holds.set("titles.suggest", new Promise<void>((resolve) => (answer = resolve)));
+  await user.type(field("Add a title"), "data{Enter}");
+  expect(saved(core)).toEqual([]);
+  answer();
+  await vi.waitFor(() => expect(saved(core)).toEqual([{ titles: ["Cook", "Data Engineer"] }]));
+});
+
+test("remote work is found by its name in the app's language", async () => {
+  const { core, user } = await launch(fakeCore({ settings: { language: "de" }, prefs: { titles: ["Cook"] } }));
+  await user.type(await screen.findByRole("combobox", { name: "Stadt, Region oder Homeoffice hinzufügen" }), "home{Enter}");
+  await vi.waitFor(() => expect(core.wanted.prefs().places).toEqual([{ geonames_id: null, label: "Remote", kind: "remote" }]));
+  expect(screen.getByRole("button", { name: "Homeoffice entfernen" })).toBeTruthy();
+});
+
+test("Escape closes the list, a title already there is not offered again, and a lookup that fails says why", async () => {
+  const { core, user } = await launch(fakeCore({ prefs: { titles: ["Platform Engineer"] } }));
+  await user.type(await screen.findByRole("combobox", { name: "Add a title" }), "platform");
+  await vi.waitFor(() => expect(options()).toEqual(["Platform Software Engineer", "Add “platform” as you typed it"]));
+  await user.keyboard("{Escape}");
+  expect(options()).toEqual([]);
+  await user.type(field("Add a title"), " engineer{Enter}");
+  expect(saved(core)).toEqual([]);
+
+  core.refusals.set("titles.suggest", { code: "store_failed", detail: "disk full" });
+  await user.type(field("Add a title"), "x");
+  expect((await screen.findByRole("alert")).textContent).toBe("The app could not read or save your data.");
+});
+
+test("the last title, workplace and job type stay, each with its reason", async () => {
+  const { core, user } = await launch(fakeCore({ prefs: { titles: ["Cook"], workplaces: ["remote"], job_types: ["contract"] } }));
+  const remove = await screen.findByRole<HTMLButtonElement>("button", { name: "Remove Cook" });
+  expect([remove.disabled, remove.title]).toEqual([true, "Your job search needs at least 1 job title."]);
+  const remote = screen.getByRole<HTMLButtonElement>("button", { name: "Remote" });
+  expect([remote.disabled, remote.title]).toEqual([true, "At least 1 stays on."]);
+  const contract = screen.getByRole<HTMLInputElement>("switch", { name: "Contract" });
+  expect([contract.disabled, contract.title]).toEqual([true, "At least 1 stays on."]);
+
+  await user.click(screen.getByRole("button", { name: "On-site" }));
+  await user.click(screen.getByRole("switch", { name: "Full time" }));
+  await vi.waitFor(() => expect(saved(core)).toEqual([{ workplaces: ["remote", "onsite"] }, { job_types: ["full_time", "contract"] }]));
+  expect(remote.disabled).toBe(false);
+});
+
+test("R4.11: the pay reads as the user's country writes it, keeps its currency when the country changes, and a wrong amount saves nothing", async () => {
+  const { core, user } = await launch(fakeCore({ settings: { country: "IN" }, prefs: { titles: ["Cook"] } }));
+  const amount = await screen.findByRole("textbox", { name: "Lowest pay a year" });
+  await user.type(amount, "30,00,000{Enter}");
+  await vi.waitFor(() => expect(saved(core)).toEqual([{ pay_floor: { amount: 3_000_000, currency: "INR" } }]));
+  await vi.waitFor(() => expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Lowest pay a year" }).value).toBe("30,00,000"));
+
+  await user.clear(screen.getByRole("textbox", { name: "Lowest pay a year" }));
+  await user.type(screen.getByRole("textbox", { name: "Lowest pay a year" }), "60k{Enter}");
+  expect((await screen.findByRole("alert")).textContent).toBe("Type a whole number, such as 60,000.");
+  expect(saved(core)).toHaveLength(1);
+
+  await user.click(screen.getByRole("button", { name: "General" }));
+  await user.selectOptions(screen.getByRole("combobox", { name: "Your country" }), "Germany");
+  await vi.waitFor(() => expect(core.settings().country).toBe("DE"));
+  await user.click(screen.getByRole("button", { name: "Job search" }));
+  await vi.waitFor(() => expect(screen.getByRole<HTMLSelectElement>("combobox", { name: "Currency" }).value).toBe("INR"));
+  await user.selectOptions(screen.getByRole("combobox", { name: "Currency" }), "EUR");
+  await vi.waitFor(() => expect(core.wanted.prefs().pay_floor).toEqual({ amount: 3_000_000, currency: "EUR" }));
+});
+
+test("a country changed before any pay was typed changes the currency on offer", async () => {
+  const { user } = await launch();
+  await vi.waitFor(() => expect(screen.getByRole<HTMLSelectElement>("combobox", { name: "Currency" }).value).toBe("USD"));
+  await user.click(screen.getByRole("button", { name: "General" }));
+  await user.selectOptions(screen.getByRole("combobox", { name: "Your country" }), "India");
+  await user.click(screen.getByRole("button", { name: "Job search" }));
+  await vi.waitFor(() => expect(screen.getByRole<HTMLSelectElement>("combobox", { name: "Currency" }).value).toBe("INR"));
+});
+
+test.each<[string, number | null | undefined]>([
+  ["", null],
+  ["  ", null],
+  ["60000", 60_000],
+  ["60,000", 60_000],
+  ["1.250.000", 1_250_000],
+  ["30,00,000", 3_000_000],
+  ["1 250 000", 1_250_000],
+  ["1’250’000", 1_250_000],
+  ["٦٠٬٠٠٠", 60_000],
+  ["६०,०००", 60_000],
+  ["60.5", undefined],
+  ["85000.50", undefined],
+  ["1,250.000", undefined],
+  ["60k", undefined],
+  ["-5", undefined],
+  ["0", undefined],
+  ["2000000001", undefined],
+  ["<b>1</b>", undefined],
+])("the pay %j reads as %s", (text, amount) => {
+  expect(amountOf(text)).toBe(amount);
+});
+
+test.each(["en", "de", "es", "fr", "hi", "it", "ja", "nl", "pl", "pt", "ru", "zh", "ar"] as const)("an amount written in %s reads back as itself", (language) => {
+  for (const country of [null, "IN", "DE", "CH", "US"]) {
+    const { settings } = fakeCore({ settings: { language, country } });
+    for (const amount of [950, 60_000, 3_000_000, 2_000_000_000]) {
+      expect(amountOf(amountWords(settings(), amount))).toBe(amount);
+    }
+  }
+});
+
+test("a resume saved after the suggestion offers a new one with its cost, and a tap adds a suggested title", async () => {
+  const { core, user } = await launch(fakeCore({ prefs: { titles: ["Cook"], suggested: { titles: ["Cook", "Baker"], is_old: true } } }));
+  expect(await screen.findByText("Your resume changed after these suggestions.")).toBeTruthy();
+  expect(screen.getByText("This is 1 call to your AI model, and your provider can charge you for it.")).toBeTruthy();
+  const suggested = within(screen.getByRole("list", { name: "Suggested from your resume" }));
+  expect(suggested.getAllByRole("button").map((chip) => chip.getAttribute("aria-label"))).toEqual(["Add Baker"]);
+  await user.click(suggested.getByRole("button"));
+  await vi.waitFor(() => expect(saved(core)).toEqual([{ titles: ["Cook", "Baker"] }]));
+  expect(core.sent.filter(({ name }) => name === "titles.from_resume")).toEqual([]);
+  await user.click(screen.getByRole("button", { name: "Suggest again" }));
+  expect(await screen.findByRole("button", { name: "Add Site Reliability Engineer" })).toBeTruthy();
+  expect(core.wanted.prefs().titles).toEqual(["Cook", "Baker"]);
+});
+
+test("More filters keeps how fresh, and the companies and the words to skip", async () => {
+  const { core, user } = await launch();
+  await user.click(await screen.findByText("More filters"));
+  await user.click(screen.getByRole("button", { name: "7 days" }));
+  await user.type(field("Add a company"), "Acme{Enter}");
+  await user.type(field("Add a word"), "<script>{Enter}");
+  await vi.waitFor(() => expect(saved(core)).toEqual([{ freshness_days: 7 }, { exclude_companies: ["Acme"] }, { exclude_keywords: ["<script>"] }]));
+  expect(document.querySelector("script[src]")?.closest("#root") ?? null).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Remove Acme" }));
+  await vi.waitFor(() => expect(core.wanted.prefs().exclude_companies).toEqual([]));
+  expect(document.activeElement).toBe(field("Add a company"));
+});
+
+test("a refused change goes back to what the core kept, and preferences that did not open say so", async () => {
+  const core = fakeCore({ prefs: { titles: ["Cook"] } });
+  core.refusals.set("prefs.get", { code: "store_failed", detail: "disk full" });
+  const { user } = await launch(core);
+  expect((await screen.findByRole("alert")).textContent).toContain("Your job search did not open");
+  core.refusals.clear();
+  await user.click(screen.getByRole("button", { name: "Try again" }));
+  core.refusals.set("prefs.save", { code: "invalid_input", detail: "no" });
+  await user.type(await screen.findByRole("combobox", { name: "Add a title" }), "data{Enter}");
+  expect((await screen.findByRole("alert")).textContent).toContain("Your job search did not save");
+  await vi.waitFor(() => expect(within(screen.getByRole("list", { name: "Job titles" })).getAllByRole("listitem")).toHaveLength(1));
+});
+
+test.each(["en", "ar"] as const)("R1.18: axe finds no WCAG 2.2 AA violation on Job search in %s", async (language) => {
+  const { user } = await launch(fakeCore({ settings: { language }, prefs: { titles: ["Cook"], suggested: { titles: ["Baker"], is_old: true } } }));
+  await vi.waitFor(() => expect(document.querySelector("details")).not.toBeNull());
+  expect(await violations()).toEqual([]);
+  await user.click(document.querySelector("summary") as HTMLElement);
+  await user.type(screen.getAllByRole("combobox")[0] as HTMLElement, "plat");
+  await screen.findByRole("listbox");
+  expect(await violations()).toEqual([]);
+});

@@ -283,9 +283,9 @@ function Group({ id, title, children }: { id: string; title: string; children: R
   );
 }
 
-/** The AI providers the user connects, and which model does each kind of work. */
-export function AiModels({ shell, store }: Props) {
-  const { t } = shell;
+type OpenedProps = Props & { children: (kept: Kept) => ReactNode };
+
+function Opened({ shell: { t }, store, children }: OpenedProps) {
   const state = useSyncExternalStore(store.subscribe, store.read);
   if (state.phase === "loading") return <div aria-busy="true" className="h-[320px] shrink-0 rounded-2xl bg-fill" />;
   if (state.phase === "unopened") {
@@ -294,27 +294,53 @@ export function AiModels({ shell, store }: Props) {
   return (
     <>
       {state.failed && <Failure t={t} title={t("models.failed")} error={state.failed.error} />}
-      <Group id="providers" title={t("models.providers")}>
-        <Card>
-          <ul>
-            {state.providers.map((known) => (
-              <ProviderRow key={known.provider} shell={shell} store={store} known={known} kept={state} />
-            ))}
-          </ul>
-        </Card>
-        <p className="text-[12.5px] text-mute">{t("models.providers_foot")}</p>
-      </Group>
-      <Group id="routes" title={t("models.routes")}>
-        <Unlisted shell={shell} store={store} kept={state} />
-        <Card>
-          <ul>
-            {state.routes.map((route) => (
-              <RouteRow key={route.kind} shell={shell} store={store} route={route} kept={state} />
-            ))}
-          </ul>
-        </Card>
-        <WaitForTest shell={shell} kept={state} />
-      </Group>
+      {children(state)}
     </>
+  );
+}
+
+function ProviderList({ shell, store, kept }: Props & { kept: Kept }) {
+  const { t } = shell;
+  return (
+    <Group id="providers" title={t("models.providers")}>
+      <Card>
+        <ul>
+          {kept.providers.map((known) => (
+            <ProviderRow key={known.provider} shell={shell} store={store} known={known} kept={kept} />
+          ))}
+        </ul>
+      </Card>
+      <p className="text-[12.5px] text-mute">{t("models.providers_foot")}</p>
+    </Group>
+  );
+}
+
+/** The AI providers the user connects. */
+export function Providers(props: Props) {
+  return <Opened {...props}>{(kept) => <ProviderList {...props} kept={kept} />}</Opened>;
+}
+
+/** The AI providers the user connects, and which model does each kind of work. */
+export function AiModels(props: Props) {
+  const { shell, store } = props;
+  return (
+    <Opened {...props}>
+      {(kept) => (
+        <>
+          <ProviderList {...props} kept={kept} />
+          <Group id="routes" title={shell.t("models.routes")}>
+            <Unlisted shell={shell} store={store} kept={kept} />
+            <Card>
+              <ul>
+                {kept.routes.map((route) => (
+                  <RouteRow key={route.kind} shell={shell} store={store} route={route} kept={kept} />
+                ))}
+              </ul>
+            </Card>
+            <WaitForTest shell={shell} kept={kept} />
+          </Group>
+        </>
+      )}
+    </Opened>
   );
 }
