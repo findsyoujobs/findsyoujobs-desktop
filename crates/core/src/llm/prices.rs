@@ -66,12 +66,27 @@ impl CostSource {
     }
 }
 
-/// Whether a call to this provider can add to the spend, whatever its address.
-pub(super) fn costs_money(provider: Provider) -> bool {
-    matches!(
-        CostSource::usual(provider),
-        CostSource::Provider | CostSource::PriceList
-    )
+/// How the candidate pays for the calls to a provider, whatever its address.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum Billing {
+    /// Each call adds to the spend.
+    PerCall,
+    /// A plan covers the calls.
+    Plan,
+    /// The model runs on this computer.
+    Free,
+}
+
+impl Billing {
+    pub(super) fn of(provider: Provider) -> Self {
+        match CostSource::usual(provider) {
+            CostSource::Provider | CostSource::PriceList | CostSource::Unknown => Self::PerCall,
+            CostSource::Plan => Self::Plan,
+            CostSource::Local => Self::Free,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -253,6 +268,22 @@ mod tests {
             tokens_out: Some(tokens_out),
             ..Usage::default()
         }
+    }
+
+    #[test]
+    fn r4_21_a_read_of_a_4_page_resume_costs_less_than_2_cents_by_each_default_model() {
+        let read = used(3_000, 1_000);
+        let costs = Provider::ALL.iter().filter_map(|&provider| {
+            let model = provider.preset().default_model?;
+            let is_listed = CostSource::usual(provider) == CostSource::PriceList;
+            is_listed.then(|| cost(provider, false, model, &read, Reach::Whole).usd)
+        });
+        let costs: Vec<_> = costs.collect();
+        assert_eq!(costs.len(), 5);
+        assert!(
+            costs.iter().all(|usd| usd.is_some_and(|usd| usd < 0.02)),
+            "{costs:?}"
+        );
     }
 
     fn haiku(usage: &Usage, reach: Reach) -> Cost {

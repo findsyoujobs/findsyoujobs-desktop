@@ -442,6 +442,22 @@ export type JobSort =
  */
 export type JobTab = "all" | "new" | "closed" | "trashed";
 /**
+ * How the candidate pays for the calls to a provider, whatever its address.
+ */
+export type Billing =
+  /**
+   * Each call adds to the spend.
+   */
+  | "per_call"
+  /**
+   * A plan covers the calls.
+   */
+  | "plan"
+  /**
+   * The model runs on this computer.
+   */
+  | "free";
+/**
  * Who the candidate pays. A company can offer a plan and an API key.
  */
 export type Company =
@@ -1841,6 +1857,7 @@ export interface Providers {
   providers: KnownProvider[];
 }
 export interface KnownProvider {
+  billing: Billing;
   /**
    * The command-line tool behind a plan, or null for a provider with an address.
    */
@@ -1947,6 +1964,11 @@ export interface Operation {
  * The provider and the model of each kind of work.
  */
 export interface Routes {
+  /**
+   * The app keeps a resume that no model was asked to read. The next model that gets the work `extract`
+   * reads it in 1 call, for the job titles it fits.
+   */
+  resume_waits: boolean;
   routes: Route[];
 }
 export interface Route {
@@ -2859,6 +2881,10 @@ export function readAxis(value: unknown, at: string, fail: Fail): Axis {
   return readOneOf(value, at, fail, ["hard_requirements", "core_stack", "years", "level", "location_preference", "logistics", "nice_to_haves"]);
 }
 
+export function readBilling(value: unknown, at: string, fail: Fail): Billing {
+  return readOneOf(value, at, fail, ["per_call", "plan", "free"]);
+}
+
 export function readBuild(value: unknown, at: string, fail: Fail): Build {
   return readOneOf(value, at, fail, ["release", "debug"]);
 }
@@ -3321,8 +3347,9 @@ export function readKindUsage(value: unknown, at: string, fail: Fail): KindUsage
 }
 
 export function readKnownProvider(value: unknown, at: string, fail: Fail): KnownProvider {
-  const fields = readFields(value, at, fail, ["command", "company", "connection", "default_base_url", "keys_page", "provider"]);
+  const fields = readFields(value, at, fail, ["billing", "command", "company", "connection", "default_base_url", "keys_page", "provider"]);
   return {
+    "billing": readBilling(fields["billing"], child(at, "billing"), fail),
     "command": (fields["command"] === null ? null : readCommand(fields["command"], child(at, "command"), fail)),
     "company": readCompany(fields["company"], child(at, "company"), fail),
     "connection": (fields["connection"] === null ? null : readConnectedProvider(fields["connection"], child(at, "connection"), fail)),
@@ -3781,8 +3808,9 @@ export function readRoute(value: unknown, at: string, fail: Fail): Route {
 }
 
 export function readRoutes(value: unknown, at: string, fail: Fail): Routes {
-  const fields = readFields(value, at, fail, ["routes"]);
+  const fields = readFields(value, at, fail, ["resume_waits", "routes"]);
   return {
+    "resume_waits": readBoolean(fields["resume_waits"], child(at, "resume_waits"), fail),
     "routes": readList(fields["routes"], child(at, "routes"), fail, (item, at) => readRoute(item, at, fail)),
   };
 }

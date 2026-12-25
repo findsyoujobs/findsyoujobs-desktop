@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 use super::ledger::try_once;
 use super::prices::CHECKED;
 use super::subscriptions::{installed, ready};
-use super::{Company, CostSource, Engine, Kind, Message, Provider, Request, Role};
+use super::{Billing, Company, CostSource, Engine, Kind, Message, Provider, Request, Role};
 use crate::app::NoInput;
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
@@ -45,6 +45,7 @@ pub struct Providers {
 pub struct KnownProvider {
     pub provider: Provider,
     pub company: Company,
+    pub billing: Billing,
     /// The provider's own address. Null for a plan, and for a model on this computer.
     pub default_base_url: Option<String>,
     /// The page where the candidate makes a key, or null for a provider that takes none.
@@ -142,6 +143,9 @@ pub struct Models {
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct Routes {
     pub routes: Vec<Route>,
+    /// The app keeps a resume that no model was asked to read. The next model that gets the work `extract`
+    /// reads it in 1 call, for the job titles it fits.
+    pub resume_waits: bool,
 }
 
 #[derive(Serialize)]
@@ -215,6 +219,7 @@ pub async fn providers(ctx: Ctx, _input: NoInput) -> Result<Providers, CoreError
     let providers = Provider::ALL.map(|provider| KnownProvider {
         provider,
         company: provider.company(),
+        billing: Billing::of(provider),
         default_base_url: provider.preset().base_url.map(str::to_owned),
         keys_page: provider.preset().keys_page.map(str::to_owned),
         command: provider.tool().map(|tool| Command {
@@ -310,7 +315,8 @@ pub async fn models(ctx: Ctx, input: ProviderInput) -> Result<Models, CoreError>
 }
 
 pub async fn routes(ctx: Ctx, _input: NoInput) -> Result<Routes, CoreError> {
-    let routes = ctx.store.read(rows::routes).await?;
+    let read = |db: &_| Ok((rows::routes(db)?, titles::resume_waits(db)?));
+    let (routes, resume_waits) = ctx.store.read(read).await?;
     let routes = routes.into_iter().map(|row| {
         let provider = row.provider.as_deref();
         Ok(Route {
@@ -321,6 +327,7 @@ pub async fn routes(ctx: Ctx, _input: NoInput) -> Result<Routes, CoreError> {
     });
     Ok(Routes {
         routes: routes.collect::<Result<_, CoreError>>()?,
+        resume_waits,
     })
 }
 

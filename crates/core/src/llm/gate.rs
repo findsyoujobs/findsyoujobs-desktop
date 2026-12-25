@@ -10,7 +10,7 @@ use findsyoujobs_store::ops::{self, Moved, RequestedBy};
 use findsyoujobs_store::usage::{self, Period};
 use findsyoujobs_store::{Connection, DueAt, StoreError, settings};
 
-use super::prices::costs_money;
+use super::prices::Billing;
 use super::{Failure, Kind, Provider};
 use crate::error::ErrorCode;
 use crate::settings::known;
@@ -80,7 +80,7 @@ pub(super) fn enter(
         return Ok(Gate::Held(Box::new(hold.clone())));
     }
     if let Asker::Run(id) = asker
-        && costs_money(provider)
+        && Billing::of(provider) == Billing::PerCall
         && is_limited(ops::requested_by(db, id)?, kind)
         && let Some(hold) = reached_limit(db, now)?
     {

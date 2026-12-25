@@ -515,7 +515,7 @@ pub static ACTIONS: &[ActionSpec] = &[
     },
     ActionSpec {
         name: "llm.routes.get",
-        description: "Which provider and model does each kind of work, or null where the work is off",
+        description: "Which provider and model does each kind of work, or null where the work is off, and whether the next model that gets `extract` reads the kept resume in 1 call",
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,

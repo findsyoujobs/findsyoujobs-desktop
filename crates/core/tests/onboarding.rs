@@ -415,6 +415,45 @@ async fn r4_21_a_model_picked_after_its_provider_starts_the_call() -> Outcome {
     Ok(())
 }
 
+/// Whether the routes say that a kept resume waits for its first model.
+async fn waits(app: &Dispatcher) -> Result<Value, Box<dyn Error>> {
+    let mut routes = app.dispatch("llm.routes.get", json!({})).await?;
+    Ok(routes["resume_waits"].take())
+}
+
+#[tokio::test]
+async fn r4_21_the_routes_say_if_the_next_model_reads_the_resume() -> Outcome {
+    let fake = FakeLlm::start().await?;
+    fake.otherwise(|_| streamed("{\"titles\": [\"Pilot\"]}"));
+    let folder = TempDir::new()?;
+    let (app, ctx) = running(folder.path(), Secrets::in_memory()?).await?;
+    assert_eq!(waits(&app).await?, false, "with no resume");
+    save_resume(&app, "# Asha Raman").await?;
+    assert_eq!(waits(&app).await?, true, "with a resume and no model");
+
+    let local = json!({ "provider": "local", "base_url": fake.url() });
+    app.dispatch("llm.providers.connect", local).await?;
+    assert_eq!(waits(&app).await?, true, "a provider with no model");
+    let all = json!({ "provider": "local", "model": "small" });
+    let routes = app.dispatch("llm.routes.set_all", all).await?;
+    assert_eq!(routes["resume_waits"], false, "the call is queued");
+    settled(&app, &ctx).await?;
+
+    save_resume(&app, "# Asha Raman\n\nPlatform engineer").await?;
+    assert_eq!(waits(&app).await?, false, "a model reads a new one at once");
+    settled(&app, &ctx).await?;
+    let local = json!({ "provider": "local" });
+    app.dispatch("llm.providers.disconnect", local).await?;
+    assert_eq!(waits(&app).await?, false, "a model read it before");
+    save_resume(&app, "# Asha Raman\n\nPilot").await?;
+    assert_eq!(waits(&app).await?, true, "a new one with no model");
+    connect_to(&fake, &ctx).await?;
+    assert_eq!(waits(&app).await?, false, "the first provider got the work");
+    settled(&app, &ctx).await?;
+    assert_eq!(fake.requests().len(), 3);
+    Ok(())
+}
+
 #[tokio::test]
 async fn r4_21_a_resume_replaced_during_the_call_gets_its_own_titles_and_not_the_old_ones()
 -> Outcome {

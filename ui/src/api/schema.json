@@ -677,6 +677,27 @@
       "title": "Axis",
       "type": "string"
     },
+    "Billing": {
+      "description": "How the candidate pays for the calls to a provider, whatever its address.",
+      "oneOf": [
+        {
+          "const": "per_call",
+          "description": "Each call adds to the spend.",
+          "type": "string"
+        },
+        {
+          "const": "plan",
+          "description": "A plan covers the calls.",
+          "type": "string"
+        },
+        {
+          "const": "free",
+          "description": "The model runs on this computer.",
+          "type": "string"
+        }
+      ],
+      "title": "Billing"
+    },
     "Build": {
       "description": "How the running binary was built.",
       "enum": [
@@ -2546,6 +2567,9 @@
     },
     "KnownProvider": {
       "properties": {
+        "billing": {
+          "$ref": "#/$defs/Billing"
+        },
         "command": {
           "anyOf": [
             {
@@ -2592,6 +2616,7 @@
       "required": [
         "provider",
         "company",
+        "billing",
         "default_base_url",
         "keys_page",
         "command",
@@ -4191,6 +4216,10 @@
     "Routes": {
       "description": "The provider and the model of each kind of work.",
       "properties": {
+        "resume_waits": {
+          "description": "The app keeps a resume that no model was asked to read. The next model that gets the work `extract`\nreads it in 1 call, for the job titles it fits.",
+          "type": "boolean"
+        },
         "routes": {
           "items": {
             "$ref": "#/$defs/Route"
@@ -4199,7 +4228,8 @@
         }
       },
       "required": [
-        "routes"
+        "routes",
+        "resume_waits"
       ],
       "title": "Routes",
       "type": "object"

@@ -29,7 +29,7 @@ use crate::error::{CoreError, ErrorCode};
 use http::Heard;
 pub(crate) use ledger::interrupted;
 pub use ledger::{Caller, complete};
-pub use prices::CostSource;
+pub use prices::{Billing, CostSource};
 pub use providers::{Company, Provider};
 pub use tools::{Installed, Tool, Tools};
 

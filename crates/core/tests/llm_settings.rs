@@ -190,7 +190,36 @@ async fn r3_3_a_new_app_knows_13_providers_and_none_is_connected() -> Outcome {
     assert!(rows.iter().all(|row| row["connection"].is_null()), "{list}");
     let routes = app.call("llm.routes.get", json!({})).await?;
     let off = KINDS.map(|kind| json!({ "kind": kind, "provider": null, "model": null }));
-    assert_eq!(routes, json!({ "routes": off }));
+    assert_eq!(routes, json!({ "routes": off, "resume_waits": false }));
+    Ok(())
+}
+
+#[tokio::test]
+async fn r3_3_each_provider_says_who_pays_for_a_call() -> Outcome {
+    let app = App::new().await?;
+    let list = app.call("llm.providers.list", json!({})).await?;
+    let rows = list["providers"].as_array().ok_or("no providers")?;
+    let paid = |billing: &str| -> Vec<_> {
+        let rows = rows.iter().filter(|row| row["billing"] == billing);
+        rows.map(|row| &row["provider"]).collect()
+    };
+    assert_eq!(
+        json!(paid("plan")),
+        json!(["claude", "codex", "agy", "grok", "zai-coding"])
+    );
+    assert_eq!(
+        json!(paid("per_call")),
+        json!([
+            "anthropic",
+            "openai",
+            "google",
+            "xai",
+            "openrouter",
+            "zai",
+            "opencode"
+        ])
+    );
+    assert_eq!(json!(paid("free")), json!(["local"]));
     Ok(())
 }
 
@@ -515,7 +544,7 @@ async fn r3_7_the_first_provider_gets_every_kind_of_work_and_a_second_gets_none(
     let mut expected = KINDS
         .map(|kind| json!({ "kind": kind, "provider": "anthropic", "model": "claude-haiku-5-5" }));
     let routes = app.call("llm.routes.get", json!({})).await?;
-    assert_eq!(routes, json!({ "routes": expected }));
+    assert_eq!(routes, json!({ "routes": expected, "resume_waits": false }));
 
     let moved = json!({ "kind": "chat", "provider": "openai", "model": "gpt-6.2-sol" });
     let off = json!({ "kind": "tailor", "provider": null, "model": null });
@@ -528,7 +557,7 @@ async fn r3_7_the_first_provider_gets_every_kind_of_work_and_a_second_gets_none(
     expected[7] = moved;
     let app = app.restarted().await?;
     let routes = app.call("llm.routes.get", json!({})).await?;
-    assert_eq!(routes, json!({ "routes": expected }));
+    assert_eq!(routes, json!({ "routes": expected, "resume_waits": false }));
 
     app.call("llm.providers.disconnect", json!({ "provider": "openai" }))
         .await?;
@@ -536,7 +565,7 @@ async fn r3_7_the_first_provider_gets_every_kind_of_work_and_a_second_gets_none(
         expected[place] = json!({ "kind": KINDS[place], "provider": null, "model": null });
     }
     let routes = app.call("llm.routes.get", json!({})).await?;
-    assert_eq!(routes, json!({ "routes": expected }));
+    assert_eq!(routes, json!({ "routes": expected, "resume_waits": false }));
     Ok(())
 }
 
@@ -548,7 +577,7 @@ async fn r3_7_a_provider_can_get_every_kind_of_work_at_once() -> Outcome {
     let every = |provider: &str, model: &str| {
         let routes =
             KINDS.map(|kind| json!({ "kind": kind, "provider": provider, "model": model }));
-        json!({ "routes": routes })
+        json!({ "routes": routes, "resume_waits": false })
     };
     let input = json!({ "provider": "openai" });
     let routes = app.call("llm.routes.set_all", input).await?;
