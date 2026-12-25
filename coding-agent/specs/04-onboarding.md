@@ -56,7 +56,7 @@ The profile is the source. The master resume is written from the profile, and ev
 | <a id="r4-13"></a>R4.13 | A metro is 1 named place whose members are its official counties or districts (GeoNames admin2 codes), starting with the San Francisco Bay Area's 9 counties and Delhi NCR | Requirement, [`place-picker.md` section 10.4][placepicker-10.4] |
 | <a id="r4-14"></a>R4.14 | Both pickers answer from data inside the app, with no network request, in under 5 ms at the 99th percentile, and their index costs at most 15 MB of memory, loaded on first use | Constraint, [`VALUES.md` item 7][values-items] (no query leaves the machine); the budget is a Decision taken by the agent. The app has no fixed memory target ([design section 11.1][launch], Q-LAUNCH), so CI holds the index within 20% of its last release |
 | <a id="r4-15"></a>R4.15 | About credits GeoNames and O*NET (CC BY 4.0), and `THIRD_PARTY_NOTICES.md` lists them | Constraint (licence) |
-| <a id="r4-16"></a>R4.16 | Freshness: a posting older than N days is skipped; 0 means no limit, the default | Requirement, old app `freshness_days` |
+| <a id="r4-16"></a>R4.16 | Freshness: a posting older than 1, 3, 7, 14 or 30 days is skipped. No limit is the default | Requirement, old app `freshness_days` |
 | <a id="r4-17"></a>R4.17 | Excludes: company names and keywords. A posting from an excluded company, or with an excluded keyword in its description, is skipped. A posting with no description passes the keyword check | Requirement, old app `hard_excludes` (`sidecar/app/api/jobs.py` line 140 feeds keywords to the content block) |
 | <a id="r4-18"></a>R4.18 | The onboarding wizard keeps its draft across a quit and resumes at the step the user left. Onboarding needs a resume or a built profile, and no step offers "Look around first". The AI step has no Skip: Continue stays enabled, and with no provider connected the app runs with AI off, where jobs get keyword scores and applying waits for a model | Requirement, old app `Onboarding.tsx`, S-C60; maintainer 2026-12-14 (the screen review) |
 | <a id="r4-20"></a>R4.20 | Step 1 asks the app's language and the candidate's country, both preset from the computer's settings. The country picker lists every country in ISO 3166-1, named in the app's language. A country with its own row in the countries table ([section 5.6][s5.6]) gets that row's defaults, and every other country gets the Other defaults. The country sets defaults only ([R4.30][R4.30]): each value it sets is a setting the candidate can change, and no screen or code path differs by country. The app shows every job the way the country's defaults say, a job abroad included. Home is the city on the profile, from the resume or Build my profile, and the target countries are the countries of the places in What you want. The 2 answers can differ without harm, because the step 1 country decides only defaults. For each target country other than home, What you want asks 1 question: the right to work there, "Allowed to work" or "Needs a visa". Removing a place removes its question, and the answer stays stored for a later place in that country. The place picker ranks places in the step 1 country first, so "bangalore" leads to Bengaluru. | Decision, maintainer, 2026-12-21, the screen review, round 7 |
@@ -88,9 +88,9 @@ The profile is the source. The master resume is written from the profile, and ev
 - PDF: the extractor from T4.1 yields words with position, size and font name; `pdf_markdown` logic is ported as pure functions over those words.
 - `check(markdown) -> Vec<Warning>`: the codes of [R4.5][R4.5] that code can find in the markdown. The first 3 keep the old app's rules and its 13-language section words.
 
-### 5.2 Migration 0004
+### 5.2 Migrations 0004 and 0010
 
-It creates the `resume` table. `search_prefs` gets its own migration, with the actions that use it.
+Migration 0004 creates the `resume` table. Migration 0010 creates `onboarding` and `search_prefs`, and adds `settings.country` (ISO 3166-1 alpha-2, null until the user picks 1).
 
 ```sql
 CREATE TABLE resume (
@@ -102,21 +102,31 @@ CREATE TABLE resume (
   updated_at      INTEGER NOT NULL        -- milliseconds since 1970, UTC
 );
 
+ALTER TABLE settings ADD COLUMN country TEXT CHECK (country IS NULL OR country GLOB '[A-Z][A-Z]');
+
+CREATE TABLE onboarding (
+  id   INTEGER PRIMARY KEY CHECK (id = 1),
+  step TEXT NOT NULL DEFAULT 'language' CHECK (step IN ('language', 'model', 'resume', 'wanted', 'done'))
+);
+INSERT INTO onboarding (id) VALUES (1);
+
 CREATE TABLE search_prefs (
   id                INTEGER PRIMARY KEY CHECK (id = 1),
-  titles            TEXT NOT NULL DEFAULT '[]',  -- JSON list of strings, read whole
-  places            TEXT NOT NULL DEFAULT '[]',  -- JSON list of {geonames_id|null, label, kind}, read whole
-  workplace_remote  INTEGER NOT NULL DEFAULT 1 CHECK (workplace_remote IN (0,1)),
-  workplace_hybrid  INTEGER NOT NULL DEFAULT 1 CHECK (workplace_hybrid IN (0,1)),
-  workplace_onsite  INTEGER NOT NULL DEFAULT 1 CHECK (workplace_onsite IN (0,1)),
-  salary_min        INTEGER,                     -- whole units of salary_currency, per year
+  titles            TEXT NOT NULL DEFAULT '[]',
+  places            TEXT NOT NULL DEFAULT '[]',
+  workplace_remote  INTEGER NOT NULL DEFAULT 1 CHECK (workplace_remote IN (0, 1)),
+  workplace_hybrid  INTEGER NOT NULL DEFAULT 1 CHECK (workplace_hybrid IN (0, 1)),
+  workplace_onsite  INTEGER NOT NULL DEFAULT 1 CHECK (workplace_onsite IN (0, 1)),
+  job_types         TEXT NOT NULL DEFAULT '["full_time","part_time","contract","temporary","internship","volunteer","per_diem","other"]',
+  salary_min        INTEGER CHECK (salary_min > 0),
   salary_currency   TEXT,
-  freshness_days    INTEGER NOT NULL DEFAULT 0,
+  freshness_days    INTEGER CHECK (freshness_days IS NULL OR freshness_days IN (1, 3, 7, 14, 30)),
   exclude_companies TEXT NOT NULL DEFAULT '[]',
   exclude_keywords  TEXT NOT NULL DEFAULT '[]',
-  job_types         TEXT NOT NULL DEFAULT '["full_time","part_time","contract","temporary","internship","volunteer","per_diem","other"]',
-  country           TEXT,                        -- ISO 3166-1 alpha-2, R4.20
-  onboarded_at      INTEGER
+  suggested_titles  TEXT NOT NULL DEFAULT '[]',
+  suggested_from    INTEGER,
+  CHECK (workplace_remote + workplace_hybrid + workplace_onsite > 0),
+  CHECK ((salary_min IS NULL) = (salary_currency IS NULL))
 );
 INSERT INTO search_prefs (id) VALUES (1);
 ```
@@ -130,7 +140,8 @@ The lists are JSON because the core reads them whole and filters jobs in Rust; S
 - The index loads on the first `places.suggest` or `titles.suggest`, on a blocking thread, into sorted arrays of normalized names (lowercase, accents folded) mapped to ids. A prefix lookup is a binary search.
 - Ranking: an exact name first, then population descending, then the label. Each suggestion's label is its full hierarchy ("Bengaluru, Karnataka, India").
 - `places.contains(outer, inner) -> bool` answers "is Pune inside Maharashtra" and "is Milpitas inside the Bay Area" from the hierarchy and the metro table. Step 5's filter calls it.
-- Metros: `crates/core/data/metros.toml`, each a name, a country and its admin2 codes, starting with the Bay Area's 9 counties and Delhi NCR's districts. The cities file carries each city's admin2 code (a few kB more).
+- Areas: `crates/core/data/areas.tsv`, each a name and its parts. A metro lists its admin2 codes, such as the Bay Area's 9 counties, and a group such as EMEA lists its countries. The cities file carries each city's admin2 code.
+- A country is found by its name in each of the app's 13 languages (`crates/core/data/country_names.tsv`), so "Deutschland" gives Germany. The label stays in English.
 
 ### 5.4 Actions
 
@@ -139,17 +150,18 @@ The lists are JSON because the core reads them whole and filters jobs in Rust; S
 | `resume.import` | Free, Read | `{ filename, bytes }` in, the bytes in base64. `{ markdown, format, warnings: [{ code, line }] }` out, where `line` counts from 1 in the markdown and is `null` for a finding about the whole text. Each `ImportError` of `crates/docs` is an error code of the core. Nothing is saved yet |
 | `resume.get` | Free, Read | The saved resume, its version, the file it came from, `updated_at` and the warnings. Null before the first save |
 | `resume.save` | Free, ReversibleWrite | Saves the markdown, bumps the version, returns what `resume.get` returns. It refuses a resume with no text (`invalid_input`) or over 1,000,000 bytes (`doc_too_large`), and keeps the one it has |
-| `prefs.get`, `prefs.save` | Free, Read / ReversibleWrite | The `search_prefs` row |
+| `prefs.get`, `prefs.save` | Free, Read / ReversibleWrite | The `search_prefs` row, the currency of the user's country, and the titles a model suggested. `prefs.save` changes only the fields it gets. It refuses an empty list of workplaces or job types, and an empty list of titles once onboarding is done (`no_title`) |
+| `countries.list` | Free, Read | Every country's code and currency. The UI names each one in the app's language |
 | `places.suggest` | Free, Read | Up to 8 suggestions for a prefix |
 | `titles.suggest` | Free, Read | Up to 8 suggestions for a prefix |
-| `titles.from_resume` | Model spend, Read | 1 LLM call: the titles the resume fits ([R4.21][R4.21]) |
-| `onboarding.state`, `onboarding.complete` | Free, Read / ReversibleWrite | Whether onboarding finished; sets `onboarded_at` |
+| `titles.from_resume` | Model spend, ReversibleWrite | 1 LLM call on the `extract` route: the titles the resume fits ([R4.21][R4.21]). It keeps them as suggestions, and it fills the titles when the user has none. A reply of another shape is `titles_unparseable` |
+| `onboarding.state`, `onboarding.complete` | Free, Read / ReversibleWrite | The step the user is at: `language`, `model`, `resume`, `wanted` or `done`. `complete` takes the step the user finished and gives the next one. It refuses a step the user has not reached, a resume step with no resume (`no_resume`), and a last step with no title (`no_title`) |
 
 ### 5.5 The UI
 
 - **The editor component** (`ui/src/resume/`): markdown to HTML and back, ported from `mdHtml.ts` with its round-trip contract, in 1 `contentEditable` surface. The CSS is `ui/src/resume/resume.css`, the same file step 7's PDF render embeds, so the preview and the PDF can't drift. The old app's PDF CSS (`sidecar/app/registry/pdf.py`, `_CSS`) is the starting style.
 - **My resume** (the sidebar card from this step on): "My resume", "Edited N days ago", "Import a new file", and 2 tabs ([R4.6][R4.6]). The Profile tab is the source, 1 Edit per block. The Master resume tab is written from the profile and read as the PDF renders it, with the 3 warnings as a banner above it, a 1-line explanation each.
-- **Onboarding** (shown until `onboarded_at` is set; the sidebar is hidden while it runs). This step builds the order and steps 1 to 4 and 9. Steps 5 to 8 land with the features they switch on, each in its own step's spec. The 9 steps, in order:
+- **Onboarding** (shown until the step is `done`; the sidebar is hidden while it runs). Each step fills the window under its own header. The map of the steps shows only between 2 steps, and it reopens a finished one. A launch goes straight to the step the user left. This step builds the order and steps 1 to 4 and 9. Steps 5 to 8 land with the features they switch on, each in its own step's spec. The 9 steps, in order:
   1. **Language and country** ([R4.20][R4.20]). 2 selects, both preset from the computer. The country's select lists every country, and 1 line under it says it sets defaults you can change in Settings.
   2. **AI model.** Step 3's providers panel, 1 row per provider, then the CAPTCHA solver key ([R4.19][R4.19]). The step never skips ([R4.18][R4.18]): a signed-in CLI shows Ready with its account ([R4.31][R4.31]), more providers go behind "Add another provider", and Continue stays enabled. It comes before the resume, because reading a resume and Build my profile both call the model ([R4.29][R4.29]).
   3. **Your resume.** 1 upload box, "Upload your latest resume", and "Fill in my profile by hand" under it. Paste the text shows only on the error for a file with no text. After an upload the profile card shows what the app read ([R4.26][R4.26]), each block with its own Edit, and the candidate's edit wins over the file. The 3 checks ([R4.5][R4.5]) show here and in My resume. "Fill in my profile by hand" opens Build my profile: the same card over 4 pages, the questions an application form asks, which end by writing the master resume. Each job's end date is a date picker with a "Currently working here" checkbox under it ([R4.25][R4.25]).
@@ -159,7 +171,14 @@ The lists are JSON because the core reads them whole and filters jobs in Rust; S
   7. **LinkedIn.** The opt-in with its risk line, as drawn ([`12-linkedin-plugin.md`][12linkedin] [R12.3][R12.3]).
   8. **Autopilot.** "Apply on its own", Yes by default ([R4.24][R4.24]), the scan interval, which names its number ([`05-discovery.md`][05discovery] [R5.20][R5.20]), and the minimum score as a slider from targeted to broad, 75 by default, with the score shown ([`11-applier.md`][11applier] [R11.22][R11.22]).
   9. **You're set.** Casey (joy) and 1 line on what runs first and when. Done opens Discover in its first-scan state, which says what happens next.
-- Filters and preferences are 1 thing: step 5's Filters button opens the same form, minus the resume.
+- **Built on 2026-12-25:** steps 1 to 4 and "You're set" (`ui/src/onboarding/`), and the form of step 4 (`ui/src/wanted/`), which Settings shows again as "Job search". The scan applies the preferences to each new job, and Discover does not filter by them. Discover says so when a scan leaves out every job. The build differs from this spec in these points:
+  - The scan reads the step 1 country as the candidate's home, because the profile's city is not built. A remote job limited to a country stays only when that country is home ([`05-discovery.md`][05discovery] [R5.37][R5.37]). So a user in India who wants Germany does not get "Remote, Germany". [R4.20][R4.20] says the country decides only defaults, and that is open.
+  - The country presets only the currency. The other rows of [section 5.6][s5.6] are not built. `crates/core/data/countries.tsv` holds every country's code and currency.
+  - The app compares a job's pay with the pay floor only when both are in 1 currency. A job in another currency stays in. The conversion is not built.
+  - A provider connected after onboarding starts no call for titles. The form shows the button "Suggest titles from my resume" with its cost. [R4.21][R4.21] asks for the call to run by itself, and that is open.
+  - The preset country comes from the computer's language, such as `en-US`. A computer set to US English in India presets the United States.
+  - Build my profile, the profile card, the right to work question and the CAPTCHA solver key are not built.
+- Filters and preferences are 2 things for now. Discover's Filters narrow the list on screen, and "Job search" decides what a scan keeps.
 
 ### 5.6 Country defaults
 
@@ -287,6 +306,7 @@ Career pages come first in every country ([R5.30][R5.30]). The boards live in th
 [regions-4.1]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-21-competitors-and-regions/README.md#41-what-a-form-and-a-candidate-expect
 [cliaccounts]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-21-competitors-and-regions/cli-accounts.md
 [R5.30]: 05-discovery.md#r5-30
+[R5.37]: 05-discovery.md#r5-37
 [R11.36]: 11-applier.md#r11-36
 [R4.32]: 04-onboarding.md#r4-32
 [R4.33]: 04-onboarding.md#r4-33
