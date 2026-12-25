@@ -47,7 +47,7 @@ The app scans the job sources in its sources registry on a schedule the user pic
 | <a id="r5-2"></a>R5.2 | A posting with a description under 200 characters after the detail fetch is dropped, and its URL lands in the scan's per-source report | Requirement, old app D23 |
 | <a id="r5-3"></a>R5.3 | A scan fetches up to 100 detail pages per source: new jobs first, then jobs listed under another title, then the pages read longest ago. It reads the page of a job it has at most once a day | Requirement, old app D24. The order and the daily read are a Decision |
 | <a id="r5-4"></a>R5.4 | A scan fetches at most 8 sources at once, with a 20 s timeout and a 20 MB cap per request, and a 0.3 to 0.9 s jittered pause between pages of 1 source | Requirement, old app `http.py` |
-| <a id="r5-5"></a>R5.5 | A 429 puts its host on a cool-down: the `Retry-After` value, else 60 s, at most 15 minutes. A scan skips a cooling host and says so in the report | Requirement, old app F-M9 |
+| <a id="r5-5"></a>R5.5 | A 429 puts its host on a cool-down: the `Retry-After` value, else 60 s, at most 15 minutes. A scan reads the boards of other hosts meanwhile. It reads the boards of the cooling host when the cool-down ends, and waits at most 5 minutes in all for 1 board. Past that, the report says that the board asked the app to wait | Requirement, old app F-M9. The wait inside the scan: SRI-93. Its 5 minutes: Decision taken by the agent, 2026-12-26 |
 | <a id="r5-6"></a>R5.6 | ATS and job board APIs get the user agent `findsyoujobs/<version>`; the search sources get standard browser headers | Requirement, old app `http.py` |
 | <a id="r5-7"></a>R5.7 | No request reaches a loopback, `.local`, private, link-local or unspecified address, on the first hop or after a redirect | Requirement, old app F-M1 |
 | <a id="r5-8"></a>R5.8 | A posting's identity is its canonical URL; a posting with no URL is keyed by the SHA-256 of its normalized description. Exactly 1 of the 2 is set | Requirement, old app D8, [`url-less-jobs.md`][urllessjobs] 5.2 |
@@ -58,7 +58,7 @@ The app scans the job sources in its sources registry on a schedule the user pic
 | <a id="r5-13"></a>R5.13 | Trust flags annotate and never drop | Requirement, old app `quality.py` |
 | <a id="r5-14"></a>R5.14 | Delete forever writes a tombstone for a scanned job's URL; no later scan brings it back. A pasted job's text is never tombstoned. Whether a tombstone also keeps the job's fingerprint, so a cross-listing of a deleted job stays out, is an open point for step 5's plan: the maintainer asked for it on 2026-10-13 (old app S-C74) | Requirement, [`url-less-jobs.md`][urllessjobs] 8.2 |
 | <a id="r5-15"></a>R5.15 | The daily maintenance purges trashed jobs after 7 days, marks a job "Older listing" after 14 days on the Discover screen, and deletes an older listing 30 days later. A job with an application, or added by hand, never ages out. The 3 windows are settings | Requirement, old app lifecycle defaults, [`url-less-jobs.md`][urllessjobs] 5.6 |
-| <a id="r5-16"></a>R5.16 | When a scan reads an ATS board completely, an active job from that ATS board that it no longer lists gets `closed_at`. A job on no board gets its page read at most once a day, at most 60 a scan | Requirement, Python liveness |
+| <a id="r5-16"></a>R5.16 | When a scan reads an ATS board to its end, an active job from that ATS board that it no longer lists gets `closed_at`. A listed job that the app can't read does not stop this. A kept job stays open when its title, or the end of its link, is that of a job the app can't read. A job on no board gets its page read at most once a day, at most 60 a scan | Requirement, Python liveness |
 | <a id="r5-17"></a>R5.17 | The user adds a job by pasting a link or the posting's text. A link from a known source is read through that source; else the page's JSON-LD `JobPosting`; else the user fills the fields | Requirement, [`url-less-jobs.md`][urllessjobs] 5.8 |
 | <a id="r5-18"></a>R5.18 | Adding a link to a URL-less job checks the match in 4 steps (same text: accept; same company, title and 90% similar: accept; else show both and let the user confirm; unreadable link: accept on the user's word). A link already on another job writes nothing and names that job | Requirement, [`url-less-jobs.md`][urllessjobs] 5.4, 5.5 |
 | <a id="r5-19"></a>R5.19 | Following a company adds its bare ATS board URL (no query string) to the sources, marked followed. An ATS board that looks wrong gets a warning, and the follow still happens | Requirement, [`watch-company.md` section 3][watchcompany-3] |
@@ -102,13 +102,14 @@ pub struct Listing { postings: Vec<Posting>, rejected: Vec<Rejected>, stopped_by
 impl Board {
     pub fn find(url: &str) -> Result<Board, SourceError>;
     pub async fn list(&self, http: &Http) -> Result<Listing, SourceError>;
+    pub async fn go_on(&self, listing: &mut Listing, http: &Http);
     pub async fn detail(&self, posting: Posting, http: &Http) -> Result<Posting, SourceError>;  // the sources with a detail call
 }
 
 pub async fn search(prefs: &SearchPrefs, key: &str, http: &Http) -> Result<Listing, SourceError>;  // Brave, Apify
 ```
 
-Each source is 1 module and 1 row of `SOURCES`. A row holds the functions that differ between sources: they find the board in a link, build the request for a page and read a reply. The brief's "1 `Source` trait" becomes this table because each source has exactly 1 implementation ([`AGENTS.md`][agents] rule 6), and a new source adds a row and changes no `match`. `Listing::is_complete()` is true when the source returned every posting on the board and the app read each one, which liveness needs. `rejected` names each posting the app couldn't read, and `stopped_by` says why a read ended early.
+Each source is 1 module and 1 row of `SOURCES`. A row holds the functions that differ between sources: they find the board in a link, build the request for a page and read a reply. The brief's "1 `Source` trait" becomes this table because each source has exactly 1 implementation ([`AGENTS.md`][agents] rule 6), and a new source adds a row and changes no `match`. `Listing::is_complete()` is true when the source returned every posting on the board, which liveness needs. `rejected` names each posting the app couldn't read. `stopped_by` says why the app does not have the whole board: a read that ended early, or a board with no posting the app can read. `Board::go_on` reads a list on from the page where it stopped.
 
 `Http` wraps 1 shared `reqwest::Client` with the timeout, the cap, the user agent policy, the SSRF guard (a custom DNS resolver that refuses the bad ranges, plus a redirect policy that re-checks), the per-host cool-down map and the page pause.
 
@@ -239,7 +240,7 @@ The CHECK keeps the url-less rule: a scanned row has a URL, a pasted row has a h
 Kind `scan`, lane `scan` (cap 1), priority 9.
 
 1. Read the enabled sources and families, the search prefs, and the keys for enabled keyed sources.
-2. List each source, 8 at once ([R5.4][R5.4]), skipping a cooling host.
+2. List each source, 8 at once ([R5.4][R5.4]). A source that fails goes to the end of the line for 1 more try, and a source whose host cools waits for the end of the cool-down ([R5.5][R5.5]).
 3. For each source, in source order: canonicalize URLs, drop structurally broken rows, apply the filters ([R5.10][R5.10], [R5.11][R5.11]), annotate trust flags, then fetch descriptions for up to 100 rows that lack one ([R5.3][R5.3]) and drop the ones still under 200 characters ([R5.2][R5.2]).
 4. Drop tombstoned URLs. Dedupe against the database: an existing URL or hash updates `last_seen_at` and, if trashed, stays trashed; a new posting is inserted. For each insert, run the duplicate check ([R5.9][R5.9]).
 5. Close what complete ATS boards stopped listing ([R5.16][R5.16]). Then read up to 60 job pages that no ATS board lists and whose `liveness_checked_at` is over a day old.
@@ -287,17 +288,20 @@ Progress: 1 `operation.changed` per finished source. It names the finished count
 - A full scan for "Software Engineer" and "Product Manager" in a release build on 2026-12-25 found its first 169 jobs in 0.9 s and 4,119 jobs in 32 s. It read all 356 boards in 255 s and kept 4,987 of the 52,290 jobs they listed. The process used at most 157 MB of memory. With 4,987 jobs, `jobs.list` answered in 27 to 86 ms. The [proof folder][registry-scan] has the scans and the screenshots of the app.
 - Hypothesis: the largest paged board sets the length of a scan. Capital One lists 1,976 jobs at 20 a page and keeps each text on its own page, so 1 scan makes about 200 requests to it, 0.3 to 0.9 s apart.
 - Each board is read in a task of its own. In 1 shared task, the work on a large board held up the downloads of the other 7. A debug build then lost 4 of the first 89 boards to the 20 s limit and took 73 s. With 1 task a board it lost none and took 29 s.
-- Workable answers a scan that starts right after another with status 429 and `Retry-After: 0`. The app then reads none of its 11 boards in that scan.
+- On 2026-12-25 Workable answered a scan that started right after another with status 429 and `Retry-After: 0`. The app then read none of its 11 boards in that scan. Now each of them gets its second try after the first try of every other board.
+- A board gets at most 2 tries in a scan. The second one comes after the first try of every other board, and goes on where the first one stopped: at the same page of the list, or at the same posting. A turn that sends no request, because the host still cools, is no try. A board that is closed, that the app does not know, or that sent only what it would send again, gets 1 try.
+- A board's jobs land when its list is read to the end, or after its last try. So a board that fails half way shows its first jobs at the end of the scan.
 - The last step of onboarding starts the first scan ([`04-onboarding.md`][04onboarding]). If the end of the app cuts a scan short, the next start queues it again 1 time. If that one is cut short too, Discover says so and waits for the candidate, so a scan that ends the app can't run at every start. The jobs a scan kept before the end stay.
-- A board that fails does not stop the scan. When the scan ends, Discover counts the boards it did not read in full, and the next scan reads them again.
-- If the first 16 boards of a scan, or all of them when there are fewer, can't be reached, the scan ends with the error `network`. So a scan with no network asks at most 24 boards.
+- A board that fails does not stop the scan. When the scan ends, Discover counts the boards it did not read in full, and the next scan reads them again. A click on that line opens the list of those boards, each with its company and its reason.
+- A board that lists jobs and has none the app can read counts as not read, with the reason `board_unreadable`.
+- If the first 16 tries of a scan, or all of them when there are fewer, reach no board, the scan ends with the error `network`. So a scan with no network sends at most 24 requests.
 - If every board fails before it lists a job, the scan ends `succeeded` with its report, which names each board's error. `last_scan.read_none` is then true, and Discover shows the scan as failed, with "Try again".
 - `sources.origin` says where a row came from, and `sources.followed_at` says that the candidate follows it. So a candidate can follow a board of the registry, and a board they stop following stays in the scan.
-- The jobs of Lever and Ashby do not name their company. The registry holds the names of its boards. For a followed board, the scan reads the title of the board's own page 1 time and keeps the name in `sources.company`.
+- The jobs of Lever and Ashby do not name their company. The registry holds the names of its boards. For a followed board, the scan reads the title of the board's own page 1 time and keeps the name in `sources.company`. If that page fails 2 times, the jobs are kept under the name in the board's link, the board counts as not read in full, and the next scan asks for the page again and corrects the name.
 - "New" is a job that is open and that the app found in the last 24 hours.
 - A duplicate pair ([R5.9][R5.9]) needs 2 boards, or 1 board that lists the role twice in the same place. An employer lists 1 role in many cities, and those are different jobs.
 - A posting that does not say where the work happens passes the filter "Where you work", and a posting with no date passes "Posted within".
-- `sources.list` returns each followed board with its company and what the last finished scan got from it, or the error code. Its `last_scan` says whether the scan read no board at all, and counts, over all boards, those not read in full and the jobs that miss what the candidate looks for. `sources.follow` checks only that the app can read a board at that link. The scan finds out whether the board exists.
+- `sources.list` returns each followed board with its company and what the last finished scan got from it, or the error code. Its `last_scan` says whether the scan read no board at all, names each board not read in full with its reason, and counts the jobs of all boards that miss what the candidate looks for. `sources.follow` checks only that the app can read a board at that link. The scan finds out whether the board exists.
 - A job with an application is not in the list, its tabs or its counts. If the scan finds another posting of that role, the posting's duplicate line says that the user tracks an application for it.
 - `jobs.get` with an id the store does not hold answers `unknown_job`.
 - A scan that finds a known posting again writes its title, pay, place and text over the old ones when they changed, and the job's score becomes old ([step 6 section 5.5][s6-built]). What the user did with the job stays.
@@ -369,7 +373,7 @@ CREATE TABLE company_facts (
 | Description under 200 characters after detail: dropped, URL in the report | Rust integration | [R5.2][R5.2], [R5.23][R5.23] |
 | 150 rows needing details: 100 fetched, 50 dropped and reported | Rust integration | [R5.3][R5.3] |
 | Brave: 2 pairs over 6 sites send 12 queries; each result URL goes through its ATS posting read; with 1,995 queries this month only 5 go; next month the count starts at 0 | Rust integration, fake clock | [R5.24][R5.24], [R5.25][R5.25] |
-| A server that answers 429 with `Retry-After: 120` cools that host for 120 s and the next scan skips it; `Retry-After: 99999` cools for 15 min | Rust integration, fake clock | [R5.5][R5.5] |
+| A server that answers 429 with `Retry-After: 120` cools that host for 120 s, and `Retry-After: 99999` cools it for 15 min. A scan reads the other hosts meanwhile and then all boards of that host. It waits for no host that asks for more than 5 minutes | Rust integration, fake clock | [R5.5][R5.5] |
 | The SSRF guard refuses `http://127.0.0.1`, `http://10.0.0.5`, `http://169.254.169.254`, `http://printer.local`, and a public URL that redirects to `http://192.168.1.1` | Rust integration | [R5.7][R5.7] |
 | Canonicalization: the old app `canonical.py` cases, including `gh_jid` kept, `utm_*` stripped, the SmartRecruiters forms | Rust unit | [R5.8][R5.8] |
 | Text hash: the same posting pasted twice keys the same row; the hash ignores case and punctuation and keeps stop words | Rust unit | [R5.8][R5.8] |

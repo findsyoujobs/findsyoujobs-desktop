@@ -44,7 +44,9 @@ const REFRESH: &str = "UPDATE jobs SET
             OR salary_text <> :salary_text)
     RETURNING id";
 const CLOSE_UNLISTED: &str = "UPDATE jobs SET closed_at = ?2
-    WHERE board_url = ?1 AND closed_at IS NULL AND last_seen_at IS NOT ?2";
+    WHERE board_url = ?1 AND closed_at IS NULL AND last_seen_at IS NOT ?2
+        AND NOT EXISTS (SELECT 1 FROM json_each(?3)
+            WHERE value = title OR value = substr(canonical_url, -length(value)))";
 
 const SAME_ROLE: &str = "SELECT other.id, other.company, other.title, other.source,
         other.ingested_at, other.fingerprint,
@@ -544,9 +546,17 @@ pub fn refresh(db: &Connection, job: &ScannedJob) -> Result<Option<String>, Stor
     Ok(refresh.query_row(changed, |row| row.get(0)).optional()?)
 }
 
-/// Closes the open jobs of a board that its read at `now` did not list, and counts them.
-pub fn close_unlisted(db: &Connection, board_url: &str, now: i64) -> Result<usize, StoreError> {
-    Ok(db.execute(CLOSE_UNLISTED, (board_url, now))?)
+/// Closes the open jobs of a board that its read at `now` did not list, and counts them. `unreadable`
+/// names each job that the board lists and the app can't read, by its title or by the end of its link.
+/// A job with such a title or link may be 1 of those, so it stays open.
+pub fn close_unlisted(
+    db: &Connection,
+    board_url: &str,
+    now: i64,
+    unreadable: &[String],
+) -> Result<usize, StoreError> {
+    let unreadable = serde_json::json!(unreadable).to_string();
+    Ok(db.execute(CLOSE_UNLISTED, (board_url, now, unreadable))?)
 }
 
 pub fn trash(db: &Connection, id: &str, now: i64) -> Result<(), StoreError> {

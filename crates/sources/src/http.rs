@@ -77,6 +77,13 @@ pub enum SourceError {
         url: String,
         reason: String,
     },
+    /// The board listed jobs, and the app can't read 1 of them.
+    NoneReadable {
+        url: String,
+        listed: usize,
+        /// Why it can't read the first.
+        reason: String,
+    },
     /// The board has more jobs than it listed.
     Incomplete {
         url: String,
@@ -126,6 +133,14 @@ impl fmt::Display for SourceError {
             SourceError::BadReply { url, reason } => {
                 write!(out, "{url} sent a reply the app can't read: {reason}")
             }
+            SourceError::NoneReadable {
+                url,
+                listed,
+                reason,
+            } => write!(
+                out,
+                "{url} listed {listed} jobs and the app can read none of them: {reason}"
+            ),
             SourceError::Incomplete { url, listed } => {
                 write!(out, "{url} listed {listed} jobs and has more")
             }
@@ -134,6 +149,31 @@ impl fmt::Display for SourceError {
 }
 
 impl Error for SourceError {}
+
+impl SourceError {
+    /// Whether the same request can get a better answer a few minutes later.
+    pub fn may_pass(&self) -> bool {
+        matches!(
+            self,
+            SourceError::Timeout { .. }
+                | SourceError::Unreachable { .. }
+                | SourceError::RateLimited { .. }
+                | SourceError::CoolingDown { .. }
+                | SourceError::Status { .. }
+                | SourceError::NotText { .. }
+                | SourceError::BadReply { .. }
+        )
+    }
+
+    /// How long the host still asks the app to leave it alone.
+    pub fn pause(&self) -> Duration {
+        match self {
+            SourceError::RateLimited { retry_after, .. } => *retry_after,
+            SourceError::CoolingDown { left, .. } => *left,
+            _ => Duration::ZERO,
+        }
+    }
+}
 
 fn whole_seconds(time: Duration) -> u64 {
     time.as_millis().div_ceil(1000) as u64
@@ -159,6 +199,7 @@ pub type Lookup = dyn Fn(String) -> Pin<Box<dyn Future<Output = io::Result<Vec<S
     + Send
     + Sync;
 pub type MayReach = dyn Fn(SocketAddr) -> bool + Send + Sync;
+pub type Now = dyn Fn() -> Instant + Send + Sync;
 
 /// What [`Http`] takes from the machine it runs on. A test replaces a part of it to serve pages itself.
 #[derive(Clone)]
@@ -168,6 +209,10 @@ pub struct Network {
     /// Certificate authorities trusted beside the operating system's own.
     pub roots: Vec<Certificate>,
     pub pause_ms: RangeInclusive<u64>,
+    /// How long a whole answer may take.
+    pub timeout: Duration,
+    /// The time that the pause of a host counts by.
+    pub now: Arc<Now>,
 }
 
 impl Default for Network {
@@ -179,6 +224,8 @@ impl Default for Network {
             may_reach: Arc::new(|address| is_public(address.ip())),
             roots: Vec::new(),
             pause_ms: 300..=900,
+            timeout: TIMEOUT,
+            now: Arc::new(Instant::now),
         }
     }
 }
@@ -202,6 +249,7 @@ impl Resolve for Network {
 struct Gate {
     may_reach: Arc<MayReach>,
     cooling: Mutex<HashMap<String, Instant>>,
+    now: Arc<Now>,
 }
 
 impl Gate {
@@ -222,7 +270,7 @@ impl Gate {
         let cooling = self.cooling.lock().unwrap_or_else(PoisonError::into_inner);
         let left = cooling
             .get(&host)
-            .map(|until| until.saturating_duration_since(Instant::now()));
+            .map(|until| until.saturating_duration_since((self.now)()));
         match left.filter(|left| !left.is_zero()) {
             Some(left) => Err(SourceError::CoolingDown { host, left }),
             None => Ok(()),
@@ -230,7 +278,7 @@ impl Gate {
     }
 
     fn cool(&self, host: &str, asked: Duration) {
-        let until = Instant::now() + asked;
+        let until = (self.now)() + asked;
         let mut cooling = self.cooling.lock().unwrap_or_else(PoisonError::into_inner);
         let latest = cooling.entry(host.to_string()).or_insert(until);
         *latest = until.max(*latest);
@@ -257,11 +305,12 @@ impl Http {
         let gate = Arc::new(Gate {
             may_reach: network.may_reach.clone(),
             cooling: Mutex::default(),
+            now: network.now.clone(),
         });
         let hops = gate.clone();
         let pause_ms = network.pause_ms.clone();
         let client = Client::builder()
-            .timeout(TIMEOUT)
+            .timeout(network.timeout)
             .no_proxy()
             .tls_certs_merge(network.roots.clone())
             .redirect(Policy::custom(move |hop| {

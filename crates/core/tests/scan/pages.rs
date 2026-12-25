@@ -70,7 +70,12 @@ impl App {
 
     /// Scans, and returns what the scan did with its only board.
     async fn report(&self) -> Result<Value, Box<dyn Error>> {
-        assert_eq!(last(&self.scan().await?, "state"), "succeeded");
+        self.report_of(&self.scan().await?).await
+    }
+
+    /// What the scan that ended with these events did with its only board.
+    async fn report_of(&self, events: &[Value]) -> Result<Value, Box<dyn Error>> {
+        assert_eq!(last(events, "state"), "succeeded");
         let sql = "SELECT result FROM operations WHERE kind = 'scan' ORDER BY rowid DESC LIMIT 1";
         let read = |db: &findsyoujobs_store::Connection| {
             Ok(db.query_row(sql, [], |row| row.get::<_, Value>(0))?)
@@ -223,7 +228,7 @@ async fn a_page_that_breaks_or_a_board_that_goes_silent_loses_no_job() -> Outcom
     app.boards.set(&page_of(1), Page::Status(429));
     app.boards.set(&page_of(2), Page::Status(429));
     app.seam.move_wall(DAY);
-    let silent = app.report().await?;
+    let silent = app.report_of(&app.scan_as_time_passes().await?).await?;
     assert_eq!(counts(&silent), [0, 2, 0, 0]);
     assert_ne!(silent["failure"], Value::Null);
     assert_eq!(app.titles(json!({})).await?, kept);

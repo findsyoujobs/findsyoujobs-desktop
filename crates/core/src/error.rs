@@ -212,7 +212,8 @@ impl From<SourceError> for CoreError {
             | SourceError::TooLarge { .. }
             | SourceError::NotText { .. }
             | SourceError::Status { .. }
-            | SourceError::BadReply { .. } => ErrorCode::BoardUnreadable,
+            | SourceError::BadReply { .. }
+            | SourceError::NoneReadable { .. } => ErrorCode::BoardUnreadable,
         };
         Self::new(code, error.to_string())
     }

@@ -1,6 +1,8 @@
+use std::time::Duration;
+
 use rusqlite::{Connection, Row};
 
-use crate::{StoreError, new_id};
+use crate::{DueAt, StoreError, new_id};
 
 const FOLLOW: &str = "INSERT INTO sources (id, url, source, origin, added_at, followed_at)
     VALUES (?1, ?2, ?3, 'followed', ?4, ?4)
@@ -55,6 +57,11 @@ pub fn unfollow(db: &Connection, url: &str) -> Result<(), StoreError> {
 /// The boards the candidate follows, the oldest first.
 pub fn followed(db: &Connection) -> Result<Vec<Source>, StoreError> {
     boards(db, FOLLOWED)
+}
+
+/// When a pause that a board's host asked for at `now` is over.
+pub fn pause_over(now: i64, asked: Duration) -> DueAt {
+    DueAt::after(now, asked)
 }
 
 fn boards(db: &Connection, query: &str) -> Result<Vec<Source>, StoreError> {

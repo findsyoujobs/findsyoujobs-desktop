@@ -674,6 +674,14 @@ fn each_failure_reads_as_a_sentence_a_person_understands() {
             "https://board.example/ sent bytes that are not UTF-8 text",
         ),
         (
+            SourceError::NoneReadable {
+                url: url.clone(),
+                listed: 7,
+                reason: "missing field `title`".to_string(),
+            },
+            "https://board.example/ listed 7 jobs and the app can read none of them: missing field `title`",
+        ),
+        (
             SourceError::RateLimited {
                 host: host.clone(),
                 retry_after: Duration::from_secs(60),

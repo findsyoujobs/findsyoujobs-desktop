@@ -32,7 +32,7 @@ fn boards() -> Boards {
 #[tokio::main(flavor = "current_thread")]
 async fn scan_and_die(folder: &Path) -> Outcome {
     let server = boards().serve().await?;
-    let (ctx, _seam) = core(folder, server.http()?, NOW)?;
+    let (ctx, _seam) = core(folder, server.network(), NOW)?;
     keep_boards(&ctx, &[]).await?;
     let dispatcher = Dispatcher::start(ACTIONS, || ctx.clone())?;
     dispatcher

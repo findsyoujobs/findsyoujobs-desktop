@@ -80,6 +80,7 @@ pub struct Board {
 /// A job the source listed and the app couldn't read.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Rejected {
+    /// The job's title, or the end of its link when it has no title.
     pub job: String,
     pub reason: String,
 }
@@ -89,14 +90,19 @@ pub struct Rejected {
 pub struct Listing {
     pub postings: Vec<Posting>,
     pub rejected: Vec<Rejected>,
-    /// Why the read ended before the board did.
+    /// Why the app does not have the whole board.
     pub stopped_by: Option<SourceError>,
+    links: HashSet<Option<String>>,
+    /// How many jobs the pages so far held, the repeated ones too.
+    read: usize,
+    total: usize,
+    is_at_end: bool,
 }
 
 impl Listing {
-    /// True when this is every job on the board, so a job it misses is closed.
+    /// True when this is every job on the board, so a job that is neither here nor among the rejected ones is closed.
     pub fn is_complete(&self) -> bool {
-        self.rejected.is_empty() && self.stopped_by.is_none()
+        self.stopped_by.is_none()
     }
 
     fn jobs(&self) -> usize {
@@ -147,9 +153,7 @@ impl Board {
     /// An error on the first page is the board's error. After that the pages already read are kept, and the listing
     /// says what stopped it.
     pub async fn list(&self, http: &Http) -> Result<Listing, SourceError> {
-        let mut listing = Listing::default();
-        let mut links = HashSet::new();
-        let mut page = self
+        let page = self
             .page(http, 0)
             .await
             .map_err(|broken| self.closed(broken))?;
@@ -161,39 +165,58 @@ impl Board {
                 url: self.url.clone(),
             });
         }
-        let total = page.total.unwrap_or_default();
-        let mut read = 0;
-        loop {
-            let known = listing.jobs();
-            read += page.jobs.len();
-            for job in page.jobs {
-                match job.and_then(|posting| self.finish(posting)) {
-                    Ok(posting) if links.insert(posting.url.clone()) => {
-                        listing.postings.push(posting)
-                    }
-                    Ok(_) => {}
-                    Err(rejected) => listing.rejected.push(rejected),
-                }
-            }
-            if read >= total || listing.jobs() == known {
-                break;
-            }
+        let mut listing = Listing {
+            total: page.total.unwrap_or_default(),
+            ..Listing::default()
+        };
+        self.add(&mut listing, page);
+        self.go_on(&mut listing, http).await;
+        Ok(listing)
+    }
+
+    /// Reads a list on to its end, from the page that the last read of it did not get.
+    pub async fn go_on(&self, listing: &mut Listing, http: &Http) {
+        while !listing.is_at_end {
             http.page_pause().await;
-            page = match self.page(http, read).await {
-                Ok(page) => page,
+            match self.page(http, listing.read).await {
+                Ok(page) => self.add(listing, page),
                 Err(broken) => {
                     listing.stopped_by = Some(broken);
-                    return Ok(listing);
+                    return;
                 }
-            };
+            }
         }
-        if listing.jobs() < total || self.source.listing_limit == Some(read) {
-            listing.stopped_by = Some(SourceError::Incomplete {
+        listing.stopped_by = match &listing.rejected[..] {
+            [first, ..] if listing.postings.is_empty() => Some(SourceError::NoneReadable {
                 url: self.url.clone(),
                 listed: listing.jobs(),
-            });
+                reason: first.reason.clone(),
+            }),
+            _ if listing.jobs() < listing.total
+                || self.source.listing_limit == Some(listing.read) =>
+            {
+                Some(SourceError::Incomplete {
+                    url: self.url.clone(),
+                    listed: listing.jobs(),
+                })
+            }
+            _ => None,
+        };
+    }
+
+    fn add(&self, listing: &mut Listing, page: Page) {
+        let known = listing.jobs();
+        listing.read += page.jobs.len();
+        for job in page.jobs {
+            match job.and_then(|posting| self.finish(posting)) {
+                Ok(posting) if listing.links.insert(posting.url.clone()) => {
+                    listing.postings.push(posting)
+                }
+                Ok(_) => {}
+                Err(rejected) => listing.rejected.push(rejected),
+            }
         }
-        Ok(listing)
+        listing.is_at_end = listing.read >= listing.total || listing.jobs() == known;
     }
 
     /// The job with everything its own page adds. A source with whole listings returns it as it is.
@@ -312,8 +335,7 @@ pub(crate) fn jobs<T: DeserializeOwned>(
             let name = names
                 .iter()
                 .find_map(|name| row[*name].as_str())
-                .unwrap_or("a job with no name")
-                .to_string();
+                .map_or_else(|| "a job with no name".to_string(), plain);
             let job = serde_json::from_value(row);
             job.map(&read).map_err(|broken| Rejected {
                 job: name,

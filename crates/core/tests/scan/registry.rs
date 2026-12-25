@@ -192,6 +192,34 @@ async fn the_end_of_a_scan_counts_the_boards_that_failed_and_the_next_scan_reads
 }
 
 #[tokio::test]
+async fn a_board_that_cuts_its_connection_among_the_first_ones_does_not_end_the_scan() -> Outcome {
+    let boards = Boards::default();
+    let slugs: Vec<String> = (0..20).map(|number| format!("acme{number}")).collect();
+    for slug in &slugs {
+        let api = format!("boards-api.greenhouse.io/v1/boards/{slug}/jobs?content=true");
+        boards.set(&api, board_of(slug, &["Engineer"]));
+    }
+    let cut = "boards-api.greenhouse.io/v1/boards/acme0/jobs?content=true";
+    boards.set(cut, Page::Cut);
+    let app = App::open(boards).await?;
+    for slug in &slugs {
+        app.follow(&[&format!("https://boards.greenhouse.io/{slug}")])
+            .await?;
+    }
+    assert_eq!(last(&app.scan().await?, "state"), "succeeded");
+    assert_eq!(app.jobs(json!({})).await?.len(), 19);
+    let unread = &app.call("sources.list", json!({})).await?["last_scan"]["unread"];
+    let expected = json!([{
+        "url": "https://boards.greenhouse.io/acme0",
+        "source": "greenhouse",
+        "company": null,
+        "failure": "board_unreachable",
+    }]);
+    assert_eq!(*unread, expected);
+    Ok(())
+}
+
+#[tokio::test]
 async fn a_first_scan_that_reads_no_board_says_so_and_a_board_with_no_job_is_a_read_one() -> Outcome
 {
     let boards = Boards::default();
@@ -265,7 +293,7 @@ async fn with_no_network_a_scan_gives_up_after_its_first_boards() -> Outcome {
         Box::pin(async { Err(std::io::Error::other("no network")) })
     });
     app.ctx.store.close()?;
-    let (ctx, _seam) = core(app.folder.path(), Http::with(offline)?, NOW)?;
+    let (ctx, _seam) = core(app.folder.path(), offline, NOW)?;
     tokio::spawn(dispatch_loop(ctx.clone()));
     let dispatcher = Dispatcher::start(ACTIONS, || ctx.clone())?;
     let mut events = ctx.events.subscribe();
