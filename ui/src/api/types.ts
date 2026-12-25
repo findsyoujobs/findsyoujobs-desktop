@@ -15,6 +15,41 @@ export type Build = "release" | "debug";
  */
 export type NoOutput = Record<string, never>;
 /**
+ * A provider, whose rows of the error tables sort its replies.
+ */
+export type Provider =
+  | "openrouter"
+  | "anthropic"
+  | "openai"
+  | "zai"
+  | "zai-coding"
+  | "opencode"
+  /**
+   * A model on this computer.
+   */
+  | "local";
+/**
+ * Who says what a call cost.
+ */
+export type CostSource =
+  | "unknown"
+  /**
+   * The provider reported it.
+   */
+  | "provider"
+  /**
+   * The app's price list.
+   */
+  | "price_list"
+  /**
+   * A plan covers it, so it adds nothing to the spend.
+   */
+  | "plan"
+  /**
+   * A model on this computer.
+   */
+  | "local";
+/**
  * Why an action failed. The UI shows the translation of `error.<code>`.
  */
 export type ErrorCode =
@@ -55,6 +90,10 @@ export type ErrorCode =
   | "unknown_reply"
   | "cancelled"
   | "no_model"
+  | "address_invalid"
+  | "key_invalid"
+  | "key_missing"
+  | "keychain_unavailable"
   | "score_unparseable"
   | "doc_format_unsupported"
   | "doc_too_large"
@@ -73,14 +112,18 @@ export type ErrorCode =
   | "board_busy"
   | "board_unreadable";
 /**
- * Who asked for an operation: the candidate, Casey, a schedule, or the app itself.
- */
-export type RequestedBy = "user" | "agent" | "schedule" | "app";
-/**
  * Where an operation is, from the queue to its end.
  */
 export type OperationState =
   "queued" | "running" | "waiting" | "unconfirmed" | "succeeded" | "failed" | "cancelled" | "interrupted";
+/**
+ * Who asked for an operation: the candidate, Casey, a schedule, or the app itself.
+ */
+export type RequestedBy = "user" | "agent" | "schedule" | "app";
+/**
+ * The work a call is for. Each kind but the test has a route to a provider and a model.
+ */
+export type Kind = "score" | "tailor" | "cover" | "research" | "extract" | "draft" | "apply" | "chat";
 /**
  * The output of `resume.get`: `null` before the first save.
  */
@@ -172,6 +215,34 @@ export interface Contract {
       input: NoInput;
       output: NoOutput;
     };
+    "llm.models.list": {
+      input: ProviderInput;
+      output: Models;
+    };
+    "llm.providers.connect": {
+      input: Connect;
+      output: Providers;
+    };
+    "llm.providers.disconnect": {
+      input: ProviderInput;
+      output: Providers;
+    };
+    "llm.providers.list": {
+      input: NoInput;
+      output: Providers;
+    };
+    "llm.providers.test": {
+      input: ProviderInput;
+      output: Operation;
+    };
+    "llm.routes.get": {
+      input: NoInput;
+      output: Routes;
+    };
+    "llm.routes.set": {
+      input: SetRoute;
+      output: Routes;
+    };
     "operations.cancel": {
       input: OperationInput;
       output: Operation;
@@ -248,10 +319,92 @@ export interface OpenedLink {
   url: string;
 }
 /**
- * The operation that `operations.get`, `operations.cancel` or `operations.retry` is about.
+ * The provider that an action is about.
  */
-export interface OperationInput {
-  id: string;
+export interface ProviderInput {
+  provider: Provider;
+}
+/**
+ * The models a provider offers.
+ */
+export interface Models {
+  /**
+   * The day the app's own list was read, as YYYY-MM-DD, or null for the provider's live list.
+   */
+  checked: string | null;
+  models: string[];
+}
+/**
+ * The input of `llm.providers.connect`. It has no `Debug`, because it holds the key.
+ */
+export interface Connect {
+  /**
+   * The provider's own address when it is left out.
+   */
+  base_url?: string | null;
+  /**
+   * Only a model on this computer works without one.
+   */
+  key?: string | null;
+  provider: Provider;
+}
+/**
+ * Every provider the app knows, in the order Settings lists them.
+ */
+export interface Providers {
+  /**
+   * The day the app's price list was read, as YYYY-MM-DD.
+   */
+  prices_checked: string;
+  providers: KnownProvider[];
+}
+export interface KnownProvider {
+  /**
+   * Null until the candidate connects it.
+   */
+  connection: ConnectedProvider | null;
+  /**
+   * The provider's own address, or null for a model on this computer.
+   */
+  default_base_url: string | null;
+  provider: Provider;
+}
+export interface ConnectedProvider {
+  /**
+   * The address the app calls.
+   */
+  base_url: string;
+  has_key: boolean;
+  /**
+   * The provider's public prefix, "…" and the key's last 4 characters, or null when that would
+   * leave too little of the key hidden.
+   */
+  key_hint: string | null;
+  /**
+   * Null until this connection is tested.
+   */
+  last_test: LastTest | null;
+}
+export interface LastTest {
+  answer: TestAnswer | null;
+  error_code: ErrorCode | null;
+  operation_id: string;
+  state: OperationState;
+}
+/**
+ * What a test that worked found.
+ */
+export interface TestAnswer {
+  cost_source: CostSource;
+  /**
+   * In US dollars, or null when nobody knows.
+   */
+  cost_usd: number | null;
+  latency_ms: number;
+  /**
+   * The model that answered, by the provider's name for it.
+   */
+  model: string;
 }
 /**
  * 1 operation. A time is in milliseconds since 1970, UTC.
@@ -277,6 +430,37 @@ export interface Operation {
   retried_as: string | null;
   started_at: number | null;
   state: OperationState;
+}
+/**
+ * The provider and the model of each kind of work.
+ */
+export interface Routes {
+  routes: Route[];
+}
+export interface Route {
+  kind: Kind;
+  /**
+   * Null until the candidate picks one.
+   */
+  model: string | null;
+  /**
+   * Null when this work is off.
+   */
+  provider: Provider | null;
+}
+/**
+ * The input of `llm.routes.set`.
+ */
+export interface SetRoute {
+  kind: Kind;
+  model?: string | null;
+  provider?: Provider | null;
+}
+/**
+ * The operation that `operations.get`, `operations.cancel` or `operations.retry` is about.
+ */
+export interface OperationInput {
+  id: string;
 }
 /**
  * The input of `operations.list`. A field it leaves out filters nothing.
@@ -435,7 +619,7 @@ export interface JobScore {
    */
   breakdown_md: string;
   /**
-   * What the call cost in US dollars, or null when the provider does not say.
+   * What the call cost in US dollars, or null when nobody knows.
    */
   cost_usd: number | null;
   /**
@@ -505,7 +689,7 @@ export interface FollowedBoard {
   url: string;
 }
 
-export const errorCodes: readonly ErrorCode[] = ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "score_unparseable", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable"];
+export const errorCodes: readonly ErrorCode[] = ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "address_invalid", "key_invalid", "key_missing", "keychain_unavailable", "score_unparseable", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable"];
 export const eventChannel: Contract["event_channel"] = "core-event";
 
 /** Called with the field of an answer that breaks the contract, and what the contract wants there. */
@@ -551,6 +735,10 @@ function readInteger(value: unknown, at: string, fail: Fail, minimum: number, ma
   return typeof value === "number" && value % 1 === 0 && value >= minimum && value <= maximum
     ? value
     : fail(at, `an integer from ${minimum} to ${maximum}`);
+}
+
+function readBoolean(value: unknown, at: string, fail: Fail): boolean {
+  return typeof value === "boolean" ? value : fail(at, "true or false");
 }
 
 function readNumber(value: unknown, at: string, fail: Fail): number {
@@ -603,6 +791,29 @@ export function readBuild(value: unknown, at: string, fail: Fail): Build {
   return readOneOf(value, at, fail, ["release", "debug"]);
 }
 
+export function readConnect(value: unknown, at: string, fail: Fail): Connect {
+  const fields = readFields(value, at, fail, ["base_url", "key", "provider"]);
+  return {
+    ...(fields["base_url"] === undefined ? {} : { "base_url": (fields["base_url"] === null ? null : readString(fields["base_url"], child(at, "base_url"), fail)) }),
+    ...(fields["key"] === undefined ? {} : { "key": (fields["key"] === null ? null : readString(fields["key"], child(at, "key"), fail)) }),
+    "provider": readProvider(fields["provider"], child(at, "provider"), fail),
+  };
+}
+
+export function readConnectedProvider(value: unknown, at: string, fail: Fail): ConnectedProvider {
+  const fields = readFields(value, at, fail, ["base_url", "has_key", "key_hint", "last_test"]);
+  return {
+    "base_url": readString(fields["base_url"], child(at, "base_url"), fail),
+    "has_key": readBoolean(fields["has_key"], child(at, "has_key"), fail),
+    "key_hint": (fields["key_hint"] === null ? null : readString(fields["key_hint"], child(at, "key_hint"), fail)),
+    "last_test": (fields["last_test"] === null ? null : readLastTest(fields["last_test"], child(at, "last_test"), fail)),
+  };
+}
+
+export function readCostSource(value: unknown, at: string, fail: Fail): CostSource {
+  return readOneOf(value, at, fail, ["unknown", "provider", "price_list", "plan", "local"]);
+}
+
 export function readDroppedJob(value: unknown, at: string, fail: Fail): DroppedJob {
   const fields = readFields(value, at, fail, ["job", "reason"]);
   return {
@@ -612,7 +823,7 @@ export function readDroppedJob(value: unknown, at: string, fail: Fail): DroppedJ
 }
 
 export function readErrorCode(value: unknown, at: string, fail: Fail): ErrorCode {
-  return readOneOf(value, at, fail, ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "score_unparseable", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable"]);
+  return readOneOf(value, at, fail, ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "address_invalid", "key_invalid", "key_missing", "keychain_unavailable", "score_unparseable", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable"]);
 }
 
 export function readEvent(value: unknown, at: string, fail: Fail): Event {
@@ -684,8 +895,31 @@ export function readKeptResume(value: unknown, at: string, fail: Fail): KeptResu
   return (value === null ? null : readResume(value, at, fail));
 }
 
+export function readKind(value: unknown, at: string, fail: Fail): Kind {
+  return readOneOf(value, at, fail, ["score", "tailor", "cover", "research", "extract", "draft", "apply", "chat"]);
+}
+
+export function readKnownProvider(value: unknown, at: string, fail: Fail): KnownProvider {
+  const fields = readFields(value, at, fail, ["connection", "default_base_url", "provider"]);
+  return {
+    "connection": (fields["connection"] === null ? null : readConnectedProvider(fields["connection"], child(at, "connection"), fail)),
+    "default_base_url": (fields["default_base_url"] === null ? null : readString(fields["default_base_url"], child(at, "default_base_url"), fail)),
+    "provider": readProvider(fields["provider"], child(at, "provider"), fail),
+  };
+}
+
 export function readLanguage(value: unknown, at: string, fail: Fail): Language {
   return readOneOf(value, at, fail, ["en", "de", "es", "fr", "hi", "it", "ja", "nl", "pl", "pt", "ru", "zh", "ar"]);
+}
+
+export function readLastTest(value: unknown, at: string, fail: Fail): LastTest {
+  const fields = readFields(value, at, fail, ["answer", "error_code", "operation_id", "state"]);
+  return {
+    "answer": (fields["answer"] === null ? null : readTestAnswer(fields["answer"], child(at, "answer"), fail)),
+    "error_code": (fields["error_code"] === null ? null : readErrorCode(fields["error_code"], child(at, "error_code"), fail)),
+    "operation_id": readString(fields["operation_id"], child(at, "operation_id"), fail),
+    "state": readOperationState(fields["state"], child(at, "state"), fail),
+  };
 }
 
 export function readListInput(value: unknown, at: string, fail: Fail): ListInput {
@@ -700,6 +934,14 @@ export function readListInput(value: unknown, at: string, fail: Fail): ListInput
 
 export function readMethod(value: unknown, at: string, fail: Fail): Method {
   return readOneOf(value, at, fail, ["llm"]);
+}
+
+export function readModels(value: unknown, at: string, fail: Fail): Models {
+  const fields = readFields(value, at, fail, ["checked", "models"]);
+  return {
+    "checked": (fields["checked"] === null ? null : readString(fields["checked"], child(at, "checked"), fail)),
+    "models": readList(fields["models"], child(at, "models"), fail, (item, at) => readString(item, at, fail)),
+  };
 }
 
 export function readNoInput(value: unknown, at: string, fail: Fail): NoInput {
@@ -773,6 +1015,25 @@ export function readPostingText(value: unknown, at: string, fail: Fail): Posting
   };
 }
 
+export function readProvider(value: unknown, at: string, fail: Fail): Provider {
+  return readOneOf(value, at, fail, ["openrouter", "anthropic", "openai", "zai", "zai-coding", "opencode", "local"]);
+}
+
+export function readProviderInput(value: unknown, at: string, fail: Fail): ProviderInput {
+  const fields = readFields(value, at, fail, ["provider"]);
+  return {
+    "provider": readProvider(fields["provider"], child(at, "provider"), fail),
+  };
+}
+
+export function readProviders(value: unknown, at: string, fail: Fail): Providers {
+  const fields = readFields(value, at, fail, ["prices_checked", "providers"]);
+  return {
+    "prices_checked": readString(fields["prices_checked"], child(at, "prices_checked"), fail),
+    "providers": readList(fields["providers"], child(at, "providers"), fail, (item, at) => readKnownProvider(item, at, fail)),
+  };
+}
+
 export function readRequestedBy(value: unknown, at: string, fail: Fail): RequestedBy {
   return readOneOf(value, at, fail, ["user", "agent", "schedule", "app"]);
 }
@@ -813,6 +1074,22 @@ export function readResumeWarningCode(value: unknown, at: string, fail: Fail): R
   return readOneOf(value, at, fail, ["no_email", "no_phone", "not_a_resume", "flat", "instructions", "job_no_dates", "dates_backwards", "job_no_bullets", "unreadable"]);
 }
 
+export function readRoute(value: unknown, at: string, fail: Fail): Route {
+  const fields = readFields(value, at, fail, ["kind", "model", "provider"]);
+  return {
+    "kind": readKind(fields["kind"], child(at, "kind"), fail),
+    "model": (fields["model"] === null ? null : readString(fields["model"], child(at, "model"), fail)),
+    "provider": (fields["provider"] === null ? null : readProvider(fields["provider"], child(at, "provider"), fail)),
+  };
+}
+
+export function readRoutes(value: unknown, at: string, fail: Fail): Routes {
+  const fields = readFields(value, at, fail, ["routes"]);
+  return {
+    "routes": readList(fields["routes"], child(at, "routes"), fail, (item, at) => readRoute(item, at, fail)),
+  };
+}
+
 export function readSaveResume(value: unknown, at: string, fail: Fail): SaveResume {
   const fields = readFields(value, at, fail, ["markdown", "source_filename", "source_format"]);
   return {
@@ -835,6 +1112,15 @@ export function readScoreInput(value: unknown, at: string, fail: Fail): ScoreInp
     "posting": readPostingText(fields["posting"], child(at, "posting"), fail),
     ...(fields["preferences"] === undefined ? {} : { "preferences": readString(fields["preferences"], child(at, "preferences"), fail) }),
     "resume": readString(fields["resume"], child(at, "resume"), fail),
+  };
+}
+
+export function readSetRoute(value: unknown, at: string, fail: Fail): SetRoute {
+  const fields = readFields(value, at, fail, ["kind", "model", "provider"]);
+  return {
+    "kind": readKind(fields["kind"], child(at, "kind"), fail),
+    ...(fields["model"] === undefined ? {} : { "model": (fields["model"] === null ? null : readString(fields["model"], child(at, "model"), fail)) }),
+    ...(fields["provider"] === undefined ? {} : { "provider": (fields["provider"] === null ? null : readProvider(fields["provider"], child(at, "provider"), fail)) }),
   };
 }
 
@@ -862,6 +1148,16 @@ export function readSourceFormat(value: unknown, at: string, fail: Fail): Source
   return readOneOf(value, at, fail, ["pdf", "docx", "odt", "rtf", "pages", "md", "txt", "typed"]);
 }
 
+export function readTestAnswer(value: unknown, at: string, fail: Fail): TestAnswer {
+  const fields = readFields(value, at, fail, ["cost_source", "cost_usd", "latency_ms", "model"]);
+  return {
+    "cost_source": readCostSource(fields["cost_source"], child(at, "cost_source"), fail),
+    "cost_usd": (fields["cost_usd"] === null ? null : readNumber(fields["cost_usd"], child(at, "cost_usd"), fail)),
+    "latency_ms": readInteger(fields["latency_ms"], child(at, "latency_ms"), fail, 0, 9007199254740991),
+    "model": readString(fields["model"], child(at, "model"), fail),
+  };
+}
+
 export function readTheme(value: unknown, at: string, fail: Fail): Theme {
   return readOneOf(value, at, fail, ["light", "system", "dark"]);
 }
@@ -871,6 +1167,13 @@ export const readOutput: { readonly [A in keyof Contract["actions"]]: (value: un
   "app.info": (value, fail) => readAppInfo(value, "", fail),
   "app.open_external": (value, fail) => readOpenedLink(value, "", fail),
   "app.ready": (value, fail) => readNoOutput(value, "", fail),
+  "llm.models.list": (value, fail) => readModels(value, "", fail),
+  "llm.providers.connect": (value, fail) => readProviders(value, "", fail),
+  "llm.providers.disconnect": (value, fail) => readProviders(value, "", fail),
+  "llm.providers.list": (value, fail) => readProviders(value, "", fail),
+  "llm.providers.test": (value, fail) => readOperation(value, "", fail),
+  "llm.routes.get": (value, fail) => readRoutes(value, "", fail),
+  "llm.routes.set": (value, fail) => readRoutes(value, "", fail),
   "operations.cancel": (value, fail) => readOperation(value, "", fail),
   "operations.get": (value, fail) => readOperation(value, "", fail),
   "operations.list": (value, fail) => readOperations(value, "", fail),

@@ -35,7 +35,7 @@ pub static KINDS: &[KindSpec] = &[KindSpec {
     name: "llm_test",
     priority: 0,
     network: true,
-    retry: Retry::FromSurface("settings.models.title"),
+    retry: Retry::FromSurface("settings.models"),
     run: |ctx, input| json_call(ctx, input, llm::settings::run_test),
 }];
 

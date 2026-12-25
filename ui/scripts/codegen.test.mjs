@@ -356,12 +356,9 @@ test("R1.6: a reference outside $defs stops codegen, even when $defs has a type 
 });
 
 test.each([
-  ["a boolean", { type: "boolean" }, "$defs.AppInfo.properties.os has type boolean, and codegen reads no such type"],
   ["a number with a bound", { type: "number", minimum: 0 }, "$defs.AppInfo.properties.os has minimum, and codegen reads no such keyword there"],
   ["a list of anything", { type: "array" }, "$defs.AppInfo.properties.os has no items, and codegen reads only a list whose items it can read"],
-  ["a list of booleans", { type: "array", items: { type: "boolean" } }, "$defs.AppInfo.properties.os.items has type boolean, and codegen reads no such type"],
   ["a list with a length", { type: "array", items: { type: "string" }, maxItems: 5 }, "$defs.AppInfo.properties.os has maxItems, and codegen reads no such keyword there"],
-  ["a boolean that may be null", { type: ["boolean", "null"] }, "$defs.AppInfo.properties.os has type boolean, and codegen reads no such type"],
   ["a value of 2 types", { type: ["string", "integer"] }, '$defs.AppInfo.properties.os has type ["string","integer"], and codegen reads no such type'],
   ["a string with a pattern", { type: "string", pattern: "^mac" }, "$defs.AppInfo.properties.os has pattern, and codegen reads no such keyword there"],
   ["a string with a format", { type: "string", format: "uri" }, "$defs.AppInfo.properties.os has format, and codegen reads no such keyword there"],
@@ -489,8 +486,10 @@ test.each([
   await expect(types(wide)).rejects.toThrow("$defs.AppInfo.properties.os has format int64, and codegen reads only integers of 32 bits or fewer");
 });
 
-test("R2.16: a number, a list and a value that may be null read as their types", async () => {
+test("R2.16: a number, a boolean, a list and a value that may be null read as their types", async () => {
   for (const [schema, whole, wrong, field, expected] of [
+    [{ type: "boolean" }, [true, false], [0, "true", null], "os", "true or false"],
+    [{ type: ["boolean", "null"] }, [null, true], [1], "os", "true or false"],
     [{ type: "number", format: "float" }, [0, -0.5, 1e300], ["1", null], "os", "a number"],
     [{ type: ["integer", "null"], format: "uint8", minimum: 0, maximum: 255 }, [null, 0, 255], [256, "1"], "os", "an integer from 0 to 255"],
     [{ type: ["string", "null"] }, [null, ""], [7], "os", "a string"],
@@ -580,15 +579,17 @@ test.each([
 test("a reader that only some contracts need is written only when a type calls it, so no generated code is out of every test's reach", async () => {
   const bare = withDescribed();
   for (const [title, schema] of Object.entries(bare.$defs)) {
-    if (/"(integer|number|array)"/.test(JSON.stringify(schema))) bare.$defs[title] = { ...bare.$defs.NoOutput, title };
+    if (/"(integer|number|boolean|array)"/.test(JSON.stringify(schema))) bare.$defs[title] = { ...bare.$defs.NoOutput, title };
   }
   const written = await types(bare);
   expect(written).toContain("function readEmpty(");
   expect(written).not.toContain("function readInteger(");
   expect(written).not.toContain("function readNumber(");
+  expect(written).not.toContain("function readBoolean(");
   expect(written).not.toContain("function readList<");
   const full = await types(contract());
   expect(full).toContain("function readInteger(");
   expect(full).toContain("function readNumber(");
+  expect(full).toContain("function readBoolean(");
   expect(full).toContain("function readList<");
 });

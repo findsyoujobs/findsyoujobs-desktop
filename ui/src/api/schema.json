@@ -139,6 +139,103 @@
       "title": "Build",
       "type": "string"
     },
+    "Connect": {
+      "additionalProperties": false,
+      "description": "The input of `llm.providers.connect`. It has no `Debug`, because it holds the key.",
+      "properties": {
+        "base_url": {
+          "description": "The provider's own address when it is left out.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "key": {
+          "description": "Only a model on this computer works without one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "provider": {
+          "$ref": "#/$defs/Provider"
+        }
+      },
+      "required": [
+        "provider"
+      ],
+      "title": "Connect",
+      "type": "object"
+    },
+    "ConnectedProvider": {
+      "properties": {
+        "base_url": {
+          "description": "The address the app calls.",
+          "type": "string"
+        },
+        "has_key": {
+          "type": "boolean"
+        },
+        "key_hint": {
+          "description": "The provider's public prefix, \"…\" and the key's last 4 characters, or null when that would\nleave too little of the key hidden.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "last_test": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LastTest"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null until this connection is tested."
+        }
+      },
+      "required": [
+        "base_url",
+        "has_key",
+        "key_hint",
+        "last_test"
+      ],
+      "title": "ConnectedProvider",
+      "type": "object"
+    },
+    "CostSource": {
+      "description": "Who says what a call cost.",
+      "oneOf": [
+        {
+          "enum": [
+            "unknown"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "provider",
+          "description": "The provider reported it.",
+          "type": "string"
+        },
+        {
+          "const": "price_list",
+          "description": "The app's price list.",
+          "type": "string"
+        },
+        {
+          "const": "plan",
+          "description": "A plan covers it, so it adds nothing to the spend.",
+          "type": "string"
+        },
+        {
+          "const": "local",
+          "description": "A model on this computer.",
+          "type": "string"
+        }
+      ],
+      "title": "CostSource"
+    },
     "DroppedJob": {
       "description": "A job the board listed and the app did not keep.",
       "properties": {
@@ -197,6 +294,10 @@
         "unknown_reply",
         "cancelled",
         "no_model",
+        "address_invalid",
+        "key_invalid",
+        "key_missing",
+        "keychain_unavailable",
         "score_unparseable",
         "doc_format_unsupported",
         "doc_too_large",
@@ -363,7 +464,7 @@
           "type": "string"
         },
         "cost_usd": {
-          "description": "What the call cost in US dollars, or null when the provider does not say.",
+          "description": "What the call cost in US dollars, or null when nobody knows.",
           "type": [
             "number",
             "null"
@@ -422,6 +523,53 @@
       "description": "The output of `resume.get`: `null` before the first save.",
       "title": "KeptResume"
     },
+    "Kind": {
+      "description": "The work a call is for. Each kind but the test has a route to a provider and a model.",
+      "enum": [
+        "score",
+        "tailor",
+        "cover",
+        "research",
+        "extract",
+        "draft",
+        "apply",
+        "chat"
+      ],
+      "title": "Kind",
+      "type": "string"
+    },
+    "KnownProvider": {
+      "properties": {
+        "connection": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ConnectedProvider"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null until the candidate connects it."
+        },
+        "default_base_url": {
+          "description": "The provider's own address, or null for a model on this computer.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "provider": {
+          "$ref": "#/$defs/Provider"
+        }
+      },
+      "required": [
+        "provider",
+        "default_base_url",
+        "connection"
+      ],
+      "title": "KnownProvider",
+      "type": "object"
+    },
     "Language": {
       "description": "A language of the UI, by its ISO 639-1 code.",
       "enum": [
@@ -441,6 +589,44 @@
       ],
       "title": "Language",
       "type": "string"
+    },
+    "LastTest": {
+      "properties": {
+        "answer": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TestAnswer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "error_code": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorCode"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "operation_id": {
+          "type": "string"
+        },
+        "state": {
+          "$ref": "#/$defs/OperationState"
+        }
+      },
+      "required": [
+        "operation_id",
+        "state",
+        "error_code",
+        "answer"
+      ],
+      "title": "LastTest",
+      "type": "object"
     },
     "ListInput": {
       "additionalProperties": false,
@@ -491,6 +677,30 @@
       ],
       "title": "Method",
       "type": "string"
+    },
+    "Models": {
+      "description": "The models a provider offers.",
+      "properties": {
+        "checked": {
+          "description": "The day the app's own list was read, as YYYY-MM-DD, or null for the provider's live list.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "models": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "models",
+        "checked"
+      ],
+      "title": "Models",
+      "type": "object"
     },
     "NoInput": {
       "additionalProperties": false,
@@ -715,6 +925,63 @@
       "title": "PostingText",
       "type": "object"
     },
+    "Provider": {
+      "description": "A provider, whose rows of the error tables sort its replies.",
+      "oneOf": [
+        {
+          "enum": [
+            "openrouter",
+            "anthropic",
+            "openai",
+            "zai",
+            "zai-coding",
+            "opencode"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "local",
+          "description": "A model on this computer.",
+          "type": "string"
+        }
+      ],
+      "title": "Provider"
+    },
+    "ProviderInput": {
+      "additionalProperties": false,
+      "description": "The provider that an action is about.",
+      "properties": {
+        "provider": {
+          "$ref": "#/$defs/Provider"
+        }
+      },
+      "required": [
+        "provider"
+      ],
+      "title": "ProviderInput",
+      "type": "object"
+    },
+    "Providers": {
+      "description": "Every provider the app knows, in the order Settings lists them.",
+      "properties": {
+        "prices_checked": {
+          "description": "The day the app's price list was read, as YYYY-MM-DD.",
+          "type": "string"
+        },
+        "providers": {
+          "items": {
+            "$ref": "#/$defs/KnownProvider"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "providers",
+        "prices_checked"
+      ],
+      "title": "Providers",
+      "type": "object"
+    },
     "RequestedBy": {
       "description": "Who asked for an operation: the candidate, Casey, a schedule, or the app itself.",
       "enum": [
@@ -872,6 +1139,54 @@
       ],
       "title": "ResumeWarningCode"
     },
+    "Route": {
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/Kind"
+        },
+        "model": {
+          "description": "Null until the candidate picks one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "provider": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Provider"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null when this work is off."
+        }
+      },
+      "required": [
+        "kind",
+        "provider",
+        "model"
+      ],
+      "title": "Route",
+      "type": "object"
+    },
+    "Routes": {
+      "description": "The provider and the model of each kind of work.",
+      "properties": {
+        "routes": {
+          "items": {
+            "$ref": "#/$defs/Route"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "routes"
+      ],
+      "title": "Routes",
+      "type": "object"
+    },
     "SaveResume": {
       "additionalProperties": false,
       "description": "The input of `resume.save`. A typed resume has no file name.",
@@ -933,6 +1248,36 @@
         "posting"
       ],
       "title": "ScoreInput",
+      "type": "object"
+    },
+    "SetRoute": {
+      "additionalProperties": false,
+      "description": "The input of `llm.routes.set`.",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/Kind"
+        },
+        "model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "provider": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Provider"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "SetRoute",
       "type": "object"
     },
     "Settings": {
@@ -1015,6 +1360,39 @@
       "title": "SourceFormat",
       "type": "string"
     },
+    "TestAnswer": {
+      "description": "What a test that worked found.",
+      "properties": {
+        "cost_source": {
+          "$ref": "#/$defs/CostSource"
+        },
+        "cost_usd": {
+          "description": "In US dollars, or null when nobody knows.",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "latency_ms": {
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "model": {
+          "description": "The model that answered, by the provider's name for it.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "model",
+        "latency_ms",
+        "cost_usd",
+        "cost_source"
+      ],
+      "title": "TestAnswer",
+      "type": "object"
+    },
     "Theme": {
       "description": "How the app looks. `system` follows the operating system's own theme.",
       "enum": [
@@ -1073,6 +1451,118 @@
             },
             "output": {
               "$ref": "#/$defs/NoOutput"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "llm.models.list": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ProviderInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Models"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "llm.providers.connect": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/Connect"
+            },
+            "output": {
+              "$ref": "#/$defs/Providers"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "llm.providers.disconnect": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ProviderInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Providers"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "llm.providers.list": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Providers"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "llm.providers.test": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ProviderInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Operation"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "llm.routes.get": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Routes"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "llm.routes.set": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/SetRoute"
+            },
+            "output": {
+              "$ref": "#/$defs/Routes"
             }
           },
           "required": [
@@ -1278,6 +1768,13 @@
         "app.info",
         "app.open_external",
         "app.ready",
+        "llm.models.list",
+        "llm.providers.connect",
+        "llm.providers.disconnect",
+        "llm.providers.list",
+        "llm.providers.test",
+        "llm.routes.get",
+        "llm.routes.set",
         "operations.cancel",
         "operations.get",
         "operations.list",
