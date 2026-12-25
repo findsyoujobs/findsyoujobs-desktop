@@ -33,6 +33,27 @@ pub enum Leave {
     Stay,
 }
 
+/// A key that moves in a list or closes it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Key {
+    ArrowDown,
+    Enter,
+    Escape,
+}
+
+impl Key {
+    pub(super) fn event(self) -> DispatchKeyEvent {
+        match self {
+            Self::ArrowDown => plain_key("ArrowDown", 40),
+            Self::Enter => DispatchKeyEvent {
+                text: Some("\r".to_owned()),
+                ..plain_key("Enter", 13)
+            },
+            Self::Escape => plain_key("Escape", 27),
+        }
+    }
+}
+
 /// How a text is typed. It replaces what the field holds, and a plan with no keys empties the field.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TypingPlan {

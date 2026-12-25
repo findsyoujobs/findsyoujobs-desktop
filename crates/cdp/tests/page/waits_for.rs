@@ -72,3 +72,23 @@ async fn a_navigation_in_the_middle_of_typing_ends_the_typing() -> Outcome {
     done(page.find("#email")).await?;
     Ok(())
 }
+
+#[tokio::test]
+async fn a_script_reads_each_field_with_its_node_and_waits_for_what_comes() -> Outcome {
+    let rig = Rig::start().await?;
+    let page = rig.at("shadow.html").await?;
+    let script = "(verbs) => verbs.find('input').map((field) => [field, field.type])";
+    let fields: Vec<(_, String)> = done(page.survey(script)).await?;
+    assert!(!fields.is_empty());
+    for (node, kind) in &fields {
+        let ask = "(verbs, node, more) => node.type + more";
+        let asked: String = done(page.ask(node, ask, vec![json!("!")])).await?;
+        assert_eq!(asked, format!("{kind}!"));
+    }
+    let late = "(verbs) => document.getElementById('late')?.textContent ?? null";
+    let add = "document.body.insertAdjacentHTML('beforeend', '<p id=late>here</p>')";
+    let (seen, added) = tokio::join!(done(page.wait_until::<String>(late)), done(page.read(add)));
+    added?;
+    assert_eq!(seen?, "here");
+    Ok(())
+}

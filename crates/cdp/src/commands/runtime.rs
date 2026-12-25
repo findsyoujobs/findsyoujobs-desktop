@@ -96,6 +96,14 @@ impl<'a> CallFunctionOn<'a> {
             await_promise: true,
         }
     }
+
+    /// Keeps the value in Chrome, and gives its [`RemoteObjectId`].
+    pub fn keeping(object_id: &'a RemoteObjectId, function: &'a str) -> Self {
+        Self {
+            return_by_value: false,
+            ..Self::new(object_id, function, Vec::new())
+        }
+    }
 }
 
 impl Command for CallFunctionOn<'_> {

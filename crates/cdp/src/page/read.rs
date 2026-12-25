@@ -2,6 +2,7 @@ use std::collections::HashMap;
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
+use serde::Deserialize;
 use serde_json::{Map, Value};
 
 use super::state::Document;
@@ -13,6 +14,14 @@ use crate::commands::runtime::FrameId;
 use crate::error::CdpError;
 
 const MM_PER_INCH: f64 = 25.4;
+/// Chrome draws no taller picture on every graphics card.
+const MOST_HEIGHT: f64 = 16_000.0;
+
+#[derive(Deserialize)]
+struct Size {
+    width: f64,
+    height: f64,
+}
 
 /// 1 thing a screen reader reads.
 #[derive(Clone, Debug, PartialEq)]
@@ -144,7 +153,15 @@ impl Page {
 
     /// A PNG of what the page shows.
     pub async fn screenshot(&self) -> Result<Vec<u8>, PageError> {
-        decoded(self.call(&CaptureScreenshot {}).await?)
+        decoded(self.call(&CaptureScreenshot::default()).await?)
+    }
+
+    /// A PNG of the whole page, from its top, for `MOST_HEIGHT` at most.
+    pub async fn whole_screenshot(&self) -> Result<Vec<u8>, PageError> {
+        let size = "({width: document.documentElement.clientWidth, height: document.documentElement.scrollHeight})";
+        let size: Size = parsed(self.read(size).await?)?;
+        let whole = CaptureScreenshot::beyond_view(size.width, size.height.min(MOST_HEIGHT));
+        decoded(self.call(&whole).await?)
     }
 
     /// Shows `html` in place of the page's document and prints it to a PDF, once its fonts and its

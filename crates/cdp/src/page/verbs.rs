@@ -5,7 +5,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::join;
 
-use super::keys::{Leave, TypingPlan, key_for, plain_key};
+use super::keys::{Key, Leave, TypingPlan, key_for, plain_key};
 use super::{Node, Page, PageError, Point, gone};
 use crate::client::Command;
 use crate::commands::dom::{Focus, GetFrameOwner, SetFileInputFiles};
@@ -156,6 +156,12 @@ impl Page {
             pressed.opened = Some(self.opened().await?);
         }
         Ok(pressed)
+    }
+
+    /// Presses `key` in `node`. Enter in a field outside a list can submit a form.
+    pub async fn press(&self, node: &Node, key: Key) -> Result<(), PageError> {
+        self.focus(node).await?;
+        self.press_key(node, key.event()).await
     }
 
     /// Turns a checkbox or a radio button on or off. It sends nothing when the node already is.

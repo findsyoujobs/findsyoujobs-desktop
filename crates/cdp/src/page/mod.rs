@@ -32,7 +32,7 @@ use crate::error::CdpError;
 use state::{Document, Listener, PageState};
 
 pub use error::PageError;
-pub use keys::{Keystroke, Leave, TypingPlan};
+pub use keys::{Key, Keystroke, Leave, TypingPlan};
 pub use read::{AxEntry, Paper, PdfOptions};
 pub use state::{Dialog, DialogAnswer};
 pub use verbs::{MousePath, PathStep, Pressed};
@@ -260,6 +260,27 @@ impl Page {
     /// The 1 node that matches `selector`, as soon as there is one in any frame. It waits
     /// through every load of the page, for as long as its caller lets it.
     pub async fn wait_for(&self, selector: &str) -> Result<Node, PageError> {
+        let appears = format!("{VERBS}.appears({})", json!(selector));
+        loop {
+            self.first_answer(&appears).await?;
+            match self.find(selector).await {
+                Err(PageError::SelectorMissing { .. } | PageError::NodeGone { .. }) => {}
+                found => return found,
+            }
+        }
+    }
+
+    /// What `script` reads, as soon as it reads something in any frame. The script is a function that
+    /// gets the app's helpers and gives `null` until then. It runs again at each change of the page's
+    /// nodes and in each new document, for as long as its caller lets it.
+    pub async fn wait_until<T: DeserializeOwned>(&self, script: &str) -> Result<T, PageError> {
+        let until = format!(
+            "(() => {{ const verbs = {VERBS}; return verbs.until(() => ({script})(verbs)); }})()"
+        );
+        parsed(self.first_answer(&until).await?)
+    }
+
+    async fn first_answer(&self, call: &str) -> Result<Value, PageError> {
         let mut state = self.0.state.subscribe();
         loop {
             let documents = {
@@ -269,17 +290,13 @@ impl Page {
             };
             let mut watches = JoinSet::new();
             for document in documents.clone() {
-                let page = self.clone();
-                let call = format!("{VERBS}.appears({})", json!(selector));
+                let (page, call) = (self.clone(), call.to_owned());
                 watches.spawn(async move { page.evaluate_in(&document, call).await });
             }
             loop {
                 select! {
                     Some(watched) = watches.join_next() => match watched {
-                        Ok(Ok(_)) => match self.find(selector).await {
-                            Err(PageError::SelectorMissing { .. } | PageError::NodeGone { .. }) => break,
-                            found => return found,
-                        },
+                        Ok(Ok(answer)) => return Ok(answer),
                         Ok(Err(PageError::NodeGone { .. })) => {}
                         Ok(Err(error)) => return Err(error),
                         Err(cause) => return Err(CdpError::BrowserCrashed { cause: cause.to_string() }.into()),
@@ -440,6 +457,49 @@ impl Page {
         Ok(evaluated.into_value()?)
     }
 
+    /// What `script` reads in every frame, each thing with its node. The script is a function that
+    /// gets the app's helpers and gives a list of `[node, what it reads]`.
+    pub async fn survey<T: DeserializeOwned>(
+        &self,
+        script: &str,
+    ) -> Result<Vec<(Node, T)>, PageError> {
+        let documents = self.documents()?;
+        let mut all = Vec::new();
+        for document in documents {
+            let own = self.is_own(&document);
+            match self.survey_in(document, script).await {
+                Ok(read) => all.extend(read),
+                Err(PageError::NodeGone { .. }) if !own => {}
+                Err(error) => return Err(error),
+            }
+        }
+        Ok(all)
+    }
+
+    async fn survey_in<T: DeserializeOwned>(
+        &self,
+        document: Document,
+        script: &str,
+    ) -> Result<Vec<(Node, T)>, PageError> {
+        let session = Some(&document.session);
+        let client = &self.0.client;
+        let lost = |error| self.gone(&document, error);
+        let world = self.world(&document.session, &document.frame).await;
+        let read = Evaluate::keeping(world.map_err(lost)?, format!("({script})({VERBS})"));
+        let list = client.call(session, &read).await.map_err(lost)?;
+        let list = list.into_object()?;
+        let nodes =
+            CallFunctionOn::keeping(&list, "function () { return this.map((item) => item[0]); }");
+        let nodes = client.call(session, &nodes).await.map_err(lost)?;
+        let nodes = self.nodes_of(&document, nodes.into_object()?).await?;
+        let read = "function () { return this.map((item) => item[1]); }";
+        let read = CallFunctionOn::new(&list, read, vec![]);
+        let read = client.call(session, &read).await.map_err(lost)?;
+        let read: Vec<T> = parsed(read.into_value()?)?;
+        self.release(&document.session, list).await;
+        Ok(nodes.into_iter().zip(read).collect())
+    }
+
     async fn query_in(&self, document: Document, selector: &str) -> Result<Vec<Node>, PageError> {
         let session = Some(&document.session);
         let client = &self.0.client;
@@ -448,7 +508,17 @@ impl Page {
         let find = format!("{VERBS}.find({})", json!(selector));
         let find = Evaluate::keeping(world.map_err(lost)?, find);
         let list = client.call(session, &find).await.map_err(lost)?;
-        let list = list.into_object()?;
+        self.nodes_of(&document, list.into_object()?).await
+    }
+
+    async fn nodes_of(
+        &self,
+        document: &Document,
+        list: RemoteObjectId,
+    ) -> Result<Vec<Node>, PageError> {
+        let session = Some(&document.session);
+        let client = &self.0.client;
+        let lost = |error| self.gone(document, error);
         let all = GetProperties {
             object_id: list.clone(),
             own_properties: true,
@@ -485,10 +555,32 @@ impl Page {
         }
     }
 
+    /// What `script` reads from `node`. The script is a function that gets the app's helpers, the node
+    /// and `arguments`.
+    pub async fn ask<T: DeserializeOwned>(
+        &self,
+        node: &Node,
+        script: &str,
+        arguments: Vec<Value>,
+    ) -> Result<T, PageError> {
+        let read = format!("((...given) => ({script})({VERBS}, ...given))");
+        self.call_on(node, &read, arguments).await
+    }
+
     async fn on<T: DeserializeOwned>(
         &self,
         node: &Node,
         verb: &str,
+        arguments: Vec<Value>,
+    ) -> Result<T, PageError> {
+        self.call_on(node, &format!("{VERBS}.{verb}"), arguments)
+            .await
+    }
+
+    async fn call_on<T: DeserializeOwned>(
+        &self,
+        node: &Node,
+        function: &str,
         arguments: Vec<Value>,
     ) -> Result<T, PageError> {
         self.still_there(node)?;
@@ -505,7 +597,7 @@ impl Page {
         let function = format!(
             "async function (...given) {{
                 if (!this.isConnected || this.ownerDocument !== document) return {{ gone: true }};
-                return {{ done: await {VERBS}.{verb}(this, ...given) }};
+                return {{ done: await {function}(this, ...given) }};
             }}"
         );
         let call = CallFunctionOn::new(&object, &function, arguments);

@@ -132,9 +132,39 @@ impl Command for PrintToPdf {
     type Reply = Base64File;
 }
 
-/// Takes a PNG of what the page shows.
+/// Takes a PNG of what the page shows, or of a part of it that may reach beyond the view.
+#[derive(Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CaptureScreenshot {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    clip: Option<Clip>,
+    capture_beyond_viewport: bool,
+}
+
 #[derive(Serialize)]
-pub struct CaptureScreenshot {}
+struct Clip {
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+    scale: f64,
+}
+
+impl CaptureScreenshot {
+    /// The page from its top left corner, at this size.
+    pub fn beyond_view(width: f64, height: f64) -> Self {
+        Self {
+            clip: Some(Clip {
+                x: 0.0,
+                y: 0.0,
+                width,
+                height,
+                scale: 1.0,
+            }),
+            capture_beyond_viewport: true,
+        }
+    }
+}
 
 impl Command for CaptureScreenshot {
     const METHOD: &'static str = "Page.captureScreenshot";

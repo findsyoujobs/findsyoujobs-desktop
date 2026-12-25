@@ -120,25 +120,40 @@
     return activates(hit, node) ? { x, y } : { blocked: describe(hit) };
   };
 
+  const until = (read) =>
+    new Promise((done) => {
+      globalThis.watch?.disconnect();
+      const look = () => {
+        for (const root of everyRoot(document)) {
+          watch.observe(root, { attributes: true, characterData: true, childList: true, subtree: true });
+        }
+        const seen = read() ?? null;
+        if (seen !== null) {
+          watch.disconnect();
+          done(seen);
+        }
+      };
+      const watch = new MutationObserver(look);
+      globalThis.watch = watch;
+      look();
+    });
+
   return {
+    everyRoot,
+
+    labelsOf,
+
+    drawn,
+
+    valueOf,
+
+    judge,
+
     find,
 
-    appears: (selector) =>
-      new Promise((done) => {
-        globalThis.watch?.disconnect();
-        const look = () => {
-          for (const root of everyRoot(document)) {
-            watch.observe(root, { attributes: true, characterData: true, childList: true, subtree: true });
-          }
-          if (find(selector).length > 0) {
-            watch.disconnect();
-            done(true);
-          }
-        };
-        const watch = new MutationObserver(look);
-        globalThis.watch = watch;
-        look();
-      }),
+    until,
+
+    appears: (selector) => until(() => find(selector).length > 0 || null),
 
     text: (node) => node.innerText ?? node.textContent,
 
