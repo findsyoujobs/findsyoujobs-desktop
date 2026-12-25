@@ -1,6 +1,7 @@
 #![cfg(unix)]
 
 mod chrome;
+mod crash_handler;
 mod waits;
 
 use std::fs::{self, File};

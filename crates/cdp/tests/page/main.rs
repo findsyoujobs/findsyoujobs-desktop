@@ -2,6 +2,8 @@
 
 #[path = "../chrome/mod.rs"]
 mod chrome;
+#[path = "../crash_handler/mod.rs"]
+mod crash_handler;
 mod fields;
 mod frames;
 mod loads;
