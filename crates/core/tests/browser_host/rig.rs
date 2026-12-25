@@ -64,8 +64,10 @@ impl Log {
 }
 
 impl Rig {
+    /// The app's clock stands still, so none of its deadlines ends work that a busy computer does
+    /// slowly.
     pub async fn start() -> Result<Self, Failure> {
-        Self::with_clock(Clock::start(0)).await
+        Self::with_clock(Clock::seam(0, 0).0).await
     }
 
     pub async fn with_clock(clock: Clock) -> Result<Self, Failure> {
