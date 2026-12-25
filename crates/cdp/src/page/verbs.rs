@@ -47,13 +47,16 @@ impl MousePath {
     }
 }
 
-/// What a node reads after a click reached it. Both are `None` when the click left the page.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+/// What a node reads after a click reached it. The first 2 are `None` when the click left the page.
+#[derive(Clone, Default, Deserialize)]
 pub struct Pressed {
     /// Whether a checkbox, a radio button or a switch is on.
     pub checked: Option<bool>,
     /// Whether the list or the section it opens is open.
     pub expanded: Option<bool>,
+    /// The tab the click opened. It closes when the last clone of it drops.
+    #[serde(skip)]
+    pub opened: Option<Page>,
 }
 
 #[derive(Default, Deserialize)]
@@ -64,6 +67,10 @@ struct Checked {
     hidden: bool,
     blocked: Option<String>,
     breaks: bool,
+    format: Option<String>,
+    outside: Option<String>,
+    picked: bool,
+    accept: Option<String>,
     offered: Option<Vec<String>>,
     x: f64,
     y: f64,
@@ -113,6 +120,12 @@ impl Checked {
         if self.breaks {
             return Err(PageError::LineBreakRefused);
         }
+        if let Some(kind) = self.format {
+            return Err(PageError::FormatRefused { kind });
+        }
+        if let Some(message) = self.outside {
+            return Err(PageError::FieldInvalid { message });
+        }
         if let Some(by) = self.blocked {
             return Err(PageError::ClickBlocked { by });
         }
@@ -124,6 +137,7 @@ impl Page {
     /// Moves the mouse along `path` to the middle of `node` and clicks it. A checkbox or a radio
     /// button that the page draws through its label is clicked on that label.
     pub async fn click(&self, node: &Node, path: &MousePath) -> Result<Pressed, PageError> {
+        let windows = self.windows();
         let at = self.reach(node, path, "click").await?;
         let press = async {
             self.mouse_event(MouseAction::Press, at).await?;
@@ -134,10 +148,14 @@ impl Page {
         if !receipt?.is_some_and(|click| click.trusted) {
             return Err(PageError::ClickNotReceived);
         }
-        match self.on(node, "pressed", vec![]).await {
-            Err(PageError::NodeGone { .. }) => Ok(Pressed::default()),
-            read => read,
+        let mut pressed: Pressed = match self.on(node, "pressed", vec![]).await {
+            Err(PageError::NodeGone { .. }) => Pressed::default(),
+            read => read?,
+        };
+        if self.windows() > windows {
+            pressed.opened = Some(self.opened().await?);
         }
+        Ok(pressed)
     }
 
     /// Turns a checkbox or a radio button on or off. It sends nothing when the node already is.
@@ -161,13 +179,25 @@ impl Page {
     }
 
     /// Types `plan` into `node` in place of what it holds, and returns the value the field then has.
-    /// The page judges the field only when the plan leaves it.
+    /// The page judges the field only when the plan leaves it. A date or a time goes in at once, in
+    /// the format its field keeps, such as `2026-12-25`, and 2 trusted keys tell the page.
     pub async fn type_text(&self, node: &Node, plan: &TypingPlan) -> Result<String, PageError> {
         let text = plan.text();
         let breaks = json!(text.contains('\n'));
-        let ready: Checked = self.on(node, "startTyping", vec![breaks]).await?;
-        ready.passed(TYPED)?;
+        let ready: Checked = self
+            .on(node, "startTyping", vec![breaks, json!(text)])
+            .await?;
+        let picked = ready.passed(TYPED)?.picked;
         self.focus(node).await?;
+        if picked {
+            self.on::<Value>(node, "hold", vec![json!(text)]).await?;
+            self.press_key(node, plain_key("ArrowUp", 38)).await?;
+            self.press_key(node, plain_key("ArrowDown", 40)).await?;
+            if plan.leave == Leave::Tab {
+                self.on::<Value>(node, "leave", vec![]).await?;
+            }
+            return self.typed(node, &text, plan.leave).await;
+        }
         let held: Checked = self.on(node, "selectAll", vec![]).await?;
         if plan.keys.is_empty() && held.filled {
             self.press_key(node, plain_key("Backspace", 8)).await?;
@@ -186,12 +216,16 @@ impl Page {
         if plan.leave == Leave::Tab {
             self.press_key(node, plain_key("Tab", 9)).await?;
         }
+        self.typed(node, &text, plan.leave).await
+    }
+
+    async fn typed(&self, node: &Node, text: &str, leave: Leave) -> Result<String, PageError> {
         let read: FieldRead = self.on(node, "typed", vec![]).await?;
         if read.value != text {
             return Err(PageError::ValueChanged { read: read.value });
         }
         match read.invalid {
-            Some(message) if plan.leave == Leave::Tab => Err(PageError::FieldInvalid { message }),
+            Some(message) if leave == Leave::Tab => Err(PageError::FieldInvalid { message }),
             _ => Ok(read.value),
         }
     }
@@ -230,12 +264,15 @@ impl Page {
         }
     }
 
-    /// Puts `files` in a file input, a hidden one included.
+    /// Puts `files` in a file input, a hidden one included. The input's `accept` list has to take each.
     pub async fn upload(&self, node: &Node, files: &[PathBuf]) -> Result<(), PageError> {
         let wanted = listed(files)?;
-        let count = json!(files.len());
-        let ready: Checked = self.on(node, "startUpload", vec![count]).await?;
-        ready.passed(FILES)?;
+        let kinds: Vec<_> = files.iter().map(|file| kind_of(file)).collect();
+        let ready: Checked = self.on(node, "startUpload", vec![json!(kinds)]).await?;
+        if let Some(accept) = ready.passed(FILES)?.accept {
+            let file = names(&wanted);
+            return Err(PageError::FileTypeRefused { file, accept });
+        }
         let set = SetFileInputFiles {
             files: files.to_vec(),
             backend_node_id: node.id,
@@ -386,6 +423,21 @@ impl Page {
         self.call(&up).await?;
         Ok(())
     }
+}
+
+/// The ending of a file's name, and the media type of the kinds of file the app sends.
+fn kind_of(file: &Path) -> Value {
+    let ending = file.extension().unwrap_or_default().to_string_lossy();
+    let ending = ending.to_lowercase();
+    let media_type = match ending.as_str() {
+        "pdf" => "application/pdf",
+        "docx" => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "txt" => "text/plain",
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        _ => "",
+    };
+    json!({"ending": format!(".{ending}"), "type": media_type})
 }
 
 fn listed(files: &[PathBuf]) -> Result<Vec<ListedFile>, PageError> {

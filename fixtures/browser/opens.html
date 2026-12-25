@@ -1,0 +1,14 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>opens</title>
+<a id="link" href="/next.html" target="_blank" rel="noopener">Apply on our site</a>
+<button id="script">Apply</button>
+<button id="stays">Stay</button>
+<button id="later">Apply later</button>
+<script>
+  document.getElementById("script").addEventListener("click", () => window.open("/next.html"));
+  document.getElementById("later").addEventListener("click", async () => {
+    await fetch("/next.html");
+    window.open("/next.html");
+  });
+</script>

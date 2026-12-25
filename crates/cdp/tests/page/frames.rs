@@ -11,7 +11,6 @@ async fn every_frame_is_read_filled_and_clicked() -> Outcome {
     done(page.type_text(&email, &typed("ada@example.com"))).await?;
     let file = done(page.find("#middle-resume")).await?;
     done(page.upload(&file, &[fixture("resume.html").canonicalize()?])).await?;
-    done(page.wait_for(".verify")).await?;
     let mut buttons = done(page.query(".verify")).await?;
     while buttons.len() < 2 {
         buttons = done(page.query(".verify")).await?;

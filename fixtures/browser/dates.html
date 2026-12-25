@@ -1,0 +1,16 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>dates</title>
+<input id="date" type="date" value="2020-01-31">
+<input id="bounded" type="date" min="2026-12-01" max="2026-12-31">
+<input id="month" type="month">
+<input id="week" type="week">
+<input id="time" type="time">
+<input id="both" type="datetime-local">
+<input id="stuck" type="date">
+<p id="events"></p>
+<script>
+  const byId = (id) => document.getElementById(id);
+  byId("date").addEventListener("input", (event) => { byId("events").textContent += `${event.target.value} ${event.isTrusted};`; });
+  byId("stuck").addEventListener("input", (event) => { event.target.value = "2001-01-01"; });
+</script>
