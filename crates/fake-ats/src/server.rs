@@ -134,7 +134,10 @@ async fn serve(mut socket: TcpStream, seen: &watch::Sender<Seen>) -> io::Result<
             seen.send_modify(|seen| seen.sent.push(sent));
             match scenario {
                 "held" => return hold(socket).await,
-                "broken" => Reply::new("500 Internal Server Error", "text/plain", "broken"),
+                "broken" => {
+                    let words = "Internal Server Error";
+                    Reply::new("500 Internal Server Error", "text/plain", words)
+                }
                 _ if system == "lever" => Reply {
                     location: Some(format!("/{system}/{scenario}/jobs/1/{}", lands(scenario))),
                     ..Reply::new("303 See Other", "text/plain", "")

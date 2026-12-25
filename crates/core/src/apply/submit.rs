@@ -51,7 +51,9 @@ const ALREADY: [&str; 7] = [
     "applied for this job before",
     "duplicate application",
 ];
-const REFUSED: [&str; 10] = [
+const REFUSED: [&str; 12] = [
+    "maximum number of applications",
+    "we limit applications",
     "couldn t submit",
     "could not submit",
     "unable to submit",
@@ -272,9 +274,18 @@ fn proves_no_press(error: &BrowserError) -> bool {
     )
 }
 
-/// Reads the page until it says what became of the form, or the deadline passes.
-async fn settled(ctx: &Ctx, sheet: &Sheet, before: &Shown) -> Verdict {
+/// Reads the page until it says what became of the form, or the deadline passes. `told` hears that
+/// this deadline runs. It gives the last address the page showed too, because a page that waits for its
+/// server may answer nothing more.
+async fn settled(
+    ctx: &Ctx,
+    sheet: &Sheet,
+    before: &Shown,
+    told: impl FnOnce(),
+) -> (Verdict, String) {
+    let mut url = before.url().to_owned();
     let read = async {
+        told();
         let mut known = before.marks();
         loop {
             match sheet.changed(&known, Deadline::SUBMIT_ANSWER).await {
@@ -284,6 +295,7 @@ async fn settled(ctx: &Ctx, sheet: &Sheet, before: &Shown) -> Verdict {
             }
             match Shown::read(sheet).await {
                 Ok(now) => {
+                    now.url().clone_into(&mut url);
                     if let Some(verdict) = judge(before, &now) {
                         return verdict;
                     }
@@ -295,7 +307,8 @@ async fn settled(ctx: &Ctx, sheet: &Sheet, before: &Shown) -> Verdict {
         }
     };
     let ended = ctx.clock.within(Deadline::SUBMIT_ANSWER, read).await;
-    ended.unwrap_or_else(|_| Verdict::Unclear("the page said nothing in time".to_owned()))
+    let late = |_| Verdict::Unclear("the page said nothing in time".to_owned());
+    (ended.unwrap_or_else(late), url)
 }
 
 /// Clicks submit and settles what became of it. This is the point of no return: the database says
@@ -380,17 +393,7 @@ async fn clicked(
         Err(error) => eprintln!("the submit click ended with {error}, so the app reads the page"),
         Ok(_) => {}
     }
-    told();
-    let verdict = settled(ctx, sheet, before).await;
-    let url = match sheet.sights().await {
-        Ok(sights) => Shown {
-            sights,
-            ..Shown::default()
-        }
-        .url()
-        .to_owned(),
-        Err(_) => before.url().to_owned(),
-    };
+    let (verdict, url) = settled(ctx, sheet, before, told).await;
     match ended(verdict, url) {
         Err(fields) => {
             back().await?;

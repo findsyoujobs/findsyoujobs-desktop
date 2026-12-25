@@ -5,8 +5,8 @@
   const OUTSIDE = "header, nav, footer, [role=banner], [role=navigation], [role=search], [role=contentinfo]";
   const WHOLE = "form, main, body, [role=main], [role=dialog], [role=form]";
   const UNREAD = "input, textarea, select, button, option, script, style, svg, noscript, [role=listbox], [role=option], [role=menu], [aria-live]";
-  const ERROR = "[role=alert], [class*=error i], [data-automation-id=errorMessage]";
-  const stale = (globalThis.stale ??= new WeakSet());
+  const ERROR = "[role=alert], [class*=error i], [class*=failure i], [data-automation-id=errorMessage]";
+  const stale = (globalThis.stale ??= new WeakMap());
   const GROUPS = new Set(["radio", "checkboxes", "buttons"]);
   const BUTTONS = new Set(["button", "image", "reset", "submit", "hidden"]);
   const MARK = /[*✱＊]/g;
@@ -103,6 +103,12 @@
     return "";
   };
 
+  const sectionOf = (node, question) => {
+    const inside = [...question.querySelectorAll("h1, h2, h3, h4, h5, [role=heading]")];
+    const above = inside.filter((heading) => heading.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING);
+    return above.length ? words(above.at(-1)) : headingOf(question);
+  };
+
   const questionText = (group) => {
     const [first] = group;
     const stop = questionOf(group);
@@ -157,13 +163,21 @@
 
   const wrongNodes = () => [...find(ERROR).filter(isError), ...find("[aria-invalid=true]")];
 
-  const errorOf = (group, question) => {
+  const isNew = (node) => stale.get(node) !== clean(node.innerText);
+
+  const complaints = () =>
+    find(ERROR)
+      .filter(isError)
+      .flatMap((box) => [...box.querySelectorAll("*")].filter((node) => node.childElementCount === 0).map((node) => ({ words: clean(node.innerText), is_new: isNew(box) })));
+
+  const errorOf = (group, question, label) => {
     const [node] = group;
     const { invalid } = judge(node);
     const drawnError = [...question.querySelectorAll(ERROR)].find(isError);
-    if (drawnError) return { words: clean(drawnError.innerText), is_new: !stale.has(drawnError) };
-    if (node.getAttribute("aria-invalid") !== "true") return null;
-    return { words: invalid || "invalid", is_new: !stale.has(node) };
+    if (drawnError) return { words: clean(drawnError.innerText), is_new: isNew(drawnError) };
+    if (node.getAttribute("aria-invalid") === "true") return { words: invalid || "invalid", is_new: isNew(node) };
+    const named = label && complaints().find((one) => one.words.endsWith(`: ${label}`));
+    return named || null;
   };
 
   const refusalOf = (group) => {
@@ -180,6 +194,7 @@
     if (node.type === "file") return "file";
     if (node.localName === "button") return "menu";
     if (role === "spinbutton" && node.type !== "number") return "text";
+    if (node.dataset.uxiWidgetType === "selectinput") return "prompt";
     const list = /list|both/.test(node.getAttribute("aria-autocomplete") ?? "");
     if (role === "combobox" || list) return "combobox";
     if (role === "switch" || role === "checkbox" || node.type === "checkbox") return "checkbox";
@@ -198,6 +213,7 @@
       const shown = clean(node.innerText);
       return NOT_CHOSEN.test(shown) ? "" : shown;
     }
+    if (control === "prompt") return chosenIn(question).join("\n");
     if (control === "combobox") return chosenIn(question).join("\n") || (node.value ?? "");
     if (control === "checkbox") return "";
     return valueOf(node) ?? "";
@@ -215,23 +231,24 @@
     const isGroup = GROUPS.has(control);
     const question = questionOf(group);
     const { text, from } = labelOf(isGroup ? group : node, isGroup);
-    const inner = !isGroup && node.closest("[role=group], fieldset");
-    const around = inner && inner.querySelectorAll(CONTROL).length > 1 ? readable(words(byId(inner, "aria-labelledby")[0] ?? inner.querySelector(":scope > legend") ?? document.createElement("i"))) : "";
+    const box = !isGroup && node.closest("[role=group], fieldset");
+    const name = box && (box.querySelectorAll(CONTROL).length > 1 || node.getAttribute("role") === "spinbutton") && (byId(box, "aria-labelledby")[0] ?? box.querySelector(":scope > legend"));
+    const around = name ? readable(words(name)) : "";
     const label = clean(text.replace(MARK, "").replace(/\(\s*(required|optional)\s*\)/gi, "")).replace(/\s*:$/, "");
     return {
-      section: headingOf(question),
+      section: sectionOf(node, around && !question.contains(box) ? box : question),
       within: clean(around.replace(MARK, "")),
       label,
       control,
       kind: node.type ?? "",
-      required: !OPTIONAL.test(text) && isMarked(group, text, from),
+      required: !OPTIONAL.test(text) && (isMarked(group, text, from) || isMarked([], around, [])),
       multiple: node.multiple === true || node.getAttribute("aria-multiselectable") === "true" || /\[\]$/.test(node.id) || control === "checkboxes",
       value: isGroup ? "" : holds(node, control, question),
       on: !isGroup && control === "checkbox" && isOn(node),
       limit: node.maxLength > 0 ? node.maxLength : null,
       format: clean(node.placeholder),
       trap: isTrap(node, text),
-      error: errorOf(group, question),
+      error: errorOf(group, question, label),
       refusal: refusalOf(group),
       about: clean(question.innerText).slice(0, 600),
       choices,
@@ -312,13 +329,20 @@
 
   const options = (field, typed) => {
     globalThis.asked = field;
-    const isOption = (node) => !isBusy(node) && !NOTHING_FOUND.test(node.innerText);
+    const isOption = (node) => !isBusy(node) && !NOTHING_FOUND.test(node.innerText) && !NOT_CHOSEN.test(clean(node.innerText));
     const list = listOf(field).filter(isOption);
     const wanted = clean(typed).toLowerCase().split(/[\s,]+/)[0];
     const fresh = !wanted || list.some((option) => clean(option.innerText).toLowerCase().includes(wanted));
     if (list.length && fresh) return list.map((option) => clean(option.innerText));
-    const open = [...byId(field, "aria-controls"), questionOf([field])];
+    const open = [...byId(field, "aria-controls"), questionOf([field]), ...find("[role=listbox]").filter(seen)];
     return open.some((one) => NOTHING_FOUND.test(one.innerText ?? "")) ? [] : null;
+  };
+
+  const below = (field, offered) => {
+    if (chosenIn(questionOf([field])).length) return [];
+    const list = listOf(field).filter((node) => !isBusy(node)).map((option) => clean(option.innerText));
+    if (!list.length) return field.dataset.uxiWidgetType === "selectinput" ? null : [];
+    return list.every((option) => offered.includes(option)) ? null : list;
   };
 
   const busy = () => find("*").some((node) => node.childElementCount === 0 && isBusy(node) && seen(node));
@@ -342,6 +366,7 @@
           link: node.localName === "a",
           outside: node.closest(OUTSIDE) !== null,
           off: node.disabled === true || node.getAttribute("aria-disabled") === "true",
+          section: headingOf(node),
           over: (() => {
             for (let up = node; up; up = parentOf(up)) {
               if (/^(fixed|sticky)$/.test(getComputedStyle(up).position) || up.matches("[role=dialog], dialog")) return clean(up.innerText).slice(0, 300);
@@ -373,7 +398,7 @@
   const isLoaded = () => document.readyState === "complete";
 
   const mark = () => {
-    const shown = `${location.href}\n${text().join("\n")}\n${wrongNodes().filter((node) => !stale.has(node)).length}\n${challenge()}\n${isLoaded()}`;
+    const shown = `${location.href}\n${text().join("\n")}\n${wrongNodes().filter(isNew).length}\n${challenge()}\n${isLoaded()}`;
     let hash = 0;
     for (const char of shown) hash = (Math.imul(hash, 31) + char.codePointAt(0)) | 0;
     return `${performance.timeOrigin} ${hash}`;
@@ -381,12 +406,13 @@
 
   return {
     remember: () => {
-      for (const node of wrongNodes()) stale.add(node);
+      for (const node of wrongNodes()) stale.set(node, clean(node.innerText));
       return [];
     },
     fields,
     buttons,
     options,
+    below,
     page,
     changed: (known) => (known.includes(mark()) ? null : page()),
     listed: () => (globalThis.asked ? listOf(globalThis.asked).map((option) => [option, clean(option.innerText)]) : []),

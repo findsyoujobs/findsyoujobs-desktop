@@ -10,9 +10,10 @@ use serde_json::json;
 
 use super::ask::{self, Material};
 use super::form::{Choice, Control, FieldKey, Sheet, Spot, same_text};
-use super::rules::{Decision, Fill, Me};
+use super::rules::{Decision, Fill, Me, Part, SOURCE, is_phone_code};
 use super::words::Said;
 use crate::browser::{BrowserError, PageError};
+use crate::clock::Deadline;
 use crate::documents;
 use crate::error::{CoreError, ErrorCode};
 use crate::runner::kinds::OpCtx;
@@ -171,14 +172,20 @@ impl Filler {
     pub async fn fill_page(&mut self) -> Result<(), Stop> {
         for _ in 0..MOST_LOOKS {
             self.sheet.end_banner().await?;
-            let spots = self.sheet.fields().await?;
+            let mut spots = self.sheet.fields().await?;
+            if self.add_entries(&spots).await? {
+                spots = self.sheet.fields().await?;
+            }
+            self.me.has_code_apart |= spots.iter().any(|spot| is_phone_code(&spot.field));
             for spot in &spots {
                 let first = self.first.entry(spot.key.clone());
                 first.or_insert_with(|| spot.field.value.clone());
             }
             let mut new: Vec<Spot> = spots.into_iter().filter(|spot| self.is_new(spot)).collect();
-            if new.iter().any(|spot| spot.field.control == Control::File) {
-                new.retain(|spot| spot.field.control == Control::File);
+            for first in [Control::File, Control::Checkbox] {
+                if new.iter().any(|spot| spot.field.control == first) {
+                    new.retain(|spot| spot.field.control == first);
+                }
             }
             if new.is_empty() {
                 return self.verify().await;
@@ -187,6 +194,32 @@ impl Filler {
         }
         let detail = "the form asks more after each answer";
         Err(Stop::new(Status::Failed, ErrorCode::FormStuck, detail))
+    }
+
+    /// Presses "Add" until the page has room for every job and every degree of the resume.
+    async fn add_entries(&self, spots: &[Spot]) -> Result<bool, Stop> {
+        let mut has_added = false;
+        for part in [Part::Jobs, Part::Degrees] {
+            let shown = spots.iter().filter_map(|spot| Part::of(&spot.key));
+            let shown = shown.filter(|(own, _)| *own == part);
+            let shown = shown.map(|(_, at)| at + 1).max().unwrap_or(0);
+            for _ in shown..self.me.heads(part).len() {
+                let buttons = self.sheet.buttons().await?.into_iter();
+                let mut adds = buttons.filter(|(_, one)| {
+                    let heading = Said::new(&format!("{} {}", one.section, one.text));
+                    one.adds() && Part::named(&heading) == Some(part)
+                });
+                let Some((node, _)) = adds.next() else {
+                    break;
+                };
+                let sights = self.sheet.sights().await?;
+                let known: Vec<String> = sights.into_iter().map(|sight| sight.mark).collect();
+                self.sheet.click(&node).await?;
+                self.sheet.changed(&known, Deadline::FORM_SHOWS).await?;
+                has_added = true;
+            }
+        }
+        Ok(has_added)
     }
 
     fn is_new(&self, spot: &Spot) -> bool {
@@ -300,7 +333,10 @@ impl Filler {
 
     async fn options(&self, spot: &Spot) -> Result<Vec<String>, Stop> {
         let field = &spot.field;
-        let is_closed = matches!(field.control, Control::Combobox | Control::Menu);
+        let is_closed = matches!(
+            field.control,
+            Control::Combobox | Control::Prompt | Control::Menu
+        );
         if !is_closed || field.trap {
             return Ok(super::rules::shown(&field.choices));
         }
@@ -424,16 +460,22 @@ impl Filler {
                     sheet.click(node).await?;
                 }
             }
-            (Control::Combobox | Control::Menu, Fill::Pick(labels)) => {
+            (Control::Combobox | Control::Prompt | Control::Menu, Fill::Pick(labels)) => {
+                let mut held = Vec::new();
                 for label in labels {
-                    let is_it = |offered: &[String]| offered.iter().position(|one| one == label);
-                    if sheet.pick(spot, "", is_it).await?.is_none() {
+                    let is_it = |offered: &[String]| {
+                        let own = offered.iter().position(|one| one == label);
+                        own.or_else(|| SOURCE.among(offered))
+                    };
+                    let Some(leaf) = sheet.pick(spot, "", is_it).await? else {
                         return Ok(None);
-                    }
+                    };
+                    held.push(leaf);
                 }
                 if spot.field.multiple {
                     sheet.finish(spot).await?;
                 }
+                return Ok(Some(Fill::Pick(held)));
             }
             (_, Fill::Search(typed, want)) => {
                 let picked = sheet

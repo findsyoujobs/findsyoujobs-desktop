@@ -36,7 +36,8 @@ const MOST_CLICKS: u8 = 3;
 /// Fewer fields than this, with no email and no file among them, are a search or a sign-up.
 const FEWEST_FIELDS: usize = 4;
 
-const CLOSED: [&str; 18] = [
+const CLOSED: [&str; 19] = [
+    "you are looking for doesn t exist",
     "no longer open",
     "no longer accepting",
     "no longer available",
@@ -237,6 +238,7 @@ async fn sent(run: OpCtx, run_id: &str, application: String, found: Found) -> Re
         applied_to: found.applied_to,
         today: [1970, 1, 1],
         resume,
+        has_code_apart: false,
     };
     let tab = ctx.browser.open(Jar::Profile).await?;
     let sheet = Sheet::new(ctx.clone(), tab);
@@ -311,8 +313,9 @@ async fn to_the_form(mut sheet: Sheet) -> Result<Sheet, Stop> {
         let buttons = sheet.buttons().await?;
         let opens = buttons
             .into_iter()
-            .find(|(_, one)| one.opens_form() && !one.off);
-        if let Some((node, _)) = opens
+            .filter_map(|(node, one)| Some((one.opens_form()?, node)));
+        let opens = opens.min_by_key(|(at, _)| *at);
+        if let Some((_, node)) = opens
             && sheet.click(&node).await?.opened
         {
             sheet = sheet.opened().await?;

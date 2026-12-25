@@ -206,7 +206,11 @@ fn checked(answer: &Answer, asked: &Asked, material: &Material) -> Result<Option
     let [text] = &texts[..] else {
         return Err("it takes 1 text".to_owned());
     };
-    if let Some(head) = &asked.head {
+    if asked.head.is_some() && field.control == Control::LongText {
+        if !own.has(text) {
+            return Err("it is not copied from the resume".to_owned());
+        }
+    } else if let Some(head) = &asked.head {
         if !Text::new(&[head]).has(text) {
             return Err(format!("this entry of the resume does not say \"{text}\""));
         }
@@ -229,7 +233,7 @@ fn checked(answer: &Answer, asked: &Asked, material: &Material) -> Result<Option
         return Err("the field takes a number alone".to_owned());
     }
     Ok(Some(match field.control {
-        Control::Combobox | Control::Typeahead | Control::Menu => {
+        Control::Combobox | Control::Prompt | Control::Typeahead | Control::Menu => {
             Fill::Search(text.clone(), Want::Named(text.clone()))
         }
         _ => Fill::Text(text.clone()),

@@ -29,6 +29,43 @@ pub(super) struct Me {
     /// The year, the month and the day where the candidate is.
     pub today: [u32; 3],
     pub resume: PathBuf,
+    /// The form asks for the country code of the phone in a field of its own.
+    pub has_code_apart: bool,
+}
+
+/// A part of the resume that a form asks for entry by entry.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Part {
+    Jobs,
+    Degrees,
+}
+
+impl Part {
+    pub fn named(heading: &Said) -> Option<Self> {
+        if heading.has_any(&["education", "academic", "school", "degree"]) {
+            return Some(Self::Degrees);
+        }
+        let is_job = !heading.has_any(&["equal employment", "equal opportunity"])
+            && heading.has_any(&[
+                "work experience",
+                "employment",
+                "work history",
+                "employment history",
+                "professional experience",
+            ]);
+        is_job.then_some(Self::Jobs)
+    }
+
+    /// The part that a field is about, and which entry of it, counted from 0.
+    pub fn of(key: &FieldKey) -> Option<(Self, usize)> {
+        let part = Self::named(&Said::new(&format!("{} {}", key.section, key.within)))?;
+        let number = |text: &String| text.split_whitespace().next_back()?.parse::<usize>().ok();
+        let number = number(&key.within).or_else(|| number(&key.section));
+        Some((
+            part,
+            number.map_or(key.nth, |number| number.saturating_sub(1)),
+        ))
+    }
 }
 
 /// What goes in a field.
@@ -183,6 +220,7 @@ const SKILL: &[&str] = &[
 ];
 const SOURCES: &[&str] = &[
     "company website",
+    "careers website",
     "company career site",
     "career site",
     "careers site",
@@ -198,6 +236,8 @@ const SOURCES: &[&str] = &[
     "internet",
     "other",
 ];
+/// The app applies on the employer's own site, so that is where the candidate heard of the job.
+pub(super) const SOURCE: Want = Want::FirstOf(SOURCES);
 const CAREERS_PAGE: &str = "Company careers page";
 
 impl Me {
@@ -224,7 +264,13 @@ impl Me {
             return missing(field);
         }
         if field.control == Control::Checkbox {
-            return tick(field, &label);
+            let goes_on = self.head(key).map(|head| Span::of(head).is_open);
+            return match goes_on {
+                Some(goes_on) if label.has_any(&["currently", "current", "present"]) => {
+                    Decision::Fill(Fill::Tick(goes_on), Source::Resume)
+                }
+                _ => tick(field, &label),
+            };
         }
         if label.key().is_empty() {
             return match field.required {
@@ -232,21 +278,32 @@ impl Me {
                 false => Decision::Leave,
             };
         }
-        self.entry(key, field, &label, options)
-            .or_else(|| self.known(field, &label, options))
-            .unwrap_or(Decision::AskModel)
+        let is_part = label.is_any(&["month", "day", "year"]) && !field.within.is_empty();
+        let asked = match is_part {
+            true => Said::new(&field.within),
+            false => label.saying(&Said::new(&self.company), "this company"),
+        };
+        let known = match self.head(key) {
+            Some(head) => self.entry(head, field, &label, options),
+            None => self.known(field, &asked, options),
+        };
+        known.unwrap_or(Decision::AskModel)
     }
 
     fn file(&self, field: &Field, label: &Said) -> Decision {
-        let around = Said::new(&format!("{} {}", field.within, field.about));
-        let says = |words: &[&str]| {
-            label.has_any(words) || label.key().is_empty() && around.has_any(words)
-        };
+        let around = format!("{} {} {}", field.section, field.within, field.about);
+        let around = Said::new(&around);
+        let names_no_file = label.key().is_empty()
+            || label.has_any(&["upload", "attach", "drop file", "select files"]);
+        let says = |words: &[&str]| label.has_any(words) || names_no_file && around.has_any(words);
         if says(&["cover letter", "covering letter", "motivation letter"]) {
             return match field.required {
                 true => Decision::AskModel,
                 false => Decision::Leave,
             };
+        }
+        if around.has("autofill") && !field.required {
+            return Decision::Leave;
         }
         if says(&["resume", "cv", "curriculum vitae", "lebenslauf"]) {
             return Decision::Fill(Fill::File(self.resume.clone()), Source::Resume);
@@ -259,34 +316,25 @@ impl Me {
 
     /// The head of the job or the degree that a field of a repeated section is about.
     pub fn head(&self, key: &FieldKey) -> Option<&String> {
-        let section = Said::new(&format!("{} {}", key.section, key.within));
-        let heads = if section.has_any(&["education", "academic", "school", "degree"]) {
-            &self.about.degrees
-        } else if section.has_any(&[
-            "work experience",
-            "employment",
-            "work history",
-            "employment history",
-            "professional experience",
-        ]) {
-            &self.about.jobs
-        } else {
-            return None;
-        };
-        let numbered = key.section.split_whitespace().next_back();
-        let numbered = numbered.and_then(|word| word.parse::<usize>().ok());
-        heads.get(numbered.map_or(key.nth, |number| number.saturating_sub(1)))
+        let (part, at) = Part::of(key)?;
+        self.heads(part).get(at)
+    }
+
+    pub fn heads(&self, part: Part) -> &[String] {
+        match part {
+            Part::Jobs => &self.about.jobs,
+            Part::Degrees => &self.about.degrees,
+        }
     }
 
     /// A date or the level of a degree, read out of the resume's own line.
     fn entry(
         &self,
-        key: &FieldKey,
+        head: &str,
         field: &Field,
         label: &Said,
         options: &[String],
     ) -> Option<Decision> {
-        let head = self.head(key)?;
         let span = Span::of(head);
         let place = Said::new(&format!("{} {}", field.within, field.label));
         let found = |answer: Option<Answer>| {
@@ -414,7 +462,10 @@ impl Me {
                 }
             });
         }
-        if label.has_any(&SELF_ID) && !label.has("accommodation") {
+        let is_about_health = options
+            .iter()
+            .any(|option| Said::new(option).has("have a disability"));
+        if (label.has_any(&SELF_ID) || is_about_health) && !label.has("accommodation") {
             let decline = Want::Decline.among(options).map(|at| options[at].clone());
             return Some(match decline {
                 Some(option) => Decision::Fill(Fill::Pick(vec![option]), Source::Rule),
@@ -438,7 +489,7 @@ impl Me {
             "heard about",
         ]) || label.is_any(&["source", "job source"])
         {
-            let say = Answer::Say(CAREERS_PAGE.to_owned(), Want::FirstOf(SOURCES));
+            let say = Answer::Say(CAREERS_PAGE.to_owned(), SOURCE);
             return give(say, Source::Rule);
         }
         if label.has_any(&["ai", "chatgpt", "artificial intelligence", "llm"])
@@ -481,15 +532,14 @@ impl Me {
                 "past",
                 "before",
             ])
-            && (label.has(Said::new(&self.company).key())
-                || label.has_any(&[
-                    "us",
-                    "our company",
-                    "here",
-                    "subsidiary",
-                    "affiliate",
-                    "this company",
-                ]))
+            && label.has_any(&[
+                "us",
+                "our company",
+                "here",
+                "subsidiary",
+                "affiliate",
+                "this company",
+            ])
         {
             let name = Said::new(&self.company);
             let was = self
@@ -527,6 +577,9 @@ impl Me {
                 return yes_or_no(true, Source::Rule);
             }
         }
+        if is_choice && label.has_any(&MARKETING) && offers(&Want::No) {
+            return yes_or_no(false, Source::Rule);
+        }
         if options.len() <= 2 && is_choice && label.has_any(&CONSENT) && !label.has("sponsorship") {
             let say = Answer::Say(String::new(), Want::FirstOf(AGREE));
             return give(say, Source::Rule);
@@ -546,12 +599,7 @@ impl Me {
             .count()
             * 2
             > options.len()
-            || label.is_any(&[
-                "country phone code",
-                "phone country code",
-                "country code",
-                "phone code",
-            ])
+            || is_phone_code(field)
         {
             return Some(match self.phone_code(options) {
                 Some(option) => Decision::Fill(Fill::Pick(vec![option]), Source::Applicant),
@@ -648,7 +696,8 @@ impl Me {
                     ),
                 };
             }
-            return fact(own(&facts.phone));
+            let national = self.national_phone().filter(|_| self.has_code_apart);
+            return fact(national.or(own(&facts.phone)));
         }
         if label.has("linkedin") {
             return fact(own(&facts.linkedin));
@@ -777,8 +826,11 @@ impl Me {
         };
         let is_city =
             label.has_any(&["city", "town"]) && label.count() <= 3 && !label.has("location");
-        let text = match is_city || matches!(field.control, Control::Combobox | Control::Typeahead)
-        {
+        let text = match is_city
+            || matches!(
+                field.control,
+                Control::Combobox | Control::Prompt | Control::Typeahead
+            ) {
             true => city.clone(),
             false => format!("{city}, {}", place.country.name),
         };
@@ -986,6 +1038,16 @@ fn tick(field: &Field, label: &Said) -> Decision {
     }
 }
 
+/// Whether a field asks for the country code of a phone number alone.
+pub(super) fn is_phone_code(field: &Field) -> bool {
+    Said::new(&field.label).is_any(&[
+        "country phone code",
+        "phone country code",
+        "country code",
+        "phone code",
+    ])
+}
+
 fn has_phone_code(option: &str) -> bool {
     let code = option
         .rsplit_once('+')
@@ -1008,7 +1070,9 @@ fn fitted(field: &Field, options: &[String], answer: Answer) -> Option<Fill> {
         return Some(Fill::Pick(vec![options[at].clone()]));
     }
     match field.control {
-        Control::Combobox | Control::Typeahead | Control::Menu if !text.is_empty() => {
+        Control::Combobox | Control::Prompt | Control::Typeahead | Control::Menu
+            if !text.is_empty() =>
+        {
             Some(Fill::Search(text, want))
         }
         Control::Text | Control::LongText if !text.is_empty() => {
@@ -1067,6 +1131,12 @@ fn dated_text(field: &Field, [year, month, day]: [u32; 3]) -> Option<String> {
         Control::Text | Control::LongText | Control::Typeahead
     ) {
         return None;
+    }
+    match Said::new(&field.label).key() {
+        "month" => return Some(format!("{month:02}")),
+        "day" => return Some(format!("{day:02}")),
+        "year" => return Some(year.to_string()),
+        _ => {}
     }
     let format = field.format.to_uppercase();
     let in_us = ["MM/DD/YYYY", "PICK DATE...", "SELECT DATE"].contains(&format.as_str());

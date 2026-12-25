@@ -30,6 +30,9 @@ pub(super) enum Control {
     Select,
     /// A list that opens under a field, and that typing narrows.
     Combobox,
+    /// Workday's list of chips. It opens on a click, looks up what is typed on Enter, and may ask for
+    /// a branch before its leaf.
+    Prompt,
     /// A button that opens a list.
     Menu,
     /// A text field that suggests, and that forgets a text nobody picked.
@@ -120,6 +123,8 @@ pub(super) struct Button {
     /// It is in the page's header, its navigation or its footer.
     pub outside: bool,
     pub off: bool,
+    /// The heading above it.
+    pub section: String,
     /// The words of the layer it floats in, such as a cookie banner.
     pub over: String,
 }
@@ -151,19 +156,27 @@ const MOVES_ON: [&str; 9] = [
     "review application",
     "proceed",
 ];
+/// The button that leads straight to an empty form comes first.
 const OPENS: [&str; 12] = [
-    "apply",
+    "apply manually",
     "apply now",
     "apply for this job",
     "apply to this job",
     "apply for this position",
     "apply for job",
     "apply online",
-    "apply manually",
     "apply on company site",
     "apply here",
     "start application",
     "i m interested",
+    "apply",
+];
+const ADDS: [&str; 5] = [
+    "add",
+    "add another",
+    "add work experience",
+    "add experience",
+    "add education",
 ];
 /// The buttons of a cookie banner, the ones that give away least first.
 const NO_COOKIES: [&str; 16] = [
@@ -204,9 +217,16 @@ impl Button {
         self.is_one_of(&MOVES_ON)
     }
 
-    /// It opens the form of a posting.
-    pub fn opens_form(&self) -> bool {
-        self.is_one_of(&OPENS)
+    /// How early the app presses it to open the form of a posting.
+    pub fn opens_form(&self) -> Option<usize> {
+        let said = Said::new(&self.text);
+        let at = OPENS.iter().position(|name| said.is(name))?;
+        (self.is_one_of(&OPENS) && !self.off).then_some(at)
+    }
+
+    /// It adds 1 more job or degree to a form.
+    pub fn adds(&self) -> bool {
+        !self.off && self.is_one_of(&ADDS)
     }
 
     /// How early the app presses it to be rid of a cookie banner.
@@ -445,9 +465,8 @@ impl Sheet {
     }
 
     /// Opens the list of a field, types `typed` when it says something, and clicks the option that
-    /// `choose` takes. It gives that option's words, or `None` when no option will do. A list that
-    /// takes the press and hides leaves the click with nothing to land on, so what the field holds
-    /// says whether the pick worked.
+    /// `choose` takes. It gives that option's words, or `None` when no option will do. Of
+    /// a branch it gives the leaf.
     pub async fn pick(
         &self,
         spot: &Spot,
@@ -459,12 +478,56 @@ impl Sheet {
             let plan = typing(typed).staying();
             self.act(async |page| page.type_text(&spot.node, &plan).await)
                 .await?;
+            if spot.field.control == Control::Prompt {
+                self.act(async |page| page.press(&spot.node, Key::Enter).await)
+                    .await?;
+            }
         }
         let offered = self.options(&spot.node, typed).await?.unwrap_or_default();
         let Some(label) = choose(&offered).and_then(|at| offered.get(at)) else {
             self.shut(spot).await?;
             return Ok(None);
         };
+        if self.take(spot, label).await?.is_none() {
+            return Ok(None);
+        }
+        if spot.field.control != Control::Prompt {
+            return Ok(Some(label.clone()));
+        }
+        let leaves = self.below(&spot.node, &offered).await?;
+        let leaf = match &leaves[..] {
+            [] => return Ok(Some(label.clone())),
+            [only] => only,
+            _ => match choose(&leaves).and_then(|at| leaves.get(at)) {
+                Some(leaf) => leaf,
+                None => {
+                    self.shut(spot).await?;
+                    return Ok(None);
+                }
+            },
+        };
+        self.take(spot, leaf).await
+    }
+
+    /// The options that a branch opened. A leaf opens none.
+    async fn below(&self, node: &Node, offered: &[String]) -> Result<Vec<String>, BrowserError> {
+        let script = format!(
+            "(verbs, node, offered) => verbs.until(() => ({FORM})(verbs).below(node, offered))"
+        );
+        let clock = &self.ctx.clock;
+        let read = async |page: Page| {
+            let read = page.ask(node, &script, vec![json!(offered)]);
+            match clock.within(Deadline::LIST_OPENS, read).await {
+                Ok(leaves) => leaves,
+                Err(_) => Ok(Vec::new()),
+            }
+        };
+        self.act(read).await
+    }
+
+    /// Clicks an option of the list that is open. A list that takes the press and hides leaves the
+    /// click with nothing to land on, so what the field holds says whether the pick worked.
+    async fn take(&self, spot: &Spot, label: &str) -> Result<Option<String>, BrowserError> {
         let list = format!("(verbs) => ({FORM})(verbs).listed()");
         let options = async |page: Page| page.survey::<String>(&list).await;
         let options = self.act(options).await?;
@@ -477,7 +540,7 @@ impl Sheet {
             Err(BrowserError::Page(PageError::ClickNotReceived)) => {}
             clicked => drop(clicked?),
         }
-        Ok(Some(label.clone()))
+        Ok(Some(label.to_owned()))
     }
 
     /// Closes a list that stays open after a pick, as one that takes several does.
@@ -522,6 +585,10 @@ pub(super) fn same_text(read: &str, text: &str) -> bool {
         kept.flat_map(char::to_lowercase).collect()
     };
     let (read, text) = (bare(read), bare(text));
+    let digits = |text: &str| text.trim_start_matches('0').to_owned();
+    if is_number(&read) && is_number(&text) && !text.is_empty() && digits(&read) == digits(&text) {
+        return true;
+    }
     !text.is_empty()
         && (read == text || is_number(&text) && !read.is_empty() && text.ends_with(&read))
 }

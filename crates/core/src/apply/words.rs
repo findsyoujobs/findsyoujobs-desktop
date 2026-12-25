@@ -50,6 +50,14 @@ impl Said {
         self.0.contains(&format!(" {phrase} "))
     }
 
+    /// The same words with `phrase` said another way.
+    pub fn saying(&self, phrase: &Self, other: &str) -> Self {
+        match phrase.0.trim().is_empty() {
+            true => self.clone(),
+            false => Self(self.0.replace(&phrase.0, &format!(" {other} "))),
+        }
+    }
+
     pub fn has_any(&self, phrases: &[&str]) -> bool {
         phrases.iter().any(|phrase| self.has(phrase))
     }

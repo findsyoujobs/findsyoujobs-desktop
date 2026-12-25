@@ -8,6 +8,8 @@ use serde_json::{Value, json};
 
 use super::{App, Outcome, soon};
 
+/// Every system whose form the app has a copy of.
+const SYSTEMS: [&str; 4] = ["greenhouse", "lever", "ashby", "workday"];
 const PAST_THE_DEADLINE: Duration = Duration::from_secs(61);
 
 /// The app may have sent the form, so it says that, and refuses to send it again.
@@ -28,36 +30,45 @@ async fn is_unconfirmed_for_good(app: &App, id: &str) -> Outcome {
 
 #[tokio::test]
 async fn a_server_that_never_answers_the_form_leaves_it_unconfirmed() -> Outcome {
-    let app = App::ready().await?;
-    let id = app.application("greenhouse", "held").await?;
-    app.sending(&id).await?;
-    soon(async { Ok(app.ats.until_sent(1).await?) }).await??;
-    app.seam.run(PAST_THE_DEADLINE);
-    is_unconfirmed_for_good(&app, &id).await?;
-    app.sent()?;
-    app.close_chrome().await
+    for system in SYSTEMS {
+        let app = App::ready().await?;
+        let id = app.application(system, "held").await?;
+        app.sending(&id).await?;
+        soon(async { Ok(app.ats.until_sent(1).await?) }).await??;
+        app.seam.run(PAST_THE_DEADLINE);
+        is_unconfirmed_for_good(&app, &id).await?;
+        app.sent()?;
+        app.close_chrome().await?;
+    }
+    Ok(())
 }
 
 #[tokio::test]
 async fn a_form_that_went_out_with_no_word_on_the_page_is_unconfirmed() -> Outcome {
-    let app = App::ready().await?;
-    let id = app.application("greenhouse", "silent").await?;
-    app.sending(&id).await?;
-    soon(async { Ok(app.ats.until_sent(1).await?) }).await??;
-    app.seam.run(PAST_THE_DEADLINE);
-    is_unconfirmed_for_good(&app, &id).await?;
-    app.sent()?;
-    app.close_chrome().await
+    for system in SYSTEMS {
+        let app = App::ready().await?;
+        let id = app.application(system, "silent").await?;
+        app.sending(&id).await?;
+        soon(async { Ok(app.ats.until_sent(1).await?) }).await??;
+        app.seam.run(PAST_THE_DEADLINE);
+        is_unconfirmed_for_good(&app, &id).await?;
+        app.sent()?;
+        app.close_chrome().await?;
+    }
+    Ok(())
 }
 
 #[tokio::test]
 async fn a_server_error_after_the_click_is_unconfirmed() -> Outcome {
-    let app = App::ready().await?;
-    let id = app.application("greenhouse", "broken").await?;
-    app.call("apply.start", json!({ "id": id })).await?;
-    is_unconfirmed_for_good(&app, &id).await?;
-    app.sent()?;
-    app.close_chrome().await
+    for system in SYSTEMS {
+        let app = App::ready().await?;
+        let id = app.application(system, "broken").await?;
+        app.call("apply.start", json!({ "id": id })).await?;
+        is_unconfirmed_for_good(&app, &id).await?;
+        app.sent()?;
+        app.close_chrome().await?;
+    }
+    Ok(())
 }
 
 #[tokio::test]

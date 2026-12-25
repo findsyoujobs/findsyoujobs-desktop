@@ -4,9 +4,11 @@
 #[path = "../common/model.rs"]
 mod model;
 
+mod ashby;
 mod greenhouse;
 mod lever;
 mod unclear;
+mod workday;
 
 use std::error::Error;
 use std::process::Command;
@@ -70,13 +72,29 @@ const TOLD: [(&str, &str); 2] = [
 const WHY: &str = "You run payments on Kafka, and I moved 40 services to Kafka at Brightwater.";
 
 /// What the model says to a question, with its proof.
-fn answer(label: &str, error: &Value) -> Value {
+fn answer(question: &Value) -> Value {
+    let label = question["question"].as_str().unwrap_or_default();
+    let is_first = question["part_of"] == "Work Experience 1";
+    let has_error = !question["error"].is_null();
     let (answer, evidence) = match label {
         "School" => (json!("COEP Pune"), "B.Tech Computer Science, COEP, 2018"),
+        "School or University" => (json!("COEP"), "B.Tech Computer Science, COEP, 2018"),
+        "Field of Study" => (
+            json!("Computer Science"),
+            "B.Tech Computer Science, COEP, 2018",
+        ),
+        "Job Title" if is_first => (json!("Senior engineer"), ""),
+        "Job Title" => (json!("Engineer"), ""),
+        "Company" if is_first => (json!("Brightwater"), ""),
+        "Company" => (json!("Harbour Bank"), ""),
+        "Role Description" if is_first => {
+            (json!("Moved 40 services to Kafka with no lost message"), "")
+        }
+        "Do you have 5+ years of experience in payments?" => (json!("Yes"), "6 years in payments"),
         "Which of these have you used at work?" => (json!(["Kafka", "PostgreSQL"]), ""),
         "Why do you want to work at Kelpie Pay?" => (json!(WHY), ""),
         "Current company" => (json!("Brightwater"), ""),
-        "Which team do you want to join?" if !error.is_null() => (json!("Kafka"), ""),
+        "Which team do you want to join?" if has_error => (json!("Kafka"), ""),
         "Which team do you want to join?" => (json!("The team that runs Kafka."), ""),
         _ => (Value::Null, ""),
     };
@@ -101,10 +119,7 @@ fn questions(received: &Received) -> Vec<Value> {
 
 fn answers(received: &Received) -> String {
     let all = questions(received).into_iter().map(|question| {
-        let mut said = answer(
-            question["question"].as_str().unwrap_or_default(),
-            &question["error"],
-        );
+        let mut said = answer(&question);
         said["id"] = question["id"].clone();
         said
     });
