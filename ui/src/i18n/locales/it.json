@@ -346,6 +346,7 @@
     "add_place": "Aggiungi una città, una regione o Da remoto",
     "any_place": "Senza un luogo qui, vale ogni luogo.",
     "typed": "Aggiungi “{{text}}” come l'hai scritto",
+    "too_long": "Una voce può avere al massimo {{number}} caratteri. Accorciala per aggiungerla.",
     "remove": "Togli {{name}}",
     "add": "Aggiungi {{name}}",
     "suggestions": "Suggerimenti",

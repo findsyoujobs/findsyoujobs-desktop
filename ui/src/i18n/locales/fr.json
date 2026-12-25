@@ -346,6 +346,7 @@
     "add_place": "Ajouter une ville, une région ou Télétravail",
     "any_place": "Sans lieu ici, tous les lieux comptent.",
     "typed": "Ajouter « {{text}} » tel que saisi",
+    "too_long": "Une entrée peut avoir {{number}} caractères au maximum. Raccourcissez-la pour l'ajouter.",
     "remove": "Retirer {{name}}",
     "add": "Ajouter {{name}}",
     "suggestions": "Suggestions proposées",

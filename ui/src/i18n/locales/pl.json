@@ -346,6 +346,7 @@
     "add_place": "Dodaj miasto, region lub Zdalnie",
     "any_place": "Bez miejsca na liście pasuje każde miejsce.",
     "typed": "Dodaj „{{text}}” tak, jak wpisano",
+    "too_long": "Wpis może mieć najwyżej {{number}} znaków. Skróć go, aby go dodać.",
     "remove": "Usuń: {{name}}",
     "add": "Dodaj: {{name}}",
     "suggestions": "Podpowiedzi",

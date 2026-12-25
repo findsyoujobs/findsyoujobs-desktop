@@ -346,6 +346,7 @@
     "add_place": "Stadt, Region oder Homeoffice hinzufügen",
     "any_place": "Ohne Ort hier zählt jeder Ort.",
     "typed": "„{{text}}“ so hinzufügen, wie du es getippt hast",
+    "too_long": "Ein Eintrag darf höchstens {{number}} Zeichen haben. Kürze ihn, um ihn hinzuzufügen.",
     "remove": "{{name}} entfernen",
     "add": "{{name}} hinzufügen",
     "suggestions": "Vorschläge",

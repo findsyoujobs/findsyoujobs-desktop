@@ -5,6 +5,7 @@ import { Icon } from "../icons";
 
 const longest = 100;
 const commas = /[,،，、]/;
+const isTooLong = (text: string): boolean => [...text.trim()].length > longest;
 
 /** What the list under the field holds. `own` is the option for the text as typed, when no suggestion says the same. `best` is what Enter takes, or -1 for no option. */
 type Offer<T> = { options: T[]; own: T | undefined; best: number };
@@ -44,12 +45,14 @@ export function Picker<T>({ t, name, hint, note, items, words, typed, find, sugg
   const locked = needsOne !== undefined && items.length === 1 ? needsOne : undefined;
   const at = moved ?? best;
   const picked = options[at];
+  const parts = (all: string): string[] => (splits ? all.split(commas) : [all]);
+  const refused = parts(text).filter(isTooLong).join(",");
 
   const isSame = (one: T, other: T): boolean => words(one).toLowerCase() === words(other).toLowerCase();
   const has = (list: readonly T[], item: T): boolean => list.some((other) => isSame(other, item));
 
   async function offer(next: string): Promise<Offer<T>> {
-    if (next.trim() === "") return nothing;
+    if (next.trim() === "" || isTooLong(next)) return nothing;
     let found: T[] = [];
     try {
       found = find === undefined ? [] : await find(next);
@@ -69,7 +72,7 @@ export function Picker<T>({ t, name, hint, note, items, words, typed, find, sugg
   function look(next: string): void {
     setText(next);
     setMoved(undefined);
-    const answer = offer(next);
+    const answer = offer(parts(next).at(-1) ?? "");
     asked.current = answer;
     void answer.then((found) => {
       if (asked.current === answer) setOffer(found);
@@ -82,8 +85,9 @@ export function Picker<T>({ t, name, hint, note, items, words, typed, find, sugg
     setMoved(undefined);
   }
 
+  /** Empties the field but for what is too long to add. */
   function empty(): void {
-    setText("");
+    setText(refused);
     close();
   }
 
@@ -98,17 +102,15 @@ export function Picker<T>({ t, name, hint, note, items, words, typed, find, sugg
     if (item !== undefined) take(item);
   }
 
-  /** Adds each text that is not there yet, in the letters of the suggestion that says the same. */
+  /** Adds each text that fits and is not there yet, in the letters of the suggestion that says the same. */
   function add(texts: readonly string[]): void {
     const fresh: T[] = [];
-    for (const text of texts.map((text) => text.trim())) {
+    for (const text of texts.filter((text) => !isTooLong(text)).map((text) => text.trim())) {
       const item = options.find((option) => isSame(option, typed(text))) ?? typed(text);
       if (text !== "" && !has([...items, ...fresh], item)) fresh.push(item);
     }
     if (fresh.length > 0) put([...items, ...fresh]);
   }
-
-  const parts = (all: string): string[] => (splits ? all.split(commas) : [all]);
 
   function addTyped(): void {
     add(parts(text));
@@ -116,9 +118,14 @@ export function Picker<T>({ t, name, hint, note, items, words, typed, find, sugg
   }
 
   function change(next: string, isComposing: boolean): void {
-    const texts = isComposing ? [next] : parts(next);
-    add(texts.slice(0, -1));
-    look(texts.at(-1) ?? "");
+    if (isComposing) {
+      look(next);
+      return;
+    }
+    const texts = parts(next);
+    const ended = texts.slice(0, -1);
+    add(ended);
+    look([...ended.filter(isTooLong), ...texts.slice(-1)].join(","));
   }
 
   /** A window that loses the focus blurs its field too, and that field stays the document's active one. */
@@ -188,7 +195,7 @@ export function Picker<T>({ t, name, hint, note, items, words, typed, find, sugg
             aria-activedescendant={picked === undefined ? undefined : `${id}-${at}`}
             autoComplete="off"
             spellCheck={false}
-            maxLength={longest}
+            aria-invalid={refused !== ""}
             placeholder={hint}
             value={text}
             onChange={({ target, nativeEvent }) => change(target.value, nativeEvent instanceof InputEvent && nativeEvent.isComposing)}
@@ -218,6 +225,11 @@ export function Picker<T>({ t, name, hint, note, items, words, typed, find, sugg
           </ul>
         )}
       </div>
+      {refused !== "" && (
+        <p role="alert" className="text-[12.5px] text-bad">
+          {t("wanted.too_long", { number: longest })}
+        </p>
+      )}
       {failed && (
         <p role="alert" className="text-[12.5px] text-bad">
           {t(`error.${failed.error instanceof CoreError ? failed.error.code : "unexpected"}`)}

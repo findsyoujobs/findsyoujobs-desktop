@@ -139,6 +139,56 @@ test("a comma adds the title before it, in the comma of any of the app's languag
   expect(field("Add a title").value).toBe(" Data");
 });
 
+test("a paste of 30 titles adds them all", async () => {
+  const { core, user } = await launch();
+  const titles = Array.from({ length: 30 }, (_, at) => `Specialist Engineer ${at + 1}`);
+  await user.click(await screen.findByRole("combobox", { name: "Add a title" }));
+  await user.paste(titles.join(", "));
+  await user.tab();
+  await vi.waitFor(() => expect(core.wanted.prefs().titles).toEqual(["Cook", ...titles]));
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("a title over 100 characters stays in the box with the reason, and goes in once it is shorter", async () => {
+  const { core, user } = await launch();
+  const box = await screen.findByRole<HTMLInputElement>("combobox", { name: "Add a title" });
+  const [fits, over] = ["𝒜".repeat(100), "b".repeat(101)];
+  await user.click(box);
+  await user.paste(`Baker,${over},${fits},plat`);
+  await vi.waitFor(() => expect(core.wanted.prefs().titles).toEqual(["Cook", "Baker", fits]));
+  expect(box.value).toBe(`${over},plat`);
+  expect(screen.getByRole("alert").textContent).toBe("An entry can have 100 characters at most. Shorten this one to add it.");
+  expect(box.getAttribute("aria-invalid")).toBe("true");
+
+  await user.click(await screen.findByRole("option", { name: "Platform Engineer" }));
+  await vi.waitFor(() => expect(core.wanted.prefs().titles).toEqual(["Cook", "Baker", fits, "Platform Engineer"]));
+  expect(box.value).toBe(over);
+  await user.type(box, "{Enter}");
+  await user.tab();
+  expect([box.value, options()]).toEqual([over, []]);
+  expect(core.wanted.prefs().titles).toHaveLength(4);
+
+  await user.type(box, "{Backspace}");
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(box.getAttribute("aria-invalid")).toBe("false");
+  await user.type(box, "{Enter}");
+  await vi.waitFor(() => expect(core.wanted.prefs().titles?.at(-1)).toBe("b".repeat(100)));
+  expect(box.value).toBe("");
+});
+
+test("a place or a company over 100 characters is not cut either, and stays with the reason", async () => {
+  const { core, user } = await launch(fakeCore({ prefs: { titles: ["Cook"], places: [] } }));
+  await user.click(await screen.findByText("More filters"));
+  for (const name of ["Add a city, region or Remote", "Add a company"]) {
+    await user.click(field(name));
+    await user.paste("c".repeat(101));
+    await user.keyboard("{Enter}");
+    expect([field(name).value.length, options()]).toEqual([101, []]);
+  }
+  expect(screen.getAllByRole("alert")).toHaveLength(2);
+  expect(saved(core)).toEqual([]);
+});
+
 test("a comma that an input method is still writing waits for the end of the word", async () => {
   const { core } = await launch();
   const box = await screen.findByRole("combobox", { name: "Add a title" });
