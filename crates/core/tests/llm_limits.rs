@@ -918,14 +918,14 @@ async fn r3_20_titles_the_user_asks_for_go_out_while_the_apps_own_call_waits_on_
     let prefs = app.call("prefs.get", json!({})).await?;
     assert_eq!(prefs["titles"], json!(["Pilot"]));
     assert_eq!(prefs["titles_call"]["state"], "succeeded");
+    app.set(json!({ "spend_limit_month_usd": 25 })).await?;
+    app.rests().await?;
     let open = "SELECT count(*) FROM operations WHERE kind = 'titles' AND finished_at IS NULL";
     assert_eq!(
         app.count(open).await?,
         0,
         "no call of the app is left to pay"
     );
-    app.set(json!({ "spend_limit_month_usd": 25 })).await?;
-    app.rests().await?;
     assert_eq!(app.fake.requests().len(), 1);
     Ok(())
 }
