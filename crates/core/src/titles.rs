@@ -1,6 +1,7 @@
 //! The job titles the user can pick, and those a model suggests from their resume
 //! (`coding-agent/specs/04-onboarding.md`).
 
+use std::cmp::Reverse;
 use std::collections::HashSet;
 use std::sync::LazyLock;
 
@@ -18,7 +19,7 @@ use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
 use crate::llm::holds::Hold;
 use crate::llm::{CostSource, Kind, Message, Request, Role, complete};
-use crate::places::{Typed, unpacked};
+use crate::places::{Typed, fields, unpacked};
 use crate::prefs::{self, Prefs, spelled_out};
 use crate::runner::kinds::OpCtx;
 use crate::scoring::no_resume;
@@ -27,7 +28,7 @@ use crate::settings::{known, stored};
 /// The kind of operation that asks a model for the titles a resume fits.
 pub const KIND: &str = "titles";
 
-const TITLES: &[u8] = include_bytes!("../data/titles.txt.gz");
+const TITLES: &[u8] = include_bytes!("../data/titles.tsv.gz");
 const PROMPT: &str = include_str!("titles.md");
 /// Room for the titles and for a model that thinks before it writes.
 const MAX_TOKENS: u32 = 4_096;
@@ -42,14 +43,24 @@ struct Title {
     compact: Box<str>,
 }
 
-/// The title that most employers use first, each title in its most common spelling.
+/// The title that most employers use first, then the one with the fewest letters once its short spellings are
+/// written out. Each title is there in its most common spelling.
 static INDEX: LazyLock<Result<Vec<Title>, String>> = LazyLock::new(|| {
-    let mut seen = HashSet::new();
-    let titles = unpacked(TITLES)?
+    let read = |line: &str| -> Result<(u32, String, String), String> {
+        let [employers, title] = fields(line)?;
+        let employers = employers.parse().map_err(|_| line.to_owned())?;
+        Ok((employers, title.to_owned(), spelled_out(title)))
+    };
+    let mut titles = unpacked(TITLES)?
         .lines()
-        .map(|title| (title, spelled_out(title)))
-        .filter(|(_, words)| seen.insert(words.clone()))
-        .map(|(title, words)| Title {
+        .map(read)
+        .collect::<Result<Vec<_>, _>>()?;
+    titles.sort_by_key(|(employers, _, words)| (Reverse(*employers), words.len()));
+    let mut seen = HashSet::new();
+    let titles = titles
+        .into_iter()
+        .filter(|(_, _, words)| seen.insert(words.clone()))
+        .map(|(_, title, words)| Title {
             title: title.into(),
             compact: words.replace(' ', "").into(),
             words: words.into(),

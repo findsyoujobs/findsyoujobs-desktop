@@ -34,7 +34,7 @@ Core is AGPL-3.0-only. This file records carried material, with its license and 
 
 ## O\*NET: the job titles
 
-- **Carried:** in `titles.txt.gz` in `crates/core/data`, the titles of `Alternate Titles.txt` without the parts in brackets. `crates/core/data/PROVENANCE.md` says what else the file holds.
+- **Carried:** in `titles.tsv.gz` in `crates/core/data`, the titles of `Alternate Titles.txt` without the parts in brackets. The file also has titles from public job postings, and `crates/core/data/PROVENANCE.md` says why they need no license.
 - **Source:** the [O\*NET 30.0 Database](https://www.onetcenter.org/database.html) by the U.S. Department of Labor, Employment and Training Administration (USDOL/ETA). O\*NET is a trademark of USDOL/ETA. We changed the data, and USDOL/ETA has not approved, endorsed or tested the change.
 - **License:** [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 

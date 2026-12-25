@@ -142,7 +142,7 @@ The lists are JSON because the core reads them whole and filters jobs in Rust; S
 - The index loads on the first `places.suggest` or `titles.suggest`, on a blocking thread, into sorted arrays of normalized names (lowercase, accents folded) mapped to ids. A prefix lookup is a binary search.
 - Ranking: an exact name first, then population descending, then the label. Each suggestion's label is its full hierarchy ("Bengaluru, Karnataka, India").
 - `places.contains(outer, inner) -> bool` answers "is Pune inside Maharashtra" and "is Milpitas inside the Bay Area" from the hierarchy and the metro table. Step 5's filter calls it.
-- A title's rank is its line in `crates/core/data/titles.txt.gz`. A title that starts with the typed text comes first, then one with a word that does. The box and step 5's filter read the same table of spellings, so a suggestion never hides the jobs it names.
+- A title's rank is the number of employers that use it, from `crates/core/data/titles.tsv.gz`, then its length. A title that starts with the typed text comes first, then one with a word that does. The box and step 5's filter read the same table of spellings, so a suggestion never hides the jobs it names.
 - Areas: `crates/core/data/areas.tsv`, each a name and its parts. A metro lists its admin2 codes, such as the Bay Area's 9 counties, and a group such as EMEA lists its countries. The cities file carries each city's admin2 code.
 - A country is found by its name in each of the app's 13 languages (`crates/core/data/country_names.tsv`), so "Deutschland" gives Germany. The label stays in English.
 
