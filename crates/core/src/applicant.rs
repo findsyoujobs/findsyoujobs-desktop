@@ -56,14 +56,17 @@ pub enum Notice {
     /// They have no job, so they can start now.
     Available,
     /// They have a job, and leave it this many days after they say so.
+    #[cfg_attr(feature = "schema", schemars(extend("required" = ["type", "days"])))]
     Working {
+        /// Null until the candidate says it.
         #[cfg_attr(feature = "schema", schemars(range(max = MOST_NOTICE_DAYS)))]
-        days: u16,
+        days: Option<u16>,
     },
     /// They said so already.
+    #[cfg_attr(feature = "schema", schemars(extend("required" = ["type", "last_day"])))]
     Serving {
-        /// Such as `2027-01-31`.
-        last_day: String,
+        /// Such as `2027-01-31`. Null until the candidate says it.
+        last_day: Option<String>,
     },
 }
 
@@ -235,10 +238,12 @@ impl Facts {
             return refused("work_rights names a country twice".to_owned());
         }
         match &self.notice {
-            Some(Notice::Working { days }) if *days > MOST_NOTICE_DAYS => {
+            Some(Notice::Working { days: Some(days) }) if *days > MOST_NOTICE_DAYS => {
                 return refused(format!("the notice is over {MOST_NOTICE_DAYS} days"));
             }
-            Some(Notice::Serving { last_day }) if day(last_day).is_none() => {
+            Some(Notice::Serving {
+                last_day: Some(last_day),
+            }) if day(last_day).is_none() => {
                 return refused("last_day is no date such as 2027-01-31".to_owned());
             }
             _ => {}

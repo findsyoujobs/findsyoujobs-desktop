@@ -60,18 +60,73 @@ test("a new country starts with no answer, and its row says so until the user pi
   expect(details.queryByText(line)).toBeNull();
 });
 
-test("a notice period is saved only once the user typed its days", async () => {
+test.each([
+  ["After a notice period", { type: "working", days: null }, "days of notice", "How many days? Type the number, or the app asks you when a form needs it.", "60", { type: "working", days: 60 }],
+  ["I gave notice already", { type: "serving", last_day: null }, "My last day", "Which day? Type the date, or the app asks you when a form needs it.", "2027-01-31", { type: "serving", last_day: "2027-01-31" }],
+])("%s is kept at once, and asks for the rest until the user types it", async (choice, unsaid, name, line, typed, said) => {
+  const { core, user, details } = await launch();
+  await user.selectOptions(await details.findByRole("combobox", { name: "When you can start" }), choice);
+  await waitFor(() => expect(core.applying.facts().notice).toEqual(unsaid));
+  await user.click(screen.getByRole("button", { name: "General" }));
+  await user.click(screen.getByRole("button", { name: "Applicant details" }));
+  const again = within(await screen.findByRole("region", { name: "Applicant details" }));
+  const pick = () => again.getByRole<HTMLSelectElement>("combobox", { name: "When you can start" });
+  expect(pick().selectedOptions[0]?.textContent).toBe(choice);
+  expect(again.getByLabelText(name).getAttribute("aria-describedby")).toBe(again.getByText(line).id);
+  expect(await violations()).toEqual([]);
+
+  await user.type(again.getByLabelText(name), typed);
+  await user.tab();
+  await waitFor(() => expect(core.applying.facts().notice).toEqual(said));
+  expect(again.queryByText(line)).toBeNull();
+  await user.clear(again.getByLabelText(name));
+  await user.tab();
+  await waitFor(() => expect(core.applying.facts().notice).toEqual(unsaid));
+  expect(again.getByText(line)).toBeTruthy();
+
+  await user.selectOptions(pick(), "At once");
+  await waitFor(() => expect(core.applying.facts().notice).toEqual({ type: "available" }));
+  await user.selectOptions(pick(), "Not said");
+  await waitFor(() => expect(core.applying.facts().notice).toBeNull());
+});
+
+test.each(["-1", "731", "1.5"])("%s days of notice is not saved, and the field says which numbers are", async (typed) => {
   const { core, user, details } = await launch();
   await user.selectOptions(await details.findByRole("combobox", { name: "When you can start" }), "After a notice period");
-  const days = await details.findByRole("spinbutton", { name: "days of notice" });
-  await user.click(days);
+  const days = await details.findByLabelText<HTMLInputElement>("days of notice");
+  await user.type(days, typed);
   await user.tab();
-  expect(saves(core)).toEqual([]);
-  await user.type(days, "60");
+  await waitFor(() => expect(details.getByRole("alert").textContent).toBe("Not saved. Type a whole number of days, 730 at most."));
+  expect([days.value, days.getAttribute("aria-describedby")]).toEqual([typed, details.getByRole("alert").id]);
+  expect(core.applying.facts().notice).toEqual({ type: "working", days: null });
+  expect(details.queryByText("Saved as you change it")).toBeNull();
+  await user.click(screen.getByRole("button", { name: "General" }));
+  await user.click(screen.getByRole("button", { name: "Applicant details" }));
+  const again = within(await screen.findByRole("region", { name: "Applicant details" }));
+  const kept = again.getByLabelText<HTMLInputElement>("days of notice");
+  expect([kept.value, kept.getAttribute("aria-invalid")]).toEqual([typed, "true"]);
+  await user.clear(kept);
+  await user.type(again.getByLabelText("days of notice"), "30");
   await user.tab();
-  await waitFor(() => expect(core.applying.facts().notice).toEqual({ type: "working", days: 60 }));
-  await user.selectOptions(details.getByRole("combobox", { name: "When you can start" }), "At once");
-  await waitFor(() => expect(core.applying.facts().notice).toEqual({ type: "available" }));
+  await waitFor(() => expect(core.applying.facts().notice).toEqual({ type: "working", days: 30 }));
+  expect(again.queryByRole("alert")).toBeNull();
+  expect(again.getByText("Saved as you change it")).toBeTruthy();
+});
+
+test("a day the browser could not read asks again, and an empty one then counts as not said", async () => {
+  const { core, user, details } = await launch();
+  await user.selectOptions(await details.findByRole("combobox", { name: "When you can start" }), "I gave notice already");
+  await waitFor(() => expect(core.applying.facts().notice).toEqual({ type: "serving", last_day: null }));
+  const half = vi.spyOn(HTMLInputElement.prototype, "checkValidity").mockReturnValue(false);
+  await user.click(details.getByLabelText("My last day"));
+  await user.tab();
+  half.mockRestore();
+  const line = "Which day? Type the date, or the app asks you when a form needs it.";
+  expect(details.getByRole("alert").textContent).toBe(`Not saved. ${line}`);
+  await user.click(details.getByLabelText("My last day"));
+  await user.tab();
+  await waitFor(() => expect(details.queryByRole("alert")).toBeNull());
+  expect(details.getByText(line)).toBeTruthy();
 });
 
 test("the pay now is in the currency of the country the user lives in", async () => {

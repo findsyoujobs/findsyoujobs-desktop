@@ -805,7 +805,10 @@
       "serving": "I gave notice already"
     },
     "days": "days of notice",
+    "days_missing": "How many days? Type the number, or the app asks you when a form needs it.",
+    "days_wrong": "Type a whole number of days, {{most}} at most.",
     "last_day": "My last day",
+    "last_day_missing": "Which day? Type the date, or the app asks you when a form needs it.",
     "current_pay": "Your pay now, a year",
     "current_pay_line": "Optional. A form that asks what you want gets the lowest pay of your job search.",
     "questions": "What forms asked you",

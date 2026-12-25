@@ -805,7 +805,10 @@
       "serving": "Ich habe schon gekündigt"
     },
     "days": "Tage Kündigungsfrist",
+    "days_missing": "Wie viele Tage? Gib die Zahl ein, sonst fragt dich die App, wenn ein Formular sie braucht.",
+    "days_wrong": "Gib eine ganze Zahl von Tagen ein, höchstens {{most}}.",
     "last_day": "Mein letzter Tag",
+    "last_day_missing": "Welcher Tag? Gib das Datum ein, sonst fragt dich die App, wenn ein Formular es braucht.",
     "current_pay": "Dein jetziges Gehalt im Jahr",
     "current_pay_line": "Freiwillig. Fragt ein Formular nach deinem Wunschgehalt, nimmt die App das niedrigste Gehalt aus deiner Jobsuche.",
     "questions": "Was Formulare dich gefragt haben",

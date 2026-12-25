@@ -1,4 +1,4 @@
-import { type HTMLInputTypeAttribute, type ReactNode, useId, useState, useSyncExternalStore } from "react";
+import { type HTMLInputTypeAttribute, type ReactNode, useId, useSyncExternalStore } from "react";
 import type { Facts, Notice, RightToWork, WorkRight } from "../api/types";
 import { byName, countryName } from "../countries";
 import { Failure } from "../Failure";
@@ -62,7 +62,7 @@ function Typed({ shell: { t }, store, known: { applicant, refused }, name }: Pro
       />
       {wrong && (
         <p id={id} role="alert" className="text-[12px] leading-[1.45] text-bad">
-          {joined(t("applicant.refused"), t(`error.${wrong.error.code}`))}
+          {joined(t("applicant.refused"), t(`error.${wrong.code}`))}
         </p>
       )}
     </div>
@@ -144,20 +144,28 @@ function Rights({ shell, store, known }: Props) {
 function NoticeFields({ shell: { t }, store, known }: Props) {
   const id = useId();
   const { notice } = known.applicant.facts;
-  const [picked, setPicked] = useState<Notice["type"]>();
-  const type = picked ?? notice?.type;
-  const days = notice?.type === "working" ? notice.days : undefined;
-  const lastDay = notice?.type === "serving" ? notice.last_day : undefined;
+  const held = known.refused.get("notice")?.typed;
+  const isWrong = held !== undefined;
+  const days = notice?.type === "working" ? notice.days : null;
+  const lastDay = notice?.type === "serving" ? notice.last_day : null;
+  const shown = held ?? String(days ?? lastDay ?? "");
+  const isMissing = (notice?.type === "working" && days === null) || (notice?.type === "serving" && lastDay === null);
+  const missing = t(notice?.type === "serving" ? "applicant.last_day_missing" : "applicant.days_missing");
+  const wrong = notice?.type === "serving" ? missing : t("applicant.days_wrong", { most: mostNoticeDays });
+  const describedBy = isWrong || isMissing ? `${id}-line` : undefined;
 
-  function save(next: Notice | null): void {
-    setPicked(undefined);
-    store.save({ notice: next });
+  function pick(type: string): void {
+    const picked: Record<string, Notice> = {
+      available: { type: "available" },
+      working: { type: "working", days: null },
+      serving: { type: "serving", last_day: null },
+    };
+    store.save({ notice: picked[type] ?? null });
   }
 
-  function pick(next: string): void {
-    if (next === "") save(null);
-    else if (next === "available") save({ type: "available" });
-    else setPicked(next as Notice["type"]);
+  function keep(input: HTMLInputElement, said: Notice): void {
+    if (!input.checkValidity()) store.hold("notice", input.value);
+    else if (isWrong || input.value !== shown) store.save({ notice: said });
   }
 
   return (
@@ -165,7 +173,7 @@ function NoticeFields({ shell: { t }, store, known }: Props) {
       <p id={id} className="text-[13px] font-semibold">
         {t("applicant.notice")}
       </p>
-      <Select labelledBy={id} value={type ?? ""} pick={pick}>
+      <Select labelledBy={id} value={notice?.type ?? ""} pick={pick}>
         <option value="">{t("applicant.not_said")}</option>
         {notices.map((one) => (
           <option key={one} value={one}>
@@ -173,38 +181,43 @@ function NoticeFields({ shell: { t }, store, known }: Props) {
           </option>
         ))}
       </Select>
-      {type === "working" && (
+      {notice?.type === "working" && (
         <label className="flex items-center gap-2 text-[13px]">
           <input
-            key={days}
+            key={shown}
             type="number"
             min={0}
             max={mostNoticeDays}
             step={1}
-            required
-            defaultValue={days}
-            onBlur={({ target }) => {
-              if (target.checkValidity() && target.valueAsNumber !== days) save({ type: "working", days: target.valueAsNumber });
-            }}
+            aria-invalid={isWrong}
+            aria-describedby={describedBy}
+            defaultValue={shown}
+            onBlur={({ target }) => keep(target, { type: "working", days: target.value === "" ? null : target.valueAsNumber })}
             className={`${field} max-w-[92px]`}
           />
           {t("applicant.days")}
         </label>
       )}
-      {type === "serving" && (
+      {notice?.type === "serving" && (
         <label className="flex flex-wrap items-center gap-2 text-[13px]">
           {t("applicant.last_day")}
           <input
-            key={lastDay}
+            key={shown}
             type="date"
-            required
-            defaultValue={lastDay}
-            onBlur={({ target }) => {
-              if (target.checkValidity() && target.value !== lastDay) save({ type: "serving", last_day: target.value });
-            }}
+            min="1970-01-01"
+            max="2200-12-31"
+            aria-invalid={isWrong}
+            aria-describedby={describedBy}
+            defaultValue={shown}
+            onBlur={({ target }) => keep(target, { type: "serving", last_day: target.value || null })}
             className={`${field} max-w-[160px]`}
           />
         </label>
+      )}
+      {describedBy && (
+        <p id={describedBy} role={isWrong ? "alert" : undefined} className={isWrong ? "text-[12px] leading-[1.45] text-bad" : unsaid}>
+          {isWrong ? joined(t("applicant.refused"), wrong) : missing}
+        </p>
       )}
     </div>
   );

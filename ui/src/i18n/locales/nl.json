@@ -805,7 +805,10 @@
       "serving": "Ik heb al opgezegd"
     },
     "days": "dagen opzegtermijn",
+    "days_missing": "Hoeveel dagen? Typ het aantal, anders vraagt de app het je als een formulier het nodig heeft.",
+    "days_wrong": "Typ een heel aantal dagen, hoogstens {{most}}.",
     "last_day": "Mijn laatste dag",
+    "last_day_missing": "Welke dag? Typ de datum, anders vraagt de app het je als een formulier die nodig heeft.",
     "current_pay": "Je huidige loon per jaar",
     "current_pay_line": "Niet verplicht. Vraagt een formulier wat je wilt verdienen, dan vult de app het laagste loon van je zoektocht in.",
     "questions": "Wat formulieren je vroegen",

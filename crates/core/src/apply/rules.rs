@@ -907,9 +907,9 @@ impl Me {
     fn days_left(&self) -> Option<u32> {
         match self.facts.notice.as_ref()? {
             Notice::Available => Some(0),
-            Notice::Working { days } => Some(u32::from(*days)),
+            Notice::Working { days } => days.map(u32::from),
             Notice::Serving { last_day } => {
-                let left = number(day(last_day)?) - number(self.today);
+                let left = number(day(last_day.as_ref()?)?) - number(self.today);
                 Some(u32::try_from(left).unwrap_or(0))
             }
         }
@@ -1469,6 +1469,21 @@ mod tests {
         let (key, asked) = french.question("Are you authorized to work in Germany?");
         assert_eq!(key, "are you authorized to work in germany");
         assert_eq!(asked, "Are you authorized to work in Germany?");
+    }
+
+    #[test]
+    fn a_notice_with_no_days_and_no_last_day_goes_to_the_candidate() {
+        let asked = "What is your notice period?";
+        for (notice, answer) in [
+            (Notice::Working { days: None }, "asks the candidate"),
+            (Notice::Serving { last_day: None }, "asks the candidate"),
+            (Notice::Working { days: Some(60) }, "writes 60 days"),
+        ] {
+            let mut me = me(None, "DE");
+            me.facts.notice = Some(notice.clone());
+            let field = field(asked, Control::Text, true);
+            assert_eq!(says(&me, &field, &[]), answer, "{notice:?}");
+        }
     }
 
     #[test]

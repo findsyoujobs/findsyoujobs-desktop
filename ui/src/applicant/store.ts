@@ -16,8 +16,8 @@ export type Known = {
   /** What the user typed, which the core may still be saving. */
   applicant: Applicant;
   unsaved: Failed | undefined;
-  /** Each fact the core refused, as the user typed it, which the app did not save. */
-  refused: ReadonlyMap<keyof Facts, { typed: string; error: CoreError }>;
+  /** Each fact that did not save for what it says, as the user typed it. */
+  refused: ReadonlyMap<keyof Facts, { typed: string; code: ErrorCode }>;
   /** The question whose answer did not save. */
   unanswered: (Failed & { key: string }) | undefined;
 };
@@ -28,6 +28,8 @@ export type ApplicantStore = {
   /** Reads the details again. */
   open: () => void;
   save: (patch: Partial<Facts>) => void;
+  /** Keeps a text that its field can't turn into a fact, until the next save of that fact. */
+  hold: (name: keyof Facts, typed: string) => void;
   answer: (key: string, answer: string) => void;
 };
 
@@ -84,13 +86,17 @@ export function startApplicant(): ApplicantStore {
     );
   }
 
+  function hold(name: keyof Facts, typed: string, code: ErrorCode = "invalid_input"): void {
+    if (state.phase === "known") change({ refused: new Map(state.refused).set(name, { typed, code }) });
+  }
+
   /** Keeps what the user typed beside the reason, when the core refused a fact of `patch` for what it says. */
   function refuse(patch: Partial<Facts>, error: unknown): boolean {
-    if (state.phase !== "known" || !(error instanceof CoreError)) return false;
+    if (!(error instanceof CoreError)) return false;
     for (const [name, code] of reasons) {
       const typed = patch[name];
       if (typeof typed === "string" && code === error.code) {
-        change({ refused: new Map(state.refused).set(name, { typed, error }) });
+        hold(name, typed, code);
         return true;
       }
     }
@@ -126,6 +132,7 @@ export function startApplicant(): ApplicantStore {
       );
     },
     save,
+    hold,
     answer,
   };
 }

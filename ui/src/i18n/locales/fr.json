@@ -805,7 +805,10 @@
       "serving": "J'ai déjà donné mon préavis"
     },
     "days": "jours de préavis",
+    "days_missing": "Combien de jours ? Saisissez le nombre, ou l'app vous le demandera quand un formulaire en aura besoin.",
+    "days_wrong": "Saisissez un nombre entier de jours, {{most}} au plus.",
     "last_day": "Mon dernier jour",
+    "last_day_missing": "Quel jour ? Saisissez la date, ou l'app vous la demandera quand un formulaire en aura besoin.",
     "current_pay": "Votre salaire actuel par an",
     "current_pay_line": "Facultatif. Si un formulaire demande le salaire voulu, l'app met le salaire minimum de votre recherche.",
     "questions": "Ce que les formulaires vous ont demandé",

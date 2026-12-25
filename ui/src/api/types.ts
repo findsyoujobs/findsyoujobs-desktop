@@ -25,7 +25,10 @@ export type Notice =
       type: "available";
     }
   | {
-      days: number;
+      /**
+       * Null until the candidate says it.
+       */
+      days: number | null;
       /**
        * They have a job, and leave it this many days after they say so.
        */
@@ -33,9 +36,9 @@ export type Notice =
     }
   | {
       /**
-       * Such as `2027-01-31`.
+       * Such as `2027-01-31`. Null until the candidate says it.
        */
-      last_day: string;
+      last_day: string | null;
       /**
        * They said so already.
        */
@@ -3368,14 +3371,14 @@ export function readNotice(value: unknown, at: string, fail: Fail): Notice {
     case "working": {
   const fields = readFields(value, at, fail, ["days", "type"]);
     return {
-      "days": readInteger(fields["days"], child(at, "days"), fail, 0, 730),
+      "days": (fields["days"] === null ? null : readInteger(fields["days"], child(at, "days"), fail, 0, 730)),
       "type": "working",
     };
     }
     case "serving": {
   const fields = readFields(value, at, fail, ["last_day", "type"]);
     return {
-      "last_day": readString(fields["last_day"], child(at, "last_day"), fail),
+      "last_day": (fields["last_day"] === null ? null : readString(fields["last_day"], child(at, "last_day"), fail)),
       "type": "serving",
     };
     }

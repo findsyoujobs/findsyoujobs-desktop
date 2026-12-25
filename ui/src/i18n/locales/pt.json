@@ -805,7 +805,10 @@
       "serving": "Já dei o aviso prévio"
     },
     "days": "dias de aviso prévio",
+    "days_missing": "Quantos dias? Digite o número, ou o app perguntará quando um formulário precisar dele.",
+    "days_wrong": "Digite um número inteiro de dias, no máximo {{most}}.",
     "last_day": "Meu último dia",
+    "last_day_missing": "Qual dia? Digite a data, ou o app perguntará quando um formulário precisar dela.",
     "current_pay": "Seu salário atual por ano",
     "current_pay_line": "Opcional. Se um formulário pergunta quanto você quer, o app põe o menor salário da sua busca.",
     "questions": "O que os formulários perguntaram",

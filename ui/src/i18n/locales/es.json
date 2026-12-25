@@ -805,7 +805,10 @@
       "serving": "Ya di el preaviso"
     },
     "days": "días de preaviso",
+    "days_missing": "¿Cuántos días? Escribe el número, o la app te preguntará cuando un formulario lo necesite.",
+    "days_wrong": "Escribe un número entero de días, {{most}} como máximo.",
     "last_day": "Mi último día",
+    "last_day_missing": "¿Qué día? Escribe la fecha, o la app te preguntará cuando un formulario la necesite.",
     "current_pay": "Tu sueldo actual al año",
     "current_pay_line": "Opcional. Si un formulario pregunta cuánto quieres, la app pone el sueldo mínimo de tu búsqueda.",
     "questions": "Lo que te preguntaron los formularios",

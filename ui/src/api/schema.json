@@ -3198,10 +3198,14 @@
           "description": "They have a job, and leave it this many days after they say so.",
           "properties": {
             "days": {
+              "description": "Null until the candidate says it.",
               "format": "uint16",
               "maximum": 730,
               "minimum": 0,
-              "type": "integer"
+              "type": [
+                "integer",
+                "null"
+              ]
             },
             "type": {
               "const": "working",
@@ -3219,8 +3223,11 @@
           "description": "They said so already.",
           "properties": {
             "last_day": {
-              "description": "Such as `2027-01-31`.",
-              "type": "string"
+              "description": "Such as `2027-01-31`. Null until the candidate says it.",
+              "type": [
+                "string",
+                "null"
+              ]
             },
             "type": {
               "const": "serving",

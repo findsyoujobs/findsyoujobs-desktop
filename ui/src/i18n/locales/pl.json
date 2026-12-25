@@ -805,7 +805,10 @@
       "serving": "Wypowiedzenie już złożone"
     },
     "days": "dni wypowiedzenia",
+    "days_missing": "Ile dni? Wpisz liczbę, a jeśli nie, aplikacja zapyta Cię, gdy będzie potrzebna w formularzu.",
+    "days_wrong": "Wpisz całkowitą liczbę dni, najwyżej {{most}}.",
     "last_day": "Mój ostatni dzień",
+    "last_day_missing": "Który dzień? Wpisz datę, a jeśli nie, aplikacja zapyta Cię, gdy będzie potrzebna w formularzu.",
     "current_pay": "Twoje obecne zarobki na rok",
     "current_pay_line": "Nieobowiązkowe. Na pytanie o oczekiwania aplikacja wpisuje najniższe zarobki z Twojego szukania pracy.",
     "questions": "O co pytały formularze",

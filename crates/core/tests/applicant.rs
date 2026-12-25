@@ -173,3 +173,30 @@ async fn a_link_with_no_scheme_is_kept_with_one_so_a_form_takes_it() -> Outcome 
     assert_eq!(saved["facts"]["github"], "https://github.com/asha");
     Ok(())
 }
+
+#[tokio::test]
+async fn a_notice_with_no_days_or_no_last_day_yet_is_kept_as_the_candidate_picked_it() -> Outcome {
+    let dispatcher = start(ACTIONS)?;
+    for notice in [
+        json!({ "type": "working", "days": null }),
+        json!({ "type": "working", "days": 0 }),
+        json!({ "type": "working", "days": 730 }),
+        json!({ "type": "serving", "last_day": null }),
+        json!({ "type": "serving", "last_day": "2027-01-31" }),
+    ] {
+        let said = facts(&json!({ "notice": notice }));
+        dispatcher.dispatch("applicant.save", said).await?;
+        assert_eq!(kept(&dispatcher).await?["notice"], notice);
+    }
+    for wrong in [
+        json!({ "type": "working", "days": 731 }),
+        json!({ "type": "serving", "last_day": "" }),
+        json!({ "type": "serving", "last_day": "soon" }),
+    ] {
+        let said = facts(&json!({ "notice": wrong }));
+        let refused = dispatcher.dispatch("applicant.save", said).await;
+        let code = refused.err().map(|error| error.code());
+        assert_eq!(code, Some(ErrorCode::InvalidInput), "{wrong}");
+    }
+    Ok(())
+}

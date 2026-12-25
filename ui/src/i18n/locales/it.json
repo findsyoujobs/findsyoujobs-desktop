@@ -805,7 +805,10 @@
       "serving": "Ho già dato il preavviso"
     },
     "days": "giorni di preavviso",
+    "days_missing": "Quanti giorni? Scrivi il numero, o l'app te lo chiederà quando un modulo ne avrà bisogno.",
+    "days_wrong": "Scrivi un numero intero di giorni, {{most}} al massimo.",
     "last_day": "Il mio ultimo giorno",
+    "last_day_missing": "Quale giorno? Scrivi la data, o l'app te la chiederà quando un modulo ne avrà bisogno.",
     "current_pay": "Il tuo stipendio attuale all'anno",
     "current_pay_line": "Facoltativo. Se un modulo chiede quanto vuoi, l'app mette lo stipendio minimo della tua ricerca.",
     "questions": "Cosa ti hanno chiesto i moduli",
