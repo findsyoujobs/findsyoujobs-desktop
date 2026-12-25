@@ -383,7 +383,8 @@ The footer reads "18 of 23 jobs show", with "Clear all" and "Done" (primary).
 - A bar over the rows reads "Jobs to score: 40" with "Score now", whose tooltip says that each job is 1 paid call. During a run it reads "Scoring, 12 of 40 jobs" with "Stop". With no resume or no model it says which one is missing, its button opens the screen that sets it, and a job with no score shows no Fit card ([step 6 section 5.5][s6-built]).
 - The badge shows "–" for no score, "!" for a failed try, a clock while the job waits, and a dashed outline for an old score.
 - The duplicate line has "Show the other one" in place of "Show both", because the detail pane holds 1 job.
-- "Apply now" is the primary button of a job, and "Apply with referral" is not built. After a press the job leaves the list, and a line over the detail reads "Application started." with "Open it" ([step 7 section 5.6][s7-built]).
+- "Start application" is the primary button of a job, and "Apply with referral" is not built. The button sends nothing, so it does not say "Apply now". A candidate read "Apply now" here and "Apply now" in an application as the same act ([user walk of 2026-12-26][user-walk], S5).
+- After a press the job leaves the list, and the detail stays on it with the button off, so a second click does nothing. A box under the buttons reads "Application started." with the state of the resume, "Undo" and "Open it" ([step 7 section 5.6][s7-built]).
 
 ### 4.4 Job detail
 
@@ -474,9 +475,9 @@ A job outside autopilot's work (`JobOutside`) shows no progress pill.
 Applications is a board of every application by stage. Boards: `Apps`, `AppsDark`, `AppsEmpty`, `AppsEmptyDark`, `AppsLoading`, `AppsLoadingDark`, `AppsError`, `AppsErrorDark`, `AppsNarrow`, `AppDetail`, `AppDetailDark`, `AppDetailManual`, `AppDocs`, `AppDocsDark`, `AppDocsWriting`, `AppDocsFailed`, `AppQ`, `AppQDark`, `AppQEmpty`, `AppQError`.
 
 1. **Header.** "Applications", "5 in progress" or "none yet", "Add application" (plus icon, primary, 38 px), and a 38 px "…" named "More: deleted applications, export".
-2. **Filter row.** A 240 by 36 px search with the placeholder "Search", named "Search applications by title or company". A "Priority" select ("All", "P0", "P1", "P2", "P3"). A "Found by" select ("Anyone", "You", "Casey", "Autopilot"). The switch "Hide rejected", on by default.
+2. **Filter row.** A 240 by 36 px search with the placeholder "Search", named "Search applications by title or company". A "Priority" select ("All", "P0", "P1", "P2", "P3"). A "Found by" select ("Anyone", "You", "Casey", "Autopilot"). The switch "Hide rejected". The board draws it on by default. The app ships it off, because a card moved to Rejected seemed lost ([user walk of 2026-12-26][user-walk], M16). When it is on, a line reads "Rejected, not shown: 2". The switch "Show archived" shows once a card is archived.
 3. **The guesses strip.** A db icon tile, "**3 answers the app guessed** on forms it filled for you." and "Check the answers", which opens Questions to answer.
-4. **Columns,** 236 px wide with a gap of 14 px. The header is the name (14 px, 700) and the count. At 1024 px, a "‹ 2 more" pill marks columns scrolled out of view.
+4. **Columns,** 168 to 236 px wide with a gap of 14 px, so the 5 columns of today fit a window of 1024 px. "Seeking referral" shows only while it holds a card, until the Referrals screen is built. The header is the name (14 px, 700) and the count. The board draws a "‹ 2 more" pill for the columns scrolled out of view. The app keeps the scroll bar in sight in its place.
 
 | Column | Its empty line |
 |---|---|
@@ -1286,6 +1287,8 @@ If the candidate quits during onboarding, the next launch reopens it at the firs
 
 ### 8.3 Apply now
 
+**Built today.** The boards send a form from 1 press. The app takes 2, because a candidate could not tell which press sends ([user walk of 2026-12-26][user-walk], S5). "Start application" in Discover makes the application and its resume, and sends nothing. "Review and send" in the application opens the dialog "Send this application?". It names the job, the company and the site of the form, says what goes out, and says that nobody can take it back after the submit. If My resume changed after the app wrote this one, it says so with "Write it again". "Send to Northwind Robotics" starts the form, and "Cancel" sends nothing. The steps below are the boards'.
+
 1. On Discover, the candidate selects a job. Job detail shows the ring, the Fit card and "Safety checks" ([section 4.4][s-job]).
 2. The candidate presses "Apply now". The job goes to the top of the Queue, and its application lands in Applications' "Queued" column ([section 4.5][s-apps]).
 3. Job detail shows "Autopilot · Tailoring · step 3 of 5" while the resume is tailored, and the card's segments fill.
@@ -1436,6 +1439,7 @@ If the candidate quits during onboarding, the next launch reopens it at the firs
 [s-screens]: #4-screens
 [s-shell]: #41-the-sidebar
 [s-onb]: #42-onboarding
+[user-walk]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-26-user-walk/report.md
 [s7-built]: 07-tailoring.md#56-the-ui
 [s6-built]: 06-scoring.md#55-the-ui
 [s5-built]: 05-discovery.md#56-the-ui
