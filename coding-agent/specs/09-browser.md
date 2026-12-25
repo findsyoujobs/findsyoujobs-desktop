@@ -59,7 +59,7 @@ The transport and the client follow [ADR 0006][adr6]: the pipe on 3 OSes, NUL-te
 The client sends these commands and reads these events, from [design section 19.7, the CDP client][browser-1]:
 
 - `Browser.getVersion` and `Browser.close`.
-- `Target.setDiscoverTargets` at the launch, `Target.createTarget` with `background: true`, `Target.attachToTarget` with flattened sessions, `Target.closeTarget`, `Target.createBrowserContext` and `Target.disposeBrowserContext`.
+- `Target.setDiscoverTargets` at the launch, `Target.createTarget` without `background`, because on Linux a tab opened with it draws about 1 frame a second after its first load, `Target.attachToTarget` with flattened sessions, `Target.closeTarget`, `Target.createBrowserContext` and `Target.disposeBrowserContext`.
 - `Target.setAutoAttach` with `autoAttach`, `waitForDebuggerOnStart` and `flatten` on each page session and each iframe session, `Target.attachedToTarget`, and `Runtime.runIfWaitingForDebugger` on each new iframe session.
 - `Page.enable`, `Page.navigate`, with `Page.setLifecycleEventsEnabled` and `Page.lifecycleEvent` for load waits, `Page.getFrameTree` and `Page.printToPDF`.
 - `Page.javascriptDialogOpening` and `Page.handleJavaScriptDialog`.

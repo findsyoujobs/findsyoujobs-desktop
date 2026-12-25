@@ -194,3 +194,22 @@ async fn a_tab_in_the_background_acts_as_the_one_in_front() -> Outcome {
     }
     Ok(())
 }
+
+#[tokio::test]
+async fn r9_12_every_open_tab_draws_at_full_speed_after_its_first_load() -> Outcome {
+    let rig = Rig::start().await?;
+    let mut pages = Vec::new();
+    for _ in 0..6 {
+        pages.push(rig.at("apply.html").await?);
+    }
+    for page in &pages {
+        let ms_for_10_frames = "(async () => {
+            const start = performance.now();
+            for (let frame = 0; frame < 10; frame += 1) await new Promise(requestAnimationFrame);
+            return performance.now() - start;
+        })()";
+        let ms = reads(page, ms_for_10_frames).await?.as_f64();
+        assert!(ms.is_some_and(|ms| ms < 5000.0), "10 frames took {ms:?} ms");
+    }
+    Ok(())
+}

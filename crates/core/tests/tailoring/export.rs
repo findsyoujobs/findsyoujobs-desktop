@@ -2,10 +2,13 @@
 //! on macOS and Linux.
 #![cfg(unix)]
 
+#[path = "../common/processes.rs"]
+mod processes;
+
 use std::path::Path;
-use std::process::Command;
 
 use findsyoujobs_docs::{Format, import};
+use processes::chrome_is_gone;
 use serde_json::{Value, json};
 
 use crate::model::streamed;
@@ -15,17 +18,7 @@ impl App {
     /// Ends the app's Chrome, and proves that none is left on its folder.
     async fn close_chrome(&self) -> Outcome {
         self.ctx.browser.close().await;
-        let listed = Command::new("ps")
-            .args(["-axww", "-o", "command="])
-            .output()?;
-        let listed = String::from_utf8(listed.stdout)?;
-        let folder = format!("--user-data-dir={}", self.folder().display());
-        let left: Vec<&str> = listed
-            .lines()
-            .filter(|line| line.contains(&folder))
-            .collect();
-        assert!(left.is_empty(), "{left:?}");
-        Ok(())
+        chrome_is_gone(self.folder()).await
     }
 }
 
