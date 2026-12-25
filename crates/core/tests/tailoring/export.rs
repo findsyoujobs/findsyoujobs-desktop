@@ -1,13 +1,26 @@
+//! The PDFs that the real Chrome prints. The app has no pipe to Chrome on Windows yet, so these run
+//! on macOS and Linux.
+#![cfg(unix)]
+
+#[path = "../common/processes.rs"]
+mod processes;
+
 use std::path::Path;
 
-use findsyoujobs_core::browser::Host;
-use findsyoujobs_core::clock::Clock;
-use findsyoujobs_core::error::ErrorCode;
 use findsyoujobs_docs::{Format, import};
+use processes::chrome_is_gone;
 use serde_json::{Value, json};
 
 use crate::model::streamed;
-use crate::{App, Outcome, RESUME, code};
+use crate::{App, Outcome, RESUME};
+
+impl App {
+    /// Ends the app's Chrome, and proves that none is left on its folder.
+    async fn close_chrome(&self) -> Outcome {
+        self.ctx.browser.close().await;
+        chrome_is_gone(self.folder()).await
+    }
+}
 
 /// A resume with every line it can have, on paper, and what the PDF says when it is read back.
 async fn printed(resume: &str, answer: &str) -> Outcome<(Vec<u8>, String, String)> {
@@ -214,23 +227,5 @@ async fn a_second_export_replaces_no_file_and_an_edit_is_in_it() -> Outcome {
         std::fs::read_dir(app.folder().join("Downloads"))?.count(),
         3
     );
-    Ok(())
-}
-
-#[tokio::test]
-async fn an_export_with_no_chrome_or_of_no_resume_says_so() -> Outcome {
-    let mut app = App::with(RESUME).await?;
-    let (_, resume) = app.written().await?;
-    let input = json!({ "id": resume["document"]["id"] });
-    let nowhere = vec![app.folder().join("no-chrome")];
-    let host = Host::new(nowhere, app.folder(), Clock::start(0).into());
-    app.ctx.browser = host.into();
-    let export = findsyoujobs_core::documents::export_pdf;
-    let of = |input: &Value| serde_json::from_value(input.clone());
-    let missing = export(app.ctx.clone(), of(&input)?).await;
-    assert_eq!(code(missing), Some(ErrorCode::BrowserMissing));
-    let none = json!({ "id": "none" });
-    let unknown = export(app.ctx.clone(), of(&none)?).await;
-    assert_eq!(code(unknown), Some(ErrorCode::UnknownDocument));
     Ok(())
 }

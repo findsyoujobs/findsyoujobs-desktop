@@ -44,7 +44,7 @@ Keep how the code works out of the map. Name only user paths, stable names, requ
 Each file covers 1 part of the app, named as in [the test plan's list of parts](../../../../coding-agent/docs/test.md#21-the-parts). Add a file when a part gains its first screen.
 
 - [The window and the sidebar](./window.md) covers the launch, the window's title and size, the first screen, the sidebar and the screen that says the app could not start.
-- [Onboarding](./onboarding.md) covers the 4 steps of a first launch, the map between them, a quit half way, and Settings' Job search.
+- [Onboarding](./onboarding.md) covers the 4 steps of a first launch in 1 card, a change of a finished step, a quit half way, and Settings' Job search.
 - [Discover](./discover.md) covers the companies a user follows, the scan, the list with its filters, a job's detail and what a restart keeps.
 - [Scoring](./scoring.md) covers what a score needs, a run over the list, the score in each row, the Fit card, the order and the filter by score, and what a restart keeps.
 - [Tailoring](./tailoring.md) covers Apply now, the tailored resume, what changed in it, the edit, a new version with guidance, a version the check holds back, the PDF and what a restart keeps.
@@ -54,5 +54,6 @@ Each file covers 1 part of the app, named as in [the test plan's list of parts](
 - [My resume](./resume.md) covers the upload, the resume check, the editor, the second file and what a restart keeps.
 - [Settings: the language and the theme](./settings.md) covers the nav between the sections, the 13 languages, the 3 themes, the text direction and what a restart keeps.
 - [Settings: AI models](./ai-models.md) covers a provider's key and address, the test, the model of each kind of work and what a restart keeps.
+- [Settings: Applicant details](./applicant-details.md) covers a refused email, phone or link, a country with no answer yet, a notice period with no days, and what a restart keeps.
 - [Settings: About](./about.md) covers the version, the build, the computer and the licences.
 - [The data folder](./data-folder.md) covers the files the app writes while it runs and what a quit leaves.

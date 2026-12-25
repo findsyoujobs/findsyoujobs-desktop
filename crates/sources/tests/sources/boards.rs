@@ -16,7 +16,9 @@ pub const HOSTS: &[&str] = &[
     "boards-api.greenhouse.io",
     "api.lever.co",
     "api.eu.lever.co",
+    "jobs.lever.co",
     "api.ashbyhq.com",
+    "jobs.ashbyhq.com",
     "nvidia.wd5.myworkdayjobs.com",
     "api.smartrecruiters.com",
     "jobs.smartrecruiters.com",
@@ -293,6 +295,44 @@ async fn lever_with_pay_and_more_places() -> Checked {
         (intern.salary_text.as_str(), intern.salary.clone()),
         ("", None)
     );
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_board_whose_jobs_name_no_company_has_the_name_in_the_title_of_its_page() -> Checked {
+    let titled = |title: &str| format!("<html><head><title>{title}</title></head></html>");
+    let site = site(&[
+        ("jobs.lever.co/dnb", titled("Dun &amp; Bradstreet")),
+        ("jobs.ashbyhq.com/openai", titled("OpenAI Jobs")),
+        ("jobs.lever.co/gohighlevel", titled(" ")),
+        ("jobs.ashbyhq.com/bare", "<html></html>".to_string()),
+    ])
+    .await?;
+    let http = &site.http;
+    let name = |link: &'static str| async move { Board::find(link)?.company(http).await };
+    let named = |name: &str| Ok(Some(name.to_string()));
+    assert_eq!(
+        name("https://jobs.lever.co/dnb/123").await,
+        named("Dun & Bradstreet")
+    );
+    assert_eq!(
+        name("https://jobs.ashbyhq.com/openai").await,
+        named("OpenAI")
+    );
+    for nameless in [
+        "https://jobs.lever.co/gohighlevel",
+        "https://jobs.ashbyhq.com/bare",
+        "https://jobs.lever.co/veeva",
+    ] {
+        assert_eq!(name(nameless).await, Ok(None), "{nameless}");
+    }
+    let asked = site.server.paths().len();
+    assert_eq!(
+        name("https://boards.greenhouse.io/acme").await,
+        Ok(None),
+        "each job of this board names its company"
+    );
+    assert_eq!(site.server.paths().len(), asked);
     Ok(())
 }
 

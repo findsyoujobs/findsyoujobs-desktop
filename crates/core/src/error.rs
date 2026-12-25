@@ -111,6 +111,8 @@ pub enum ErrorCode {
     MailUnparseable,
     MailMoved,
     UnknownMail,
+    EmailInvalid,
+    PhoneInvalid,
 }
 
 impl fmt::Display for ErrorCode {

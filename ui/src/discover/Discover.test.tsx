@@ -102,7 +102,7 @@ function full(): FakeCore {
   const core = fakeCore();
   core.answers.set("jobs.list", list(rows));
   core.answers.set("jobs.get", job());
-  core.answers.set("sources.list", { sources: [greenhouse, lever] });
+  core.answers.set("sources.list", { sources: [greenhouse, lever], last_scan: { unread: 1, not_wanted: 0 } });
   scans(core, scan("succeeded"));
   return core;
 }
@@ -166,18 +166,39 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-test("with no company followed, Discover says so and asks for one, and following it starts a scan", async () => {
+test("with no company followed, Scan now starts a scan, and the list shows grey rows until the first job lands", async () => {
   const { core, user } = await launch(fakeCore());
   expect(screen.getByText("No jobs yet")).toBeTruthy();
   expect(screen.getByText("No scan yet")).toBeTruthy();
-  expect(press("Scan now").disabled).toBe(true);
+  expect(press("Scan now").disabled).toBe(false);
 
-  await user.click(press("Follow a company"));
+  core.answers.set("scan.run", scan("queued"));
+  scans(core, scan("running", { progress_note: "3/360/0" }));
+  await user.click(press("Scan now"));
+  expect(await screen.findByText("Scanning, 3 of 360 sources. New jobs: 0")).toBeTruthy();
+  expect(press("Scan now").disabled).toBe(true);
+  expect(sent(core, "scan.run")).toEqual([{}]);
+  expect(screen.queryByText("No jobs yet")).toBeNull();
+  expect(document.querySelectorAll("[data-skeleton]")).toHaveLength(2);
+
+  scans(core, scan("running", { progress_note: "60/360/2300" }));
+  core.answers.set("jobs.list", list(rows));
+  core.answers.set("jobs.get", job());
+  await moved("running");
+  expect(await screen.findByText("Scanning, 60 of 360 sources. New jobs: 2,300")).toBeTruthy();
+  expect(titles()).toEqual(["AI Engineer", "Backend Engineer"]);
+  expect(await screen.findByRole("article", { name: "AI Engineer" })).toBeTruthy();
+  expect(document.querySelectorAll("[data-skeleton]")).toHaveLength(0);
+});
+
+test("the user follows a company by its link, and that starts a scan", async () => {
+  const { core, user } = await launch(fakeCore());
+  await user.click(press("Companies you follow"));
   const dialog = within(screen.getByRole("dialog", { name: "Companies you follow" }));
   const field = dialog.getByRole<HTMLInputElement>("textbox", { name: "Link to a company's job board" });
   core.answers.set("sources.follow", { url: greenhouse.url, source: "greenhouse" });
   core.answers.set("scan.run", scan("queued"));
-  core.answers.set("sources.list", { sources: [{ ...greenhouse, company: null, last_read: null }] });
+  core.answers.set("sources.list", { sources: [{ ...greenhouse, company: null, last_read: null }], last_scan: null });
   await user.type(field, ` ${greenhouse.url}/jobs/1 {Enter}`);
   expect(await dialog.findByText("boards.greenhouse.io/halcyon")).toBeTruthy();
   expect(dialog.getByText("Greenhouse · Not read yet")).toBeTruthy();
@@ -188,7 +209,7 @@ test("with no company followed, Discover says so and asks for one, and following
 
 test("when the scan left out every job, Discover says none matches, and its button opens Job search", async () => {
   const core = fakeCore();
-  core.answers.set("sources.list", { sources: [{ ...greenhouse, last_read: { ...greenhouse.last_read, not_wanted: 3 } }] });
+  core.answers.set("sources.list", { sources: [{ ...greenhouse, last_read: { ...greenhouse.last_read, not_wanted: 3 } }], last_scan: { unread: 0, not_wanted: 900 } });
   scans(core, scan("succeeded"));
   const { user } = await launch(core);
   expect(screen.getByText("No new job matches your job search")).toBeTruthy();
@@ -204,7 +225,7 @@ test("a link the app can't read stays in the field with the reason, and no scan 
   const core = fakeCore();
   core.refusals.set("sources.follow", { code: "board_unknown", detail: "example.com" });
   const { user } = await launch(core);
-  await user.click(press("Follow a company"));
+  await user.click(press("Companies you follow"));
   const field = screen.getByRole<HTMLInputElement>("textbox", { name: "Link to a company's job board" });
   await user.type(field, "https://example.com{Enter}");
   const alert = await screen.findByRole("alert");
@@ -318,15 +339,15 @@ test("filters that hide every job say so, and Clear all takes the search and the
 test("a running scan shows its progress, its jobs land as it goes, and its end shows the time", async () => {
   const core = full();
   core.answers.set("jobs.list", list([]));
-  scans(core, scan("running", { progress_note: "0/2" }));
+  scans(core, scan("running", { progress_note: "0/2/0" }));
   await launch(core);
-  expect(screen.getByText("Scanning, 0 of 2 sources")).toBeTruthy();
+  expect(screen.getByText("Scanning, 0 of 2 sources. New jobs: 0")).toBeTruthy();
   expect(press("Scan now").disabled).toBe(true);
 
-  scans(core, scan("running", { progress_note: "1/2" }));
+  scans(core, scan("running", { progress_note: "1/2/3" }));
   core.answers.set("jobs.list", list(rows));
   await moved("running");
-  expect(await screen.findByText("Scanning, 1 of 2 sources")).toBeTruthy();
+  expect(await screen.findByText("Scanning, 1 of 2 sources. New jobs: 3")).toBeTruthy();
   expect(titles()).toEqual(["AI Engineer", "Backend Engineer"]);
 
   scans(core, scan("succeeded"));
@@ -364,12 +385,23 @@ test.each([
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
-test("a source the scan could not read shows under the title, and opens the companies with the reason", async () => {
+test("the end of a scan counts the sources it could not read, and says that the next scan reads them again", async () => {
+  const core = full();
+  core.answers.set("sources.list", { sources: [greenhouse, lever], last_scan: { unread: 1200, not_wanted: 0 } });
+  await launch(core);
+  const words = "Sources not fully read: 1,200. The next scan reads them again.";
+  expect(screen.getByText(words)).toBeTruthy();
+  scans(core, scan("running", { progress_note: "0/2/0" }), scan("succeeded", { id: "scan-0" }));
+  await moved("running");
+  await vi.waitFor(() => expect(screen.queryByText(words)).toBeNull());
+});
+
+test("a followed company whose board is closed says so in the companies, and the user stops following it", async () => {
   const { core, user } = await launch();
-  await user.click(press("Sources not fully read: 1"));
+  await user.click(press("Companies you follow"));
   const dialog = within(screen.getByRole("dialog", { name: "Companies you follow" }));
   expect(dialog.getByText("This job board is closed, or it does not exist.")).toBeTruthy();
-  core.answers.set("sources.list", { sources: [greenhouse] });
+  core.answers.set("sources.list", { sources: [greenhouse], last_scan: null });
   await user.click(dialog.getByRole("button", { name: "Stop following Kestrel Data" }));
   await vi.waitFor(() => expect(dialog.queryByText("Kestrel Data")).toBeNull());
   expect(sent(core, "sources.unfollow")).toEqual([{ url: lever.url }]);

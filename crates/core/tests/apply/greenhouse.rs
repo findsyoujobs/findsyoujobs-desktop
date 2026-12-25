@@ -188,6 +188,56 @@ async fn an_answer_the_candidate_gives_once_fills_the_form_that_asked_and_every_
 }
 
 #[tokio::test]
+async fn a_country_with_no_answer_stops_the_form_until_the_candidate_answers_each_question()
+-> Outcome {
+    let app = App::ready().await?;
+    let mut unsaid = super::facts();
+    unsaid["work_rights"][0]["right"] = Value::Null;
+    app.call("applicant.save", unsaid).await?;
+    let id = app.application("greenhouse", "permit").await?;
+    let yes_no = serde_json::json!(["Yes", "No"]);
+    let mut asked = Vec::new();
+    let mut form = app.applied(&id).await?;
+    while form["runs"][0]["status"] == "waiting_for_user" {
+        assert_eq!(app.ats.sent().len(), 0);
+        let applicant = app.call("applicant.get", serde_json::json!({})).await?;
+        let questions = applicant["questions"].as_array().ok_or("no questions")?;
+        for question in questions.iter().filter(|one| one["answer"].is_null()) {
+            let answer = match question["options"] == yes_no {
+                true => "Yes",
+                false => "Employment",
+            };
+            let told = serde_json::json!({ "key": question["key"], "answer": answer });
+            app.call("applicant.answer", told).await?;
+            assert!(!asked.contains(&question["label"]), "asked twice: {form:#}");
+            asked.push(question["label"].clone());
+        }
+        form = app.applied(&id).await?;
+    }
+    assert_eq!(form["runs"][0]["status"], "submitted", "{form:#}");
+    let permits = [
+        "I confirm that I am authorized to work in the country of this job (India)",
+        "Are you legally authorized to work in India?",
+        "Will you now or in the future require visa sponsorship to work in India?",
+        "Which visa do you need? (India)",
+    ];
+    assert_eq!(asked, permits);
+    let guessed = app.asked().concat();
+    let is_permit = |label: &String| permits.iter().any(|permit| permit.starts_with(label));
+    assert!(!guessed.iter().any(is_permit), "{guessed:?}");
+    let sent = app.sent()?;
+    for (field, value) in [
+        ("question_2", "Yes"),
+        ("question_3", "Yes"),
+        ("question_13", "1"),
+        ("question_31", "Employment"),
+    ] {
+        assert_eq!(sent.value(field), Some(value), "{field}: {sent:?}");
+    }
+    app.close_chrome().await
+}
+
+#[tokio::test]
 async fn a_page_that_is_gone_is_a_closed_posting() -> Outcome {
     let (status, code, _, sent) = ends("greenhouse", "gone").await?;
     assert_eq!(

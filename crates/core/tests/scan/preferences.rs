@@ -63,7 +63,11 @@ async fn r5_10_a_scan_keeps_only_the_jobs_with_a_wanted_title() -> Outcome {
     let prefs = json!({ "titles": ["Backend Engineer", "data scientist"] });
     assert_eq!(
         App::kept(&jobs, prefs).await?,
-        ["Senior Backend Engineer", "Data Scientist"]
+        [
+            "Senior Backend Engineer",
+            "Back-end Engineer",
+            "Data Scientist"
+        ]
     );
     Ok(())
 }

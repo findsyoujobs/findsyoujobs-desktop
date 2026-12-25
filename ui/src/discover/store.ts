@@ -1,5 +1,5 @@
 import { call, on } from "../api/client";
-import type { ApplicationCard, FollowedSource, Job, JobList, JobQuery, JobSort, JobTab, Operation, Scoring, Workplace } from "../api/types";
+import type { ApplicationCard, FollowedSource, Job, JobList, JobQuery, JobSort, JobTab, LastScan, Operation, Scoring, Workplace } from "../api/types";
 
 const page = 100;
 
@@ -19,7 +19,7 @@ export const noFilters: Filters = { days: null, without: [], onlyWithPay: false,
 
 /** The scan that waits or runs, the newest that ended by itself, and the newest that did its work. */
 export type Scans = { going: Operation | undefined; ended: Operation | undefined; good: Operation | undefined };
-export type Shown = { phase: "shown"; list: JobList; scans: Scans; sources: FollowedSource[]; scoring: Scoring };
+export type Shown = { phase: "shown"; list: JobList; scans: Scans; sources: FollowedSource[]; lastScan: LastScan | null; scoring: Scoring };
 type Jobs = { phase: "loading" } | { phase: "unopened"; error: unknown } | Shown;
 export type Detail = { id: string } & ({ phase: "loading" } | { phase: "unopened"; error: unknown } | { phase: "shown"; job: Job });
 export type Act = "open" | "trash" | "restore" | "different" | "scan" | "unfollow" | "apply" | "score" | "stop" | "rescore";
@@ -102,14 +102,14 @@ export function startDiscover(): DiscoverStore {
         });
         listening = true;
       }
-      const [list, { operations }, { sources }, scoring] = await Promise.all([
+      const [list, { operations }, { sources, last_scan }, scoring] = await Promise.all([
         call("jobs.list", query(view, rows)),
         call("operations.list", { kind: "scan", limit: 20 }),
         call("sources.list", {}),
         call("scoring.status", {}),
       ]);
       if (view !== state.view) return;
-      show({ jobs: { phase: "shown", list, scans: scansOf(operations), sources, scoring } });
+      show({ jobs: { phase: "shown", list, scans: scansOf(operations), sources, lastScan: last_scan, scoring } });
       const first = list.jobs.find((job) => !job.is_older)?.id;
       const id = state.detail?.id ?? first;
       if (id !== undefined) await detail(id);

@@ -1,5 +1,14 @@
-import { call } from "../api/client";
-import type { Applicant, Facts } from "../api/types";
+import { CoreError, call } from "../api/client";
+import type { Applicant, ErrorCode, Facts } from "../api/types";
+
+/** The code the core refuses each of these facts with. */
+const reasons: readonly (readonly [keyof Facts, ErrorCode])[] = [
+  ["email", "email_invalid"],
+  ["phone", "phone_invalid"],
+  ["linkedin", "not_a_web_link"],
+  ["github", "not_a_web_link"],
+  ["website", "not_a_web_link"],
+];
 
 type Failed = { error: unknown; retry: () => void };
 export type Known = {
@@ -7,6 +16,8 @@ export type Known = {
   /** What the user typed, which the core may still be saving. */
   applicant: Applicant;
   unsaved: Failed | undefined;
+  /** Each fact that did not save for what it says, as the user typed it. */
+  refused: ReadonlyMap<keyof Facts, { typed: string; code: ErrorCode }>;
   /** The question whose answer did not save. */
   unanswered: (Failed & { key: string }) | undefined;
 };
@@ -17,6 +28,8 @@ export type ApplicantStore = {
   /** Reads the details again. */
   open: () => void;
   save: (patch: Partial<Facts>) => void;
+  /** Keeps a text that its field can't turn into a fact, until the next save of that fact. */
+  hold: (name: keyof Facts, typed: string) => void;
   answer: (key: string, answer: string) => void;
 };
 
@@ -52,22 +65,42 @@ export function startApplicant(): ApplicantStore {
       queued -= 1;
       if (kept === undefined || queued > 0) return;
       if (state.phase === "known") change({ applicant: kept });
-      else show({ phase: "known", applicant: kept, unsaved: undefined, unanswered: undefined });
+      else show({ phase: "known", applicant: kept, unsaved: undefined, refused: new Map(), unanswered: undefined });
     });
   }
 
   function save(patch: Partial<Facts>): void {
     if (state.phase !== "known") return;
     const { applicant } = state;
-    change({ applicant: { ...applicant, facts: { ...applicant.facts, ...patch } } });
+    const refused = new Map([...state.refused].filter(([name]) => !(name in patch)));
+    change({ applicant: { ...applicant, facts: { ...applicant.facts, ...patch } }, refused });
     inTurn(
       async () => {
         const saved = await call("applicant.save", { ...(kept ?? applicant).facts, ...patch });
         change({ unsaved: undefined });
         return saved;
       },
-      (error) => change({ unsaved: { error, retry: () => save(patch) } }),
+      (error) => {
+        if (!refuse(patch, error)) change({ unsaved: { error, retry: () => save(patch) } });
+      },
     );
+  }
+
+  function hold(name: keyof Facts, typed: string, code: ErrorCode = "invalid_input"): void {
+    if (state.phase === "known") change({ refused: new Map(state.refused).set(name, { typed, code }) });
+  }
+
+  /** Keeps what the user typed beside the reason, when the core refused a fact of `patch` for what it says. */
+  function refuse(patch: Partial<Facts>, error: unknown): boolean {
+    if (!(error instanceof CoreError)) return false;
+    for (const [name, code] of reasons) {
+      const typed = patch[name];
+      if (typeof typed === "string" && code === error.code) {
+        hold(name, typed, code);
+        return true;
+      }
+    }
+    return false;
   }
 
   function answer(key: string, words: string): void {
@@ -99,6 +132,7 @@ export function startApplicant(): ApplicantStore {
       );
     },
     save,
+    hold,
     answer,
   };
 }

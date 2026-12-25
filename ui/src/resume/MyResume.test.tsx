@@ -319,6 +319,21 @@ test.each(Object.entries(refusals))("a file refused with %s says why, the kept r
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
+test("an unreadable file leaves the read one that is not saved yet, and a save clears the reason", async () => {
+  const { core, user } = await launch();
+  await screen.findByRole("heading", { name: "Upload your latest resume" });
+  await user.upload(picker(), file());
+  await screen.findByRole("article", { name: "zoë.md" });
+  core.refusals.set("resume.import", { code: "doc_empty", detail: "from the importer" });
+  await user.upload(picker(), file("", "empty.md"));
+  expect(within(await screen.findByRole("alert")).getByRole("heading").textContent).toBe("The app could not read empty.md");
+  expect(screen.getByRole("article", { name: "zoë.md" })).toBeTruthy();
+  await user.click(press("Use this resume"));
+  await screen.findByText(/^Version 1/);
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(core.resume()?.source_filename).toBe("zoë.md");
+});
+
 test("a file over 20 MB is refused before its bytes go to the core", async () => {
   const { core, user } = await launch();
   await screen.findByRole("heading", { name: "Upload your latest resume" });

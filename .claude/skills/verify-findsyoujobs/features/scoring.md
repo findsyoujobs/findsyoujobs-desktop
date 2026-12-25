@@ -33,7 +33,7 @@ Preconditions:
 - A fresh launch. `qa.py doctor --run <run>` prints no `FAIL` line.
 - This computer is online. The recipe reads 1 public job board.
 
-- **Get jobs.** Run `qa.py click --run <run> --role button --name "Follow a company"`, `qa.py fill --run <run> --role textbox --name "Link to a company's job board" --value "https://job-boards.greenhouse.io/gitlab"` and `qa.py click --run <run> --role button --name "Follow"`. Run `qa.py wait --run <run> --line 'button "Stop following GitLab"' --seconds 90`, then click "Close".
+- **Get jobs.** Run `qa.py click --run <run> --role button --name "Companies you follow"`, `qa.py fill --run <run> --role textbox --name "Link to a company's job board" --value "https://job-boards.greenhouse.io/gitlab"` and `qa.py click --run <run> --role button --name "Follow"`. Run `qa.py wait --run <run> --line 'button "Stop following GitLab"' --seconds 90`, then click "Close".
 - **Read what is missing.** The bar has `To score jobs, the app needs an AI model.` Run `qa.py shot --run <run> 1-no-model`.
 - **Set a model.** Click "Open AI models". Connect OpenRouter with the key `sk-or-v1-fake-0123456789abcdef-GOOD` and the address `<fake>`, and test it, as in [AI models](./ai-models.md). Click "Discover".
 - **Read the count.** The bar has a text that starts with `Jobs to score:`, and the fake server has had no request with a posting. Run `qa.py shot --run <run> 3-to-score`.

@@ -1100,7 +1100,9 @@
         "mail_timeout",
         "mail_unparseable",
         "mail_moved",
-        "unknown_mail"
+        "unknown_mail",
+        "email_invalid",
+        "phone_invalid"
       ],
       "title": "ErrorCode",
       "type": "string"
@@ -1510,7 +1512,7 @@
       "description": "A job board the candidate follows, and what the last scan got from it.",
       "properties": {
         "company": {
-          "description": "The company's name in its own postings, or null until the app has 1 of its jobs.",
+          "description": "The company's name, or null until the app has 1 of its jobs.",
           "type": [
             "string",
             "null"
@@ -2563,6 +2565,29 @@
       "title": "LastRead",
       "type": "object"
     },
+    "LastScan": {
+      "description": "What the last finished scan did with all its job boards, followed or not.",
+      "properties": {
+        "not_wanted": {
+          "description": "How many new jobs the app left out, because they miss what the user looks for.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "unread": {
+          "description": "How many boards the app did not read whole. The next scan reads them again.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "unread",
+        "not_wanted"
+      ],
+      "title": "LastScan",
+      "type": "object"
+    },
     "LastTest": {
       "properties": {
         "answer": {
@@ -3196,10 +3221,14 @@
           "description": "They have a job, and leave it this many days after they say so.",
           "properties": {
             "days": {
+              "description": "Null until the candidate says it.",
               "format": "uint16",
               "maximum": 730,
               "minimum": 0,
-              "type": "integer"
+              "type": [
+                "integer",
+                "null"
+              ]
             },
             "type": {
               "const": "working",
@@ -3217,8 +3246,11 @@
           "description": "They said so already.",
           "properties": {
             "last_day": {
-              "description": "Such as `2027-01-31`.",
-              "type": "string"
+              "description": "Such as `2027-01-31`. Null until the candidate says it.",
+              "type": [
+                "string",
+                "null"
+              ]
             },
             "type": {
               "const": "serving",
@@ -3606,7 +3638,7 @@
           "description": "What a model suggested from the resume, or null before the first time."
         },
         "titles": {
-          "description": "A job passes when its title has the words of 1 of these, in order.",
+          "description": "A job passes when its title names 1 of these, in any of its spellings.",
           "items": {
             "type": "string"
           },
@@ -4412,6 +4444,17 @@
     "Sources": {
       "description": "The output of `sources.list`: the job boards the candidate follows, the oldest first.",
       "properties": {
+        "last_scan": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LastScan"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null until a scan finished."
+        },
         "sources": {
           "items": {
             "$ref": "#/$defs/FollowedSource"
@@ -4420,7 +4463,8 @@
         }
       },
       "required": [
-        "sources"
+        "sources",
+        "last_scan"
       ],
       "title": "Sources",
       "type": "object"
@@ -4956,7 +5000,15 @@
           "type": "string"
         },
         "right": {
-          "$ref": "#/$defs/RightToWork"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RightToWork"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null until the candidate says it."
         }
       },
       "required": [

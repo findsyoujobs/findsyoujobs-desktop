@@ -8,11 +8,11 @@ import { Card, Row } from "./Card";
 
 const codes = Object.keys(languages) as Language[];
 
-type PickProps<T> = { labelledBy: string; value: T; pick: (value: T) => void };
+type PickProps<T> = { labelledBy: string; value: T; tall?: boolean; pick: (value: T) => void };
 
-export function LanguageSelect({ labelledBy, value, pick }: PickProps<Language>) {
+export function LanguageSelect({ labelledBy, value, tall, pick }: PickProps<Language>) {
   return (
-    <Select labelledBy={labelledBy} value={value} pick={(picked) => pick(picked as Language)}>
+    <Select labelledBy={labelledBy} value={value} tall={tall} pick={(picked) => pick(picked as Language)}>
       {codes.map((code) => (
         <option key={code} value={code} lang={code}>
           {languages[code].name}
@@ -22,9 +22,9 @@ export function LanguageSelect({ labelledBy, value, pick }: PickProps<Language>)
   );
 }
 
-export function CountrySelect({ shell: { t, settings, countries }, describedBy, labelledBy, value, pick }: PickProps<string> & { shell: Ready; describedBy?: string }) {
+export function CountrySelect({ shell: { t, settings, countries }, describedBy, labelledBy, value, tall, pick }: PickProps<string> & { shell: Ready; describedBy?: string }) {
   return (
-    <Select labelledBy={labelledBy} describedBy={describedBy} value={value} pick={pick}>
+    <Select labelledBy={labelledBy} describedBy={describedBy} value={value} tall={tall} pick={pick}>
       {value === "" && (
         <option value="" disabled>
           {t("general.pick_country")}

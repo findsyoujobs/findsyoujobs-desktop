@@ -351,12 +351,19 @@ impl Filler {
         let now = self.run.core.clock.now();
         let questions: Vec<Question> = unknown
             .into_iter()
-            .map(|(spot, options)| Question {
-                key: Said::new(&spot.field.label).key().to_owned(),
-                label: spot.field.label,
-                options: json!(options),
-                answer: None,
-                application_id: Some(self.application_id.clone()),
+            .map(|(spot, options)| {
+                let (key, label) = self.me.question(&spot.field.label);
+                let options = match spot.field.control {
+                    Control::Checkbox => json!(["Yes", "No"]),
+                    _ => json!(options),
+                };
+                Question {
+                    key,
+                    label,
+                    options,
+                    answer: None,
+                    application_id: Some(self.application_id.clone()),
+                }
             })
             .collect();
         let keep = move |db: &_| {

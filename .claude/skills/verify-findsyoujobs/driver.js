@@ -46,6 +46,9 @@ function seen(el) {
   if (UNREAD.has(el.localName) || el.getAttribute("aria-hidden") === "true") {
     return false;
   }
+  if (getComputedStyle(el).display === "contents") {
+    return seen(el.parentElement);
+  }
   const drawnByItsLabel = el.localName === "input" && el.type === "file";
   return el.localName === "option" || el.checkVisibility({ checkOpacity: !drawnByItsLabel, checkVisibilityCSS: true });
 }

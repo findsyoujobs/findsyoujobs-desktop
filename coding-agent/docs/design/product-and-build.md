@@ -607,7 +607,7 @@ Flows 4 to 10 are the same for every user: [Apply now][u-flow4], [Casey asks][u-
 |---|---|---|---|
 | Onboarding, language and country | Sets the defaults and the boards | Same | [Onboarding][u-onb] |
 | Onboarding, AI model | API key, subscription or local model | Adds Managed, with sign-in by email, phone and a one-time code, the free applications and an invite code field | [AI model][u-onbai], [Managed][u-onbcredits], [Sign-in][u-v11signin] |
-| Onboarding, the path | A map of the steps, shown only between steps, so each step keeps its own header (maintainer, 2026-12-22) | Same | [Path][u-onbpath] |
+| Onboarding, the card | 1 card holds every step as a row, and the open step unfolds in place. The last step opens Discover (maintainer, 2026-12-25) | Same | [Card][u-onb] |
 | Onboarding, resume to autopilot | Same in both | Same | [Resume][u-onbresume], [Autopilot][u-onbauto] |
 | Tours and Help | 6 tours on a practice job ([R13.17][u-r13-17]) | Same | [Tour 1, step 1][u-tour1], [Help][u-caseyhelp] |
 | Discover and the job | Jobs, the Fit card, the commute times ([R5.38][u-r5-38]) | Same | [Shell][u-shell], [Commute][u-shellroute] |
@@ -878,7 +878,6 @@ The price floor comes from study S7. Sonnet filled 649 submitted forms at a medi
 [u-onb]: https://claude.ai/artifact/J7fTrrcW5i7gaza5C2hf1r#artboard-Onboarding
 [u-onbai]: https://claude.ai/artifact/J7fTrrcW5i7gaza5C2hf1r#artboard-OnbAI
 [u-onbcredits]: https://claude.ai/artifact/J7fTrrcW5i7gaza5C2hf1r#artboard-OnbCredits
-[u-onbpath]: https://claude.ai/artifact/J7fTrrcW5i7gaza5C2hf1r#artboard-OnbPath
 [u-onbresume]: https://claude.ai/artifact/J7fTrrcW5i7gaza5C2hf1r#artboard-OnbResume
 [u-onbauto]: https://claude.ai/artifact/J7fTrrcW5i7gaza5C2hf1r#artboard-OnbAutopilot
 [u-tour1]: https://claude.ai/artifact/J7fTrrcW5i7gaza5C2hf1r#artboard-TourFirst1

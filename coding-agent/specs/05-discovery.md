@@ -52,7 +52,7 @@ The app scans the job sources in its sources registry on a schedule the user pic
 | <a id="r5-7"></a>R5.7 | No request reaches a loopback, `.local`, private, link-local or unspecified address, on the first hop or after a redirect | Requirement, old app F-M1 |
 | <a id="r5-8"></a>R5.8 | A posting's identity is its canonical URL; a posting with no URL is keyed by the SHA-256 of its normalized description. Exactly 1 of the 2 is set | Requirement, old app D8, [`url-less-jobs.md`][urllessjobs] 5.2 |
 | <a id="r5-9"></a>R5.9 | When a new posting has the same company, the same title and a fingerprint at least 90% similar to an active job, the app writes a duplicate pair and shows a notice. It never merges | Requirement, [`url-less-jobs.md`][urllessjobs] 5.5 |
-| <a id="r5-10"></a>R5.10 | A scan applies the search preferences (step 4): titles, places with containment (a city inside a wanted state, metro or country), workplace, salary floor, freshness, excluded companies and keywords. A posting with no location, no workplace, no salary or no description passes the matching filter | Requirement, old app D60, `filters.py` ("rank, don't gate") |
+| <a id="r5-10"></a>R5.10 | A scan applies the search preferences (step 4): titles, places with containment (a city inside a wanted state, metro or country), workplace, salary floor, freshness, excluded companies and keywords. A posting's title passes when it holds every word of a wanted title, in order, with other words allowed between them. The part after a comma, a dash or a bracket may also come first when the wanted words end that part. So "Backend Engineer" keeps "Software Engineer, Backend", and "AI Engineer" does not keep "Product Engineer - AI Finance". `crates/sources/src/title.rs` writes each short spelling out first, so "Back End Engineer" keeps "Backend Engineer" and "SRE" keeps "Site Reliability Engineer". An "s" at the end of a word does not count, so "Electrician" keeps "Electricians". The words that a wanted title has in brackets count too, and a word it repeats counts 1 time. A posting with no location, no workplace, no salary or no description passes the matching filter | Requirement, old app D60, `filters.py` ("rank, don't gate") |
 | <a id="r5-11"></a>R5.11 | The salary filter hides a posting only when its stated annual maximum, in the user's currency, is under the floor. Another currency passes | Requirement, old app `salary.py` |
 | <a id="r5-12"></a>R5.12 | Each posting records its workplace: remote, hybrid, on-site, or unknown. A source's own field wins; else the location and title text decide; else unknown | Requirement, new ([`ui.md` section 4.3][ui-4.3]) |
 | <a id="r5-13"></a>R5.13 | Trust flags annotate and never drop | Requirement, old app `quality.py` |
@@ -142,17 +142,18 @@ Each source's mapping (which field holds the location, the workplace, the salary
 
 ### 5.3 Migration 0005
 
-It creates the tables `sources` and `jobs`, without the column `sources.company` and the index `ix_sources_origin`. The other tables, the `settings` columns and the registry's rows each get a later migration, with the code that uses them.
+It creates the tables `sources` and `jobs`, without the columns `sources.company` and `sources.followed_at` and without the index `ix_sources_origin`. [Migration 0018][m18] adds the 2 columns and the registry's rows. The other tables and the `settings` columns each get a later migration, with the code that uses them.
 
 ```sql
 CREATE TABLE sources (
   id        TEXT PRIMARY KEY,
   url       TEXT NOT NULL UNIQUE,          -- the bare ATS board URL, or a feed URL
   source    TEXT NOT NULL,                 -- greenhouse | lever | … | rss
-  company   TEXT,                          -- set when the ATS board doesn't name its company
+  company   TEXT,                          -- the registry's name, or the name on the board's own page
   origin    TEXT NOT NULL CHECK (origin IN ('registry','followed','added')),
   enabled   INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0,1)),
-  added_at  INTEGER NOT NULL
+  added_at  INTEGER NOT NULL,
+  followed_at INTEGER                      -- when the user followed it, or NULL
 );
 CREATE INDEX ix_sources_origin ON sources (origin);
 
@@ -231,7 +232,7 @@ INSERT INTO schedules (id, kind, interval_minutes, next_due_at, enabled)
 VALUES ('<a fixed UUIDv7 written in the file>', 'scan', 1440, 0, 0);   -- every day, R5.20; onboarding sets the interval and turns it on
 ```
 
-The CHECK keeps the url-less rule: a scanned row has a URL, a pasted row has a hash, and a promoted row keeps its hash beside its new URL. The registry's 315 boards (`portals-all.toml`, carried with provenance) seed `sources` in the same migration as `origin = 'registry'`; every family starts enabled.
+The CHECK keeps the url-less rule: a scanned row has a URL, a pasted row has a hash, and a promoted row keeps its hash beside its new URL. The registry's rows are in `sources` with `origin = 'registry'` ([where they come from][notice-registry]), and every family starts enabled.
 
 ### 5.4 The scan
 
@@ -244,7 +245,7 @@ Kind `scan`, lane `scan` (cap 1), priority 9.
 5. Close what complete ATS boards stopped listing ([R5.16][R5.16]). Then read up to 60 job pages that no ATS board lists and whose `liveness_checked_at` is over a day old.
 6. Write the per-source report to the operation's result: fetched, kept, inserted, duplicates, tombstoned, dropped for no description (with URLs), errors (codes), latency, HTTP calls.
 
-Progress: 1 `operation.changed` per finished source, naming the finished count and the total of enabled sources.
+Progress: 1 `operation.changed` per finished source. It names the finished count, the total of enabled sources and the count of new jobs so far.
 
 ### 5.5 Actions
 
@@ -271,20 +272,30 @@ Progress: 1 `operation.changed` per finished source, naming the finished count a
   - The list ends with the "Show older jobs" fold ([R5.29][R5.29]).
   - A job with a duplicate shows a chip on its row and a notice in its pane naming the other job, with "They're different".
   - A closed job shows "Closed" in its row and its pane.
-  - "Updated 5h ago" is the time since the last finished scan; while a scan runs it reads "Scanning, <finished> of <total> sources", with the registry's own counts.
+  - "Updated 5h ago" is the time since the last finished scan; while a scan runs it reads "Scanning, <finished> of <total> sources. New jobs: <count>".
 - **Filters** opens the panel of [R5.35][R5.35] under its button. Each filter that is on shows under the search box with an x that turns it off, and the list redraws at once ([R5.33][R5.33]).
 - **The "+" button** opens Add a job (`md`): a link field with Preview, or "Paste the posting instead" with title, company, location and the text.
 - **Settings, Job discovery**: the scan interval; each source family in the registry as a toggle with its kind; the boards of [section 5.7][s5.7], each with its toggle and its last read; the registry's ATS boards (searchable, each with a toggle); followed companies with the link each follows and Unfollow; "Add a board or feed"; Brave and Apify keys; the 3 lifecycle windows; Trash with "Empty trash".
 - **Usage, Discovery**: per source for the last scan and the last 10: fetched, kept, inserted, duplicates, dropped for no description, errors, time.
 - **Onboarding** gains the scan interval on the Autopilot step, the 8th ([`04-onboarding.md`][04onboarding] [R4.24][R4.24]).
 
-**Built today: the job boards of the companies the candidate follows.** The candidate adds a board by its link, and a scan reads every followed board. These parts differ from the sections above or are not built yet (Decisions taken by the agent):
+**Built today: the job boards that ship with the app, and those of the companies the candidate follows.** A scan reads all of them, so a candidate who follows no company gets jobs. The candidate follows a company by its board's link. These parts differ from the sections above or are not built yet (Decisions taken by the agent):
 
-- The schema is `crates/store/migrations/0005_jobs.sql` and `0007_discover.sql`. It holds the jobs, the followed boards and the duplicate pairs. The registry of 315 boards, tombstones, the schedule, the search ledger and the 3 lifecycle windows are not in it.
+- The schema is `crates/store/migrations/0005_jobs.sql`, `0007_discover.sql` and [`0018_registry.sql`][m18]. It holds the jobs, the boards and the duplicate pairs. Tombstones, the schedule, the search ledger and the 3 lifecycle windows are not in it.
+- The registry has 356 boards of all 11 kinds: 200 Greenhouse, 46 Ashby, 36 Lever, 22 SmartRecruiters, 15 Teamtailor, 11 Workable, 10 Workday, 7 Personio, 6 Recruitee, 2 BambooHR and 1 Breezy. Each had at least 1 job on 2026-12-25 and answered the first full scan that day.
+- A scan reads the followed boards first, then the registry in the order of its rows. The 321 boards that answer in 1 request come first. The 35 on SmartRecruiters, Workday, BambooHR and Breezy come last, because they need a request for each page of the list or for each posting.
+- A full scan for "Software Engineer" and "Product Manager" in a release build on 2026-12-25 found its first 169 jobs in 0.9 s and 4,119 jobs in 32 s. It read all 356 boards in 255 s and kept 4,987 of the 52,290 jobs they listed. The process used at most 157 MB of memory. With 4,987 jobs, `jobs.list` answered in 27 to 86 ms. The [proof folder][registry-scan] has the scans and the screenshots of the app.
+- Hypothesis: the largest paged board sets the length of a scan. Capital One lists 1,976 jobs at 20 a page and keeps each text on its own page, so 1 scan makes about 200 requests to it, 0.3 to 0.9 s apart.
+- Each board is read in a task of its own. In 1 shared task, the work on a large board held up the downloads of the other 7. A debug build then lost 4 of the first 89 boards to the 20 s limit and took 73 s. With 1 task a board it lost none and took 29 s.
+- Workable answers a scan that starts right after another with status 429 and `Retry-After: 0`. The app then reads none of its 11 boards in that scan.
+- A board that fails does not stop the scan. When the scan ends, Discover counts the boards it did not read in full, and the next scan reads them again.
+- If the first 16 boards of a scan, or all of them when there are fewer, can't be reached, the scan ends with the error `network`. So a scan with no network asks at most 24 boards.
+- `sources.origin` says where a row came from, and `sources.followed_at` says that the candidate follows it. So a candidate can follow a board of the registry, and a board they stop following stays in the scan.
+- The jobs of Lever and Ashby do not name their company. The registry holds the names of its boards. For a followed board, the scan reads the title of the board's own page 1 time and keeps the name in `sources.company`.
 - "New" is a job that is open and that the app found in the last 24 hours.
 - A duplicate pair ([R5.9][R5.9]) needs 2 boards, or 1 board that lists the role twice in the same place. An employer lists 1 role in many cities, and those are different jobs.
 - A posting that does not say where the work happens passes the filter "Where you work", and a posting with no date passes "Posted within".
-- `sources.list` returns each followed board with its company and what the last finished scan got from it, or the error code. `sources.follow` checks only that the app can read a board at that link. The scan finds out whether the board exists.
+- `sources.list` returns each followed board with its company and what the last finished scan got from it, or the error code. Its `last_scan` counts, over all boards, those not read in full and the jobs that miss what the candidate looks for. `sources.follow` checks only that the app can read a board at that link. The scan finds out whether the board exists.
 - A job with an application is not in the list, its tabs or its counts. If the scan finds another posting of that role, the posting's duplicate line says that the user tracks an application for it.
 - `jobs.get` with an id the store does not hold answers `unknown_job`.
 - A scan that finds a known posting again writes its title, pay, place and text over the old ones when they changed, and the job's score becomes old ([step 6 section 5.5][s6-built]). What the user did with the job stays.
@@ -293,7 +304,7 @@ Progress: 1 `operation.changed` per finished source, naming the finished count a
 - The daily read costs 1 request a day for each kept job on those 4 boards, and at most 100 a board in 1 scan. A read of every page in every scan would cost 1 request for each kept job each time. A board with over 100 kept jobs needs more than 1 scan to read them all again, so an edit there can take longer than a day to show.
 - If a page breaks, the job keeps the text it has, the scan's report names it under `dropped`, and the next try comes a day later.
 - The rows load 100 at a time as the candidate scrolls, and the browser skips drawing the rows off screen. So the list needs no `@tanstack/react-virtual`.
-- "Follow a company" and "Stop following" sit in a dialog that opens from Discover, until Settings, Job search holds them. Following a company starts a scan at once.
+- "Follow a company" and "Stop following" sit in a dialog that opens from Discover, until Settings, Job search holds them. Following a company starts a scan of all boards at once, and its board is read first.
 - Add a job, Add link, Delete forever, the search preferences, the order by salary, and the sources that are not job boards are not built.
 
 ### 5.7 The boards table
@@ -385,7 +396,7 @@ CREATE TABLE company_facts (
 | T5.3 | The ATS board sources of [section 5.2][s5.2], each with its fixture test | T5.1 | Each ATS source's fixture test passes |
 | T5.4 | The open boards of [section 5.2][s5.2], RSS, Brave, Apify | T5.2 | Each source's fixture test passes |
 | T5.5 | Canonicalization, text hash, fingerprint, trust flags, salary parsing, workplace detection, filters | T5.1 | The unit tests pass |
-| T5.6 | Migration 0005 with the registry seed; the scan operation; the scan schedule | T5.3 to T5.5 | The scan, dedupe and batch-size tests pass |
+| T5.6 | Migration 0005, and migration 0018 with the registry seed; the scan operation; the scan schedule | T5.3 to T5.5 | The scan, dedupe and batch-size tests pass |
 | T5.7 | Lifecycle in maintenance; liveness in the scan | T5.6 | The lifecycle and liveness tests pass |
 | T5.8 | Add a job, add a link, duplicates, follow, delete forever | T5.6 | Their tests pass |
 | T5.9 | Discover, Filters, Add a job, Settings, Job discovery, Usage, Discovery, the onboarding scan interval; 13 languages | T5.6 to T5.8 | Screenshots of every state, looked at, axe clean |
@@ -466,3 +477,6 @@ CREATE TABLE company_facts (
 [R9.11]: 09-browser.md#r9-11
 [build-flow]: ../agents/build-flow.md#the-flow-for-a-build-step
 [as42]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/docs/design/evidence.md#as42
+[m18]: ../../crates/store/migrations/0018_registry.sql
+[notice-registry]: ../../THIRD_PARTY_NOTICES.md#the-old-app-the-registry-of-job-boards
+[registry-scan]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-25-registry-scan/README.md

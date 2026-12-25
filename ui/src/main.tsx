@@ -19,6 +19,7 @@ if (!root) {
 }
 const usage = startUsage();
 const models = startModels(usage.refresh);
+const resume = startResume();
 const wanted = startWanted();
 const applicant = startApplicant();
 const applications = startApplications(applicant);
@@ -26,11 +27,11 @@ createRoot(root).render(
   <StrictMode>
     <App
       store={startShell()}
-      onboarding={startOnboarding(models, wanted)}
+      onboarding={startOnboarding(models, resume, wanted)}
       discover={startDiscover()}
       applicant={applicant}
       applications={applications}
-      resume={startResume()}
+      resume={resume}
       models={models}
       wanted={wanted}
       mailbox={startMailbox(applications.refresh)}

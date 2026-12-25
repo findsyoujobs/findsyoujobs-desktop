@@ -63,7 +63,7 @@ export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<Ap
       case "operations.list":
         return { operations: [], total: 0 };
       case "sources.list":
-        return { sources: [] };
+        return { sources: [], last_scan: null };
       case "resume.get":
         return resume;
       case "resume.import": {
@@ -168,8 +168,8 @@ export function fakeDisplay(first: { width?: number; dark?: boolean } = {}) {
   };
 }
 
-/** Gives jsdom's dialog the 2 methods it lacks. */
-function fakeDialogs(): void {
+/** Gives jsdom the 2 methods of the dialog that it lacks. */
+function fakeMethods(): void {
   Object.assign(HTMLDialogElement.prototype, {
     showModal(this: HTMLDialogElement) {
       this.open = true;
@@ -188,7 +188,7 @@ export async function openPage(): Promise<void> {
   document.documentElement.lang = page.documentElement.lang;
   document.head.innerHTML = page.head.innerHTML;
   document.body.innerHTML = page.body.innerHTML;
-  fakeDialogs();
+  fakeMethods();
   vi.resetModules();
   await import("../main");
 }

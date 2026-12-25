@@ -1,12 +1,12 @@
 use findsyoujobs_sources::board::Board;
 use findsyoujobs_store::ops;
-use findsyoujobs_store::sources::{self, Source};
+use findsyoujobs_store::sources;
 use serde::{Deserialize, Serialize};
 
 use crate::app::{NoInput, NoOutput};
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
-use crate::scan::{self, ScanReport};
+use crate::scan::{self, BoardReport, ScanReport};
 
 /// The board that `sources.follow` or `sources.unfollow` is about: any link into it.
 #[derive(Deserialize)]
@@ -31,6 +31,18 @@ pub struct FollowedBoard {
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Sources {
     pub sources: Vec<FollowedSource>,
+    /// Null until a scan finished.
+    pub last_scan: Option<LastScan>,
+}
+
+/// What the last finished scan did with all its job boards, followed or not.
+#[derive(Serialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct LastScan {
+    /// How many boards the app did not read whole. The next scan reads them again.
+    pub unread: u32,
+    /// How many new jobs the app left out, because they miss what the user looks for.
+    pub not_wanted: u32,
 }
 
 /// A job board the candidate follows, and what the last scan got from it.
@@ -40,7 +52,7 @@ pub struct FollowedSource {
     pub url: String,
     /// The kind of job board, such as `greenhouse`.
     pub source: String,
-    /// The company's name in its own postings, or null until the app has 1 of its jobs.
+    /// The company's name, or null until the app has 1 of its jobs.
     pub company: Option<String>,
     /// Null when the last finished scan did not include this board.
     pub last_read: Option<LastRead>,
@@ -66,17 +78,13 @@ pub struct LastRead {
 
 pub async fn follow(ctx: Ctx, input: Follow) -> Result<FollowedBoard, CoreError> {
     let board = Board::find(&input.url)?;
-    let source = Source {
-        url: board.url,
-        source: board.source.name.to_owned(),
-    };
-    let (kept, now) = (source.clone(), ctx.clock.now());
+    let (url, source, now) = (board.url.clone(), board.source.name, ctx.clock.now());
     ctx.store
-        .write(move |db| sources::follow(db, &kept, now))
+        .write(move |db| sources::follow(db, &url, source, now))
         .await?;
     Ok(FollowedBoard {
-        url: source.url,
-        source: source.source,
+        url: board.url,
+        source: source.to_owned(),
     })
 }
 
@@ -107,12 +115,16 @@ pub async fn list(ctx: Ctx, _input: NoInput) -> Result<Sources, CoreError> {
     };
     let sources = followed
         .into_iter()
-        .map(|followed| FollowedSource {
-            last_read: last_read(&followed.source.url),
-            url: followed.source.url,
-            source: followed.source.source,
-            company: followed.company,
+        .map(|board| FollowedSource {
+            last_read: last_read(&board.url),
+            url: board.url,
+            source: board.source,
+            company: board.company,
         })
         .collect();
-    Ok(Sources { sources })
+    let last_scan = last.as_ref().map(|(_, report)| LastScan {
+        unread: report.unread(),
+        not_wanted: report.boards.iter().map(BoardReport::not_wanted).sum(),
+    });
+    Ok(Sources { sources, last_scan })
 }

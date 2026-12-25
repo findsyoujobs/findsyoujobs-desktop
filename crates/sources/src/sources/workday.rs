@@ -18,6 +18,7 @@ pub(crate) const SOURCE: Source = Source {
         read: read_job,
     }),
     unknown_board: None,
+    after_company: None,
 };
 const PAGE: usize = 20;
 
