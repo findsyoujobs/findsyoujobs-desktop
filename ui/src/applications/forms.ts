@@ -1,0 +1,96 @@
+import { call } from "../api/client";
+import type { ApplicationForm } from "../api/types";
+import type { ApplicantStore } from "../applicant/store";
+
+type Act = "start" | "stop" | "settle";
+type Form = { phase: "loading" } | { phase: "unopened"; error: unknown } | { phase: "shown"; form: ApplicationForm };
+/** How the app fills and sends the form of 1 application. `step` is what it does now, in the core's word. */
+export type SendingState = { id?: string; form: Form; step?: string; failed?: { act: Act; error: unknown; retry: () => void } };
+export type SendingStore = {
+  read: () => SendingState;
+  subscribe: (changed: () => void) => () => void;
+  open: (id: string) => void;
+  /** Hears what an operation does now. */
+  moved: (operation: string, step: string | null) => void;
+  start: () => void;
+  stop: (operation: string) => void;
+  settle: (run: string, sent: boolean) => void;
+};
+
+/** Asks the core about 1 form, 1 question at a time, so that the last answer is the newest. */
+export function startSending(applicant: ApplicantStore): SendingStore {
+  const watchers = new Set<() => void>();
+  let state: SendingState = { form: { phase: "loading" } };
+  let turn = Promise.resolve();
+
+  function show(next: SendingState): void {
+    state = next;
+    for (const changed of watchers) {
+      changed();
+    }
+  }
+
+  function showForm(id: string, next: Partial<SendingState>): void {
+    if (state.id === id) show({ ...state, ...next });
+  }
+
+  function inTurn(work: () => Promise<void>): void {
+    turn = turn.then(work);
+  }
+
+  async function load(id: string): Promise<void> {
+    try {
+      const form = await call("apply.get", { id });
+      showForm(id, { form: { phase: "shown", form } });
+      if (form.runs[0]?.status === "waiting_for_user") applicant.open();
+    } catch (error: unknown) {
+      reportError(error);
+      showForm(id, { form: { phase: "unopened", error } });
+    }
+  }
+
+  function act(name: Act, work: (id: string) => Promise<ApplicationForm>): void {
+    const { id } = state;
+    if (id === undefined) return;
+    showForm(id, { failed: undefined });
+    inTurn(async () => {
+      try {
+        showForm(id, { form: { phase: "shown", form: await work(id) } });
+      } catch (error: unknown) {
+        reportError(error);
+        showForm(id, { failed: { act: name, error, retry: () => act(name, work) } });
+      }
+    });
+  }
+
+  return {
+    read: () => state,
+    subscribe(changed) {
+      watchers.add(changed);
+      return () => {
+        watchers.delete(changed);
+      };
+    },
+    open(id) {
+      if (state.id !== id) show({ id, form: { phase: "loading" } });
+      inTurn(() => load(id));
+    },
+    moved(operation, step) {
+      if (state.form.phase !== "shown" || state.form.form.going?.operation_id !== operation) return;
+      show({ ...state, step: step ?? undefined });
+    },
+    start() {
+      act("start", (id) => {
+        showForm(id, { step: undefined });
+        return call("apply.start", { id });
+      });
+    },
+    stop(operation) {
+      act("stop", async (id) => {
+        await call("operations.cancel", { id: operation });
+        return call("apply.get", { id });
+      });
+    },
+    settle: (run_id, sent) => act("settle", () => call("apply.settle", { run_id, sent })),
+  };
+}

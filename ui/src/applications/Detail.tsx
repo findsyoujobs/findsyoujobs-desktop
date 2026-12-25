@@ -1,4 +1,5 @@
 import type { Application, ApplicationEvent, ApplicationStage, MailSignal, RequestedBy } from "../api/types";
+import type { ApplicantStore } from "../applicant/store";
 import { Dialog } from "../Dialog";
 import { Failure } from "../Failure";
 import type { Translate } from "../i18n/i18n";
@@ -7,6 +8,7 @@ import type { Ready } from "../shell";
 import { Avatar } from "../Avatar";
 import { CloseButton } from "./CloseButton";
 import { dueDay, shortDay } from "./dates";
+import { Sending } from "./Sending";
 import { ResumeRow } from "./Tailored";
 import { type ApplicationsStore, type Draft, type Opened, stages } from "./tracker";
 
@@ -206,7 +208,7 @@ function History({ shell, application: { card, history } }: { shell: Ready; appl
   );
 }
 
-export function Detail({ shell, store, opened, draft }: Props) {
+export function Detail({ shell, store, applicant, opened, draft }: Props & { applicant: ApplicantStore }) {
   const { t } = shell;
   const { detail, unsaved } = opened;
   const card = detail.phase === "found" ? detail.application.card : undefined;
@@ -231,6 +233,7 @@ export function Detail({ shell, store, opened, draft }: Props) {
             <Failure t={t} title={t("applications.detail.unopened")} error={detail.error} again={t("failed.retry")} retry={() => store.open(opened.id)} />
           )}
           {card?.origin === "discovered" && <ResumeRow shell={shell} card={card} open={() => store.tailored.open(card)} />}
+          {card?.origin === "discovered" && <Sending shell={shell} store={store.sending} applicant={applicant} />}
           {detail.phase === "found" && <Mails shell={shell} store={store} application={detail.application} />}
           {detail.phase === "found" && <Notes shell={shell} store={store} draft={draft} application={detail.application} />}
         </div>

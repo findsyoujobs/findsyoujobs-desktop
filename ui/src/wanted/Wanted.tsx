@@ -1,4 +1,4 @@
-import { useId, useState, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import { CoreError } from "../api/client";
 import type { ErrorCode, JobType, Prefs, PrefsPatch, TitlesCall, WantedPlace, WantedWorkplace } from "../api/types";
 import { daysWords } from "../discover/words";
@@ -6,11 +6,10 @@ import { dollars } from "../dollars";
 import { Failure } from "../Failure";
 import { Icon } from "../icons";
 import { chosen, pill } from "../pill";
-import { Select } from "../Select";
 import type { Ready } from "../shell";
 import { Switch } from "../Switch";
 import { because, goesOn, joined } from "../usage/holds";
-import { amountOf, amountWords } from "./pay";
+import { Pay } from "./Pay";
 import { Picker } from "./Picker";
 import { findPlaces, findTitles, type Kept, placeName, type WantedStore } from "./store";
 
@@ -18,9 +17,7 @@ const workplaces = ["remote", "hybrid", "onsite"] as const satisfies readonly Wa
 const jobTypes = ["full_time", "part_time", "contract", "temporary", "internship", "volunteer", "per_diem", "other"] as const satisfies readonly JobType[];
 const ages = [null, 1, 3, 7, 14, 30] as const satisfies readonly Prefs["freshness_days"][];
 const nothingToAsk: readonly (ErrorCode | undefined)[] = ["no_model", "no_resume"];
-const examplePay = 60_000;
 const quiet = "min-h-[34px] shrink-0 rounded-[9px] bg-panel px-[13px] text-[13px] font-semibold shadow-flat disabled:opacity-50";
-const field = "h-[34px] w-full rounded-[9px] bg-fill px-3 text-[13px]";
 const heading = "text-[13px] font-bold";
 const small = "text-[12px] leading-[1.45] text-mute";
 
@@ -120,65 +117,6 @@ function Suggested({ shell, store, state: { prefs, unasked } }: { shell: Ready; 
         </>
       )}
     </>
-  );
-}
-
-function Pay({ shell: { t, settings, countries }, prefs: { pay_floor, default_currency }, save }: FormProps) {
-  const id = useId();
-  const [picked, setPicked] = useState<string>();
-  const [isWrong, setIsWrong] = useState(false);
-  const currency = pay_floor?.currency ?? picked ?? default_currency ?? "";
-  const shown = pay_floor === null ? "" : amountWords(settings, pay_floor.amount);
-  const currencies = [...new Set(countries.map((country) => country.currency))].sort();
-
-  function keep(text: string): void {
-    const amount = amountOf(text);
-    setIsWrong(amount === undefined);
-    if (amount === undefined || amount === (pay_floor?.amount ?? null)) return;
-    save({ pay_floor: amount === null ? null : { amount, currency } });
-  }
-
-  function pick(next: string): void {
-    setPicked(next);
-    if (pay_floor !== null) save({ pay_floor: { ...pay_floor, currency: next } });
-  }
-
-  return (
-    <fieldset className="flex flex-col gap-1.5">
-      <legend className={`float-start pb-1.5 ${heading}`}>{t("wanted.pay")}</legend>
-      <div className="clear-both flex items-center gap-1.5">
-        <div className="w-[92px] shrink-0">
-          <Select name={t("wanted.currency")} value={currency} pick={pick}>
-            {currency === "" && <option value="" disabled />}
-            {currencies.map((code) => (
-              <option key={code} value={code}>
-                {code}
-              </option>
-            ))}
-          </Select>
-        </div>
-        <input
-          key={shown}
-          type="text"
-          inputMode="numeric"
-          autoComplete="off"
-          aria-label={t("wanted.amount")}
-          aria-invalid={isWrong}
-          aria-describedby={id}
-          disabled={currency === ""}
-          defaultValue={shown}
-          onBlur={({ target }) => keep(target.value)}
-          onKeyDown={({ key, currentTarget }) => {
-            if (key === "Enter") currentTarget.blur();
-          }}
-          className={field}
-        />
-        <span className="shrink-0 text-[13px] text-mute">{t("wanted.a_year")}</span>
-      </div>
-      <p id={id} role={isWrong ? "alert" : undefined} className={isWrong ? "text-[12px] leading-[1.45] text-bad" : small}>
-        {isWrong ? t("wanted.pay_wrong", { example: amountWords(settings, examplePay) }) : t("wanted.pay_line")}
-      </p>
-    </fieldset>
   );
 }
 
@@ -322,7 +260,15 @@ export function Wanted({ shell, store, needsTitle = true }: { shell: Ready; stor
           {prefs.places.length === 0 && <p className={small}>{t("wanted.any_place")}</p>}
         </div>
         <Workplaces {...form} />
-        <Pay {...form} />
+        <Pay
+          shell={shell}
+          name={t("wanted.pay")}
+          amountName={t("wanted.amount")}
+          line={t("wanted.pay_line")}
+          pay={prefs.pay_floor}
+          currency={prefs.default_currency}
+          keep={(pay_floor) => store.save({ pay_floor })}
+        />
         <JobTypes {...form} />
         <More {...form} />
       </div>

@@ -6,6 +6,11 @@ const schema = JSON.parse(readFileSync(new URL("../src/api/schema.json", import.
 const codes = ["en", "de", "es", "fr", "hi", "it", "ja", "nl", "pl", "pt", "ru", "zh", "ar"];
 
 const sameInEnglish = {
+  "applicant.email": ["it"],
+  "applicant.github": codes,
+  "applicant.linkedin": codes,
+  "applicant.links": ["de", "nl", "pt"],
+  "applicant.website": ["de", "nl"],
   "applications.by.agent": codes,
   "applications.by.app": ["de", "pl"],
   "applications.mail.code": ["de", "fr", "nl"],

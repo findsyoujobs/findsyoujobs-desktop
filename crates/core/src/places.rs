@@ -79,6 +79,14 @@ pub struct SuggestedPlaces {
     pub places: Vec<WantedPlace>,
 }
 
+/// 1 place, by its parts.
+#[derive(Clone)]
+pub(crate) struct Located {
+    pub city: Option<String>,
+    pub region: Option<String>,
+    pub country: &'static Country,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 enum Spot {
     Country(u16),
@@ -392,6 +400,37 @@ impl Index {
         }
         let holds_1 = |outer: &Spot| inner.iter().any(|inner| self.holds(*outer, *inner));
         Some(outer.iter().any(holds_1))
+    }
+
+    /// The place that a posting's or a resume's words name first. Of 2 places with 1 name it takes the
+    /// one where more people live.
+    pub(crate) fn locate(&self, text: &str) -> Option<Located> {
+        let texts = text.split([';', '|', '/', '\n', '(', ')']);
+        let texts = texts.flat_map(|text| text.split(" or ")).flat_map(|text| {
+            let (first, last) = text.split_once(" - ").unwrap_or((text, ""));
+            [text, first, last]
+        });
+        for text in texts {
+            let spots = self.meant(text).into_iter();
+            let known = spots.filter(|spot| !matches!(spot, Spot::Area(_)));
+            let Some(spot) = known.max_by_key(|spot| self.weight(*spot)) else {
+                continue;
+            };
+            let division = match spot {
+                Spot::Division(at) => Some(at),
+                Spot::City(at) => self.cities[at as usize].division,
+                _ => None,
+            };
+            return Some(Located {
+                city: match spot {
+                    Spot::City(at) => Some(self.cities[at as usize].name.to_string()),
+                    _ => None,
+                },
+                region: division.map(|at| self.divisions[usize::from(at)].name.to_string()),
+                country: self.countries[usize::from(self.country_of(spot)?)].0,
+            });
+        }
+        None
     }
 
     /// Whether a text names a state, a country or an area, and no city.

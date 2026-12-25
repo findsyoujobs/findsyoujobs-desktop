@@ -43,6 +43,7 @@ dbus-secret-service-keyring-store = { version = "1", features = ["crypto-rust"] 
 
 [dev-dependencies]
 findsyoujobs-core = { path = ".", features = ["schema", "test-seams"] }
+findsyoujobs-fake-ats = { path = "../fake-ats" }
 findsyoujobs-fake-llm = { path = "../fake-llm" }
 findsyoujobs-fake-mail = { path = "../fake-mail" }
 findsyoujobs-mail = { path = "../mail" }

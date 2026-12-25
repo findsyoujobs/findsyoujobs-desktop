@@ -68,7 +68,7 @@ const SEPARATORS: [(&str, &str); 8] = [
     (",", ", "),
 ];
 const YEARS: [&str; 4] = ["year", "years", "yrs", "yr"];
-const EDUCATION: [&str; 16] = [
+pub(super) const EDUCATION: [&str; 16] = [
     "education",
     "academic",
     "ausbildung",

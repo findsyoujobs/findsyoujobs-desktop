@@ -9,6 +9,7 @@ use rusqlite::{Connection, OptionalExtension, Row, named_params};
 use serde::{Deserialize, Serialize};
 
 use crate::applications::{self, Stage};
+use crate::apply;
 use crate::ops::named;
 use crate::{DueAt, StoreError};
 
@@ -511,10 +512,11 @@ fn follow(
     received_at: i64,
     now: i64,
 ) -> Result<(), StoreError> {
-    match kind.stage() {
-        Some(to) => applications::follow_mail(db, application, to, mail, received_at, now),
-        None => Ok(()),
-    }
+    let Some(to) = kind.stage() else {
+        return Ok(());
+    };
+    applications::follow_mail(db, application, to, mail, received_at, now)?;
+    apply::tell_by_mail(db, application, now)
 }
 
 /// Keeps what a model says of a mail that no rule could sort, and moves its application. A mail that

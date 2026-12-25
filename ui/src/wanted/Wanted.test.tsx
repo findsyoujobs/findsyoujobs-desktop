@@ -6,7 +6,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import type { Resume } from "../api/types";
 import { violations } from "../tests/axe";
 import { type FakeCore, fakeCore, fakeDisplay, openPage, openSettings } from "../tests/fakes";
-import { amountOf, amountWords } from "./pay";
+import { amountOf, amountWords } from "./amount";
 
 async function launch(core: FakeCore = fakeCore({ prefs: { titles: ["Cook"] } })) {
   mockIPC(core.answer);

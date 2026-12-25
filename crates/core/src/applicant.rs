@@ -1,0 +1,306 @@
+//! Applicant details: what forms ask that the resume does not say
+//! (`coding-agent/specs/11-applier.md`, R11.1). The app never guesses a fact that is missing here.
+
+use findsyoujobs_docs::{About, about};
+use findsyoujobs_store::applicant::{self, Question};
+use findsyoujobs_store::{Connection, StoreError, resume};
+#[cfg(feature = "schema")]
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+use crate::app::NoInput;
+use crate::countries;
+use crate::dispatch::Ctx;
+use crate::error::{CoreError, ErrorCode};
+use crate::prefs::PayFloor;
+use crate::settings::stored;
+
+const LONGEST_FACT: usize = 200;
+const LONGEST_ANSWER: usize = 2_000;
+const MOST_NOTICE_DAYS: u16 = 730;
+
+/// Whether the candidate may work in a country.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum RightToWork {
+    /// They may work there for any employer, with no visa from one.
+    Unrestricted,
+    /// They may work there now, and need a visa from the employer later.
+    SponsorshipLater,
+    /// They need a visa from the employer to start.
+    SponsorshipNow,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct WorkRight {
+    /// ISO 3166-1 alpha-2.
+    pub country: String,
+    pub right: RightToWork,
+}
+
+/// When the candidate can leave the job they have.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Notice {
+    /// They have no job, so they can start now.
+    Available,
+    /// They have a job, and leave it this many days after they say so.
+    Working {
+        #[cfg_attr(feature = "schema", schemars(range(max = MOST_NOTICE_DAYS)))]
+        days: u16,
+    },
+    /// They said so already.
+    Serving {
+        /// Such as `2027-01-31`.
+        last_day: String,
+    },
+}
+
+/// The candidate's facts. An empty text and a null say that the app does not know.
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "schema", schemars(extend("required" = [
+    "first_name", "last_name", "preferred_name", "email", "phone", "street", "city", "region",
+    "postal_code", "country", "linkedin", "github", "website", "work_rights", "notice",
+    "current_pay"
+])))]
+pub struct Facts {
+    pub first_name: String,
+    pub last_name: String,
+    pub preferred_name: String,
+    pub email: String,
+    /// With its country code, such as `+91 98765 43210`.
+    pub phone: String,
+    pub street: String,
+    pub city: String,
+    /// A state or a province.
+    pub region: String,
+    pub postal_code: String,
+    /// ISO 3166-1 alpha-2.
+    pub country: String,
+    pub linkedin: String,
+    pub github: String,
+    pub website: String,
+    pub work_rights: Vec<WorkRight>,
+    pub notice: Option<Notice>,
+    /// The pay a year in the job they have.
+    pub current_pay: Option<PayFloor>,
+}
+
+/// The output of `applicant.get`.
+#[derive(Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+pub struct Applicant {
+    pub facts: Facts,
+    /// What the resume says. A form gets it where `facts` says nothing.
+    pub from_resume: Facts,
+    /// What forms asked that only the candidate can answer, the ones with no answer first.
+    pub questions: Vec<FormQuestion>,
+}
+
+#[derive(Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+pub struct FormQuestion {
+    pub key: String,
+    /// The words of the form.
+    pub label: String,
+    /// The answers the form offers, or empty when it takes any text.
+    pub options: Vec<String>,
+    pub answer: Option<String>,
+    /// The application that waits for it.
+    pub application_id: Option<String>,
+}
+
+/// The input of `applicant.answer`.
+#[derive(Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct AnswerQuestion {
+    pub key: String,
+    pub answer: String,
+}
+
+impl Facts {
+    /// What the resume says of the person.
+    pub(crate) fn of_resume(about: &About) -> Self {
+        let link = |host: &str| {
+            let of = about.links.iter().find(|link| link.contains(host));
+            of.map(|link| with_scheme(link)).unwrap_or_default()
+        };
+        let name = about.name.clone().unwrap_or_default();
+        let (first, last) = name.rsplit_once(' ').unwrap_or((&name, ""));
+        let is_own =
+            |link: &&String| !link.contains("linkedin.com") && !link.contains("github.com");
+        Self {
+            first_name: first.to_owned(),
+            last_name: last.to_owned(),
+            email: about.email.clone().unwrap_or_default(),
+            phone: about.phone.clone().unwrap_or_default(),
+            linkedin: link("linkedin.com"),
+            github: link("github.com"),
+            website: about
+                .links
+                .iter()
+                .find(is_own)
+                .map(|link| with_scheme(link))
+                .unwrap_or_default(),
+            ..Self::default()
+        }
+    }
+
+    /// These facts, with what `other` says where they say nothing.
+    pub(crate) fn or(self, other: Self) -> Self {
+        let or = |own: String, other: String| if own.is_empty() { other } else { own };
+        Self {
+            first_name: or(self.first_name, other.first_name),
+            last_name: or(self.last_name, other.last_name),
+            email: or(self.email, other.email),
+            phone: or(self.phone, other.phone),
+            linkedin: or(self.linkedin, other.linkedin),
+            github: or(self.github, other.github),
+            website: or(self.website, other.website),
+            ..self
+        }
+    }
+
+    fn checked(mut self) -> Result<Self, CoreError> {
+        let refused = |detail: String| Err(CoreError::new(ErrorCode::InvalidInput, detail));
+        for (name, fact) in [
+            ("first_name", &mut self.first_name),
+            ("last_name", &mut self.last_name),
+            ("preferred_name", &mut self.preferred_name),
+            ("email", &mut self.email),
+            ("phone", &mut self.phone),
+            ("street", &mut self.street),
+            ("city", &mut self.city),
+            ("region", &mut self.region),
+            ("postal_code", &mut self.postal_code),
+            ("country", &mut self.country),
+            ("linkedin", &mut self.linkedin),
+            ("github", &mut self.github),
+            ("website", &mut self.website),
+        ] {
+            *fact = fact.split_whitespace().collect::<Vec<_>>().join(" ");
+            if fact.chars().count() > LONGEST_FACT {
+                return refused(format!("{name} has over {LONGEST_FACT} characters"));
+            }
+        }
+        if !self.email.is_empty() && !self.email.contains('@') {
+            return refused("the email has no @".to_owned());
+        }
+        if !self.phone.is_empty() && !self.phone.chars().any(|c| c.is_ascii_digit()) {
+            return refused("the phone has no digit".to_owned());
+        }
+        let codes = self.work_rights.iter().map(|right| &right.country);
+        for code in codes.chain([&self.country]).filter(|code| !code.is_empty()) {
+            countries::find(code)?;
+        }
+        let mut named: Vec<&String> = self
+            .work_rights
+            .iter()
+            .map(|right| &right.country)
+            .collect();
+        named.sort_unstable();
+        if named.windows(2).any(|two| two[0] == two[1]) {
+            return refused("work_rights names a country twice".to_owned());
+        }
+        match &self.notice {
+            Some(Notice::Working { days }) if *days > MOST_NOTICE_DAYS => {
+                return refused(format!("the notice is over {MOST_NOTICE_DAYS} days"));
+            }
+            Some(Notice::Serving { last_day }) if day(last_day).is_none() => {
+                return refused("last_day is no date such as 2027-01-31".to_owned());
+            }
+            _ => {}
+        }
+        Ok(self)
+    }
+}
+
+/// The year, the month and the day of a text such as `2027-01-31`.
+pub(crate) fn day(text: &str) -> Option<[u32; 3]> {
+    let parts: Vec<u32> = text
+        .split('-')
+        .map(|part| part.parse().ok())
+        .collect::<Option<_>>()?;
+    let [year, month, day] = parts[..] else {
+        return None;
+    };
+    let is_day = (1970..=2200).contains(&year) && (1..=12).contains(&month);
+    (is_day && (1..=31).contains(&day)).then_some([year, month, day])
+}
+
+fn with_scheme(link: &str) -> String {
+    if link.contains("://") {
+        link.to_owned()
+    } else {
+        format!("https://{link}")
+    }
+}
+
+/// The facts the candidate saved, and those of their resume.
+pub(crate) fn read(
+    db: &Connection,
+) -> Result<(Option<serde_json::Value>, Option<About>), StoreError> {
+    let resume = resume::get(db)?;
+    let about = resume.map(|resume| about(&resume.source.markdown));
+    Ok((applicant::facts(db)?, about))
+}
+
+pub(crate) fn saved(facts: Option<serde_json::Value>) -> Result<Facts, CoreError> {
+    facts.map_or(Ok(Facts::default()), |facts| stored("facts", facts))
+}
+
+pub async fn get(ctx: Ctx, _input: NoInput) -> Result<Applicant, CoreError> {
+    let read = |db: &_| Ok((read(db)?, applicant::questions(db)?));
+    let ((facts, about), questions) = ctx.store.read(read).await?;
+    Ok(Applicant {
+        facts: saved(facts)?,
+        from_resume: about.map_or(Facts::default(), |about| Facts::of_resume(&about)),
+        questions: questions
+            .into_iter()
+            .map(FormQuestion::of)
+            .collect::<Result<_, _>>()?,
+    })
+}
+
+impl FormQuestion {
+    fn of(question: Question) -> Result<Self, CoreError> {
+        Ok(Self {
+            key: question.key,
+            label: question.label,
+            options: stored("options", question.options)?,
+            answer: question.answer,
+            application_id: question.application_id,
+        })
+    }
+}
+
+/// Replaces every fact.
+pub async fn save(ctx: Ctx, input: Facts) -> Result<Applicant, CoreError> {
+    let facts = serde_json::json!(input.checked()?);
+    ctx.store
+        .write(move |db| applicant::save(db, &facts))
+        .await?;
+    get(ctx, NoInput {}).await
+}
+
+/// Keeps the candidate's answer to a question of a form. Every later form that asks the same gets it.
+pub async fn answer(ctx: Ctx, input: AnswerQuestion) -> Result<Applicant, CoreError> {
+    let answer = input.answer.trim().to_owned();
+    if answer.is_empty() || answer.chars().count() > LONGEST_ANSWER {
+        let detail = format!("an answer has 1 to {LONGEST_ANSWER} characters");
+        return Err(CoreError::new(ErrorCode::InvalidInput, detail));
+    }
+    let (key, now) = (input.key.clone(), ctx.clock.now());
+    let keep = move |db: &_| applicant::answer(db, &key, &answer, now);
+    if !ctx.store.write(keep).await? {
+        return Err(CoreError::new(ErrorCode::UnknownQuestion, input.key));
+    }
+    get(ctx, NoInput {}).await
+}

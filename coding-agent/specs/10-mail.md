@@ -64,7 +64,7 @@ After the user turns it on and says yes to a plain consent screen, the app reads
 
 ### 5.2 The tables
 
-[`0016_mail.sql`](../../crates/store/migrations/0016_mail.sql) holds them:
+[`0017_mail.sql`](../../crates/store/migrations/0017_mail.sql) holds them:
 
 - `mail_account` has 1 row at most: the mailbox, what the app may read, and how the last check ended. The password is in the keychain, under `mail/imap`.
 - `mail_folders` holds the cursor of each folder: its UIDVALIDITY and its last UID.
@@ -126,13 +126,15 @@ The build differs from this spec in these points:
 - A loop in `crates/core/src/mail/watch.rs` starts a check every 10 minutes. The app has no table of schedules yet.
 - A mail moves an application only forward: never out of Rejected, never back, and never past a later move of the candidate.
 - The app keeps no mail with a code or a link from a sender that it does not know from an application or from the sender list.
+- Each mail that moved an application after the click settles its unconfirmed run, not only a receipt ([R10.11][R10.11]). A rejection also shows that the form arrived.
 - `crates/fake-mail` stands in for GreenMail, so the tests need no container.
 - A mail that fits no application shows in Settings, under Mailbox. The Activity screen does not exist yet.
 
 These parts are not built:
 
 - The sign-in with Google and Microsoft ([R10.4][R10.4]). It needs an app that we register with each of them, and Google's check of the restricted scope.
-- The third rule of [R10.9][R10.9], which uses the time of an apply run, and [R10.11][R10.11]. Both need the table of step 11.
+- The third rule of [R10.9][R10.9], which uses the time of an apply run.
+- The Applier's use of `wait_for_verification`. A run that needs a code by mail still ends with `email_code_needed`, in `crates/core/src/apply/submit.rs`.
 - The notification of [R10.12][R10.12] and [R10.18][R10.18].
 - Job alert mails as a source (R10.12a).
 - The live read of [section 6][s6].

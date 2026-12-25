@@ -4,6 +4,7 @@
 //! numbers and the dates of the result are the candidate's own. [`Master::check`] then reads the
 //! result again, line by line, without a look at what the model asked for.
 
+mod about;
 mod alias;
 mod compare;
 mod outline;
@@ -12,6 +13,7 @@ use std::collections::HashSet;
 
 use serde::{Deserialize, Serialize};
 
+pub use about::{About, about};
 pub use compare::{Changes, Shortened, changes};
 use outline::{Group, Line, Outline, Parts, Section, bare};
 
