@@ -287,6 +287,8 @@ Progress: 1 `operation.changed` per finished source, naming the finished count a
 - `sources.list` returns each followed board with its company and what the last finished scan got from it, or the error code. `sources.follow` checks only that the app can read a board at that link. The scan finds out whether the board exists.
 - A job with an application is not in the list, its tabs or its counts. If the scan finds another posting of that role, the posting's duplicate line says that the user tracks an application for it.
 - `jobs.get` with an id the store does not hold answers `unknown_job`.
+- A scan that finds a known posting again writes its title, pay, place and text over the old ones when they changed, and the job's score becomes old ([step 6 section 5.5][s6-built]). What the user did with the job stays.
+- BambooHR, Breezy, SmartRecruiters and Workday keep each posting's text on a page of its own. The scan reads that page again only when the listed title changed, so it misses an edit to the text alone.
 - The rows load 100 at a time as the candidate scrolls, and the browser skips drawing the rows off screen. So the list needs no `@tanstack/react-virtual`.
 - "Follow a company" and "Stop following" sit in a dialog that opens from Discover, until Settings, Job search holds them. Following a company starts a scan at once.
 - Add a job, Add link, Delete forever, the search preferences, the order by salary, and the sources that are not job boards are not built.
@@ -397,6 +399,7 @@ CREATE TABLE company_facts (
 5. [`talk.md`][talk] names step 6, task T6.1, as next.
 
 <!-- link targets -->
+[s6-built]: 06-scoring.md#55-the-ui
 [R5.1]: 05-discovery.md#r5-1
 [R5.10]: 05-discovery.md#r5-10
 [R5.33]: 05-discovery.md#r5-33

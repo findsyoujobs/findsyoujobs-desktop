@@ -370,8 +370,10 @@ The footer reads "18 of 23 jobs show", with "Clear all" and "Done" (primary).
 - The line under the title reads "Updated Dec 25 at 11:02 AM", in place of "Updated 2h ago". A date stays true in a window that stands open for hours.
 - "Sources not fully read: 1" shows under the title when a board gave the last scan an error. It opens the dialog, which names the reason.
 - With no company followed, the empty state's button is "Follow a company".
-- The tabs are "All", "New", "Closed" and "Trashed". "Queued" and "Applied" arrive with step 7. The only order is by date, so the "Sort by" select does not show.
-- The "+" button, the score badge, the Fit card and the filters by score, commute, source and company arrive with the parts that fill them.
+- The tabs are "All", "New", "Closed" and "Trashed". "Queued" and "Applied" arrive with step 7. "Sort by" has "Best match" and "Newest".
+- The "+" button and the filters by commute, source and company arrive with the parts that fill them.
+- A bar over the rows reads "Jobs to score: 40" with "Score now", whose tooltip says that each job is 1 paid call. During a run it reads "Scoring, 12 of 40 jobs" with "Stop". With no resume or no model it says which one is missing, and its button opens the screen that sets it ([step 6 section 5.5][s6-built]).
+- The badge shows "–" for no score, "!" for a failed try, a clock while the job waits, and a dashed outline for an old score.
 - The duplicate line has "Show the other one" in place of "Show both", because the detail pane holds 1 job.
 
 ### 4.4 Job detail
@@ -411,6 +413,8 @@ Either apply button creates the job's application, puts it on Applications and a
 | "Visa and move" | globe |
 | "Language" | chat, only when the posting names a language |
 | "Nice-to-haves" | star |
+
+**Built today.** The Fit card has the reasons that fit and the gaps, each with the posting's own words under it, then 1 row per factor that the model judged, then "Show the whole breakdown". A line names the factors it did not judge. The rows "Salary" and "Language", the safety checks, the company's rating and its size are not built ([step 6 section 5.5][s6-built]).
 
 **Safety checks.** The label "Safety checks" (12 px, 700) and 3 pills (26 px tall): "Recruiter checked" or "Recruiter unverified", "Paid role" or "Looks unpaid", "No fee asked" or "Fee asked". A clear check shows a check in `goodInk`. A raised flag shows its flag icon in its colour ([section 3.1][s-color]), and a box under the pills explains it, such as "**Fee asked.**" and why. A red flag's box carries "Clear this flag", with the tooltip "Autopilot applies once you clear it" ([R6.22][R6.22]).
 
@@ -1404,6 +1408,7 @@ If the candidate quits during onboarding, the next launch reopens it at the firs
 [s-screens]: #4-screens
 [s-shell]: #41-the-sidebar
 [s-onb]: #42-onboarding
+[s6-built]: 06-scoring.md#55-the-ui
 [s5-built]: 05-discovery.md#56-the-ui
 [s-disc]: #43-discover
 [s-job]: #44-job-detail
