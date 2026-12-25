@@ -130,8 +130,32 @@ async fn a_phone_that_no_country_has_is_refused_as_a_phone() -> Outcome {
         "asha2018@example.com",
         "+1234567890123456",
         "+91 98765 43210 / +91 98765 43211",
+        "00 1234567890123456",
+        "Tel:",
+        "\u{661}\u{662}",
     ];
     takes_only("phone", ErrorCode::PhoneInvalid, &right, &wrong).await
+}
+
+#[tokio::test]
+async fn a_phone_is_kept_with_the_digits_that_a_form_can_read() -> Outcome {
+    let dispatcher = start(ACTIONS)?;
+    for (typed, phone) in [
+        ("011 49 1512 3456 7890", "011 49 1512 3456 7890"),
+        ("0049 (0) 1512 3456789", "0049 (0) 1512 3456789"),
+        ("０９０－１２３４－５６７８", "090-1234-5678"),
+        ("+٢٠ ١٠ ١٢٣٤ ٥٦٧٨", "+20 10 1234 5678"),
+        ("+۹۸ ۹۱۲ ۳۴۵ ۶۷۸۹", "+98 912 345 6789"),
+        ("+९१ ९८७६५ ४३२१०", "+91 98765 43210"),
+        ("Tel: +49 89 12345678", "+49 89 12345678"),
+        ("M: +91 98765 43210", "+91 98765 43210"),
+    ] {
+        let said = facts(&json!({ "phone": typed }));
+        let saved = dispatcher.dispatch("applicant.save", said).await;
+        let saved = saved.map_err(|error| format!("{typed}: {error}"))?;
+        assert_eq!(saved["facts"]["phone"], phone, "{typed}");
+    }
+    Ok(())
 }
 
 #[tokio::test]

@@ -23,6 +23,17 @@ const MOST_NOTICE_DAYS: u16 = 730;
 const FEWEST_PHONE_DIGITS: usize = 4;
 /// With its country code, by <https://www.itu.int/rec/T-REC-E.164>.
 const MOST_PHONE_DIGITS: usize = 15;
+/// What stands before a country code in the place of `+`.
+const EXIT_CODES: [&str; 2] = ["011", "00"];
+/// The zeros of other digits: Arabic, Persian, Devanagari, Bengali, Gurmukhi, Gujarati, Tamil, Telugu,
+/// Kannada, Malayalam and Thai.
+const ZEROS: [char; 11] = [
+    '\u{660}', '\u{6f0}', '\u{966}', '\u{9e6}', '\u{a66}', '\u{ae6}', '\u{be6}', '\u{c66}',
+    '\u{ce6}', '\u{d66}', '\u{e50}',
+];
+/// The signs from `!` to `~` in the width of a Japanese letter.
+const WIDE_FIRST: char = '\u{ff01}';
+const WIDE_LAST: char = '\u{ff5e}';
 
 /// Whether the candidate may work in a country.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
@@ -204,7 +215,9 @@ impl Facts {
             let detail = "the email is not 1 address";
             return Err(CoreError::new(ErrorCode::EmailInvalid, detail));
         }
-        if !self.phone.is_empty() && !is_phone(&self.phone) {
+        let has_phone = !self.phone.is_empty();
+        self.phone = plain_phone(&self.phone);
+        if has_phone && !is_phone(&self.phone) {
             let detail = format!(
                 "the phone has not {FEWEST_PHONE_DIGITS} to {MOST_PHONE_DIGITS} digits before an extension"
             );
@@ -262,13 +275,37 @@ fn is_email(text: &str) -> bool {
     })
 }
 
+/// A phone number in the digits and signs that a form can read, with no name before it, such as "Tel:".
+fn plain_phone(text: &str) -> String {
+    let plain = |c: char| {
+        let after = |first: char| u32::from(c).checked_sub(u32::from(first));
+        let digit = ZEROS
+            .iter()
+            .find_map(|zero| char::from_digit(after(*zero)?, 10));
+        let narrow = || match c {
+            WIDE_FIRST..=WIDE_LAST => char::from_u32(after(WIDE_FIRST)? + u32::from('!')),
+            _ => None,
+        };
+        digit.or_else(narrow).unwrap_or(c)
+    };
+    let text: String = text.chars().map(plain).collect();
+    match text.split_once(':') {
+        Some((name, phone)) if !name.contains(|c: char| c.is_ascii_digit()) => {
+            phone.trim_start().to_owned()
+        }
+        _ => text,
+    }
+}
+
 /// Whether a text is 1 phone number of any country, with or without its country code. Letters or a
 /// `#` start its extension.
 fn is_phone(text: &str) -> bool {
     let number = text.split(|c: char| c.is_alphabetic() || c == '#').next();
     let digits = number.unwrap_or_default().chars();
-    let digits = digits.filter(char::is_ascii_digit).count();
-    (FEWEST_PHONE_DIGITS..=MOST_PHONE_DIGITS).contains(&digits)
+    let digits: String = digits.filter(char::is_ascii_digit).collect();
+    let exit = EXIT_CODES.iter().find(|code| digits.starts_with(**code));
+    let most = MOST_PHONE_DIGITS + exit.map_or(0, |code| code.len());
+    (FEWEST_PHONE_DIGITS..=most).contains(&digits.len())
 }
 
 fn is_web_link(link: &str) -> bool {
