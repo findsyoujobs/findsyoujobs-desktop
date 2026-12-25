@@ -8,8 +8,9 @@ use findsyoujobs_docs::About;
 use findsyoujobs_store::apply::Source;
 
 use super::form::{Choice, Control, Field, FieldKey};
+use super::permit::{Permit, countries_in, is_permit};
 use super::words::{Level, Said, Span, Want, When, month_name};
-use crate::applicant::{Facts, Notice, RightToWork, day};
+use crate::applicant::{Facts, Notice, day};
 use crate::countries::{COUNTRIES, Country};
 use crate::places::Located;
 
@@ -19,10 +20,14 @@ pub(super) struct Me {
     pub about: About,
     /// Where the job is, or where the candidate lives when the posting names no place.
     pub place: Option<Located>,
+    /// The country of the job, when the posting leaves no doubt.
+    pub job_country: Option<&'static Country>,
     /// The least pay a year the candidate looks for, with its currency.
     pub floor: Option<(u32, String)>,
     /// The candidate's own answers to earlier forms, by the question's words.
     pub learned: HashMap<String, String>,
+    /// The id of the application.
+    pub application: String,
     pub company: String,
     /// The employers the candidate applied to before.
     pub applied_to: Vec<String>,
@@ -139,52 +144,6 @@ const SECRETS: [&str; 34] = [
     "reason for leaving",
     "terminated",
 ];
-/// Words that ask whether the candidate needs a visa from the employer.
-const SPONSOR: [&str; 10] = [
-    "sponsorship",
-    "sponsor",
-    "sponsored",
-    "visa support",
-    "need a visa",
-    "need visa",
-    "need a work visa",
-    "require a visa",
-    "require visa",
-    "require a work visa",
-];
-/// Words that ask whether the candidate may work in a country now.
-const RIGHT: [&str; 19] = [
-    "authorized to work",
-    "authorised to work",
-    "legally authorized",
-    "legally authorised",
-    "right to work",
-    "eligible to work",
-    "permitted to work",
-    "legally able to work",
-    "legally work",
-    "allowed to work",
-    "work authorization",
-    "work authorisation",
-    "authorization to work",
-    "authorisation to work",
-    "eligibility to work",
-    "work permit",
-    "able to work in the us",
-    "able to work in the usa",
-    "able to work in the uk",
-];
-/// Words about a status that Applicant details do not hold.
-const STATUS: [&str; 8] = [
-    "visa",
-    "immigration",
-    "residence permit",
-    "residency permit",
-    "green card",
-    "permanent resident",
-    "citizen",
-    "citizens",
-];
 const SELF_ID: [&str; 17] = [
     "gender",
     "sex",
@@ -297,8 +256,10 @@ impl Me {
         if field.control == Control::File {
             return self.file(field, &label);
         }
-        if let Some(answer) = self.learned.get(&self.question(&field.label).0) {
+        let is_permit = self.is_permit(field, options);
+        if let Some(answer) = self.learned.get(&self.question(field, options).0) {
             let want = match answer.to_lowercase().as_str() {
+                _ if is_permit => Want::Exactly(answer.clone()),
                 "yes" => Want::Yes,
                 "no" => Want::No,
                 _ => Want::Named(answer.clone()),
@@ -309,8 +270,8 @@ impl Me {
             }
             return missing(field);
         }
-        if let Some(permit) = self.permit(field, &label, options) {
-            return permit;
+        if is_permit {
+            return self.permit(field, options);
         }
         if field.control == Control::Checkbox {
             let goes_on = self.head(key).map(|head| Span::of(head).is_open);
@@ -599,7 +560,7 @@ impl Me {
         if is_choice && label.has_any(&MARKETING) && offers(&Want::No) {
             return yes_or_no(false, Source::Rule);
         }
-        if options.len() <= 2 && is_choice && label.has_any(&CONSENT) && !label.has("sponsorship") {
+        if options.len() <= 2 && is_choice && label.has_any(&CONSENT) {
             let say = Answer::Say(String::new(), Want::FirstOf(AGREE));
             return give(say, Source::Rule);
         }
@@ -856,52 +817,65 @@ impl Me {
         give(Some(&text), Some(Want::Place(city.clone(), around)))
     }
 
-    /// The key and the words that the app keeps a question under. A question about the right to work
-    /// that names no country has 1 answer for each country.
-    pub fn question(&self, label: &str) -> (String, String) {
-        let said = Said::new(label);
-        let place = self.place.as_ref();
-        match place.filter(|_| asks_permit(&said) && country_in(&said).is_none()) {
-            Some(Located { country, .. }) => (
-                format!("{} in {}", said.key(), country.code.to_lowercase()),
-                format!("{label} ({})", country.name),
-            ),
-            None => (said.key().to_owned(), label.to_owned()),
+    fn is_permit(&self, field: &Field, options: &[String]) -> bool {
+        let text = format!("{}\n{}", asked(field), options.join("\n"));
+        is_permit(&text, &self.company)
+    }
+
+    /// The country a permit question is about: the 1 that it names, or the job's when neither it nor
+    /// its heading names another.
+    fn country_of(&self, field: &Field, permit: &Permit) -> Option<&'static Country> {
+        match permit.named[..] {
+            [] => self.job_country.filter(|job| {
+                let mut named = countries_in(&heading(field)).into_iter();
+                named.all(|one| one.code == job.code)
+            }),
+            [country] => Some(country),
+            _ => None,
         }
     }
 
-    /// What the candidate said of their right to work. A question that this does not answer goes to
-    /// the candidate and never to a model.
-    fn permit(&self, field: &Field, label: &Said, options: &[String]) -> Option<Decision> {
-        if !asks_permit(label) {
-            return None;
+    /// The key and the words that the app keeps a question under. A permit question that names no
+    /// country has 1 answer for each country, or for each application when the country is in doubt.
+    pub fn question(&self, field: &Field, options: &[String]) -> (String, String) {
+        let label = asked(field);
+        let key = Said::new(label).key().to_owned();
+        let permit = Permit::new(label, self.job_country);
+        if !permit.named.is_empty() || !self.is_permit(field, options) {
+            return (key, label.to_owned());
         }
-        let right = self.right_in(label);
-        let yes = if label.has_any(&SPONSOR) {
-            let is_alone = label.has_any(&["without", "not require", "not need"]);
-            right.map(|right| (right == RightToWork::Unrestricted) == is_alone)
-        } else if label.has_any(&RIGHT) || is_able(label) {
-            right.map(|right| right != RightToWork::SponsorshipNow)
-        } else {
-            None
+        if let Some(country) = self.country_of(field, &permit) {
+            let key = format!("{key} in {}", country.code.to_lowercase());
+            return (key, format!("{label} ({})", country.name));
+        }
+        let heading = heading(field);
+        let around = match countries_in(&heading).is_empty() {
+            true => self.company.clone(),
+            false => format!("{}, {}", self.company, heading.trim()),
         };
-        let fill = yes.and_then(|yes| match (field.control, yes) {
-            (Control::Checkbox, false) => None,
-            (_, true) => fitted(field, options, Answer::Say("Yes".to_owned(), Want::Yes)),
-            (_, false) => fitted(field, options, Answer::Say("No".to_owned(), Want::No)),
-        });
-        Some(fill.map_or(missing(field), |fill| {
-            Decision::Fill(fill, Source::Applicant)
-        }))
+        let said = Said::new(&around);
+        let key = format!("{key} for {} {}", self.application, said.key());
+        (key, format!("{label} ({around})"))
     }
 
-    /// Whether the candidate may work in the country that a question names, or in the job's.
-    fn right_in(&self, label: &Said) -> Option<RightToWork> {
-        let of_job = || self.place.as_ref().map(|place| place.country);
-        let country = country_in(label).or_else(of_job)?;
-        let rights = self.facts.work_rights.iter();
-        let mut rights = rights.filter(|right| right.country == country.code);
-        rights.next()?.right
+    /// What the candidate said of their right to work in the country asked. A question that this does
+    /// not answer goes to the candidate and never to a model, and no rule ticks a statement for them.
+    fn permit(&self, field: &Field, options: &[String]) -> Decision {
+        let permit = Permit::new(asked(field), self.job_country);
+        let said = self.country_of(field, &permit).and_then(|country| {
+            let mut rights = self.facts.work_rights.iter();
+            rights.find(|right| right.country == country.code)?.right
+        });
+        let yes = said.and_then(|right| permit.answer(&self.company, right));
+        let yes = yes.filter(|_| field.control != Control::Checkbox);
+        let fill = yes.and_then(|yes| {
+            let text = if yes { "Yes" } else { "No" }.to_owned();
+            let say = Answer::Say(text.clone(), Want::Exactly(text));
+            fitted(field, options, say)
+        });
+        fill.map_or(missing(field), |fill| {
+            Decision::Fill(fill, Source::Applicant)
+        })
     }
 
     fn days_left(&self) -> Option<u32> {
@@ -1037,15 +1011,6 @@ impl Me {
     pub fn sheet(&self) -> String {
         let facts = &self.facts;
         let mut sheet = vec![format!("Name: {} {}", facts.first_name, facts.last_name)];
-        for right in &facts.work_rights {
-            let says = match right.right {
-                None => continue,
-                Some(RightToWork::Unrestricted) => "may work there with no visa from an employer",
-                Some(RightToWork::SponsorshipLater) => "may work there now and needs a visa later",
-                Some(RightToWork::SponsorshipNow) => "needs a visa from the employer to start",
-            };
-            sheet.push(format!("Right to work in {}: {says}", right.country));
-        }
         if let Some(days) = self.days_left() {
             sheet.push(format!("Notice: {days} days"));
         }
@@ -1063,39 +1028,16 @@ impl Me {
     }
 }
 
-/// The country that a question names.
-fn country_in(label: &Said) -> Option<&'static Country> {
-    let named = COUNTRIES
-        .iter()
-        .find(|country| label.has(Said::new(country.name).key()));
-    named.or_else(|| {
-        let is_us = label.has_any(&["the us", "the u s", "usa", "in us"]);
-        let code = if is_us {
-            "US"
-        } else if label.has("the uk") {
-            "GB"
-        } else {
-            ""
-        };
-        COUNTRIES.iter().find(|country| country.code == code)
-    })
+/// The words of a question. A box with no label of its own has them around it.
+fn asked(field: &Field) -> &str {
+    match field.label.trim().is_empty() {
+        true => &field.about,
+        false => &field.label,
+    }
 }
 
-/// Whether a question asks if the candidate is able to work in a country, and not in an office.
-fn is_able(label: &Said) -> bool {
-    country_in(label).is_some_and(|country| {
-        let name = Said::new(country.name);
-        let name = name.key();
-        let ways = ["able to work in", "able to work in the"];
-        ways.iter().any(|way| label.has(&format!("{way} {name}")))
-    })
-}
-
-fn asks_permit(label: &Said) -> bool {
-    label.has_any(&SPONSOR)
-        || label.has_any(&RIGHT)
-        || is_able(label)
-        || label.has_any(&STATUS) && !label.has_any(SKILL)
+fn heading(field: &Field) -> String {
+    format!("{} {}", field.section, field.within)
 }
 
 fn missing(field: &Field) -> Decision {
@@ -1162,9 +1104,9 @@ fn fitted(field: &Field, options: &[String], answer: Answer) -> Option<Fill> {
             let is_number = text.parse::<f64>().is_ok();
             (fits && (field.kind != "number" || is_number)).then_some(Fill::Text(text))
         }
-        Control::Checkbox => match want {
-            Want::Yes => Some(Fill::Tick(true)),
-            Want::No => Some(Fill::Tick(false)),
+        Control::Checkbox => match text.to_lowercase().as_str() {
+            "yes" => Some(Fill::Tick(true)),
+            "no" => Some(Fill::Tick(false)),
             _ => None,
         },
         _ => None,
@@ -1285,237 +1227,4 @@ fn later(from: [u32; 3], days: u32) -> [u32; 3] {
 /// The options of a field that shows them all the time.
 pub(super) fn shown(choices: &[Choice]) -> Vec<String> {
     choices.iter().map(|choice| choice.label.clone()).collect()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::applicant::WorkRight;
-
-    const YES_NO: [&str; 2] = ["Yes", "No"];
-
-    /// A candidate who said `right` of Germany, for a job in the country `job`.
-    fn me(right: Option<RightToWork>, job: &str) -> Me {
-        let facts = Facts {
-            work_rights: vec![WorkRight {
-                country: "DE".to_owned(),
-                right,
-            }],
-            ..Facts::default()
-        };
-        let country = COUNTRIES.iter().find(|country| country.code == job);
-        Me {
-            facts,
-            about: About::default(),
-            place: country.map(|country| Located {
-                city: None,
-                region: None,
-                country,
-            }),
-            floor: None,
-            learned: HashMap::new(),
-            company: "Kelpie Pay".to_owned(),
-            applied_to: Vec::new(),
-            today: [2026, 12, 25],
-            resume: PathBuf::new(),
-            has_code_apart: false,
-        }
-    }
-
-    fn field(label: &str, control: Control, required: bool) -> Field {
-        Field {
-            section: String::new(),
-            within: String::new(),
-            label: label.to_owned(),
-            control,
-            kind: String::new(),
-            required,
-            multiple: control == Control::Checkboxes,
-            value: String::new(),
-            on: false,
-            limit: None,
-            format: String::new(),
-            trap: false,
-            error: None,
-            refusal: None,
-            about: String::new(),
-            choices: Vec::new(),
-        }
-    }
-
-    /// What `me` says to a field, as 1 word and the answer.
-    fn says(me: &Me, field: &Field, options: &[&str]) -> String {
-        let key = FieldKey {
-            section: String::new(),
-            within: String::new(),
-            label: field.label.clone(),
-            nth: 0,
-        };
-        let options: Vec<String> = options.iter().map(|&option| option.to_owned()).collect();
-        match me.decide(&key, field, &options) {
-            Decision::Fill(Fill::Pick(labels), _) => format!("picks {}", labels.join(", ")),
-            Decision::Fill(Fill::Text(text), _) => format!("writes {text}"),
-            Decision::Fill(Fill::Tick(on), _) => format!("ticks {on}"),
-            Decision::Fill(fill, _) => format!("fills {fill:?}"),
-            Decision::Leave => "leaves it".to_owned(),
-            Decision::AskModel => "asks a model".to_owned(),
-            Decision::AskCandidate => "asks the candidate".to_owned(),
-            Decision::NeedsFile => "needs a file".to_owned(),
-        }
-    }
-
-    const PERMITS: [&str; 16] = [
-        "Are you legally authorized to work in Germany?",
-        "Are you able to legally work in Germany?",
-        "Are you able to work in Germany?",
-        "Do you have the legal right to work here?",
-        "Do you have authorization to work in this country?",
-        "Can you give proof of your eligibility to work?",
-        "Do you hold a valid residence permit?",
-        "Are you willing to sort out your own visa?",
-        "Do you need a visa to work in Germany?",
-        "Will you require visa support?",
-        "Will you now or in the future require sponsorship?",
-        "Which visa do you hold?",
-        "What is your immigration status?",
-        "Are you comfortable with a role that has no visa sponsorship?",
-        "I confirm that I have a work permit",
-        "I can work in Germany without sponsorship",
-    ];
-
-    #[test]
-    fn no_rule_and_no_model_answers_a_permit_question_the_candidate_left_open() {
-        for right in [None, Some(RightToWork::Unrestricted)] {
-            let job = if right.is_none() { "DE" } else { "FR" };
-            let me = me(right, job);
-            for label in PERMITS {
-                if right.is_some() && label.contains("Germany") {
-                    continue;
-                }
-                for (control, options) in [
-                    (Control::Radio, &YES_NO[..]),
-                    (Control::Text, &[]),
-                    (Control::Checkbox, &[]),
-                ] {
-                    let asked = says(&me, &field(label, control, true), options);
-                    assert_eq!(asked, "asks the candidate", "{label} {control:?} {job}");
-                    let left = says(&me, &field(label, control, false), options);
-                    assert_eq!(left, "leaves it", "{label} {control:?} {job}");
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn a_permit_question_gets_what_the_candidate_said_and_nothing_more() {
-        use RightToWork::{SponsorshipLater, SponsorshipNow, Unrestricted};
-        let authorized = "Are you legally authorized to work in Germany?";
-        let sponsored = "Will you require visa support to work in Germany?";
-        let box_authorized = "I am authorized to work in Germany";
-        let box_alone = "I can work in Germany without sponsorship";
-        let box_sponsored = "I will require sponsorship";
-        for (right, answers, ticks) in [
-            (
-                Unrestricted,
-                ["picks Yes", "picks No"],
-                ["ticks true", "ticks true", "leaves it"],
-            ),
-            (
-                SponsorshipLater,
-                ["picks Yes", "picks Yes"],
-                ["ticks true", "leaves it", "ticks true"],
-            ),
-            (
-                SponsorshipNow,
-                ["picks No", "picks Yes"],
-                ["leaves it", "leaves it", "ticks true"],
-            ),
-        ] {
-            let me = me(Some(right), "DE");
-            for (label, answer) in [authorized, sponsored].into_iter().zip(answers) {
-                let field = field(label, Control::Radio, true);
-                assert_eq!(says(&me, &field, &YES_NO), answer, "{label} {right:?}");
-            }
-            let boxes = [box_authorized, box_alone, box_sponsored];
-            for (label, tick) in boxes.into_iter().zip(ticks) {
-                let field = field(label, Control::Checkbox, false);
-                assert_eq!(says(&me, &field, &[]), tick, "{label} {right:?}");
-            }
-        }
-        let me = me(Some(Unrestricted), "DE");
-        let status = ["Citizen", "Permanent resident", "Visa holder"];
-        let asked = field("What is your work authorization?", Control::Radio, true);
-        assert_eq!(says(&me, &asked, &status), "asks the candidate");
-        let must = field(box_sponsored, Control::Checkbox, true);
-        assert_eq!(says(&me, &must, &[]), "asks the candidate");
-    }
-
-    #[test]
-    fn a_permit_answer_for_a_country_the_form_does_not_name_stays_in_that_country() {
-        let label = "Are you authorized to work in the country of this job?";
-        let mut german = me(None, "DE");
-        let (key, asked) = german.question(label);
-        assert_eq!(asked, format!("{label} (Germany)"));
-        german.learned = HashMap::from([(key, "Yes".to_owned())]);
-        let radio = field(label, Control::Radio, true);
-        let tick = field(label, Control::Checkbox, true);
-        assert_eq!(says(&german, &radio, &YES_NO), "picks Yes");
-        assert_eq!(says(&german, &tick, &[]), "ticks true");
-        let french = Me {
-            learned: german.learned,
-            ..me(None, "FR")
-        };
-        assert_eq!(says(&french, &radio, &YES_NO), "asks the candidate");
-        let (key, asked) = french.question("Are you authorized to work in Germany?");
-        assert_eq!(key, "are you authorized to work in germany");
-        assert_eq!(asked, "Are you authorized to work in Germany?");
-    }
-
-    #[test]
-    fn a_notice_with_no_days_and_no_last_day_goes_to_the_candidate() {
-        let asked = "What is your notice period?";
-        for (notice, answer) in [
-            (Notice::Working { days: None }, "asks the candidate"),
-            (Notice::Serving { last_day: None }, "asks the candidate"),
-            (Notice::Working { days: Some(60) }, "writes 60 days"),
-        ] {
-            let mut me = me(None, "DE");
-            me.facts.notice = Some(notice.clone());
-            let field = field(asked, Control::Text, true);
-            assert_eq!(says(&me, &field, &[]), answer, "{notice:?}");
-        }
-    }
-
-    #[test]
-    fn a_question_that_only_sounds_like_a_permit_keeps_its_own_rule() {
-        let me = me(None, "DE");
-        for (label, control, says_it) in [
-            (
-                "Are you able to work in our Berlin office 3 days a week?",
-                Control::Radio,
-                "picks Yes",
-            ),
-            (
-                "Do you have experience with Visa and Mastercard payments?",
-                Control::Radio,
-                "asks a model",
-            ),
-            (
-                "I authorize Kelpie Pay to keep my data",
-                Control::Checkbox,
-                "ticks true",
-            ),
-        ] {
-            let options = if control == Control::Radio {
-                &YES_NO[..]
-            } else {
-                &[]
-            };
-            assert_eq!(
-                says(&me, &field(label, control, true), options),
-                says_it,
-                "{label}"
-            );
-        }
-    }
 }

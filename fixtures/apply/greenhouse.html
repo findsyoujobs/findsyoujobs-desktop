@@ -193,7 +193,14 @@ const fields = () => {
     select({ id: "question_10", label: "Did you use AI tools to write this application?", required: true, options: YES_NO }),
     ...(scenario === "unmarked" ? [text("question_11", "Which team do you want to join?", { required: true, marked: false })] : []),
     ...(scenario === "unknown" ? [text("question_12", "What is your driving licence number?", { required: true })] : []),
-    ...(scenario === "permit" ? [consent("question_13", "I confirm that I am authorized to work in the country of this job")] : []),
+    ...(scenario === "permit"
+      ? [
+          consent("question_13", "I confirm that I am authorized to work in the country of this job"),
+          consent("question_14", "I am legally entitled to work in India"),
+          select({ id: "question_15", label: "Are you able to live and work in India?", required: true, options: YES_NO }),
+          select({ id: "question_16", label: "Do you have full working rights in India?", required: true, options: YES_NO }),
+        ]
+      : []),
     ...(scenario === "account" ? [make('<div><label for="password">Password*</label><input type="password" id="password" required></div>')] : []),
     eeo,
     consent("gdpr_demographic_data_consent_given_1", "By checking this box, I consent to Kelpie Pay processing the answers I gave above."),

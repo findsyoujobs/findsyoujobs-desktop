@@ -4,7 +4,10 @@
 mod ask;
 mod fill;
 mod form;
+mod permit;
 mod rules;
+#[cfg(test)]
+mod rules_test;
 mod run;
 mod submit;
 mod words;

@@ -34,6 +34,8 @@ const REMOTE_WEIGHT: u64 = 30_000_000_000;
 const AREA_WEIGHT: u64 = 2_000_000;
 const COUNTRY_WEIGHT: u64 = 1_000_000;
 const REMOTE: &str = "Remote";
+/// Words of a posting's place that say how the work is done, and not where.
+const MODES: [&str; 5] = ["remote", "hybrid", "on-site", "onsite", "in-office"];
 
 /// What a place is. An `area` is a metro such as "Bay Area", or several countries, such as "EMEA".
 /// The app does not know a `typed` one, and matches it by its words.
@@ -433,6 +435,65 @@ impl Index {
         None
     }
 
+    /// The 1 country of all the places that a posting's words name, or `None` when 1 of them may be in
+    /// another country or is not known.
+    pub(crate) fn only_country(&self, text: &str) -> Option<&'static Country> {
+        let texts = text.split([';', '|', '/', '\n', '(', ')']);
+        let texts = texts.flat_map(|text| text.split(" or "));
+        let mut found = None;
+        for text in texts.flat_map(|text| text.split(" - ")) {
+            let parts = text.split(',').map(|part| {
+                let words = part.split_whitespace();
+                let words = words.filter(|word| !MODES.contains(&&*fold(word)));
+                words.collect::<Vec<_>>().join(" ")
+            });
+            let parts: Vec<String> = parts.filter(|part| !part.is_empty()).collect();
+            let Some(last) = parts.last() else {
+                continue;
+            };
+            let known = |part: &String| self.named(&fold(part));
+            let first = parts.iter().position(|part| !known(part).is_empty())?;
+            let is_country = |(_, spot): &(_, Spot)| matches!(spot, Spot::Country(_));
+            if first > 0 && !known(last).iter().any(is_country) {
+                return None;
+            }
+            let country = self.country_of_all(&self.meant(&parts[first..].join(",")), last)?;
+            if *found.get_or_insert(country) != country {
+                return None;
+            }
+        }
+        found.map(|at| self.countries[usize::from(at)].0)
+    }
+
+    /// The country of the places that `name` can mean, when no place in another country is a likely
+    /// one too. A code of 2 letters is never sure: "IN" is India and Indiana.
+    fn country_of_all(&self, spots: &[Spot], name: &str) -> Option<u16> {
+        let mut weights: HashMap<u16, u64> = HashMap::new();
+        for spot in spots {
+            let within = match spot {
+                Spot::Area(at) => {
+                    let area = &self.areas[usize::from(*at)];
+                    let cities = area
+                        .cities
+                        .iter()
+                        .map(|at| self.cities[*at as usize].country);
+                    cities.chain(area.countries.iter().copied()).collect()
+                }
+                _ => Vec::from_iter(self.country_of(*spot)),
+            };
+            for country in within {
+                let weight = weights.entry(country).or_default();
+                *weight = self.weight(*spot).max(*weight);
+            }
+        }
+        let (best, most) = weights.iter().max_by_key(|(_, weight)| **weight)?;
+        let is_code = name.chars().count() <= 2;
+        let is_rival = |(country, weight): (&u16, &u64)| {
+            country != best && (is_code || weight * CLOSER > *most)
+        };
+        (!weights.iter().any(is_rival)).then_some(*best)
+    }
+
     /// Whether a text names a state, a country or an area, and no city.
     pub fn is_region(&self, text: &str) -> bool {
         let spots = self.meant(text);
@@ -625,5 +686,67 @@ impl From<&Country> for WantedPlace {
             label: country.name.to_owned(),
             kind: PlaceKind::Country,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_posting_is_in_1_country_only_when_its_words_leave_no_doubt() -> Result<(), &'static str> {
+        let index = INDEX.as_ref().map_err(String::as_str)?;
+        let mut wrong = Vec::new();
+        for (text, code) in [
+            ("Pune, Maharashtra, India", "IN"),
+            ("Bengaluru, India (Hybrid)", "IN"),
+            ("Bengaluru / Remote", "IN"),
+            ("Pune, IN", "IN"),
+            ("Pune; Bengaluru | Mumbai", "IN"),
+            ("Remote, US", "US"),
+            ("Remote - India", "IN"),
+            ("Remote (Germany)", "DE"),
+            ("US Remote", "US"),
+            ("San Francisco, CA or New York, NY", "US"),
+            ("Bay Area", "US"),
+            ("Richmond, VA", "US"),
+            ("London", "GB"),
+            ("Paris, Texas, United States", "US"),
+            ("Siegelbach Campus, Germany", "DE"),
+            (
+                "Phoenix Marketcity Tower, Bengaluru, Karnataka, India",
+                "IN",
+            ),
+            ("Tbilisi, Georgia", "GE"),
+            ("Atlanta, Georgia", "US"),
+            ("", ""),
+            ("Remote", ""),
+            ("Hybrid", ""),
+            ("Anywhere", ""),
+            ("Multiple locations", ""),
+            ("EMEA", ""),
+            ("Remote - Europe", ""),
+            ("Remote - IN", ""),
+            ("CA", ""),
+            ("Georgia", ""),
+            ("Main Campus, Georgia", ""),
+            ("Cambridge", ""),
+            ("Berlin or London", ""),
+            ("Berlin, London", ""),
+            ("Berlin HQ, London", ""),
+            ("Berlin HQ, London, India", ""),
+            ("Berlin office; India", ""),
+            ("Lebanon, NH", ""),
+            ("Remote - US or Canada", ""),
+            ("India | Singapore", ""),
+        ] {
+            let country = index.only_country(text);
+            let found = country.map_or("", |country| country.code);
+            if found != code {
+                wrong.push(format!("{text}: {found:?}, not {code:?}"));
+            }
+        }
+        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+        Ok(())
     }
 }

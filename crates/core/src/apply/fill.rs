@@ -352,7 +352,7 @@ impl Filler {
         let questions: Vec<Question> = unknown
             .into_iter()
             .map(|(spot, options)| {
-                let (key, label) = self.me.question(&spot.field.label);
+                let (key, label) = self.me.question(&spot.field, &options);
                 let options = match spot.field.control {
                     Control::Checkbox => json!(["Yes", "No"]),
                     _ => json!(options),

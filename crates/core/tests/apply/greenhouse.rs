@@ -217,8 +217,11 @@ async fn a_country_with_no_answer_stops_the_form_until_the_candidate_answers_eac
     assert_eq!(form["runs"][0]["status"], "submitted", "{form:#}");
     let permits = [
         "I confirm that I am authorized to work in the country of this job (India)",
+        "I am legally entitled to work in India",
         "Are you legally authorized to work in India?",
         "Will you now or in the future require visa sponsorship to work in India?",
+        "Are you able to live and work in India?",
+        "Do you have full working rights in India?",
         "Which visa do you need? (India)",
     ];
     assert_eq!(asked, permits);
@@ -230,10 +233,34 @@ async fn a_country_with_no_answer_stops_the_form_until_the_candidate_answers_eac
         ("question_2", "Yes"),
         ("question_3", "Yes"),
         ("question_13", "1"),
+        ("question_14", "1"),
+        ("question_15", "Yes"),
+        ("question_16", "Yes"),
         ("question_31", "Employment"),
     ] {
         assert_eq!(sent.value(field), Some(value), "{field}: {sent:?}");
     }
+    app.close_chrome().await
+}
+
+#[tokio::test]
+async fn a_remote_job_takes_no_permit_answer_of_the_country_the_candidate_lives_in() -> Outcome {
+    let app = App::ready().await?;
+    let id = app.application_in("Remote", "greenhouse", "permit").await?;
+    let form = app.applied(&id).await?;
+    assert_eq!(form["runs"][0]["status"], "waiting_for_user", "{form:#}");
+    assert_eq!(app.ats.sent().len(), 0);
+    let applicant = app.call("applicant.get", serde_json::json!({})).await?;
+    let questions = applicant["questions"].as_array().ok_or("no questions")?;
+    let open = questions.iter().filter(|one| one["answer"].is_null());
+    let asked: Vec<&Value> = open.map(|one| &one["label"]).collect();
+    assert_eq!(
+        asked,
+        [
+            "I confirm that I am authorized to work in the country of this job (Kelpie Pay)",
+            "I am legally entitled to work in India",
+        ]
+    );
     app.close_chrome().await
 }
 

@@ -69,9 +69,13 @@ B.Tech Computer Science, COEP, 2018
 const TAILORED: &str =
     r#"{"lines":[{"id":1},{"id":4,"keep":[3,2,1]},{"id":2},{"id":3}],"notes":[]}"#;
 /// What the candidate told the app about questions that nobody else may answer.
-const TOLD: [(&str, &str); 2] = [
+const TOLD: [(&str, &str); 3] = [
     ("Do you have 8+ years of experience with Kafka?", "No"),
     ("Did you use AI tools to write this application?", "Yes"),
+    (
+        "Thinking about the whole time that you would spend in this role, will you now or in the future require sponsorship to work in India?",
+        "No",
+    ),
 ];
 const WHY: &str = "You run payments on Kafka, and I moved 40 services to Kafka at Brightwater.";
 
@@ -186,7 +190,7 @@ impl App {
     async fn tell(&self, label: &str, answer: &str) -> Outcome {
         let key = label
             .to_lowercase()
-            .replace(['?', '+'], "")
+            .replace(['?', '+', ','], "")
             .trim()
             .to_owned();
         let question = Question {
@@ -217,12 +221,17 @@ impl App {
 
     /// An application for the posting of `system` that plays `scenario`, with its resume written.
     async fn application(&self, system: &str, scenario: &str) -> Outcome<String> {
+        self.application_in("Pune, Maharashtra, India", system, scenario)
+            .await
+    }
+
+    async fn application_in(&self, place: &str, system: &str, scenario: &str) -> Outcome<String> {
         let job = ScannedJob {
             canonical_url: Some(self.ats.posting(system, scenario)),
             fingerprint: None,
             title: "Data engineer".to_owned(),
             company: "Kelpie Pay".to_owned(),
-            location_text: "Pune, Maharashtra, India".to_owned(),
+            location_text: place.to_owned(),
             workplace: "onsite",
             description: "We run payments on Kafka and Postgres.".to_owned(),
             posted_at: Some(NOW),
