@@ -155,6 +155,18 @@ export type FindingCode =
    */
   | "parts_apart"
   /**
+   * A job that has lines in the resume is left with none.
+   */
+  | "job_empty"
+  /**
+   * An item of a line of skills is left out.
+   */
+  | "skills_cut"
+  /**
+   * A part of the summary is left out, and another part stays.
+   */
+  | "summary_cut"
+  /**
    * The resume doesn't say this where the new one says it.
    */
   | "not_in_resume"
@@ -2176,7 +2188,7 @@ export function readFinding(value: unknown, at: string, fail: Fail): Finding {
 }
 
 export function readFindingCode(value: unknown, at: string, fail: Fail): FindingCode {
-  return readOneOf(value, at, fail, ["line_twice", "nothing_picked", "own_words", "unknown_line", "unknown_part", "parts_apart", "not_in_resume", "missing"]);
+  return readOneOf(value, at, fail, ["line_twice", "nothing_picked", "own_words", "unknown_line", "unknown_part", "parts_apart", "job_empty", "skills_cut", "summary_cut", "not_in_resume", "missing"]);
 }
 
 export function readFit(value: unknown, at: string, fail: Fail): Fit {

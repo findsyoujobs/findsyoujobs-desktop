@@ -608,6 +608,9 @@
       "unknown_part": "Das KI-Modell wählte einen Teil, den Zeile {{text}} nicht hat.",
       "parts_apart": "Das KI-Modell riss die Sätze von Zeile {{text}} aus ihrer Reihenfolge.",
       "nothing_picked": "Das KI-Modell wählte keine Zeile.",
+      "job_empty": "Das KI-Modell ließ diese Stelle ohne Zeile: {{text}}",
+      "skills_cut": "Das KI-Modell ließ eine Fähigkeit aus Zeile {{text}} weg.",
+      "summary_cut": "Das KI-Modell behielt nur einen Teil deiner Zusammenfassung: {{text}}",
       "not_in_resume": "Das steht nicht in deinem Lebenslauf: {{text}}",
       "missing": "Das fehlt oder steht nicht an seinem Platz: {{text}}"
     },
@@ -626,7 +629,7 @@
       "same": "Er hat dieselben Zeilen in derselben Reihenfolge.",
       "added": "Nicht in Mein Lebenslauf",
       "moved_up": "Nach oben gerückt",
-      "shortened": "Gekürzt",
+      "shortened": "Gekürzt oder neu geordnet",
       "left_out": "Weggelassen"
     },
     "notes": "Warum diese Zeilen",

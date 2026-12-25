@@ -608,6 +608,9 @@
       "unknown_part": "Model AI wybrał część, której nie ma w wierszu {{text}}.",
       "parts_apart": "Model AI wyjął zdania z wiersza {{text}} z ich kolejności.",
       "nothing_picked": "Model AI nie wybrał żadnego wiersza.",
+      "job_empty": "Model AI zostawił tę pracę bez żadnego wiersza: {{text}}",
+      "skills_cut": "Model AI pominął umiejętność z wiersza {{text}}.",
+      "summary_cut": "Model AI zostawił tylko część podsumowania: {{text}}",
       "not_in_resume": "Tego nie ma w Twoim CV: {{text}}",
       "missing": "Tego brakuje albo nie jest na swoim miejscu: {{text}}"
     },
@@ -626,7 +629,7 @@
       "same": "Ma te same wiersze w tej samej kolejności.",
       "added": "Nie ma tego w Moim CV",
       "moved_up": "Przeniesione wyżej",
-      "shortened": "Skrócone",
+      "shortened": "Skrócone lub w nowej kolejności",
       "left_out": "Pominięte"
     },
     "notes": "Dlaczego te wiersze",

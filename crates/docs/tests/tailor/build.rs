@@ -1,4 +1,4 @@
-use findsyoujobs_docs::{FindingCode, Master};
+use findsyoujobs_docs::{FindingCode, Master, Pick};
 
 use crate::{Outcome, RESUME, built, codes, count, fixtures, master, pick};
 
@@ -32,11 +32,11 @@ fn a_model_reads_every_line_it_can_choose_and_no_contact() -> Outcome {
 #[test]
 fn picked_lines_come_in_the_order_asked_under_their_own_job() -> Outcome {
     let picks = [
-        pick(8, &[2, 1]),
+        pick(8, &[2, 1, 3]),
         pick(5, &[]),
         pick(4, &[]),
         pick(3, &[1]),
-        pick(1, &[2, 3]),
+        pick(1, &[]),
     ];
     let tailored = built(&master(RESUME)?, &picks, "We run Postgres and Kafka.")?;
     assert_eq!(
@@ -47,7 +47,7 @@ asha@example.com | +91 98765 43210 | Pune, India
 
 ## Skills
 
-**Data:** Kafka, Postgres
+**Data:** Kafka, Postgres, Redis
 
 ## Experience
 
@@ -66,7 +66,7 @@ B.Tech Computer Science, COEP, 2018
 
 ## Summary
 
-Built ledgers that settle 4M transfers a day. Mentors 3 engineers.
+Backend engineer with 6 years in payments. Built ledgers that settle 4M transfers a day. Mentors 3 engineers.
 "
     );
     Ok(())
@@ -76,7 +76,11 @@ Built ledgers that settle 4M transfers a day. Mentors 3 engineers.
 fn a_skill_keeps_its_own_name_when_the_posting_uses_it_too() -> Outcome {
     let resume = master(RESUME)?;
     for posting in ["PostgreSQL, also called Postgres", "PostgresPlus", ""] {
-        let tailored = built(&resume, &[pick(8, &[])], posting)?;
+        let tailored = built(
+            &resume,
+            &[pick(8, &[]), pick(2, &[]), pick(5, &[])],
+            posting,
+        )?;
         assert!(
             tailored.contains("PostgreSQL, Kafka, Redis"),
             "{posting}: {tailored}"
@@ -88,8 +92,13 @@ fn a_skill_keeps_its_own_name_when_the_posting_uses_it_too() -> Outcome {
 #[test]
 fn picks_the_resume_cannot_meet_are_named() -> Outcome {
     let resume = master(RESUME)?;
-    let wrong = |picks: &[_]| codes(&resume.tailored(picks, "").err().unwrap_or_default());
-    assert_eq!(wrong(&[]), [FindingCode::NothingPicked]);
+    let none = resume.tailored(&[], "").err().unwrap_or_default();
+    assert_eq!(codes(&none), [FindingCode::NothingPicked]);
+    let wrong = |picks: &[Pick]| {
+        let picks = [picks, &[pick(4, &[]), pick(6, &[])]].concat();
+        codes(&resume.tailored(&picks, "").err().unwrap_or_default())
+    };
+    assert_eq!(wrong(&[]), []);
     assert_eq!(wrong(&[pick(0, &[])]), [FindingCode::UnknownLine]);
     assert_eq!(wrong(&[pick(10, &[])]), [FindingCode::UnknownLine]);
     assert_eq!(
@@ -99,8 +108,38 @@ fn picks_the_resume_cannot_meet_are_named() -> Outcome {
     assert_eq!(wrong(&[pick(2, &[1])]), [FindingCode::UnknownPart]);
     assert_eq!(wrong(&[pick(8, &[0])]), [FindingCode::UnknownPart]);
     assert_eq!(wrong(&[pick(8, &[1, 1])]), [FindingCode::UnknownPart]);
-    assert_eq!(wrong(&[pick(1, &[1, 3])]), [FindingCode::PartsApart]);
-    assert_eq!(wrong(&[pick(1, &[2, 1])]), [FindingCode::PartsApart]);
+    assert_eq!(wrong(&[pick(3, &[2, 1])]), [FindingCode::PartsApart]);
+    assert_eq!(wrong(&[pick(3, &[2])]), []);
+    Ok(())
+}
+
+#[test]
+fn a_job_keeps_a_line_and_the_skills_and_the_summary_stay_whole_or_go() -> Outcome {
+    let resume = master(
+        "# A\n\n## Profile\n\nBuilds ledgers at night. Mentors 3 engineers.\nLives in Pune.\n\n## Work\n\n**Kelpie, 2021 - 2024**\n\n- Ran it\n- Sold it\n\n**Tideline, 2019**\n\n## Education\n\nCOEP, 2018\n\n- Head of the chess club\n\n## Skills\n\nGo, Kafka, Redis\n",
+    )?;
+    assert_eq!(count(&resume), 6);
+    let found = |picks: &[Pick]| {
+        let findings = resume.tailored(picks, "").err().unwrap_or_default();
+        let named = findings
+            .into_iter()
+            .map(|finding| (finding.code, finding.text));
+        named.collect::<Vec<_>>()
+    };
+    let work = pick(4, &[]);
+    let named = |code, text: &str| vec![(code, text.to_owned())];
+    let empty = named(FindingCode::JobEmpty, "Kelpie, 2021 - 2024");
+    let cut = named(FindingCode::SummaryCut, "Profile");
+    assert_eq!(found(&[pick(6, &[])]), empty);
+    assert_eq!(found(std::slice::from_ref(&work)), []);
+    let with = |more: &[Pick]| found(&[std::slice::from_ref(&work), more].concat());
+    assert_eq!(with(&[pick(1, &[]), pick(2, &[])]), []);
+    assert_eq!(with(&[pick(1, &[1, 2]), pick(2, &[])]), []);
+    assert_eq!(with(&[pick(1, &[])]), cut);
+    assert_eq!(with(&[pick(1, &[1]), pick(2, &[])]), cut);
+    assert_eq!(with(&[pick(6, &[3, 1, 2])]), []);
+    let skills = named(FindingCode::SkillsCut, "6");
+    assert_eq!(with(&[pick(6, &[3, 1])]), skills);
     Ok(())
 }
 

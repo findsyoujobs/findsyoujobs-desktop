@@ -608,6 +608,9 @@
       "unknown_part": "Het AI-model koos een deel dat regel {{text}} niet heeft.",
       "parts_apart": "Het AI-model haalde de zinnen van regel {{text}} uit hun volgorde.",
       "nothing_picked": "Het AI-model koos geen regel.",
+      "job_empty": "Het AI-model liet deze baan zonder regel: {{text}}",
+      "skills_cut": "Het AI-model liet een vaardigheid uit regel {{text}} weg.",
+      "summary_cut": "Het AI-model hield maar een deel van je samenvatting: {{text}}",
       "not_in_resume": "Dit staat niet in je cv: {{text}}",
       "missing": "Dit ontbreekt of staat niet op zijn plaats: {{text}}"
     },
@@ -626,7 +629,7 @@
       "same": "Het heeft dezelfde regels in dezelfde volgorde.",
       "added": "Niet in Mijn cv",
       "moved_up": "Omhoog verplaatst",
-      "shortened": "Ingekort",
+      "shortened": "Ingekort of in een nieuwe volgorde",
       "left_out": "Weggelaten"
     },
     "notes": "Waarom deze regels",

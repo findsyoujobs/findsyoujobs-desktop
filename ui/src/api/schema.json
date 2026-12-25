@@ -895,6 +895,21 @@
           "type": "string"
         },
         {
+          "const": "job_empty",
+          "description": "A job that has lines in the resume is left with none.",
+          "type": "string"
+        },
+        {
+          "const": "skills_cut",
+          "description": "An item of a line of skills is left out.",
+          "type": "string"
+        },
+        {
+          "const": "summary_cut",
+          "description": "A part of the summary is left out, and another part stays.",
+          "type": "string"
+        },
+        {
           "const": "not_in_resume",
           "description": "The resume doesn't say this where the new one says it.",
           "type": "string"

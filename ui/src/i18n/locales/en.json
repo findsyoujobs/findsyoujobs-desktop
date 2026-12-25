@@ -608,6 +608,9 @@
       "unknown_part": "The AI model chose a part that line {{text}} does not have.",
       "parts_apart": "The AI model took the sentences of line {{text}} out of their order.",
       "nothing_picked": "The AI model chose no line.",
+      "job_empty": "The AI model left this job without a line: {{text}}",
+      "skills_cut": "The AI model left out a skill of line {{text}}.",
+      "summary_cut": "The AI model kept only a part of your summary: {{text}}",
       "not_in_resume": "Your resume does not say this: {{text}}",
       "missing": "This is missing or out of its place: {{text}}"
     },
@@ -626,7 +629,7 @@
       "same": "It has the same lines in the same order.",
       "added": "Not in My resume",
       "moved_up": "Moved up",
-      "shortened": "Shortened",
+      "shortened": "Shortened or in a new order",
       "left_out": "Left out"
     },
     "notes": "Why these lines",

@@ -13,7 +13,7 @@ use std::collections::HashSet;
 use serde::{Deserialize, Serialize};
 
 pub use compare::{Changes, Shortened, changes};
-use outline::{Group, Line, Outline, Parts, bare};
+use outline::{Group, Line, Outline, Parts, Section, bare};
 
 /// A line of the resume to use, by its number in [`Master::numbered`].
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -37,6 +37,12 @@ pub enum FindingCode {
     /// The sentences are not neighbours in their order.
     PartsApart,
     NothingPicked,
+    /// A job that has lines in the resume is left with none.
+    JobEmpty,
+    /// An item of a line of skills is left out.
+    SkillsCut,
+    /// A part of the summary is left out, and another part stays.
+    SummaryCut,
     /// The resume doesn't say this where the new one says it.
     NotInResume,
     /// A name, a contact line, a job or a degree is gone or out of its place.
@@ -135,7 +141,7 @@ impl Master {
     /// posting's spelling when both names mean the same, such as Postgres for PostgreSQL.
     pub fn tailored(&self, picks: &[Pick], posting: &str) -> Result<String, Vec<Finding>> {
         let lines = self.lines();
-        let findings = wrong_with(picks, &lines);
+        let findings = wrong_with(picks, &lines, &self.0.sections);
         if !findings.is_empty() {
             return Err(findings);
         }
@@ -196,12 +202,13 @@ fn in_order(picked: impl Iterator<Item = usize>, stay: impl Iterator<Item = usiz
     order
 }
 
-fn wrong_with(picks: &[Pick], lines: &[Numbered<'_>]) -> Vec<Finding> {
+fn wrong_with(picks: &[Pick], lines: &[Numbered<'_>], sections: &[Section]) -> Vec<Finding> {
+    if picks.is_empty() {
+        return vec![Finding::new(FindingCode::NothingPicked, "")];
+    }
     let mut findings = Vec::new();
     let mut seen = HashSet::new();
-    if picks.is_empty() {
-        findings.push(Finding::new(FindingCode::NothingPicked, ""));
-    }
+    let mut whole = HashSet::new();
     for pick in picks {
         let number = pick.line.to_string();
         let Some(at) = pick.line.checked_sub(1).and_then(|at| lines.get(at)) else {
@@ -225,6 +232,40 @@ fn wrong_with(picks: &[Pick], lines: &[Numbered<'_>]) -> Vec<Finding> {
             && !pick.parts.is_sorted_by(|one, next| one + 1 == *next)
         {
             findings.push(Finding::new(FindingCode::PartsApart, number));
+        } else if pick.parts.is_empty() || pick.parts.len() == parts.all().len() {
+            whole.insert(pick.line);
+        } else if matches!(parts, Parts::Items { .. }) {
+            findings.push(Finding::new(FindingCode::SkillsCut, number));
+        }
+    }
+    for (at, section) in sections.iter().enumerate() {
+        let title = bare(&section.title);
+        let numbers = |group: Option<usize>| {
+            let here = move |line: &Numbered<'_>| {
+                line.section == at && group.is_none_or(|group| line.group == group)
+            };
+            (1..)
+                .zip(lines)
+                .filter(move |(_, line)| here(line))
+                .map(|(number, _)| number)
+        };
+        if section.is_summary
+            && numbers(None).any(|number| seen.contains(&number))
+            && !numbers(None).all(|number| whole.contains(&number))
+        {
+            findings.push(Finding::new(FindingCode::SummaryCut, title));
+        }
+        for (group, of) in section.groups.iter().enumerate() {
+            let is_empty = !numbers(Some(group)).any(|number| seen.contains(&number));
+            if of.is_job && !of.lines.is_empty() && is_empty {
+                let head: Vec<&str> = of.head.iter().map(|head| bare(head)).collect();
+                let job = if head.is_empty() {
+                    title.to_owned()
+                } else {
+                    head.join(" / ")
+                };
+                findings.push(Finding::new(FindingCode::JobEmpty, job));
+            }
         }
     }
     findings

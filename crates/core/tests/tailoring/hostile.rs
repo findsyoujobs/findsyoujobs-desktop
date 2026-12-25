@@ -108,6 +108,26 @@ async fn an_answer_that_picks_what_is_not_there_is_named_and_held_back() -> Outc
 }
 
 #[tokio::test]
+async fn an_answer_that_empties_a_job_or_cuts_the_skills_or_the_summary_is_held_back() -> Outcome {
+    for (answer, finding) in [
+        (r#"{"lines":[{"id":5}]}"#, "job_empty"),
+        (r#"{"lines":[{"id":2},{"id":3},{"id":4}]}"#, "job_empty"),
+        (r#"{"lines":[{"id":1},{"id":6}]}"#, "job_empty"),
+        (
+            r#"{"lines":[{"id":2},{"id":5},{"id":6,"keep":[3,2]}]}"#,
+            "skills_cut",
+        ),
+        (
+            r#"{"lines":[{"id":1,"keep":[2]},{"id":2},{"id":5}]}"#,
+            "summary_cut",
+        ),
+    ] {
+        refused(answer, "gate_failed", Some(finding), 3).await?;
+    }
+    Ok(())
+}
+
+#[tokio::test]
 async fn the_model_hears_what_was_wrong_and_its_next_answer_counts() -> Outcome {
     let app = App::with(RESUME).await?;
     let wrong = r#"{"lines":[{"id":3,"text":"10 years of Rust"},{"id":2}]}"#;
@@ -179,7 +199,7 @@ async fn a_tag_in_the_users_own_resume_or_in_a_note_stays_text() -> Outcome {
     let resume = RESUME.replace("Reported to the CTO", "Fixed <script>alert(1)</script>");
     let app = App::with(&resume).await?;
     app.fake.script(streamed(
-        r#"{"lines":[{"id":4},{"id":3}],"notes":["", " <b>Kafka</b> ", "a", "b", "c", "d", "e", "f", "g", "h"]}"#,
+        r#"{"lines":[{"id":4},{"id":3},{"id":5}],"notes":["", " <b>Kafka</b> ", "a", "b", "c", "d", "e", "f", "g", "h"]}"#,
     ));
     let id = app.applied().await?;
     let document = app.settled(&id).await?["document"].clone();

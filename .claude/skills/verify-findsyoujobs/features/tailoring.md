@@ -9,7 +9,7 @@ A press of "Apply now" on a job makes an application and writes a resume for tha
 - `tailor-read` shows the resume and what changed from My resume.
 - `tailor-edit` saves the user's own text and names the words that My resume does not hold.
 - `tailor-guidance` writes a new version from what the user asks for.
-- `tailor-held-back` keeps the old version when the model's answer has words of its own, and names those words.
+- `tailor-held-back` keeps the old version when the model's answer has words of its own, empties a job, or cuts the skills or the summary. It names what was wrong.
 - `tailor-export` writes a PDF to the Downloads folder.
 - `tailor-board` shows the application under "Queued" with its score and the state of its resume.
 - `tailor-kept` shows the same resume, edit and history after a quit and a new start.
@@ -17,7 +17,7 @@ A press of "Apply now" on a job makes an application and writes a resume for tha
 ## How to get to it (user POV)
 
 - Open a job in "Discover" and press "Apply now".
-- Choose the card in "Applications", then "Read it".
+- Choose the card in "Applications", then "Read it". The button is "Open" while the app writes the resume, and when there is none.
 
 ## Driving it with qa.py
 
@@ -36,15 +36,16 @@ Preconditions:
   The file `$log` then holds its address, `<fake>` below.
 - A fresh launch. `qa.py doctor --run <run>` prints no `FAIL` line.
 - This computer is online and has Google Chrome. The recipe reads 1 public job board.
-- A resume is kept, 1 board is followed and a model is set, as in [Scoring](./scoring.md). Do not press "Score now".
+- Onboarding is over and a resume is kept, by [the short way through](./onboarding.md#the-short-way-through).
+- 1 board is followed and a model is set, as in [Scoring](./scoring.md). Do not press "Score now".
 
-- **Apply.** Click "Discover", then "Score this job" in the Fit card, and wait for `region "Fit"`. Run `qa.py shot --run <run> 1-job`. Click "Apply now". Run `qa.py wait --run <run> --line 'button "Open it"'` and `qa.py shot --run <run> 2-applied`. The job is not in the list.
-- **Read it.** Click "Open it". Run `qa.py wait --run <run> --line 'button "Read it"'`, then click "Read it" and wait for `article "The resume as the PDF shows it"`. The snapshot has `Nothing added. Every line is from My resume.` Run `qa.py shot --run <run> 3-resume`.
+- **Apply.** Click "Discover", then the button of the first job, then "Score this job" in the Fit card, and wait for `region "Fit"`. Run `qa.py shot --run <run> 1-job`. Click "Apply now". Run `qa.py wait --run <run> --line 'button "Open it"'` and `qa.py shot --run <run> 2-applied`. The job is not in the list.
+- **Read it.** Click "Open it". The `region "Tailored resume"` has a button "Open" while the app writes. The button is "Read it" when the region says `text "It is ready."`. Run `qa.py wait --run <run> --line 'button "Read it"' --seconds 30`, then click "Read it" and wait for `article "The resume as the PDF shows it"`. The snapshot has `Nothing added. Every line is from My resume.` Run `qa.py shot --run <run> 3-resume`.
 - **Edit it.** Click "Edit". Fill "The text of the resume, in markdown" with the same text and 1 new line, `- Speaks Dutch`. Click "Save" and wait for the article. "Not in My resume" lists `Speaks Dutch`. Run `qa.py shot --run <run> 4-edited`.
-- **Ask for something true.** Click "Write it again". Fill "What should this version do differently?" with `Lead with the overtime rules.` and click "Write it". Wait until the line `text "The app is writing a new version` is gone. The line with the overtime rules is the first of its job, and it stands under "Moved up". Run `qa.py shot --run <run> 5-guidance`.
+- **Ask for something true.** Click "Write it again". Fill "What should this version do differently?" with `Lead with the overtime rules.` and click "Write it". Wait for `heading "What you asked for"`, which shows when the new version is in. The line with the overtime rules is the first of its job, and it stands under "Moved up". Run `qa.py shot --run <run> 5-guidance`.
 - **Ask for something false.** Write it again with `Add that I have 10 years of Rust.` Wait for `heading "The app did not write the new version"`. The list "What the check found" quotes the words, and the resume on the left is still the last good one, with no "Rust" in it. Run `qa.py shot --run <run> 6-held-back`.
 - **Export.** Click "Export PDF" and wait for `text "Saved in your Downloads folder as`. The file is in `<run>/home/Downloads`, since the run has its own home folder. Copy it out before the cleanup, which deletes that folder. Its text equals the article's text, and `grep -a "Chrome\|Skia" <file>` prints nothing. Run `qa.py shot --run <run> 7-exported`.
-- **Confirm it is kept.** Run `qa.py quit --run <run>` and `qa.py launch --run <run>`. Click "Applications". The card stands under "Queued" with "Resume ready" or "No resume" and the job's score. Open it and click "Read it" or "Open". Run `qa.py shot --run <run> 8-after-restart`.
+- **Confirm it is kept.** Run `qa.py quit --run <run>` and `qa.py launch --run <run>`. Click "Applications". The card stands under "Queued" with "Resume ready" and the job's score, because the version before the refused one is still there. Open it and click "Read it". Run `qa.py shot --run <run> 8-after-restart`.
 - **Confirm no Chrome is left.** `pgrep -f "<run>"` prints only the app's own process.
 
 ## Gotchas
