@@ -36,14 +36,14 @@
   "discover": {
     "jobs": "Vagas encontradas",
     "scanning": "Buscando",
-    "scanning_of": "Buscando, {{done}} de {{total}} fontes",
+    "scanning_of": "Buscando, {{done}} de {{total}} fontes. Vagas novas: {{found}}",
     "never": "Nenhuma busca ainda",
     "updated": "Atualizado: {{when}}",
     "scan_failed": "A busca falhou: {{when}}",
     "scan_broke": "A busca de {{when}} falhou",
     "interrupted": "O app fechou durante a busca.",
     "kept": "As vagas abaixo são da busca de {{when}}.",
-    "unread": "Fontes não lidas por completo: {{number}}",
+    "unread": "Fontes não lidas por completo: {{number}}. A próxima busca lê essas fontes de novo.",
     "scan": "Buscar agora",
     "companies": "Empresas que você segue",
     "search": "Buscar vagas",
@@ -126,7 +126,6 @@
       "apply": "A candidatura não começou"
     },
     "follow": {
-      "first": "Seguir uma empresa",
       "link": "Link da página de vagas de uma empresa",
       "add": "Seguir",
       "stop": "Deixar de seguir",

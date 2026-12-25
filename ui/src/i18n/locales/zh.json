@@ -36,14 +36,14 @@
   "discover": {
     "jobs": "找到的职位",
     "scanning": "正在扫描",
-    "scanning_of": "正在扫描,已完成 {{done}} 个来源,共 {{total}} 个",
+    "scanning_of": "正在扫描,已完成 {{done}} 个来源,共 {{total}} 个。新职位:{{found}}",
     "never": "还没有扫描过",
     "updated": "更新于 {{when}}",
     "scan_failed": "扫描失败:{{when}}",
     "scan_broke": "{{when}} 的扫描失败了",
     "interrupted": "应用在扫描过程中关闭了。",
     "kept": "下面的职位来自 {{when}} 的扫描。",
-    "unread": "未能完整读取的来源:{{number}}",
+    "unread": "未能完整读取的来源:{{number}}。下次扫描会重新读取。",
     "scan": "立即扫描",
     "companies": "你关注的公司",
     "search": "搜索职位",
@@ -126,7 +126,6 @@
       "apply": "申请没有开始"
     },
     "follow": {
-      "first": "关注一家公司",
       "link": "公司招聘网站的链接",
       "add": "关注",
       "stop": "取消关注",

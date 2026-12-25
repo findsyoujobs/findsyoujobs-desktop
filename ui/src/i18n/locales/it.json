@@ -36,14 +36,14 @@
   "discover": {
     "jobs": "Offerte trovate",
     "scanning": "Ricerca in corso",
-    "scanning_of": "Ricerca in corso, {{done}} fonti su {{total}}",
+    "scanning_of": "Ricerca in corso, {{done}} fonti su {{total}}. Nuove offerte: {{found}}",
     "never": "Ancora nessuna ricerca",
     "updated": "Aggiornato: {{when}}",
     "scan_failed": "Ricerca non riuscita: {{when}}",
     "scan_broke": "La ricerca del {{when}} non è riuscita",
     "interrupted": "L'app si è chiusa durante la ricerca.",
     "kept": "Le offerte qui sotto vengono dalla ricerca del {{when}}.",
-    "unread": "Fonti non lette per intero: {{number}}",
+    "unread": "Fonti non lette per intero: {{number}}. La prossima ricerca le legge di nuovo.",
     "scan": "Cerca ora",
     "companies": "Aziende che segui",
     "search": "Cerca tra le offerte",
@@ -126,7 +126,6 @@
       "apply": "La candidatura non è iniziata"
     },
     "follow": {
-      "first": "Segui un'azienda",
       "link": "Link alla pagina delle offerte di un'azienda",
       "add": "Segui",
       "stop": "Smetti di seguire",
