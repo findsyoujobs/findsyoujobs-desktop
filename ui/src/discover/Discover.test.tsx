@@ -5,7 +5,7 @@ import { screen, within } from "@testing-library/dom";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { eventChannel, type Event, type Fit, type Job, type JobList, type JobRow, type LastScan, type Operation, type ResumeState, type Scoring } from "../api/types";
-import { type FakeCore, fakeCore, fakeDisplay, openPage } from "../tests/fakes";
+import { type FakeCore, fakeCore, fakeDisplay, openPage, openSettings } from "../tests/fakes";
 import { violations } from "../tests/axe";
 import { application } from "../tests/tracker";
 
@@ -387,6 +387,17 @@ test("the count beside Discover is the count of the tab All", async () => {
   expect(press("Discover").textContent).toBe("Discover28");
   expect(screen.getByRole("button", { name: "All28" })).toBeTruthy();
   expect(screen.getByText("Jobs your filters hide: 90")).toBeTruthy();
+});
+
+test("the count beside Discover follows a job search that changes in Settings", async () => {
+  const core = full();
+  core.answers.set("jobs.list", list(rows, { counts: { all: 50, new: 0, closed: 0, trashed: 0, left_out: 142 } }));
+  const { user } = await launch(core);
+  await openSettings(user);
+  await user.click(press("Job search"));
+  core.answers.set("jobs.list", list(rows, { counts: { all: 192, new: 0, closed: 0, trashed: 0, left_out: 0 } }));
+  await user.type(await screen.findByRole("combobox", { name: "Add a title" }), "PM{Enter}");
+  await vi.waitFor(() => expect(press("Discover").textContent).toBe("Discover192"));
 });
 
 test("a search that finds nothing empties the right side too, and the next one opens its first job", async () => {
