@@ -375,6 +375,7 @@ The footer reads "18 of 23 jobs show", with "Clear all" and "Done" (primary).
 - A bar over the rows reads "Jobs to score: 40" with "Score now", whose tooltip says that each job is 1 paid call. During a run it reads "Scoring, 12 of 40 jobs" with "Stop". With no resume or no model it says which one is missing, its button opens the screen that sets it, and a job with no score shows no Fit card ([step 6 section 5.5][s6-built]).
 - The badge shows "–" for no score, "!" for a failed try, a clock while the job waits, and a dashed outline for an old score.
 - The duplicate line has "Show the other one" in place of "Show both", because the detail pane holds 1 job.
+- "Apply now" is the primary button of a job, and "Apply with referral" is not built. After a press the job leaves the list, and a line over the detail reads "Application started." with "Open it" ([step 7 section 5.6][s7-built]).
 
 ### 4.4 Job detail
 
@@ -531,6 +532,12 @@ An application the candidate logged (`AppDetailManual`) reads "Tideline Systems 
 - No cover letter shows Casey, "No cover letter" and "Write one anyway" (`AppDocsDark`).
 - Writing shows "Writing it now", "Started 40 seconds ago on Sonnet 5.5." and "Stop" (`AppDocsWriting`).
 - A failed fact check shows the alert "The fact check stopped this resume", `It wrote "led a team of 8". Your master resume says you mentored 2 engineers.` and "Nothing went to Northwind Robotics. It rewrote the resume 3 times.", with "Write it again" and "Open your master resume" (`AppDocsFailed`).
+
+**Built today.** A card shows the job's score and 1 pill in place of the 4 segments: "Writing the resume", "Resume ready" or "No resume". The dialog is named "Tailored resume" and has no cover letter tab ([step 7 section 5.6][s7-built]). These parts differ from the boards (Decisions taken by the agent):
+
+- The left column is the resume, drawn as the PDF draws it. The right column lists what changed from My resume under "Not in My resume", "Moved up", "Shortened" and "Left out", then the model's reasons, the model and the cost. The user's own resume is not beside it, because a list of the changes is shorter to check.
+- "Edit" opens the text in markdown with "Save" and "Cancel". The words stay when a save fails or the dialog closes.
+- A resume that was held back is not shown. The dialog lists what the check found, and "Try again" sends the same request.
 
 ### 4.6 The live view and the Queue
 
@@ -1408,6 +1415,7 @@ If the candidate quits during onboarding, the next launch reopens it at the firs
 [s-screens]: #4-screens
 [s-shell]: #41-the-sidebar
 [s-onb]: #42-onboarding
+[s7-built]: 07-tailoring.md#56-the-ui
 [s6-built]: 06-scoring.md#55-the-ui
 [s5-built]: 05-discovery.md#56-the-ui
 [s-disc]: #43-discover
