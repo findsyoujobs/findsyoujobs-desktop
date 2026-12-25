@@ -13,6 +13,8 @@ mod pages;
 mod preferences;
 #[path = "scan/refresh.rs"]
 mod refresh;
+#[path = "scan/registry.rs"]
+mod registry;
 #[path = "../../sources/tests/sources/server.rs"]
 #[expect(
     dead_code,
@@ -51,6 +53,7 @@ const LEVER_API: &str = "api.lever.co/v0/postings/acme?mode=json";
 const HOSTS: &[&str] = &[
     "boards-api.greenhouse.io",
     "api.lever.co",
+    "jobs.lever.co",
     "acme.bamboohr.com",
     "thelabnyc.bamboohr.com",
     "aimpoint-digital.breezy.hr",
@@ -148,10 +151,27 @@ fn core(folder: &Path, http: Http, now: i64) -> Result<(Ctx, Seam), Box<dyn Erro
     Ok((ctx, seam))
 }
 
+/// Takes every board out of the store but these.
+async fn keep_boards(ctx: &Ctx, kept: &[&str]) -> Outcome {
+    let kept = json!(kept).to_string();
+    let drop = "DELETE FROM sources WHERE url NOT IN (SELECT value FROM json_each(?1))";
+    let dropped = ctx.store.write(move |db| Ok(db.execute(drop, [kept])?));
+    dropped.await?;
+    Ok(())
+}
+
 impl App {
+    /// The app with none of the boards it ships with, so a scan reads only the followed ones.
     async fn open(boards: Boards) -> Result<Self, Box<dyn Error>> {
+        Self::with_registry(boards, &[]).await
+    }
+
+    /// The app on a new data folder, with only these of the boards it ships with.
+    async fn with_registry(boards: Boards, kept: &[&str]) -> Result<Self, Box<dyn Error>> {
         let server = boards.serve().await?;
-        Self::on(TempDir::new()?, boards, server, NOW).await
+        let app = Self::on(TempDir::new()?, boards, server, NOW).await?;
+        keep_boards(&app.ctx, kept).await?;
+        Ok(app)
     }
 
     async fn on(
@@ -302,9 +322,9 @@ async fn a_scan_reports_each_board_as_it_finishes() -> Outcome {
         [
             (Some("queued"), None),
             (running, None),
-            (running, Some("0/2")),
-            (running, Some("1/2")),
-            (running, Some("2/2")),
+            (running, Some("0/2/0")),
+            (running, Some("1/2/0")),
+            (running, Some("2/2/0")),
             (Some("succeeded"), None),
         ]
     );
@@ -539,7 +559,7 @@ async fn a_scan_stops_when_the_user_cancels_it_while_a_board_is_silent() -> Outc
     let mut events = app.ctx.events.subscribe();
     let asked = app.call("scan.run", json!({})).await?;
     loop {
-        if serde_json::to_value(events.recv().await?)?["progress_note"] == "0/1" {
+        if serde_json::to_value(events.recv().await?)?["progress_note"] == "0/1/0" {
             break;
         }
     }
@@ -585,7 +605,7 @@ async fn an_unfollowed_board_is_not_read_again_and_its_jobs_stay() -> Outcome {
         .await?;
     assert_eq!(app.followed().await?, Vec::<Value>::new());
     let read = app.server.paths().len();
-    app.scan().await?;
+    assert_eq!(last(&app.scan().await?, "state"), "succeeded");
     assert_eq!(app.server.paths().len(), read);
     assert_eq!(app.titles(json!({})).await?, ["Engineer"]);
     Ok(())

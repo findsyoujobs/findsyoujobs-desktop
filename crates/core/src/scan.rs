@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 use std::iter;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
 
 use findsyoujobs_sources::board::Board;
 use findsyoujobs_sources::filters::{Preferences, hidden_by};
@@ -13,9 +13,9 @@ use findsyoujobs_store::jobs::{self, Pay, ScannedJob, Twin};
 use findsyoujobs_store::ops::{RequestedBy, State, Subject};
 use findsyoujobs_store::sources::{self, Source};
 use findsyoujobs_store::{Connection, StoreError};
-use futures_util::{StreamExt, TryStreamExt, stream};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
+use tokio::task::JoinSet;
 
 use crate::app::NoInput;
 use crate::dispatch::Ctx;
@@ -29,6 +29,8 @@ use crate::runner::{self, ListInput, Operation, OperationInput};
 pub const KIND: &str = "scan";
 
 const BOARDS_AT_ONCE: usize = 8;
+/// When a scan reaches none of this many boards, the network is gone and it asks no more of them.
+const BOARDS_TO_FIND_A_NETWORK: usize = 16;
 const DESCRIPTIONS_A_BOARD: usize = 100;
 /// A scan reads the page of a job the app has at most this often, in milliseconds.
 const PAGE_READ_EVERY: i64 = 24 * 60 * 60 * 1_000;
@@ -39,6 +41,13 @@ const JOBS_A_WRITE: usize = 200;
 #[derive(Serialize, Deserialize)]
 pub struct ScanReport {
     pub boards: Vec<BoardReport>,
+}
+
+impl ScanReport {
+    pub fn unread(&self) -> u32 {
+        let boards = self.boards.iter();
+        boards.filter(|board| board.failure.is_some()).count() as u32
+    }
 }
 
 /// What a scan did with 1 job board. Each job it fetched is inserted, seen again, waiting, dropped or
@@ -118,7 +127,7 @@ impl From<SourceError> for BoardFailure {
 }
 
 /// Queues a scan. If 1 already waits in the queue, returns that one, because it reads every board
-/// the candidate follows by the time it starts.
+/// there is by the time it starts.
 pub async fn run(ctx: Ctx, _input: NoInput) -> Result<Operation, CoreError> {
     let queued = ListInput {
         kind: Some(KIND.to_owned()),
@@ -147,49 +156,60 @@ pub(crate) async fn scan(ctx: OpCtx, _input: NoInput) -> Result<ScanReport, Core
 
 async fn read_boards(ctx: &OpCtx) -> Result<ScanReport, CoreError> {
     let core = &ctx.core;
-    let search = Search {
+    let search = Arc::new(Search {
         preferences: prefs::wanted(core).await?,
         places: places::index().await?,
         now: core.clock.now(),
-    };
-    let search = &search;
+    });
     let sources = core.store.read(sources::enabled).await?;
     let total = sources.len();
-    let finished = AtomicUsize::new(0);
-    let tell = |finished: usize| {
+    let mut sources = sources.into_iter();
+    let mut reading = JoinSet::new();
+    let mut boards: Vec<BoardReport> = Vec::with_capacity(total);
+    let mut found = 0;
+    loop {
+        for source in sources.by_ref().take(BOARDS_AT_ONCE - reading.len()) {
+            reading.spawn(read_board(core.clone(), source, search.clone()));
+        }
+        let read = boards.len();
         ctx.progress(
-            finished as f32 / total.max(1) as f32,
-            format!("{finished}/{total}"),
+            read as f32 / total.max(1) as f32,
+            format!("{read}/{total}/{found}"),
         );
-    };
-    tell(0);
-    let boards: Vec<_> = stream::iter(sources)
-        .map(|source| async {
-            let report = read_board(core, source, search).await?;
-            tell(finished.fetch_add(1, Ordering::Relaxed) + 1);
-            Ok::<_, CoreError>(report)
-        })
-        .buffered(BOARDS_AT_ONCE)
-        .try_collect()
-        .await?;
-    let unreachable = |board: &BoardReport| {
-        let failure = board.failure.as_ref();
-        failure.is_some_and(|failure| failure.code == ErrorCode::BoardUnreachable)
-    };
-    if !boards.is_empty() && boards.iter().all(unreachable) {
-        let detail = format!("none of the {total} job boards could be reached");
-        return Err(CoreError::new(ErrorCode::Network, detail));
+        if read > 0
+            && read == total.min(BOARDS_TO_FIND_A_NETWORK)
+            && boards.iter().all(is_unreachable)
+        {
+            let detail = format!("none of {read} job boards could be reached");
+            return Err(CoreError::new(ErrorCode::Network, detail));
+        }
+        let Some(board) = reading.join_next().await else {
+            return Ok(ScanReport { boards });
+        };
+        let board = board
+            .map_err(|stopped| CoreError::new(ErrorCode::RunPanicked, stopped.to_string()))??;
+        found += board.inserted;
+        boards.push(board);
     }
-    Ok(ScanReport { boards })
 }
 
-async fn read_board(ctx: &Ctx, source: Source, search: &Search) -> Result<BoardReport, CoreError> {
+fn is_unreachable(board: &BoardReport) -> bool {
+    let failure = board.failure.as_ref();
+    failure.is_some_and(|failure| failure.code == ErrorCode::BoardUnreachable)
+}
+
+/// Each board has a task of its own, so the work on a large one does not hold up the download of the others.
+async fn read_board(
+    ctx: Ctx,
+    source: Source,
+    search: Arc<Search>,
+) -> Result<BoardReport, CoreError> {
     let mut report = BoardReport {
         url: source.url,
         source: source.source,
         ..BoardReport::default()
     };
-    if let Err(failure) = scan_board(ctx, &mut report, search).await? {
+    if let Err(failure) = scan_board(&ctx, &mut report, source.company, &search).await? {
         report.failure = Some(failure.into());
     }
     Ok(report)
@@ -199,6 +219,7 @@ async fn read_board(ctx: &Ctx, source: Source, search: &Search) -> Result<BoardR
 async fn scan_board(
     ctx: &Ctx,
     report: &mut BoardReport,
+    company: Option<String>,
     search: &Search,
 ) -> Result<Result<(), SourceError>, CoreError> {
     let now = search.now;
@@ -206,10 +227,22 @@ async fn scan_board(
         Ok(board) => board,
         Err(unknown) => return Ok(Err(unknown)),
     };
-    let listing = match board.list(&ctx.http).await {
+    let mut listing = match board.list(&ctx.http).await {
         Ok(listing) => listing,
         Err(unread) => return Ok(Err(unread)),
     };
+    let company = match company {
+        Some(company) => Some(company),
+        None => match company_of(ctx, &board).await? {
+            Ok(company) => company,
+            Err(unread) => return Ok(Err(unread)),
+        },
+    };
+    if let Some(company) = company {
+        for posting in &mut listing.postings {
+            posting.company.clone_from(&company);
+        }
+    }
     let is_complete = listing.is_complete();
     report.fetched = (listing.postings.len() + listing.rejected.len()) as u32;
     report.dropped = listing
@@ -237,6 +270,20 @@ async fn scan_board(
         report.closed = closed.await? as u32;
     }
     Ok(described.and(listing.stopped_by.map_or(Ok(()), Err)))
+}
+
+/// The company's name from the board's own page. The app keeps it, so no later scan asks for that page.
+async fn company_of(
+    ctx: &Ctx,
+    board: &Board,
+) -> Result<Result<Option<String>, SourceError>, CoreError> {
+    let named = board.company(&ctx.http).await;
+    if let Ok(Some(company)) = &named {
+        let (url, company) = (board.url.clone(), company.clone());
+        let kept = ctx.store.write(move |db| sources::name(db, &url, &company));
+        kept.await?;
+    }
+    Ok(named)
 }
 
 /// Why a scan reads the text of a job, in the order it reads them.

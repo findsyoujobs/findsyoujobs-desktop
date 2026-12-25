@@ -28,8 +28,9 @@ const LATER: [&str; 4] = [
     "CREATE INDEX notes_by_body ON notes (body);",
 ];
 
-/// The tables whose rows the app ships. A migration that brings a new kind of work adds rows to them.
-const SHIPPED: [&str; 2] = ["kind_lanes", "llm_routes"];
+/// The tables whose rows the app ships. A migration that brings a new kind of work or a job board adds
+/// rows to them.
+const SHIPPED: [&str; 3] = ["kind_lanes", "llm_routes", "sources"];
 
 type Note = (i64, String, Option<f64>, Option<Vec<u8>>);
 type Rows = BTreeMap<String, Vec<Vec<Value>>>;

@@ -2323,14 +2323,31 @@ export interface FollowedBoard {
  * The output of `sources.list`: the job boards the candidate follows, the oldest first.
  */
 export interface Sources {
+  /**
+   * Null until a scan finished.
+   */
+  last_scan: LastScan | null;
   sources: FollowedSource[];
+}
+/**
+ * What the last finished scan did with all its job boards, followed or not.
+ */
+export interface LastScan {
+  /**
+   * How many new jobs the app left out, because they miss what the user looks for.
+   */
+  not_wanted: number;
+  /**
+   * How many boards the app did not read whole. The next scan reads them again.
+   */
+  unread: number;
 }
 /**
  * A job board the candidate follows, and what the last scan got from it.
  */
 export interface FollowedSource {
   /**
-   * The company's name in its own postings, or null until the app has 1 of its jobs.
+   * The company's name, or null until the app has 1 of its jobs.
    */
   company: string | null;
   /**
@@ -3166,6 +3183,14 @@ export function readLastRead(value: unknown, at: string, fail: Fail): LastRead {
   };
 }
 
+export function readLastScan(value: unknown, at: string, fail: Fail): LastScan {
+  const fields = readFields(value, at, fail, ["not_wanted", "unread"]);
+  return {
+    "not_wanted": readInteger(fields["not_wanted"], child(at, "not_wanted"), fail, 0, 4294967295),
+    "unread": readInteger(fields["unread"], child(at, "unread"), fail, 0, 4294967295),
+  };
+}
+
 export function readLastTest(value: unknown, at: string, fail: Fail): LastTest {
   const fields = readFields(value, at, fail, ["answer", "error_code", "operation_id", "state"]);
   return {
@@ -3705,8 +3730,9 @@ export function readSourceFormat(value: unknown, at: string, fail: Fail): Source
 }
 
 export function readSources(value: unknown, at: string, fail: Fail): Sources {
-  const fields = readFields(value, at, fail, ["sources"]);
+  const fields = readFields(value, at, fail, ["last_scan", "sources"]);
   return {
+    "last_scan": (fields["last_scan"] === null ? null : readLastScan(fields["last_scan"], child(at, "last_scan"), fail)),
     "sources": readList(fields["sources"], child(at, "sources"), fail, (item, at) => readFollowedSource(item, at, fail)),
   };
 }
