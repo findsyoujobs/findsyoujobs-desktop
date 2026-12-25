@@ -8,7 +8,7 @@ use serde::de::IntoDeserializer;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::StoreError;
+use crate::{StoreError, llm};
 
 macro_rules! columns {
     () => {
@@ -307,6 +307,7 @@ pub fn end(
     );
     let ended = db.query_row(END, row, moved)?;
     db.execute(SET_RUNNING_MS, [running_ms])?;
+    llm::forget_answers(db)?;
     Ok(ended)
 }
 
@@ -314,7 +315,7 @@ pub fn end(
 /// row is of a run that ended with an app before this one.
 pub fn recover(db: &Connection, now_ms: i64, running_ms: i64) -> Result<(), StoreError> {
     db.execute(RECOVER, [now_ms, running_ms])?;
-    Ok(())
+    llm::forget_answers(db)
 }
 
 /// What an operation was asked.
@@ -342,13 +343,13 @@ pub fn hurry(db: &Connection, id: &str, requested_by: RequestedBy) -> Result<(),
     Ok(())
 }
 
-/// The newest batch of `kind`.
 /// The operation of `kind` about this job that has not ended.
 pub fn unfinished(db: &Connection, kind: &str, job_id: &str) -> Result<Option<String>, StoreError> {
     let id = db.query_row(UNFINISHED, (kind, job_id), |row| row.get(0));
     Ok(id.optional()?)
 }
 
+/// The newest batch of `kind`.
 pub fn last_batch(db: &Connection, kind: &str) -> Result<Option<Batch>, StoreError> {
     let mut groups = db.prepare(LAST_BATCH)?;
     let groups = groups.query_map([kind], |row| {
