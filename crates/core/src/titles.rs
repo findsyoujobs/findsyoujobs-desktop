@@ -4,7 +4,6 @@
 use std::collections::HashSet;
 use std::sync::LazyLock;
 
-use findsyoujobs_sources::title::title_words;
 use findsyoujobs_sources::words::fold;
 use findsyoujobs_store::llm::{self, CallOf};
 use findsyoujobs_store::ops::{self, RequestedBy, State};
@@ -20,7 +19,7 @@ use crate::error::{CoreError, ErrorCode};
 use crate::llm::holds::Hold;
 use crate::llm::{CostSource, Kind, Message, Request, Role, complete};
 use crate::places::{Typed, unpacked};
-use crate::prefs::{self, Prefs};
+use crate::prefs::{self, Prefs, spelled_out};
 use crate::runner::kinds::OpCtx;
 use crate::scoring::no_resume;
 use crate::settings::{known, stored};
@@ -37,7 +36,7 @@ const LEAST_LETTERS: usize = 2;
 
 struct Title {
     title: Box<str>,
-    /// In 1 spelling, as [`title_words`] gives it.
+    /// In 1 spelling, as [`spelled_out`] gives it.
     words: Box<str>,
     /// Without spaces, so "backe" and "back e" both find "Backend".
     compact: Box<str>,
@@ -48,7 +47,7 @@ static INDEX: LazyLock<Result<Vec<Title>, String>> = LazyLock::new(|| {
     let mut seen = HashSet::new();
     let titles = unpacked(TITLES)?
         .lines()
-        .map(|title| (title, title_words(title).join(" ")))
+        .map(|title| (title, spelled_out(title)))
         .filter(|(_, words)| seen.insert(words.clone()))
         .map(|(title, words)| Title {
             title: title.into(),
@@ -80,7 +79,7 @@ pub async fn suggest(_ctx: Ctx, input: Typed) -> Result<SuggestedTitles, CoreErr
 /// The titles that start with what the user typed, then those with a word that does. The typed text counts
 /// as it is and with its short spellings written out, since the last word may be half typed.
 fn matching(index: &[Title], text: &str) -> Vec<String> {
-    let typed = [title_words(text).join(" "), fold(text)];
+    let typed = [spelled_out(text), fold(text)];
     if typed[0].chars().count() < LEAST_LETTERS {
         return Vec::new();
     }
@@ -268,7 +267,7 @@ fn read(reply: &str) -> Result<Vec<String>, CoreError> {
     let answer: Answer = serde_json::from_str(object)
         .map_err(|error| unparseable(format!("the reply is not a list of titles: {error}")))?;
     let titles = answer.titles.into_iter().filter(|title| is_title(title));
-    let mut titles = prefs::distinct(titles);
+    let mut titles = prefs::distinct(titles, spelled_out);
     titles.truncate(MOST);
     if titles.is_empty() {
         return Err(unparseable("the reply names no job title".to_owned()));
@@ -292,12 +291,17 @@ pub struct FromResume {
     pub is_old: bool,
 }
 
-impl TryFrom<rows::Suggested> for FromResume {
-    type Error = CoreError;
-
-    fn try_from(row: rows::Suggested) -> Result<Self, CoreError> {
+impl FromResume {
+    /// The suggested titles. One that the user has under another spelling reads as the user wrote it.
+    pub(crate) fn read(row: rows::Suggested, kept: &[String]) -> Result<Self, CoreError> {
+        let titles: Vec<String> = stored("suggested_titles", row.titles)?;
+        let as_kept = |title: String| {
+            let words = spelled_out(&title);
+            let same = kept.iter().find(|kept| spelled_out(kept) == words);
+            same.cloned().unwrap_or(title)
+        };
         Ok(Self {
-            titles: stored("suggested_titles", row.titles)?,
+            titles: titles.into_iter().map(as_kept).collect(),
             is_old: row.is_old,
         })
     }

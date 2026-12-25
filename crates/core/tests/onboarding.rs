@@ -188,9 +188,12 @@ async fn r4_9_the_preferences_start_open_and_a_save_changes_only_what_it_names()
     assert_eq!(app.dispatch("prefs.get", json!({})).await?, expected);
     for (patch, field, after) in [
         (
-            json!({ "titles": ["  Backend   Engineer ", "backend engineer", "", "SRE"] }),
+            json!({ "titles": [
+                "  Backend   Engineer ", "backend engineer", "", "SRE",
+                "Back-End Engineer", "Site Reliability Engineer", "C# Engineer", "C++ Engineer",
+            ] }),
             "titles",
-            json!(["Backend Engineer", "SRE"]),
+            json!(["Backend Engineer", "SRE", "C# Engineer", "C++ Engineer"]),
         ),
         (
             json!({ "places": [
@@ -225,9 +228,9 @@ async fn r4_9_the_preferences_start_open_and_a_save_changes_only_what_it_names()
         ),
         (json!({ "freshness_days": 7 }), "freshness_days", json!(7)),
         (
-            json!({ "exclude_companies": ["Acme"] }),
+            json!({ "exclude_companies": ["Acme", "acme", "HR", "Human Resources"] }),
             "exclude_companies",
-            json!(["Acme"]),
+            json!(["Acme", "HR", "Human Resources"]),
         ),
         (
             json!({ "exclude_keywords": ["clearance"] }),
@@ -436,7 +439,9 @@ async fn r4_21_a_resume_replaced_during_the_call_gets_its_own_titles_and_not_the
 async fn r4_21_a_second_suggestion_leaves_the_users_titles_alone() -> Outcome {
     let fake = FakeLlm::start().await?;
     fake.script(streamed("{\"titles\": [\"Backend Engineer\", \"SRE\"]}"));
-    fake.script(streamed("{\"titles\": [\"Platform Engineer\"]}"));
+    fake.script(streamed(
+        "{\"titles\": [\"Platform Engineer\", \"Site Reliability Engineer\"]}",
+    ));
     let (app, ctx, _folder) = connected(&fake).await?;
     app.dispatch("prefs.save", json!({ "titles": ["SRE"] }))
         .await?;
@@ -444,7 +449,7 @@ async fn r4_21_a_second_suggestion_leaves_the_users_titles_alone() -> Outcome {
     assert_eq!(prefs["titles"], json!(["SRE"]));
     assert_eq!(
         prefs["suggested"],
-        json!({ "titles": ["Platform Engineer"], "is_old": false })
+        json!({ "titles": ["Platform Engineer", "SRE"], "is_old": false })
     );
     Ok(())
 }
