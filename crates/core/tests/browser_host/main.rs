@@ -1,6 +1,7 @@
 #![cfg(unix)]
 
 mod chrome;
+mod fields;
 mod form;
 mod hangs;
 mod rig;

@@ -20,6 +20,8 @@ pub enum PageError {
     DownloadRefused { url: String },
     /// No node of the page matches.
     SelectorMissing { selector: String },
+    /// More than 1 node of the page matches, and the app never guesses which 1 is meant.
+    SelectorAmbiguous { selector: String, found: usize },
     /// The page moved on or took the node out, before or during the act.
     NodeGone { cause: String },
     /// The node is drawn nowhere, so no mouse can reach it. Nothing was sent.
@@ -36,10 +38,15 @@ pub enum PageError {
     WrongField { wanted: &'static str, found: String },
     /// The text has a line break, and the field holds 1 line. Nothing was typed.
     LineBreakRefused,
+    /// The field takes a date or a time, and the text is not in its format, such as `2026-12-25`.
+    /// Nothing was typed.
+    FormatRefused { kind: String },
     /// The select has no such option that can be chosen. Nothing was sent.
     OptionMissing { label: String, offered: Vec<String> },
     /// The app cannot read this file. Nothing was sent.
     FileMissing { path: PathBuf, reason: String },
+    /// The file input takes other kinds of file. Nothing was sent.
+    FileTypeRefused { file: String, accept: String },
     /// The field holds something other than what the app put there.
     ValueChanged { read: String },
     /// The page marks the field as wrong.
@@ -60,6 +67,7 @@ impl PageError {
             Self::LoadFailed { .. } => "load_failed",
             Self::DownloadRefused { .. } => "download_refused",
             Self::SelectorMissing { .. } => "selector_missing",
+            Self::SelectorAmbiguous { .. } => "selector_ambiguous",
             Self::NodeGone { .. } => "node_gone",
             Self::TargetHidden => "target_hidden",
             Self::TargetDisabled => "target_disabled",
@@ -68,8 +76,10 @@ impl PageError {
             Self::DropNotReceived => "drop_not_received",
             Self::WrongField { .. } => "wrong_field",
             Self::LineBreakRefused => "line_break_refused",
+            Self::FormatRefused { .. } => "format_refused",
             Self::OptionMissing { .. } => "option_missing",
             Self::FileMissing { .. } => "file_missing",
+            Self::FileTypeRefused { .. } => "file_type_refused",
             Self::ValueChanged { .. } => "value_changed",
             Self::FieldInvalid { .. } => "field_invalid",
         }
@@ -88,16 +98,23 @@ impl fmt::Display for PageError {
             }
             Self::HttpStatus { url, status } => write!(formatter, ": {url}: {status}"),
             Self::SelectorMissing { selector } => write!(formatter, ": {selector}"),
+            Self::SelectorAmbiguous { selector, found } => {
+                write!(formatter, ": {selector} matches {found} nodes")
+            }
             Self::NodeGone { cause } => write!(formatter, ": {cause}"),
             Self::ClickBlocked { by } => write!(formatter, ": {by} covers it"),
             Self::WrongField { wanted, found } => {
                 write!(formatter, ": wanted {wanted}, found {found}")
             }
+            Self::FormatRefused { kind } => write!(formatter, ": the field takes a {kind}"),
             Self::OptionMissing { label, offered } => {
                 write!(formatter, ": {label:?} is not in {offered:?}")
             }
             Self::FileMissing { path, reason } => {
                 write!(formatter, ": {}: {reason}", path.display())
+            }
+            Self::FileTypeRefused { file, accept } => {
+                write!(formatter, ": {file} is not one of {accept}")
             }
             Self::ValueChanged { read } => {
                 write!(

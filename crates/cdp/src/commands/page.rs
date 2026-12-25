@@ -209,6 +209,16 @@ impl EventKind for LifecycleEvent {
     const METHOD: &'static str = "Page.lifecycleEvent";
 }
 
+/// The page asked for a new window or tab, by a link, a script or a form.
+#[derive(Debug, PartialEq, Eq, Deserialize)]
+pub struct WindowOpen {
+    pub url: String,
+}
+
+impl EventKind for WindowOpen {
+    const METHOD: &'static str = "Page.windowOpen";
+}
+
 /// The kinds of dialog a page can open.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]

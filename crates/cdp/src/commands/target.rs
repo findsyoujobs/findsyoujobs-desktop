@@ -28,6 +28,8 @@ pub struct TargetInfo {
     #[serde(rename = "type")]
     pub kind: String,
     pub url: String,
+    /// The tab that opened this one.
+    pub opener_id: Option<TargetId>,
 }
 
 /// Turns [`TargetCreated`] and [`TargetDestroyed`] on for every target.

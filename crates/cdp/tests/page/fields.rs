@@ -2,7 +2,6 @@ use findsyoujobs_cdp::page::PageError;
 use serde_json::json;
 
 use crate::rig::{Outcome, Rig, done, path, reads, refused, typed};
-use crate::site::fixture;
 
 const EVENTS: &str = "document.getElementById('events').textContent";
 
@@ -141,10 +140,11 @@ async fn a_choice_is_turned_on_and_off_and_one_that_does_not_turn_is_named() -> 
 async fn a_file_goes_in_a_hidden_input_and_a_missing_one_goes_nowhere() -> Outcome {
     let rig = Rig::start().await?;
     let page = rig.at("apply.html").await?;
-    let file = fixture("resume.html").canonicalize()?;
+    let file = rig.profile.folder.join("resume.pdf");
+    std::fs::write(&file, "a resume")?;
     let resume = done(page.find("#resume")).await?;
     let missing = file.with_file_name("no-such-resume.pdf");
-    for path in [missing, "resume.html".into(), rig.profile.folder.clone()] {
+    for path in [missing, "resume.pdf".into(), rig.profile.folder.clone()] {
         let refusal = refused(page.upload(&resume, &[path])).await?;
         assert_eq!(refusal.code(), "file_missing", "{refusal}");
     }
@@ -153,11 +153,11 @@ async fn a_file_goes_in_a_hidden_input_and_a_missing_one_goes_nowhere() -> Outco
     done(page.upload(&resume, std::slice::from_ref(&file))).await?;
     done(page.upload(&resume, std::slice::from_ref(&file))).await?;
     let attached = "document.getElementById('attached').textContent";
-    assert_eq!(reads(&page, attached).await?, json!("resume.html"));
+    assert_eq!(reads(&page, attached).await?, json!("resume.pdf"));
     done(page.navigate(&rig.site.url("fields.html"))).await?;
     let forgetful = done(page.find("#forgetful")).await?;
     done(page.upload(&forgetful, std::slice::from_ref(&file))).await?;
-    assert_eq!(reads(&page, EVENTS).await?, json!("resume.html"));
+    assert_eq!(reads(&page, EVENTS).await?, json!("resume.pdf"));
     let one = done(page.find("#one-file")).await?;
     let two = refused(page.upload(&one, &[file.clone(), file])).await?;
     assert_eq!(two.code(), "wrong_field", "{two}");

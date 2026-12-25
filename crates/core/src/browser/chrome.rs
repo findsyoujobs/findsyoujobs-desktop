@@ -68,7 +68,7 @@ pub(super) struct Running {
 pub(super) struct InUse(pub Arc<Running>);
 
 impl InUse {
-    fn new(running: &Arc<Running>) -> Self {
+    pub fn new(running: &Arc<Running>) -> Self {
         running.tabs.send_modify(|tabs| *tabs += 1);
         Self(Arc::clone(running))
     }

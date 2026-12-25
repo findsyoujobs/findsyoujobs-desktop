@@ -22,7 +22,7 @@ pub struct Tab {
     lane: Arc<Mutex<()>>,
     hung: watch::Sender<()>,
     clock: Arc<Clock>,
-    _jar: Option<CleanJar>,
+    jar: Option<Arc<CleanJar>>,
     chrome: InUse,
 }
 
@@ -85,9 +85,21 @@ impl Tab {
             lane: Arc::default(),
             hung: watch::Sender::new(()),
             clock: Arc::clone(clock),
-            _jar: jar,
+            jar: jar.map(Arc::new),
             chrome,
         })
+    }
+
+    /// A tab for a page that this one opened, with the same cookies.
+    pub fn beside(&self, page: Page) -> Self {
+        Self {
+            page,
+            lane: Arc::default(),
+            hung: watch::Sender::new(()),
+            clock: Arc::clone(&self.clock),
+            jar: self.jar.clone(),
+            chrome: InUse::new(&self.chrome.0),
+        }
     }
 
     /// Runs `action` on the page once those before it have ended, for `deadline` at most.
