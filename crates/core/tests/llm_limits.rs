@@ -745,22 +745,34 @@ fn r3_20_the_limits_turn_at_midnight_where_the_user_is() -> Outcome {
         };
         return a_zone(start, day_end, month_end);
     }
+    const HOUR: i64 = 3_600_000;
+    const DECEMBER_24_UTC: i64 = 1_798_070_400_000;
+    const JANUARY_1_UTC: i64 = 1_798_761_600_000;
+    const INDIA_AHEAD: i64 = 5 * HOUR + HOUR / 2;
+    const CALIFORNIA_BEHIND: i64 = 8 * HOUR;
+    const MARCH_8_UTC: i64 = 1_772_928_000_000;
+    const APRIL_1_UTC: i64 = 1_775_001_600_000;
+    const NEW_YORK_BEHIND: i64 = 5 * HOUR;
+    const NEW_YORK_BEHIND_IN_SUMMER: i64 = 4 * HOUR;
+    let one_hour_into_march_8 = MARCH_8_UTC + NEW_YORK_BEHIND + HOUR;
     let zones: [(&str, i64, i64, i64); 3] = [
-        // 2026-12-24 14:20 UTC. The day ends 9 h 10 min later in Kolkata, at 18:30 UTC.
-        ("Asia/Kolkata", NOW, 1_798_137_000_000, 1_798_741_800_000),
-        // The same instant in Los Angeles, 8 h behind: 08:00 UTC the next day.
+        (
+            "Asia/Kolkata",
+            NOW,
+            DECEMBER_24_UTC + 24 * HOUR - INDIA_AHEAD,
+            JANUARY_1_UTC - INDIA_AHEAD,
+        ),
         (
             "America/Los_Angeles",
             NOW,
-            1_798_185_600_000,
-            1_798_790_400_000,
+            DECEMBER_24_UTC + 24 * HOUR + CALIFORNIA_BEHIND,
+            JANUARY_1_UTC + CALIFORNIA_BEHIND,
         ),
-        // The day the clocks go forward in New York, 2026-03-08, lasts 23 h.
         (
             "America/New_York",
-            1_772_949_600_000,
-            1_773_028_800_000,
-            1_775_016_000_000,
+            one_hour_into_march_8,
+            MARCH_8_UTC + 24 * HOUR + NEW_YORK_BEHIND_IN_SUMMER,
+            APRIL_1_UTC + NEW_YORK_BEHIND_IN_SUMMER,
         ),
     ];
     for (zone, start, day_end, month_end) in zones {
