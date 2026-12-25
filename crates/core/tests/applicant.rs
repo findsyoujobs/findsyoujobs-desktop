@@ -132,6 +132,9 @@ async fn a_phone_that_no_country_has_is_refused_as_a_phone() -> Outcome {
         "+91 98765 43210 / +91 98765 43211",
         "00 1234567890123456",
         "Tel:",
+        "Mobile",
+        "call me",
+        "2 rue de Rivoli 75001",
         "\u{661}\u{662}",
     ];
     takes_only("phone", ErrorCode::PhoneInvalid, &right, &wrong).await
@@ -149,6 +152,11 @@ async fn a_phone_is_kept_with_the_digits_that_a_form_can_read() -> Outcome {
         ("+९१ ९८७६५ ४३२१०", "+91 98765 43210"),
         ("Tel: +49 89 12345678", "+49 89 12345678"),
         ("M: +91 98765 43210", "+91 98765 43210"),
+        ("Mobile +91 98765 43210", "+91 98765 43210"),
+        ("Phone no. 98765 43210", "98765 43210"),
+        ("WhatsApp (work): 98765 43210", "98765 43210"),
+        ("+๖๖ ๘๑ ๒๓๔ ๕๖๗๘", "+66 81 234 5678"),
+        ("98765 43210 ext: 12", "98765 43210 ext: 12"),
     ] {
         let said = facts(&json!({ "phone": typed }));
         let saved = dispatcher.dispatch("applicant.save", said).await;

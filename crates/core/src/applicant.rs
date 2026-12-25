@@ -27,13 +27,11 @@ const MOST_PHONE_DIGITS: usize = 15;
 const EXIT_CODES: [&str; 2] = ["011", "00"];
 /// The zeros of other digits: Arabic, Persian, Devanagari, Bengali, Gurmukhi, Gujarati, Tamil, Telugu,
 /// Kannada, Malayalam and Thai.
-const ZEROS: [char; 11] = [
-    '\u{660}', '\u{6f0}', '\u{966}', '\u{9e6}', '\u{a66}', '\u{ae6}', '\u{be6}', '\u{c66}',
-    '\u{ce6}', '\u{d66}', '\u{e50}',
-];
-/// The signs from `!` to `~` in the width of a Japanese letter.
-const WIDE_FIRST: char = '\u{ff01}';
-const WIDE_LAST: char = '\u{ff5e}';
+const ZEROS: &str = "\u{660}\u{6f0}\u{966}\u{9e6}\u{a66}\u{ae6}\u{be6}\u{c66}\u{ce6}\u{d66}\u{e50}";
+/// Words before a phone number that are no part of it.
+const PHONE_NAMES: &str = "mobile|phone|telephone|tel|cell|mob|ph|whatsapp|no|number";
+/// The `!` in the width of a Japanese letter. The signs up to `~` follow it in the same order.
+const WIDE: char = '\u{ff01}';
 
 /// Whether the candidate may work in a country.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
@@ -275,26 +273,25 @@ fn is_email(text: &str) -> bool {
     })
 }
 
-/// A phone number in the digits and signs that a form can read, with no name before it, such as "Tel:".
+/// A phone number in the digits and signs that a form can read, with no name before it, such as "Tel:"
+/// or "Mobile".
 fn plain_phone(text: &str) -> String {
     let plain = |c: char| {
-        let after = |first: char| u32::from(c).checked_sub(u32::from(first));
-        let digit = ZEROS
-            .iter()
-            .find_map(|zero| char::from_digit(after(*zero)?, 10));
-        let narrow = || match c {
-            WIDE_FIRST..=WIDE_LAST => char::from_u32(after(WIDE_FIRST)? + u32::from('!')),
-            _ => None,
-        };
-        digit.or_else(narrow).unwrap_or(c)
+        let digits = ZEROS.chars().flat_map(|zero| ('0'..='9').zip(zero..));
+        let mut alike = digits.chain(('!'..='~').zip(WIDE..));
+        alike.find(|(_, other)| *other == c).map_or(c, |one| one.0)
     };
     let text: String = text.chars().map(plain).collect();
-    match text.split_once(':') {
-        Some((name, phone)) if !name.contains(|c: char| c.is_ascii_digit()) => {
-            phone.trim_start().to_owned()
-        }
-        _ => text,
-    }
+    let phone = match text.split_once(':') {
+        Some((name, phone)) if !name.contains(|c: char| c.is_ascii_digit()) => phone,
+        _ => &text,
+    };
+    let is_name = |word: &&str| {
+        let word = word.trim_end_matches('.').to_lowercase();
+        PHONE_NAMES.split('|').any(|name| name == word)
+    };
+    let words = phone.split_whitespace().skip_while(is_name);
+    words.collect::<Vec<_>>().join(" ")
 }
 
 /// Whether a text is 1 phone number of any country, with or without its country code. Letters or a
