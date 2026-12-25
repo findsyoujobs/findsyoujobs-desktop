@@ -6,9 +6,13 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, mpsc};
 use std::time::Duration;
 
-use findsyoujobs_store::{FILE_NAME, MIGRATIONS, STATEMENTS, Store, StoreError, new_id, settings};
+use findsyoujobs_store::{
+    FILE_NAME, MIGRATIONS, STATEMENTS, Store, StoreError, new_id, onboarding, prefs, resume,
+    settings,
+};
 use rusqlite::types::Type;
 use rusqlite::{Connection, OpenFlags};
+use serde_json::json;
 use tempfile::TempDir;
 use tokio::sync::oneshot;
 
@@ -205,8 +209,10 @@ fn r2_3_every_table_of_the_latest_schema_has_a_writer() -> Outcome {
             "llm_calls",
             "llm_providers",
             "llm_routes",
+            "onboarding",
             "operations",
             "resume",
+            "search_prefs",
             "settings",
             "sources"
         ]
@@ -1571,6 +1577,7 @@ async fn r2_40_a_settings_write_that_panics_before_its_commit_keeps_the_old_valu
                     log_retention_days: None,
                     language: "ar".to_owned(),
                     theme: "dark".to_owned(),
+                    country: Some("IN".to_owned()),
                 },
             )?;
             panic!("broke before the commit")
@@ -1585,16 +1592,17 @@ async fn r2_40_a_settings_write_that_panics_before_its_commit_keeps_the_old_valu
 async fn r2_12_the_settings_a_job_sets_read_back_and_null_means_for_good() -> Outcome {
     let folder = TempDir::new()?;
     let store = Store::open(folder.path())?;
-    for (operations_retention_days, log_retention_days, language, theme) in [
-        (Some(30), None, "ar", "dark"),
-        (None, Some(7), "zh", "light"),
-        (Some(365), Some(90), "en", "system"),
+    for (operations_retention_days, log_retention_days, language, theme, country) in [
+        (Some(30), None, "ar", "dark", Some("AE")),
+        (None, Some(7), "zh", "light", None),
+        (Some(365), Some(90), "en", "system", Some("IN")),
     ] {
         let asked = settings::Settings {
             operations_retention_days,
             log_retention_days,
             language: language.to_owned(),
             theme: theme.to_owned(),
+            country: country.map(str::to_owned),
         };
         let sent = asked.clone();
         store.write(move |db| settings::set(db, &sent)).await?;
@@ -1818,4 +1826,73 @@ fn r2_23_ids_are_uuid_v7_strings_that_sort_in_the_order_they_were_made() {
         assert_eq!(id.len(), 36, "{id}");
         assert_eq!(id.as_bytes()[14], b'7', "{id}");
     }
+}
+
+#[tokio::test]
+async fn r4_16_the_preferences_a_job_sets_read_back_whole() -> Outcome {
+    let folder = TempDir::new()?;
+    let store = Store::open(folder.path())?;
+    let fresh = store.read(prefs::get).await?;
+    assert_eq!(fresh.floor, None);
+    assert_eq!(fresh.job_types.as_array().map(Vec::len), Some(8));
+    let asked = prefs::Preferences {
+        titles: json!(["Pilot"]),
+        places: json!([{ "geonames_id": 1_259_229, "label": "Pune", "kind": "city" }]),
+        remote: false,
+        hybrid: true,
+        onsite: false,
+        job_types: json!(["contract"]),
+        floor: Some((1_200_000, "INR".to_owned())),
+        freshness_days: Some(7),
+        exclude_companies: json!(["Acme"]),
+        exclude_keywords: json!(["clearance"]),
+    };
+    let sent = asked.clone();
+    store.write(move |db| prefs::set(db, &sent)).await?;
+    assert_eq!(store.read(prefs::get).await?, asked);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r4_21_suggested_titles_are_old_when_the_resume_changed_after_them() -> Outcome {
+    let folder = TempDir::new()?;
+    let store = Store::open(folder.path())?;
+    let save = |db: &Connection| {
+        let source = resume::Source {
+            markdown: "# Asha Raman".to_owned(),
+            source_format: "typed".to_owned(),
+            source_filename: None,
+            updated_at: 0,
+        };
+        resume::save(db, source, true)
+    };
+    store.write(save).await?;
+    assert_eq!(store.read(prefs::suggested).await?, None);
+    store
+        .write(|db| prefs::suggest(db, &json!(["Pilot"]), 1))
+        .await?;
+    let kept = store.read(prefs::suggested).await?;
+    assert_eq!(kept.map(|kept| kept.is_old), Some(false));
+    store.write(save).await?;
+    let kept = store.read(prefs::suggested).await?;
+    assert_eq!(kept.map(|kept| kept.is_old), Some(true));
+    Ok(())
+}
+
+#[tokio::test]
+async fn r4_18_onboarding_starts_at_the_language_and_keeps_the_step_across_a_restart() -> Outcome {
+    let folder = TempDir::new()?;
+    let store = Store::open(folder.path())?;
+    assert_eq!(store.read(onboarding::step).await?, "language");
+    store.write(|db| onboarding::set_step(db, "wanted")).await?;
+    store.close()?;
+    let again = Store::open(folder.path())?;
+    assert_eq!(again.read(onboarding::step).await?, "wanted");
+    assert!(
+        again
+            .write(|db| onboarding::set_step(db, "a step nobody built"))
+            .await
+            .is_err()
+    );
+    Ok(())
 }

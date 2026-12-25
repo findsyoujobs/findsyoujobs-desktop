@@ -6,8 +6,10 @@ mod due;
 pub mod jobs;
 pub mod llm;
 mod migrate;
+pub mod onboarding;
 mod open;
 pub mod ops;
+pub mod prefs;
 pub mod resume;
 pub mod settings;
 pub mod sources;
@@ -35,7 +37,9 @@ pub const STATEMENTS: &[&[&str]] = &[
     applications::STATEMENTS,
     jobs::STATEMENTS,
     llm::STATEMENTS,
+    onboarding::STATEMENTS,
     ops::STATEMENTS,
+    prefs::STATEMENTS,
     resume::STATEMENTS,
     settings::STATEMENTS,
     sources::STATEMENTS,
