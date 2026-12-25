@@ -906,6 +906,16 @@ test("Start application says that it sends nothing, follows the resume until it 
   expect(await dialog.findByRole("region", { name: "Tailored resume" })).toBeTruthy();
 });
 
+test("a job whose application just started does not say that its posting is too short to score", async () => {
+  const { core, user } = await launch();
+  tracks(core);
+  core.answers.set("jobs.get", job({ is_tracked: true, can_score: false }));
+  await user.click(press("Start application"));
+  await screen.findByText("Application started.");
+  await vi.waitFor(() => expect(screen.queryByRole("region", { name: "Fit" })).toBeNull());
+  expect(screen.queryByText("The posting says too little to judge the job by.")).toBeNull();
+});
+
 test("SRI-81: 3 fast clicks and a double click start 1 application, because the same job stays under the pointer", async () => {
   const { core, user } = await launch();
   tracks(core);
