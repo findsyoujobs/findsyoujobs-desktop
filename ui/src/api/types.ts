@@ -412,7 +412,8 @@ export type JobSort =
    */
   | "best_match";
 /**
- * A part of the list, by where its jobs stand.
+ * A part of the list, by where its jobs stand. A job that its board has closed is in `Closed` alone,
+ * and a trashed one is in `Trashed` alone.
  */
 export type JobTab = "all" | "new" | "closed" | "trashed";
 /**
@@ -1649,9 +1650,13 @@ export interface JobQuery {
  */
 export interface JobList {
   counts: TabCounts;
+  /**
+   * How many jobs of this tab match the search and are not in the list, because of the filters.
+   */
+  hidden: number;
   jobs: JobRow[];
   /**
-   * How many jobs of this tab are older: posted more than 14 days ago, or closed.
+   * How many jobs of this tab are older: posted more than 14 days ago. The closed tab has none.
    */
   older: number;
   /**
@@ -1659,7 +1664,7 @@ export interface JobList {
    */
   to_score: number;
   /**
-   * Every job outside the trash that has no application, before any filter.
+   * Every open job outside the trash that has no application, before any filter.
    */
   unfiltered: number;
 }
@@ -2345,6 +2350,10 @@ export interface LastScan {
    * How many new jobs the app left out, because they miss what the user looks for.
    */
   not_wanted: number;
+  /**
+   * Whether the app read no board at all, so the scan failed.
+   */
+  read_none: boolean;
   /**
    * How many boards the app did not read whole. The next scan reads them again.
    */
@@ -3068,9 +3077,10 @@ export function readJobInput(value: unknown, at: string, fail: Fail): JobInput {
 }
 
 export function readJobList(value: unknown, at: string, fail: Fail): JobList {
-  const fields = readFields(value, at, fail, ["counts", "jobs", "older", "to_score", "unfiltered"]);
+  const fields = readFields(value, at, fail, ["counts", "hidden", "jobs", "older", "to_score", "unfiltered"]);
   return {
     "counts": readTabCounts(fields["counts"], child(at, "counts"), fail),
+    "hidden": readInteger(fields["hidden"], child(at, "hidden"), fail, 0, 4294967295),
     "jobs": readList(fields["jobs"], child(at, "jobs"), fail, (item, at) => readJobRow(item, at, fail)),
     "older": readInteger(fields["older"], child(at, "older"), fail, 0, 4294967295),
     "to_score": readInteger(fields["to_score"], child(at, "to_score"), fail, 0, 4294967295),
@@ -3192,9 +3202,10 @@ export function readLastRead(value: unknown, at: string, fail: Fail): LastRead {
 }
 
 export function readLastScan(value: unknown, at: string, fail: Fail): LastScan {
-  const fields = readFields(value, at, fail, ["not_wanted", "unread"]);
+  const fields = readFields(value, at, fail, ["not_wanted", "read_none", "unread"]);
   return {
     "not_wanted": readInteger(fields["not_wanted"], child(at, "not_wanted"), fail, 0, 4294967295),
+    "read_none": readBoolean(fields["read_none"], child(at, "read_none"), fail),
     "unread": readInteger(fields["unread"], child(at, "unread"), fail, 0, 4294967295),
   };
 }

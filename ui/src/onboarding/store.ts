@@ -1,5 +1,6 @@
 import { call } from "../api/client";
 import type { Step } from "../api/types";
+import type { DiscoverStore } from "../discover/store";
 import type { ResumeStore } from "../resume/resume";
 import type { ModelsStore } from "../settings/models";
 import type { WantedStore } from "../wanted/store";
@@ -27,8 +28,8 @@ export function isPast(step: OpenStep, at: OpenStep): boolean {
   return steps.indexOf(step) < steps.indexOf(at);
 }
 
-/** Keeps the step the user is at in step with the core, and loads what the card shows. */
-export function startOnboarding(models: ModelsStore, resume: ResumeStore, wanted: WantedStore): OnboardingStore {
+/** Keeps the step the user is at in step with the core, and loads what the card shows. The last step starts the first scan, so Discover then opens on it. */
+export function startOnboarding(models: ModelsStore, resume: ResumeStore, wanted: WantedStore, discover: DiscoverStore): OnboardingStore {
   const watchers = new Set<() => void>();
   let state: OnboardingState = { phase: "loading" };
 
@@ -92,7 +93,9 @@ export function startOnboarding(models: ModelsStore, resume: ResumeStore, wanted
         change({ saving: false });
         return;
       }
-      goTo((await call("onboarding.complete", { step })).step);
+      const next = await call("onboarding.complete", { step });
+      if (next.step === "done") discover.open();
+      goTo(next.step);
     } catch (error: unknown) {
       reportError(error);
       change({ saving: false, error });

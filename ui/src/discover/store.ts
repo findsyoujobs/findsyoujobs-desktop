@@ -25,11 +25,13 @@ export type Detail = { id: string } & ({ phase: "loading" } | { phase: "unopened
 export type Act = "open" | "trash" | "restore" | "different" | "scan" | "unfollow" | "apply" | "score" | "stop" | "rescore";
 export type Failed = { act: Act; error: unknown };
 
-export type DiscoverState = { jobs: Jobs; view: View; older: boolean; detail: Detail | undefined; failed: Failed | undefined; applied: ApplicationCard | undefined };
+export type DiscoverState = { jobs: Jobs; view: View; older: boolean; detail: Detail | undefined; failed: Failed | undefined; applied: ApplicationCard | undefined; hushed: boolean };
 export type DiscoverStore = {
   read: () => DiscoverState;
   subscribe: (changed: () => void) => () => void;
   open: () => void;
+  /** Closes Casey's line about the first scan. */
+  hush: () => void;
   refresh: () => void;
   look: (change: Partial<View>) => void;
   more: () => void;
@@ -75,11 +77,12 @@ export function startDiscover(): DiscoverStore {
   const watchers = new Set<() => void>();
   let state: DiscoverState = {
     jobs: { phase: "loading" },
-    view: { ...noFilters, days: 30, tab: "all", search: "", sort: "best_match", reversed: false },
+    view: { ...noFilters, tab: "all", search: "", sort: "best_match", reversed: false },
     older: false,
     detail: undefined,
     failed: undefined,
     applied: undefined,
+    hushed: false,
   };
   let rows = page;
   let listening = false;
@@ -110,7 +113,7 @@ export function startDiscover(): DiscoverStore {
       ]);
       if (view !== state.view) return;
       show({ jobs: { phase: "shown", list, scans: scansOf(operations), sources, lastScan: last_scan, scoring } });
-      const first = list.jobs.find((job) => !job.is_older)?.id;
+      const first = (list.jobs.find((job) => !job.is_older) ?? list.jobs[0])?.id;
       const id = state.detail?.id ?? first;
       if (id !== undefined) await detail(id);
       if (state.detail?.phase === "shown" && state.detail.job.is_tracked) {
@@ -175,9 +178,10 @@ export function startDiscover(): DiscoverStore {
       };
     },
     open() {
-      show({ jobs: { phase: "loading" } });
+      show({ jobs: { phase: "loading" }, view: { ...state.view } });
       void reload();
     },
+    hush: () => show({ hushed: true }),
     refresh: () => void reload(),
     look(change) {
       rows = page;

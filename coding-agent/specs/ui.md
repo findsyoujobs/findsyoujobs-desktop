@@ -219,7 +219,7 @@ The circle is a check on `goodSoft` when done, a minus on `fill` when skipped, a
 - "Cancel" beside the button goes back too. On step 1 it brings back the language and the country from before. On step 2 it closes an open form, and a provider the candidate saved stays connected. Step 3 has no "Cancel" while a new file or an edit waits, because "Keep the old one", or the editor's own "Cancel", drops it.
 - If the candidate leaves step 3 for another row, the app first saves the file or the text there. A failed save keeps the step open. While the app reads a file, no other row opens.
 - A step that opens takes the focus to its title.
-- The last step's button opens Discover. The app builds no journey screen between 2 steps and no "You're set." screen, which the `OnbPath` and `OnbDone` boards draw (Decision, maintainer, 2026-12-25).
+- The last step's button reads "Find jobs". It starts the first scan and opens Discover on it ([section 4.3][s-disc]). The app builds no journey screen between 2 steps and no "You're set." screen, which the `OnbPath` and `OnbDone` boards draw (Decision, maintainer, 2026-12-25).
 
 | # | Step | Its line before | Its line when done |
 |---|---|---|---|
@@ -334,7 +334,7 @@ The list column (`panel`, a `line` border on its right) holds, from the top:
 3. The filters that are on, as 28 px chips with an x, such as "Last 30 days", "Score 75+", "No Remote", "Commute 30 min or less" and "Lists pay". Each x is named for its filter, such as "Remove filter: commute 30 minutes or less" or "Remove filter: only jobs that list pay". At the right, a "Sort by" select with "Best match", "Newest" and "Salary", and a 30 px flip button named "Highest first", "Lowest first", "Newest first" or "Oldest first".
 4. Tabs named "Job state", each with its count: "All", "New", "Queued", "Applied", "Closed" and "Trashed".
 5. The job rows.
-6. The fold "Show older jobs" with its count, closed by default. Its tooltip reads "Older jobs: posted more than 14 days ago, or closed". The Closed tab folds nothing ([R5.29][R5.29]).
+6. The fold "Show older jobs" with its count, closed by default. Its tooltip reads "Older jobs: posted more than 14 days ago". The Closed tab folds nothing, and no other tab but "Trashed" holds a closed job ([R5.29][R5.29]).
 
 **A job row.** A 40 px avatar (radius 10), the title (14 px, 600), "Company · Place" (12.5 px), and "2d · Greenhouse" (11.5 px) with the row's chips and flag icons in their colours. The score badge sits at the right: at least 38 by 28 px, radius 8, 14 px, 700, in its tone ([section 3.5][s-tones]). The selected row is `rowSel`, and a closed or trashed row that isn't selected shows at 0.6 opacity.
 
@@ -353,7 +353,7 @@ The list is virtualized, as the old app's list is with `@tanstack/react-virtual`
 
 | Filter | Options |
 |---|---|
-| "Posted within" | "Any", "24 h", "7 days", "30 days" (the default) |
+| "Posted within" | "Any" (the default), "24 h", "7 days", "30 days". A job with no date passes each of them. The default was 30 days until 2026-12-26: after 1 first scan it showed 497 of 2,564 jobs (Decision taken by the agent, on SRI-85) |
 | "Score at least" | "Any", "60", "75", "85" |
 | "Commute at most" | "Any", "30 min", "45 min", "60 min", over "The faster of car and public transport, arriving 9:30. Remote jobs and jobs in other cities stay in." |
 | "Where you work" | Toggle pills "Remote", "Hybrid", "On-site", each with a check or a plus |
@@ -376,8 +376,12 @@ The footer reads "18 of 23 jobs show", with "Clear all" and "Done" (primary).
 
 - The title row has 2 more buttons, "Companies you follow" and "Scan now". The dialog "Companies you follow" is 620 px wide. It has the field "Link to a company's job board" with "Follow", then each followed company with its board, the count of jobs, the time of the last read or why it failed, and "Stop following".
 - The line under the title reads "Updated Dec 25 at 11:02 AM", in place of "Updated 2h ago". A date stays true in a window that stands open for hours.
-- "Sources not fully read: 1" shows under the title when a board gave the last scan an error. It opens the dialog, which names the reason.
-- With no company followed, the empty state's button is "Follow a company".
+- Under the filters that are on, "Jobs your filters hide: 2,067" counts the jobs of the tab that match the search and miss a filter. "Show them" takes every filter off and keeps the search. With no row to show, "Clear all" takes its place.
+- "Posted more than 14 days ago: 847" counts the closed fold in the same place, and "Show them" opens it. On 2026-12-26 a first scan for "Software Engineer" in India kept 933 jobs, and the fold held 847 of them, below 86 rows.
+- A tab that holds only older jobs shows them with no fold, because a closed fold alone would look like an empty list.
+- "Sources not fully read: 1" shows under the title when a board gave the last scan an error. The dialog names the reason for each followed company.
+- A scan that reached no board, or read none, failed. The card says "The app could not reach any job board. Check your network." or "The app could not read any of the 356 job boards.", with "Try again" in place of the board's "Scan now". With no job in the list, the card stands alone. "No jobs yet" never shows after a failed scan.
+- During the first scan, Casey (44 px) sits over the rows on `accSoft` and counts the jobs in the list: "I'm looking for your first jobs.", then "Jobs so far: 23. I'm still looking.". "Close" hides the line, and it goes when the scan ends. A later scan has no such line. The live count of the `OnbDone` board is here, because the app builds no "You're set." screen.
 - The tabs are "All", "New", "Closed" and "Trashed". "Queued" and "Applied" arrive with step 7. "Sort by" has "Best match" and "Newest".
 - The "+" button and the filters by commute, source and company arrive with the parts that fill them.
 - A bar over the rows reads "Jobs to score: 40" with "Score now", whose tooltip says that each job is 1 paid call. During a run it reads "Scoring, 12 of 40 jobs" with "Stop". With no resume or no model it says which one is missing, its button opens the screen that sets it, and a job with no score shows no Fit card ([step 6 section 5.5][s6-built]).

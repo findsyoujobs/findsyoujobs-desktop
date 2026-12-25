@@ -14,6 +14,7 @@ use findsyoujobs_core::error::{CoreError, ErrorCode};
 use findsyoujobs_core::identity;
 use findsyoujobs_core::mail;
 use findsyoujobs_core::runner::dispatch_loop;
+use findsyoujobs_core::scan;
 use findsyoujobs_store::{Store, ops};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -146,6 +147,7 @@ pub fn start<R: Runtime>(
     before_launch(&mut app);
     tauri::async_runtime::block_on(async {
         ctx.runner.recover().await?;
+        scan::recover(&ctx).await?;
         apply::recover(&ctx).await
     })?;
     tauri::async_runtime::spawn(mail::watch(ctx.clone()));

@@ -51,13 +51,13 @@ async fn scan_and_die(folder: &Path) -> Outcome {
 }
 
 #[test]
-fn a_crash_between_the_read_and_the_save_keeps_no_half_scan_and_the_next_scan_gets_every_job()
+fn a_crash_between_the_read_and_the_save_keeps_no_half_scan_and_the_next_start_gets_every_job()
 -> Outcome {
     if let Some(folder) = env::var_os(FOLDER) {
         return scan_and_die(Path::new(&folder));
     }
     let folder = TempDir::new()?;
-    let test = "crash::a_crash_between_the_read_and_the_save_keeps_no_half_scan_and_the_next_scan_gets_every_job";
+    let test = "crash::a_crash_between_the_read_and_the_save_keeps_no_half_scan_and_the_next_start_gets_every_job";
     let child = Command::new(env::current_exe()?)
         .args(["--exact", test])
         .env(FOLDER, folder.path())
@@ -72,13 +72,18 @@ async fn after_the_crash(folder: TempDir) -> Outcome {
     let boards = boards();
     let server = boards.serve().await?;
     let app = App::on(folder, boards, server, NOW + DAY).await?;
-    assert_eq!(app.titles(json!({})).await?, Vec::<String>::new());
-    let scans = app
-        .call("operations.list", json!({ "kind": "scan" }))
-        .await?;
-    assert_eq!(scans["operations"][0]["state"], "interrupted");
     assert_eq!(app.followed().await?.len(), 1);
-    assert_eq!(last(&app.scan().await?, "state"), "succeeded");
+    assert_eq!(app.settled().await?, ["succeeded", "interrupted"]);
+    let found_at = app.ctx.store.read(|db| {
+        let mut kept = db.prepare("SELECT ingested_at FROM jobs")?;
+        let kept = kept.query_map([], |row| row.get(0))?;
+        Ok(kept.collect::<Result<Vec<i64>, _>>()?)
+    });
+    assert_eq!(
+        found_at.await?,
+        [NOW + DAY, NOW + DAY],
+        "none is from the scan that died"
+    );
     assert_eq!(app.titles(json!({})).await?, ["Engineer", "Designer"]);
     Ok(())
 }

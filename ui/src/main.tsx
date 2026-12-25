@@ -21,14 +21,15 @@ const usage = startUsage();
 const models = startModels(usage.refresh);
 const resume = startResume();
 const wanted = startWanted();
+const discover = startDiscover();
 const applicant = startApplicant();
 const applications = startApplications(applicant);
 createRoot(root).render(
   <StrictMode>
     <App
       store={startShell()}
-      onboarding={startOnboarding(models, resume, wanted)}
-      discover={startDiscover()}
+      onboarding={startOnboarding(models, resume, wanted, discover)}
+      discover={discover}
       applicant={applicant}
       applications={applications}
       resume={resume}

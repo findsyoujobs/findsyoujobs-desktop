@@ -3,6 +3,8 @@
 
 #[path = "scan/crash.rs"]
 mod crash;
+#[path = "scan/first.rs"]
+mod first;
 #[path = "scan/list.rs"]
 mod list;
 #[path = "common/model.rs"]
@@ -22,7 +24,7 @@ mod registry;
 )]
 mod server;
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::error::Error;
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -33,6 +35,7 @@ use findsyoujobs_core::dispatch::{ACTIONS, Ctx, Dispatcher};
 use findsyoujobs_core::error::{CoreError, ErrorCode};
 use findsyoujobs_core::event::Event;
 use findsyoujobs_core::runner::dispatch_loop;
+use findsyoujobs_core::scan;
 use findsyoujobs_core::secrets::Secrets;
 use findsyoujobs_sources::http::Http;
 use findsyoujobs_store::Store;
@@ -65,6 +68,8 @@ const HOSTS: &[&str] = &[
 enum Page {
     Text(String),
     Status(u16),
+    /// The text, once the test rings the bell.
+    After(Arc<Notify>, String),
     Never,
 }
 
@@ -94,6 +99,10 @@ impl Boards {
             match pages.get(&format!("{}{}", request.host, request.path)) {
                 Some(Page::Text(body)) => ok(body),
                 Some(Page::Status(status)) => reply(*status, &[], b"no"),
+                Some(Page::After(bell, body)) => match ok(body) {
+                    Answer::Whole(answer) => Answer::After(bell.clone(), answer),
+                    held => held,
+                },
                 Some(Page::Never) => Answer::After(Arc::new(Notify::new()), Vec::new()),
                 None => reply(404, &[], b"not here"),
             }
@@ -182,6 +191,7 @@ impl App {
     ) -> Result<Self, Box<dyn Error>> {
         let (ctx, seam) = core(folder.path(), server.http()?, now)?;
         ctx.runner.recover().await?;
+        scan::recover(&ctx).await?;
         tokio::spawn(dispatch_loop(ctx.clone()));
         Ok(Self {
             dispatcher: Dispatcher::start(ACTIONS, || ctx.clone())?,
@@ -407,6 +417,7 @@ async fn a_second_scan_adds_only_new_jobs_and_closes_the_ones_the_board_dropped(
     let app = App::open(boards).await?;
     app.follow(&[GREENHOUSE]).await?;
     app.scan().await?;
+    assert_eq!(app.titles(json!({})).await?.len(), 2);
     app.boards
         .list(GREENHOUSE_API, &[job(1, "Stays"), job(3, "Comes")]);
     app.seam.move_wall(DAY + 1);
@@ -414,10 +425,19 @@ async fn a_second_scan_adds_only_new_jobs_and_closes_the_ones_the_board_dropped(
     let list = app.call("jobs.list", json!({})).await?;
     assert_eq!(
         list["counts"],
-        json!({ "all": 3, "new": 1, "closed": 1, "trashed": 0 })
+        json!({ "all": 2, "new": 1, "closed": 1, "trashed": 0 })
     );
+    let open: BTreeSet<_> = app.titles(json!({})).await?.into_iter().collect();
+    assert_eq!(open, BTreeSet::from(["Comes", "Stays"].map(str::to_owned)));
     assert_eq!(app.titles(json!({ "tab": "closed" })).await?, ["Goes"]);
     assert_eq!(app.titles(json!({ "tab": "new" })).await?, ["Comes"]);
+
+    app.boards
+        .list(GREENHOUSE_API, &[job(1, "Stays"), job(2, "Goes")]);
+    app.seam.move_wall(1);
+    app.scan().await?;
+    let back: BTreeSet<_> = app.titles(json!({})).await?.into_iter().collect();
+    assert_eq!(back, BTreeSet::from(["Goes", "Stays"].map(str::to_owned)));
     Ok(())
 }
 
