@@ -62,6 +62,19 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
             ),
             ("app.ready", Cost::Free, Reversibility::Read, true),
             (
+                "applicant.answer",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            ("applicant.get", Cost::Free, Reversibility::Read, true),
+            (
+                "applicant.save",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
                 "applications.add_manual",
                 Cost::Free,
                 Reversibility::ReversibleWrite,
@@ -80,6 +93,19 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
                 Cost::Free,
                 Reversibility::ReversibleWrite,
                 true
+            ),
+            ("apply.get", Cost::Free, Reversibility::Read, true),
+            (
+                "apply.settle",
+                Cost::Free,
+                Reversibility::Irreversible,
+                false
+            ),
+            (
+                "apply.start",
+                Cost::Application,
+                Reversibility::Irreversible,
+                false
             ),
             ("countries.list", Cost::Free, Reversibility::Read, true),
             (
@@ -334,7 +360,16 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
                     resume_markdown, resume_version, created_at)
                 VALUES ('document-1', 'application-1', 'operation-0', '# Asha', 'a model', '# Asha', 1, 0);
                 INSERT INTO application_events (id, application_id, kind, to_stage, made_by, created_at)
-                VALUES ('event-1', 'application-1', 'logged', 'applied', 'user', 0);",
+                VALUES ('event-1', 'application-1', 'logged', 'applied', 'user', 0);
+                INSERT INTO questions (key, label, options, application_id, asked_at)
+                VALUES ('your tax id', 'Your tax ID', '[]', 'application-1', 0);
+                INSERT INTO apply_runs (id, application_id, operation_id, status, code, source_url,
+                    started_at, ended_at)
+                VALUES ('run-1', 'application-1', 'operation-0', 'unconfirmed', 'submit_unconfirmed',
+                    'https://a.b/c', 0, 0);
+                INSERT INTO form_answers (run_id, page, position, section, label, required, source,
+                    answer, state)
+                VALUES ('run-1', 1, 0, '', 'Email', 1, 'applicant', 'asha@example.com', 'filled');",
             )?;
             Ok(())
         })
@@ -355,6 +390,27 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
                 "stage": "applied",
                 "applied_at": 0,
             }),
+            "applicant.answer" => json!({ "key": "your tax id", "answer": "none" }),
+            "applicant.save" => json!({
+                "first_name": "Asha",
+                "last_name": "Verma",
+                "preferred_name": "",
+                "email": "asha@example.com",
+                "phone": "+91 98765 43210",
+                "street": "",
+                "city": "Pune",
+                "region": "Maharashtra",
+                "postal_code": "",
+                "country": "IN",
+                "linkedin": "",
+                "github": "",
+                "website": "",
+                "work_rights": [{ "country": "IN", "right": "unrestricted" }],
+                "notice": { "state": "working", "days": 30 },
+                "current_pay": null,
+            }),
+            "apply.get" | "apply.start" => json!({ "id": "application-1" }),
+            "apply.settle" => json!({ "run_id": "run-1", "sent": false }),
             "applications.get" => json!({ "id": "application-1" }),
             "applications.move" => json!({ "id": "application-1", "stage": "offer" }),
             "applications.update" => json!({ "id": "application-1", "notes": "a note" }),
@@ -401,6 +457,11 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
         if action.name == "documents.export_pdf" {
             let starts_no_chrome = answer.map_err(|error| error.code());
             assert_eq!(starts_no_chrome, Err(ErrorCode::UnknownDocument));
+            continue;
+        }
+        if action.name == "apply.start" {
+            let opens_no_form = answer.map_err(|error| error.code());
+            assert_eq!(opens_no_form, Err(ErrorCode::NoLink));
             continue;
         }
         if action.name == "applications.add_manual" {

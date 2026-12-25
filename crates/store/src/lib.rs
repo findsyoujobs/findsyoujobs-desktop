@@ -1,6 +1,8 @@
 //! The app's SQLite database. Every SQL statement lives in this crate.
 
+pub mod applicant;
 pub mod applications;
+pub mod apply;
 mod backup;
 pub mod documents;
 mod due;
@@ -37,7 +39,9 @@ pub const FILE_NAME: &str = "findsyoujobs.sqlite";
 
 /// Every SQL statement a query runs, by module. A test prepares each against the latest schema.
 pub const STATEMENTS: &[&[&str]] = &[
+    applicant::STATEMENTS,
     applications::STATEMENTS,
+    apply::STATEMENTS,
     documents::STATEMENTS,
     holds::STATEMENTS,
     jobs::STATEMENTS,

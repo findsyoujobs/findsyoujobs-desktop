@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Job Application for Data engineer at Kelpie Pay</title>
+<style>
+  body { font: 16px sans-serif; margin: 0 auto; max-width: 720px; padding: 24px; }
+  .label { display: block; margin-top: 16px; }
+  input[type=text], input[type=tel], input[type=number], textarea { box-sizing: border-box; padding: 8px; width: 100%; }
+  .select-shell { position: relative; }
+  .select__control { border: 1px solid #888; display: flex; }
+  .select__value-container { display: grid; flex: 1; padding: 6px; }
+  .select__placeholder, .select__single-value, .select__input-container { grid-area: 1 / 1 / 2 / 3; }
+  .select__value-container:has(.select__multi-value) { display: flex; }
+  .select__input-container { display: inline-grid; flex: 1; }
+  .select__input { background: none; border: 0; min-width: 2px; opacity: 1; outline: 0; padding: 0 !important; }
+  .select__menu { background: #fff; border: 1px solid #888; max-height: 220px; overflow-y: auto; position: absolute; width: 100%; z-index: 9; }
+  .select__option { padding: 8px; }
+  [class$=requiredInput] { bottom: 0; opacity: 0; pointer-events: none; position: absolute; width: 100%; }
+  .visually-hidden { clip: rect(0 0 0 0); height: 1px; overflow: hidden; position: absolute; width: 1px; }
+  .trap { left: 0; opacity: 0; position: absolute; top: 0; z-index: -1; }
+  .veil { background: rgb(0 0 0 / 60%); inset: 0; position: fixed; z-index: 99; }
+  .veil div { background: #fff; bottom: 0; padding: 24px; position: absolute; }
+  iframe { border: 0; height: 2600px; width: 100%; }
+</style>
+</head>
+<body>
+<header><nav><a href="#">Kelpie Pay</a> <input type="text" aria-label="Search jobs"></nav></header>
+<main id="main"></main>
+<script>
+/* widgets */
+
+const main = document.getElementById("main");
+const place = `${home}/jobs/1`;
+
+const wrap = (inner) => {
+  const wrapper = make('<div class="field-wrapper"></div>');
+  wrapper.append(inner);
+  return wrapper;
+};
+
+const text = (id, label, { required = false, limit = 255, kind = "text", long = false, marked = required } = {}) => {
+  const star = marked ? '<span class="required">*</span>' : "";
+  const control = long
+    ? `<textarea id="${id}" class="input input__multi-line" aria-required="${marked}" maxlength="${limit}"></textarea>`
+    : `<input id="${id}" class="input input__single-line" aria-required="${marked}" type="${kind}" maxlength="${limit}">`;
+  const box = make(`<div class="text-input-wrapper"><div class="input-wrapper">
+    <label id="${id}-label" for="${id}" class="label">${label}${star}</label>${control}</div></div>`);
+  keep(box.querySelector("input, textarea"), id);
+  if (required) checks.push(() => [id, box, !(state.get(id) ?? "").trim() && "This field is required."]);
+  return wrap(box);
+};
+
+const select = (given) => {
+  const box = reactSelect(given);
+  if (given.required) checks.push(() => [given.id, box, !state.get(given.id)?.length && "This field is required."]);
+  return wrap(box);
+};
+
+const upload = (id, label, required) => {
+  const box = make(`<div role="group" aria-labelledby="upload-label-${id}" class="file-upload">
+    <div id="upload-label-${id}" class="label upload-label">${label}${required ? '<span class="required">*</span>' : ""}</div>
+    <div class="file-upload__wrapper"><div class="button-container">
+      <div class="secondary-button"><button type="button" class="btn btn--pill">Attach</button>
+        <label class="visually-hidden" for="${id}">Attach</label>
+        <input id="${id}" class="visually-hidden" type="file" accept=".pdf,.doc,.docx,.txt,.rtf"></div>
+      <div class="secondary-button"><button type="button" class="btn btn--pill">Enter manually</button></div>
+    </div><p class="file-upload__types">Accepted file types: pdf, doc, docx, txt, rtf</p></div></div>`);
+  const input = box.querySelector("input");
+  input.addEventListener("change", async () => {
+    const [file] = input.files;
+    files.set(id, file);
+    box.querySelector(".file-upload__wrapper").replaceChildren(make("<p>Uploading...</p>"));
+    await drawnSoon();
+    box.querySelector(".file-upload__wrapper").replaceChildren(
+      make(`<div class="file-upload__filename"><p>${file.name}</p><button type="button" aria-label="Remove file">x</button></div>`),
+    );
+  });
+  if (required) checks.push(() => [id, box, !files.has(id) && "Resume/CV is required."]);
+  return wrap(box);
+};
+
+const consent = (id, label) => {
+  const box = make(`<fieldset class="checkbox"><div class="checkbox__wrapper"><div class="checkbox__input">
+    <input type="checkbox" id="${id}" value="1" aria-required="true"></div>
+    <label for="${id}">${label}<span class="required">*</span></label></div></fieldset>`);
+  box.querySelector("input").addEventListener("input", (event) => {
+    if (event.target.checked) state.set(id, "1");
+    else state.delete(id);
+  });
+  checks.push(() => [id, box, !state.has(id) && "This field is required."]);
+  return wrap(box);
+};
+
+const heading = (words) => make(`<h2 class="section-header">${words}</h2>`);
+
+const YES_NO = ["Yes", "No"];
+const COUNTRIES = ["Afghanistan +93", "British Indian Ocean Territory +246", "Canada +1", "India +91", "United Kingdom +44", "United States +1"];
+const SCHOOLS = ["COEP Pune", "Indian Institute of Technology Bombay", "University of Pune", "Other"];
+
+const answered = async (words) => {
+  await drawnSoon();
+  main.querySelector("form").prepend(make(`<div class="application--error" role="alert">${words}</div>`));
+};
+
+const submitted = async (event) => {
+  event.preventDefault();
+  const form = main.querySelector("form") ?? event.target;
+  for (const old of form.querySelectorAll(".helper-text--error, .application--error")) old.remove();
+  const wrong = checks.map((check) => check()).filter(([, box, message]) => message && box.isConnected);
+  if (scenario === "refused") {
+    wrong.push(["phone", form.querySelector("#phone").closest(".text-input-wrapper"), "Enter a valid phone number."]);
+  }
+  for (const [id, box, message] of wrong) {
+    form.querySelector(`#${CSS.escape(id)}`)?.setAttribute("aria-invalid", "true");
+    box.append(make(`<p id="${id}-error" class="helper-text helper-text--error" aria-live="polite">${message}</p>`));
+  }
+  if (wrong.length) return;
+  for (const input of form.querySelectorAll("[aria-invalid]")) input.removeAttribute("aria-invalid");
+  const button = form.querySelector("button[type=submit]");
+  button.disabled = true;
+  button.textContent = "Submitting...";
+  if (scenario === "captcha") {
+    form.append(make(`<iframe title="hCaptcha challenge" src="${home}/hcaptcha" style="height: 400px; width: 400px"></iframe>`));
+    return;
+  }
+  const reply = await send();
+  if (scenario === "silent") return;
+  if (scenario === "code") {
+    form.append(make('<div><p>A verification code was sent to your email.</p><label for="security-input-0">Security code</label><input type="text" id="security-input-0" maxlength="8"></div>'));
+    return;
+  }
+  if (!reply.ok) return answered("Something went wrong. Please try again.");
+  if (scenario === "applied") return answered("You have already applied to this job.");
+  if (scenario === "spam") return answered("We couldn't submit your application. It was flagged as possible spam.");
+  location.href = `${place}/confirmation`;
+};
+
+const fields = () => {
+  const eeo = make('<div class="eeoc__container"></div>');
+  const DECLINE = "Decline To Self Identify";
+  const race = select({ id: "race", label: "Please identify your race", options: ["American Indian or Alaska Native", "Asian", "White", DECLINE] });
+  eeo.append(
+    heading("Voluntary Self-Identification"),
+    select({ id: "gender", label: "Gender", options: ["Male", "Female", DECLINE] }),
+    select({ id: "hispanic_ethnicity", label: "Are you Hispanic/Latino?", options: [...YES_NO, DECLINE], chosen: (one) => one === "No" && eeo.append(race) }),
+    select({ id: "veteran_status", label: "Veteran Status", options: ["I am not a protected veteran", "I identify as one or more of the classifications of a protected veteran", "I don't wish to answer"] }),
+    select({ id: "disability_status", label: "Disability Status", options: ["Yes, I have a disability, or have had one in the past", "No, I do not have a disability and have not had one in the past", "I do not want to answer"] }),
+  );
+  const search = async (typed) => {
+    await drawnSoon();
+    return typed ? PEOPLE.filter((one) => wanted(one, typed)) : [];
+  };
+  const schools = async (typed) => {
+    await drawnSoon();
+    return SCHOOLS.filter((one) => wanted(one, typed));
+  };
+  const phone = make('<fieldset class="phone-input"><legend class="visually-hidden">Phone</legend></fieldset>');
+  phone.append(select({ id: "country", label: "Country", required: true, options: COUNTRIES, shows: (option) => option.match(/\+\d+$/)[0] }), text("phone", "Phone", { required: true, kind: "tel" }));
+  const visa = text("question_31", "Which visa do you need?", { required: true });
+  const education = make('<div class="education--form"></div>');
+  education.append(
+    heading("Education"),
+    select({ id: "school--0", label: "School", load: schools }),
+    select({ id: "degree--0", label: "Degree", options: ["High School", "Associate's Degree", "Bachelor's Degree", "Master's Degree", "Doctor of Philosophy (Ph.D.)"] }),
+    text("end-year--0", "End date year", { kind: "number" }),
+  );
+  return [
+    text("first_name", "First Name", { required: true }),
+    text("last_name", "Last Name", { required: true }),
+    text("email", "Email", { required: true }),
+    phone,
+    select({ id: "candidate-location", label: "Location (City)", required: true, load: search }),
+    upload("resume", "Resume/CV", true),
+    upload("cover_letter", "Cover Letter", false),
+    make('<div class="trap"><label for="hp_7f2b">Leave this field blank</label><input id="hp_7f2b" name="hp_7f2b" type="text"></div>'),
+    education,
+    text("question_1", "LinkedIn  Profile"),
+    select({ id: "question_2", label: "Are you legally authorized to work in India?", required: true, options: YES_NO }),
+    select({
+      id: "question_3",
+      label: "Will you now or in the future require visa sponsorship to work in India?",
+      required: true,
+      options: YES_NO,
+      chosen: (one) => (one === "Yes" ? main.querySelector("#question_3-label").closest(".field-wrapper").after(visa) : visa.remove()),
+    }),
+    select({ id: "question_4", label: "How did you hear about this job?", required: true, options: ["LinkedIn", "Employee referral", "Company website", "Other"] }),
+    select({ id: "question_5", label: "Do you have 8+ years of experience with Kafka?", required: true, options: YES_NO }),
+    select({ id: "question_6[]", label: "Which of these have you used at work?", required: true, multiple: true, options: ["Kafka", "PostgreSQL", "COBOL"] }),
+    text("question_7", "What is your notice period, in days?", { required: true }),
+    text("question_8", "What is your expected annual CTC, in LPA?", { required: true, kind: "number" }),
+    text("question_9", "Why do you want to work at Kelpie Pay?", { required: true, long: true, limit: 200 }),
+    select({ id: "question_10", label: "Did you use AI tools to write this application?", required: true, options: YES_NO }),
+    ...(scenario === "unmarked" ? [text("question_11", "Which team do you want to join?", { required: true, marked: false })] : []),
+    ...(scenario === "unknown" ? [text("question_12", "What is your driving licence number?", { required: true })] : []),
+    ...(scenario === "account" ? [make('<div><label for="password">Password*</label><input type="password" id="password" required></div>')] : []),
+    eeo,
+    consent("gdpr_demographic_data_consent_given_1", "By checking this box, I consent to Kelpie Pay processing the answers I gave above."),
+  ];
+};
+
+const posting = () => {
+  const form = make('<form id="application-form" class="application--form" novalidate></form>');
+  form.append(...fields(), make('<div class="application--submit"><button type="submit" class="btn btn--rounded">Submit application</button></div>'));
+  form.addEventListener("submit", submitted);
+  const box = make('<div class="application--container"><h2>Apply for this job</h2><p>* indicates a required field</p></div>');
+  box.append(form);
+  return box;
+};
+
+const veil = () => {
+  const box = make(`<div id="onetrust-consent-sdk" class="veil"><div role="dialog" aria-label="Cookies">
+    <p>We use cookies to improve your visit.</p><label><input type="checkbox"> Performance cookies</label>
+    <button type="button">Accept all</button> <button type="button">Reject all</button></div></div>`);
+  for (const button of box.querySelectorAll("button")) {
+    button.addEventListener("click", () => {
+      state.set("cookies", button.textContent);
+      box.remove();
+    });
+  }
+  return box;
+};
+
+if (location.pathname.endsWith("/hcaptcha")) {
+  main.append(make("<p>Pick every picture with a bus.</p>"));
+} else if (location.pathname.endsWith("/confirmation")) {
+  document.title = "Kelpie Pay";
+  main.append(make("<div class='confirmation'><h1>Thank you for applying.</h1><p>Your application has been received. We will be in touch if there is a match.</p></div>"));
+} else if (scenario === "closed") {
+  main.append(make("<div><h1>Current openings at Kelpie Pay</h1><p>The job you are looking for is no longer open.</p></div>"));
+} else if (scenario === "embed") {
+  main.append(make("<h1>Careers at Kelpie</h1>"), make('<iframe id="grnhse_iframe" title="Greenhouse Job Board" src="/greenhouse/open/embed/job_app"></iframe>'));
+} else if (scenario === "shadow") {
+  const host = make("<kelpie-form></kelpie-form>");
+  main.append(host);
+  host.attachShadow({ mode: "open" }).append(document.querySelector("style").cloneNode(true), posting());
+} else {
+  main.append(make("<div class='job__title'><h1>Data engineer</h1><div>Pune</div></div>"), make("<p>We run payments on Kafka and Postgres.</p>"), posting());
+  if (scenario === "banner") document.body.append(veil());
+}
+</script>
+</body>
+</html>

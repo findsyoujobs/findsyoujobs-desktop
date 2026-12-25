@@ -1292,6 +1292,7 @@ dependencies = [
  "findsyoujobs-cdp",
  "findsyoujobs-core",
  "findsyoujobs-docs",
+ "findsyoujobs-fake-ats",
  "findsyoujobs-fake-llm",
  "findsyoujobs-sources",
  "findsyoujobs-store",
@@ -1329,6 +1330,14 @@ dependencies = [
  "tokio",
  "unicode-normalization",
  "zip",
+]
+
+[[package]]
+name = "findsyoujobs-fake-ats"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "tokio",
 ]
 
 [[package]]

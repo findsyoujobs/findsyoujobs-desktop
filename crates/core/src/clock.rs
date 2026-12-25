@@ -57,6 +57,24 @@ impl Deadline {
     /// An answer of Chrome itself, and the end of a tab or of Chrome. A stuck tab took 0.5 s.
     pub const BROWSER_END: Self = Self(Duration::from_secs(1));
 
+    /// A form's own work on what it got, such as reading a resume. Lever's took 4 s.
+    pub const FORM_BUSY: Self = Self(Duration::from_secs(30));
+
+    /// From the open of a list, or the last letter typed in one, to its options.
+    pub const LIST_OPENS: Self = Self(Duration::from_secs(5));
+
+    /// A resume's way to the form's server.
+    pub const UPLOAD: Self = Self(Duration::from_mins(1));
+
+    /// From a page's load, or a press of its Next, to the fields that its script draws.
+    pub const FORM_SHOWS: Self = Self(Duration::from_secs(20));
+
+    /// From the submit click to the words that say what became of it.
+    pub const SUBMIT_ANSWER: Self = Self(Duration::from_mins(1));
+
+    /// How long an application waits for the resume that the app writes for it.
+    pub const RESUME_WRITTEN: Self = Self(Duration::from_mins(10));
+
     /// How long Chrome stays open with no page of the app in it.
     pub const BROWSER_IDLE: Self = Self(Duration::from_mins(5));
 

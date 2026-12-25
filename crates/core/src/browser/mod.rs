@@ -10,8 +10,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 pub use findsyoujobs_cdp::page::{
-    Arrival, AxEntry, Dialog, DialogAnswer, Keystroke, Leave, MousePath, Node, Page, PageError,
-    Paper, PathStep, PdfOptions, Pressed, TypingPlan,
+    Arrival, AxEntry, Dialog, DialogAnswer, Key, Keystroke, Leave, MousePath, Node, Page,
+    PageError, Paper, PathStep, PdfOptions, Pressed, TypingPlan,
 };
 
 pub use chrome::installed_at;

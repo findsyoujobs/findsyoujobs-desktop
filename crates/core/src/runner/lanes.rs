@@ -31,6 +31,10 @@ pub static LANES: &[Lane] = &[
         cap: usize::MAX,
     },
     Lane {
+        name: "apply",
+        cap: 1,
+    },
+    Lane {
         name: "ai_writing",
         cap: 4,
     },

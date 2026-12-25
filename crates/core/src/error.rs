@@ -87,6 +87,21 @@ pub enum ErrorCode {
     NotAWebLink,
     AlreadyTracked,
     UnknownApplication,
+    UnknownQuestion,
+    NeedsAnswer,
+    FileNeeded,
+    AccountNeeded,
+    CaptchaShown,
+    EmailCodeNeeded,
+    FormNotFound,
+    FormStuck,
+    FieldNotFilled,
+    SubmitRefused,
+    SubmitUnconfirmed,
+    AlreadySent,
+    NoLink,
+    ResumeNotWritten,
+    AnswersUnparseable,
 }
 
 impl fmt::Display for ErrorCode {

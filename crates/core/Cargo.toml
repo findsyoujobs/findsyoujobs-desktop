@@ -41,6 +41,7 @@ dbus-secret-service-keyring-store = { version = "1", features = ["crypto-rust"] 
 
 [dev-dependencies]
 findsyoujobs-core = { path = ".", features = ["schema", "test-seams"] }
+findsyoujobs-fake-ats = { path = "../fake-ats" }
 findsyoujobs-fake-llm = { path = "../fake-llm" }
 rcgen = { version = "0.14", default-features = false, features = ["ring", "pem"] }
 tempfile = "3"

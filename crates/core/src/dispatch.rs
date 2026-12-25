@@ -20,7 +20,9 @@ use serde_json::Value;
 use tokio::sync::broadcast;
 
 use crate::app;
+use crate::applicant;
 use crate::applications;
+use crate::apply;
 use crate::browser::{Host, installed_at};
 use crate::clock::Clock;
 use crate::countries;
@@ -66,9 +68,12 @@ pub enum Reversibility {
     Irreversible,
 }
 
-/// The autopilot switch that must allow an irreversible action. Step 11 adds the first, "Apply on its own".
+/// The autopilot switch that must allow an irreversible action when somebody other than the user asks
+/// for it. Until the autopilot or Casey calls the dispatcher, every call is the user's own.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum AutonomyRule {}
+pub enum AutonomyRule {
+    ApplyOnItsOwn,
+}
 
 /// 1 action: what the UI, Casey and the tests can call through [`Dispatcher::dispatch`].
 pub struct ActionSpec {
@@ -122,6 +127,42 @@ pub static ACTIONS: &[ActionSpec] = &[
         #[cfg(feature = "schema")]
         output_schema: output_schema::<app::NoOutput>,
         call: |ctx, input| json_call(ctx, input, app::ready),
+    },
+    ActionSpec {
+        name: "applicant.answer",
+        description: "Keeps the user's answer to a question that a form asked. Every later form that asks the same gets it",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<applicant::AnswerQuestion>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<applicant::Applicant>,
+        call: |ctx, input| json_call(ctx, input, applicant::answer),
+    },
+    ActionSpec {
+        name: "applicant.get",
+        description: "The facts about the user that forms ask, what the resume says of them, and the questions that only the user can answer",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<applicant::Applicant>,
+        call: |ctx, input| json_call(ctx, input, applicant::get),
+    },
+    ActionSpec {
+        name: "applicant.save",
+        description: "Replaces the facts about the user that forms ask",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<applicant::Facts>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<applicant::Applicant>,
+        call: |ctx, input| json_call(ctx, input, applicant::save),
     },
     ActionSpec {
         name: "applications.add_manual",
@@ -182,6 +223,42 @@ pub static ACTIONS: &[ActionSpec] = &[
         #[cfg(feature = "schema")]
         output_schema: output_schema::<applications::Application>,
         call: |ctx, input| json_call(ctx, input, applications::update),
+    },
+    ActionSpec {
+        name: "apply.get",
+        description: "Where the form of 1 application stands: every try, what the newest one put in each field, and what became of it",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<applications::ApplicationInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<apply::ApplicationForm>,
+        call: |ctx, input| json_call(ctx, input, apply::get),
+    },
+    ActionSpec {
+        name: "apply.settle",
+        description: "Keeps the user's word on whether the employer has an application that the app sent and could not confirm. If they say no, the app may send it again",
+        cost: Cost::Free,
+        reversibility: Reversibility::Irreversible,
+        autonomy: Some(AutonomyRule::ApplyOnItsOwn),
+        #[cfg(feature = "schema")]
+        input_schema: schema::<apply::Settle>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<apply::ApplicationForm>,
+        call: |ctx, input| json_call(ctx, input, apply::settle),
+    },
+    ActionSpec {
+        name: "apply.start",
+        description: "Fills the employer's own form for 1 application and sends it, in the background. No other step asks the user first. An application that went out, or may have, is never sent again",
+        cost: Cost::Application,
+        reversibility: Reversibility::Irreversible,
+        autonomy: Some(AutonomyRule::ApplyOnItsOwn),
+        #[cfg(feature = "schema")]
+        input_schema: schema::<applications::ApplicationInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<apply::ApplicationForm>,
+        call: |ctx, input| json_call(ctx, input, apply::start),
     },
     ActionSpec {
         name: "countries.list",

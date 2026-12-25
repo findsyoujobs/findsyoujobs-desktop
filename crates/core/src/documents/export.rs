@@ -37,31 +37,45 @@ pub struct ExportedFile {
 pub async fn pdf(ctx: Ctx, input: DocumentInput) -> Result<ExportedFile, CoreError> {
     let (document, application) = found(&ctx, input.id).await?;
     let markdown = document.written.markdown;
-    let owner = name(&markdown);
-    let title = match &owner {
-        Some(owner) => format!("{owner} resume"),
-        None => "Resume".to_owned(),
-    };
-    let html = page(&markdown, &title);
-    let pdf = ctx.browser.print_pdf(html, OPTIONS).await?;
-    let pdf = without_makers(pdf);
+    let pdf = printed(&ctx, &markdown, "Resume").await?;
     let folder = ctx.downloads.clone().ok_or_else(|| {
         let detail = "this computer names no Downloads folder";
         CoreError::new(ErrorCode::FileNotWritten, detail)
     })?;
-    let owner = owner.map_or(String::new(), |owner| format!("{owner} "));
-    let stem = file_name(&format!("{owner}Resume - {}", application.company));
-    let write = move || write_new(&folder, &stem, "pdf", &pdf);
-    let written = tokio::task::spawn_blocking(write).await;
-    let refused = |detail: String| CoreError::new(ErrorCode::FileNotWritten, detail);
-    let path = written
-        .map_err(|error| refused(error.to_string()))?
-        .map_err(|error| refused(error.to_string()))?;
+    let owner = name(&markdown).map_or(String::new(), |owner| format!("{owner} "));
+    let stem = format!("{owner}Resume - {}", application.company);
+    let path = keep(folder, &stem, "pdf", pdf).await?;
     let filename = path.file_name().unwrap_or_default().to_string_lossy();
     Ok(ExportedFile {
         filename: filename.into_owned(),
         path: path.to_string_lossy().into_owned(),
     })
+}
+
+/// The PDF of a text in the resume's format. Its title names its owner and `what` it is.
+pub(crate) async fn printed(ctx: &Ctx, markdown: &str, what: &str) -> Result<Vec<u8>, CoreError> {
+    let title = match name(markdown) {
+        Some(owner) => format!("{owner} {}", what.to_lowercase()),
+        None => what.to_owned(),
+    };
+    let html = page(markdown, &title);
+    Ok(without_makers(ctx.browser.print_pdf(html, OPTIONS).await?))
+}
+
+/// Writes a new file with a name that every file system takes.
+pub(crate) async fn keep(
+    folder: PathBuf,
+    stem: &str,
+    end: &'static str,
+    bytes: Vec<u8>,
+) -> Result<PathBuf, CoreError> {
+    let stem = file_name(stem);
+    let write = move || write_new(&folder, &stem, end, &bytes);
+    let refused = |detail: String| CoreError::new(ErrorCode::FileNotWritten, detail);
+    tokio::task::spawn_blocking(write)
+        .await
+        .map_err(|error| refused(error.to_string()))?
+        .map_err(|error| refused(error.to_string()))
 }
 
 /// The same bytes, with spaces in the place of the 2 entries that name Chrome. The length stays,

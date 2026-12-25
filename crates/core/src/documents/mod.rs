@@ -25,6 +25,7 @@ use crate::scoring::Missing;
 use crate::settings::{known, stored};
 
 pub use export::{ExportedFile, pdf as export_pdf};
+pub(crate) use export::{keep, printed};
 pub(crate) use tailor::run;
 
 /// The kind of operation that writes 1 tailored resume.
@@ -187,7 +188,7 @@ fn one(job_id: &str, application_id: &str, guidance: &str) -> (Subject, Value) {
     (subject, input)
 }
 
-fn is_going(run: &Run) -> bool {
+pub(crate) fn is_going(run: &Run) -> bool {
     matches!(run.state, State::Queued | State::Running | State::Waiting)
 }
 
