@@ -159,6 +159,7 @@ A document's state is computed, never stored ([`AGENTS.md`][agents] 1 source of 
 - The liveness check reads no job board. It uses the last scan, and a job which that scan found closed gets no resume.
 - An answer that is not the JSON object ends as `document_unparseable`, with no second call.
 - The PDF goes to the Downloads folder with no save dialog. Its name is "Asha Raman Resume - Tideline.pdf".
+- When the AI provider can't serve, the writing waits and the screen says for what ([step 3 section 5.7][s3-built]). It then starts again from its first answer.
 - The schema is `crates/store/migrations/0012_documents.sql`.
 
 ## 6. Tests
@@ -258,6 +259,7 @@ A document's state is computed, never stored ([`AGENTS.md`][agents] 1 source of 
 [R6.21]: 06-scoring.md#r6-21
 [regions-7]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-21-competitors-and-regions/README.md#7-features-in-the-market-watch-against-the-specs
 [R7.24]: 07-tailoring.md#r7-24
+[s3-built]: 03-llm.md#57-the-ui
 [R7.25]: #r7-25
 [R3.7]: 03-llm.md#r3-7
 [R3.19]: 03-llm.md#r3-19

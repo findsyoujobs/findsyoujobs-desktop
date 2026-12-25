@@ -815,6 +815,15 @@ A column's tip reads "14: $0.56, so far". The axis line reads "Dollars a day. Th
 
 **States.** Empty shows Casey, "Nothing has cost anything yet" and "Scan now". Loading shows 4 skeleton tiles and rows. An error (`bad`) reads "Usage cannot be read. The data folder is gone" and "The disk Jobs SSD is not plugged in. Plug it back in and press Try again.", with "Try again", "Change the data folder" and the code `data_folder_missing · /Volumes/Jobs SSD/findsyoujobs`.
 
+**Built today.** Usage has 3 tiles, the chart, the 2 tables and "Your limits" ([step 3 section 5.7][s3-built]). These parts differ from the boards (Decisions taken by the agent):
+
+- The tables are "Where it went, by kind of work" and "Where it went, by provider and model". A kind that calls no model, such as "Finding jobs", reads "No model call".
+- "Cost from" reads "The app's price list" with no date, because the app does not keep when it last checked the list.
+- Each limit says what it used and how many calls it does not count, because nobody knows their cost. An empty field means no limit. A limit of 0 stops all of the app's own paid work.
+- Raising a limit, or the end of its day or month, starts the waiting work again.
+- The empty screen offers "Open Discover". It does not start a scan by itself.
+- "An application cost", "What your plans covered" and the switch "Tell me at 80% of a limit" are not built.
+
 ### 4.10 Activity
 
 Activity keeps every run, every send, and each site's risk signals ([step 2 section 5.9][s2-5.9], [design sections 7.8][s7.8] and [7.9][s7.9]). Boards: `Activity`, `ActivityDark`, `ActivityRun`, `ActivityRunDark`, `ActivityFiltered`, `ActivityEmpty`, `ActivityEmptyDark`, `ActivityLoading`, `ActivityLoadingDark`, `ActivityError`, `ActivityNarrow`, `Sends`, `SendsDark`, `SendsOpen`, `SendsEmpty`, `SendsEmptyDark`, `SendsLoading`, `SendsError`, `Risk`, `RiskDark`, `RiskPaused`, `RiskEmpty`, `RiskEmptyDark`, `RiskLoading`, `RiskError`.
@@ -930,6 +939,8 @@ The group "Which model does each job" gives each kind of work 2 selects: the pro
 | "Casey" | "Every chat turn, covered by your plan." |
 
 The group "A puzzle on a form" holds "CAPTCHA solver key" (warn shield), "Not set. 1 application is waiting on you now.", and "Add a key". The row's tooltip reads "Autopilot asks you when a form shows a puzzle it cannot pass on its own." The group "How AI work waits" holds "Calls at once", a select of "4", "1", "2", "8", "20" and "No limit", with the tooltip "Above 8, your provider may refuse calls, and the app waits."
+
+**Built today, AI models.** A provider that a hold stops has the pill "Paused until" with the time, or "Paused" when it waits for the user. Its row has the reason, the provider's own words as a code line, and "Try again", or "Paste a new key" for a refused key ([step 3 section 5.7][s3-built]).
 
 **Job search.**
 
@@ -1418,6 +1429,7 @@ If the candidate quits during onboarding, the next launch reopens it at the firs
 [s7-built]: 07-tailoring.md#56-the-ui
 [s6-built]: 06-scoring.md#55-the-ui
 [s5-built]: 05-discovery.md#56-the-ui
+[s3-built]: 03-llm.md#57-the-ui
 [s-disc]: #43-discover
 [s-job]: #44-job-detail
 [s-apps]: #45-applications-and-application-detail
