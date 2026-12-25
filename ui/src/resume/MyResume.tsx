@@ -177,7 +177,7 @@ export function Text({ shell: { t }, store, editing, short = false, describedBy 
       readOnly={editing.saving}
       value={editing.markdown}
       onChange={({ target }) => store.write(editing, target.value)}
-      className={`flex-1 resize-none rounded-[14px] bg-panel px-6 py-5 font-mono text-[13px] leading-[1.6] shadow-cardSh outline-offset-[-2px] ${short ? "min-h-[240px]" : "min-h-[360px]"}`}
+      className={`flex-1 resize-none rounded-[14px] bg-panel px-6 py-5 font-mono text-[13px] leading-[1.6] shadow-cardSh outline-offset-[-2px] ${short ? "min-h-[180px]" : "min-h-[360px]"}`}
     />
   );
 }
