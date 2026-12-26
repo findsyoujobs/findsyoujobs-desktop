@@ -53,6 +53,36 @@ pub(super) enum Next {
     Held(Box<Hold>),
 }
 
+/// The hold that stops a call before it leaves, or `None` for a call that may.
+pub(super) fn stopped(
+    db: &Connection,
+    asker: &Asker,
+    provider: Provider,
+    kind: Kind,
+    call: &Sent,
+) -> Result<Option<Box<Hold>>, StoreError> {
+    let now = call.created_at;
+    let mut over = holds::over(db, &call.provider, &call.model)?.into_iter();
+    let hold = match asker {
+        Asker::Test => None,
+        Asker::Press => over.find(|hold| stops_a_press(hold, now)),
+        Asker::Run(id) => {
+            let is_let = |hold: &Hold| {
+                hold.probe_id.as_ref() == Some(id) || (hold.is_due(now) && !hold.is_probed)
+            };
+            let held = over.find(|hold| !is_let(hold));
+            let billing = Billing::of(provider, pays_extra(db, &call.provider)?);
+            let is_free_to_go =
+                billing != Billing::PerCall || !is_limited(ops::requested_by(db, id)?, kind);
+            match held.is_some() || is_free_to_go {
+                true => held,
+                false => reached_limit(db, now)?,
+            }
+        }
+    };
+    Ok(hold.map(Box::new))
+}
+
 /// Keeps the row of a call that may leave, or names the hold that stops it.
 pub(super) fn enter(
     db: &Connection,
@@ -61,37 +91,22 @@ pub(super) fn enter(
     kind: Kind,
     call: &Sent,
 ) -> Result<Gate, StoreError> {
-    let now = call.created_at;
-    let over = holds::over(db, &call.provider, &call.model)?;
-    let (stopped, probe) = match asker {
-        Asker::Test => (None, None),
-        Asker::Press => (
-            over.iter().find(|hold| stops_a_press(hold, now)),
-            Some(&call.id),
-        ),
-        Asker::Run(id) => {
-            let is_let = |hold: &&Hold| {
-                hold.probe_id.as_ref() == Some(id) || (hold.is_due(now) && !hold.is_probed)
-            };
-            (over.iter().find(|hold| !is_let(hold)), Some(id))
-        }
-    };
-    if let Some(hold) = stopped {
-        return Ok(Gate::Held(Box::new(hold.clone())));
-    }
-    if let Asker::Run(id) = asker
-        && Billing::of(provider, pays_extra(db, &call.provider)?) == Billing::PerCall
-        && is_limited(ops::requested_by(db, id)?, kind)
-        && let Some(hold) = reached_limit(db, now)?
-    {
-        return Ok(Gate::Held(Box::new(hold)));
+    if let Some(hold) = stopped(db, asker, provider, kind, call)? {
+        return Ok(Gate::Held(hold));
     }
     rows::sent(db, call)?;
+    let tried = holds::over(db, &call.provider, &call.model)?;
+    let probe = match asker {
+        Asker::Test => None,
+        Asker::Press => Some(&call.id),
+        Asker::Run(id) => Some(id),
+    };
     if let Some(probe) = probe {
-        over.iter()
+        tried
+            .iter()
             .try_for_each(|hold| holds::set_probe(db, &hold.id, probe))?;
     }
-    Ok(Gate::Open(over))
+    Ok(Gate::Open(tried))
 }
 
 fn pays_extra(db: &Connection, provider: &str) -> Result<bool, StoreError> {

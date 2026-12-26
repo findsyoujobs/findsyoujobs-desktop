@@ -173,7 +173,8 @@ pub(super) async fn try_once(
 }
 
 /// The row is on the disk before the request leaves, so a crash in between loses no call. A plan that does
-/// not cover the call gets no request and no row.
+/// not cover the call gets no request and no row. That check starts the tool of the plan, so it runs only for
+/// a call that no hold stops.
 async fn call(
     caller: &Caller<'_>,
     asker: &Asker,
@@ -182,17 +183,8 @@ async fn call(
     attempt: u8,
 ) -> Result<Ended, CoreError> {
     let ctx = caller.ctx;
-    if let Engine::Command(tool) = &target.engine {
-        tokio::select! {
-            biased;
-            () = caller.cancel.cancelled() => return Err(cancelled()),
-            covered = on_a_plan(&ctx.clock, tool) => covered?,
-        }
-    }
-    if caller.cancel.is_cancelled() {
-        return Err(cancelled());
-    }
-    let sent = Sent {
+    let (provider, kind) = (target.provider, request.kind);
+    let mut sent = Sent {
         id: new_id(),
         operation_id: caller.run.map(|run| run.id.clone()),
         kind: request.kind.name().to_owned(),
@@ -201,8 +193,25 @@ async fn call(
         attempt,
         created_at: ctx.clock.now(),
     };
-    let id = sent.id.clone();
-    let (provider, kind, entering) = (target.provider, request.kind, asker.clone());
+    if let Engine::Command(tool) = &target.engine {
+        let looking = asker.clone();
+        let look = move |db: &_| Ok((gate::stopped(db, &looking, provider, kind, &sent)?, sent));
+        let (stopped, looked) = ctx.store.write(look).await?;
+        if let Some(hold) = stopped {
+            return Ok(Ended::Stopped(hold));
+        }
+        tokio::select! {
+            biased;
+            () = caller.cancel.cancelled() => return Err(cancelled()),
+            covered = on_a_plan(&ctx.clock, tool) => covered?,
+        }
+        sent = looked;
+        sent.created_at = ctx.clock.now();
+    }
+    if caller.cancel.is_cancelled() {
+        return Err(cancelled());
+    }
+    let (id, entering) = (sent.id.clone(), asker.clone());
     let enter = move |db: &_| {
         let gate = gate::enter(db, &entering, provider, kind, &sent)?;
         Ok((gate, sent))

@@ -127,6 +127,12 @@ impl App {
         complete(&self.ctx, &request).await.map(|reply| reply.text)
     }
 
+    /// How many times the app asked the tool who is signed in.
+    fn checks(&self) -> Result<usize, Box<dyn Error>> {
+        let starts = self.folder.log(CLAUDE)?;
+        Ok(starts.iter().filter(|start| has(start, "auth")).count())
+    }
+
     async fn ledger(&self) -> Result<Vec<Value>, Box<dyn Error>> {
         let sql = "SELECT json_object('provider', provider, 'model', model, 'state', state,
             'provider_ref', provider_ref, 'cost_usd', cost_usd, 'cost_source', cost_source,
@@ -382,7 +388,8 @@ async fn r3_6_a_call_that_broke_off_is_never_counted_as_covered_by_the_plan() ->
     Ok(())
 }
 
-/// The app reads a new resume by itself, so a spend limit stops that call once the plan costs money.
+/// The app reads a new resume by itself, so a spend limit stops that call once the plan costs money. A call
+/// that waits for the limit starts no tool, not even to ask who is signed in.
 #[tokio::test]
 async fn r3_20_paid_extra_usage_stops_at_a_spend_limit_and_a_plan_that_covers_the_call_does_not()
 -> Outcome {
@@ -396,6 +403,7 @@ async fn r3_20_paid_extra_usage_stops_at_a_spend_limit_and_a_plan_that_covers_th
         app.call("settings.update", limit).await?;
         app.connect(CLAUDE).await?;
         app.test(CLAUDE).await?;
+        let checks = app.checks()?;
         let mut events = app.ctx.events.subscribe();
         let resume = json!({ "markdown": "# Asha Raman", "source_format": "typed" });
         app.call("resume.save", resume).await?;
@@ -416,6 +424,7 @@ async fn r3_20_paid_extra_usage_stops_at_a_spend_limit_and_a_plan_that_covers_th
             false => (json!("succeeded"), Value::Null),
         };
         assert_eq!((stands, holds["holds"][0]["reason"].clone()), expected);
+        assert_eq!(app.checks()? - checks, usize::from(!is_extra));
     }
     Ok(())
 }
@@ -432,6 +441,15 @@ async fn r3_9_a_plan_that_is_used_up_holds_its_work_until_it_resets() -> Outcome
     let holds = app.call("llm.holds.list", json!({})).await?;
     assert_eq!(holds["holds"][0]["reason"], "quota_exceeded", "{holds}");
     assert_eq!(holds["holds"][0]["until"], START + 7_200_000, "{holds}");
+
+    let starts = app.folder.log(CLAUDE)?.len();
+    let held = code(soon(app.work()).await?);
+    assert_eq!(held, Some(ErrorCode::QuotaExceeded));
+    assert_eq!(
+        app.folder.log(CLAUDE)?.len(),
+        starts,
+        "a held call started it"
+    );
     Ok(())
 }
 
