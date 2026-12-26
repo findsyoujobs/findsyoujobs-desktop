@@ -71,6 +71,7 @@ test("R1.5: the UI holds each of the core's error codes, and reads each", () => 
     "cli_signed_out",
     "cli_pays_per_call",
     "cli_overridden",
+    "cli_started_on_key",
     "cli_unsupported",
     "keychain_unavailable",
     "score_unparseable",

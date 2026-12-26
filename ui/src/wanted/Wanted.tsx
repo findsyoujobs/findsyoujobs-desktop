@@ -7,7 +7,7 @@ import { Failure } from "../Failure";
 import { Icon } from "../icons";
 import { chosen, pill } from "../pill";
 import { paidWords, readCost } from "../settings/cost";
-import { type ModelsStore, readerOf } from "../settings/models";
+import { isRefused, type ModelsStore, readerOf } from "../settings/models";
 import { fixWords } from "../settings/Providers";
 import type { Translate } from "../i18n/i18n";
 import type { Ready } from "../shell";
@@ -250,7 +250,7 @@ export function Wanted({ shell, store, models, fix, inOnboarding = false, noRead
   const state = useSyncExternalStore(store.subscribe, store.read);
   const known = useSyncExternalStore(models.subscribe, models.read);
   const reader = readerOf(known);
-  const refused = known.phase === "kept" && reader === null ? known.providers.find(({ connection }) => connection?.refused) : undefined;
+  const refused = known.phase === "kept" && reader === null ? known.providers.find(isRefused) : undefined;
   if (state.phase === "loading") return <div aria-busy="true" className="h-[320px] shrink-0 rounded-2xl bg-fill" />;
   if (state.phase === "unopened") {
     return <Failure t={t} title={t("wanted.unopened")} error={state.error} again={t("failed.retry")} retry={store.open} />;

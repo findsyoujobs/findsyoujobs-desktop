@@ -247,6 +247,7 @@ The AI model comes before the resume, so Build my profile can call the model (Fl
 | "Claude Code", missing | "Not on this computer. Install it to use your Claude plan." | A "Not installed" pill, and "How to install" |
 | "Claude Code", used up, and Claude goes on for money | "asha.raman@example.com · Max plan · used up, so each call costs extra" | A "Ready" pill |
 | "Claude Code", connected, and its last call was refused | "Your last call was refused. To sign in again, type this in Terminal:" | A "Not working" pill, "Try again", and in Settings "Connect" and "Remove" |
+| "Claude Code", connected, and its last call started on an API key | "Signed in with an API key, which pays for each call. To use your plan, type this in Terminal:" | As in the row above, and an alert says that the app ended the call |
 | "Codex on your ChatGPT plan", "Gemini" and "Grok" | "Its tool can't switch off its own commands, so a job posting could misuse them." ([step 3 section 5.1][s03-command]) | A "Not supported yet" pill, and no button |
 | "API key" | "No key yet. You pay for each call." | A "Not set up" pill, and "Add a key" |
 | "Z.ai Coding Plan" | "No key yet. Your plan covers each call." | A "Not set up" pill, and "Add a key" |
@@ -257,6 +258,7 @@ The AI model comes before the resume, so Build my profile can call the model (Fl
 - If the core refuses "Connect" on a plan, an alert says why, and the app asks the tool again who is signed in. The alert goes away once the tool says that the user is signed in to a plan, and on "Try again".
 - "Add a key" opens an "API key" field, "Check key" and "Open OpenRouter keys" inside the row. The app saves the key and checks it with 1 call. In Settings, "Advanced" holds the address.
 - A bad key shows an alert, "OpenRouter refused this key.", with "Details" over the provider's own words. The field for a new key stays open under it.
+- A row shows the last result. "Not working" after a Test that failed turns to "Ready" once a call of real work gets an answer.
 - A good key shows "The key works.", then the model that answered, its time and the cost of the check.
 - Every press that makes a call names the call and its likely cost before it runs. The words come from who pays the provider, so onboarding and Settings say the same:
 

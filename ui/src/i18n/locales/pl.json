@@ -664,6 +664,7 @@
     "cli_signed_out": "Nikt nie jest zalogowany do tego planu. Zaloguj się i spróbuj ponownie.",
     "cli_pays_per_call": "Narzędzie wiersza poleceń dla tego planu jest zalogowane kluczem API, który płaci za każde wywołanie. Zaloguj się swoim planem i spróbuj ponownie.",
     "cli_overridden": "Zmienna na tym komputerze kieruje narzędzie tego planu do klucza lub pod inny adres. Jej nazwę podaje strona Modele AI. Usuń ją i otwórz aplikację ponownie.",
+    "cli_started_on_key": "Narzędzie wiersza poleceń dla tego planu rozpoczęło wywołanie kluczem API, więc aplikacja zakończyła je przed odpowiedzią. Klucz może mimo to zapłacić za część. Zaloguj się swoim planem i spróbuj ponownie.",
     "cli_unsupported": "Aplikacja nie obsługuje jeszcze tego planu. Użyj zamiast tego klucza API.",
     "keychain_unavailable": "Aplikacja nie mogła użyć pęku kluczy tego komputera. Odblokuj go i spróbuj ponownie.",
     "score_unparseable": "Odpowiedź modelu AI nie zawierała oceny, którą aplikacja może odczytać.",

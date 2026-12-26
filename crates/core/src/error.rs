@@ -55,6 +55,7 @@ pub enum ErrorCode {
     CliSignedOut,
     CliPaysPerCall,
     CliOverridden,
+    CliStartedOnKey,
     CliUnsupported,
     KeychainUnavailable,
     ScoreUnparseable,

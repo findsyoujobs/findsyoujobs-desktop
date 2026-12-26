@@ -10,10 +10,12 @@ use crate::{DueAt, StoreError};
 const PROVIDERS: &str = "SELECT provider, base_url, has_key, key_hint, test_id FROM llm_providers";
 const PROVIDER: &str = "SELECT provider, base_url, has_key, key_hint, test_id FROM llm_providers
     WHERE provider = ?1";
-const LAST_WORD: &str = "SELECT ifnull(error_code, '') = 'auth_failed', cost_source = 'extra_usage'
+const LAST_WORD: &str =
+    "SELECT iif(error_code IN ('auth_failed', 'cli_started_on_key'), error_code, NULL),
+        cost_source = 'extra_usage', created_at + ifnull(latency_ms, 0)
     FROM llm_calls JOIN llm_providers USING (provider)
-    WHERE provider = ?1 AND created_at >= added_at
-        AND (state = 'ok' OR error_code = 'auth_failed' OR cost_source = 'extra_usage')
+    WHERE provider = ?1 AND created_at >= added_at AND (state = 'ok'
+        OR error_code IN ('auth_failed', 'cli_started_on_key') OR cost_source = 'extra_usage')
     ORDER BY llm_calls.rowid DESC LIMIT 1";
 const CONNECT: &str = "INSERT INTO llm_providers (provider, base_url, has_key, key_hint, added_at)
     VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT (provider) DO UPDATE SET base_url = excluded.base_url,
@@ -84,11 +86,11 @@ pub struct Provider {
     pub test_id: Option<String>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum LastWord {
     Worked,
-    /// The provider refused the key or the sign-in.
-    Refused,
+    /// The provider refused the key or the sign-in, or the tool of a plan started on a key. With the code.
+    Refused(String),
     /// The call went beyond the plan, for money.
     PaidExtra,
 }
@@ -148,14 +150,16 @@ pub fn provider(db: &Connection, provider: &str) -> Result<Option<Provider>, Sto
 }
 
 /// What the last call that tells it says about a provider since its key or its plan was connected. A call
-/// that failed for another reason, such as a lost network, tells nothing. `None` when no call tells.
-pub fn last_word(db: &Connection, provider: &str) -> Result<Option<LastWord>, StoreError> {
+/// that failed for another reason, such as a lost network, tells nothing. `None` when no call tells. With the
+/// time when that call ended.
+pub fn last_word(db: &Connection, provider: &str) -> Result<Option<(LastWord, i64)>, StoreError> {
     let last = db.query_row(LAST_WORD, [provider], |row| {
-        Ok(match (row.get(0)?, row.get(1)?) {
-            (true, _) => LastWord::Refused,
-            (false, true) => LastWord::PaidExtra,
-            (false, false) => LastWord::Worked,
-        })
+        let word = match (row.get(0)?, row.get(1)?) {
+            (Some(code), _) => LastWord::Refused(code),
+            (None, true) => LastWord::PaidExtra,
+            (None, false) => LastWord::Worked,
+        };
+        Ok((word, row.get(2)?))
     });
     Ok(last.optional()?)
 }

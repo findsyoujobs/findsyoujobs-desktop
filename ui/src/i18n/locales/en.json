@@ -664,6 +664,7 @@
     "cli_signed_out": "Nobody is signed in to this plan. Sign in, then try again.",
     "cli_pays_per_call": "The command-line tool for this plan is signed in with an API key, which pays for each call. Sign in with your plan, then try again.",
     "cli_overridden": "A variable on this computer points the tool of this plan to a key or to another address. The AI models page names it. Remove it, then open the app again.",
+    "cli_started_on_key": "The command-line tool for this plan started the call on an API key, so the app ended it before the answer. The key may still pay for a part. Sign in with your plan, then try again.",
     "cli_unsupported": "The app can't use this plan yet. Use an API key instead.",
     "keychain_unavailable": "The app could not use this computer's keychain. Unlock it and try again.",
     "score_unparseable": "The AI model's answer held no score the app can read.",

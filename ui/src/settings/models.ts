@@ -26,7 +26,7 @@ export type Kept = {
   failed: { error: unknown } | undefined;
 };
 /** How a call ends once the sign-in of a plan changed. */
-const signInErrors: readonly (ErrorCode | null)[] = ["auth_failed", "cli_missing", "cli_signed_out", "cli_pays_per_call", "cli_overridden"];
+const signInErrors: readonly (ErrorCode | null)[] = ["auth_failed", "cli_missing", "cli_signed_out", "cli_pays_per_call", "cli_overridden", "cli_started_on_key"];
 /** Where Ollama answers, shown as an example. */
 export const exampleAddress = "http://localhost:11434/v1";
 
@@ -52,9 +52,14 @@ export type ModelsStore = {
   watch: () => () => void;
 };
 
-/** Tells if calls can go through a connected provider, as far as its last call and its last test say. */
+/** Tells if a provider refused its key or sign-in, or billed a key in place of the plan. The user then gives a new key or signs in again. */
+export function isRefused({ connection }: KnownProvider): boolean {
+  return connection?.fault === "auth_failed" || connection?.fault === "cli_started_on_key";
+}
+
+/** Tells if calls can go through a connected provider, as far as its last result says. */
 export function works({ connection }: KnownProvider): boolean {
-  return connection !== null && !connection.refused && connection.last_test?.state !== "failed";
+  return connection?.fault === null;
 }
 
 /** The model that reads a resume and who pays for it, or null if none is connected. It is unknown until the providers open. */
@@ -161,8 +166,9 @@ export function startModels(changed: () => void): ModelsStore {
       await on("operation.changed", ({ id, kind, state: now, error_code }) => {
         if (now === "queued" || now === "running") return;
         const lostSignIn = signInErrors.includes(error_code);
+        const worksAgain = now === "succeeded" && state.phase === "kept" && state.providers.some(({ connection }) => connection !== null && connection.fault !== null);
         if (kind === "llm_test") void showTest(id).catch(refused);
-        else if (lostSignIn) void relist().catch(refused);
+        else if (lostSignIn || worksAgain) void relist().catch(refused);
         if (lostSignIn) look();
       });
     } catch (error: unknown) {
@@ -257,7 +263,7 @@ export function startModels(changed: () => void): ModelsStore {
     change({ failed: undefined });
     try {
       const known = state.phase === "kept" ? state.providers.find((each) => each.provider === provider) : undefined;
-      if (known?.command && (known.connection === null || known.connection.refused)) await refresh(() => call("llm.providers.connect", { provider }));
+      if (known?.command && !works(known)) await refresh(() => call("llm.providers.connect", { provider }));
       if (state.phase === "kept" && state.routes.some((route) => route.provider !== provider || route.model === null)) {
         const model = provider === "local" ? (known?.connection?.last_test?.answer?.model ?? null) : null;
         const { routes, resume_waits } = await call("llm.routes.set_all", { provider, model });

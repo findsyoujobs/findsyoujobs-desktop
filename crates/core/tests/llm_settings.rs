@@ -232,7 +232,7 @@ async fn r3_10_a_good_key_is_tested_with_1_call_and_is_still_there_after_a_resta
         "base_url": fake.url(),
         "has_key": true,
         "key_hint": "sk-or-v1-…WXYZ",
-        "refused": false,
+        "fault": null,
         "last_test": null,
     });
     assert_eq!(app.connection("openrouter").await?, connected);
@@ -298,8 +298,8 @@ async fn r3_10_a_test_that_fails_names_why_and_makes_no_second_call() -> Outcome
 async fn r3_10_a_refused_key_counts_as_refused_until_a_new_key_or_an_answer() -> Outcome {
     let fake = FakeLlm::start().await?;
     let app = App::new().await?;
-    let refused =
-        async || Ok::<_, Box<dyn Error>>(app.connection("openrouter").await?["refused"].clone());
+    let fault =
+        async || Ok::<_, Box<dyn Error>>(app.connection("openrouter").await?["fault"].clone());
     let no_auth = r#"{"error":{"code":401,"message":"User not found."}}"#;
     let posting = json!({
         "resume": "a resume",
@@ -309,28 +309,63 @@ async fn r3_10_a_refused_key_counts_as_refused_until_a_new_key_or_an_answer() ->
 
     fake.script(refusal(401, no_auth));
     app.test("openrouter").await?;
-    assert_eq!(refused().await?, true, "a test");
+    assert_eq!(fault().await?, "auth_failed", "a test");
     app.seam.run(Duration::from_secs(1));
     app.connect("openrouter", fake.url()).await?;
-    assert_eq!(refused().await?, false, "a new key");
+    assert_eq!(fault().await?, Value::Null, "a new key");
 
     fake.script(streamed("OK"));
     app.test("openrouter").await?;
     fake.script(refusal(401, no_auth));
     let score = app.refused("scoring.score", posting).await;
     assert_eq!(score, Some(ErrorCode::AuthFailed));
-    assert_eq!(refused().await?, true, "real work");
+    assert_eq!(fault().await?, "auth_failed", "real work");
     for (status, body) in [
         (500, r#"{"error":{"message":"oops"}}"#),
         (404, "<html>Not found</html>"),
     ] {
         fake.script(refusal(status, body));
         app.test("openrouter").await?;
-        assert_eq!(refused().await?, true, "after a {status}");
+        assert_eq!(fault().await?, "auth_failed", "after a {status}");
     }
     fake.script(streamed("OK"));
     app.test("openrouter").await?;
-    assert_eq!(refused().await?, false, "an answer");
+    assert_eq!(fault().await?, Value::Null, "an answer");
+    Ok(())
+}
+
+/// The row said "Not working" after 1 failed test and 1,600 good calls. "OK" is an answer of the model, and
+/// no score.
+#[tokio::test]
+async fn r3_10_a_test_that_failed_counts_until_a_call_works_after_it() -> Outcome {
+    let fake = FakeLlm::start().await?;
+    let app = App::new().await?;
+    let fault =
+        async || Ok::<_, Box<dyn Error>>(app.connection("openrouter").await?["fault"].clone());
+    let score = async |reply: Reply| {
+        fake.script(reply);
+        app.seam.run(Duration::from_secs(1));
+        let posting = json!({ "title": "a title", "description": "a".repeat(200) });
+        let input = json!({ "resume": "a resume", "posting": posting });
+        let code = app.refused("scoring.score", input).await;
+        app.seam.run(Duration::from_secs(1));
+        code
+    };
+    let answered = Some(ErrorCode::ScoreUnparseable);
+    app.connect("openrouter", fake.url()).await?;
+    assert_eq!(score(streamed("OK")).await, answered);
+    fake.script(refusal(500, r#"{"error":{"message":"oops"}}"#));
+    assert_eq!(app.test("openrouter").await?["state"], "failed");
+    assert_eq!(fault().await?, "provider_error", "after a good call");
+
+    let too_long = r#"{"error":{"code":400,"message":"too long"}}"#;
+    let failed = score(refusal(400, too_long)).await;
+    assert_eq!(failed, Some(ErrorCode::BadRequest));
+    assert_eq!(fault().await?, "provider_error", "after no answer");
+    assert_eq!(score(streamed("OK")).await, answered);
+    assert_eq!(fault().await?, Value::Null, "after an answer");
+    let test = app.connection("openrouter").await?["last_test"].clone();
+    assert_eq!(test["state"], "failed");
     Ok(())
 }
 
@@ -529,7 +564,7 @@ async fn r3_3_a_new_key_or_address_replaces_the_old_one_and_forgets_its_test() -
             "has_key": true,
             "key_hint": null,
             "last_test": null,
-            "refused": false,
+            "fault": null,
         })
     );
     Ok(())

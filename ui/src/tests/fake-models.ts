@@ -76,7 +76,7 @@ export function fakeModels(waits: () => boolean) {
     if (unsupported) throw refusal("cli_unsupported");
     if (sign_in !== undefined && state !== "signed_in") throw refusal(signInErrors[state]);
     if (routes.every((route) => route.provider === null)) routeAll({ provider, model: null });
-    connected.set(provider, { base_url: base_url || address, has_key: Boolean(key), key_hint: key ? `…${key.slice(-4)}` : null, refused: false, last_test: null });
+    connected.set(provider, { base_url: base_url || address, has_key: Boolean(key), key_hint: key ? `…${key.slice(-4)}` : null, fault: null, last_test: null });
     return providers();
   }
 
@@ -95,8 +95,8 @@ export function fakeModels(waits: () => boolean) {
   function put(provider: Provider, last_test: LastTest): void {
     const connection = connected.get(provider);
     if (!connection) throw new Error(`${provider} is not connected`);
-    const refused = last_test.error_code === "auth_failed" || (connection.refused && last_test.state !== "succeeded");
-    connected.set(provider, { ...connection, last_test, refused });
+    const stands = connection.fault === "auth_failed" && last_test.state !== "succeeded" ? connection.fault : null;
+    connected.set(provider, { ...connection, last_test, fault: stands ?? last_test.error_code });
   }
 
   function test(provider: Provider): Operation {
@@ -143,10 +143,10 @@ export function fakeModels(waits: () => boolean) {
     usedUp,
     /** Ends the last test of `provider`, and gives the event the core sends for it. */
     end,
-    /** The provider refuses its key in real work, and not in a test. */
-    refuse(provider: Provider) {
+    /** How the provider's last call in real work ended, and not in a test: null for an answer. */
+    work(provider: Provider, fault: ErrorCode | null) {
       const connection = connected.get(provider);
-      if (connection) connected.set(provider, { ...connection, refused: true });
+      if (connection) connected.set(provider, { ...connection, fault });
     },
     run(name: string, input: unknown): unknown {
       switch (name) {

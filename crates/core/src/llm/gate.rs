@@ -110,7 +110,10 @@ pub(super) fn enter(
 }
 
 fn pays_extra(db: &Connection, provider: &str) -> Result<bool, StoreError> {
-    Ok(rows::last_word(db, provider)? == Some(LastWord::PaidExtra))
+    Ok(matches!(
+        rows::last_word(db, provider)?,
+        Some((LastWord::PaidExtra, _))
+    ))
 }
 
 /// A press is a try, so a hold with no wait of the provider's own lets it through.

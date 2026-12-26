@@ -167,7 +167,7 @@ async fn r3_3_a_signed_in_tool_is_connected_with_no_key_and_does_all_the_work_at
     app.folder
         .install(CLAUDE, &plays(call(&lines(&answer("OK")))))?;
     app.connect(CLAUDE).await?;
-    let connected = json!({ "base_url": null, "has_key": false, "key_hint": null, "refused": false, "last_test": null });
+    let connected = json!({ "base_url": null, "has_key": false, "key_hint": null, "fault": null, "last_test": null });
     let known = app.known(CLAUDE).await?;
     assert_eq!(known["connection"], connected);
     assert_eq!(known["billing"], "plan");
@@ -319,6 +319,48 @@ async fn r3_4_the_sign_in_is_checked_before_every_call_and_not_only_at_connect()
     assert_eq!(app.ledger().await?.len(), 1, "a refused call was billed");
     app.folder.install(CLAUDE, &plays(good))?;
     assert_eq!(app.work().await?, "OK");
+    Ok(())
+}
+
+/// The check before the call said that a plan pays, and Claude then started on a key. The key may pay for a
+/// part of each such call, so no more work starts until the user connects the plan again or a test works.
+#[tokio::test]
+async fn r3_4_a_plan_whose_tool_starts_on_a_key_says_so_and_gets_no_more_work() -> Outcome {
+    let app = App::new().await?;
+    let on_key =
+        json!({ "type": "system", "subtype": "init", "apiKeySource": "/login managed key" });
+    let on_key = plays(json!({ "on": ["-p"], "out": lines(&[on_key]), "hangs": true }));
+    let good = plays(call(&lines(&answer("OK"))));
+    let refused = Some(ErrorCode::CliStartedOnKey);
+    for connects_again in [true, false] {
+        app.folder.install(CLAUDE, &on_key)?;
+        app.connect(CLAUDE).await?;
+        assert_eq!(app.known(CLAUDE).await?["connection"]["fault"], Value::Null);
+        assert_eq!(code(soon(app.work()).await?), refused);
+        let claude = app.known(CLAUDE).await?;
+        assert_eq!(claude["connection"]["fault"], "cli_started_on_key");
+        assert_eq!(claude["billing"], "plan", "no paid extra usage");
+
+        app.folder.install(CLAUDE, &good)?;
+        let starts = app.folder.log(CLAUDE)?.len();
+        assert_eq!(code(app.work().await), refused);
+        assert_eq!(app.folder.log(CLAUDE)?.len(), starts, "it was started");
+        app.seam.run(Duration::from_secs(1));
+        match connects_again {
+            true => drop(app.connect(CLAUDE).await?),
+            false => drop(app.test(CLAUDE).await?),
+        }
+        assert_eq!(app.known(CLAUDE).await?["connection"]["fault"], Value::Null);
+        assert_eq!(app.work().await?, "OK");
+        app.seam.run(Duration::from_secs(1));
+    }
+    let costs: Vec<_> = app
+        .ledger()
+        .await?
+        .iter()
+        .map(|row| row["cost_source"].clone())
+        .collect();
+    assert_eq!(costs, ["unknown", "plan", "unknown", "plan", "plan"]);
     Ok(())
 }
 

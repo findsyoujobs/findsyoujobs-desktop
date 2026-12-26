@@ -317,7 +317,7 @@ test("a new key goes to the address that the provider has, also where the step s
   const core = fakeCore({ step: "model" });
   const base_url = "https://gateway.example/v1";
   await core.answer("dispatch", { name: "llm.providers.connect", input: { provider: "openrouter", key: "sk-test-key-WXYZ", base_url } });
-  core.models.refuse("openrouter");
+  core.models.work("openrouter", "auth_failed");
   const user = await launch(core);
   await addKey(user, "sk-test-the-second-key");
   await screen.findByRole("button", { name: "Continue with OpenRouter" });
@@ -344,7 +344,7 @@ test("a key that the call for titles finds refused stops counting, and its messa
   await heading("What you want");
   await vi.waitFor(() => expect(modelRow()).toEqual(["AI model", "OpenRouter", "Change"]));
 
-  core.models.refuse("openrouter");
+  core.models.work("openrouter", "auth_failed");
   await emit(eventChannel, core.wanted.end("auth_failed"));
   await vi.waitFor(() => expect(modelRow()).toEqual(["AI model", "OpenRouter refused this key.", "Paste a new key"]));
   await user.click(within(await screen.findByRole("alert")).getByRole("button", { name: "Paste a new key" }));
@@ -360,7 +360,7 @@ test("a plan that its company refused works again once the user signs in and goe
   const core = fakeCore({ step: "model" });
   core.models.plans.set("claude", asha);
   await core.answer("dispatch", { name: "llm.providers.connect", input: { provider: "claude" } });
-  core.models.refuse("claude");
+  core.models.work("claude", "auth_failed");
   const user = await launch(core);
   expect((await screen.findByRole("alert")).textContent).toContain("The AI provider refused your key or sign-in.");
   await vi.waitFor(() => expect(row("Claude Code").textContent).toContain(refusedLine));
@@ -376,7 +376,7 @@ test("in Settings, Job search leads from a refused key to the field for a new on
   const core = fakeCore({ resume, prefs: { titles: ["Cook"] } });
   core.wanted.hold();
   await core.answer("dispatch", { name: "llm.providers.connect", input: { provider: "openrouter", key: "sk-test-key-WXYZ" } });
-  core.models.refuse("openrouter");
+  core.models.work("openrouter", "auth_failed");
   const user = await launch(core);
   await openSettings(user);
   await press(user, "Job search");
@@ -682,7 +682,7 @@ test("in Settings, a plan that its company refused says how to sign in again, an
   core.models.plans.set("claude", asha);
   await core.answer("dispatch", { name: "llm.providers.connect", input: { provider: "openrouter", key: "sk-test-key-WXYZ" } });
   await core.answer("dispatch", { name: "llm.providers.connect", input: { provider: "claude" } });
-  core.models.refuse("claude");
+  core.models.work("claude", "auth_failed");
   const user = await settings(core);
   await vi.waitFor(() => expect(row("Claude Code").textContent).toContain(refusedLine));
   expect(within(row("Claude Code")).getByText("claude auth login")).toBeTruthy();
@@ -693,7 +693,7 @@ test("in Settings, a plan that its company refused says how to sign in again, an
   await screen.findByRole("button", { name: "Test, Claude Code" });
   expect(row("Claude Code").textContent).toContain("nothing extra to pay");
 
-  core.models.refuse("claude");
+  core.models.work("claude", "auth_failed");
   await scoreEnds("auth_failed");
   await vi.waitFor(() => expect(row("Claude Code").textContent).toContain(refusedLine));
   await press(user, "Remove, Claude Code");
@@ -717,6 +717,33 @@ test.each([
   expect(row("Claude Code").textContent).not.toContain("nothing extra to pay");
   expect(row("Claude Code").textContent).not.toContain("Ready");
   expect(row("Claude Code").textContent).toContain("Remove");
+});
+
+test("a row whose Test failed is ready again once real work gets an answer, and not before", async () => {
+  const { core, user } = await planInUse();
+  core.models.verdicts.set("claude", "timeout");
+  await press(user, "Test, Claude Code");
+  await vi.waitFor(() => expect(row("Claude Code").textContent).toContain("Not working"));
+  await scoreEnds("reply_cut");
+  expect(row("Claude Code").textContent).toContain("Not working");
+  core.models.work("claude", null);
+  await scoreEnds(null);
+  await vi.waitFor(() => expect(row("Claude Code").textContent).toContain("Ready"));
+  expect(row("Claude Code").textContent).not.toContain("Not working");
+  expect(within(row("Claude Code")).queryByRole("alert")).toBeNull();
+});
+
+test("a plan whose tool started on an API key says that, and not that the plan is used up", async () => {
+  const { core, user } = await planInUse();
+  core.models.work("claude", "cli_started_on_key");
+  await scoreEnds("cli_started_on_key");
+  await vi.waitFor(() => expect(row("Claude Code").textContent).toContain("Signed in with an API key, which pays for each call. To use your plan, type this in Terminal:"));
+  expect(within(row("Claude Code")).getByRole("alert").textContent).toContain("started the call on an API key, so the app ended it before the answer.");
+  expect(within(row("Claude Code")).getByText("claude auth login")).toBeTruthy();
+  expect(row("Claude Code").textContent).toContain("Not working");
+  expect(row("Claude Code").textContent).not.toContain("used up");
+  await press(user, "Connect, Claude Code");
+  await vi.waitFor(() => expect(row("Claude Code").textContent).toContain("Ready"));
 });
 
 test("a connected plan whose tool stops answering is not ready", async () => {

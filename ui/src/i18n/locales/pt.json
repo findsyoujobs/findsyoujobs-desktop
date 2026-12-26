@@ -664,6 +664,7 @@
     "cli_signed_out": "Ninguém entrou na conta deste plano. Entre e tente de novo.",
     "cli_pays_per_call": "A ferramenta de linha de comando deste plano está com login de uma chave de API, que paga por chamada. Entre com seu plano e tente de novo.",
     "cli_overridden": "Uma variável neste computador aponta a ferramenta deste plano para uma chave ou outro endereço. A página Modelos de IA diz qual é. Remova-a e abra o app de novo.",
+    "cli_started_on_key": "A ferramenta de linha de comando deste plano iniciou a chamada com uma chave de API, então o app a encerrou antes da resposta. A chave ainda pode pagar uma parte. Entre com seu plano e tente de novo.",
     "cli_unsupported": "O app ainda não pode usar este plano. Use uma chave de API.",
     "keychain_unavailable": "O app não conseguiu usar as chaves deste computador. Desbloqueie-as e tente de novo.",
     "score_unparseable": "A resposta do modelo de IA não tinha uma pontuação que o app consiga ler.",

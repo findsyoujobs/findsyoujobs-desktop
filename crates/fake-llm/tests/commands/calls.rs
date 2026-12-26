@@ -7,7 +7,7 @@ use std::process::Command;
 use std::time::Duration;
 
 use findsyoujobs_core::error::ErrorCode;
-use findsyoujobs_core::llm::{Reach, Role, Usage};
+use findsyoujobs_core::llm::{Failure, Reach, Role, Usage};
 use serde_json::{Value, json};
 
 use crate::rig::{
@@ -395,7 +395,8 @@ async fn r3_6_a_call_on_paid_extra_usage_says_so_with_its_cost() -> Outcome {
 async fn r3_4_a_call_that_starts_on_an_api_key_is_ended_with_all_it_started() -> Outcome {
     for source in ["ANTHROPIC_API_KEY", "apiKeyHelper", "/login managed key"] {
         let init = json!({ "type": "system", "subtype": "init", "apiKeySource": source });
-        ends_all(&init, ErrorCode::CliPaysPerCall).await?;
+        let failure = ends_all(&init, ErrorCode::CliStartedOnKey).await?;
+        assert!(!failure.usage.pays_extra, "{failure:?}");
     }
     Ok(())
 }
@@ -403,10 +404,11 @@ async fn r3_4_a_call_that_starts_on_an_api_key_is_ended_with_all_it_started() ->
 #[tokio::test]
 async fn r3_4_a_lost_network_ends_the_tool_and_all_it_started() -> Outcome {
     let retry = json!({ "type": "system", "subtype": "api_retry", "attempt": 1, "error_status": null, "error": "unknown" });
-    ends_all(&retry, ErrorCode::Network).await
+    ends_all(&retry, ErrorCode::Network).await?;
+    Ok(())
 }
 
-async fn ends_all(event: &Value, code: ErrorCode) -> Outcome {
+async fn ends_all(event: &Value, code: ErrorCode) -> Result<Box<Failure>, Box<dyn Error>> {
     let rig = Rig::new()?;
     let child = Grandchild::expected().await?;
     let run = json!({ "child": child.address()?, "hangs": true, "out": lines(std::slice::from_ref(event)) });
@@ -415,7 +417,7 @@ async fn ends_all(event: &Value, code: ErrorCode) -> Outcome {
     died?;
     let failure = failure?;
     assert_eq!(failure.error.code(), code, "{failure:?}");
-    Ok(())
+    Ok(failure)
 }
 
 /// Claude says at each retry what the server answered, and goes on by itself.

@@ -95,7 +95,7 @@ fn event(
     let subtype = event["subtype"].as_str();
     let kind = event["type"].as_str();
     match kind.ok_or_else(|| failure(ErrorCode::UnknownReply, "an event names no kind"))? {
-        "system" if subtype == Some("init") => starts_on_the_plan(event, heard)?,
+        "system" if subtype == Some("init") => starts_on_the_plan(event)?,
         "system" if subtype == Some("api_retry") && event["error_status"].is_null() => {
             return Err(failure(ErrorCode::Network, "it lost the network"));
         }
@@ -125,13 +125,12 @@ fn event(
 
 /// Anthropic's `@anthropic-ai/claude-agent-sdk` types `apiKeySource` as `none` for a sign-in on a plan, and
 /// as the place of the key for every other one.
-fn starts_on_the_plan(init: &Value, heard: &mut Heard) -> Result<(), CoreError> {
+fn starts_on_the_plan(init: &Value) -> Result<(), CoreError> {
     match init["apiKeySource"].as_str() {
         None | Some("none") => Ok(()),
         Some(source) => {
-            heard.usage.pays_extra = true;
             let why = format!("it pays by the API key of {source}");
-            Err(failure(ErrorCode::CliPaysPerCall, &why))
+            Err(failure(ErrorCode::CliStartedOnKey, &why))
         }
     }
 }

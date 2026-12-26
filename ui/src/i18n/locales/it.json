@@ -664,6 +664,7 @@
     "cli_signed_out": "Nessuno ha effettuato l'accesso a questo piano. Accedi e riprova.",
     "cli_pays_per_call": "Lo strumento a riga di comando di questo piano ha l'accesso con una chiave API, che paga ogni chiamata. Accedi con il tuo piano e riprova.",
     "cli_overridden": "Una variabile di questo computer indirizza lo strumento di questo piano a una chiave o a un altro indirizzo. La pagina Modelli di IA dice quale. Rimuovila, poi riapri l'app.",
+    "cli_started_on_key": "Lo strumento a riga di comando di questo piano ha avviato la chiamata con una chiave API, quindi l'app l'ha terminata prima della risposta. La chiave potrebbe comunque pagarne una parte. Accedi con il tuo piano e riprova.",
     "cli_unsupported": "L'app non può ancora usare questo piano. Usa invece una chiave API.",
     "keychain_unavailable": "L'app non ha potuto usare il portachiavi di questo computer. Sbloccalo e riprova.",
     "score_unparseable": "La risposta del modello di IA non conteneva un punteggio leggibile dall'app.",

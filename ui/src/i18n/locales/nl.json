@@ -664,6 +664,7 @@
     "cli_signed_out": "Niemand is ingelogd bij dit abonnement. Log in en probeer het opnieuw.",
     "cli_pays_per_call": "De opdrachtregeltool voor dit abonnement is ingelogd met een API-sleutel, die voor elke aanroep betaalt. Log in met je abonnement en probeer het opnieuw.",
     "cli_overridden": "Een variabele op deze computer stuurt de tool van dit abonnement naar een sleutel of een ander adres. De pagina AI-modellen noemt de naam. Verwijder de variabele en open de app opnieuw.",
+    "cli_started_on_key": "De opdrachtregeltool voor dit abonnement startte de aanroep met een API-sleutel, dus de app heeft hem voor het antwoord beëindigd. De sleutel kan toch een deel betalen. Log in met je abonnement en probeer het opnieuw.",
     "cli_unsupported": "De app kan dit abonnement nog niet gebruiken. Gebruik in plaats daarvan een API-sleutel.",
     "keychain_unavailable": "De app kon de sleutelhanger van deze computer niet gebruiken. Ontgrendel hem en probeer het opnieuw.",
     "score_unparseable": "Het antwoord van het AI-model bevatte geen score die de app kan lezen.",

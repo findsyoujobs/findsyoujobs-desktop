@@ -74,20 +74,39 @@ async fn r3_10_only_a_call_that_tells_something_of_the_key_or_the_plan_is_the_la
         (9, "failed", "auth_failed", "plan", None),
         (10, "failed", "timeout", "plan", None),
         (11, "ok", "", "plan", Some(LastWord::Worked)),
-        (12, "failed", "auth_failed", "plan", Some(LastWord::Refused)),
-        (13, "failed", "network", "plan", Some(LastWord::Refused)),
+        (
+            12,
+            "failed",
+            "auth_failed",
+            "plan",
+            Some(LastWord::Refused("auth_failed".to_owned())),
+        ),
+        (
+            13,
+            "failed",
+            "network",
+            "plan",
+            Some(LastWord::Refused("auth_failed".to_owned())),
+        ),
         (
             14,
             "cancelled",
             "cancelled",
             "plan",
-            Some(LastWord::Refused),
+            Some(LastWord::Refused("auth_failed".to_owned())),
         ),
         (15, "ok", "", "extra_usage", Some(LastWord::PaidExtra)),
         (16, "failed", "timeout", "plan", Some(LastWord::PaidExtra)),
         (17, "ok", "", "plan", Some(LastWord::Worked)),
         (
             18,
+            "failed",
+            "cli_started_on_key",
+            "unknown",
+            Some(LastWord::Refused("cli_started_on_key".to_owned())),
+        ),
+        (
+            19,
             "failed",
             "reply_cut",
             "extra_usage",
@@ -102,7 +121,7 @@ async fn r3_10_only_a_call_that_tells_something_of_the_key_or_the_plan_is_the_la
             )?;
             llm::last_word(db, "claude")
         });
-        assert_eq!(last.await?, expected, "{at}");
+        assert_eq!(last.await?.map(|(word, _)| word), expected, "{at}");
     }
     Ok(())
 }

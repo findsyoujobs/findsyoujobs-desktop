@@ -116,6 +116,7 @@ fn r1_6_the_contract_holds_the_error_codes_the_events_and_their_channel() -> Out
             "cli_signed_out",
             "cli_pays_per_call",
             "cli_overridden",
+            "cli_started_on_key",
             "cli_unsupported",
             "keychain_unavailable",
             "score_unparseable",

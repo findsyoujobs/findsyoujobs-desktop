@@ -81,9 +81,9 @@ pub struct ConnectedProvider {
     /// The provider's public prefix, "…" and the key's last 4 characters, or null when that would
     /// leave too little of the key hidden.
     pub key_hint: Option<String>,
-    /// A call since the key or the plan was connected ended in `auth_failed`, and none worked after it. No
-    /// work can go through it until the candidate gives a new key or signs in again.
-    pub refused: bool,
+    /// Why its last result was bad, or null. `auth_failed` and `cli_started_on_key` come from any call, and any
+    /// other code from a test. It stands until a call works.
+    pub fault: Option<ErrorCode>,
     /// Null until this connection is tested.
     pub last_test: Option<LastTest>,
 }
@@ -216,10 +216,11 @@ pub async fn providers(ctx: Ctx, _input: NoInput) -> Result<Providers, CoreError
             base_url: row.base_url.or(preset.base_url.map(str::to_owned)),
             has_key: row.has_key,
             key_hint: row.key_hint,
-            refused: last == Some(LastWord::Refused),
+            fault: fault(last.as_ref(), test.as_ref().map(|(test, _)| test))?,
             last_test: test.map(last_test).transpose()?,
         };
-        connected.push((provider, last == Some(LastWord::PaidExtra), shown));
+        let pays_extra = matches!(last, Some((LastWord::PaidExtra, _)));
+        connected.push((provider, pays_extra, shown));
     }
     let providers = Provider::ALL.map(|provider| {
         let place = connected.iter().position(|(known, ..)| *known == provider);
@@ -493,7 +494,8 @@ pub(crate) async fn run_test(run: OpCtx, input: ProviderInput) -> Result<TestAns
     })
 }
 
-/// The provider and the model that the candidate chose for `kind`.
+/// The provider and the model that the candidate chose for `kind`. A plan whose tool started on a key gets no
+/// more work until a test works or the candidate connects it again, because that key can pay for each try.
 pub(super) async fn routed(ctx: &Ctx, kind: Kind) -> Result<Target, CoreError> {
     let read = ctx.store.read(move |db| {
         let route = rows::route(db, kind.name())?;
@@ -501,14 +503,22 @@ pub(super) async fn routed(ctx: &Ctx, kind: Kind) -> Result<Target, CoreError> {
             Some(provider) => rows::provider(db, provider)?,
             None => None,
         };
-        Ok((row, route.model))
+        let last = match &row {
+            Some(row) => rows::last_word(db, &row.provider)?,
+            None => None,
+        };
+        Ok((row, route.model, last))
     });
-    let (Some(row), Some(model)) = read.await? else {
+    let (Some(row), Some(model), last) = read.await? else {
         return Err(CoreError::new(
             ErrorCode::NoModel,
             format!("no model does the work {}", kind.name()),
         ));
     };
+    if fault(last.as_ref(), None)? == Some(ErrorCode::CliStartedOnKey) {
+        let why = "the last call started on an API key, and no call worked since";
+        return Err(CoreError::new(ErrorCode::CliStartedOnKey, why));
+    }
     let provider = known("provider", &row.provider)?;
     target(ctx, provider, &row, model).await
 }
@@ -574,6 +584,20 @@ async fn first_model(
         let detail = format!("{} lists no model", provider.name());
         CoreError::new(ErrorCode::ModelUnavailable, detail)
     })
+}
+
+/// A refusal stands whatever a later test says, because only a call that works ends it.
+fn fault(
+    last: Option<&(LastWord, i64)>,
+    test: Option<&ops::Operation>,
+) -> Result<Option<ErrorCode>, CoreError> {
+    let code = match (last, test) {
+        (Some((LastWord::Refused(code), _)), _) => Some(code.as_str()),
+        (Some((_, ended_at)), Some(test)) if test.finished_at < Some(*ended_at) => None,
+        (_, Some(test)) if test.state == State::Failed => test.error_code.as_deref(),
+        _ => None,
+    };
+    code.map(|code| known("error_code", code)).transpose()
 }
 
 fn last_test((row, result): (ops::Operation, Option<Value>)) -> Result<LastTest, CoreError> {

@@ -132,7 +132,7 @@ test("a key that real work finds refused stops being ready on the page that is o
   const { core, user } = await launch();
   await connect(user);
   await waitFor(() => expect(row("OpenRouter").textContent).toContain("Ready"));
-  core.models.refuse("openrouter");
+  core.models.work("openrouter", "auth_failed");
   await emit(eventChannel, { type: "operation.changed", id: "score-1", kind: "scoring", state: "failed", error_code: "auth_failed", progress: null, progress_note: null });
   await waitFor(() => expect(row("OpenRouter").textContent).toContain("OpenRouter refused this key."));
   expect(row("OpenRouter").textContent).not.toContain("Ready");
@@ -288,7 +288,7 @@ const until = new Date(2026, 11, 26).getTime();
 function pausedCore(hold: Partial<Hold>): FakeCore {
   const core = fakeCore();
   core.models.run("llm.providers.connect", { provider: "openrouter", key, base_url: "" });
-  if (hold.reason === "auth_failed") core.models.refuse("openrouter");
+  if (hold.reason === "auth_failed") core.models.work("openrouter", "auth_failed");
   core.usage.hold({ reason: "paused", provider: "openrouter", model: null, detail: "503 overloaded", until, waiting: 4, ...hold });
   return core;
 }

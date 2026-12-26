@@ -664,6 +664,7 @@
     "cli_signed_out": "Niemand ist bei diesem Tarif angemeldet. Melde dich an und versuche es noch einmal.",
     "cli_pays_per_call": "Das Kommandozeilenprogramm für diesen Tarif ist mit einem API-Schlüssel angemeldet, der für jeden Aufruf zahlt. Melde dich mit deinem Tarif an und versuche es noch einmal.",
     "cli_overridden": "Eine Variable auf diesem Computer lenkt das Programm dieses Tarifs auf einen Schlüssel oder eine andere Adresse um. Die Seite KI-Modelle nennt sie. Entferne sie und öffne die App dann neu.",
+    "cli_started_on_key": "Das Kommandozeilenprogramm für diesen Tarif hat den Aufruf mit einem API-Schlüssel gestartet, darum hat die App ihn vor der Antwort beendet. Ein Teil kann trotzdem über den Schlüssel abgerechnet werden. Melde dich mit deinem Tarif an und versuche es noch einmal.",
     "cli_unsupported": "Die App kann diesen Tarif noch nicht nutzen. Nimm stattdessen einen API-Schlüssel.",
     "keychain_unavailable": "Die App konnte den Schlüsselbund dieses Computers nicht verwenden. Entsperre ihn und versuche es noch einmal.",
     "score_unparseable": "Die Antwort des KI-Modells enthielt keine Bewertung, die die App lesen kann.",

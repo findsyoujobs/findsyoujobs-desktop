@@ -12,7 +12,7 @@ import type { UsageStore } from "../usage/store";
 import { Group } from "./Card";
 import { quiet, strong } from "./controls";
 import { anyCost, checkCost, paidWords, readsResume } from "./cost";
-import { exampleAddress, isAllOff, type Kept, type ModelsStore, pickOf, subscriptionOf } from "./models";
+import { exampleAddress, isAllOff, isRefused, type Kept, type ModelsStore, pickOf, subscriptionOf } from "./models";
 import { Opened } from "./Opened";
 
 type Props = {
@@ -67,9 +67,9 @@ function optionName(t: Translate, { provider, company }: KnownProvider, isOnly: 
 const plans = { missing: "missing", signed_out: "sign_in", pays_per_call: "sign_in", overridden: "failed", signed_in: "ready" } as const satisfies Record<Subscription["state"], Health>;
 
 /** Tells if a tool is on this computer, and nobody is signed in to its plan or the company refused who is. */
-function needsSignIn(kept: Kept, { provider, command, connection }: KnownProvider): boolean {
-  const state = subscriptionOf(kept, provider)?.state;
-  return state === "signed_out" || state === "pays_per_call" || (state === "signed_in" && command !== null && connection?.refused === true);
+function needsSignIn(kept: Kept, known: KnownProvider): boolean {
+  const state = subscriptionOf(kept, known.provider)?.state;
+  return state === "signed_out" || state === "pays_per_call" || (state === "signed_in" && isRefused(known));
 }
 
 /** Tells if the app asked who is signed in to a plan, and got no answer. */
@@ -81,7 +81,7 @@ function isUnknown(kept: Kept, { provider }: KnownProvider): boolean {
 function isShut(kept: Kept, known: KnownProvider): boolean {
   const { provider, connection } = known;
   const plan = subscriptionOf(kept, provider);
-  return connection !== null && (connection.refused || isUnknown(kept, known) || (plan !== undefined && plan.state !== "signed_in"));
+  return connection !== null && (isRefused(known) || isUnknown(kept, known) || (plan !== undefined && plan.state !== "signed_in"));
 }
 
 function healthOf({ kept, known }: OptionProps, isPaused: boolean): Health {
@@ -98,18 +98,18 @@ function healthOf({ kept, known }: OptionProps, isPaused: boolean): Health {
     case "waiting":
       return "testing";
     case "succeeded":
-      return "ready";
     case "failed":
-      return "failed";
+      return connection.fault === null ? "ready" : "failed";
     default:
       return plan === "signed_in" ? "ready" : "untested";
   }
 }
 
 /** Who is signed in to a plan and what its calls cost, or how the user gets there. */
-function planLine({ shell: { t }, kept, known: { provider, connection, billing } }: OptionProps): string {
+function planLine({ shell: { t }, kept, known }: OptionProps): string {
+  const { provider, connection, billing } = known;
   const plan = subscriptionOf(kept, provider);
-  if (connection?.refused && plan?.state === "signed_in") return t("models.plan.refused");
+  if (plan?.state === "signed_in" && isRefused(known)) return t(connection?.fault === "cli_started_on_key" ? "models.plan.pays_per_call" : "models.plan.refused");
   switch (plan?.state) {
     case undefined:
       return t(kept.plans[provider] ? "models.plan.unknown" : "models.plan.looking");
@@ -157,9 +157,10 @@ function Tile({ company }: { company: Company }) {
 }
 
 /** Tells if the provider takes a key and has none that it accepts. */
-function needsKey({ provider, command, connection }: KnownProvider): boolean {
+function needsKey(known: KnownProvider): boolean {
+  const { provider, command, connection } = known;
   if (command !== null || connection === null) return false;
-  return connection.refused || connection.last_test?.error_code === "key_missing" || (!connection.has_key && provider !== "local");
+  return isRefused(known) || connection.fault === "key_missing" || (!connection.has_key && provider !== "local");
 }
 
 function openLink(url: string): void {
@@ -259,10 +260,11 @@ function intoView(shown: HTMLElement | null): void {
   shown?.scrollIntoView({ block: "nearest" });
 }
 
-/** What the last call said: a refused key, a check that failed, or the model that answered. */
+/** What the last result said: why the provider does not work, or the model that answered the test. */
 function Verdict({ shell: { t, settings }, inOnboarding, kept, known }: OptionProps) {
   const { company, command, connection } = known;
-  const test = connection?.last_test;
+  const fault = connection?.fault;
+  const answer = connection?.last_test?.answer;
   const bad = (title: string, code: ErrorCode): ReactNode => (
     <div role="alert" ref={inOnboarding ? intoView : null} className="flex gap-2.5 rounded-xl bg-badSoft px-3.5 py-3">
       <span className="pt-px text-bad">
@@ -279,10 +281,10 @@ function Verdict({ shell: { t, settings }, inOnboarding, kept, known }: OptionPr
       </div>
     </div>
   );
-  if (connection?.refused) return bad(command ? t("error.auth_failed") : t("models.refused", { name: companyName(t, company) }), "auth_failed");
-  if (test?.state === "failed" && test.error_code) return bad(t(test.error_code === "network" ? "models.unreachable" : `error.${test.error_code}`), test.error_code);
-  if (!test?.answer) return null;
-  const { model, latency_ms, cost_usd, cost_source } = test.answer;
+  if (fault === "auth_failed" && command === null) return bad(t("models.refused", { name: companyName(t, company) }), fault);
+  if (fault) return bad(t(fault === "network" ? "models.unreachable" : `error.${fault}`), fault);
+  if (!answer) return null;
+  const { model, latency_ms, cost_usd, cost_source } = answer;
   const time = new Intl.NumberFormat(settings.language, { style: "unit", unit: "second", maximumSignificantDigits: 2 }).format(latency_ms / 1000);
   const cost = cost_usd === null ? "" : dollars(settings.language, cost_usd);
   const date = new Intl.DateTimeFormat(settings.language, { dateStyle: "medium", timeZone: "UTC" }).format(new Date(kept.pricesChecked));
@@ -351,7 +353,7 @@ function Buttons({ shell, store, usage, inOnboarding, kept, known, holds, health
         </>
       );
     }
-    if (state === "signed_in" && !inOnboarding && (connection === null || connection.refused)) {
+    if (state === "signed_in" && !inOnboarding && (connection === null || isRefused(known))) {
       return (
         <>
           {button(t("models.plan.connect"), () => store.connect({ provider }), strong, kept.busy.includes(provider))}
@@ -508,12 +510,13 @@ export function Providers(props: Props) {
 }
 
 /** What the user does about a provider that can't work. */
-export function fixWords(t: Translate, { command, connection }: KnownProvider): string {
-  return t(command === null && connection?.refused ? "models.new_key" : "models.set_up");
+export function fixWords(t: Translate, known: KnownProvider): string {
+  return t(known.command === null && isRefused(known) ? "models.new_key" : "models.set_up");
 }
 
 /** Why a connected provider can't work, in 1 line. */
-export function whyNot(t: Translate, { provider, company, command, connection }: KnownProvider): string {
-  if (connection?.refused && command === null) return t("models.refused", { name: companyName(t, company) });
+export function whyNot(t: Translate, known: KnownProvider): string {
+  const { provider, company, command } = known;
+  if (command === null && isRefused(known)) return t("models.refused", { name: companyName(t, company) });
   return `${t(`models.name.${provider}`)} · ${t("models.state.failed")}`;
 }

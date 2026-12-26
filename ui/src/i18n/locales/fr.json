@@ -664,6 +664,7 @@
     "cli_signed_out": "Personne n'est connecté à ce forfait. Connectez-vous, puis réessayez.",
     "cli_pays_per_call": "L'outil en ligne de commande de ce forfait est connecté avec une clé API, qui paie chaque appel. Connectez-vous avec votre forfait, puis réessayez.",
     "cli_overridden": "Une variable de cet ordinateur dirige l'outil de ce forfait vers une clé ou une autre adresse. La page Modèles d'IA la nomme. Supprimez-la, puis rouvrez l'application.",
+    "cli_started_on_key": "L'outil en ligne de commande de ce forfait a lancé l'appel avec une clé API, donc l'application l'a arrêté avant la réponse. La clé peut quand même en payer une partie. Connectez-vous avec votre forfait, puis réessayez.",
     "cli_unsupported": "L'app ne peut pas encore utiliser ce forfait. Utilisez plutôt une clé API.",
     "keychain_unavailable": "L'app n'a pas pu utiliser le trousseau de cet ordinateur. Déverrouillez-le et réessayez.",
     "score_unparseable": "La réponse du modèle d'IA ne contenait aucun score lisible par l'app.",
