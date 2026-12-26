@@ -236,7 +236,7 @@ The AI model comes before the resume, so Build my profile can call the model (Fl
 
 **Step 1, "Language and country".** 2 selects side by side: "The app's language", which lists the languages of [section 7][s-a11y], and "Your country", which lists every country. The line under them reads "Sets currency, dates and job boards. India, the US, Germany and Australia have their own defaults. Every other country gets the general ones. Change any of them in Settings." The button is "Continue". With no country picked it is disabled, beside "Pick your country to go on."
 
-**Step 2, "AI model".** The line "Your resume goes only to the provider you pick." heads a list of radio rows (radius 12).
+**Step 2, "AI model".** The line "Your resume goes only to the provider you pick." heads a list with 1 box per company (radius 12). The box names the company, and every way to connect it stands below, its plan above its API key (Requirement, maintainer, 2026-12-26, which wins over the canvas's list). A company with 1 way is a radio row by itself. The boxes are Anthropic, OpenAI, Google, xAI, Z.ai, OpenRouter, OpenCode and "A model on this computer". No box folds, so a user sees every way with no press.
 
 | Row | Its line | Its control |
 |---|---|---|
@@ -1269,7 +1269,7 @@ Each flow is numbered steps that name the screens and controls of [section 4][s-
 ### 8.1 First run
 
 1. Onboarding opens on step 1 ([section 4.2][s-onb]). The candidate picks "The app's language" and "Your country", then presses "Continue".
-2. Step 2, "AI model", lists Claude, Codex and Gemini with their state. The candidate presses "Continue with Claude", or adds a key under "An API key" and presses "Check key".
+2. Step 2, "AI model", lists each company with its plan and its API key. The candidate presses "Continue with Claude", or adds a key under "An API key" and presses "Check key".
 3. Step 3, "Your resume". The candidate drops a file or presses "Choose a file". The step shows "Reading page 2 of 2", then the profile it read and its 3 checks, and the candidate presses "Continue".
 4. A candidate with no resume presses "Fill in my profile by hand" instead. Build my profile's 4 pages end with "Write my resume", then "Use this resume".
 5. Step 4, "What you want". The candidate sets titles, places, the right to work, "Where you work", the lowest pay and the job types, then presses "Continue".

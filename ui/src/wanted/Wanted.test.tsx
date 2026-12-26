@@ -265,9 +265,9 @@ test("a provider connected in Settings starts the 1 call for a kept resume, and 
   const { core, user } = await launch(fakeCore({ resume, prefs: { titles: ["Cook"] } }));
   expect(core.wanted.calls()).toBe(0);
   await user.click(screen.getByRole("button", { name: "AI models" }));
-  await user.click(await screen.findByRole("button", { name: "Set up, OpenRouter" }));
+  await user.click(await screen.findByRole("button", { name: "Add a key, OpenRouter" }));
   await user.type(screen.getByLabelText("API key"), "sk-test-key-WXYZ");
-  await user.click(screen.getByRole("button", { name: "Save" }));
+  await user.click(screen.getByRole("button", { name: "Check key" }));
   await vi.waitFor(() => expect(core.wanted.calls()).toBe(1));
   await user.click(screen.getByRole("button", { name: "Job search" }));
   expect(await screen.findByRole("button", { name: "Add Backend Engineer" })).toBeTruthy();

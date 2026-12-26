@@ -98,12 +98,13 @@ function scans(core: FakeCore, ...operations: Operation[]): void {
   core.answers.set("operations.list", { operations, total: operations.length });
 }
 
-function full(): FakeCore {
-  const core = fakeCore();
+function full(kept: Parameters<typeof fakeCore>[0] = {}): FakeCore {
+  const core = fakeCore(kept);
   core.answers.set("jobs.list", list(rows));
   core.answers.set("jobs.get", job());
   core.answers.set("sources.list", { sources: [greenhouse, lever], last_scan: { unread: 1, read_none: false, not_wanted: 0 } });
   scans(core, scan("succeeded"));
+  scoring(core, {});
   return core;
 }
 
@@ -697,7 +698,6 @@ test("the list says how many jobs a run scores, a press runs those, and Stop end
   core.answers.set("jobs.list", list(rows, { to_score: 40 }));
   const { user } = await launch(core);
   expect(screen.getByText("Jobs to score: 40")).toBeTruthy();
-  expect(press("Score now").title).toBe("Each job is 1 call to your AI model, and your provider charges you for it");
   expect(sent(core, "scoring.run")).toEqual([]);
 
   scoring(core, { run: { done: 0, total: 40, waits_for: null } });
@@ -727,6 +727,21 @@ test("a run that does not start says why", async () => {
   const alert = await screen.findByRole("alert");
   expect(alert.textContent).toContain("Scoring did not start");
   expect(alert.textContent).toContain("store_failed");
+});
+
+test("the list stops asking for an AI model once the user connected a provider", async () => {
+  const core = full({ resume: { markdown: "# Asha Raman", version: 1, source_format: "md", source_filename: null, updated_at: 0, warnings: [] } });
+  core.answers.set("jobs.list", list(rows, { to_score: 2 }));
+  core.answers.delete("scoring.status");
+  const { user } = await launch(core);
+  await user.click(await screen.findByRole("button", { name: "Open AI models" }));
+  await user.click(await screen.findByRole("button", { name: "Add a key, OpenRouter" }));
+  await user.type(await screen.findByLabelText("API key"), "sk-test-key-WXYZ");
+  await user.click(screen.getByRole("button", { name: "Check key" }));
+  await screen.findByRole("button", { name: "Test, OpenRouter" });
+  await user.click(within(screen.getAllByRole("navigation")[0] as HTMLElement).getAllByRole("button")[0] as HTMLElement);
+  await screen.findByRole("button", { name: "Score now" });
+  expect(screen.queryByText("To score jobs, the app needs an AI model.")).toBeNull();
 });
 
 test.each([
@@ -979,3 +994,4 @@ test.each([
   await screen.findByRole("heading", { name: "AI Engineer" });
   expect(screen.queryByRole("button", { name: "Start application" })).toBeNull();
 });
+

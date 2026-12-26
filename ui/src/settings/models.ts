@@ -10,6 +10,8 @@ export type Kept = {
   providers: KnownProvider[];
   pricesChecked: string;
   routes: Route[];
+  /** The core keeps a resume that no model was asked to read. The next model that gets that work reads it. */
+  resumeWaits: boolean;
   lists: Partial<Record<Provider, List | undefined>>;
   /** The provider whose key and address the user types. */
   form: Form | undefined;
@@ -23,6 +25,7 @@ export type ModelsState = Loading | Unopened | Kept;
 export type ModelsStore = {
   read: () => ModelsState;
   subscribe: (changed: () => void) => () => void;
+  /** Loads the providers, the routes, and the models of each provider that lists them without its key. */
   open: () => void;
   list: (provider: Provider) => void;
   edit: (provider: Provider | undefined) => void;
@@ -31,6 +34,11 @@ export type ModelsStore = {
   test: (provider: Provider) => void;
   route: (route: SetRoute) => void;
 };
+
+/** Tells if no provider does any work yet. The next one connected then gets every kind of it. */
+export function isAllOff({ routes }: Kept): boolean {
+  return routes.every(({ provider }) => provider === null);
+}
 
 /** Tells if the core lists the provider's models without its key. The rest wait for a test, because only a test and a model call may read the keychain. */
 export function listsWithoutKey({ connection, default_base_url }: KnownProvider): boolean {
@@ -73,9 +81,9 @@ export function startModels(changed: () => void): ModelsStore {
     asked += 1;
     const turn = asked;
     const { providers, prices_checked } = await ask();
-    const { routes } = await call("llm.routes.get", {});
+    const { routes, resume_waits } = await call("llm.routes.get", {});
     if (turn !== asked) return;
-    const kept = { providers, pricesChecked: prices_checked, routes };
+    const kept = { providers, pricesChecked: prices_checked, routes, resumeWaits: resume_waits };
     show(state.phase === "kept" ? { ...state, ...kept } : { phase: "kept", ...kept, lists: {}, form: undefined, failed: undefined });
   }
 
@@ -94,8 +102,10 @@ export function startModels(changed: () => void): ModelsStore {
     if (listening) return;
     listening = true;
     try {
-      await on("operation.changed", ({ id, kind, state: now }) => {
-        if (kind === "llm_test" && now !== "queued" && now !== "running") void showTest(id).catch(refused);
+      await on("operation.changed", ({ id, kind, state: now, error_code }) => {
+        if (now === "queued" || now === "running") return;
+        if (kind === "llm_test") void showTest(id).catch(refused);
+        else if (error_code === "auth_failed") void relist().catch(refused);
       });
     } catch (error: unknown) {
       listening = false;
@@ -140,21 +150,34 @@ export function startModels(changed: () => void): ModelsStore {
     }
   }
 
+  /** Says why the core did not connect `provider`: in its form, or above the list if it has none open. */
+  function notConnected(provider: Provider, error: unknown): void {
+    if (state.phase === "kept" && state.form?.provider === provider) {
+      reportError(error);
+      change({ form: { provider, saving: false, error } });
+      return;
+    }
+    refused(error);
+  }
+
   async function connect(input: Connect): Promise<void> {
     const { provider } = input;
+    change({ failed: undefined });
     changeForm(provider, { provider, saving: true, error: undefined });
     try {
       await refresh(() => call("llm.providers.connect", input));
     } catch (error: unknown) {
-      reportError(error);
-      changeForm(provider, { provider, saving: false, error });
+      notConnected(provider, error);
       return;
     }
     changeForm(provider, undefined);
     changed();
     if (state.phase !== "kept") return;
     change({ lists: { ...state.lists, [provider]: undefined } });
-    if (state.providers.some((known) => known.provider === provider && listsWithoutKey(known))) await list(provider);
+    const known = state.providers.find((each) => each.provider === provider);
+    const listing = known && listsWithoutKey(known) ? list(provider) : undefined;
+    await attempt(() => test(provider));
+    await listing;
   }
 
   async function test(provider: Provider): Promise<void> {
@@ -170,8 +193,8 @@ export function startModels(changed: () => void): ModelsStore {
     asked += 1;
     const turn = asked;
     try {
-      const { routes } = await call("llm.routes.set", next);
-      if (turn === asked) change({ routes });
+      const { routes, resume_waits } = await call("llm.routes.set", next);
+      if (turn === asked) change({ routes, resumeWaits: resume_waits });
       changed();
     } catch (error: unknown) {
       if (turn === asked) change({ routes: before });

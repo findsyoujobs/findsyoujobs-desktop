@@ -20,6 +20,7 @@ const sameInEnglish = {
   "discover.workplace.hybrid": ["de"],
   "general.system": ["de"],
   "mailbox.form.port": ["de", "fr", "pl"],
+  "models.details": ["de", "nl"],
   "models.name.opencode": codes,
   "models.name.openrouter": codes,
   "models.name.zai": codes,

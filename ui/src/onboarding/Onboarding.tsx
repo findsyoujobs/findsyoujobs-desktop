@@ -9,7 +9,7 @@ import { Icon } from "../icons";
 import { sendReady } from "../ready";
 import { fileKinds } from "../resume/MyResume";
 import type { ResumeState, ResumeStore } from "../resume/resume";
-import { Providers } from "../settings/AiModels";
+import { Providers } from "../settings/Providers";
 import { quiet } from "../settings/controls";
 import { CountrySelect, LanguageSelect } from "../settings/General";
 import type { ModelsState, ModelsStore } from "../settings/models";
@@ -184,12 +184,10 @@ function LanguageStep(props: Props) {
 }
 
 function ModelStep(props: Props) {
-  const { shell, onboarding, models, resume, usage, going } = props;
+  const { shell, onboarding, models, usage, going } = props;
   const { t } = shell;
   const state = useSyncExternalStore(models.subscribe, models.read);
-  const { kept } = useSyncExternalStore(resume.subscribe, resume.read);
   const isWithout = state.phase === "kept" && state.providers.every(({ connection }) => connection === null);
-  const startsRead = isWithout && kept.phase === "kept" && kept.resume !== null;
   return (
     <OpenedStep
       {...props}
@@ -200,7 +198,7 @@ function ModelStep(props: Props) {
       cancel={() => onboarding.look(going.step)}
     >
       <p className="text-[14px] leading-[1.55] text-ink2">{t("onboarding.model_line")}</p>
-      <Providers shell={shell} store={models} usage={usage} starts={startsRead ? t("onboarding.connecting_reads") : undefined} />
+      <Providers shell={shell} store={models} usage={usage} />
     </OpenedStep>
   );
 }
