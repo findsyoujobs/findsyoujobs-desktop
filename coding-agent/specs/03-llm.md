@@ -119,7 +119,7 @@ pub async fn complete(ctx: &OpCtx, req: Request) -> Result<Reply, CoreError>;
 |---|---|
 | Arguments | `-p --model <m> --output-format stream-json --verbose --system-prompt-file system.md --tools "" --strict-mcp-config --no-chrome --setting-sources "" --disable-slash-commands --max-turns 1 --no-session-persistence` |
 | Standard input | The prompt. A talk of many turns names who said what |
-| The reply | The `result` event's text, `is_error` and `usage`, and the tokens of every model in its `modelUsage` |
+| The reply | The `result` event's text, `is_error` and `usage`, and the tokens of every model in its `modelUsage`. The model is the one that the `assistant` event names. If none is named, the call fails with `unknown_reply` |
 | Its tools | Off, by `--tools ""`. `claude --help` says: "Built-in tools to make available: "" for none" |
 | The candidate's own Chrome | Out of reach, by `--no-chrome`. `claude --help` says: "Turn off Claude in Chrome" |
 | Who pays | The `init` event's `apiKeySource`. Any value but `none` ends the call with `cli_started_on_key` |
@@ -127,7 +127,7 @@ pub async fn complete(ctx: &OpCtx, req: Request) -> Result<Reply, CoreError>;
 | The network is lost | A `system` event of subtype `api_retry` with `error_status` null, after 0.45 s. The app ends the command, and the attempt fails with `network` |
 
 - The arguments and the network event were measured on `claude` 2.1.340 ([prototype runs][ev], [network runs][ev2-net]). A recorded `rate_limit_event` holds `isUsingOverage` and `overageStatus` ([events][ev-claude-events]). `overageInUse` and `apiKeySource` come from the types of Anthropic's `@anthropic-ai/claude-agent-sdk`. No real call has shown them, and none has been paid as extra usage.
-- The app finds the command on the `PATH` that the candidate's login shell names, because an app that the Finder starts gets a shorter one. A file that can't run does not count. The command gets that `PATH` and the variables that `PASSED_ON` in [`tools.rs`](../../crates/core/src/llm/tools.rs) lists, and no others: the candidate's home folder, language, plan sign-in and proxy.
+- The app finds the command on the `PATH` that the candidate's login shell names, because an app that the Finder starts gets a shorter one. A file that can't run does not count. If the app was started with no `SHELL` variable, or with no `PATH` on Windows, the check fails and names the variable. The command gets that `PATH` and the variables that `PASSED_ON` in [`tools.rs`](../../crates/core/src/llm/tools.rs) lists, and no others: the candidate's home folder, language, plan sign-in and proxy.
 - `OVERRIDES` in the same file lists the 3 variables that name an Anthropic key or another address for the calls. If the app's environment holds one, the sign-in check answers `overridden` with its name and starts nothing, and a call ends with `cli_overridden`. The app does not drop the variable in silence, because the candidate set it.
 - Before every call, `claude auth status --json` says who pays. The app looks at the holds and the spend limits first, so a job that waits for one of them starts no check. The app goes on only if `loggedIn` is true and `authMethod` is `claude.ai` or `oauth_token`. Every other method bills a key.
 

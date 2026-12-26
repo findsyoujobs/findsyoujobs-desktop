@@ -10,7 +10,6 @@ use std::path::PathBuf;
 use std::process::Command;
 
 use findsyoujobs_core::error::ErrorCode;
-#[cfg(unix)]
 use findsyoujobs_core::llm::Tools;
 use serde_json::{Value, json};
 
@@ -181,6 +180,27 @@ async fn r4_31_a_status_that_makes_no_sense_or_never_comes_is_an_error_and_never
     });
     let error = late.await?.err().ok_or("it had a state")?;
     assert_eq!(error.code(), ErrorCode::Timeout, "{error}");
+    Ok(())
+}
+
+/// The app does not guess a shell, because another shell can name other folders.
+#[tokio::test]
+async fn r3_4_an_app_that_can_not_look_for_a_tool_says_why() -> Outcome {
+    const AGAIN: &str = "FINDSYOUJOBS_TEST_NO_PLACE_TO_LOOK";
+    let variable = if cfg!(windows) { "PATH" } else { "SHELL" };
+    if env::var_os(AGAIN).is_none() {
+        let this = "status::r3_4_an_app_that_can_not_look_for_a_tool_says_why";
+        let mut again = Command::new(env::current_exe()?);
+        let again = again.args(["--exact", this]).env(AGAIN, "1");
+        assert!(again.env_remove(variable).status()?.success());
+        return Ok(());
+    }
+    let rig = Rig::new()?;
+    let tools = Tools::of_this_computer(&rig.folder.data());
+    let looked = soon(tools.find(&rig.clock)).await?;
+    let error = looked.err().ok_or("it looked somewhere")?;
+    assert_eq!(error.code(), ErrorCode::UnknownReply);
+    assert!(error.detail().contains(variable), "{error}");
     Ok(())
 }
 

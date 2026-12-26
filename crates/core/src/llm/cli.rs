@@ -27,10 +27,7 @@ pub(super) async fn exchange(
     let hear = |line: &[u8]| event(&read(line)?, call.request, heard, clock.now(), &mut report);
     let end = tool.within(clock, Deadline::CLI_CALL, start(call), hear);
     match end.await? {
-        End::Said(()) => {
-            heard.model.get_or_insert_with(|| call.model.to_owned());
-            Ok(())
-        }
+        End::Said(()) => Ok(()),
         End::Quit(quit) => {
             let said = unless_quoted(quit.complaint(), call.request);
             let why = format!("it ended with {:?} and no answer: {said}", quit.code);

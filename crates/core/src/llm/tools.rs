@@ -79,6 +79,8 @@ enum Looks {
     /// asks their shell for it.
     #[cfg(unix)]
     WhereThisShellDoes(PathBuf),
+    /// The app was started without this variable, which names the shell or the folders.
+    NowhereWithout(&'static str),
 }
 
 /// The programs that run now. Each holds `programs` open for reading, and has a file in `records` for the
@@ -108,13 +110,15 @@ impl Running {
 
 impl Tools {
     pub fn of_this_computer(data_folder: &Path) -> Self {
-        #[cfg(unix)]
-        return Self::of_shell(
-            env::var_os("SHELL").unwrap_or("/bin/sh".into()).into(),
-            data_folder,
-        );
-        #[cfg(not(unix))]
-        Self::in_folders(env::var_os("PATH").unwrap_or_default(), data_folder)
+        let name = if cfg!(unix) { "SHELL" } else { "PATH" };
+        let looks = match env::var_os(name) {
+            #[cfg(unix)]
+            Some(shell) => Looks::WhereThisShellDoes(shell.into()),
+            #[cfg(not(unix))]
+            Some(path) => Looks::In(path),
+            None => Looks::NowhereWithout(name),
+        };
+        Self::that(looks, data_folder)
     }
 
     #[cfg(unix)]
@@ -167,6 +171,10 @@ impl Tools {
             Looks::WhereThisShellDoes(shell) => {
                 let path = path_of(clock, shell, &self.running.records);
                 self.running.unless_quit(path).await?
+            }
+            Looks::NowhereWithout(name) => {
+                let why = format!("no {name} variable says where to look for {PROGRAM}");
+                return Err(unknown(&why));
             }
         };
         Ok(within(known.insert(path)))

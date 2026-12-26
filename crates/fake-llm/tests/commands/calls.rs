@@ -165,6 +165,23 @@ async fn r3_4_an_answer_has_the_model_that_gave_it_and_the_tokens_of_every_model
     Ok(())
 }
 
+/// The app does not put the model that it asked for in the place of the one that answered.
+#[tokio::test]
+async fn r3_4_an_answer_that_names_no_model_is_an_error() -> Outcome {
+    let rig = Rig::new()?;
+    let mut events = answer(REPLY);
+    events[2]["message"]["model"] = Value::Null;
+    rig.folder
+        .install(CLAUDE, &json!([call(&lines(&events))]))?;
+    let failure = rig.failure().await?;
+    assert_eq!(failure.error.code(), ErrorCode::UnknownReply);
+    assert!(
+        failure.error.detail().contains("names no model"),
+        "{failure:?}"
+    );
+    Ok(())
+}
+
 #[tokio::test]
 async fn r3_4_a_talk_of_many_turns_names_who_said_what() -> Outcome {
     let rig = Rig::new()?;
