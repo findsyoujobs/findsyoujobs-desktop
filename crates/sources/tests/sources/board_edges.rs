@@ -1140,7 +1140,7 @@ async fn a_detail_without_its_text_is_an_error() -> Checked {
             .detail(listed(detail.job), &gone.http)
             .await;
         assert!(
-            matches!(&result, Err(SourceError::Status { status: 404, .. })),
+            matches!(&result, Err(SourceError::PostingGone { url }) if url == detail.job),
             "{result:?}"
         );
         assert_eq!(gone.server.connections(), 1);

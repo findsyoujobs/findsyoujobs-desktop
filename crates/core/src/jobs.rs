@@ -144,6 +144,10 @@ pub struct JobRow {
     pub misses: Option<SearchPart>,
     /// The app can't read a word of the place, or the place may be a wanted one and may be another one.
     pub is_place_unclear: bool,
+    /// Why the app has no text of the posting, when its page failed. A scan tries the page again a day later.
+    pub text_error: Option<ErrorCode>,
+    /// The posting says too little to judge the job by.
+    pub is_text_short: bool,
     pub is_duplicate: bool,
     /// From 0 to 100, or null before its first score.
     #[cfg_attr(feature = "schema", schemars(range(max = 100)))]
@@ -307,6 +311,11 @@ pub async fn list(ctx: Ctx, input: JobQuery) -> Result<JobList, CoreError> {
             is_trashed: row.is_trashed,
             misses: missed(row.misses)?,
             is_place_unclear: row.is_place_unclear,
+            text_error: row
+                .text_error
+                .map(|code| known("text_error", &code))
+                .transpose()?,
+            is_text_short: row.is_text_short,
             is_duplicate: row.is_duplicate,
             score: row.score,
             is_score_old: row.is_score_old,

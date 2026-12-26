@@ -6,44 +6,48 @@ use findsyoujobs_store::Connection;
 use super::*;
 
 const PUBLISHED: &str = "2026-12-20T00:00:00Z";
-const BAMBOO: &str = "https://acme.bamboohr.com/careers";
-const BAMBOO_API: &str = "acme.bamboohr.com/careers/list";
-const BAMBOO_PAGE: &str = "acme.bamboohr.com/careers/7/detail";
+pub const BAMBOO: &str = "https://acme.bamboohr.com/careers";
+pub const BAMBOO_API: &str = "acme.bamboohr.com/careers/list";
+pub const BAMBOO_PAGE: &str = "acme.bamboohr.com/careers/7/detail";
 
 fn place(id: u32, label: &str, kind: &str) -> Value {
     json!({ "places": [{ "geonames_id": id, "label": label, "kind": kind }] })
 }
 
-fn pune() -> Value {
+pub fn pune() -> Value {
     place(1_259_229, "Pune", "city")
 }
 
-fn berlin() -> Value {
+pub fn berlin() -> Value {
     place(2_950_159, "Berlin", "city")
 }
 
-fn at(number: u32, title: &str, place: &str) -> Value {
+pub fn at(number: u32, title: &str, place: &str) -> Value {
     greenhouse_job(number, title, place, PUBLISHED)
 }
 
-fn with(mut job: Value, field: &str, value: Value) -> Value {
+pub fn with(mut job: Value, field: &str, value: Value) -> Value {
     job[field] = value;
     job
 }
 
-fn bamboo_list(city: &str) -> Page {
+pub fn bamboo_list(city: &str) -> Page {
     let listed = json!({ "id": "7", "jobOpeningName": "Pilot", "location": { "city": city } });
     Page::Text(json!({ "result": [listed] }).to_string())
 }
 
-fn bamboo_page(city: &str) -> Page {
-    let opening = json!({ "description": DUTIES, "location": { "city": city } });
+pub fn bamboo_page(city: &str) -> Page {
+    bamboo_text(city, DUTIES)
+}
+
+pub fn bamboo_text(city: &str, text: &str) -> Page {
+    let opening = json!({ "description": text, "location": { "city": city } });
     Page::Text(json!({ "result": { "jobOpening": opening } }).to_string())
 }
 
 impl App {
     /// An app that follows `followed` and wants a pilot in Pune, after 1 scan.
-    async fn wanting_a_pilot(boards: Boards, followed: &str) -> Result<Self, Box<dyn Error>> {
+    pub async fn wanting_a_pilot(boards: Boards, followed: &str) -> Result<Self, Box<dyn Error>> {
         let app = Self::open(boards).await?;
         app.follow(&[followed]).await?;
         app.call("prefs.save", json!({ "titles": ["Pilot"] }))
@@ -54,14 +58,14 @@ impl App {
     }
 
     /// 1 pilot in Pune and 1 in Berlin, on a board that lists each text.
-    async fn of_2_pilots() -> Result<Self, Box<dyn Error>> {
+    pub async fn of_2_pilots() -> Result<Self, Box<dyn Error>> {
         let boards = Boards::default();
         let jobs = [at(1, "Pilot", "Pune, India"), at(2, "Pilot", "Berlin")];
         boards.list(GREENHOUSE_API, &jobs);
         Self::wanting_a_pilot(boards, GREENHOUSE).await
     }
 
-    async fn places_in(&self, tab: &str) -> Result<Vec<String>, Box<dyn Error>> {
+    pub async fn places_in(&self, tab: &str) -> Result<Vec<String>, Box<dyn Error>> {
         let jobs = self.jobs(json!({ "tab": tab })).await?;
         let mut places: Vec<_> = jobs
             .iter()
@@ -72,7 +76,7 @@ impl App {
         Ok(places)
     }
 
-    async fn first_in(&self, tab: &str) -> Result<Value, Box<dyn Error>> {
+    pub async fn first_in(&self, tab: &str) -> Result<Value, Box<dyn Error>> {
         let jobs = self.jobs(json!({ "tab": tab })).await?;
         let first = jobs.first().ok_or(format!("no job in {tab}"))?;
         Ok(self.call("jobs.get", json!({ "id": first["id"] })).await?)

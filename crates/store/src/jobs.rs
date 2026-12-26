@@ -28,8 +28,11 @@ const INSERT_MANUAL: &str = "INSERT INTO jobs (
 const FIND: &str = "SELECT id FROM jobs WHERE canonical_url = ?1
     UNION ALL SELECT id FROM jobs WHERE content_hash = ?2";
 const SEEN: &str = "UPDATE jobs SET last_seen_at = ?2, closed_at = NULL WHERE canonical_url = ?1
-    RETURNING title, description <> '', misses IS NOT NULL, trashed_at IS NOT NULL, page_read_at";
-const PAGE_READ: &str = "UPDATE jobs SET page_read_at = ?2 WHERE canonical_url = ?1";
+    RETURNING title, description <> '' AS has_words, has_text, misses IS NOT NULL AS is_left_out,
+        trashed_at IS NOT NULL AS is_trashed, page_read_at, text_error IS NOT NULL AS has_failed";
+const PAGE_READ: &str =
+    "UPDATE jobs SET page_read_at = ?2, text_error = iif(description = '', ?3, NULL)
+    WHERE canonical_url = ?1";
 const REFRESH: &str = "UPDATE jobs SET
         posting_version = posting_version + (title <> :title OR company <> :company
             OR location_text <> :location_text OR description <> :description),
@@ -38,7 +41,7 @@ const REFRESH: &str = "UPDATE jobs SET
         salary_min = :salary_min, salary_max = :salary_max, salary_currency = :salary_currency,
         posted_at = ifnull(posted_at, :posted_at), job_types = :job_types,
         trust_flags = :trust_flags, search_text = :search_text, role_key = :role_key,
-        score_attempts = 0, score_error = NULL
+        score_attempts = 0, score_error = NULL, text_error = iif(:description = '', text_error, NULL)
     WHERE canonical_url = :canonical_url AND board_url IS :board_url
         AND (title <> :title OR company <> :company OR location_text <> :location_text
             OR workplace <> :workplace OR description <> :description
@@ -117,7 +120,7 @@ macro_rules! searched {
             SELECT rowid AS at, id, posted_at, score AS listed_score, trashed_at IS NOT NULL AS is_trashed,
                 misses IS NOT NULL AS is_left_out, closed_at IS NOT NULL AS is_closed,
                 closed_at IS NULL AND ingested_at >= :new_since AS is_new,
-                ifnull(posted_at < :older_before, 0) AS is_older, is_place_unclear,
+                ifnull(posted_at < :older_before, 0) AS is_older, is_place_unclear, is_text_short,
                 closed_at IS NULL AND trashed_at IS NULL AND misses IS NULL AND has_text
                     AND score_attempts < 3
                     AND NOT ",
@@ -135,7 +138,7 @@ macro_rules! searched {
                     SELECT count(*) FROM typed
                     WHERE instr(search_text, name) > 0 OR (word, jobs.rowid) IN in_text)
         ), tab AS (
-            SELECT at, id, posted_at, listed_score, is_new, is_to_score, is_place_unclear,
+            SELECT at, id, posted_at, listed_score, is_new, is_to_score, is_place_unclear, is_text_short,
                 is_older AND :tab NOT IN ('closed', 'left_out') AS is_older
             FROM searched WHERE passes AND ",
             in_tab!(),
@@ -178,7 +181,7 @@ const PAGE: &str = concat!(
     SELECT jobs.id, title, company, location_text, workplace, jobs.posted_at, source,
         salary_min, salary_max, salary_currency, salary_text, is_new, is_older,
         closed_at IS NOT NULL AS is_closed, trashed_at IS NOT NULL AS is_trashed, misses,
-        jobs.is_place_unclear, jobs.score,
+        jobs.is_place_unclear, text_error, tab.is_text_short, jobs.score,
         jobs.score IS NOT NULL AND NOT ",
     is_current!(),
     " AS is_score_old, score_error IS NOT NULL AS has_score_failed,
@@ -382,6 +385,10 @@ pub struct Listed {
     pub misses: Option<String>,
     /// Whether the app is not sure that its place is a wanted one.
     pub is_place_unclear: bool,
+    /// Why the page of the posting gave no text, as the core's word for it.
+    pub text_error: Option<String>,
+    /// Whether the posting says too little to judge the job by.
+    pub is_text_short: bool,
     pub is_duplicate: bool,
     pub score: Option<u8>,
     /// The posting or the resume changed after the score.
@@ -553,12 +560,16 @@ pub fn dismiss_pair(db: &Connection, id: &str, other: &str, now: i64) -> Result<
 /// What the app keeps of a job that a board lists again.
 pub struct Kept {
     pub title: String,
+    pub has_words: bool,
+    /// Whether its text says enough to judge the job by.
     pub has_text: bool,
     /// Whether it missed a part of the user's search.
     pub is_left_out: bool,
     pub is_trashed: bool,
     /// When the app last read the job's page, on a board that keeps the text there.
     pub page_read_at: Option<i64>,
+    /// Whether that page gave no text.
+    pub has_failed: bool,
 }
 
 /// Marks the job at this link as listed at `now`, and open. Returns what the app keeps of it, or
@@ -571,20 +582,28 @@ pub fn see(
     let mut seen = db.prepare_cached(SEEN)?;
     let kept = seen.query_row((canonical_url, now), |row| {
         Ok(Kept {
-            title: row.get(0)?,
-            has_text: row.get(1)?,
-            is_left_out: row.get(2)?,
-            is_trashed: row.get(3)?,
-            page_read_at: row.get(4)?,
+            title: row.get("title")?,
+            has_words: row.get("has_words")?,
+            has_text: row.get("has_text")?,
+            is_left_out: row.get("is_left_out")?,
+            is_trashed: row.get("is_trashed")?,
+            page_read_at: row.get("page_read_at")?,
+            has_failed: row.get("has_failed")?,
         })
     });
     Ok(kept.optional()?)
 }
 
-/// Keeps that the app read the page of the job at this link.
-pub fn page_read(db: &Connection, canonical_url: Option<&str>, now: i64) -> Result<(), StoreError> {
+/// Keeps that the app read the page of the job at this link. If the app has no text of the job, it also keeps
+/// why the page gave none.
+pub fn page_read(
+    db: &Connection,
+    canonical_url: Option<&str>,
+    now: i64,
+    error: Option<&str>,
+) -> Result<(), StoreError> {
     db.prepare_cached(PAGE_READ)?
-        .execute((canonical_url, now))?;
+        .execute((canonical_url, now, error))?;
     Ok(())
 }
 
@@ -782,6 +801,8 @@ pub fn list(db: &Connection, query: &Query) -> Result<(Counts, Vec<Listed>), Sto
                 is_trashed: row.get("is_trashed")?,
                 misses: row.get("misses")?,
                 is_place_unclear: row.get("is_place_unclear")?,
+                text_error: row.get("text_error")?,
+                is_text_short: row.get("is_text_short")?,
                 is_duplicate: row.get("is_duplicate")?,
                 score: row.get("score")?,
                 is_score_old: row.get("is_score_old")?,
