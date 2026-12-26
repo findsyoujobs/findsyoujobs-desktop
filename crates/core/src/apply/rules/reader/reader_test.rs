@@ -274,12 +274,13 @@ fn a_heading_that_repeats_the_job_or_the_page_changes_no_question() -> Result<()
     };
     let label = "Are you willing to relocate for this role?";
     let choices = offer(&["Yes", "No"]);
-    let under = |heading: &str| {
+    let read = |heading: &str, names: &Names| {
         let field = field([heading, "", label, ""], Control::Radio);
-        let question = Question::new(&field, &choices, &names);
+        let question = Question::new(&field, &choices, names);
         let is_read = question.read(&["will"]).is_some();
         (is_read, question.wording().0, question.lands.len())
     };
+    let under = |heading: &str| read(heading, &names);
     let (is_read, bare, _) = under("");
     assert!(is_read);
     for (heading, lands) in [
@@ -310,6 +311,9 @@ fn a_heading_that_repeats_the_job_or_the_page_changes_no_question() -> Result<()
         let (is_read, key, _) = under(heading);
         assert!(!is_read && key != bare, "{heading} {key}");
     }
+    let title = "Visa sponsorship specialist";
+    let (is_read, key, _) = read("Visa sponsorship", &Names { title, ..names });
+    assert!(!is_read && key != bare, "a part of the title: {key}");
     Ok(())
 }
 

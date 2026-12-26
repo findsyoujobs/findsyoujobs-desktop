@@ -952,6 +952,12 @@ fn the_jobs_of_the_resume_say_who_the_candidate_worked_for() {
         let asked = field(label, Control::Radio, true);
         assert_eq!(says(&me, &asked, &YES_NO), no, "{label}");
     }
+    for company in ["TCS", "Tata", "Brightwaters", "Acme"] {
+        me.company = company.to_owned();
+        let label = format!("Have you ever worked for {company}?");
+        let asked = field(&label, Control::Radio, true);
+        assert_eq!(says(&me, &asked, &YES_NO), asks, "{label}");
+    }
     me.company = "Kelpie Pay".to_owned();
     for (label, says_it) in [
         ("Have you ever worked for Kelpie Pay?", no),
