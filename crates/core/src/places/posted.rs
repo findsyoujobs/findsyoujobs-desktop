@@ -1,14 +1,14 @@
 //! The places that a posting's own words name (`coding-agent/specs/05-discovery.md`, R5.10 and R5.37).
 
 use std::mem;
-use std::ops::Range;
+use std::ops::{Range, RangeInclusive};
 use std::ptr;
 
 use findsyoujobs_sources::place::names_a_place;
 use findsyoujobs_sources::posting::{Posting, Workplace};
 use findsyoujobs_sources::words::{fold, words};
 
-use super::{Index, PlaceKind, Spot, WantedPlace};
+use super::{Index, PlaceKind, Spot, WantedPlace, exactly};
 
 /// Of the places with 1 name, a posting means the largest, and each other with a tenth of its people or more.
 /// So "Melbourne" is not the one in Florida, and "Cambridge" may be either.
@@ -23,8 +23,14 @@ const BETWEEN_OPTIONS: [char; 7] = ['/', '(', ')', '[', ']', '&', '+'];
 const INSIDE_A_WORD: [char; 3] = ['.', '\'', '\u{2019}'];
 /// The words that are the code of a place too, when they are in capitals.
 const WORDS_AND_CODES: [&str; 4] = ["in", "on", "or", "and"];
-/// The time zones of the United States that are the code of a country too.
-const TIME_ZONES: [&str; 3] = ["ET", "PT", "EST"];
+/// Right before a name, each makes a name of its own, such as "East Hanover".
+const DIRECTIONS: [&str; 4] = ["north", "south", "east", "west"];
+const REMOTE_WORDS: [&str; 4] = ["remote", "anywhere", "home", "virtual"];
+/// The words that stand for places that the text does not name.
+const OTHER_PLACES: [&str; 3] = ["more", "multiple", "various"];
+const SHORTEST_POSTCODE: usize = 4;
+/// 2 of these signs are the flag of a country.
+const FLAG_LETTERS: RangeInclusive<char> = '\u{1f1e6}'..='\u{1f1ff}';
 
 /// How sure the app is that a posting names a wanted place.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -58,6 +64,7 @@ struct Named {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Said {
     Name,
+    Direction,
     Word,
     Unread,
 }
@@ -136,16 +143,21 @@ impl Index {
             let country = self.country_of(spot).filter(|_| is_remote);
             country.map_or(spot, Spot::Country)
         };
+        let touches = |posted: Spot, wanted: Spot| {
+            self.is_around(posted, wanted)
+                || self.shares(posted, wanted)
+                || self.shares(wanted, posted)
+        };
         let is_wanted = |posted: &Spot| {
             let posted = around(*posted);
             let mut wanted = wanted.iter();
             wanted.any(|wanted| {
-                self.holds(*wanted, posted) || is_remote && self.holds(posted, *wanted)
+                self.is_around(*wanted, posted) || is_remote && touches(posted, *wanted)
             })
         };
-        let holds_a_wanted = |posted: &Spot| {
+        let may_be_wanted = |posted: &Spot| {
             let mut wanted = wanted.iter();
-            wanted.any(|wanted| self.holds(*posted, *wanted))
+            wanted.any(|wanted| touches(*posted, *wanted))
         };
         let fit = |meaning: Meaning| {
             let spots = meaning.spots;
@@ -156,10 +168,13 @@ impl Index {
                     || self.holds(*other, *one)
                     || is_larger && !meaning.is_code
             };
-            let is_sure = |wanted: &Spot| spots.iter().all(|other| is_close(wanted, other));
+            let is_sure = |wanted: &Spot| {
+                let mut others = spots.iter();
+                others.all(|other| is_wanted(other) || is_close(wanted, other))
+            };
             if wanted.is_some_and(is_sure) && !meaning.is_doubtful {
                 PlaceMatch::Sure
-            } else if wanted.is_some() || spots.iter().any(holds_a_wanted) {
+            } else if wanted.is_some() || spots.iter().any(may_be_wanted) {
                 PlaceMatch::Unclear
             } else {
                 PlaceMatch::Miss
@@ -171,9 +186,8 @@ impl Index {
             .flat_map(|place| place.split(" Or "))
             .flat_map(|place| place.split(" OR "));
         let fits = places.map(|place| {
-            let is_anywhere = says_remote(place) && !names_a_place(place);
-            let named = self.options(place, is_remote);
-            let least = match named.is_whole && !is_anywhere {
+            let named = self.options(place);
+            let least = match named.is_whole && !place.split('/').any(is_open) {
                 true => PlaceMatch::Miss,
                 false => PlaceMatch::Unclear,
             };
@@ -186,7 +200,28 @@ impl Index {
         fits.fold(PlaceMatch::Miss, PlaceMatch::max)
     }
 
-    fn options(&self, text: &str, is_remote: bool) -> Named {
+    /// Whether 1 place is around another one, or is the same. A city is around its suburbs.
+    fn is_around(&self, outer: Spot, inner: Spot) -> bool {
+        let is_in_it = |spot: Spot| {
+            let city = match spot {
+                Spot::City(at) => self.around.get(&at).copied().map(Spot::City),
+                _ => None,
+            };
+            outer == spot || city == Some(outer)
+        };
+        self.holds(outer, inner)
+            || match inner {
+                Spot::Area(at) => self.parts(at).all(is_in_it),
+                _ => is_in_it(inner),
+            }
+    }
+
+    /// Whether a part of an area is in another place too, as Asia and APAC share India.
+    fn shares(&self, area: Spot, other: Spot) -> bool {
+        matches!(area, Spot::Area(at) if self.parts(at).any(|part| self.holds(other, part)))
+    }
+
+    fn options(&self, text: &str) -> Named {
         let is_mark = |letter: char| !letter.is_alphanumeric() && !INSIDE_A_WORD.contains(&letter);
         let start = |word: &str| word.as_ptr().addr() - text.as_ptr().addr();
         let said: Vec<Range<usize>> = text
@@ -207,7 +242,10 @@ impl Index {
             let is_a_word = !names_a_place(word);
             let is_a_code =
                 WORDS_AND_CODES.contains(&&*folded) && !word.contains(char::is_lowercase);
-            if before.contains(BETWEEN_OPTIONS) {
+            let is_in_brackets = before.ends_with('(')
+                && text[range.end..].starts_with(')')
+                && !word.contains(char::is_lowercase);
+            if before.contains(BETWEEN_OPTIONS) && !is_in_brackets {
                 options.push(mem::take(&mut names));
             }
             let ends = (at + 1..=said.len().min(at + LONGEST_NAME)).rev();
@@ -215,11 +253,15 @@ impl Index {
                 ends.map(|end| (end, self.named_by(&text[range.start..said[end - 1].end])));
             let longest = known.find_map(|(end, name)| name.map(|name| (end, name)));
             let (end, now) = match longest {
-                _ if is_remote && TIME_ZONES.contains(&word) => (at + 1, Said::Unread),
                 Some((end, mut name)) if end > at + 1 || !is_a_word || is_a_code && !is_and => {
-                    name.is_part = last == Said::Unread && is_space(before);
+                    let is_beside = matches!(last, Said::Unread | Said::Direction);
+                    name.is_part = is_beside && is_space(before);
                     names.push(name);
-                    (end, Said::Name)
+                    let is_direction = end == at + 1 && DIRECTIONS.contains(&&*folded);
+                    match is_direction {
+                        true => (end, Said::Direction),
+                        false => (end, Said::Name),
+                    }
                 }
                 _ if is_and => {
                     options.push(mem::take(&mut names));
@@ -239,7 +281,8 @@ impl Index {
                     .filter(|_| last == Said::Name && is_space(before));
                 beside.into_iter().for_each(|name| name.is_part = true);
             }
-            (at, read, last) = (end, said[end - 1].end, now);
+            let bracket = usize::from(is_in_brackets);
+            (at, read, last) = (end, said[end - 1].end + bracket, now);
         }
         options.push(names);
         Named { options, is_whole }
@@ -248,7 +291,8 @@ impl Index {
     /// What the names of 1 option can mean. They are 1 address when each other name is around the innermost, as in
     /// "Dublin, CA" and "IN-KA-Bangalore". Any other names are a list, and each counts on its own. So does a code
     /// that is a state and a country, when it is the innermost. A name that is a state of the address is no region,
-    /// so "NCR" in "Taguig, NCR, Philippines" is not Delhi NCR.
+    /// so "NCR" in "Taguig, NCR" is not Delhi NCR. A country beside a name that may be a region decides, so "NCR" in
+    /// "NCR, Philippines" is not Delhi NCR.
     fn meanings(&self, names: &[Name], wanted: &[Spot]) -> Vec<Meaning> {
         let is_area = |spot: &Spot| matches!(spot, Spot::Area(_));
         let mut readings: Vec<Reading> = Vec::new();
@@ -287,7 +331,7 @@ impl Index {
             let is_country = |spot: &Spot| matches!(spot, Spot::Country(_));
             matches!(reading.spot, Spot::Division(_)) && reading.name.spots.iter().any(is_country)
         };
-        let is_list = readings.is_empty() || readings.iter().any(may_be_a_country);
+        let is_list = readings.iter().all(may_be_a_country);
         let has_area = names.iter().any(|name| name.spots.iter().all(is_area));
         let is_sure = !has_area && readings.iter().any(|reading| reading.is_in_a_state);
         let mut address = Meaning {
@@ -303,22 +347,55 @@ impl Index {
             };
             let is_around = |country: &Spot| {
                 matches!(country, Spot::Country(_))
-                    && inner.is_none_or(|inner| holds(inner, country))
+                    && inner.is_some_and(|inner| holds(inner, country))
                     && !holds(&names[at], country)
             };
             let outer = names.get(at + 1);
             names[at].is_code && outer.is_some_and(|outer| outer.spots.iter().any(is_around))
         };
+        let is_unknown_there = |at: usize| {
+            let is_country = |spot: &Spot| matches!(spot, Spot::Country(_));
+            let is_inside = |outer: &Spot| {
+                let mut spots = names[at].spots.iter();
+                spots.any(|spot| self.holds(*outer, *spot))
+            };
+            names.get(at + 1).is_some_and(|outer| {
+                !names[at].spots.iter().any(is_country)
+                    && outer.spots.iter().all(is_country)
+                    && !outer.spots.iter().any(is_inside)
+            })
+        };
+        let is_in_a_country = |name: &Name, spot: &Spot| {
+            let others = names.iter().filter(|other| !ptr::eq(*other, name));
+            let mut outer = others.flat_map(|other| &other.spots);
+            outer.any(|outer| matches!(outer, Spot::Country(_)) && self.holds(*outer, *spot))
+        };
+        let is_elsewhere = |name: &Name, spot: &Spot| {
+            name.spots.iter().any(is_area)
+                && !is_in_a_country(name, spot)
+                && name.spots.iter().any(|other| is_in_a_country(name, other))
+        };
+        let is_in_a_wanted_state = |spot: &Spot| {
+            let mut states = wanted
+                .iter()
+                .filter(|spot| matches!(spot, Spot::Division(_)));
+            names.len() == 1 && states.any(|state| self.holds(*state, *spot))
+        };
+        let innermost = |name: &Name| readings.iter().any(|reading| ptr::eq(reading.name, name));
+        let first_innermost = names.iter().position(innermost).unwrap_or_default();
         let mut meanings = Vec::new();
         for (at, name) in names.iter().enumerate() {
-            let is_innermost = readings.iter().any(|reading| ptr::eq(reading.name, name));
+            let is_innermost = innermost(name);
             let is_asked = is_list || is_innermost && !is_sure;
             let is_a_state = !is_list && !is_innermost && !name.spots.iter().all(is_area);
+            let is_outside_in = is_a_state && at < first_innermost;
             let is_meant = |spot: &&Spot| {
                 is_area(spot) && !is_a_state
                     || is_list && self.may_mean(name, **spot)
-                    || is_asked && wanted.contains(spot)
+                    || is_asked && (wanted.contains(spot) || is_in_a_wanted_state(spot))
+                    || is_outside_in && matches!(spot, Spot::City(_)) && wanted.contains(spot)
             };
+            let is_meant = |spot: &&Spot| is_meant(spot) && !is_elsewhere(name, spot);
             let spots = name.spots.iter().copied().filter(|spot| is_meant(&spot));
             if is_innermost {
                 address.spots.extend(spots);
@@ -326,7 +403,10 @@ impl Index {
                 meanings.push(Meaning {
                     spots: spots.collect(),
                     is_code: name.is_code,
-                    is_doubtful: name.is_part || is_a_region(at),
+                    is_doubtful: name.is_part
+                        || is_a_region(at)
+                        || is_unknown_there(at)
+                        || is_outside_in,
                 });
             }
         }
@@ -355,12 +435,29 @@ impl Index {
         [&name, bare, &bare.replace('-', " ")]
             .into_iter()
             .filter(|name| name.len() > 1)
-            .map(|name| self.named(name).iter().map(|(_, spot)| *spot).collect())
+            .map(|name| self.named(name).iter().chain(exactly(&self.posted, name)))
+            .map(|named| named.map(|(_, spot)| *spot).collect())
             .find(|spots: &Vec<Spot>| !spots.is_empty())
             .unwrap_or_default()
     }
 }
 
 fn says_remote(text: &str) -> bool {
-    words(text, &[]).iter().any(|word| word == "remote")
+    let is_it = |word: &String| REMOTE_WORDS.contains(&word.as_str());
+    words(text, &[]).iter().any(is_it)
+}
+
+/// Whether an option stands for places that the app can't name: "Remote" alone, "multiple locations", a postcode
+/// alone and a flag.
+fn is_open(option: &str) -> bool {
+    let is_postcode = |word: &String| {
+        word.len() >= SHORTEST_POSTCODE && word.chars().all(|sign| sign.is_ascii_digit())
+    };
+    let said = words(option, &[]);
+    let is_bare = says_remote(option) || said.iter().any(is_postcode);
+    is_bare && !names_a_place(option)
+        || said
+            .iter()
+            .any(|word| OTHER_PLACES.contains(&word.as_str()))
+        || option.contains(|sign| FLAG_LETTERS.contains(&sign))
 }

@@ -263,9 +263,9 @@ async fn r5_10_a_job_shows_when_the_app_is_not_sure_where_it_is() -> Outcome {
         (
             "bengaluru",
             "Tel Aviv-Yafo, Tel Aviv District, Israel",
-            true,
+            false,
         ),
-        ("belarus", "München, BY, Germany", true),
+        ("belarus", "München, BY, Germany", false),
         (
             "germany",
             "Paris; Seine-et-Marne; Val-de-Marne; Loir-et-Cher",
@@ -278,7 +278,7 @@ async fn r5_10_a_job_shows_when_the_app_is_not_sure_where_it_is() -> Outcome {
             "3627 Denmark Dr Ste 200, Council Bluffs, Iowa",
             true,
         ),
-        ("missouri", "Yongin, Korea, republic of", true),
+        ("missouri", "Yongin, Korea, republic of", false),
         ("cameroon", "South Jakarta, DKI Jakarta, Indonesia", true),
         ("buffalo", "New York", true),
     ];
@@ -558,8 +558,8 @@ async fn r5_37_a_text_that_names_several_places_shows_for_each_of_them_and_for_n
         ("Georgia, US", &["atlanta", "austin"], &["london"]),
         (
             "Remote Eligible, US, Canada",
-            &["austin", "toronto", "london"],
-            &[],
+            &["austin", "toronto"],
+            &["london"],
         ),
         (
             "INDIA OR TORONTO, CANADA",
@@ -600,8 +600,8 @@ async fn r5_37_a_text_that_names_several_places_shows_for_each_of_them_and_for_n
         ),
         (
             "SF, NY, SEA, Remote-US",
-            &["new york city", "seattle", "austin", "singapore"],
-            &[],
+            &["new york city", "seattle", "austin"],
+            &["singapore"],
         ),
         ("CA, US", &["san francisco", "austin"], &["london"]),
     ];
@@ -723,9 +723,8 @@ async fn r5_37_a_place_is_sure_or_unclear_or_missed() -> Outcome {
         ("london ontario", "London", PlaceMatch::Unclear),
         ("denmark", "3627 Denmark Dr Ste 200", PlaceMatch::Unclear),
         ("india", "India Street, Boston", PlaceMatch::Unclear),
-        ("united states", "Barcelona, CT, Spain", PlaceMatch::Unclear),
+        ("united states", "Dublin, CO, Ireland", PlaceMatch::Unclear),
         ("spain", "Barcelona, CT, Spain", PlaceMatch::Sure),
-        ("india", "NCR, Philippines", PlaceMatch::Unclear),
         ("india", "Taguig, NCR, Philippines", PlaceMatch::Miss),
         ("india", "Noida, NCR", PlaceMatch::Sure),
         (
@@ -757,6 +756,117 @@ async fn r5_37_a_place_is_sure_or_unclear_or_missed() -> Outcome {
         (asked, place, is)
     });
     assert_eq!(answers, remote);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r5_37_the_names_that_postings_use_are_read() -> Outcome {
+    let rows = [
+        ("new york city", "Brooklyn, NY", PlaceMatch::Sure),
+        ("new york city", "Queens, NY / Boston, MA", PlaceMatch::Sure),
+        ("new york city", "Manhattan, New York", PlaceMatch::Sure),
+        ("new york city", "Albany, NY", PlaceMatch::Miss),
+        ("brooklyn", "New York City", PlaceMatch::Unclear),
+        ("london", "Croydon, UK", PlaceMatch::Sure),
+        ("london", "Westminster, United Kingdom", PlaceMatch::Sure),
+        ("london", "Greater London", PlaceMatch::Sure),
+        (
+            "mumbai",
+            "Navi Mumbai, Maharashtra, India",
+            PlaceMatch::Sure,
+        ),
+        ("mumbai", "Thane, Maharashtra", PlaceMatch::Sure),
+        ("pune", "Navi Mumbai, Maharashtra, India", PlaceMatch::Miss),
+        ("tokyo", "Shibuya, Tokyo, Japan", PlaceMatch::Sure),
+        ("apac", "Remote - Asia", PlaceMatch::Sure),
+        ("asia", "Remote, APAC", PlaceMatch::Sure),
+        ("asia", "EMEA", PlaceMatch::Unclear),
+        ("european union", "Nordics", PlaceMatch::Unclear),
+        ("nordics", "APAC", PlaceMatch::Miss),
+        (
+            "new york metro area",
+            "New Jersey, United States",
+            PlaceMatch::Unclear,
+        ),
+        ("delhi ncr", "NCR, India", PlaceMatch::Sure),
+        ("manila", "NCR, India", PlaceMatch::Miss),
+        ("india", "NCR, Philippines", PlaceMatch::Miss),
+        ("philippines", "NCR, Philippines", PlaceMatch::Sure),
+        ("france", "Courbevoie, IDF, France", PlaceMatch::Sure),
+        ("pune", "Courbevoie, IDF, France", PlaceMatch::Miss),
+        ("botswana", "Ulm, BW, Germany", PlaceMatch::Miss),
+        ("brazil", "Campinas, SP, Brazil", PlaceMatch::Sure),
+        ("pune", "Campinas, SP, Brazil", PlaceMatch::Miss),
+        ("united states", "Barcelona, CT, Spain", PlaceMatch::Miss),
+        (
+            "south korea",
+            "Yongin, Korea, republic of",
+            PlaceMatch::Sure,
+        ),
+        ("maryland", "Lanham, MD, United States", PlaceMatch::Sure),
+        ("pune", "Banglore", PlaceMatch::Miss),
+        ("thailand", "Chon Buri Province, Thailand", PlaceMatch::Sure),
+        ("pune", "Tel Aviv District, Israel", PlaceMatch::Miss),
+        ("pune", "bundesweit", PlaceMatch::Unclear),
+        ("chicago", "Remote, Central Time", PlaceMatch::Sure),
+        ("pune", "Remote, Central Time", PlaceMatch::Miss),
+        ("berlin", "Remote (CET +/- 2h)", PlaceMatch::Sure),
+        ("new york city", "Work from home (ET)", PlaceMatch::Unclear),
+        ("los angeles, ca", "Anywhere, PT", PlaceMatch::Unclear),
+        ("portugal", "PT - Portugal", PlaceMatch::Sure),
+        (
+            "united states",
+            "Nieuwegein, UT, Netherlands",
+            PlaceMatch::Miss,
+        ),
+        ("united states", "US, Canada", PlaceMatch::Sure),
+        ("united states", "US-CA-Remote", PlaceMatch::Sure),
+        ("los angeles, ca", "Lisbon, PT", PlaceMatch::Miss),
+        ("united states", "Dorchester (GB)", PlaceMatch::Miss),
+        (
+            "united states",
+            "Assago, Lombardia(MI), Italy",
+            PlaceMatch::Unclear,
+        ),
+        ("united states", "Munich (DE)", PlaceMatch::Miss),
+        ("united states", "Twickenham (GB)", PlaceMatch::Unclear),
+        (
+            "united states",
+            "Shaw IT Cntr, Philippines",
+            PlaceMatch::Unclear,
+        ),
+        (
+            "united states",
+            "Palo Alto (CA) or Morrisville (NC)",
+            PlaceMatch::Sure,
+        ),
+        ("pune", "Berlin (DE) / Pune (IN)", PlaceMatch::Sure),
+        ("pune", "Berlin (DE), Pune (IN)", PlaceMatch::Sure),
+        ("india", "Berlin (US, IN)", PlaceMatch::Unclear),
+        ("pune", "Berlin / Remote", PlaceMatch::Unclear),
+        ("pune", "London / Anywhere", PlaceMatch::Unclear),
+        ("pune", "London, multiple locations", PlaceMatch::Unclear),
+        ("pune", "Berlin (Remote)", PlaceMatch::Miss),
+        ("mumbai", "Pune 411001 / 400076", PlaceMatch::Unclear),
+        (
+            "united kingdom",
+            "\u{1f1eb}\u{1f1f7} Paris / \u{1f1ec}\u{1f1e7}",
+            PlaceMatch::Unclear,
+        ),
+        ("virginia", "Alexandria", PlaceMatch::Unclear),
+        ("virginia", "Alexandria, Egypt", PlaceMatch::Miss),
+        ("california", "Santa Cruz", PlaceMatch::Unclear),
+        ("new york city", "New York, Albany", PlaceMatch::Unclear),
+        ("germany", "East Hanover, NJ", PlaceMatch::Unclear),
+    ];
+    let index = index().await?;
+    let answers = rows.map(|(asked, place, _)| {
+        let is = read(index, asked, place, Workplace::Unknown);
+        (asked, place, is)
+    });
+    assert_eq!(answers, rows);
+    let offered = index.suggest("banglore", None);
+    assert_eq!(offered, [], "a misspelt name is read, and is not offered");
     Ok(())
 }
 
