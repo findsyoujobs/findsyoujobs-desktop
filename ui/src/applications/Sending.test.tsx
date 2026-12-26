@@ -36,7 +36,7 @@ function run(more: Partial<FormRun> = {}): FormRun {
 }
 
 function question(more: Partial<FormQuestion> = {}): FormQuestion {
-  return { key: "licence", label: "What is your driving licence number?", options: [], answer: null, application_id: id, ...more };
+  return { key: "licence", label: "What is your driving licence number?", options: [], answer: null, application_ids: [id], ...more };
 }
 
 async function launch(form: Partial<ApplicationForm> = {}, core: FakeCore = fakeCore({ applications: [discovered()] })) {
@@ -159,8 +159,8 @@ test("a question that only the user can answer shows under the form that asked i
   const core = fakeCore({ applications: [discovered()] });
   core.applying.ask(
     question(),
-    question({ key: "relative", label: "Do you have a relative here?", options: ["Yes", "No"] }),
-    question({ key: "other", label: "Another form's question", application_id: null }),
+    question({ key: "relative", label: "Do you have a relative here?", options: ["Yes", "No"], application_ids: ["another", id] }),
+    question({ key: "other", label: "Another form's question", application_ids: ["another"] }),
   );
   const { user, form } = await launch(
     { runs: [run({ status: "waiting_for_user", code: "needs_answer", detail: "What is your driving licence number?", evidence: "" })] },

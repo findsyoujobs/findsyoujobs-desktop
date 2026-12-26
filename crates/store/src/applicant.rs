@@ -9,19 +9,20 @@ use crate::StoreError;
 const FACTS: &str = "SELECT facts FROM applicant";
 const SAVE: &str = "INSERT INTO applicant (id, facts) VALUES (1, ?1)
     ON CONFLICT (id) DO UPDATE SET facts = excluded.facts";
-const ASK: &str =
-    "INSERT INTO questions (key, label, country, is_legal, options, application_id, asked_at)
-    VALUES (:key, :label, :country, :is_legal, :options, :application_id, :now)
+const ASK: &str = "INSERT INTO questions (key, label, country, is_legal, options, asked_at)
+    VALUES (:key, :label, :country, :is_legal, :options, :now)
     ON CONFLICT (key) DO UPDATE SET label = excluded.label, options = excluded.options,
-        application_id = excluded.application_id, asked_at = excluded.asked_at,
-        answer = NULL, answered_at = NULL";
+        asked_at = excluded.asked_at, answer = NULL, answered_at = NULL";
+const ASKED_BY: &str = "INSERT OR IGNORE INTO question_applications VALUES (?1, ?2)";
 const ANSWER: &str = "UPDATE questions SET answer = ?2, answered_at = ?3 WHERE key = ?1";
 const FORGET: &str = "DELETE FROM questions
     WHERE country = ?1 AND is_legal = 1 AND answer IS NOT NULL";
-const QUESTIONS: &str = "SELECT key, label, country, is_legal, options, answer, application_id
+const QUESTIONS: &str = "SELECT key, label, country, is_legal, options, answer,
+        (SELECT json_group_array(application_id) FROM question_applications AS asked
+            WHERE asked.key = questions.key) AS application_ids
     FROM questions ORDER BY answered_at IS NOT NULL, answered_at DESC, rowid";
 
-pub(crate) const STATEMENTS: &[&str] = &[FACTS, SAVE, ASK, ANSWER, FORGET, QUESTIONS];
+pub(crate) const STATEMENTS: &[&str] = &[FACTS, SAVE, ASK, ASKED_BY, ANSWER, FORGET, QUESTIONS];
 
 /// A question of a form that neither the app nor a model may answer.
 #[derive(Clone, Debug)]
@@ -38,8 +39,8 @@ pub struct Question {
     pub options: Value,
     /// `None` until the candidate answers.
     pub answer: Option<String>,
-    /// The application that asked it last.
-    pub application_id: Option<String>,
+    /// The applications that asked it.
+    pub application_ids: Vec<String>,
 }
 
 /// The candidate's facts, which only the core reads, or `None` before the first save.
@@ -62,10 +63,11 @@ pub fn ask(db: &Connection, question: &Question, now: i64) -> Result<(), StoreEr
             ":country": question.country,
             ":is_legal": question.is_legal,
             ":options": question.options,
-            ":application_id": question.application_id,
             ":now": now,
         },
     )?;
+    let mut ids = question.application_ids.iter();
+    ids.try_for_each(|id| db.execute(ASKED_BY, (&question.key, id)).map(drop))?;
     Ok(())
 }
 
@@ -88,6 +90,8 @@ pub fn questions(db: &Connection) -> Result<Vec<Question>, StoreError> {
 }
 
 fn question(row: &Row<'_>) -> rusqlite::Result<Question> {
+    let ids: Value = row.get("application_ids")?;
+    let ids = ids.as_array().into_iter().flatten();
     Ok(Question {
         key: row.get("key")?,
         label: row.get("label")?,
@@ -95,6 +99,6 @@ fn question(row: &Row<'_>) -> rusqlite::Result<Question> {
         answer: row.get("answer")?,
         country: row.get("country")?,
         is_legal: row.get("is_legal")?,
-        application_id: row.get("application_id")?,
+        application_ids: ids.filter_map(|id| Some(id.as_str()?.to_owned())).collect(),
     })
 }

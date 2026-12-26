@@ -226,6 +226,7 @@ fn r2_3_every_table_of_the_latest_schema_has_a_writer() -> Outcome {
             "mails",
             "onboarding",
             "operations",
+            "question_applications",
             "questions",
             "resume",
             "search_prefs",

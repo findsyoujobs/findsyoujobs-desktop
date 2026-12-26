@@ -1009,9 +1009,9 @@ export interface WorkRight {
 export interface FormQuestion {
   answer: string | null;
   /**
-   * The application that waits for it.
+   * The applications that asked it.
    */
-  application_id: string | null;
+  application_ids: string[];
   key: string;
   /**
    * The words of the form.
@@ -2998,10 +2998,10 @@ export function readFormAnswer(value: unknown, at: string, fail: Fail): FormAnsw
 }
 
 export function readFormQuestion(value: unknown, at: string, fail: Fail): FormQuestion {
-  const fields = readFields(value, at, fail, ["answer", "application_id", "key", "label", "options"]);
+  const fields = readFields(value, at, fail, ["answer", "application_ids", "key", "label", "options"]);
   return {
     "answer": (fields["answer"] === null ? null : readString(fields["answer"], child(at, "answer"), fail)),
-    "application_id": (fields["application_id"] === null ? null : readString(fields["application_id"], child(at, "application_id"), fail)),
+    "application_ids": readList(fields["application_ids"], child(at, "application_ids"), fail, (item, at) => readString(item, at, fail)),
     "key": readString(fields["key"], child(at, "key"), fail),
     "label": readString(fields["label"], child(at, "label"), fail),
     "options": readList(fields["options"], child(at, "options"), fail, (item, at) => readString(item, at, fail)),

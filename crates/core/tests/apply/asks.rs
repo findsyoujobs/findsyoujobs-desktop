@@ -197,7 +197,7 @@ async fn a_right_that_changes_ends_the_legal_replies_of_its_country() -> Outcome
             is_legal,
             options: json!([]),
             answer: None,
-            application_id: Some(id.clone()),
+            application_ids: vec![id.clone()],
         };
         let keep = move |db: &Connection| applicant::ask(db, &question, NOW);
         app.ctx.store.write(keep).await?;

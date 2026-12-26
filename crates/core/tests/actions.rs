@@ -428,8 +428,10 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
                 INSERT INTO application_events (id, application_id, kind, to_stage, made_by, created_at)
                 VALUES ('event-1', 'application-1', 'logged', 'applied', 'user', 0),
                     ('event-2', 'application-2', 'started', 'queued', 'user', 0);
-                INSERT INTO questions (key, label, options, application_id, asked_at)
-                VALUES ('your tax id', 'Your tax ID', '[]', 'application-1', 0);
+                INSERT INTO questions (key, label, options, is_legal, asked_at)
+                VALUES ('your tax id', 'Your tax ID', '[]', 0, 0);
+                INSERT INTO question_applications (key, application_id)
+                VALUES ('your tax id', 'application-1');
                 INSERT INTO apply_runs (id, application_id, operation_id, status, code, source_url,
                     started_at, ended_at)
                 VALUES ('run-1', 'application-1', 'operation-0', 'unconfirmed', 'submit_unconfirmed',

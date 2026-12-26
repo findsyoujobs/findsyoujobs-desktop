@@ -18,8 +18,13 @@ fn database() -> Outcome<(Connection, String)> {
     let db = Connection::open_in_memory()?;
     db.execute_batch(&MIGRATIONS.concat())?;
     db.execute_batch("PRAGMA foreign_keys = ON")?;
+    let application = applied(&db, FORM)?;
+    Ok((db, application))
+}
+
+fn applied(db: &Connection, form: &str) -> Outcome<String> {
     let job = ManualJob {
-        canonical_url: Some(FORM.to_owned()),
+        canonical_url: Some(form.to_owned()),
         content_hash: None,
         fingerprint: None,
         title: "Engineer".to_owned(),
@@ -28,10 +33,8 @@ fn database() -> Outcome<(Connection, String)> {
         search_text: String::new(),
         role_key: None,
     };
-    let job = jobs::find_or_insert(&db, &job, 1)?;
-    let application =
-        applications::start(&db, &job, RequestedBy::User, 1)?.ok_or("no application")?;
-    Ok((db, application))
+    let job = jobs::find_or_insert(db, &job, 1)?;
+    Ok(applications::start(db, &job, RequestedBy::User, 1)?.ok_or("no application")?)
 }
 
 fn start(db: &Connection, application: &str, now: i64) -> Result<String, StoreError> {
@@ -213,8 +216,30 @@ fn question(key: &str, country: Option<&str>, application: &str) -> Question {
         is_legal: key.starts_with("visa"),
         options: json!([]),
         answer: None,
-        application_id: Some(application.to_owned()),
+        application_ids: vec![application.to_owned()],
     }
+}
+
+#[test]
+fn a_question_keeps_every_application_that_asked_it() -> Outcome {
+    let (db, first) = database()?;
+    let second = applied(&db, "https://jobs.example/another")?;
+    for application in [&first, &second, &first] {
+        applicant::ask(&db, &question("notice", None, application), 1)?;
+    }
+    let asked_by = || -> Outcome<Vec<String>> {
+        let mut ids = applicant::questions(&db)?.remove(0).application_ids;
+        ids.sort();
+        Ok(ids)
+    };
+    let mut both = vec![first.clone(), second.clone()];
+    both.sort();
+    assert_eq!(asked_by()?, both);
+    assert!(applicant::answer(&db, "notice", "30 days", 2)?);
+    assert_eq!(asked_by()?, both);
+    db.execute("DELETE FROM applications WHERE id = ?1", [&first])?;
+    assert_eq!(asked_by()?, [second]);
+    Ok(())
 }
 
 #[test]

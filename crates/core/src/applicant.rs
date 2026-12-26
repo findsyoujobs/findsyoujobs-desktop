@@ -122,8 +122,8 @@ pub struct FormQuestion {
     /// The answers the form offers, or empty when it takes any text.
     pub options: Vec<String>,
     pub answer: Option<String>,
-    /// The application that waits for it.
-    pub application_id: Option<String>,
+    /// The applications that asked it.
+    pub application_ids: Vec<String>,
 }
 
 /// The input of `applicant.answer`.
@@ -335,7 +335,7 @@ impl FormQuestion {
             label: question.label,
             options: stored("options", question.options)?,
             answer: question.answer,
-            application_id: question.application_id,
+            application_ids: question.application_ids,
         })
     }
 }

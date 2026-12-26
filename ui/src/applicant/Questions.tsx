@@ -59,7 +59,7 @@ export function Questions({ t, store, of }: Props & { of?: string }) {
   const state = useSyncExternalStore(store.subscribe, store.read);
   if (state.phase !== "known") return null;
   const { applicant, unanswered } = state;
-  const questions = applicant.questions.filter(({ application_id }) => of === undefined || application_id === of);
+  const questions = applicant.questions.filter(({ application_ids }) => of === undefined || application_ids.includes(of));
   if (questions.length === 0) return null;
   return (
     <>

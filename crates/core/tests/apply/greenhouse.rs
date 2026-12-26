@@ -180,7 +180,7 @@ async fn an_answer_the_candidate_gives_once_fills_the_form_that_asked_and_every_
         question["label"],
         "What is your driving licence number? (India)"
     );
-    assert_eq!(question["application_id"], id.as_str());
+    assert_eq!(question["application_ids"], serde_json::json!([id]));
     assert_eq!(question["answer"], Value::Null);
     let told = serde_json::json!({ "key": question["key"], "answer": "MH12 0001" });
     app.call("applicant.answer", told).await?;

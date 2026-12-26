@@ -194,7 +194,7 @@ impl App {
             is_legal: false,
             options: json!(["Yes", "No"]),
             answer: None,
-            application_id: None,
+            application_ids: Vec::new(),
         };
         let keep = move |db: &Connection| ask(db, &question, NOW);
         self.ctx.store.write(keep).await?;

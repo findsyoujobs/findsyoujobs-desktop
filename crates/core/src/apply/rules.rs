@@ -1014,7 +1014,7 @@ impl Me {
             is_legal: question.is_legal(),
             options: json!([]),
             answer: None,
-            application_id: Some(self.application.clone()),
+            application_ids: vec![self.application.clone()],
         };
         if field.control == Control::Checkbox {
             kept.options = json!(["Yes", "No"]);
