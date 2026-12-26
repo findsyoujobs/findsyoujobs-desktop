@@ -1,0 +1,28 @@
+[package]
+name = "findsyoujobs-mail"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[features]
+test-seams = []
+
+[dependencies]
+async-imap = { version = "0.12", default-features = false, features = ["runtime-tokio"] }
+findsyoujobs-sources = { path = "../sources" }
+futures-util = { version = "0.3", default-features = false }
+mail-parser = { version = "1", features = ["full_encoding"] }
+regex = "1"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+rustls-platform-verifier = "0.7"
+time = "0.3"
+tokio = { version = "1", features = ["net"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
+url = "2"
+
+[dev-dependencies]
+findsyoujobs-mail = { path = ".", features = ["test-seams"] }
+
+[lints]
+workspace = true

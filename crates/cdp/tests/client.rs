@@ -572,6 +572,7 @@ async fn a_tab_in_a_context_names_the_context() -> Outcome {
             "params": {
                 "url": "about:blank",
                 "background": true,
+                "newWindow": true,
                 "browserContextId": "F0D6D3C655693BEA9491EBE35DD26DA0",
             },
         })

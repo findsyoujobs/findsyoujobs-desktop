@@ -11,13 +11,27 @@
   "app": {
     "windows": [
       {
+        "create": false,
         "title": "Finds you jobs",
         "width": 1280,
         "height": 800,
         "minWidth": 1024,
         "minHeight": 680
       }
-    ]
+    ],
+    "security": {
+      "csp": {
+        "default-src": "'none'",
+        "script-src": "'self'",
+        "style-src": "'self'",
+        "font-src": "'self'",
+        "img-src": "'self'",
+        "connect-src": "ipc: http://ipc.localhost",
+        "base-uri": "'none'",
+        "form-action": "'none'",
+        "frame-ancestors": "'none'"
+      }
+    }
   },
   "bundle": {
     "active": true,

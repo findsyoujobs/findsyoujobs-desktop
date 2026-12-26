@@ -1,4 +1,6 @@
 mod common;
+#[path = "common/model.rs"]
+mod model;
 
 use std::collections::BTreeSet;
 use std::error::Error;
@@ -8,6 +10,8 @@ use common::{Started, context, start};
 use findsyoujobs_core::dispatch::{ACTIONS, Cost, Dispatcher, Reversibility};
 use findsyoujobs_core::error::ErrorCode;
 use findsyoujobs_core::identity;
+use findsyoujobs_fake_llm::FakeLlm;
+use model::{connect_to, streamed};
 use serde_json::{Value, json};
 
 fn dispatcher() -> Result<Started, Box<dyn Error>> {
@@ -57,6 +61,254 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
                 true
             ),
             ("app.ready", Cost::Free, Reversibility::Read, true),
+            (
+                "applicant.answer",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            ("applicant.get", Cost::Free, Reversibility::Read, true),
+            (
+                "applicant.save",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
+                "applications.add_manual",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
+                "applications.archive",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            ("applications.get", Cost::Free, Reversibility::Read, true),
+            ("applications.list", Cost::Free, Reversibility::Read, true),
+            (
+                "applications.move",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
+                "applications.remove",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
+                "applications.restore",
+                Cost::LlmSpend,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
+                "applications.update",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            ("apply.get", Cost::Free, Reversibility::Read, true),
+            (
+                "apply.settle",
+                Cost::Free,
+                Reversibility::Irreversible,
+                false
+            ),
+            (
+                "apply.start",
+                Cost::Application,
+                Reversibility::Irreversible,
+                false
+            ),
+            ("countries.list", Cost::Free, Reversibility::Read, true),
+            (
+                "documents.export_pdf",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
+                "documents.generate",
+                Cost::LlmSpend,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            ("documents.get", Cost::Free, Reversibility::Read, true),
+            (
+                "documents.update",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
+                "jobs.apply",
+                Cost::LlmSpend,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
+                "jobs.dismiss_duplicate",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            ("jobs.get", Cost::Free, Reversibility::Read, true),
+            ("jobs.list", Cost::Free, Reversibility::Read, true),
+            (
+                "jobs.restore",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
+                "jobs.trash",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            ("llm.holds.list", Cost::Free, Reversibility::Read, true),
+            (
+                "llm.holds.retry",
+                Cost::LlmSpend,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            ("llm.models.list", Cost::Free, Reversibility::Read, true),
+            (
+                "llm.providers.connect",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
+                "llm.providers.disconnect",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            ("llm.providers.list", Cost::Free, Reversibility::Read, true),
+            (
+                "llm.providers.test",
+                Cost::LlmSpend,
+                Reversibility::Read,
+                true
+            ),
+            ("llm.routes.get", Cost::Free, Reversibility::Read, true),
+            (
+                "llm.routes.set",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
+                "mail.attach",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            ("mail.check_now", Cost::Free, Reversibility::Read, true),
+            (
+                "mail.connect",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
+                "mail.disable",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
+                "mail.disconnect",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
+                "mail.enable",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            ("mail.folders", Cost::Free, Reversibility::Read, true),
+            (
+                "mail.seen",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
+                "mail.settings.set",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            ("mail.signals", Cost::Free, Reversibility::Read, true),
+            ("mail.status", Cost::Free, Reversibility::Read, true),
+            (
+                "onboarding.complete",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            ("onboarding.state", Cost::Free, Reversibility::Read, true),
+            (
+                "operations.cancel",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            ("operations.get", Cost::Free, Reversibility::Read, true),
+            ("operations.list", Cost::Free, Reversibility::Read, true),
+            (
+                "operations.retry",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            ("places.suggest", Cost::Free, Reversibility::Read, true),
+            ("prefs.get", Cost::Free, Reversibility::Read, true),
+            (
+                "prefs.save",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            ("resume.get", Cost::Free, Reversibility::Read, true),
+            ("resume.import", Cost::Free, Reversibility::Read, true),
+            (
+                "resume.save",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            ("scan.run", Cost::Free, Reversibility::ReversibleWrite, true),
+            (
+                "scoring.rescore",
+                Cost::LlmSpend,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
+                "scoring.run",
+                Cost::LlmSpend,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            ("scoring.score", Cost::LlmSpend, Reversibility::Read, true),
+            ("scoring.status", Cost::Free, Reversibility::Read, true),
+            (
+                "scoring.stop",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
             ("settings.get", Cost::Free, Reversibility::Read, true),
             (
                 "settings.update",
@@ -64,6 +316,27 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
                 Reversibility::ReversibleWrite,
                 true
             ),
+            (
+                "sources.follow",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            ("sources.list", Cost::Free, Reversibility::Read, true),
+            (
+                "sources.unfollow",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
+                "titles.from_resume",
+                Cost::LlmSpend,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            ("titles.suggest", Cost::Free, Reversibility::Read, true),
+            ("usage.summary", Cost::Free, Reversibility::Read, true),
         ]
     );
 }
@@ -99,16 +372,19 @@ fn r1_3_names_are_unique_and_sorted() {
 }
 
 #[test]
-fn r1_3_every_input_and_output_schema_describes_an_object() -> Result<(), serde_json::Error> {
+fn r1_3_every_input_and_output_schema_describes_an_object_and_only_the_kept_resume_may_be_null()
+-> Result<(), serde_json::Error> {
     for action in ACTIONS {
-        for schema in [(action.input_schema)(), (action.output_schema)()] {
-            let schema = serde_json::to_value(schema)?;
+        let input = serde_json::to_value((action.input_schema)())?;
+        assert_eq!(input["type"], "object", "{}", action.name);
+        let output = serde_json::to_value((action.output_schema)())?;
+        if action.name == "resume.get" {
             assert_eq!(
-                schema.get("type"),
-                Some(&json!("object")),
-                "{}",
-                action.name
+                output["anyOf"],
+                json!([{ "$ref": "#/$defs/Resume" }, { "type": "null" }])
             );
+        } else {
+            assert_eq!(output["type"], "object", "{}", action.name);
         }
     }
     Ok(())
@@ -119,21 +395,168 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
 -> Result<(), Box<dyn Error>> {
     let (mut ctx, _folder) = context()?;
     ctx.open_link = Arc::new(|_link| Ok(()));
+    ctx.store
+        .write(|db| {
+            db.execute(
+                "INSERT INTO operations (id, kind, state, requested_by, created_at)
+                VALUES ('operation-1', 'maintenance', 'queued', 'app', 0)",
+                [],
+            )?;
+            db.execute(
+                "INSERT INTO jobs (id, content_hash, title, source, origin, ingested_at, feed_since)
+                VALUES ('job-1', 'hash', 'Engineer', 'manual', 'manual', 0, 0)",
+                [],
+            )?;
+            db.execute(
+                "INSERT INTO jobs (id, content_hash, title, description, source, origin, ingested_at, feed_since)
+                VALUES ('long-job', 'long', 'Engineer', printf('%.*c', 200, 'a'), 'manual', 'manual', 0, 0)",
+                [],
+            )?;
+            db.execute_batch(
+                "INSERT INTO jobs (id, content_hash, title, description, source, origin, ingested_at, feed_since)
+                VALUES ('tracked-job', 'tracked', 'Engineer', 'a text', 'manual', 'manual', 0, 0),
+                    ('mistaken-job', 'mistaken', 'Engineer', 'a text', 'manual', 'manual', 0, 0),
+                    ('new-job', 'new', 'Engineer', 'a text', 'manual', 'manual', 0, 0);
+                INSERT INTO resume (id, markdown, version, source_format, updated_at)
+                VALUES (1, '# Asha' || char(10) || '## Skills' || char(10) || '- Rust', 1, 'typed', 0);
+                INSERT INTO applications (id, job_id, stage, origin)
+                VALUES ('application-1', 'tracked-job', 'applied', 'manual'),
+                    ('application-2', 'mistaken-job', 'queued', 'discovered');
+                INSERT INTO documents (id, application_id, operation_id, markdown, model,
+                    resume_markdown, resume_version, created_at)
+                VALUES ('document-1', 'application-1', 'operation-0', '# Asha', 'a model', '# Asha', 1, 0);
+                INSERT INTO application_events (id, application_id, kind, to_stage, made_by, created_at)
+                VALUES ('event-1', 'application-1', 'logged', 'applied', 'user', 0),
+                    ('event-2', 'application-2', 'started', 'queued', 'user', 0);
+                INSERT INTO questions (key, label, options, application_id, asked_at)
+                VALUES ('your tax id', 'Your tax ID', '[]', 'application-1', 0);
+                INSERT INTO apply_runs (id, application_id, operation_id, status, code, source_url,
+                    started_at, ended_at)
+                VALUES ('run-1', 'application-1', 'operation-0', 'unconfirmed', 'submit_unconfirmed',
+                    'https://a.b/c', 0, 0);
+                INSERT INTO form_answers (run_id, page, position, section, label, required, source,
+                    answer, state)
+                VALUES ('run-1', 1, 0, '', 'Email', 1, 'applicant', 'asha@example.com', 'filled');",
+            )?;
+            Ok(())
+        })
+        .await?;
+    let fake = FakeLlm::start().await?;
+    fake.script(streamed(
+        "===SCORE===\n78\n===REASONS===\n- fit | a reason | \"a title\"\n===BREAKDOWN===\na table",
+    ));
+    fake.script(streamed("{\"titles\": [\"a title\"]}"));
+    connect_to(&fake, &ctx).await?;
     let dispatcher = Dispatcher::start(ACTIONS, || ctx)?;
     for action in ACTIONS {
         let input = match action.name {
             "app.open_external" => json!({ "url": "https://a.b/c" }),
+            "applications.add_manual" => json!({
+                "title": "a title",
+                "company": "a company",
+                "stage": "applied",
+                "applied_at": 0,
+            }),
+            "applicant.answer" => json!({ "key": "your tax id", "answer": "none" }),
+            "applicant.save" => json!({
+                "first_name": "Asha",
+                "last_name": "Verma",
+                "preferred_name": "",
+                "email": "asha@example.com",
+                "phone": "+91 98765 43210",
+                "street": "",
+                "city": "Pune",
+                "region": "Maharashtra",
+                "postal_code": "",
+                "country": "IN",
+                "linkedin": "",
+                "github": "",
+                "website": "",
+                "work_rights": [{ "country": "IN", "right": "unrestricted" }],
+                "notice": { "type": "working", "days": 30 },
+                "current_pay": null,
+            }),
+            "apply.get" | "apply.start" => json!({ "id": "application-1" }),
+            "apply.settle" => json!({ "run_id": "run-1", "sent": false }),
+            "applications.archive" | "applications.get" => json!({ "id": "application-1" }),
+            "applications.remove" | "applications.restore" => json!({ "id": "application-2" }),
+            "applications.move" => json!({ "id": "application-1", "stage": "offer" }),
+            "applications.update" => json!({ "id": "application-1", "notes": "a note" }),
+            "documents.export_pdf" => json!({ "id": "no-document" }),
+            "documents.generate" => json!({ "application_id": "application-1" }),
+            "documents.get" => json!({ "id": "application-1" }),
+            "documents.update" => json!({ "id": "document-1", "markdown": "# Asha Raman" }),
+            "jobs.apply" => json!({ "id": "new-job" }),
+            "resume.import" => json!({ "filename": "resume.txt", "bytes": "QWRh" }),
+            "jobs.get" | "jobs.restore" | "jobs.trash" => json!({ "id": "job-1" }),
+            "jobs.dismiss_duplicate" => json!({ "id": "job-1", "other_id": "job-2" }),
+            "llm.providers.connect" => json!({ "provider": "anthropic", "key": "a-key" }),
+            "llm.models.list" | "llm.providers.disconnect" => json!({ "provider": "anthropic" }),
+            "llm.holds.retry" | "llm.providers.test" => json!({ "provider": "openrouter" }),
+            "usage.summary" => json!({ "by": "day" }),
+            "llm.routes.set" => json!({ "kind": "chat" }),
+            "operations.cancel" | "operations.get" | "operations.retry" => {
+                json!({ "id": "operation-1" })
+            }
+            "scoring.rescore" => json!({ "id": "long-job" }),
+            "scoring.run" => json!({ "jobs": {}, "most": 1 }),
+            "scoring.score" => json!({
+                "resume": "a resume",
+                "posting": { "title": "a title", "description": "a".repeat(200) },
+            }),
+            "mail.attach" => json!({ "mail_id": "no-mail", "application_id": "application-1" }),
+            "mail.connect" => json!({
+                "address": "asha@example.com", "host": "localhost", "port": 1, "password": "a-password",
+            }),
+            "mail.seen" => json!({ "id": "application-1" }),
+            "onboarding.complete" => json!({ "step": "language" }),
+            "places.suggest" | "titles.suggest" => json!({ "text": "a" }),
+            "resume.save" => json!({ "markdown": "# Asha Raman", "source_format": "typed" }),
+            "sources.follow" | "sources.unfollow" => json!({ "url": "https://jobs.lever.co/acme" }),
             _ => json!({}),
         };
         let schema = serde_json::to_value((action.input_schema)())?;
-        assert_eq!(
-            names(schema.get("required")),
-            keys(Some(&input)),
-            "{}",
-            action.name
-        );
-        let output = dispatcher.dispatch(action.name, input).await?;
-        let schema = serde_json::to_value((action.output_schema)())?;
+        let mut required = names(schema.get("required"));
+        if action.name == "llm.providers.connect" {
+            required.insert("key".to_owned());
+        }
+        assert_eq!(required, keys(Some(&input)), "{}", action.name);
+        let answer = dispatcher.dispatch(action.name, input).await;
+        if action.name == "operations.retry" {
+            let no_kind_ships_yet = answer.map_err(|error| error.code());
+            assert_eq!(no_kind_ships_yet, Err(ErrorCode::UnknownKind));
+            continue;
+        }
+        if action.name == "documents.export_pdf" {
+            let starts_no_chrome = answer.map_err(|error| error.code());
+            assert_eq!(starts_no_chrome, Err(ErrorCode::UnknownDocument));
+            continue;
+        }
+        if action.name == "apply.start" {
+            let opens_no_form = answer.map_err(|error| error.code());
+            assert_eq!(opens_no_form, Err(ErrorCode::AlreadySent));
+            continue;
+        }
+        if action.name == "applications.add_manual" {
+            let names_no_job = answer.map_err(|error| error.code());
+            assert_eq!(names_no_job, Err(ErrorCode::NoIdentity));
+            continue;
+        }
+        let refused = match action.name {
+            "mail.attach" => Some(ErrorCode::UnknownMail),
+            "mail.check_now" | "mail.connect" => Some(ErrorCode::MailOff),
+            "mail.folders" => Some(ErrorCode::NoMailbox),
+            _ => None,
+        };
+        if refused.is_some() {
+            assert_eq!(answer.err().map(|error| error.code()), refused);
+            continue;
+        }
+        let output = answer?;
+        let mut schema = serde_json::to_value((action.output_schema)())?;
+        if action.name == "resume.get" {
+            schema = schema["$defs"]["Resume"].take();
+        }
         assert_eq!(
             keys(Some(&output)),
             keys(schema.get("properties")),

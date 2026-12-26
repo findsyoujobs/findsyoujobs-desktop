@@ -6,6 +6,23 @@ use crate::StoreError;
 pub const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0001_settings.sql"),
     include_str!("../migrations/0002_theme_and_language.sql"),
+    include_str!("../migrations/0003_operations.sql"),
+    include_str!("../migrations/0004_resume.sql"),
+    include_str!("../migrations/0005_jobs.sql"),
+    include_str!("../migrations/0006_applications.sql"),
+    include_str!("../migrations/0007_discover.sql"),
+    include_str!("../migrations/0008_llm.sql"),
+    include_str!("../migrations/0009_scoring.sql"),
+    include_str!("../migrations/0010_onboarding.sql"),
+    include_str!("../migrations/0011_places_and_titles.sql"),
+    include_str!("../migrations/0012_documents.sql"),
+    include_str!("../migrations/0013_limits.sql"),
+    include_str!("../migrations/0014_page_reads.sql"),
+    include_str!("../migrations/0015_saved_answers.sql"),
+    include_str!("../migrations/0016_applying.sql"),
+    include_str!("../migrations/0017_mail.sql"),
+    include_str!("../migrations/0018_registry.sql"),
+    include_str!("../migrations/0019_removed_applications.sql"),
 ];
 
 pub(crate) fn migrate(db: &mut Connection, from: u32, pending: &[&str]) -> Result<(), StoreError> {

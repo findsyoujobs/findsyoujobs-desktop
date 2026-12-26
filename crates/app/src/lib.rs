@@ -1,3 +1,5 @@
+#[cfg(feature = "test-seams")]
+pub mod seams;
 #[cfg(unix)]
 mod signals;
 
@@ -5,11 +7,15 @@ use std::error::Error;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use findsyoujobs_core::apply;
 use findsyoujobs_core::clock::Clock;
 use findsyoujobs_core::dispatch::{ACTIONS, Ctx, Dispatcher};
 use findsyoujobs_core::error::{CoreError, ErrorCode};
 use findsyoujobs_core::identity;
-use findsyoujobs_store::Store;
+use findsyoujobs_core::mail;
+use findsyoujobs_core::runner::dispatch_loop;
+use findsyoujobs_core::scan;
+use findsyoujobs_store::{Store, ops};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tauri::ipc::{InvokeBody, Request};
@@ -18,6 +24,10 @@ use tokio::sync::broadcast;
 use tokio::sync::broadcast::error::RecvError;
 
 pub use findsyoujobs_core::event::CORE_EVENT;
+
+pub mod instance;
+pub mod look;
+pub mod navigation;
 
 #[derive(Deserialize)]
 struct Call {
@@ -41,7 +51,7 @@ async fn dispatch(
     dispatcher.dispatch(&call.name, call.input).await
 }
 
-/// Adds the dispatcher, its 1 command and the event bridge to `builder`.
+/// Adds the dispatcher, its 1 command, the event bridge and the app's windows to `builder`.
 pub fn with_core<R: Runtime>(builder: Builder<R>, dispatcher: Dispatcher) -> Builder<R> {
     let events = dispatcher.subscribe();
     builder
@@ -49,6 +59,8 @@ pub fn with_core<R: Runtime>(builder: Builder<R>, dispatcher: Dispatcher) -> Bui
         .invoke_handler(tauri::generate_handler![dispatch])
         .setup(move |app| {
             tauri::async_runtime::spawn(forward_events(app.handle().clone(), events));
+            navigation::open_windows(app)?;
+            instance::window_opened(app.handle());
             Ok(())
         })
 }
@@ -86,19 +98,21 @@ pub fn data_folder() -> Result<PathBuf, Box<dyn Error>> {
     })
 }
 
-/// Runs the app on its own data folder until it quits.
+/// Runs the app on its own data folder until it quits. If the app already runs, brings its window
+/// forward and starts nothing.
 pub fn run() -> Result<(), Box<dyn Error>> {
-    start(
-        Builder::default(),
-        tauri::generate_context!(),
-        &data_folder()?,
-        |_| {},
-    )
+    let data_folder = data_folder()?;
+    let Some(builder) = instance::single(Builder::default(), &data_folder)? else {
+        eprintln!("the app already runs, so this launch ends");
+        return Ok(());
+    };
+    start(builder, tauri::generate_context!(), &data_folder, |_| {})
 }
 
-/// Opens the store, starts the core, then opens the window. Every way the app quits ends in
-/// [`RunEvent::Exit`], which closes the store. `before_launch` gets the built app before the event
-/// loop starts, the last point where a macOS activation policy holds through the launch.
+/// Opens the store, starts the core, opens the window, then marks what the last app left running
+/// and runs the queue. Every way the app quits ends in [`RunEvent::Exit`], which closes the store.
+/// `before_launch` gets the built app before the event loop starts, the last point where a macOS
+/// activation policy holds through the launch.
 pub fn start<R: Runtime>(
     builder: Builder<R>,
     context: Context<R>,
@@ -108,11 +122,36 @@ pub fn start<R: Runtime>(
     #[cfg(unix)]
     let signals = tauri::async_runtime::block_on(async { signals::listen() })?;
     let store = Arc::new(Store::open(data_folder)?);
-    let clock = Arc::new(Clock::start(0));
-    let ctx = Ctx::new(data_folder.to_owned(), Arc::clone(&store), clock);
-    let dispatcher = Dispatcher::start(ACTIONS, || ctx)?;
+    let held_ms = tauri::async_runtime::block_on(store.read(ops::running_ms))?;
+    let clock = Clock::start(held_ms);
+    #[cfg(feature = "test-seams")]
+    let clock = seams::clock(
+        clock,
+        std::env::var_os(seams::CLOCK),
+        std::io::BufReader::new(std::io::stdin()),
+    )?;
+    let ctx = Ctx {
+        downloads: dirs::download_dir(),
+        ..Ctx::new(data_folder.to_owned(), Arc::clone(&store), Arc::new(clock))?
+    };
+    #[cfg(feature = "test-seams")]
+    let ctx = match std::env::var_os(seams::MAIL_AUTHORITY) {
+        Some(file) => Ctx {
+            mail: Arc::new(seams::postbox(&file)?),
+            ..ctx
+        },
+        None => ctx,
+    };
+    let dispatcher = Dispatcher::start(ACTIONS, || ctx.clone())?;
     let mut app = with_core(builder, dispatcher).build(context)?;
     before_launch(&mut app);
+    tauri::async_runtime::block_on(async {
+        ctx.runner.recover().await?;
+        scan::recover(&ctx).await?;
+        apply::recover(&ctx).await
+    })?;
+    tauri::async_runtime::spawn(mail::watch(ctx.clone()));
+    tauri::async_runtime::spawn(dispatch_loop(ctx));
     #[cfg(unix)]
     tauri::async_runtime::spawn(signals::quit_on(signals, app.handle().clone()));
     app.run(move |_, event| {

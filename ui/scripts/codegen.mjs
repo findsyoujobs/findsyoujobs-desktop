@@ -48,9 +48,18 @@ const readersWrittenWhenCalled = {
   return readObject(value, at, fail)["type"];
 }`,
   readInteger: `function readInteger(value: unknown, at: string, fail: Fail, minimum: number, maximum: number): number {
-  return typeof value === "number" && Number.isInteger(value) && value >= minimum && value <= maximum
+  return typeof value === "number" && value % 1 === 0 && value >= minimum && value <= maximum
     ? value
     : fail(at, \`an integer from \${minimum} to \${maximum}\`);
+}`,
+  readNumber: `function readNumber(value: unknown, at: string, fail: Fail): number {
+  return typeof value === "number" ? value : fail(at, "a number");
+}`,
+  readBoolean: `function readBoolean(value: unknown, at: string, fail: Fail): boolean {
+  return typeof value === "boolean" ? value : fail(at, "true or false");
+}`,
+  readList: `function readList<T>(value: unknown, at: string, fail: Fail, readItem: (item: unknown, at: string) => T): T[] {
+  return Array.isArray(value) ? value.map((item: unknown, index) => readItem(item, \`\${at}[\${index}]\`)) : fail(at, "a list");
 }`,
 };
 
@@ -81,10 +90,6 @@ function definition(contract, reference) {
 
 function takesNoFields(schema) {
   return schema.type === "object" && schema.additionalProperties === false && schema.properties === undefined;
-}
-
-function matchesNothing(schema) {
-  return typeof schema.not === "object" && Object.keys(schema.not).length === 0;
 }
 
 function isUnionOfObjects(schema) {
@@ -134,7 +139,6 @@ function withTsTypes(contract) {
   const $defs = Object.fromEntries(
     Object.entries(contract.$defs).map(([name, schema]) => {
       if (takesNoFields(schema)) return [name, { ...schema, tsType: "Record<string, never>" }];
-      if (matchesNothing(schema)) return [name, { ...schema, tsType: "never" }];
       if (schema.oneOf !== undefined && isUnionOfObjects(schema)) {
         return [name, { ...schema, oneOf: schema.oneOf.map(withTagDescription) }];
       }
@@ -181,7 +185,40 @@ function isReadableEnum(schema) {
     : schema.type === "string" && schema.enum.every((option) => typeof option === "string");
 }
 
+function isNull(schema) {
+  return schema.type === "null";
+}
+
+function withoutNull(schema, where) {
+  if (Array.isArray(schema.type) && schema.type.length === 2 && schema.type.includes("null")) {
+    return { ...schema, type: schema.type.find((type) => type !== "null") };
+  }
+  if (schema.anyOf === undefined) return undefined;
+  onlyKeywords(schema, ["anyOf"], where);
+  const rest = schema.anyOf.filter((option) => !isNull(option));
+  if (rest.length !== 1 || schema.anyOf.length !== 2) {
+    throw new Error(`${where} has an anyOf codegen can not read. It reads one of a schema and null`);
+  }
+  return rest[0];
+}
+
+function integerRange(schema, where) {
+  const { format, minimum, maximum } = schema;
+  if (Object.hasOwn(integerBounds, format)) {
+    const [lowest, highest] = integerBounds[format];
+    return [Math.max(lowest, minimum ?? lowest), Math.min(highest, maximum ?? highest)];
+  }
+  if (Number.isSafeInteger(minimum) && Number.isSafeInteger(maximum)) return [minimum, maximum];
+  throw new Error(
+    `${where} has format ${format}, and codegen reads only integers of 32 bits or fewer, since a JSON number holds no integer above 2^53 whole. Send a wider value as a string, or give it a minimum and a maximum below 2^53`,
+  );
+}
+
 function readExpression(contract, schema, value, at, where) {
+  const present = withoutNull(schema, where);
+  if (present !== undefined) {
+    return `(${value} === null ? null : ${readExpression(contract, present, value, at, where)})`;
+  }
   if (schema.$ref !== undefined) {
     onlyKeywords(schema, ["$ref"], where);
     return `read${definitionName(contract, schema)}(${value}, ${at}, fail)`;
@@ -206,13 +243,19 @@ function readExpression(contract, schema, value, at, where) {
       return `readString(${value}, ${at}, fail)`;
     case "integer":
       onlyKeywords(schema, ["type", "format", "minimum", "maximum"], where);
-      if (!Object.hasOwn(integerBounds, schema.format)) {
-        throw new Error(
-          `${where} has format ${schema.format}, and codegen reads only integers of 32 bits or fewer, since a JSON number holds no integer above 2^53 whole. Send a wider value as a string`,
-        );
+      return `readInteger(${value}, ${at}, fail, ${integerRange(schema, where).join(", ")})`;
+    case "number":
+      onlyKeywords(schema, ["type", "format"], where);
+      return `readNumber(${value}, ${at}, fail)`;
+    case "boolean":
+      onlyKeywords(schema, ["type"], where);
+      return `readBoolean(${value}, ${at}, fail)`;
+    case "array":
+      onlyKeywords(schema, ["type", "items"], where);
+      if (schema.items === undefined) {
+        throw new Error(`${where} has no items, and codegen reads only a list whose items it can read`);
       }
-      const [lowest, highest] = integerBounds[schema.format];
-      return `readInteger(${value}, ${at}, fail, ${Math.max(lowest, schema.minimum ?? lowest)}, ${Math.min(highest, schema.maximum ?? highest)})`;
+      return `readList(${value}, ${at}, fail, (item, at) => ${readExpression(contract, schema.items, "item", "at", `${where}.items`)})`;
     case "object":
       throw new Error(`${where} is an object written inline, and codegen reads an object only as a type of its own in $defs or as an event`);
     case undefined:
@@ -223,7 +266,7 @@ function readExpression(contract, schema, value, at, where) {
   }
 }
 
-function objectBody(contract, schema, where) {
+function objectBody(contract, schema, where, tag) {
   onlyKeywords(schema, ["type", "properties", "required", "additionalProperties"], where);
   if (schema.additionalProperties !== undefined && schema.additionalProperties !== false) {
     throw new Error(`${where} is open to more fields, and codegen reads only closed objects`);
@@ -239,7 +282,7 @@ function objectBody(contract, schema, where) {
     return `return readEmpty(value, at, fail);`;
   }
   const fields = names.map((name) => {
-    const read = readExpression(contract, properties[name], `fields[${JSON.stringify(name)}]`, `child(at, ${JSON.stringify(name)})`, `${where}.properties.${name}`);
+    const read = name === "type" && tag !== undefined ? JSON.stringify(tag) : readExpression(contract, properties[name], `fields[${JSON.stringify(name)}]`, `child(at, ${JSON.stringify(name)})`, `${where}.properties.${name}`);
     const field = `${JSON.stringify(name)}: ${read}`;
     return required.includes(name) ? `    ${field},` : `    ...(fields[${JSON.stringify(name)}] === undefined ? {} : { ${field} }),`;
   });
@@ -251,15 +294,17 @@ function variantTag(variant, where) {
   if (variant.type !== "object" || typeof tag !== "string" || !(variant.required ?? []).includes("type")) {
     throw new Error(`${where} has no string const in a required type field, and codegen reads only variants tagged by type`);
   }
+  onlyKeywords(variant.properties.type, ["type", "const"], `${where}.properties.type`);
   return tag;
 }
 
 function unionBody(contract, schema, where) {
   onlyKeywords(schema, ["oneOf"], where);
-  const variants = schema.oneOf.map((variant, index) => ({
-    tag: variantTag(variant, `${where}.oneOf[${index}]`),
-    body: objectBody(contract, variant, `${where}.oneOf[${index}]`),
-  }));
+  const variants = schema.oneOf.map((variant, index) => {
+    const at = `${where}.oneOf[${index}]`;
+    const tag = variantTag(variant, at);
+    return { tag, body: objectBody(contract, variant, at, tag) };
+  });
   const tags = variants.map((variant) => variant.tag);
   const twice = tags.find((tag, index) => tags.indexOf(tag) !== index);
   if (twice !== undefined) {
@@ -284,10 +329,6 @@ function enumBody(schema, where) {
 }
 
 function definitionBody(contract, schema, where) {
-  if (matchesNothing(schema)) {
-    onlyKeywords(schema, ["not"], where);
-    return `return fail(at, "no value, since the contract allows none");`;
-  }
   if (schema.oneOf !== undefined) {
     return isUnionOfObjects(schema) ? unionBody(contract, schema, where) : enumBody(schema, where);
   }
@@ -307,8 +348,8 @@ function definitionReader(contract, name, schema) {
 
 function checkEvent(contract) {
   const event = definition(contract, contract.properties.event);
-  if (!matchesNothing(event) && event.oneOf === undefined) {
-    throw new Error("Event in schema.json is neither empty nor a union tagged by type");
+  if (event.oneOf === undefined) {
+    throw new Error("Event in schema.json is not a union tagged by type");
   }
 }
 

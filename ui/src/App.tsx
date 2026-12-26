@@ -1,10 +1,25 @@
 import { useState, useSyncExternalStore } from "react";
+import type { ApplicantStore } from "./applicant/store";
+import { Applications } from "./applications/Applications";
+import { type ApplicationsStore, inProgress } from "./applications/tracker";
+import { Discover } from "./discover/Discover";
+import type { DiscoverStore } from "./discover/store";
 import { Failure } from "./Failure";
+import { Onboarding } from "./onboarding/Onboarding";
+import type { OnboardingStore } from "./onboarding/store";
 import { sendReady } from "./ready";
+import { Blocks, MyResume } from "./resume/MyResume";
+import type { ResumeStore } from "./resume/resume";
+import type { MailboxStore } from "./settings/mail";
+import type { ModelsStore } from "./settings/models";
 import { type Section, Settings } from "./settings/Settings";
 import type { Ready, ShellStore } from "./shell";
-import { Sidebar } from "./Sidebar";
+import { type Screen, Sidebar } from "./Sidebar";
+import { Banners } from "./usage/holds";
+import type { UsageStore } from "./usage/store";
+import { Usage } from "./usage/Usage";
 import { useWide } from "./useWide";
+import type { WantedStore } from "./wanted/store";
 
 function columns(wide: boolean): string {
   return `grid h-screen ${wide ? "grid-cols-[216px_minmax(0,1fr)]" : "grid-cols-[68px_minmax(0,1fr)]"}`;
@@ -14,40 +29,104 @@ function Waiting({ wide }: { wide: boolean }) {
   return (
     <div className={columns(wide)}>
       <div className="border-e border-line" />
-      <main aria-busy="true" className={`grid ${wide ? "grid-cols-[236px_minmax(0,1fr)]" : "grid-cols-[212px_minmax(0,1fr)]"}`}>
-        <div className="border-e border-line bg-panel" />
-        <div className="flex max-w-[776px] flex-col gap-4 px-7 pt-[66px]">
-          <div className="h-[132px] rounded-2xl bg-fill" />
-          <div className="h-[92px] rounded-2xl bg-fill" />
-        </div>
+      <main aria-busy="true" className="flex max-w-[976px] flex-col gap-4 px-7 pt-[68px]">
+        <Blocks />
       </main>
     </div>
   );
 }
 
-function Screens({ shell, wide }: { shell: Ready; wide: boolean }) {
-  const [section, setSection] = useState<Section>("general");
+type Stores = { discover: DiscoverStore; applicant: ApplicantStore; applications: ApplicationsStore; resume: ResumeStore; models: ModelsStore; wanted: WantedStore; mailbox: MailboxStore; usage: UsageStore };
+
+type Place = Exclude<Screen, "settings"> | Section;
+
+function Main({ shell, discover, applicant, applications, resume, models, wanted, mailbox, usage, wide, place, open }: Stores & { shell: Ready; wide: boolean; place: Place; open: (place: Place) => void }) {
+  function track(id: string): void {
+    applications.open(id);
+    open("applications");
+  }
+
+  switch (place) {
+    case "discover":
+      return <Discover shell={shell} store={discover} wide={wide} set={open} applications={applications} track={track} />;
+    case "applications":
+      return <Applications shell={shell} store={applications} applicant={applicant} />;
+    case "resume":
+      return <MyResume shell={shell} store={resume} />;
+    case "usage":
+      return <Usage shell={shell} store={usage} open={() => open("discover")} />;
+    case "general":
+    case "models":
+    case "wanted":
+    case "applicant":
+    case "mailbox":
+    case "about":
+      return <Settings shell={shell} applicant={applicant} models={models} wanted={wanted} mailbox={mailbox} applications={applications} usage={usage} wide={wide} section={place} open={open} />;
+  }
+}
+
+function Screens({ shell, discover, applicant, applications, resume, models, wanted, mailbox, usage, wide }: Stores & { shell: Ready; wide: boolean }) {
+  const [place, setPlace] = useState<Place>("discover");
+  const { jobs } = useSyncExternalStore(discover.subscribe, discover.read);
+  const { list } = useSyncExternalStore(applications.subscribe, applications.read);
+  const { usage: spend, holds } = useSyncExternalStore(usage.subscribe, usage.read);
+  const summary = spend.phase === "shown" ? spend.summary : undefined;
+
+  function go(screen: Screen): void {
+    if (screen === "discover") discover.refresh();
+    if (screen === "applications") applications.refresh();
+    setPlace(screen === "settings" ? "general" : screen);
+  }
+
+  function open(next: Place): void {
+    if (next === "models") models.open();
+    if (next === "wanted") wanted.open();
+    if (next === "applicant") applicant.open();
+    if (next === "mailbox") mailbox.open();
+    setPlace(next);
+  }
+
   return (
     <div ref={sendReady} className={columns(wide)}>
-      <Sidebar t={shell.t} wide={wide} openSettings={() => setSection("general")} />
-      <Settings shell={shell} wide={wide} section={section} open={setSection} />
+      <Sidebar
+        shell={shell}
+        wide={wide}
+        open={place === "general" || place === "models" || place === "wanted" || place === "applicant" || place === "mailbox" || place === "about" ? "settings" : place}
+        jobs={jobs.phase === "shown" ? jobs.list.unfiltered : 0}
+        applications={list.phase === "listed" ? inProgress(list.cards) : 0}
+        spent={summary?.last_7_days_usd}
+        go={go}
+      />
+      <div className="grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)]">
+        <Banners shell={shell} holds={holds} summary={summary} open={open} />
+        <Main shell={shell} discover={discover} applicant={applicant} applications={applications} resume={resume} models={models} wanted={wanted} mailbox={mailbox} usage={usage} wide={wide} place={place} open={open} />
+      </div>
     </div>
   );
 }
 
-export function App({ store }: { store: ShellStore }) {
+function Broken({ shell: { t }, error, retry }: { shell: Pick<Ready, "t">; error: unknown; retry: () => void }) {
+  return (
+    <main ref={sendReady} className="mx-auto flex h-screen max-w-[560px] flex-col justify-center px-7">
+      <Failure t={t} title={t("failed.title")} error={error} again={t("failed.retry")} retry={retry} />
+    </main>
+  );
+}
+
+export function App({ store, onboarding, ...stores }: Stores & { store: ShellStore; onboarding: OnboardingStore }) {
   const shell = useSyncExternalStore(store.subscribe, store.read);
+  const start = useSyncExternalStore(onboarding.subscribe, onboarding.read);
   const wide = useWide();
-  switch (shell.phase) {
-    case "waiting":
+  if (shell.phase === "failed") return <Broken shell={shell} error={shell.error} retry={shell.retry} />;
+  if (shell.phase === "waiting") return <Waiting wide={wide} />;
+  switch (start.phase) {
+    case "loading":
       return <Waiting wide={wide} />;
-    case "failed":
-      return (
-        <main ref={sendReady} className="mx-auto flex h-screen max-w-[560px] flex-col justify-center px-7">
-          <Failure t={shell.t} title={shell.t("failed.title")} error={shell.error} again={shell.t("failed.retry")} retry={shell.retry} />
-        </main>
-      );
-    case "ready":
-      return <Screens shell={shell} wide={wide} />;
+    case "unopened":
+      return <Broken shell={shell} error={start.error} retry={onboarding.open} />;
+    case "going":
+      return <Onboarding shell={shell} onboarding={onboarding} going={start} {...stores} />;
+    case "finished":
+      return <Screens shell={shell} {...stores} wide={wide} />;
   }
 }

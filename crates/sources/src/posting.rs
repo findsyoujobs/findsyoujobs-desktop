@@ -41,6 +41,65 @@ impl Workplace {
     }
 }
 
+/// How the work is hired.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum JobType {
+    FullTime,
+    PartTime,
+    Contract,
+    Temporary,
+    Internship,
+    Volunteer,
+    PerDiem,
+    Other,
+}
+
+impl JobType {
+    /// The job types a source's own words name, such as "Full-time" or `fulltime_permanent`.
+    ///
+    /// A full-time internship is an internship, so the hours count only when the text names nothing else.
+    pub fn from_text(text: &str) -> Vec<JobType> {
+        let text = words(text, &[]);
+        let mut named: Vec<JobType> = Vec::new();
+        for (phrase, job_type) in JOB_TYPES {
+            let is_named = text
+                .windows(phrase.len())
+                .any(|run| run.iter().eq(phrase.iter()));
+            if is_named && !named.contains(job_type) {
+                named.push(*job_type);
+            }
+        }
+        let is_hours =
+            |job_type: &JobType| [JobType::FullTime, JobType::PartTime].contains(job_type);
+        if !named.iter().all(is_hours) {
+            named.retain(|job_type| !is_hours(job_type));
+        }
+        named
+    }
+}
+
+const JOB_TYPES: &[(&[&str], JobType)] = &[
+    (&["fulltime"], JobType::FullTime),
+    (&["full", "time"], JobType::FullTime),
+    (&["parttime"], JobType::PartTime),
+    (&["part", "time"], JobType::PartTime),
+    (&["contract"], JobType::Contract),
+    (&["contractor"], JobType::Contract),
+    (&["freelance"], JobType::Contract),
+    (&["freelancer"], JobType::Contract),
+    (&["temporary"], JobType::Temporary),
+    (&["seasonal"], JobType::Temporary),
+    (&["fixed", "term"], JobType::Temporary),
+    (&["intern"], JobType::Internship),
+    (&["internship"], JobType::Internship),
+    (&["co", "op"], JobType::Internship),
+    (&["trainee"], JobType::Internship),
+    (&["working", "student"], JobType::Internship),
+    (&["volunteer"], JobType::Volunteer),
+    (&["per", "diem"], JobType::PerDiem),
+    (&["other"], JobType::Other),
+];
+
 const PHRASES: &[(&[&str], Workplace)] = &[
     (&["remote"], Workplace::Remote),
     (&["hybrid"], Workplace::Hybrid),
@@ -84,6 +143,8 @@ pub struct Posting {
     pub company: String,
     pub location_text: String,
     pub workplace: Workplace,
+    /// Empty when the source names none that the app knows.
+    pub job_types: Vec<JobType>,
     pub description: String,
     /// Milliseconds since the Unix epoch.
     pub posted_at: Option<i64>,

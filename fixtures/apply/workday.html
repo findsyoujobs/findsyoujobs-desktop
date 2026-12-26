@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Data engineer</title>
+<style>
+  body { font: 16px sans-serif; margin: 0 auto; max-width: 720px; padding: 24px 24px 160px; }
+  [data-automation-id^=formField] { border: 0; margin: 16px 0 0; padding: 0; }
+  input[type=text], textarea { box-sizing: border-box; padding: 8px; width: 100%; }
+  input[role=spinbutton] { width: 60px; }
+  button[aria-haspopup=listbox] { padding: 8px; text-align: left; width: 100%; }
+  [role=listbox] { background: #fff; border: 1px solid #888; list-style: none; margin: 0; max-height: 220px; overflow-y: auto; padding: 0; position: absolute; z-index: 9; }
+  [role=option] { padding: 8px; }
+  [data-automation-id=pageFooter] { background: #fff; border-top: 1px solid #888; bottom: 0; left: 0; padding: 24px; position: fixed; right: 0; z-index: 5; }
+  [role=dialog] { background: #fff; border: 1px solid #888; inset: 80px 80px auto; padding: 24px; position: fixed; z-index: 20; }
+  .veil { background: rgb(0 0 0 / 50%); inset: 0; position: fixed; z-index: 19; }
+  .beecatcher { height: 1px; left: -9999px; overflow: hidden; position: absolute; width: 1px; }
+  [data-automation-id=file-upload-input-ref] { display: none; }
+</style>
+</head>
+<body>
+<header data-automation-id="header"><a href="#">Kelpie Pay careers</a></header>
+<div id="root"></div>
+<script>
+/* widgets */
+
+const root = document.getElementById("root");
+const place = `${home}/jobs/1`;
+const STAR = '<abbr title="required">*</abbr>';
+let shown = [];
+
+const named = () => `id-${crypto.randomUUID()}`;
+
+const field = (label, required) => {
+  const id = named();
+  const box = make(`<div data-automation-id="formField-${id}"><label for="${id}"><span>${label}${required ? STAR : ""}</span></label></div>`);
+  return [box, id];
+};
+
+const demand = (name, label, box, required, isEmpty = () => !state.get(name)?.length) => {
+  shown.push(() => {
+    box.querySelector("[data-automation-id=inputAlert]")?.remove();
+    const refused = scenario === "refused" && name === "phone" ? "Enter a valid phone number." : "";
+    const missing = required && isEmpty() ? `The field ${label} is required and must have a value.` : "";
+    const why = refused || missing || (name === "phone" && !/^[\d ]+$/.test(state.get(name) ?? "") ? "Enter the phone number with no country code." : "");
+    if (!box.isConnected || !why) return true;
+    box.append(make(`<div data-automation-id="inputAlert" class="css-error" role="alert"><p>Error: ${why}</p></div>`));
+    return false;
+  });
+  return box;
+};
+
+const text = (name, label, { required = false, long = false } = {}) => {
+  const [box, id] = field(label, required);
+  const input = keep(make(long ? "<textarea></textarea>" : '<input type="text">'), name);
+  input.id = id;
+  input.setAttribute("aria-required", required);
+  box.append(make("<div></div>"));
+  box.lastElementChild.append(input);
+  return demand(name, label, box, required);
+};
+
+const menu = (name, label, options, { required = false, legend = false, value = "" } = {}) => {
+  const id = named();
+  const words = `${label}${required ? STAR : ""}`;
+  const box = legend
+    ? make(`<fieldset data-automation-id="formField-${id}"><legend><div data-automation-id="richText"><p>${words}</p></div></legend></fieldset>`)
+    : make(`<div data-automation-id="formField-${id}"><label for="${id}"><span>${words}</span></label></div>`);
+  const button = make(`<button type="button" aria-haspopup="listbox" id="${legend ? named() : id}"></button>`);
+  let list = null;
+  const show = (picked) => {
+    button.textContent = picked || "Select One";
+    button.setAttribute("aria-label", `${picked || "Select One"}${required ? " Required" : ""}`);
+    if (picked) state.set(name, picked);
+    else state.delete(name);
+  };
+  const close = () => {
+    list?.remove();
+    list = null;
+  };
+  button.addEventListener("click", async () => {
+    if (list) return close();
+    list = make('<ul role="listbox"></ul>');
+    const mine = list;
+    await drawnSoon();
+    if (mine !== list) return;
+    for (const option of ["Select One", ...options]) {
+      const item = make(`<li role="option"><div>${option}</div></li>`);
+      item.addEventListener("click", () => {
+        show(option === "Select One" ? "" : option);
+        close();
+      });
+      list.append(item);
+    }
+    const at = button.getBoundingClientRect();
+    list.style.left = `${at.left + scrollX}px`;
+    list.style.top = `${at.bottom + scrollY}px`;
+    document.body.append(list);
+  });
+  button.addEventListener("keydown", (event) => event.key === "Escape" && close());
+  show(value);
+  box.append(make("<div></div>"));
+  box.lastElementChild.append(button);
+  return demand(name, label, box, required);
+};
+
+const prompt = (name, label, { required = false, tree = null, search = null, value = "" } = {}) => {
+  const [box, id] = field(label, required);
+  const shell = make(`<div data-automation-id="multiSelectContainer"><ul data-automation-id="selectedItemList" role="presentation"></ul><div data-automation-id="multiselectInputContainer"><input type="text" id="${id}" data-uxi-widget-type="selectinput" placeholder="Search" autocomplete="off"><span data-automation-id="promptIcon"></span></div></div>`);
+  const [chips, input] = [shell.querySelector("ul"), shell.querySelector("input")];
+  let list = null;
+  const close = () => {
+    list?.remove();
+    list = null;
+  };
+  const choose = (option) => {
+    chips.replaceChildren(make(`<li><div data-automation-id="selectedItem" title="${option}"><p data-automation-id="promptOption">${option}</p></div></li>`));
+    state.set(name, option);
+    input.value = "";
+    close();
+  };
+  const open = async (given) => {
+    close();
+    list = make('<div role="listbox" data-automation-id="activeListContainer"><div>Loading</div></div>');
+    const at = input.getBoundingClientRect();
+    list.style.left = `${at.left + scrollX}px`;
+    list.style.top = `${at.bottom + scrollY}px`;
+    document.body.append(list);
+    const mine = list;
+    await drawnSoon();
+    if (mine !== list) return;
+    list.replaceChildren(
+      ...given.map((option) => {
+        const [words, below] = Array.isArray(option) ? option : [option, null];
+        const item = make(`<div role="option" data-automation-id="menuItem"><div data-automation-id="${below ? "promptBranchNode" : "promptLeafNode"}"><div data-automation-id="promptOption">${words}</div></div></div>`);
+        item.addEventListener("mousedown", (event) => event.preventDefault());
+        item.addEventListener("click", () => (below ? void open(below) : choose(words)));
+        return item;
+      }),
+    );
+    if (!given.length) list.append(make("<div>No Items.</div>"));
+  };
+  input.addEventListener("click", () => void open(tree ?? []));
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") close();
+    if (event.key === "Enter" && search && input.value) void open(search.filter((one) => wanted(one, input.value)));
+  });
+  input.addEventListener("blur", () => {
+    close();
+    input.value = "";
+  });
+  if (value) choose(value);
+  box.append(shell);
+  return demand(name, label, box, required);
+};
+
+const radios = (name, label, options, { required = false } = {}) => {
+  const box = make(`<fieldset data-automation-id="formField-${named()}"><legend><span>${label}${required ? STAR : ""}</span></legend><div></div></fieldset>`);
+  const group = named();
+  for (const option of options) {
+    const id = named();
+    const row = make(`<div><input type="radio" id="${id}" name="${group}"><label for="${id}">${option}</label></div>`);
+    row.querySelector("input").addEventListener("change", () => state.set(name, option));
+    box.lastElementChild.append(row);
+  }
+  return demand(name, label, box, required);
+};
+
+const tick = (name, label, { required = false, changed = () => {} } = {}) => {
+  const id = named();
+  const box = make(`<div data-automation-id="formField-${id}"><div><input type="checkbox" id="${id}" aria-required="${required}"></div><label for="${id}"><span>${label}${required ? STAR : ""}</span></label></div>`);
+  box.querySelector("input").addEventListener("change", ({ target }) => {
+    if (target.checked) state.set(name, "true");
+    else state.delete(name);
+    changed(target.checked);
+  });
+  return demand(name, label, box, required);
+};
+
+const boxes = (name, label, options) => {
+  const box = make(`<fieldset data-automation-id="formField-${named()}"><legend><span>${label}${STAR}</span></legend><div></div></fieldset>`);
+  for (const option of options) {
+    const id = named();
+    const row = make(`<div><input type="checkbox" id="${id}"><label for="${id}">${option}</label></div>`);
+    row.querySelector("input").addEventListener("change", ({ target }) => {
+      for (const other of box.querySelectorAll("input")) other.checked = other === target && target.checked;
+      state.set(name, target.checked ? option : "");
+    });
+    box.lastElementChild.append(row);
+  }
+  return demand(name, label, box, true);
+};
+
+const date = (name, label, parts, { required = false } = {}) => {
+  const box = make(`<fieldset data-automation-id="formField-${named()}"><legend><span>${label}${required ? STAR : ""}</span></legend><div data-automation-id="dateInputWrapper"></div></fieldset>`);
+  for (const part of parts) {
+    const input = make(`<input type="text" role="spinbutton" id="${named()}" aria-label="${part}" data-automation-id="dateSection${part}-input" placeholder="${{ Month: "MM", Day: "DD", Year: "YYYY" }[part]}" inputmode="numeric">`);
+    input.addEventListener("input", () => state.set(`${name}.${part}`, input.value));
+    input.addEventListener("blur", () => {
+      if (part !== "Year" && input.value) input.value = input.value.padStart(2, "0");
+    });
+    box.lastElementChild.append(input);
+  }
+  return demand(name, label, box, required, () => parts.some((part) => !state.get(`${name}.${part}`)));
+};
+
+const upload = (name) => {
+  const box = make(`<div data-automation-id="formField-attachments"><div data-automation-id="attachments-FileUpload"><div data-automation-id="file-upload-drop-zone"><p>Drop file here</p><p>or</p><button type="button" data-automation-id="select-files">Select files</button><input type="file" data-automation-id="file-upload-input-ref" accept=".pdf,.doc,.docx"></div><div data-automation-id="attachments-list"></div></div><p>Upload a file (5MB max)</p></div>`);
+  box.querySelector("input").addEventListener("change", async ({ target }) => {
+    const [file] = target.files;
+    files.set(name, file);
+    const list = box.querySelector("[data-automation-id=attachments-list]");
+    list.replaceChildren(make("<p>Uploading</p>"));
+    await drawnSoon();
+    target.value = "";
+    list.replaceChildren(make(`<div data-automation-id="file-upload-item"><div data-automation-id="file-upload-item-name">${file.name}</div><div data-automation-id="file-upload-successful">Successfully Uploaded!</div><button type="button" aria-label="Delete ${file.name}">x</button></div>`));
+  });
+  return box;
+};
+
+const section = (heading, ...items) => {
+  const box = make(`<div role="group" aria-labelledby="${heading.replaceAll(" ", "-")}-section"><h3 id="${heading.replaceAll(" ", "-")}-section">${heading}</h3></div>`);
+  box.append(...items);
+  return box;
+};
+
+const repeated = (heading, inside) => {
+  let count = 0;
+  const add = make('<button type="button" data-automation-id="add-button">Add</button>');
+  const box = section(heading, add);
+  add.addEventListener("click", () => {
+    count += 1;
+    const id = `${heading.replaceAll(" ", "-")}-${count}-panel`;
+    const panel = make(`<div role="group" aria-labelledby="${id}"><div><h4 id="${id}">${heading} ${count}</h4><button type="button" data-automation-id="panel-set-delete-button">Delete</button></div></div>`);
+    panel.append(...inside(`${heading.split(" ")[0].toLowerCase()}${count}`));
+    add.before(panel);
+    add.textContent = "Add Another";
+  });
+  return box;
+};
+
+const job = (name) => {
+  const until = date(`${name}.to`, "To", ["Month", "Year"], { required: true });
+  const now = tick(`${name}.current`, "I currently work here", { changed: (on) => (on ? until.remove() : from.after(until)) });
+  const from = date(`${name}.from`, "From", ["Month", "Year"], { required: true });
+  return [text(`${name}.title`, "Job Title", { required: true }), text(`${name}.company`, "Company", { required: true }), text(`${name}.location`, "Location"), now, from, until, text(`${name}.description`, "Role Description", { long: true })];
+};
+
+const degree = (name) => [
+  text(`${name}.school`, "School or University", { required: true }),
+  menu(`${name}.degree`, "Degree", ["Associates", "Bachelors", "Masters", "Doctorate"], { required: true }),
+  prompt(`${name}.study`, "Field of Study", { search: ["Computer Engineering", "Computer Science", "Computer Science and Law"] }),
+  date(`${name}.from`, "From", ["Year"]),
+  date(`${name}.to`, "To (Actual or Expected)", ["Year"]),
+];
+
+const YES_NO = ["Yes", "No"];
+const PAGES = [
+  ["My Information", () => [
+    prompt("source", "How Did You Hear About Us?", { required: true, tree: [["Careers Website", ["Kelpie Careers Site"]], ["Job Board", ["Indeed", "LinkedIn"]], "Referral"] }),
+    radios("worked", "Have you previously worked for Kelpie Pay?", YES_NO, { required: true }),
+    menu("country", "Country", ["India", "United Kingdom", "United States of America"], { required: true, value: "India" }),
+    section("Legal Name", text("given", "Given Name(s)", { required: true }), text("family", "Family Name", { required: true }), tick("preferred", "I have a preferred name")),
+    section("Address", text("street", "Address Line 1"), text("city", "City", { required: true }), menu("state", "State", ["Karnātaka", "Mahārāshtra"], { required: true }), text("postal", "Postal Code")),
+    section("Phone", menu("device", "Phone Device Type", ["Fax", "Landline", "Pers Mobile"], { required: true }), prompt("code", "Country Phone Code", { required: true, value: "India (+91)", tree: ["India (+91)", "United States of America (+1)"] }), text("phone", "Phone Number", { required: true }), text("extension", "Phone Extension")),
+    make('<div class="beecatcher"><label for="bee">Enter website. This input is for robots only, do not enter if you\'re human.</label><input type="text" id="bee" name="website" data-automation-id="beecatcher"></div>'),
+  ]],
+  ["My Experience", () => [
+    repeated("Work Experience", job),
+    repeated("Education", degree),
+    section("Resume/CV", upload("resume")),
+    section("Social Network URLs", text("linkedin", "LinkedIn")),
+  ]],
+  ["Application Questions", () => [
+    menu("authorized", "Are you legally authorized to work in India?", YES_NO, { required: true, legend: true }),
+    menu("sponsor", "Thinking about the whole time that you would spend in this role, will you now or in the future require sponsorship to work in India?", YES_NO, { required: true, legend: true }),
+    menu("years", "Do you have 5+ years of experience in payments?", YES_NO, { required: true, legend: true }),
+    menu("notice", "What is your notice period?", ["Immediate", "1 month", "2 months", "3 months"], { required: true, legend: true }),
+    ...(scenario === "unknown" ? [text("permit", "What is your driving licence number?", { required: true })] : []),
+  ]],
+  ["Voluntary Disclosures", () => [
+    menu("gender", "What is your gender?", ["Female", "Male", "I do not wish to answer"], { required: true }),
+    tick("terms", "Yes, I have read and consent to the terms and conditions", { required: true }),
+  ]],
+  ["Self Identify", () => [
+    text("signature", "Name", { required: true }),
+    date("signed", "Date", ["Month", "Day", "Year"], { required: true }),
+    boxes("disability", "Please check one of the boxes below:", ["Yes, I have a disability, or have had one in the past", "No, I do not have a disability and have not had one in the past", "I do not want to answer"]),
+  ]],
+  ["Review", () => [make("<p>Read your application before you submit it.</p>")]],
+];
+
+const applying = async (at) => {
+  root.replaceChildren(make("<p>Loading</p>"));
+  await drawnSoon();
+  shown = [];
+  const [heading, fields] = PAGES[at];
+  const isLast = at === PAGES.length - 1;
+  const page = make(`<div data-automation-id="applyFlowPage"><div data-automation-id="progressBar">step ${at + 1} of ${PAGES.length}</div><h2>${heading}</h2><p>* Indicates a required field</p></div>`);
+  page.append(...fields());
+  const footer = make(`<div data-automation-id="pageFooter"><button type="button" data-automation-id="pageFooterBackButton">Back</button> <button type="button" data-automation-id="pageFooterNextButton">${isLast ? "Submit" : "Save and Continue"}</button></div>`);
+  footer.lastElementChild.addEventListener("click", async ({ target }) => {
+    if (!isLast) {
+      if (shown.map((check) => check()).every(Boolean)) await applying(at + 1);
+      return;
+    }
+    if (scenario === "captcha") {
+      page.append(make(`<div style="inset: 40px auto auto 40px; position: fixed; z-index: 30"><iframe title="hCaptcha challenge" src="${home}/hcaptcha" style="height: 400px; width: 400px"></iframe></div>`));
+      return;
+    }
+    target.disabled = true;
+    const reply = await send();
+    if (scenario === "silent") return;
+    if (!reply.ok || scenario === "applied") {
+      const why = reply.ok ? "You have already applied to this job." : "Something went wrong. Please refresh the page and try again.";
+      page.prepend(make(`<div data-automation-id="errorMessage" role="alert">${why}</div>`));
+      return;
+    }
+    history.pushState(null, "", `${place}/jobTasks/completed/application`);
+    root.replaceChildren(make('<div role="dialog" aria-label="Application Submitted"><h2>Application Submitted</h2><p>Congratulations, you are 1 step closer.</p><button type="button">Close</button></div>'));
+  });
+  root.replaceChildren(page, footer);
+};
+
+const account = () =>
+  root.append(
+    make('<div data-automation-id="createAccountPage"><h2>Create Account</h2><label for="mail">Email Address*</label><input type="text" id="mail"><label for="secret">Password*</label><input type="password" id="secret"><label for="again">Verify New Password*</label><input type="password" id="again"><button type="button">Create Account</button></div>'),
+  );
+
+const posting = () => {
+  const apply = make('<a role="button" href="#" data-automation-id="adventureButton">Apply</a>');
+  apply.addEventListener("click", (event) => {
+    event.preventDefault();
+    const choice = make(`<div role="dialog" aria-label="Start Your Application"><h2>Start Your Application</h2><a role="button" href="${place}/apply/autofillWithResume" data-automation-id="autofillWithResume">Autofill with Resume</a> <a role="button" href="${place}/apply/applyManually" data-automation-id="applyManually">Apply Manually</a> <a role="button" href="${place}/apply/useMyLastApplication">Use My Last Application</a></div>`);
+    document.body.append(make('<div class="veil"></div>'), choice);
+  });
+  root.append(make('<h2 data-automation-id="jobPostingHeader">Data engineer</h2>'), apply, make("<p>We run payments on Kafka and Postgres.</p>"));
+};
+
+if (location.pathname.endsWith("/hcaptcha")) root.append(make("<p>Pick every picture with a bus.</p>"));
+else if (scenario === "closed") root.append(make("<div data-automation-id='errorContainer'><h2>The page you are looking for doesn't exist.</h2><a href='#'>Search for Jobs</a></div>"));
+else if (location.pathname.endsWith("/applyManually")) void (scenario === "account" ? account() : applying(0));
+else posting();
+</script>
+</body>
+</html>

@@ -1,0 +1,95 @@
+{
+ "id": "744000163333090",
+ "name": "GTM AI Engineer",
+ "uuid": "6151a867-a2ff-4ce2-82ce-86bd8df25136",
+ "jobId": "cb312662-2e59-4d49-8954-77f637d11ffc",
+ "jobAdId": "3d83fc28-1bb1-47ac-81fe-6244d9e5c764",
+ "defaultJobAd": true,
+ "refNumber": "P102948",
+ "company": {
+  "name": "Freshworks",
+  "identifier": "Freshworks"
+ },
+ "location": {
+  "city": "San Mateo",
+  "region": "CA",
+  "country": "us",
+  "remote": false,
+  "hybrid": true,
+  "hybridDescription": "3x/week oniste (Tues-Thurs)",
+  "latitude": "37.5629917",
+  "longitude": "-122.3255254",
+  "fullLocation": "San Mateo, CA, United States"
+ },
+ "customField": [
+  {
+   "fieldId": "618bba30fa9dfa25d877c58b",
+   "fieldLabel": "Brands",
+   "valueId": "default",
+   "valueLabel": "Freshworks"
+  },
+  {
+   "fieldId": "COUNTRY",
+   "fieldLabel": "Country/Region",
+   "valueId": "us",
+   "valueLabel": "United States"
+  }
+ ],
+ "releasedDate": "2026-11-23T22:01:11.063Z",
+ "creator": {
+  "name": "",
+  "avatarUrl": ""
+ },
+ "postingUrl": "https://jobs.smartrecruiters.com/Freshworks/744000163333090-gtm-ai-engineer",
+ "applyUrl": "https://jobs.smartrecruiters.com/Freshworks/744000163333090-gtm-ai-engineer?oga=true",
+ "referralUrl": "https://jobs.smartrecruiters.com/external-referrals/company/Freshworks/publication/6151a867-a2ff-4ce2-82ce-86bd8df25136?dcr_ci=Freshworks",
+ "jobAd": {
+  "sections": {
+   "companyDescription": {
+    "title": "Company Description",
+    "text": "<p>Software should help a business move as one. But too often, disconnected systems, scattered data, and fragmented workflows get in the way.&#xa0;</p><p><strong>Freshworks is building a better way:</strong> AI-powered, unified service operations that turn complexity into coordinated action. Our platform brings together people, AI, data, and workflows so IT and service teams can anticipate what matters, act faster, and keep the business moving forward together. Organizations including Bridgestone, McLaren, New Balance, S&amp;P Global, and Sony Music trust Freshworks to power the services their employees and customers depend on every day.&#xa0;</p><p>We bring that same belief in coordinated action to how we work by giving people the ownership to make bold moves at speed, and a team that moves with them.</p>"
+   },
+   "jobDescription": {
+    "title": "Job Description",
+    "text": "<p><strong>We are building the operating system for go-to-market</strong></p><p>This means using AI to help Freshworks understand and act on buyer signals across the full revenue engine. That includes web behavior, for fills, trial activity, intent data, enrichment, account research, meeting transcripts, campaign engagement, and sales activity.&#xa0;</p><p>This is an engineering role inside a revenue organization. You will build agents, automations, alerts, data pipelines, and internal tools that help teams move faster and work with better context.&#xa0;</p><p>You will build production systems that help marketing and sales prioritize accounts, personalize outreach, route work, surface insights, and reduce manual effort across the buyer journey.&#xa0;</p><p>You will have executive support, real production problems, and a clear mandate to define what an AI-native revenue engine looks like across web, marketing, sales, and operations.&#xa0;</p><p><strong>What You'll Do</strong></p><ul><li><strong>Build AI-powered GTM workflows.&#xa0;</strong>Design and deploy workflows across lead management, account research, routing, scoring, prioritization, personalization, seller briefings, and follow-up support&#xa0;</li><li><strong>Turn buyer signals into action.&#xa0;</strong>Build systems that help Freshworks detect, enrich, prioritize, and act on high-value buyer activity across the funnel.&#xa0;</li><li><strong>Create the tool layer for GTM agents.&#xa0;</strong>Integrate tools like Salesforce, Clay, Marketo, Relevance, Claude Code, sales engagement platforms, web analytics, enrichment providers, and internal data sources.&#xa0;</li><li><strong>Engineer context pipelines.</strong>&#xa0;Bring together data from web activity, intent providers, product usage, firmographics, technographics, meetings, email engagement, and CRM history.&#xa0;</li><li><strong>Build intelligent alerts and recommendations.&#xa0;</strong>Create systems that notify teams when important buyer activity happens. This could include target account engagement, key persona activity, competitor mentions, buying committee movement, or stalled follow-up.&#xa0;</li><li><strong>Move prototypes into production.&#xa0;</strong>Take working ideas and harden them with authentication, logging, metrics, retries, error handling, alerting, documentation, and cost controls.&#xa0;</li><li><strong>Partner across the revenue engine.&#xa0;</strong>Work with Web, Marketing&#xa0;Ops, Sales Ops, Demand Gen, RevOps, SDR and BDR teams, and Engineering to turn business needs into scalable systems.&#xa0;</li></ul>"
+   },
+   "qualifications": {
+    "title": "Qualifications",
+    "text": "<p><strong>What We're Looking For&#xa0;</strong></p><ul><li>Engineering experience working with complex systems, varied datasets, and data-driven productivity tools&#xa0;</li><li>Experience as a software engineer, automation engineer, GTM engineer, AI engineer, ML engineer, or technical revenue systems builder</li><li>Hands-on experience building AI or LLM-powered applications, automations, or workflows</li><li>Strong technical skills with APIs, webhooks, OAuth, queues, retries, and system integrations</li><li>Experience integrating CRM systems, marketing automation tools, enrichment tools, sales engagement platforms, lead sources, GitHub, and internal data sources</li><li>Experience with tools or patterns like Claude, OpenAI, Relevance, Clay, MCP, function calling, structured outputs, LangGraph, or custom orchestration</li><li>Experience building automations for lead management, prospecting, routing, qualification, prioritization, or revenue operations</li><li>Strong understanding of inbound and outbound motions</li><li>Ability to translate revenue team needs into technical solutions</li><li>Experience with evals, monitoring, observability, or quality controls for AI systems</li><li>Strong program ownership in ambiguous environments&#xa0;</li><li>Clear communication with technical and non-technical partners</li></ul>"
+   },
+   "additionalInformation": {
+    "title": "Additional Information",
+    "text": "<p><strong>Please note this is a hybrid role with onsite expectations of 3x/week (Tues - Thurs) from our San Mateo, CA headquarters.&#xa0;</strong></p><p>The annual base salary range for this position is&#xa0;<strong>$202,000 - $250,000.&#xa0;</strong>This role is also eligible for a target bonus.&#xa0;</p><p>Compensation is based on a variety of factors, including but not limited to location, experience, job-related skills, and level.&#xa0;</p><p>Freshworks offers multiple options for dental, medical, vision, disability, and life insurance. Equity + ESPP, flexible PTO, flexible spending, commuter benefits, and wellness benefits are also offered. Freshworks also offers adoption and parental leave benefits.&#xa0;</p><div sr-tagline=\"\"></div><p>At Freshworks, we have fostered an environment that enables everyone to find their true potential, purpose, and passion, welcoming colleagues of all backgrounds, genders, sexual orientations, religions, and ethnicities. We are committed to providing equal opportunity and believe that diversity in the workplace creates a more vibrant, richer environment that boosts the goals of our employees, communities, and business. <strong>Fresh vision. Real impact. Come build it with us.</strong></p>"
+   }
+  }
+ },
+ "compensation": {
+  "min": 202000,
+  "max": 250000,
+  "currency": "USD",
+  "period": "YEARLY"
+ },
+ "active": true,
+ "visibility": "PUBLIC",
+ "industry": {
+  "id": "it_and_services",
+  "label": "Information Technology And Services"
+ },
+ "function": {
+  "id": "other",
+  "label": "Other"
+ },
+ "experienceLevel": {
+  "id": "mid_senior_level",
+  "label": "Mid-Senior Level"
+ },
+ "typeOfEmployment": {
+  "id": "permanent",
+  "label": "Full-time"
+ },
+ "language": {
+  "code": "en",
+  "label": "English",
+  "labelNative": "English (US)"
+ }
+}

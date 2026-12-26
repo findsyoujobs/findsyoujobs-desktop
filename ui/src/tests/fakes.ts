@@ -1,21 +1,43 @@
+import { screen, within } from "@testing-library/dom";
+import type { UserEvent } from "@testing-library/user-event";
 import { vi } from "vitest";
 import html from "../../index.html?raw";
-import type { AppInfo, Settings, SettingsPatch } from "../api/types";
+import type { Input } from "../api/client";
+import type { AppInfo, Application, Prefs, Resume, Route, Settings, SettingsPatch, Step } from "../api/types";
+import { fakeApplying } from "./fake-applying";
+import { fakeMail } from "./fake-mail";
+import { fakeModels } from "./fake-models";
+import { fakeUsage } from "./fake-usage";
+import { fakeWanted } from "./fake-wanted";
+import { fakeTracker } from "./tracker";
 
 type Sent = { name: string; input: unknown };
 
 const info: AppInfo = { version: "0.1.0", data_dir: "/data", os: "macos", arch: "aarch64", build: "release" };
 
-export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<AppInfo> } = {}) {
+export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<AppInfo>; resume?: Resume; applications?: Application[]; step?: Step; prefs?: Partial<Prefs> } = {}) {
   const sent: Sent[] = [];
   const reported: unknown[] = [];
   const refusals = new Map<string, unknown>();
   const answers = new Map<string, unknown>();
   const holds = new Map<string, Promise<void>>();
-  let settings: Settings = { language: "en", theme: "system", operations_retention_days: 90, log_retention_days: 30, ...kept.settings };
+  let settings: Settings = { country: "US", language: "en", theme: "system", operations_retention_days: 90, log_retention_days: 30, scoring_cap: 4, spend_limit_month_usd: 25, spend_limit_day_usd: 3, ...kept.settings };
+  let resume = kept.resume ?? null;
+  const tracker = fakeTracker(kept.applications ?? []);
+  const models = fakeModels();
+  const usage = fakeUsage();
+  const applying = fakeApplying();
+  const mail = fakeMail();
+  const wanted = fakeWanted(kept.step ?? "done", kept.prefs ?? {});
   vi.stubGlobal("reportError", (error: unknown) => {
     reported.push(error);
   });
+
+  /** Asks a model for titles once the core has a resume and a model to read it, as the core does by itself. */
+  function askForTitles(): void {
+    const { routes } = models.run("llm.routes.get", {}) as { routes: Route[] };
+    if (resume !== null && routes.some(({ kind, model }) => kind === "extract" && model !== null)) wanted.askOnce();
+  }
 
   function run({ name, input }: Sent): unknown {
     switch (name) {
@@ -25,8 +47,48 @@ export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<Ap
       case "settings.update":
         settings = { ...settings, ...(input as SettingsPatch) };
         return settings;
+      case "countries.list":
+        return {
+          countries: [
+            { code: "DE", currency: "EUR" },
+            { code: "FR", currency: "EUR" },
+            { code: "IN", currency: "INR" },
+            { code: "US", currency: "USD" },
+          ],
+        };
+      case "jobs.list":
+        return { counts: { all: 0, new: 0, closed: 0, trashed: 0 }, older: 0, hidden: 0, to_score: 0, unfiltered: 0, jobs: [] };
+      case "scoring.status":
+        return { missing: null, run: null, stopped_by: null };
+      case "operations.list":
+        return { operations: [], total: 0 };
+      case "sources.list":
+        return { sources: [], last_scan: null };
+      case "resume.get":
+        return resume;
+      case "resume.import": {
+        const { filename, bytes } = input as Input<"resume.import">;
+        if (!filename.endsWith(".md")) {
+          throw new Error(`the fake core reads only .md files. Set the answer or the refusal the importer gives for ${filename}`);
+        }
+        const markdown = new TextDecoder().decode(Uint8Array.from(atob(bytes), (letter) => letter.charCodeAt(0)));
+        return { markdown, format: "md", warnings: [] };
+      }
+      case "resume.save": {
+        const { is_edit = false, ...source } = input as Input<"resume.save">;
+        resume = { source_filename: null, ...source, version: (resume?.version ?? 0) + 1, updated_at: 0, warnings: [] };
+        wanted.resumeSaved(is_edit);
+        askForTitles();
+        return resume;
+      }
+      case "llm.providers.connect":
+      case "llm.routes.set": {
+        const answer = models.run(name, input);
+        askForTitles();
+        return answer;
+      }
       default:
-        return {};
+        return wanted.run(name, input, settings.country) ?? tracker(name, input) ?? applying.run(name, input) ?? mail.run(name, input) ?? usage.run(name, input, settings) ?? models.run(name, input);
     }
   }
 
@@ -36,9 +98,16 @@ export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<Ap
     refusals,
     answers,
     holds,
+    mail,
+    models,
+    wanted,
+    usage,
+    applying,
     settings: () => settings,
+    resume: () => resume,
     updates: () => sent.filter(({ name }) => name === "settings.update").map(({ input }) => input),
-    async answer(_command: string, payload: unknown): Promise<unknown> {
+    async answer(command: string, payload: unknown): Promise<unknown> {
+      if (command === "plugin:event|listen") return 1;
       const call = payload as Sent;
       sent.push({ name: call.name, input: call.input });
       await holds.get(call.name);
@@ -99,6 +168,18 @@ export function fakeDisplay(first: { width?: number; dark?: boolean } = {}) {
   };
 }
 
+/** Gives jsdom the 2 methods of the dialog that it lacks. */
+function fakeMethods(): void {
+  Object.assign(HTMLDialogElement.prototype, {
+    showModal(this: HTMLDialogElement) {
+      this.open = true;
+    },
+    close(this: HTMLDialogElement) {
+      this.open = false;
+    },
+  });
+}
+
 export async function openPage(): Promise<void> {
   const page = new DOMParser().parseFromString(html, "text/html");
   for (const { name } of [...document.documentElement.attributes]) {
@@ -107,6 +188,20 @@ export async function openPage(): Promise<void> {
   document.documentElement.lang = page.documentElement.lang;
   document.head.innerHTML = page.head.innerHTML;
   document.body.innerHTML = page.body.innerHTML;
+  fakeMethods();
   vi.resetModules();
   await import("../main");
+}
+
+/** Presses My resume, the third button of the sidebar. */
+export async function openResume(user: UserEvent): Promise<void> {
+  const [sidebar] = await screen.findAllByRole("navigation");
+  await user.click(within(sidebar as HTMLElement).getAllByRole("button")[2] as HTMLElement);
+}
+
+/** Presses Settings, the last button of the sidebar, and waits for General. */
+export async function openSettings(user: UserEvent): Promise<void> {
+  const [sidebar] = await screen.findAllByRole("navigation");
+  await user.click(within(sidebar as HTMLElement).getAllByRole("button").at(-1) as HTMLElement);
+  await screen.findAllByRole("combobox");
 }

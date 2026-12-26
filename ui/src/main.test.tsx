@@ -21,8 +21,9 @@ afterEach(() => {
 test("main renders the app into the element with the id root and sends app.ready once", async () => {
   document.body.innerHTML = '<div id="root"></div>';
   await import("./main");
-  await vi.waitFor(() => expect(document.querySelector("#root h1")?.textContent).toBe("Settings"));
-  expect(core.sent).toEqual(["settings.get", "app.info", "app.ready"].map((name) => ({ name, input: {} })));
+  await vi.waitFor(() => expect(document.querySelector("#root h1")?.textContent).toBe("Discover"));
+  const names = ["settings.get", "resume.get", "applications.list", "jobs.list", "operations.list", "sources.list", "scoring.status", "usage.summary", "llm.holds.list", "onboarding.state", "countries.list", "app.info", "app.ready"];
+  expect(core.sent.map(({ name }) => name).sort()).toEqual(names.sort());
 });
 
 test("with no element with the id root, main fails and names the page", async () => {

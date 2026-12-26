@@ -35,8 +35,12 @@ fn row(operations: impl Into<Value>, logs: impl Into<Value>) -> Value {
     json!({
         "language": "en",
         "theme": "system",
+        "country": null,
         "operations_retention_days": operations.into(),
         "log_retention_days": logs.into(),
+        "scoring_cap": 4,
+        "spend_limit_month_usd": 25.0,
+        "spend_limit_day_usd": 3.0,
     })
 }
 
@@ -44,8 +48,12 @@ fn arabic_and_dark() -> Value {
     json!({
         "language": "ar",
         "theme": "dark",
+        "country": "AE",
         "operations_retention_days": 365,
         "log_retention_days": 7,
+        "scoring_cap": 4,
+        "spend_limit_month_usd": 25.0,
+        "spend_limit_day_usd": 3.0,
     })
 }
 
@@ -55,7 +63,7 @@ fn open(folder: &TempDir) -> Result<(Arc<Store>, Dispatcher), Box<dyn Error>> {
         PathBuf::new(),
         Arc::clone(&store),
         Arc::new(Clock::start(0)),
-    );
+    )?;
     Ok((store, Dispatcher::start(ACTIONS, || ctx)?))
 }
 
@@ -85,7 +93,15 @@ async fn r2_12_an_update_changes_only_the_fields_it_names_and_returns_the_row() 
             json!({ "operations_retention_days": null }),
             row(Value::Null, 7),
         ),
-        (row(30, Value::Null), row(30, Value::Null)),
+        (
+            json!({
+                "language": "en",
+                "theme": "system",
+                "operations_retention_days": 30,
+                "log_retention_days": null,
+            }),
+            row(30, Value::Null),
+        ),
     ] {
         assert_eq!(
             dispatcher
@@ -302,7 +318,10 @@ async fn r1_16_an_unknown_language_or_theme_is_invalid_input_and_the_stored_row_
         json!({ "language": "xx", "theme": "light" }),
         json!({ "language": "de", "theme": "sepia" }),
         json!({ "theme": "light", "log_retention_days": 8 }),
-        json!({ "theme": "light", "country": "IN" }),
+        json!({ "theme": "light", "country": "ZZ" }),
+        json!({ "country": "in" }),
+        json!({ "country": "" }),
+        json!({ "country": null }),
     ] {
         assert_eq!(
             dispatcher

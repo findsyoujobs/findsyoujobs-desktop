@@ -5,13 +5,14 @@ import { userEvent } from "@testing-library/user-event";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, expect, test, vi } from "vitest";
 import { Icon, type IconName } from "./icons";
-import { type FakeCore, fakeCore, fakeDisplay, openPage } from "./tests/fakes";
+import { type FakeCore, fakeCore, fakeDisplay, openPage, openSettings } from "./tests/fakes";
 
 async function launch(core: FakeCore = fakeCore(), display = fakeDisplay()) {
   mockIPC(core.answer);
   await openPage();
-  await screen.findByRole("heading", { name: "General", level: 2 });
-  return { core, user: userEvent.setup() };
+  const user = userEvent.setup();
+  await openSettings(user);
+  return { core, user };
 }
 
 function classes(element: Element | null | undefined): string[] {
@@ -36,7 +37,7 @@ afterEach(() => {
 test.each([
   [1280, "grid-cols-[216px_minmax(0,1fr)]", "grid-cols-[236px_minmax(0,1fr)]"],
   [1024, "grid-cols-[68px_minmax(0,1fr)]", "grid-cols-[212px_minmax(0,1fr)]"],
-])("ui.md section 4.1: at %s px the busy screen and Settings share their columns", async (width, sidebar, sections) => {
+])("ui.md section 4.1: at %s px the busy screen and Settings share the sidebar's column", async (width, sidebar, sections) => {
   const core = fakeCore();
   let open = (): void => undefined;
   core.holds.set(
@@ -48,11 +49,10 @@ test.each([
   mockIPC(core.answer);
   fakeDisplay({ width });
   await openPage();
-  const busy = await screen.findByRole("main");
+  await screen.findByRole("main");
   expect(classes(frame())).toEqual(expect.arrayContaining(["grid", "h-screen", sidebar]));
-  expect(classes(busy)).toEqual(expect.arrayContaining(["grid", sections]));
   open();
-  await screen.findByRole("heading", { name: "General", level: 2 });
+  await openSettings(userEvent.setup());
   expect(classes(frame())).toEqual(expect.arrayContaining(["grid", "h-screen", sidebar]));
   expect(classes(screen.getByRole("main"))).toEqual(expect.arrayContaining(["grid", sections]));
 });
@@ -94,12 +94,12 @@ test.each([
   }
 });
 
-test("the theme picker draws a sun, a gear and a moon, and the Settings nav a gear and an i", async () => {
+test("the theme picker draws a sun, a gear and a moon, and the Settings nav a gear, a spark, a lens, 2 people, an envelope and an i", async () => {
   await launch();
   const themes = screen.getByRole("radiogroup", { name: "How it looks" });
   expect([...themes.querySelectorAll("label svg")].map((icon) => icon.outerHTML)).toEqual([drawn("sun", 14), drawn("gear", 14), drawn("moon", 14)]);
   const sections = screen.getByRole("navigation", { name: "Settings sections" });
-  expect([...sections.querySelectorAll("svg")].map((icon) => icon.outerHTML)).toEqual([drawn("gear", 16), drawn("info", 16)]);
+  expect([...sections.querySelectorAll("svg")].map((icon) => icon.outerHTML)).toEqual([drawn("gear", 16), drawn("spark", 16), drawn("search", 16), drawn("people", 16), drawn("mail", 16), drawn("info", 16)]);
 });
 
 test("ui.md section 3.1: the chosen Settings section is the 1 on accSoft, and moves with the choice", async () => {
@@ -122,7 +122,7 @@ test("ui.md section 3.1: the chosen Settings section is the 1 on accSoft, and mo
 
 test("a row without an icon or a second line draws neither", async () => {
   await launch();
-  for (const title of ["The app's language", "How it looks"]) {
+  for (const title of ["The app's language", "Your country", "How it looks"]) {
     const words = screen.getByText(title);
     expect(words.parentElement?.previousElementSibling).toBeNull();
     expect(words.parentElement?.childElementCount).toBe(1);

@@ -1,0 +1,15 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>drop</title>
+<style>div { width: 300px; height: 150px; border: 2px dashed #888; }</style>
+<div id="zone" role="button">Drop your resume here</div>
+<div id="deaf">Nothing listens here</div>
+<p id="log"></p>
+<script>
+  const zone = document.getElementById("zone");
+  for (const kind of ["dragenter", "dragover"]) zone.addEventListener(kind, (event) => event.preventDefault());
+  zone.addEventListener("drop", (event) => {
+    event.preventDefault();
+    document.getElementById("log").textContent = [...event.dataTransfer.files].map((file) => `${file.name} ${file.size}`).join(", ");
+  });
+</script>

@@ -79,7 +79,7 @@ fn start(
         PathBuf::from("data-dir-under-test"),
         Arc::clone(&store),
         Arc::new(Clock::start(0)),
-    );
+    )?;
     let dispatcher = Dispatcher::start(actions, || ctx)?;
     Ok(Running {
         app: with_core(mock_builder(), dispatcher).build(context)?,
@@ -311,6 +311,21 @@ fn r1_5_a_failure_crosses_to_the_window_as_its_code_and_detail() -> Outcome {
             json!({ "name": "app.nothing", "input": {} })
         )?,
         Err(json!({ "code": "unknown_action", "detail": "app.nothing" }))
+    );
+    Ok(())
+}
+
+#[test]
+fn r1_9_a_javascript_link_from_the_window_crosses_as_link_refused() -> Outcome {
+    assert_eq!(
+        invoke(
+            &app_with_core()?,
+            json!({ "name": "app.open_external", "input": { "url": "javascript:alert(1)" } })
+        )?,
+        Err(json!({
+            "code": "link_refused",
+            "detail": "the scheme javascript is not http, https or mailto"
+        }))
     );
     Ok(())
 }

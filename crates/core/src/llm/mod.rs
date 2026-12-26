@@ -2,26 +2,31 @@
 //! `coding-agent/adr/0005-the-model-client.md`).
 
 mod errors;
+mod gate;
+pub mod holds;
 mod http;
+mod ledger;
+mod prices;
+mod providers;
+pub mod settings;
 mod sse;
 
+use std::sync::Arc;
+use std::time::Duration;
+
 pub use reqwest::Url;
+#[cfg(feature = "schema")]
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
 
+use crate::clock::Clock;
 use crate::error::CoreError;
 
-/// Whose rows of the error tables sort a reply.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Provider {
-    OpenRouter,
-    Anthropic,
-    OpenAi,
-    Zai,
-    ZaiCoding,
-    OpenCode,
-    /// A model on this computer.
-    Local,
-}
+pub(crate) use ledger::interrupted;
+pub use ledger::{Caller, complete};
+pub use prices::CostSource;
+pub use providers::Provider;
 
 /// How the app talks to a provider.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -32,8 +37,10 @@ pub enum Engine {
     OpenAiChat { base_url: Url },
 }
 
-/// The work a call is for.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// The work a call is for. Each kind but the test has a route to a provider and a model.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(rename_all = "snake_case")]
 pub enum Kind {
     Score,
     Tailor,
@@ -43,6 +50,8 @@ pub enum Kind {
     Draft,
     Apply,
     Chat,
+    Mail,
+    #[serde(skip)]
     LlmTest,
 }
 
@@ -57,6 +66,7 @@ impl Kind {
             Self::Draft => "draft",
             Self::Apply => "apply",
             Self::Chat => "chat",
+            Self::Mail => "mail",
             Self::LlmTest => "llm_test",
         }
     }
@@ -94,6 +104,7 @@ pub enum Role {
 ///     println!("{reply:?}");
 /// }
 /// ```
+#[derive(Clone, Serialize, Deserialize)]
 pub struct Reply {
     pub text: String,
     /// The model that answered, by the provider's name for it.
@@ -102,7 +113,7 @@ pub struct Reply {
 }
 
 /// What a call used, as the provider reports it. `None` means that it reported no number.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Usage {
     /// The whole prompt, with the tokens read from and written to a cache.
     pub tokens_in: Option<u64>,
@@ -130,23 +141,40 @@ pub enum Progress<'a> {
     Text(&'a str),
 }
 
+/// How far a call that failed got, which decides what it cost.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Reach {
+    /// No model worked on it: no connection opened, or the status was not 200.
+    Refused,
+    /// The provider may have worked, and the app does not know how much.
+    #[default]
+    BrokeOff,
+    /// The whole reply came, and it is no answer.
+    Whole,
+}
+
 /// A call that gave no complete answer.
 #[derive(Clone, Debug)]
 pub struct Failure {
     pub error: CoreError,
     /// The last usage the stream reported, because a failed call can cost money too.
     pub usage: Usage,
+    pub reach: Reach,
+    /// How long the provider asks the app to wait.
+    pub retry_after: Option<Duration>,
 }
 
 /// The app's 1 way to a model. It keeps its connections open between calls.
 pub struct Client {
     http: reqwest::Client,
+    clock: Arc<Clock>,
 }
 
 impl Client {
-    pub fn new() -> Result<Self, CoreError> {
+    pub fn new(clock: Arc<Clock>) -> Result<Self, CoreError> {
         Ok(Self {
             http: http::client()?,
+            clock,
         })
     }
 
@@ -158,6 +186,16 @@ impl Client {
         cancel: &CancellationToken,
         report: impl FnMut(Progress<'_>),
     ) -> Result<Reply, Box<Failure>> {
-        http::run(&self.http, call, cancel, report).await
+        http::run(&self.http, &self.clock, call, cancel, report).await
+    }
+
+    /// The ids of the models that the provider lists at its address.
+    pub(crate) async fn models(
+        &self,
+        provider: Provider,
+        engine: &Engine,
+        key: Option<&str>,
+    ) -> Result<Vec<String>, CoreError> {
+        http::models(&self.http, &self.clock, provider, engine, key).await
     }
 }

@@ -1,0 +1,232 @@
+import { call, on } from "../api/client";
+import type { FollowedSource, Job, JobList, JobQuery, JobSort, JobTab, LastScan, Operation, Scoring, Workplace } from "../api/types";
+
+const page = 100;
+
+/** What the user looks at: a tab, a search, the filters and the order. */
+export type View = {
+  tab: JobTab;
+  search: string;
+  days: number | null;
+  without: readonly Workplace[];
+  onlyWithPay: boolean;
+  minScore: number | null;
+  sort: JobSort;
+  reversed: boolean;
+};
+export type Filters = Pick<View, "days" | "without" | "onlyWithPay" | "minScore">;
+export const noFilters: Filters = { days: null, without: [], onlyWithPay: false, minScore: null };
+
+/** The scan that waits or runs, the newest that ended by itself, and the newest that did its work. */
+export type Scans = { going: Operation | undefined; ended: Operation | undefined; good: Operation | undefined };
+export type Shown = { phase: "shown"; list: JobList; scans: Scans; sources: FollowedSource[]; lastScan: LastScan | null; scoring: Scoring };
+type Jobs = { phase: "loading" } | { phase: "unopened"; error: unknown } | Shown;
+export type Detail = { id: string } & ({ phase: "loading" } | { phase: "unopened"; error: unknown } | { phase: "shown"; job: Job });
+export type Act = "open" | "trash" | "restore" | "different" | "scan" | "unfollow" | "apply" | "score" | "stop" | "rescore";
+export type Failed = { act: Act; error: unknown };
+
+/** `started` is the job whose application the user starts or started here, so its pane stays. */
+export type DiscoverState = { jobs: Jobs; view: View; older: boolean; detail: Detail | undefined; failed: Failed | undefined; started: string | undefined; hushed: boolean };
+export type DiscoverStore = {
+  read: () => DiscoverState;
+  subscribe: (changed: () => void) => () => void;
+  open: () => void;
+  /** Closes Casey's line about the first scan. */
+  hush: () => void;
+  refresh: () => void;
+  look: (change: Partial<View>) => void;
+  more: () => void;
+  fold: () => void;
+  select: (id: string) => void;
+  apply: (id: string) => void;
+  trash: (id: string) => void;
+  restore: (id: string) => void;
+  different: (id: string, other: string) => void;
+  openPosting: (url: string) => void;
+  scan: () => void;
+  follow: (url: string) => Promise<void>;
+  unfollow: (url: string) => void;
+  score: () => void;
+  stopScoring: () => void;
+  rescore: (id: string) => void;
+};
+
+function query({ tab, search, days, without, onlyWithPay, minScore, sort, reversed }: View, limit: number): JobQuery {
+  return {
+    tab,
+    search,
+    posted_within_days: days,
+    without_workplaces: [...without],
+    only_with_pay: onlyWithPay,
+    min_score: minScore,
+    sort,
+    reversed,
+    limit,
+  };
+}
+
+function scansOf(operations: readonly Operation[]): Scans {
+  return {
+    going: operations.find(({ state }) => state === "running") ?? operations.find(({ state }) => state === "queued"),
+    ended: operations.find(({ state }) => state === "succeeded" || state === "failed" || state === "interrupted"),
+    good: operations.find(({ state }) => state === "succeeded"),
+  };
+}
+
+/** Asks the core for the jobs the scans found, and asks again each time a scan or a score moves or the window gets the focus. `tracked` hears that a job became an application. */
+export function startDiscover(tracked: () => void): DiscoverStore {
+  const watchers = new Set<() => void>();
+  let state: DiscoverState = {
+    jobs: { phase: "loading" },
+    view: { ...noFilters, tab: "all", search: "", sort: "best_match", reversed: false },
+    older: false,
+    detail: undefined,
+    failed: undefined,
+    started: undefined,
+    hushed: false,
+  };
+  let rows = page;
+  let listening = false;
+  let reloading = false;
+  let stale = false;
+
+  function show(change: Partial<DiscoverState>): void {
+    state = { ...state, ...change };
+    for (const changed of watchers) {
+      changed();
+    }
+  }
+
+  async function loadOnce(): Promise<void> {
+    const { view } = state;
+    try {
+      if (!listening) {
+        await on("operation.changed", ({ kind }) => {
+          if (kind === "scan" || kind === "score") void reload();
+        });
+        listening = true;
+      }
+      const [list, { operations }, { sources, last_scan }, scoring] = await Promise.all([
+        call("jobs.list", query(view, rows)),
+        call("operations.list", { kind: "scan", limit: 20 }),
+        call("sources.list", {}),
+        call("scoring.status", {}),
+      ]);
+      if (view !== state.view) return;
+      show({ jobs: { phase: "shown", list, scans: scansOf(operations), sources, lastScan: last_scan, scoring } });
+      const first = (list.jobs.find((job) => !job.is_older) ?? list.jobs[0])?.id;
+      const id = state.detail?.id ?? first;
+      if (id !== undefined) await detail(id);
+      if (state.detail?.phase === "shown" && state.detail.job.is_tracked && state.detail.id !== state.started) {
+        show({ detail: undefined });
+        if (first !== undefined) await detail(first);
+      }
+    } catch (error: unknown) {
+      reportError(error);
+      show({ jobs: { phase: "unopened", error } });
+    }
+  }
+
+  async function reload(): Promise<void> {
+    stale = true;
+    if (reloading) return;
+    reloading = true;
+    while (stale) {
+      stale = false;
+      await loadOnce();
+    }
+    reloading = false;
+  }
+
+  async function detail(id: string): Promise<void> {
+    if (state.detail?.id !== id) show({ detail: { phase: "loading", id }, failed: undefined });
+    try {
+      const job = await call("jobs.get", { id });
+      if (state.detail?.id === id) show({ detail: { phase: "shown", id, job } });
+    } catch (error: unknown) {
+      reportError(error);
+      if (state.detail?.id === id) show({ detail: { phase: "unopened", id, error } });
+    }
+  }
+
+  async function act(name: Act, work: () => Promise<unknown>): Promise<void> {
+    show({ failed: undefined });
+    try {
+      await work();
+      await reload();
+    } catch (error: unknown) {
+      reportError(error);
+      show({ failed: { act: name, error } });
+    }
+  }
+
+  async function apply(id: string): Promise<void> {
+    try {
+      await call("jobs.apply", { id });
+    } catch (error: unknown) {
+      show({ started: undefined });
+      throw error;
+    }
+    tracked();
+  }
+
+  const scan = (): Promise<void> => act("scan", () => call("scan.run", {}));
+
+  window.addEventListener("focus", () => void reload());
+  void reload();
+
+  return {
+    read: () => state,
+    subscribe(changed) {
+      watchers.add(changed);
+      return () => {
+        watchers.delete(changed);
+      };
+    },
+    open() {
+      show({ jobs: { phase: "loading" }, view: { ...state.view } });
+      void reload();
+    },
+    hush: () => show({ hushed: true }),
+    refresh() {
+      show({ started: undefined });
+      void reload();
+    },
+    look(change) {
+      rows = page;
+      show({ view: { ...state.view, ...change } });
+      void reload();
+    },
+    more() {
+      const { jobs, view } = state;
+      if (jobs.phase !== "shown" || jobs.list.jobs.length < rows || jobs.list.counts[view.tab] <= rows) return;
+      rows += page;
+      void reload();
+    },
+    fold: () => show({ older: !state.older }),
+    select(id) {
+      show({ started: undefined });
+      void detail(id);
+    },
+    apply(id) {
+      show({ started: id });
+      void act("apply", () => apply(id));
+    },
+    trash: (id) => void act("trash", () => call("jobs.trash", { id })),
+    restore: (id) => void act("restore", () => call("jobs.restore", { id })),
+    different: (id, other) => void act("different", () => call("jobs.dismiss_duplicate", { id, other_id: other })),
+    openPosting: (url) => void act("open", () => call("app.open_external", { url })),
+    scan: () => void scan(),
+    async follow(url) {
+      await call("sources.follow", { url });
+      await scan();
+    },
+    unfollow: (url) => void act("unfollow", () => call("sources.unfollow", { url })),
+    score() {
+      const { jobs, view } = state;
+      if (jobs.phase === "shown") void act("score", () => call("scoring.run", { jobs: query(view, rows), most: jobs.list.to_score }));
+    },
+    stopScoring: () => void act("stop", () => call("scoring.stop", {})),
+    rescore: (id) => void act("rescore", () => call("scoring.rescore", { id })),
+  };
+}

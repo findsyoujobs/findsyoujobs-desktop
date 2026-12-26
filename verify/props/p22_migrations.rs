@@ -1,6 +1,7 @@
 //! P22: from every older schema with random rows, migration keeps every row and its backup, and a
-//! newer schema is refused. Each case draws up to 40 notes, 1 settings row, and an app that closed or
-//! was killed. It then runs every version of the app's own migrations and of 4 later ones.
+//! newer schema is refused. Each case draws up to 40 notes, an operation for each, 1 settings row,
+//! and an app that closed or was killed. It then runs every version of the app's own migrations and
+//! of 4 later ones.
 
 use std::collections::BTreeMap;
 use std::ffi::OsString;
@@ -26,6 +27,10 @@ const LATER: [&str; 4] = [
     ALTER TABLE moved RENAME TO notes;",
     "CREATE INDEX notes_by_body ON notes (body);",
 ];
+
+/// The tables whose rows the app ships. A migration that brings a new kind of work or a job board adds
+/// rows to them.
+const SHIPPED: [&str; 3] = ["kind_lanes", "llm_routes", "sources"];
 
 type Note = (i64, String, Option<f64>, Option<Vec<u8>>);
 type Rows = BTreeMap<String, Vec<Vec<Value>>>;
@@ -79,7 +84,8 @@ fn rows(db: &Connection, tables: &[(String, String)]) -> rusqlite::Result<Rows> 
     tables
         .iter()
         .map(|(table, columns)| {
-            let mut select = db.prepare(&format!("SELECT {columns} FROM {table} ORDER BY id"))?;
+            let mut select =
+                db.prepare(&format!("SELECT {columns} FROM {table} ORDER BY {columns}"))?;
             let width = select.column_count();
             let rows = select
                 .query_map([], |row| (0..width).map(|at| row.get(at)).collect())?
@@ -95,6 +101,15 @@ fn fill(db: &Connection, drawn: &Drawn) -> rusqlite::Result<()> {
             "UPDATE settings SET operations_retention_days = ?1, log_retention_days = ?2",
             drawn.days,
         )?;
+    }
+    if db.table_exists(None, "operations")? {
+        let mut insert = db.prepare(
+            "INSERT INTO operations (id, kind, state, requested_by, input, created_at)
+            VALUES (?1, 'data_export', 'succeeded', 'user', ?2, ?1)",
+        )?;
+        for (id, body, _, _) in &drawn.notes {
+            insert.execute((id, body))?;
+        }
     }
     if db.table_exists(None, "notes")? {
         let mut insert =
@@ -174,7 +189,13 @@ fn migrates(left: &Left, version: usize, schema: &[&str]) -> TestCaseResult {
 
     let state = format!("P22: from version {version}");
     let after = read_only(&folder.join(FILE_NAME))?;
-    prop_assert_eq!(&rows(&after, &left.tables)?, &left.rows, "{}", state);
+    let mut kept = rows(&after, &left.tables)?;
+    for table in SHIPPED {
+        if let Some(shipped) = kept.get_mut(table) {
+            shipped.retain(|row| left.rows[table].contains(row));
+        }
+    }
+    prop_assert_eq!(&kept, &left.rows, "{}", state);
     let backup = read_only(&folder.join("backups").join(format!("{version}.sqlite")))?;
     prop_assert_eq!(&tables(&backup)?, &left.tables, "{}", state);
     prop_assert_eq!(&rows(&backup, &left.tables)?, &left.rows, "{}", state);

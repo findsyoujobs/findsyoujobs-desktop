@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<workzag-jobs>
+
+<position>
+    <id>2579097</id>
+    <subcompany>OMMAX</subcompany>
+    <office>München</office>
+    <additionalOffices>
+        <office>Berlin</office>
+        <office>Amsterdam</office>
+        <office>Mailand</office>
+        <office>Paris</office>
+    </additionalOffices>
+    <department>Data &amp; AI</department>
+    <recruitingCategory>Festangestellte</recruitingCategory>
+    <name>(Senior) AI Engineer (m/w/d)</name>
+    <jobDescriptions>
+        <jobDescription>
+            <name>Wen wir suchen:</name>
+            <value>
+                <![CDATA[<ul><li>Du konzipierst, entwickelst und optimierst skalierbare AI-Plattformen, Backend-Services und Engineering Capabilities, die Enterprise-AI-Lösungen ermöglichen.</li><li>Du entwickelst wiederverwendbare AI-Frameworks, APIs, Plattformkomponenten und Engineering Tooling nach modernen Software-Engineering-Best-Practices.</li><li>Du entwickelst und betreibst AI-Deployment-Pipelines, Model-Serving-Infrastruktur, Monitoring Capabilities und Operational Tooling für Produktionsumgebungen.</li><li>Du treibst Engineering Excellence voran, indem du Skalierbarkeit, Zuverlässigkeit, Sicherheit, Performance und Wartbarkeit von AI-Systemen verbesserst.</li><li>Du arbeitest eng mit Forward Deployed AI Engineers zusammen und stellst die technischen Grundlagen für erfolgreiche Kundenimplementierungen bereit.</li><li>Du evaluierst neue AI-Technologien und entwickelst Engineering-Standards, Plattformfähigkeiten und Entwicklungsworkflows kontinuierlich weiter.</li><li>Du mentorst Engineers durch Technical Reviews, Knowledge Sharing und Engineering Best Practices.</li></ul>]]>
+            </value>
+        </jobDescription>
+        <jobDescription>
+            <name>Was Du mitbringst:</name>
+            <value>
+                <![CDATA[<ul><li>Du verfügst über ein abgeschlossenes Studium in Informatik, Künstlicher Intelligenz, Data Science oder einem vergleichbaren Bereich.</li><li>Du hast 3–6 Jahre Erfahrung im Bereich AI Engineering oder Softwareentwicklung, idealerweise mit Generative AI.</li><li>Du hast sehr gute Programmierkenntnisse, insbesondere in Python.</li><li>Du kennst ML-Frameworks und Generative-AI-Tools wie PyTorch, LangChain oder Vektor-Datenbanken.</li><li>Du hast Erfahrung mit Cloud-Plattformen sowie Containerisierungstools wie Docker und Kubernetes.</li><li>Du sprichst fließend Englisch; zusätzliche standortabhängige Sprachkenntnisse sind von Vorteil.</li></ul>]]>
+            </value>
+        </jobDescription>
+        <jobDescription>
+            <name>Was Dich erwartet:</name>
+            <value>
+                <![CDATA[<ul><li><strong>Dein Impact ist entscheidend: </strong>Du gestaltest in einem hochmotivierten &amp; smarten Team in unmittelbarer Zusammenarbeit mit den Gründern &amp; Partnern aktiv die digitale Zukunft und sorgst durch die erfolgreiche Verknüpfung von Strategie und Implementierung für echten Mehrwert.</li><li><strong>Dein Einsatz zahlt sich aus!</strong> Du profitierst von attraktiven Gehaltspaketen, Beteiligungen am Vertriebserfolg und exklusiven Investmentmöglichkeiten. Zusätzlich fördern wir unsere Top-Talente durch das 'Digital Leaders of Tomorrow' Programm und bieten dir somit weitere spannende Vorteile.</li><li><strong>Dein Learning – unser Anliegen:</strong> Du wirst ab Tag eins durch vielfältige Entwicklungsangebote auf deiner Journey unterstützt, übernimmst schnell Verantwortung und hast die Möglichkeit mit uns deine individuelle Karriere zu gestalten – mit uns wirst du zum Digital Leader!</li><li><strong>Dein Arbeitsumfeld: </strong>Du tauchst ein in ein diverses und familienfreundliches Umfeld, mit ausgeprägtem Teamspirit und profitierst von einem flexiblen und hybriden Arbeitsmodell in einem unserer Büros in München, London, Amsterdam, Mailand, Paris und Berlin.</li><li><strong>Dein Blick in die Zukunft: </strong>Du arbeitest am Puls der Zeit und sammelst wertvolle Einblicke und praktische Erfahrungen mit Fokus auf digitale Geschäftsmodelle und datengetriebene Wertschöpfung in acht zukunftsweisenden Branchen.  </li><li><strong>Deine Benefits on top:</strong> Freue dich auf regelmäßige Teamevents und gemeinsame Sportsessions, profitiere von einer attraktiven betrieblichen Altersvorsorge, einer exklusiven Fitness- und Wellness-Mitgliedschaft, sowie Mobilitäts- und Essenszuschüsse und vielseitigen weiteren Company Benefits.</li></ul>]]>
+            </value>
+        </jobDescription>
+    </jobDescriptions>
+    <jobDescriptionCombined>
+        <![CDATA[<h1>Wen wir suchen:</h1><ul><li>Du konzipierst, entwickelst und optimierst skalierbare AI-Plattformen, Backend-Services und Engineering Capabilities, die Enterprise-AI-Lösungen ermöglichen.</li><li>Du entwickelst wiederverwendbare AI-Frameworks, APIs, Plattformkomponenten und Engineering Tooling nach modernen Software-Engineering-Best-Practices.</li><li>Du entwickelst und betreibst AI-Deployment-Pipelines, Model-Serving-Infrastruktur, Monitoring Capabilities und Operational Tooling für Produktionsumgebungen.</li><li>Du treibst Engineering Excellence voran, indem du Skalierbarkeit, Zuverlässigkeit, Sicherheit, Performance und Wartbarkeit von AI-Systemen verbesserst.</li><li>Du arbeitest eng mit Forward Deployed AI Engineers zusammen und stellst die technischen Grundlagen für erfolgreiche Kundenimplementierungen bereit.</li><li>Du evaluierst neue AI-Technologien und entwickelst Engineering-Standards, Plattformfähigkeiten und Entwicklungsworkflows kontinuierlich weiter.</li><li>Du mentorst Engineers durch Technical Reviews, Knowledge Sharing und Engineering Best Practices.</li></ul><h1>Was Du mitbringst:</h1><ul><li>Du verfügst über ein abgeschlossenes Studium in Informatik, Künstlicher Intelligenz, Data Science oder einem vergleichbaren Bereich.</li><li>Du hast 3–6 Jahre Erfahrung im Bereich AI Engineering oder Softwareentwicklung, idealerweise mit Generative AI.</li><li>Du hast sehr gute Programmierkenntnisse, insbesondere in Python.</li><li>Du kennst ML-Frameworks und Generative-AI-Tools wie PyTorch, LangChain oder Vektor-Datenbanken.</li><li>Du hast Erfahrung mit Cloud-Plattformen sowie Containerisierungstools wie Docker und Kubernetes.</li><li>Du sprichst fließend Englisch; zusätzliche standortabhängige Sprachkenntnisse sind von Vorteil.</li></ul><h1>Was Dich erwartet:</h1><ul><li><strong>Dein Impact ist entscheidend: </strong>Du gestaltest in einem hochmotivierten &amp; smarten Team in unmittelbarer Zusammenarbeit mit den Gründern &amp; Partnern aktiv die digitale Zukunft und sorgst durch die erfolgreiche Verknüpfung von Strategie und Implementierung für echten Mehrwert.</li><li><strong>Dein Einsatz zahlt sich aus!</strong> Du profitierst von attraktiven Gehaltspaketen, Beteiligungen am Vertriebserfolg und exklusiven Investmentmöglichkeiten. Zusätzlich fördern wir unsere Top-Talente durch das 'Digital Leaders of Tomorrow' Programm und bieten dir somit weitere spannende Vorteile.</li><li><strong>Dein Learning – unser Anliegen:</strong> Du wirst ab Tag eins durch vielfältige Entwicklungsangebote auf deiner Journey unterstützt, übernimmst schnell Verantwortung und hast die Möglichkeit mit uns deine individuelle Karriere zu gestalten – mit uns wirst du zum Digital Leader!</li><li><strong>Dein Arbeitsumfeld: </strong>Du tauchst ein in ein diverses und familienfreundliches Umfeld, mit ausgeprägtem Teamspirit und profitierst von einem flexiblen und hybriden Arbeitsmodell in einem unserer Büros in München, London, Amsterdam, Mailand, Paris und Berlin.</li><li><strong>Dein Blick in die Zukunft: </strong>Du arbeitest am Puls der Zeit und sammelst wertvolle Einblicke und praktische Erfahrungen mit Fokus auf digitale Geschäftsmodelle und datengetriebene Wertschöpfung in acht zukunftsweisenden Branchen.  </li><li><strong>Deine Benefits on top:</strong> Freue dich auf regelmäßige Teamevents und gemeinsame Sportsessions, profitiere von einer attraktiven betrieblichen Altersvorsorge, einer exklusiven Fitness- und Wellness-Mitgliedschaft, sowie Mobilitäts- und Essenszuschüsse und vielseitigen weiteren Company Benefits.</li></ul>]]>
+    </jobDescriptionCombined>
+    <employmentType>permanent</employmentType>
+    <seniority>experienced</seniority>
+    <schedule>full-time</schedule>
+    <yearsOfExperience>2-5</yearsOfExperience>
+    <occupation>other</occupation>
+    <occupationCategory>other</occupationCategory>
+    <createdAt>2026-03-27T14:26:18+00:00</createdAt>
+    <applyUrl>https://ommax.jobs.personio.de/job/2579097</applyUrl>
+</position>
+<position>
+    <id>2550344</id>
+    <subcompany>OMMAX</subcompany>
+    <office>München</office>
+    <additionalOffices>
+        <office>Berlin</office>
+        <office>London</office>
+        <office>Amsterdam</office>
+        <office>Mailand</office>
+        <office>Paris</office>
+    </additionalOffices>
+    <department>Data &amp; AI</department>
+    <recruitingCategory>Festangestellte</recruitingCategory>
+    <name>Forward Deployed AI Engineer (m/w/d)</name>
+    <jobDescriptions>
+        <jobDescription>
+            <name>Wen wir suchen:</name>
+            <value>
+                <![CDATA[<ul style="list-style-type:disc;margin-left:8px;"><li>Du arbeitest direkt mit Kundenteams zusammen, um komplexe Geschäftsherausforderungen zu verstehen und in produktionsreife AI-Lösungen zu übersetzen.</li><li>Du verantwortest die End-to-End-Delivery von AI-Lösungen - von Discovery und Prototyping über Deployment und Adoption bis zur kontinuierlichen Optimierung.</li><li>Du konzipierst, entwickelst und deployst AI-Anwendungen mit LLMs, agentischen Workflows, RAG, Automatisierung und modernen AI-Technologien.</li><li>Du validierst und iterierst AI-Lösungen schnell auf Basis von Nutzerfeedback, technischer Performance und messbaren Geschäftsergebnissen.</li><li>Du arbeitest eng mit Data-Engineering- und AI-Engineering-Teams zusammen, um skalierbare AI-Systeme in Enterprise-Umgebungen zu deployen.</li><li>Du kommunizierst technische Konzepte, Implementierungsfortschritte und Lösungsempfehlungen klar an technische und Business-Stakeholder.</li><li>Du trägst zu wiederverwendbaren AI Assets, Engineering Patterns und Best Practices bei, die die AI Delivery Capabilities von OMMAX stärken.</li></ul>]]>
+            </value>
+        </jobDescription>
+        <jobDescription>
+            <name>Was Du mitbringst:</name>
+            <value>
+                <![CDATA[<ul><li>Du hast einen Hochschulabschluss in Informatik, Software Engineering, Künstlicher Intelligenz oder einem verwandten Fachgebiet; Cloud- oder AI-Zertifizierungen sind von Vorteil.</li><li>Du verfügst über fundierte Python-Engineering-Erfahrung in produktiven Umgebungen und hast LLM-basierte Anwendungen inklusive Tool-Calling, strukturierten Outputs und robuster Fehlerbehandlung umgesetzt.</li><li>Du bringst praktische Erfahrung mit Frameworks wie LangChain, LangGraph, LlamaIndex oder vergleichbaren Orchestrierungs-Tools sowie ein tiefes Verständnis von RAG-Architekturen mit.</li><li>Du hast Erfahrung in der Entwicklung agentenbasierter oder workflow-orientierter Systeme und verfügst über ein gutes Urteilsvermögen zwischen deterministischen und autonomen Ansätzen.</li><li>Du hast moderne Webanwendungen mit React, Next.js oder vergleichbaren Technologien entwickelt und verstehst UX-Muster für AI-Interfaces.</li><li>Du hast Anwendungen in Cloud-Umgebungen deployt und bist mit Docker und CI/CD vertraut; Kubernetes ist ein Plus.</li><li>Du verfügst über ein starkes Verständnis von Enterprise-Integration, IAM, sicherem API-Design und LLM-spezifischen Sicherheitsrisiken.</li><li><span>Du sprichst fließend Englisch; zusätzliche standortabhängige Sprachkenntnisse sind von Vorteil.</span></li></ul>]]>
+            </value>
+        </jobDescription>
+        <jobDescription>
+            <name>Was Dich erwartet:</name>
+            <value>
+                <![CDATA[<ul><li><strong>Dein Impact ist entscheidend: </strong>Du gestaltest in einem hochmotivierten &amp; smarten Team in unmittelbarer Zusammenarbeit mit den Gründern &amp; Partnern aktiv die digitale Zukunft und sorgst durch die erfolgreiche Verknüpfung von Strategie und Implementierung für echten Mehrwert.</li><li><strong>Dein Einsatz zahlt sich aus!</strong> Du profitierst von attraktiven Gehaltspaketen, Beteiligungen am Vertriebserfolg und exklusiven Investmentmöglichkeiten. Zusätzlich fördern wir unsere Top-Talente durch das 'Digital Leaders of Tomorrow' Programm und bieten dir somit weitere spannende Vorteile.</li><li><strong>Dein Learning – unser Anliegen:</strong> Du wirst ab Tag eins durch vielfältige Entwicklungsangebote auf deiner Journey unterstützt, übernimmst schnell Verantwortung und hast die Möglichkeit mit uns deine individuelle Karriere zu gestalten – mit uns wirst du zum Digital Leader!</li><li><strong>Dein Arbeitsumfeld: </strong>Du tauchst ein in ein diverses und familienfreundliches Umfeld, mit ausgeprägtem Teamspirit und profitierst von einem flexiblen und hybriden Arbeitsmodell in einem unserer Büros in München, London, Amsterdam, Mailand, Paris und Berlin.</li><li><strong>Dein Blick in die Zukunft: </strong>Du arbeitest am Puls der Zeit und sammelst wertvolle Einblicke und praktische Erfahrungen mit Fokus auf digitale Geschäftsmodelle und datengetriebene Wertschöpfung in acht zukunftsweisenden Branchen.  </li><li><strong>Deine Benefits on top:</strong> Freue dich auf regelmäßige Teamevents und gemeinsame Sportsessions, profitiere von einer attraktiven betrieblichen Altersvorsorge, einer exklusiven Fitness- und Wellness-Mitgliedschaft, sowie Mobilitäts- und Essenszuschüsse und vielseitigen weiteren Company Benefits.</li></ul>]]>
+            </value>
+        </jobDescription>
+    </jobDescriptions>
+    <jobDescriptionCombined>
+        <![CDATA[<h1>Wen wir suchen:</h1><ul style="list-style-type:disc;margin-left:8px;"><li>Du arbeitest direkt mit Kundenteams zusammen, um komplexe Geschäftsherausforderungen zu verstehen und in produktionsreife AI-Lösungen zu übersetzen.</li><li>Du verantwortest die End-to-End-Delivery von AI-Lösungen - von Discovery und Prototyping über Deployment und Adoption bis zur kontinuierlichen Optimierung.</li><li>Du konzipierst, entwickelst und deployst AI-Anwendungen mit LLMs, agentischen Workflows, RAG, Automatisierung und modernen AI-Technologien.</li><li>Du validierst und iterierst AI-Lösungen schnell auf Basis von Nutzerfeedback, technischer Performance und messbaren Geschäftsergebnissen.</li><li>Du arbeitest eng mit Data-Engineering- und AI-Engineering-Teams zusammen, um skalierbare AI-Systeme in Enterprise-Umgebungen zu deployen.</li><li>Du kommunizierst technische Konzepte, Implementierungsfortschritte und Lösungsempfehlungen klar an technische und Business-Stakeholder.</li><li>Du trägst zu wiederverwendbaren AI Assets, Engineering Patterns und Best Practices bei, die die AI Delivery Capabilities von OMMAX stärken.</li></ul><h1>Was Du mitbringst:</h1><ul><li>Du hast einen Hochschulabschluss in Informatik, Software Engineering, Künstlicher Intelligenz oder einem verwandten Fachgebiet; Cloud- oder AI-Zertifizierungen sind von Vorteil.</li><li>Du verfügst über fundierte Python-Engineering-Erfahrung in produktiven Umgebungen und hast LLM-basierte Anwendungen inklusive Tool-Calling, strukturierten Outputs und robuster Fehlerbehandlung umgesetzt.</li><li>Du bringst praktische Erfahrung mit Frameworks wie LangChain, LangGraph, LlamaIndex oder vergleichbaren Orchestrierungs-Tools sowie ein tiefes Verständnis von RAG-Architekturen mit.</li><li>Du hast Erfahrung in der Entwicklung agentenbasierter oder workflow-orientierter Systeme und verfügst über ein gutes Urteilsvermögen zwischen deterministischen und autonomen Ansätzen.</li><li>Du hast moderne Webanwendungen mit React, Next.js oder vergleichbaren Technologien entwickelt und verstehst UX-Muster für AI-Interfaces.</li><li>Du hast Anwendungen in Cloud-Umgebungen deployt und bist mit Docker und CI/CD vertraut; Kubernetes ist ein Plus.</li><li>Du verfügst über ein starkes Verständnis von Enterprise-Integration, IAM, sicherem API-Design und LLM-spezifischen Sicherheitsrisiken.</li><li><span>Du sprichst fließend Englisch; zusätzliche standortabhängige Sprachkenntnisse sind von Vorteil.</span></li></ul><h1>Was Dich erwartet:</h1><ul><li><strong>Dein Impact ist entscheidend: </strong>Du gestaltest in einem hochmotivierten &amp; smarten Team in unmittelbarer Zusammenarbeit mit den Gründern &amp; Partnern aktiv die digitale Zukunft und sorgst durch die erfolgreiche Verknüpfung von Strategie und Implementierung für echten Mehrwert.</li><li><strong>Dein Einsatz zahlt sich aus!</strong> Du profitierst von attraktiven Gehaltspaketen, Beteiligungen am Vertriebserfolg und exklusiven Investmentmöglichkeiten. Zusätzlich fördern wir unsere Top-Talente durch das 'Digital Leaders of Tomorrow' Programm und bieten dir somit weitere spannende Vorteile.</li><li><strong>Dein Learning – unser Anliegen:</strong> Du wirst ab Tag eins durch vielfältige Entwicklungsangebote auf deiner Journey unterstützt, übernimmst schnell Verantwortung und hast die Möglichkeit mit uns deine individuelle Karriere zu gestalten – mit uns wirst du zum Digital Leader!</li><li><strong>Dein Arbeitsumfeld: </strong>Du tauchst ein in ein diverses und familienfreundliches Umfeld, mit ausgeprägtem Teamspirit und profitierst von einem flexiblen und hybriden Arbeitsmodell in einem unserer Büros in München, London, Amsterdam, Mailand, Paris und Berlin.</li><li><strong>Dein Blick in die Zukunft: </strong>Du arbeitest am Puls der Zeit und sammelst wertvolle Einblicke und praktische Erfahrungen mit Fokus auf digitale Geschäftsmodelle und datengetriebene Wertschöpfung in acht zukunftsweisenden Branchen.  </li><li><strong>Deine Benefits on top:</strong> Freue dich auf regelmäßige Teamevents und gemeinsame Sportsessions, profitiere von einer attraktiven betrieblichen Altersvorsorge, einer exklusiven Fitness- und Wellness-Mitgliedschaft, sowie Mobilitäts- und Essenszuschüsse und vielseitigen weiteren Company Benefits.</li></ul>]]>
+    </jobDescriptionCombined>
+    <employmentType>permanent</employmentType>
+    <seniority>experienced</seniority>
+    <schedule>full-time</schedule>
+    <keywords>Digitale Transformation,Cloud-Development,KI-Anwendungsentwicklung,priority:1</keywords>
+    <occupation>other</occupation>
+    <occupationCategory>other</occupationCategory>
+    <createdAt>2026-03-02T14:07:09+00:00</createdAt>
+    <applyUrl>https://ommax.jobs.personio.de/job/2550344</applyUrl>
+</position>
+</workzag-jobs>

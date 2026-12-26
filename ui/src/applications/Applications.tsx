@@ -1,0 +1,273 @@
+import { type ReactNode, useState, useSyncExternalStore } from "react";
+import type { ApplicationCard, ApplicationStage } from "../api/types";
+import type { ApplicantStore } from "../applicant/store";
+import { Casey } from "../Casey";
+import { Failure } from "../Failure";
+import { Icon } from "../icons";
+import type { Ready } from "../shell";
+import { Avatar } from "../Avatar";
+import { CloseButton } from "./CloseButton";
+import { Detail } from "./Detail";
+import { dueDay, shortDay } from "./dates";
+import { LogForm } from "./LogForm";
+import { TailoredDialog } from "./Tailored";
+import { type ApplicationsStore, inProgress, type Moved, stages } from "./tracker";
+
+type Props = { shell: Ready; store: ApplicationsStore };
+
+/** What comes next for an application, or where it stands. */
+function NextStep({ shell: { t, settings }, card: { stage, stage_since, news } }: { shell: Ready; card: ApplicationCard }) {
+  const { language } = settings;
+  const stands = t(`applications.stage.${stage}`);
+  if (stage === "interviewing" && news?.kind === "assessment") {
+    return (
+      <span className="truncate font-bold text-warnInk">
+        {news.due_on === null ? t("applications.next.test_open") : t("applications.next.test", { date: dueDay(language, news.due_on) })}
+      </span>
+    );
+  }
+  if (stage === "interviewing" && news?.kind === "interview") {
+    return <span className="truncate font-bold text-goodInk">{t("applications.next.replied", { date: shortDay(language, news.received_at) })}</span>;
+  }
+  const since = stage === "rejected" && news?.kind === "rejection" ? news.received_at : stage_since;
+  return (
+    <span className={`truncate font-bold ${stage === "rejected" ? "text-mute" : "text-goodInk"}`}>
+      {stage === "applied" ? stands : `${stands} · ${shortDay(language, since)}`}
+    </span>
+  );
+}
+
+function Card({ shell, card, open }: { shell: Ready; card: ApplicationCard; open: () => void }) {
+  const { t, settings } = shell;
+  const { title, company, origin, applied_at, resume, score, has_new_mail, is_archived } = card;
+  return (
+    <button type="button" onClick={open} className="flex shrink-0 flex-col gap-[9px] rounded-[14px] bg-panel p-3 text-start shadow-cardSh">
+      <span className="flex w-full items-start gap-[9px]">
+        <Avatar company={company} size="card" />
+        <span className="min-w-0 flex-1">
+          <strong dir="auto" className="block text-[13.5px] leading-[1.3] font-semibold wrap-anywhere">
+            {title}
+          </strong>
+          <span dir="auto" className="block truncate text-[12px] text-ink3">
+            {company}
+          </span>
+        </span>
+        {score !== null && (
+          <span title={t("applications.score")} className="grid h-6 min-w-[34px] shrink-0 place-items-center rounded-lg bg-accSoft px-1.5 text-[12.5px] font-extrabold text-accText">
+            {new Intl.NumberFormat(settings.language).format(score)}
+          </span>
+        )}
+        {score === null && origin === "manual" && (
+          <span title={t("applications.unscored")} className="grid h-6 min-w-[34px] shrink-0 place-items-center rounded-lg bg-fill text-ink3">
+            <Icon name="minus" size={12} />
+          </span>
+        )}
+      </span>
+      {origin === "manual" && (
+        <span className="inline-flex min-h-[22px] items-center self-start rounded-full bg-fill px-[9px] text-[11.5px] font-bold text-ink2">{t("applications.logged_badge")}</span>
+      )}
+      {is_archived && (
+        <span className="inline-flex min-h-[22px] items-center gap-1.5 self-start rounded-full bg-fill px-[9px] text-[11.5px] font-bold text-ink2">
+          <Icon name="inbox" size={12} />
+          {t("applications.archived_badge")}
+        </span>
+      )}
+      {resume !== null && (
+        <span className={`inline-flex min-h-[22px] items-center gap-1.5 self-start rounded-full px-[9px] text-[11.5px] font-bold ${{ writing: "bg-accSoft text-accText", ready: "bg-goodSoft text-goodInk", out_of_date: "bg-warnSoft text-warnInk", not_written: "bg-warnSoft text-warnInk" }[resume]}`}>
+          <Icon name="doc" size={12} />
+          {t(`tailored.badge.${resume}`)}
+        </span>
+      )}
+      {has_new_mail && (
+        <span className="inline-flex min-h-[22px] items-center gap-1.5 self-start rounded-full bg-accSoft px-[9px] text-[11.5px] font-bold text-accText">
+          <Icon name="mail" size={12} />
+          {t("applications.mail.new")}
+        </span>
+      )}
+      <span className="flex w-full flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px]">
+        <NextStep shell={shell} card={card} />
+        {applied_at !== null && (
+          <span className="ms-auto shrink-0 text-mute">{t("applications.sent", { date: shortDay(settings.language, applied_at) })}</span>
+        )}
+      </span>
+    </button>
+  );
+}
+
+function Column({ shell, stage, cards, searching, open }: { shell: Ready; stage: ApplicationStage; cards: readonly ApplicationCard[]; searching: boolean; open: (id: string) => void }) {
+  const { t, settings } = shell;
+  return (
+    <section aria-label={t(`applications.stage.${stage}`)} className="flex min-h-0 max-w-[236px] min-w-[168px] flex-[1_0_168px] flex-col">
+      <div className="flex items-center gap-[7px] px-1 pb-[5px]">
+        <h2 className="text-[14px] font-bold">{t(`applications.stage.${stage}`)}</h2>
+        <span className="text-[12px] font-semibold text-ink3">{new Intl.NumberFormat(settings.language).format(cards.length)}</span>
+      </div>
+      <div className="-mx-1 flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto p-1">
+        {cards.map((card) => (
+          <Card key={card.id} shell={shell} card={card} open={() => open(card.id)} />
+        ))}
+        {cards.length === 0 && (
+          <div className="flex min-h-[132px] flex-1 flex-col items-center justify-center gap-2 rounded-[14px] border border-dashed border-ring p-3.5 text-center">
+            {stage === "offer" && !searching && <Casey width={64} />}
+            <p className="text-[12.5px] leading-[1.45] text-ink3">{t(searching ? "applications.no_match" : `applications.nothing.${stage}`)}</p>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function Switch({ words, on, change }: { words: string; on: boolean; change: (on: boolean) => void }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      onClick={() => change(!on)}
+      className="flex min-h-9 items-center gap-[9px] rounded-[10px] bg-panel px-3 text-[13px] font-semibold shadow-flat"
+    >
+      {words}
+      <span className={`flex h-[19px] w-8 items-center rounded-full p-0.5 ${on ? "justify-end bg-acc" : "justify-start bg-ringStrong"}`}>
+        <span className="size-[15px] rounded-full bg-white" />
+      </span>
+    </button>
+  );
+}
+
+function Board({ shell, store, cards }: Props & { cards: readonly ApplicationCard[] }) {
+  const { t, settings } = shell;
+  const [search, setSearch] = useState("");
+  const { hideRejected, showArchived } = useSyncExternalStore(store.subscribe, store.read);
+  const hasArchived = cards.some(({ is_archived }) => is_archived);
+  const words = search.trim().toLocaleLowerCase(settings.language);
+  const found = cards.filter(({ title, company, is_archived }) => (showArchived || !is_archived) && [title, company].some((text) => text.toLocaleLowerCase(settings.language).includes(words)));
+  const rejected = found.filter(({ stage }) => stage === "rejected").length;
+  const shown = stages.filter((stage) => {
+    if (stage === "seeking_referral") return found.some((card) => card.stage === stage);
+    return stage !== "rejected" || !hideRejected;
+  });
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-2 pt-3 pe-[18px]">
+        <label className="flex h-9 w-60 items-center gap-2 rounded-[10px] bg-fill px-3 text-ink3 outline-offset-2 outline-acc has-focus-visible:outline-2">
+          <Icon name="search" size={15} />
+          <input
+            type="search"
+            aria-label={t("applications.search_name")}
+            placeholder={t("applications.search")}
+            value={search}
+            onChange={({ target }) => setSearch(target.value)}
+            className="min-w-0 flex-1 text-[13.5px] text-ink outline-none"
+          />
+        </label>
+        <Switch words={t("applications.hide_rejected")} on={hideRejected} change={store.hideRejected} />
+        {hasArchived && <Switch words={t("applications.show_archived")} on={showArchived} change={store.showArchived} />}
+        {hideRejected && rejected > 0 && (
+          <p role="status" className="text-[12.5px] font-semibold text-ink2">
+            {t("applications.rejected_hidden", { number: new Intl.NumberFormat(settings.language).format(rejected) })}
+          </p>
+        )}
+      </div>
+      <div className="board mt-3 flex min-h-0 flex-1 gap-3.5 overflow-x-auto pe-[18px] pb-3.5">
+        {shown.map((stage) => (
+          <Column key={stage} shell={shell} stage={stage} cards={found.filter((card) => card.stage === stage)} searching={words !== ""} open={store.open} />
+        ))}
+      </div>
+    </>
+  );
+}
+
+/** What became of the card the user took off the board, with the way back. */
+function MovedLine({ shell: { t }, store, moved: { card, act, error } }: Props & { moved: Moved }) {
+  if (error !== undefined) {
+    return <Failure t={t} title={t(`applications.failed.${act}`)} error={error} again={t("failed.retry")} retry={() => store.put(act, card)} />;
+  }
+  if (act === "restore") return null;
+  return (
+    <div role="status" className="flex flex-wrap items-center gap-3 rounded-xl bg-fill py-1.5 ps-4 pe-1.5">
+      <Icon name={act === "remove" ? "trash" : "inbox"} size={17} />
+      <p className="min-w-0 flex-[1_1_240px] text-[13px] leading-[1.5]">
+        <strong className="font-extrabold">{t(`applications.moved.${act}`)}</strong> {t(`applications.moved.${act}_line`, { title: card.title, company: card.company })}
+      </p>
+      <button type="button" onClick={() => store.put("restore", card)} className="min-h-[34px] shrink-0 rounded-[9px] bg-panel px-3 text-[13px] font-semibold shadow-flat">
+        {t("applications.undo")}
+      </button>
+      <CloseButton words={t("applications.detail.close")} close={store.forget} />
+    </div>
+  );
+}
+
+function AddButton({ words, add }: { words: string; add: () => void }) {
+  return (
+    <button type="button" onClick={add} className="flex min-h-[38px] shrink-0 items-center gap-[7px] rounded-[10px] bg-acc px-3.5 text-[13.5px] font-bold text-white">
+      <Icon name="plus" size={16} />
+      {words}
+    </button>
+  );
+}
+
+function Screen({ title, line, add, busy, children }: { title: string; line?: string; add?: ReactNode; busy?: boolean; children: ReactNode }) {
+  return (
+    <main aria-busy={busy} className="flex min-h-0 min-w-0 flex-col ps-[18px] pt-5">
+      <div className="flex min-h-[38px] items-center gap-2.5 pe-[18px]">
+        <h1 className="text-[26px] font-extrabold tracking-[-0.02em]">{title}</h1>
+        <p className="flex-1 text-[13px] text-ink3">{line}</p>
+        {add}
+      </div>
+      {children}
+    </main>
+  );
+}
+
+export function Applications({ shell, store, applicant }: Props & { applicant: ApplicantStore }) {
+  const { t, settings } = shell;
+  const { list, opened, logging, drafts, moved } = useSyncExternalStore(store.subscribe, store.read);
+  const { reading } = useSyncExternalStore(store.tailored.subscribe, store.tailored.read);
+  const title = t("nav.applications");
+  const addButton = <AddButton words={t("applications.add")} add={store.startLogging} />;
+
+  if (list.phase === "loading") {
+    return (
+      <Screen title={title} busy>
+        <div className="flex gap-3.5 pt-[60px]">
+          {stages.slice(0, 4).map((stage) => (
+            <div key={stage} className="h-[118px] max-w-[236px] min-w-[168px] flex-1 rounded-[14px] bg-fill" />
+          ))}
+        </div>
+      </Screen>
+    );
+  }
+  if (list.phase === "unopened") {
+    return (
+      <Screen title={title}>
+        <div className="max-w-[560px] pt-4 pe-[18px]">
+          <Failure t={t} title={t("applications.unopened")} error={list.error} again={t("failed.retry")} retry={store.load} />
+        </div>
+      </Screen>
+    );
+  }
+  const { cards } = list;
+  const empty = cards.length === 0;
+  const line = empty ? t("applications.none") : t("applications.in_progress", { number: new Intl.NumberFormat(settings.language).format(inProgress(cards)) });
+  return (
+    <Screen title={title} line={line} add={empty ? undefined : addButton}>
+      {moved && (
+        <div className="pt-3 pe-[18px]">
+          <MovedLine shell={shell} store={store} moved={moved} />
+        </div>
+      )}
+      {empty ? (
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 pe-[18px] pb-6">
+          <Casey width={104} />
+          <p className="text-[17px] font-extrabold">{t("applications.empty")}</p>
+          {addButton}
+        </div>
+      ) : (
+        <Board shell={shell} store={store} cards={cards} />
+      )}
+      {opened && <Detail shell={shell} store={store} applicant={applicant} opened={opened} draft={drafts.get(opened.id)} />}
+      {reading && <TailoredDialog key={reading.card.id} shell={shell} store={store.tailored} reading={reading} />}
+      {logging && <LogForm shell={shell} store={store} logging={logging} />}
+    </Screen>
+  );
+}

@@ -8,15 +8,32 @@ const PHONE_DIGITS: std::ops::RangeInclusive<usize> = 8..=15;
 const YEARS: std::ops::RangeInclusive<u32> = 1950..=2049;
 const MAX_CONNECTOR: usize = 16;
 
-/// What the resume check found. `line` counts from 1 in the markdown, and is `None` when the
+/// What the resume check found. `line` counts from 1 in the markdown, and is empty when the
 /// finding is about the whole text.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(
+    feature = "schema",
+    derive(schemars::JsonSchema),
+    schemars(rename = "ResumeWarning")
+)]
 pub struct Warning {
     pub code: WarningCode,
+    #[cfg_attr(feature = "schema", schemars(schema_with = "line_schema"))]
     pub line: Option<usize>,
 }
 
+/// The core always sends `line`, and a resume of 1 million bytes has fewer lines than a `u32` holds.
+#[cfg(feature = "schema")]
+fn line_schema(generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
+    generator.subschema_for::<Option<u32>>()
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(
+    feature = "schema",
+    derive(schemars::JsonSchema),
+    schemars(rename = "ResumeWarningCode")
+)]
 #[serde(rename_all = "snake_case")]
 pub enum WarningCode {
     /// The text does not read like a resume.
@@ -84,7 +101,7 @@ const SECTION_PARTS: [&str; 14] = [
     "शिक्षा",
     "कौशल",
 ];
-const JOB_SECTIONS: [&str; 18] = [
+pub(crate) const JOB_SECTIONS: [&str; 18] = [
     "experience",
     "employment",
     "work history",
@@ -221,7 +238,7 @@ pub fn check(markdown: &str) -> Vec<Warning> {
     warnings
 }
 
-fn with_plain_digits(line: &str) -> String {
+pub(crate) fn with_plain_digits(line: &str) -> String {
     let digit = |c: char| {
         let zero = [0x660, 0x6f0, 0x966, 0xff10]
             .into_iter()
@@ -289,7 +306,7 @@ fn is_order(words: &[(usize, &str)], order: &[&[&str]]) -> bool {
     })
 }
 
-fn has_email(line: &str) -> bool {
+pub(crate) fn has_email(line: &str) -> bool {
     line.split(|c: char| c.is_whitespace() || "()<>[],;:|".contains(c))
         .any(|word| {
             word.split_once('@').is_some_and(|(name, host)| {
@@ -301,7 +318,7 @@ fn has_email(line: &str) -> bool {
         })
 }
 
-fn has_phone(line: &str) -> bool {
+pub(crate) fn has_phone(line: &str) -> bool {
     let mut number = String::new();
     let mut found = false;
     for word in line
@@ -403,6 +420,11 @@ fn tokens(line: &str) -> Vec<Token<'_>> {
     tokens
 }
 
+/// Whether the line holds a year, such as a job's dates do.
+pub(crate) fn is_dated(line: &str) -> bool {
+    !dates(&with_plain_digits(line)).is_empty()
+}
+
 fn dates(line: &str) -> Vec<Date> {
     let tokens = tokens(line);
     let between =
@@ -497,7 +519,7 @@ impl Job {
     }
 }
 
-fn title(line: &str) -> Option<(usize, bool)> {
+pub(crate) fn title(line: &str) -> Option<(usize, bool)> {
     let level = line.len() - line.trim_start_matches('#').len();
     if (1..=6).contains(&level) && line[level..].starts_with([' ', '\t']) {
         return Some((level, true));

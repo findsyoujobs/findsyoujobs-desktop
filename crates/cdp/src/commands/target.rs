@@ -28,6 +28,8 @@ pub struct TargetInfo {
     #[serde(rename = "type")]
     pub kind: String,
     pub url: String,
+    /// The tab that opened this one.
+    pub opener_id: Option<TargetId>,
 }
 
 /// Turns [`TargetCreated`] and [`TargetDestroyed`] on for every target.
@@ -41,12 +43,14 @@ impl Command for SetDiscoverTargets {
     type Reply = Done;
 }
 
-/// Opens a tab in the background.
+/// Opens a tab in the background, in a window of its own. On Linux, a tab behind another in the same
+/// window draws 1 frame a second from its first press on, and each move of the mouse waits for a frame.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CreateTarget {
     url: String,
     background: bool,
+    new_window: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     browser_context_id: Option<BrowserContextId>,
 }
@@ -57,6 +61,7 @@ impl CreateTarget {
         Self {
             url: url.into(),
             background: true,
+            new_window: true,
             browser_context_id: context,
         }
     }

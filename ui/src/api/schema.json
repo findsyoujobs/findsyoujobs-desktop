@@ -1,5 +1,77 @@
 {
   "$defs": {
+    "AnswerQuestion": {
+      "additionalProperties": false,
+      "description": "The input of `applicant.answer`.",
+      "properties": {
+        "answer": {
+          "type": "string"
+        },
+        "key": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "answer"
+      ],
+      "title": "AnswerQuestion",
+      "type": "object"
+    },
+    "AnswerSource": {
+      "description": "Where an answer in a form came from.",
+      "oneOf": [
+        {
+          "enum": [
+            "resume",
+            "posting",
+            "model",
+            "left_empty"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "applicant",
+          "description": "The candidate's applicant details.",
+          "type": "string"
+        },
+        {
+          "const": "search",
+          "description": "What the candidate looks for, such as the pay floor.",
+          "type": "string"
+        },
+        {
+          "const": "rule",
+          "description": "A rule of the app, such as the decline option of a question about gender.",
+          "type": "string"
+        },
+        {
+          "const": "candidate",
+          "description": "The candidate's answer to the same question on an earlier form.",
+          "type": "string"
+        }
+      ],
+      "title": "AnswerSource"
+    },
+    "AnswerState": {
+      "description": "What became of an answer.",
+      "oneOf": [
+        {
+          "enum": [
+            "planned",
+            "empty",
+            "failed"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "filled",
+          "description": "The page holds it, as the app read back.",
+          "type": "string"
+        }
+      ],
+      "title": "AnswerState"
+    },
     "AppInfo": {
       "description": "The output of `app.info`.",
       "properties": {
@@ -29,13 +101,914 @@
       "title": "AppInfo",
       "type": "object"
     },
+    "Applicant": {
+      "description": "The output of `applicant.get`.",
+      "properties": {
+        "facts": {
+          "$ref": "#/$defs/Facts"
+        },
+        "from_resume": {
+          "$ref": "#/$defs/Facts",
+          "description": "What the resume says. A form gets it where `facts` says nothing."
+        },
+        "questions": {
+          "description": "What forms asked that only the candidate can answer, the ones with no answer first.",
+          "items": {
+            "$ref": "#/$defs/FormQuestion"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "facts",
+        "from_resume",
+        "questions"
+      ],
+      "title": "Applicant",
+      "type": "object"
+    },
+    "Application": {
+      "description": "A whole application, with its history, the newest event first.",
+      "properties": {
+        "card": {
+          "$ref": "#/$defs/ApplicationCard"
+        },
+        "history": {
+          "items": {
+            "$ref": "#/$defs/ApplicationEvent"
+          },
+          "type": "array"
+        },
+        "location": {
+          "type": "string"
+        },
+        "mails": {
+          "description": "The mails beside it, the newest first.",
+          "items": {
+            "$ref": "#/$defs/MailSignal"
+          },
+          "type": "array"
+        },
+        "notes": {
+          "type": "string"
+        },
+        "url": {
+          "description": "The link to its posting.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "card",
+        "url",
+        "location",
+        "notes",
+        "history",
+        "mails"
+      ],
+      "title": "Application",
+      "type": "object"
+    },
+    "ApplicationCard": {
+      "description": "1 application on the board. The title and the company are its job's. A time is in milliseconds\nsince 1970, UTC.",
+      "properties": {
+        "applied_at": {
+          "description": "When it was sent, or null when the app does not know.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "company": {
+          "type": "string"
+        },
+        "has_new_mail": {
+          "description": "Whether a mail came that the candidate did not see yet.",
+          "type": "boolean"
+        },
+        "id": {
+          "type": "string"
+        },
+        "is_archived": {
+          "description": "Whether the candidate put it away.",
+          "type": "boolean"
+        },
+        "is_sent": {
+          "description": "Whether the employer has it, or may have it. The app never removes such a one.",
+          "type": "boolean"
+        },
+        "job_id": {
+          "type": "string"
+        },
+        "news": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ApplicationNews"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the newest mail says that is about this application and no other."
+        },
+        "origin": {
+          "$ref": "#/$defs/ApplicationOrigin"
+        },
+        "resume": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ResumeState"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Where its tailored resume stands, or null when nobody asked for one."
+        },
+        "score": {
+          "description": "How well its job fits the candidate, from 0 to 100.",
+          "format": "uint8",
+          "maximum": 100,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "stage": {
+          "$ref": "#/$defs/ApplicationStage"
+        },
+        "stage_since": {
+          "description": "When it came to its stage.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": "integer"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "job_id",
+        "title",
+        "company",
+        "stage",
+        "origin",
+        "applied_at",
+        "stage_since",
+        "score",
+        "is_sent",
+        "is_archived",
+        "resume",
+        "news",
+        "has_new_mail"
+      ],
+      "title": "ApplicationCard",
+      "type": "object"
+    },
+    "ApplicationEvent": {
+      "description": "1 change in an application's history. A change of the notes names no stage.",
+      "properties": {
+        "at": {
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": "integer"
+        },
+        "from_stage": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ApplicationStage"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kind": {
+          "$ref": "#/$defs/ApplicationEventKind"
+        },
+        "made_by": {
+          "$ref": "#/$defs/RequestedBy"
+        },
+        "mail": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CausingMail"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The mail that made the app write it, or null."
+        },
+        "to_stage": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ApplicationStage"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "from_stage",
+        "to_stage",
+        "made_by",
+        "at",
+        "mail"
+      ],
+      "title": "ApplicationEvent",
+      "type": "object"
+    },
+    "ApplicationEventKind": {
+      "description": "What an event in an application's history records.",
+      "oneOf": [
+        {
+          "enum": [
+            "logged",
+            "stage_change",
+            "notes",
+            "resume_edited"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "started",
+          "description": "The candidate started it from a job the app found.",
+          "type": "string"
+        },
+        {
+          "const": "resume_written",
+          "description": "The app wrote a tailored resume.",
+          "type": "string"
+        }
+      ],
+      "title": "ApplicationEventKind"
+    },
+    "ApplicationForm": {
+      "description": "Where the sending of 1 application stands.",
+      "properties": {
+        "answers": {
+          "description": "What the newest try put in the form, in the form's order.",
+          "items": {
+            "$ref": "#/$defs/FormAnswer"
+          },
+          "type": "array"
+        },
+        "application_id": {
+          "type": "string"
+        },
+        "going": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Writing"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The operation that fills the form now."
+        },
+        "refused": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorCode"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why the app can't fill the form now, or null when it can."
+        },
+        "runs": {
+          "description": "Every try, the newest first.",
+          "items": {
+            "$ref": "#/$defs/FormRun"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "application_id",
+        "going",
+        "runs",
+        "answers",
+        "refused"
+      ],
+      "title": "ApplicationForm",
+      "type": "object"
+    },
+    "ApplicationInput": {
+      "additionalProperties": false,
+      "description": "The application that an action is about.",
+      "properties": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "ApplicationInput",
+      "type": "object"
+    },
+    "ApplicationNews": {
+      "description": "What a mail said of an application.",
+      "properties": {
+        "due_on": {
+          "description": "The last day of a coding test or another task, as YYYY-MM-DD.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kind": {
+          "$ref": "#/$defs/MailKind"
+        },
+        "received_at": {
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "kind",
+        "received_at",
+        "due_on"
+      ],
+      "title": "ApplicationNews",
+      "type": "object"
+    },
+    "ApplicationNotes": {
+      "additionalProperties": false,
+      "description": "The input of `applications.update`.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "notes"
+      ],
+      "title": "ApplicationNotes",
+      "type": "object"
+    },
+    "ApplicationOrigin": {
+      "description": "How an application came to be: from a job the app found, or logged by the candidate, who sent it\noutside the app.",
+      "enum": [
+        "discovered",
+        "manual"
+      ],
+      "title": "ApplicationOrigin",
+      "type": "string"
+    },
+    "ApplicationResume": {
+      "description": "The resume of 1 application, and where the writing of it stands.",
+      "properties": {
+        "application_id": {
+          "type": "string"
+        },
+        "document": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TailoredResume"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The newest one that passed every check, or null before the first."
+        },
+        "failed": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FailedWriting"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How the last writing ended, when it gave no resume."
+        },
+        "refused": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorCode"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why the app can't write one now, or null when it can."
+        },
+        "writing": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Writing"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The operation that writes a new one now."
+        }
+      },
+      "required": [
+        "application_id",
+        "document",
+        "writing",
+        "failed",
+        "refused"
+      ],
+      "title": "ApplicationResume",
+      "type": "object"
+    },
+    "ApplicationStage": {
+      "description": "The column an application sits in.",
+      "enum": [
+        "queued",
+        "seeking_referral",
+        "applied",
+        "interviewing",
+        "offer",
+        "rejected"
+      ],
+      "title": "ApplicationStage",
+      "type": "string"
+    },
+    "Applications": {
+      "description": "The output of `applications.list`: every application, the one that changed its stage last first.",
+      "properties": {
+        "applications": {
+          "items": {
+            "$ref": "#/$defs/ApplicationCard"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "applications"
+      ],
+      "title": "Applications",
+      "type": "object"
+    },
+    "ApplyEvidence": {
+      "description": "Who says what became of a submit.",
+      "oneOf": [
+        {
+          "enum": [
+            "page",
+            "user"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "mail",
+          "description": "A mail of the employer that moved the application after the click.",
+          "type": "string"
+        }
+      ],
+      "title": "ApplyEvidence"
+    },
+    "ApplyStatus": {
+      "description": "Where a run is. Only `submitting`, `submitted`, `already_applied` and `unconfirmed` say that the\nform went out or may have, and an application has 1 such run at most.",
+      "oneOf": [
+        {
+          "enum": [
+            "filling",
+            "submitted",
+            "failed",
+            "cancelled",
+            "interrupted"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "submitting",
+          "description": "The app is past the submit click and reads what the page answers.",
+          "type": "string"
+        },
+        {
+          "const": "already_applied",
+          "description": "The page says that the employer had this application before.",
+          "type": "string"
+        },
+        {
+          "const": "not_submitted",
+          "description": "The page says that the form did not go through.",
+          "type": "string"
+        },
+        {
+          "const": "unconfirmed",
+          "description": "The app clicked submit and cannot tell whether the form went out. It never clicks again.",
+          "type": "string"
+        },
+        {
+          "const": "waiting_for_user",
+          "description": "A question only the candidate can answer. Nothing was sent.",
+          "type": "string"
+        },
+        {
+          "const": "blocked",
+          "description": "The page wants what the app does not do, such as an account. Nothing was sent.",
+          "type": "string"
+        }
+      ],
+      "title": "ApplyStatus"
+    },
+    "At": {
+      "additionalProperties": false,
+      "description": "The step the user is at: the output of `onboarding.state` and `onboarding.complete`, and the input\nof `onboarding.complete`.",
+      "properties": {
+        "step": {
+          "$ref": "#/$defs/Step"
+        }
+      },
+      "required": [
+        "step"
+      ],
+      "title": "At",
+      "type": "object"
+    },
+    "AttachMail": {
+      "additionalProperties": false,
+      "description": "The input of `mail.attach`.",
+      "properties": {
+        "application_id": {
+          "type": "string"
+        },
+        "mail_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "mail_id",
+        "application_id"
+      ],
+      "title": "AttachMail",
+      "type": "object"
+    },
+    "Axis": {
+      "enum": [
+        "hard_requirements",
+        "core_stack",
+        "years",
+        "level",
+        "location_preference",
+        "logistics",
+        "nice_to_haves"
+      ],
+      "title": "Axis",
+      "type": "string"
+    },
     "Build": {
       "description": "How the running binary was built.",
       "enum": [
         "release",
         "debug"
       ],
+      "title": "Build",
       "type": "string"
+    },
+    "CausingMail": {
+      "description": "The mail behind a change.",
+      "properties": {
+        "received_at": {
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": "integer"
+        },
+        "sender": {
+          "type": "string"
+        },
+        "sender_name": {
+          "type": "string"
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "sender",
+        "sender_name",
+        "subject",
+        "received_at"
+      ],
+      "title": "CausingMail",
+      "type": "object"
+    },
+    "Changed": {
+      "description": "What makes a score old.",
+      "enum": [
+        "posting",
+        "resume"
+      ],
+      "title": "Changed",
+      "type": "string"
+    },
+    "Changes": {
+      "description": "What a tailored resume does differently from the candidate's own.",
+      "properties": {
+        "added": {
+          "description": "The candidate's own resume doesn't say this in this place.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "left_out": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "moved_up": {
+          "description": "These stand above a line they stood below.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "shortened": {
+          "items": {
+            "$ref": "#/$defs/Shortened"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "added",
+        "moved_up",
+        "shortened",
+        "left_out"
+      ],
+      "title": "Changes",
+      "type": "object"
+    },
+    "Column": {
+      "properties": {
+        "spend_usd": {
+          "format": "double",
+          "type": "number"
+        },
+        "starts_on": {
+          "description": "The date it starts on, as YYYY-MM-DD.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "starts_on",
+        "spend_usd"
+      ],
+      "title": "Column",
+      "type": "object"
+    },
+    "Connect": {
+      "additionalProperties": false,
+      "description": "The input of `llm.providers.connect`. It has no `Debug`, because it holds the key.",
+      "properties": {
+        "base_url": {
+          "description": "The provider's own address when it is left out.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "key": {
+          "description": "Only a model on this computer works without one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "provider": {
+          "$ref": "#/$defs/Provider"
+        }
+      },
+      "required": [
+        "provider"
+      ],
+      "title": "Connect",
+      "type": "object"
+    },
+    "ConnectMailbox": {
+      "additionalProperties": false,
+      "description": "The input of `mail.connect`. It has no `Debug`, because it holds the password.",
+      "properties": {
+        "address": {
+          "type": "string"
+        },
+        "host": {
+          "description": "The name of the IMAP server, such as `imap.gmail.com`.",
+          "type": "string"
+        },
+        "password": {
+          "description": "An app password. It goes to the keychain.",
+          "type": "string"
+        },
+        "port": {
+          "description": "Its port for TLS, which is 993 at almost every provider.",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "reads": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PickedScope"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the app may read. Without it, the app connects and reads nothing until\n`mail.settings.set` names it."
+        }
+      },
+      "required": [
+        "address",
+        "host",
+        "port",
+        "password"
+      ],
+      "title": "ConnectMailbox",
+      "type": "object"
+    },
+    "ConnectedProvider": {
+      "properties": {
+        "base_url": {
+          "description": "The address the app calls.",
+          "type": "string"
+        },
+        "has_key": {
+          "description": "The candidate gave a key when they connected it.",
+          "type": "boolean"
+        },
+        "key_hint": {
+          "description": "The provider's public prefix, \"…\" and the key's last 4 characters, or null when that would\nleave too little of the key hidden.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "last_test": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LastTest"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null until this connection is tested."
+        }
+      },
+      "required": [
+        "base_url",
+        "has_key",
+        "key_hint",
+        "last_test"
+      ],
+      "title": "ConnectedProvider",
+      "type": "object"
+    },
+    "CostSource": {
+      "description": "Who says what a call cost.",
+      "oneOf": [
+        {
+          "enum": [
+            "unknown"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "provider",
+          "description": "The provider reported it.",
+          "type": "string"
+        },
+        {
+          "const": "price_list",
+          "description": "The app's price list.",
+          "type": "string"
+        },
+        {
+          "const": "plan",
+          "description": "A plan covers it, so it adds nothing to the spend.",
+          "type": "string"
+        },
+        {
+          "const": "local",
+          "description": "A model on this computer.",
+          "type": "string"
+        }
+      ],
+      "title": "CostSource"
+    },
+    "Countries": {
+      "description": "The output of `countries.list`.",
+      "properties": {
+        "countries": {
+          "items": {
+            "$ref": "#/$defs/ListedCountry"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "countries"
+      ],
+      "title": "Countries",
+      "type": "object"
+    },
+    "DocumentInput": {
+      "additionalProperties": false,
+      "description": "The document that `documents.export_pdf` is about.",
+      "properties": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "DocumentInput",
+      "type": "object"
+    },
+    "Duplicate": {
+      "description": "Another job that may be the same role.",
+      "properties": {
+        "company": {
+          "type": "string"
+        },
+        "found_at": {
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": "integer"
+        },
+        "id": {
+          "type": "string"
+        },
+        "is_tracked": {
+          "description": "Whether the user has an application for it, so the list leaves it out.",
+          "type": "boolean"
+        },
+        "same_percent": {
+          "description": "How much of the 2 texts is the same.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "source": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "company",
+        "source",
+        "found_at",
+        "is_tracked",
+        "same_percent"
+      ],
+      "title": "Duplicate",
+      "type": "object"
+    },
+    "EditDocument": {
+      "additionalProperties": false,
+      "description": "The input of `documents.update`.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "markdown": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "markdown"
+      ],
+      "title": "EditDocument",
+      "type": "object"
     },
     "ErrorCode": {
       "description": "Why an action failed. The UI shows the translation of `error.<code>`.",
@@ -46,6 +1019,13 @@
         "action_panicked",
         "link_refused",
         "link_not_opened",
+        "unknown_kind",
+        "no_lane",
+        "unknown_operation",
+        "not_retryable",
+        "retry_from_surface",
+        "run_panicked",
+        "cancel_forced",
         "database_too_new",
         "database_unreadable",
         "data_folder_unwritable",
@@ -58,6 +1038,7 @@
         "credits_out",
         "refused_content",
         "quota_exceeded",
+        "paused",
         "rate_limited",
         "provider_error",
         "timeout",
@@ -68,15 +1049,1480 @@
         "model_unavailable",
         "bad_request",
         "unknown_reply",
-        "cancelled"
+        "cancelled",
+        "no_model",
+        "no_resume",
+        "address_invalid",
+        "key_invalid",
+        "key_missing",
+        "keychain_unavailable",
+        "score_unparseable",
+        "posting_closed",
+        "posting_empty",
+        "resume_flat",
+        "document_unparseable",
+        "gate_failed",
+        "unknown_document",
+        "document_superseded",
+        "browser_missing",
+        "browser_failed",
+        "browser_timed_out",
+        "file_not_written",
+        "titles_unparseable",
+        "no_title",
+        "doc_format_unsupported",
+        "doc_too_large",
+        "doc_empty",
+        "doc_no_text",
+        "doc_unreadable",
+        "doc_unsafe",
+        "doc_password_protected",
+        "doc_timed_out",
+        "text_not_utf8",
+        "pages_no_preview",
+        "pdf_no_text",
+        "unknown_job",
+        "board_unknown",
+        "board_closed",
+        "board_unreachable",
+        "board_busy",
+        "board_unreadable",
+        "no_identity",
+        "not_a_web_link",
+        "already_tracked",
+        "unknown_application",
+        "unknown_question",
+        "needs_answer",
+        "file_needed",
+        "account_needed",
+        "captcha_shown",
+        "email_code_needed",
+        "form_not_found",
+        "form_stuck",
+        "field_not_filled",
+        "submit_refused",
+        "submit_unconfirmed",
+        "already_sent",
+        "application_rejected",
+        "no_link",
+        "resume_not_written",
+        "answers_unparseable",
+        "mail_off",
+        "no_mailbox",
+        "mail_refused",
+        "mail_unreachable",
+        "mail_unreadable",
+        "mail_timeout",
+        "mail_unparseable",
+        "mail_moved",
+        "unknown_mail",
+        "email_invalid",
+        "phone_invalid"
       ],
       "title": "ErrorCode",
       "type": "string"
     },
     "Event": {
-      "description": "A message from the core to the UI, tagged by `type`. Step 2 adds the first, `operation.progress`.",
-      "not": {},
+      "description": "A message from the core to the UI, tagged by `type`.",
+      "oneOf": [
+        {
+          "description": "An operation is in a new state, or its run reports how far it is, from 0 to 1.",
+          "properties": {
+            "error_code": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ErrorCode"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string"
+            },
+            "progress": {
+              "format": "float",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "progress_note": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "state": {
+              "$ref": "#/$defs/OperationState"
+            },
+            "type": {
+              "const": "operation.changed",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "kind",
+            "state",
+            "progress",
+            "progress_note",
+            "error_code"
+          ],
+          "type": "object"
+        }
+      ],
       "title": "Event"
+    },
+    "ExportedFile": {
+      "description": "A file the app wrote for the candidate.",
+      "properties": {
+        "filename": {
+          "type": "string"
+        },
+        "path": {
+          "description": "Where it is, in full.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "filename"
+      ],
+      "title": "ExportedFile",
+      "type": "object"
+    },
+    "Factor": {
+      "description": "1 axis of a score.",
+      "properties": {
+        "axis": {
+          "$ref": "#/$defs/Axis"
+        },
+        "evidence": {
+          "type": "string"
+        },
+        "value": {
+          "description": "From 0 to 1, where 1 is a full match.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "axis",
+        "value",
+        "evidence"
+      ],
+      "title": "Factor",
+      "type": "object"
+    },
+    "Facts": {
+      "additionalProperties": false,
+      "description": "The candidate's facts. An empty text and a null say that the app does not know.",
+      "properties": {
+        "city": {
+          "type": "string"
+        },
+        "country": {
+          "description": "ISO 3166-1 alpha-2.",
+          "type": "string"
+        },
+        "current_pay": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PayFloor"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The pay a year in the job they have."
+        },
+        "email": {
+          "type": "string"
+        },
+        "first_name": {
+          "type": "string"
+        },
+        "github": {
+          "type": "string"
+        },
+        "last_name": {
+          "type": "string"
+        },
+        "linkedin": {
+          "type": "string"
+        },
+        "notice": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Notice"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "phone": {
+          "description": "With its country code, such as `+91 98765 43210`.",
+          "type": "string"
+        },
+        "postal_code": {
+          "type": "string"
+        },
+        "preferred_name": {
+          "type": "string"
+        },
+        "region": {
+          "description": "A state or a province.",
+          "type": "string"
+        },
+        "street": {
+          "type": "string"
+        },
+        "website": {
+          "type": "string"
+        },
+        "work_rights": {
+          "items": {
+            "$ref": "#/$defs/WorkRight"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "first_name",
+        "last_name",
+        "preferred_name",
+        "email",
+        "phone",
+        "street",
+        "city",
+        "region",
+        "postal_code",
+        "country",
+        "linkedin",
+        "github",
+        "website",
+        "work_rights",
+        "notice",
+        "current_pay"
+      ],
+      "title": "Facts",
+      "type": "object"
+    },
+    "FailedWriting": {
+      "properties": {
+        "code": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorCode"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "findings": {
+          "description": "What the checks found, when they held the resume back.",
+          "items": {
+            "$ref": "#/$defs/Finding"
+          },
+          "type": "array"
+        },
+        "guidance": {
+          "description": "What the candidate asked of it.",
+          "type": "string"
+        },
+        "state": {
+          "$ref": "#/$defs/OperationState",
+          "description": "`failed`, `cancelled` or `interrupted`."
+        }
+      },
+      "required": [
+        "state",
+        "code",
+        "guidance",
+        "findings"
+      ],
+      "title": "FailedWriting",
+      "type": "object"
+    },
+    "Finding": {
+      "description": "Why a resume that a model put together is held back.",
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/FindingCode"
+        },
+        "text": {
+          "description": "The words or the line number it is about.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "text"
+      ],
+      "title": "Finding",
+      "type": "object"
+    },
+    "FindingCode": {
+      "oneOf": [
+        {
+          "enum": [
+            "line_twice",
+            "nothing_picked"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "own_words",
+          "description": "The answer holds words of the model's own.",
+          "type": "string"
+        },
+        {
+          "const": "unknown_line",
+          "description": "The resume has no line with this number.",
+          "type": "string"
+        },
+        {
+          "const": "unknown_part",
+          "description": "The line has no part with this number, or the same part is asked for twice.",
+          "type": "string"
+        },
+        {
+          "const": "parts_apart",
+          "description": "The sentences are not neighbours in their order.",
+          "type": "string"
+        },
+        {
+          "const": "job_empty",
+          "description": "A job that has lines in the resume is left with none.",
+          "type": "string"
+        },
+        {
+          "const": "skills_cut",
+          "description": "An item of a line of skills is left out.",
+          "type": "string"
+        },
+        {
+          "const": "summary_cut",
+          "description": "A part of the summary is left out, and another part stays.",
+          "type": "string"
+        },
+        {
+          "const": "not_in_resume",
+          "description": "The resume doesn't say this where the new one says it.",
+          "type": "string"
+        },
+        {
+          "const": "missing",
+          "description": "A name, a contact line, a job or a degree is gone or out of its place.",
+          "type": "string"
+        }
+      ],
+      "title": "FindingCode"
+    },
+    "Fit": {
+      "description": "How well a job of the list fits the user's resume.",
+      "properties": {
+        "breakdown_md": {
+          "description": "The match table, the gaps and what changed the score, in markdown.",
+          "type": "string"
+        },
+        "factors": {
+          "description": "The axes the model could judge.",
+          "items": {
+            "$ref": "#/$defs/Factor"
+          },
+          "type": "array"
+        },
+        "model": {
+          "description": "The model that answered, by the provider's name for it.",
+          "type": "string"
+        },
+        "out_of_date": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Changed"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What changed after the score, or null while it stands."
+        },
+        "reasons": {
+          "description": "Up to 3 that fit and then up to 3 gaps, and never none.",
+          "items": {
+            "$ref": "#/$defs/Reason"
+          },
+          "type": "array"
+        },
+        "score": {
+          "description": "From 0 to 100.",
+          "format": "uint8",
+          "maximum": 100,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "scored_at": {
+          "description": "Milliseconds since 1970, UTC.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "score",
+        "reasons",
+        "factors",
+        "breakdown_md",
+        "model",
+        "scored_at",
+        "out_of_date"
+      ],
+      "title": "Fit",
+      "type": "object"
+    },
+    "Follow": {
+      "additionalProperties": false,
+      "description": "The board that `sources.follow` or `sources.unfollow` is about: any link into it.",
+      "properties": {
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "url"
+      ],
+      "title": "Follow",
+      "type": "object"
+    },
+    "FollowedBoard": {
+      "description": "The output of `sources.follow`.",
+      "properties": {
+        "source": {
+          "description": "The kind of job board, such as `greenhouse`.",
+          "type": "string"
+        },
+        "url": {
+          "description": "The bare link of the board, with no query and no job.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "url",
+        "source"
+      ],
+      "title": "FollowedBoard",
+      "type": "object"
+    },
+    "FollowedSource": {
+      "description": "A job board the candidate follows, and what the last scan got from it.",
+      "properties": {
+        "company": {
+          "description": "The company's name, or null until the app has 1 of its jobs.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "last_read": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LastRead"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null when the last finished scan did not include this board."
+        },
+        "source": {
+          "description": "The kind of job board, such as `greenhouse`.",
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "url",
+        "source",
+        "company",
+        "last_read"
+      ],
+      "title": "FollowedSource",
+      "type": "object"
+    },
+    "FormAnswer": {
+      "description": "1 question of a form, and what the app put there.",
+      "properties": {
+        "answer": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "section": {
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/AnswerSource"
+        },
+        "state": {
+          "$ref": "#/$defs/AnswerState"
+        }
+      },
+      "required": [
+        "section",
+        "label",
+        "required",
+        "source",
+        "answer",
+        "state"
+      ],
+      "title": "FormAnswer",
+      "type": "object"
+    },
+    "FormQuestion": {
+      "properties": {
+        "answer": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "application_id": {
+          "description": "The application that waits for it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "key": {
+          "type": "string"
+        },
+        "label": {
+          "description": "The words of the form.",
+          "type": "string"
+        },
+        "options": {
+          "description": "The answers the form offers, or empty when it takes any text.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "key",
+        "label",
+        "options",
+        "answer",
+        "application_id"
+      ],
+      "title": "FormQuestion",
+      "type": "object"
+    },
+    "FormRun": {
+      "description": "1 try to fill and send a form. A time is in milliseconds since 1970, UTC.",
+      "properties": {
+        "code": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorCode"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why it did not send, or null when it did or still goes on."
+        },
+        "detail": {
+          "description": "What the page or the app says of that.",
+          "type": "string"
+        },
+        "evidence": {
+          "description": "The page's own words for it.",
+          "type": "string"
+        },
+        "evidence_from": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ApplyEvidence"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Who says what became of the form."
+        },
+        "final_url": {
+          "description": "The page where it ended.",
+          "type": "string"
+        },
+        "folder": {
+          "description": "Where the pictures of the filled form are.",
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "screenshots": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "started_at": {
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "status": {
+          "$ref": "#/$defs/ApplyStatus"
+        },
+        "submitted_at": {
+          "description": "When it pressed the button that sends the form.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "status",
+        "code",
+        "detail",
+        "final_url",
+        "evidence_from",
+        "evidence",
+        "folder",
+        "screenshots",
+        "started_at",
+        "submitted_at"
+      ],
+      "title": "FormRun",
+      "type": "object"
+    },
+    "FromResume": {
+      "description": "The titles a model suggested, for the screen that shows the preferences.",
+      "properties": {
+        "is_old": {
+          "description": "Whether the user saved another resume after the model read it.",
+          "type": "boolean"
+        },
+        "titles": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "titles",
+        "is_old"
+      ],
+      "title": "FromResume",
+      "type": "object"
+    },
+    "Generate": {
+      "additionalProperties": false,
+      "description": "The input of `documents.generate`.",
+      "properties": {
+        "application_id": {
+          "type": "string"
+        },
+        "guidance": {
+          "description": "What this version should do differently, in the candidate's own words. It adds no fact.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "application_id"
+      ],
+      "title": "Generate",
+      "type": "object"
+    },
+    "Hold": {
+      "description": "Why calls wait, and for how long.",
+      "properties": {
+        "detail": {
+          "description": "The provider's own words, for a screen's code line.",
+          "type": "string"
+        },
+        "model": {
+          "description": "The 1 model it holds, or null for all of the provider's.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "provider": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Provider"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null for a spend limit, which holds every provider that costs money."
+        },
+        "reason": {
+          "$ref": "#/$defs/HoldReason"
+        },
+        "until": {
+          "description": "When the app tries again by itself, in milliseconds since 1970, UTC. Null waits for the user.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "waiting": {
+          "description": "How many runs wait for its end.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "reason",
+        "provider",
+        "model",
+        "detail",
+        "until",
+        "waiting"
+      ],
+      "title": "Hold",
+      "type": "object"
+    },
+    "HoldReason": {
+      "description": "Why calls to a model wait.",
+      "oneOf": [
+        {
+          "enum": [
+            "credits_out",
+            "network",
+            "model_unavailable"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "auth_failed",
+          "description": "The provider refused the key.",
+          "type": "string"
+        },
+        {
+          "const": "key_limit",
+          "description": "The key used up its own limit at the provider.",
+          "type": "string"
+        },
+        {
+          "const": "quota_exceeded",
+          "description": "The plan has no use left.",
+          "type": "string"
+        },
+        {
+          "const": "rate_limited",
+          "description": "The provider asked the app to wait.",
+          "type": "string"
+        },
+        {
+          "const": "paused",
+          "description": "The provider kept failing.",
+          "type": "string"
+        },
+        {
+          "const": "spend_limit_day",
+          "description": "The user's own limit for a day.",
+          "type": "string"
+        },
+        {
+          "const": "spend_limit_month",
+          "description": "The user's own limit for a month.",
+          "type": "string"
+        }
+      ],
+      "title": "HoldReason"
+    },
+    "Holds": {
+      "description": "Every hold that stops a call now, the oldest first. One whose wait is over lets the next call try.",
+      "properties": {
+        "holds": {
+          "items": {
+            "$ref": "#/$defs/Hold"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "holds"
+      ],
+      "title": "Holds",
+      "type": "object"
+    },
+    "ImportedResume": {
+      "description": "A resume as markdown, ready to store.",
+      "properties": {
+        "format": {
+          "$ref": "#/$defs/ResumeFormat"
+        },
+        "markdown": {
+          "type": "string"
+        },
+        "warnings": {
+          "items": {
+            "$ref": "#/$defs/ResumeWarning"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "markdown",
+        "format",
+        "warnings"
+      ],
+      "title": "ImportedResume",
+      "type": "object"
+    },
+    "Job": {
+      "description": "A whole job. A time is in milliseconds since 1970, UTC.",
+      "properties": {
+        "can_score": {
+          "description": "Whether `scoring.rescore` takes it: it is open, out of the trash, has no application, and its\ntext is long enough to judge.",
+          "type": "boolean"
+        },
+        "closed_at": {
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "company": {
+          "type": "string"
+        },
+        "description": {
+          "description": "The posting's text, 1 line for each paragraph and \"- \" before a list item.",
+          "type": "string"
+        },
+        "duplicates": {
+          "description": "The jobs of other boards that may be the same role.",
+          "items": {
+            "$ref": "#/$defs/Duplicate"
+          },
+          "type": "array"
+        },
+        "fit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Fit"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Its score and why, or null before its first score."
+        },
+        "id": {
+          "type": "string"
+        },
+        "is_tracked": {
+          "description": "Whether the user has an application for it, so the list leaves it out.",
+          "type": "boolean"
+        },
+        "last_seen_at": {
+          "description": "When a scan last saw it on its board.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "location": {
+          "type": "string"
+        },
+        "pay": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Pay"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "posted_at": {
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "score_error": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorCode"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why the last try to score it failed."
+        },
+        "scoring": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OperationState"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "`queued` or `running` while its score is on the way."
+        },
+        "source": {
+          "description": "The kind of job board, such as `greenhouse`.",
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "trashed_at": {
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "url": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "workplace": {
+          "$ref": "#/$defs/Workplace"
+        }
+      },
+      "required": [
+        "id",
+        "url",
+        "title",
+        "company",
+        "location",
+        "workplace",
+        "description",
+        "posted_at",
+        "source",
+        "pay",
+        "last_seen_at",
+        "closed_at",
+        "trashed_at",
+        "duplicates",
+        "is_tracked",
+        "can_score",
+        "fit",
+        "scoring",
+        "score_error"
+      ],
+      "title": "Job",
+      "type": "object"
+    },
+    "JobInput": {
+      "additionalProperties": false,
+      "description": "The job that `jobs.get`, `jobs.trash` or `jobs.restore` is about.",
+      "properties": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "JobInput",
+      "type": "object"
+    },
+    "JobList": {
+      "description": "1 page of jobs, and the counts for the same filters. The older jobs come after all others.",
+      "properties": {
+        "counts": {
+          "$ref": "#/$defs/TabCounts"
+        },
+        "hidden": {
+          "description": "How many jobs of this tab match the search and are not in the list, because of the filters.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "jobs": {
+          "items": {
+            "$ref": "#/$defs/JobRow"
+          },
+          "type": "array"
+        },
+        "older": {
+          "description": "How many jobs of this tab are older: posted more than 14 days ago. The closed tab has none.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "to_score": {
+          "description": "How many jobs of this tab, on every page, `scoring.run` would score.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "unfiltered": {
+          "description": "Every open job outside the trash that has no application, before any filter.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "counts",
+        "older",
+        "hidden",
+        "to_score",
+        "unfiltered",
+        "jobs"
+      ],
+      "title": "JobList",
+      "type": "object"
+    },
+    "JobPair": {
+      "additionalProperties": false,
+      "description": "The input of `jobs.dismiss_duplicate`: 2 jobs that are different.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "other_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "other_id"
+      ],
+      "title": "JobPair",
+      "type": "object"
+    },
+    "JobQuery": {
+      "additionalProperties": false,
+      "description": "The input of `jobs.list`. A field it leaves out filters nothing.",
+      "properties": {
+        "limit": {
+          "description": "The most jobs to return, 100 when it is left out.",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "min_score": {
+          "description": "The lowest score that passes. A job with no score passes.",
+          "format": "uint8",
+          "maximum": 100,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "offset": {
+          "description": "How many jobs to skip, 0 when it is left out.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "only_with_pay": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "posted_within_days": {
+          "description": "A job with no date passes.",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "reversed": {
+          "description": "The lowest score first, or the oldest first.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "search": {
+          "description": "Each word must be in the title, the company or the place.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sort": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/JobSort"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "`best_match` when it is left out."
+        },
+        "tab": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/JobTab"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "`all` when it is left out."
+        },
+        "without_workplaces": {
+          "description": "The workplaces to leave out.",
+          "items": {
+            "$ref": "#/$defs/Workplace"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "title": "JobQuery",
+      "type": "object"
+    },
+    "JobRow": {
+      "description": "1 job in the list.",
+      "properties": {
+        "company": {
+          "type": "string"
+        },
+        "has_score_failed": {
+          "description": "The last try to score it failed. `jobs.get` says why.",
+          "type": "boolean"
+        },
+        "id": {
+          "type": "string"
+        },
+        "is_closed": {
+          "type": "boolean"
+        },
+        "is_duplicate": {
+          "type": "boolean"
+        },
+        "is_new": {
+          "description": "The app found it in the last 24 hours, and it is open.",
+          "type": "boolean"
+        },
+        "is_older": {
+          "type": "boolean"
+        },
+        "is_score_old": {
+          "description": "The posting or the resume changed after the score.",
+          "type": "boolean"
+        },
+        "is_scoring": {
+          "description": "Its score waits in the queue or runs.",
+          "type": "boolean"
+        },
+        "is_trashed": {
+          "type": "boolean"
+        },
+        "location": {
+          "type": "string"
+        },
+        "pay": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Pay"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "posted_at": {
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "score": {
+          "description": "From 0 to 100, or null before its first score.",
+          "format": "uint8",
+          "maximum": 100,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "source": {
+          "description": "The kind of job board, such as `greenhouse`.",
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "workplace": {
+          "$ref": "#/$defs/Workplace"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "company",
+        "location",
+        "workplace",
+        "posted_at",
+        "source",
+        "pay",
+        "is_new",
+        "is_older",
+        "is_closed",
+        "is_trashed",
+        "is_duplicate",
+        "score",
+        "is_score_old",
+        "has_score_failed",
+        "is_scoring"
+      ],
+      "title": "JobRow",
+      "type": "object"
+    },
+    "JobScore": {
+      "description": "How well 1 job fits the candidate.",
+      "properties": {
+        "breakdown_md": {
+          "description": "The match table, the gaps and what changed the score, in markdown.",
+          "type": "string"
+        },
+        "cost_usd": {
+          "description": "What the call cost in US dollars, or null when nobody knows.",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "factors": {
+          "description": "The axes the method could judge. One it could not judge is absent.",
+          "items": {
+            "$ref": "#/$defs/Factor"
+          },
+          "type": "array"
+        },
+        "method": {
+          "$ref": "#/$defs/Method"
+        },
+        "model": {
+          "description": "The model that answered, by the provider's name for it.",
+          "type": "string"
+        },
+        "reasons": {
+          "description": "Up to 3 that fit and then up to 3 gaps, the most useful of each first, and never none.",
+          "items": {
+            "$ref": "#/$defs/Reason"
+          },
+          "type": "array"
+        },
+        "score": {
+          "description": "From 0 to 100.",
+          "format": "uint8",
+          "maximum": 100,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "score",
+        "method",
+        "reasons",
+        "breakdown_md",
+        "factors",
+        "model",
+        "cost_usd"
+      ],
+      "title": "JobScore",
+      "type": "object"
+    },
+    "JobSort": {
+      "description": "What the list puts first. A job with no score comes after those with one, and a job with no date\nafter those with one.",
+      "oneOf": [
+        {
+          "enum": [
+            "newest"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "best_match",
+          "description": "The highest score, then the newest.",
+          "type": "string"
+        }
+      ],
+      "title": "JobSort"
+    },
+    "JobTab": {
+      "description": "A part of the list, by where its jobs stand. A job that its board has closed is in `Closed` alone,\nand a trashed one is in `Trashed` alone.",
+      "enum": [
+        "all",
+        "new",
+        "closed",
+        "trashed"
+      ],
+      "title": "JobTab",
+      "type": "string"
+    },
+    "JobType": {
+      "description": "How the work is hired.",
+      "enum": [
+        "full_time",
+        "part_time",
+        "contract",
+        "temporary",
+        "internship",
+        "volunteer",
+        "per_diem",
+        "other"
+      ],
+      "title": "JobType",
+      "type": "string"
+    },
+    "KeptResume": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Resume"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The output of `resume.get`: `null` before the first save.",
+      "title": "KeptResume"
+    },
+    "Kind": {
+      "description": "The work a call is for. Each kind but the test has a route to a provider and a model.",
+      "enum": [
+        "score",
+        "tailor",
+        "cover",
+        "research",
+        "extract",
+        "draft",
+        "apply",
+        "chat",
+        "mail"
+      ],
+      "title": "Kind",
+      "type": "string"
+    },
+    "KindUsage": {
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/Work"
+        },
+        "models": {
+          "description": "The models that did it, and none for work without a model.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "runs": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "used": {
+          "$ref": "#/$defs/Used"
+        }
+      },
+      "required": [
+        "kind",
+        "runs",
+        "models",
+        "used"
+      ],
+      "title": "KindUsage",
+      "type": "object"
+    },
+    "KnownProvider": {
+      "properties": {
+        "connection": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ConnectedProvider"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null until the candidate connects it."
+        },
+        "default_base_url": {
+          "description": "The provider's own address, or null for a model on this computer.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "provider": {
+          "$ref": "#/$defs/Provider"
+        }
+      },
+      "required": [
+        "provider",
+        "default_base_url",
+        "connection"
+      ],
+      "title": "KnownProvider",
+      "type": "object"
     },
     "Language": {
       "description": "A language of the UI, by its ISO 639-1 code.",
@@ -95,7 +2541,678 @@
         "zh",
         "ar"
       ],
+      "title": "Language",
       "type": "string"
+    },
+    "LastRead": {
+      "description": "What the last finished scan got from 1 job board.",
+      "properties": {
+        "at": {
+          "description": "Milliseconds since 1970, UTC.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "failure": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorCode"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why the app did not read the whole board, or null when it did."
+        },
+        "jobs": {
+          "description": "How many jobs the board listed.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "not_wanted": {
+          "description": "How many new jobs the app left out, because they miss what the user looks for.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "at",
+        "jobs",
+        "not_wanted",
+        "failure"
+      ],
+      "title": "LastRead",
+      "type": "object"
+    },
+    "LastScan": {
+      "description": "What the last finished scan did with all its job boards, followed or not.",
+      "properties": {
+        "not_wanted": {
+          "description": "How many new jobs the app left out, because they miss what the user looks for.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "read_none": {
+          "description": "Whether the app read no board at all, so the scan failed.",
+          "type": "boolean"
+        },
+        "unread": {
+          "description": "How many boards the app did not read whole. The next scan reads them again.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "unread",
+        "read_none",
+        "not_wanted"
+      ],
+      "title": "LastScan",
+      "type": "object"
+    },
+    "LastTest": {
+      "properties": {
+        "answer": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TestAnswer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "error_code": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorCode"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "operation_id": {
+          "type": "string"
+        },
+        "state": {
+          "$ref": "#/$defs/OperationState"
+        }
+      },
+      "required": [
+        "operation_id",
+        "state",
+        "error_code",
+        "answer"
+      ],
+      "title": "LastTest",
+      "type": "object"
+    },
+    "LimitUse": {
+      "description": "How far 1 spend limit is used.",
+      "properties": {
+        "limit_usd": {
+          "description": "The limit from the settings, or null when it is off.",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "resets_at": {
+          "description": "When the next period starts, in milliseconds since 1970, UTC.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "spend_usd": {
+          "format": "double",
+          "type": "number"
+        },
+        "unpriced": {
+          "description": "The calls of this period whose cost nobody knows, so the limit does not count them.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "spend_usd",
+        "unpriced",
+        "resets_at",
+        "limit_usd"
+      ],
+      "title": "LimitUse",
+      "type": "object"
+    },
+    "ListInput": {
+      "additionalProperties": false,
+      "description": "The input of `operations.list`. A field it leaves out filters nothing.",
+      "properties": {
+        "kind": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "limit": {
+          "description": "The most operations to return, 50 when it is left out.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "offset": {
+          "description": "How many operations to skip, 0 when it is left out.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "states": {
+          "items": {
+            "$ref": "#/$defs/OperationState"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "title": "ListInput",
+      "type": "object"
+    },
+    "ListedCountry": {
+      "description": "1 country. The UI names it in the user's language.",
+      "properties": {
+        "code": {
+          "description": "ISO 3166-1 alpha-2.",
+          "type": "string"
+        },
+        "currency": {
+          "description": "The currency people are paid in there, by ISO 4217.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "currency"
+      ],
+      "title": "ListedCountry",
+      "type": "object"
+    },
+    "LogApplication": {
+      "additionalProperties": false,
+      "description": "The input of `applications.add_manual`: an application the candidate sent outside the app. It\nneeds a link to the posting or the posting's text.",
+      "properties": {
+        "applied_at": {
+          "description": "When it was sent, in milliseconds since 1970, UTC.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": "integer"
+        },
+        "company": {
+          "type": "string"
+        },
+        "notes": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "stage": {
+          "$ref": "#/$defs/ApplicationStage",
+          "description": "`applied` or a later stage."
+        },
+        "text": {
+          "description": "The posting's text.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "title": {
+          "type": "string"
+        },
+        "url": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "title",
+        "company",
+        "stage",
+        "applied_at"
+      ],
+      "title": "LogApplication",
+      "type": "object"
+    },
+    "MailApplication": {
+      "properties": {
+        "company": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "company"
+      ],
+      "title": "MailApplication",
+      "type": "object"
+    },
+    "MailFolder": {
+      "properties": {
+        "label": {
+          "description": "The name as the candidate knows it.",
+          "type": "string"
+        },
+        "name": {
+          "description": "The server's own name for it, which `mail.settings.set` takes.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "label"
+      ],
+      "title": "MailFolder",
+      "type": "object"
+    },
+    "MailFolders": {
+      "description": "The folders or labels of the connected mailbox.",
+      "properties": {
+        "folders": {
+          "items": {
+            "$ref": "#/$defs/MailFolder"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "folders"
+      ],
+      "title": "MailFolders",
+      "type": "object"
+    },
+    "MailKind": {
+      "description": "What a mail says about an application.",
+      "enum": [
+        "verification",
+        "confirmation",
+        "interview",
+        "assessment",
+        "rejection",
+        "offer",
+        "unknown"
+      ],
+      "title": "MailKind",
+      "type": "string"
+    },
+    "MailScope": {
+      "description": "The mail that the app may read: 1 folder or label, or all mail when it names none.",
+      "properties": {
+        "folder": {
+          "description": "The server's own name for the folder.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "label": {
+          "description": "The folder's name as the candidate knows it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "folder",
+        "label"
+      ],
+      "title": "MailScope",
+      "type": "object"
+    },
+    "MailSettings": {
+      "additionalProperties": false,
+      "description": "The input of `mail.settings.set`. A field it leaves out stays as it is.",
+      "properties": {
+        "reads": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PickedScope"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "uses_model": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      },
+      "title": "MailSettings",
+      "type": "object"
+    },
+    "MailSignal": {
+      "description": "What the app kept of 1 mail. The text is not here, because the app does not keep it.",
+      "properties": {
+        "beside": {
+          "description": "The applications it may be about. The app moves 1 only when it is the only one.",
+          "items": {
+            "$ref": "#/$defs/MailApplication"
+          },
+          "type": "array"
+        },
+        "code": {
+          "description": "A code that finishes an application, until it is used or 7 days old.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "due_on": {
+          "description": "The last day of a coding test or another task, as YYYY-MM-DD.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/MailKind"
+        },
+        "link": {
+          "description": "A link that does the same.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "moved_to": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ApplicationStage"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The stage it moved its application to, or null when it moved none."
+        },
+        "received_at": {
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": "integer"
+        },
+        "sender": {
+          "type": "string"
+        },
+        "sender_name": {
+          "type": "string"
+        },
+        "sorted_by": {
+          "$ref": "#/$defs/SortedBy"
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "sender",
+        "sender_name",
+        "subject",
+        "received_at",
+        "kind",
+        "sorted_by",
+        "code",
+        "link",
+        "due_on",
+        "moved_to",
+        "beside"
+      ],
+      "title": "MailSignal",
+      "type": "object"
+    },
+    "MailSignals": {
+      "description": "The newest mails that the app kept, at most 200.",
+      "properties": {
+        "signals": {
+          "items": {
+            "$ref": "#/$defs/MailSignal"
+          },
+          "type": "array"
+        },
+        "total": {
+          "description": "How many there are in all.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "total",
+        "signals"
+      ],
+      "title": "MailSignals",
+      "type": "object"
+    },
+    "MailStatus": {
+      "description": "The output of `mail.status` and of each action that changes it.",
+      "properties": {
+        "agreed_at": {
+          "description": "When they agreed to it, in milliseconds since 1970, UTC.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "is_checking": {
+          "type": "boolean"
+        },
+        "is_on": {
+          "description": "Whether the candidate turned mail on. The app reads no mail while it is off.",
+          "type": "boolean"
+        },
+        "mailbox": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MailboxStatus"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "uses_model": {
+          "description": "Whether a model may read a mail that no rule of the app can sort.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "is_on",
+        "agreed_at",
+        "uses_model",
+        "mailbox",
+        "is_checking"
+      ],
+      "title": "MailStatus",
+      "type": "object"
+    },
+    "MailboxStatus": {
+      "description": "The connected mailbox. Its password never leaves the core.",
+      "properties": {
+        "address": {
+          "type": "string"
+        },
+        "error_code": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorCode"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why the last check failed. After `mail_refused` the app tries no more until the candidate\nconnects the mailbox again."
+        },
+        "host": {
+          "type": "string"
+        },
+        "port": {
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "read_at": {
+          "description": "When the app last read the mailbox to its end.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "reads": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MailScope"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the app may read, or null until the candidate picks it. It reads nothing before that."
+        }
+      },
+      "required": [
+        "address",
+        "host",
+        "port",
+        "reads",
+        "read_at",
+        "error_code"
+      ],
+      "title": "MailboxStatus",
+      "type": "object"
+    },
+    "Method": {
+      "description": "How a score was made.",
+      "enum": [
+        "llm"
+      ],
+      "title": "Method",
+      "type": "string"
+    },
+    "Missing": {
+      "enum": [
+        "resume",
+        "model"
+      ],
+      "title": "Missing",
+      "type": "string"
+    },
+    "ModelUsage": {
+      "properties": {
+        "cost_sources": {
+          "items": {
+            "$ref": "#/$defs/CostSource"
+          },
+          "type": "array"
+        },
+        "model": {
+          "type": "string"
+        },
+        "provider": {
+          "$ref": "#/$defs/Provider"
+        },
+        "used": {
+          "$ref": "#/$defs/Used"
+        }
+      },
+      "required": [
+        "provider",
+        "model",
+        "cost_sources",
+        "used"
+      ],
+      "title": "ModelUsage",
+      "type": "object"
+    },
+    "Models": {
+      "description": "The models a provider offers.",
+      "properties": {
+        "checked": {
+          "description": "The day the app's own list was read, as YYYY-MM-DD, or null for the provider's live list.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "models": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "models",
+        "checked"
+      ],
+      "title": "Models",
+      "type": "object"
+    },
+    "MoveApplication": {
+      "additionalProperties": false,
+      "description": "The input of `applications.move`.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "stage": {
+          "$ref": "#/$defs/ApplicationStage"
+        }
+      },
+      "required": [
+        "id",
+        "stage"
+      ],
+      "title": "MoveApplication",
+      "type": "object"
     },
     "NoInput": {
       "additionalProperties": false,
@@ -108,6 +3225,73 @@
       "description": "The output of an action that returns nothing: `{}`.",
       "title": "NoOutput",
       "type": "object"
+    },
+    "Notice": {
+      "description": "When the candidate can leave the job they have.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "They have no job, so they can start now.",
+          "properties": {
+            "type": {
+              "const": "available",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "They have a job, and leave it this many days after they say so.",
+          "properties": {
+            "days": {
+              "description": "Null until the candidate says it.",
+              "format": "uint16",
+              "maximum": 730,
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "type": {
+              "const": "working",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "days"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "They said so already.",
+          "properties": {
+            "last_day": {
+              "description": "Such as `2027-01-31`. Null until the candidate says it.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "type": {
+              "const": "serving",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "last_day"
+          ],
+          "type": "object"
+        }
+      ],
+      "title": "Notice"
     },
     "OpenExternal": {
       "additionalProperties": false,
@@ -136,9 +3320,983 @@
       "title": "OpenedLink",
       "type": "object"
     },
+    "Operation": {
+      "description": "1 operation. A time is in milliseconds since 1970, UTC.",
+      "properties": {
+        "application_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "contact_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "created_at": {
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": "integer"
+        },
+        "error_code": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorCode"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "finished_at": {
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "job_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kind": {
+          "type": "string"
+        },
+        "progress": {
+          "description": "How far a run is, from 0 to 1. It is null until the run reports it, and after the run's end.",
+          "format": "float",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "progress_note": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "requested_by": {
+          "$ref": "#/$defs/RequestedBy"
+        },
+        "retried_as": {
+          "description": "The newest operation that retries this one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "started_at": {
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "state": {
+          "$ref": "#/$defs/OperationState"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "state",
+        "requested_by",
+        "job_id",
+        "application_id",
+        "contact_id",
+        "progress",
+        "progress_note",
+        "error_code",
+        "created_at",
+        "started_at",
+        "finished_at",
+        "retried_as"
+      ],
+      "title": "Operation",
+      "type": "object"
+    },
+    "OperationInput": {
+      "additionalProperties": false,
+      "description": "The operation that `operations.get`, `operations.cancel` or `operations.retry` is about.",
+      "properties": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "OperationInput",
+      "type": "object"
+    },
+    "OperationState": {
+      "description": "Where an operation is, from the queue to its end.",
+      "enum": [
+        "queued",
+        "running",
+        "waiting",
+        "unconfirmed",
+        "succeeded",
+        "failed",
+        "cancelled",
+        "interrupted"
+      ],
+      "title": "OperationState",
+      "type": "string"
+    },
+    "Operations": {
+      "description": "1 page of operations.",
+      "properties": {
+        "operations": {
+          "items": {
+            "$ref": "#/$defs/Operation"
+          },
+          "type": "array"
+        },
+        "total": {
+          "description": "How many operations match, on every page together.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "total",
+        "operations"
+      ],
+      "title": "Operations",
+      "type": "object"
+    },
+    "Pay": {
+      "description": "The pay a posting states.",
+      "properties": {
+        "currency": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "max": {
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "min": {
+          "description": "A year's pay. Null when the posting's words state no amount the app is sure of.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "text": {
+          "description": "The posting's own words.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "min",
+        "max",
+        "currency",
+        "text"
+      ],
+      "title": "Pay",
+      "type": "object"
+    },
+    "PayFloor": {
+      "additionalProperties": false,
+      "description": "The least pay a year the user accepts. The amount keeps the currency they typed it in.",
+      "properties": {
+        "amount": {
+          "description": "In whole units of the currency.",
+          "format": "uint32",
+          "maximum": 2000000000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "currency": {
+          "description": "ISO 4217.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "amount",
+        "currency"
+      ],
+      "title": "PayFloor",
+      "type": "object"
+    },
+    "PickedScope": {
+      "additionalProperties": false,
+      "description": "The mail that the candidate lets the app read: 1 folder or label, or all mail when it names none.",
+      "properties": {
+        "folder": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "title": "PickedScope",
+      "type": "object"
+    },
+    "PlaceKind": {
+      "description": "What a place is. An `area` is a metro such as \"Bay Area\", or several countries, such as \"EMEA\".\nThe app does not know a `typed` one, and matches it by its words.",
+      "enum": [
+        "remote",
+        "area",
+        "country",
+        "region",
+        "city",
+        "typed"
+      ],
+      "title": "PlaceKind",
+      "type": "string"
+    },
+    "PostingText": {
+      "additionalProperties": false,
+      "description": "A job as its posting words it.",
+      "properties": {
+        "company": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "location": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "description"
+      ],
+      "title": "PostingText",
+      "type": "object"
+    },
+    "Prefs": {
+      "description": "The output of `prefs.get` and `prefs.save`.",
+      "properties": {
+        "default_currency": {
+          "description": "The currency of the user's country, or null until they pick a country.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "exclude_companies": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "exclude_keywords": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "freshness_days": {
+          "description": "How many days old a posting may be, or null for any age.",
+          "enum": [
+            null,
+            1,
+            3,
+            7,
+            14,
+            30
+          ]
+        },
+        "job_types": {
+          "items": {
+            "$ref": "#/$defs/JobType"
+          },
+          "type": "array"
+        },
+        "pay_floor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PayFloor"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null when any pay will do."
+        },
+        "places": {
+          "description": "The user's country until they pick a place, and empty when any place will do.",
+          "items": {
+            "$ref": "#/$defs/WantedPlace"
+          },
+          "type": "array"
+        },
+        "suggested": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FromResume"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What a model suggested from the resume, or null before the first time."
+        },
+        "titles": {
+          "description": "A job passes when its title names 1 of these, in any of its spellings.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "titles_call": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TitlesCall"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The call for those titles, or null while the app has made none for the kept resume."
+        },
+        "workplaces": {
+          "items": {
+            "$ref": "#/$defs/WantedWorkplace"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "titles",
+        "places",
+        "workplaces",
+        "job_types",
+        "pay_floor",
+        "freshness_days",
+        "exclude_companies",
+        "exclude_keywords",
+        "default_currency",
+        "suggested",
+        "titles_call"
+      ],
+      "title": "Prefs",
+      "type": "object"
+    },
+    "PrefsPatch": {
+      "additionalProperties": false,
+      "description": "The input of `prefs.save`. A field it leaves out stays as it is.",
+      "properties": {
+        "exclude_companies": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "exclude_keywords": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "freshness_days": {
+          "enum": [
+            null,
+            1,
+            3,
+            7,
+            14,
+            30
+          ]
+        },
+        "job_types": {
+          "items": {
+            "$ref": "#/$defs/JobType"
+          },
+          "type": "array"
+        },
+        "pay_floor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PayFloor"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "places": {
+          "items": {
+            "$ref": "#/$defs/WantedPlace"
+          },
+          "type": "array"
+        },
+        "titles": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "workplaces": {
+          "items": {
+            "$ref": "#/$defs/WantedWorkplace"
+          },
+          "type": "array"
+        }
+      },
+      "title": "PrefsPatch",
+      "type": "object"
+    },
+    "Provider": {
+      "description": "A provider, whose rows of the error tables sort its replies.",
+      "oneOf": [
+        {
+          "enum": [
+            "openrouter",
+            "anthropic",
+            "openai",
+            "zai",
+            "zai-coding",
+            "opencode"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "local",
+          "description": "A model on this computer.",
+          "type": "string"
+        }
+      ],
+      "title": "Provider"
+    },
+    "ProviderInput": {
+      "additionalProperties": false,
+      "description": "The provider that an action is about.",
+      "properties": {
+        "provider": {
+          "$ref": "#/$defs/Provider"
+        }
+      },
+      "required": [
+        "provider"
+      ],
+      "title": "ProviderInput",
+      "type": "object"
+    },
+    "Providers": {
+      "description": "Every provider the app knows, in the order Settings lists them.",
+      "properties": {
+        "prices_checked": {
+          "description": "The day the app's price list was read, as YYYY-MM-DD.",
+          "type": "string"
+        },
+        "providers": {
+          "items": {
+            "$ref": "#/$defs/KnownProvider"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "providers",
+        "prices_checked"
+      ],
+      "title": "Providers",
+      "type": "object"
+    },
+    "Reason": {
+      "description": "1 fact behind a score.",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/ReasonKind"
+        },
+        "quote": {
+          "description": "The words of the posting that it is about.",
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "text",
+        "quote"
+      ],
+      "title": "Reason",
+      "type": "object"
+    },
+    "ReasonKind": {
+      "description": "Whether the resume shows what the posting asks for.",
+      "enum": [
+        "fit",
+        "gap"
+      ],
+      "title": "ReasonKind",
+      "type": "string"
+    },
+    "RequestedBy": {
+      "description": "Who asked for an operation or changed an application: the candidate, Casey, a schedule, or the app itself.",
+      "enum": [
+        "user",
+        "agent",
+        "schedule",
+        "app"
+      ],
+      "title": "RequestedBy",
+      "type": "string"
+    },
+    "Resume": {
+      "description": "The user's resume. Its version goes up by 1 with each save.",
+      "properties": {
+        "markdown": {
+          "type": "string"
+        },
+        "source_filename": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source_format": {
+          "$ref": "#/$defs/SourceFormat"
+        },
+        "updated_at": {
+          "description": "Milliseconds since 1970, UTC.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "version": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "warnings": {
+          "items": {
+            "$ref": "#/$defs/ResumeWarning"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "markdown",
+        "version",
+        "source_format",
+        "source_filename",
+        "updated_at",
+        "warnings"
+      ],
+      "title": "Resume",
+      "type": "object"
+    },
+    "ResumeFile": {
+      "additionalProperties": false,
+      "description": "The input of `resume.import`: a file's name, and its bytes in base64.",
+      "properties": {
+        "bytes": {
+          "type": "string"
+        },
+        "filename": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "filename",
+        "bytes"
+      ],
+      "title": "ResumeFile",
+      "type": "object"
+    },
+    "ResumeFormat": {
+      "description": "The kind of file a resume came from. The file's content decides it. Its name only tells\nmarkdown from plain text.",
+      "enum": [
+        "pdf",
+        "docx",
+        "odt",
+        "rtf",
+        "pages",
+        "md",
+        "txt"
+      ],
+      "title": "ResumeFormat",
+      "type": "string"
+    },
+    "ResumeState": {
+      "description": "Where the tailored resume of an application stands.",
+      "oneOf": [
+        {
+          "enum": [
+            "writing",
+            "ready"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "out_of_date",
+          "description": "The candidate changed their own resume after the app wrote this one, and nothing is sent yet.",
+          "type": "string"
+        },
+        {
+          "const": "not_written",
+          "description": "The writing failed or was stopped, and there is none.",
+          "type": "string"
+        }
+      ],
+      "title": "ResumeState"
+    },
+    "ResumeWarning": {
+      "description": "What the resume check found. `line` counts from 1 in the markdown, and is empty when the\nfinding is about the whole text.",
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/ResumeWarningCode"
+        },
+        "line": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "code",
+        "line"
+      ],
+      "title": "ResumeWarning",
+      "type": "object"
+    },
+    "ResumeWarningCode": {
+      "oneOf": [
+        {
+          "enum": [
+            "no_email",
+            "no_phone"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "not_a_resume",
+          "description": "The text does not read like a resume.",
+          "type": "string"
+        },
+        {
+          "const": "flat",
+          "description": "The text has no heading and no bullet.",
+          "type": "string"
+        },
+        {
+          "const": "instructions",
+          "description": "The text gives orders to an AI.",
+          "type": "string"
+        },
+        {
+          "const": "job_no_dates",
+          "description": "A job does not say when it was.",
+          "type": "string"
+        },
+        {
+          "const": "dates_backwards",
+          "description": "A job ends before it starts.",
+          "type": "string"
+        },
+        {
+          "const": "job_no_bullets",
+          "description": "A job says nothing about the work.",
+          "type": "string"
+        },
+        {
+          "const": "unreadable",
+          "description": "The line has a letter the file gives no meaning to, or a page is a picture.",
+          "type": "string"
+        }
+      ],
+      "title": "ResumeWarningCode"
+    },
+    "RightToWork": {
+      "description": "Whether the candidate may work in a country.",
+      "oneOf": [
+        {
+          "const": "unrestricted",
+          "description": "They may work there for any employer, with no visa from one.",
+          "type": "string"
+        },
+        {
+          "const": "sponsorship_later",
+          "description": "They may work there now, and need a visa from the employer later.",
+          "type": "string"
+        },
+        {
+          "const": "sponsorship_now",
+          "description": "They need a visa from the employer to start.",
+          "type": "string"
+        }
+      ],
+      "title": "RightToWork"
+    },
+    "Route": {
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/Kind"
+        },
+        "model": {
+          "description": "Null until the candidate picks one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "provider": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Provider"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null when this work is off."
+        }
+      },
+      "required": [
+        "kind",
+        "provider",
+        "model"
+      ],
+      "title": "Route",
+      "type": "object"
+    },
+    "Routes": {
+      "description": "The provider and the model of each kind of work.",
+      "properties": {
+        "routes": {
+          "items": {
+            "$ref": "#/$defs/Route"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "routes"
+      ],
+      "title": "Routes",
+      "type": "object"
+    },
+    "SaveResume": {
+      "additionalProperties": false,
+      "description": "The input of `resume.save`. A typed resume has no file name.",
+      "properties": {
+        "is_edit": {
+          "description": "Whether this changes the text of the kept resume. Without it this is a new resume, and a\nconnected model reads it once for the job titles it fits.",
+          "type": "boolean"
+        },
+        "markdown": {
+          "type": "string"
+        },
+        "source_filename": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source_format": {
+          "$ref": "#/$defs/SourceFormat"
+        }
+      },
+      "required": [
+        "markdown",
+        "source_format"
+      ],
+      "title": "SaveResume",
+      "type": "object"
+    },
+    "ScoreInput": {
+      "additionalProperties": false,
+      "description": "The input of `scoring.score`: 1 job and the resume it is judged against, as text.",
+      "properties": {
+        "posting": {
+          "$ref": "#/$defs/PostingText"
+        },
+        "preferences": {
+          "description": "What the candidate wants, in their own words: locations, roles, work authorization.",
+          "type": "string"
+        },
+        "resume": {
+          "description": "The resume, in markdown.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "resume",
+        "posting"
+      ],
+      "title": "ScoreInput",
+      "type": "object"
+    },
+    "ScoreJobs": {
+      "additionalProperties": false,
+      "description": "The input of `scoring.run`.",
+      "properties": {
+        "jobs": {
+          "$ref": "#/$defs/JobQuery",
+          "description": "The tab and the filters of the list. The run takes the jobs on every page."
+        },
+        "most": {
+          "description": "The number of jobs that the user agreed to pay for, which `jobs.list` gives as `to_score`.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "jobs",
+        "most"
+      ],
+      "title": "ScoreJobs",
+      "type": "object"
+    },
+    "Scoring": {
+      "description": "Where the scoring of the jobs stands.",
+      "properties": {
+        "missing": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Missing"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the user must set before a job can be scored."
+        },
+        "run": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ScoringRun"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The run that goes on, or null."
+        },
+        "stopped_by": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorCode"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why the last run stopped before its end, when every call after it would fail too."
+        }
+      },
+      "required": [
+        "missing",
+        "run",
+        "stopped_by"
+      ],
+      "title": "Scoring",
+      "type": "object"
+    },
+    "ScoringRun": {
+      "properties": {
+        "done": {
+          "description": "How many of its jobs ended, with or without a score.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "total": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "waits_for": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Hold"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What all of its other jobs wait for, or null while 1 of them goes on."
+        }
+      },
+      "required": [
+        "done",
+        "total",
+        "waits_for"
+      ],
+      "title": "ScoringRun",
+      "type": "object"
+    },
+    "SetRoute": {
+      "additionalProperties": false,
+      "description": "The input of `llm.routes.set`.",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/Kind"
+        },
+        "model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "provider": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Provider"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "SetRoute",
+      "type": "object"
+    },
     "Settings": {
       "description": "The output of `settings.get` and `settings.update`. A retention of `null` keeps things for good.",
       "properties": {
+        "country": {
+          "description": "ISO 3166-1 alpha-2, or null until the user picks 1.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "language": {
           "$ref": "#/$defs/Language"
         },
@@ -156,6 +4314,31 @@
             90,
             365,
             null
+          ]
+        },
+        "scoring_cap": {
+          "description": "How many jobs the app scores at once, or null for no limit.",
+          "enum": [
+            1,
+            2,
+            4,
+            8,
+            20,
+            null
+          ]
+        },
+        "spend_limit_day_usd": {
+          "description": "The same for a day.",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "spend_limit_month_usd": {
+          "description": "The dollars a month at which the app's own model work stops, from 0 to 100,000, or null for\nno limit.",
+          "type": [
+            "number",
+            "null"
           ]
         },
         "theme": {
@@ -165,8 +4348,12 @@
       "required": [
         "language",
         "theme",
+        "country",
         "operations_retention_days",
-        "log_retention_days"
+        "log_retention_days",
+        "scoring_cap",
+        "spend_limit_month_usd",
+        "spend_limit_day_usd"
       ],
       "title": "Settings",
       "type": "object"
@@ -175,6 +4362,9 @@
       "additionalProperties": false,
       "description": "The input of `settings.update`. A field it leaves out stays as it is.",
       "properties": {
+        "country": {
+          "type": "string"
+        },
         "language": {
           "$ref": "#/$defs/Language"
         },
@@ -194,11 +4384,325 @@
             null
           ]
         },
+        "scoring_cap": {
+          "enum": [
+            1,
+            2,
+            4,
+            8,
+            20,
+            null
+          ]
+        },
+        "spend_limit_day_usd": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "spend_limit_month_usd": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "theme": {
           "$ref": "#/$defs/Theme"
         }
       },
       "title": "SettingsPatch",
+      "type": "object"
+    },
+    "Settle": {
+      "additionalProperties": false,
+      "description": "The input of `apply.settle`.",
+      "properties": {
+        "run_id": {
+          "description": "The run that the app could not confirm.",
+          "type": "string"
+        },
+        "sent": {
+          "description": "Whether the employer has the application.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "run_id",
+        "sent"
+      ],
+      "title": "Settle",
+      "type": "object"
+    },
+    "Shortened": {
+      "properties": {
+        "after": {
+          "type": "string"
+        },
+        "before": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "before",
+        "after"
+      ],
+      "title": "Shortened",
+      "type": "object"
+    },
+    "SortedBy": {
+      "description": "Who found out what a mail says.",
+      "enum": [
+        "rule",
+        "model"
+      ],
+      "title": "SortedBy",
+      "type": "string"
+    },
+    "SourceFormat": {
+      "description": "Where the text of a resume came from: a file of 1 of these kinds, or the user's own typing.",
+      "enum": [
+        "pdf",
+        "docx",
+        "odt",
+        "rtf",
+        "pages",
+        "md",
+        "txt",
+        "typed"
+      ],
+      "title": "SourceFormat",
+      "type": "string"
+    },
+    "Sources": {
+      "description": "The output of `sources.list`: the job boards the candidate follows, the oldest first.",
+      "properties": {
+        "last_scan": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LastScan"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null until a scan finished."
+        },
+        "sources": {
+          "items": {
+            "$ref": "#/$defs/FollowedSource"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "sources",
+        "last_scan"
+      ],
+      "title": "Sources",
+      "type": "object"
+    },
+    "Step": {
+      "description": "A step of onboarding, in the order the user meets them.",
+      "oneOf": [
+        {
+          "const": "language",
+          "description": "The app's language and the user's country.",
+          "type": "string"
+        },
+        {
+          "const": "model",
+          "description": "The AI model.",
+          "type": "string"
+        },
+        {
+          "const": "resume",
+          "description": "The user's resume.",
+          "type": "string"
+        },
+        {
+          "const": "wanted",
+          "description": "What the user looks for.",
+          "type": "string"
+        },
+        {
+          "const": "done",
+          "description": "The user finished, and sees onboarding no more.",
+          "type": "string"
+        }
+      ],
+      "title": "Step"
+    },
+    "SuggestedPlaces": {
+      "description": "The output of `places.suggest`: up to 8 places, the best first.",
+      "properties": {
+        "places": {
+          "items": {
+            "$ref": "#/$defs/WantedPlace"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "places"
+      ],
+      "title": "SuggestedPlaces",
+      "type": "object"
+    },
+    "SuggestedTitles": {
+      "description": "The output of `titles.suggest`: up to 8 job titles, the best first.",
+      "properties": {
+        "titles": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "titles"
+      ],
+      "title": "SuggestedTitles",
+      "type": "object"
+    },
+    "TabCounts": {
+      "description": "How many jobs pass the filters in each tab.",
+      "properties": {
+        "all": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "closed": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "new": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "trashed": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "all",
+        "new",
+        "closed",
+        "trashed"
+      ],
+      "title": "TabCounts",
+      "type": "object"
+    },
+    "TailoredResume": {
+      "description": "A tailored resume.",
+      "properties": {
+        "changes": {
+          "$ref": "#/$defs/Changes",
+          "description": "What it does differently from the candidate's own resume."
+        },
+        "cost_usd": {
+          "description": "What its calls cost in US dollars, or null when nobody knows.",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "created_at": {
+          "description": "Milliseconds since 1970, UTC, as every time here.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "edited_at": {
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "guidance": {
+          "type": "string"
+        },
+        "html": {
+          "description": "The same text as HTML. Every tag in it is the app's own, and the PDF has the same ones.",
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "is_out_of_date": {
+          "description": "The candidate changed their own resume after this one was written.",
+          "type": "boolean"
+        },
+        "markdown": {
+          "type": "string"
+        },
+        "model": {
+          "description": "The model that chose the lines, by the provider's name for it.",
+          "type": "string"
+        },
+        "notes": {
+          "description": "What the model says about its choice.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "markdown",
+        "html",
+        "changes",
+        "notes",
+        "guidance",
+        "model",
+        "cost_usd",
+        "is_out_of_date",
+        "created_at",
+        "edited_at"
+      ],
+      "title": "TailoredResume",
+      "type": "object"
+    },
+    "TestAnswer": {
+      "description": "What a test that worked found.",
+      "properties": {
+        "cost_source": {
+          "$ref": "#/$defs/CostSource"
+        },
+        "cost_usd": {
+          "description": "In US dollars, or null when nobody knows.",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "latency_ms": {
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "model": {
+          "description": "The model that answered, by the provider's name for it.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "model",
+        "latency_ms",
+        "cost_usd",
+        "cost_source"
+      ],
+      "title": "TestAnswer",
       "type": "object"
     },
     "Theme": {
@@ -208,7 +4712,383 @@
         "system",
         "dark"
       ],
+      "title": "Theme",
       "type": "string"
+    },
+    "TitlesCall": {
+      "description": "The call for the titles of the kept resume.",
+      "properties": {
+        "cost_source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CostSource"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null until the call ends, and when no request left."
+        },
+        "cost_usd": {
+          "description": "In US dollars, or null when nobody knows.",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "error_code": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorCode"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "model": {
+          "description": "The model that the app asked, or null when no request left.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "state": {
+          "$ref": "#/$defs/OperationState"
+        },
+        "waits_for": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Hold"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the call waits for before it goes out, or null."
+        }
+      },
+      "required": [
+        "state",
+        "error_code",
+        "model",
+        "cost_usd",
+        "cost_source",
+        "waits_for"
+      ],
+      "title": "TitlesCall",
+      "type": "object"
+    },
+    "Typed": {
+      "additionalProperties": false,
+      "description": "The input of `places.suggest` and `titles.suggest`: what the user typed so far.",
+      "properties": {
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "title": "Typed",
+      "type": "object"
+    },
+    "UsageBy": {
+      "description": "The span that 1 column of the chart covers.",
+      "oneOf": [
+        {
+          "const": "day",
+          "description": "Each day of this month.",
+          "type": "string"
+        },
+        {
+          "const": "week",
+          "description": "Each of the last 4 weeks. A week starts on Monday.",
+          "type": "string"
+        },
+        {
+          "const": "month",
+          "description": "Each month since the first call.",
+          "type": "string"
+        }
+      ],
+      "title": "UsageBy"
+    },
+    "UsageInput": {
+      "additionalProperties": false,
+      "description": "The input of `usage.summary`.",
+      "properties": {
+        "by": {
+          "$ref": "#/$defs/UsageBy"
+        }
+      },
+      "required": [
+        "by"
+      ],
+      "title": "UsageInput",
+      "type": "object"
+    },
+    "UsageSummary": {
+      "description": "The calls and the runs since the first column of the chart starts, in the user's time zone.",
+      "properties": {
+        "columns": {
+          "description": "The oldest first. The last one still fills.",
+          "items": {
+            "$ref": "#/$defs/Column"
+          },
+          "type": "array"
+        },
+        "day": {
+          "$ref": "#/$defs/LimitUse"
+        },
+        "kinds": {
+          "description": "The kind of work that cost the most first.",
+          "items": {
+            "$ref": "#/$defs/KindUsage"
+          },
+          "type": "array"
+        },
+        "last_7_days_usd": {
+          "format": "double",
+          "type": "number"
+        },
+        "models": {
+          "description": "The model that cost the most first.",
+          "items": {
+            "$ref": "#/$defs/ModelUsage"
+          },
+          "type": "array"
+        },
+        "month": {
+          "$ref": "#/$defs/LimitUse"
+        },
+        "runs": {
+          "description": "How many operations started, with and without a model call.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "total": {
+          "$ref": "#/$defs/Used"
+        }
+      },
+      "required": [
+        "total",
+        "last_7_days_usd",
+        "runs",
+        "columns",
+        "kinds",
+        "models",
+        "month",
+        "day"
+      ],
+      "title": "UsageSummary",
+      "type": "object"
+    },
+    "Used": {
+      "description": "What a group of calls used and cost.",
+      "properties": {
+        "calls": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "local": {
+          "description": "The calls to a model on this computer.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "paid": {
+          "description": "The calls whose dollars are in the spend.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "plan": {
+          "description": "The calls that a plan covers.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "spend_usd": {
+          "format": "double",
+          "type": "number"
+        },
+        "tokens_in": {
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "tokens_out": {
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "unpriced": {
+          "description": "The calls whose cost nobody knows. The spend leaves them out.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "calls",
+        "paid",
+        "plan",
+        "local",
+        "unpriced",
+        "tokens_in",
+        "tokens_out",
+        "spend_usd"
+      ],
+      "title": "Used",
+      "type": "object"
+    },
+    "WantedPlace": {
+      "additionalProperties": false,
+      "description": "1 place the user wants to work in.",
+      "properties": {
+        "geonames_id": {
+          "description": "Null for a place that GeoNames does not list: remote work, an area and a typed place.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "kind": {
+          "$ref": "#/$defs/PlaceKind"
+        },
+        "label": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "geonames_id",
+        "label",
+        "kind"
+      ],
+      "title": "WantedPlace",
+      "type": "object"
+    },
+    "WantedWorkplace": {
+      "description": "Where the work happens.",
+      "enum": [
+        "remote",
+        "hybrid",
+        "onsite"
+      ],
+      "title": "WantedWorkplace",
+      "type": "string"
+    },
+    "Work": {
+      "description": "What the app did: a kind of model work, or a kind of operation that calls no model.",
+      "oneOf": [
+        {
+          "enum": [
+            "scan",
+            "score",
+            "tailor",
+            "cover",
+            "research",
+            "draft",
+            "apply",
+            "chat"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "extract",
+          "description": "Reading the resume.",
+          "type": "string"
+        },
+        {
+          "const": "mail",
+          "description": "Reading a mail that no rule can sort.",
+          "type": "string"
+        },
+        {
+          "const": "mail_check",
+          "description": "Reading the mailbox, with no model.",
+          "type": "string"
+        },
+        {
+          "const": "llm_test",
+          "description": "The test of a provider.",
+          "type": "string"
+        }
+      ],
+      "title": "Work"
+    },
+    "WorkRight": {
+      "additionalProperties": false,
+      "properties": {
+        "country": {
+          "description": "ISO 3166-1 alpha-2.",
+          "type": "string"
+        },
+        "right": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RightToWork"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null until the candidate says it."
+        }
+      },
+      "required": [
+        "country",
+        "right"
+      ],
+      "title": "WorkRight",
+      "type": "object"
+    },
+    "Workplace": {
+      "description": "Where the work happens. `unknown` is a posting that does not say.",
+      "enum": [
+        "remote",
+        "hybrid",
+        "onsite",
+        "unknown"
+      ],
+      "title": "Workplace",
+      "type": "string"
+    },
+    "Writing": {
+      "properties": {
+        "operation_id": {
+          "description": "`operations.cancel` stops it.",
+          "type": "string"
+        },
+        "state": {
+          "$ref": "#/$defs/OperationState"
+        },
+        "waits_for": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Hold"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What it waits for before it goes on, or null."
+        }
+      },
+      "required": [
+        "operation_id",
+        "state",
+        "waits_for"
+      ],
+      "title": "Writing",
+      "type": "object"
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -266,6 +5146,1014 @@
           ],
           "type": "object"
         },
+        "applicant.answer": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/AnswerQuestion"
+            },
+            "output": {
+              "$ref": "#/$defs/Applicant"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "applicant.get": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Applicant"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "applicant.save": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/Facts"
+            },
+            "output": {
+              "$ref": "#/$defs/Applicant"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "applications.add_manual": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/LogApplication"
+            },
+            "output": {
+              "$ref": "#/$defs/Application"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "applications.archive": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ApplicationInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Application"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "applications.get": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ApplicationInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Application"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "applications.list": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Applications"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "applications.move": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/MoveApplication"
+            },
+            "output": {
+              "$ref": "#/$defs/Application"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "applications.remove": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ApplicationInput"
+            },
+            "output": {
+              "$ref": "#/$defs/NoOutput"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "applications.restore": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ApplicationInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Application"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "applications.update": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ApplicationNotes"
+            },
+            "output": {
+              "$ref": "#/$defs/Application"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "apply.get": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ApplicationInput"
+            },
+            "output": {
+              "$ref": "#/$defs/ApplicationForm"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "apply.settle": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/Settle"
+            },
+            "output": {
+              "$ref": "#/$defs/ApplicationForm"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "apply.start": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ApplicationInput"
+            },
+            "output": {
+              "$ref": "#/$defs/ApplicationForm"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "countries.list": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Countries"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "documents.export_pdf": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/DocumentInput"
+            },
+            "output": {
+              "$ref": "#/$defs/ExportedFile"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "documents.generate": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/Generate"
+            },
+            "output": {
+              "$ref": "#/$defs/ApplicationResume"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "documents.get": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ApplicationInput"
+            },
+            "output": {
+              "$ref": "#/$defs/ApplicationResume"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "documents.update": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/EditDocument"
+            },
+            "output": {
+              "$ref": "#/$defs/ApplicationResume"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "jobs.apply": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/JobInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Application"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "jobs.dismiss_duplicate": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/JobPair"
+            },
+            "output": {
+              "$ref": "#/$defs/NoOutput"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "jobs.get": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/JobInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Job"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "jobs.list": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/JobQuery"
+            },
+            "output": {
+              "$ref": "#/$defs/JobList"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "jobs.restore": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/JobInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Job"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "jobs.trash": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/JobInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Job"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "llm.holds.list": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Holds"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "llm.holds.retry": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ProviderInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Holds"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "llm.models.list": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ProviderInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Models"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "llm.providers.connect": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/Connect"
+            },
+            "output": {
+              "$ref": "#/$defs/Providers"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "llm.providers.disconnect": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ProviderInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Providers"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "llm.providers.list": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Providers"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "llm.providers.test": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ProviderInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Operation"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "llm.routes.get": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Routes"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "llm.routes.set": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/SetRoute"
+            },
+            "output": {
+              "$ref": "#/$defs/Routes"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "mail.attach": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/AttachMail"
+            },
+            "output": {
+              "$ref": "#/$defs/MailSignal"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "mail.check_now": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/MailStatus"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "mail.connect": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ConnectMailbox"
+            },
+            "output": {
+              "$ref": "#/$defs/MailStatus"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "mail.disable": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/MailStatus"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "mail.disconnect": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/MailStatus"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "mail.enable": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/MailStatus"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "mail.folders": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/MailFolders"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "mail.seen": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ApplicationInput"
+            },
+            "output": {
+              "$ref": "#/$defs/NoOutput"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "mail.settings.set": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/MailSettings"
+            },
+            "output": {
+              "$ref": "#/$defs/MailStatus"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "mail.signals": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/MailSignals"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "mail.status": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/MailStatus"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "onboarding.complete": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/At"
+            },
+            "output": {
+              "$ref": "#/$defs/At"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "onboarding.state": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/At"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "operations.cancel": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/OperationInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Operation"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "operations.get": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/OperationInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Operation"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "operations.list": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ListInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Operations"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "operations.retry": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/OperationInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Operation"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "places.suggest": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/Typed"
+            },
+            "output": {
+              "$ref": "#/$defs/SuggestedPlaces"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "prefs.get": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Prefs"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "prefs.save": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/PrefsPatch"
+            },
+            "output": {
+              "$ref": "#/$defs/Prefs"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "resume.get": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/KeptResume"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "resume.import": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ResumeFile"
+            },
+            "output": {
+              "$ref": "#/$defs/ImportedResume"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "resume.save": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/SaveResume"
+            },
+            "output": {
+              "$ref": "#/$defs/Resume"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "scan.run": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Operation"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "scoring.rescore": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/JobInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Job"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "scoring.run": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ScoreJobs"
+            },
+            "output": {
+              "$ref": "#/$defs/Scoring"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "scoring.score": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ScoreInput"
+            },
+            "output": {
+              "$ref": "#/$defs/JobScore"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "scoring.status": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Scoring"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "scoring.stop": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Scoring"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
         "settings.get": {
           "additionalProperties": false,
           "properties": {
@@ -297,14 +6185,179 @@
             "output"
           ],
           "type": "object"
+        },
+        "sources.follow": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/Follow"
+            },
+            "output": {
+              "$ref": "#/$defs/FollowedBoard"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "sources.list": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Sources"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "sources.unfollow": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/Follow"
+            },
+            "output": {
+              "$ref": "#/$defs/NoOutput"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "titles.from_resume": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Prefs"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "titles.suggest": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/Typed"
+            },
+            "output": {
+              "$ref": "#/$defs/SuggestedTitles"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "usage.summary": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/UsageInput"
+            },
+            "output": {
+              "$ref": "#/$defs/UsageSummary"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
         }
       },
       "required": [
         "app.info",
         "app.open_external",
         "app.ready",
+        "applicant.answer",
+        "applicant.get",
+        "applicant.save",
+        "applications.add_manual",
+        "applications.archive",
+        "applications.get",
+        "applications.list",
+        "applications.move",
+        "applications.remove",
+        "applications.restore",
+        "applications.update",
+        "apply.get",
+        "apply.settle",
+        "apply.start",
+        "countries.list",
+        "documents.export_pdf",
+        "documents.generate",
+        "documents.get",
+        "documents.update",
+        "jobs.apply",
+        "jobs.dismiss_duplicate",
+        "jobs.get",
+        "jobs.list",
+        "jobs.restore",
+        "jobs.trash",
+        "llm.holds.list",
+        "llm.holds.retry",
+        "llm.models.list",
+        "llm.providers.connect",
+        "llm.providers.disconnect",
+        "llm.providers.list",
+        "llm.providers.test",
+        "llm.routes.get",
+        "llm.routes.set",
+        "mail.attach",
+        "mail.check_now",
+        "mail.connect",
+        "mail.disable",
+        "mail.disconnect",
+        "mail.enable",
+        "mail.folders",
+        "mail.seen",
+        "mail.settings.set",
+        "mail.signals",
+        "mail.status",
+        "onboarding.complete",
+        "onboarding.state",
+        "operations.cancel",
+        "operations.get",
+        "operations.list",
+        "operations.retry",
+        "places.suggest",
+        "prefs.get",
+        "prefs.save",
+        "resume.get",
+        "resume.import",
+        "resume.save",
+        "scan.run",
+        "scoring.rescore",
+        "scoring.run",
+        "scoring.score",
+        "scoring.status",
+        "scoring.stop",
         "settings.get",
-        "settings.update"
+        "settings.update",
+        "sources.follow",
+        "sources.list",
+        "sources.unfollow",
+        "titles.from_resume",
+        "titles.suggest",
+        "usage.summary"
       ],
       "type": "object"
     },

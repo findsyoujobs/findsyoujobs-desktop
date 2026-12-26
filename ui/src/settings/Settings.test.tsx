@@ -5,7 +5,7 @@ import { userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import type { AppInfo, Language, Theme } from "../api/types";
 import type de from "../i18n/locales/de.json";
-import { type FakeCore, fakeCore, fakeDisplay, openPage } from "../tests/fakes";
+import { type FakeCore, fakeCore, fakeDisplay, openPage, openSettings } from "../tests/fakes";
 
 const refusal = { code: "action_panicked", detail: "settings.update panicked: the core broke" };
 
@@ -28,12 +28,13 @@ const languages: readonly [Language, string, "ltr" | "rtl", string, string, stri
 async function launch(core: FakeCore = fakeCore(), display = fakeDisplay()) {
   mockIPC(core.answer);
   await openPage();
-  await screen.findByRole("heading", { level: 2 });
-  return { core, display, user: userEvent.setup() };
+  const user = userEvent.setup();
+  await openSettings(user);
+  return { core, display, user };
 }
 
 function picker(): HTMLSelectElement {
-  return screen.getByRole<HTMLSelectElement>("combobox");
+  return screen.getAllByRole<HTMLSelectElement>("combobox")[0] as HTMLSelectElement;
 }
 
 function chosenTheme(): string | undefined {
@@ -271,7 +272,7 @@ test("a pick sends only the setting it changes, so a retention set elsewhere mea
   await core.answer("dispatch", { name: "settings.update", input: { log_retention_days: 7 } });
   await user.click(screen.getByRole("radio", { name: "Dark" }));
   await vi.waitFor(() => expect(shownTheme()).toBe("dark"));
-  expect(core.settings()).toEqual({ language: "en", theme: "dark", operations_retention_days: 90, log_retention_days: 7 });
+  expect(core.settings()).toEqual({ country: "US", language: "en", theme: "dark", operations_retention_days: 90, log_retention_days: 7, scoring_cap: 4, spend_limit_month_usd: 25, spend_limit_day_usd: 3 });
 });
 
 test("a language whose words do not load is not saved, and the window says so in the old language", async () => {
@@ -378,7 +379,7 @@ test.each<[string, (core: FakeCore) => unknown, string]>([
 
 test("General saves each change at once, so it has no Save button and nothing that resets it", async () => {
   await launch();
-  expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["Settings", "General", "About"]);
+  expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["Discover", "Applications", "My resume", "Usage$0.00 in 7 days", "Settings", "General", "AI models", "Job search", "Applicant details", "Mailbox", "About"]);
 });
 
 test("R1.16: a theme and a language picked leave nothing in the browser's storage", async () => {
@@ -411,7 +412,7 @@ test.each([
   expect(about.getByText("Licence")).toBeTruthy();
   expect(about.getByText("AGPL-3.0.")).toBeTruthy();
   expect(about.getByText("Credits")).toBeTruthy();
-  expect(about.getByText("The 2 fonts are SIL OFL 1.1.")).toBeTruthy();
+  expect(about.getByText("The 2 fonts are SIL OFL 1.1. Places come from GeoNames and job titles from O*NET, both under CC BY 4.0. The app changed the data.")).toBeTruthy();
   expect(about.getByText("No sign-in, no account and no server of ours.")).toBeTruthy();
   if (os !== "macos") {
     expect(document.body.textContent).not.toMatch(/Mac/);

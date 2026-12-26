@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use findsyoujobs_core::error::ErrorCode;
 use findsyoujobs_core::llm::Usage;
 use findsyoujobs_fake_llm::Reply;
@@ -439,6 +441,46 @@ async fn r3_21_a_moderators_reasons_are_in_the_detail_and_what_it_flagged_is_not
         assert_eq!(failure.error.code(), ErrorCode::RefusedContent);
         assert!(failure.error.detail().ends_with(says), "{failure:?}");
         assert!(!failure.error.detail().contains(PROMPT), "{failure:?}");
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn r3_21_a_named_error_with_no_message_keeps_the_prompt_out_of_the_detail() -> Outcome {
+    let rig = Rig::start().await?;
+    let body = json!({ "error": { "code": 403, "metadata": { "error_type": "refusal", "flagged_input": PROMPT } } });
+    rig.fake
+        .script(Reply::new(403, &[]).chunk(body.to_string()));
+    let ask = rig.ask(Preset::Openrouter, Wire::Chat)?;
+    let failure = failed(rig.run(&ask).await)?;
+    assert_eq!(failure.error.code(), ErrorCode::RefusedContent);
+    assert_eq!(failure.error.detail(), "403 refusal with no message");
+    Ok(())
+}
+
+#[tokio::test]
+async fn r3_21_retry_after_is_read_as_seconds_or_as_a_date() -> Outcome {
+    let rig = Rig::start().await?;
+    for (header, expected) in [
+        (Some("60"), Some(Duration::from_mins(1))),
+        (Some("0"), Some(Duration::ZERO)),
+        (Some("999999"), Some(Duration::from_secs(999_999))),
+        (
+            Some("Tue, 23 Dec 2025 00:01:30 GMT"),
+            Some(Duration::from_secs(90)),
+        ),
+        (Some("Mon, 22 Dec 2025 23:59:59 GMT"), Some(Duration::ZERO)),
+        (Some("soon"), None),
+        (Some("-5"), None),
+        (None, None),
+    ] {
+        for status in [429, 503] {
+            let headers: Vec<_> = header.iter().map(|value| ("retry-after", *value)).collect();
+            rig.fake.script(Reply::new(status, &headers));
+            let ask = rig.ask(Preset::Openrouter, Wire::Chat)?;
+            let failure = failed(rig.run(&ask).await)?;
+            assert_eq!(failure.retry_after, expected, "{header:?} with {status}");
+        }
     }
     Ok(())
 }

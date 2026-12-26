@@ -1,0 +1,263 @@
+use super::*;
+
+/// Stops when it is told to, and returns a result that a cancelled run must not keep.
+pub async fn stops(ctx: OpCtx) -> Result<Value, CoreError> {
+    let probe = Probe::of(&ctx.core.data_dir);
+    let _inside = probe.enter(&ctx.id);
+    tokio::select! {
+        () = ctx.cancel.cancelled() => {}
+        passed = probe.pass() => passed?,
+    }
+    Ok(json!({ "pages": 2 }))
+}
+
+/// Is told to stop while it is polled, as a cancel from another thread can do, and stops in that poll.
+pub async fn stops_in_1_poll(ctx: OpCtx) -> Result<Value, CoreError> {
+    ctx.core.runner.cancel(&ctx.id).await?;
+    Ok(json!({ "pages": 2 }))
+}
+
+pub async fn panics_when_cancelled(ctx: OpCtx) -> Result<Value, CoreError> {
+    let probe = Probe::of(&ctx.core.data_dir);
+    let _inside = probe.enter(&ctx.id);
+    ctx.cancel.cancelled().await;
+    Ok(panics(&json!("its cancel")))
+}
+
+impl Lab {
+    pub async fn cancel(&self, id: &str) -> Result<Value, CoreError> {
+        self.call("operations.cancel", json!({ "id": id })).await
+    }
+
+    pub fn inside(&self) -> usize {
+        self.probe.runs.borrow().now
+    }
+}
+
+#[tokio::test]
+async fn r2_9_a_queued_operation_is_cancelled_at_once_and_never_runs() -> Outcome {
+    let mut lab = Lab::open(&[("test.gate", "one")]).await?;
+    let queued = lab.queue("test.gate", RequestedBy::User, 2).await?;
+    lab.seam.run(Duration::from_secs(1));
+    let answer = lab.cancel(&queued[0]).await?;
+    assert_eq!(answer, lab.get(&queued[0]).await?);
+    let rows = lab.rows().await?;
+    let cancelled = json!({
+        "state": "cancelled",
+        "started_at": null,
+        "finished_at": START + 1_000,
+        "finished_running_ms": HELD + 1_000,
+        "error_code": null,
+    });
+    assert_eq!(rows[0], with(rows[0].clone(), cancelled));
+    assert_eq!(rows[1]["state"], json!("queued"));
+    assert_eq!(
+        lab.heard()?[2..],
+        [changed(&queued[0], "test.gate", "cancelled")]
+    );
+
+    let _loop = lab.run_loop();
+    lab.probe.gate.add_permits(2);
+    lab.until(&["succeeded"], 1).await?;
+    assert_eq!(lab.probe.started(), queued[1..]);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r2_9_a_run_that_listens_is_cancelled_once_it_returns_and_frees_its_lane() -> Outcome {
+    let mut lab = Lab::open(&[("test.stops", "one"), ("test.echo", "one")]).await?;
+    let id = lab.submit("test.stops", RequestedBy::User).await?;
+    lab.submit("test.echo", RequestedBy::User).await?;
+    let _loop = lab.run_loop();
+    lab.started(1).await?;
+    lab.heard()?;
+    let answer = lab.cancel(&id).await?;
+    assert_eq!(answer["id"], json!(id));
+    lab.until(&["succeeded"], 1).await?;
+    let run = &lab.rows().await?[0];
+    let cancelled = json!({
+        "state": "cancelled",
+        "started_at": START,
+        "finished_at": START,
+        "finished_running_ms": HELD,
+        "result": null,
+        "error_code": null,
+        "error_detail": null,
+    });
+    assert_eq!(*run, with(run.clone(), cancelled));
+    assert_eq!(lab.heard()?[0], changed(&id, "test.stops", "cancelled"));
+    Ok(())
+}
+
+#[tokio::test]
+async fn r2_9_a_run_that_ignores_its_cancel_is_dropped_after_2_s_and_not_before() -> Outcome {
+    let mut lab = Lab::open(&[("test.gate", "one"), ("test.echo", "one")]).await?;
+    let id = lab.submit("test.gate", RequestedBy::User).await?;
+    lab.submit("test.echo", RequestedBy::User).await?;
+    let _loop = lab.run_loop();
+    lab.started(1).await?;
+    lab.heard()?;
+    lab.cancel(&id).await?;
+    tokio::task::yield_now().await;
+    lab.seam.run(Duration::from_millis(1_999));
+    tokio::task::yield_now().await;
+    assert_eq!(lab.inside(), 1);
+    assert_eq!(lab.get(&id).await?["state"], json!("running"));
+
+    lab.seam.run(Duration::from_millis(1));
+    lab.until(&["succeeded"], 1).await?;
+    assert_eq!(lab.inside(), 0);
+    let run = &lab.rows().await?[0];
+    let forced = json!({
+        "state": "cancelled",
+        "finished_at": START + 2_000,
+        "result": null,
+        "error_code": "cancel_forced",
+    });
+    assert_eq!(*run, with(run.clone(), forced));
+    let forced = with(
+        changed(&id, "test.gate", "cancelled"),
+        json!({ "error_code": "cancel_forced" }),
+    );
+    assert_eq!(lab.heard()?[0], forced);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r2_9_a_run_stops_at_its_cancel_while_a_long_write_holds_the_writer() -> Outcome {
+    let lab = Lab::open(&[("test.stops", "one")]).await?;
+    let id = lab.submit("test.stops", RequestedBy::User).await?;
+    let _loop = lab.run_loop();
+    lab.started(1).await?;
+    let release = lab.hold_the_writer().await?;
+    bounded(lab.cancel(&id)).await??;
+    let mut runs = lab.probe.runs.subscribe();
+    bounded(runs.wait_for(|runs| runs.now == 0)).await??;
+    release.send(())?;
+    lab.until(&["cancelled"], 1).await
+}
+
+#[tokio::test]
+async fn r2_9_a_cancel_changes_only_what_has_not_ended_and_a_second_one_changes_nothing() -> Outcome
+{
+    let mut lab = Lab::open(&[]).await?;
+    lab.add_each_state("test.echo").await?;
+    let mut expected = lab.rows().await?;
+    for (state, row) in STATES.into_iter().zip(&mut expected) {
+        if ["queued", "waiting"].contains(&state) {
+            let cancelled = json!({
+                "state": "cancelled",
+                "finished_at": START,
+                "finished_running_ms": HELD,
+            });
+            *row = with(row.clone(), cancelled);
+        }
+        for _ in 0..2 {
+            assert_eq!(lab.cancel(state).await?["state"], row["state"], "{state}");
+        }
+    }
+    assert_eq!(lab.rows().await?, expected);
+    assert_eq!(
+        lab.heard()?,
+        ["queued", "waiting"].map(|id| changed(id, "test.echo", "cancelled"))
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn r2_9_a_run_that_has_returned_keeps_its_own_end() -> Outcome {
+    let lab = Lab::open(&[("test.gate", "one")]).await?;
+    let id = lab.submit("test.gate", RequestedBy::User).await?;
+    let _loop = lab.run_loop();
+    lab.started(1).await?;
+    let release = lab.hold_the_writer().await?;
+    lab.probe.gate.add_permits(1);
+    let mut runs = lab.probe.runs.subscribe();
+    bounded(runs.wait_for(|runs| runs.now == 0)).await??;
+    bounded(lab.cancel(&id)).await??;
+    release.send(())?;
+    lab.until(&["succeeded"], 1).await?;
+    let result = lab.column(&id, "result").await?;
+    assert_eq!(result.as_deref(), Some("{\"passed\":true}"));
+    Ok(())
+}
+
+#[tokio::test]
+async fn r2_9_a_run_that_stops_in_the_poll_of_its_cancel_ends_cancelled() -> Outcome {
+    let lab = Lab::open(&[("test.stops_in_1_poll", "one")]).await?;
+    let id = lab
+        .submit("test.stops_in_1_poll", RequestedBy::User)
+        .await?;
+    let _loop = lab.run_loop();
+    lab.until(&["succeeded", "cancelled"], 1).await?;
+    assert_eq!(lab.get(&id).await?["state"], json!("cancelled"));
+    assert_eq!(lab.column(&id, "result").await?, None);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r2_9_a_cancel_that_meets_the_claim_stops_the_run() -> Outcome {
+    let lab = Lab::open(&[("test.stops", "one")]).await?;
+    let id = lab.submit("test.stops", RequestedBy::User).await?;
+    let release = lab.hold_the_writer().await?;
+    let _loop = lab.run_loop();
+    tokio::task::yield_now().await;
+    let (answer, ()) = tokio::join!(lab.cancel(&id), async {
+        tokio::task::yield_now().await;
+        assert_eq!(release.send(()), Ok(()));
+    });
+    assert_eq!(answer?["started_at"], json!(START));
+    lab.until(&["cancelled"], 1).await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn r2_9_200_cancels_that_race_the_claims_leave_nothing_running() -> Outcome {
+    let lab = Lab::open(&[("test.stops", "two")]).await?;
+    let queued = lab.queue("test.stops", RequestedBy::User, 200).await?;
+    let _loop = lab.run_loop();
+    lab.started(2).await?;
+    let mut cancels = JoinSet::new();
+    for id in queued {
+        let runner = Arc::clone(&lab.ctx.runner);
+        cancels.spawn(async move { runner.cancel(&id).await });
+    }
+    cancels
+        .join_all()
+        .await
+        .into_iter()
+        .collect::<Result<(), _>>()?;
+    lab.until(&["cancelled"], 200).await?;
+    let started = lab.probe.started();
+    assert_eq!(started.iter().collect::<BTreeSet<_>>().len(), started.len());
+    Ok(())
+}
+
+#[tokio::test]
+async fn r2_40_a_run_that_panics_at_its_cancel_ends_failed() -> Outcome {
+    let lab = Lab::open(&[("test.panics_when_cancelled", "one")]).await?;
+    let id = lab
+        .submit("test.panics_when_cancelled", RequestedBy::User)
+        .await?;
+    let _loop = lab.run_loop();
+    lab.started(1).await?;
+    lab.cancel(&id).await?;
+    lab.until(&["failed"], 1).await?;
+    assert_eq!(lab.get(&id).await?["error_code"], json!("run_panicked"));
+    Ok(())
+}
+
+#[tokio::test]
+async fn r2_40_a_cancel_that_panics_leaves_its_row_queued_and_says_so() -> Outcome {
+    let mut lab = Lab::open(&[("test.gate", "one")]).await?;
+    let id = lab.submit("test.gate", RequestedBy::User).await?;
+    let before = lab.rows().await?;
+    lab.heard()?;
+    lab.ctx.store.before_commit(|db| {
+        let sql = "SELECT count(*) FROM operations WHERE state = 'cancelled'";
+        assert_eq!(db.query_row(sql, [], |row| row.get(0)), Ok(0));
+    })?;
+    assert_eq!(code(lab.cancel(&id).await), Some(ErrorCode::StorePanicked));
+    assert_eq!(lab.rows().await?, before);
+    assert_eq!(lab.heard()?, [] as [Value; 0]);
+    Ok(())
+}

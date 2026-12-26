@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Data engineer @ Kelpie Pay</title>
+<style>
+  body { font: 16px sans-serif; margin: 0 auto; max-width: 720px; padding: 24px; }
+  ._fieldEntry_1e3gg_28 { margin-top: 20px; }
+  ._heading_101oc_53 { display: block; font-weight: 600; }
+  ._required_101oc_92::after { color: #c00; content: "*"; }
+  input[type=text], input[type=email], input[type=tel], textarea { box-sizing: border-box; padding: 8px; width: 100%; }
+  input[type=file] { display: none; }
+  ._yesno_1svni_36 input { height: 0; opacity: 0; position: absolute; width: 0; }
+  ._yesno_1svni_36 button { padding: 8px 24px; }
+  ._active_1svni_57 { background: #224; color: #fff; }
+  ._floating { background: #fff; border: 1px solid #888; position: absolute; z-index: 9; }
+  ._floating [role=option] { padding: 8px; }
+  ._option_1v5e2_35 input { opacity: 0; position: absolute; }
+  ._calendar { background: #fff; border: 1px solid #888; height: 240px; position: absolute; width: 280px; z-index: 9; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+/* widgets */
+
+const root = document.getElementById("root");
+const place = `${home}/jobs/1`;
+const REQUIRED = "_required_101oc_92";
+
+const entry = (id, label, { required = false, marked = required, fieldset = false, lines = "" } = {}) => {
+  const tag = fieldset ? "fieldset" : "div";
+  return make(`<${tag} class="_fieldEntry_1e3gg_28 ashby-application-form-field-entry" data-field-path="${id}">
+    <label class="_heading_101oc_53 ${marked ? REQUIRED : ""} ashby-application-form-question-title" for="${id}">${label}</label>${lines}</${tag}>`);
+};
+
+const demand = (id, label, box, required) => {
+  if (required) checks.push(() => box.isConnected && !state.get(id)?.length && !files.has(id) && `Missing entry for required field: ${label}`);
+  return box;
+};
+
+const text = (id, label, { required = false, kind = "text", long = false, ...more } = {}) => {
+  const box = entry(id, label, { required, ...more });
+  const input = long ? '<textarea placeholder="Type here..."></textarea>' : `<input type="${kind}" placeholder="Type here...">`;
+  const node = keep(make(input), id);
+  node.id = node.name = id;
+  node.required = required && more.marked !== false;
+  box.append(node);
+  return demand(id, label, box, required);
+};
+
+const yesNo = (id, label, { required = false, chosen = () => {} } = {}) => {
+  const box = entry(id, label, { required });
+  const pair = make(`<div class="_container_1svni_28 _yesno_1svni_36"><button type="button" class="_container_pjyt6_1 _option_1svni_40">Yes</button><button type="button" class="_container_pjyt6_1 _option_1svni_40">No</button><input type="checkbox" tabindex="-1" name="${id}"></div>`);
+  const [yes, no] = pair.querySelectorAll("button");
+  for (const button of [yes, no]) {
+    button.addEventListener("click", () => {
+      for (const one of [yes, no]) one.classList.toggle("_active_1svni_57", one === button);
+      pair.querySelector("input").checked = button === yes;
+      state.set(id, button.textContent);
+      chosen(button.textContent);
+    });
+  }
+  box.append(pair);
+  return demand(id, label, box, required);
+};
+
+const options = (id, label, kind, given, { required = false } = {}) => {
+  const box = entry(id, label, { required, fieldset: true });
+  given.forEach((option, at) => {
+    const row = make(`<div class="_option_1v5e2_35"><span class="_container_1258i_29"><input type="${kind}" id="${id}-labeled-${kind}-${at}" name="${kind === "radio" ? id : option}"></span><label for="${id}-labeled-${kind}-${at}">${option}</label></div>`);
+    row.querySelector("input").addEventListener("change", ({ target }) => {
+      const others = (state.get(id) ?? []).filter((one) => kind !== "radio" && one !== option);
+      state.set(id, target.checked ? [...others, option] : others);
+    });
+    box.append(row);
+  });
+  return demand(id, label, box, required);
+};
+
+const combobox = (id, label, find, { required = false } = {}) => {
+  const box = entry(id, label, { required });
+  const shell = make('<div class="_inputContainer_v5ami_28"><input type="text" placeholder="Start typing..." role="combobox" aria-autocomplete="list" aria-expanded="false" aria-haspopup="listbox" autocomplete="off"><button type="button" class="_toggleButton_v5ami_32" tabindex="-1" aria-label="Toggle">v</button></div>');
+  const input = shell.querySelector("input");
+  input.id = id;
+  let list = null;
+  const close = () => {
+    list?.remove();
+    list = null;
+    input.setAttribute("aria-expanded", "false");
+  };
+  const open = async () => {
+    const typed = input.value;
+    await drawnSoon();
+    if (typed !== input.value) return;
+    close();
+    list = make(`<div role="listbox" class="_floating" id="${id}-list"></div>`);
+    const found = find(typed);
+    list.append(
+      ...found.map((option) => {
+        const item = make(`<div role="option" class="_result_v5ami_82">${option}</div>`);
+        item.addEventListener("mousedown", (event) => event.preventDefault());
+        item.addEventListener("click", () => {
+          input.value = option;
+          state.set(id, option);
+          close();
+        });
+        return item;
+      }),
+    );
+    if (!found.length) list.append(make(`<div>${typed ? "No results" : "Start typing to search"}</div>`));
+    const at = input.getBoundingClientRect();
+    list.style.left = `${at.left + scrollX}px`;
+    list.style.top = `${at.bottom + scrollY}px`;
+    document.body.append(list);
+    input.setAttribute("aria-controls", list.id);
+    input.setAttribute("aria-expanded", "true");
+  };
+  input.addEventListener("focus", () => void open());
+  input.addEventListener("input", () => {
+    state.delete(id);
+    void open();
+  });
+  input.addEventListener("keydown", (event) => event.key === "Escape" && close());
+  input.addEventListener("blur", () => {
+    close();
+    input.value = state.get(id) ?? "";
+  });
+  box.append(shell);
+  return demand(id, label, box, required);
+};
+
+const date = (id, label, { required = false } = {}) => {
+  const box = entry(id, label, { required });
+  const picker = make('<div class="react-datepicker-wrapper"><div class="react-datepicker__input-container"><input type="text" placeholder="Pick date..." autocomplete="off"></div></div>');
+  const input = picker.querySelector("input");
+  input.id = id;
+  let calendar = null;
+  const commit = () => {
+    const read = input.value.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    if (read) state.set(id, `${read[3]}-${read[1]}-${read[2]}`);
+    else input.value = "";
+    calendar?.remove();
+    calendar = null;
+  };
+  input.addEventListener("focus", () => {
+    calendar ??= make('<div class="_calendar react-datepicker">December</div>');
+    picker.append(calendar);
+  });
+  input.addEventListener("keydown", (event) => /^(Enter|Tab|Escape)$/.test(event.key) && commit());
+  input.addEventListener("blur", commit);
+  box.append(picker);
+  return demand(id, label, box, required);
+};
+
+const upload = (id, label, { required = false } = {}) => {
+  const box = entry(id, label, { required });
+  const zone = make(`<div class="_container_1fd3o_71 ashby-application-form-input-file"><button type="button" class="_uploadButton">Upload File</button><p>or drag and drop here</p><input type="file" id="${id}" accept="application/pdf,.pdf,.doc,.docx" tabindex="-1"></div>`);
+  zone.querySelector("input").addEventListener("change", async ({ target }) => {
+    const [file] = target.files;
+    files.set(id, file);
+    zone.querySelector("p").textContent = "Uploading...";
+    await drawnSoon();
+    zone.replaceChildren(make(`<div class="_fileList"><p>${file.name}</p><button type="button" aria-label="Remove">x</button></div>`));
+  });
+  box.append(zone);
+  return demand(id, label, box, required);
+};
+
+const autofill = () =>
+  make('<div class="ashby-application-form-autofill-input-root"><div class="ashby-application-form-autofill-uploader"><h3>Autofill from resume</h3><p>Upload your resume here to autofill key application fields.</p><button type="button">Upload file</button><input type="file" tabindex="-1" accept="application/pdf,.pdf"></div></div>');
+
+const RACES = ["American Indian or Alaska Native (Not Hispanic or Latino)", "Asian (Not Hispanic or Latino)", "White (Not Hispanic or Latino)", "I decline to self-identify"];
+
+const fields = () => {
+  const visa = text("5b1c", "Which visa do you need?", { required: true });
+  const sponsor = yesNo("3f0a", "Will you now or in the future require sponsorship to work in India?", {
+    required: true,
+    chosen: (said) => (said === "Yes" ? sponsor.after(visa) : visa.remove()),
+  });
+  return [
+    text("_systemfield_name", "Name", { required: true }),
+    text("_systemfield_email", "Email", { required: true, kind: "email" }),
+    upload("_systemfield_resume", "Resume", { required: true }),
+    text("9c51", "Phone Number", { required: true, kind: "tel" }),
+    text("6d2e", "LinkedIn"),
+    combobox("_systemfield_location", "Location", (typed) => (typed ? PEOPLE.filter((one) => wanted(one, typed)) : []), { required: true }),
+    yesNo("71aa", "Are you legally authorized to work in India?", { required: true }),
+    sponsor,
+    date("84b0", "When can you start?", { required: true }),
+    options("2e77", "What is your notice period?", "radio", ["Immediately", "30 days", "60 days"], { required: true }),
+    options("c0de", "Which of these have you used at work?", "checkbox", ["Kafka", "PostgreSQL", "COBOL"], { required: true }),
+    text("a1f3", "Why do you want to work at Kelpie Pay?", { required: true, long: true }),
+    text("b7d4", "Cover Letter (optional)", { long: true }),
+    ...(scenario === "unmarked" ? [text("e402", "Which team do you want to join?", { required: true, marked: false })] : []),
+    ...(scenario === "unknown" ? [text("e403", "What is your date of birth?", { required: true })] : []),
+    yesNo("f00d", "Do you agree to get text messages about this job?"),
+  ];
+};
+
+const survey = () => {
+  const box = make('<div class="_section ashby-survey-form-container"><h2>Equal employment opportunity survey</h2><p>Completing this is voluntary.</p></div>');
+  box.append(
+    options("_systemfield_eeoc_gender", "Gender", "radio", ["Male", "Female", "Decline to self-identify"]),
+    combobox("_systemfield_eeoc_race", "Race", (typed) => RACES.filter((one) => wanted(one, typed))),
+    options("_systemfield_eeoc_veteran_status", "Veteran Status", "radio", ["I am not a protected veteran", "I identify as a protected veteran", "I decline to self-identify"]),
+  );
+  return box;
+};
+
+const complain = (head, reasons) =>
+  make(`<div class="ashby-application-form-failure-container _failure_oj0x8_1"><p>${head}</p><ul>${reasons.map((one) => `<li><p>${one}</p></li>`).join("")}</ul></div>`);
+
+const applying = () => {
+  const form = make('<div class="ashby-application-form-container"></div>');
+  const button = make('<button type="button" class="_primary_8wvgw_96 ashby-application-form-submit-button"><span>Submit Application</span></button>');
+  const refuse = (head, reasons) => {
+    form.querySelector(".ashby-application-form-failure-container")?.remove();
+    button.before(complain(head, reasons));
+  };
+  button.addEventListener("click", async () => {
+    const missing = checks.map((check) => check()).filter(Boolean);
+    if (missing.length) return refuse("Your form needs corrections", missing);
+    if (scenario === "captcha") {
+      form.append(make(`<div style="inset: 40px auto auto 40px; position: fixed"><iframe title="recaptcha challenge expires in two minutes" src="${home}/recaptcha" style="height: 400px; width: 400px"></iframe></div>`));
+      return;
+    }
+    button.disabled = true;
+    const reply = await send();
+    if (scenario === "silent") return;
+    button.disabled = false;
+    if (!reply.ok) return refuse("Something went wrong. Please try again.", []);
+    if (scenario === "spam") return refuse("We couldn't submit your application.", ["Your application submission was flagged as possible spam. Please try again."]);
+    if (scenario === "cap") return refuse("Thanks for your interest in Kelpie Pay!", ["You have reached the maximum number of applications allowed within 60 days."]);
+    if (scenario === "applied") return refuse("Thanks for your interest in Kelpie Pay!", ["You have already applied to this job."]);
+    root.querySelector("[role=tabpanel]").replaceChildren(
+      make('<div class="ashby-application-form-success-container"><h2>Success</h2><p>Your application was successfully submitted. We will contact you if there are next steps.</p></div>'),
+    );
+  });
+  form.append(autofill(), ...fields(), survey(), button);
+  return form;
+};
+
+const draw = (tab) => {
+  const panel = make('<div role="tabpanel"></div>');
+  const tabs = make(`<div role="tablist"><a role="tab" href="${place}">Overview</a> <a role="tab" href="${place}/application">Application</a></div>`);
+  root.replaceChildren(make('<div class="_titles"><h1 class="ashby-job-posting-heading">Data engineer</h1></div>'), tabs, panel);
+  tabs.lastElementChild.addEventListener("click", (event) => {
+    event.preventDefault();
+    history.pushState(null, "", `${place}/application`);
+    draw("application");
+  });
+  if (tab === "application") {
+    panel.append(applying());
+    return;
+  }
+  const open = make('<button type="button" class="_primary_8wvgw_96">Apply for this Job</button>');
+  open.addEventListener("click", () => tabs.lastElementChild.click());
+  panel.append(make("<p>We run payments on Kafka and Postgres.</p>"), open);
+};
+
+if (location.pathname.endsWith("/recaptcha")) root.append(make("<p>Pick every picture with a bus.</p>"));
+else if (scenario === "closed") root.append(make("<div><h1>Job not found</h1><p>The job you requested was not found.</p></div>"));
+else draw(location.pathname.endsWith("/application") ? "application" : "overview");
+</script>
+</body>
+</html>

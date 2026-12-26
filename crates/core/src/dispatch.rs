@@ -8,7 +8,10 @@ use std::pin::{Pin, pin};
 use std::sync::Arc;
 use std::task::Poll;
 
+use findsyoujobs_sources::http::Http;
 use findsyoujobs_store::Store;
+#[cfg(feature = "schema")]
+use schemars::generate::SchemaSettings;
 #[cfg(feature = "schema")]
 use schemars::{JsonSchema, Schema, schema_for};
 use serde::Serialize;
@@ -17,12 +20,34 @@ use serde_json::Value;
 use tokio::sync::broadcast;
 
 use crate::app;
+use crate::applicant;
+use crate::applications;
+use crate::apply;
+use crate::browser::{Host, installed_at};
 use crate::clock::Clock;
+use crate::countries;
+use crate::documents;
 use crate::error::{CoreError, ErrorCode};
 use crate::event::Event;
+use crate::jobs;
 use crate::link;
 use crate::link::ExternalLink;
+use crate::llm;
+use crate::mail;
+use crate::onboarding;
+use crate::places;
+use crate::prefs;
+use crate::resume;
+use crate::runner::kinds::KINDS;
+use crate::runner::lanes::LANES;
+use crate::runner::{self, Runner};
+use crate::scan;
+use crate::scoring;
+use crate::secrets::Secrets;
 use crate::settings;
+use crate::sources;
+use crate::titles;
+use crate::usage;
 
 /// A boxed future that can move between threads.
 pub type BoxFuture<T> = Pin<Box<dyn Future<Output = T> + Send>>;
@@ -44,9 +69,12 @@ pub enum Reversibility {
     Irreversible,
 }
 
-/// The autopilot switch that must allow an irreversible action. Step 11 adds the first, "Apply on its own".
+/// The autopilot switch that must allow an irreversible action when somebody other than the user asks
+/// for it. Until the autopilot or Casey calls the dispatcher, every call is the user's own.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum AutonomyRule {}
+pub enum AutonomyRule {
+    ApplyOnItsOwn,
+}
 
 /// 1 action: what the UI, Casey and the tests can call through [`Dispatcher::dispatch`].
 pub struct ActionSpec {
@@ -74,7 +102,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
-        output_schema: schema::<app::AppInfo>,
+        output_schema: output_schema::<app::AppInfo>,
         call: |ctx, input| json_call(ctx, input, app::info),
     },
     ActionSpec {
@@ -86,7 +114,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         #[cfg(feature = "schema")]
         input_schema: schema::<link::OpenExternal>,
         #[cfg(feature = "schema")]
-        output_schema: schema::<link::OpenedLink>,
+        output_schema: output_schema::<link::OpenedLink>,
         call: |ctx, input| json_call(ctx, input, link::open_external),
     },
     ActionSpec {
@@ -98,8 +126,764 @@ pub static ACTIONS: &[ActionSpec] = &[
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
-        output_schema: schema::<app::NoOutput>,
+        output_schema: output_schema::<app::NoOutput>,
         call: |ctx, input| json_call(ctx, input, app::ready),
+    },
+    ActionSpec {
+        name: "applicant.answer",
+        description: "Keeps the user's answer to a question that a form asked. Every later form that asks the same gets it",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<applicant::AnswerQuestion>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<applicant::Applicant>,
+        call: |ctx, input| json_call(ctx, input, applicant::answer),
+    },
+    ActionSpec {
+        name: "applicant.get",
+        description: "The facts about the user that forms ask, what the resume says of them, and the questions that only the user can answer",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<applicant::Applicant>,
+        call: |ctx, input| json_call(ctx, input, applicant::get),
+    },
+    ActionSpec {
+        name: "applicant.save",
+        description: "Replaces the facts about the user that forms ask",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<applicant::Facts>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<applicant::Applicant>,
+        call: |ctx, input| json_call(ctx, input, applicant::save),
+    },
+    ActionSpec {
+        name: "applications.add_manual",
+        description: "Logs an application the user sent outside the app. It sends nothing. It needs a link to the posting or the posting's text, and refuses a job that already has an application",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<applications::LogApplication>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<applications::Application>,
+        call: |ctx, input| json_call(ctx, input, applications::add_manual),
+    },
+    ActionSpec {
+        name: "applications.archive",
+        description: "Puts 1 application away. It keeps its stage, its history and its mail, and its job stays out of Discover. `applications.restore` brings it back",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<applications::ApplicationInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<applications::Application>,
+        call: |ctx, input| json_call(ctx, input, applications::archive),
+    },
+    ActionSpec {
+        name: "applications.get",
+        description: "1 application by its id: its job, its stage, its notes and its history, the newest event first",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<applications::ApplicationInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<applications::Application>,
+        call: |ctx, input| json_call(ctx, input, applications::get),
+    },
+    ActionSpec {
+        name: "applications.list",
+        description: "Every application the user tracks, the one that changed its stage last first",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<applications::Applications>,
+        call: |ctx, input| json_call(ctx, input, applications::list),
+    },
+    ActionSpec {
+        name: "applications.move",
+        description: "Moves 1 application to another stage and writes the move in its history. It sends nothing",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<applications::MoveApplication>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<applications::Application>,
+        call: |ctx, input| json_call(ctx, input, applications::change_stage),
+    },
+    ActionSpec {
+        name: "applications.remove",
+        description: "Takes 1 application that nothing was sent for off the board, stops the work on it, and puts its job back in Discover. `applications.restore` undoes it. It refuses one that the employer has or may have",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<applications::ApplicationInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<app::NoOutput>,
+        call: |ctx, input| json_call(ctx, input, applications::remove),
+    },
+    ActionSpec {
+        name: "applications.restore",
+        description: "Brings back 1 application that was removed or archived, as it was. If the removal stopped the writing of its resume, that starts again. It refuses one whose role has another application since",
+        cost: Cost::LlmSpend,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<applications::ApplicationInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<applications::Application>,
+        call: |ctx, input| json_call(ctx, input, documents::restore),
+    },
+    ActionSpec {
+        name: "applications.update",
+        description: "Replaces the notes of 1 application",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<applications::ApplicationNotes>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<applications::Application>,
+        call: |ctx, input| json_call(ctx, input, applications::update),
+    },
+    ActionSpec {
+        name: "apply.get",
+        description: "Where the form of 1 application stands: every try, what the newest one put in each field, and what became of it",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<applications::ApplicationInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<apply::ApplicationForm>,
+        call: |ctx, input| json_call(ctx, input, apply::get),
+    },
+    ActionSpec {
+        name: "apply.settle",
+        description: "Keeps the user's word on whether the employer has an application that the app sent and could not confirm. If they say no, the app may send it again",
+        cost: Cost::Free,
+        reversibility: Reversibility::Irreversible,
+        autonomy: Some(AutonomyRule::ApplyOnItsOwn),
+        #[cfg(feature = "schema")]
+        input_schema: schema::<apply::Settle>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<apply::ApplicationForm>,
+        call: |ctx, input| json_call(ctx, input, apply::settle),
+    },
+    ActionSpec {
+        name: "apply.start",
+        description: "Fills the employer's own form for 1 application and sends it, in the background. No other step asks the user first. An application that went out, or may have, is never sent again",
+        cost: Cost::Application,
+        reversibility: Reversibility::Irreversible,
+        autonomy: Some(AutonomyRule::ApplyOnItsOwn),
+        #[cfg(feature = "schema")]
+        input_schema: schema::<applications::ApplicationInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<apply::ApplicationForm>,
+        call: |ctx, input| json_call(ctx, input, apply::start),
+    },
+    ActionSpec {
+        name: "countries.list",
+        description: "Every country by its ISO 3166-1 code, with the currency people are paid in there",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<countries::Countries>,
+        call: |ctx, input| json_call(ctx, input, countries::list),
+    },
+    ActionSpec {
+        name: "documents.export_pdf",
+        description: "Prints 1 tailored resume to a PDF and puts it in the Downloads folder. It replaces no file",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<documents::DocumentInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<documents::ExportedFile>,
+        call: |ctx, input| json_call(ctx, input, documents::export_pdf),
+    },
+    ActionSpec {
+        name: "documents.generate",
+        description: "Queues a new tailored resume for 1 application, with the user's guidance. The one before it stays until the new one passes every check",
+        cost: Cost::LlmSpend,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<documents::Generate>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<documents::ApplicationResume>,
+        call: |ctx, input| json_call(ctx, input, documents::generate),
+    },
+    ActionSpec {
+        name: "documents.get",
+        description: "The tailored resume of 1 application: its text, what changed from the user's own resume, and where the writing of it stands",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<applications::ApplicationInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<documents::ApplicationResume>,
+        call: |ctx, input| json_call(ctx, input, documents::get),
+    },
+    ActionSpec {
+        name: "documents.update",
+        description: "Replaces the text of the newest tailored resume of an application with the user's edit",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<documents::EditDocument>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<documents::ApplicationResume>,
+        call: |ctx, input| json_call(ctx, input, documents::update),
+    },
+    ActionSpec {
+        name: "jobs.apply",
+        description: "Starts an application for 1 job and queues a resume tailored to it from the lines of the user's own. It sends nothing. A job that has an application returns that one and spends nothing",
+        cost: Cost::LlmSpend,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<jobs::JobInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<applications::Application>,
+        call: |ctx, input| json_call(ctx, input, documents::apply),
+    },
+    ActionSpec {
+        name: "jobs.dismiss_duplicate",
+        description: "Keeps that 2 jobs the app took for the same role are different, so neither names the other again",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<jobs::JobPair>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<app::NoOutput>,
+        call: |ctx, input| json_call(ctx, input, jobs::dismiss_duplicate),
+    },
+    ActionSpec {
+        name: "jobs.get",
+        description: "1 job by its id: the posting's text, link, place, pay and dates, and the jobs of other boards that may be the same role",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<jobs::JobInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<jobs::Job>,
+        call: |ctx, input| json_call(ctx, input, jobs::get),
+    },
+    ActionSpec {
+        name: "jobs.list",
+        description: "The jobs the app found that have no application, by page: the newest first, and the older and closed ones last. 1 set of filters gives the rows and the count of each tab",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<jobs::JobQuery>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<jobs::JobList>,
+        call: |ctx, input| json_call(ctx, input, jobs::list),
+    },
+    ActionSpec {
+        name: "jobs.restore",
+        description: "Takes 1 job out of the trash and returns it",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<jobs::JobInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<jobs::Job>,
+        call: |ctx, input| json_call(ctx, input, jobs::restore),
+    },
+    ActionSpec {
+        name: "jobs.trash",
+        description: "Moves 1 job to the trash and returns it. No scan brings it back",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<jobs::JobInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<jobs::Job>,
+        call: |ctx, input| json_call(ctx, input, jobs::trash),
+    },
+    ActionSpec {
+        name: "llm.holds.list",
+        description: "What stops the app's model calls now: a provider that can't serve, or a spend limit. Each one says why, until when, and how many runs wait for it",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<llm::holds::Holds>,
+        call: |ctx, input| json_call(ctx, input, llm::holds::list),
+    },
+    ActionSpec {
+        name: "llm.holds.retry",
+        description: "Lets 1 waiting run try a held provider now. If it answers, the others go on too. Returns every hold",
+        cost: Cost::LlmSpend,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<llm::settings::ProviderInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<llm::holds::Holds>,
+        call: |ctx, input| json_call(ctx, input, llm::holds::retry),
+    },
+    ActionSpec {
+        name: "llm.models.list",
+        description: "The ids of the models a provider offers: the app's own list with the day it was checked, or the provider's live list",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<llm::settings::ProviderInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<llm::settings::Models>,
+        call: |ctx, input| json_call(ctx, input, llm::settings::models),
+    },
+    ActionSpec {
+        name: "llm.providers.connect",
+        description: "Connects an AI provider with its key and, if the candidate has one, their own address for it. The key goes to the keychain. The first provider connected gets every kind of work. When the app keeps a resume whose job titles no model was asked for, it queues that 1 call. Returns every provider",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<llm::settings::Connect>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<llm::settings::Providers>,
+        call: |ctx, input| json_call(ctx, input, llm::settings::connect),
+    },
+    ActionSpec {
+        name: "llm.providers.disconnect",
+        description: "Deletes a provider's key and forgets the provider. The work it did is off until another provider gets it. Returns every provider",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<llm::settings::ProviderInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<llm::settings::Providers>,
+        call: |ctx, input| json_call(ctx, input, llm::settings::disconnect),
+    },
+    ActionSpec {
+        name: "llm.providers.list",
+        description: "Every AI provider the app knows: its address, whether it is connected, the end of its key, and how its last test went",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<llm::settings::Providers>,
+        call: |ctx, input| json_call(ctx, input, llm::settings::providers),
+    },
+    ActionSpec {
+        name: "llm.providers.test",
+        description: "Asks a connected provider for 1 word, as an operation, and returns the operation. How it went is in llm.providers.list",
+        cost: Cost::LlmSpend,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<llm::settings::ProviderInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<runner::Operation>,
+        call: |ctx, input| json_call(ctx, input, llm::settings::test),
+    },
+    ActionSpec {
+        name: "llm.routes.get",
+        description: "Which provider and model does each kind of work, or null where the work is off",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<llm::settings::Routes>,
+        call: |ctx, input| json_call(ctx, input, llm::settings::routes),
+    },
+    ActionSpec {
+        name: "llm.routes.set",
+        description: "Gives 1 kind of work to a connected provider and 1 of its models, or turns it off with no provider. With no model, it takes the provider's default one. A first model for `extract` queues the 1 call for the job titles of a kept resume. Returns every route",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<llm::settings::SetRoute>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<llm::settings::Routes>,
+        call: |ctx, input| json_call(ctx, input, llm::settings::set_route),
+    },
+    ActionSpec {
+        name: "mail.attach",
+        description: "Ties 1 mail to the application the user picked, and moves that application where the mail says it is. Later mail of the same sender goes to it too. Refuses a mail that moved an application",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<mail::AttachMail>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<mail::MailSignal>,
+        call: |ctx, input| json_call(ctx, input, mail::attach),
+    },
+    ActionSpec {
+        name: "mail.check_now",
+        description: "Queues a check for new mail, unless 1 runs. It changes nothing in the mailbox. Returns the state of mail",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<mail::MailStatus>,
+        call: |ctx, input| json_call(ctx, input, mail::check_now),
+    },
+    ActionSpec {
+        name: "mail.connect",
+        description: "Signs in to the user's mailbox over IMAP with an app password, and keeps it only when the server takes the password. The password goes to the keychain. Needs mail to be on",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<mail::ConnectMailbox>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<mail::MailStatus>,
+        call: |ctx, input| json_call(ctx, input, mail::connect),
+    },
+    ActionSpec {
+        name: "mail.disable",
+        description: "Turns mail off. The app stops reading at once and keeps what it has",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<mail::MailStatus>,
+        call: |ctx, input| json_call(ctx, input, mail::disable),
+    },
+    ActionSpec {
+        name: "mail.disconnect",
+        description: "Deletes the mailbox's password, and everything the app kept of its mail. The applications stay where the mail moved them",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<mail::MailStatus>,
+        call: |ctx, input| json_call(ctx, input, mail::disconnect),
+    },
+    ActionSpec {
+        name: "mail.enable",
+        description: "Turns mail on, once the user agreed to what the app reads",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<mail::MailStatus>,
+        call: |ctx, input| json_call(ctx, input, mail::enable),
+    },
+    ActionSpec {
+        name: "mail.folders",
+        description: "The folders or labels of the connected mailbox, read from its server now",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<mail::MailFolders>,
+        call: |ctx, input| json_call(ctx, input, mail::folders),
+    },
+    ActionSpec {
+        name: "mail.seen",
+        description: "Keeps that the user saw the mail beside 1 application",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<applications::ApplicationInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<app::NoOutput>,
+        call: |ctx, input| json_call(ctx, input, mail::seen),
+    },
+    ActionSpec {
+        name: "mail.settings.set",
+        description: "Sets which mail the app may read, all or 1 folder, and whether a model may read a mail that no rule can sort. Returns the state of mail",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<mail::MailSettings>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<mail::MailStatus>,
+        call: |ctx, input| json_call(ctx, input, mail::set),
+    },
+    ActionSpec {
+        name: "mail.signals",
+        description: "The newest 200 mails about applications: the sender, the subject, what each one says, and the applications it may be about. It holds no text of a mail",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<mail::MailSignals>,
+        call: |ctx, input| json_call(ctx, input, mail::signals),
+    },
+    ActionSpec {
+        name: "mail.status",
+        description: "Whether mail is on, which mailbox is connected, what the app may read in it, and how the last check went",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<mail::MailStatus>,
+        call: |ctx, input| json_call(ctx, input, mail::status),
+    },
+    ActionSpec {
+        name: "onboarding.complete",
+        description: "Completes the step of onboarding the user is at, and returns the next one. A step they completed before changes nothing, and one they have not reached is refused. The resume step needs a kept resume, and the last one a job title",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<onboarding::At>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<onboarding::At>,
+        call: |ctx, input| json_call(ctx, input, onboarding::complete),
+    },
+    ActionSpec {
+        name: "onboarding.state",
+        description: "The step of onboarding the user is at, or done",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<onboarding::At>,
+        call: |ctx, input| json_call(ctx, input, onboarding::state),
+    },
+    ActionSpec {
+        name: "operations.cancel",
+        description: "Stops 1 operation by its id: a queued one at once, a running one within 2 seconds. An ended one stays as it is",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<runner::OperationInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<runner::Operation>,
+        call: |ctx, input| json_call(ctx, input, runner::cancel),
+    },
+    ActionSpec {
+        name: "operations.get",
+        description: "1 operation by its id, such as a scan or an export: its state, who asked, how far it is and why it failed",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<runner::OperationInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<runner::Operation>,
+        call: |ctx, input| json_call(ctx, input, runner::get),
+    },
+    ActionSpec {
+        name: "operations.list",
+        description: "The operations by page: those that run, then the queued ones, then the finished ones, each newest first",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<runner::ListInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<runner::Operations>,
+        call: |ctx, input| json_call(ctx, input, runner::list),
+    },
+    ActionSpec {
+        name: "operations.retry",
+        description: "Queues a failed, stopped or interrupted operation again, as a new one with the same input, and returns the new one",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<runner::OperationInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<runner::Operation>,
+        call: |ctx, input| json_call(ctx, input, runner::retry),
+    },
+    ActionSpec {
+        name: "places.suggest",
+        description: "Up to 8 places for what the user typed so far: cities, states, countries, areas such as Bay Area, and remote work. Places in the user's country come sooner",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<places::Typed>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<places::SuggestedPlaces>,
+        call: |ctx, input| json_call(ctx, input, places::suggest),
+    },
+    ActionSpec {
+        name: "prefs.get",
+        description: "What the user looks for: job titles, places, workplaces, job types, the least pay, the age of a posting, and what to skip. A scan keeps only the new jobs that match",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<prefs::Prefs>,
+        call: |ctx, input| json_call(ctx, input, prefs::get),
+    },
+    ActionSpec {
+        name: "prefs.save",
+        description: "Changes what the user looks for. A field it leaves out stays, and jobs the app already has stay too. Returns every preference",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<prefs::PrefsPatch>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<prefs::Prefs>,
+        call: |ctx, input| json_call(ctx, input, prefs::save),
+    },
+    ActionSpec {
+        name: "resume.get",
+        description: "The user's resume as markdown, with its version, the file it came from and what its check found, or null before the first save",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<resume::KeptResume>,
+        call: |ctx, input| json_call(ctx, input, resume::get),
+    },
+    ActionSpec {
+        name: "resume.import",
+        description: "Reads a resume file into markdown, and lists what a recruiter would miss in it. Takes the file's name and its bytes in base64, and saves nothing",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<resume::ResumeFile>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<findsyoujobs_docs::Imported>,
+        call: |ctx, input| json_call(ctx, input, resume::import),
+    },
+    ActionSpec {
+        name: "resume.save",
+        description: "Replaces the user's resume, raises its version by 1 and returns it with what its check found. A finding never stops a save. A new resume queues 1 model call for the job titles it fits, once a model is connected, and an edit queues none",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<resume::SaveResume>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<resume::Resume>,
+        call: |ctx, input| json_call(ctx, input, resume::save),
+    },
+    ActionSpec {
+        name: "scan.run",
+        description: "Queues a scan, which reads every job board the candidate follows, keeps the new jobs and closes the jobs a board no longer lists. Returns the scan as an operation, and a scan already in the queue is that one",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<runner::Operation>,
+        call: |ctx, input| json_call(ctx, input, scan::run),
+    },
+    ActionSpec {
+        name: "scoring.rescore",
+        description: "Scores 1 job against the user's resume with the connected AI model, before the jobs of a run, and returns the job. A job whose score still stands costs nothing",
+        cost: Cost::LlmSpend,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<jobs::JobInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<jobs::Job>,
+        call: |ctx, input| json_call(ctx, input, scoring::rescore),
+    },
+    ActionSpec {
+        name: "scoring.run",
+        description: "Scores the jobs of a list that have no score, or an old one, against the user's resume: 1 call to the connected AI model for each job, and at most as many as the input allows. Returns how far the run is",
+        cost: Cost::LlmSpend,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<scoring::ScoreJobs>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<scoring::Scoring>,
+        call: |ctx, input| json_call(ctx, input, scoring::run),
+    },
+    ActionSpec {
+        name: "scoring.score",
+        description: "Scores how well 1 job fits a resume, with the connected AI model: a score from 0 to 100, the reasons, a breakdown and the factors. It takes the resume and the posting as text, and stores nothing",
+        cost: Cost::LlmSpend,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<scoring::ScoreInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<scoring::JobScore>,
+        call: |ctx, input| json_call(ctx, input, scoring::score),
+    },
+    ActionSpec {
+        name: "scoring.status",
+        description: "What scoring still needs, how many jobs of the run are done, and why the last run stopped early",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<scoring::Scoring>,
+        call: |ctx, input| json_call(ctx, input, scoring::status),
+    },
+    ActionSpec {
+        name: "scoring.stop",
+        description: "Stops the scoring run. The scores it has by then stay",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<scoring::Scoring>,
+        call: |ctx, input| json_call(ctx, input, scoring::stop),
     },
     ActionSpec {
         name: "settings.get",
@@ -110,7 +894,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         #[cfg(feature = "schema")]
         input_schema: schema::<app::NoInput>,
         #[cfg(feature = "schema")]
-        output_schema: schema::<settings::Settings>,
+        output_schema: output_schema::<settings::Settings>,
         call: |ctx, input| json_call(ctx, input, settings::get),
     },
     ActionSpec {
@@ -122,8 +906,80 @@ pub static ACTIONS: &[ActionSpec] = &[
         #[cfg(feature = "schema")]
         input_schema: schema::<settings::SettingsPatch>,
         #[cfg(feature = "schema")]
-        output_schema: schema::<settings::Settings>,
+        output_schema: output_schema::<settings::Settings>,
         call: |ctx, input| json_call(ctx, input, settings::update),
+    },
+    ActionSpec {
+        name: "sources.follow",
+        description: "Adds the job board a link leads into, so every scan reads it. Any link into the board works, such as a link to 1 of its jobs",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<sources::Follow>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<sources::FollowedBoard>,
+        call: |ctx, input| json_call(ctx, input, sources::follow),
+    },
+    ActionSpec {
+        name: "sources.list",
+        description: "The job boards the candidate follows, each with what the last finished scan got from it",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<sources::Sources>,
+        call: |ctx, input| json_call(ctx, input, sources::list),
+    },
+    ActionSpec {
+        name: "sources.unfollow",
+        description: "Takes a job board out of every later scan. The jobs it gave stay",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<sources::Follow>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<app::NoOutput>,
+        call: |ctx, input| json_call(ctx, input, sources::unfollow),
+    },
+    ActionSpec {
+        name: "titles.from_resume",
+        description: "Queues 1 call that asks the connected model which job titles the kept resume fits, and keeps up to 8. They become the user's titles only when the user has none. Returns every preference, and `titles_call` says how the call goes",
+        cost: Cost::LlmSpend,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<prefs::Prefs>,
+        call: |ctx, input| json_call(ctx, input, titles::from_resume),
+    },
+    ActionSpec {
+        name: "titles.suggest",
+        description: "Up to 8 job titles for what the user typed so far, the ones that start with it first",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<places::Typed>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<titles::SuggestedTitles>,
+        call: |ctx, input| json_call(ctx, input, titles::suggest),
+    },
+    ActionSpec {
+        name: "usage.summary",
+        description: "What the app's model work used and cost, by day, week or month: the spend, the calls, the runs, each kind of work, each model, and how much of the 2 spend limits is used",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<usage::UsageInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<usage::UsageSummary>,
+        call: |ctx, input| json_call(ctx, input, usage::summary),
     },
 ];
 
@@ -137,20 +993,46 @@ pub type OpenLink = Arc<dyn Fn(&ExternalLink) -> io::Result<()> + Send + Sync>;
 pub struct Ctx {
     pub events: broadcast::Sender<Event>,
     pub data_dir: PathBuf,
+    /// Asks every model. `llm::complete` is the way in.
+    pub llm: Arc<llm::Client>,
+    pub secrets: Secrets,
     pub open_link: OpenLink,
     pub store: Arc<Store>,
     pub clock: Arc<Clock>,
+    pub runner: Arc<Runner>,
+    /// Reads every job board. It remembers which hosts asked the app to wait.
+    pub http: Arc<Http>,
+    pub browser: Arc<Host>,
+    pub mail: Arc<mail::Postbox>,
+    /// Where the files go that the user exports. The app sets it, and a test names a folder of its own.
+    pub downloads: Option<PathBuf>,
 }
 
 impl Ctx {
-    pub fn new(data_dir: PathBuf, store: Arc<Store>, clock: Arc<Clock>) -> Self {
-        Self {
-            events: broadcast::channel(EVENT_CAPACITY).0,
+    pub fn new(data_dir: PathBuf, store: Arc<Store>, clock: Arc<Clock>) -> Result<Self, CoreError> {
+        let events = broadcast::channel(EVENT_CAPACITY).0;
+        let runner = Runner::new(
+            KINDS,
+            LANES,
+            Arc::clone(&store),
+            Arc::clone(&clock),
+            events.clone(),
+        );
+        let browser = Host::new(installed_at(), &data_dir, Arc::clone(&clock));
+        Ok(Self {
+            events,
             data_dir,
+            llm: Arc::new(llm::Client::new(Arc::clone(&clock))?),
+            secrets: Secrets::keychain(),
             open_link: Arc::new(link::open_in_browser),
             store,
             clock,
-        }
+            runner: Arc::new(runner),
+            http: Arc::new(Http::new()?),
+            browser: Arc::new(browser),
+            mail: Arc::default(),
+            downloads: None,
+        })
     }
 }
 
@@ -242,13 +1124,15 @@ fn panicked(action: &str, payload: &(dyn Any + Send)) -> String {
     }
 }
 
-/// Wraps a typed action as an [`ActionSpec::call`]: JSON in, JSON out.
-pub fn json_call<I, O, F>(
-    ctx: Ctx,
+/// Wraps a typed action as an [`ActionSpec::call`], or the typed work of a kind as its run: JSON in,
+/// JSON out.
+pub fn json_call<C, I, O, F>(
+    ctx: C,
     input: Value,
-    action: fn(Ctx, I) -> F,
+    action: fn(C, I) -> F,
 ) -> BoxFuture<Result<Value, CoreError>>
 where
+    C: Send + 'static,
     I: DeserializeOwned + 'static,
     O: Serialize,
     F: Future<Output = Result<O, CoreError>> + Send + 'static,
@@ -276,8 +1160,17 @@ where
     })
 }
 
-/// The JSON Schema of `T`.
+/// The JSON Schema of `T` as an input, which may leave out a field that can be empty.
 #[cfg(feature = "schema")]
 pub fn schema<T: JsonSchema>() -> Schema {
     schema_for!(T)
+}
+
+/// The JSON Schema of `T` as the core sends it, with every field there and null in an empty one.
+#[cfg(feature = "schema")]
+pub fn output_schema<T: JsonSchema>() -> Schema {
+    SchemaSettings::default()
+        .for_serialize()
+        .into_generator()
+        .into_root_schema_for::<T>()
 }

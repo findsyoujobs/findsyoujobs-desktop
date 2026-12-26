@@ -6,9 +6,13 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, mpsc};
 use std::time::Duration;
 
-use findsyoujobs_store::{FILE_NAME, MIGRATIONS, STATEMENTS, Store, StoreError, new_id, settings};
+use findsyoujobs_store::{
+    FILE_NAME, MIGRATIONS, STATEMENTS, Store, StoreError, new_id, onboarding, prefs, resume,
+    settings,
+};
 use rusqlite::types::Type;
 use rusqlite::{Connection, OpenFlags};
+use serde_json::json;
 use tempfile::TempDir;
 use tokio::sync::oneshot;
 
@@ -193,7 +197,37 @@ fn r2_2_the_migrations_before_the_one_that_fails_stay_applied() -> Outcome {
 fn r2_3_every_table_of_the_latest_schema_has_a_writer() -> Outcome {
     let folder = TempDir::new()?;
     Store::open(folder.path())?.close()?;
-    assert_eq!(tables(&read_only(&database(folder.path()))?)?, ["settings"]);
+    assert_eq!(
+        tables(&read_only(&database(folder.path()))?)?,
+        [
+            "app_clock",
+            "applicant",
+            "application_events",
+            "applications",
+            "apply_runs",
+            "documents",
+            "form_answers",
+            "held_back",
+            "job_duplicates",
+            "jobs",
+            "kind_lanes",
+            "llm_calls",
+            "llm_holds",
+            "llm_providers",
+            "llm_routes",
+            "mail_account",
+            "mail_applications",
+            "mail_folders",
+            "mails",
+            "onboarding",
+            "operations",
+            "questions",
+            "resume",
+            "search_prefs",
+            "settings",
+            "sources"
+        ]
+    );
     Ok(())
 }
 
@@ -250,6 +284,88 @@ fn r1_16_version_2_adds_english_and_system_to_the_row_and_refuses_an_unknown_wor
         }
     }
     assert_eq!(words()?, ("en".to_owned(), "system".to_owned()));
+    Ok(())
+}
+
+const STATES: [&str; 8] = [
+    "queued",
+    "running",
+    "waiting",
+    "unconfirmed",
+    "succeeded",
+    "failed",
+    "cancelled",
+    "interrupted",
+];
+const REQUESTERS: [&str; 4] = ["user", "agent", "schedule", "app"];
+
+#[test]
+fn r2_7_an_operation_takes_only_a_known_state_and_a_known_requester() -> Outcome {
+    let folder = TempDir::new()?;
+    Store::open(folder.path())?.close()?;
+    let db = Connection::open(database(folder.path()))?;
+    let insert = |state: &str, requested_by: &str| {
+        db.execute(
+            "INSERT INTO operations (id, kind, state, requested_by, created_at)
+            VALUES (?1, 'data_export', ?2, ?3, 0)",
+            [new_id().as_str(), state, requested_by],
+        )
+    };
+    for state in STATES {
+        for requested_by in REQUESTERS {
+            assert_eq!(insert(state, requested_by)?, 1, "{state} {requested_by}");
+        }
+    }
+    for (state, requested_by) in [("done", "user"), ("", "user"), ("queued", "casey")] {
+        assert!(
+            insert(state, requested_by).is_err(),
+            "{state} {requested_by}"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn r2_14_version_3_gives_step_2_s_kinds_1_lane_for_each_requester() -> Outcome {
+    let folder = TempDir::new()?;
+    Store::open_with(folder.path(), &MIGRATIONS[..3])?.close()?;
+    let db = Connection::open(database(folder.path()))?;
+    let rows: BTreeSet<(String, String, String)> = db
+        .prepare("SELECT kind, requested_by, lane FROM kind_lanes")?
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?
+        .collect::<rusqlite::Result<_>>()?;
+    let expected = [
+        ("maintenance", "maintenance"),
+        ("data_export", "data"),
+        ("data_import", "data"),
+        ("data_move", "data"),
+    ]
+    .into_iter()
+    .flat_map(|(kind, lane)| {
+        REQUESTERS.map(|requested_by| (kind.into(), requested_by.into(), lane.into()))
+    })
+    .collect();
+    assert_eq!(rows, expected);
+    let again = "INSERT INTO kind_lanes (kind, requested_by, lane) VALUES (?1, ?2, 'other')";
+    assert!(db.execute(again, ["maintenance", "user"]).is_err());
+    assert!(db.execute(again, ["scan", "casey"]).is_err());
+    assert_eq!(db.execute(again, ["scan", "user"])?, 1);
+    Ok(())
+}
+
+#[test]
+fn r2_44_version_3_starts_1_running_time_at_0_and_refuses_a_second() -> Outcome {
+    let folder = TempDir::new()?;
+    Store::open_with(folder.path(), &MIGRATIONS[..3])?.close()?;
+    let db = Connection::open(database(folder.path()))?;
+    let row: (i64, i64) = db.query_row("SELECT id, running_ms FROM app_clock", [], |row| {
+        Ok((row.get(0)?, row.get(1)?))
+    })?;
+    assert_eq!(row, (1, 0));
+    assert!(
+        db.execute("INSERT INTO app_clock (id, running_ms) VALUES (2, 0)", [])
+            .is_err()
+    );
     Ok(())
 }
 
@@ -880,6 +996,17 @@ mod unix {
     }
 
     #[test]
+    fn r2_34_a_data_folder_that_others_could_read_closes_to_them_at_the_next_start() -> Outcome {
+        let home = TempDir::new()?;
+        let folder = home.path().join("findsyoujobs");
+        fs::create_dir(&folder)?;
+        set_mode(&folder, 0o755)?;
+        Store::open_with(&folder, WITH_NOTES)?.close()?;
+        assert_eq!(mode(&folder)?, 0o700);
+        Ok(())
+    }
+
+    #[test]
     fn r2_1_a_read_only_place_is_named_and_gets_no_folder() -> Outcome {
         let home = TempDir::new()?;
         set_mode(home.path(), 0o555)?;
@@ -1252,6 +1379,100 @@ async fn r2_1_a_read_finishes_while_a_100_000_row_write_still_holds_its_transact
 }
 
 #[tokio::test]
+async fn r2_16_what_follows_a_commit_sees_it_and_runs_before_the_next_job_and_before_the_caller_hears()
+-> Outcome {
+    let (folder, store) = notebook()?;
+    let file = folder.path().join(FILE_NAME);
+    let (told, heard) = mpsc::channel();
+    let follows = |note: &'static str| {
+        let (told, file) = (told.clone(), file.clone());
+        move |_: &i64| {
+            let seen = Connection::open(&file).map(|other| count(&other));
+            assert_eq!(told.send(format!("{note}, then {seen:?}")), Ok(()));
+        }
+    };
+    let job = |note: &'static str| {
+        let told = told.clone();
+        move |db: &Connection| {
+            add(db, note)?;
+            assert_eq!(told.send(format!("{note} runs")), Ok(()));
+            count(db)
+        }
+    };
+    let (first, second) = tokio::join!(
+        store.write_then(job("first"), follows("first")),
+        store.write_then(job("second"), follows("second"))
+    );
+    assert_eq!((first?, second?), (1, 2));
+    assert_eq!(
+        heard.try_iter().collect::<Vec<_>>(),
+        [
+            "first runs",
+            "first, then Ok(Ok(1))",
+            "second runs",
+            "second, then Ok(Ok(2))"
+        ]
+    );
+    Ok(())
+}
+
+#[tokio::test]
+#[expect(clippy::panic, reason = "the test needs a job that panics")]
+async fn r2_16_nothing_follows_a_job_that_rolled_back() -> Outcome {
+    let (_folder, store) = notebook()?;
+    let (told, heard) = mpsc::channel();
+    let follows = || {
+        let told = told.clone();
+        move |(): &()| assert_eq!(told.send(()), Ok(()))
+    };
+    let refused = store
+        .write_then(|db| Ok(db.execute_batch("SELECT nothing")?), follows())
+        .await;
+    assert!(matches!(refused, Err(StoreError::Sqlite(_))));
+    let broke = store
+        .write_then(
+            |_| -> Result<(), StoreError> { panic!("the job broke") },
+            follows(),
+        )
+        .await;
+    assert!(matches!(broke, Err(StoreError::Panicked(_))));
+    store.write_then(|_| Ok(()), follows()).await?;
+    assert_eq!(heard.try_iter().count(), 1);
+    Ok(())
+}
+
+#[tokio::test]
+#[expect(clippy::panic, reason = "the check breaks each job that added a note")]
+async fn r2_40_a_check_before_the_commit_sees_the_job_s_rows_and_can_break_it() -> Outcome {
+    let (_folder, store) = notebook()?;
+    store.before_commit(|db| {
+        if !matches!(count(db), Ok(0)) {
+            panic!("the check broke");
+        }
+    })?;
+    store.write(|_| Ok(())).await?;
+    let broken = store.write(|db| add(db, "lost")).await;
+    assert!(matches!(broken, Err(StoreError::Panicked(_))));
+    assert_eq!(store.read(count).await?, 0);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r2_16_what_follows_a_commit_runs_when_its_caller_left() -> Outcome {
+    let (_folder, store) = notebook()?;
+    let (told, heard) = mpsc::channel();
+    let write = store.write_then(count, move |_| assert_eq!(told.send(()), Ok(())));
+    tokio::select! {
+        biased;
+        answer = write => return Err(format!("the write ended first: {answer:?}").into()),
+        () = std::future::ready(()) => {}
+    }
+    store.write(count).await?;
+    assert_eq!(heard.try_iter().count(), 1);
+    Ok(())
+}
+
+#[tokio::test]
 async fn r2_1_a_write_whose_caller_left_still_commits_whole() -> Outcome {
     let (_folder, store) = notebook()?;
     let (release, released) = mpsc::channel();
@@ -1367,6 +1588,10 @@ async fn r2_40_a_settings_write_that_panics_before_its_commit_keeps_the_old_valu
                     log_retention_days: None,
                     language: "ar".to_owned(),
                     theme: "dark".to_owned(),
+                    country: Some("IN".to_owned()),
+                    scoring_cap: None,
+                    spend_limit_month_usd: None,
+                    spend_limit_day_usd: None,
                 },
             )?;
             panic!("broke before the commit")
@@ -1381,16 +1606,20 @@ async fn r2_40_a_settings_write_that_panics_before_its_commit_keeps_the_old_valu
 async fn r2_12_the_settings_a_job_sets_read_back_and_null_means_for_good() -> Outcome {
     let folder = TempDir::new()?;
     let store = Store::open(folder.path())?;
-    for (operations_retention_days, log_retention_days, language, theme) in [
-        (Some(30), None, "ar", "dark"),
-        (None, Some(7), "zh", "light"),
-        (Some(365), Some(90), "en", "system"),
+    for (operations_retention_days, log_retention_days, language, theme, country) in [
+        (Some(30), None, "ar", "dark", Some("AE")),
+        (None, Some(7), "zh", "light", None),
+        (Some(365), Some(90), "en", "system", Some("IN")),
     ] {
         let asked = settings::Settings {
             operations_retention_days,
             log_retention_days,
             language: language.to_owned(),
             theme: theme.to_owned(),
+            country: country.map(str::to_owned),
+            scoring_cap: country.map(|_| 8),
+            spend_limit_month_usd: country.map(|_| 12.5),
+            spend_limit_day_usd: country.map(|_| 0.0),
         };
         let sent = asked.clone();
         store.write(move |db| settings::set(db, &sent)).await?;
@@ -1614,4 +1843,73 @@ fn r2_23_ids_are_uuid_v7_strings_that_sort_in_the_order_they_were_made() {
         assert_eq!(id.len(), 36, "{id}");
         assert_eq!(id.as_bytes()[14], b'7', "{id}");
     }
+}
+
+#[tokio::test]
+async fn r4_16_the_preferences_a_job_sets_read_back_whole() -> Outcome {
+    let folder = TempDir::new()?;
+    let store = Store::open(folder.path())?;
+    let fresh = store.read(prefs::get).await?;
+    assert_eq!((fresh.floor, fresh.places), (None, None));
+    assert_eq!(fresh.job_types.as_array().map(Vec::len), Some(8));
+    let asked = prefs::Preferences {
+        titles: json!(["Pilot"]),
+        places: Some(json!([{ "geonames_id": 1_259_229, "label": "Pune", "kind": "city" }])),
+        remote: false,
+        hybrid: true,
+        onsite: false,
+        job_types: json!(["contract"]),
+        floor: Some((1_200_000, "INR".to_owned())),
+        freshness_days: Some(7),
+        exclude_companies: json!(["Acme"]),
+        exclude_keywords: json!(["clearance"]),
+    };
+    let sent = asked.clone();
+    store.write(move |db| prefs::set(db, &sent)).await?;
+    assert_eq!(store.read(prefs::get).await?, asked);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r4_21_suggested_titles_are_old_when_the_resume_changed_after_them() -> Outcome {
+    let folder = TempDir::new()?;
+    let store = Store::open(folder.path())?;
+    let save = |db: &Connection| {
+        let source = resume::Source {
+            markdown: "# Asha Raman".to_owned(),
+            source_format: "typed".to_owned(),
+            source_filename: None,
+            updated_at: 0,
+        };
+        resume::save(db, source, true, true)
+    };
+    store.write(save).await?;
+    assert_eq!(store.read(prefs::suggested).await?, None);
+    store
+        .write(|db| prefs::suggest(db, &json!(["Pilot"]), 1))
+        .await?;
+    let kept = store.read(prefs::suggested).await?;
+    assert_eq!(kept.map(|kept| kept.is_old), Some(false));
+    store.write(save).await?;
+    let kept = store.read(prefs::suggested).await?;
+    assert_eq!(kept.map(|kept| kept.is_old), Some(true));
+    Ok(())
+}
+
+#[tokio::test]
+async fn r4_18_onboarding_starts_at_the_language_and_keeps_the_step_across_a_restart() -> Outcome {
+    let folder = TempDir::new()?;
+    let store = Store::open(folder.path())?;
+    assert_eq!(store.read(onboarding::step).await?, "language");
+    store.write(|db| onboarding::set_step(db, "wanted")).await?;
+    store.close()?;
+    let again = Store::open(folder.path())?;
+    assert_eq!(again.read(onboarding::step).await?, "wanted");
+    assert!(
+        again
+            .write(|db| onboarding::set_step(db, "a step nobody built"))
+            .await
+            .is_err()
+    );
+    Ok(())
 }

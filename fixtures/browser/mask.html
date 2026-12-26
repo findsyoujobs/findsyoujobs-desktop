@@ -1,0 +1,11 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>mask</title>
+<label>Phone <input id="phone" inputmode="tel"></label>
+<script>
+  const phone = document.getElementById("phone");
+  phone.addEventListener("input", () => {
+    const digits = phone.value.replace(/\D/g, "").slice(0, 10);
+    phone.value = digits.length > 6 ? `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}` : digits;
+  });
+</script>

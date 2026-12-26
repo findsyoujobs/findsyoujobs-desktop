@@ -2,21 +2,28 @@ use rusqlite::Connection;
 
 use crate::StoreError;
 
-const GET: &str =
-    "SELECT operations_retention_days, log_retention_days, language, theme FROM settings";
+const GET: &str = "SELECT operations_retention_days, log_retention_days, language, theme, country,
+    scoring_cap, spend_limit_month_usd, spend_limit_day_usd FROM settings";
 const SET: &str = "UPDATE settings
-    SET operations_retention_days = ?1, log_retention_days = ?2, language = ?3, theme = ?4";
+    SET operations_retention_days = ?1, log_retention_days = ?2, language = ?3, theme = ?4,
+      country = ?5, scoring_cap = ?6, spend_limit_month_usd = ?7, spend_limit_day_usd = ?8";
 
 pub(crate) const STATEMENTS: &[&str] = &[GET, SET];
 
 /// The 1 row of settings. `None` keeps the rows or the logs for good. The core owns the words that
-/// `language` and `theme` can hold.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// `language` and `theme` can hold. `country` is null until the user picks 1. No cap and no limit are
+/// null too.
+#[derive(Clone, Debug, PartialEq)]
 pub struct Settings {
     pub operations_retention_days: Option<u16>,
     pub log_retention_days: Option<u16>,
     pub language: String,
     pub theme: String,
+    pub country: Option<String>,
+    /// How many jobs the app scores at once.
+    pub scoring_cap: Option<u8>,
+    pub spend_limit_month_usd: Option<f64>,
+    pub spend_limit_day_usd: Option<f64>,
 }
 
 pub fn get(db: &Connection) -> Result<Settings, StoreError> {
@@ -26,6 +33,10 @@ pub fn get(db: &Connection) -> Result<Settings, StoreError> {
             log_retention_days: row.get(1)?,
             language: row.get(2)?,
             theme: row.get(3)?,
+            country: row.get(4)?,
+            scoring_cap: row.get(5)?,
+            spend_limit_month_usd: row.get(6)?,
+            spend_limit_day_usd: row.get(7)?,
         })
     })?)
 }
@@ -38,6 +49,10 @@ pub fn set(db: &Connection, settings: &Settings) -> Result<(), StoreError> {
             settings.log_retention_days,
             &settings.language,
             &settings.theme,
+            &settings.country,
+            settings.scoring_cap,
+            settings.spend_limit_month_usd,
+            settings.spend_limit_day_usd,
         ),
     )?;
     Ok(())

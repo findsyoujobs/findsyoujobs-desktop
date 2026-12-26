@@ -607,7 +607,7 @@ Flows 4 to 10 are the same for every user: [Apply now][u-flow4], [Casey asks][u-
 |---|---|---|---|
 | Onboarding, language and country | Sets the defaults and the boards | Same | [Onboarding][u-onb] |
 | Onboarding, AI model | API key, subscription or local model | Adds Managed, with sign-in by email, phone and a one-time code, the free applications and an invite code field | [AI model][u-onbai], [Managed][u-onbcredits], [Sign-in][u-v11signin] |
-| Onboarding, the path | A map of the steps, shown only between steps, so each step keeps its own header (maintainer, 2026-12-22) | Same | [Path][u-onbpath] |
+| Onboarding, the card | 1 card holds every step as a row, and the open step unfolds in place. The last step opens Discover (maintainer, 2026-12-25) | Same | [Card][u-onb] |
 | Onboarding, resume to autopilot | Same in both | Same | [Resume][u-onbresume], [Autopilot][u-onbauto] |
 | Tours and Help | 6 tours on a practice job ([R13.17][u-r13-17]) | Same | [Tour 1, step 1][u-tour1], [Help][u-caseyhelp] |
 | Discover and the job | Jobs, the Fit card, the commute times ([R5.38][u-r5-38]) | Same | [Shell][u-shell], [Commute][u-shellroute] |
@@ -639,7 +639,7 @@ Flows 4 to 10 are the same for every user: [Apply now][u-flow4], [Casey asks][u-
 |---|---|---|---|---|
 | [Priya][u-priya] | B.Tech graduate in June 2027, Pune | Career pages, Naukri, foundit, Instahyre | Class 10 and 12 marks, CGPA and backlogs, asked once ([R11.36][u-r11-36]). CTC in lakh ([R11.40][u-r11-40]). A joining date from the graduation month ([R11.39][u-r11-39]). Coding tests show as the next step ([R10.18][u-r10-18]). Fee-asking posts are dropped ([R12.24][u-r12-24]) | Both |
 | [Arjun][u-arjun] | Senior backend engineer, Berlin, EU Blue Card, 3 months' notice to a quarter end | Personio and other ATS boards, StepStone, Xing | 31 March as the earliest start on 10 November ([R11.39][u-r11-39]). Euros gross a year ([R11.40][u-r11-40]). An optional photo stays empty ([R11.41][u-r11-41]). German postings get German answers ([R7.22][u-r7-22]). His employer is skipped ([R5.36][u-r5-36]) | Both |
-| [Dana][u-dana] | Senior PM, Austin, US citizen | Remote jobs limited to named states keep only Texas ones ([R5.37][u-r5-37]) | Work authorization ([R11.1][u-r11-1]). Self-identification gets "I don't wish to answer" ([R11.5][u-r11-5]). Free text passes the fact gate ([R11.42][u-r11-42]). Workday codes come by mail ([R10.10][u-r10-10]) | Both |
+| [Dana][u-dana] | Senior PM, Austin, US citizen | With Texas as her place, remote jobs limited to named states keep only Texas ones ([R5.37][u-r5-37]) | Work authorization ([R11.1][u-r11-1]). Self-identification gets "I don't wish to answer" ([R11.5][u-r11-5]). Free text passes the fact gate ([R11.42][u-r11-42]). Workday codes come by mail ([R10.10][u-r10-10]) | Both |
 | [Asha][u-asha] | Backend engineer, Bengaluru, aiming at Berlin and Sydney, 60 days' notice | StepStone, Totaljobs and CWJobs refuse India. Berlin jobs come from career pages, Xing, Arbeitsagentur and LinkedIn ([board matrix][u-boardmatrix]) | A work right row per country ([R6.20][u-r6-20]). Pay per country ([R11.40][u-r11-40]). The days of notice left on the day ([R11.37][u-r11-37]) | Both |
 | [Mei][u-mei] | Data analyst, Sydney, laid off in November 2026 | Seek, through its own Quick apply ([R11.45][u-r11-45]) | "Available now" ([R11.39][u-r11-39]). Why she left, asked once ([R11.42][u-r11-42]). Base pay plus super ([R11.40][u-r11-40]) | Both |
 | [Rafael][u-rafael] | Frontend engineer, São Paulo, aiming at Lisbon, Portuguese resume | Career pages, Indeed and LinkedIn, the defaults for an untuned country ([R4.30][u-r4-30]) | The visa need ([R4.20][u-r4-20]). Answers in the posting's language ([R7.22][u-r7-22]) | Both |
@@ -878,7 +878,6 @@ The price floor comes from study S7. Sonnet filled 649 submitted forms at a medi
 [u-onb]: https://claude.ai/artifact/J7fTrrcW5i7gaza5C2hf1r#artboard-Onboarding
 [u-onbai]: https://claude.ai/artifact/J7fTrrcW5i7gaza5C2hf1r#artboard-OnbAI
 [u-onbcredits]: https://claude.ai/artifact/J7fTrrcW5i7gaza5C2hf1r#artboard-OnbCredits
-[u-onbpath]: https://claude.ai/artifact/J7fTrrcW5i7gaza5C2hf1r#artboard-OnbPath
 [u-onbresume]: https://claude.ai/artifact/J7fTrrcW5i7gaza5C2hf1r#artboard-OnbResume
 [u-onbauto]: https://claude.ai/artifact/J7fTrrcW5i7gaza5C2hf1r#artboard-OnbAutopilot
 [u-tour1]: https://claude.ai/artifact/J7fTrrcW5i7gaza5C2hf1r#artboard-TourFirst1

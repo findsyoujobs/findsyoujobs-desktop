@@ -1,15 +1,42 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import { startApplicant } from "./applicant/store";
+import { startApplications } from "./applications/tracker";
+import { startDiscover } from "./discover/store";
+import { startOnboarding } from "./onboarding/store";
+import { startResume } from "./resume/resume";
+import { startMailbox } from "./settings/mail";
+import { startModels } from "./settings/models";
 import { startShell } from "./shell";
+import { startUsage } from "./usage/store";
+import { startWanted } from "./wanted/store";
 import "./index.css";
 
 const root = document.getElementById("root");
 if (!root) {
   throw new Error("ui/index.html has no element with the id root");
 }
+const usage = startUsage();
+const models = startModels(usage.refresh);
+const resume = startResume();
+const wanted = startWanted();
+const applicant = startApplicant();
+const discover = startDiscover(() => applications.refresh());
+const applications = startApplications(applicant, discover.refresh);
 createRoot(root).render(
   <StrictMode>
-    <App store={startShell()} />
+    <App
+      store={startShell()}
+      onboarding={startOnboarding(models, resume, wanted, discover)}
+      discover={discover}
+      applicant={applicant}
+      applications={applications}
+      resume={resume}
+      models={models}
+      wanted={wanted}
+      mailbox={startMailbox(applications.refresh)}
+      usage={usage}
+    />
   </StrictMode>,
 );

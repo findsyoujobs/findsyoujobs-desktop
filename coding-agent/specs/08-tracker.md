@@ -40,16 +40,16 @@ The user tracks every application on 1 screen: what's saved, what waits on a ref
 
 | # | Requirement | Label, source |
 |---|---|---|
-| <a id="r8-1"></a>R8.1 | The Applications screen shows 1 column per stage: Saved, Seeking referral, Applied, Interviewing, Offer, and Rejected unless "Hide rejected" is on (the default) | Requirement, [`ui.md` section 4.5][ui-4.5] |
+| <a id="r8-1"></a>R8.1 | The Applications screen shows 1 column per stage: Queued, Seeking referral, Applied, Interviewing, Offer and Rejected. "Hide rejected" is off at first. When it is on, a line says how many it hides, also in a search. "Seeking referral" shows only while it holds a card, until the Referrals screen is built | Requirement, [`ui.md` section 4.5][ui-4.5] |
 | <a id="r8-2"></a>R8.2 | Each card shows the 4 segments and the next step computed per [`ui.md` section 4.5][ui-4.5] | Requirement, [`ui.md`][ui] |
 | <a id="r8-3"></a>R8.3 | The filters: search over title and company; Priority (All, P0 to P3); Found by (Anyone, You, Casey, Autopilot), from who saved the card | Requirement, [`ui.md`][ui]; "Found by" values are a Decision taken by the agent |
 | <a id="r8-4"></a>R8.4 | Moving a card writes a stage-change event. The first move into Applied stamps `applied_at` | Requirement, old app `application_events` |
-| <a id="r8-5"></a>R8.5 | Notes save as the user types (debounced 800 ms) and write a notes event at most once per editing session | Requirement, Python notes event |
+| <a id="r8-5"></a>R8.5 | Notes save as the user types. While 1 save runs, the app holds the later words and sends them in 1 next save, so it needs no timer (ban B2). Notes changes in a row by the same person or agent are 1 event, at the time of the last | Requirement, Python notes event |
 | <a id="r8-6"></a>R8.6 | A card's activity lists its events and its operations together, newest first | Requirement, Python activity route |
 | <a id="r8-7"></a>R8.7 | Archive hides a card; Deleted applications lists archived cards with Restore and Delete forever; an archived card is deleted after 30 days (a setting) | Requirement, old app lifecycle |
 | <a id="r8-8"></a>R8.8 | Add application logs a job the user applied to outside the app: a link (read as in step 5) or the posting's text, plus the title, company, stage, notes, and optional resume and cover letter files (PDF, DOCX; 20 MB each). With neither a link nor text, it returns `no_identity`, which asks for 1 of them: without either, the job has no key to dedupe on | Requirement, Python manual add (`sidecar/app/api/applications.py`, `_identity` refuses the same case) |
 | <a id="r8-9"></a>R8.9 | An uploaded file is stored once by its SHA-256 under `<data>/uploads/`, and a row per card per kind points at it. Removing the last row that points at a file deletes the file | Requirement, old app `documents` ([`data-model.md`][datamodel] 3.2) |
-| <a id="r8-10"></a>R8.10 | "Move to Discover" removes the card and its generated documents after a confirm, and keeps the job on the Discover screen | Requirement, Python card menu |
+| <a id="r8-10"></a>R8.10 | "Remove" takes a card that was not sent off the board and puts its job back in Discover. It stops the work on the card. "Undo" brings the card back as it was, with its resume, its notes and its history. The app refuses to remove a card that the employer has or may have (`already_sent`) | Requirement, Python card menu. "Undo" in place of a confirm: Decision taken by the agent after the [user walk of 2026-12-26][user-walk], S7 |
 | <a id="r8-11"></a>R8.11 | The referrals segment is done when an ask to at least 1 contact for the job was sent, active while a draft or send runs, failed when the last attempt failed, and to do otherwise. A cancelled ask counts as not sent | Requirement; fixes old app S-C1 |
 | <a id="r8-12"></a>R8.12 | A contact is a person: name, title, company, headline, LinkedIn URL (unique when present), connection degree (unknown allowed). Contacts are reused across every job at their company | Requirement, old app `contacts` |
 | <a id="r8-13"></a>R8.13 | The audience tag comes from the title and headline by the old app's rules, and the user can change it | Requirement, old app `playbooks.py` |
@@ -64,22 +64,24 @@ The user tracks every application on 1 screen: what's saved, what waits on a ref
 
 ## 5. Design
 
-### 5.1 Migration 0007
+### 5.0 What is built
+
+The first slice is built: the board, the search, "Hide rejected", Add application, the detail, the stage, the notes and the history. It covers [R8.1][R8.1], [R8.4][R8.4], [R8.5][R8.5] and [R8.8][R8.8] without the files, and [R8.21][R8.21] without the mail link.
+
+- **Tables.** [`0006_applications.sql`][built-tables] creates `applications` and `application_events`. An application points at its job and copies no field of it. An event names who made the change.
+- **Actions.** `applications.list`, `applications.get`, `applications.add_manual`, `applications.move`, `applications.update`, `applications.archive`, `applications.remove` and `applications.restore`. Each write of an application and its event is 1 transaction.
+- **Rules.** A move to the stage the application already has writes nothing. The history follows the order of the writes, so a clock that moves back does not reorder it.
+- **1 application for 1 role.** The database holds 1 row for each job. `jobs.apply` on a job that has an application gives that one back. On another posting of the same role, it answers `already_tracked` until the user says "They're different". The check runs in the write that starts the application, so 2 callers at once start 1.
+- **Remove and undo.** `applications.remove` keeps the row with `removed_at` ([`0019_removed_applications.sql`][built-removed]), and every other query leaves it out. `applications.restore` clears it. If the removal stopped the writing of the resume, the writing starts again. A job that starts again after a removal gets the same row and the same resume. The history does not name a removal or an archive.
+- **Archive.** `applications.archive` sets `archived_at`. The switch "Show archived" shows the archived cards in their columns, each with "Bring back". A move to a stage other than Rejected, by the user or by a mail, brings a card back. "Delete forever" and the deletion after 30 days ([R8.7][R8.7]) are not built.
+- **Sent.** An application counts as sent when it has a date of sending, when it stands in Applied, Interviewing or Offer, or when a form went out or may have. The app computes this for each read.
+- **Stage.** The user moves a stage with the select in the detail. Dragging a card is not built.
+
+These parts are not built: the segments on a card, Priority, Found by, Deleted applications, the uploaded files, the operations in the activity, contacts, the Referrals screen and drafts.
+
+### 5.1 The next migration
 
 ```sql
-ALTER TABLE applications ADD COLUMN saved_by TEXT NOT NULL DEFAULT 'user' CHECK (saved_by IN ('user','agent','schedule'));
-ALTER TABLE applications ADD COLUMN applied_at INTEGER;
-
-CREATE TABLE application_events (
-  id             TEXT PRIMARY KEY,
-  application_id TEXT NOT NULL REFERENCES applications(id) ON DELETE CASCADE,
-  kind           TEXT NOT NULL CHECK (kind IN ('stage_change','notes','archive','unarchive')),
-  from_stage     TEXT,
-  to_stage       TEXT,
-  created_at     INTEGER NOT NULL
-);
-CREATE INDEX ix_application_events ON application_events (application_id, created_at);
-
 CREATE TABLE uploads (
   id                TEXT PRIMARY KEY,
   application_id    TEXT NOT NULL REFERENCES applications(id) ON DELETE CASCADE,
@@ -152,13 +154,15 @@ ALTER TABLE settings ADD COLUMN referrals_per_job INTEGER NOT NULL DEFAULT 3;
 
 | Action | Cost, reversibility | What it does |
 |---|---|---|
-| `applications.columns` | Free, Read | Every card with its job, score, segments, next step and priority, filtered |
+| `applications.list` | Free, Read | Every card with its job, stage and dates. The score, the segments, the next step and the priority join it later. The UI filters |
 | `applications.get` | Free, Read | 1 card with its documents, uploads, contacts and activity |
 | `applications.move` | Free, ReversibleWrite | [R8.4][R8.4] |
 | `applications.update` | Free, ReversibleWrite | Notes, priority |
-| `applications.archive`, `applications.restore`, `applications.delete_forever` | Free, ReversibleWrite | [R8.7][R8.7] |
+| `applications.archive` | Free, ReversibleWrite | [R8.7][R8.7] |
+| `applications.remove` | Free, ReversibleWrite | [R8.10][R8.10] |
+| `applications.restore` | LlmSpend, ReversibleWrite | [R8.7][R8.7], [R8.10][R8.10]. It spends only when it starts a stopped writing again |
+| `applications.delete_forever` | Free, Irreversible | [R8.7][R8.7] |
 | `applications.add_manual` | Free, ReversibleWrite | [R8.8][R8.8] |
-| `applications.unsave` | Free, ReversibleWrite | [R8.10][R8.10] |
 | `uploads.attach`, `uploads.remove`, `uploads.open` | Free, ReversibleWrite / Read | [R8.9][R8.9] |
 | `contacts.list`, `contacts.add`, `contacts.update`, `contacts.move`, `contacts.archive` | Free | [R8.12][R8.12] to [R8.15][R8.15] |
 | `referrals.candidates`, `referrals.add_candidate`, `referrals.select` | Free | Candidates per job, the user's selection |
@@ -206,7 +210,7 @@ Lane `ai_writing`, priority 2. Input: contact id, job id, guidance. The run read
 
 | # | Outcome | Depends on | Done check |
 |---|---|---|---|
-| T8.1 | Migration 0007; the applications actions, events, archive, purge, unsave | Step 7 | The application tests pass |
+| T8.1 | The applications actions and events, built in [section 5.0][s50]; purge | Step 7 | The application tests pass |
 | T8.2 | Add application with uploads; content-addressed storage | T8.1 | The upload tests pass |
 | T8.3 | Contacts, audience tags, the Referrals stages, aging, referral candidates | T8.1 | The contact and aging tests pass |
 | T8.4 | The draft prompt and playbooks carried per [Q-PROMPTS][q-prompts]; the `draft` operation; messages and templates | T8.3, step 6's T6.1 | The draft and message tests pass |
@@ -246,6 +250,12 @@ Lane `ai_writing`, priority 2. Input: contact id, job id, guidance. The run read
 [datamodel-3.2]: ../../../finds-you-jobs/docs/internal/data-model.md#32-the-pipeline
 [q-prompts]: ../docs/design/README.md#18-decisions-made
 [s6]: #6-tests
+[s50]: #50-what-is-built
+[built-removed]: ../../crates/store/migrations/0019_removed_applications.sql
+[user-walk]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-26-user-walk/report.md
+[built-tables]: ../../crates/store/migrations/0006_applications.sql
+[R8.5]: 08-tracker.md#r8-5
+[R8.21]: 08-tracker.md#r8-21
 [talk]: ../talk.md
 [ui]: ui.md
 [message]: ../docs/design/linkedin.md#66-the-message-and-the-people-who-receive-it

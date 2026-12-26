@@ -1,18 +1,29 @@
-import { Failure } from "../Failure";
-import { languages } from "../i18n/i18n";
+import { useSyncExternalStore } from "react";
+import { Details } from "../applicant/Details";
+import type { ApplicantStore } from "../applicant/store";
+import type { ApplicationsStore } from "../applications/tracker";
 import { Icon, type IconName } from "../icons";
-import type { Ready, Unsaved } from "../shell";
+import type { Ready } from "../shell";
+import type { UsageStore } from "../usage/store";
+import { Wanted } from "../wanted/Wanted";
+import type { WantedStore } from "../wanted/store";
 import { About } from "./About";
+import { AiModels } from "./AiModels";
 import { General } from "./General";
+import { Mailbox } from "./Mailbox";
+import type { MailboxStore } from "./mail";
+import type { ModelsStore } from "./models";
+import { NotSaved } from "./NotSaved";
 
-export type Section = "general" | "about";
+export type Section = "general" | "models" | "wanted" | "applicant" | "mailbox" | "about";
 
 type Group = { title: string; items: readonly { section: Section; icon: IconName }[] };
-type Props = { shell: Ready; wide: boolean; section: Section; open: (section: Section) => void };
+type Props = { shell: Ready; applicant: ApplicantStore; models: ModelsStore; wanted: WantedStore; mailbox: MailboxStore; applications: ApplicationsStore; usage: UsageStore; wide: boolean; section: Section; open: (section: Section) => void };
 
-function Sections({ shell: { t, system }, section, open }: Omit<Props, "wide">) {
+function Sections({ shell: { t, system }, section, open }: Pick<Props, "shell" | "section" | "open">) {
   const groups: readonly Group[] = [
-    { title: t("settings.start_here"), items: [{ section: "general", icon: "gear" }] },
+    { title: t("settings.start_here"), items: [{ section: "general", icon: "gear" }, { section: "models", icon: "spark" }] },
+    { title: t("settings.job_search"), items: [{ section: "wanted", icon: "search" }, { section: "applicant", icon: "people" }, { section: "mailbox", icon: "mail" }] },
     { title: t(`settings.computer.${system}`), items: [{ section: "about", icon: "info" }] },
   ];
   return (
@@ -44,33 +55,18 @@ function Sections({ shell: { t, system }, section, open }: Omit<Props, "wide">) 
   );
 }
 
-function NotSaved({ shell: { t, settings }, unsaved: { change, error, retry } }: { shell: Ready; unsaved: Unsaved }) {
-  const [wanted, kept] =
-    change.language === undefined
-      ? [t(`general.${change.theme ?? settings.theme}`), t(`general.${settings.theme}`)]
-      : [languages[change.language].name, languages[settings.language].name];
-  return (
-    <Failure
-      t={t}
-      title={t("unsaved.title", { value: wanted })}
-      holds={t("unsaved.still", { value: kept })}
-      error={error}
-      again={t("unsaved.retry")}
-      retry={retry}
-    />
-  );
-}
-
-export function Settings({ shell, wide, section, open }: Props) {
+export function Settings({ shell, applicant, models, wanted, mailbox, applications, usage, wide, section, open }: Props) {
   const { t, unsaved } = shell;
   const title = t(`settings.${section}`);
+  const details = useSyncExternalStore(applicant.subscribe, applicant.read);
+  const holdsUnsaved = section === "applicant" && details.phase === "known" && (details.unsaved !== undefined || details.refused.size > 0);
   return (
     <main className={`grid min-h-0 ${wide ? "grid-cols-[236px_minmax(0,1fr)]" : "grid-cols-[212px_minmax(0,1fr)]"}`}>
       <Sections shell={shell} section={section} open={open} />
       <section aria-label={title} className="flex min-h-0 flex-col">
         <div className="flex items-start justify-between gap-4 px-7 pt-[18px]">
           <h2 className="text-[26px] font-extrabold tracking-[-0.02em]">{title}</h2>
-          {!unsaved && (
+          {!unsaved && !holdsUnsaved && (
             <p className="flex items-center gap-1.5 rounded-full bg-goodSoft px-[11px] py-[5px] text-[11.5px] font-bold text-goodInk">
               <Icon name="check" size={13} />
               {t("settings.saved")}
@@ -78,8 +74,18 @@ export function Settings({ shell, wide, section, open }: Props) {
           )}
         </div>
         <div className="flex min-h-0 max-w-[776px] flex-1 flex-col gap-4 overflow-y-auto px-7 pt-4 pb-[26px]">
-          {unsaved && <NotSaved shell={shell} unsaved={unsaved} />}
-          {section === "general" ? <General shell={shell} /> : <About shell={shell} />}
+          <NotSaved shell={shell} />
+          {section === "general" && <General shell={shell} />}
+          {section === "models" && <AiModels shell={shell} store={models} usage={usage} />}
+          {section === "wanted" && (
+            <>
+              <Wanted shell={shell} store={wanted} />
+              <p className="text-[12.5px] text-ink3">{t("wanted.next_scan")}</p>
+            </>
+          )}
+          {section === "applicant" && <Details shell={shell} store={applicant} />}
+          {section === "mailbox" && <Mailbox shell={shell} store={mailbox} applications={applications} />}
+          {section === "about" && <About shell={shell} />}
         </div>
       </section>
     </main>

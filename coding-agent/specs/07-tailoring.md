@@ -107,7 +107,7 @@ A document's state is computed, never stored ([`AGENTS.md`][agents] 1 source of 
 
 ### 5.2 The renderer
 
-`crates/docs/src/markdown.rs`: markdown in the old app's dialect (headings, bold, italic, code, links limited to `http`, `https`, `mailto`, `tel`, lists, quotes, tables, rules, paragraphs) to HTML, a port of `mdHtml.ts`'s `mdToHtml` direction. The action `docs.render` returns that HTML for the editor. `ui/src/resume/` keeps `domToMarkdown` only. `resume.css` lives in `crates/docs/` and is embedded in the PDF page and served to the UI by `docs.render`'s output, so 1 file styles both.
+`crates/docs/src/markdown.rs`: markdown in the old app's dialect (headings, bold, italic, code, links limited to `http`, `https`, `mailto`, `tel`, lists, quotes, tables, rules, paragraphs) to HTML, a port of `mdHtml.ts`'s `mdToHtml` direction. The action `docs.render` returns that HTML for the editor. `ui/src/resume/` keeps `domToMarkdown` only. `resume.css` lives in `crates/docs/` and is embedded in the PDF page and served to the UI by `docs.render`'s output, so 1 file styles both. It names DejaVu Sans because on Linux, Chrome draws bold Arabic with a regular font and a faked bold when `resume.css` names no Arabic font. The PDF then loses its bold when the app reads it back.
 
 ### 5.3 The first slice of `cdp` and `browser`
 
@@ -147,6 +147,20 @@ A document's state is computed, never stored ([`AGENTS.md`][agents] 1 source of 
 - **The guidance dialog** (`sm`): 1 text area, "What should this version do differently?", and Regenerate.
 - **Settings, Documents** (Job search group): 2 cards, Resume tailoring and Cover letter (old app D46). Resume tailoring has "Make it when I apply", its model (step 3's route) and "Edit prompt". Cover letter has the same model and prompt rows, and 1 line saying the app writes a letter only when a form requires one. Below, "Location on your documents" with the 3 choices; the same setting shows in Settings, Applying from step 11, which says it's shared (old app D70).
 - **A missing browser:** Export PDF shows the missing-browser state of step 9 [R9.9][R9.9], with its action ([R7.12][R7.12]).
+
+**Built today: the button "Start application", which runs `jobs.apply`, and a tailored resume to read, edit, write again and export.** A press sends nothing. Sending is a second act in the application: "Review and send" names what goes out and to whom, and "Send to" with the company's name starts the run of [step 11][11applier]. A resume written before the last change of My resume says so on the card, in the detail and beside the button that sends, each with "Write it again". These parts are not built: Apply with referral, the cover letter, Settings, Documents, the location setting ([R7.7][R7.7]), the priority ([R7.4][R7.4]), the title swap ([R7.21][R7.21]), the translation ([R7.22][R7.22]), the company brief, the prompt editor, and the Activity row that quotes a posting's text aimed at an AI ([R7.23][R7.23]). These parts differ from the sections above (Decisions taken by the agent):
+
+- **The model writes no word of the resume.** It reads My resume as numbered lines and answers with the numbers to use, in their new order. The app copies those lines. A long line has numbered parts, which are the sentences of a text or the items of a list of skills. In a line of skills the model can change the order, and it keeps every skill or leaves out the whole line. In a line under a job or a project it can leave sentences out, and it can't change their order. It keeps the summary whole or leaves out all of it.
+- An answer that holds any other word of a resume, a number that no line has, or the same line twice is held back. So is an answer that keeps a part of a line of skills or of the summary, and one that leaves a job with no line when My resume has lines for that job. The next try names each finding. After 3 answers that fail, the operation ends as `gate_failed` and the user reads the findings. This is how the app meets [R7.18][R7.18] and [R7.19][R7.19].
+- Jobs, degrees and dated entries stay in the order of My resume, each under its own employer. The name, the contact lines, the employers, the titles and the dates always stay. The name and the contact lines are not in the prompt.
+- A skill takes the posting's spelling only when a fixed list says that both names mean the same, such as Postgres and PostgreSQL.
+- A second check then reads the finished text line by line against My resume. It does not see the model's answer. The app keeps a resume only when each line is in My resume, under the same heading and the same employer.
+- The user's own edits are saved as typed. The words that My resume does not hold show under "Not in My resume".
+- The liveness check reads no job board. It uses the last scan, and a job which that scan found closed gets no resume.
+- An answer that is not the JSON object ends as `document_unparseable`, with no second call.
+- The PDF goes to the Downloads folder with no save dialog. Its name is "Asha Raman Resume - Tideline.pdf".
+- When the AI provider can't serve, the writing waits and the screen says for what ([step 3 section 5.7][s3-built]). It then goes on from the answers it has, after a restart of the app too, so the candidate pays for no answer twice.
+- The schema is `crates/store/migrations/0012_documents.sql`.
 
 ## 6. Tests
 
@@ -245,6 +259,7 @@ A document's state is computed, never stored ([`AGENTS.md`][agents] 1 source of 
 [R6.21]: 06-scoring.md#r6-21
 [regions-7]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-21-competitors-and-regions/README.md#7-features-in-the-market-watch-against-the-specs
 [R7.24]: 07-tailoring.md#r7-24
+[s3-built]: 03-llm.md#57-the-ui
 [R7.25]: #r7-25
 [R3.7]: 03-llm.md#r3-7
 [R3.19]: 03-llm.md#r3-19

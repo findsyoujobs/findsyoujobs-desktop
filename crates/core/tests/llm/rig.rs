@@ -1,8 +1,10 @@
 use std::error::Error;
 use std::fs;
 use std::pin::pin;
+use std::sync::Arc;
 use std::time::Duration;
 
+use findsyoujobs_core::clock::{Clock, Seam};
 use findsyoujobs_core::error::ErrorCode;
 use findsyoujobs_core::llm::{
     Call, Client, Engine, Failure, Kind, Message, Progress, Provider, Reply, Request, Role, Url,
@@ -16,6 +18,8 @@ use tokio_util::sync::CancellationToken;
 
 pub type Outcome = Result<(), Box<dyn Error>>;
 
+/// 2025-12-23 00:00:00 UTC.
+pub const START: i64 = 1_766_448_000_000;
 pub const KEY: &str = "key-of-the-candidate";
 pub const PROMPT: &str = "THE PROMPT'S OWN WORDS";
 pub const REPLY: &str = "THE REPLY'S OWN WORDS";
@@ -75,6 +79,7 @@ pub fn text(piece: &str) -> Said {
 
 pub struct Rig {
     pub fake: FakeLlm,
+    pub seam: Seam,
     pub cancel: CancellationToken,
     client: Client,
     said: watch::Sender<Vec<Said>>,
@@ -82,10 +87,12 @@ pub struct Rig {
 
 impl Rig {
     pub async fn start() -> Result<Self, Box<dyn Error>> {
+        let (clock, seam) = Clock::seam(START, 0);
         Ok(Self {
             fake: FakeLlm::start().await?,
+            seam,
             cancel: CancellationToken::new(),
-            client: Client::new()?,
+            client: Client::new(Arc::new(clock))?,
             said: watch::Sender::default(),
         })
     }
@@ -177,8 +184,8 @@ pub fn user(text: &str) -> Message {
 }
 
 /// Runs `call` beside `steps`, and ends with the call, [`soon`]. A call that ends too early leaves
-/// the rest of the steps undone, so its test fails and does not hang. The call looks first each
-/// time, so it sees a cancel before the step that comes after it.
+/// the rest of the steps undone, so its test fails and does not hang. The call looks first each time,
+/// so it sees a deadline before the step that comes after it.
 pub async fn beside<T>(
     call: impl Future<Output = T>,
     steps: impl Future<Output = Outcome>,
@@ -197,7 +204,7 @@ pub async fn beside<T>(
     soon(ended).await?
 }
 
-/// Lets the running call see what the test just did.
+/// Lets the running call see the time that the test just moved.
 pub async fn the_call_looks() {
     tokio::task::yield_now().await;
 }

@@ -116,9 +116,25 @@ test.each([
   ["a second line", "ink3", ["bg", "panel"]],
   ["a group label in the Settings nav", "mute", ["panel"]],
   ["the saved pill", "goodInk", ["bg/goodSoft"]],
+  ["the resume check's title", "warnInk", ["bg/warnSoft"]],
+  ["a line the resume check quotes", "ink2", ["bg/warnSoft"]],
+  ["the bar over a file the app read", "ink2", ["bg/accSoft"]],
+  ["the words on a resume's page", "ink2", ["panel"]],
   ["a failure's title", "bad", ["bg/badSoft"]],
   ["a failure's line and its code", "ink2", ["bg/badSoft"]],
   ["a primary button", "white", ["acc"]],
+  ["the stage and the date on a card", "goodInk", ["panel"]],
+  ["the badge of an application the user logged, and who made a change", "ink2", ["panel/fill", "bg/fill"]],
+  ["who made a change, for Casey", "accText", ["bg/accSoft"]],
+  ["a line of the job search form", "mute", ["panel"]],
+  ["a wrong amount of pay", "bad", ["panel"]],
+  ["a mail in an application", "ink3", ["bg"]],
+  ["a mail that fits no application, or more than 1", "warnInk", ["panel", "bg"]],
+  ["a coding test on a card", "warnInk", ["panel"]],
+  ["a mailbox that waits for the user's pick", "warnInk", ["panel/warnSoft"]],
+  ["a provider that is not set up or not tested", "ink2", ["panel/fill"]],
+  ["a provider that works", "goodInk", ["panel", "panel/goodSoft"]],
+  ["a provider that does not work", "bad", ["panel", "panel/badSoft"]],
 ])("R1.18: %s keeps a contrast of 4.5 in light and dark", (_what, text, backgrounds) => {
   for (const selector of [":root", ':root[data-theme="dark"]']) {
     const tokens = { ...declared(selector), white: "#ffffff" };
@@ -131,7 +147,7 @@ test.each([
 
 test("no component holds a word a user reads or hears", () => {
   const found = components().flatMap((file) => literals(file).map((text) => ({ file, text })));
-  expect(found.filter(({ file, text }) => file !== "ui/src/Sidebar.tsx" || !wordmark.includes(text))).toEqual([]);
+  expect(found.filter(({ file, text }) => file !== "ui/src/Wordmark.tsx" || !wordmark.includes(text))).toEqual([]);
   expect(found.map(({ text }) => text)).toEqual(wordmark);
 });
 

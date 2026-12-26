@@ -1,0 +1,114 @@
+import type { Input } from "../api/client";
+import type { ErrorCode, MailboxStatus, MailFolder, MailSignal, MailStatus } from "../api/types";
+
+const folders: readonly MailFolder[] = [
+  { name: "INBOX", label: "INBOX" },
+  { name: "Jobs &ANw-", label: "Jobs Ü" },
+];
+
+/** A rejection at 9:40 UTC on Dec 9 2026, which the app ties to no application. */
+export function mail(more: Partial<MailSignal> = {}): MailSignal {
+  return {
+    id: "mail-1",
+    sender: "no-reply@greenhouse.example",
+    sender_name: "Tideline",
+    subject: "Your application to Tideline",
+    received_at: Date.UTC(2026, 11, 9, 9, 40),
+    kind: "rejection",
+    sorted_by: "rule",
+    code: null,
+    link: null,
+    due_on: null,
+    moved_to: null,
+    beside: [],
+    ...more,
+  };
+}
+
+/** The core's mailbox as the app sees it: what each change leaves behind. */
+export function fakeMail() {
+  let status: MailStatus = { is_on: false, agreed_at: null, uses_model: false, mailbox: null, is_checking: false };
+  let signals: MailSignal[] = [];
+
+  function change(next: Partial<MailboxStatus>): void {
+    if (status.mailbox) status = { ...status, mailbox: { ...status.mailbox, ...next } };
+  }
+
+  function connect({ address, host, port }: Input<"mail.connect">): void {
+    const reads = status.mailbox?.address === address ? status.mailbox.reads : null;
+    status = { ...status, mailbox: { address, host, port, reads, read_at: null, error_code: null } };
+  }
+
+  function set({ reads, uses_model }: Input<"mail.settings.set">): void {
+    if (typeof uses_model === "boolean") status = { ...status, uses_model };
+    if (!reads) return;
+    const folder = reads.folder ?? null;
+    change({ reads: { folder, label: folders.find(({ name }) => name === folder)?.label ?? folder } });
+  }
+
+  function attach({ mail_id }: Input<"mail.attach">): MailSignal {
+    const found = signals.find(({ id }) => id === mail_id);
+    if (!found) throw new Error(`the fake core has no mail ${mail_id}`);
+    const attached: MailSignal = { ...found, moved_to: "rejected", beside: [{ id: "Backend Engineer", title: "Backend Engineer", company: "Tideline" }] };
+    signals = signals.map((one) => (one === found ? attached : one));
+    return attached;
+  }
+
+  return {
+    /** Mail is on, and 1 mailbox is connected. */
+    connected(mailbox: Partial<MailboxStatus> = {}, kept: MailSignal[] = []): void {
+      const whole: MailboxStatus = { address: "asha@example.com", host: "imap.example.com", port: 993, reads: { folder: null, label: null }, read_at: null, error_code: null };
+      status = { ...status, is_on: true, agreed_at: 0, mailbox: { ...whole, ...mailbox } };
+      signals = kept;
+    },
+    /** Ends a check, and gives the event the core sends for it. */
+    end(how: MailSignal[] | ErrorCode) {
+      const failed = typeof how === "string";
+      status = { ...status, is_checking: false };
+      change(failed ? { error_code: how } : { error_code: null, read_at: Date.UTC(2026, 11, 9, 11, 14) });
+      if (!failed) signals = how;
+      return {
+        type: "operation.changed",
+        id: "check-1",
+        kind: "mail_check",
+        state: failed ? ("failed" as const) : ("succeeded" as const),
+        error_code: failed ? how : null,
+        progress: null,
+        progress_note: null,
+      };
+    },
+    run(name: string, input: unknown): unknown {
+      switch (name) {
+        case "mail.enable":
+          status = { ...status, is_on: true, agreed_at: 0 };
+          return status;
+        case "mail.disable":
+          status = { ...status, is_on: false, is_checking: false };
+          return status;
+        case "mail.connect":
+          connect(input as Input<"mail.connect">);
+          return status;
+        case "mail.disconnect":
+          status = { ...status, mailbox: null };
+          signals = [];
+          return status;
+        case "mail.settings.set":
+          set(input as Input<"mail.settings.set">);
+          return status;
+        case "mail.check_now":
+          status = { ...status, is_checking: true };
+          return status;
+        case "mail.status":
+          return status;
+        case "mail.folders":
+          return { folders };
+        case "mail.signals":
+          return { total: signals.length, signals };
+        case "mail.attach":
+          return attach(input as Input<"mail.attach">);
+        default:
+          return undefined;
+      }
+    },
+  };
+}

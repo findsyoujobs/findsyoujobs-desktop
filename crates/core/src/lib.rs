@@ -1,11 +1,30 @@
 pub mod app;
+pub mod applicant;
+pub mod applications;
+pub mod apply;
+pub mod browser;
 pub mod clock;
+pub mod countries;
 pub mod dispatch;
+pub mod documents;
 pub mod error;
 pub mod event;
+pub mod jobs;
 pub mod link;
 pub mod llm;
+pub mod mail;
+pub mod onboarding;
+pub mod places;
+pub mod prefs;
+pub mod resume;
+pub mod runner;
+pub mod scan;
+pub mod scoring;
+pub mod secrets;
 pub mod settings;
+pub mod sources;
+pub mod titles;
+pub mod usage;
 
 pub struct Identity {
     pub name: &'static str,
@@ -21,4 +40,11 @@ pub fn identity() -> Identity {
         data_folder: "findsyoujobs",
         version: env!("CARGO_PKG_VERSION"),
     }
+}
+
+/// The names of the environment variables behind the test seams of `coding-agent/docs/test.md`
+/// section 6.1. The app reads them only in a build with the `test-seams` feature.
+pub mod seams {
+    pub const CLOCK: &str = "FINDSYOUJOBS_CLOCK";
+    pub const MAIL_AUTHORITY: &str = "FINDSYOUJOBS_MAIL_AUTHORITY";
 }

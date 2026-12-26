@@ -7,9 +7,15 @@ use super::{Call, Provider};
 use crate::error::{CoreError, ErrorCode};
 
 /// A reply with a status other than 200.
-pub(super) fn before_a_stream(call: &Call<'_>, status: u16, body: &[u8]) -> CoreError {
+pub(super) fn before_a_stream(
+    provider: Provider,
+    key: Option<&str>,
+    model: Option<&str>,
+    status: u16,
+    body: &[u8],
+) -> CoreError {
     let error = error_in(body).unwrap_or_default();
-    let named = match call.provider {
+    let named = match provider {
         Provider::OpenRouter => open_router(status, &error),
         Provider::Anthropic => anthropic(status, &error),
         Provider::OpenAi => open_ai(status, &error),
@@ -17,9 +23,12 @@ pub(super) fn before_a_stream(call: &Call<'_>, status: u16, body: &[u8]) -> Core
         Provider::OpenCode => open_code(status, &error),
         Provider::Local => None,
     };
-    let code = named.unwrap_or_else(|| any(call.model, status, &error));
-    let words = words(&error).unwrap_or_else(|| String::from_utf8_lossy(body).into_owned());
-    failure(call, code, &format!("{status} {words}"))
+    let code = named.unwrap_or_else(|| any(model, status, &error));
+    let words = match error {
+        Value::Null => String::from_utf8_lossy(body).into_owned(),
+        error => words(&error),
+    };
+    failure(key, code, &format!("{status} {words}"))
 }
 
 /// A reply with status 200 that is no stream of events. Its body can be an answer, so the detail
@@ -35,7 +44,7 @@ pub(super) fn instead_of_a_stream(call: &Call<'_>, content_type: &str, body: &[u
     if body.trim_ascii_start().starts_with(b"<") {
         detail = format!("{detail}: {}", String::from_utf8_lossy(body));
     }
-    failure(call, ErrorCode::UnknownReply, &detail)
+    failure(call.key, ErrorCode::UnknownReply, &detail)
 }
 
 /// An `error` object inside a reply with status 200.
@@ -56,8 +65,11 @@ pub(super) fn inside_a_stream(call: &Call<'_>, error: &Value) -> CoreError {
         },
         _ => ErrorCode::UnknownReply,
     };
-    let words = words(error).unwrap_or_else(|| "an error with no message".to_owned());
-    failure(call, code, &format!("inside the stream: {words}"))
+    failure(
+        call.key,
+        code,
+        &format!("inside the stream: {}", words(error)),
+    )
 }
 
 /// The error behind a stop reason that the tables name.
@@ -69,7 +81,7 @@ pub(super) fn of_stop(call: &Call<'_>, reason: &str, why: &str) -> Option<CoreEr
                 call.request.kind.name(),
                 call.request.max_tokens
             );
-            return Some(failure(call, ErrorCode::ReplyCut, &detail));
+            return Some(failure(call.key, ErrorCode::ReplyCut, &detail));
         }
         (_, "refusal" | "content_filter") | (Provider::Zai | Provider::ZaiCoding, "sensitive") => {
             ErrorCode::RefusedContent
@@ -78,7 +90,7 @@ pub(super) fn of_stop(call: &Call<'_>, reason: &str, why: &str) -> Option<CoreEr
         _ => return None,
     };
     let detail = format!("the reply stopped at {reason} {why}");
-    Some(failure(call, code, detail.trim_end()))
+    Some(failure(call.key, code, detail.trim_end()))
 }
 
 fn error_in(body: &[u8]) -> Option<Value> {
@@ -169,10 +181,10 @@ fn open_code(status: u16, error: &Value) -> Option<ErrorCode> {
     (status == 401 && error["type"] == "authentication_error").then_some(ErrorCode::AuthFailed)
 }
 
-fn any(model: &str, status: u16, error: &Value) -> ErrorCode {
-    let says = |words| message(error).is_some_and(|message| message.contains(words));
+fn any(model: Option<&str>, status: u16, error: &Value) -> ErrorCode {
+    let says = |words: &str| message(error).is_some_and(|message| message.contains(words));
     match status {
-        404 if says(model) => ErrorCode::ModelUnavailable,
+        404 if model.is_some_and(says) => ErrorCode::ModelUnavailable,
         400 if says("is not a valid model ID") => ErrorCode::ModelUnavailable,
         429 => ErrorCode::RateLimited,
         500..=599 => ErrorCode::ProviderError,
@@ -195,21 +207,21 @@ fn error_type(error: &Value) -> Option<&str> {
 
 /// The provider's names for the error, its message and a moderator's reasons. The other fields stay
 /// out, because `flagged_input` and `patterns` can quote the prompt.
-fn words(error: &Value) -> Option<String> {
+fn words(error: &Value) -> String {
     let mut words = Vec::new();
     words.extend(error["code"].as_str());
     words.extend(error["type"].as_str());
     words.extend(error_type(error));
-    words.push(message(error)?);
+    words.push(message(error).unwrap_or("with no message"));
     if let Some(reasons) = error["metadata"]["reasons"].as_array() {
         words.extend(reasons.iter().filter_map(Value::as_str));
     }
-    Some(words.join(" "))
+    words.join(" ")
 }
 
 /// Hides the key, because a provider can repeat it in its message.
-fn failure(call: &Call<'_>, code: ErrorCode, detail: &str) -> CoreError {
-    match call.key {
+fn failure(key: Option<&str>, code: ErrorCode, detail: &str) -> CoreError {
+    match key {
         Some(key) if !key.is_empty() => CoreError::new(code, detail.replace(key, "[the key]")),
         _ => CoreError::new(code, detail),
     }

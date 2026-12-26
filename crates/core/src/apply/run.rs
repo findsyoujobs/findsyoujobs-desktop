@@ -1,0 +1,413 @@
+//! The `apply` operation, from a queued application to a settled one.
+
+use std::sync::{Arc, OnceLock};
+
+use findsyoujobs_docs::about;
+use findsyoujobs_store::apply::{self, End, EvidenceFrom, Status};
+use findsyoujobs_store::jobs::{self, Job};
+use findsyoujobs_store::{applicant, applications, documents, resume};
+use tokio::select;
+use tokio::sync::broadcast::error::RecvError;
+
+use super::ask::Material;
+use super::fill::{Filler, Stop};
+use super::form::{Button, Sheet};
+use super::rules::Me;
+use super::submit::{self, Clicked, Shown, keep_end};
+use super::words::Said;
+use super::{ApplyTo, folder_of, refusal};
+use crate::app::{NoInput, NoOutput};
+use crate::applicant::{Facts, saved};
+use crate::browser::{BrowserError, Jar, Node, PageError};
+use crate::clock::Deadline;
+use crate::countries::COUNTRIES;
+use crate::documents as writing;
+use crate::error::{CoreError, ErrorCode};
+use crate::places::{self, Located};
+use crate::prefs;
+use crate::runner::kinds::OpCtx;
+
+/// From a posting to its form, or through its pages.
+const MOST_PAGES: usize = 20;
+/// A press that changes nothing, this often in a row, ends the run.
+const MOST_IDLE: u8 = 3;
+/// The first click, and 2 more after the form itself named what to put right.
+const MOST_CLICKS: u8 = 3;
+/// Fewer fields than this, with no email and no file among them, are a search or a sign-up.
+const FEWEST_FIELDS: usize = 4;
+
+const CLOSED: [&str; 19] = [
+    "you are looking for doesn t exist",
+    "no longer open",
+    "no longer accepting",
+    "no longer available",
+    "no longer active",
+    "not accepting applications",
+    "position has been filled",
+    "job has been filled",
+    "job not found",
+    "page not found",
+    "posting not found",
+    "job has expired",
+    "posting has expired",
+    "position is closed",
+    "job is closed",
+    "posting is closed",
+    "might have closed",
+    "may have closed",
+    "has been removed",
+];
+
+/// What the store holds for 1 application.
+struct Found {
+    job: Job,
+    link: String,
+    document_id: String,
+    tailored: String,
+    /// The candidate's own resume, which the tailored one is a choice of.
+    own: String,
+    facts: Facts,
+    learned: Vec<(String, String)>,
+    applied_to: Vec<String>,
+}
+
+pub(crate) async fn run(run: OpCtx, input: ApplyTo) -> Result<NoOutput, CoreError> {
+    let started = Arc::new(OnceLock::new());
+    let (cancel, core) = (run.cancel.clone(), run.core.clone());
+    let ended = select! {
+        biased;
+        () = cancel.cancelled() => None,
+        ended = whole(run, input, &started) => Some(ended),
+    };
+    if let Some(ended) = ended {
+        return ended;
+    }
+    if let Some(id) = started.get().cloned() {
+        let now = core.clock.now();
+        core.store
+            .write(move |db| apply::cancelled(db, &id, now))
+            .await?;
+    }
+    Err(CoreError::new(
+        ErrorCode::Cancelled,
+        "the run was cancelled",
+    ))
+}
+
+async fn whole(
+    run: OpCtx,
+    input: ApplyTo,
+    started: &OnceLock<String>,
+) -> Result<NoOutput, CoreError> {
+    let id = input.application_id;
+    run.progress(0.0, "resume");
+    let found = found(&run, &id).await?;
+    let ctx = run.core.clone();
+    let (application, operation, now) = (id.clone(), run.id.clone(), ctx.clock.now());
+    let (document, link) = (found.document_id.clone(), found.link.clone());
+    let start = move |db: &_| apply::start(db, &application, &operation, &document, &link, now);
+    let run_id = ctx.store.write(start).await?;
+    started.get_or_init(|| run_id.clone());
+    let end = match sent(run, &run_id, id, found).await {
+        Ok(end) => end,
+        Err(stop) => {
+            let end = End {
+                status: stop.status,
+                code: Some(stop.code.to_string()),
+                evidence_from: (stop.status == Status::NotSubmitted).then_some(EvidenceFrom::Page),
+                evidence: String::new(),
+                detail: stop.detail,
+                final_url: String::new(),
+            };
+            keep_end(&ctx, &run_id, &end).await?;
+            return Err(CoreError::new(stop.code, end.detail));
+        }
+    };
+    match end.code {
+        None => Ok(NoOutput {}),
+        Some(code) => Err(CoreError::new(
+            crate::settings::known("code", &code)?,
+            end.detail,
+        )),
+    }
+}
+
+/// Reads all that the form may ask, once nothing writes the application's resume any more.
+async fn found(run: &OpCtx, id: &str) -> Result<Found, CoreError> {
+    let ctx = &run.core;
+    let written = async {
+        loop {
+            let mut events = ctx.events.subscribe();
+            let id = id.to_owned();
+            let is_written = ctx.store.read(move |db| {
+                let last = documents::last_run(db, &id, writing::KIND)?;
+                Ok(!last.as_ref().is_some_and(writing::is_going))
+            });
+            if is_written.await? {
+                return Ok::<_, CoreError>(());
+            }
+            if let Err(error @ RecvError::Closed) = events.recv().await {
+                return Err(CoreError::new(
+                    ErrorCode::ResumeNotWritten,
+                    error.to_string(),
+                ));
+            }
+        }
+    };
+    let written = ctx.clock.within(Deadline::RESUME_WRITTEN, written).await;
+    let late = |_| {
+        CoreError::new(
+            ErrorCode::ResumeNotWritten,
+            "the resume is not ready in time",
+        )
+    };
+    written.map_err(late)??;
+    let id = id.to_owned();
+    let read = move |db: &_| {
+        if let Some(refused) = refusal(db, &id)? {
+            return Ok(Err(refused));
+        }
+        let missing = |what: &str| Ok(Err((ErrorCode::UnknownApplication, what.to_owned())));
+        let Some((application, _)) = applications::get(db, &id)? else {
+            return missing("the application is gone");
+        };
+        let (Some((job, _)), Some(document), Some(own), Some(link)) = (
+            jobs::get(db, &application.job_id)?,
+            documents::newest(db, &id)?,
+            resume::get(db)?,
+            application.url,
+        ) else {
+            return missing("its job, its resume or its link is gone");
+        };
+        let questions = applicant::questions(db)?.into_iter();
+        let learned = questions.filter_map(|question| Some((question.key, question.answer?)));
+        Ok(Ok((
+            (job, document, own, link),
+            (learned.collect(), apply::applied_to(db, &id)?),
+            applicant::facts(db)?,
+        )))
+    };
+    let ((job, document, own, link), (learned, applied_to), facts) = ctx
+        .store
+        .read(read)
+        .await?
+        .map_err(|(code, detail)| CoreError::new(code, detail))?;
+    Ok(Found {
+        job,
+        link,
+        document_id: document.id,
+        tailored: document.written.markdown,
+        own: own.source.markdown,
+        facts: saved(facts)?,
+        learned,
+        applied_to,
+    })
+}
+
+async fn place_of(job: &Job, facts: &Facts) -> Result<Option<Located>, CoreError> {
+    let posted = places::index().await?.locate(&job.location_text);
+    let home = COUNTRIES
+        .iter()
+        .find(|country| country.code == facts.country);
+    let own = |text: &String| (!text.is_empty()).then(|| text.clone());
+    Ok(posted.or_else(|| {
+        home.map(|country| Located {
+            city: own(&facts.city),
+            region: own(&facts.region),
+            country,
+        })
+    }))
+}
+
+async fn sent(run: OpCtx, run_id: &str, application: String, found: Found) -> Result<End, Stop> {
+    let ctx = run.core.clone();
+    let folder = folder_of(&ctx, run_id);
+    let person = about(&found.own);
+    let facts = found.facts.or(Facts::of_resume(&person));
+    let pdf = writing::printed(&ctx, &found.tailored, "Resume").await?;
+    let name = format!("{} {} Resume", facts.first_name, facts.last_name);
+    let resume = writing::keep(folder.clone(), &name, "pdf", pdf).await?;
+    let prefs = prefs::get(ctx.clone(), NoInput {}).await?;
+    let mut me = Me {
+        place: place_of(&found.job, &facts).await?,
+        facts,
+        about: person,
+        floor: prefs.pay_floor.map(|floor| (floor.amount, floor.currency)),
+        learned: found.learned.into_iter().collect(),
+        company: found.job.company.clone(),
+        applied_to: found.applied_to,
+        today: [1970, 1, 1],
+        resume,
+        has_code_apart: false,
+    };
+    let tab = ctx.browser.open(Jar::Profile).await?;
+    let sheet = Sheet::new(ctx.clone(), tab);
+    match sheet.load(&found.link).await {
+        Err(BrowserError::Page(PageError::HttpStatus {
+            status: 404 | 410,
+            url,
+        })) => {
+            return Err(Stop::new(Status::Failed, ErrorCode::PostingClosed, url));
+        }
+        loaded => loaded?,
+    }
+    run.progress(0.1, "opening");
+    let sheet = Arc::new(to_the_form(sheet).await?);
+    me.today = sheet.today().await?;
+    let material = Material {
+        facts: me.sheet(),
+        resume: found.own,
+        posting: format!(
+            "Title: {}\nCompany: {}\nLocation: {}\n\n{}",
+            found.job.title.trim(),
+            found.job.company.trim(),
+            found.job.location_text.trim(),
+            found.job.description.trim()
+        ),
+    };
+    let ids = (run_id.to_owned(), application);
+    through(Filler::new(run, ids, folder, sheet, me, material)).await
+}
+
+/// What stops the app on a page, whatever fields it has.
+async fn stopped(sheet: &Sheet) -> Result<Vec<String>, Stop> {
+    let sights = sheet.sights().await?;
+    if sights.iter().any(|sight| sight.passwords > 0) {
+        let detail = "the form is behind an account";
+        return Err(Stop::new(Status::Blocked, ErrorCode::AccountNeeded, detail));
+    }
+    if sights.iter().any(|sight| sight.challenge) {
+        let detail = "the page shows a CAPTCHA";
+        return Err(Stop::new(Status::Blocked, ErrorCode::CaptchaShown, detail));
+    }
+    Ok(sights.into_iter().map(|sight| sight.mark).collect())
+}
+
+/// Goes from the posting to the page with its form, which may be another tab.
+async fn to_the_form(mut sheet: Sheet) -> Result<Sheet, Stop> {
+    let not_found = |detail: &str| Err(Stop::new(Status::Failed, ErrorCode::FormNotFound, detail));
+    for _ in 0..MOST_PAGES {
+        sheet.end_banner().await?;
+        let marks = stopped(&sheet).await?;
+        let spots = sheet.seen_fields().await?;
+        let asks_contact = spots.iter().any(|spot| {
+            let label = Said::new(&spot.field.label);
+            spot.field.control == super::form::Control::File || label.has_any(&["email", "e mail"])
+        });
+        if !spots.is_empty() && asks_contact || spots.len() >= FEWEST_FIELDS {
+            return Ok(sheet);
+        }
+        let sights = sheet.sights().await?;
+        let lines = sights
+            .iter()
+            .flat_map(|sight| sight.lines.iter().chain([&sight.title]));
+        for line in lines {
+            if Said::new(line).has_any(&CLOSED) {
+                return Err(Stop::new(
+                    Status::Failed,
+                    ErrorCode::PostingClosed,
+                    line.clone(),
+                ));
+            }
+        }
+        let buttons = sheet.buttons().await?;
+        let opens = buttons
+            .into_iter()
+            .filter_map(|(node, one)| Some((one.opens_form()?, node)));
+        let opens = opens.min_by_key(|(at, _)| *at);
+        if let Some((_, node)) = opens
+            && sheet.click(&node).await?.opened
+        {
+            sheet = sheet.opened().await?;
+            continue;
+        }
+        if sheet.changed(&marks, Deadline::FORM_SHOWS).await?.is_none() {
+            return not_found("the page shows no form and no way to one");
+        }
+    }
+    not_found("the posting leads from page to page")
+}
+
+/// The button that sends the form, or else the one that opens its next page.
+fn onward(buttons: Vec<(Node, Button)>) -> Option<(Node, Button)> {
+    let rank = |one: &Button| match (one.sends(), one.moves_on()) {
+        (true, _) if one.submits => Some(0),
+        (true, _) => Some(1),
+        (_, true) => Some(2),
+        _ => None,
+    };
+    let ranked = buttons
+        .into_iter()
+        .filter_map(|both| Some((rank(&both.1)?, both)));
+    ranked.min_by_key(|(rank, _)| *rank).map(|(_, both)| both)
+}
+
+/// Fills page after page, sends the form once, and settles it.
+async fn through(mut filler: Filler) -> Result<End, Stop> {
+    let stuck = |detail: &str| Stop::new(Status::Failed, ErrorCode::FormStuck, detail);
+    let sheet = Arc::clone(&filler.sheet);
+    let (mut clicks, mut idle, mut blocked) = (0, 0, 0);
+    for _ in 0..MOST_PAGES {
+        filler.run.progress(0.3, "filling");
+        filler.fill_page().await?;
+        let marks = stopped(&sheet).await?;
+        let Some((node, button)) = onward(sheet.buttons().await?) else {
+            return Err(stuck("the form has no button to send it or to go on"));
+        };
+        if button.off {
+            return Err(stuck(&format!("the button \"{}\" is off", button.text)));
+        }
+        if !button.sends() {
+            filler.picture().await?;
+            sheet.remember_errors().await?;
+            sheet.click(&node).await?;
+            let is_new = sheet.changed(&marks, Deadline::FORM_SHOWS).await?.is_some();
+            let errors = Shown::read(&sheet).await?.errors;
+            if errors.is_empty() && is_new {
+                idle = 0;
+                filler.turn();
+                continue;
+            }
+            idle += 1;
+            if idle == MOST_IDLE {
+                return Err(stuck(&format!("\"{}\" opens no next page", button.text)));
+            }
+            filler.put_right(errors);
+            continue;
+        }
+        let refused = sheet.refusals().await?;
+        if clicks == MOST_CLICKS {
+            let detail = format!("the form still refuses after {MOST_CLICKS} tries");
+            return Err(Stop::new(
+                Status::NotSubmitted,
+                ErrorCode::SubmitRefused,
+                detail,
+            ));
+        }
+        if !refused.is_empty() {
+            clicks += 1;
+            filler.put_right(refused);
+            continue;
+        }
+        filler.picture().await?;
+        let before = Shown::before(&sheet).await?;
+        let run = filler.run.clone();
+        let told = move || run.progress(0.9, "sending");
+        let ctx = filler.run.core.clone();
+        let sheet = Arc::clone(&sheet);
+        match submit::press(ctx, sheet, filler.run_id.clone(), node, before, told).await? {
+            Clicked::Ended(end) => return Ok(end),
+            Clicked::Wrong(fields) => {
+                clicks += 1;
+                filler.put_right(fields);
+            }
+            Clicked::Not(error) => {
+                blocked += 1;
+                if blocked == MOST_IDLE {
+                    return Err(stuck(&error.to_string()));
+                }
+            }
+        }
+    }
+    Err(stuck("the form has too many pages"))
+}

@@ -70,7 +70,7 @@ Every job on the Discover screen carries a score from 0 to 100 that reads as wor
 Scoring lives in `crates/core/src/scoring/` (the brief has no scoring crate, and 1 module per method fits in `core`).
 
 - `keyword.rs`: a port of `deterministic.py` and `level.rs` of `level.py`, pure functions.
-- `llm.rs`: builds the prompt from the routed `score` prompt (default text per the [Q-PROMPTS][q-prompts] decision), calls `llm::complete`, parses the 4 blocks. A reply that misses `===SCORE===` or gives a value outside 0 to 100 is `score_unparseable`, counted as a reached failure.
+- `llm.rs`: builds the prompt from the routed `score` prompt (default text per the [Q-PROMPTS][q-prompts] decision), calls `llm::complete`, parses the 4 blocks. The posting is the last text of the prompt, so no line in it can end its block. A reply with no whole score from 0 to 100, no reason or no breakdown is `score_unparseable`, counted as a reached failure. A 5th reason and a 13th table row are cut. A factor line with no known axis or no value from 0 to 1 is left out, so that axis shows as not assessed.
 - `jev.rs`: the decisions client (1 POST through the `llm` crate's HTTP client, so it lands in `llm_calls` with OpenRouter's reported cost) and the request builder with the bands and questions carried verbatim ([Q-PROMPTS][q-prompts]).
 - `weights.rs`: the method tables, the presets, `total(factors, weights, location_penalty)`.
 - `fits.rs`: [R6.13][R6.13].
@@ -120,6 +120,7 @@ The stale mark is computed on read: `score_method <> 'keyword' AND scored_resume
 
 | Action | Cost, reversibility | What it does |
 |---|---|---|
+| `scoring.score` | LlmSpend, Read | Scores 1 posting against 1 resume, both given as text, with the connected model. It stores nothing, so it needs no job and no saved resume. `scoring.rescore` and `scoring.explain` run the same call and store its result |
 | `scoring.rescore` | LlmSpend or Free, ReversibleWrite | 1 job, the method in Settings, `requested_by` the caller |
 | `scoring.explain` | LlmSpend, ReversibleWrite | [R6.4][R6.4] |
 | `scoring.retry_failed` | LlmSpend, ReversibleWrite | Resets the attempts of failed jobs and queues them |
@@ -137,6 +138,21 @@ The stale mark is computed on read: `score_method <> 'keyword' AND scored_resume
 - **Settings, Scoring:** the method menu ([R6.10][R6.10]), each row with its price and prerequisite; automatic scoring on or off and the batch cap; the presets with the sliders behind "Adjust weights".
 - **Settings, Prompts** (in the Casey group, after AI providers): 1 row per editable prompt with Edit, Test and Reset; the editor is a plain monospace text area with the default shown beside it.
 - **Onboarding** gains the scoring method question on the "Connect an LLM" step, defaulting to keyword when the user skips ([R6.11][R6.11]).
+
+**Built today: LLM scoring of the jobs in Discover, on a press.** The other 2 methods, automatic scoring, the presets, the prompt editor, the 3 flags and the bench are not built. These parts differ from the sections above (Decisions taken by the agent):
+
+- The schema is `crates/store/migrations/0009_scoring.sql`. It has no `score_method` column, because 1 method exists.
+- No scan and no schedule starts a paid call. The list says "Jobs to score: 40", and "Score now" scores the jobs of the tab and the filters that the user sees. The press carries that number, and the run never scores more jobs than it.
+- `scoring.run` queues 1 operation per job, all in 1 batch. `scoring.status` counts the batch, and `scoring.stop` cancels what is left of it. The scores that the run has by then stay.
+- `scoring.rescore` takes 1 job. It makes no call while the job's score still stands.
+- A score stands while the posting and the resume are the ones that the model read. A scan that finds another title, pay or text for the posting marks the score as old. A resume edit does so when it adds more than 300 characters since the last large edit ([R6.5][R6.5]). An old score shows until a new one replaces it.
+- The filter "Score at least" keeps a job that has no score yet, so "Score now" still finds it.
+- A closed, trashed or tracked job gets no score. Neither does one with fewer than 200 characters of text ([R6.6][R6.6]).
+- Each reason is a fit or a gap, and it quotes the posting. The app drops a reason whose quoted words are not in the posting. If none is left, the call failed with `score_unparseable`. So the Fit card shows the model's own reasons, up to 3 fits and 3 gaps, in place of the computed ones of [R6.13][R6.13].
+- A failure that has nothing to do with the job, such as a refused key or no credit, ends the run, and the list names it. Any other failure stays on its job, and the run goes on.
+- A job whose connection broke keeps that error, and the run goes on. Once 3 jobs of a run lost their connection, the run ends, because the network is then gone. A lost connection does not count as a failed call of the job.
+- After 3 failed calls for 1 job, a run leaves that job out ([R6.7][R6.7]). "Try again" on the job still works. A call that the provider turned away for its rate limit does not count.
+- If the app dies during a call, that call is lost and may have been paid for. The job then counts under "Jobs to score" again, and the user decides. The app never repeats that call by itself. The jobs that waited go on after the restart.
 
 ## 6. Tests
 

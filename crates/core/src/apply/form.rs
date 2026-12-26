@@ -1,0 +1,598 @@
+//! What the app sees of a form, and its only way to touch it.
+
+use std::path::Path;
+use std::time::Duration;
+
+use serde::Deserialize;
+use serde::de::DeserializeOwned;
+use serde_json::json;
+
+use super::words::Said;
+use crate::browser::{
+    BrowserError, Key, MousePath, Node, Page, PageError, Pressed, Tab, TypingPlan,
+};
+use crate::clock::Deadline;
+use crate::dispatch::Ctx;
+
+const FORM: &str = include_str!("form.js").trim_ascii_end();
+const KEY_GAP: Duration = Duration::from_millis(12);
+/// However long a text is, typing it takes no longer.
+const LONGEST_TYPING: Duration = Duration::from_secs(2);
+const MOUSE_POINTS: u32 = 6;
+const MOUSE_GAP: Duration = Duration::from_millis(8);
+
+/// How the candidate would put an answer in a field.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(super) enum Control {
+    Text,
+    LongText,
+    Select,
+    /// A list that opens under a field, and that typing narrows.
+    Combobox,
+    /// Workday's list of chips. It opens on a click, looks up what is typed on Enter, and may ask for
+    /// a branch before its leaf.
+    Prompt,
+    /// A button that opens a list.
+    Menu,
+    /// A text field that suggests, and that forgets a text nobody picked.
+    Typeahead,
+    Checkbox,
+    Checkboxes,
+    Radio,
+    /// 2 buttons, Yes and No.
+    Buttons,
+    File,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+pub(super) struct Choice {
+    pub label: String,
+    pub on: bool,
+}
+
+/// What the form says is wrong with a field.
+#[derive(Clone, Debug, Deserialize)]
+pub(super) struct FormError {
+    pub words: String,
+    /// It came up after the last [`Sheet::remember_errors`].
+    pub is_new: bool,
+}
+
+/// 1 question of a form.
+#[derive(Clone, Debug, Deserialize)]
+pub(super) struct Field {
+    /// The heading above it.
+    pub section: String,
+    /// The name of the group it is in, such as "From" for a month and a year.
+    pub within: String,
+    pub label: String,
+    pub control: Control,
+    /// The type of the input, such as `date`.
+    pub kind: String,
+    pub required: bool,
+    pub multiple: bool,
+    pub value: String,
+    pub on: bool,
+    pub limit: Option<usize>,
+    /// What the empty field shows, such as "MM/DD/YYYY".
+    pub format: String,
+    /// It is there to catch a robot.
+    pub trap: bool,
+    pub error: Option<FormError>,
+    /// Why the browser itself would not send the form with what the field holds.
+    pub refusal: Option<String>,
+    /// All the words around it.
+    pub about: String,
+    pub choices: Vec<Choice>,
+}
+
+/// Which question a field is, across the times the form draws it. A field's id is no key, because
+/// Workday and SmartRecruiters number their ids anew at each load.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub(super) struct FieldKey {
+    pub section: String,
+    pub within: String,
+    pub label: String,
+    /// How many fields before it have the same words.
+    pub nth: usize,
+}
+
+/// A field and its nodes, which end when the form draws it again.
+#[derive(Clone, Debug)]
+pub(super) struct Spot {
+    pub node: Node,
+    pub key: FieldKey,
+    pub field: Field,
+    /// The node of each choice of a group.
+    pub choices: Vec<Node>,
+}
+
+/// A field, or 1 choice of the field before it.
+#[derive(Deserialize)]
+struct Seen {
+    field: Option<Field>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub(super) struct Button {
+    pub text: String,
+    /// It submits an HTML form.
+    pub submits: bool,
+    pub link: bool,
+    /// It is in the page's header, its navigation or its footer.
+    pub outside: bool,
+    pub off: bool,
+    /// The heading above it.
+    pub section: String,
+    /// The words of the layer it floats in, such as a cookie banner.
+    pub over: String,
+}
+
+const SENDS: [&str; 14] = [
+    "submit",
+    "submit application",
+    "submit your application",
+    "submit my application",
+    "submit this application",
+    "send application",
+    "send my application",
+    "send",
+    "apply",
+    "apply now",
+    "apply for this job",
+    "complete application",
+    "finish application",
+    "finish",
+];
+const MOVES_ON: [&str; 9] = [
+    "next",
+    "continue",
+    "save and continue",
+    "save continue",
+    "next step",
+    "save and next",
+    "review",
+    "review application",
+    "proceed",
+];
+/// The button that leads straight to an empty form comes first.
+const OPENS: [&str; 12] = [
+    "apply manually",
+    "apply now",
+    "apply for this job",
+    "apply to this job",
+    "apply for this position",
+    "apply for job",
+    "apply online",
+    "apply on company site",
+    "apply here",
+    "start application",
+    "i m interested",
+    "apply",
+];
+const ADDS: [&str; 5] = [
+    "add",
+    "add another",
+    "add work experience",
+    "add experience",
+    "add education",
+];
+/// The buttons of a cookie banner, the ones that give away least first.
+const NO_COOKIES: [&str; 16] = [
+    "reject all",
+    "reject",
+    "decline all",
+    "decline",
+    "deny",
+    "only necessary",
+    "necessary only",
+    "necessary cookies only",
+    "use necessary cookies only",
+    "dismiss",
+    "close",
+    "got it",
+    "ok",
+    "accept",
+    "accept all",
+    "accept cookies",
+];
+
+impl Button {
+    fn is_in_banner(&self) -> bool {
+        Said::new(&self.over).has_any(&["cookie", "cookies"])
+    }
+
+    fn is_one_of(&self, names: &[&str]) -> bool {
+        !self.outside && !self.is_in_banner() && Said::new(&self.text).is_any(names)
+    }
+
+    /// It sends the form it stands under.
+    pub fn sends(&self) -> bool {
+        !self.link && self.is_one_of(&SENDS)
+    }
+
+    /// It opens the next page of a form.
+    pub fn moves_on(&self) -> bool {
+        self.is_one_of(&MOVES_ON)
+    }
+
+    /// How early the app presses it to open the form of a posting.
+    pub fn opens_form(&self) -> Option<usize> {
+        let said = Said::new(&self.text);
+        let at = OPENS.iter().position(|name| said.is(name))?;
+        (self.is_one_of(&OPENS) && !self.off).then_some(at)
+    }
+
+    /// It adds 1 more job or degree to a form.
+    pub fn adds(&self) -> bool {
+        !self.off && self.is_one_of(&ADDS)
+    }
+
+    /// How early the app presses it to be rid of a cookie banner.
+    pub fn ends_banner(&self) -> Option<usize> {
+        let said = Said::new(&self.text);
+        let at = NO_COOKIES.iter().position(|name| said.is(name))?;
+        self.is_in_banner().then_some(at)
+    }
+}
+
+/// What 1 frame of the page shows.
+#[derive(Clone, Debug, Default, Deserialize)]
+pub(super) struct Sight {
+    pub mark: String,
+    pub url: String,
+    pub title: String,
+    pub lines: Vec<String>,
+    pub passwords: usize,
+    pub challenge: bool,
+    pub top: bool,
+    /// Whether the whole page has come.
+    pub ready: bool,
+}
+
+/// The page that holds the form.
+pub(super) struct Sheet {
+    pub tab: Tab,
+    ctx: Ctx,
+}
+
+fn call(what: &str) -> String {
+    format!("(verbs) => ({FORM})(verbs).{what}")
+}
+
+fn typing(text: &str) -> TypingPlan {
+    let count = u32::try_from(text.chars().count()).unwrap_or(u32::MAX);
+    let gap = LONGEST_TYPING.checked_div(count).unwrap_or(KEY_GAP);
+    TypingPlan::even(text, gap.min(KEY_GAP))
+}
+
+pub(super) fn mouse() -> MousePath {
+    MousePath::straight(MOUSE_POINTS, MOUSE_GAP)
+}
+
+impl Sheet {
+    pub fn new(ctx: Ctx, tab: Tab) -> Self {
+        Self { tab, ctx }
+    }
+
+    pub async fn load(&self, url: &str) -> Result<(), BrowserError> {
+        let load = async |page: Page| page.navigate(url).await;
+        self.tab.run(Deadline::PAGE_LOAD, load).await.map(drop)
+    }
+
+    /// The tab that this page opened. This one closes.
+    pub async fn opened(self) -> Result<Self, BrowserError> {
+        let page = self.act(async |page: Page| page.opened().await).await?;
+        let tab = self.tab.beside(page);
+        Ok(Self::new(self.ctx, tab))
+    }
+
+    /// Presses the button of a cookie banner that gives away least.
+    pub async fn end_banner(&self) -> Result<(), BrowserError> {
+        let buttons = self.buttons().await?.into_iter();
+        let buttons = buttons.filter_map(|(node, one)| Some((one.ends_banner()?, node)));
+        match buttons.min_by_key(|(at, _)| *at) {
+            Some((_, node)) => self.click(&node).await.map(drop),
+            None => Ok(()),
+        }
+    }
+
+    async fn act<T, F>(&self, action: impl FnOnce(Page) -> F) -> Result<T, BrowserError>
+    where
+        F: Future<Output = Result<T, PageError>>,
+    {
+        let deadline = Deadline::PAGE_ACTION.plus(LONGEST_TYPING);
+        self.tab.run(deadline, action).await
+    }
+
+    /// What `script` reads, as soon as it reads something, or `None` once `limit` passes.
+    async fn patiently<T: DeserializeOwned>(
+        &self,
+        limit: Deadline,
+        script: String,
+    ) -> Result<Option<T>, BrowserError> {
+        let clock = &self.ctx.clock;
+        let wait = async |page: Page| match clock.within(limit, page.wait_until(&script)).await {
+            Ok(read) => read.map(Some),
+            Err(_) => Ok(None),
+        };
+        self.tab.run(limit.plus(LONGEST_TYPING), wait).await
+    }
+
+    /// Every field that a person sees, once nothing on the page is busy.
+    pub async fn fields(&self) -> Result<Vec<Spot>, BrowserError> {
+        self.patiently::<bool>(Deadline::FORM_BUSY, call("still()"))
+            .await?;
+        self.seen_fields().await
+    }
+
+    /// Every field that a person sees now.
+    pub async fn seen_fields(&self) -> Result<Vec<Spot>, BrowserError> {
+        let read = async |page: Page| page.survey::<Seen>(&call("fields()")).await;
+        let mut spots: Vec<Spot> = Vec::new();
+        for (node, seen) in self.act(read).await? {
+            match seen {
+                Seen { field: Some(field) } => {
+                    let mut key = FieldKey {
+                        section: field.section.clone(),
+                        within: field.within.clone(),
+                        label: field.label.clone(),
+                        nth: 0,
+                    };
+                    let is_twin = |spot: &&Spot| {
+                        (&spot.key.section, &spot.key.within, &spot.key.label)
+                            == (&key.section, &key.within, &key.label)
+                    };
+                    key.nth = spots.iter().filter(is_twin).count();
+                    spots.push(Spot {
+                        node,
+                        key,
+                        field,
+                        choices: Vec::new(),
+                    });
+                }
+                Seen { field: None } => {
+                    if let Some(spot) = spots.last_mut() {
+                        spot.choices.push(node);
+                    }
+                }
+            }
+        }
+        Ok(spots)
+    }
+
+    /// The fields that the browser itself would hold a click on submit for, and why.
+    pub async fn refusals(&self) -> Result<Vec<(FieldKey, String)>, BrowserError> {
+        let spots = self.seen_fields().await?.into_iter();
+        let refused = spots.filter_map(|spot| Some((spot.key, spot.field.refusal?)));
+        Ok(refused.collect())
+    }
+
+    pub async fn buttons(&self) -> Result<Vec<(Node, Button)>, BrowserError> {
+        self.act(async |page| page.survey(&call("buttons()")).await)
+            .await
+    }
+
+    /// Takes every error the page shows now as an old one, which says nothing of the next click.
+    pub async fn remember_errors(&self) -> Result<(), BrowserError> {
+        let script = call("remember()");
+        self.act(async |page| page.survey::<()>(&script).await)
+            .await
+            .map(drop)
+    }
+
+    /// What each frame shows, the page itself first.
+    pub async fn sights(&self) -> Result<Vec<Sight>, BrowserError> {
+        let read = format!(
+            "(verbs) => [[document.body ?? document.documentElement, ({FORM})(verbs).page()]]"
+        );
+        let sights = self.act(async |page| page.survey(&read).await).await?;
+        Ok(sights.into_iter().map(|(_, sight)| sight).collect())
+    }
+
+    /// What a frame shows once it differs from every sight in `known`.
+    pub async fn changed(
+        &self,
+        known: &[String],
+        limit: Deadline,
+    ) -> Result<Option<Sight>, BrowserError> {
+        self.patiently(limit, call(&format!("changed({})", json!(known))))
+            .await
+    }
+
+    /// The options that a field offers for what is typed in it. `None` says that it gave no answer in
+    /// time.
+    async fn options(&self, node: &Node, typed: &str) -> Result<Option<Vec<String>>, BrowserError> {
+        let clock = &self.ctx.clock;
+        let script = format!(
+            "(verbs, node, typed) => verbs.until(() => ({FORM})(verbs).options(node, typed))"
+        );
+        let read = async |page: Page| {
+            let read = page.ask(node, &script, vec![json!(typed)]);
+            match clock.within(Deadline::LIST_OPENS, read).await {
+                Ok(options) => options.map(Some),
+                Err(_) => Ok(None),
+            }
+        };
+        self.act(read).await
+    }
+
+    async fn open(&self, spot: &Spot) -> Result<(), BrowserError> {
+        self.click(&spot.node).await.map(drop)
+    }
+
+    async fn shut(&self, spot: &Spot) -> Result<(), BrowserError> {
+        self.act(async |page| page.press(&spot.node, Key::Escape).await)
+            .await
+    }
+
+    /// Opens a list to read what it offers, and closes it again. A list that waits for a text offers
+    /// nothing yet.
+    pub async fn offered(&self, spot: &Spot) -> Result<Vec<String>, BrowserError> {
+        self.open(spot).await?;
+        let options = self.options(&spot.node, "").await?;
+        self.shut(spot).await?;
+        Ok(options.unwrap_or_default())
+    }
+
+    pub async fn click(&self, node: &Node) -> Result<Pressed, BrowserError> {
+        self.act(async |page: Page| page.click(node, &mouse()).await)
+            .await
+    }
+
+    pub async fn type_text(&self, node: &Node, text: &str) -> Result<(), BrowserError> {
+        let plan = typing(text);
+        match self
+            .act(async |page| page.type_text(node, &plan).await)
+            .await
+        {
+            Err(BrowserError::Page(PageError::ValueChanged { read })) if same_text(&read, text) => {
+                Ok(())
+            }
+            typed => typed.map(drop),
+        }
+    }
+
+    pub async fn select(&self, node: &Node, label: &str) -> Result<(), BrowserError> {
+        self.act(async |page| page.select_option(node, label).await)
+            .await
+    }
+
+    pub async fn set_checked(&self, node: &Node, on: bool) -> Result<(), BrowserError> {
+        self.act(async |page| page.set_checked(node, on, &mouse()).await)
+            .await
+    }
+
+    /// Opens the list of a field, types `typed` when it says something, and clicks the option that
+    /// `choose` takes. It gives that option's words, or `None` when no option will do. Of
+    /// a branch it gives the leaf.
+    pub async fn pick(
+        &self,
+        spot: &Spot,
+        typed: &str,
+        choose: impl Fn(&[String]) -> Option<usize>,
+    ) -> Result<Option<String>, BrowserError> {
+        self.open(spot).await?;
+        if !typed.is_empty() {
+            let plan = typing(typed).staying();
+            self.act(async |page| page.type_text(&spot.node, &plan).await)
+                .await?;
+            if spot.field.control == Control::Prompt {
+                self.act(async |page| page.press(&spot.node, Key::Enter).await)
+                    .await?;
+            }
+        }
+        let offered = self.options(&spot.node, typed).await?.unwrap_or_default();
+        let Some(label) = choose(&offered).and_then(|at| offered.get(at)) else {
+            self.shut(spot).await?;
+            return Ok(None);
+        };
+        if self.take(spot, label).await?.is_none() {
+            return Ok(None);
+        }
+        if spot.field.control != Control::Prompt {
+            return Ok(Some(label.clone()));
+        }
+        let leaves = self.below(&spot.node, &offered).await?;
+        let leaf = match &leaves[..] {
+            [] => return Ok(Some(label.clone())),
+            [only] => only,
+            _ => match choose(&leaves).and_then(|at| leaves.get(at)) {
+                Some(leaf) => leaf,
+                None => {
+                    self.shut(spot).await?;
+                    return Ok(None);
+                }
+            },
+        };
+        self.take(spot, leaf).await
+    }
+
+    /// The options that a branch opened. A leaf opens none.
+    async fn below(&self, node: &Node, offered: &[String]) -> Result<Vec<String>, BrowserError> {
+        let script = format!(
+            "(verbs, node, offered) => verbs.until(() => ({FORM})(verbs).below(node, offered))"
+        );
+        let clock = &self.ctx.clock;
+        let read = async |page: Page| {
+            let read = page.ask(node, &script, vec![json!(offered)]);
+            match clock.within(Deadline::LIST_OPENS, read).await {
+                Ok(leaves) => leaves,
+                Err(_) => Ok(Vec::new()),
+            }
+        };
+        self.act(read).await
+    }
+
+    /// Clicks an option of the list that is open. A list that takes the press and hides leaves the
+    /// click with nothing to land on, so what the field holds says whether the pick worked.
+    async fn take(&self, spot: &Spot, label: &str) -> Result<Option<String>, BrowserError> {
+        let list = format!("(verbs) => ({FORM})(verbs).listed()");
+        let options = async |page: Page| page.survey::<String>(&list).await;
+        let options = self.act(options).await?;
+        let option = options.into_iter().find(|(_, words)| words == label);
+        let Some((option, _)) = option else {
+            self.shut(spot).await?;
+            return Ok(None);
+        };
+        match self.click(&option).await {
+            Err(BrowserError::Page(PageError::ClickNotReceived)) => {}
+            clicked => drop(clicked?),
+        }
+        Ok(Some(label.to_owned()))
+    }
+
+    /// Closes a list that stays open after a pick, as one that takes several does.
+    pub async fn finish(&self, spot: &Spot) -> Result<(), BrowserError> {
+        self.shut(spot).await
+    }
+
+    /// Puts a file in the form and waits until the form shows it.
+    pub async fn upload(&self, node: &Node, file: &Path) -> Result<bool, BrowserError> {
+        let files = [file.to_path_buf()];
+        match self.act(async |page| page.upload(node, &files).await).await {
+            Err(BrowserError::Page(PageError::NodeGone { .. })) => {}
+            sent => sent?,
+        }
+        let name = file.file_name().unwrap_or_default().to_string_lossy();
+        self.holds_file(&name).await
+    }
+
+    pub async fn holds_file(&self, name: &str) -> Result<bool, BrowserError> {
+        let shown = call(&format!("filed({})", json!(name)));
+        let shown: Option<bool> = self.patiently(Deadline::UPLOAD, shown).await?;
+        Ok(shown.is_some())
+    }
+
+    /// The year, the month and the day where the candidate is.
+    pub async fn today(&self) -> Result<[u32; 3], BrowserError> {
+        let read = call("today()");
+        let today: Option<[u32; 3]> = self.patiently(Deadline::LIST_OPENS, read).await?;
+        today.ok_or(BrowserError::Deadline)
+    }
+
+    pub async fn picture(&self) -> Result<Vec<u8>, BrowserError> {
+        self.act(async |page| page.whole_screenshot().await).await
+    }
+}
+
+/// Whether a field holds `text`, in its own format. A phone field puts spaces and brackets around the
+/// same digits.
+pub(super) fn same_text(read: &str, text: &str) -> bool {
+    let bare = |text: &str| -> String {
+        let kept = text.chars().filter(|c| c.is_alphanumeric());
+        kept.flat_map(char::to_lowercase).collect()
+    };
+    let (read, text) = (bare(read), bare(text));
+    let digits = |text: &str| text.trim_start_matches('0').to_owned();
+    if is_number(&read) && is_number(&text) && !text.is_empty() && digits(&read) == digits(&text) {
+        return true;
+    }
+    !text.is_empty()
+        && (read == text || is_number(&text) && !read.is_empty() && text.ends_with(&read))
+}
+
+fn is_number(text: &str) -> bool {
+    text.chars().all(|c| c.is_ascii_digit())
+}

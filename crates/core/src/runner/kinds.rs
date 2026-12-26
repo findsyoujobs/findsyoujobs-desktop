@@ -1,0 +1,141 @@
+use std::sync::{Arc, OnceLock};
+
+use serde_json::Value;
+use tokio_util::sync::CancellationToken;
+
+use super::OperationId;
+use crate::dispatch::{BoxFuture, Ctx, json_call};
+use crate::error::{CoreError, ErrorCode};
+use crate::llm;
+use crate::{apply, documents, mail, scan, scoring, titles};
+
+/// The work of a kind, from an operation's input to its result.
+pub type Run = fn(OpCtx, Value) -> BoxFuture<Result<Value, CoreError>>;
+
+/// 1 kind of long work, such as a scan or an export.
+pub struct KindSpec {
+    pub name: &'static str,
+    /// The lowest number starts first.
+    pub priority: u8,
+    /// Whether its runs need the network, so they wait for it after the computer wakes.
+    pub network: bool,
+    pub retry: Retry,
+    /// [`crate::dispatch::json_call`] wraps a typed function as one.
+    pub run: Run,
+}
+
+/// Where an operation of a kind can be retried.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Retry {
+    /// Anywhere, from the same input.
+    Generic,
+    /// Only on its own screen, which this key of the app's words names.
+    FromSurface(&'static str),
+}
+
+/// Every kind the app can run.
+pub static KINDS: &[KindSpec] = &[
+    KindSpec {
+        name: scan::KIND,
+        priority: 9,
+        network: true,
+        retry: Retry::Generic,
+        run: |ctx, input| json_call(ctx, input, scan::scan),
+    },
+    KindSpec {
+        name: scoring::KIND,
+        priority: 8,
+        network: true,
+        retry: Retry::FromSurface("nav.discover"),
+        run: |ctx, input| json_call(ctx, input, scoring::run_one),
+    },
+    KindSpec {
+        name: documents::KIND,
+        priority: 1,
+        network: true,
+        retry: Retry::FromSurface("nav.applications"),
+        run: |ctx, input| json_call(ctx, input, documents::run),
+    },
+    KindSpec {
+        name: apply::KIND,
+        priority: 1,
+        network: true,
+        retry: Retry::FromSurface("nav.applications"),
+        run: |ctx, input| json_call(ctx, input, apply::run),
+    },
+    KindSpec {
+        name: "llm_test",
+        priority: 0,
+        network: true,
+        retry: Retry::FromSurface("settings.models"),
+        run: |ctx, input| json_call(ctx, input, llm::settings::run_test),
+    },
+    KindSpec {
+        name: titles::KIND,
+        priority: 0,
+        network: true,
+        retry: Retry::FromSurface("settings.wanted"),
+        run: |ctx, input| json_call(ctx, input, titles::run),
+    },
+    KindSpec {
+        name: mail::CHECK,
+        priority: 0,
+        network: true,
+        retry: Retry::FromSurface("settings.mailbox"),
+        run: |ctx, input| json_call(ctx, input, mail::run_check),
+    },
+    KindSpec {
+        name: mail::SORT,
+        priority: 7,
+        network: true,
+        retry: Retry::Generic,
+        run: |ctx, input| json_call(ctx, input, mail::run_sort),
+    },
+];
+
+/// What a run knows and holds.
+#[derive(Clone)]
+pub struct OpCtx {
+    pub id: OperationId,
+    pub kind: &'static str,
+    /// The candidate stopped the run. Each wait of a run also waits on it, because the runner drops
+    /// a run that goes on for 2 s after it.
+    pub cancel: CancellationToken,
+    pub(super) parking: Parking,
+    pub core: Ctx,
+}
+
+/// Where a run says which hold it met.
+#[derive(Clone, Default)]
+pub(super) struct Parking {
+    hold_id: Arc<OnceLock<String>>,
+    is_set: CancellationToken,
+}
+
+impl Parking {
+    /// The hold that the run met. It does not end while the run meets none.
+    pub async fn hold(&self) -> String {
+        self.is_set.cancelled().await;
+        self.hold_id.get().cloned().unwrap_or_default()
+    }
+}
+
+impl OpCtx {
+    /// Makes the run wait for the end of a hold. The runner drops the run, frees its lane and starts
+    /// it again from its input later, so this ends only when the user cancels the run.
+    pub(crate) async fn park(&self, hold_id: &str) -> CoreError {
+        self.parking.hold_id.get_or_init(|| hold_id.to_owned());
+        self.parking.is_set.cancel();
+        self.cancel.cancelled().await;
+        CoreError::new(ErrorCode::Cancelled, "the run was cancelled")
+    }
+
+    /// Tells the window how far the run is, from 0 to 1, and what it does now. Nothing is stored,
+    /// and a call after the run's end does nothing.
+    pub fn progress(&self, done: f32, note: impl Into<String>) {
+        self.core
+            .runner
+            .news
+            .progress(&self.id, self.kind, done, note.into());
+    }
+}

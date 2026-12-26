@@ -33,7 +33,7 @@ fn with_browser(
         PathBuf::from("data-dir-under-test"),
         store,
         Arc::new(Clock::start(0)),
-    );
+    )?;
     ctx.open_link = Arc::new(browser);
     Ok((folder, Dispatcher::start(ACTIONS, || ctx)?))
 }
@@ -250,11 +250,32 @@ async fn r1_9_a_missing_url_a_url_that_is_not_text_and_an_extra_field_are_invali
 
 #[tokio::test]
 async fn r1_9_a_browser_that_does_not_open_is_link_not_opened_with_the_reason() -> Outcome {
-    let (_folder, dispatcher) =
-        with_browser(|_link| Err(io::Error::other("no browser is installed")))?;
+    let (_folder, dispatcher) = with_browser(|_link| Err(io::ErrorKind::NotFound.into()))?;
     assert_eq!(
         open(&dispatcher, json!({ "url": "https://a.b/c" })).await,
-        Err((json!("link_not_opened"), "no browser is installed".into()))
+        Err((json!("link_not_opened"), "entity not found".into()))
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn r1_9_a_link_that_does_not_open_never_shows_in_the_error() -> Outcome {
+    let (_folder, dispatcher) = with_browser(|link| {
+        Err(io::Error::other(format!(
+            "Launcher \"/usr/bin/open\" \"--\" {:?} failed with ExitStatus(1)",
+            link.as_str()
+        )))
+    })?;
+    assert_eq!(
+        open(
+            &dispatcher,
+            json!({ "url": "mailto:someone@a.b?body=private" })
+        )
+        .await,
+        Err((
+            json!("link_not_opened"),
+            "the program that opens links failed".into()
+        ))
     );
     Ok(())
 }
@@ -302,7 +323,7 @@ async fn r1_9_the_app_hands_the_link_to_the_browser_the_os_picks() -> Outcome {
             folder.path().into(),
             Arc::new(Store::open(folder.path())?),
             Arc::new(Clock::start(0)),
-        );
+        )?;
         let dispatcher = Dispatcher::start(ACTIONS, || ctx)?;
         let opened = open(&dispatcher, json!({ "url": "https://a.b/c" })).await;
         assert_eq!(opened, Ok(json!({ "url": "https://a.b/c" })));

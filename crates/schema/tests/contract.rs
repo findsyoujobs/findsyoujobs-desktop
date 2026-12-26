@@ -42,7 +42,12 @@ fn r1_6_every_action_in_the_table_has_an_input_and_an_output_schema() -> Outcome
         for side in ["input", "output"] {
             let schema = target(&contract, &call[side])
                 .ok_or(format!("{}'s {side} names no schema", action.name))?;
-            assert_eq!(schema["type"], json!("object"), "{} {side}", action.name);
+            let object = match &schema["anyOf"][0] {
+                Value::Null => schema,
+                or_null => target(&contract, or_null)
+                    .ok_or(format!("{}'s {side} names no schema", action.name))?,
+            };
+            assert_eq!(object["type"], json!("object"), "{} {side}", action.name);
         }
     }
     Ok(())
@@ -71,6 +76,13 @@ fn r1_6_the_contract_holds_the_error_codes_the_events_and_their_channel() -> Out
             "action_panicked",
             "link_refused",
             "link_not_opened",
+            "unknown_kind",
+            "no_lane",
+            "unknown_operation",
+            "not_retryable",
+            "retry_from_surface",
+            "run_panicked",
+            "cancel_forced",
             "database_too_new",
             "database_unreadable",
             "data_folder_unwritable",
@@ -83,6 +95,7 @@ fn r1_6_the_contract_holds_the_error_codes_the_events_and_their_channel() -> Out
             "credits_out",
             "refused_content",
             "quota_exceeded",
+            "paused",
             "rate_limited",
             "provider_error",
             "timeout",
@@ -93,12 +106,101 @@ fn r1_6_the_contract_holds_the_error_codes_the_events_and_their_channel() -> Out
             "model_unavailable",
             "bad_request",
             "unknown_reply",
-            "cancelled"
+            "cancelled",
+            "no_model",
+            "no_resume",
+            "address_invalid",
+            "key_invalid",
+            "key_missing",
+            "keychain_unavailable",
+            "score_unparseable",
+            "posting_closed",
+            "posting_empty",
+            "resume_flat",
+            "document_unparseable",
+            "gate_failed",
+            "unknown_document",
+            "document_superseded",
+            "browser_missing",
+            "browser_failed",
+            "browser_timed_out",
+            "file_not_written",
+            "titles_unparseable",
+            "no_title",
+            "doc_format_unsupported",
+            "doc_too_large",
+            "doc_empty",
+            "doc_no_text",
+            "doc_unreadable",
+            "doc_unsafe",
+            "doc_password_protected",
+            "doc_timed_out",
+            "text_not_utf8",
+            "pages_no_preview",
+            "pdf_no_text",
+            "unknown_job",
+            "board_unknown",
+            "board_closed",
+            "board_unreachable",
+            "board_busy",
+            "board_unreadable",
+            "no_identity",
+            "not_a_web_link",
+            "already_tracked",
+            "unknown_application",
+            "unknown_question",
+            "needs_answer",
+            "file_needed",
+            "account_needed",
+            "captcha_shown",
+            "email_code_needed",
+            "form_not_found",
+            "form_stuck",
+            "field_not_filled",
+            "submit_refused",
+            "submit_unconfirmed",
+            "already_sent",
+            "application_rejected",
+            "no_link",
+            "resume_not_written",
+            "answers_unparseable",
+            "mail_off",
+            "no_mailbox",
+            "mail_refused",
+            "mail_unreachable",
+            "mail_unreadable",
+            "mail_timeout",
+            "mail_unparseable",
+            "mail_moved",
+            "unknown_mail",
+            "email_invalid",
+            "phone_invalid"
         ]))
     );
+    let events = target(&contract, &properties["event"]).ok_or("the event names no schema")?;
+    let changed = &events["oneOf"][0];
+    assert_eq!(events["oneOf"].as_array().map(Vec::len), Some(1));
     assert_eq!(
-        target(&contract, &properties["event"]).map(|event| &event["not"]),
-        Some(&json!({}))
+        changed["properties"]["type"]["const"],
+        json!("operation.changed")
+    );
+    let fields = BTreeSet::from([
+        "type",
+        "id",
+        "kind",
+        "state",
+        "progress",
+        "progress_note",
+        "error_code",
+    ]);
+    assert_eq!(keys(&changed["properties"]), fields);
+    let required = changed["required"].as_array().ok_or("no required list")?;
+    assert_eq!(
+        required
+            .iter()
+            .filter_map(Value::as_str)
+            .collect::<BTreeSet<_>>(),
+        fields
     );
     assert_eq!(properties["event_channel"], json!({ "const": CORE_EVENT }));
     Ok(())
@@ -154,7 +256,7 @@ const DESCRIBED: &str = concat!(
 /// Why a step stopped.
 #[derive(Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
-enum Reason {
+enum EndReason {
     /// The candidate stopped it.
     Stopped,
     TimedOut,
@@ -175,7 +277,7 @@ enum DescribedEvents {
         /// The step's id.
         step_id: String,
         /// Why the step ended.
-        reason: Reason,
+        reason: EndReason,
     },
     /// A step started on the pages that match `jobs/*/apply`.
     #[serde(rename = "step.started")]
@@ -202,15 +304,15 @@ fn r1_6_the_described_fixture_events_serialize_as_objects_tagged_by_type() -> Ou
     let events = [
         DescribedEvents::Ended {
             step_id: "step-1".into(),
-            reason: Reason::Refused,
+            reason: EndReason::Refused,
         },
         DescribedEvents::Ended {
             step_id: "step-2".into(),
-            reason: Reason::TimedOut,
+            reason: EndReason::TimedOut,
         },
         DescribedEvents::Ended {
             step_id: "step-3".into(),
-            reason: Reason::Stopped,
+            reason: EndReason::Stopped,
         },
         DescribedEvents::Started {
             step_id: "step-4".into(),

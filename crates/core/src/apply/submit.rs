@@ -1,0 +1,537 @@
+//! The point of no return. [`press`] is the 1 place that clicks a form's submit, and the app reads
+//! what became of it (`coding-agent/docs/design/applying.md`, section 5.7).
+
+use std::sync::Arc;
+
+use findsyoujobs_store::apply::{self, End, EvidenceFrom, Status};
+use tokio::sync::oneshot;
+
+use super::form::{FieldKey, Sheet, Sight, Spot};
+use super::refusal;
+use super::words::Said;
+use crate::browser::{BrowserError, Node, PageError};
+use crate::clock::Deadline;
+use crate::dispatch::Ctx;
+use crate::error::{CoreError, ErrorCode};
+
+const LONGEST_NEWS: usize = 40;
+const LONGEST_EVIDENCE: usize = 300;
+
+const SENT: [&str; 20] = [
+    "thank you for applying",
+    "thanks for applying",
+    "thank you for your application",
+    "thanks for your application",
+    "thank you for submitting your application",
+    "application has been received",
+    "application has been submitted",
+    "application has been successfully submitted",
+    "application was submitted",
+    "application was successfully submitted",
+    "application was received",
+    "application is submitted",
+    "application submitted",
+    "application received",
+    "application complete",
+    "received your application",
+    "submitted your application",
+    "successfully submitted",
+    "submitted successfully",
+    "successfully applied",
+];
+const NOT_YET: [&str; 16] = [
+    "not", "t", "cannot", "unable", "failed", "failure", "error", "once", "after", "when", "until",
+    "before", "if", "problem", "wrong", "will",
+];
+const ALREADY: [&str; 7] = [
+    "already applied",
+    "already submitted",
+    "already received",
+    "already have an application",
+    "previously applied",
+    "applied for this job before",
+    "duplicate application",
+];
+const REFUSED: [&str; 12] = [
+    "maximum number of applications",
+    "we limit applications",
+    "couldn t submit",
+    "could not submit",
+    "unable to submit",
+    "not submitted",
+    "wasn t submitted",
+    "not been submitted",
+    "not able to submit",
+    "failed to submit",
+    "flagged as possible spam",
+    "flagged as spam",
+];
+const BROKEN: [&str; 8] = [
+    "error verifying",
+    "something went wrong",
+    "unexpected error",
+    "internal server error",
+    "try again later",
+    "error submitting",
+    "problem submitting",
+    "service unavailable",
+];
+const CODE: [&str; 6] = [
+    "verification code",
+    "security code",
+    "confirmation code",
+    "one time code",
+    "enter the code",
+    "code was sent",
+];
+const ARRIVED: [&str; 9] = [
+    "thanks",
+    "thank-you",
+    "thankyou",
+    "thank_you",
+    "applied",
+    "confirmation",
+    "completed",
+    "submitted",
+    "success",
+];
+const ALREADY_THERE: &str = "already-received";
+
+/// What the page says of a form after the click.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum Verdict {
+    Sent(String),
+    AlreadyApplied(String),
+    /// The page says in words that nothing went through.
+    Refused(String),
+    /// The form names fields to put right, so it did not go out.
+    Wrong(Vec<(FieldKey, String)>),
+    /// The page wants something else before it takes the form.
+    Wants(ErrorCode, String),
+    /// Nothing says whether it went out.
+    Unclear(String),
+}
+
+/// How a click ended.
+pub(super) enum Clicked {
+    /// The click did not reach the button, so nothing went out.
+    Not(BrowserError),
+    /// The form shows what is wrong, and stays open.
+    Wrong(Vec<(FieldKey, String)>),
+    /// The run ended this way, and the database says so.
+    Ended(End),
+}
+
+/// What the page showed before the click, or shows now.
+#[derive(Clone, Debug, Default)]
+pub(super) struct Shown {
+    pub sights: Vec<Sight>,
+    pub errors: Vec<(FieldKey, String)>,
+    /// Whether the button that sends the form is still there.
+    pub has_submit: bool,
+    /// Whether that button can be pressed.
+    pub can_submit: bool,
+}
+
+impl Shown {
+    /// The page before a click. What it shows as wrong now is no answer to that click.
+    pub async fn before(sheet: &Sheet) -> Result<Self, BrowserError> {
+        sheet.remember_errors().await?;
+        Self::read(sheet).await
+    }
+
+    pub async fn read(sheet: &Sheet) -> Result<Self, BrowserError> {
+        let errors = sheet.seen_fields().await?.into_iter().filter_map(wrong);
+        let buttons = sheet.buttons().await?;
+        Ok(Self {
+            errors: errors.collect(),
+            has_submit: buttons.iter().any(|(_, one)| one.sends()),
+            can_submit: buttons.iter().any(|(_, one)| one.sends() && !one.off),
+            sights: sheet.sights().await?,
+        })
+    }
+
+    pub fn url(&self) -> &str {
+        let own = self.sights.iter().find(|sight| sight.top);
+        own.map(|sight| sight.url.as_str()).unwrap_or_default()
+    }
+
+    fn marks(&self) -> Vec<String> {
+        self.sights.iter().map(|sight| sight.mark.clone()).collect()
+    }
+}
+
+fn wrong(spot: Spot) -> Option<(FieldKey, String)> {
+    let error = spot.field.error.filter(|error| error.is_new)?;
+    Some((spot.key, error.words))
+}
+
+/// The parts of a URL's path and of its hash that are whole words of an arrival page.
+fn arrivals(url: &str) -> Vec<String> {
+    let path = url.split_once("://").map_or(url, |(_, rest)| rest);
+    let parts = path.split(['/', '?', '#', '&']).skip(1);
+    let parts = parts.map(|part| part.split('.').next().unwrap_or_default().to_lowercase());
+    let is_arrival = |part: &String| ARRIVED.contains(&part.as_str()) || part == ALREADY_THERE;
+    parts.filter(is_arrival).collect()
+}
+
+/// Reads what became of a form from what the page shows that it did not show before the click.
+/// `None` says that nothing tells yet.
+pub(super) fn judge(before: &Shown, now: &Shown) -> Option<Verdict> {
+    let old: Vec<&String> = before
+        .sights
+        .iter()
+        .flat_map(|sight| &sight.lines)
+        .collect();
+    let lines = now.sights.iter().flat_map(|sight| &sight.lines);
+    let news: Vec<(&str, Said)> = lines
+        .filter(|line| !old.contains(line))
+        .flat_map(|line| line.split_inclusive(['.', '!', '?']))
+        .map(|sentence| (sentence.trim(), Said::new(sentence)))
+        .filter(|(_, said)| said.count() <= LONGEST_NEWS)
+        .collect();
+    let saying = |phrases: &[&str]| {
+        let line = news.iter().find(|(_, said)| said.has_any(phrases));
+        line.map(|(line, _)| line.chars().take(LONGEST_EVIDENCE).collect::<String>())
+    };
+    if let Some(line) = saying(&ALREADY) {
+        return Some(Verdict::AlreadyApplied(line));
+    }
+    if let Some(line) = saying(&REFUSED) {
+        return Some(Verdict::Refused(line));
+    }
+    let good = news.iter().find(|(_, said)| {
+        said.has_any(&SENT) && !said.has_any(&NOT_YET)
+            || !now.has_submit && said.is_any(&["success", "submitted", "thank you"])
+    });
+    if let Some((line, _)) = good {
+        return Some(Verdict::Sent(line.chars().take(LONGEST_EVIDENCE).collect()));
+    }
+    let was = arrivals(before.url());
+    let has_moved = now.url() != before.url();
+    let came = arrivals(now.url());
+    let is_there = !news.is_empty() && now.sights.iter().all(|sight| !sight.top || sight.ready);
+    if has_moved && is_there && !now.has_submit && came.iter().any(|part| !was.contains(part)) {
+        return Some(match came.iter().any(|part| part == ALREADY_THERE) {
+            true => Verdict::AlreadyApplied(now.url().to_owned()),
+            false => Verdict::Sent(now.url().to_owned()),
+        });
+    }
+    let challenged = |shown: &Shown| shown.sights.iter().any(|sight| sight.challenge);
+    if challenged(now) && !challenged(before) {
+        let words = "the page shows a CAPTCHA".to_owned();
+        return Some(Verdict::Wants(ErrorCode::CaptchaShown, words));
+    }
+    if let Some(line) = saying(&CODE) {
+        return Some(Verdict::Wants(ErrorCode::EmailCodeNeeded, line));
+    }
+    if let Some(line) = saying(&BROKEN) {
+        return Some(Verdict::Unclear(line));
+    }
+    (now.can_submit && !now.errors.is_empty()).then(|| Verdict::Wrong(now.errors.clone()))
+}
+
+fn ended(verdict: Verdict, url: String) -> Result<End, Vec<(FieldKey, String)>> {
+    let end = |status, code: Option<ErrorCode>, detail: String, evidence: String| End {
+        status,
+        code: code.map(|code| code.to_string()),
+        detail,
+        final_url: url,
+        evidence_from: (!evidence.is_empty()).then_some(EvidenceFrom::Page),
+        evidence,
+    };
+    let nothing = String::new();
+    Ok(match verdict {
+        Verdict::Sent(words) => end(Status::Submitted, None, nothing, words),
+        Verdict::AlreadyApplied(words) => end(Status::AlreadyApplied, None, nothing, words),
+        Verdict::Refused(words) => end(
+            Status::NotSubmitted,
+            Some(ErrorCode::SubmitRefused),
+            words.clone(),
+            words,
+        ),
+        Verdict::Wants(code, words) => end(Status::Blocked, Some(code), words, nothing),
+        Verdict::Unclear(words) => end(
+            Status::Unconfirmed,
+            Some(ErrorCode::SubmitUnconfirmed),
+            words,
+            nothing,
+        ),
+        Verdict::Wrong(fields) => return Err(fields),
+    })
+}
+
+/// Whether an error of the click proves that nothing was pressed. Every other error leaves it open.
+fn proves_no_press(error: &BrowserError) -> bool {
+    matches!(
+        error,
+        BrowserError::Page(
+            PageError::ClickBlocked { .. }
+                | PageError::TargetDisabled
+                | PageError::TargetHidden
+                | PageError::WrongField { .. }
+                | PageError::SelectorMissing { .. }
+        )
+    )
+}
+
+/// Reads the page until it says what became of the form, or the deadline passes. `told` hears that
+/// this deadline runs. It gives the last address the page showed too, because a page that waits for its
+/// server may answer nothing more.
+async fn settled(
+    ctx: &Ctx,
+    sheet: &Sheet,
+    before: &Shown,
+    told: impl FnOnce(),
+) -> (Verdict, String) {
+    let mut url = before.url().to_owned();
+    let read = async {
+        told();
+        let mut known = before.marks();
+        loop {
+            match sheet.changed(&known, Deadline::SUBMIT_ANSWER).await {
+                Ok(Some(_)) => {}
+                Ok(None) => return Verdict::Unclear("the page said nothing in time".to_owned()),
+                Err(error) => return Verdict::Unclear(error.to_string()),
+            }
+            match Shown::read(sheet).await {
+                Ok(now) => {
+                    now.url().clone_into(&mut url);
+                    if let Some(verdict) = judge(before, &now) {
+                        return verdict;
+                    }
+                    known.extend(now.marks());
+                }
+                Err(BrowserError::Page(PageError::NodeGone { .. })) => {}
+                Err(error) => return Verdict::Unclear(error.to_string()),
+            }
+        }
+    };
+    let ended = ctx.clock.within(Deadline::SUBMIT_ANSWER, read).await;
+    let late = |_| Verdict::Unclear("the page said nothing in time".to_owned());
+    (ended.unwrap_or_else(late), url)
+}
+
+/// Clicks submit and settles what became of it. This is the point of no return: the database says
+/// that the form may be out before the mouse moves, and it refuses a second click by itself.
+///
+/// The work goes on in a task of its own, so a cancel or a dropped run never loses its end. `told`
+/// hears that the click went out.
+pub(super) async fn press(
+    ctx: Ctx,
+    sheet: Arc<Sheet>,
+    run_id: String,
+    button: Node,
+    before: Shown,
+    told: impl FnOnce() + Send + 'static,
+) -> Result<Clicked, CoreError> {
+    let (sender, receiver) = oneshot::channel();
+    tokio::spawn(async move {
+        let is_wanted = || !sender.is_closed();
+        let clicked = clicked(&ctx, &sheet, &run_id, &button, &before, is_wanted, told).await;
+        let Err(unheard) = sender.send(clicked) else {
+            return;
+        };
+        if !matches!(unheard, Ok(Clicked::Ended(_))) {
+            let end = End {
+                status: Status::Cancelled,
+                code: Some(ErrorCode::Cancelled.to_string()),
+                detail: String::new(),
+                final_url: String::new(),
+                evidence_from: None,
+                evidence: String::new(),
+            };
+            if let Err(error) = keep_end(&ctx, &run_id, &end).await {
+                eprintln!("the end of a cancelled run was not kept: {error}");
+            }
+        }
+    });
+    let lost = |_| CoreError::new(ErrorCode::RunPanicked, "the submit ended with no word");
+    receiver.await.map_err(lost)?
+}
+
+pub(super) async fn keep_end(ctx: &Ctx, run_id: &str, end: &End) -> Result<(), CoreError> {
+    let (id, end, now) = (run_id.to_owned(), end.clone(), ctx.clock.now());
+    Ok(ctx
+        .store
+        .write(move |db| apply::end(db, &id, &end, now))
+        .await?)
+}
+
+async fn clicked(
+    ctx: &Ctx,
+    sheet: &Sheet,
+    run_id: &str,
+    button: &Node,
+    before: &Shown,
+    is_wanted: impl Fn() -> bool,
+    told: impl FnOnce(),
+) -> Result<Clicked, CoreError> {
+    let (id, now) = (run_id.to_owned(), ctx.clock.now());
+    let pass = move |db: &_| {
+        if apply::submitting(db, &id, now)? {
+            return Ok(None);
+        }
+        let run = apply::get(db, &id)?;
+        let refused = run.map_or(Ok(None), |run| refusal(db, &run.application_id))?;
+        Ok(Some(refused.unwrap_or((ErrorCode::AlreadySent, id))))
+    };
+    if let Some((code, detail)) = ctx.store.write(pass).await? {
+        return Err(CoreError::new(code, detail));
+    }
+    let back = async || {
+        let id = run_id.to_owned();
+        ctx.store.write(move |db| apply::not_sent(db, &id)).await
+    };
+    if !is_wanted() {
+        back().await?;
+        return Err(CoreError::new(
+            ErrorCode::Cancelled,
+            "the run was cancelled",
+        ));
+    }
+    match sheet.click(button).await {
+        Err(error) if proves_no_press(&error) => {
+            back().await?;
+            return Ok(Clicked::Not(error));
+        }
+        Err(error) => eprintln!("the submit click ended with {error}, so the app reads the page"),
+        Ok(_) => {}
+    }
+    let (verdict, url) = settled(ctx, sheet, before, told).await;
+    match ended(verdict, url) {
+        Err(fields) => {
+            back().await?;
+            Ok(Clicked::Wrong(fields))
+        }
+        Ok(end) => {
+            keep_end(ctx, run_id, &end).await?;
+            Ok(Clicked::Ended(end))
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const FORM: &str = "https://jobs.example/kelpie/1/apply";
+
+    fn shown(url: &str, lines: &[&str], has_submit: bool) -> Shown {
+        Shown {
+            sights: vec![Sight {
+                url: url.to_owned(),
+                lines: lines.iter().map(|&line| line.to_owned()).collect(),
+                top: true,
+                ready: true,
+                ..Sight::default()
+            }],
+            errors: Vec::new(),
+            has_submit,
+            can_submit: has_submit,
+        }
+    }
+
+    #[test]
+    fn a_page_says_what_became_of_a_form_in_its_own_words() {
+        let before = shown(FORM, &["Thank you for your interest in applying"], true);
+        let words = |text: &str| text.to_owned();
+        for (url, line, has_submit, wanted) in [
+            (
+                FORM,
+                "Thank you for applying.",
+                false,
+                Some(Verdict::Sent(words("Thank you for applying."))),
+            ),
+            (
+                FORM,
+                "Success",
+                false,
+                Some(Verdict::Sent(words("Success"))),
+            ),
+            (FORM, "Success", true, None),
+            (
+                FORM,
+                "Your application was not submitted successfully",
+                true,
+                Some(Verdict::Refused(words(
+                    "Your application was not submitted successfully",
+                ))),
+            ),
+            (
+                FORM,
+                "Once your application has been submitted we will write to you",
+                true,
+                None,
+            ),
+            (
+                FORM,
+                "You have already applied to this job.",
+                true,
+                Some(Verdict::AlreadyApplied(words(
+                    "You have already applied to this job.",
+                ))),
+            ),
+            (
+                FORM,
+                "Something went wrong. Please try again.",
+                true,
+                Some(Verdict::Unclear(words("Something went wrong."))),
+            ),
+            (
+                "https://jobs.example/kelpie/1/thanks",
+                "Kelpie",
+                false,
+                Some(Verdict::Sent(words("https://jobs.example/kelpie/1/thanks"))),
+            ),
+            ("https://jobs.example/thanksgiving", "Kelpie", false, None),
+            (FORM, "Submitting...", true, None),
+        ] {
+            let now = shown(
+                url,
+                &["Thank you for your interest in applying", line],
+                has_submit,
+            );
+            assert_eq!(judge(&before, &now), wanted, "{url} {line}");
+        }
+    }
+
+    #[test]
+    fn a_form_is_wrong_only_when_it_can_be_sent_again() {
+        let before = shown(FORM, &["Phone"], true);
+        let key = FieldKey {
+            section: String::new(),
+            within: String::new(),
+            label: "Phone".to_owned(),
+            nth: 0,
+        };
+        let errors = vec![(key, "Enter a valid phone number.".to_owned())];
+        let now = Shown {
+            errors: errors.clone(),
+            ..before.clone()
+        };
+        assert_eq!(judge(&before, &now), Some(Verdict::Wrong(errors)));
+        let still_sending = Shown {
+            can_submit: false,
+            ..now
+        };
+        assert_eq!(judge(&before, &still_sending), None);
+    }
+
+    #[test]
+    fn an_address_alone_proves_nothing_until_its_page_is_there() {
+        let before = shown(FORM, &["Phone"], true);
+        let thanks = "https://jobs.example/kelpie/1/thanks";
+        let empty = shown(thanks, &[], false);
+        assert_eq!(judge(&before, &empty), None);
+        let mut loading = shown(thanks, &["Kelpie"], false);
+        loading.sights[0].ready = false;
+        assert_eq!(judge(&before, &loading), None);
+    }
+
+    #[test]
+    fn words_the_page_showed_before_the_click_prove_nothing() {
+        let before = shown(FORM, &["Application received"], true);
+        assert_eq!(judge(&before, &before.clone()), None);
+    }
+}

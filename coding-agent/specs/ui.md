@@ -207,18 +207,24 @@ From v0.1.1 the workspace's name joins the bottom row above Usage and opens Work
 
 ### 4.2 Onboarding
 
-Onboarding fills the window, with no sidebar, before the candidate first sees Discover. A 56 px header holds Casey (happy, `carry`, 44 px), the wordmark, and "Saved as you go" with a check at the right. The main column is at most 760 px wide.
+Onboarding fills the window, with no sidebar, before the candidate first sees Discover. A 56 px header holds Casey (happy, `carry`, 44 px), the wordmark, and "Each finished step is saved" with a check at the right. The canvas draws "Saved as you go", which is false while a picked file waits for "Continue" (Decision taken by the agent). The main column is at most 760 px wide.
 
-Boards: `Onboarding`, `OnbLanguageDark`, `OnbAI`, `OnbAIDark`, `OnbAIKeyBad`, `OnbAIKeyChecked`, `OnbResumeDrop`, `OnbResumeReading`, `OnbResume`, `OnbResumeDark`, `OnbResumeError`, `OnbPrefs`, `OnbPrefsDark`, `OnbChrome`, `OnbChromeDark`, `OnbChromeMissing`, `OnbMailbox`, `OnbMailboxDark`, `OnbMailboxImap`, `OnbLinkedIn`, `OnbLinkedInDark`, `OnbAutopilot`, `OnbAutopilotDark`, `OnbDone`, `OnbDoneDark`, `OnbBuildStart`, `OnbBuildJob`, `OnbBuildEdu`, `OnbBuildReview`, `OnbBuildReviewDark`, `OnbBuildResume`.
+Boards: `Onboarding`, `OnbLanguageDark`, `OnbAI`, `OnbAIDark`, `OnbAIKeyBad`, `OnbAIKeyChecked`, `OnbResumeDrop`, `OnbResumeReading`, `OnbResume`, `OnbResumeDark`, `OnbResumeError`, `OnbPrefs`, `OnbPrefsDark`, `OnbChrome`, `OnbChromeDark`, `OnbChromeMissing`, `OnbMailbox`, `OnbMailboxDark`, `OnbMailboxImap`, `OnbLinkedIn`, `OnbLinkedInDark`, `OnbAutopilot`, `OnbAutopilotDark`, `OnbBuildStart`, `OnbBuildJob`, `OnbBuildEdu`, `OnbBuildReview`, `OnbBuildReviewDark`, `OnbBuildResume`.
 
-The title reads "Set up your job search." with "3 of 8 ready." under it, or "3 of 8 ready, 1 skipped.". All the steps sit in 1 card (radius 16) as 46 px rows. A row has a 24 px circle, the step's name (14 px), an "Optional" pill where it applies, a line, and "Change" on a done step or "Set up" on a skipped one.
+The title reads "Set up your job search." with "3 of 8 ready." after it in `ink3`, or "3 of 8 ready, 1 skipped.". All the steps sit in 1 card (radius 16) as 46 px rows. A row has a 24 px circle, the step's name (14 px), an "Optional" pill where it applies, a line, and "Change" on a done step or "Set up" on a skipped one.
 
-The circle is a check on `goodSoft` when done, a minus on `fill` when skipped, and the step's number in a `ringStrong` ring when to do. The open step's circle is `acc`, or a warning when Chrome is missing. The open step shows its title (17 px, 800), "Step 4 of 8", and its body.
+The circle is a check on `goodSoft` when done, a minus on `fill` when skipped, and the step's number in a `ringStrong` ring when to do. The open step's circle is `acc`, or a warning when Chrome is missing. The open step shows its title (17 px, 800), "Step 4 of 8", and its body. The body ends with the step's button, and a line beside the button says what the press does or what the step still needs. The card is never taller than the window. Only the open step's body scrolls, so every row, the step's title and its button stay in sight. The reason for a failed save shows above the button, outside the part that scrolls. The bar with the button is not `position: sticky`, because on 2026-12-25 WebKit kept the bar's old words on the screen after they changed (Decision taken by the agent).
+
+- "Change" and "Set up" open a finished step in the card. The card then goes back to the step the candidate was on. That step's row keeps its number in an `acc` ring, with the line "You are here". The button of steps 1 and 3 reads "Save". Step 2 keeps "Continue", because the form of each provider has its own "Save".
+- "Cancel" beside the button goes back too. On step 1 it brings back the language and the country from before. On step 2 it closes an open form, and a provider the candidate saved stays connected. Step 3 has no "Cancel" while a new file or an edit waits, because "Keep the old one", or the editor's own "Cancel", drops it.
+- If the candidate leaves step 3 for another row, the app first saves the file or the text there. A failed save keeps the step open. While the app reads a file, no other row opens.
+- A step that opens takes the focus to its title.
+- The last step's button reads "Find jobs". It starts the first scan and opens Discover on it ([section 4.3][s-disc]). The app builds no journey screen between 2 steps and no "You're set." screen, which the `OnbPath` and `OnbDone` boards draw (Decision, maintainer, 2026-12-25).
 
 | # | Step | Its line before | Its line when done |
 |---|---|---|---|
 | 1 | "Language and country" | none | "English · India" |
-| 2 | "AI model" | "Found Claude on this Mac, signed in" | "Claude, signed in · Max plan" |
+| 2 | "AI model" | "Found Claude on this Mac, signed in" | "Claude, signed in · Max plan", or "Skipped · jobs get no score" after "Start without AI" |
 | 3 | "Your resume" | "PDF, Word, Pages or text, or build one here" | "Asha_Raman_Resume.pdf · 2 pages" |
 | 4 | "What you want" | "Titles, places, pay and job types" | "4 titles · 4 places · all job types" |
 | 5 | "Google Chrome" | none | "Found on this Mac · version 143" |
@@ -228,7 +234,7 @@ The circle is a check on `goodSoft` when done, a minus on `fill` when skipped, a
 
 The AI model comes before the resume, so Build my profile can call the model (FlowBuildProfile). Chrome found when the app started shows as done.
 
-**Step 1, "Language and country".** 2 selects side by side: "The app's language", which lists the languages of [section 7][s-a11y], and "Your country", which lists every country. The line under them reads "Sets currency, dates and job boards. India, the US, Germany and Australia have their own defaults. Every other country gets the general ones. Change any of them in Settings." The button is "Continue".
+**Step 1, "Language and country".** 2 selects side by side: "The app's language", which lists the languages of [section 7][s-a11y], and "Your country", which lists every country. The line under them reads "Sets currency, dates and job boards. India, the US, Germany and Australia have their own defaults. Every other country gets the general ones. Change any of them in Settings." The button is "Continue". With no country picked it is disabled, beside "Pick your country to go on."
 
 **Step 2, "AI model".** The line "Your resume goes only to the provider you pick." heads a list of radio rows (radius 12).
 
@@ -244,15 +250,27 @@ The AI model comes before the resume, so Build my profile can call the model (Fl
 - A bad key shows an alert: "OpenRouter says this key isn't valid." and "Nothing was charged.", with "Open OpenRouter keys", "Paste a new key" and "Show details", which turns to "Hide details" and shows the code line `401 Unauthorized · invalid_api_key · checked at 10:42 with 1 call`.
 - A good key shows "The key works.", "claude-haiku-5-5 answered through OpenRouter in 0.8 s. The check cost $0.00002." and "Saved in your Mac's Keychain."
 - A shield card offers "**CAPTCHA solver key**, optional. Without one, autopilot asks you when a form shows one." with "Add key".
+- With a resume kept and no provider connected, the form of a provider says above its "Save": "When you connect a provider, its model reads your resume 1 time to suggest job titles. Your provider can charge you for that call." The form of a model on this computer does not, because that model waits until the candidate picks it in Settings.
 - The buttons are "Continue with Claude" (the picked provider's name) and "Start without AI", over the line "Without a model, jobs get a keyword score. Autopilot applies the day you add one."
 
-**Step 3, "Your resume".** A drop zone (250 px tall, radius 16) holds an upload circle, "Upload your latest resume", "Drag it here. PDF, Word, Pages or text, up to 20 MB." and "Choose a file". Under it come "or", "Fill in my profile by hand", and the lock line "Read on this computer. Only its text goes to your AI model."
+**Step 3, "Your resume".** A drop zone (250 px tall, radius 16) holds an upload circle, "Upload your latest resume", "Drag it here. PDF, Word, Pages or text, up to 20 MB." and "Choose a file". Under it come "or", "Fill in my profile by hand", "Paste the text", and the lock line "Read on this computer. Only its text goes to your AI model."
 
 | State | What the step shows |
 |---|---|
 | Reading | A file card "Asha_Raman_Resume.pdf", "186 KB · Reading page 2 of 2", "Cancel", a 4 px bar, and skeleton fields Name, Latest role, Experience and Skills |
-| Read | The file card with "2 pages · read in 1.4 s" and "Replace file". A note "2 things a recruiter would miss". The profile card (You, Jobs, Education and skills, each with "Edit"). A checks box: "It is a resume.", "9 of 12 bullets carry no number. My resume shows which 9." and "No hidden instructions. No white or 0-size text aimed at an AI reader." Then "Continue" |
-| Unreadable | An alert: "Asha_Raman_Scan.pdf has no text the app can read." and "Save it again from Word or Google Docs, or paste the text.", with "Paste the text" and "Show details" over the code `pdf_no_text · 2 pages, 0 words found · 1.1 MB` |
+| Read | The file card with "2 pages · read in 1.4 s" and "Replace file". A note "2 things a recruiter would miss". The profile card (You, Jobs, Education and skills, each with "Edit"). A checks box: "It is a resume.", "9 of 12 bullets carry no number. My resume shows which 9." and "No hidden instructions. No white or 0-size text aimed at an AI reader." |
+| Not saved | The reason, above the button. The file stays |
+| Pasting | "The text of your resume, in markdown" over "Plain text works too. In markdown, # starts a heading and - starts a bullet point.", a text box for the whole resume, the resume check of the text in it, and "Cancel" |
+| Unreadable | An alert: "Asha_Raman_Scan.pdf has no text the app can read." and "Save it again from Word or Google Docs, or paste the text.", with "Paste the text" and "Show details" over the code `pdf_no_text · 2 pages, 0 words found · 1.1 MB`. A good file that is not saved yet stays under the alert, which then offers no "Paste the text" |
+
+"Continue" saves the resume that shows, waits for the save, then opens step 4. The step has no other button that saves. The line beside "Continue" says what the press does or what is missing:
+
+| State | "Continue" | The line |
+|---|---|---|
+| No file, or an unreadable one with no good file before it | Disabled | "Add your resume to go on." |
+| Reading | Disabled | "Reading your resume." |
+| Read, or text in the box | On | "Continue saves it.", then with an AI model connected "After the save, claude-haiku-5-5 reads your resume 1 time to suggest job titles. Your provider can charge you for that call." |
+| Not saved | On, and it tries again | The same line as Read |
 
 **Build my profile.** "Fill in my profile by hand" opens 4 pages, with a "Profile pages" row of pills ("You", "Jobs", "Education and skills", "Your resume") and "2 pages left", "1 page left" or "Last page".
 
@@ -267,12 +285,13 @@ The buttons on every page are "Back" and "Next".
 
 **Step 4, "What you want".** 2 columns.
 
-- **Left.** "Job titles" with "4 suggested from your resume" (spark), chips with a remove x named "Remove Platform engineer", and the field "Add a title" with a suggestion list. The first suggestion is the selected one, and the last reads `Add "Platform eng" as you typed it`. The canvas's "Enter" hint on the first suggestion isn't built ([section 6][s-notdrawn]).
+- **Left.** "Job titles" with "4 suggested from your resume" (spark), chips with a remove x named "Remove Platform engineer", and the field "Add a title" with a suggestion list. The first row is the selected one and reads `Add "Platform eng" as you typed it`. The suggestions follow it. Enter, a comma or leaving the box adds the typed title. The canvas's "Enter" hint on the selected row isn't built ([section 6][s-notdrawn]).
 - "Places", with the field "Add a city, region or Remote" and a list that asks "Which London?", each option with its population, ending `Keep "London" as you typed it`.
 - "Right to work outside India", with a segmented "Allowed to work" or "Needs a visa" per country.
 - **Right.** "Where you work" with toggles "Remote", "Hybrid", "On-site".
 - "Lowest pay you'd take · optional", with a currency select ("INR", "EUR", "AUD", "USD"), an amount, "a year", and the line "Converted at today's rate: about €30,700, A$54,100 or $35,400. Jobs that list no pay stay in."
 - "Job types" with "A job that names no type always stays in." and 8 switches in 4 columns: "Full time", "Part time", "Contract", "Temporary", "Internship", "Volunteer", "Per diem", "Other".
+- With no AI model connected, the left column offers no "Suggest titles from my resume". It reads "No AI model is connected, so the app suggests no titles. You can connect one in the row “AI model”, or later in Settings."
 - The buttons are "Continue" and "More filters: how fresh, companies and words to skip".
 
 **Step 5, "Google Chrome".** Found, a card reads "Google Chrome 143.0.7499.110", "/Applications/Google Chrome.app · found when the app started" and "Ready", over "Chrome runs in the background on a profile of its own. Your own windows, tabs and sign-ins stay as they are." Missing, an alert reads "Google Chrome isn't on this Mac." and "Install Chrome, and this step checks itself. Other browsers don't work yet.", with "Download Chrome" and "Check again". Under it come "Scans and applications start once Chrome is found." and "Continue without Chrome for now".
@@ -304,17 +323,6 @@ The build shows `RefOff`'s second line in place of "Sends each a connection invi
 
 "Look for new jobs" is a segmented control with "Every hour", "Every 4 hours", "Every day" and "On app open", over "The first scan runs right after setup." "Minimum score" shows its badge and "Great fits only", "Good fits and better" or "Weak fits included" above a slider from "Targeted · 95" to "Broad · 50" in steps of 5, over "Jobs below this score still show in Discover." The button is "Finish setup".
 
-**Done.** The title turns to "You're set." with "8 ready, 0 skipped.". A section "What happens next" shows Casey (joy, 96 px) and the rows below. The button "Open Discover" opens Discover in its empty state.
-
-| Row | Its line |
-|---|---|
-| "In 2 minutes" | "The first scan: 19 job sources, for 4 titles in 4 places." |
-| "As jobs arrive" | "Each job gets a score from 0 to 100, and shows in Discover." |
-| "Score 75 or more" | "Autopilot tailors your resume and applies on the employer's own form." |
-| "Every 4 hours" | "A new scan, so a job posted this morning reaches you today." |
-
-The `OnbPath` board draws the same steps as a path of 9 stops. Every step board uses the card list, so the app builds the card list (Decision taken by the agent, implied by the canvas).
-
 ### 4.3 Discover
 
 Discover lists every job the scans found, beside the selected job's detail. Boards: `Discover`, `DiscoverDark`, `DiscoverEmpty`, `DiscoverEmptyDark`, `DiscoverLoading`, `DiscoverLoadingDark`, `DiscoverError`, `DiscoverErrorDark`, `DiscoverNarrow`, `DiscoverOlder`, `DiscoverFilters`.
@@ -326,7 +334,7 @@ The list column (`panel`, a `line` border on its right) holds, from the top:
 3. The filters that are on, as 28 px chips with an x, such as "Last 30 days", "Score 75+", "No Remote", "Commute 30 min or less" and "Lists pay". Each x is named for its filter, such as "Remove filter: commute 30 minutes or less" or "Remove filter: only jobs that list pay". At the right, a "Sort by" select with "Best match", "Newest" and "Salary", and a 30 px flip button named "Highest first", "Lowest first", "Newest first" or "Oldest first".
 4. Tabs named "Job state", each with its count: "All", "New", "Queued", "Applied", "Closed" and "Trashed".
 5. The job rows.
-6. The fold "Show older jobs" with its count, closed by default. Its tooltip reads "Older jobs: posted more than 14 days ago, or closed". The Closed tab folds nothing ([R5.29][R5.29]).
+6. The fold "Show older jobs" with its count, closed by default. Its tooltip reads "Older jobs: posted more than 14 days ago". The Closed tab folds nothing, and no other tab but "Trashed" holds a closed job ([R5.29][R5.29]).
 
 **A job row.** A 40 px avatar (radius 10), the title (14 px, 600), "Company · Place" (12.5 px), and "2d · Greenhouse" (11.5 px) with the row's chips and flag icons in their colours. The score badge sits at the right: at least 38 by 28 px, radius 8, 14 px, 700, in its tone ([section 3.5][s-tones]). The selected row is `rowSel`, and a closed or trashed row that isn't selected shows at 0.6 opacity.
 
@@ -345,7 +353,7 @@ The list is virtualized, as the old app's list is with `@tanstack/react-virtual`
 
 | Filter | Options |
 |---|---|
-| "Posted within" | "Any", "24 h", "7 days", "30 days" (the default) |
+| "Posted within" | "Any" (the default), "24 h", "7 days", "30 days". A job with no date passes each of them. The default was 30 days until 2026-12-26: after 1 first scan it showed 497 of 2,564 jobs (Decision taken by the agent, on SRI-85) |
 | "Score at least" | "Any", "60", "75", "85" |
 | "Commute at most" | "Any", "30 min", "45 min", "60 min", over "The faster of car and public transport, arriving 9:30. Remote jobs and jobs in other cities stay in." |
 | "Where you work" | Toggle pills "Remote", "Hybrid", "On-site", each with a check or a plus |
@@ -363,6 +371,24 @@ The footer reads "18 of 23 jobs show", with "Clear all" and "Done" (primary).
 | Empty | Casey (calm, 104 px), "No jobs yet", "Your first scan runs at 9:00 tomorrow." and "Scan now". The detail pane shows "What happens at 9:00" as numbered cards, each a title and a line: "Scan 19 job sources" ("Forward Deployed Engineer, AI Engineer and Backend Engineer, in Bengaluru, Remote India, Berlin, Sydney and San Francisco."), "Score every job against your resume" ("0 to 100, with its fits, its gaps and 3 safety checks."), "Apply to jobs that score 75 or more" ("Tailor the resume, ask 2 people for a referral, then fill and submit the form.") and "Tell you only when something needs you" ("Such as a CAPTCHA. The rest shows in Runs.") |
 | Error | A card above the old list, `role="alert"`, radius 13: "The 11:00 scan failed: no internet" and "The 23 jobs below are from the 7:02 scan. 2 applications wait for the network.", with "Scan now" and "Show details", which opens Activity |
 | Older shown | The fold open, its rows at 0.6 opacity until selected |
+
+**Built today.** The list, its counts, the search, 3 of the filters, the fold and the job's detail work on the jobs of followed companies ([step 5 section 5.6][s5-built]). These parts differ from the boards (Decisions taken by the agent):
+
+- The title row has 2 more buttons, "Companies you follow" and "Scan now". The dialog "Companies you follow" is 620 px wide. It has the field "Link to a company's job board" with "Follow", then each followed company with its board, the count of jobs, the time of the last read or why it failed, and "Stop following".
+- The line under the title reads "Updated Dec 25 at 11:02 AM", in place of "Updated 2h ago". A date stays true in a window that stands open for hours.
+- Under the filters that are on, "Jobs your filters hide: 2,067" counts the jobs of the tab that match the search and miss a filter. "Show them" takes every filter off and keeps the search. With no row to show, "Clear all" takes its place.
+- "Posted more than 14 days ago: 847" counts the closed fold in the same place, and "Show them" opens it. On 2026-12-26 a first scan for "Software Engineer" in India kept 933 jobs, and the fold held 847 of them, below 86 rows.
+- A tab that holds only older jobs shows them with no fold, because a closed fold alone would look like an empty list.
+- "Sources not fully read: 1" shows under the title when a board gave the last scan an error. The dialog names the reason for each followed company.
+- A scan that reached no board, or read none, failed. The card says "The app could not reach any job board. Check your network." or "The app could not read any of the 356 job boards.", with "Try again" in place of the board's "Scan now". With no job in the list, the card stands alone. "No jobs yet" never shows after a failed scan.
+- During the first scan, Casey (44 px) sits over the rows on `accSoft` and counts the jobs in the list: "I'm looking for your first jobs.", then "Jobs so far: 23. I'm still looking.". "Close" hides the line, and it goes when the scan ends. A later scan has no such line. The live count of the `OnbDone` board is here, because the app builds no "You're set." screen.
+- The tabs are "All", "New", "Closed" and "Trashed". "Queued" and "Applied" arrive with step 7. "Sort by" has "Best match" and "Newest".
+- The "+" button and the filters by commute, source and company arrive with the parts that fill them.
+- A bar over the rows reads "Jobs to score: 40" with "Score now", whose tooltip says that each job is 1 paid call. During a run it reads "Scoring, 12 of 40 jobs" with "Stop". With no resume or no model it says which one is missing, its button opens the screen that sets it, and a job with no score shows no Fit card ([step 6 section 5.5][s6-built]).
+- The badge shows "–" for no score, "!" for a failed try, a clock while the job waits, and a dashed outline for an old score.
+- The duplicate line has "Show the other one" in place of "Show both", because the detail pane holds 1 job.
+- "Start application" is the primary button of a job, and "Apply with referral" is not built. The button sends nothing, so it does not say "Apply now". A candidate read "Apply now" here and "Apply now" in an application as the same act ([user walk of 2026-12-26][user-walk], S5).
+- After a press the job leaves the list, and the detail stays on it with the button off, so a second click does nothing. A box under the buttons reads "Application started." with the state of the resume, "Undo" and "Open it" ([step 7 section 5.6][s7-built]).
 
 ### 4.4 Job detail
 
@@ -401,6 +427,8 @@ Either apply button creates the job's application, puts it on Applications and a
 | "Visa and move" | globe |
 | "Language" | chat, only when the posting names a language |
 | "Nice-to-haves" | star |
+
+**Built today.** The Fit card has the reasons that fit and the gaps, each with the posting's own words under it, then 1 row per factor that the model judged, then "Show the whole breakdown". A line names the factors it did not judge. The rows "Salary" and "Language", the safety checks, the company's rating and its size are not built ([step 6 section 5.5][s6-built]).
 
 **Safety checks.** The label "Safety checks" (12 px, 700) and 3 pills (26 px tall): "Recruiter checked" or "Recruiter unverified", "Paid role" or "Looks unpaid", "No fee asked" or "Fee asked". A clear check shows a check in `goodInk`. A raised flag shows its flag icon in its colour ([section 3.1][s-color]), and a box under the pills explains it, such as "**Fee asked.**" and why. A red flag's box carries "Clear this flag", with the tooltip "Autopilot applies once you clear it" ([R6.22][R6.22]).
 
@@ -451,9 +479,9 @@ A job outside autopilot's work (`JobOutside`) shows no progress pill.
 Applications is a board of every application by stage. Boards: `Apps`, `AppsDark`, `AppsEmpty`, `AppsEmptyDark`, `AppsLoading`, `AppsLoadingDark`, `AppsError`, `AppsErrorDark`, `AppsNarrow`, `AppDetail`, `AppDetailDark`, `AppDetailManual`, `AppDocs`, `AppDocsDark`, `AppDocsWriting`, `AppDocsFailed`, `AppQ`, `AppQDark`, `AppQEmpty`, `AppQError`.
 
 1. **Header.** "Applications", "5 in progress" or "none yet", "Add application" (plus icon, primary, 38 px), and a 38 px "…" named "More: deleted applications, export".
-2. **Filter row.** A 240 by 36 px search with the placeholder "Search", named "Search applications by title or company". A "Priority" select ("All", "P0", "P1", "P2", "P3"). A "Found by" select ("Anyone", "You", "Casey", "Autopilot"). The switch "Hide rejected", on by default.
+2. **Filter row.** A 240 by 36 px search with the placeholder "Search", named "Search applications by title or company". A "Priority" select ("All", "P0", "P1", "P2", "P3"). A "Found by" select ("Anyone", "You", "Casey", "Autopilot"). The switch "Hide rejected". The board draws it on by default. The app ships it off, because a card moved to Rejected seemed lost ([user walk of 2026-12-26][user-walk], M16). When it is on, a line reads "Rejected, not shown: 2". The switch "Show archived" shows once a card is archived.
 3. **The guesses strip.** A db icon tile, "**3 answers the app guessed** on forms it filled for you." and "Check the answers", which opens Questions to answer.
-4. **Columns,** 236 px wide with a gap of 14 px. The header is the name (14 px, 700) and the count. At 1024 px, a "‹ 2 more" pill marks columns scrolled out of view.
+4. **Columns,** 168 to 236 px wide with a gap of 14 px, so the 5 columns of today fit a window of 1024 px. "Seeking referral" shows only while it holds a card, until the Referrals screen is built. The header is the name (14 px, 700) and the count. The board draws a "‹ 2 more" pill for the columns scrolled out of view. The app keeps the scroll bar in sight in its place.
 
 | Column | Its empty line |
 |---|---|
@@ -517,6 +545,12 @@ An application the candidate logged (`AppDetailManual`) reads "Tideline Systems 
 - No cover letter shows Casey, "No cover letter" and "Write one anyway" (`AppDocsDark`).
 - Writing shows "Writing it now", "Started 40 seconds ago on Sonnet 5.5." and "Stop" (`AppDocsWriting`).
 - A failed fact check shows the alert "The fact check stopped this resume", `It wrote "led a team of 8". Your master resume says you mentored 2 engineers.` and "Nothing went to Northwind Robotics. It rewrote the resume 3 times.", with "Write it again" and "Open your master resume" (`AppDocsFailed`).
+
+**Built today.** A card shows the job's score and 1 pill in place of the 4 segments: "Writing the resume", "Resume ready" or "No resume". The dialog is named "Tailored resume" and has no cover letter tab ([step 7 section 5.6][s7-built]). These parts differ from the boards (Decisions taken by the agent):
+
+- The left column is the resume, drawn as the PDF draws it. The right column lists what changed from My resume under "Not in My resume", "Moved up", "Shortened or in a new order" and "Left out", then the model's reasons, the model and the cost. The user's own resume is not beside it, because a list of the changes is shorter to check.
+- "Edit" opens the text in markdown with "Save" and "Cancel". The words stay when a save fails or the dialog closes.
+- A resume that was held back is not shown. The dialog lists what the check found, and "Try again" sends the same request.
 
 ### 4.6 The live view and the Queue
 
@@ -794,6 +828,15 @@ A column's tip reads "14: $0.56, so far". The axis line reads "Dollars a day. Th
 
 **States.** Empty shows Casey, "Nothing has cost anything yet" and "Scan now". Loading shows 4 skeleton tiles and rows. An error (`bad`) reads "Usage cannot be read. The data folder is gone" and "The disk Jobs SSD is not plugged in. Plug it back in and press Try again.", with "Try again", "Change the data folder" and the code `data_folder_missing · /Volumes/Jobs SSD/findsyoujobs`.
 
+**Built today.** Usage has 3 tiles, the chart, the 2 tables and "Your limits" ([step 3 section 5.7][s3-built]). These parts differ from the boards (Decisions taken by the agent):
+
+- The tables are "Where it went, by kind of work" and "Where it went, by provider and model". A kind that calls no model, such as "Finding jobs", reads "No model call".
+- "Cost from" reads "The app's price list" with no date, because the app does not keep when it last checked the list.
+- Each limit says what it used and how many calls it does not count, because nobody knows their cost. An empty field means no limit. A limit of 0 stops all of the app's own paid work.
+- Raising a limit, or the end of its day or month, starts the waiting work again.
+- The empty screen offers "Open Discover". It does not start a scan by itself.
+- "An application cost", "What your plans covered" and the switch "Tell me at 80% of a limit" are not built.
+
 ### 4.10 Activity
 
 Activity keeps every run, every send, and each site's risk signals ([step 2 section 5.9][s2-5.9], [design sections 7.8][s7.8] and [7.9][s7.9]). Boards: `Activity`, `ActivityDark`, `ActivityRun`, `ActivityRunDark`, `ActivityFiltered`, `ActivityEmpty`, `ActivityEmptyDark`, `ActivityLoading`, `ActivityLoadingDark`, `ActivityError`, `ActivityNarrow`, `Sends`, `SendsDark`, `SendsOpen`, `SendsEmpty`, `SendsEmptyDark`, `SendsLoading`, `SendsError`, `Risk`, `RiskDark`, `RiskPaused`, `RiskEmpty`, `RiskEmptyDark`, `RiskLoading`, `RiskError`.
@@ -909,6 +952,8 @@ The group "Which model does each job" gives each kind of work 2 selects: the pro
 | "Casey" | "Every chat turn, covered by your plan." |
 
 The group "A puzzle on a form" holds "CAPTCHA solver key" (warn shield), "Not set. 1 application is waiting on you now.", and "Add a key". The row's tooltip reads "Autopilot asks you when a form shows a puzzle it cannot pass on its own." The group "How AI work waits" holds "Calls at once", a select of "4", "1", "2", "8", "20" and "No limit", with the tooltip "Above 8, your provider may refuse calls, and the app waits."
+
+**Built today, AI models.** A provider that a hold stops has the pill "Paused until" with the time, or "Paused" when it waits for the user. Its row has the reason, the provider's own words as a code line, and "Try again", or "Paste a new key" for a refused key ([step 3 section 5.7][s3-built]).
 
 **Job search.**
 
@@ -1122,6 +1167,14 @@ Both are 620 px dialogs (radius 18) with "Cancel" and a primary button. Boards: 
 - The foot reads "Files stay on your machine." The buttons are "Cancel" and "Log it".
 - With nothing that names the job, the error reads "Nothing here names the job. Add the link, or paste the posting text." `AppAddAppError` draws a date that isn't a date.
 
+**Built today: 1 page of markdown, with no profile yet.** The 2 tabs need the profile, which `crates/store` does not hold. Until then the screen works on the markdown that `resume.import` returns.
+
+- With no resume kept, an upload box names the 5 kinds of file the app reads: PDF, DOCX, ODT, Markdown and TXT.
+- A picked file shows as a page under the resume check. The app saves nothing until the candidate presses "Use this resume". The check of an import knows that a PDF page is a picture, and the check of a save does not, because the markdown does not hold that fact.
+- "Check these in your resume" lists each finding of [R4.5][R4.5] with the words of its line.
+- "Edit" opens the markdown in a text field, and "Save" keeps it as the next version. Each save adds 1 to the version, so the app does not save while the candidate types. A change that is not saved stays while the candidate visits Settings, and quitting the app drops it.
+- The editor shows no finding, because the check has not read the text the candidate is typing. The check reads the text on "Save", and its findings then show over the page.
+
 ## 5. States every screen shows
 
 Each screen spec names these states, and the screen tests take a screenshot of each, light and dark (Requirement). [Section 4][s-screens] names the boards that draw each state.
@@ -1149,12 +1202,14 @@ The canvas leaves these out, or draws them 2 ways. Each rule is a Decision taken
 | A confirm dialog | Only "Delete everything" asks to confirm with typed text, as `SetDelete` draws it. "Delete forever" on a job and deleting a Casey chat open a dialog in `SetDelete`'s layout, without the typed field: the title names the action, 1 line says what it erases, and the buttons are the action (danger) and "Keep it". Every other button acts at once, and an action that can be undone carries Undo, as Casey's action cards do | `SetDelete` is the only confirm the canvas draws. The 2 other deletes erase data the app can't restore |
 | The document editor | "Edit" in the Documents modal turns the "Tailored for this job" column into an editable page in place, with "Done" in place of "Edit" and "Saved as you type." under it. The master column stays read-only | The canvas draws Edit with "Edit changes the document autopilot sends next." My resume draws the same pattern for a job: Edit turns to Done, fields open in place, and changes save as the candidate types |
 | The window's title bar | On macOS, an overlay title bar: the traffic lights sit over the sidebar's top left, and the sidebar's top padding grows to clear them. On Windows and Linux, the system's own frame | The boards draw the window's content with no title bar. T3 Code and other macOS desktop apps draw the traffic lights over the sidebar |
-| The main pane in step 1 | The app opens on Settings, General, the only screen step 1 builds | `SetGeneral` draws that pane, and spec 01 builds no other screen in step 1 |
+| The first screen | The app opens on Discover. The sidebar holds Discover, Applications, My resume and Settings, and gains each other screen with its step | `Shell` opens on Discover |
 | The language list | Both language selects list the 13 languages of [section 7][s-a11y], in that order, each in its own name | Onboarding's select lists 13 with Korean and Turkish and without Polish and Russian. General's lists 8. The app ships the old app's 13 translations |
 | The update states | The "Updates" row in About carries 1 "Check for updates" button, and the row's line holds the result, as the canvas draws "Checked today at 11:02. You are on the newest version." A found update puts its version and notes in the line, and the button turns into "Install and restart". On a `.deb` or `.rpm` install, the line reads "A newer version is out" with the release page link, and no install button shows ([R1.14][R1.14]). "Install them for me" and "Tell me, and I decide" aren't built in v0.1.0. "Open the source" appears from v0.2.0 | Maintainer, [step 1 plan ruling 10][plan-rulings], and [section 2][s-values]. The row and its line are drawn |
 | The update error states | A failed check or install raises the Settings failure banner at the top of About: 1 line naming what failed, "Try again", and the code in mono | Every Settings failure the canvas draws uses that banner, such as `SetSearchSave` |
 | The "Press /" tooltip | Find a setting's tooltip reads "Find a setting". No screen shows a keyboard shortcut | [R1.19][R1.19] |
 | The "Esc" button and the "Enter" hint | The sidebar search's clear button shows the x icon in place of the text "Esc", and keeps its name and tooltip "Clear the search". The title suggestions in onboarding's step 4 show no "Enter" hint. The Esc and Enter keys still work | The `Shell` board draws a button named "Clear the search" that clears the query, with the text "Esc", and `OnbPrefs` draws "Enter" on the first title suggestion. Each shows a key on screen ([R1.19][R1.19]). Only the key's text goes, so the button keeps the board's name |
+| The typed title's place in the list | `Add "Platform eng" as you typed it` is the first row of the title suggestions, and the selected one. A line parts it from the suggestions | The coordinator's ruling, 2026-12-25. `OnbPrefs` draws the row last, so Enter added a title the user had not typed ([R4.9][R4.9]) |
+| A title, a place, a company or a word over 100 characters | It stays in its box, and a red line under the box says that an entry can have 100 characters at most | No board draws it. The box used to cut the text at 100 characters and say nothing, so a paste of 30 titles added 5 ([R4.9][R4.9]) |
 | The sidebar search's accessible name | "Search jobs, companies, applications, people, chats, documents and activity" on every screen | The `Shell` board draws that name. The other screen components draw "Search your jobs, companies, applications, people, chats, documents and activity". The shell is the component that owns the sidebar |
 | An application that stopped with no question waiting | Its card's next step reads "Stopped" in `bad`, and Application detail's "What autopilot did" gives the reason in the stopped segment's line | The canvas draws no such card. Its next-step tones include `bad`, which no drawn card uses |
 | A run past its point of no return, in Activity's Runs | While the run holds an unsettled step, "How it ended" reads "Not confirmed" in warn, and the run pane's note box reads "Nothing has proved this yet". While its read waits or runs, the line under the note reads "The app is checking whether it went in. It never sends this twice.", with "I know it went in". Once a read ends with no answer, the line reads "The app reads the page again when it starts, when the network comes back, and when a mail about it arrives. It never sends this twice.", with "Read the page again" and "I know it went in". A read that proves the act ends the run "Done" with "Sent and confirmed". The candidate's word ends it "Done" with "You said it went in" and "No read proved it. The app counts it as sent." A read that proves nothing went out ends it "Failed" with "Not sent" in `mute`, "A read proved this did not go out. You can send it again." and "Try again now" ([step 2 section 5.9][s2-5.9], [R2.41][s2-r2-41]) | Decision taken by the agent, implied by the canvas. Runs' "How it ended" draws no word for this state, and "Interrupted" says nothing about what went out. The canvas draws "Not confirmed" in warn for the same state in Sends' "Settled" column and in the live view, the run pane's note "Nothing has proved this yet" with "Read the page again" and "I know it went in", and "Not sent" in `mute` in Sends. No board draws a line that says what the app does next |
@@ -1221,8 +1276,7 @@ Each flow is numbered steps that name the screens and controls of [section 4][s-
 6. Step 5, "Google Chrome", shows as done when Chrome was found. Otherwise the candidate presses "Download Chrome", installs it, and the step checks itself.
 7. Step 6, "Job-search mailbox", is optional. The candidate presses "Sign in with Google", "Sign in with Microsoft" or "Other mailbox", or "Skip this step".
 8. Step 7, "LinkedIn", is optional. The candidate presses "Connect LinkedIn" or "Skip this step".
-9. Step 8, "Autopilot and schedule". The candidate picks "Yes, apply for me" or "No, only when I press Apply now", how often to look, and the minimum score, then presses "Finish setup".
-10. "You're set." shows "What happens next". The candidate presses "Open Discover", and the first scan starts ([section 8.2][s-flow-scan]).
+9. Step 8, "Autopilot and schedule". The candidate picks "Yes, apply for me" or "No, only when I press Apply now", how often to look, and the minimum score, then presses "Finish setup". Discover opens, and the first scan starts ([section 8.2][s-flow-scan]).
 
 If the candidate quits during onboarding, the next launch reopens it at the first unfinished step with the answers kept ([R4.28][R4.28]).
 
@@ -1236,6 +1290,8 @@ If the candidate quits during onboarding, the next launch reopens it at the firs
 6. If the scan fails, the header reads "Scan failed at 11:00", and the error card sits above the old list with "Scan now" and "Show details".
 
 ### 8.3 Apply now
+
+**Built today.** The boards send a form from 1 press. The app takes 2, because a candidate could not tell which press sends ([user walk of 2026-12-26][user-walk], S5). "Start application" in Discover makes the application and its resume, and sends nothing. "Review and send" in the application opens the dialog "Send this application?". It names the job, the company and the site of the form, says what goes out, and says that nobody can take it back after the submit. If My resume changed after the app wrote this one, it says so with "Write it again". "Send to Northwind Robotics" starts the form, and "Cancel" sends nothing. The steps below are the boards'.
 
 1. On Discover, the candidate selects a job. Job detail shows the ring, the Fit card and "Safety checks" ([section 4.4][s-job]).
 2. The candidate presses "Apply now". The job goes to the top of the Queue, and its application lands in Applications' "Queued" column ([section 4.5][s-apps]).
@@ -1349,6 +1405,8 @@ If the candidate quits during onboarding, the next launch reopens it at the firs
 [R1.14]: 01-skeleton.md#r1-14
 [R1.19]: 01-skeleton.md#r1-19
 [R1.20]: 01-skeleton.md#r1-20
+[R4.5]: 04-onboarding.md#r4-5
+[R4.9]: 04-onboarding.md#r4-9
 [R4.28]: 04-onboarding.md#r4-28
 [R5.29]: 05-discovery.md#r5-29
 [R6.22]: 06-scoring.md#r6-22
@@ -1385,6 +1443,11 @@ If the candidate quits during onboarding, the next launch reopens it at the firs
 [s-screens]: #4-screens
 [s-shell]: #41-the-sidebar
 [s-onb]: #42-onboarding
+[user-walk]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-26-user-walk/report.md
+[s7-built]: 07-tailoring.md#56-the-ui
+[s6-built]: 06-scoring.md#55-the-ui
+[s5-built]: 05-discovery.md#56-the-ui
+[s3-built]: 03-llm.md#57-the-ui
 [s-disc]: #43-discover
 [s-job]: #44-job-detail
 [s-apps]: #45-applications-and-application-detail

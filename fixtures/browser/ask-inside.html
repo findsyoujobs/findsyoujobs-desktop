@@ -1,0 +1,10 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>ask inside</title>
+<button id="ask">Ask</button>
+<script>
+  document.getElementById("ask").addEventListener("click", (event) => {
+    alert("From the iframe");
+    event.target.textContent = "Asked";
+  });
+</script>

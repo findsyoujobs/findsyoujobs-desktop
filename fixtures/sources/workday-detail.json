@@ -1,0 +1,40 @@
+{
+ "jobPostingInfo": {
+  "id": "6aeada8fa1491004c9ef5b99fa970000",
+  "title": "Senior AI Networking Software Engineer",
+  "jobDescription": "<p>Our Network Codesign &amp; Benchmarking R&amp;D Group is looking to hire a skilled senior engineer interested in researching and developing solutions for the most pressing networking challenges of the world&#39;s fastest AI and HPC supercomputers. As a member of our team, you will be responsible for investigating, crafting, and implementing new protocols and algorithms that enable the best performance possible on NVIDIA networked supercomputers. This role offers you an excellent opportunity to deliver production-grade solutions, get hands-on with ground-breaking technology, and work closely with top technical leaders in shaping and innovating next-generation networking technologies.</p><p></p><p><b>What you&#39;ll be doing:</b></p><p>The team is responsible for developing high-performance communication frameworks running in the production of the largest AI clusters. The work environment is dynamic and adventurous; we are innovating and inventing software products at the forefront of technology in terms of performance, scalability, and features. In addition, our team works closely with networking chip design teams in co-designing new hardware features and software APIs.</p><p></p><p><b>What we need to see:</b></p><ul><li><p>B.Sc., M.Sc. or Ph.D. in computer science or software engineering</p></li><li><p>5&#43; years of relevant experience</p></li><li><p>Programming experience and proficiency in Python, System C/C&#43;&#43; development skills and familiar with Linux developing environment.</p></li><li><p>Experience in performance optimizations</p></li><li><p>Demonstrated use of creative ideas, providing solutions to challenging problems.</p></li><li><p>Strong interpersonal and organizational skills and the ability &amp; desire to work as a great teammate. </p></li></ul><p></p><p><b>Ways to stand out from the crowd:</b></p><ul><li><p>Deep knowledge of Networking Protocols InfiniBand, Ethernet</p></li><li><p>Knowledge in MPI and High-performance computing</p></li><li><p>Background in RDMA technology</p></li><li><p>Experience in kernel programming &amp; in working with AI Models, Pytorch or equivalent</p></li><li><p>Open Source Software Contributor as well as an expert in computer architecture and operating systems</p></li></ul><p></p><p>We are at the beginning of the next era, the AI computing era, ignited by GPU deep learning, which has shown to be deeply effective at solving some of the most complex problems in everyday life. NVIDIA is driving these efforts worldwide. Are you creative and driven? Do you love a challenge? If so, we want to hear from you.</p><p></p><p>We are committed to encouraging a diverse work environment and are proud to be an equal-opportunity employer. As we highly value diversity in our current and future employees, we do not discriminate (including in our hiring and promotion practices) on the basis of race, religion, color, national origin, gender, gender expression, sexual orientation, age, marital status, veteran status, disability status or any other characteristic protected by law. We will ensure that individuals with disabilities are provided reasonable accommodation to participate in the job application or interview process, perform essential job functions, and receive other benefits and privileges of employment. Please contact us to request accommodation.</p><p style=\"text-align:inherit\"></p><p style=\"text-align:inherit\"></p><p style=\"text-align:inherit\"></p><p style=\"text-align:inherit\"></p>",
+  "location": "Israel, Tel Aviv",
+  "additionalLocations": [
+   "Israel, Raanana"
+  ],
+  "postedOn": "Posted Today",
+  "startDate": "2026-12-23",
+  "timeType": "Full time",
+  "jobReqId": "JR2032317",
+  "jobPostingId": "Senior-AI-Networking-Software-Engineer_JR2032317",
+  "jobPostingSiteId": "NVIDIAExternalCareerSite",
+  "country": {
+   "descriptor": "Israel",
+   "id": "084562884af243748dad7c84c304d89a"
+  },
+  "canApply": true,
+  "posted": true,
+  "includeResumeParsing": true,
+  "jobRequisitionLocation": {
+   "descriptor": "Israel, Tel Aviv",
+   "country": {
+    "descriptor": "Israel",
+    "id": "084562884af243748dad7c84c304d89a",
+    "alpha2Code": "IL"
+   }
+  },
+  "externalUrl": "https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite/job/Israel-Tel-Aviv/Senior-AI-Networking-Software-Engineer_JR2032317",
+  "questionnaireId": "2f2764b3a82910064296831695150000"
+ },
+ "hiringOrganization": {
+  "name": "IL00 Mellanox Technologies, Ltd.",
+  "url": ""
+ },
+ "similarJobs": [],
+ "userAuthenticated": false
+}

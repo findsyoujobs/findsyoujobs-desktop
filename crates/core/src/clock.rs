@@ -31,6 +31,65 @@ impl Deadline {
     /// A cancelled run gets this long to stop by itself before the runner aborts it.
     pub const CANCEL_ABORT: Self = Self(Duration::from_secs(2));
 
+    /// From the start of a model call to its first byte. OpenAI's API sends no byte while a model
+    /// reasons.
+    pub const LLM_FIRST_BYTE: Self = Self(Duration::from_mins(5));
+
+    /// Between 2 chunks of a model's reply. OpenRouter sends a comment line and Anthropic a `ping`
+    /// while a model works.
+    pub const LLM_IDLE: Self = Self(Duration::from_mins(1));
+
+    /// From Chrome's start to its first answer. The slowest start on the lab's Mac took 0.7 s.
+    pub const BROWSER_LAUNCH: Self = Self(Duration::from_secs(20));
+
+    /// A new tab, or 1 read or act on a page.
+    pub const PAGE_ACTION: Self = Self(Duration::from_secs(10));
+
+    /// A page and everything it asks for.
+    pub const PAGE_LOAD: Self = Self(Duration::from_secs(45));
+
+    /// A PDF of a page the app wrote itself.
+    pub const PDF_PRINT: Self = Self(Duration::from_secs(30));
+
+    /// A page's answer once its script ended. A page that works answers in 1 ms.
+    pub const SCRIPT_END: Self = Self(Duration::from_millis(500));
+
+    /// An answer of Chrome itself, and the end of a tab or of Chrome. A stuck tab took 0.5 s.
+    pub const BROWSER_END: Self = Self(Duration::from_secs(1));
+
+    /// A form's own work on what it got, such as reading a resume. Lever's took 4 s.
+    pub const FORM_BUSY: Self = Self(Duration::from_secs(30));
+
+    /// From the open of a list, or the last letter typed in one, to its options.
+    pub const LIST_OPENS: Self = Self(Duration::from_secs(5));
+
+    /// A resume's way to the form's server.
+    pub const UPLOAD: Self = Self(Duration::from_mins(1));
+
+    /// From a page's load, or a press of its Next, to the fields that its script draws.
+    pub const FORM_SHOWS: Self = Self(Duration::from_secs(20));
+
+    /// From the submit click to the words that say what became of it.
+    pub const SUBMIT_ANSWER: Self = Self(Duration::from_mins(1));
+
+    /// How long an application waits for the resume that the app writes for it.
+    pub const RESUME_WRITTEN: Self = Self(Duration::from_mins(10));
+
+    /// How long Chrome stays open with no page of the app in it.
+    pub const BROWSER_IDLE: Self = Self(Duration::from_mins(5));
+
+    /// 1 answer of a mail server. A search through a full mailbox takes the longest.
+    pub const MAIL_ANSWER: Self = Self(Duration::from_mins(1));
+
+    /// From the moment an employer sends a code or a link by mail to its arrival.
+    pub const MAIL_CODE: Self = Self(Duration::from_mins(3));
+
+    /// This deadline, and the time a paced act takes by its own plan.
+    #[must_use]
+    pub const fn plus(self, pace: Duration) -> Self {
+        Self(self.0.saturating_add(pace))
+    }
+
     /// A deadline for a Rust test.
     #[cfg(feature = "test-seams")]
     pub const fn lasting(span: Duration) -> Self {

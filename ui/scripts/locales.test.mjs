@@ -6,11 +6,27 @@ const schema = JSON.parse(readFileSync(new URL("../src/api/schema.json", import.
 const codes = ["en", "de", "es", "fr", "hi", "it", "ja", "nl", "pl", "pt", "ru", "zh", "ar"];
 
 const sameInEnglish = {
+  "applicant.email": ["it"],
+  "applicant.github": codes,
+  "applicant.linkedin": codes,
+  "applicant.links": ["de", "nl", "pt"],
+  "applicant.website": ["de", "nl"],
+  "applications.by.agent": codes,
+  "applications.mail.code": ["de", "fr", "nl"],
   "about.version": codes,
   "about.licence": ["fr"],
   "about.licence_name": codes,
+  "discover.filters": ["nl"],
+  "discover.workplace.hybrid": ["de"],
   "general.system": ["de"],
+  "mailbox.form.port": ["de", "fr", "pl"],
+  "models.name.opencode": codes,
+  "models.name.openrouter": codes,
+  "models.name.zai": codes,
+  "models.name.zai-coding": codes,
+  "models.work.chat": codes,
   "settings.general": ["es"],
+  "settings.mailbox": ["nl"],
 };
 
 function words(code) {
