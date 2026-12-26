@@ -351,6 +351,7 @@ class QaTest(unittest.TestCase):
     def test_quit_fails_with_the_log_of_an_app_that_ended_before_it(self) -> None:
         run = self.launched()
         os.kill(self.started[0], 9)
+        os.waitpid(self.started[0], 0)
         code, said = self.qa("quit", "--run", run)
         self.assertEqual(code, 1)
         self.assertIn("the app had already ended before this quit", said)
