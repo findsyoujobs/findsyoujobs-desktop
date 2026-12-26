@@ -396,12 +396,15 @@ test.each(["en", "de", "es", "fr", "hi", "it", "ja", "nl", "pl", "pt", "ru", "zh
   }
 });
 
-test("the button that asks a plan's model for titles says when the call costs extra", async () => {
-  const core = fakeCore({ prefs: { titles: ["Cook"], suggested: { titles: ["Cook", "Baker"], is_old: true } } });
+test.each([
+  [false, "If the plan is used up, the app stops the call, and a part of it can still cost extra."],
+  [true, "It costs extra only if the plan is used up."],
+])("the button that asks a plan's model for titles says when the call costs extra, with paid extra usage allowed: %s", async (extra_usage_allowed, words) => {
+  const core = fakeCore({ settings: { extra_usage_allowed }, prefs: { titles: ["Cook"], suggested: { titles: ["Cook", "Baker"], is_old: true } } });
   core.models.plans.set("claude", { state: "signed_in" });
   await core.answer("dispatch", { name: "llm.providers.connect", input: { provider: "claude" } });
   await launch(core);
-  expect(await screen.findByText("This is 1 call to your AI model. This call uses your plan. It costs extra only if the plan is used up and you turned on paid extra usage.")).toBeTruthy();
+  expect(await screen.findByText(`This is 1 call to your AI model. This call uses your plan. ${words}`)).toBeTruthy();
 });
 
 test("a resume saved after the suggestion offers a new one with its cost, and a tap adds a suggested title", async () => {

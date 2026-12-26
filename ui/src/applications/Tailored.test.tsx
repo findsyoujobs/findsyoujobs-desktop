@@ -314,7 +314,7 @@ test.each(payers("$0.17"))("before a new version, with %s, the app says how many
 
 test("a writing that failed or did not start names the calls and their cost beside Try again", async () => {
   const core = fakeCore({ applications: [tracked("not_written")] });
-  await pays(core, { provider: "openai", key: "sk-test-key-WXYZ" });
+  await pays(core, { connects: { provider: "openai", key: "sk-test-key-WXYZ" } });
   const { user, dialog } = await launch(resume({ document: null, failed: failure() }), "not_written", core);
   const cost = "This is 1 to 3 calls to your AI model. Each call likely costs less than $0.17.";
   expect(dialog.getByRole("alert").textContent).toContain(`Try again${cost}`);

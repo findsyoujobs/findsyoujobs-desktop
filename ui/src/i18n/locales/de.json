@@ -512,7 +512,9 @@
       "signed_in": "Angemeldet",
       "name": "Tarif {{plan}}",
       "covers": "keine Zusatzkosten",
+      "used_up": "im Moment aufgebraucht",
       "extra": "aufgebraucht, jeder Aufruf kostet extra",
+      "no_call": "Bis dein Tarif sich erneuert, startet „Testen“ keinen Aufruf.",
       "install": "So installierst du es",
       "connect": "Verbinden",
       "none": "Auf diesem Computer ist keine KI-App angemeldet. Wenn du für einen Claude-Tarif zahlst, richte unten Claude Code ein. Tarife von ChatGPT, Gemini oder Grok kann die App noch nicht nutzen."
@@ -547,13 +549,17 @@
     "call_cost": {
       "per_call": "Dieser Aufruf kostet wahrscheinlich weniger als 2 Cent.",
       "small": "Dieser Aufruf kostet den Bruchteil eines Cents.",
-      "plan": "Dieser Aufruf läuft über deinen Tarif. Er kostet nur dann extra, wenn der Tarif aufgebraucht ist und du bezahlte Zusatznutzung eingeschaltet hast.",
+      "plan": "Dieser Aufruf läuft über deinen Tarif. Er kostet nur dann extra, wenn der Tarif aufgebraucht ist.",
+      "plan_only": "Dieser Aufruf läuft über deinen Tarif. Wenn der Tarif aufgebraucht ist, bricht die App den Aufruf ab, und ein Teil davon kann trotzdem extra kosten.",
+      "covered": "Dein Tarif deckt den Aufruf ab.",
       "free": "Dieser Aufruf kostet nichts.",
       "unknown": "Mit einem Tarif kostet dieser Aufruf nur dann extra, wenn der Tarif aufgebraucht ist. Wenn du für jeden Aufruf zahlst, kostet er wahrscheinlich weniger als 2 Cent."
     },
     "each_cost": {
       "per_call": "Jeder Aufruf kostet wahrscheinlich weniger als {{cost}}.",
-      "plan": "Jeder Aufruf läuft über deinen Tarif. Er kostet nur dann extra, wenn der Tarif aufgebraucht ist und du bezahlte Zusatznutzung eingeschaltet hast.",
+      "plan": "Jeder Aufruf läuft über deinen Tarif. Er kostet nur dann extra, wenn der Tarif aufgebraucht ist.",
+      "plan_only": "Jeder Aufruf läuft über deinen Tarif. Wenn der Tarif aufgebraucht ist, bricht die App den Aufruf ab, und ein Teil davon kann trotzdem extra kosten.",
+      "covered": "Dein Tarif deckt jeden Aufruf ab.",
       "free": "Jeder Aufruf ist kostenlos.",
       "unknown": "Mit einem Tarif kostet ein Aufruf nur dann extra, wenn der Tarif aufgebraucht ist. Wenn du für jeden Aufruf zahlst, kostet er wahrscheinlich weniger als {{cost}}."
     },
@@ -835,6 +841,7 @@
     "paid_extra": "Dein Tarif ist aufgebraucht, darum kostet jeder KI-Aufruf jetzt extra.",
     "next": "Nächster Versuch: {{when}}.",
     "resets": "Das Limit beginnt neu: {{when}}.",
+    "plan_resets": "Dein Tarif erneuert sich: {{when}}.",
     "waiting": "Wartende Arbeiten: {{number}}.",
     "raise": "Limit erhöhen",
     "hide": "Diese Meldung ausblenden"

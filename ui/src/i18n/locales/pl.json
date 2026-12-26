@@ -512,7 +512,9 @@
       "signed_in": "Zalogowano",
       "name": "Plan {{plan}}",
       "covers": "bez dodatkowych opłat",
+      "used_up": "na razie wykorzystany",
       "extra": "wykorzystany, każde wywołanie kosztuje dodatkowo",
+      "no_call": "Do odnowienia planu „Sprawdź” nie rozpoczyna żadnego wywołania.",
       "install": "Jak zainstalować",
       "connect": "Połącz",
       "none": "Na tym komputerze nie ma zalogowanej aplikacji AI. Jeśli płacisz za plan Claude, skonfiguruj poniżej Claude Code. Aplikacja nie obsługuje jeszcze planów ChatGPT, Gemini ani Grok."
@@ -547,13 +549,17 @@
     "call_cost": {
       "per_call": "To wywołanie kosztuje prawdopodobnie mniej niż 2 centy.",
       "small": "To wywołanie kosztuje ułamek centa.",
-      "plan": "To wywołanie korzysta z Twojego planu. Kosztuje dodatkowo tylko wtedy, gdy plan jest wykorzystany, a płatne dodatkowe użycie jest włączone.",
+      "plan": "To wywołanie korzysta z Twojego planu. Kosztuje dodatkowo tylko wtedy, gdy plan jest wykorzystany.",
+      "plan_only": "To wywołanie korzysta z Twojego planu. Jeśli plan jest wykorzystany, aplikacja zatrzymuje wywołanie, a jego część może i tak kosztować dodatkowo.",
+      "covered": "Wywołanie obejmuje Twój plan.",
       "free": "To wywołanie nic nie kosztuje.",
       "unknown": "W ramach planu to wywołanie kosztuje dodatkowo tylko wtedy, gdy plan jest wykorzystany. Jeśli płacisz za każde wywołanie, kosztuje prawdopodobnie mniej niż 2 centy."
     },
     "each_cost": {
       "per_call": "Każde wywołanie kosztuje prawdopodobnie mniej niż {{cost}}.",
-      "plan": "Każde wywołanie korzysta z Twojego planu. Kosztuje dodatkowo tylko wtedy, gdy plan jest wykorzystany, a płatne dodatkowe użycie jest włączone.",
+      "plan": "Każde wywołanie korzysta z Twojego planu. Kosztuje dodatkowo tylko wtedy, gdy plan jest wykorzystany.",
+      "plan_only": "Każde wywołanie korzysta z Twojego planu. Jeśli plan jest wykorzystany, aplikacja zatrzymuje wywołanie, a jego część może i tak kosztować dodatkowo.",
+      "covered": "Twój plan obejmuje każde wywołanie.",
       "free": "Każde wywołanie jest bezpłatne.",
       "unknown": "W ramach planu wywołanie kosztuje dodatkowo tylko wtedy, gdy plan jest wykorzystany. Jeśli płacisz za każde wywołanie, kosztuje prawdopodobnie mniej niż {{cost}}."
     },
@@ -835,6 +841,7 @@
     "paid_extra": "Twój plan jest wykorzystany, więc każde wywołanie AI kosztuje teraz dodatkowo.",
     "next": "Następna próba: {{when}}.",
     "resets": "Limit odnowi się: {{when}}.",
+    "plan_resets": "Twój plan odnowi się: {{when}}.",
     "waiting": "Prace oczekujące: {{number}}.",
     "raise": "Podnieś limit",
     "hide": "Ukryj tę wiadomość"

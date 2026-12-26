@@ -512,7 +512,9 @@
       "signed_in": "Signed in",
       "name": "{{plan}} plan",
       "covers": "nothing extra to pay",
+      "used_up": "used up for now",
       "extra": "used up, so each call costs extra",
+      "no_call": "Until your plan resets, Test does not start a call.",
       "install": "How to install",
       "connect": "Connect",
       "none": "No AI app is signed in on this computer. If you pay for a Claude plan, set up Claude Code below. The app can't use ChatGPT, Gemini or Grok plans yet."
@@ -547,13 +549,17 @@
     "call_cost": {
       "per_call": "This call likely costs less than 2 cents.",
       "small": "This call costs a fraction of a cent.",
-      "plan": "This call uses your plan. It costs extra only if the plan is used up and you turned on paid extra usage.",
+      "plan": "This call uses your plan. It costs extra only if the plan is used up.",
+      "plan_only": "This call uses your plan. If the plan is used up, the app stops the call, and a part of it can still cost extra.",
+      "covered": "Your plan covers the call.",
       "free": "This call costs nothing.",
       "unknown": "On a plan, this call costs extra only if the plan is used up. If you pay for each call, it likely costs less than 2 cents."
     },
     "each_cost": {
       "per_call": "Each call likely costs less than {{cost}}.",
-      "plan": "Each call uses your plan. It costs extra only if the plan is used up and you turned on paid extra usage.",
+      "plan": "Each call uses your plan. It costs extra only if the plan is used up.",
+      "plan_only": "Each call uses your plan. If the plan is used up, the app stops the call, and a part of it can still cost extra.",
+      "covered": "Your plan covers each call.",
       "free": "Each call costs nothing.",
       "unknown": "On a plan, a call costs extra only if the plan is used up. If you pay for each call, it likely costs less than {{cost}}."
     },
@@ -835,6 +841,7 @@
     "paid_extra": "Your plan is used up, so each AI call now costs extra.",
     "next": "Next try: {{when}}.",
     "resets": "The limit resets: {{when}}.",
+    "plan_resets": "Your plan resets: {{when}}.",
     "waiting": "Work that waits: {{number}}.",
     "raise": "Raise the limit",
     "hide": "Hide this message"

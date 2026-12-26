@@ -38,7 +38,8 @@ function Menu({ name, value, disabled, pick, children }: MenuProps) {
   );
 }
 
-function RouteRow({ shell: { t }, store, route, kept }: Props & { route: Route; kept: Kept }) {
+function RouteRow({ shell, store, route, kept }: Props & { route: Route; kept: Kept }) {
+  const { t } = shell;
   const { kind, provider, model } = route;
   const work = t(`models.work.${kind}`);
   const connected = kept.providers.filter(({ connection }) => connection !== null).map((known) => known.provider);
@@ -51,7 +52,7 @@ function RouteRow({ shell: { t }, store, route, kept }: Props & { route: Route; 
     <li className="flex flex-wrap items-center gap-[11px] border-t border-line px-[15px] py-3 first:border-t-0">
       <div className="min-w-0 flex-[1_1_160px]">
         <p className="text-[14.5px] font-semibold">{work}</p>
-        {reads && <p className="text-[12.5px] leading-[1.45] text-mute">{joined(t("models.work_reads"), readCost(t, kept.providers.find((known) => known.provider === provider)?.billing))}</p>}
+        {reads && <p className="text-[12.5px] leading-[1.45] text-mute">{joined(t("models.work_reads"), readCost(shell, kept.providers.find((known) => known.provider === provider)))}</p>}
       </div>
       <Menu
         name={t("models.provider_of", { work })}

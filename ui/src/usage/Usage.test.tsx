@@ -219,7 +219,7 @@ test.each<[Hold, string]>([
   [{ reason: "model_unavailable", provider: "openrouter", model: "open/small", detail: "404", until: null, waiting: 1 }, "This AI model is not available. OpenRouter, open/small. Work that waits: 1."],
   [
     { reason: "extra_usage_off", provider: "claude", model: null, detail: "", until: midnight, waiting: 9 },
-    "Your plan at the AI provider is used up for now, and paid extra usage is off. Claude Code. Next try: Dec 26, 12:00 AM. Work that waits: 9.",
+    "Your plan at the AI provider is used up for now, and paid extra usage is off. Claude Code. Your plan resets: Dec 26, 12:00 AM. Work that waits: 9.",
   ],
 ])("a hold that needs the user names the provider and leads to AI models: %#", async (hold, line) => {
   const core = spent();

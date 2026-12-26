@@ -4,8 +4,9 @@ import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { fireEvent, screen, within } from "@testing-library/dom";
 import { type UserEvent, userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
-import { eventChannel, type ErrorCode, type Provider, type Resume, type Routes, type Subscription } from "../api/types";
+import { eventChannel, type ErrorCode, type Hold, type Provider, type Resume, type Routes, type Subscription } from "../api/types";
 import { violations } from "../tests/axe";
+import { midnight } from "../tests/fake-usage";
 import { type FakeCore, fakeCore, fakeDisplay, hold, openPage, openSettings } from "../tests/fakes";
 
 const resume: Resume = { markdown: "# Asha Raman", version: 1, source_format: "md", source_filename: "asha.md", updated_at: 0, warnings: [] };
@@ -442,7 +443,8 @@ test("in Settings a plan next to another company's key is connected with 1 click
 const connecting = "When you connect a provider, its model reads your resume 1 time to suggest job titles.";
 const working = "When you give a model your work, it reads your resume 1 time to suggest job titles.";
 const paid = "This call likely costs less than 2 cents.";
-const covered = "This call uses your plan. It costs extra only if the plan is used up and you turned on paid extra usage.";
+const covered = "This call uses your plan. If the plan is used up, the app stops the call, and a part of it can still cost extra.";
+const keyPlan = "Your plan covers the call.";
 const free = "This call costs nothing.";
 
 async function keyForm(user: UserEvent, name: string): Promise<string> {
@@ -457,8 +459,8 @@ test("in Settings, the form of the first provider names the call that reads the 
   expect(await keyForm(user, "OpenRouter")).toContain(`${connecting} ${paid}`);
   expect(row("Z.ai Coding Plan").textContent).toContain("Your plan covers each call.");
   const form = await keyForm(user, "Z.ai Coding Plan");
-  expect(form).toContain(`The check is 1 small call. ${covered}`);
-  expect(form).toContain(`${connecting} ${covered}`);
+  expect(form).toContain(`The check is 1 small call. ${keyPlan}`);
+  expect(form).toContain(`${connecting} ${keyPlan}`);
   expect(core.wanted.calls()).toBe(0);
 
   expect(await keyForm(user, "OpenRouter")).toContain("The check is 1 small call. This call costs a fraction of a cent.");
@@ -589,11 +591,11 @@ test("a plan in use that the user signed out of is not ready, whatever its last 
 });
 
 /** Settings with a connected plan, whose sign-in the test then changes. */
-async function planInUse(): Promise<{ core: FakeCore; user: UserEvent }> {
+async function planInUse({ isTested } = { isTested: true }): Promise<{ core: FakeCore; user: UserEvent }> {
   const core = fakeCore();
   core.models.plans.set("claude", asha);
   await core.answer("dispatch", { name: "llm.providers.connect", input: { provider: "claude" } });
-  await core.answer("dispatch", { name: "llm.providers.test", input: { provider: "claude" } });
+  if (isTested) await core.answer("dispatch", { name: "llm.providers.test", input: { provider: "claude" } });
   const user = await settings(core);
   await vi.waitFor(() => expect(row("Claude Code").textContent).toContain("Ready"));
   return { core, user };
@@ -763,6 +765,37 @@ test("a plan that is used up and goes on for money says so in its row, and each 
   expect(row("Claude Code").textContent).not.toContain("nothing extra to pay");
   await press(user, "Remove, Claude Code");
   await screen.findByRole("button", { name: "Connect, Claude Code" });
+});
+
+const usedUp: Hold = { reason: "extra_usage_off", provider: "claude", model: null, detail: "claude: the plan is used up", until: midnight, waiting: 3 };
+
+test("a plan that is used up while paid extra usage is off says when it resets, and that a press starts no call until then", async () => {
+  const { core } = await planInUse({ isTested: false });
+  expect(row("Claude Code").textContent).toContain(`Test makes 1 small call. ${covered}`);
+  core.usage.hold(usedUp);
+  await scoreEnds("extra_usage_off");
+  await vi.waitFor(() => expect(row("Claude Code").textContent).toContain("asha@example.com · Max plan · used up for now"));
+  const words = row("Claude Code").textContent;
+  expect(words).toContain("Paused until Dec 26, 12:00 AM");
+  expect(words).toContain("Your plan at the AI provider is used up for now, and paid extra usage is off. Your plan resets: Dec 26, 12:00 AM. Work that waits: 3.");
+  expect(words).toContain("Until your plan resets, Test does not start a call.");
+  expect(words).not.toContain("Test makes 1 small call.");
+  expect(words).not.toContain("This is 1 call to your AI model.");
+  expect(screen.queryByRole("button", { name: "Try again, Claude Code" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Test, Claude Code" })).toBeTruthy();
+});
+
+test("a plan that is used up and did not say when it resets can be tried, and the press names its cost", async () => {
+  const { core, user } = await planInUse({ isTested: false });
+  core.usage.hold({ ...usedUp, until: null });
+  await scoreEnds("extra_usage_off");
+  const again = await screen.findByRole("button", { name: "Try again, Claude Code" });
+  const words = row("Claude Code").textContent;
+  expect(words).toContain("asha@example.com · Max plan · used up for now");
+  expect(words).toContain(`Test makes 1 small call. ${covered}`);
+  expect(words).toContain(`This is 1 call to your AI model. ${covered.replace("This", "Each")}`);
+  await user.click(again);
+  await vi.waitFor(() => expect(row("Claude Code").textContent).toContain("nothing extra to pay"));
 });
 
 test.each([

@@ -96,7 +96,7 @@ export function fakeModels(waits: () => boolean) {
     const connection = connected.get(provider);
     if (!connection) throw new Error(`${provider} is not connected`);
     const stands = connection.fault === "auth_failed" && last_test.state !== "succeeded" ? connection.fault : null;
-    connected.set(provider, { ...connection, last_test, fault: stands ?? last_test.error_code });
+    connected.set(provider, { ...connection, last_test, fault: stands ?? (last_test.error_code === "extra_usage_off" ? null : last_test.error_code) });
   }
 
   function test(provider: Provider): Operation {

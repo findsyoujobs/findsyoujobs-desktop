@@ -209,7 +209,7 @@ function ModelStep(props: Props) {
       disabled={state.phase === "loading" || isChecking}
       words={pick ? t("onboarding.continue_with", { name: t(`models.name.${pick.provider}`) }) : without}
       go={() => onboarding.complete("model", pick?.provider)}
-      before={state.phase === "kept" && pick ? readsResume(t, state, pick) : t("onboarding.no_model")}
+      before={state.phase === "kept" && pick ? readsResume(shell, state, pick) : t("onboarding.no_model")}
       other={
         pick &&
         !isReady && (
@@ -232,7 +232,7 @@ function ResumeStep(props: Props) {
   const state = useSyncExternalStore(resume.subscribe, resume.read);
   const { t } = shell;
   const { work } = state;
-  const { isOpen, before } = wayOn(t, isFirstTime, state, useSyncExternalStore(models.subscribe, models.read));
+  const { isOpen, before } = wayOn(shell, isFirstTime, state, useSyncExternalStore(models.subscribe, models.read));
   return (
     <OpenedStep
       {...props}

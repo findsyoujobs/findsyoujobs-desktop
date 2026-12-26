@@ -228,7 +228,7 @@ test("the help for an app password opens in the browser", async () => {
 
 test("the mailbox asks again who pays each time it opens, because a plan can be used up since the start", async () => {
   const core = connected();
-  await pays(core, { provider: "claude" });
+  await pays(core, { connects: { provider: "claude" } });
   const { user } = await launch(core);
   await screen.findByText(/Each call uses your plan\./);
   await press(user, "General");

@@ -512,7 +512,9 @@
       "signed_in": "Login feito",
       "name": "Plano {{plan}}",
       "covers": "nada a mais para pagar",
+      "used_up": "esgotado por enquanto",
       "extra": "esgotado, cada chamada tem custo extra",
+      "no_call": "Até seu plano ser renovado, \"Testar\" não inicia nenhuma chamada.",
       "install": "Como instalar",
       "connect": "Conectar",
       "none": "Nenhum app de IA está com login neste computador. Se você paga um plano do Claude, configure o Claude Code abaixo. O app ainda não pode usar planos do ChatGPT, Gemini ou Grok."
@@ -547,13 +549,17 @@
     "call_cost": {
       "per_call": "Esta chamada provavelmente custa menos de 2 centavos de dólar.",
       "small": "Esta chamada custa uma fração de centavo de dólar.",
-      "plan": "Esta chamada usa seu plano. Só custa a mais se o plano estiver esgotado e você tiver ativado o uso extra pago.",
+      "plan": "Esta chamada usa seu plano. Só custa a mais se o plano estiver esgotado.",
+      "plan_only": "Esta chamada usa seu plano. Se o plano estiver esgotado, o app interrompe a chamada, e uma parte dela ainda pode custar a mais.",
+      "covered": "Seu plano cobre a chamada.",
       "free": "Esta chamada não custa nada.",
       "unknown": "Com um plano, esta chamada só custa a mais se o plano estiver esgotado. Se você paga por chamada, ela provavelmente custa menos de 2 centavos de dólar."
     },
     "each_cost": {
       "per_call": "Cada chamada provavelmente custa menos de {{cost}}.",
-      "plan": "Cada chamada usa seu plano. Só custa a mais se o plano estiver esgotado e você tiver ativado o uso extra pago.",
+      "plan": "Cada chamada usa seu plano. Só custa a mais se o plano estiver esgotado.",
+      "plan_only": "Cada chamada usa seu plano. Se o plano estiver esgotado, o app interrompe a chamada, e uma parte dela ainda pode custar a mais.",
+      "covered": "Seu plano cobre cada chamada.",
       "free": "Cada chamada é grátis.",
       "unknown": "Com um plano, uma chamada só custa a mais se o plano estiver esgotado. Se você paga por chamada, ela provavelmente custa menos de {{cost}}."
     },
@@ -835,6 +841,7 @@
     "paid_extra": "Seu plano está esgotado, então cada chamada de IA agora tem custo extra.",
     "next": "Próxima tentativa: {{when}}.",
     "resets": "O limite recomeça: {{when}}.",
+    "plan_resets": "Seu plano é renovado: {{when}}.",
     "waiting": "Trabalhos em espera: {{number}}.",
     "raise": "Aumentar o limite",
     "hide": "Ocultar esta mensagem"

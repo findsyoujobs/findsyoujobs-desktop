@@ -7,7 +7,7 @@ import { Failure } from "../Failure";
 import type { Translate } from "../i18n/i18n";
 import { Icon } from "../icons";
 import type { Ready } from "../shell";
-import { because, goesOn, joined } from "../usage/holds";
+import { because, goesOn, joined, waitsForReset } from "../usage/holds";
 import type { UsageStore } from "../usage/store";
 import { Group } from "./Card";
 import { quiet, strong } from "./controls";
@@ -24,6 +24,7 @@ type Props = {
 };
 type KeptProps = Props & { kept: Kept };
 type OptionProps = KeptProps & { known: KnownProvider };
+type HeldProps = OptionProps & { holds: readonly Hold[] };
 type Health = "none" | "unset" | "missing" | "sign_in" | "unsupported" | "untested" | "testing" | "ready" | "failed" | "paused";
 
 const companies: Readonly<Record<Exclude<Company, "local">, string>> = {
@@ -106,7 +107,7 @@ function healthOf({ kept, known }: OptionProps, isPaused: boolean): Health {
 }
 
 /** Who is signed in to a plan and what its calls cost, or how the user gets there. */
-function planLine({ shell: { t }, kept, known }: OptionProps): string {
+function planLine({ shell: { t }, kept, known, holds }: HeldProps): string {
   const { provider, connection, billing } = known;
   const plan = subscriptionOf(kept, provider);
   if (plan?.state === "signed_in" && isRefused(known)) return t(connection?.fault === "cli_started_on_key" ? "models.plan.pays_per_call" : "models.plan.refused");
@@ -122,13 +123,14 @@ function planLine({ shell: { t }, kept, known }: OptionProps): string {
     case "overridden":
       return t("models.plan.overridden", { variable: plan.variable });
     case "signed_in": {
+      const isUsedUp = holds.some(({ reason }) => reason === "extra_usage_off");
       const name = plan.plan === null ? null : t("models.plan.name", { plan: plan.plan.charAt(0).toUpperCase() + plan.plan.slice(1) });
-      return [plan.account ?? t("models.plan.signed_in"), name, t(billing === "per_call" ? "models.plan.extra" : "models.plan.covers")].filter((part) => part !== null).join(" · ");
+      return [plan.account ?? t("models.plan.signed_in"), name, t(billing === "per_call" ? "models.plan.extra" : isUsedUp ? "models.plan.used_up" : "models.plan.covers")].filter((part) => part !== null).join(" · ");
     }
   }
 }
 
-function lineOf(props: OptionProps): string {
+function lineOf(props: HeldProps): string {
   const { shell, known } = props;
   const { provider, command, connection, billing, is_supported } = known;
   if (!is_supported) return shell.t("models.plan.unsupported");
@@ -202,9 +204,9 @@ function Address({ shell: { t }, known: { provider, connection, default_base_url
 function KeyForm(props: OptionProps & { form: Kept["form"] }) {
   const { shell, store, inOnboarding, kept, known, form } = props;
   const { t } = shell;
-  const { provider, connection, billing } = known;
+  const { provider, connection } = known;
   const isLocal = provider === "local";
-  const reads = isAllOff(kept) ? readsResume(t, kept, known) : "";
+  const reads = isAllOff(kept) ? readsResume(shell, kept, known) : "";
   const isSaving = form?.saving ?? false;
   return (
     <form
@@ -242,7 +244,7 @@ function KeyForm(props: OptionProps & { form: Kept["form"] }) {
           </div>
         </details>
       )}
-      <p className={small}>{joined(t("models.key_note"), ...(isLocal ? [] : [t("models.check_note"), checkCost(t, billing)]))}</p>
+      <p className={small}>{joined(t("models.key_note"), ...(isLocal ? [] : [t("models.check_note"), checkCost(shell, known)]))}</p>
       {reads !== "" && <p className="text-[12.5px] leading-[1.45] text-ink2">{reads}</p>}
       <div className="flex flex-wrap gap-2">
         <KeysLink {...props} />
@@ -330,8 +332,8 @@ function SignIn({ shell: { t }, store, known: { provider, command } }: OptionPro
   );
 }
 
-function Buttons({ shell, store, usage, inOnboarding, kept, known, holds, health }: OptionProps & { holds: readonly Hold[]; health: Health }) {
-  const { provider, command, connection, billing, is_supported } = known;
+function Buttons({ shell, store, usage, inOnboarding, kept, known, holds, health }: HeldProps & { health: Health }) {
+  const { provider, command, connection, is_supported } = known;
   const { t } = shell;
   const name = t(`models.name.${provider}`);
   const note = (text: string): ReactNode => text !== "" && <p className={`basis-full ${small} ${inOnboarding ? "ps-[30px]" : ""}`}>{text}</p>;
@@ -358,7 +360,7 @@ function Buttons({ shell, store, usage, inOnboarding, kept, known, holds, health
         <>
           {button(t("models.plan.connect"), () => store.connect({ provider }), strong, kept.busy.includes(provider))}
           {remove}
-          {isAllOff(kept) && note(readsResume(t, kept, known))}
+          {isAllOff(kept) && note(readsResume(shell, kept, known))}
         </>
       );
     }
@@ -367,16 +369,19 @@ function Buttons({ shell, store, usage, inOnboarding, kept, known, holds, health
   if (connection === null) return command === null && button(t(provider === "local" ? "models.set_up" : "models.add_key"), edit);
   const canGetWork = !inOnboarding && health === "ready" && !kept.routes.every((route) => route.provider === provider && route.model !== null);
   const canTest = (!inOnboarding || health === "failed") && !needsKey(known) && !needsSignIn(kept, known);
+  const startsNone = holds.some(waitsForReset);
+  const canRetry = holds.length > 0 && !startsNone;
   return (
     <>
-      {holds.length > 0 && button(t("failed.retry"), () => usage.retry(provider))}
+      {canRetry && button(t("failed.retry"), () => usage.retry(provider))}
       {canGetWork && button(t("models.use_for_all"), () => void store.use(provider))}
       {canTest && button(t("models.test"), () => store.test(provider), quiet, health === "testing")}
       {command === null && !needsKey(known) && button(t("models.change"), edit)}
       {remove}
-      {holds.some(({ waiting }) => waiting > 0) && note(joined(t("wanted.one_call"), anyCost(shell, known)))}
-      {canGetWork && note(readsResume(t, kept, known))}
-      {canTest && health !== "testing" && !connection.last_test?.answer && note(joined(t("models.test_note"), checkCost(t, billing)))}
+      {canRetry && holds.some(({ waiting }) => waiting > 0) && note(joined(t("wanted.one_call"), anyCost(shell, known)))}
+      {canGetWork && note(readsResume(shell, kept, known))}
+      {canTest && startsNone && note(t("models.plan.no_call"))}
+      {canTest && !startsNone && health !== "testing" && !connection.last_test?.answer && note(joined(t("models.test_note"), checkCost(shell, known)))}
     </>
   );
 }
@@ -397,7 +402,7 @@ function Option(props: OptionProps & { ring?: string }) {
   const words = (
     <span className="min-w-0 flex-[1_1_180px]">
       <span className="block text-[14px] font-bold">{name}</span>
-      <span className="block text-[12.5px] leading-[1.45] wrap-anywhere text-mute">{lineOf(props)}</span>
+      <span className="block text-[12.5px] leading-[1.45] wrap-anywhere text-mute">{lineOf({ ...props, holds })}</span>
     </span>
   );
   const isPicked = pickOf(kept)?.provider === provider;

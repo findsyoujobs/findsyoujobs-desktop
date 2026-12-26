@@ -18,7 +18,13 @@ export function because({ t }: Pick<Ready, "t">, { reason }: Hold): string {
 
 /** When the calls go on by themselves, or nothing when they wait for the user. */
 export function goesOn({ t, settings }: Ready, { reason, until }: Hold): string {
-  return until === null ? "" : t(isLimit(reason) ? "holds.resets" : "holds.next", { when: moment(settings.language, until) });
+  const next = reason === "extra_usage_off" ? "holds.plan_resets" : "holds.next";
+  return until === null ? "" : t(isLimit(reason) ? "holds.resets" : next, { when: moment(settings.language, until) });
+}
+
+/** Tells if no press starts a call, because a plan is used up and has not reset yet. */
+export function waitsForReset({ reason, until }: Hold): boolean {
+  return reason === "extra_usage_off" && until !== null;
 }
 
 /** How far a spend limit is used, such as "Spent today: $3.02 of $3.00." */

@@ -733,7 +733,7 @@ test("a new file the user leaves for another row is saved, and a restart still h
 
 test.each([
   ["openrouter", { provider: "openrouter", key: "sk-test-key-WXYZ" }, readsOnce],
-  ["claude", { provider: "claude" }, "After the save, claude-small reads your resume 1 time to suggest job titles. This call uses your plan. It costs extra only if the plan is used up and you turned on paid extra usage."],
+  ["claude", { provider: "claude" }, "After the save, claude-small reads your resume 1 time to suggest job titles. This call uses your plan. If the plan is used up, the app stops the call, and a part of it can still cost extra."],
 ])("a new file on %s says that another row saves it too, and names the call and its cost, before the user leaves", async (_, input, reads) => {
   const core = fakeCore({ step: "wanted", resume, prefs: { titles: ["Cook"] } });
   core.models.plans.set("claude", { state: "signed_in" });

@@ -62,19 +62,23 @@ export function works({ connection }: KnownProvider): boolean {
   return connection?.fault === null;
 }
 
+/** Who the user pays for a call. A plan with a command runs that tool. */
+export type Payer = Pick<KnownProvider, "billing" | "command">;
+export type Reader = { model: string; payer: Payer };
+
 /** The model that reads a resume and who pays for it, or null if none is connected. It is unknown until the providers open. */
-export function readerOf(models: ModelsState): { model: string; billing: Billing } | null | undefined {
+export function readerOf(models: ModelsState): Reader | null | undefined {
   if (models.phase !== "kept") return undefined;
   const route = models.routes.find(({ kind }) => kind === "extract");
   const known = models.providers.find((each) => each.provider === route?.provider && works(each));
-  return known && route?.model ? { model: route.model, billing: known.billing } : null;
+  return known && route?.model ? { model: route.model, payer: known } : null;
 }
 
 /** Who pays for a kind of work, or null if no model does it. It is unknown until the providers open. */
-export function payerOf(models: ModelsState, kind: Kind): Billing | null | undefined {
+export function payerOf(models: ModelsState, kind: Kind): Payer | null | undefined {
   if (models.phase !== "kept") return undefined;
   const route = models.routes.find((each) => each.kind === kind);
-  return models.providers.find(({ provider }) => provider === route?.provider)?.billing ?? null;
+  return models.providers.find(({ provider }) => provider === route?.provider) ?? null;
 }
 
 /** Tells if no provider does any work yet. The next one connected then gets every kind of it. */

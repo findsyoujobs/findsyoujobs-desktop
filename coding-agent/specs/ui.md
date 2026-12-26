@@ -196,7 +196,7 @@ The card's second line takes 4 forms on the `Shell` board: "5 queued", "5 queued
 
 A plan that is used up raises 1 of 2 banners, by the setting "Paid extra usage" of [section 4.11][s-settings]:
 
-- Off: "**Your plan at the AI provider is used up for now, and paid extra usage is off.** Claude Code. Next try: Dec 26, 12:00 AM. Work that waits: 9." with "Open AI models".
+- Off: "**Your plan at the AI provider is used up for now, and paid extra usage is off.** Claude Code. Your plan resets: Dec 26, 12:00 AM. Work that waits: 9." with "Open AI models".
 - On: "**Your plan is used up, so each AI call now costs extra.** Claude Code. Spent today: $0.56 of $3.00." in warn colours, with "Open AI models". It comes up during the first such call and goes away once the plan covers a call again.
 
 **The sign-in sheet.** A 440 px dialog with a title, a body, a status line and its buttons. While it waits, the status line has a clock in `mute` and the button is "Cancel". Once signed in, it has a check in `goodInk` and the button is "Done".
@@ -250,6 +250,7 @@ The AI model comes before the resume, so Build my profile can call the model (Fl
 | "Claude Code", signed in with an API key | "Signed in with an API key, which pays for each call. To use your plan, type this in Terminal:", over the same command | A "Sign in needed" pill, and "Try again" |
 | "Claude Code", while the app's environment names a key or another address | "{{variable}} is set on this computer, and it points Claude Code away from your plan. Remove it, then open the app again." | A "Not working" pill, and "Remove" once it is connected |
 | "Claude Code", missing | "Not on this computer. Install it to use your Claude plan." | A "Not installed" pill, and "How to install" |
+| "Claude Code", used up, and "Paid extra usage" is off | "asha.raman@example.com · Max plan · used up for now", over "Your plan at the AI provider is used up for now, and paid extra usage is off. Your plan resets: Dec 26, 12:00 AM. Work that waits: 9." | A "Paused until Dec 26, 12:00 AM" pill, and in Settings "Test" with the line "Until your plan resets, Test does not start a call." "Try again" shows only if Claude did not say when the plan resets |
 | "Claude Code", used up, and Claude goes on for money because "Paid extra usage" is on | "asha.raman@example.com · Max plan · used up, so each call costs extra" | A "Ready" pill |
 | "Claude Code", connected, and its last call was refused | "Your last call was refused. To sign in again, type this in Terminal:" | A "Not working" pill, "Try again", and in Settings "Connect" and "Remove" |
 | "Claude Code", connected, and its last call started on an API key | "Signed in with an API key, which pays for each call. To use your plan, type this in Terminal:" | As in the row above, and an alert says that the app ended the call |
@@ -270,10 +271,12 @@ The AI model comes before the resume, so Build my profile can call the model (Fl
   | Who pays | The call that reads the resume | The call that checks a provider |
   |---|---|---|
   | The candidate, for each call | "This call likely costs less than 2 cents." | "This call costs a fraction of a cent." |
-  | A plan, also one with a key such as the Z.ai Coding Plan | "This call uses your plan. It costs extra only if the plan is used up and you turned on paid extra usage." | The same |
+  | A plan, while "Paid extra usage" is off | "This call uses your plan. If the plan is used up, the app stops the call, and a part of it can still cost extra." | The same |
+  | A plan, while "Paid extra usage" is on | "This call uses your plan. It costs extra only if the plan is used up." | The same |
+  | A plan with a key, such as the Z.ai Coding Plan | "Your plan covers the call." | The same |
   | Nobody, for a model on this computer | "This call costs nothing." | The same |
 
-- A press that starts other work names the calls and what each one likely costs, on the screen and in no tooltip. So does each "Try again" after such a press. For a plan the words are "Each call uses your plan. It costs extra only if the plan is used up and you turned on paid extra usage.", and for a model on this computer "Each call costs nothing." For the rest they are "Each call likely costs less than $0.08." with the amount of the work:
+- A press that starts other work names the calls and what each one likely costs, on the screen and in no tooltip. So does each "Try again" after such a press. For a plan with a command the words are the same as in the table, with "Each call" in place of "This call". For a plan with a key they are "Your plan covers each call.", and for a model on this computer "Each call costs nothing." For the rest they are "Each call likely costs less than $0.08." with the amount of the work:
 
   | Work | Tokens in and out of 1 call | By the dearest listed model, at $8 and $40 a million | The screen says |
   |---|---|---|---|
@@ -305,7 +308,7 @@ The AI model comes before the resume, so Build my profile can call the model (Fl
 |---|---|---|
 | No file, or an unreadable one with no good file before it | Disabled | "Add your resume to go on." |
 | Reading | Disabled | "Reading your resume." |
-| Read, or text in the box | On | "Continue saves it, and so does opening another step.", then with an AI model connected "After the save, claude-haiku-5-5 reads your resume 1 time to suggest job titles." and its cost, such as "This call uses your plan. It costs extra only if the plan is used up and you turned on paid extra usage." A candidate who came back to this step sees "Save keeps it, and so does opening another step." |
+| Read, or text in the box | On | "Continue saves it, and so does opening another step.", then with an AI model connected "After the save, claude-haiku-5-5 reads your resume 1 time to suggest job titles." and its cost, such as "This call uses your plan. If the plan is used up, the app stops the call, and a part of it can still cost extra." A candidate who came back to this step sees "Save keeps it, and so does opening another step." |
 | Not saved | On, and it tries again | The same line as Read |
 
 **Build my profile.** "Fill in my profile by hand" opens 4 pages, with a "Profile pages" row of pills ("You", "Jobs", "Education and skills", "Your resume") and "2 pages left", "1 page left" or "Last page".

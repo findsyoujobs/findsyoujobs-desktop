@@ -1196,7 +1196,7 @@ test.each([{ is_tracked: true }, { closed_at: now }, { trashed_at: now }] satisf
 
 test("a score that failed names the call and its cost beside Try again, and also after a press the core refused", async () => {
   const core = full();
-  await pays(core, { provider: "openai", key: "sk-test-key-WXYZ" });
+  await pays(core, { connects: { provider: "openai", key: "sk-test-key-WXYZ" } });
   core.answers.set("jobs.get", job({ score_error: "score_unparseable" }));
   const { user } = await launch(core);
   const cost = "This is 1 call to your AI model. Each call likely costs less than $0.08.";
@@ -1212,7 +1212,7 @@ test("Discover and Applications ask again who pays each time they open, because 
   const made = started("ready");
   core.answers.set("applications.list", { applications: [made.card] });
   core.answers.set("applications.get", made);
-  await pays(core, { provider: "claude" });
+  await pays(core, { connects: { provider: "claude" } });
   const { user } = await launch(core);
   await screen.findByText(/It sends nothing\. Each call uses your plan\./);
   await user.click(press("Applications"));

@@ -512,7 +512,9 @@
       "signed_in": "Ingelogd",
       "name": "{{plan}}-abonnement",
       "covers": "geen extra kosten",
+      "used_up": "voor nu opgebruikt",
       "extra": "opgebruikt, elke aanroep kost extra",
+      "no_call": "Tot je abonnement weer ruimte heeft, start \"Testen\" geen aanroep.",
       "install": "Zo installeer je het",
       "connect": "Verbinden",
       "none": "Er is geen AI-app ingelogd op deze computer. Betaal je voor een Claude-abonnement, stel dan hieronder Claude Code in. De app kan abonnementen van ChatGPT, Gemini of Grok nog niet gebruiken."
@@ -547,13 +549,17 @@
     "call_cost": {
       "per_call": "Deze aanroep kost waarschijnlijk minder dan 2 cent.",
       "small": "Deze aanroep kost een fractie van een cent.",
-      "plan": "Deze aanroep gebruikt je abonnement. Hij kost alleen extra als het abonnement op is en je betaald extra gebruik hebt aangezet.",
+      "plan": "Deze aanroep gebruikt je abonnement. Hij kost alleen extra als het abonnement op is.",
+      "plan_only": "Deze aanroep gebruikt je abonnement. Als het abonnement op is, stopt de app de aanroep, en een deel ervan kan toch extra kosten.",
+      "covered": "Je abonnement dekt de aanroep.",
       "free": "Deze aanroep kost niets.",
       "unknown": "Met een abonnement kost deze aanroep alleen extra als het abonnement op is. Als je voor elke aanroep betaalt, kost hij waarschijnlijk minder dan 2 cent."
     },
     "each_cost": {
       "per_call": "Elke aanroep kost waarschijnlijk minder dan {{cost}}.",
-      "plan": "Elke aanroep gebruikt je abonnement. Hij kost alleen extra als het abonnement op is en je betaald extra gebruik hebt aangezet.",
+      "plan": "Elke aanroep gebruikt je abonnement. Hij kost alleen extra als het abonnement op is.",
+      "plan_only": "Elke aanroep gebruikt je abonnement. Als het abonnement op is, stopt de app de aanroep, en een deel ervan kan toch extra kosten.",
+      "covered": "Je abonnement dekt elke aanroep.",
       "free": "Elke aanroep is gratis.",
       "unknown": "Met een abonnement kost een aanroep alleen extra als het abonnement op is. Als je voor elke aanroep betaalt, kost hij waarschijnlijk minder dan {{cost}}."
     },
@@ -835,6 +841,7 @@
     "paid_extra": "Je abonnement is opgebruikt, dus elke AI-aanroep kost nu extra.",
     "next": "Volgende poging: {{when}}.",
     "resets": "De limiet begint opnieuw: {{when}}.",
+    "plan_resets": "Je abonnement heeft weer ruimte: {{when}}.",
     "waiting": "Werk dat wacht: {{number}}.",
     "raise": "Limiet verhogen",
     "hide": "Dit bericht verbergen"

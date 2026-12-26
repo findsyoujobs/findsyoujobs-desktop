@@ -512,7 +512,9 @@
       "signed_in": "Sesión iniciada",
       "name": "Plan {{plan}}",
       "covers": "sin coste adicional",
+      "used_up": "agotado por ahora",
       "extra": "agotado, cada llamada cuesta aparte",
+      "no_call": "Hasta que tu plan se renueve, «Probar» no inicia ninguna llamada.",
       "install": "Cómo instalarlo",
       "connect": "Conectar",
       "none": "Ninguna app de IA tiene la sesión iniciada en este ordenador. Si pagas un plan de Claude, configura Claude Code aquí abajo. La app todavía no puede usar los planes de ChatGPT, Gemini o Grok."
@@ -547,13 +549,17 @@
     "call_cost": {
       "per_call": "Esta llamada probablemente cuesta menos de 2 céntimos.",
       "small": "Esta llamada cuesta una fracción de céntimo.",
-      "plan": "Esta llamada usa tu plan. Solo cuesta más si el plan está agotado y activaste el uso extra de pago.",
+      "plan": "Esta llamada usa tu plan. Solo cuesta más si el plan está agotado.",
+      "plan_only": "Esta llamada usa tu plan. Si el plan está agotado, la app detiene la llamada, y una parte aún puede costar aparte.",
+      "covered": "Tu plan cubre la llamada.",
       "free": "Esta llamada no cuesta nada.",
       "unknown": "Con un plan, esta llamada solo cuesta más si el plan está agotado. Si pagas por cada llamada, probablemente cuesta menos de 2 céntimos."
     },
     "each_cost": {
       "per_call": "Cada llamada probablemente cuesta menos de {{cost}}.",
-      "plan": "Cada llamada usa tu plan. Solo cuesta más si el plan está agotado y activaste el uso extra de pago.",
+      "plan": "Cada llamada usa tu plan. Solo cuesta más si el plan está agotado.",
+      "plan_only": "Cada llamada usa tu plan. Si el plan está agotado, la app detiene la llamada, y una parte aún puede costar aparte.",
+      "covered": "Tu plan cubre cada llamada.",
       "free": "Cada llamada es gratis.",
       "unknown": "Con un plan, una llamada solo cuesta más si el plan está agotado. Si pagas por cada llamada, probablemente cuesta menos de {{cost}}."
     },
@@ -835,6 +841,7 @@
     "paid_extra": "Tu plan está agotado, así que ahora cada llamada a la IA cuesta aparte.",
     "next": "Próximo intento: {{when}}.",
     "resets": "El límite se reinicia: {{when}}.",
+    "plan_resets": "Tu plan se renueva: {{when}}.",
     "waiting": "Trabajos en espera: {{number}}.",
     "raise": "Subir el límite",
     "hide": "Ocultar este mensaje"

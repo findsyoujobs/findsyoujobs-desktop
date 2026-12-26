@@ -16,16 +16,18 @@ type Props = { shell: Ready; store: ResumeStore };
 type Way = { isOpen: boolean; before?: string | undefined };
 
 /** What the AI model does with a new resume, and what the call costs. */
-function readsIt(t: Translate, models: ModelsState): string {
+function readsIt(shell: Ready, models: ModelsState): string {
+  const { t } = shell;
   const reader = readerOf(models);
   if (reader === null) return "";
-  return joined(reader ? t("onboarding.then_reads", { model: reader.model }) : t("resume.asks"), readCost(t, reader?.billing));
+  return joined(reader ? t("onboarding.then_reads", { model: reader.model }) : t("resume.asks"), readCost(shell, reader?.payer));
 }
 
-export function wayOn(t: Translate, isFirstTime: boolean, { kept, work }: ResumeState, models: ModelsState): Way {
+export function wayOn(shell: Ready, isFirstTime: boolean, { kept, work }: ResumeState, models: ModelsState): Way {
+  const { t } = shell;
   if (kept.phase !== "kept") return { isOpen: false };
   const needsOne: Way = { isOpen: false, before: t("onboarding.needs_resume") };
-  const withNew: Way = { isOpen: true, before: joined(t(isFirstTime ? "onboarding.saves" : "onboarding.save_or_leave"), readsIt(t, models)) };
+  const withNew: Way = { isOpen: true, before: joined(t(isFirstTime ? "onboarding.saves" : "onboarding.save_or_leave"), readsIt(shell, models)) };
   switch (work?.phase) {
     case "reading":
       return { isOpen: false, before: t("onboarding.reading_resume") };

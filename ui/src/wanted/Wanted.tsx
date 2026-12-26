@@ -7,7 +7,7 @@ import { Failure } from "../Failure";
 import { Icon } from "../icons";
 import { chosen, pill } from "../pill";
 import { paidWords, readCost } from "../settings/cost";
-import { isRefused, type ModelsStore, readerOf } from "../settings/models";
+import { isRefused, type ModelsStore, type Payer, readerOf } from "../settings/models";
 import { fixWords } from "../settings/Providers";
 import type { Translate } from "../i18n/i18n";
 import type { Ready } from "../shell";
@@ -44,11 +44,11 @@ function turned<T>(all: readonly T[], on: readonly T[], item: T): T[] {
 }
 
 /** Names the call that reads the resume, and what it likely costs. */
-function callWords(t: Translate, billing: Billing | undefined): string {
-  return joined(t("wanted.one_call"), readCost(t, billing));
+function callWords(shell: Ready, payer: Payer | undefined): string {
+  return joined(shell.t("wanted.one_call"), readCost(shell, payer));
 }
 
-function Ask({ shell: { t }, words, noReader, billing, suggest }: { shell: Ready; words: string; noReader: string | undefined; billing: Billing | undefined; suggest: () => void }) {
+function Ask({ shell, words, noReader, payer, suggest }: { shell: Ready; words: string; noReader: string | undefined; payer: Payer | undefined; suggest: () => void }) {
   if (noReader !== undefined) return <p className={small}>{noReader}</p>;
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
@@ -56,7 +56,7 @@ function Ask({ shell: { t }, words, noReader, billing, suggest }: { shell: Ready
         <Icon name="spark" size={14} />
         {words}
       </button>
-      <p className={`min-w-0 flex-[1_1_200px] ${small}`}>{callWords(t, billing)}</p>
+      <p className={`min-w-0 flex-[1_1_200px] ${small}`}>{callWords(shell, payer)}</p>
     </div>
   );
 }
@@ -69,20 +69,20 @@ function Paid({ shell: { t, settings }, asked: { model, cost_usd, cost_source, s
   return <p className={small}>{`${read}${paidWords(t, cost_source, cost_usd, (way) => t(`wanted.paid.${way}`, { cost }))}`}</p>;
 }
 
-function NoTitles({ shell, store, billing, fix, error, line }: { shell: Ready; store: WantedStore; billing: Billing | undefined; fix: Fix; error: unknown; line?: string | undefined }) {
+function NoTitles({ shell, store, payer, fix, error, line }: { shell: Ready; store: WantedStore; payer: Payer | undefined; fix: Fix; error: unknown; line?: string | undefined }) {
   const { t } = shell;
   if (error instanceof CoreError && nothingToAsk.includes(error.code)) {
     return <p role="status" className={small}>{`${t(`error.${error.code}`)} ${t("wanted.by_hand")}`}</p>;
   }
-  const next = fix ? { again: fix.words, retry: fix.go } : { again: t("failed.retry"), retry: store.suggest, cost: callWords(t, billing) };
+  const next = fix ? { again: fix.words, retry: fix.go } : { again: t("failed.retry"), retry: store.suggest, cost: callWords(shell, payer) };
   return <Failure t={t} title={t("wanted.failed")} holds={t("wanted.by_hand")} error={error} line={line} {...next} />;
 }
 
 /** The titles the user's AI model finds in their resume: how the call goes, what it cost, and what to add. */
-function Suggested({ shell, store, noReader, billing, fix, state: { prefs, unasked } }: { shell: Ready; store: WantedStore; noReader: string | undefined; billing: Billing | undefined; fix: Fix; state: Kept }) {
+function Suggested({ shell, store, noReader, payer, fix, state: { prefs, unasked } }: { shell: Ready; store: WantedStore; noReader: string | undefined; payer: Payer | undefined; fix: Fix; state: Kept }) {
   const { t } = shell;
   const { titles_call: asked, suggested } = prefs;
-  if (unasked) return <NoTitles shell={shell} store={store} billing={billing} fix={fix} error={unasked.error} />;
+  if (unasked) return <NoTitles shell={shell} store={store} payer={payer} fix={fix} error={unasked.error} />;
   if (asked?.waits_for) {
     return <p role="status" className="text-[12.5px] leading-[1.45] font-semibold text-warnInk">{joined(because(shell, asked.waits_for), goesOn(shell, asked.waits_for))}</p>;
   }
@@ -99,12 +99,12 @@ function Suggested({ shell, store, noReader, billing, fix, state: { prefs, unask
     const error = error_code === null ? undefined : new CoreError("titles.from_resume", error_code, "");
     return (
       <>
-        <NoTitles shell={shell} store={store} billing={billing} fix={fix} error={error} line={error_code === null ? t("wanted.interrupted") : undefined} />
+        <NoTitles shell={shell} store={store} payer={payer} fix={fix} error={error} line={error_code === null ? t("wanted.interrupted") : undefined} />
         <Paid shell={shell} asked={asked} />
       </>
     );
   }
-  if (suggested === null) return <Ask shell={shell} words={t("wanted.suggest")} noReader={noReader} billing={billing} suggest={store.suggest} />;
+  if (suggested === null) return <Ask shell={shell} words={t("wanted.suggest")} noReader={noReader} payer={payer} suggest={store.suggest} />;
   const taken = new Set(prefs.titles.map((title) => title.toLowerCase()));
   const rest = suggested.titles.filter((title) => !taken.has(title.toLowerCase()));
   return (
@@ -135,7 +135,7 @@ function Suggested({ shell, store, noReader, billing, fix, state: { prefs, unask
       {suggested.is_old && (
         <>
           <p className={small}>{t("wanted.old")}</p>
-          <Ask shell={shell} words={t("wanted.again")} noReader={noReader} billing={billing} suggest={store.suggest} />
+          <Ask shell={shell} words={t("wanted.again")} noReader={noReader} payer={payer} suggest={store.suggest} />
         </>
       )}
     </>
@@ -288,7 +288,7 @@ export function Wanted({ shell, store, models, fix, inOnboarding = false, noRead
                 needsOne={inOnboarding ? undefined : t("error.no_title")}
                 put={(titles) => store.save({ titles })}
               />
-              <Suggested shell={shell} store={store} noReader={noReader} billing={reader?.billing} fix={refused && { words: fixWords(t, refused), go: fix }} state={state} />
+              <Suggested shell={shell} store={store} noReader={noReader} payer={reader?.payer} fix={refused && { words: fixWords(t, refused), go: fix }} state={state} />
             </div>
             <div className="flex flex-col gap-1.5">
               <Picker

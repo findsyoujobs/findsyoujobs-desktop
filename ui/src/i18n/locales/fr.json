@@ -512,7 +512,9 @@
       "signed_in": "Connecté",
       "name": "Forfait {{plan}}",
       "covers": "rien de plus à payer",
+      "used_up": "épuisé pour le moment",
       "extra": "épuisé, chaque appel coûte un supplément",
+      "no_call": "Jusqu'au renouvellement de votre forfait, « Tester » ne lance aucun appel.",
       "install": "Comment l'installer",
       "connect": "Connecter",
       "none": "Aucune app d'IA n'est connectée sur cet ordinateur. Si vous payez un forfait Claude, configurez Claude Code ci-dessous. L'app ne peut pas encore utiliser les forfaits ChatGPT, Gemini ou Grok."
@@ -547,13 +549,17 @@
     "call_cost": {
       "per_call": "Cet appel coûte probablement moins de 2 centimes.",
       "small": "Cet appel coûte une fraction de centime.",
-      "plan": "Cet appel utilise votre forfait. Il ne coûte un supplément que si le forfait est épuisé et que vous avez activé l'usage supplémentaire payant.",
+      "plan": "Cet appel utilise votre forfait. Il ne coûte un supplément que si le forfait est épuisé.",
+      "plan_only": "Cet appel utilise votre forfait. Si le forfait est épuisé, l'app arrête l'appel, et une partie peut quand même coûter un supplément.",
+      "covered": "Votre forfait couvre l'appel.",
       "free": "Cet appel ne coûte rien.",
       "unknown": "Avec un forfait, cet appel ne coûte un supplément que si le forfait est épuisé. Si vous payez chaque appel, il coûte probablement moins de 2 centimes."
     },
     "each_cost": {
       "per_call": "Chaque appel coûte probablement moins de {{cost}}.",
-      "plan": "Chaque appel utilise votre forfait. Il ne coûte un supplément que si le forfait est épuisé et que vous avez activé l'usage supplémentaire payant.",
+      "plan": "Chaque appel utilise votre forfait. Il ne coûte un supplément que si le forfait est épuisé.",
+      "plan_only": "Chaque appel utilise votre forfait. Si le forfait est épuisé, l'app arrête l'appel, et une partie peut quand même coûter un supplément.",
+      "covered": "Votre forfait couvre chaque appel.",
       "free": "Chaque appel est gratuit.",
       "unknown": "Avec un forfait, un appel ne coûte un supplément que si le forfait est épuisé. Si vous payez chaque appel, il coûte probablement moins de {{cost}}."
     },
@@ -835,6 +841,7 @@
     "paid_extra": "Votre forfait est épuisé, donc chaque appel à l'IA coûte maintenant un supplément.",
     "next": "Prochain essai : {{when}}.",
     "resets": "La limite repart à zéro : {{when}}.",
+    "plan_resets": "Votre forfait se renouvelle : {{when}}.",
     "waiting": "Travaux en attente : {{number}}.",
     "raise": "Relever la limite",
     "hide": "Masquer ce message"

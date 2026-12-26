@@ -512,7 +512,9 @@
       "signed_in": "Accesso effettuato",
       "name": "Piano {{plan}}",
       "covers": "nessun costo in più",
+      "used_up": "esaurito per ora",
       "extra": "esaurito, ogni chiamata ha un costo extra",
+      "no_call": "Fino al rinnovo del tuo piano, \"Prova\" non avvia nessuna chiamata.",
       "install": "Come si installa",
       "connect": "Collega",
       "none": "Nessuna app di IA ha l'accesso effettuato su questo computer. Se paghi un piano Claude, configura Claude Code qui sotto. L'app non può ancora usare i piani ChatGPT, Gemini o Grok."
@@ -547,13 +549,17 @@
     "call_cost": {
       "per_call": "Questa chiamata costa probabilmente meno di 2 centesimi.",
       "small": "Questa chiamata costa una frazione di centesimo.",
-      "plan": "Questa chiamata usa il tuo piano. Costa di più solo se il piano è esaurito e hai attivato l'uso extra a pagamento.",
+      "plan": "Questa chiamata usa il tuo piano. Costa di più solo se il piano è esaurito.",
+      "plan_only": "Questa chiamata usa il tuo piano. Se il piano è esaurito, l'app ferma la chiamata, e una parte può comunque avere un costo extra.",
+      "covered": "Il tuo piano copre la chiamata.",
       "free": "Questa chiamata non costa nulla.",
       "unknown": "Con un piano, questa chiamata costa di più solo se il piano è esaurito. Se paghi ogni chiamata, costa probabilmente meno di 2 centesimi."
     },
     "each_cost": {
       "per_call": "Ogni chiamata costa probabilmente meno di {{cost}}.",
-      "plan": "Ogni chiamata usa il tuo piano. Costa di più solo se il piano è esaurito e hai attivato l'uso extra a pagamento.",
+      "plan": "Ogni chiamata usa il tuo piano. Costa di più solo se il piano è esaurito.",
+      "plan_only": "Ogni chiamata usa il tuo piano. Se il piano è esaurito, l'app ferma la chiamata, e una parte può comunque avere un costo extra.",
+      "covered": "Il tuo piano copre ogni chiamata.",
       "free": "Ogni chiamata è gratuita.",
       "unknown": "Con un piano, una chiamata costa di più solo se il piano è esaurito. Se paghi ogni chiamata, costa probabilmente meno di {{cost}}."
     },
@@ -835,6 +841,7 @@
     "paid_extra": "Il tuo piano è esaurito, quindi ora ogni chiamata all'IA ha un costo extra.",
     "next": "Prossimo tentativo: {{when}}.",
     "resets": "Il limite riparte: {{when}}.",
+    "plan_resets": "Il tuo piano si rinnova: {{when}}.",
     "waiting": "Lavori in attesa: {{number}}.",
     "raise": "Alza il limite",
     "hide": "Nascondi questo messaggio"
