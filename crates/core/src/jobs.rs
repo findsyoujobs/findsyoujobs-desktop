@@ -83,13 +83,15 @@ pub struct JobQuery {
     pub sort: Option<JobSort>,
     /// The lowest score first, or the oldest first.
     pub reversed: Option<bool>,
+    /// Whether the user sees the older jobs. Then the unclear ones come after them, else all older ones come last.
+    pub shows_older: Option<bool>,
     /// How many jobs to skip, 0 when it is left out.
     pub offset: Option<u32>,
     /// The most jobs to return, 100 when it is left out.
     pub limit: Option<u16>,
 }
 
-/// 1 page of jobs, and the counts for the same filters. The older jobs come after all others.
+/// 1 page of jobs, and the counts for the same filters. Until the query shows the older jobs, they come last.
 #[derive(Serialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct JobList {
@@ -290,6 +292,7 @@ pub(crate) async fn query(input: JobQuery, now: i64) -> Result<Query, CoreError>
         min_score: input.min_score,
         by_score: input.sort.unwrap_or_default() == JobSort::BestMatch,
         reversed: input.reversed.unwrap_or_default(),
+        shows_older: input.shows_older.unwrap_or_default(),
         new_since: now - NEW_DAYS * DAY_MS,
         older_before: now - OLDER_DAYS * DAY_MS,
         offset: input.offset.unwrap_or_default(),

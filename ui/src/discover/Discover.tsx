@@ -279,8 +279,8 @@ function step(event: KeyboardEvent<HTMLElement>, store: DiscoverStore, jobs: rea
 }
 
 /** Tells if the older jobs wait in a fold. A tab with only older jobs shows them. */
-function folds({ older, jobs }: Shown["list"]): boolean {
-  return older > 0 && !jobs.every((job) => job.is_older);
+function folds({ older, counts }: Shown["list"], { tab }: DiscoverState["view"]): boolean {
+  return older > 0 && older < counts[tab];
 }
 
 /** How many jobs of the tab have no row or have an unclear place, and the press that shows or hides them. */
@@ -297,7 +297,9 @@ function Tally({ words, action, press }: { words: string; action: string; press:
 
 function Rows({ shell, store, state, list }: Props & { list: Shown["list"] }) {
   const { t, settings } = shell;
-  const jobs = state.older || !folds(list) ? list.jobs : list.jobs.filter((job) => !job.is_older);
+  const { older } = state.view;
+  const hasFold = folds(list, state.view);
+  const jobs = older || !hasFold ? list.jobs : list.jobs.filter((job) => !job.is_older);
   const reached = jobs.some(({ id }) => id === state.detail?.id) ? state.detail?.id : jobs[0]?.id;
   const loadMore = ({ currentTarget: { scrollTop, clientHeight, scrollHeight } }: UIEvent<HTMLElement>): void => {
     if (scrollTop + clientHeight > scrollHeight - nearTheEnd) store.more();
@@ -309,18 +311,18 @@ function Rows({ shell, store, state, list }: Props & { list: Shown["list"] }) {
           <Row key={job.id} shell={shell} store={store} job={job} selected={job.id === state.detail?.id} reached={job.id === reached} />
         ))}
       </ul>
-      {folds(list) && (
+      {hasFold && (
         <button
           type="button"
-          aria-expanded={state.older}
+          aria-expanded={older}
           title={t("discover.older_tip")}
-          onClick={store.fold}
+          onClick={() => store.look({ older: !older })}
           className="mt-1 flex min-h-[38px] w-full items-center gap-2 rounded-[10px] px-3 text-[13px] font-semibold text-ink2"
         >
-          <span className={state.older ? "" : "-rotate-90 rtl:rotate-90"}>
+          <span className={older ? "" : "-rotate-90 rtl:rotate-90"}>
             <Icon name="down" size={15} />
           </span>
-          {t(state.older ? "discover.older_hide" : "discover.older")}
+          {t(older ? "discover.older_hide" : "discover.older")}
           <span className="text-ink3">{count(settings.language, list.older)}</span>
         </button>
       )}
@@ -458,8 +460,8 @@ function Column({ shell, store, state, shown, open, set }: Props & { shown: Show
         {list.hidden > 0 && list.jobs.length > 0 && (
           <Tally words={t("discover.hidden", { number: count(settings.language, list.hidden) })} action={t("discover.show_hidden")} press={() => store.look(noFilters)} />
         )}
-        {folds(list) && !state.older && (
-          <Tally words={t("discover.folded", { number: count(settings.language, list.older) })} action={t("discover.show_hidden")} press={store.fold} />
+        {folds(list, view) && !view.older && (
+          <Tally words={t("discover.folded", { number: count(settings.language, list.older) })} action={t("discover.show_hidden")} press={() => store.look({ older: true })} />
         )}
         {list.unclear > 0 && (
           <Tally words={t("discover.unclear.number", { number: count(settings.language, list.unclear) })} action={t("discover.unclear.hide")} press={() => store.look({ hideUnclear: true })} />

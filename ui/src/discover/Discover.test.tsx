@@ -307,6 +307,19 @@ test("the top of the list counts the jobs in the closed fold, and 1 press shows 
   expect(screen.getByText("Posted more than 14 days ago: 1")).toBeTruthy();
 });
 
+test("R5.34: with the older jobs open the core orders them too, and the fold closes again when a page has only older ones", async () => {
+  const { core, user } = await launch();
+  const [newest, , older] = rows as [JobRow, JobRow, JobRow];
+  core.answers.set("jobs.list", list([older], { counts: { all: 300, new: 1, closed: 0, trashed: 0, left_out: 0 }, older: 120 }));
+  await user.click(screen.getByRole("button", { name: /Show older jobs/ }));
+  await vi.waitFor(() => expect(titles()).toEqual(["Data Engineer"]));
+  expect(sent(core, "jobs.list").at(-1)).toMatchObject({ shows_older: true });
+  core.answers.set("jobs.list", list([newest, older]));
+  await user.click(screen.getByRole("button", { name: /Hide older jobs/ }));
+  await vi.waitFor(() => expect(sent(core, "jobs.list").at(-1)).toMatchObject({ shows_older: false }));
+  await vi.waitFor(() => expect(titles()).toEqual(["AI Engineer"]));
+});
+
 test("the Closed tab lists the jobs their boards took down, each with its mark", async () => {
   const { core, user } = await launch();
   core.answers.set("jobs.list", list([row("4", "Nurse", { is_closed: true })], { counts: { all: 3, new: 1, closed: 1, trashed: 0, left_out: 0 } }));
@@ -375,7 +388,7 @@ test("R5.37: a job with an unclear place says so, the list counts them, and Filt
 test("R5.33: a search, a tab, a filter and the order each ask the core, and the list is what it answers", async () => {
   const { core, user } = await launch();
   const last = () => sent(core, "jobs.list").at(-1);
-  expect(last()).toEqual({ tab: "all", search: "", posted_within_days: null, without_workplaces: [], only_with_pay: false, hide_unclear_places: false, min_score: null, sort: "best_match", reversed: false, limit: 100 });
+  expect(last()).toEqual({ tab: "all", search: "", posted_within_days: null, without_workplaces: [], only_with_pay: false, hide_unclear_places: false, min_score: null, sort: "best_match", reversed: false, shows_older: false, limit: 100 });
 
   core.answers.set("jobs.list", list([rows[1] as JobRow]));
   await user.type(screen.getByRole("searchbox", { name: "Search jobs" }), "back");
@@ -400,7 +413,7 @@ test("R5.33: a search, a tab, a filter and the order each ask the core, and the 
   await user.click(filters.getByRole("button", { name: "75" }));
   await user.click(filters.getByRole("button", { name: "Remote" }));
   await user.click(filters.getByRole("switch", { name: "Only jobs that list pay" }));
-  const wanted = { tab: "new", search: "back", posted_within_days: 1, without_workplaces: ["remote"], only_with_pay: true, hide_unclear_places: false, min_score: 75, sort: "newest", reversed: true, limit: 100 };
+  const wanted = { tab: "new", search: "back", posted_within_days: 1, without_workplaces: ["remote"], only_with_pay: true, hide_unclear_places: false, min_score: 75, sort: "newest", reversed: true, shows_older: false, limit: 100 };
   await vi.waitFor(() => expect(last()).toEqual(wanted));
   expect(press("Remove filter: No Remote")).toBeTruthy();
   expect(press("Remove filter: Lists pay")).toBeTruthy();

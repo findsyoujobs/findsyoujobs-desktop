@@ -1703,6 +1703,10 @@ export interface JobQuery {
    */
   search?: string | null;
   /**
+   * Whether the user sees the older jobs. Then the unclear ones come after them, else all older ones come last.
+   */
+  shows_older?: boolean | null;
+  /**
    * `best_match` when it is left out.
    */
   sort?: JobSort | null;
@@ -1716,7 +1720,7 @@ export interface JobQuery {
   without_workplaces?: Workplace[] | null;
 }
 /**
- * 1 page of jobs, and the counts for the same filters. The older jobs come after all others.
+ * 1 page of jobs, and the counts for the same filters. Until the query shows the older jobs, they come last.
  */
 export interface JobList {
   counts: TabCounts;
@@ -3270,7 +3274,7 @@ export function readJobPair(value: unknown, at: string, fail: Fail): JobPair {
 }
 
 export function readJobQuery(value: unknown, at: string, fail: Fail): JobQuery {
-  const fields = readFields(value, at, fail, ["hide_unclear_places", "limit", "min_score", "offset", "only_with_pay", "posted_within_days", "reversed", "search", "sort", "tab", "without_workplaces"]);
+  const fields = readFields(value, at, fail, ["hide_unclear_places", "limit", "min_score", "offset", "only_with_pay", "posted_within_days", "reversed", "search", "shows_older", "sort", "tab", "without_workplaces"]);
   return {
     ...(fields["hide_unclear_places"] === undefined ? {} : { "hide_unclear_places": (fields["hide_unclear_places"] === null ? null : readBoolean(fields["hide_unclear_places"], child(at, "hide_unclear_places"), fail)) }),
     ...(fields["limit"] === undefined ? {} : { "limit": (fields["limit"] === null ? null : readInteger(fields["limit"], child(at, "limit"), fail, 0, 65535)) }),
@@ -3280,6 +3284,7 @@ export function readJobQuery(value: unknown, at: string, fail: Fail): JobQuery {
     ...(fields["posted_within_days"] === undefined ? {} : { "posted_within_days": (fields["posted_within_days"] === null ? null : readInteger(fields["posted_within_days"], child(at, "posted_within_days"), fail, 0, 65535)) }),
     ...(fields["reversed"] === undefined ? {} : { "reversed": (fields["reversed"] === null ? null : readBoolean(fields["reversed"], child(at, "reversed"), fail)) }),
     ...(fields["search"] === undefined ? {} : { "search": (fields["search"] === null ? null : readString(fields["search"], child(at, "search"), fail)) }),
+    ...(fields["shows_older"] === undefined ? {} : { "shows_older": (fields["shows_older"] === null ? null : readBoolean(fields["shows_older"], child(at, "shows_older"), fail)) }),
     ...(fields["sort"] === undefined ? {} : { "sort": (fields["sort"] === null ? null : readJobSort(fields["sort"], child(at, "sort"), fail)) }),
     ...(fields["tab"] === undefined ? {} : { "tab": (fields["tab"] === null ? null : readJobTab(fields["tab"], child(at, "tab"), fail)) }),
     ...(fields["without_workplaces"] === undefined ? {} : { "without_workplaces": (fields["without_workplaces"] === null ? null : readList(fields["without_workplaces"], child(at, "without_workplaces"), fail, (item, at) => readWorkplace(item, at, fail))) }),
