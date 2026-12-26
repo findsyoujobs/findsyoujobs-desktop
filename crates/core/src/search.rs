@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::CoreError;
 use crate::jobs::Workplace;
-use crate::places::{Index, WantedPlace};
+use crate::places::{Index, PlaceMatch, WantedPlace};
 use crate::prefs;
 use crate::settings::{known, stored};
 
@@ -97,7 +97,7 @@ impl Search {
     }
 
     fn is_elsewhere(&self, posting: &Posting) -> bool {
-        self.index.is_elsewhere(&self.places, posting)
+        self.index.place_match(&self.places, posting) == PlaceMatch::Miss
     }
 }
 

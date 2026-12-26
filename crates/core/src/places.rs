@@ -17,6 +17,7 @@ use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
 
 mod posted;
+pub use posted::PlaceMatch;
 
 const CITIES: &[u8] = include_bytes!("../data/cities.tsv.gz");
 const DIVISIONS: &[u8] = include_bytes!("../data/admin1.tsv.gz");
