@@ -3,7 +3,7 @@ import type { FollowedBoard, FollowedSource, Job, JobList, JobQuery, JobSort, Jo
 
 const page = 100;
 
-/** What the user looks at: a tab, a search, the filters and the order. */
+/** What the user looks at: a tab, a search, the filters, the order, and whether the older jobs show. */
 export type View = {
   tab: JobTab;
   search: string;
@@ -14,6 +14,7 @@ export type View = {
   minScore: number | null;
   sort: JobSort;
   reversed: boolean;
+  older: boolean;
 };
 export type Filters = Pick<View, "days" | "without" | "onlyWithPay" | "hideUnclear" | "minScore">;
 export const noFilters: Filters = { days: null, without: [], onlyWithPay: false, hideUnclear: false, minScore: null };
@@ -27,7 +28,7 @@ export type Act = "open" | "read" | "trash" | "restore" | "different" | "scan" |
 export type Failed = { act: Act; error: unknown };
 
 /** `started` is the job whose application the user starts or started here, so its pane stays. */
-export type DiscoverState = { jobs: Jobs; view: View; older: boolean; detail: Detail | undefined; failed: Failed | undefined; started: string | undefined; hushed: boolean };
+export type DiscoverState = { jobs: Jobs; view: View; detail: Detail | undefined; failed: Failed | undefined; started: string | undefined; hushed: boolean };
 export type DiscoverStore = {
   read: () => DiscoverState;
   subscribe: (changed: () => void) => () => void;
@@ -37,7 +38,6 @@ export type DiscoverStore = {
   refresh: () => void;
   look: (change: Partial<View>) => void;
   more: () => void;
-  fold: () => void;
   select: (id: string) => void;
   apply: (id: string) => void;
   trash: (id: string) => void;
@@ -58,7 +58,7 @@ export type DiscoverStore = {
   rescore: (id: string) => void;
 };
 
-function query({ tab, search, days, without, onlyWithPay, hideUnclear, minScore, sort, reversed }: View, limit: number): JobQuery {
+function query({ tab, search, days, without, onlyWithPay, hideUnclear, minScore, sort, reversed, older }: View, limit: number): JobQuery {
   return {
     tab,
     search,
@@ -69,6 +69,7 @@ function query({ tab, search, days, without, onlyWithPay, hideUnclear, minScore,
     min_score: minScore,
     sort,
     reversed,
+    shows_older: older,
     limit,
   };
 }
@@ -91,8 +92,7 @@ export function startDiscover(tracked: () => void): DiscoverStore {
   const watchers = new Set<() => void>();
   let state: DiscoverState = {
     jobs: { phase: "loading" },
-    view: { ...noFilters, tab: "all", search: "", sort: "best_match", reversed: false },
-    older: false,
+    view: { ...noFilters, tab: "all", search: "", sort: "best_match", reversed: false, older: false },
     detail: undefined,
     failed: undefined,
     started: undefined,
@@ -241,7 +241,6 @@ export function startDiscover(tracked: () => void): DiscoverStore {
       rows += page;
       void reload();
     },
-    fold: () => show({ older: !state.older }),
     select(id) {
       show({ started: undefined });
       void detail(id);

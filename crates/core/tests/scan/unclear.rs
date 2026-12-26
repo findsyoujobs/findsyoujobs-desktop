@@ -289,3 +289,46 @@ async fn r5_37_a_place_that_the_app_has_not_read_yet_is_not_unclear_and_no_filte
     );
     Ok(())
 }
+
+#[tokio::test]
+async fn r5_34_with_the_older_jobs_open_the_unclear_ones_still_come_last() -> Outcome {
+    let boards = Boards::default();
+    let jobs = [
+        (1, "Koregaon Heights", "2026-12-23T00:00:00Z"),
+        (2, "Pune, India", "2026-12-21T00:00:00Z"),
+        (3, "India", "2026-11-23T00:00:00Z"),
+        (4, "Pune", "2026-11-20T00:00:00Z"),
+    ];
+    let jobs = jobs.map(|(number, place, at)| greenhouse_job(number, "Pilot", place, at));
+    boards.list(GREENHOUSE_API, &jobs);
+    let app = App::open(boards).await?;
+    app.follow(&[GREENHOUSE]).await?;
+    let pune = json!([{ "geonames_id": 1_259_229, "label": "Pune", "kind": "city" }]);
+    app.call("prefs.save", json!({ "titles": ["Pilot"], "places": pune }))
+        .await?;
+    app.scan().await?;
+    let closed = [
+        ("Pune, India", "sure"),
+        ("Koregaon Heights", "unclear"),
+        ("Pune", "sure"),
+        ("India", "unclear"),
+    ];
+    assert_eq!(
+        app.states(json!({})).await?,
+        are(&closed),
+        "the older jobs wait in a fold"
+    );
+    let open = [
+        ("Pune, India", "sure"),
+        ("Pune", "sure"),
+        ("Koregaon Heights", "unclear"),
+        ("India", "unclear"),
+    ];
+    for sort in ["best_match", "newest"] {
+        let query = json!({ "shows_older": true, "sort": sort });
+        assert_eq!(app.states(query).await?, are(&open), "{sort}");
+    }
+    let page = json!({ "shows_older": true, "limit": 2 });
+    assert_eq!(app.states(page).await?, are(&open[..2]));
+    Ok(())
+}

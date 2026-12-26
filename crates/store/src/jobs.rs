@@ -152,7 +152,7 @@ macro_rules! searched {
 
 macro_rules! in_order {
     () => {
-        " ORDER BY is_older, doubt, :by_score AND tab.listed_score IS NULL,
+        " ORDER BY is_older AND NOT :shows_older, doubt, is_older, :by_score AND tab.listed_score IS NULL,
             iif(:by_score, tab.listed_score * iif(:reversed, 1, -1), 0), tab.posted_at IS NULL,
             tab.posted_at * iif(:reversed AND NOT :by_score, 1, -1), tab.id "
     };
@@ -342,6 +342,8 @@ pub struct Query {
     pub by_score: bool,
     /// The lowest score first, or the oldest first.
     pub reversed: bool,
+    /// Whether the user sees the older jobs. Then the unclear ones come after them, else all older ones come last.
+    pub shows_older: bool,
     /// A job the app found since this is new.
     pub new_since: i64,
     /// A job posted before this is older.
@@ -787,9 +789,10 @@ pub fn list(db: &Connection, query: &Query) -> Result<(Counts, Vec<Listed>), Sto
             unfiltered: row.get(9)?,
         })
     })?;
-    let order: [(&str, &dyn ToSql); 4] = [
+    let order: [(&str, &dyn ToSql); 5] = [
         (":by_score", &query.by_score),
         (":reversed", &query.reversed),
+        (":shows_older", &query.shows_older),
         (":limit", &query.limit),
         (":offset", &query.offset),
     ];
@@ -830,9 +833,10 @@ pub fn list(db: &Connection, query: &Query) -> Result<(Counts, Vec<Listed>), Sto
 /// job whose score still stands, and a job that a model failed to score 3 times.
 pub fn to_score(db: &Connection, query: &Query, most: u32) -> Result<Vec<String>, StoreError> {
     let filters = Filters::of(query);
-    let order: [(&str, &dyn ToSql); 3] = [
+    let order: [(&str, &dyn ToSql); 4] = [
         (":by_score", &query.by_score),
         (":reversed", &query.reversed),
+        (":shows_older", &query.shows_older),
         (":most", &most),
     ];
     let params = [&filters.params(query)[..], &order].concat();

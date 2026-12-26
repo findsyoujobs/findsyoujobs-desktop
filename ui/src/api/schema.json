@@ -2257,7 +2257,7 @@
       "type": "object"
     },
     "JobList": {
-      "description": "1 page of jobs, and the counts for the same filters. The older jobs come after all others.",
+      "description": "1 page of jobs, and the counts for the same filters. Until the query shows the older jobs, they come last.",
       "properties": {
         "counts": {
           "$ref": "#/$defs/TabCounts"
@@ -2396,6 +2396,13 @@
           "description": "Each word must be in the title, the company, the place or the posting's text. The text holds it only\nas a whole word. A city counts by each of its names.",
           "type": [
             "string",
+            "null"
+          ]
+        },
+        "shows_older": {
+          "description": "Whether the user sees the older jobs. Then the unclear ones come after them, else all older ones come last.",
+          "type": [
+            "boolean",
             "null"
           ]
         },
