@@ -8,5 +8,5 @@
 <button id="far" style="position:absolute;left:20px;top:4000px">Far</button>
 <script>
   for (const id of ["tap", "far"]) document.getElementById(id).addEventListener("click", () => { document.body.dataset[id] = "clicked"; });
-  document.getElementById("name").addEventListener("input", (event) => setTimeout(() => { event.target.value = ""; }, 50));
+  document.getElementById("name").addEventListener("input", (event) => requestAnimationFrame(() => { event.target.value = ""; }));
 </script>
