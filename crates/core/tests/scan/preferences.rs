@@ -569,3 +569,30 @@ async fn r2_2_the_jobs_and_the_last_scan_of_an_older_version_open_in_this_one() 
     }
     Ok(())
 }
+
+#[tokio::test]
+async fn a_search_finds_a_raised_digit_in_a_job_that_an_older_version_stored() -> Outcome {
+    let boards = Boards::default();
+    let folder = TempDir::new()?;
+    let old = Store::open_with(folder.path(), &MIGRATIONS[..23])?;
+    old.write(|db| {
+        db.execute_batch(
+            "INSERT INTO jobs (id, canonical_url, title, description, search_text, source, origin,
+                    ingested_at, feed_since)
+                VALUES ('kept', 'https://acme.example/1', 'Baker', 'A shop of 90 m² in Pune.', 'baker acme',
+                    'greenhouse', 'scan', 1, 1);
+            DELETE FROM job_split_text;
+            INSERT INTO job_split_text (rowid, words) SELECT rowid, 'A shop of 90 m ²  in Pune. m²' FROM jobs;",
+        )?;
+        Ok(())
+    })
+    .await?;
+    old.close()?;
+    let server = boards.serve().await?;
+    let app = App::on(folder, boards, server, NOW).await?;
+    for search in ["m²", "m2", "shop m²"] {
+        let titles = app.titles(json!({ "search": search })).await?;
+        assert_eq!(titles, ["Baker"], "{search}");
+    }
+    Ok(())
+}

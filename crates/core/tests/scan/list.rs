@@ -423,6 +423,8 @@ async fn a_search_finds_each_job_whose_text_holds_the_words_in_any_script() -> O
         "Pay is \u{20b9}24LPA or \u{20bd}90K, on \u{201c}Excel\u{201d}\u{2026}Word\u{2014}and Miro\u{2122}\u{a0}boards\u{2022}Jira",
         "Javascript, pythonic, saaspool, sqlite, managers",
         "Übergrößenträger für日本, абвг бвгд, ソフトウェアエンジニア",
+        "Lager mit 500 m² Fläche, CO₂-Bilanz, H₂O und 10⁶ Zellen",
+        "Cut CO₂e by 40%, a 120m² shop, 15 m²で働く",
     ];
     let jobs: Vec<Value> = (1..)
         .zip(texts)
@@ -506,6 +508,12 @@ async fn a_search_finds_each_job_whose_text_holds_the_words_in_any_script() -> O
         "jav",
         "ython",
         "pythonの",
+        "m²",
+        "co₂",
+        "co₂ m²",
+        "fläche m²",
+        "h₂o",
+        "10⁶",
     ];
     let mut wrong = Vec::new();
     for query in queries {
@@ -536,5 +544,9 @@ async fn a_search_finds_each_job_whose_text_holds_the_words_in_any_script() -> O
         }
     }
     assert_eq!(missed, [""; 0]);
+    assert_eq!(
+        app.titles(json!({ "search": "co2 bilanz" })).await?,
+        ["Q16"]
+    );
     Ok(())
 }
