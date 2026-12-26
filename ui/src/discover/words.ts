@@ -1,4 +1,4 @@
-import type { JobRow, Pay } from "../api/types";
+import type { JobRow, Pay, SearchPart } from "../api/types";
 import type { Translate } from "../i18n/i18n";
 
 const day = 86_400_000;
@@ -17,6 +17,18 @@ export const boards: Readonly<Record<string, string>> = {
   workable: "Workable",
   workday: "Workday",
 };
+
+/** The name of each part of a job search. */
+export const parts = {
+  title: "wanted.titles",
+  place: "wanted.places",
+  workplace: "discover.where",
+  job_type: "wanted.types",
+  pay: "wanted.pay",
+  company: "wanted.companies",
+  keyword: "wanted.words",
+  age: "discover.within",
+} as const satisfies Record<SearchPart, string>;
 
 export function boardName(source: string): string {
   const name = boards[source];

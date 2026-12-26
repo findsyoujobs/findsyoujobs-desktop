@@ -53,7 +53,6 @@
     "unread": "Fontes não lidas por completo: {{number}}. A próxima busca lê essas fontes de novo.",
     "unread_title": "Fontes não lidas por completo",
     "search_old": "O que você procura mudou depois desta busca. A próxima acha as vagas que combinam.",
-    "gone": "Vagas que saíram desta lista porque não combinam: {{number}}.",
     "no_title": "Nenhum anúncio tem o cargo “{{title}}”.",
     "title_elsewhere": "Nenhuma vaga de “{{title}}” combina com o resto do que você procura. Anúncios com esse cargo: {{number}}.",
     "instead": "Procurar {{title}} em vez disso",
@@ -132,12 +131,19 @@
       "other": "Mostrar a outra",
       "different": "São diferentes"
     },
+    "left_out": {
+      "title": "Deixada de fora.",
+      "line": "Não combina com esta parte da sua busca: {{part}}.",
+      "back": "Trazer de volta"
+    },
+    "reading": "O app está lendo o anúncio no {{board}}.",
     "trashed": {
       "title": "Na lixeira.",
       "line": "Você descartou esta vaga: {{when}}. A próxima busca não vai trazê-la de volta.",
       "restore": "Restaurar esta vaga"
     },
     "failed": {
+      "read": "O app não leu o anúncio",
       "open": "O anúncio não abriu",
       "trash": "A vaga não foi para a lixeira",
       "restore": "A vaga não voltou",

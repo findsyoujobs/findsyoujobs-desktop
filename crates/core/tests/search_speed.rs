@@ -90,6 +90,7 @@ fn job(number: usize, between: &[&str]) -> ScannedJob {
         pay: Pay::default(),
         source: "greenhouse",
         board_url: None,
+        job_types: "[]".to_owned(),
         trust_flags: "[]".to_owned(),
         search_text: format!("engineer {number} acme pune"),
         role_key: None,

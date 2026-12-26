@@ -1,0 +1,2 @@
+ALTER TABLE jobs ADD COLUMN job_types TEXT NOT NULL DEFAULT '[]';
+ALTER TABLE jobs ADD COLUMN brought_back_at INTEGER;

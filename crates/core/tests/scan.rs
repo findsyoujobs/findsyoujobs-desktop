@@ -5,6 +5,8 @@
 mod crash;
 #[path = "scan/first.rs"]
 mod first;
+#[path = "scan/left_out.rs"]
+mod left_out;
 #[path = "scan/list.rs"]
 mod list;
 #[path = "common/model.rs"]

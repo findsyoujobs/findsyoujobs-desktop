@@ -1995,6 +1995,10 @@
           "description": "Whether the user has an application for it, so the list leaves it out.",
           "type": "boolean"
         },
+        "is_unread": {
+          "description": "Whether the app left the text on the job's board. `jobs.read` gets it.",
+          "type": "boolean"
+        },
         "last_seen_at": {
           "description": "When a scan last saw it on its board.",
           "format": "int64",
@@ -2099,6 +2103,7 @@
         "names_place",
         "workplace",
         "description",
+        "is_unread",
         "posted_at",
         "source",
         "pay",
@@ -2118,7 +2123,7 @@
     },
     "JobInput": {
       "additionalProperties": false,
-      "description": "The job that `jobs.get`, `jobs.trash` or `jobs.restore` is about.",
+      "description": "The job that `jobs.get`, `jobs.read`, `jobs.trash` or `jobs.restore` is about.",
       "properties": {
         "id": {
           "type": "string"
@@ -4359,7 +4364,7 @@
       "type": "object"
     },
     "SearchPart": {
-      "description": "The part of the user's search that a job misses.",
+      "description": "The part of the user's search that a job misses. The app keeps a posting that misses any part but the title.",
       "enum": [
         "title",
         "place",
@@ -5681,6 +5686,22 @@
           ],
           "type": "object"
         },
+        "jobs.read": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/JobInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Job"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
         "jobs.restore": {
           "additionalProperties": false,
           "properties": {
@@ -6477,6 +6498,7 @@
         "jobs.dismiss_duplicate",
         "jobs.get",
         "jobs.list",
+        "jobs.read",
         "jobs.restore",
         "jobs.trash",
         "llm.holds.list",

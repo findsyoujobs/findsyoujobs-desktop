@@ -1,8 +1,10 @@
+use serde::{Deserialize, Serialize};
+
 use crate::salary::Salary;
 use crate::words::words;
 
 /// Where the work happens.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Workplace {
     Remote,
     Hybrid,
@@ -42,7 +44,8 @@ impl Workplace {
 }
 
 /// How the work is hired.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum JobType {
     FullTime,
     PartTime,

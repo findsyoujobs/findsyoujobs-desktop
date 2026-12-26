@@ -230,6 +230,7 @@ impl App {
             pay: Pay::default(),
             source: "greenhouse",
             board_url: None,
+            job_types: "[]".to_owned(),
             trust_flags: "[]".to_owned(),
             search_text: "data engineer".to_owned(),
             role_key: None,
