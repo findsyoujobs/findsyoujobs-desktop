@@ -5,7 +5,7 @@ use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use findsyoujobs_sources::board::{Board, Listing};
-use findsyoujobs_sources::filters::named;
+use findsyoujobs_sources::filters::{WantedTitle, named};
 use findsyoujobs_sources::http::SourceError;
 use findsyoujobs_sources::identity::{JobKey, fingerprint, is_duplicate, role_key};
 use findsyoujobs_sources::posting::{Posting, Workplace};
@@ -25,7 +25,7 @@ use crate::error::{CoreError, ErrorCode};
 use crate::places::{self, WantedPlace};
 use crate::runner::kinds::OpCtx;
 use crate::runner::{self, ListInput, Operation, OperationInput};
-use crate::search::{self, Search, SearchPart};
+use crate::search::{self, Fits, Search, SearchPart};
 use crate::titles;
 
 /// The kind of operation a scan is.
@@ -84,7 +84,7 @@ pub struct BoardReport {
     /// The kind of job board, such as `greenhouse`.
     pub source: String,
     pub fetched: u32,
-    /// The new jobs that fit the user's search, with their descriptions.
+    /// The new jobs that fit the user's search and whose texts it looked for. A page that failed gave none.
     pub inserted: u32,
     /// The jobs the app already had and did not leave out.
     pub seen_again: u32,
@@ -100,7 +100,7 @@ pub struct BoardReport {
     pub named: Vec<u32>,
 }
 
-/// A job the board listed and the app did not keep, or 1 it has whose page it could not read again.
+/// A job the board listed and the app did not keep, because it can't read what the list says of it.
 #[derive(Serialize, Deserialize)]
 pub struct DroppedJob {
     /// The job's link, or its title when the board gave no link the app can read.
@@ -161,10 +161,11 @@ pub async fn run(ctx: Ctx, _input: NoInput) -> Result<Operation, CoreError> {
     runner::get(ctx, OperationInput { id }).await
 }
 
-/// Queues the last scan again when the end of the app cut it short. It does so 1 time, so a scan that
-/// ends the app can't do it at every start. The app calls it once, after the runner's own recovery
-/// and before its queue starts.
+/// Checks the stored jobs again after an update. Then it queues the last scan again when the end of the app cut it
+/// short. It does so 1 time, so a scan that ends the app can't do it at every start. The app calls it once, after the
+/// runner's own recovery and before its queue starts.
 pub async fn recover(ctx: &Ctx) -> Result<(), CoreError> {
+    search::check_after_update(&ctx.store).await?;
     let cut_short = ctx.store.read(|db| ops::cut_short(db, KIND)).await?;
     if let Some(id) = cut_short {
         ctx.runner.retry(&id, RequestedBy::App).await?;
@@ -196,7 +197,7 @@ pub(crate) async fn scan(ctx: OpCtx, _input: NoInput) -> Result<ScanReport, Core
 }
 
 async fn found_titles(
-    wanted: &[String],
+    wanted: &[WantedTitle],
     boards: &[BoardReport],
     open: &[String],
 ) -> Result<Vec<FoundTitle>, CoreError> {
@@ -205,13 +206,13 @@ async fn found_titles(
         count(&mut jobs, &named(title, wanted));
     }
     let mut found = Vec::new();
-    for (at, (title, jobs)) in wanted.iter().zip(jobs).enumerate() {
+    for (at, (WantedTitle { text, .. }, jobs)) in wanted.iter().zip(jobs).enumerate() {
         found.push(FoundTitle {
-            title: title.clone(),
+            title: text.clone(),
             postings: boards.iter().filter_map(|board| board.named.get(at)).sum(),
             jobs,
             nearest: match jobs {
-                0 => titles::nearest(title.clone()).await?,
+                0 => titles::nearest(text.clone()).await?,
                 _ => Vec::new(),
             },
         });
@@ -496,16 +497,13 @@ async fn to_read(
         for posting in &batch {
             count(&mut report.named, &named(&posting.title, search.titles()));
         }
-        let batch: Vec<(Option<SearchPart>, Posting)> = batch
-            .into_iter()
-            .map(|posting| (search.misses(&posting), posting))
-            .collect();
+        let batch = fitted(batch, search);
         let left = ctx.store.write(move |db| {
             let mut left = Vec::new();
             let mut not_wanted = 0;
-            for (misses, posting) in batch {
+            for (fits, posting) in batch {
                 let Some(kept) = jobs::see(db, posting.url.as_deref(), now)? else {
-                    match misses {
+                    match fits.misses {
                         None => left.push((Why::New, posting)),
                         Some(misses) => {
                             not_wanted += 1;
@@ -514,11 +512,13 @@ async fn to_read(
                     }
                     continue;
                 };
-                let stays_unread = misses.is_some() && !kept.has_text;
-                if is_described(&posting) || stays_unread && kept.page_read_at.is_none() {
-                    refresh(db, &scanned(posting, stays_unread, now), now)?;
+                let misses = still_misses(fits, &kept);
+                let is_left_unread = misses.is_some() && !kept.has_words;
+                if is_described(&posting) || is_left_unread && kept.page_read_at.is_none() {
+                    let is_unread = stays_on_board(misses) && !kept.has_words;
+                    refresh(db, &scanned(posting, is_unread, now), now)?;
                 } else if let Some(why) = why_read(&kept, &posting.title, now)
-                    && !stays_unread
+                    && !is_left_unread
                 {
                     left.push((why, posting));
                     continue;
@@ -535,8 +535,20 @@ async fn to_read(
     Ok(to_read)
 }
 
-/// Keeps a new job that misses a part of the search other than the title, under that part. Its text stays on the
-/// board, unless the part it misses is a word of the text.
+/// The part of the user's search that a job the app has misses now. A job in the list that only grew old stays
+/// there.
+fn still_misses(fits: Fits, kept: &Kept) -> Option<SearchPart> {
+    let grew_old = fits.misses == Some(SearchPart::Age) && !kept.is_left_out;
+    fits.misses.filter(|_| !grew_old)
+}
+
+/// Whether the text of a job that misses this part stays on its board. A job that misses a word of the text needs
+/// it, because the app judges the job by the text it has.
+fn stays_on_board(misses: Option<SearchPart>) -> bool {
+    misses.is_some_and(|part| part != SearchPart::Keyword)
+}
+
+/// Keeps a new job that misses a part of the search other than the title, under that part.
 fn leave_out(
     db: &Connection,
     posting: Posting,
@@ -544,9 +556,9 @@ fn leave_out(
     now: i64,
 ) -> Result<(), StoreError> {
     if misses != SearchPart::Title {
-        let job = scanned(posting, misses != SearchPart::Keyword, now);
+        let job = scanned(posting, stays_on_board(Some(misses)), now);
         let id = jobs::insert(db, &job, now)?;
-        jobs::set_misses(db, &id, Some(&misses.to_string()))?;
+        jobs::set_fit(db, &id, Some(&misses.to_string()), false)?;
     }
     Ok(())
 }
@@ -556,14 +568,15 @@ fn why_read(kept: &Kept, title: &str, now: i64) -> Option<Why> {
     match kept.page_read_at {
         _ if kept.title != title => Some(Why::Renamed),
         _ if kept.is_trashed => None,
-        None => (!kept.has_text).then_some(Why::Unread),
+        None => (!kept.has_words).then_some(Why::Unread),
+        Some(_) if !(kept.has_words || kept.is_left_out || kept.has_failed) => Some(Why::Unread),
         Some(read_at) => (read_at <= now - PAGE_READ_EVERY).then_some(Why::Aged(read_at)),
     }
 }
 
-/// Reads the page of each job whose listing has no description, and keeps the job at once. If the board
-/// stops answering, its next turn goes on with the rest. The last turn keeps the new jobs that it leaves with no
-/// description, and a later scan reads them.
+/// Reads the page of each job whose listing has no description, and keeps the job at once, also when the page
+/// fails. If the board stops answering, its next turn goes on with the rest. The last turn keeps the new jobs
+/// that it leaves with no description, and a later scan reads them.
 async fn describe(
     ctx: &Ctx,
     board: &Board,
@@ -575,19 +588,11 @@ async fn describe(
     let mut stopped_by = turn.lacks.clone();
     let mut next = Next::Over;
     while turn.pages_read < DESCRIPTIONS_A_BOARD
-        && let Some((_, posting)) = left.front()
+        && let Some((_, listed)) = left.front()
     {
-        let url = posting.url.clone();
-        let job = url.clone().unwrap_or_else(|| posting.title.clone());
-        let reason = match board.detail(posting.clone(), &ctx.http).await {
-            Ok(posting) if is_described(&posting) => {
-                let report = &mut turn.report;
-                keep(ctx, vec![posting], TextFrom::Page, report, search).await?;
-                None
-            }
-            Ok(_) => Some(format!(
-                "its description has under {SHORTEST_DESCRIPTION} characters"
-            )),
+        let (posting, error) = match board.detail(listed.clone(), &ctx.http).await {
+            Ok(posting) if has_words(&posting) => (posting, None),
+            Ok(posting) => (posting, Some(ErrorCode::PostingEmpty)),
             Err(
                 silent @ (SourceError::RateLimited { .. }
                 | SourceError::CoolingDown { .. }
@@ -598,15 +603,12 @@ async fn describe(
                 stopped_by = Some(silent);
                 break;
             }
-            Err(unread) => Some(unread.to_string()),
+            Err(unread) => (listed.clone(), Some(CoreError::from(unread).code())),
         };
+        let (text, report) = (TextFrom::Page { error }, &mut turn.report);
+        keep(ctx, vec![posting], text, report, search).await?;
         turn.pages_read += 1;
         left.pop_front();
-        if let Some(reason) = reason {
-            let mark = move |db: &_| jobs::page_read(db, url.as_deref(), now);
-            ctx.store.write(mark).await?;
-            turn.report.dropped.push(DroppedJob { job, reason });
-        }
     }
     if matches!(next, Next::Over) {
         turn.report.failure = stopped_by.map(BoardFailure::from);
@@ -617,30 +619,51 @@ async fn describe(
         let new: Vec<Posting> = new.map(|(_, posting)| posting.clone()).collect();
         search.found.fetch_add(new.len() as u32, Ordering::Relaxed);
         for batch in batches(new) {
-            let batch: Vec<_> = batch
-                .into_iter()
-                .map(|job| scanned(job, true, now))
-                .collect();
-            let add = move |db: &_| {
-                batch
-                    .iter()
-                    .try_for_each(|job| jobs::insert(db, job, now).map(drop))
+            let batch = fitted(batch, search);
+            let add_all = move |db: &_| {
+                batch.into_iter().try_for_each(|(fits, posting)| {
+                    let job = scanned(posting, true, now);
+                    add(db, &job, fits.is_place_unclear, now).map(drop)
+                })
             };
-            ctx.store.write(add).await?;
+            ctx.store.write(add_all).await?;
         }
     }
     turn.pages = Some(left.into());
     Ok(next)
 }
 
+fn fitted(batch: Vec<Posting>, search: &Search) -> Vec<(Fits, Posting)> {
+    batch
+        .into_iter()
+        .map(|posting| (search.fits(&posting), posting))
+        .collect()
+}
+
+/// Adds a new job that misses nothing. Returns its id.
+fn add(
+    db: &Connection,
+    job: &ScannedJob,
+    is_place_unclear: bool,
+    now: i64,
+) -> Result<String, StoreError> {
+    let id = jobs::insert(db, job, now)?;
+    jobs::set_fit(db, &id, None, is_place_unclear)?;
+    Ok(id)
+}
+
 /// Where a board keeps the text of a posting.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum TextFrom {
     List,
-    Page,
+    /// Its own page, and why that page gave no text.
+    Page {
+        error: Option<ErrorCode>,
+    },
 }
 
-/// Adds each new job, under "Left out" when it misses the search, and refreshes each one the app has.
+/// Adds each new job, under "Left out" when it misses the search, and refreshes each one the app has. A posting
+/// that says less than the text of a job changes nothing of it.
 async fn keep(
     ctx: &Ctx,
     batch: Vec<Posting>,
@@ -649,28 +672,30 @@ async fn keep(
     search: &Search,
 ) -> Result<(), CoreError> {
     let now = search.now;
-    let batch: Vec<(Option<SearchPart>, Posting)> = batch
-        .into_iter()
-        .map(|posting| (search.misses(&posting), posting))
-        .collect();
+    let batch = fitted(batch, search);
     let kept = ctx.store.write(move |db| {
         let (mut inserted, mut seen_again) = (0, 0);
-        for (misses, posting) in batch {
+        for (fits, posting) in batch {
             let url = posting.url.clone();
             if let Some(kept) = jobs::see(db, url.as_deref(), now)? {
-                let stays_unread = misses.is_some() && !kept.has_text;
-                refresh(db, &scanned(posting, stays_unread, now), now)?;
+                let says_less = !is_described(&posting)
+                    && (kept.has_text || kept.has_words && !has_words(&posting));
+                if !says_less {
+                    let is_unread = stays_on_board(still_misses(fits, &kept)) && !kept.has_words;
+                    refresh(db, &scanned(posting, is_unread, now), now)?;
+                }
                 seen_again += 1;
-            } else if let Some(misses) = misses {
+            } else if let Some(misses) = fits.misses {
                 leave_out(db, posting, misses, now)?;
             } else {
                 let job = scanned(posting, false, now);
-                let id = jobs::insert(db, &job, now)?;
+                let id = add(db, &job, fits.is_place_unclear, now)?;
                 pair_twins(db, &id, &job, now)?;
                 inserted += 1;
             }
-            if text == TextFrom::Page {
-                jobs::page_read(db, url.as_deref(), now)?;
+            if let TextFrom::Page { error } = text {
+                let error = error.map(|code| code.to_string());
+                jobs::page_read(db, url.as_deref(), now, error.as_deref())?;
             }
         }
         Ok((inserted, seen_again))
@@ -755,6 +780,10 @@ pub(crate) fn scanned(posting: Posting, unread: bool, now: i64) -> ScannedJob {
         source: posting.source,
         board_url: posting.board_url,
     }
+}
+
+fn has_words(posting: &Posting) -> bool {
+    !posting.description.trim().is_empty()
 }
 
 fn is_described(posting: &Posting) -> bool {

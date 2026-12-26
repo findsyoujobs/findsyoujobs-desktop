@@ -181,7 +181,7 @@ The sidebar holds search, the screens, the autopilot card, the run inbox and a b
 
 1. **Logo.** Casey in the `carry` pose, happy, 52 px (44 px narrow), and the wordmark "finds you jobs." beside it at 1280 only.
 2. **Search.** A 34 px field, radius 9, `fill`, with the placeholder "Search" and the accessible name "Search jobs, companies, applications, people, chats, documents and activity". With a query in it, the field gets a 1.5 px `acc` ring and a button that clears the search, named "Clear the search" with the same tooltip. The board labels it "Esc", and the app draws the x icon in its place ([section 6][s-notdrawn]).
-3. **Nav items.** 40 px tall, radius 10, icon 18 px, text 14 px. The items are "Discover" (search icon, the count of jobs), "Applications" (briefcase, the count in progress), "Referrals" (people, the count that needs the candidate), "My resume" (doc) and "Activity" (activity). The selected item is `navSel`, `navSh`, `accText` and weight 700. The rest are `ink2` at 500.
+3. **Nav items.** 40 px tall, radius 10, icon 18 px, text 14 px. The items are "Discover" (search icon, the count of all jobs in the list, whatever the filters and the search box say), "Applications" (briefcase, the count in progress), "Referrals" (people, the count that needs the candidate), "My resume" (doc) and "Activity" (activity). The selected item is `navSel`, `navSh`, `accText` and weight 700. The rest are `ink2` at 500.
 4. **The autopilot card.** A `panel` card, radius 12, `cardSh`, that opens the Queue. It holds a dot (`good` on, `mute` paused), "Autopilot on" or "Autopilot paused", a second line, and a right chevron. Its name is "Open the queue, 5 jobs", its tooltip "Queue". A 30 px pause button on the card reads "Pause autopilot" or "Resume autopilot", with the pause or play icon.
 5. **The run inbox.** Its groups, each with an uppercase label, a count and a chevron: "Working" (`accText`, open by default) and "Done" (`goodInk`, closed by default). A row has a 15 px icon, a title (13 px, 600), a line (11.5 px) and a badge pill (10.5 px, 700), such as "CAPTCHA" or "Offline". A done run leaves after 1 day, and Activity keeps it.
 6. **The bottom row.** "Usage" (chart icon) with "$4.12 this week" under it, named "Usage: $4.12 this week", then "Settings" (gear). On Usage or Settings, that item is the selected one.
@@ -369,7 +369,7 @@ Discover lists every job the scans found, beside the selected job's detail. Boar
 The list column (`panel`, a `line` border on its right) holds, from the top:
 
 1. The title "Discover" and a line that reads "Scanning, 12 of 19 sources" (`accText`, 700) while a scan runs, then "Updated just now" or "Updated 2h ago". Before the first scan it reads "No scan yet". After a failed scan it reads "Scan failed at 11:00" (`warnInk`, 700).
-2. A 38 px search field with the placeholder "Search jobs", a "Filters" button with the filter icon and a count badge, and a 38 px "+" button named "Add a job by link", which opens Add a job ([section 4.14][s-add]).
+2. A 38 px search field with the placeholder "Search jobs", which keeps the words as typed, with no automatic capital, correction or spell check. Beside it are a "Filters" button with the filter icon and a count badge, and a 38 px "+" button named "Add a job by link", which opens Add a job ([section 4.14][s-add]).
 3. The filters that are on, as 28 px chips with an x, such as "Last 30 days", "Score 75+", "No Remote", "Commute 30 min or less" and "Lists pay". Each x is named for its filter, such as "Remove filter: commute 30 minutes or less" or "Remove filter: only jobs that list pay". At the right, a "Sort by" select with "Best match", "Newest" and "Salary", and a 30 px flip button named "Highest first", "Lowest first", "Newest first" or "Oldest first".
 4. Tabs named "Job state", each with its count: "All", "New", "Queued", "Applied", "Closed" and "Trashed".
 5. The job rows.
@@ -382,7 +382,7 @@ The list column (`panel`, a `line` border on its right) holds, from the top:
 | "New" | `accText` on `accSoft` |
 | "Queued" | `ink2` on `fill` |
 | "Applied" | `goodInk` on `goodSoft` |
-| "Closed", "Trashed", "Duplicate" | `ink3` on `fill` |
+| "Closed", "Trashed", "Duplicate", "Place unclear", "Posting did not load", "Too little text" | `ink3` on `fill` |
 | "Casey asked" | `warnInk` on `warnSoft` |
 | "Applying", "Tailoring" | `accText` text with no background |
 
@@ -399,6 +399,7 @@ The list is virtualized, as the old app's list is with `@tanstack/react-virtual`
 | "Found on" | Toggle pills "Employer sites", "Job boards", "LinkedIn posts" |
 | "Companies to skip" | Chips such as "Corvid Labs You work here" and "Accenture", the field "Add a company", and "The same list as Settings, Postings to skip. A skipped company's jobs leave every list." |
 | "Only jobs that list pay" | A switch |
+| "Show jobs with an unclear place" | A switch, on by default, over "The app can't tell if their place is one you want." |
 
 The footer reads "18 of 23 jobs show", with "Clear all" and "Done" (primary).
 
@@ -411,17 +412,19 @@ The footer reads "18 of 23 jobs show", with "Clear all" and "Done" (primary).
 | Error | A card above the old list, `role="alert"`, radius 13: "The 11:00 scan failed: no internet" and "The 23 jobs below are from the 7:02 scan. 2 applications wait for the network.", with "Scan now" and "Show details", which opens Activity |
 | Older shown | The fold open, its rows at 0.6 opacity until selected |
 
-**Built today.** The list, its counts, the search, 3 of the filters, the fold and the job's detail work on the jobs of followed companies ([step 5 section 5.6][s5-built]). These parts differ from the boards (Decisions taken by the agent):
+**Built today.** The list, its counts, the search, 5 of the filters, the fold and the job's detail work on the jobs of followed companies ([step 5 section 5.6][s5-built]). These parts differ from the boards (Decisions taken by the agent):
 
 - The title row has 2 more buttons, "Companies you follow" and "Scan now". The dialog "Companies you follow" is 620 px wide. It has the field "A company's name, or a link to its job board" with "Follow" and a line that names the kinds of job board the app reads. A name or a link the app does not know stays in the field, with a line that says what to paste. Then comes each followed company with its board, the count of jobs, the time of the last read or why it failed, and "Stop following".
 - The line under the title reads "Updated Dec 25 at 11:02 AM", in place of "Updated 2h ago". A date stays true in a window that stands open for hours.
 - Under the filters that are on, "Jobs your filters hide: 2,067" counts the jobs of the tab that match the search and miss a filter. "Show them" takes every filter off and keeps the search. With no row to show, "Clear all" takes its place.
 - "Posted more than 14 days ago: 847" counts the closed fold in the same place, and "Show them" opens it. On 2026-12-26 a first scan for "Software Engineer" in India kept 933 jobs, and the fold held 847 of them, below 86 rows.
+- "Jobs with an unclear place: 922" stands under it when the tab lists such jobs, and "Hide them" turns the filter on. Each of them has the chip "Place unclear" and comes after the sure ones ([R5.37][R5.37]). A chip "No unclear places" then turns the filter off. The pane of such a job says "Place unclear." and "The app can't tell if this place is one you want."
 - A tab that holds only older jobs shows them with no fold, because a closed fold alone would look like an empty list.
 - "Sources not fully read: 1" shows under the title when a board gave the last scan an error. A click on it opens the list of those boards, each with its company, its kind and its reason, such as "This job board took too long to answer." The dialog of the followed companies names the reason for each of them too.
 - After the candidate changes the titles or the places, a line says that the last scan looked for the old ones, and how many jobs left the list. Its "Scan now" takes the place of the one in the title row, until a scan ends.
 - A wanted title that no job in the list has gets a line: "No posting has the title “EM”." or "No job for “Cook” matches the rest of your job search. Postings with that title: 7.". Up to 3 buttons such as "Look for Engineering Manager instead" put another title in its place and scan.
-- A job that names no place says "No place stated", and a remote job that names no country says "No country stated".
+- A job that names no place says "No place stated", and a remote job that names no country says "No country stated". While the app has not read the posting's page, both say "Place not read yet".
+- When the app reads the page of an open job and moves the job to "Left out", the pane keeps the job. It says "Moved to “Left out”." and which part of the job search the job misses, with "Bring it back". A changed tab, search or filter then opens the first job of the list.
 - A scan that reached no board, or read none, failed. The card says "The app could not reach any job board. Check your network." or "The app could not read any of the 356 job boards.", with "Try again" in place of the board's "Scan now". With no job in the list, the card stands alone. "No jobs yet" never shows after a failed scan.
 - During the first scan, Casey (44 px) sits over the rows on `accSoft` and counts the jobs in the list: "I'm looking for your first jobs.", then "Jobs so far: 23. I'm still looking.". "Close" hides the line, and it goes when the scan ends. A later scan has no such line. The live count of the `OnbDone` board is here, because the app builds no "You're set." screen.
 - The tabs are "All", "New", "Closed" and "Trashed". "Left out" joins them while an open job misses the changed job search, and each of its rows has a chip such as "Misses: Places". "Queued" and "Applied" arrive with step 7. "Sort by" has "Best match" and "Newest".
@@ -1449,6 +1452,7 @@ If the candidate quits during onboarding, the next launch reopens it at the firs
 [R4.28]: 04-onboarding.md#r4-28
 [R4.19]: 04-onboarding.md#r4-19
 [R5.29]: 05-discovery.md#r5-29
+[R5.37]: 05-discovery.md#r5-37
 [R6.22]: 06-scoring.md#r6-22
 [R6.23]: 06-scoring.md#r6-23
 [R6.24]: 06-scoring.md#r6-24

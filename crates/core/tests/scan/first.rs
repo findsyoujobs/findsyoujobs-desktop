@@ -49,7 +49,11 @@ impl App {
     }
 
     /// Waits until the running scan reports `note`.
-    async fn heard(&self, events: &mut broadcast::Receiver<Event>, note: &str) -> Outcome {
+    pub(crate) async fn heard(
+        &self,
+        events: &mut broadcast::Receiver<Event>,
+        note: &str,
+    ) -> Outcome {
         let wait = async {
             while serde_json::to_value(events.recv().await?)?["progress_note"] != note {}
             Ok(())

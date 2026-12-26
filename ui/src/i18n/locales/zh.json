@@ -76,7 +76,10 @@
       "closed": "已关闭",
       "trashed": "在回收站",
       "duplicate": "重复",
-      "misses": "不符合：{{part}}"
+      "misses": "不符合：{{part}}",
+      "place_unclear": "地点不明确",
+      "no_text": "招聘内容未加载",
+      "short_text": "招聘内容太少"
     },
     "older": "显示较早的职位",
     "older_hide": "隐藏较早的职位",
@@ -89,6 +92,15 @@
     "filtered": "没有职位符合你的搜索和筛选",
     "hidden": "被筛选隐藏的职位:{{number}}",
     "show_hidden": "显示这些职位",
+    "unclear": {
+      "number": "地点不明确的职位:{{number}}",
+      "hide": "隐藏这些职位",
+      "show": "显示地点不明确的职位",
+      "none": "不含地点不明确的职位",
+      "means": "应用无法判断这些职位的地点是不是你想要的。",
+      "title": "地点不明确。",
+      "line": "应用无法判断这个地点是不是你想要的。"
+    },
     "clear": "全部清除",
     "unopened": "无法打开你的职位",
     "job_unopened": "无法打开这个职位",
@@ -97,6 +109,7 @@
     "any": "不限",
     "where": "工作地点",
     "no_place": "未写明地点",
+    "place_unread": "尚未读取地点",
     "no_country": "未写明国家",
     "where_stay": "没有写明工作地点的职位会保留。",
     "without": "不含{{place}}",
@@ -134,6 +147,7 @@
     },
     "left_out": {
       "title": "已略过。",
+      "moved": "已移到“已略过”。",
       "line": "不符合你求职条件的这一项：{{part}}。",
       "back": "放回列表"
     },

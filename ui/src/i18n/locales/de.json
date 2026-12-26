@@ -76,7 +76,10 @@
       "closed": "Geschlossen",
       "trashed": "Im Papierkorb",
       "duplicate": "Doppelt",
-      "misses": "Passt nicht: {{part}}"
+      "misses": "Passt nicht: {{part}}",
+      "place_unclear": "Ort unklar",
+      "no_text": "Anzeige nicht geladen",
+      "short_text": "Zu wenig Text"
     },
     "older": "Ältere Jobs zeigen",
     "older_hide": "Ältere Jobs ausblenden",
@@ -89,6 +92,15 @@
     "filtered": "Kein Job passt zu deiner Suche und deinen Filtern",
     "hidden": "Von deinen Filtern ausgeblendete Jobs: {{number}}",
     "show_hidden": "Einblenden",
+    "unclear": {
+      "number": "Jobs mit unklarem Ort: {{number}}",
+      "hide": "Ausblenden",
+      "show": "Jobs mit unklarem Ort zeigen",
+      "none": "Ohne unklare Orte",
+      "means": "Die App kann nicht erkennen, ob der Ort einer ist, den du suchst.",
+      "title": "Ort unklar.",
+      "line": "Die App kann nicht erkennen, ob dieser Ort einer ist, den du suchst."
+    },
     "clear": "Alle entfernen",
     "unopened": "Deine Jobs konnten nicht geöffnet werden",
     "job_unopened": "Dieser Job konnte nicht geöffnet werden",
@@ -97,6 +109,7 @@
     "any": "Egal",
     "where": "Arbeitsort",
     "no_place": "Kein Ort angegeben",
+    "place_unread": "Ort noch nicht gelesen",
     "no_country": "Kein Land angegeben",
     "where_stay": "Jobs ohne Angabe zum Arbeitsort bleiben dabei.",
     "without": "Ohne {{place}}",
@@ -134,6 +147,7 @@
     },
     "left_out": {
       "title": "Weggelassen.",
+      "moved": "Nach „Weggelassen“ verschoben.",
       "line": "Dieser Teil deiner Jobsuche passt nicht: {{part}}.",
       "back": "Zurückholen"
     },

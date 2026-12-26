@@ -76,7 +76,10 @@
       "closed": "Closed",
       "trashed": "Trashed",
       "duplicate": "Duplicate",
-      "misses": "Misses: {{part}}"
+      "misses": "Misses: {{part}}",
+      "place_unclear": "Place unclear",
+      "no_text": "Posting did not load",
+      "short_text": "Too little text"
     },
     "older": "Show older jobs",
     "older_hide": "Hide older jobs",
@@ -89,6 +92,15 @@
     "filtered": "No job passes your search and filters",
     "hidden": "Jobs your filters hide: {{number}}",
     "show_hidden": "Show them",
+    "unclear": {
+      "number": "Jobs with an unclear place: {{number}}",
+      "hide": "Hide them",
+      "show": "Show jobs with an unclear place",
+      "none": "No unclear places",
+      "means": "The app can't tell if their place is one you want.",
+      "title": "Place unclear.",
+      "line": "The app can't tell if this place is one you want."
+    },
     "clear": "Clear all",
     "unopened": "Your jobs did not open",
     "job_unopened": "This job did not open",
@@ -97,6 +109,7 @@
     "any": "Any",
     "where": "Where you work",
     "no_place": "No place stated",
+    "place_unread": "Place not read yet",
     "no_country": "No country stated",
     "where_stay": "Jobs that do not say where you work stay in.",
     "without": "No {{place}}",
@@ -134,6 +147,7 @@
     },
     "left_out": {
       "title": "Left out.",
+      "moved": "Moved to “Left out”.",
       "line": "It misses this part of your job search: {{part}}.",
       "back": "Bring it back"
     },

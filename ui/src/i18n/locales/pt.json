@@ -76,7 +76,10 @@
       "closed": "Encerrada",
       "trashed": "Na lixeira",
       "duplicate": "Duplicada",
-      "misses": "Não combina: {{part}}"
+      "misses": "Não combina: {{part}}",
+      "place_unclear": "Local incerto",
+      "no_text": "O anúncio não carregou",
+      "short_text": "Texto curto demais"
     },
     "older": "Mostrar vagas mais antigas",
     "older_hide": "Ocultar vagas mais antigas",
@@ -89,6 +92,15 @@
     "filtered": "Nenhuma vaga passa pela sua busca e pelos filtros",
     "hidden": "Vagas que seus filtros escondem: {{number}}",
     "show_hidden": "Mostrar essas vagas",
+    "unclear": {
+      "number": "Vagas com local incerto: {{number}}",
+      "hide": "Esconder essas vagas",
+      "show": "Mostrar vagas com local incerto",
+      "none": "Sem locais incertos",
+      "means": "O app não consegue saber se o local delas é um dos que você quer.",
+      "title": "Local incerto.",
+      "line": "O app não consegue saber se este local é um dos que você quer."
+    },
     "clear": "Limpar tudo",
     "unopened": "Suas vagas não abriram",
     "job_unopened": "Esta vaga não abriu",
@@ -97,6 +109,7 @@
     "any": "Qualquer",
     "where": "Onde você trabalha",
     "no_place": "Local não informado",
+    "place_unread": "Local ainda não lido",
     "no_country": "País não informado",
     "where_stay": "Vagas que não dizem onde você trabalha continuam.",
     "without": "Sem {{place}}",
@@ -134,6 +147,7 @@
     },
     "left_out": {
       "title": "Deixada de fora.",
+      "moved": "Movida para “Deixadas de fora”.",
       "line": "Não combina com esta parte da sua busca: {{part}}.",
       "back": "Trazer de volta"
     },

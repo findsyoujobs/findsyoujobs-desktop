@@ -28,29 +28,33 @@ const INSERT_MANUAL: &str = "INSERT INTO jobs (
 const FIND: &str = "SELECT id FROM jobs WHERE canonical_url = ?1
     UNION ALL SELECT id FROM jobs WHERE content_hash = ?2";
 const SEEN: &str = "UPDATE jobs SET last_seen_at = ?2, closed_at = NULL WHERE canonical_url = ?1
-    RETURNING title, description <> '', misses IS NOT NULL, trashed_at IS NOT NULL, page_read_at";
-const PAGE_READ: &str = "UPDATE jobs SET page_read_at = ?2 WHERE canonical_url = ?1";
+    RETURNING title, description <> '' AS has_words, has_text, misses IS NOT NULL AS is_left_out,
+        trashed_at IS NOT NULL AS is_trashed, page_read_at, text_error IS NOT NULL AS has_failed";
+const PAGE_READ: &str =
+    "UPDATE jobs SET page_read_at = ?2, text_error = iif(description = '', ?3, NULL)
+    WHERE canonical_url = ?1";
 const REFRESH: &str = "UPDATE jobs SET
         posting_version = posting_version + (title <> :title OR company <> :company
             OR location_text <> :location_text OR description <> :description),
         title = :title, company = :company, location_text = :location_text, workplace = :workplace,
         description = :description, fingerprint = :fingerprint, salary_text = :salary_text,
         salary_min = :salary_min, salary_max = :salary_max, salary_currency = :salary_currency,
-        posted_at = ifnull(posted_at, :posted_at), job_types = :job_types,
+        posted_at = ifnull(:posted_at, posted_at), job_types = :job_types,
         trust_flags = :trust_flags, search_text = :search_text, role_key = :role_key,
-        score_attempts = 0, score_error = NULL
+        score_attempts = 0, score_error = NULL, text_error = iif(:description = '', text_error, NULL)
     WHERE canonical_url = :canonical_url AND board_url IS :board_url
         AND (title <> :title OR company <> :company OR location_text <> :location_text
             OR workplace <> :workplace OR description <> :description
-            OR salary_text <> :salary_text OR job_types <> :job_types)
+            OR salary_text <> :salary_text OR job_types <> :job_types
+            OR posted_at IS NOT ifnull(:posted_at, posted_at))
     RETURNING id";
 const FOUND: &str = "SELECT id, canonical_url, board_url, title, company, location_text, workplace,
         job_types, description, posted_at, ingested_at, salary_min, salary_max, salary_currency,
-        salary_text, misses
+        salary_text, misses, is_place_unclear
     FROM jobs WHERE origin = 'scan' AND brought_back_at IS NULL AND id = ifnull(?1, id)";
 const OPEN_TITLES: &str =
     "SELECT title FROM jobs WHERE origin = 'scan' AND closed_at IS NULL AND misses IS NULL";
-const SET_MISSES: &str = "UPDATE jobs SET misses = ?2 WHERE id = ?1";
+const SET_FIT: &str = "UPDATE jobs SET misses = ?2, is_place_unclear = ?3 WHERE id = ?1";
 const DROP_UNLISTED: &str = "DELETE FROM jobs
     WHERE board_url = ?1 AND misses IS NOT NULL AND description = '' AND trashed_at IS NULL
         AND last_seen_at IS NOT ?2 AND id NOT IN (SELECT job_id FROM applications)
@@ -97,6 +101,7 @@ macro_rules! in_tab {
 }
 
 /// `searched` holds the jobs that match the words, and says of each if it passes the filters. `tab` holds those of the tab that pass.
+/// `doubt` is 0 when a job is sure to be in a wanted place, 1 when the app has not read its place, and 2 when the place is unclear.
 macro_rules! searched {
     () => {
         concat!(
@@ -116,7 +121,8 @@ macro_rules! searched {
             SELECT rowid AS at, id, posted_at, score AS listed_score, trashed_at IS NOT NULL AS is_trashed,
                 misses IS NOT NULL AS is_left_out, closed_at IS NOT NULL AS is_closed,
                 closed_at IS NULL AND ingested_at >= :new_since AS is_new,
-                ifnull(posted_at < :older_before, 0) AS is_older,
+                ifnull(posted_at < :older_before, 0) AS is_older, is_place_unread,
+                is_place_unclear * (2 - is_place_unread) AS doubt, is_text_short,
                 closed_at IS NULL AND trashed_at IS NULL AND misses IS NULL AND has_text
                     AND score_attempts < 3
                     AND NOT ",
@@ -126,6 +132,7 @@ macro_rules! searched {
                 (:posted_since IS NULL OR posted_at IS NULL OR posted_at >= :posted_since)
                     AND workplace NOT IN (SELECT value FROM json_each(:without_workplaces))
                     AND (NOT :only_with_pay OR salary_text <> '')
+                    AND NOT (:hide_unclear_places AND is_place_unclear AND NOT is_place_unread)
                     AND (:min_score IS NULL OR score IS NULL OR score >= :min_score) AS passes
             FROM jobs INDEXED BY ix_jobs_list
             WHERE id NOT IN (SELECT job_id FROM applications WHERE removed_at IS NULL)
@@ -133,7 +140,7 @@ macro_rules! searched {
                     SELECT count(*) FROM typed
                     WHERE instr(search_text, name) > 0 OR (word, jobs.rowid) IN in_text)
         ), tab AS (
-            SELECT at, id, posted_at, listed_score, is_new, is_to_score,
+            SELECT at, id, posted_at, listed_score, is_new, is_to_score, is_place_unread, doubt, is_text_short,
                 is_older AND :tab NOT IN ('closed', 'left_out') AS is_older
             FROM searched WHERE passes AND ",
             in_tab!(),
@@ -144,7 +151,7 @@ macro_rules! searched {
 
 macro_rules! in_order {
     () => {
-        " ORDER BY is_older, :by_score AND tab.listed_score IS NULL,
+        " ORDER BY is_older AND NOT :shows_older, doubt, is_older, :by_score AND tab.listed_score IS NULL,
             iif(:by_score, tab.listed_score * iif(:reversed, 1, -1), 0), tab.posted_at IS NULL,
             tab.posted_at * iif(:reversed AND NOT :by_score, 1, -1), tab.id "
     };
@@ -161,6 +168,7 @@ const COUNTS: &str = concat!(
     in_tab!(),
     "),
         (SELECT count(*) FROM tab WHERE is_older),
+        (SELECT count(*) FROM tab WHERE doubt = 2),
         (SELECT count(*) FROM tab WHERE is_to_score),
         (SELECT count(*) FROM jobs
             WHERE trashed_at IS NULL AND closed_at IS NULL AND misses IS NULL
@@ -174,7 +182,8 @@ const PAGE: &str = concat!(
     "LIMIT :limit OFFSET :offset)
     SELECT jobs.id, title, company, location_text, workplace, jobs.posted_at, source,
         salary_min, salary_max, salary_currency, salary_text, is_new, is_older,
-        closed_at IS NOT NULL AS is_closed, trashed_at IS NOT NULL AS is_trashed, misses, jobs.score,
+        closed_at IS NOT NULL AS is_closed, trashed_at IS NOT NULL AS is_trashed, misses,
+        doubt = 2 AS is_place_unclear, tab.is_place_unread, text_error, tab.is_text_short, jobs.score,
         jobs.score IS NOT NULL AND NOT ",
     is_current!(),
     " AS is_score_old, score_error IS NOT NULL AS has_score_failed,
@@ -196,6 +205,7 @@ const GET: &str = concat!(
         description = '' AND board_url IS NOT NULL AS is_unread,
         posted_at, source, salary_min, salary_max, salary_currency, salary_text, fingerprint,
         last_seen_at, closed_at, trashed_at, misses, posting_version,
+        is_place_unclear AND NOT is_place_unread AS is_place_unclear, is_place_unread,
         closed_at IS NULL AND trashed_at IS NULL AND has_text
             AND id NOT IN (SELECT job_id FROM applications WHERE removed_at IS NULL) AS can_score,
         id IN (SELECT job_id FROM applications WHERE removed_at IS NULL) AS is_tracked,
@@ -230,7 +240,7 @@ pub(crate) const STATEMENTS: &[&str] = &[
     REFRESH,
     FOUND,
     OPEN_TITLES,
-    SET_MISSES,
+    SET_FIT,
     DROP_UNLISTED,
     CLOSE_UNLISTED,
     SAME_ROLE,
@@ -323,6 +333,7 @@ pub struct Query {
     pub posted_since: Option<i64>,
     pub without_workplaces: Vec<String>,
     pub only_with_pay: bool,
+    pub hide_unclear_places: bool,
     /// A job with a lower score is left out. One with no score stays.
     pub min_score: Option<u8>,
     /// The best score first, or the newest first when it is off. A job with no score or no date
@@ -330,6 +341,8 @@ pub struct Query {
     pub by_score: bool,
     /// The lowest score first, or the oldest first.
     pub reversed: bool,
+    /// Whether the user sees the older jobs. Then the unclear ones come after them, else all older ones come last.
+    pub shows_older: bool,
     /// A job the app found since this is new.
     pub new_since: i64,
     /// A job posted before this is older.
@@ -350,6 +363,8 @@ pub struct Counts {
     pub hidden: u32,
     /// The older ones in the tab of the query.
     pub older: u32,
+    /// The ones in the tab of the query whose place is unclear.
+    pub unclear: u32,
     /// The ones in the tab of the query that a scoring run would score.
     pub to_score: u32,
     /// Every open job outside the trash that fits the user's search, with no filter.
@@ -373,6 +388,14 @@ pub struct Listed {
     pub is_trashed: bool,
     /// The part of the user's search that it misses, as the core's word for it.
     pub misses: Option<String>,
+    /// Whether the app read its place and is not sure that it is a wanted one.
+    pub is_place_unclear: bool,
+    /// Whether its board gave no place, and the app has not read its page.
+    pub is_place_unread: bool,
+    /// Why the page of the posting gave no text, as the core's word for it.
+    pub text_error: Option<String>,
+    /// Whether the posting says too little to judge the job by.
+    pub is_text_short: bool,
     pub is_duplicate: bool,
     pub score: Option<u8>,
     /// The posting or the resume changed after the score.
@@ -403,6 +426,10 @@ pub struct Job {
     pub trashed_at: Option<i64>,
     /// The part of the user's search that it misses, as the core's word for it.
     pub misses: Option<String>,
+    /// Whether the app read its place and is not sure that it is a wanted one.
+    pub is_place_unclear: bool,
+    /// Whether its board gave no place, and the app has not read its page.
+    pub is_place_unread: bool,
     /// Goes up by 1 when the board changes the posting's words.
     pub posting_version: u32,
     /// Whether it is open, out of the trash and with no application, and says enough to judge it by.
@@ -544,12 +571,16 @@ pub fn dismiss_pair(db: &Connection, id: &str, other: &str, now: i64) -> Result<
 /// What the app keeps of a job that a board lists again.
 pub struct Kept {
     pub title: String,
+    pub has_words: bool,
+    /// Whether its text says enough to judge the job by.
     pub has_text: bool,
     /// Whether it missed a part of the user's search.
     pub is_left_out: bool,
     pub is_trashed: bool,
     /// When the app last read the job's page, on a board that keeps the text there.
     pub page_read_at: Option<i64>,
+    /// Whether that page gave no text.
+    pub has_failed: bool,
 }
 
 /// Marks the job at this link as listed at `now`, and open. Returns what the app keeps of it, or
@@ -562,20 +593,28 @@ pub fn see(
     let mut seen = db.prepare_cached(SEEN)?;
     let kept = seen.query_row((canonical_url, now), |row| {
         Ok(Kept {
-            title: row.get(0)?,
-            has_text: row.get(1)?,
-            is_left_out: row.get(2)?,
-            is_trashed: row.get(3)?,
-            page_read_at: row.get(4)?,
+            title: row.get("title")?,
+            has_words: row.get("has_words")?,
+            has_text: row.get("has_text")?,
+            is_left_out: row.get("is_left_out")?,
+            is_trashed: row.get("is_trashed")?,
+            page_read_at: row.get("page_read_at")?,
+            has_failed: row.get("has_failed")?,
         })
     });
     Ok(kept.optional()?)
 }
 
-/// Keeps that the app read the page of the job at this link.
-pub fn page_read(db: &Connection, canonical_url: Option<&str>, now: i64) -> Result<(), StoreError> {
+/// Keeps that the app read the page of the job at this link. If the app has no text of the job, it also keeps
+/// why the page gave none.
+pub fn page_read(
+    db: &Connection,
+    canonical_url: Option<&str>,
+    now: i64,
+    error: Option<&str>,
+) -> Result<(), StoreError> {
     db.prepare_cached(PAGE_READ)?
-        .execute((canonical_url, now))?;
+        .execute((canonical_url, now, error))?;
     Ok(())
 }
 
@@ -625,6 +664,8 @@ pub struct FoundJob {
     pub pay: Pay,
     /// The part of the user's search that it misses, as the core's word for it.
     pub misses: Option<String>,
+    /// Whether the app is not sure that its place is a wanted one.
+    pub is_place_unclear: bool,
 }
 
 /// Every job that a scan found, or the 1 with this id, also the closed and the trashed ones. It leaves out a job
@@ -646,6 +687,7 @@ pub fn found(db: &Connection, id: Option<&str>) -> Result<Vec<FoundJob>, StoreEr
             ingested_at: row.get("ingested_at")?,
             pay: pay(row)?,
             misses: row.get("misses")?,
+            is_place_unclear: row.get("is_place_unclear")?,
         })
     })?;
     Ok(jobs.collect::<Result<_, _>>()?)
@@ -658,9 +700,15 @@ pub fn open_titles(db: &Connection) -> Result<Vec<String>, StoreError> {
     Ok(titles.collect::<Result<_, _>>()?)
 }
 
-/// Keeps the part of the user's search that a job misses.
-pub fn set_misses(db: &Connection, id: &str, misses: Option<&str>) -> Result<(), StoreError> {
-    db.prepare_cached(SET_MISSES)?.execute((id, misses))?;
+/// Keeps the part of the user's search that a job misses, and whether its place is unclear.
+pub fn set_fit(
+    db: &Connection,
+    id: &str,
+    misses: Option<&str>,
+    is_place_unclear: bool,
+) -> Result<(), StoreError> {
+    db.prepare_cached(SET_FIT)?
+        .execute((id, misses, is_place_unclear))?;
     Ok(())
 }
 
@@ -707,13 +755,14 @@ impl Filters {
         }
     }
 
-    fn params<'a>(&'a self, query: &'a Query) -> [(&'static str, &'a dyn ToSql); 8] {
+    fn params<'a>(&'a self, query: &'a Query) -> [(&'static str, &'a dyn ToSql); 9] {
         [
             (":tab", &self.tab),
             (":words", &self.words),
             (":posted_since", &query.posted_since),
             (":without_workplaces", &self.without),
             (":only_with_pay", &query.only_with_pay),
+            (":hide_unclear_places", &query.hide_unclear_places),
             (":min_score", &query.min_score),
             (":new_since", &query.new_since),
             (":older_before", &query.older_before),
@@ -734,13 +783,15 @@ pub fn list(db: &Connection, query: &Query) -> Result<(Counts, Vec<Listed>), Sto
             left_out: row.get(4)?,
             hidden: row.get(5)?,
             older: row.get(6)?,
-            to_score: row.get(7)?,
-            unfiltered: row.get(8)?,
+            unclear: row.get(7)?,
+            to_score: row.get(8)?,
+            unfiltered: row.get(9)?,
         })
     })?;
-    let order: [(&str, &dyn ToSql); 4] = [
+    let order: [(&str, &dyn ToSql); 5] = [
         (":by_score", &query.by_score),
         (":reversed", &query.reversed),
+        (":shows_older", &query.shows_older),
         (":limit", &query.limit),
         (":offset", &query.offset),
     ];
@@ -761,6 +812,10 @@ pub fn list(db: &Connection, query: &Query) -> Result<(Counts, Vec<Listed>), Sto
                 is_closed: row.get("is_closed")?,
                 is_trashed: row.get("is_trashed")?,
                 misses: row.get("misses")?,
+                is_place_unclear: row.get("is_place_unclear")?,
+                is_place_unread: row.get("is_place_unread")?,
+                text_error: row.get("text_error")?,
+                is_text_short: row.get("is_text_short")?,
                 is_duplicate: row.get("is_duplicate")?,
                 score: row.get("score")?,
                 is_score_old: row.get("is_score_old")?,
@@ -777,9 +832,10 @@ pub fn list(db: &Connection, query: &Query) -> Result<(Counts, Vec<Listed>), Sto
 /// job whose score still stands, and a job that a model failed to score 3 times.
 pub fn to_score(db: &Connection, query: &Query, most: u32) -> Result<Vec<String>, StoreError> {
     let filters = Filters::of(query);
-    let order: [(&str, &dyn ToSql); 3] = [
+    let order: [(&str, &dyn ToSql); 4] = [
         (":by_score", &query.by_score),
         (":reversed", &query.reversed),
+        (":shows_older", &query.shows_older),
         (":most", &most),
     ];
     let params = [&filters.params(query)[..], &order].concat();
@@ -834,6 +890,8 @@ pub fn get(db: &Connection, id: &str) -> Result<Option<(Job, Vec<Twin>)>, StoreE
             closed_at: row.get("closed_at")?,
             trashed_at: row.get("trashed_at")?,
             misses: row.get("misses")?,
+            is_place_unclear: row.get("is_place_unclear")?,
+            is_place_unread: row.get("is_place_unread")?,
             posting_version: row.get("posting_version")?,
             can_score: row.get("can_score")?,
             is_tracked: row.get("is_tracked")?,

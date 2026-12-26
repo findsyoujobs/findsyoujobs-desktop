@@ -1,0 +1,372 @@
+//! A job whose place the app can't be sure of stays in the list with a mark, after the sure ones.
+
+use findsyoujobs_store::MIGRATIONS;
+
+use super::left_out::{BAMBOO, BAMBOO_API, BAMBOO_PAGE, bamboo_list, bamboo_page};
+use super::*;
+
+/// The version of the first build with the "Left out" tab, before any mark for an unclear place.
+const BEFORE_MARKS: usize = 22;
+
+/// 5 pilots on 1 board, and an app that wants a pilot in Pune after 1 scan. The newest 2 have an unclear place.
+async fn of_5_pilots() -> Result<App, Box<dyn Error>> {
+    let boards = Boards::default();
+    let jobs = [
+        (1, "Koregaon Heights", "2026-12-23T00:00:00Z"),
+        (2, "India", "2026-12-22T00:00:00Z"),
+        (3, "Pune, India", "2026-12-21T00:00:00Z"),
+        (4, "Pune", "2026-12-20T00:00:00Z"),
+        (5, "Berlin", "2026-12-23T00:00:00Z"),
+    ];
+    let jobs = jobs.map(|(number, place, at)| greenhouse_job(number, "Pilot", place, at));
+    boards.list(GREENHOUSE_API, &jobs);
+    let app = App::open(boards).await?;
+    app.follow(&[GREENHOUSE]).await?;
+    let pune = json!([{ "geonames_id": 1_259_229, "label": "Pune", "kind": "city" }]);
+    app.call("prefs.save", json!({ "titles": ["Pilot"], "places": pune }))
+        .await?;
+    app.scan().await?;
+    Ok(app)
+}
+
+impl App {
+    /// The places of the list, each with "sure", "unread" or "unclear".
+    async fn states(&self, query: Value) -> Result<Vec<(String, &'static str)>, Box<dyn Error>> {
+        let jobs = self.jobs(query).await?;
+        let state = |job: &Value| {
+            let is_unread = job["is_place_unread"].as_bool()?;
+            let state = match (job["is_place_unclear"].as_bool()?, is_unread) {
+                (true, true) => "both",
+                (true, false) => "unclear",
+                (false, true) => "unread",
+                (false, false) => "sure",
+            };
+            Some((job["location"].as_str()?.to_owned(), state))
+        };
+        Ok(jobs.iter().filter_map(state).collect())
+    }
+
+    async fn sql(&self, sql: &'static str) -> Outcome {
+        let run = self.ctx.store.write(move |db| Ok(db.execute_batch(sql)?));
+        Ok(run.await?)
+    }
+}
+
+fn are(rows: &[(&str, &'static str)]) -> Vec<(String, &'static str)> {
+    let row = |(place, state): &(&str, &'static str)| ((*place).to_owned(), *state);
+    rows.iter().map(row).collect()
+}
+
+#[tokio::test]
+async fn r5_37_a_job_with_an_unclear_place_comes_after_the_sure_ones_in_every_order() -> Outcome {
+    let app = of_5_pilots().await?;
+    let newest = [
+        ("Pune, India", "sure"),
+        ("Pune", "sure"),
+        ("Koregaon Heights", "unclear"),
+        ("India", "unclear"),
+    ];
+    let oldest = [
+        ("Pune", "sure"),
+        ("Pune, India", "sure"),
+        ("India", "unclear"),
+        ("Koregaon Heights", "unclear"),
+    ];
+    for sort in ["best_match", "newest"] {
+        assert_eq!(
+            app.states(json!({ "sort": sort })).await?,
+            are(&newest),
+            "{sort}"
+        );
+    }
+    let reversed = json!({ "sort": "newest", "reversed": true });
+    assert_eq!(app.states(reversed).await?, are(&oldest));
+    assert_eq!(
+        app.states(json!({ "tab": "left_out" })).await?,
+        are(&[("Berlin", "sure")])
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn r5_35_the_filter_hides_the_unclear_jobs_and_the_counts_say_how_many_there_are() -> Outcome
+{
+    let app = of_5_pilots().await?;
+    let list = app.call("jobs.list", json!({})).await?;
+    let numbers = |list: &Value| {
+        let names = ["unclear", "hidden", "unfiltered"].map(|name| list[name].clone());
+        (list["counts"]["all"].clone(), names)
+    };
+    assert_eq!(numbers(&list), (json!(4), [json!(2), json!(0), json!(4)]));
+
+    let sure = json!({ "hide_unclear_places": true });
+    let list = app.call("jobs.list", sure.clone()).await?;
+    assert_eq!(numbers(&list), (json!(2), [json!(0), json!(2), json!(4)]));
+    assert_eq!(
+        app.states(sure).await?,
+        are(&[("Pune, India", "sure"), ("Pune", "sure")])
+    );
+
+    let list = app.call("jobs.list", json!({ "tab": "left_out" })).await?;
+    assert_eq!(list["unclear"], 0, "each tab counts its own");
+    let found = app
+        .call("jobs.list", json!({ "search": "koregaon" }))
+        .await?;
+    assert_eq!(found["unclear"], 1, "the count follows the search");
+    Ok(())
+}
+
+#[tokio::test]
+async fn r5_37_a_changed_search_marks_the_stored_jobs_again() -> Outcome {
+    let app = of_5_pilots().await?;
+    let india = json!([{ "geonames_id": 1_269_750, "label": "India", "kind": "country" }]);
+    app.call("prefs.save", json!({ "places": india })).await?;
+    let states = app.states(json!({})).await?;
+    assert_eq!(
+        states,
+        are(&[
+            ("India", "sure"),
+            ("Pune, India", "sure"),
+            ("Pune", "sure"),
+            ("Koregaon Heights", "unclear")
+        ])
+    );
+    app.call("prefs.save", json!({ "places": [] })).await?;
+    let states = app.states(json!({})).await?;
+    assert!(
+        states.iter().all(|(_, state)| *state == "sure"),
+        "{states:?}"
+    );
+    assert_eq!(states.len(), 5);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r5_37_a_job_that_the_user_brings_back_has_no_mark() -> Outcome {
+    let app = of_5_pilots().await?;
+    let left_out = app.jobs(json!({ "tab": "left_out" })).await?;
+    app.call("jobs.restore", json!({ "id": left_out[0]["id"] }))
+        .await?;
+    app.call("prefs.save", json!({ "titles": ["Pilot", "Baker"] }))
+        .await?;
+    let berlin = ("Berlin".to_owned(), "sure");
+    assert!(app.states(json!({})).await?.contains(&berlin));
+    Ok(())
+}
+
+#[tokio::test]
+async fn r5_37_a_left_out_job_has_no_mark_and_one_from_the_trash_keeps_its_own() -> Outcome {
+    let app = of_5_pilots().await?;
+    let list = app.jobs(json!({ "search": "koregaon" })).await?;
+    let id = json!({ "id": list[0]["id"] });
+    app.call("jobs.trash", id.clone()).await?;
+    app.call("jobs.restore", id).await?;
+    let koregaon = ("Koregaon Heights".to_owned(), "unclear");
+    assert!(app.states(json!({})).await?.contains(&koregaon));
+
+    app.call("prefs.save", json!({ "titles": ["Baker"] }))
+        .await?;
+    let left_out = app.states(json!({ "tab": "left_out" })).await?;
+    assert_eq!(left_out.len(), 5);
+    assert!(
+        left_out.iter().all(|(_, state)| *state == "sure"),
+        "{left_out:?}"
+    );
+    Ok(())
+}
+
+/// The scan reads 100 pages of a board, and the last job waits for its page.
+#[tokio::test]
+async fn r5_37_each_job_has_its_mark_while_the_scan_still_reads_another_board() -> Outcome {
+    let boards = Boards::default();
+    let jobs = [(1, "India"), (2, "Berlin")]
+        .map(|(number, place)| greenhouse_job(number, "Pilot", place, "2026-12-22T00:00:00Z"));
+    boards.list(GREENHOUSE_API, &jobs);
+    let city = json!({ "city": "Koregaon Heights" });
+    let waiting: Vec<Value> = (1..=101)
+        .map(|id| json!({ "id": id.to_string(), "jobOpeningName": "Pilot", "location": city }))
+        .collect();
+    let waiting = json!({ "result": waiting }).to_string();
+    boards.set(BAMBOO_API, Page::Text(waiting));
+    boards.set(LEVER_API, Page::Never);
+    let app = App::open(boards).await?;
+    app.follow(&[GREENHOUSE, BAMBOO, LEVER]).await?;
+    let pune = json!([{ "geonames_id": 1_259_229, "label": "Pune", "kind": "city" }]);
+    app.call("prefs.save", json!({ "titles": ["Pilot"], "places": pune }))
+        .await?;
+    let mut events = app.ctx.events.subscribe();
+    app.call("scan.run", json!({})).await?;
+    app.heard(&mut events, "2/3/102").await?;
+    let states = app.states(json!({ "limit": 200 })).await?;
+    assert_eq!(states.len(), 102);
+    assert!(
+        states.iter().all(|(_, state)| *state == "unclear"),
+        "{states:?}"
+    );
+    assert_eq!(
+        app.states(json!({ "tab": "left_out" })).await?,
+        are(&[("Berlin", "sure")])
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn r5_37_the_first_start_after_an_update_judges_every_stored_job_before_any_scan() -> Outcome
+{
+    let boards = Boards::default();
+    let folder = TempDir::new()?;
+    let old = Store::open_with(folder.path(), &MIGRATIONS[..BEFORE_MARKS])?;
+    old.write(|db| {
+        db.execute_batch(
+            r#"UPDATE search_prefs SET titles = '["Pilot"]', places_picked = 1,
+                places = '[{"geonames_id": 1259229, "label": "Pune", "kind": "city"}]';
+            INSERT INTO jobs (id, canonical_url, title, location_text, description, misses, search_text,
+                    source, origin, ingested_at, feed_since)
+                SELECT value ->> 0, 'https://acme.example/' || (value ->> 0), 'Pilot', value ->> 1, value ->> 2,
+                    value ->> 3, 'pilot', 'greenhouse', 'scan', 1, 1
+                FROM json_each('[
+                    [1, "Koregaon Heights", "You fly.", null], [2, "India", "You fly.", "place"],
+                    [3, "", "", null], [4, "Berlin", "You fly.", null], [5, "Pune, India", "You fly.", null]
+                ]');"#,
+        )?;
+        Ok(())
+    })
+    .await?;
+    old.close()?;
+    let server = boards.serve().await?;
+    let app = App::on(folder, boards, server, NOW).await?;
+    let listed = [
+        ("Pune, India", "sure"),
+        ("", "unread"),
+        ("Koregaon Heights", "unclear"),
+        ("India", "unclear"),
+    ];
+    assert_eq!(app.states(json!({})).await?, are(&listed));
+    let left_out = app.jobs(json!({ "tab": "left_out" })).await?;
+    let left_out: Vec<_> = left_out
+        .iter()
+        .map(|job| (&job["location"], &job["misses"]))
+        .collect();
+    assert_eq!(left_out, [(&json!("Berlin"), &json!("place"))]);
+    assert_eq!(app.server.paths(), [""; 0], "the app asked no board");
+    Ok(())
+}
+
+#[tokio::test]
+async fn r5_37_only_the_first_start_of_another_build_judges_the_stored_jobs_again() -> Outcome {
+    let app = of_5_pilots().await?;
+    app.sql("UPDATE jobs SET is_place_unclear = 1 WHERE location_text = 'Pune'")
+        .await?;
+    let app = app.restarted(NOW).await?;
+    let wrong = ("Pune".to_owned(), "unclear");
+    assert!(
+        app.states(json!({})).await?.contains(&wrong),
+        "the same build"
+    );
+
+    app.sql("UPDATE search_prefs SET checked_by = 'an older build'")
+        .await?;
+    let app = app.restarted(NOW).await?;
+    let right = ("Pune".to_owned(), "sure");
+    assert!(
+        app.states(json!({})).await?.contains(&right),
+        "another build"
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn r5_37_a_place_that_the_app_has_not_read_yet_is_not_unclear_and_no_filter_hides_it()
+-> Outcome {
+    let boards = Boards::default();
+    let jobs = [(1, "Koregaon Heights"), (2, ""), (3, "Pune")]
+        .map(|(number, place)| greenhouse_job(number, "Pilot", place, "2026-12-20T00:00:00Z"));
+    boards.list(GREENHOUSE_API, &jobs);
+    boards.set(BAMBOO_API, bamboo_list(""));
+    boards.set(BAMBOO_PAGE, Page::Status(500));
+    let app = App::open(boards).await?;
+    app.follow(&[GREENHOUSE, BAMBOO]).await?;
+    let pune = json!([{ "geonames_id": 1_259_229, "label": "Pune", "kind": "city" }]);
+    app.call("prefs.save", json!({ "titles": ["Pilot"], "places": pune }))
+        .await?;
+    app.scan().await?;
+    let mut states = app.states(json!({})).await?;
+    assert_eq!(states[..2], are(&[("Pune", "sure"), ("", "unread")]));
+    states[2..].sort();
+    assert_eq!(
+        states[2..],
+        are(&[("", "unclear"), ("Koregaon Heights", "unclear")])
+    );
+    let list = app.call("jobs.list", json!({})).await?;
+    assert_eq!(list["unclear"], 2);
+    for row in list["jobs"].as_array().into_iter().flatten() {
+        let job = app.call("jobs.get", json!({ "id": row["id"] })).await?;
+        for state in ["is_place_unclear", "is_place_unread"] {
+            assert_eq!(job[state], row[state], "{state} of {row}");
+        }
+    }
+    let sure = json!({ "hide_unclear_places": true });
+    let shown = are(&[("Pune", "sure"), ("", "unread")]);
+    assert_eq!(app.states(sure).await?, shown);
+
+    app.boards.set(BAMBOO_PAGE, bamboo_page("Baner Heights"));
+    app.seam.move_wall(DAY);
+    app.scan().await?;
+    let states = app.states(json!({})).await?;
+    assert!(states.contains(&("Baner Heights".to_owned(), "unclear")));
+    assert_eq!(app.call("jobs.list", json!({})).await?["unclear"], 3);
+
+    app.call("prefs.save", json!({ "places": [] })).await?;
+    app.sql("UPDATE jobs SET location_text = '', description = '', posted_at = posted_at + 1 WHERE location_text = 'Pune'")
+        .await?;
+    let first = app.states(json!({ "sort": "newest" })).await?.remove(0);
+    assert_eq!(
+        first,
+        (String::new(), "unread"),
+        "with no wanted place it has no place in the order"
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn r5_34_with_the_older_jobs_open_the_unclear_ones_still_come_last() -> Outcome {
+    let boards = Boards::default();
+    let jobs = [
+        (1, "Koregaon Heights", "2026-12-23T00:00:00Z"),
+        (2, "Pune, India", "2026-12-21T00:00:00Z"),
+        (3, "India", "2026-11-23T00:00:00Z"),
+        (4, "Pune", "2026-11-20T00:00:00Z"),
+    ];
+    let jobs = jobs.map(|(number, place, at)| greenhouse_job(number, "Pilot", place, at));
+    boards.list(GREENHOUSE_API, &jobs);
+    let app = App::open(boards).await?;
+    app.follow(&[GREENHOUSE]).await?;
+    let pune = json!([{ "geonames_id": 1_259_229, "label": "Pune", "kind": "city" }]);
+    app.call("prefs.save", json!({ "titles": ["Pilot"], "places": pune }))
+        .await?;
+    app.scan().await?;
+    let closed = [
+        ("Pune, India", "sure"),
+        ("Koregaon Heights", "unclear"),
+        ("Pune", "sure"),
+        ("India", "unclear"),
+    ];
+    assert_eq!(
+        app.states(json!({})).await?,
+        are(&closed),
+        "the older jobs wait in a fold"
+    );
+    let open = [
+        ("Pune, India", "sure"),
+        ("Pune", "sure"),
+        ("Koregaon Heights", "unclear"),
+        ("India", "unclear"),
+    ];
+    for sort in ["best_match", "newest"] {
+        let query = json!({ "shows_older": true, "sort": sort });
+        assert_eq!(app.states(query).await?, are(&open), "{sort}");
+    }
+    let page = json!({ "shows_older": true, "limit": 2 });
+    assert_eq!(app.states(page).await?, are(&open[..2]));
+    Ok(())
+}

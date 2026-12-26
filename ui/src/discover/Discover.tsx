@@ -10,7 +10,7 @@ import type { Ready } from "../shell";
 import { Avatar } from "../Avatar";
 import { because, goesOn, joined } from "../usage/holds";
 import { Companies } from "./Companies";
-import { type DiscoverState, type DiscoverStore, type Failed, noFilters, type Scans, type Shown } from "./store";
+import { type DiscoverState, type DiscoverStore, type Failed, leaves, noFilters, type Scans, type Shown } from "./store";
 import { Chips, Filters, filtersOn } from "./Filters";
 import { Needs, type Setting } from "./Fit";
 import { JobDetail, type Tracking } from "./JobDetail";
@@ -228,8 +228,8 @@ function Sort({ shell: { t }, store, view }: Omit<Props, "state"> & { view: Disc
   );
 }
 
-function Chip({ words, fresh }: { words: string; fresh?: boolean }) {
-  return <span className={`shrink-0 rounded-[7px] px-1.5 py-px text-[10.5px] font-bold ${fresh ? "bg-accSoft text-accText" : "bg-fill text-ink3"}`}>{words}</span>;
+function Chip({ words, fresh, why }: { words: string; fresh?: boolean; why?: string }) {
+  return <span title={why} className={`shrink-0 rounded-[7px] px-1.5 py-px text-[10.5px] font-bold ${fresh ? "bg-accSoft text-accText" : "bg-fill text-ink3"}`}>{words}</span>;
 }
 
 function Row({ shell, store, job, selected, reached }: Omit<Props, "state"> & { job: JobRow; selected: boolean; reached: boolean }) {
@@ -261,6 +261,9 @@ function Row({ shell, store, job, selected, reached }: Omit<Props, "state"> & { 
             {job.is_trashed && <Chip words={t("discover.chip.trashed")} />}
             {job.is_duplicate && <Chip words={t("discover.chip.duplicate")} />}
             {job.misses !== null && <Chip words={t("discover.chip.misses", { part: t(parts[job.misses]) })} />}
+            {job.is_place_unclear && <Chip words={t("discover.chip.place_unclear")} />}
+            {job.text_error !== null && <Chip words={t("discover.chip.no_text")} why={t(`error.${job.text_error}`)} />}
+            {job.is_text_short && <Chip words={t("discover.chip.short_text")} />}
           </span>
         </span>
         <Badge shell={shell} job={job} />
@@ -282,12 +285,12 @@ function step(event: KeyboardEvent<HTMLElement>, store: DiscoverStore, jobs: rea
 }
 
 /** Tells if the older jobs wait in a fold. A tab with only older jobs shows them. */
-function folds({ older, jobs }: Shown["list"]): boolean {
-  return older > 0 && !jobs.every((job) => job.is_older);
+function folds({ older, counts }: Shown["list"], { tab }: DiscoverState["view"]): boolean {
+  return older > 0 && older < counts[tab];
 }
 
-/** How many jobs of the tab have no row, and the press that shows them. */
-function OutOfSight({ words, action, press }: { words: string; action: string; press: () => void }) {
+/** How many jobs of the tab have no row or have an unclear place, and the press that shows or hides them. */
+function Tally({ words, action, press }: { words: string; action: string; press: () => void }) {
   return (
     <p className="flex items-center gap-2 text-[12.5px] text-ink2">
       {words}
@@ -300,7 +303,9 @@ function OutOfSight({ words, action, press }: { words: string; action: string; p
 
 function Rows({ shell, store, state, list }: Props & { list: Shown["list"] }) {
   const { t, settings } = shell;
-  const jobs = state.older || !folds(list) ? list.jobs : list.jobs.filter((job) => !job.is_older);
+  const { older } = state.view;
+  const hasFold = folds(list, state.view);
+  const jobs = older || !hasFold ? list.jobs : list.jobs.filter((job) => !job.is_older);
   const reached = jobs.some(({ id }) => id === state.detail?.id) ? state.detail?.id : jobs[0]?.id;
   const loadMore = ({ currentTarget: { scrollTop, clientHeight, scrollHeight } }: UIEvent<HTMLElement>): void => {
     if (scrollTop + clientHeight > scrollHeight - nearTheEnd) store.more();
@@ -312,18 +317,18 @@ function Rows({ shell, store, state, list }: Props & { list: Shown["list"] }) {
           <Row key={job.id} shell={shell} store={store} job={job} selected={job.id === state.detail?.id} reached={job.id === reached} />
         ))}
       </ul>
-      {folds(list) && (
+      {hasFold && (
         <button
           type="button"
-          aria-expanded={state.older}
+          aria-expanded={older}
           title={t("discover.older_tip")}
-          onClick={store.fold}
+          onClick={() => store.look({ older: !older })}
           className="mt-1 flex min-h-[38px] w-full items-center gap-2 rounded-[10px] px-3 text-[13px] font-semibold text-ink2"
         >
-          <span className={state.older ? "" : "-rotate-90 rtl:rotate-90"}>
+          <span className={older ? "" : "-rotate-90 rtl:rotate-90"}>
             <Icon name="down" size={15} />
           </span>
-          {t(state.older ? "discover.older_hide" : "discover.older")}
+          {t(older ? "discover.older_hide" : "discover.older")}
           <span className="text-ink3">{count(settings.language, list.older)}</span>
         </button>
       )}
@@ -434,6 +439,9 @@ function Column({ shell, store, models, state, shown, open, set }: Props & { mod
             type="search"
             aria-label={t("discover.search")}
             placeholder={t("discover.search")}
+            autoCapitalize="off"
+            autoCorrect="off"
+            spellCheck={false}
             value={view.search}
             onChange={({ target }) => store.look({ search: target.value })}
             className="h-[38px] min-w-0 flex-1 rounded-[10px] bg-fill px-3 text-[13.5px] placeholder:text-ink3"
@@ -456,10 +464,13 @@ function Column({ shell, store, models, state, shown, open, set }: Props & { mod
           <Sort shell={shell} store={store} view={view} />
         </div>
         {list.hidden > 0 && list.jobs.length > 0 && (
-          <OutOfSight words={t("discover.hidden", { number: count(settings.language, list.hidden) })} action={t("discover.show_hidden")} press={() => store.look(noFilters)} />
+          <Tally words={t("discover.hidden", { number: count(settings.language, list.hidden) })} action={t("discover.show_hidden")} press={() => store.look(noFilters)} />
         )}
-        {folds(list) && !state.older && (
-          <OutOfSight words={t("discover.folded", { number: count(settings.language, list.older) })} action={t("discover.show_hidden")} press={store.fold} />
+        {folds(list, view) && !view.older && (
+          <Tally words={t("discover.folded", { number: count(settings.language, list.older) })} action={t("discover.show_hidden")} press={() => store.look({ older: true })} />
+        )}
+        {list.unclear > 0 && (
+          <Tally words={t("discover.unclear.number", { number: count(settings.language, list.unclear) })} action={t("discover.unclear.hide")} press={() => store.look({ hideUnclear: true })} />
         )}
         <div role="group" aria-label={t("discover.states")} className="flex justify-between gap-0.5">
           {tabs.filter((tab) => tab !== "left_out" || tab === view.tab || list.counts.left_out > 0).map((tab) => (
@@ -483,7 +494,7 @@ function Column({ shell, store, models, state, shown, open, set }: Props & { mod
   );
 }
 
-function Pane({ shell, store, models, state: { jobs, detail, failed, started }, set, applications, track }: Props & Tracking & { models: ModelsStore; set: (setting: Setting) => void }): ReactNode {
+function Pane({ shell, store, models, state: { jobs, view, detail, failed, started }, set, applications, track }: Props & Tracking & { models: ModelsStore; set: (setting: Setting) => void }): ReactNode {
   const { t } = shell;
   switch (detail?.phase) {
     case undefined:
@@ -493,7 +504,7 @@ function Pane({ shell, store, models, state: { jobs, detail, failed, started }, 
     case "unopened":
       return <Failure t={t} title={t("discover.job_unopened")} error={detail.error} again={t("failed.retry")} retry={() => store.select(detail.id)} />;
     case "shown":
-      return <JobDetail shell={shell} store={store} models={models} job={detail.job} failed={failed} missing={jobs.phase === "shown" ? jobs.scoring.missing : null} set={set} starting={started === detail.id} applications={applications} track={track} />;
+      return <JobDetail shell={shell} store={store} models={models} job={detail.job} moved={leaves(detail.job, view.tab)} failed={failed} missing={jobs.phase === "shown" ? jobs.scoring.missing : null} set={set} starting={started === detail.id} applications={applications} track={track} />;
   }
 }
 

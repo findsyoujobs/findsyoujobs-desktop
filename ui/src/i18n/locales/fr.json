@@ -76,7 +76,10 @@
       "closed": "Fermée",
       "trashed": "À la corbeille",
       "duplicate": "En double",
-      "misses": "Ne correspond pas : {{part}}"
+      "misses": "Ne correspond pas : {{part}}",
+      "place_unclear": "Lieu incertain",
+      "no_text": "Annonce non chargée",
+      "short_text": "Texte trop court"
     },
     "older": "Afficher les offres plus anciennes",
     "older_hide": "Masquer les offres plus anciennes",
@@ -89,6 +92,15 @@
     "filtered": "Aucune offre ne passe votre recherche et vos filtres",
     "hidden": "Offres masquées par vos filtres : {{number}}",
     "show_hidden": "Les afficher",
+    "unclear": {
+      "number": "Offres au lieu incertain : {{number}}",
+      "hide": "Les masquer",
+      "show": "Afficher les offres au lieu incertain",
+      "none": "Sans lieu incertain",
+      "means": "L'application ne peut pas dire si leur lieu est un de ceux que vous voulez.",
+      "title": "Lieu incertain.",
+      "line": "L'application ne peut pas dire si ce lieu est un de ceux que vous voulez."
+    },
     "clear": "Tout effacer",
     "unopened": "Vos offres ne se sont pas ouvertes",
     "job_unopened": "Cette offre ne s'est pas ouverte",
@@ -97,6 +109,7 @@
     "any": "Peu importe",
     "where": "Où vous travaillez",
     "no_place": "Lieu non indiqué",
+    "place_unread": "Lieu pas encore lu",
     "no_country": "Pays non indiqué",
     "where_stay": "Les offres qui ne disent pas où l'on travaille restent.",
     "without": "Sans {{place}}",
@@ -134,6 +147,7 @@
     },
     "left_out": {
       "title": "Écartée.",
+      "moved": "Déplacée dans « Écartées ».",
       "line": "Elle ne correspond pas à cette partie de votre recherche : {{part}}.",
       "back": "La ramener"
     },

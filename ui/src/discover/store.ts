@@ -3,19 +3,21 @@ import type { FollowedBoard, FollowedSource, Job, JobList, JobQuery, JobSort, Jo
 
 const page = 100;
 
-/** What the user looks at: a tab, a search, the filters and the order. */
+/** What the user looks at: a tab, a search, the filters, the order, and whether the older jobs show. */
 export type View = {
   tab: JobTab;
   search: string;
   days: number | null;
   without: readonly Workplace[];
   onlyWithPay: boolean;
+  hideUnclear: boolean;
   minScore: number | null;
   sort: JobSort;
   reversed: boolean;
+  older: boolean;
 };
-export type Filters = Pick<View, "days" | "without" | "onlyWithPay" | "minScore">;
-export const noFilters: Filters = { days: null, without: [], onlyWithPay: false, minScore: null };
+export type Filters = Pick<View, "days" | "without" | "onlyWithPay" | "hideUnclear" | "minScore">;
+export const noFilters: Filters = { days: null, without: [], onlyWithPay: false, hideUnclear: false, minScore: null };
 
 /** The scan that waits or runs, the newest that ended by itself, and the newest that did its work. */
 export type Scans = { going: Operation | undefined; ended: Operation | undefined; good: Operation | undefined };
@@ -26,7 +28,7 @@ export type Act = "open" | "read" | "trash" | "restore" | "different" | "scan" |
 export type Failed = { act: Act; error: unknown };
 
 /** `started` is the job whose application the user starts or started here, so its pane stays. */
-export type DiscoverState = { jobs: Jobs; view: View; older: boolean; detail: Detail | undefined; failed: Failed | undefined; started: string | undefined; hushed: boolean };
+export type DiscoverState = { jobs: Jobs; view: View; detail: Detail | undefined; failed: Failed | undefined; started: string | undefined; hushed: boolean };
 export type DiscoverStore = {
   read: () => DiscoverState;
   subscribe: (changed: () => void) => () => void;
@@ -36,7 +38,6 @@ export type DiscoverStore = {
   refresh: () => void;
   look: (change: Partial<View>) => void;
   more: () => void;
-  fold: () => void;
   select: (id: string) => void;
   apply: (id: string) => void;
   trash: (id: string) => void;
@@ -57,16 +58,18 @@ export type DiscoverStore = {
   rescore: (id: string) => void;
 };
 
-function query({ tab, search, days, without, onlyWithPay, minScore, sort, reversed }: View, limit: number): JobQuery {
+function query({ tab, search, days, without, onlyWithPay, hideUnclear, minScore, sort, reversed, older }: View, limit: number): JobQuery {
   return {
     tab,
     search,
     posted_within_days: days,
     without_workplaces: [...without],
     only_with_pay: onlyWithPay,
+    hide_unclear_places: hideUnclear,
     min_score: minScore,
     sort,
     reversed,
+    shows_older: older,
     limit,
   };
 }
@@ -79,9 +82,9 @@ function scansOf(operations: readonly Operation[]): Scans {
   };
 }
 
-/** Tells if the user tracks the job now, or if their new job search took it out of the tab. */
-function hasLeft({ is_tracked, misses }: Job, tab: JobTab): boolean {
-  return is_tracked || (misses !== null && (tab === "all" || tab === "new"));
+/** Tells if a job of this tab is under "Left out" now, because its page or a new job search says that it misses a part. */
+export function leaves({ misses }: Job, tab: JobTab): boolean {
+  return misses !== null && (tab === "all" || tab === "new");
 }
 
 /** Asks the core for the jobs the scans found, and asks again each time a scan or a score moves or the window gets the focus. `tracked` hears that a job became an application. */
@@ -89,8 +92,7 @@ export function startDiscover(tracked: () => void): DiscoverStore {
   const watchers = new Set<() => void>();
   let state: DiscoverState = {
     jobs: { phase: "loading" },
-    view: { ...noFilters, tab: "all", search: "", sort: "best_match", reversed: false },
-    older: false,
+    view: { ...noFilters, tab: "all", search: "", sort: "best_match", reversed: false, older: false },
     detail: undefined,
     failed: undefined,
     started: undefined,
@@ -101,6 +103,8 @@ export function startDiscover(tracked: () => void): DiscoverStore {
   let reloading = false;
   let stale = false;
   let shown: View | undefined;
+  /** Whether the user just came to this list, so an open job that is not in it leaves the pane. */
+  let arrives = false;
   const reading = new Set<string>();
 
   function show(change: Partial<DiscoverState>): void {
@@ -112,6 +116,8 @@ export function startDiscover(tracked: () => void): DiscoverStore {
 
   async function loadOnce(): Promise<void> {
     const { view } = state;
+    const hasArrived = arrives;
+    arrives = false;
     try {
       if (!listening) {
         await on("operation.changed", ({ kind }) => {
@@ -132,7 +138,7 @@ export function startDiscover(tracked: () => void): DiscoverStore {
       const first = (list.jobs.find((job) => !job.is_older) ?? list.jobs[0])?.id;
       const id = state.detail?.id ?? first;
       if (id !== undefined) await detail(id);
-      if (state.detail?.phase === "shown" && hasLeft(state.detail.job, view.tab) && state.detail.id !== state.started) {
+      if (hasArrived && state.detail?.phase === "shown" && state.detail.id !== state.started && (state.detail.job.is_tracked || leaves(state.detail.job, view.tab))) {
         show({ detail: undefined });
         if (first !== undefined) await detail(first);
       }
@@ -225,10 +231,12 @@ export function startDiscover(tracked: () => void): DiscoverStore {
     },
     hush: () => show({ hushed: true }),
     refresh() {
+      arrives = true;
       show({ started: undefined });
       void reload();
     },
     look(change) {
+      arrives = true;
       rows = page;
       show({ view: { ...state.view, ...change } });
       void reload();
@@ -239,7 +247,6 @@ export function startDiscover(tracked: () => void): DiscoverStore {
       rows += page;
       void reload();
     },
-    fold: () => show({ older: !state.older }),
     select(id) {
       show({ started: undefined });
       void detail(id);
