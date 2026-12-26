@@ -6,7 +6,7 @@ use findsyoujobs_cdp::page::{Dialog, DialogAnswer, Page, PageError};
 use serde_json::json;
 
 use crate::rig::{Outcome, Rig, click, done, reads, refused};
-use crate::waits::within;
+use crate::waits::{Failure, MINUTE, within};
 
 #[tokio::test]
 async fn a_load_ends_where_the_redirects_end_with_the_status() -> Outcome {
@@ -144,9 +144,9 @@ async fn a_dropped_page_closes_its_tab() -> Outcome {
     let page = rig.at("blur.html").await?;
     let mut events = rig.client.events()?;
     drop(page);
-    within(crate::waits::MINUTE, async {
+    within(MINUTE, async {
         while events.recv().await?.method != "Target.targetDestroyed" {}
-        Ok::<_, crate::waits::Failure>(())
+        Ok::<_, Failure>(())
     })
     .await?
 }
@@ -238,6 +238,8 @@ async fn a_tab_in_the_background_acts_as_the_one_in_front() -> Outcome {
     Ok(())
 }
 
+/// Chrome lets a page it takes for hidden draw 1 frame a second at most, for as long as it is hidden. On
+/// a starved computer it slows a page in sight too, and that one is soon back at full speed.
 #[tokio::test]
 async fn r9_12_every_open_tab_draws_at_full_speed_after_its_first_load() -> Outcome {
     let rig = Rig::start().await?;
@@ -251,8 +253,19 @@ async fn r9_12_every_open_tab_draws_at_full_speed_after_its_first_load() -> Outc
             for (let frame = 0; frame < 10; frame += 1) await new Promise(requestAnimationFrame);
             return performance.now() - start;
         })()";
-        let ms = reads(page, ms_for_10_frames).await?.as_f64();
-        assert!(ms.is_some_and(|ms| ms < 5000.0), "10 frames took {ms:?} ms");
+        let full_speed = async {
+            loop {
+                let ms = reads(page, ms_for_10_frames).await?.as_f64();
+                if ms.ok_or("no time")? < 5000.0 {
+                    return Ok::<_, Failure>(());
+                }
+            }
+        };
+        let full_speed = within(MINUTE, full_speed).await;
+        assert!(
+            matches!(full_speed, Ok(Ok(()))),
+            "the page stays slow: {full_speed:?}"
+        );
     }
     Ok(())
 }
