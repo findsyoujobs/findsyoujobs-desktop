@@ -426,10 +426,26 @@ test("R5.10: after the job search changes, Discover says how many jobs left, sho
   await user.click(screen.getByRole("button", { name: "Left out2" }));
   await vi.waitFor(() => expect(titles()).toEqual(["Backend Engineer", "Data Engineer"]));
   expect(sent(core, "jobs.list").at(-1)).toMatchObject({ tab: "left_out" });
+  const tabs = screen.getByRole("group", { name: "Job state" });
+  expect(tabs.classList.contains("flex-wrap"), "5 tabs stay on 1 line").toBe(false);
+  const picked = within(tabs).getByRole("button", { pressed: true });
+  expect(picked.classList.contains("flex-col"), "the count is under the name").toBe(true);
+  const others = within(tabs).getAllByRole("button", { pressed: false });
+  expect(picked.classList.contains("shrink-0"), "the open tab shows its whole name").toBe(true);
+  expect(others.map(({ title }) => title)).toEqual(["All", "New", "Closed", "Trashed"]);
+  expect(others.every(({ classList }) => classList.contains("min-w-0")), "the others may get narrower").toBe(true);
   await user.click(jobButton("Backend Engineer"));
   expect(await screen.findByRole("article", { name: "Backend Engineer" })).toBeTruthy();
   expect(jobButton("Backend Engineer").textContent).toContain("Misses: Job titles");
   expect(jobButton("Data Engineer").textContent).toContain("Misses: Places");
+
+  const none = { ...counts, left_out: 0 };
+  core.answers.set("jobs.list", list([], { counts: none }));
+  await user.type(screen.getByRole("searchbox", { name: "Search jobs" }), "z");
+  const tab = await screen.findByRole("button", { name: "Left out0" });
+  expect(tab.getAttribute("aria-pressed")).toBe("true");
+  core.answers.set("jobs.list", list(left, { counts }));
+  await user.clear(screen.getByRole("searchbox", { name: "Search jobs" }));
 
   core.answers.set("scan.run", scan("queued"));
   scans(core, scan("running", { progress_note: "0/2/0" }));

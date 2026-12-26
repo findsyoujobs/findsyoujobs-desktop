@@ -468,16 +468,17 @@ function Column({ shell, store, state, shown, open, set }: Props & { shown: Show
         {folds(list) && !state.older && (
           <OutOfSight words={t("discover.folded", { number: count(settings.language, list.older) })} action={t("discover.show_hidden")} press={store.fold} />
         )}
-        <div role="group" aria-label={t("discover.states")} className="flex flex-wrap gap-1">
+        <div role="group" aria-label={t("discover.states")} className="flex justify-between gap-0.5">
           {tabs.filter((tab) => tab !== "left_out" || tab === view.tab || list.counts.left_out > 0).map((tab) => (
             <button
               key={tab}
               type="button"
+              title={t(`discover.tab.${tab}`)}
               aria-pressed={view.tab === tab}
               onClick={() => store.look({ tab })}
-              className={`flex min-h-[30px] items-center gap-1.5 rounded-[9px] px-2.5 text-[12.5px] ${view.tab === tab ? "bg-accSoft font-bold text-accText" : "font-semibold text-ink2"}`}
+              className={`flex flex-col items-center rounded-[9px] px-1.5 py-1 text-[12.5px] leading-tight ${view.tab === tab ? "shrink-0 bg-accSoft font-bold text-accText" : "min-w-0 font-semibold text-ink2"}`}
             >
-              {t(`discover.tab.${tab}`)}
+              <span className="max-w-full truncate">{t(`discover.tab.${tab}`)}</span>
               <span className="text-[11.5px] font-medium">{count(settings.language, list.counts[tab])}</span>
             </button>
           ))}
