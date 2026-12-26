@@ -587,7 +587,8 @@
     "paused_until": "Wstrzymany do: {{when}}",
     "waits": "Jak czeka praca AI",
     "at_once": "Wywołania naraz",
-    "at_once_line": "Ile ofert aplikacja ocenia jednocześnie. Powyżej 8 dostawca może odrzucać wywołania, a aplikacja czeka."
+    "at_once_line": "Ile ofert aplikacja ocenia jednocześnie. Powyżej 8 dostawca może odrzucać wywołania, a aplikacja czeka.",
+    "at_once_plan": "Ile ofert aplikacja ocenia jednocześnie. W Twoim planie działa naraz najwyżej tyle wywołań: {{most}}, dla całej pracy aplikacji."
   },
   "unsaved": {
     "title": "Nie zapisano: {{value}}",

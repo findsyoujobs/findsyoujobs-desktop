@@ -59,7 +59,7 @@ export function fakeModels(waits: () => boolean) {
       providers: names.map((provider) => {
         const { company, address = null, sign_in, billing: usual = sign_in === undefined ? "per_call" : "plan", unsupported } = presets[provider];
         const billing = usedUp.has(provider) ? "per_call" : usual;
-        const command = sign_in === undefined ? null : { sign_in, install_page: `https://${provider}.example/install` };
+        const command = sign_in === undefined ? null : { sign_in, install_page: `https://${provider}.example/install`, most_at_once: 4 };
         const keys_page = address && `https://${provider}.example/keys`;
         return { provider, company, billing, is_supported: !unsupported, default_base_url: address, keys_page, command, connection: connected.get(provider) ?? null };
       }),

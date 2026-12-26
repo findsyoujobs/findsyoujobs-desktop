@@ -1,9 +1,9 @@
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
 
+use findsyoujobs_store::StoreError;
 use findsyoujobs_store::holds::{self, Hold, Reason};
 use findsyoujobs_store::ops::{self, Claimed, End, State};
-use findsyoujobs_store::{StoreError, settings};
 use futures_util::future::OptionFuture;
 use serde_json::Value;
 use tokio::task::{Id, JoinSet};
@@ -15,6 +15,7 @@ use super::{OperationId, Runner};
 use crate::clock::{Deadline, TimedOut};
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
+use crate::llm::settings::scores_at_once;
 
 /// Why a run left its lane.
 enum Left {
@@ -189,10 +190,7 @@ impl Runner {
                 let cancel = cancel.clone();
                 self.store.write_then(
                     move |db| {
-                        if lane.name == SCORING
-                            && let Some(cap) = settings::get(db)?.scoring_cap
-                            && running >= usize::from(cap)
-                        {
+                        if lane.name == SCORING && running >= scores_at_once(db)? {
                             return Ok(None);
                         }
                         let Some(id) = ops::next(db, lane.name, &priorities)? else {

@@ -1906,6 +1906,10 @@ export interface Command {
    */
   install_page: string;
   /**
+   * How many calls it runs at once, whatever "Calls at once" says.
+   */
+  most_at_once: number;
+  /**
    * What they type in a terminal to sign in.
    */
   sign_in: string;
@@ -2946,9 +2950,10 @@ export function readColumn(value: unknown, at: string, fail: Fail): Column {
 }
 
 export function readCommand(value: unknown, at: string, fail: Fail): Command {
-  const fields = readFields(value, at, fail, ["install_page", "sign_in"]);
+  const fields = readFields(value, at, fail, ["install_page", "most_at_once", "sign_in"]);
   return {
     "install_page": readString(fields["install_page"], child(at, "install_page"), fail),
+    "most_at_once": readInteger(fields["most_at_once"], child(at, "most_at_once"), fail, 0, 255),
     "sign_in": readString(fields["sign_in"], child(at, "sign_in"), fail),
   };
 }

@@ -27,7 +27,7 @@ use crate::rig::{
 /// The app on 1 data folder and 1 folder of tools, with its queue running.
 pub struct App {
     pub folder: Folder,
-    ctx: Ctx,
+    pub ctx: Ctx,
     dispatcher: Dispatcher,
     seam: Seam,
     queue: JoinHandle<()>,
@@ -61,7 +61,7 @@ impl App {
         })
     }
 
-    async fn call(&self, action: &str, input: Value) -> Result<Value, CoreError> {
+    pub async fn call(&self, action: &str, input: Value) -> Result<Value, CoreError> {
         self.dispatcher.dispatch(action, input).await
     }
 
@@ -115,16 +115,7 @@ impl App {
     }
 
     pub async fn work(&self) -> Result<String, CoreError> {
-        let request = Request {
-            kind: Kind::Score,
-            system: SYSTEM.to_owned(),
-            messages: vec![Message {
-                role: Role::User,
-                text: PROMPT.to_owned(),
-            }],
-            max_tokens: 8,
-        };
-        complete(&self.ctx, &request).await.map(|reply| reply.text)
+        work(self.ctx.clone()).await
     }
 
     /// How many times the app asked the tool who is signed in.
@@ -154,6 +145,20 @@ impl App {
             tokio::task::yield_now().await;
         }
     }
+}
+
+/// What the user pressed and waits for.
+pub async fn work(ctx: Ctx) -> Result<String, CoreError> {
+    let request = Request {
+        kind: Kind::Score,
+        system: SYSTEM.to_owned(),
+        messages: vec![Message {
+            role: Role::User,
+            text: PROMPT.to_owned(),
+        }],
+        max_tokens: 8,
+    };
+    complete(&ctx, &request).await.map(|reply| reply.text)
 }
 
 fn code<T>(outcome: Result<T, CoreError>) -> Option<ErrorCode> {

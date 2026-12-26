@@ -24,6 +24,9 @@ struct Play {
     reads: Option<usize>,
     /// An address that this process connects to, and holds open for as long as it lives.
     alive: Option<String>,
+    /// It says nothing until the other end of `alive` closes.
+    #[serde(default)]
+    waits: bool,
     /// The same for a child of this process.
     child: Option<String>,
     #[serde(default)]
@@ -57,12 +60,15 @@ fn main() -> Result<(), Box<dyn Error>> {
         .find(|play| play.on.iter().all(has))
         .ok_or("no run is for these arguments")?;
     log(&me, &args, &read(play.reads)?)?;
-    let _open = play.alive.map(TcpStream::connect).transpose()?;
+    let mut open = play.alive.map(TcpStream::connect).transpose()?;
     if let Some(address) = play.child {
         let mut child = Command::new(&me);
         let child = child.args([GRANDCHILD, &address]).stdout(Stdio::piped());
         let words = child.spawn()?.stdout.ok_or("the child has no output")?;
         BufReader::new(words).read_line(&mut String::new())?;
+    }
+    if let (true, Some(open)) = (play.waits, &mut open) {
+        open.read_to_end(&mut Vec::new())?;
     }
     io::stdout().write_all(play.out.as_bytes())?;
     io::stdout().flush()?;

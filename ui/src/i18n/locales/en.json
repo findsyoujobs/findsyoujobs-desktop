@@ -587,7 +587,8 @@
     "paused_until": "Paused until {{when}}",
     "waits": "How AI work waits",
     "at_once": "Calls at once",
-    "at_once_line": "How many jobs the app scores at the same time. Above 8, your provider may refuse calls, and the app waits."
+    "at_once_line": "How many jobs the app scores at the same time. Above 8, your provider may refuse calls, and the app waits.",
+    "at_once_plan": "How many jobs the app scores at the same time. Your plan runs {{most}} calls at once at most, for all the work in the app."
   },
   "unsaved": {
     "title": "{{value}} did not save",

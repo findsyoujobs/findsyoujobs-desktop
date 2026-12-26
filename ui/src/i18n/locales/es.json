@@ -587,7 +587,8 @@
     "paused_until": "En pausa hasta {{when}}",
     "waits": "Cómo espera el trabajo de IA",
     "at_once": "Llamadas a la vez",
-    "at_once_line": "Cuántos empleos puntúa la app al mismo tiempo. Con más de 8, tu proveedor puede rechazar llamadas y la app espera."
+    "at_once_line": "Cuántos empleos puntúa la app al mismo tiempo. Con más de 8, tu proveedor puede rechazar llamadas y la app espera.",
+    "at_once_plan": "Cuántos empleos puntúa la app al mismo tiempo. Con tu plan se hacen como máximo {{most}} llamadas a la vez, para todo el trabajo de la app."
   },
   "unsaved": {
     "title": "{{value}} no se guardó",

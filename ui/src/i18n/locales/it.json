@@ -587,7 +587,8 @@
     "paused_until": "In pausa fino a: {{when}}",
     "waits": "Come attende il lavoro dell'IA",
     "at_once": "Chiamate simultanee",
-    "at_once_line": "Quante offerte l'app valuta insieme. Oltre 8, il tuo fornitore può rifiutare le chiamate e l'app attende."
+    "at_once_line": "Quante offerte l'app valuta insieme. Oltre 8, il tuo fornitore può rifiutare le chiamate e l'app attende.",
+    "at_once_plan": "Quante offerte l'app valuta insieme. Con il tuo piano si fanno al massimo {{most}} chiamate insieme, per tutto il lavoro dell'app."
   },
   "unsaved": {
     "title": "{{value}} non è stato salvato",

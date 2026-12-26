@@ -587,7 +587,8 @@
     "paused_until": "Pausiert bis {{when}}",
     "waits": "Wie KI-Arbeit wartet",
     "at_once": "Gleichzeitige Aufrufe",
-    "at_once_line": "Wie viele Jobs die App gleichzeitig bewertet. Bei mehr als 8 kann dein Anbieter Aufrufe ablehnen, und die App wartet."
+    "at_once_line": "Wie viele Jobs die App gleichzeitig bewertet. Bei mehr als 8 kann dein Anbieter Aufrufe ablehnen, und die App wartet.",
+    "at_once_plan": "Wie viele Jobs die App gleichzeitig bewertet. Mit deinem Tarif laufen höchstens {{most}} Aufrufe gleichzeitig, für alle Aufgaben der App."
   },
   "unsaved": {
     "title": "{{value}} wurde nicht gespeichert",

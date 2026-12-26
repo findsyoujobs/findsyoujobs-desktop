@@ -808,6 +808,13 @@
           "description": "The maker's own page on how to install it.",
           "type": "string"
         },
+        "most_at_once": {
+          "description": "How many calls it runs at once, whatever \"Calls at once\" says.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        },
         "sign_in": {
           "description": "What they type in a terminal to sign in.",
           "type": "string"
@@ -815,7 +822,8 @@
       },
       "required": [
         "sign_in",
-        "install_page"
+        "install_page",
+        "most_at_once"
       ],
       "title": "Command",
       "type": "object"

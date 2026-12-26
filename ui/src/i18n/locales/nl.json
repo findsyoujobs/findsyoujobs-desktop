@@ -587,7 +587,8 @@
     "paused_until": "Gepauzeerd tot {{when}}",
     "waits": "Hoe AI-werk wacht",
     "at_once": "Aanroepen tegelijk",
-    "at_once_line": "Hoeveel vacatures de app tegelijk een score geeft. Boven 8 kan je aanbieder aanroepen weigeren, en dan wacht de app."
+    "at_once_line": "Hoeveel vacatures de app tegelijk een score geeft. Boven 8 kan je aanbieder aanroepen weigeren, en dan wacht de app.",
+    "at_once_plan": "Hoeveel vacatures de app tegelijk een score geeft. Met je abonnement lopen er hooguit {{most}} aanroepen tegelijk, voor al het werk in de app."
   },
   "unsaved": {
     "title": "{{value}} is niet bewaard",

@@ -3,7 +3,7 @@
 
 use findsyoujobs_store::llm::{self as rows, LastWord, Provider as ProviderRow, Route as RouteRow};
 use findsyoujobs_store::ops::{self, RequestedBy, State, Subject};
-use findsyoujobs_store::{Connection, StoreError, holds};
+use findsyoujobs_store::{Connection, StoreError, holds, settings};
 use reqwest::Url;
 #[cfg(feature = "schema")]
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 use super::ledger::try_once;
 use super::prices::CHECKED;
 use super::subscriptions::{installed, on_a_plan};
-use super::tools::{INSTALL_PAGE, SIGN_IN};
+use super::tools::{INSTALL_PAGE, MOST_AT_ONCE, SIGN_IN};
 use super::{Billing, Company, CostSource, Engine, Kind, Message, Provider, Request, Role};
 use crate::app::NoInput;
 use crate::dispatch::Ctx;
@@ -69,6 +69,8 @@ pub struct Command {
     pub sign_in: String,
     /// The maker's own page on how to install it.
     pub install_page: String,
+    /// How many calls it runs at once, whatever "Calls at once" says.
+    pub most_at_once: u8,
 }
 
 #[derive(Serialize)]
@@ -238,6 +240,7 @@ pub async fn providers(ctx: Ctx, _input: NoInput) -> Result<Providers, CoreError
             command: (provider == Provider::Claude).then(|| Command {
                 sign_in: SIGN_IN.to_owned(),
                 install_page: INSTALL_PAGE.to_owned(),
+                most_at_once: MOST_AT_ONCE,
             }),
             connection,
         }
@@ -383,6 +386,17 @@ fn route_to(provider: Option<Provider>, kind: Kind, named: Option<&str>) -> Rout
         provider: provider.map(|provider| provider.name().to_owned()),
         model: model.map(str::to_owned),
     }
+}
+
+/// How many jobs the app scores at once: as many as the candidate chose, and no more than a plan runs.
+pub(crate) fn scores_at_once(db: &Connection) -> Result<usize, StoreError> {
+    let chosen = settings::get(db)?.scoring_cap;
+    let chosen = chosen.map_or(usize::MAX, usize::from);
+    let scorer = rows::route(db, Kind::Score.name())?.provider;
+    Ok(match scorer.as_deref() == Some(Provider::Claude.name()) {
+        true => chosen.min(MOST_AT_ONCE.into()),
+        false => chosen,
+    })
 }
 
 fn route_all(db: &Connection, provider: Provider, named: Option<&str>) -> Result<(), StoreError> {

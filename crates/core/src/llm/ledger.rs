@@ -174,7 +174,7 @@ pub(super) async fn try_once(
 
 /// The row is on the disk before the request leaves, so a crash in between loses no call. A plan that does
 /// not cover the call gets no request and no row. That check starts the tool of the plan, so it runs only for
-/// a call that no hold stops.
+/// a call that has its turn and that no hold stops.
 async fn call(
     caller: &Caller<'_>,
     asker: &Asker,
@@ -183,6 +183,14 @@ async fn call(
     attempt: u8,
 ) -> Result<Ended, CoreError> {
     let ctx = caller.ctx;
+    let _turn = match &target.engine {
+        Engine::Http(_) => None,
+        Engine::Command(tool) => tokio::select! {
+            biased;
+            () = caller.cancel.cancelled() => return Err(cancelled()),
+            turn = tool.turn() => Some(turn?),
+        },
+    };
     let (provider, kind) = (target.provider, request.kind);
     let mut sent = Sent {
         id: new_id(),

@@ -27,7 +27,7 @@ use process_wrap::tokio::{JobObject, KillOnDrop};
 use serde::Deserialize;
 use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::process::Command;
-use tokio::sync::{Mutex, RwLock};
+use tokio::sync::{Mutex, RwLock, Semaphore, SemaphorePermit};
 use tokio_util::sync::CancellationToken;
 
 use super::http::{REPLY_LIMIT, read_json, timeout, too_large};
@@ -41,6 +41,8 @@ pub(super) const SIGN_IN: &str = "claude auth login";
 /// Anthropic's own page on how to install it.
 pub(super) const INSTALL_PAGE: &str = "https://code.claude.com/docs/en/setup";
 pub(super) const SYSTEM_FILE: &str = "system.md";
+/// How many calls 1 plan runs at once, for all the work in the app. Each is a process with its own memory.
+pub(super) const MOST_AT_ONCE: u8 = 4;
 
 /// Each names a key, which pays for every call, or an address that gets the calls in place of Anthropic. The
 /// candidate who set one may mean that and not the plan, so the app refuses the plan and names the variable.
@@ -89,6 +91,8 @@ struct Running {
     records: PathBuf,
     quit: CancellationToken,
     programs: RwLock<()>,
+    /// 1 for each call that a plan may run now.
+    turns: Semaphore,
 }
 
 impl Running {
@@ -138,6 +142,7 @@ impl Tools {
                 records: data_folder.join("tools"),
                 quit: CancellationToken::new(),
                 programs: RwLock::default(),
+                turns: Semaphore::new(MOST_AT_ONCE.into()),
             }),
         }
     }
@@ -185,6 +190,7 @@ impl Tools {
     /// next start recovers it.
     pub async fn quit(&self) {
         self.running.quit.cancel();
+        self.running.turns.close();
         drop(self.running.programs.write().await);
     }
 }
@@ -269,6 +275,14 @@ struct Status {
 }
 
 impl Installed {
+    /// Waits for a turn, which a call has until it drops this.
+    pub(super) async fn turn(&self) -> Result<SemaphorePermit<'_>, CoreError> {
+        let turn = self.running.turns.acquire().await;
+        turn.map_err(|closed| {
+            CoreError::new(ErrorCode::Cancelled, format!("the app quits: {closed}"))
+        })
+    }
+
     pub(super) async fn sign_in(&self, clock: &Clock) -> Result<SignIn, CoreError> {
         let is_set = |name: &&str| env::var_os(name).is_some_and(|value| !value.is_empty());
         if let Some(name) = OVERRIDES.into_iter().find(is_set) {

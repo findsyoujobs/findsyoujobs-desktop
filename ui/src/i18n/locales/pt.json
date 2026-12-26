@@ -587,7 +587,8 @@
     "paused_until": "Pausado até {{when}}",
     "waits": "Como o trabalho de IA espera",
     "at_once": "Chamadas ao mesmo tempo",
-    "at_once_line": "Quantas vagas o app avalia ao mesmo tempo. Acima de 8, seu provedor pode recusar chamadas, e o app espera."
+    "at_once_line": "Quantas vagas o app avalia ao mesmo tempo. Acima de 8, seu provedor pode recusar chamadas, e o app espera.",
+    "at_once_plan": "Quantas vagas o app avalia ao mesmo tempo. Com seu plano, no máximo {{most}} chamadas são feitas ao mesmo tempo, para todo o trabalho do app."
   },
   "unsaved": {
     "title": "{{value}} não foi salvo",

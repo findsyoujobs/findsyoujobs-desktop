@@ -108,14 +108,19 @@ function WaitForTest({ shell: { t }, kept }: { shell: Ready; kept: Kept }) {
   ));
 }
 
-function CallsAtOnce({ shell: { t, settings, picked, save } }: { shell: Ready }) {
+function CallsAtOnce({ shell: { t, settings, picked, save }, kept }: { shell: Ready; kept: Kept }) {
+  const scorer = kept.routes.find(({ kind }) => kind === "score")?.provider;
+  const most = kept.providers.find(({ provider }) => provider === scorer)?.command?.most_at_once ?? null;
+  const offered = callsAtOnce.filter((cap) => most === null || (cap !== null && cap <= most));
+  const chosen = offered.includes(picked.scoring_cap) ? picked.scoring_cap : most;
+  const line = most === null ? t("models.at_once_line") : t("models.at_once_plan", { most: count(settings.language, most) });
   return (
     <Group id="waits" title={t("models.waits")}>
       <Card>
-        <Row title={t("models.at_once")} titleId="at_once" line={t("models.at_once_line")}>
+        <Row title={t("models.at_once")} titleId="at_once" line={line}>
           <div className="w-[160px]">
-            <Select labelledBy="at_once" value={String(picked.scoring_cap)} pick={(value) => void save({ scoring_cap: callsAtOnce.find((cap) => String(cap) === value) ?? null })}>
-              {callsAtOnce.map((cap) => (
+            <Select labelledBy="at_once" value={String(chosen)} pick={(value) => void save({ scoring_cap: callsAtOnce.find((cap) => String(cap) === value) ?? null })}>
+              {offered.map((cap) => (
                 <option key={cap} value={String(cap)}>
                   {cap === null ? t("usage.no_limit") : count(settings.language, cap)}
                 </option>
@@ -147,7 +152,7 @@ export function AiModels({ usage, ...props }: Props & { usage: UsageStore }) {
             </Card>
             <WaitForTest shell={shell} kept={kept} />
           </Group>
-          <CallsAtOnce shell={shell} />
+          <CallsAtOnce shell={shell} kept={kept} />
         </>
       )}
     </Opened>

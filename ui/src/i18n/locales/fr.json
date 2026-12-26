@@ -587,7 +587,8 @@
     "paused_until": "En pause jusqu'au {{when}}",
     "waits": "Comment le travail d'IA attend",
     "at_once": "Appels simultanés",
-    "at_once_line": "Le nombre d'offres que l'app évalue en même temps. Au-delà de 8, votre fournisseur peut refuser des appels et l'app attend."
+    "at_once_line": "Le nombre d'offres que l'app évalue en même temps. Au-delà de 8, votre fournisseur peut refuser des appels et l'app attend.",
+    "at_once_plan": "Le nombre d'offres que l'app évalue en même temps. Avec votre forfait, {{most}} appels au plus se font en même temps, pour tout le travail de l'app."
   },
   "unsaved": {
     "title": "{{value}} n'a pas été enregistré",

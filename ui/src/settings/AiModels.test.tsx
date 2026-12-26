@@ -342,6 +342,23 @@ test("the user picks how many jobs are scored at once, and No limit saves as nul
   expect(menu.selectedOptions[0]?.text).toBe("No limit");
 });
 
+test("while a plan scores the jobs, no more calls at once are offered than it runs, whatever was saved for a key", async () => {
+  const core = fakeCore({ settings: { scoring_cap: null } });
+  core.models.plans.set("claude", { state: "signed_in" });
+  await core.answer("dispatch", { name: "llm.providers.connect", input: { provider: "claude" } });
+  await core.answer("dispatch", { name: "llm.providers.connect", input: { provider: "openrouter", key: "sk-test-key-WXYZ" } });
+  const { user } = await launch(core);
+  const menu = await screen.findByRole<HTMLSelectElement>("combobox", { name: "Calls at once" });
+  expect([...menu.options].map(({ text }) => text)).toEqual(["1", "2", "4"]);
+  expect(menu.value).toBe("4");
+  expect(screen.getByText("How many jobs the app scores at the same time. Your plan runs 4 calls at once at most, for all the work in the app.")).toBeTruthy();
+  await user.selectOptions(menu, "2");
+  await waitFor(() => expect(core.updates()).toEqual([{ scoring_cap: 2 }]));
+
+  await user.selectOptions(screen.getByRole("combobox", { name: "Scoring jobs, provider" }), "openrouter");
+  await waitFor(() => expect([...menu.options].map(({ text }) => text)).toEqual(["1", "2", "4", "8", "20", "No limit"]));
+});
+
 test("a number of calls that did not save says so, with the one the app still uses", async () => {
   const core = fakeCore();
   core.refusals.set("settings.update", { code: "store_failed", detail: "the disk is full" });
