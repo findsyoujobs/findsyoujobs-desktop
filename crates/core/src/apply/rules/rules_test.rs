@@ -801,3 +801,14 @@ fn a_wish_takes_a_yes_for_a_time_or_a_share_and_never_for_a_price() {
         assert_eq!(says(&me, &asked, &YES_NO), says_it, "{label}");
     }
 }
+
+#[test]
+fn a_question_with_the_word_preferred_is_about_a_channel_only_when_it_offers_one() {
+    let mut me = me(None, "DE");
+    me.facts.first_name = "Ashadevi".to_owned();
+    me.facts.preferred_name = "Asha".to_owned();
+    let name = field("Preferred First Name", Control::Text, true);
+    assert_eq!(says(&me, &name, &[]), "writes Asha");
+    let channel = field("Preferred contact method", Control::Radio, true);
+    assert_eq!(says(&me, &channel, &["Phone", "Email"]), "picks Email");
+}

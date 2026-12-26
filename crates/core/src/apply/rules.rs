@@ -642,10 +642,9 @@ impl Me {
         }
         if label.has_any(&["preferred", "prefer", "best"])
             && let Some(read) = question.read(&["contact"])
+            && let Some(email) = Offered::by(&Want::FirstOf(&["email"]), options)
         {
-            let email = Answer::Say(String::new(), Want::FirstOf(&["email"]));
-            let email = fitted(field, options, email);
-            return Some(given(field, email, |fill| Gated::will(read, fill)));
+            return Some(Decision::Fill(Gated::will(read, Fill::Pick(vec![email]))));
         }
         let start = || question.read(&["start"]).filter(|_| !is_entry);
         if label.has("notice")
