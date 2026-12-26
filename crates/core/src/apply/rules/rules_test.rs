@@ -998,3 +998,36 @@ fn the_jobs_of_the_resume_say_who_the_candidate_worked_for() {
         "a resume with no jobs"
     );
 }
+
+#[test]
+fn a_country_under_a_question_about_past_work_is_the_place_of_the_job() {
+    let me = with_jobs();
+    let asks = "asks the candidate";
+    for (section, label, says_it) in [
+        (
+            "Have you ever been employed by Citi or any of its predecessor companies (including but not limited to Citibank)?*",
+            "Country*",
+            "writes Germany",
+        ),
+        ("Have you worked here before?", "Country", "writes Germany"),
+        (
+            "Have you ever been employed by Citi?",
+            "Country of birth",
+            asks,
+        ),
+        (
+            "Have you ever been employed by the Government?",
+            "Country",
+            asks,
+        ),
+        ("Have you ever been employed in Cuba?", "Country", asks),
+        ("Have you ever worked for Cuba?", "Country", asks),
+        ("Have you ever been a citizen of Citi?", "Country", asks),
+        ("Which passport do you hold?", "Country", asks),
+        ("Where were you born?", "Country", asks),
+    ] {
+        let mut asked = field(label, Control::Text, true);
+        asked.section = section.to_owned();
+        assert_eq!(says(&me, &asked, &[]), says_it, "{section} {label}");
+    }
+}

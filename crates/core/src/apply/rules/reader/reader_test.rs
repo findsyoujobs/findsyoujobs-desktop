@@ -1,5 +1,7 @@
 use super::*;
 use crate::apply::legal_test::{field, offer};
+use crate::countries::find;
+use crate::error::CoreError;
 
 const NAMES: Names = Names {
     company: "Kelpie Pay Ltd",
@@ -257,6 +259,58 @@ fn a_text_that_says_what_the_candidate_is_or_did_is_more_than_a_wish() {
         let question = Question::new(&field, &none, &NAMES);
         assert_eq!(question.says_of_self(), says_so, "{label}");
     }
+}
+
+#[test]
+fn a_heading_that_repeats_the_job_or_the_page_changes_no_question() -> Result<(), CoreError> {
+    let place = Located {
+        city: Some("Berlin".to_owned()),
+        region: None,
+        country: find("DE")?,
+    };
+    let names = Names {
+        place: Some(&place),
+        ..NAMES
+    };
+    let label = "Are you willing to relocate for this role?";
+    let choices = offer(&["Yes", "No"]);
+    let under = |heading: &str| {
+        let field = field([heading, "", label, ""], Control::Radio);
+        let question = Question::new(&field, &choices, &names);
+        let is_read = question.read(&["will"]).is_some();
+        (is_read, question.wording().0, question.lands.len())
+    };
+    let (is_read, bare, _) = under("");
+    assert!(is_read);
+    for (heading, lands) in [
+        ("DATA ENGINEER II APPLICATION QUESTIONS (REQUIRED)", 0),
+        ("Backend - Senior Technical Lead", 0),
+        ("Kelpie Pay application form", 0),
+        ("Relocate for this role", 0),
+        ("BERLIN", 0),
+        ("[GERMANY] Data questions", 1),
+        ("Errors found", 0),
+        ("Your form needs corrections", 0),
+        ("Autofill completed!", 0),
+    ] {
+        assert_eq!(under(heading), (true, bare.clone(), lands), "{heading}");
+    }
+    for heading in [
+        "France",
+        "Engineer in France",
+        "Munich",
+        "Visa",
+        "Visa required",
+        "Citizenship",
+        "Relatives",
+        "Criminal record",
+        "Salary",
+        "Zorble",
+    ] {
+        let (is_read, key, _) = under(heading);
+        assert!(!is_read && key != bare, "{heading} {key}");
+    }
+    Ok(())
 }
 
 #[test]

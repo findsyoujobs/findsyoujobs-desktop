@@ -47,6 +47,17 @@ pub(super) fn firms(label: &str, own: &Said) -> Option<Vec<String>> {
     Some(firms)
 }
 
+/// Whether a text, which reads as `said`, asks about past work and nothing else.
+pub(super) fn is_past_work(text: &str, said: &Said, own: &Said) -> bool {
+    let names = firms(text, own).map(|firms| Said::new(&firms.join(" ")));
+    let is_known = |word: &str| is_in(&["glue", "worked", "span", "not", NUMBERS], word);
+    said.has_any(&["worked", "employed", "employee"])
+        && names.is_some_and(|names| {
+            let mut words = said.each();
+            words.all(|word| is_known(word) || names.has(word) || own.has(word))
+        })
+}
+
 /// The name of a firm with no "Ltd" and the like at its end.
 fn short(name: &str) -> Said {
     let said = Said::new(name);

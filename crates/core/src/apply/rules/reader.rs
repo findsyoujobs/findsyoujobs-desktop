@@ -11,6 +11,8 @@ use crate::apply::words::{Level, Said};
 use crate::countries::{COUNTRIES, Country};
 use crate::places::Located;
 
+use super::worked::is_past_work;
+
 #[cfg(test)]
 mod reader_test;
 
@@ -58,6 +60,8 @@ const TO_WORK: [&str; 8] = [
 ];
 /// The currencies that a form may write as "$".
 pub(super) const DOLLARS: [&str; 7] = ["USD", "AUD", "CAD", "NZD", "SGD", "HKD", "TWD"];
+/// The labels that ask for a country and nothing else.
+const LAND: [&str; 3] = ["country", "country territory", "country region"];
 const OWN_COMPANY: &str = "this company";
 /// Words that end the full name of an employer.
 pub(super) const FIRMS: [&str; 8] = [
@@ -216,6 +220,32 @@ impl Names<'_> {
         }
         (said, lands)
     }
+
+    /// Whether a heading says nothing about the question under it: it names only the job, the employer, the
+    /// place of the job or the page, or it is a part of the question. Over a bare "Country" it may also be a
+    /// question about past work, because that one ends before the address starts.
+    fn is_bare(&self, heading: &str, asked: &str) -> bool {
+        let (label, own) = (
+            plainly(asked),
+            plainly(&[self.title, self.company].join(" ")),
+        );
+        let words = heading.split_whitespace();
+        let words = words.filter(|word| !word.eq_ignore_ascii_case("(required)"));
+        let heading = words.collect::<Vec<_>>().join(" ");
+        let (said, lands) = self.read(&heading);
+        let is_known = |word: &str| {
+            let classes = ["glue", "page", "role", COUNTRY, TOWN, NUMBERS];
+            is_in(&classes, word) || own.has(word) || label.has(word)
+        };
+        let is_home = |land: &&Country| {
+            let home = self.place.map(|place| place.country.code);
+            home == Some(land.code)
+        };
+        let is_plain = said.each().all(|word| is_known(word) && !is_loaded(word));
+        label.has(plainly(&heading).key())
+            || is_plain && lands.iter().all(is_home)
+            || label.is_any(&LAND) && lands.is_empty() && is_past_work(&heading, &said, &own)
+    }
 }
 
 /// A text as words, where "US" in capitals is the country and "us" is the employer.
@@ -295,7 +325,10 @@ impl<'a> Question<'a> {
             false => &field.within,
         };
         let help = help(field, options);
-        let around = [&*field.section, within, &*help].join(" \n ");
+        let is_bare = |heading: &&str| names.is_bare(heading, asked(field));
+        let headings = [&*field.section, within].into_iter();
+        let (bare, headings): (Vec<&str>, Vec<&str>) = headings.partition(is_bare);
+        let around = [&headings[..], &[&*help]].concat().join(" \n ");
         let turning = |texts: &[&str]| {
             let says_more = |text: &&&str| {
                 let said = names.read(text).0;
@@ -307,9 +340,12 @@ impl<'a> Question<'a> {
         let (label, mut lands) = names.read(asked(field));
         let (around, more) = names.read(&around);
         lands.extend(more);
+        lands.extend(names.read(&bare.join(" \n ")).1);
+        lands.sort_by_key(|land| land.code);
+        lands.dedup_by_key(|land| land.code);
         Self {
             choices: names.read(&options.join(" \n ")).0,
-            heading: turning(&[&*field.section, within]),
+            heading: turning(&headings),
             help: turning(&[&*help]),
             is_cut: field.about.len() >= MOST_AROUND,
             field,
