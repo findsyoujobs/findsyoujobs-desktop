@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 import { emit } from "@tauri-apps/api/event";
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
-import { screen, within } from "@testing-library/dom";
+import { fireEvent, screen, within } from "@testing-library/dom";
 import { type UserEvent, userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { eventChannel, type ErrorCode, type Provider, type Resume, type Routes, type Subscription } from "../api/types";
@@ -10,6 +10,8 @@ import { type FakeCore, fakeCore, fakeDisplay, openPage, openSettings } from "..
 
 const resume: Resume = { markdown: "# Asha Raman", version: 1, source_format: "md", source_filename: "asha.md", updated_at: 0, warnings: [] };
 const asha: Partial<Subscription> = { state: "signed_in", account: "asha@example.com", plan: "max" };
+const noPlan = /^No AI app is signed in on this computer\./;
+const refusedLine = "Your last call was refused. To sign in again, type this in Terminal:";
 const runs = "For each AI call, the app runs Claude Code on this computer, with its own tools switched off. Each call counts toward your plan's limits.";
 /** The plans whose tool can't turn its own tools off. */
 const unsupported = [
@@ -25,7 +27,7 @@ async function launch(core: FakeCore): Promise<UserEvent> {
   return userEvent.setup();
 }
 
-/** Opens the step of the AI model, on a computer whose tools say `plans` once the core asks them. */
+/** Opens the step of the AI model, on a computer whose tools say `plans`. */
 async function step(plans: Partial<Record<Provider, Partial<Subscription>>>, kept: Parameters<typeof fakeCore>[0] = {}) {
   const core = fakeCore({ step: "model", ...kept });
   for (const [provider, plan] of Object.entries(plans)) core.models.plans.set(provider as Provider, plan);
@@ -86,11 +88,13 @@ afterEach(() => {
   history.replaceState(null, "", "/");
 });
 
-test("a plan the user picks goes on with 1 click, with no key and no call to a model", async () => {
+test("a plan that is signed in is picked with its account, and 1 click goes on with it, with no key and no call to a model", async () => {
   const { core, user } = await step({ claude: asha });
-  await user.click(await screen.findByRole("radio", { name: "Claude Code" }));
-  expect(row("Claude Code").textContent).not.toContain("Ready");
-  await press(user, "Continue with Claude Code");
+  const go = await screen.findByRole("button", { name: "Continue with Claude Code" });
+  expect(radio("Claude Code").checked).toBe(true);
+  expect(row("Claude Code").textContent).toContain("asha@example.com · Max plan · nothing extra to pay");
+  expect(row("Claude Code").textContent).toContain("Ready");
+  await user.click(go);
   await heading("Your resume");
   expect(asked(core, "llm.providers.connect")).toEqual([{ provider: "claude" }]);
   expect(asked(core, "llm.providers.test")).toEqual([]);
@@ -116,11 +120,16 @@ test.each(["onboarding", "Settings"])("in %s, each company shows every way to co
 });
 
 test("a way that is not ready says in its row what is missing, and never that it is ready", async () => {
-  await settings(fakeCore());
-  expect(row("Claude Code").textContent).toBe(`Claude Code${runs}Connect`);
+  const core = fakeCore();
+  await settings(core);
+  const claude = "Not on this computer. Install it to use your Claude plan.";
+  await vi.waitFor(() => expect(row("Claude Code").textContent).toBe(`Claude Code${claude}Not installedHow to install`));
   expect(row("Z.ai Coding Plan").textContent).toBe("Z.ai Coding PlanNo key yet. Your plan covers each call.Not set upAdd a key");
   expect(row("OpenRouter").textContent).toBe("OOpenRouterNo key yet. You pay for each call.Not set upAdd a key");
   expect(row("A model on this computer").textContent).toBe("A model on this computerNo address yet. It uses no key.Not set upSet up");
+  core.models.plans.set("claude", { state: "signed_out" });
+  fireEvent.focus(window);
+  await vi.waitFor(() => expect(row("Claude Code").textContent).toContain("Sign in needed"));
   expect(within(screen.getByRole("list", { name: "Providers" })).queryByText("Ready")).toBeNull();
 });
 
@@ -135,8 +144,7 @@ test("the app says what a plan's call runs and that the plan's limits apply, bef
   await screen.findByRole("button", { name: "Test, Claude Code" });
   expect(row("Claude Code").textContent).not.toContain(runs);
 
-  const { core: other, user: newcomer } = await step({ claude: asha });
-  await newcomer.click(radio("Claude Code"));
+  const { core: other } = await step({ claude: asha });
   await screen.findByRole("button", { name: "Continue with Claude Code" });
   expect(row("Claude Code").textContent).toContain(runs);
   expect(asked(other, "llm.providers.connect")).toEqual([]);
@@ -161,17 +169,46 @@ test.each([
   const core = fakeCore(place === "Settings" ? {} : { step: "model" });
   core.models.plans.set(provider, { state: "signed_in" });
   await (place === "Settings" ? settings(core) : launch(core));
-  await screen.findByRole("list", { name: "Providers" });
+  await vi.waitFor(() => expect(asked(core, "llm.subscriptions.check")).not.toEqual([]));
   const reason = "Its tool can't switch off its own commands, so a job posting could misuse them.";
   expect(row(name).textContent).toBe(`${name}${reason}Not supported yet`);
   expect(within(row(name)).queryAllByRole("button")).toEqual([]);
   expect(within(row(name)).queryAllByRole<HTMLInputElement>("radio").filter(({ disabled }) => !disabled)).toEqual([]);
-  expect(asked(core, "llm.subscriptions.check")).toEqual([]);
+  const checks = asked(core, "llm.subscriptions.check").map((input) => (input as { provider: Provider }).provider);
+  expect(new Set(checks)).toEqual(new Set(["claude"]));
+});
+
+test("a tool that is signed out says how to sign in, and is ready once the user comes back from Terminal", async () => {
+  const { core } = await step({ claude: { state: "signed_out" } });
+  await screen.findByText(noPlan);
+  expect(row("Claude Code").textContent).toContain("Installed, but not signed in. To sign in, type this in Terminal:Sign in neededclaude auth login");
+  expect(radio("Claude Code").disabled).toBe(true);
+  expect(screen.getByRole("button", { name: "Start without AI" })).toBeTruthy();
+
+  core.models.plans.set("claude", { state: "pays_per_call" });
+  fireEvent.focus(window);
+  await vi.waitFor(() => expect(row("Claude Code").textContent).toContain("Signed in with an API key, which pays for each call. To use your plan, type this in Terminal:Sign in neededclaude auth login"));
+  expect(radio("Claude Code").disabled).toBe(true);
+
+  core.models.plans.set("claude", asha);
+  fireEvent.focus(window);
+  await screen.findByRole("button", { name: "Continue with Claude Code" });
+  expect(screen.queryByText(noPlan)).toBeNull();
+});
+
+test("a missing tool is quiet, and leads to its maker's page on how to install it", async () => {
+  const { core, user } = await step({});
+  await screen.findByText(noPlan);
+  expect(row("Claude Code").textContent).toContain("Not on this computer.");
+  expect(screen.queryByRole("alert")).toBeNull();
+  await press(user, "How to install, Claude Code");
+  expect(asked(core, "app.open_external")).toEqual([{ url: "https://claude.example/install" }]);
 });
 
 test("with no plan and no key the step says what works now, and goes on without a model", async () => {
   const { core, user } = await step({});
-  expect(await screen.findByText(/^Works now: finding jobs\./)).toBeTruthy();
+  await screen.findByText(noPlan);
+  expect(screen.getByText(/^Works now: finding jobs\./)).toBeTruthy();
   expect(screen.getAllByRole("radio").every((each) => !(each as HTMLInputElement).checked)).toBe(true);
   await press(user, "Start without AI");
   await heading("Your resume");
@@ -180,7 +217,6 @@ test("with no plan and no key the step says what works now, and goes on without 
 
 test("a user with a plan can still start without AI, and the app connects nothing", async () => {
   const { core, user } = await step({ claude: asha });
-  await user.click(await screen.findByRole("radio", { name: "Claude Code" }));
   await screen.findByRole("button", { name: "Continue with Claude Code" });
   await press(user, "Start without AI");
   await heading("Your resume");
@@ -188,30 +224,58 @@ test("a user with a plan can still start without AI, and the app connects nothin
   expect(modelRow()).toEqual(["AI model", "Skipped · jobs get no score", "Set up"]);
 });
 
-test("a user whose only connected provider fails can still start without AI, next to a plan they picked", async () => {
+test("a user whose only connected provider fails can still start without AI, next to a plan the app found", async () => {
   const { core, user } = await step({ claude: asha });
   const scrolled = vi.spyOn(HTMLElement.prototype, "scrollIntoView");
   core.models.verdicts.set("openrouter", "network");
   await press(user, "Add a key, OpenRouter");
   await addKey(user);
   expect(scrolled.mock.contexts).toContain(await screen.findByRole("alert"));
-  await user.click(radio("Claude Code"));
   expect(screen.getByRole("button", { name: "Continue with Claude Code" })).toBeTruthy();
   await press(user, "Start without AI");
   await heading("Your resume");
 });
 
-test("a plan with nobody signed in keeps the step open and says so", async () => {
-  const { core, user } = await step({ claude: { state: "signed_out" } });
-  await user.click(await screen.findByRole("radio", { name: "Claude Code" }));
-  await press(user, "Continue with Claude Code");
+test("a tool that does not answer says so at once, and is asked again", async () => {
+  const core = fakeCore({ step: "model" });
+  core.refusals.set("llm.subscriptions.check", { code: "timeout", detail: "30 s" });
+  const user = await launch(core);
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toContain("The app could not tell who is signed in");
+  expect(screen.queryByText(noPlan)).toBeNull();
+  expect(row("Claude Code").textContent).not.toContain("Ready");
+  core.refusals.clear();
+  core.models.plans.set("claude", asha);
+  await user.click(within(screen.getByRole("alert")).getByRole("button"));
+  await screen.findByRole("button", { name: "Continue with Claude Code" });
+});
+
+test("a plan that lost its sign-in since the app looked keeps the step open and says so", async () => {
+  const { core, user } = await step({ claude: asha });
+  const go = await screen.findByRole("button", { name: "Continue with Claude Code" });
+  core.models.plans.set("claude", { state: "signed_out" });
+  core.refusals.set("llm.providers.connect", { code: "cli_signed_out", detail: "claude is SignedOut" });
+  await user.click(go);
   expect((await screen.findByRole("alert")).textContent).toContain("Nobody is signed in to this plan. Sign in, then try again.");
+  await vi.waitFor(() => expect(row("Claude Code").textContent).toContain("Installed, but not signed in."));
   expect(row("Claude Code").textContent).not.toContain("Ready");
   expect(await heading("AI model")).toBeTruthy();
   expect(asked(core, "onboarding.complete")).toEqual([]);
 });
 
-test("a key with no work is never the app's own pick", async () => {
+test("a connected plan that is signed out can't be picked", async () => {
+  const core = fakeCore({ step: "model" });
+  core.models.plans.set("claude", asha);
+  await core.answer("dispatch", { name: "llm.providers.connect", input: { provider: "claude" } });
+  core.models.plans.set("claude", { state: "signed_out" });
+  await launch(core);
+  await vi.waitFor(() => expect(row("Claude Code").textContent).toContain("Installed, but not signed in."));
+  expect(radio("Claude Code").checked).toBe(false);
+  expect(radio("Claude Code").disabled).toBe(true);
+  expect(screen.queryByRole("button", { name: /^Continue/ })).toBeNull();
+});
+
+test("a key with no work is never the app's own pick, with a plan or with none", async () => {
   const core = fakeCore({ step: "model" });
   await core.answer("dispatch", { name: "llm.providers.connect", input: { provider: "openrouter", key: "sk-test-key-WXYZ" } });
   for (const { kind } of (core.models.run("llm.routes.get", {}) as Routes).routes) {
@@ -219,8 +283,13 @@ test("a key with no work is never the app's own pick", async () => {
   }
   await launch(core);
   await screen.findByRole("button", { name: "Remove, OpenRouter" });
+  await vi.waitFor(() => expect(asked(core, "llm.subscriptions.check")).toHaveLength(1));
   expect(radio("OpenRouter").checked).toBe(false);
   expect(radio("OpenRouter").disabled).toBe(false);
+  core.models.plans.set("claude", asha);
+  fireEvent.focus(window);
+  await screen.findByRole("button", { name: "Continue with Claude Code" });
+  expect(radio("Claude Code").checked).toBe(true);
 });
 
 test("a refused key is no model: the button stays, the row asks for a new key, and a good one goes on", async () => {
@@ -292,8 +361,9 @@ test("a plan that its company refused works again once the user signs in and goe
   core.models.refuse("claude");
   const user = await launch(core);
   expect((await screen.findByRole("alert")).textContent).toContain("The AI provider refused your key or sign-in.");
-  expect(row("Claude Code").textContent).toContain("Not working");
-  await user.click(radio("Claude Code"));
+  await vi.waitFor(() => expect(row("Claude Code").textContent).toContain(refusedLine));
+  expect(within(row("Claude Code")).getByText("claude auth login")).toBeTruthy();
+  expect(row("Claude Code").textContent).not.toContain("nothing extra to pay");
   await press(user, "Continue with Claude Code");
   await heading("Your resume");
   expect(asked(core, "llm.providers.connect")).toEqual([{ provider: "claude" }, { provider: "claude" }]);
@@ -323,7 +393,6 @@ test("a plan picked after a refused key gets all the work", async () => {
   await press(user, "Add a key, OpenRouter");
   await addKey(user);
   await screen.findByRole("alert");
-  await user.click(radio("Claude Code"));
   await press(user, "Continue with Claude Code");
   await heading("Your resume");
   expect(asked(core, "llm.routes.set_all")).toEqual([{ provider: "claude", model: null }]);
@@ -464,12 +533,24 @@ test("in onboarding, the line beside Continue says that the plan's model reads a
   core.models.plans.set("claude", asha);
   const user = await launch(core);
   await press(user, "Set up, AI model");
-  await user.click(await screen.findByRole("radio", { name: "Claude Code" }));
   await screen.findByRole("button", { name: "Continue with Claude Code" });
   expect(screen.getByText(`${connecting} ${covered}`)).toBeTruthy();
   expect(core.wanted.calls()).toBe(0);
   await press(user, "Continue with Claude Code");
   await vi.waitFor(() => expect(core.wanted.calls()).toBe(1));
+});
+
+test("a plan in use that the user signed out of is not ready, whatever its last test said", async () => {
+  const core = fakeCore();
+  core.models.plans.set("claude", asha);
+  await core.answer("dispatch", { name: "llm.providers.connect", input: { provider: "claude" } });
+  await core.answer("dispatch", { name: "llm.providers.test", input: { provider: "claude" } });
+  core.models.plans.set("claude", { state: "signed_out" });
+  await settings(core);
+  await vi.waitFor(() => expect(row("Claude Code").textContent).toContain("Installed, but not signed in"));
+  expect(row("Claude Code").textContent).not.toContain("Ready");
+  expect(row("Claude Code").textContent).toContain("Not working");
+  expect(screen.queryByRole("button", { name: "Test, Claude Code" })).toBeNull();
 });
 
 /** Settings with a connected plan, whose sign-in the test then changes. */
@@ -489,23 +570,43 @@ async function scoreEnds(error_code: ErrorCode | null): Promise<void> {
 }
 
 test.each([
-  ["cli_signed_out", { state: "signed_out" }, "Nobody is signed in to this plan. Sign in, then try again."],
-  ["cli_pays_per_call", { state: "pays_per_call" }, "The command-line tool for this plan is signed in with an API key, which pays for each call."],
-  ["cli_missing", { state: "missing" }, "The command-line tool for this plan is not on this computer."],
-] as const)("in Settings, a Connect that ends in %s says so, and the row never says that the plan is ready", async (code, plan, message) => {
+  ["cli_signed_out", { state: "signed_out" }, "Nobody is signed in to this plan. Sign in, then try again.", "Installed, but not signed in."],
+  ["cli_pays_per_call", { state: "pays_per_call" }, "The command-line tool for this plan is signed in with an API key, which pays for each call.", "Signed in with an API key, which pays for each call."],
+  ["cli_missing", { state: "missing" }, "The command-line tool for this plan is not on this computer.", "Not on this computer."],
+] as const)("in Settings, a Connect that ends in %s says so, and the row stops saying that the plan is ready", async (code, plan, message, line) => {
   const core = fakeCore();
-  core.models.plans.set("claude", plan);
+  core.models.plans.set("claude", asha);
   const user = await settings(core);
-  await press(user, "Connect, Claude Code");
+  const connect = await screen.findByRole("button", { name: "Connect, Claude Code" });
+  core.models.plans.set("claude", plan);
+  await user.click(connect);
   const alert = await screen.findByRole("alert");
   expect(alert.textContent).toContain("The change did not go through");
   expect(alert.textContent).toContain(message);
   expect(alert.textContent).toContain(code);
+  await vi.waitFor(() => expect(row("Claude Code").textContent).toContain(line));
   expect(row("Claude Code").textContent).not.toContain("Ready");
+  expect(row("Claude Code").textContent).not.toContain("nothing extra to pay");
 
   core.models.plans.set("claude", asha);
+  fireEvent.focus(window);
+  await screen.findByRole("button", { name: "Connect, Claude Code" });
+  expect(screen.queryByRole("alert")).toBeNull();
   await press(user, "Connect, Claude Code");
   await screen.findByRole("button", { name: "Test, Claude Code" });
+});
+
+test("Try again on a plan takes the message of the last Connect away", async () => {
+  const core = fakeCore();
+  core.models.plans.set("claude", asha);
+  const user = await settings(core);
+  const connect = await screen.findByRole("button", { name: "Connect, Claude Code" });
+  core.models.plans.set("claude", { state: "signed_out" });
+  await user.click(connect);
+  await screen.findByRole("alert");
+  core.models.plans.set("claude", { state: "pays_per_call" });
+  await press(user, "Try again, Claude Code");
+  await vi.waitFor(() => expect(row("Claude Code").textContent).toContain("Signed in with an API key"));
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
@@ -523,32 +624,62 @@ test("a key that the core refuses says so, also once the user opened another for
   expect(screen.getByRole("form", { name: "OpenCode" }).textContent).not.toContain("The key did not save");
 });
 
-test("in Settings, a plan that its company refused is connected again or removed", async () => {
+test("in Settings, a plan that its company refused says how to sign in again, and is connected again or removed", async () => {
   const core = fakeCore();
   core.models.plans.set("claude", asha);
   await core.answer("dispatch", { name: "llm.providers.connect", input: { provider: "openrouter", key: "sk-test-key-WXYZ" } });
   await core.answer("dispatch", { name: "llm.providers.connect", input: { provider: "claude" } });
   core.models.refuse("claude");
   const user = await settings(core);
+  await vi.waitFor(() => expect(row("Claude Code").textContent).toContain(refusedLine));
+  expect(within(row("Claude Code")).getByText("claude auth login")).toBeTruthy();
   expect(row("Claude Code").textContent).toContain("Not working");
+  expect(row("Claude Code").textContent).not.toContain("nothing extra to pay");
   await screen.findByRole("button", { name: "Remove, Claude Code" });
   await press(user, "Connect, Claude Code");
   await screen.findByRole("button", { name: "Test, Claude Code" });
-  expect(row("Claude Code").textContent).toContain("Your plan covers each call.");
+  expect(row("Claude Code").textContent).toContain("nothing extra to pay");
 
   core.models.refuse("claude");
   await scoreEnds("auth_failed");
-  await vi.waitFor(() => expect(row("Claude Code").textContent).toContain("Not working"));
+  await vi.waitFor(() => expect(row("Claude Code").textContent).toContain(refusedLine));
   await press(user, "Remove, Claude Code");
   await vi.waitFor(() => expect(asked(core, "llm.providers.disconnect")).toEqual([{ provider: "claude" }]));
+});
+
+test.each([
+  ["auth_failed", { state: "signed_out" }, "Installed, but not signed in."],
+  ["cli_signed_out", { state: "signed_out" }, "Installed, but not signed in."],
+  ["cli_pays_per_call", { state: "pays_per_call" }, "Signed in with an API key, which pays for each call."],
+  ["cli_missing", { state: "missing" }, "Not on this computer."],
+] as const)("work that ends in %s asks again who is signed in to the plan, with no focus and no press", async (code, plan, line) => {
+  const { core } = await planInUse();
+  const before = asked(core, "llm.subscriptions.check").length;
+  core.models.plans.set("claude", plan);
+  await scoreEnds(null);
+  expect(asked(core, "llm.subscriptions.check")).toHaveLength(before);
+  await scoreEnds(code);
+  await vi.waitFor(() => expect(row("Claude Code").textContent).toContain(line));
+  expect(row("Claude Code").textContent).not.toContain("nothing extra to pay");
+  expect(row("Claude Code").textContent).not.toContain("Ready");
+  expect(row("Claude Code").textContent).toContain("Remove");
+});
+
+test("a connected plan whose tool stops answering is not ready", async () => {
+  const { core } = await planInUse();
+  core.refusals.set("llm.subscriptions.check", { code: "timeout", detail: "30 s" });
+  fireEvent.focus(window);
+  await vi.waitFor(() => expect(row("Claude Code").textContent).toContain("The app could not tell who is signed in"));
+  expect(row("Claude Code").textContent).toContain("Not working");
+  expect(row("Claude Code").textContent).not.toContain("Ready");
 });
 
 test("a plan that is used up and goes on for money says so in its row, and each press names a price", async () => {
   const { core, user } = await planInUse();
   core.models.usedUp.add("claude");
   await press(user, "Test, Claude Code");
-  await vi.waitFor(() => expect(row("Claude Code").textContent).toContain("You pay for each call."));
-  expect(row("Claude Code").textContent).not.toContain("Your plan covers each call.");
+  await vi.waitFor(() => expect(row("Claude Code").textContent).toContain("asha@example.com · Max plan · used up, so each call costs extra"));
+  expect(row("Claude Code").textContent).not.toContain("nothing extra to pay");
   await press(user, "Remove, Claude Code");
   await screen.findByRole("button", { name: "Connect, Claude Code" });
 });
@@ -578,7 +709,6 @@ test("the address of a company hides under Advanced in Settings, and is not in o
 
 test("axe finds no violation in the step with a plan and a refused key", async () => {
   const { core, user } = await step({ claude: asha });
-  await user.click(await screen.findByRole("radio", { name: "Claude Code" }));
   await screen.findByRole("button", { name: "Continue with Claude Code" });
   expect(await violations()).toEqual([]);
   core.models.verdicts.set("openrouter", "auth_failed");

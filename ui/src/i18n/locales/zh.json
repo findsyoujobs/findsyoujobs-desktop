@@ -482,9 +482,21 @@
       "local": "这台电脑上的模型"
     },
     "plan": {
+      "looking": "正在这台电脑上查找。",
+      "unknown": "应用无法得知是谁登录了",
+      "missing": "不在这台电脑上。安装后即可使用你的 Claude 套餐。",
       "unsupported": "它的工具无法关闭自己的命令，所以一则招聘信息就可能滥用这些命令。",
       "runs": "每次调用 AI 时，应用都会在这台电脑上运行 Claude Code，并关闭它自己的工具。每次调用都计入你套餐的用量限制。",
-      "connect": "连接"
+      "signed_out": "已安装，但未登录。要登录，请在终端中输入：",
+      "pays_per_call": "现在用 API 密钥登录，每次调用都要付费。要使用你的套餐，请在终端中输入：",
+      "refused": "你的上一次调用被拒绝了。要重新登录，请在终端中输入：",
+      "signed_in": "已登录",
+      "name": "{{plan}} 套餐",
+      "covers": "不用另外付费",
+      "extra": "已用完，每次调用另外付费",
+      "install": "如何安装",
+      "connect": "连接",
+      "none": "这台电脑上没有已登录的 AI 应用。如果你已为 Claude 套餐付费，请在下面设置 Claude Code。应用暂时还不能使用 ChatGPT、Gemini 或 Grok 的套餐。"
     },
     "use_for_all": "用于所有工作",
     "state": {
@@ -494,7 +506,9 @@
       "failed": "无法使用",
       "paused": "已暂停",
       "unsupported": "暂不支持",
-      "unset": "未设置"
+      "unset": "未设置",
+      "missing": "未安装",
+      "sign_in": "需要登录"
     },
     "set_up": "设置",
     "add_key": "添加密钥",

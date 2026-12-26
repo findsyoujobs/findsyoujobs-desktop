@@ -482,9 +482,21 @@
       "local": "Un modello su questo computer"
     },
     "plan": {
+      "looking": "L'app lo cerca su questo computer.",
+      "unknown": "L'app non è riuscita a capire chi ha effettuato l'accesso",
+      "missing": "Non è su questo computer. Installalo per usare il tuo piano Claude.",
       "unsupported": "Il suo strumento non può disattivare i propri comandi, quindi un annuncio di lavoro potrebbe abusarne.",
       "runs": "Per ogni chiamata all'IA, l'app avvia Claude Code su questo computer, con i suoi strumenti disattivati. Ogni chiamata conta nei limiti del tuo piano.",
-      "connect": "Collega"
+      "signed_out": "Installato, ma senza accesso. Per accedere, scrivi questo nel terminale:",
+      "pays_per_call": "Accesso con una chiave API, che paga ogni chiamata. Per usare il tuo piano, scrivi questo nel terminale:",
+      "refused": "La tua ultima chiamata è stata rifiutata. Per accedere di nuovo, scrivi questo nel terminale:",
+      "signed_in": "Accesso effettuato",
+      "name": "Piano {{plan}}",
+      "covers": "nessun costo in più",
+      "extra": "esaurito, ogni chiamata ha un costo extra",
+      "install": "Come si installa",
+      "connect": "Collega",
+      "none": "Nessuna app di IA ha l'accesso effettuato su questo computer. Se paghi un piano Claude, configura Claude Code qui sotto. L'app non può ancora usare i piani ChatGPT, Gemini o Grok."
     },
     "use_for_all": "Usa per tutto il lavoro",
     "state": {
@@ -494,7 +506,9 @@
       "failed": "Non funziona",
       "paused": "In pausa",
       "unsupported": "Non ancora supportato",
-      "unset": "Non configurato"
+      "unset": "Non configurato",
+      "missing": "Non installato",
+      "sign_in": "Accesso necessario"
     },
     "set_up": "Configura",
     "add_key": "Aggiungi una chiave",

@@ -482,9 +482,21 @@
       "local": "Um modelo neste computador"
     },
     "plan": {
+      "looking": "O app procura neste computador.",
+      "unknown": "O app não conseguiu saber quem entrou na conta",
+      "missing": "Não está neste computador. Instale para usar seu plano do Claude.",
       "unsupported": "A ferramenta dele não consegue desligar os próprios comandos, então um anúncio de vaga poderia abusar deles.",
       "runs": "Para cada chamada de IA, o app executa o Claude Code neste computador, com as ferramentas dele desligadas. Cada chamada conta para os limites do seu plano.",
-      "connect": "Conectar"
+      "signed_out": "Instalado, mas sem login. Para entrar, digite isto no terminal:",
+      "pays_per_call": "Login com uma chave de API, que paga por chamada. Para usar seu plano, digite isto no terminal:",
+      "refused": "Sua última chamada foi recusada. Para entrar de novo, digite isto no terminal:",
+      "signed_in": "Login feito",
+      "name": "Plano {{plan}}",
+      "covers": "nada a mais para pagar",
+      "extra": "esgotado, cada chamada tem custo extra",
+      "install": "Como instalar",
+      "connect": "Conectar",
+      "none": "Nenhum app de IA está com login neste computador. Se você paga um plano do Claude, configure o Claude Code abaixo. O app ainda não pode usar planos do ChatGPT, Gemini ou Grok."
     },
     "use_for_all": "Usar para todo o trabalho",
     "state": {
@@ -494,7 +506,9 @@
       "failed": "Não funciona",
       "paused": "Pausado",
       "unsupported": "Ainda sem suporte",
-      "unset": "Não configurado"
+      "unset": "Não configurado",
+      "missing": "Não instalado",
+      "sign_in": "Falta fazer login"
     },
     "set_up": "Configurar",
     "add_key": "Adicionar uma chave",

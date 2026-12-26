@@ -482,9 +482,21 @@
       "local": "A model on this computer"
     },
     "plan": {
+      "looking": "Looking for it on this computer.",
+      "unknown": "The app could not tell who is signed in",
+      "missing": "Not on this computer. Install it to use your Claude plan.",
       "unsupported": "Its tool can't switch off its own commands, so a job posting could misuse them.",
       "runs": "For each AI call, the app runs Claude Code on this computer, with its own tools switched off. Each call counts toward your plan's limits.",
-      "connect": "Connect"
+      "signed_out": "Installed, but not signed in. To sign in, type this in Terminal:",
+      "pays_per_call": "Signed in with an API key, which pays for each call. To use your plan, type this in Terminal:",
+      "refused": "Your last call was refused. To sign in again, type this in Terminal:",
+      "signed_in": "Signed in",
+      "name": "{{plan}} plan",
+      "covers": "nothing extra to pay",
+      "extra": "used up, so each call costs extra",
+      "install": "How to install",
+      "connect": "Connect",
+      "none": "No AI app is signed in on this computer. If you pay for a Claude plan, set up Claude Code below. The app can't use ChatGPT, Gemini or Grok plans yet."
     },
     "use_for_all": "Use for all work",
     "state": {
@@ -494,7 +506,9 @@
       "failed": "Not working",
       "paused": "Paused",
       "unsupported": "Not supported yet",
-      "unset": "Not set up"
+      "unset": "Not set up",
+      "missing": "Not installed",
+      "sign_in": "Sign in needed"
     },
     "set_up": "Set up",
     "add_key": "Add a key",

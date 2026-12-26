@@ -1,6 +1,6 @@
 import { type ReactNode, useSyncExternalStore } from "react";
 import { call } from "../api/client";
-import type { Billing, Company, ErrorCode, Hold, KnownProvider } from "../api/types";
+import type { Billing, Company, ErrorCode, Hold, KnownProvider, Provider, Subscription } from "../api/types";
 import { count, moment } from "../discover/words";
 import { dollars } from "../dollars";
 import { Failure } from "../Failure";
@@ -12,7 +12,7 @@ import type { UsageStore } from "../usage/store";
 import { Group } from "./Card";
 import { quiet, strong } from "./controls";
 import { anyCost, checkCost, paidWords, readsResume } from "./cost";
-import { exampleAddress, isAllOff, type Kept, type ModelsStore, pickOf } from "./models";
+import { exampleAddress, isAllOff, type Kept, type ModelsStore, pickOf, subscriptionOf } from "./models";
 import { Opened } from "./Opened";
 
 type Props = {
@@ -24,7 +24,7 @@ type Props = {
 };
 type KeptProps = Props & { kept: Kept };
 type OptionProps = KeptProps & { known: KnownProvider };
-type Health = "none" | "unset" | "unsupported" | "untested" | "testing" | "ready" | "failed" | "paused";
+type Health = "none" | "unset" | "missing" | "sign_in" | "unsupported" | "untested" | "testing" | "ready" | "failed" | "paused";
 
 const companies: Readonly<Record<Exclude<Company, "local">, string>> = {
   anthropic: "Anthropic",
@@ -38,6 +38,8 @@ const companies: Readonly<Record<Exclude<Company, "local">, string>> = {
 const looks: Readonly<Record<Health, string>> = {
   none: "",
   unset: "bg-fill text-ink2",
+  missing: "bg-fill text-ink2",
+  sign_in: "bg-warnSoft text-warnInk",
   unsupported: "bg-fill text-ink2",
   untested: "bg-fill text-ink2",
   testing: "bg-accSoft text-accText",
@@ -61,12 +63,34 @@ function optionName(t: Translate, { provider, company }: KnownProvider, isOnly: 
   return provider === company && !isOnly ? t("models.key") : t(`models.name.${provider}`);
 }
 
-/** A plan says nothing before the user connects it, because the core asks who is signed in only then. */
-function healthOf({ command, connection, is_supported }: KnownProvider, isPaused: boolean): Health {
+/** What the sign-in of a plan says before the user connects it. It says nothing until the tool answers. */
+const plans = { missing: "missing", signed_out: "sign_in", pays_per_call: "sign_in", signed_in: "ready" } as const satisfies Record<Subscription["state"], Health>;
+
+/** Tells if a tool is on this computer, and nobody is signed in to its plan or the company refused who is. */
+function needsSignIn(kept: Kept, { provider, command, connection }: KnownProvider): boolean {
+  const state = subscriptionOf(kept, provider)?.state;
+  return state === "signed_out" || state === "pays_per_call" || (state === "signed_in" && command !== null && connection?.refused === true);
+}
+
+/** Tells if the app asked who is signed in to a plan, and got no answer. */
+function isUnknown(kept: Kept, { provider }: KnownProvider): boolean {
+  return kept.plans[provider]?.phase === "failed";
+}
+
+/** Tells if a connected provider refused its key, or if the app knows of nobody who is signed in to its plan. */
+function isShut(kept: Kept, known: KnownProvider): boolean {
+  const { provider, connection } = known;
+  const plan = subscriptionOf(kept, provider);
+  return connection !== null && (connection.refused || isUnknown(kept, known) || (plan !== undefined && plan.state !== "signed_in"));
+}
+
+function healthOf({ kept, known }: OptionProps, isPaused: boolean): Health {
+  const { provider, command, connection, is_supported } = known;
   if (!is_supported) return "unsupported";
-  if (connection === null) return command === null ? "unset" : "none";
+  const plan = subscriptionOf(kept, provider)?.state;
+  if (connection === null) return command === null ? "unset" : plan ? plans[plan] : "none";
   if (isPaused) return "paused";
-  if (connection.refused) return "failed";
+  if (isShut(kept, known)) return "failed";
   switch (connection.last_test?.state) {
     case "queued":
     case "running":
@@ -77,13 +101,35 @@ function healthOf({ command, connection, is_supported }: KnownProvider, isPaused
     case "failed":
       return "failed";
     default:
-      return command === null ? "untested" : "ready";
+      return plan === "signed_in" ? "ready" : "untested";
   }
 }
 
-function lineOf({ shell, known: { provider, command, connection, billing, is_supported } }: OptionProps): string {
+/** Who is signed in to a plan and what its calls cost, or how the user gets there. */
+function planLine({ shell: { t }, kept, known: { provider, connection, billing } }: OptionProps): string {
+  const plan = subscriptionOf(kept, provider);
+  if (connection?.refused && plan?.state === "signed_in") return t("models.plan.refused");
+  switch (plan?.state) {
+    case undefined:
+      return t(kept.plans[provider] ? "models.plan.unknown" : "models.plan.looking");
+    case "missing":
+      return t("models.plan.missing");
+    case "signed_out":
+      return t("models.plan.signed_out");
+    case "pays_per_call":
+      return t("models.plan.pays_per_call");
+    case "signed_in": {
+      const name = plan.plan === null ? null : t("models.plan.name", { plan: plan.plan.charAt(0).toUpperCase() + plan.plan.slice(1) });
+      return [plan.account ?? t("models.plan.signed_in"), name, t(billing === "per_call" ? "models.plan.extra" : "models.plan.covers")].filter((part) => part !== null).join(" · ");
+    }
+  }
+}
+
+function lineOf(props: OptionProps): string {
+  const { shell, known } = props;
+  const { provider, command, connection, billing, is_supported } = known;
   if (!is_supported) return shell.t("models.plan.unsupported");
-  if (command !== null) return shell.t(connection === null ? "models.plan.runs" : payers[billing]);
+  if (command !== null) return planLine(props);
   if (connection === null) return joined(shell.t(provider === "local" ? "models.no_address" : "models.no_key"), shell.t(payers[billing]));
   if (connection.key_hint) return shell.t("models.key_hint", { hint: connection.key_hint });
   return shell.t(connection.has_key ? "models.key_kept" : payers[billing]);
@@ -264,6 +310,21 @@ function Waits({ shell, hold }: { shell: Ready; hold: Hold }) {
   );
 }
 
+/** How to sign in to a plan, for a tool that is on this computer. */
+function SignIn({ shell: { t }, store, known: { provider, command } }: OptionProps) {
+  if (command === null) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <code dir="ltr" className="rounded-[9px] bg-fill px-3 py-[7px] font-mono text-[13px] select-all">
+        {command.sign_in}
+      </code>
+      <button type="button" aria-label={`${t("failed.retry")}, ${t(`models.name.${provider}`)}`} onClick={() => store.check(provider)} className={quiet}>
+        {t("failed.retry")}
+      </button>
+    </div>
+  );
+}
+
 function Buttons({ shell, store, usage, inOnboarding, kept, known, holds, health }: OptionProps & { holds: readonly Hold[]; health: Health }) {
   const { provider, command, connection, billing, is_supported } = known;
   const { t } = shell;
@@ -277,18 +338,29 @@ function Buttons({ shell, store, usage, inOnboarding, kept, known, holds, health
   const edit = (): void => store.edit(provider);
   const remove = connection !== null && button(t("models.remove"), () => store.disconnect(provider));
   if (!is_supported) return null;
-  if (command !== null && !inOnboarding && (connection === null || connection.refused)) {
-    return (
-      <>
-        {button(t("models.plan.connect"), () => store.connect({ provider }), strong)}
-        {remove}
-        {isAllOff(kept) && note(readsResume(t, kept, known))}
-      </>
-    );
+  if (command !== null) {
+    const state = subscriptionOf(kept, provider)?.state;
+    if (state === "missing") {
+      return (
+        <>
+          {button(t("models.plan.install"), () => openLink(command.install_page))}
+          {remove}
+        </>
+      );
+    }
+    if (state === "signed_in" && !inOnboarding && (connection === null || connection.refused)) {
+      return (
+        <>
+          {button(t("models.plan.connect"), () => store.connect({ provider }), strong)}
+          {remove}
+          {isAllOff(kept) && note(readsResume(t, kept, known))}
+        </>
+      );
+    }
   }
   if (connection === null) return command === null && button(t(provider === "local" ? "models.set_up" : "models.add_key"), edit);
   const canGetWork = !inOnboarding && health === "ready" && !kept.routes.every((route) => route.provider === provider && route.model !== null);
-  const canTest = (!inOnboarding || health === "failed") && !needsKey(known);
+  const canTest = (!inOnboarding || health === "failed") && !needsKey(known) && !needsSignIn(kept, known);
   return (
     <>
       {holds.length > 0 && button(t("failed.retry"), () => usage.retry(provider))}
@@ -308,13 +380,14 @@ function Option(props: OptionProps & { ring?: string }) {
   const { shell, store, usage, inOnboarding, kept, known, ring } = props;
   const isOnly = ring !== undefined;
   const { t, settings } = shell;
-  const { provider, company, connection, default_base_url } = known;
+  const { provider, company, command, connection, default_base_url } = known;
   const state = useSyncExternalStore(usage.subscribe, usage.read);
   const holds = connection === null ? [] : state.holds.filter((hold) => hold.provider === provider);
   const paused = holds.find(({ model }) => model === null);
-  const health = healthOf(known, paused !== undefined);
+  const health = healthOf(props, paused !== undefined);
   const form = kept.form?.provider === provider ? kept.form : undefined;
   const name = optionName(t, known, isOnly);
+  const plan = kept.plans[provider];
   const words = (
     <span className="min-w-0 flex-[1_1_180px]">
       <span className="block text-[14px] font-bold">{name}</span>
@@ -322,7 +395,7 @@ function Option(props: OptionProps & { ring?: string }) {
     </span>
   );
   const isPicked = pickOf(kept)?.provider === provider;
-  const canPick = isPicked || health === "ready" || health === "untested" || health === "none";
+  const canPick = isPicked || health === "ready" || health === "untested";
   return (
     <li className={`flex flex-col gap-2.5 px-3.5 py-[11px] ${inOnboarding ? "[&>:not(:first-child)]:ms-[30px]" : ""} ${ring ?? "border-t border-line"}`}>
       <div className="flex flex-wrap items-center gap-3">
@@ -354,6 +427,9 @@ function Option(props: OptionProps & { ring?: string }) {
           <span dir="ltr">{connection.base_url}</span>
         </p>
       )}
+      {needsSignIn(kept, known) && <SignIn {...props} />}
+      {command !== null && connection === null && health === "ready" && <p className={small}>{t("models.plan.runs")}</p>}
+      {plan?.phase === "failed" && <Failure t={t} title={t("models.plan.unknown")} error={plan.error} again={t("failed.retry")} retry={() => store.check(provider)} />}
       {holds.map((hold) => (
         <Waits key={hold.model} shell={shell} hold={hold} />
       ))}
@@ -388,19 +464,32 @@ function CompanyRow(props: KeptProps & { company: Company; options: readonly Kno
   );
 }
 
+/** Tells if every plan answered that nobody is signed in. A plan that gave no answer says nothing. */
+function hasNoPlan(kept: Kept): boolean {
+  const isSignedOut = (provider: Provider): boolean => ![undefined, "signed_in"].includes(subscriptionOf(kept, provider)?.state);
+  return kept.providers.every(({ provider, command, connection }) => connection === null && (command === null || isSignedOut(provider)));
+}
+
 /** 1 row for each company, with its plan before its API key. */
 export function ProviderList(props: KeptProps) {
-  const { shell, inOnboarding, kept } = props;
+  const { shell, store, inOnboarding, kept } = props;
   const { t } = shell;
   const all = [...new Set(kept.providers.map(({ company }) => company))];
   const list = (
-    <ul aria-label={t("models.providers")} className="flex flex-col gap-2">
+    <ul ref={store.watch} aria-label={t("models.providers")} className="flex flex-col gap-2">
       {all.map((company) => (
         <CompanyRow key={company} {...props} company={company} options={kept.providers.filter((known) => known.company === company)} />
       ))}
     </ul>
   );
-  if (inOnboarding) return list;
+  if (inOnboarding) {
+    return (
+      <>
+        {hasNoPlan(kept) && <p className="rounded-xl bg-fill px-3.5 py-3 text-[13px] leading-[1.5] text-ink2">{t("models.plan.none")}</p>}
+        {list}
+      </>
+    );
+  }
   return (
     <Group id="providers" title={t("models.providers")}>
       {list}

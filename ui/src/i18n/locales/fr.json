@@ -482,9 +482,21 @@
       "local": "Un modèle sur cet ordinateur"
     },
     "plan": {
+      "looking": "L'app le cherche sur cet ordinateur.",
+      "unknown": "L'app n'a pas pu savoir qui est connecté",
+      "missing": "Pas sur cet ordinateur. Installez-le pour utiliser votre forfait Claude.",
       "unsupported": "Son outil ne peut pas désactiver ses propres commandes, donc une offre d'emploi pourrait en abuser.",
       "runs": "Pour chaque appel d'IA, l'app lance Claude Code sur cet ordinateur, avec ses propres outils désactivés. Chaque appel compte dans les limites de votre forfait.",
-      "connect": "Connecter"
+      "signed_out": "Installé, mais pas connecté. Pour vous connecter, tapez ceci dans le terminal :",
+      "pays_per_call": "Connecté avec une clé API, qui paie chaque appel. Pour utiliser votre forfait, tapez ceci dans le terminal :",
+      "refused": "Votre dernier appel a été refusé. Pour vous reconnecter, tapez ceci dans le terminal :",
+      "signed_in": "Connecté",
+      "name": "Forfait {{plan}}",
+      "covers": "rien de plus à payer",
+      "extra": "épuisé, chaque appel coûte un supplément",
+      "install": "Comment l'installer",
+      "connect": "Connecter",
+      "none": "Aucune app d'IA n'est connectée sur cet ordinateur. Si vous payez un forfait Claude, configurez Claude Code ci-dessous. L'app ne peut pas encore utiliser les forfaits ChatGPT, Gemini ou Grok."
     },
     "use_for_all": "Utiliser pour tout le travail",
     "state": {
@@ -494,7 +506,9 @@
       "failed": "Ne fonctionne pas",
       "paused": "En pause",
       "unsupported": "Pas encore pris en charge",
-      "unset": "Non configuré"
+      "unset": "Non configuré",
+      "missing": "Non installé",
+      "sign_in": "Connexion requise"
     },
     "set_up": "Configurer",
     "add_key": "Ajouter une clé",

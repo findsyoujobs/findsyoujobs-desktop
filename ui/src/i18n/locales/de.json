@@ -482,9 +482,21 @@
       "local": "Ein Modell auf diesem Computer"
     },
     "plan": {
+      "looking": "Die App sucht es auf diesem Computer.",
+      "unknown": "Die App konnte nicht feststellen, wer angemeldet ist",
+      "missing": "Nicht auf diesem Computer. Installiere es, um deinen Claude-Tarif zu nutzen.",
       "unsupported": "Sein Programm kann seine eigenen Befehle nicht abschalten, darum könnte eine Stellenanzeige sie missbrauchen.",
       "runs": "Für jeden KI-Aufruf startet die App Claude Code auf diesem Computer und schaltet dabei dessen eigene Werkzeuge aus. Jeder Aufruf zählt für die Limits deines Tarifs.",
-      "connect": "Verbinden"
+      "signed_out": "Installiert, aber nicht angemeldet. Gib zum Anmelden das hier im Terminal ein:",
+      "pays_per_call": "Mit einem API-Schlüssel angemeldet, der für jeden Aufruf zahlt. Gib für deinen Tarif das hier im Terminal ein:",
+      "refused": "Dein letzter Aufruf wurde abgelehnt. Gib das hier im Terminal ein, um dich neu anzumelden:",
+      "signed_in": "Angemeldet",
+      "name": "Tarif {{plan}}",
+      "covers": "keine Zusatzkosten",
+      "extra": "aufgebraucht, jeder Aufruf kostet extra",
+      "install": "So installierst du es",
+      "connect": "Verbinden",
+      "none": "Auf diesem Computer ist keine KI-App angemeldet. Wenn du für einen Claude-Tarif zahlst, richte unten Claude Code ein. Tarife von ChatGPT, Gemini oder Grok kann die App noch nicht nutzen."
     },
     "use_for_all": "Für alle Arbeiten verwenden",
     "state": {
@@ -494,7 +506,9 @@
       "failed": "Funktioniert nicht",
       "paused": "Pausiert",
       "unsupported": "Noch nicht unterstützt",
-      "unset": "Nicht eingerichtet"
+      "unset": "Nicht eingerichtet",
+      "missing": "Nicht installiert",
+      "sign_in": "Anmeldung nötig"
     },
     "set_up": "Einrichten",
     "add_key": "Schlüssel hinzufügen",

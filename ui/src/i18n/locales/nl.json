@@ -482,9 +482,21 @@
       "local": "Een model op deze computer"
     },
     "plan": {
+      "looking": "De app zoekt het op deze computer.",
+      "unknown": "De app kon niet zien wie er is ingelogd",
+      "missing": "Niet op deze computer. Installeer het om je Claude-abonnement te gebruiken.",
       "unsupported": "De tool ervan kan zijn eigen opdrachten niet uitzetten, dus een vacature zou ze kunnen misbruiken.",
       "runs": "Voor elke AI-aanroep start de app Claude Code op deze computer, met de eigen tools ervan uitgeschakeld. Elke aanroep telt mee voor de limieten van je abonnement.",
-      "connect": "Verbinden"
+      "signed_out": "Geïnstalleerd, maar niet ingelogd. Typ dit in de terminal om in te loggen:",
+      "pays_per_call": "Ingelogd met een API-sleutel, die voor elke aanroep betaalt. Typ dit in de terminal om je abonnement te gebruiken:",
+      "refused": "Je laatste aanroep is geweigerd. Typ dit in de terminal om opnieuw in te loggen:",
+      "signed_in": "Ingelogd",
+      "name": "{{plan}}-abonnement",
+      "covers": "geen extra kosten",
+      "extra": "opgebruikt, elke aanroep kost extra",
+      "install": "Zo installeer je het",
+      "connect": "Verbinden",
+      "none": "Er is geen AI-app ingelogd op deze computer. Betaal je voor een Claude-abonnement, stel dan hieronder Claude Code in. De app kan abonnementen van ChatGPT, Gemini of Grok nog niet gebruiken."
     },
     "use_for_all": "Voor al het werk gebruiken",
     "state": {
@@ -494,7 +506,9 @@
       "failed": "Werkt niet",
       "paused": "Gepauzeerd",
       "unsupported": "Nog niet ondersteund",
-      "unset": "Niet ingesteld"
+      "unset": "Niet ingesteld",
+      "missing": "Niet geïnstalleerd",
+      "sign_in": "Inloggen nodig"
     },
     "set_up": "Instellen",
     "add_key": "Sleutel toevoegen",

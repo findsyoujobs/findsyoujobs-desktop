@@ -482,9 +482,21 @@
       "local": "Model na tym komputerze"
     },
     "plan": {
+      "looking": "Aplikacja szuka go na tym komputerze.",
+      "unknown": "Aplikacja nie mogła ustalić, kto jest zalogowany",
+      "missing": "Nie ma go na tym komputerze. Zainstaluj go, aby używać swojego planu Claude.",
       "unsupported": "Jego narzędzie nie potrafi wyłączyć własnych poleceń, więc ogłoszenie o pracę mogłoby ich nadużyć.",
       "runs": "Przy każdym wywołaniu AI aplikacja uruchamia na tym komputerze Claude Code i wyłącza jego własne narzędzia. Każde wywołanie wlicza się do limitów Twojego planu.",
-      "connect": "Połącz"
+      "signed_out": "Zainstalowane, ale bez logowania. Aby się zalogować, wpisz to w terminalu:",
+      "pays_per_call": "Zalogowano kluczem API, który płaci za każde wywołanie. Aby użyć swojego planu, wpisz to w terminalu:",
+      "refused": "Twoje ostatnie wywołanie zostało odrzucone. Aby zalogować się ponownie, wpisz to w terminalu:",
+      "signed_in": "Zalogowano",
+      "name": "Plan {{plan}}",
+      "covers": "bez dodatkowych opłat",
+      "extra": "wykorzystany, każde wywołanie kosztuje dodatkowo",
+      "install": "Jak zainstalować",
+      "connect": "Połącz",
+      "none": "Na tym komputerze nie ma zalogowanej aplikacji AI. Jeśli płacisz za plan Claude, skonfiguruj poniżej Claude Code. Aplikacja nie obsługuje jeszcze planów ChatGPT, Gemini ani Grok."
     },
     "use_for_all": "Użyj do całej pracy",
     "state": {
@@ -494,7 +506,9 @@
       "failed": "Nie działa",
       "paused": "Wstrzymany",
       "unsupported": "Jeszcze nieobsługiwane",
-      "unset": "Nieskonfigurowane"
+      "unset": "Nieskonfigurowane",
+      "missing": "Niezainstalowane",
+      "sign_in": "Wymaga logowania"
     },
     "set_up": "Skonfiguruj",
     "add_key": "Dodaj klucz",

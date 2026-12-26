@@ -238,18 +238,25 @@ The AI model comes before the resume, so Build my profile can call the model (Fl
 
 **Step 2, "AI model".** The line "Your resume goes only to the provider you pick." heads a list with 1 box per company (radius 12). The box names the company, and every way to connect it stands below, its plan above its API key (Requirement, maintainer, 2026-12-26, which wins over the canvas's list). A company with 1 way is a radio row by itself. The boxes are Anthropic, OpenAI, Google, xAI, Z.ai, OpenRouter, OpenCode and "A model on this computer". No box folds, so a user sees every way with no press.
 
-| Row | Its line | Its control |
+| Option | Its line | Its control |
 |---|---|---|
-| Claude (claude mark) | "Signed in as … through claude.ai · Max plan · until 1 Jan" | a "Ready" pill |
-| Codex (openai mark) | "Installed · 0.98.0 · Not signed in" | "Sign in", with the tooltip "Opens Terminal and runs codex login. Come back here when it says you're signed in." |
-| Gemini (gemini mark) | "Not installed on this Mac" | "How to install", with the tooltip "Shows the 1 line to paste in Terminal. The app checks again by itself." |
-| "Add another provider" | the openrouter, zai, opencode, ollama and key marks, with the tooltips "OpenRouter", "Z.ai", "OpenCode", "A model on this computer" and "Any other API key" | a down chevron |
-| "An API key" (key icon) | "OpenRouter, Anthropic, OpenAI, Z.ai, OpenCode, or a model on this computer" | "Add a key" |
+| "Claude Code", signed in | "asha.raman@example.com · Max plan · nothing extra to pay" | A "Ready" pill, and in Settings "Connect". Until it is connected, a line below says what its calls run |
+| "Claude Code", signed out | "Installed, but not signed in. To sign in, type this in Terminal:", over `claude auth login` | A "Sign in needed" pill, and "Try again" |
+| "Claude Code", signed in with an API key | "Signed in with an API key, which pays for each call. To use your plan, type this in Terminal:", over the same command | A "Sign in needed" pill, and "Try again" |
+| "Claude Code", missing | "Not on this computer. Install it to use your Claude plan." | A "Not installed" pill, and "How to install" |
+| "Claude Code", used up, and Claude goes on for money | "asha.raman@example.com · Max plan · used up, so each call costs extra" | A "Ready" pill |
+| "Claude Code", connected, and its last call was refused | "Your last call was refused. To sign in again, type this in Terminal:" | A "Not working" pill, "Try again", and in Settings "Connect" and "Remove" |
+| "Codex on your ChatGPT plan", "Gemini" and "Grok" | "Its tool can't switch off its own commands, so a job posting could misuse them." ([step 3 section 5.1][s03-command]) | A "Not supported yet" pill, and no button |
+| "API key" | "No key yet. You pay for each call." | A "Not set up" pill, and "Add a key" |
+| "Z.ai Coding Plan" | "No key yet. Your plan covers each call." | A "Not set up" pill, and "Add a key" |
+| "A model on this computer" | "No address yet. It uses no key." | A "Not set up" pill, and "Set up" |
 
-- "Add a key" opens a "Provider" select ("OpenRouter", "Anthropic", "OpenAI", "Z.ai", "Z.ai Coding Plan", "OpenCode", "On this computer"), an "API key" field and "Check key".
-- A bad key shows an alert: "OpenRouter says this key isn't valid." and "Nothing was charged.", with "Open OpenRouter keys", "Paste a new key" and "Show details", which turns to "Hide details" and shows the code line `401 Unauthorized · invalid_api_key · checked at 10:42 with 1 call`.
-- A good key shows "The key works.", "claude-haiku-5-5 answered through OpenRouter in 0.8 s. The check cost $0.00002." and "Saved in your Mac's Keychain."
-- A shield card offers "**CAPTCHA solver key**, optional. Without one, autopilot asks you when a form shows one." with "Add key".
+- Until a plan is connected, its row says "For each AI call, the app runs Claude Code on this computer, with its own tools switched off. Each call counts toward your plan's limits."
+- If the tool says that nobody is signed in, or it is missing, a line above the list says "No AI app is signed in on this computer. If you pay for a Claude plan, set up Claude Code below. The app can't use ChatGPT, Gemini or Grok plans yet." If the tool gave no answer, the line stays away, and the row says "The app could not tell who is signed in".
+- If the core refuses "Connect" on a plan, an alert says why, and the app asks the tool again who is signed in. The alert goes away once the tool says that the user is signed in to a plan, and on "Try again".
+- "Add a key" opens an "API key" field, "Check key" and "Open OpenRouter keys" inside the row. The app saves the key and checks it with 1 call. In Settings, "Advanced" holds the address.
+- A bad key shows an alert, "OpenRouter refused this key.", with "Details" over the provider's own words. The field for a new key stays open under it.
+- A good key shows "The key works.", then the model that answered, its time and the cost of the check.
 - Every press that makes a call names the call and its likely cost before it runs. The words come from who pays the provider, so onboarding and Settings say the same:
 
   | Who pays | The call that reads the resume | The call that checks a provider |
@@ -268,8 +275,11 @@ The AI model comes before the resume, so Build my profile can call the model (Fl
   | A mail | 1,000 and 100, an estimate from the 2,000 characters it sends | $0.012 | $0.02 |
 
   A small model costs far less: Haiku 5.5 scores a job for $0.0009. A test in [`prices.rs`](../../crates/core/src/llm/prices.rs) fails if a listed model costs more than the screen says.
+- A call that went beyond a used-up plan says "Your plan is used up, so this call was paid extra usage." and its dollars, in place of "Your plan covers the call."
 - "Check key" says "The check is 1 small call." and its cost. In Settings, "Test" says "Test makes 1 small call." and its cost, until its answer names the real cost.
-- The buttons are "Continue with Claude" (the picked provider's name) and "Start without AI", over the line "Without a model, jobs get a keyword score. Autopilot applies the day you add one."
+- While the app keeps a resume that no model was asked to read, each way to a first model says that the model will read it, and the cost. The form of a key, "Connect" and "Continue with Claude Code" say "When you connect a provider, its model reads your resume 1 time to suggest job titles." "Use for all work" and the row "Reading your resume" say "When you give a model your work, it reads your resume 1 time to suggest job titles." The form of a model on this computer says it too, because the test that finds its model also gives it the work.
+- The button names the provider that is picked, "Continue with Claude Code". It gives that provider every kind of work. "Start without AI" stays beside it until a provider works.
+- The CAPTCHA solver key is in Settings only ([R4.19][R4.19]).
 
 **Step 3, "Your resume".** A drop zone (250 px tall, radius 16) holds an upload circle, "Upload your latest resume", "Drag it here. PDF, Word, Pages or text, up to 20 MB." and "Choose a file". Under it come "or", "Fill in my profile by hand", "Paste the text", and the lock line "Read on this computer. Only its text goes to your AI model."
 
@@ -968,7 +978,7 @@ The group "Which model does each job" gives each kind of work 2 selects: the pro
 
 The group "A puzzle on a form" holds "CAPTCHA solver key" (warn shield), "Not set. 1 application is waiting on you now.", and "Add a key". The row's tooltip reads "Autopilot asks you when a form shows a puzzle it cannot pass on its own." The group "How AI work waits" holds "Calls at once", a select of "4", "1", "2", "8", "20" and "No limit", with the tooltip "Above 8, your provider may refuse calls, and the app waits."
 
-**Built today, AI models.** A provider that a hold stops has the pill "Paused until" with the time, or "Paused" when it waits for the user. Its row has the reason, the provider's own words as a code line, and "Try again", or "Paste a new key" for a refused key ([step 3 section 5.7][s3-built]).
+**Built today, AI models.** A provider that a hold stops has the pill "Paused until" with the time, or "Paused" when it waits for the user. Its row has the reason, the provider's own words as a code line, and "Try again". If work waits, a line beside "Try again" says that it is 1 call and what that likely costs. A refused key keeps the field for a new key open on its row. The providers show as in step 2 of [onboarding][s-onb], with "Connect" on a plan and "Use for all work" on a provider that lacks some work ([step 3 section 5.7][s3-built]).
 
 **Job search.**
 
@@ -1423,6 +1433,7 @@ If the candidate quits during onboarding, the next launch reopens it at the firs
 [R4.5]: 04-onboarding.md#r4-5
 [R4.9]: 04-onboarding.md#r4-9
 [R4.28]: 04-onboarding.md#r4-28
+[R4.19]: 04-onboarding.md#r4-19
 [R5.29]: 05-discovery.md#r5-29
 [R6.22]: 06-scoring.md#r6-22
 [R6.23]: 06-scoring.md#r6-23
