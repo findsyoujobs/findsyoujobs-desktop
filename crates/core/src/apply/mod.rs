@@ -20,6 +20,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+use crate::applicant::FormQuestion;
 use crate::applications::ApplicationInput;
 use crate::dispatch::Ctx;
 use crate::documents::{Writing, is_going};
@@ -59,10 +60,30 @@ pub struct ApplicationForm {
     pub going: Option<Writing>,
     /// Every try, the newest first.
     pub runs: Vec<FormRun>,
+    /// What the newest try asked the candidate, in the form's order.
+    pub questions: Vec<AskedQuestion>,
     /// What the newest try put in the form, in the form's order.
     pub answers: Vec<FormAnswer>,
     /// Why the app can't fill the form now, or null when it can.
     pub refused: Option<ErrorCode>,
+}
+
+/// 1 question that a form waits for.
+#[derive(Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+pub struct AskedQuestion {
+    #[serde(flatten)]
+    pub question: FormQuestion,
+    /// The answer that the form did not take, or null when it had none.
+    pub refused: Option<RefusedAnswer>,
+}
+
+#[derive(Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+pub struct RefusedAnswer {
+    pub answer: String,
+    /// The form's own words for it, or empty when it said nothing.
+    pub error: String,
 }
 
 /// 1 try to fill and send a form. A time is in milliseconds since 1970, UTC.
@@ -151,6 +172,23 @@ fn one(application_id: &str, job_id: &str) -> (Subject, Value) {
     (subject, json!({ "application_id": application_id }))
 }
 
+/// Whether the app can fill the form of an application now, with no run of it on the way.
+fn is_free(db: &Connection, id: &str) -> Result<bool, StoreError> {
+    let last = documents::last_run(db, id, KIND)?;
+    Ok(!last.as_ref().is_some_and(is_going) && refusal(db, id)?.is_none())
+}
+
+/// The forms that the answer to `key` lets go on.
+pub(crate) fn answered(db: &Connection, key: &str) -> Result<Vec<(Subject, Value)>, StoreError> {
+    let mut forms = Vec::new();
+    for (id, job) in apply::answered(db, key)? {
+        if is_free(db, &id)? {
+            forms.push(one(&id, &job));
+        }
+    }
+    Ok(forms)
+}
+
 /// Queues the filling and the sending of 1 form. While one is on the way, it queues nothing.
 pub async fn start(ctx: Ctx, input: ApplicationInput) -> Result<ApplicationForm, CoreError> {
     let id = input.id.clone();
@@ -159,8 +197,7 @@ pub async fn start(ctx: Ctx, input: ApplicationInput) -> Result<ApplicationForm,
     }
     let id = input.id.clone();
     let find = move |db: &_| {
-        let last = documents::last_run(db, &id, KIND)?;
-        if last.as_ref().is_some_and(is_going) || refusal(db, &id)?.is_some() {
+        if !is_free(db, &id)? {
             return Ok(Vec::new());
         }
         let application = applications::get(db, &id)?;
@@ -184,13 +221,13 @@ pub async fn get(ctx: Ctx, input: ApplicationInput) -> Result<ApplicationForm, C
             None => None,
         };
         let runs = apply::of_application(db, &id)?;
-        let answers = match runs.first() {
-            Some(run) => apply::answers(db, &run.id)?,
-            None => Vec::new(),
+        let (questions, answers) = match runs.first() {
+            Some(run) => (apply::questions(db, &run.id)?, apply::answers(db, &run.id)?),
+            None => (Vec::new(), Vec::new()),
         };
-        Ok((refusal(db, &id)?, last, hold, runs, answers))
+        Ok((refusal(db, &id)?, last, hold, runs, questions, answers))
     };
-    let (refused, going, hold, runs, answers) = ctx.store.read(read).await?;
+    let (refused, going, hold, runs, questions, answers) = ctx.store.read(read).await?;
     let refused = refused.map(|(code, _)| code);
     if refused == Some(ErrorCode::UnknownApplication) {
         return Err(CoreError::new(ErrorCode::UnknownApplication, input.id));
@@ -222,6 +259,18 @@ pub async fn get(ctx: Ctx, input: ApplicationInput) -> Result<ApplicationForm, C
                     screenshots: run.screenshots,
                     started_at: run.started_at,
                     submitted_at: run.submitted_at,
+                })
+            })
+            .collect::<Result<_, CoreError>>()?,
+        questions: questions
+            .into_iter()
+            .map(|(question, refused)| {
+                Ok(AskedQuestion {
+                    question: FormQuestion::of(question)?,
+                    refused: refused.map(|refused| RefusedAnswer {
+                        answer: refused.answer,
+                        error: refused.error,
+                    }),
                 })
             })
             .collect::<Result<_, CoreError>>()?,

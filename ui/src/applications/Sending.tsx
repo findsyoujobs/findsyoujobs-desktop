@@ -1,8 +1,8 @@
 import { type ReactNode, useState, useSyncExternalStore } from "react";
-import type { ApplicationCard, ApplicationForm, FormAnswer, FormRun } from "../api/types";
+import type { ApplicationCard, ApplicationForm, AskedQuestion, FormAnswer, FormRun } from "../api/types";
 import { Questions } from "../applicant/Questions";
-import type { ApplicantStore } from "../applicant/store";
 import { Dialog } from "../Dialog";
+import { count } from "../discover/words";
 import { Failure } from "../Failure";
 import type { Translate } from "../i18n/i18n";
 import { Icon } from "../icons";
@@ -70,16 +70,25 @@ function WasItSent({ t, store, run }: { t: Translate; store: SendingStore; run: 
   );
 }
 
-/** `kept` hears that the core has a new answer. */
-type Asking = { applicant: ApplicantStore; kept: () => void };
+/** What the form asked the user, how many answers it lacks, and what the app does after the last one. */
+function Asked({ shell: { t, settings }, store, questions }: Props & { questions: readonly AskedQuestion[] }) {
+  const open = questions.filter(({ answer }) => answer === null).length;
+  return (
+    <>
+      {open > 0 && <p className="text-[13px] leading-[1.45]">{`${t("applications.needs.answer", { number: count(settings.language, open) })}. ${t("sending.goes_on")}`}</p>}
+      <Questions t={t} keep={store.answer} questions={questions} />
+    </>
+  );
+}
 
-function Outcome({ shell: { t }, store, applicant, kept, application, run }: Props & Asking & { application: string; run: FormRun }) {
+function Outcome({ shell, store, form: { questions }, run }: Props & { form: ApplicationForm; run: FormRun }) {
+  const { t } = shell;
   const { status, code, detail, evidence } = run;
   return (
     <>
-      {code !== null && code !== "cancelled" && status !== "unconfirmed" && <p className="text-[13px] leading-[1.45]">{t(`error.${code}`)}</p>}
+      {code !== null && code !== "cancelled" && code !== "needs_answer" && status !== "unconfirmed" && <p className="text-[13px] leading-[1.45]">{t(`error.${code}`)}</p>}
       {code !== "needs_answer" && <Quote words={evidence === "" ? detail : evidence} />}
-      {status === "waiting_for_user" && <Questions t={t} store={applicant} of={application} kept={kept} />}
+      {status === "waiting_for_user" && <Asked shell={shell} store={store} questions={questions} />}
       {status === "unconfirmed" && <WasItSent t={t} store={store} run={run} />}
     </>
   );
@@ -99,14 +108,14 @@ function Going({ shell, store, form: { going }, step }: Props & { form: Applicat
   );
 }
 
-function Shown({ shell, store, applicant, kept, form, step }: Props & Asking & { form: ApplicationForm; step: string | undefined }) {
+function Shown({ shell, store, form, step }: Props & { form: ApplicationForm; step: string | undefined }) {
   const { t } = shell;
   const { going, refused, answers } = form;
   const [run] = form.runs;
   return (
     <>
       <Going shell={shell} store={store} form={form} step={step} />
-      {going === null && run && <Outcome shell={shell} store={store} applicant={applicant} kept={kept} application={form.application_id} run={run} />}
+      {going === null && run && <Outcome shell={shell} store={store} form={form} run={run} />}
       {going === null && refused !== null && refused !== "already_sent" && refused !== run?.code && <p className="text-[13px] leading-[1.45]">{t(`error.${refused}`)}</p>}
       <Answers t={t} answers={answers} />
       {run !== undefined && run.screenshots > 0 && (
@@ -166,27 +175,33 @@ export function moveOn(board: ApplicationsStore, card: ApplicationCard, posting:
   else document.getElementById(formSection)?.focus();
 }
 
-/** The 1 action that moves a stopped form on, when it is not another try. */
-function Finish({ shell, board, card, url }: { shell: Ready; board: ApplicationsStore; card: ApplicationCard; url: string | null }) {
-  const isPersonal = isForAPerson(card.form);
+/** The 1 action that moves a stopped form on, when it is not another try. The user can finish a form by hand that refused an answer. */
+function Finish({ shell, board, card, form, url }: { shell: Ready; board: ApplicationsStore; card: ApplicationCard; form: ApplicationForm; url: string | null }) {
+  const { t } = shell;
+  const page = form.runs[0]?.final_url || url;
+  const hasRefused = form.questions.some(({ answer, refused }) => answer === null && refused !== null);
+  const isPersonal = isForAPerson(card.form) || hasRefused;
   if (!isPersonal && card.form !== "answered" && card.form !== "closed") return null;
   return (
     <>
-      <button type="button" onClick={() => moveOn(board, card, url)} className={strong}>{standing(shell, card)?.act}</button>
-      {isPersonal && <button type="button" onClick={() => board.move(card.id, "applied")} className={quiet}>{shell.t("sending.sent_myself")}</button>}
+      {hasRefused
+        ? page !== null && <button type="button" onClick={() => board.openLink(card.id, page, "link")} className={quiet}>{t("applications.needs.finish")}</button>
+        : <button type="button" onClick={() => moveOn(board, card, url)} className={strong}>{standing(shell, card)?.act}</button>}
+      {isPersonal && <button type="button" onClick={() => board.move(card.id, "applied")} className={quiet}>{t("sending.sent_myself")}</button>}
     </>
   );
 }
 
 /** The employer's own form for 1 application: what the app does with it, and what became of it. */
-export function Sending({ shell, store, models, applicant, board, ...what }: Props & What & { models: ModelsStore; applicant: ApplicantStore; board: ApplicationsStore }) {
+export function Sending({ shell, store, models, board, ...what }: Props & What & { models: ModelsStore; board: ApplicationsStore }) {
   const [reviewing, setReviewing] = useState(false);
   const { t } = shell;
   const cost = joined(t("sending.calls"), eachCost(shell, useSyncExternalStore(models.subscribe, models.read), "apply"));
   const { id, form, step, failed } = useSyncExternalStore(store.subscribe, store.read);
   const shown = form.phase === "shown" ? form.form : undefined;
   const [run] = shown?.runs ?? [];
-  const canStart = shown !== undefined && shown.going === null && shown.refused === null;
+  const isAsking = run?.status === "waiting_for_user" && shown?.questions.some(({ answer }) => answer === null);
+  const canStart = shown !== undefined && shown.going === null && shown.refused === null && !isAsking;
   const isStuck = what.card.form !== null && !["filling", "not_sent", "stopped"].includes(what.card.form);
   let line: ReactNode = null;
   if (what.card.form === "answered") line = t("applications.needs.is.answered");
@@ -201,7 +216,7 @@ export function Sending({ shell, store, models, applicant, board, ...what }: Pro
           <h3 className="text-[14px] font-bold">{t("sending.title")}</h3>
           {line !== null && <p role="status" className="text-[12.5px] text-ink3">{line}</p>}
         </div>
-        {shown?.going === null && <Finish shell={shell} board={board} card={what.card} url={what.url} />}
+        {shown?.going === null && <Finish shell={shell} board={board} card={what.card} form={shown} url={what.url} />}
         {canStart && what.card.form !== "answered" && (
           <button type="button" title={t("sending.start_tip")} onClick={() => setReviewing(true)} className={isStuck ? quiet : strong}>
             {t("sending.start")}
@@ -210,7 +225,7 @@ export function Sending({ shell, store, models, applicant, board, ...what }: Pro
       </div>
       {form.phase === "unopened" && id !== undefined && <Failure t={t} title={t("sending.unopened")} error={form.error} again={t("failed.retry")} retry={() => store.open(id)} />}
       {failed !== undefined && <Failure t={t} title={t(`sending.failed.${failed.act}`)} error={failed.error} again={t("failed.retry")} retry={failed.retry} cost={failed.act === "start" ? cost : undefined} />}
-      {shown !== undefined && <Shown shell={shell} store={store} applicant={applicant} kept={board.refresh} form={shown} step={step} />}
+      {shown !== undefined && <Shown shell={shell} store={store} form={shown} step={step} />}
       {reviewing && canStart && (
         <Review
           shell={shell}

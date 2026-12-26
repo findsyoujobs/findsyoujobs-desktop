@@ -1048,7 +1048,8 @@
       "send": "Invia a {{company}}"
     },
     "calls": "L'app può chiamare il tuo modello di IA per alcune risposte.",
-    "sent_myself": "L’ho inviata io"
+    "sent_myself": "L’ho inviata io",
+    "goes_on": "Dopo l'ultima, l'app compila e invia il modulo da sola."
   },
   "mailbox": {
     "line": "L'unico indirizzo che usa tutta la tua ricerca di lavoro.",

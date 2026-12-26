@@ -103,12 +103,12 @@ async fn whole(
     run.progress(0.0, "resume");
     let found = found(&run, &id).await?;
     let ctx = run.core.clone();
-    let (application, operation, now) = (id.clone(), run.id.clone(), ctx.clock.now());
+    let (application, operation, now) = (id, run.id.clone(), ctx.clock.now());
     let (document, link) = (found.document_id.clone(), found.link.clone());
     let start = move |db: &_| apply::start(db, &application, &operation, &document, &link, now);
     let run_id = ctx.store.write(start).await?;
     started.get_or_init(|| run_id.clone());
-    let end = match sent(run, &run_id, id, found).await {
+    let end = match sent(run, &run_id, found).await {
         Ok(end) => end,
         Err(stop) => {
             let end = End {
@@ -219,7 +219,7 @@ async fn place_of(job: &Job, facts: &Facts) -> Result<Option<Located>, CoreError
     }))
 }
 
-async fn sent(run: OpCtx, run_id: &str, application: String, found: Found) -> Result<End, Stop> {
+async fn sent(run: OpCtx, run_id: &str, found: Found) -> Result<End, Stop> {
     let ctx = run.core.clone();
     let folder = folder_of(&ctx, run_id);
     let person = about(&found.own);
@@ -265,8 +265,8 @@ async fn sent(run: OpCtx, run_id: &str, application: String, found: Found) -> Re
             found.job.description.trim()
         ),
     };
-    let ids = (run_id.to_owned(), application);
-    through(Filler::new(run, ids, folder, sheet, me, material)).await
+    let id = run_id.to_owned();
+    through(Filler::new(run, id, folder, sheet, me, material)).await
 }
 
 /// What stops the app on a page, whatever fields it has.
@@ -369,10 +369,10 @@ async fn through(mut filler: Filler) -> Result<End, Stop> {
                 continue;
             }
             idle += 1;
-            if idle == MOST_IDLE {
+            if idle > MOST_IDLE || idle == MOST_IDLE && errors.is_empty() {
                 return Err(stuck(&format!("\"{}\" opens no next page", button.text)));
             }
-            filler.put_right(errors);
+            filler.put_right(errors, idle == MOST_IDLE);
             continue;
         }
         let refused = sheet.refusals().await?;
@@ -386,7 +386,7 @@ async fn through(mut filler: Filler) -> Result<End, Stop> {
         }
         if !refused.is_empty() {
             clicks += 1;
-            filler.put_right(refused);
+            filler.put_right(refused, clicks == MOST_CLICKS);
             continue;
         }
         filler.picture().await?;
@@ -399,7 +399,7 @@ async fn through(mut filler: Filler) -> Result<End, Stop> {
             Clicked::Ended(end) => return Ok(end),
             Clicked::Wrong(fields) => {
                 clicks += 1;
-                filler.put_right(fields);
+                filler.put_right(fields, clicks == MOST_CLICKS);
             }
             Clicked::Not(error) => {
                 blocked += 1;

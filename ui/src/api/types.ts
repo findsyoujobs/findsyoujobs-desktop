@@ -1096,7 +1096,7 @@ export interface Applicant {
    */
   from_resume: Facts;
   /**
-   * What forms asked that only the candidate can answer, the ones with no answer first.
+   * What forms asked that only the candidate can answer, those of the newest form first.
    */
   questions: FormQuestion[];
 }
@@ -1158,10 +1158,6 @@ export interface WorkRight {
 }
 export interface FormQuestion {
   answer: string | null;
-  /**
-   * The application that waits for it.
-   */
-  application_id: string | null;
   key: string;
   /**
    * The words of the form.
@@ -1389,6 +1385,10 @@ export interface ApplicationForm {
    */
   going: Writing | null;
   /**
+   * What the newest try asked the candidate, in the form's order.
+   */
+  questions: AskedQuestion[];
+  /**
    * Why the app can't fill the form now, or null when it can.
    */
   refused: ErrorCode | null;
@@ -1444,6 +1444,32 @@ export interface Hold {
    * How many runs wait for its end.
    */
   waiting: number;
+}
+/**
+ * 1 question that a form waits for.
+ */
+export interface AskedQuestion {
+  answer: string | null;
+  key: string;
+  /**
+   * The words of the form.
+   */
+  label: string;
+  /**
+   * The answers the form offers, or empty when it takes any text.
+   */
+  options: string[];
+  /**
+   * The answer that the form did not take, or null when it had none.
+   */
+  refused: RefusedAnswer | null;
+}
+export interface RefusedAnswer {
+  answer: string;
+  /**
+   * The form's own words for it, or empty when it said nothing.
+   */
+  error: string;
 }
 /**
  * 1 try to fill and send a form. A time is in milliseconds since 1970, UTC.
@@ -3005,11 +3031,12 @@ export function readApplicationEventKind(value: unknown, at: string, fail: Fail)
 }
 
 export function readApplicationForm(value: unknown, at: string, fail: Fail): ApplicationForm {
-  const fields = readFields(value, at, fail, ["answers", "application_id", "going", "refused", "runs"]);
+  const fields = readFields(value, at, fail, ["answers", "application_id", "going", "questions", "refused", "runs"]);
   return {
     "answers": readList(fields["answers"], child(at, "answers"), fail, (item, at) => readFormAnswer(item, at, fail)),
     "application_id": readString(fields["application_id"], child(at, "application_id"), fail),
     "going": (fields["going"] === null ? null : readWriting(fields["going"], child(at, "going"), fail)),
+    "questions": readList(fields["questions"], child(at, "questions"), fail, (item, at) => readAskedQuestion(item, at, fail)),
     "refused": (fields["refused"] === null ? null : readErrorCode(fields["refused"], child(at, "refused"), fail)),
     "runs": readList(fields["runs"], child(at, "runs"), fail, (item, at) => readFormRun(item, at, fail)),
   };
@@ -3071,6 +3098,17 @@ export function readApplyEvidence(value: unknown, at: string, fail: Fail): Apply
 
 export function readApplyStatus(value: unknown, at: string, fail: Fail): ApplyStatus {
   return readOneOf(value, at, fail, ["filling", "submitted", "failed", "cancelled", "interrupted", "submitting", "already_applied", "not_submitted", "unconfirmed", "waiting_for_user", "blocked"]);
+}
+
+export function readAskedQuestion(value: unknown, at: string, fail: Fail): AskedQuestion {
+  const fields = readFields(value, at, fail, ["answer", "key", "label", "options", "refused"]);
+  return {
+    "answer": (fields["answer"] === null ? null : readString(fields["answer"], child(at, "answer"), fail)),
+    "key": readString(fields["key"], child(at, "key"), fail),
+    "label": readString(fields["label"], child(at, "label"), fail),
+    "options": readList(fields["options"], child(at, "options"), fail, (item, at) => readString(item, at, fail)),
+    "refused": (fields["refused"] === null ? null : readRefusedAnswer(fields["refused"], child(at, "refused"), fail)),
+  };
 }
 
 export function readAt(value: unknown, at: string, fail: Fail): At {
@@ -3360,10 +3398,9 @@ export function readFormAnswer(value: unknown, at: string, fail: Fail): FormAnsw
 }
 
 export function readFormQuestion(value: unknown, at: string, fail: Fail): FormQuestion {
-  const fields = readFields(value, at, fail, ["answer", "application_id", "key", "label", "options"]);
+  const fields = readFields(value, at, fail, ["answer", "key", "label", "options"]);
   return {
     "answer": (fields["answer"] === null ? null : readString(fields["answer"], child(at, "answer"), fail)),
-    "application_id": (fields["application_id"] === null ? null : readString(fields["application_id"], child(at, "application_id"), fail)),
     "key": readString(fields["key"], child(at, "key"), fail),
     "label": readString(fields["label"], child(at, "label"), fail),
     "options": readList(fields["options"], child(at, "options"), fail, (item, at) => readString(item, at, fail)),
@@ -3984,6 +4021,14 @@ export function readReason(value: unknown, at: string, fail: Fail): Reason {
 
 export function readReasonKind(value: unknown, at: string, fail: Fail): ReasonKind {
   return readOneOf(value, at, fail, ["fit", "gap"]);
+}
+
+export function readRefusedAnswer(value: unknown, at: string, fail: Fail): RefusedAnswer {
+  const fields = readFields(value, at, fail, ["answer", "error"]);
+  return {
+    "answer": readString(fields["answer"], child(at, "answer"), fail),
+    "error": readString(fields["error"], child(at, "error"), fail),
+  };
 }
 
 export function readRequestedBy(value: unknown, at: string, fail: Fail): RequestedBy {

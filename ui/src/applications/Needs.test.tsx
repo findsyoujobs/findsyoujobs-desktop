@@ -152,12 +152,14 @@ test("a form whose questions are all answered goes out with 1 press", async () =
 });
 
 test("an answer reaches the board and the sidebar at once", async () => {
-  const { core, user, sidebar } = await launch([queued("Kelpie Pay", "questions", { open_questions: 1 })], { runs: [run({ status: "waiting_for_user", code: "needs_answer" })] });
-  core.applying.ask({ key: "team", label: "Which team?", options: ["Data", "Core"], answer: null, application_id: "Engineer at Kelpie Pay" });
+  const { core, user, sidebar } = await launch([queued("Kelpie Pay", "questions", { open_questions: 1 })], {
+    runs: [run({ status: "waiting_for_user", code: "needs_answer" })],
+    questions: [{ key: "team", label: "Which team?", options: ["Data", "Core"], answer: null, refused: null }],
+  });
   const { form } = await opened(user, sidebar, "Kelpie Pay");
-  core.answers.set("applications.list", { applications: [queued("Kelpie Pay", "answered").card] });
+  core.answers.set("applications.list", { applications: [queued("Kelpie Pay", "filling").card] });
   await user.selectOptions(await form.findByRole("combobox"), "Core");
-  expect(await sidebar.findByRole("button", { name: "Kelpie Pay: All answered, not sent yet. Send it now", hidden: true })).toBeTruthy();
+  expect(await sidebar.findByRole("button", { name: "Kelpie Pay: Applying…", hidden: true })).toBeTruthy();
 });
 
 test("the user's word on a form that may have gone out reaches the board and the sidebar at once", async () => {

@@ -14,6 +14,7 @@ Applications is a board with 1 column per stage. A user logs an application they
 - `applications-archive` takes an application that was sent off the board. "Show archived" finds it, and "Bring back" puts it back.
 - `applications-review` names what goes out and to whom before the app starts on the employer's form.
 - `applications-needs` says on the card, in the sidebar and in the history what a stopped application needs, with the 1 action that moves it on. The sidebar counts those that need the user.
+- `applications-questions` keeps the questions of a form in 1 order, sends the form by itself after the last answer, and shows on its question an answer that the form refused.
 - `applications-notes` saves the notes as the user types.
 - `applications-history` lists each change, the newest first.
 - `applications-kept` shows the same stage, notes and history after a quit and a new start.
@@ -39,6 +40,7 @@ Preconditions:
 - **Remove one that was not sent.** Start an application in Discover, as in [Tailoring](./tailoring.md). Open it in Applications and click "Remove". Wait for `button "Undo"`. The card is gone. Click "Undo", and the card is back with the same resume.
 - **Read what goes out.** Open an application whose resume is ready and click "Review and send". The dialog names the job, the company and the host of the form. Click "Cancel". Click "Send to" with the company's name only when the posting is one of the fake employer's.
 - **Read what a stopped one needs.** Send an application whose posting is the fake employer's `greenhouse/captcha`, as in the step before. Run `qa.py wait --run <run> --line 'button "Applications: Needs you: 1"' --seconds 120`. The group "Working" has a button whose name ends with "Stopped at a CAPTCHA. Finish it yourself", and the card says the same with no "Resume ready". Click the button in the sidebar. The first item of the history says the same words, and the item under it says why the form stopped. Click "I sent it myself". The card moves to Applied and the sidebar's count goes. Swap `captcha` for `unknown`, `code`, `silent` or `closed` to read the other states.
+- **Answer what a form asks.** Send an application whose posting is the fake employer's `greenhouse/licence`. Wait for the sidebar to say "It asks you something", and open it. Answer each question from the top: `qa.py select` for a list, and `qa.py fill` with "Save" for a text. The order stays, and "Questions to answer" counts down. Give "What is your driving licence number?" the answer `MH12`. After the last answer the snapshot has no "Review and send", and the form's status moves on by itself. The form refuses `MH12`, so the question comes back with "The form did not take it: MH12" and "Enter it as MH12 0001." Save `MH12 0001`, and wait for "Sent. The employer has it."
 - **Confirm it is kept.** Run `qa.py quit --run <run>` and `qa.py launch --run <run>`. Open Applications and the card again. The stage is Interviewing, and the note and the 3 items of history are the same.
 
 ## Gotchas

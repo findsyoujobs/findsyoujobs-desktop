@@ -1048,7 +1048,8 @@
       "send": "Send to {{company}}"
     },
     "calls": "The app can call your AI model for some answers.",
-    "sent_myself": "I sent it myself"
+    "sent_myself": "I sent it myself",
+    "goes_on": "After the last one, the app fills in and sends the form by itself."
   },
   "mailbox": {
     "line": "The 1 address your whole job search uses.",

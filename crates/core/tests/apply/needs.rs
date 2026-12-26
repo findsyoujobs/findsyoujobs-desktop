@@ -90,10 +90,7 @@ async fn a_form_that_stopped_and_then_went_out_needs_nothing_and_its_history_kee
     app.applied(&id).await?;
     assert_eq!(card(&app, &id).await?["form"], "questions");
     answer_all(&app, "MH12 0001").await?;
-    let answered = card(&app, &id).await?;
-    assert_eq!(answered["form"], "answered");
-    assert_eq!(answered["open_questions"], 0);
-    app.applied(&id).await?;
+    app.ended(&id).await?;
     let sent = card(&app, &id).await?;
     assert_eq!(sent["form"], Value::Null);
     assert_eq!(sent["stage"], "applied");

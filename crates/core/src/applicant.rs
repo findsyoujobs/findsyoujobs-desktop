@@ -3,6 +3,7 @@
 
 use findsyoujobs_docs::{About, about};
 use findsyoujobs_store::applicant::{self, Question};
+use findsyoujobs_store::ops::RequestedBy;
 use findsyoujobs_store::{Connection, StoreError, resume};
 #[cfg(feature = "schema")]
 use schemars::JsonSchema;
@@ -10,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use url::Url;
 
 use crate::app::NoInput;
+use crate::apply;
 use crate::countries;
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
@@ -109,7 +111,7 @@ pub struct Applicant {
     pub facts: Facts,
     /// What the resume says. A form gets it where `facts` says nothing.
     pub from_resume: Facts,
-    /// What forms asked that only the candidate can answer, the ones with no answer first.
+    /// What forms asked that only the candidate can answer, those of the newest form first.
     pub questions: Vec<FormQuestion>,
 }
 
@@ -122,8 +124,6 @@ pub struct FormQuestion {
     /// The answers the form offers, or empty when it takes any text.
     pub options: Vec<String>,
     pub answer: Option<String>,
-    /// The application that waits for it.
-    pub application_id: Option<String>,
 }
 
 /// The input of `applicant.answer`.
@@ -329,13 +329,12 @@ pub async fn get(ctx: Ctx, _input: NoInput) -> Result<Applicant, CoreError> {
 }
 
 impl FormQuestion {
-    fn of(question: Question) -> Result<Self, CoreError> {
+    pub(crate) fn of(question: Question) -> Result<Self, CoreError> {
         Ok(Self {
             key: question.key,
             label: question.label,
             options: stored("options", question.options)?,
             answer: question.answer,
-            application_id: question.application_id,
         })
     }
 }
@@ -349,17 +348,29 @@ pub async fn save(ctx: Ctx, input: Facts) -> Result<Applicant, CoreError> {
     get(ctx, NoInput {}).await
 }
 
-/// Keeps the candidate's answer to a question of a form. Every later form that asks the same gets it.
+/// Keeps the candidate's answer to a question of a form, and in the same write queues every form that
+/// waited for this answer alone. Every later form that asks the same gets it.
 pub async fn answer(ctx: Ctx, input: AnswerQuestion) -> Result<Applicant, CoreError> {
     let answer = input.answer.trim().to_owned();
     if answer.is_empty() || answer.chars().count() > LONGEST_ANSWER {
         let detail = format!("an answer has 1 to {LONGEST_ANSWER} characters");
         return Err(CoreError::new(ErrorCode::InvalidInput, detail));
     }
-    let (key, now) = (input.key.clone(), ctx.clock.now());
-    let keep = move |db: &_| applicant::answer(db, &key, &answer, now);
-    if !ctx.store.write(keep).await? {
+    let key = input.key.clone();
+    if !ctx
+        .store
+        .read(move |db| applicant::is_asked(db, &key))
+        .await?
+    {
         return Err(CoreError::new(ErrorCode::UnknownQuestion, input.key));
     }
+    let now = ctx.clock.now();
+    let keep = move |db: &_| {
+        applicant::answer(db, &input.key, &answer, now)?;
+        apply::answered(db, &input.key)
+    };
+    ctx.runner
+        .submit_batch(apply::KIND, RequestedBy::User, keep)
+        .await?;
     get(ctx, NoInput {}).await
 }

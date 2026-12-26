@@ -1048,7 +1048,8 @@
       "send": "Wyślij do {{company}}"
     },
     "calls": "Dla niektórych odpowiedzi program może zapytać Twój model AI.",
-    "sent_myself": "Wysłano to samodzielnie"
+    "sent_myself": "Wysłano to samodzielnie",
+    "goes_on": "Po ostatniej aplikacja sama wypełni i wyśle formularz."
   },
   "mailbox": {
     "line": "Jeden adres do całego szukania pracy.",

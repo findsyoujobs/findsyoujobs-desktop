@@ -103,9 +103,9 @@ async fn each_failure_has_its_own_name_and_sends_no_second_form() -> Outcome {
         ),
         (
             "refused",
-            "not_submitted",
-            Some("submit_refused"),
-            "Phone: Enter a valid phone number.|",
+            "waiting_for_user",
+            Some("needs_answer"),
+            "Phone|",
             0,
         ),
         (
@@ -175,13 +175,13 @@ async fn an_answer_the_candidate_gives_once_fills_the_form_that_asked_and_every_
     let id = app.application("greenhouse", "unknown").await?;
     app.applied(&id).await?;
     let asked = app.call("applicant.get", serde_json::json!({})).await?;
-    let question = &asked["questions"][0];
-    assert_eq!(question["label"], "What is your driving licence number?");
-    assert_eq!(question["application_id"], id.as_str());
+    let mut questions = asked["questions"].as_array().into_iter().flatten();
+    let question = questions.find(|one| one["label"] == "What is your driving licence number?");
+    let question = question.ok_or("the app did not ask")?;
     assert_eq!(question["answer"], Value::Null);
     let told = serde_json::json!({ "key": question["key"], "answer": "MH12 0001" });
     app.call("applicant.answer", told).await?;
-    let form = app.applied(&id).await?;
+    let form = app.ended(&id).await?;
     assert_eq!(form["runs"][0]["status"], "submitted", "{form:#}");
     assert_eq!(app.sent()?.value("question_12"), Some("MH12 0001"));
     app.close_chrome().await

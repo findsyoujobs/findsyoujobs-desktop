@@ -600,8 +600,8 @@ An application the candidate logged (`AppDetailManual`) reads "Tideline Systems 
 
 | The badge | What moves it on | When |
 |---|---|---|
-| "It asks you something" | "Questions to answer: 8" | The form asked what only the candidate knows |
-| "All answered, not sent yet" | "Send it now", with no second question | Every question of that form has an answer |
+| "It asks you something" | "Questions to answer: 8" | The form asked what only the candidate knows, or it refused an answer. The last answer sends the form ([section 8.5][s-flow-question]) |
+| "All answered, not sent yet" | "Send it now", with no second question | Every question has an answer, and the app could not go on by itself, such as when the resume was not ready |
 | "Stopped at a CAPTCHA", "It wants an email code", "It wants an account", "It wants another file" | "Finish it yourself" opens the form in the candidate's browser. "I sent it myself" moves the card to Applied | The page wants what the app does not do yet |
 | "The posting closed" | "Remove" | The form or the job board says so, and nothing was sent |
 | "Was it sent?" | "Tell the app" | The app pressed submit and could not read what became of it |
@@ -1375,6 +1375,10 @@ If the candidate quits during onboarding, the next launch reopens it at the firs
 
 ### 8.5 A question for the candidate
 
+**Built today.** The application asks its questions itself, because no chat of Casey's exists yet. The questions keep the order of the form through every answer, and a line says how many are left. The last answer queues the form in the same write that keeps the answer, so the app fills in and sends the form with no further press. 1 answer moves every application that waited for that answer alone. The run starts from the top of the form and not on the same page, because no page stays open while it waits.
+
+If the form refuses an answer, the question opens again with "The form did not take it", the refused answer and the form's own words. The candidate can answer again, or press "Finish it yourself" and then "I sent it myself". The app also asks when the form refused every answer of its own, so a refused field ends no application. A refused file still ends the run with "Not sent". The steps below are the boards'.
+
 1. The form asks a fact the app doesn't hold, such as the notice period, or shows a puzzle it can't pass. The run stops before it guesses, and its row stays in Working with a badge, such as "CAPTCHA".
 2. The Casey bubble's badge counts 1 more unread chat, and that chat's face carries the rim dot ([section 4.8][s-casey]).
 3. The candidate opens Casey and that chat. Casey shows the question as a card, such as the notice card, or the "Your turn" alert with "Open the live view" and "Stop this application".
@@ -1524,6 +1528,7 @@ If the candidate quits during onboarding, the next launch reopens it at the firs
 [s-a11y]: #7-accessibility-and-language
 [s-flow-scan]: #82-a-scan-fills-discover
 [s-flow-now]: #83-apply-now
+[s-flow-question]: #85-a-question-for-the-candidate
 [s-flow-watch]: #86-watch-and-take-control
 [s-flow-ask]: #87-a-referral-ask
 [s2-r2-41]: 02-store-and-runner.md#r2-41

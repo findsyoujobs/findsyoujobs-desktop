@@ -45,7 +45,7 @@ function Main({ shell, discover, applicant, applications, resume, models, wanted
     case "discover":
       return <Discover shell={shell} store={discover} models={models} wide={wide} set={open} applications={applications} track={track} />;
     case "applications":
-      return <Applications shell={shell} store={applications} models={models} applicant={applicant} />;
+      return <Applications shell={shell} store={applications} models={models} />;
     case "resume":
       return <MyResume shell={shell} store={resume} />;
     case "usage":

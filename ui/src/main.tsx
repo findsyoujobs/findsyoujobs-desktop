@@ -23,7 +23,7 @@ const resume = startResume();
 const wanted = startWanted(() => discover.refresh());
 const applicant = startApplicant();
 const discover = startDiscover(() => applications.refresh());
-const applications = startApplications(applicant, discover.refresh);
+const applications = startApplications(discover.refresh);
 createRoot(root).render(
   <StrictMode>
     <App

@@ -93,9 +93,9 @@ async fn each_failure_has_its_own_name_and_sends_no_second_form() -> Outcome {
         ),
         (
             "refused",
-            "not_submitted",
-            Some("submit_refused"),
-            "Phone Number: Error: Enter a valid phone number.|",
+            "waiting_for_user",
+            Some("needs_answer"),
+            "Phone Number|",
             0,
         ),
         (

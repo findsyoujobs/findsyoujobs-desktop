@@ -1048,7 +1048,8 @@
       "send": "Enviar para {{company}}"
     },
     "calls": "O app pode chamar o seu modelo de IA para algumas respostas.",
-    "sent_myself": "Eu mesmo enviei"
+    "sent_myself": "Eu mesmo enviei",
+    "goes_on": "Depois da última, o app preenche e envia o formulário sozinho."
   },
   "mailbox": {
     "line": "O único endereço que toda a sua busca de emprego usa.",

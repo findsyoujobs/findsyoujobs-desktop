@@ -1,5 +1,4 @@
 import type { Application, ApplicationCard, ApplicationEvent, ApplicationStage, MailSignal, RequestedBy } from "../api/types";
-import type { ApplicantStore } from "../applicant/store";
 import { Dialog } from "../Dialog";
 import { Failure } from "../Failure";
 import type { Translate } from "../i18n/i18n";
@@ -181,7 +180,7 @@ function Mails({ shell, store, application: { card, mails } }: { shell: Ready; s
 /** What the application needs now, above everything that happened to it. */
 function NowRow({ now: { is, says, act }, go }: { now: Standing; go: () => void }) {
   return (
-    <li className="mb-1 flex items-center gap-2.5 rounded-xl bg-warnSoft px-3 py-[9px] text-warnInk">
+    <li className={`mb-1 flex items-center gap-2.5 rounded-xl px-3 py-[9px] ${is === "going" ? "bg-accSoft text-accText" : "bg-warnSoft text-warnInk"}`}>
       <Icon name={is === "going" ? "refresh" : "alert"} size={15} />
       <p className="min-w-0 flex-1 text-[13px] leading-[1.4] font-semibold">{says}</p>
       {act !== undefined && (
@@ -253,7 +252,7 @@ function History({ shell, store, application: { card, url, history } }: { shell:
   );
 }
 
-export function Detail({ shell, store, models, applicant, opened, draft }: Props & { models: ModelsStore; applicant: ApplicantStore }) {
+export function Detail({ shell, store, models, opened, draft }: Props & { models: ModelsStore }) {
   const { t } = shell;
   const { detail, unsaved } = opened;
   const card = detail.phase === "found" ? detail.application.card : undefined;
@@ -278,7 +277,7 @@ export function Detail({ shell, store, models, applicant, opened, draft }: Props
             <Failure t={t} title={t("applications.detail.unopened")} error={detail.error} again={t("failed.retry")} retry={() => store.open(opened.id)} />
           )}
           {card?.origin === "discovered" && <ResumeRow shell={shell} card={card} open={(again) => store.tailored.open(card, again)} />}
-          {card?.origin === "discovered" && <Sending shell={shell} store={store.sending} models={models} applicant={applicant} card={card} url={detail.phase === "found" ? detail.application.url : null} again={() => store.tailored.open(card, true)} board={store} />}
+          {card?.origin === "discovered" && <Sending shell={shell} store={store.sending} models={models} card={card} url={detail.phase === "found" ? detail.application.url : null} again={() => store.tailored.open(card, true)} board={store} />}
           {detail.phase === "found" && <Mails shell={shell} store={store} application={detail.application} />}
           {detail.phase === "found" && <Notes shell={shell} store={store} draft={draft} application={detail.application} />}
         </div>

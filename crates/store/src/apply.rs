@@ -7,6 +7,7 @@ use rusqlite::types::{FromSql, FromSqlResult, ValueRef};
 use rusqlite::{Connection, OptionalExtension, Row, named_params};
 use serde::{Deserialize, Serialize};
 
+use crate::applicant::{self, Question};
 use crate::applications::{Stage, change_stage};
 use crate::ops::{RequestedBy, named};
 use crate::{StoreError, new_id};
@@ -72,8 +73,19 @@ const PLAN: &str = "INSERT INTO form_answers
         answer = excluded.answer, state = excluded.state";
 const ANSWERS: &str = "SELECT page, position, section, label, required, source, answer, state
     FROM form_answers WHERE run_id = ?1 ORDER BY page, position";
-const ASKS: &str = "INSERT INTO run_questions (run_id, key, position) VALUES (?1, ?2, ?3)
-    ON CONFLICT DO NOTHING";
+const ASKS: &str = "INSERT INTO run_questions (run_id, key, position, refused, error)
+    VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT DO NOTHING";
+const QUESTIONS: &str = "SELECT q.key, q.label, q.options, q.answer, asked.refused, asked.error
+    FROM run_questions AS asked JOIN questions AS q ON q.key = asked.key
+    WHERE asked.run_id = ?1 ORDER BY asked.position";
+const ANSWERED: &str = "SELECT a.id, a.job_id FROM applications AS a
+    JOIN apply_runs AS run ON run.rowid = (
+        SELECT max(rowid) FROM apply_runs WHERE application_id = a.id)
+    WHERE run.status = 'waiting_for_user'
+        AND run.id IN (SELECT run_id FROM run_questions WHERE key = ?1)
+        AND NOT EXISTS (SELECT 1 FROM run_questions AS asked
+            JOIN questions AS q ON q.key = asked.key
+            WHERE asked.run_id = run.id AND q.answer IS NULL)";
 const COMPANIES: &str = "SELECT DISTINCT job.company FROM applications AS a
     JOIN jobs AS job ON job.id = a.job_id
     WHERE a.id <> ?1 AND a.applied_at IS NOT NULL";
@@ -96,6 +108,8 @@ pub(crate) const STATEMENTS: &[&str] = &[
     PLAN,
     ANSWERS,
     ASKS,
+    QUESTIONS,
+    ANSWERED,
     COMPANIES,
 ];
 
@@ -253,6 +267,14 @@ pub struct Answer {
     pub source: Source,
     pub answer: String,
     pub state: AnswerState,
+}
+
+/// An answer of the candidate that a form did not take.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Refused {
+    pub answer: String,
+    /// The form's own words for it, or empty when it said nothing.
+    pub error: String,
 }
 
 /// Starts a run and returns its id. A run that waited for a model provider starts again from the top,
@@ -447,14 +469,42 @@ pub fn answers(db: &Connection, run_id: &str) -> Result<Vec<Answer>, StoreError>
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
-/// Keeps which questions a run asked the candidate, in the form's order. A form that asks 1 thing
-/// twice asks 1 question.
-pub fn asks(db: &Connection, run_id: &str, keys: &[String]) -> Result<(), StoreError> {
+/// Keeps which questions a run asked the candidate, in the form's order, each with the answer that
+/// the form refused. A form that asks 1 thing twice asks 1 question.
+pub fn asks(
+    db: &Connection,
+    run_id: &str,
+    questions: &[(String, Option<Refused>)],
+) -> Result<(), StoreError> {
     let mut ask = db.prepare(ASKS)?;
-    for (position, key) in (0_u32..).zip(keys) {
-        ask.execute((run_id, key, position))?;
+    for (position, (key, refused)) in (0_u32..).zip(questions) {
+        let answer = refused.as_ref().map(|refused| &refused.answer);
+        let error = refused.as_ref().map_or("", |refused| &refused.error);
+        ask.execute((run_id, key, position, answer, error))?;
     }
     Ok(())
+}
+
+/// What a run asked the candidate, in the form's order.
+pub fn questions(
+    db: &Connection,
+    run_id: &str,
+) -> Result<Vec<(Question, Option<Refused>)>, StoreError> {
+    let mut query = db.prepare(QUESTIONS)?;
+    let rows = query.query_map([run_id], |row| {
+        let error = row.get("error")?;
+        let answer: Option<String> = row.get("refused")?;
+        let refused = answer.map(|answer| Refused { answer, error });
+        Ok((applicant::question(row)?, refused))
+    })?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+/// The applications whose newest run asked `key` and waits for no other answer, each with its job.
+pub fn answered(db: &Connection, key: &str) -> Result<Vec<(String, String)>, StoreError> {
+    let mut query = db.prepare(ANSWERED)?;
+    let rows = query.query_map([key], |row| Ok((row.get(0)?, row.get(1)?)))?;
+    Ok(rows.collect::<Result<_, _>>()?)
 }
 
 /// The employers the candidate applied to with another application.

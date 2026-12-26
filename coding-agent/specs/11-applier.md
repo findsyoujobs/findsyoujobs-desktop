@@ -216,6 +216,7 @@ The autonomy rules for `apply.start` and `apply.submit` ([R11.23][R11.23]) are t
 - **Settings, Applicant details**: its own section, listed after Applying, because 26 answers in 2 tables don't fit a pane of switches (Decision, maintainer, 2026-12-14, the screen review). It holds the [R11.1][R11.1] facts, and the table of what each form asked, what the app answered and where that answer came from ([R11.5][R11.5], [R11.33][R11.33]).
 - **The card's apply segment and detail**: "Review and send", which names what goes out and to whom before the run starts ([`ui.md` section 8.3][ui-8.3]), the run's live state, "Watch" (opens the live view), the fields with their source and pass, the screenshots, the evidence, "I submitted it", Retry.
 - **Built today.** `applications.list` and `applications.get` answer with `form`, the state of the newest try, and `open_questions`. The core computes both on each read. Table `run_questions` (migration 0029) keeps which questions each run asked, in the form's order, so 1 question that 2 forms asked counts for both. [`ui.md` section 4.5][ui-4.5] has the words.
+- **Built today, answers.** `applicant.answer` keeps the answer and queues, in 1 write, each application whose newest run waited for that answer alone. `apply.get` answers with `questions`, what the newest run asked, in the form's order. Migration 0030 adds the refused answer and the form's words to `run_questions`. [`ui.md` section 8.5][ui-8.5] has the words.
 - **The runs panel** from the Applications header: today's counts (sent, need you, failed) and the run list grouped by those 3, each with its reason in plain words.
 - **Notifications**: a bell in the sidebar footer with the unread count; a panel listing rows by kind with their action.
 - **Casey's chat footer** states the "Apply on its own" setting ([`ui.md` section 2][ui-2]).
@@ -381,6 +382,7 @@ The autonomy rules for `apply.start` and `apply.submit` ([R11.23][R11.23]) are t
 [ui]: ui.md
 [ui-2]: ui.md#2-where-the-design-disagrees-with-the-values
 [ui-4.5]: ui.md#45-applications-and-application-detail
+[ui-8.5]: ui.md#85-a-question-for-the-candidate
 [ui-8.3]: ui.md#83-apply-now
 [values]: ../VALUES.md
 [window]: ../../../finds-you-jobs/docs/internal/applier/window.md

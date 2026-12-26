@@ -1,6 +1,5 @@
 import { call, type Input, on } from "../api/client";
 import type { Application, ApplicationCard, ApplicationStage } from "../api/types";
-import type { ApplicantStore } from "../applicant/store";
 import { startTailored, type TailoredStore } from "./resumes";
 import { type SendingStore, startSending } from "./forms";
 
@@ -65,12 +64,12 @@ export function inProgress(cards: readonly ApplicationCard[]): number {
 }
 
 /** Asks the core for the applications, again each time a resume moves or the app read new mail, and sends it 1 change at a time, so that the last answer holds every change before it. `putAway` hears that a job came back to Discover or left it. */
-export function startApplications(applicant: ApplicantStore, putAway: () => void): ApplicationsStore {
+export function startApplications(putAway: () => void): ApplicationsStore {
   const watchers = new Set<() => void>();
   let state: ApplicationsState = { list: { phase: "loading" }, hideRejected: false, showArchived: false, drafts: new Map() };
   let turn = Promise.resolve();
   const tailored = startTailored(reload);
-  const sending = startSending(applicant, reload);
+  const sending = startSending(reload);
 
   function show(next: Partial<ApplicationsState>): void {
     state = { ...state, ...next };

@@ -1048,7 +1048,8 @@
       "send": "Versturen naar {{company}}"
     },
     "calls": "Voor sommige antwoorden kan de app je AI-model vragen.",
-    "sent_myself": "Ik heb hem zelf verstuurd"
+    "sent_myself": "Ik heb hem zelf verstuurd",
+    "goes_on": "Na de laatste vult de app het formulier in en verstuurt het zelf."
   },
   "mailbox": {
     "line": "Het ene adres voor je hele zoektocht naar werk.",

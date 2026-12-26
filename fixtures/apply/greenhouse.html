@@ -111,6 +111,14 @@ const submitted = async (event) => {
   if (scenario === "refused") {
     wrong.push(["phone", form.querySelector("#phone").closest(".text-input-wrapper"), "Enter a valid phone number."]);
   }
+  const licence = form.querySelector("#question_12");
+  if (scenario === "licence" && licence.value && !/^[A-Z]{2}\d{2} \d{4}$/.test(licence.value)) {
+    wrong.push(["question_12", licence.closest(".text-input-wrapper"), "Enter it as MH12 0001."]);
+  }
+  const team = form.querySelector("#question_11");
+  if (scenario === "stubborn" && team.value !== "The data team") {
+    wrong.push(["question_11", team.closest(".text-input-wrapper"), `We have no ${team.value}.`]);
+  }
   for (const [id, box, message] of wrong) {
     form.querySelector(`#${CSS.escape(id)}`)?.setAttribute("aria-invalid", "true");
     box.append(make(`<p id="${id}-error" class="helper-text helper-text--error" aria-live="polite">${message}</p>`));
@@ -192,7 +200,8 @@ const fields = () => {
     text("question_9", "Why do you want to work at Kelpie Pay?", { required: true, long: true, limit: 200 }),
     select({ id: "question_10", label: "Did you use AI tools to write this application?", required: true, options: YES_NO }),
     ...(scenario === "unmarked" ? [text("question_11", "Which team do you want to join?", { required: true, marked: false })] : []),
-    ...(scenario === "unknown" ? [text("question_12", "What is your driving licence number?", { required: true })] : []),
+    ...(scenario === "stubborn" ? [text("question_11", "Which team do you want to join?", { required: true })] : []),
+    ...(scenario === "unknown" || scenario === "licence" ? [text("question_12", "What is your driving licence number?", { required: true })] : []),
     ...(scenario === "permit" ? [consent("question_13", "I confirm that I am authorized to work in the country of this job")] : []),
     ...(scenario === "account" ? [make('<div><label for="password">Password*</label><input type="password" id="password" required></div>')] : []),
     eeo,

@@ -9,16 +9,17 @@ use crate::StoreError;
 const FACTS: &str = "SELECT facts FROM applicant";
 const SAVE: &str = "INSERT INTO applicant (id, facts) VALUES (1, ?1)
     ON CONFLICT (id) DO UPDATE SET facts = excluded.facts";
-const ASK: &str = "INSERT INTO questions (key, label, options, application_id, asked_at)
-    VALUES (:key, :label, :options, :application_id, :now)
+const ASK: &str = "INSERT INTO questions (key, label, options, asked_at)
+    VALUES (:key, :label, :options, :now)
     ON CONFLICT (key) DO UPDATE SET label = excluded.label, options = excluded.options,
-        application_id = excluded.application_id, asked_at = excluded.asked_at,
+        asked_at = excluded.asked_at,
         answer = NULL, answered_at = NULL";
 const ANSWER: &str = "UPDATE questions SET answer = ?2, answered_at = ?3 WHERE key = ?1";
-const QUESTIONS: &str = "SELECT key, label, options, answer, application_id FROM questions
-    ORDER BY answered_at IS NOT NULL, answered_at DESC, rowid";
+const IS_ASKED: &str = "SELECT EXISTS (SELECT 1 FROM questions WHERE key = ?1)";
+const QUESTIONS: &str = "SELECT key, label, options, answer FROM questions
+    ORDER BY asked_at DESC, rowid";
 
-pub(crate) const STATEMENTS: &[&str] = &[FACTS, SAVE, ASK, ANSWER, QUESTIONS];
+pub(crate) const STATEMENTS: &[&str] = &[FACTS, SAVE, ASK, IS_ASKED, ANSWER, QUESTIONS];
 
 /// A question of a form that neither the app nor a model may answer.
 #[derive(Clone, Debug)]
@@ -31,8 +32,6 @@ pub struct Question {
     pub options: Value,
     /// `None` until the candidate answers.
     pub answer: Option<String>,
-    /// The application that asked it last.
-    pub application_id: Option<String>,
 }
 
 /// The candidate's facts, which only the core reads, or `None` before the first save.
@@ -53,11 +52,15 @@ pub fn ask(db: &Connection, question: &Question, now: i64) -> Result<(), StoreEr
             ":key": question.key,
             ":label": question.label,
             ":options": question.options,
-            ":application_id": question.application_id,
             ":now": now,
         },
     )?;
     Ok(())
+}
+
+/// Whether a form asked this.
+pub fn is_asked(db: &Connection, key: &str) -> Result<bool, StoreError> {
+    Ok(db.query_row(IS_ASKED, [key], |row| row.get(0))?)
 }
 
 /// Keeps the candidate's answer. `false` says that no form asked this.
@@ -65,19 +68,18 @@ pub fn answer(db: &Connection, key: &str, answer: &str, now: i64) -> Result<bool
     Ok(db.execute(ANSWER, (key, answer, now))? == 1)
 }
 
-/// Every question, the ones with no answer first.
+/// Every question, the ones of the newest form first. An answer moves none of them.
 pub fn questions(db: &Connection) -> Result<Vec<Question>, StoreError> {
     let mut query = db.prepare(QUESTIONS)?;
     let rows = query.query_map([], question)?;
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
-fn question(row: &Row<'_>) -> rusqlite::Result<Question> {
+pub(crate) fn question(row: &Row<'_>) -> rusqlite::Result<Question> {
     Ok(Question {
         key: row.get("key")?,
         label: row.get("label")?,
         options: row.get("options")?,
         answer: row.get("answer")?,
-        application_id: row.get("application_id")?,
     })
 }

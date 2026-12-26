@@ -8,6 +8,7 @@ mod model;
 #[path = "../common/processes.rs"]
 mod processes;
 
+mod answers;
 mod ashby;
 mod greenhouse;
 mod lever;
@@ -167,6 +168,18 @@ impl App {
 
     /// With a resume, a model, the facts that forms ask and the candidate's own answers.
     async fn ready() -> Outcome<Self> {
+        let app = Self::untold().await?;
+        app.call("applicant.save", facts()).await?;
+        let floor = json!({ "pay_floor": { "amount": 1_800_000, "currency": "INR" } });
+        app.call("prefs.save", floor).await?;
+        for (label, answer) in TOLD {
+            app.tell(label, answer).await?;
+        }
+        Ok(app)
+    }
+
+    /// With a resume and a model, and no fact that a form asks.
+    async fn untold() -> Outcome<Self> {
         let (ats, llm) = (FakeAts::start().await?, FakeLlm::start().await?);
         let app = Self::on(TempDir::new()?, ats, llm, Secrets::in_memory()?).await?;
         connect_to(&app.llm, &app.ctx).await?;
@@ -175,12 +188,6 @@ impl App {
         let resume =
             json!({ "markdown": RESUME, "source_format": "typed", "source_filename": null });
         app.call("resume.save", resume).await?;
-        app.call("applicant.save", facts()).await?;
-        let floor = json!({ "pay_floor": { "amount": 1_800_000, "currency": "INR" } });
-        app.call("prefs.save", floor).await?;
-        for (label, answer) in TOLD {
-            app.tell(label, answer).await?;
-        }
         app.llm.otherwise(|received| streamed(&answers(received)));
         Ok(app)
     }
@@ -197,7 +204,6 @@ impl App {
             label: label.to_owned(),
             options: json!(["Yes", "No"]),
             answer: None,
-            application_id: None,
         };
         let keep = move |db: &Connection| ask(db, &question, NOW);
         self.ctx.store.write(keep).await?;

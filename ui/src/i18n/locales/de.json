@@ -1048,7 +1048,8 @@
       "send": "An {{company}} senden"
     },
     "calls": "Für manche Antworten kann die App dein KI-Modell fragen.",
-    "sent_myself": "Ich habe sie selbst gesendet"
+    "sent_myself": "Ich habe sie selbst gesendet",
+    "goes_on": "Nach der letzten füllt die App das Formular aus und sendet es von selbst."
   },
   "mailbox": {
     "line": "Die 1 Adresse für deine ganze Jobsuche.",

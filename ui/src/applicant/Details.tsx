@@ -244,7 +244,7 @@ function Country({ shell: { t, settings, countries }, store, known }: Props) {
 
 function Shown({ shell, store, known }: Props) {
   const { t, settings, countries } = shell;
-  const { unsaved, applicant } = known;
+  const { unsaved, unanswered, applicant } = known;
   const { facts, questions } = applicant;
   const home = countries.find(({ code }) => code === (facts.country || settings.country));
   const typed = (names: readonly Text[]): ReactNode => names.map((name) => <Typed key={name} shell={shell} store={store} known={known} name={name} />);
@@ -258,7 +258,8 @@ function Shown({ shell, store, known }: Props) {
             {t("applicant.questions")}
           </h3>
           <p className={small}>{t("applicant.questions_line")}</p>
-          <Questions t={t} store={store} />
+          {unanswered && <Failure t={t} title={t("applicant.unanswered")} error={unanswered.error} again={t("unsaved.retry")} retry={unanswered.retry} />}
+          <Questions t={t} keep={store.answer} questions={questions} />
         </section>
       )}
       <Group name={t("applicant.you")}>{typed(["first_name", "last_name", "preferred_name", "email", "phone"])}</Group>
