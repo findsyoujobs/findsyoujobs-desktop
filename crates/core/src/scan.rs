@@ -161,10 +161,11 @@ pub async fn run(ctx: Ctx, _input: NoInput) -> Result<Operation, CoreError> {
     runner::get(ctx, OperationInput { id }).await
 }
 
-/// Queues the last scan again when the end of the app cut it short. It does so 1 time, so a scan that
-/// ends the app can't do it at every start. The app calls it once, after the runner's own recovery
-/// and before its queue starts.
+/// Checks the stored jobs again after an update. Then it queues the last scan again when the end of the app cut it
+/// short. It does so 1 time, so a scan that ends the app can't do it at every start. The app calls it once, after the
+/// runner's own recovery and before its queue starts.
 pub async fn recover(ctx: &Ctx) -> Result<(), CoreError> {
+    search::check_after_update(&ctx.store).await?;
     let cut_short = ctx.store.read(|db| ops::cut_short(db, KIND)).await?;
     if let Some(id) = cut_short {
         ctx.runner.retry(&id, RequestedBy::App).await?;

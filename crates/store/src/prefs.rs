@@ -16,8 +16,10 @@ const SUGGESTED: &str =
     "SELECT suggested_titles, suggested_from IS NOT (SELECT version FROM resume)
     FROM search_prefs WHERE suggested_from IS NOT NULL";
 const SUGGEST: &str = "UPDATE search_prefs SET suggested_titles = ?1, suggested_from = ?2";
+const CHECKED_BY: &str = "SELECT checked_by FROM search_prefs";
+const SET_CHECKED_BY: &str = "UPDATE search_prefs SET checked_by = ?1";
 
-pub(crate) const STATEMENTS: &[&str] = &[GET, SET, SUGGESTED, SUGGEST];
+pub(crate) const STATEMENTS: &[&str] = &[GET, SET, SUGGESTED, SUGGEST, CHECKED_BY, SET_CHECKED_BY];
 
 /// What the user looks for. The core owns the shape of each JSON list and the words in it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -81,6 +83,17 @@ pub fn set(db: &Connection, preferences: &Preferences) -> Result<(), StoreError>
             &preferences.exclude_keywords,
         ),
     )?;
+    Ok(())
+}
+
+/// The build of the app that checked every stored job against the user's search last, or `None` before any did.
+pub fn checked_by(db: &Connection) -> Result<Option<String>, StoreError> {
+    Ok(db.query_row(CHECKED_BY, [], |row| row.get(0))?)
+}
+
+/// Keeps that this build of the app checked every stored job.
+pub fn set_checked_by(db: &Connection, build: &str) -> Result<(), StoreError> {
+    db.execute(SET_CHECKED_BY, [build])?;
     Ok(())
 }
 

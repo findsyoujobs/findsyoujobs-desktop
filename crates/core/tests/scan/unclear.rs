@@ -1,7 +1,12 @@
 //! A job whose place the app can't be sure of stays in the list with a mark, after the sure ones.
 
+use findsyoujobs_store::MIGRATIONS;
+
 use super::left_out::{BAMBOO, BAMBOO_API, BAMBOO_PAGE, bamboo_list, bamboo_page};
 use super::*;
+
+/// The version of the first build with the "Left out" tab, before any mark for an unclear place.
+const BEFORE_MARKS: usize = 22;
 
 /// 5 pilots on 1 board, and an app that wants a pilot in Pune after 1 scan. The newest 2 have an unclear place.
 async fn of_5_pilots() -> Result<App, Box<dyn Error>> {
@@ -164,6 +169,71 @@ async fn r5_37_an_unclear_job_has_its_mark_while_the_scan_still_reads_another_bo
     app.call("scan.run", json!({})).await?;
     app.heard(&mut events, "1/2/1").await?;
     assert_eq!(app.states(json!({})).await?, are(&[("India", "unclear")]));
+    Ok(())
+}
+
+#[tokio::test]
+async fn r5_37_the_first_start_after_an_update_judges_every_stored_job_before_any_scan() -> Outcome
+{
+    let boards = Boards::default();
+    let folder = TempDir::new()?;
+    let old = Store::open_with(folder.path(), &MIGRATIONS[..BEFORE_MARKS])?;
+    old.write(|db| {
+        db.execute_batch(
+            r#"UPDATE search_prefs SET titles = '["Pilot"]', places_picked = 1,
+                places = '[{"geonames_id": 1259229, "label": "Pune", "kind": "city"}]';
+            INSERT INTO jobs (id, canonical_url, title, location_text, description, misses, search_text,
+                    source, origin, ingested_at, feed_since)
+                SELECT value ->> 0, 'https://acme.example/' || (value ->> 0), 'Pilot', value ->> 1, value ->> 2,
+                    value ->> 3, 'pilot', 'greenhouse', 'scan', 1, 1
+                FROM json_each('[
+                    [1, "Koregaon Heights", "You fly.", null], [2, "India", "You fly.", "place"],
+                    [3, "", "", null], [4, "Berlin", "You fly.", null], [5, "Pune, India", "You fly.", null]
+                ]');"#,
+        )?;
+        Ok(())
+    })
+    .await?;
+    old.close()?;
+    let server = boards.serve().await?;
+    let app = App::on(folder, boards, server, NOW).await?;
+    let listed = [
+        ("Pune, India", "sure"),
+        ("", "unread"),
+        ("Koregaon Heights", "unclear"),
+        ("India", "unclear"),
+    ];
+    assert_eq!(app.states(json!({})).await?, are(&listed));
+    let left_out = app.jobs(json!({ "tab": "left_out" })).await?;
+    let left_out: Vec<_> = left_out
+        .iter()
+        .map(|job| (&job["location"], &job["misses"]))
+        .collect();
+    assert_eq!(left_out, [(&json!("Berlin"), &json!("place"))]);
+    assert_eq!(app.server.paths(), [""; 0], "the app asked no board");
+    Ok(())
+}
+
+#[tokio::test]
+async fn r5_37_only_the_first_start_of_another_build_judges_the_stored_jobs_again() -> Outcome {
+    let app = of_5_pilots().await?;
+    app.sql("UPDATE jobs SET is_place_unclear = 1 WHERE location_text = 'Pune'")
+        .await?;
+    let app = app.restarted(NOW).await?;
+    let wrong = ("Pune".to_owned(), "unclear");
+    assert!(
+        app.states(json!({})).await?.contains(&wrong),
+        "the same build"
+    );
+
+    app.sql("UPDATE search_prefs SET checked_by = 'an older build'")
+        .await?;
+    let app = app.restarted(NOW).await?;
+    let right = ("Pune".to_owned(), "sure");
+    assert!(
+        app.states(json!({})).await?.contains(&right),
+        "another build"
+    );
     Ok(())
 }
 

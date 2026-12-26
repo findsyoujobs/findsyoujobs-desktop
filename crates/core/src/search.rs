@@ -2,21 +2,22 @@
 //! new job goes. A change of the search asks it again about every job a scan found.
 
 use std::collections::HashMap;
-use std::fmt;
 use std::sync::atomic::AtomicU32;
+use std::time::UNIX_EPOCH;
+use std::{env, fmt, io};
 
 use findsyoujobs_sources::filters::{Filter, Preferences, WantedTitle, hidden_by};
 use findsyoujobs_sources::posting::{Posting, Workplace as PostedWorkplace};
 use findsyoujobs_sources::salary::Salary;
 use findsyoujobs_store::jobs::{self, FoundJob};
-use findsyoujobs_store::{Connection, StoreError, prefs as rows};
+use findsyoujobs_store::{Connection, Store, StoreError, prefs as rows};
 #[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::error::CoreError;
+use crate::error::{CoreError, ErrorCode};
 use crate::jobs::Workplace;
-use crate::places::{Index, PlaceMatch, WantedPlace};
+use crate::places::{self, Index, PlaceMatch, WantedPlace};
 use crate::prefs;
 use crate::settings::{known, stored};
 
@@ -119,6 +120,32 @@ pub(crate) fn set(
 ) -> Result<Result<(), CoreError>, StoreError> {
     rows::set(db, preferences)?;
     Ok(check(db, index, None))
+}
+
+/// Checks every stored job when another build of the app checked them last, because this one may read a place or a
+/// title in another way. So the list is right from the first start after an update.
+pub(crate) async fn check_after_update(store: &Store) -> Result<(), CoreError> {
+    let build = this_build().map_err(|error| {
+        let detail = format!("the app did not read its own file: {error}");
+        CoreError::new(ErrorCode::StoreFailed, detail)
+    })?;
+    if store.read(rows::checked_by).await?.as_ref() == Some(&build) {
+        return Ok(());
+    }
+    let index = places::index().await?;
+    let checked = store.write(move |db| match check(db, index, None) {
+        Ok(()) => Ok(Ok(rows::set_checked_by(db, &build)?)),
+        failed => Ok(failed),
+    });
+    checked.await?
+}
+
+/// The size and the time of the app's own file, which each build writes anew.
+fn this_build() -> io::Result<String> {
+    let file = env::current_exe()?.metadata()?;
+    let written = file.modified()?.duration_since(UNIX_EPOCH);
+    let written = written.map_err(io::Error::other)?.as_millis();
+    Ok(format!("{written} {}", file.len()))
 }
 
 /// Marks each job a scan found, or the 1 with this id, with the part of the user's search that it misses now, or
