@@ -91,8 +91,21 @@ macro_rules! in_tab {
 macro_rules! searched {
     () => {
         concat!(
-            "WITH searched AS (
-            SELECT rowid AS at, posted_at, score AS listed_score, trashed_at IS NOT NULL AS is_trashed,
+            "WITH typed AS MATERIALIZED (
+            SELECT key AS word, value ->> 0 AS name FROM json_each(:words)
+        ), names AS MATERIALIZED (
+            SELECT word.key AS word, name.value AS name
+            FROM json_each(:words) AS word, json_each(word.value) AS name
+        ), in_text AS (
+            SELECT word, job_text.rowid AS at
+            FROM names CROSS JOIN job_text ON job_text MATCH '\"' || replace(name, '\"', '') || '\"'
+            UNION ALL
+            SELECT word, jobs.rowid
+            FROM names CROSS JOIN jobs ON instr(lower(description), name) > 0
+            WHERE name GLOB '*[\u{3040}-\u{9fff}\u{ac00}-\u{d7a3}]*'
+                AND description GLOB '*[\u{3040}-\u{9fff}\u{ac00}-\u{d7a3}]*'
+        ), searched AS MATERIALIZED (
+            SELECT rowid AS at, id, posted_at, score AS listed_score, trashed_at IS NOT NULL AS is_trashed,
                 misses IS NOT NULL AS is_left_out, closed_at IS NOT NULL AS is_closed,
                 closed_at IS NULL AND ingested_at >= :new_since AS is_new,
                 ifnull(posted_at < :older_before, 0) AS is_older,
@@ -106,20 +119,13 @@ macro_rules! searched {
                     AND workplace NOT IN (SELECT value FROM json_each(:without_workplaces))
                     AND (NOT :only_with_pay OR salary_text <> '')
                     AND (:min_score IS NULL OR score IS NULL OR score >= :min_score) AS passes
-            FROM jobs
+            FROM jobs INDEXED BY ix_jobs_list
             WHERE id NOT IN (SELECT job_id FROM applications WHERE removed_at IS NULL)
-                AND NOT EXISTS (
-                    SELECT 1 FROM json_each(:words) AS word
-                    WHERE NOT EXISTS (
-                        SELECT 1 FROM json_each(word.value) WHERE instr(search_text, value) > 0)
-                        AND NOT EXISTS (
-                            SELECT 1 FROM jobs AS whole, json_each(word.value) AS name
-                            WHERE whole.rowid = jobs.rowid
-                                AND instr(lower(description), name.value) > 0
-                                AND ' ' || lower(description) || ' '
-                                    GLOB '*[^a-z0-9]' || name.value || '[^a-z0-9]*'))
+                AND json_array_length(:words) = (
+                    SELECT count(*) FROM typed
+                    WHERE instr(search_text, name) > 0 OR (word, jobs.rowid) IN in_text)
         ), tab AS (
-            SELECT at, posted_at, listed_score, is_new, is_to_score,
+            SELECT at, id, posted_at, listed_score, is_new, is_to_score,
                 is_older AND :tab NOT IN ('closed', 'left_out') AS is_older
             FROM searched WHERE passes AND ",
             in_tab!(),
@@ -132,7 +138,7 @@ macro_rules! in_order {
     () => {
         " ORDER BY is_older, :by_score AND tab.listed_score IS NULL,
             iif(:by_score, tab.listed_score * iif(:reversed, 1, -1), 0), tab.posted_at IS NULL,
-            tab.posted_at * iif(:reversed AND NOT :by_score, 1, -1), jobs.id "
+            tab.posted_at * iif(:reversed AND NOT :by_score, 1, -1), tab.id "
     };
 }
 
@@ -155,7 +161,10 @@ const COUNTS: &str = concat!(
 );
 const PAGE: &str = concat!(
     searched!(),
-    "SELECT jobs.id, title, company, location_text, workplace, jobs.posted_at, source,
+    ", page AS (SELECT * FROM tab",
+    in_order!(),
+    "LIMIT :limit OFFSET :offset)
+    SELECT jobs.id, title, company, location_text, workplace, jobs.posted_at, source,
         salary_min, salary_max, salary_currency, salary_text, is_new, is_older,
         closed_at IS NOT NULL AS is_closed, trashed_at IS NOT NULL AS is_trashed, misses, jobs.score,
         jobs.score IS NOT NULL AND NOT ",
@@ -165,13 +174,12 @@ const PAGE: &str = concat!(
             AND kind = 'score' AND state IN ('queued', 'running', 'waiting')) AS is_scoring,
         EXISTS (SELECT 1 FROM job_twins JOIN jobs AS twin ON twin.id = twin_id
             WHERE job_id = jobs.id AND twin.trashed_at IS NULL) AS is_duplicate
-    FROM tab JOIN jobs ON jobs.rowid = tab.at",
-    in_order!(),
-    "LIMIT :limit OFFSET :offset"
+    FROM page AS tab JOIN jobs ON jobs.rowid = tab.at",
+    in_order!()
 );
 const TO_SCORE: &str = concat!(
     searched!(),
-    "SELECT jobs.id FROM tab JOIN jobs ON jobs.rowid = tab.at WHERE is_to_score",
+    "SELECT id FROM tab WHERE is_to_score",
     in_order!(),
     "LIMIT :most"
 );
@@ -295,8 +303,9 @@ impl fmt::Display for Tab {
 #[derive(Clone, Debug)]
 pub struct Query {
     pub tab: Tab,
-    /// The words the user searches for, each in lowercase and with the other names of the place it names. The
-    /// title, the company or the place holds 1 of them, or the posting's text holds 1 as a whole word.
+    /// The words the user searches for, in lowercase, each with the other names of the place it names after it.
+    /// The title, the company or the place holds the word as any part of it, or holds another name as whole
+    /// words. The posting's text holds either as whole words.
     pub words: Vec<Vec<String>>,
     /// A job posted before this is left out. One with no date stays.
     pub posted_since: Option<i64>,

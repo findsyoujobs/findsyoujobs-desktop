@@ -336,3 +336,57 @@ async fn a_job_the_app_does_not_have_is_unknown_job() -> Outcome {
     }
     Ok(())
 }
+
+#[tokio::test]
+async fn a_search_reads_the_whole_posting_and_each_name_of_a_city() -> Outcome {
+    let saying = |number, title: &str, place: &str, text: &str| {
+        let mut job = greenhouse_job(number, title, place, "2026-12-22T00:00:00Z");
+        job["content"] = json!(format!("{DUTIES} {text}"));
+        job
+    };
+    let boards = Boards::default();
+    boards.list(
+        GREENHOUSE_API,
+        &[
+            saying(1, "NYC Field Lead", "", ""),
+            saying(2, "Nurse", "New York City, NY", ""),
+            saying(
+                3,
+                "Barista",
+                "Pune",
+                "Our Café opens at 7. You know C++ and Node.js.",
+            ),
+            saying(
+                4,
+                "Seller",
+                "",
+                "東京で営業を担当する方を募集しています。Web開発もあります。",
+            ),
+            saying(5, "Keeper", "", "서울에서 일합니다."),
+        ],
+    );
+    let app = App::open(boards).await?;
+    app.follow(&[GREENHOUSE]).await?;
+    app.scan().await?;
+    for (search, expected) in [
+        ("nyc", vec!["NYC Field Lead", "Nurse"]),
+        ("ny", vec!["NYC Field Lead", "Nurse"]),
+        ("cafe", vec!["Barista"]),
+        ("CAFÉ", vec!["Barista"]),
+        ("node.js c++", vec!["Barista"]),
+        ("caf", vec![]),
+        ("営業", vec!["Seller"]),
+        ("Web開発", vec!["Seller"]),
+        ("担当 募集", vec!["Seller"]),
+        ("担当 看護", vec![]),
+        ("서울", vec!["Keeper"]),
+        ("\"nurse\" AND", vec!["Nurse"]),
+        ("nurse* NOT barista", vec![]),
+        ("'); DROP TABLE jobs; --", vec![]),
+    ] {
+        let mut titles = app.titles(json!({ "search": search })).await?;
+        titles.sort();
+        assert_eq!(titles, expected, "{search}");
+    }
+    Ok(())
+}

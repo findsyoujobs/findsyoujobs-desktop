@@ -248,3 +248,32 @@ async fn every_way_a_job_is_kept_or_changed_fills_the_words_a_search_looks_in() 
     );
     Ok(())
 }
+
+#[tokio::test]
+async fn a_search_finds_a_changed_posting_by_its_new_words_alone() -> Outcome {
+    let boards = Boards::default();
+    boards.list(
+        GREENHOUSE_API,
+        &[engineer("Engineer", "Pune", "You run Redis.")],
+    );
+    let app = App::open(boards).await?;
+    app.follow(&[GREENHOUSE]).await?;
+    app.scan().await?;
+    let found = async |search: &str| app.titles(json!({ "search": search })).await;
+    assert_eq!(found("redis").await?, ["Engineer"]);
+    assert_eq!(found("poona").await?, ["Engineer"]);
+    app.boards.list(
+        GREENHOUSE_API,
+        &[engineer("Engineer", "Berlin", "You run Kafka.")],
+    );
+    app.scan().await?;
+    for (search, expected) in [
+        ("redis", vec![]),
+        ("poona", vec![]),
+        ("kafka", vec!["Engineer"]),
+        ("berlin", vec!["Engineer"]),
+    ] {
+        assert_eq!(found(search).await?, expected, "{search}");
+    }
+    Ok(())
+}

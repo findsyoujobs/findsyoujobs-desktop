@@ -253,9 +253,8 @@ pub(crate) async fn query(input: JobQuery, now: i64) -> Result<Query, CoreError>
     let without = input.without_workplaces.unwrap_or_default();
     let mut sought = Vec::new();
     for word in words(&input.search.unwrap_or_default(), &[]) {
-        let mut names = places::index().await?.other_names(&fold(&word));
-        names.push(word);
-        sought.push(names);
+        let names = places::index().await?.other_names(&fold(&word));
+        sought.push([vec![word], names].concat());
     }
     Ok(Query {
         tab: input.tab.unwrap_or_default(),
