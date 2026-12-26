@@ -155,20 +155,58 @@ async fn r5_37_a_job_that_the_user_brings_back_has_no_mark() -> Outcome {
 }
 
 #[tokio::test]
-async fn r5_37_an_unclear_job_has_its_mark_while_the_scan_still_reads_another_board() -> Outcome {
+async fn r5_37_a_left_out_job_has_no_mark_and_one_from_the_trash_keeps_its_own() -> Outcome {
+    let app = of_5_pilots().await?;
+    let list = app.jobs(json!({ "search": "koregaon" })).await?;
+    let id = json!({ "id": list[0]["id"] });
+    app.call("jobs.trash", id.clone()).await?;
+    app.call("jobs.restore", id).await?;
+    let koregaon = ("Koregaon Heights".to_owned(), "unclear");
+    assert!(app.states(json!({})).await?.contains(&koregaon));
+
+    app.call("prefs.save", json!({ "titles": ["Baker"] }))
+        .await?;
+    let left_out = app.states(json!({ "tab": "left_out" })).await?;
+    assert_eq!(left_out.len(), 5);
+    assert!(
+        left_out.iter().all(|(_, state)| *state == "sure"),
+        "{left_out:?}"
+    );
+    Ok(())
+}
+
+/// The scan reads 100 pages of a board, and the last job waits for its page.
+#[tokio::test]
+async fn r5_37_each_job_has_its_mark_while_the_scan_still_reads_another_board() -> Outcome {
     let boards = Boards::default();
-    let job = greenhouse_job(1, "Pilot", "India", "2026-12-22T00:00:00Z");
-    boards.list(GREENHOUSE_API, &[job]);
+    let jobs = [(1, "India"), (2, "Berlin")]
+        .map(|(number, place)| greenhouse_job(number, "Pilot", place, "2026-12-22T00:00:00Z"));
+    boards.list(GREENHOUSE_API, &jobs);
+    let city = json!({ "city": "Koregaon Heights" });
+    let waiting: Vec<Value> = (1..=101)
+        .map(|id| json!({ "id": id.to_string(), "jobOpeningName": "Pilot", "location": city }))
+        .collect();
+    let waiting = json!({ "result": waiting }).to_string();
+    boards.set(BAMBOO_API, Page::Text(waiting));
     boards.set(LEVER_API, Page::Never);
     let app = App::open(boards).await?;
-    app.follow(&[GREENHOUSE, LEVER]).await?;
+    app.follow(&[GREENHOUSE, BAMBOO, LEVER]).await?;
     let pune = json!([{ "geonames_id": 1_259_229, "label": "Pune", "kind": "city" }]);
     app.call("prefs.save", json!({ "titles": ["Pilot"], "places": pune }))
         .await?;
     let mut events = app.ctx.events.subscribe();
     app.call("scan.run", json!({})).await?;
-    app.heard(&mut events, "1/2/1").await?;
-    assert_eq!(app.states(json!({})).await?, are(&[("India", "unclear")]));
+    app.heard(&mut events, "2/3/102").await?;
+    let states = app.states(json!({ "limit": 200 })).await?;
+    assert_eq!(states.len(), 102);
+    assert!(
+        states.iter().all(|(_, state)| *state == "unclear"),
+        "{states:?}"
+    );
+    assert_eq!(
+        app.states(json!({ "tab": "left_out" })).await?,
+        are(&[("Berlin", "sure")])
+    );
     Ok(())
 }
 
