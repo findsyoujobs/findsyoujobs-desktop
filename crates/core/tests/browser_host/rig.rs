@@ -1,6 +1,6 @@
 use std::fs::File;
 use std::io::{self, Read};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver};
@@ -13,6 +13,7 @@ use findsyoujobs_core::browser::{
 use findsyoujobs_core::clock::{Clock, Deadline};
 use tempfile::TempDir;
 
+use crate::crash_handler::end_crash_handlers;
 use crate::site::Site;
 use crate::waits::{Failure, MINUTE, within};
 
@@ -28,6 +29,7 @@ pub struct Rig {
 }
 
 struct Log {
+    path: PathBuf,
     held_open: Option<File>,
     ended: Receiver<io::Result<String>>,
 }
@@ -44,6 +46,7 @@ impl Log {
             sender.send(read.read_to_string(&mut log).map(|_| log))
         });
         Ok(Self {
+            path: path.to_owned(),
             held_open: Some(held_open),
             ended,
         })
@@ -54,14 +57,17 @@ impl Log {
         reason = "the wait is on the end of the last process, and a process that stays fails the test instead of hanging it"
     )]
     fn wait_until_every_process_is_gone(&mut self) -> Result<String, Failure> {
+        end_crash_handlers(&self.path)?;
         drop(self.held_open.take());
         Ok(self.ended.recv_timeout(MINUTE)??)
     }
 }
 
 impl Rig {
+    /// The app's clock stands still, so none of its deadlines ends work that a busy computer does
+    /// slowly.
     pub async fn start() -> Result<Self, Failure> {
-        Self::with_clock(Clock::start(0)).await
+        Self::with_clock(Clock::seam(0, 0).0).await
     }
 
     pub async fn with_clock(clock: Clock) -> Result<Self, Failure> {
@@ -87,7 +93,7 @@ impl Rig {
         Ok(tab)
     }
 
-    /// Ends once no Chrome process is left, while the host stays.
+    /// Waits for the last process of each Chrome that ended, while the host stays.
     pub async fn every_chrome_is_gone(&mut self) -> Result<(), Failure> {
         let logs = std::mem::take(&mut self.logs);
         let gone = tokio::task::spawn_blocking(move || {

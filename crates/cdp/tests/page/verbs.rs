@@ -52,10 +52,9 @@ async fn j9_36_a_field_the_page_clears_or_reformats_reads_as_changed() -> Outcom
     );
     done(page.navigate(&rig.site.url("veil.html"))).await?;
     let name = done(page.find("#name")).await?;
-    let slow =
-        findsyoujobs_cdp::page::TypingPlan::even("ada", std::time::Duration::from_millis(80));
-    let cleared = refused(page.type_text(&name, &slow)).await?;
-    assert_eq!(cleared.code(), "value_changed", "{cleared}");
+    let cleared = refused(page.type_text(&name, &typed("ada"))).await?;
+    let read = String::new();
+    assert_eq!(cleared, PageError::ValueChanged { read });
     Ok(())
 }
 

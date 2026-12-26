@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
+use tokio::sync::watch;
 use tokio::task::JoinHandle;
 
 type Submitted = Arc<Mutex<Vec<String>>>;
@@ -16,6 +17,8 @@ const TLS_HANDSHAKE: u8 = 22;
 pub struct Site {
     port: u16,
     submitted: Submitted,
+    /// How many requests came for `/never`, which gets no answer.
+    pub held: watch::Sender<usize>,
     server: JoinHandle<()>,
 }
 
@@ -30,12 +33,13 @@ impl Site {
         let listener = TcpListener::bind("127.0.0.1:0").await?;
         let port = listener.local_addr()?.port();
         let submitted = Submitted::default();
-        let log = submitted.clone();
+        let held = watch::Sender::new(0);
+        let (log, holds) = (submitted.clone(), held.clone());
         let server = tokio::spawn(async move {
             while let Ok((stream, _)) = listener.accept().await {
-                let log = log.clone();
+                let (log, holds) = (log.clone(), holds.clone());
                 tokio::spawn(async move {
-                    if let Err(error) = answer(stream, &log).await {
+                    if let Err(error) = answer(stream, &log, &holds).await {
                         eprintln!("the browser left before the answer: {error}");
                     }
                 });
@@ -44,6 +48,7 @@ impl Site {
         Ok(Self {
             port,
             submitted,
+            held,
             server,
         })
     }
@@ -65,7 +70,11 @@ pub fn fixture(name: &str) -> PathBuf {
         .join(name)
 }
 
-async fn answer(stream: TcpStream, submitted: &Submitted) -> io::Result<()> {
+async fn answer(
+    stream: TcpStream,
+    submitted: &Submitted,
+    held: &watch::Sender<usize>,
+) -> io::Result<()> {
     let mut stream = BufReader::new(stream);
     if stream.fill_buf().await?.first() == Some(&TLS_HANDSHAKE) {
         return stream
@@ -92,6 +101,7 @@ async fn answer(stream: TcpStream, submitted: &Submitted) -> io::Result<()> {
     let path = path.split('?').next().unwrap_or_default();
     let (status, extra, page) = match path {
         "/never" => {
+            held.send_modify(|held| *held += 1);
             stream.read_u8().await?;
             return Ok(());
         }

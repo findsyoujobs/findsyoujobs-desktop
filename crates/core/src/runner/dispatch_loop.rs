@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::pin::pin;
 use std::sync::{Arc, OnceLock};
 
 use findsyoujobs_store::holds::{self, Hold, Reason};
@@ -94,8 +95,8 @@ pub async fn dispatch_loop(ctx: Ctx) {
     let mut runs = Runs::default();
     let mut next: Option<Hold> = None;
     let mut its_end = None;
+    let mut woken = pin!(clock.woken());
     loop {
-        let woken = clock.woken();
         for lane in runner.lanes {
             while runs.in_lane(lane) < lane.cap
                 && let Some((run, cancel)) = runner.claim(lane, runs.in_lane(lane)).await
@@ -116,7 +117,10 @@ pub async fn dispatch_loop(ctx: Ctx) {
         }
         tokio::select! {
             () = runner.news.wake.notified() => {}
-            () = woken => runner.end_waits(|hold| hold.reason == Reason::Network).await,
+            () = &mut woken => {
+                woken.set(clock.woken());
+                runner.end_waits(|hold| hold.reason == Reason::Network).await;
+            }
             Some(()) = OptionFuture::from(its_end.as_mut()) => {
                 its_end = None;
                 if let Some(ended) = next.take() {

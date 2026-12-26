@@ -9,10 +9,9 @@ use findsyoujobs_core::browser::{BrowserError, Host, Jar, Page, installed_at};
 use findsyoujobs_core::clock::{Clock, Deadline};
 use serde_json::json;
 use tempfile::TempDir;
-use tokio::select;
 
 use crate::rig::{Outcome, Rig, act, read, refused};
-use crate::waits::{MINUTE, within};
+use crate::waits::{Failure, MINUTE, within};
 
 const SET_COOKIE: &str = "document.cookie = 'who=asha; max-age=3600'";
 const COOKIE: &str = "document.cookie";
@@ -74,12 +73,11 @@ async fn a_chrome_that_dies_fails_the_work_and_the_next_tab_starts_it_again() ->
         assert!(killed.is_ok_and(|status| status.success()));
         page.wait_for("#never").await
     });
-    assert_eq!(refused(killed).await?.code(), "browser_crashed");
-    let later = tab.run(
-        Deadline::PAGE_ACTION,
-        |page| async move { page.read("1").await },
-    );
-    assert_eq!(refused(later).await?, BrowserError::PageClosed);
+    let sends_nothing = || tab.run(Deadline::PAGE_ACTION, |_| async { Ok(()) });
+    let (killed, queued) = tokio::join!(refused(killed), refused(sends_nothing()));
+    assert_eq!(killed?.code(), "browser_crashed");
+    assert_eq!(queued?.code(), "browser_crashed");
+    assert_eq!(refused(sends_nothing()).await?.code(), "browser_crashed");
     let again = rig.at(Jar::Profile, "blur.html").await?;
     assert_eq!(read(&again, "1 + 1").await?, json!(2));
     let after = rig.chromes("chrome")?;
@@ -131,15 +129,13 @@ async fn chrome_closes_after_5_minutes_with_no_tab_and_not_before() -> Outcome {
         json!(1)
     );
     within(MINUTE, tab.close()).await??;
-    let mut gone = Box::pin(rig.every_chrome_is_gone());
     let closed = async {
-        loop {
-            select! {
-                biased;
-                gone = &mut gone => return gone,
-                () = tokio::task::yield_now() => hands.run(Duration::from_mins(1)),
-            }
+        while !rig.chromes("chrome")?.is_empty() {
+            hands.run(Duration::from_mins(1));
+            tokio::task::yield_now().await;
         }
+        Ok::<_, Failure>(())
     };
-    within(MINUTE, closed).await?
+    within(MINUTE, closed).await??;
+    rig.every_chrome_is_gone().await
 }

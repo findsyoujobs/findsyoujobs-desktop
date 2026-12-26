@@ -133,6 +133,17 @@ impl Client {
         self.0.state().open().is_ok()
     }
 
+    /// Why a call to `session` fails from now on, or `None` while the session is open.
+    pub(crate) fn end_of(&self, session: &SessionId) -> Option<CdpError> {
+        match &*self.0.state() {
+            State::Ended(error) => Some(error.clone()),
+            State::Open(open) => match open.sessions.get(session) {
+                None => Some(CdpError::TargetDetached),
+                Some(session) => session.crashed.then_some(CdpError::TargetCrashed),
+            },
+        }
+    }
+
     /// Ends once Chrome's pipe closes.
     pub async fn closed(&self) {
         if let Ok(mut events) = self.events() {

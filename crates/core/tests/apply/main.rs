@@ -15,6 +15,7 @@ mod unclear;
 mod workday;
 
 use std::error::Error;
+use std::pin::pin;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -34,6 +35,7 @@ use model::{connect_to, streamed};
 use processes::chrome_is_gone;
 use serde_json::{Value, json};
 use tempfile::TempDir;
+use tokio::select;
 use tokio::task::JoinHandle;
 
 type Outcome<T = ()> = Result<T, Box<dyn Error>>;
@@ -270,7 +272,7 @@ impl App {
                 events.recv().await?;
             }
         };
-        let there = soon(wait).await;
+        let there = soon(&self.seam, wait).await;
         if there.is_err() {
             eprintln!("it stands still at {:#}", self.form(id).await?);
         }
@@ -289,7 +291,7 @@ impl App {
                 }
             }
         };
-        soon(wait).await?
+        soon(&self.seam, wait).await?
     }
 
     fn sent(&self) -> Outcome<Sent> {
@@ -333,10 +335,24 @@ async fn ends(system: &str, scenario: &str) -> Outcome<(Value, Value, String, us
     Ok(ended)
 }
 
-/// The app's own clock stands still in these tests, so this one ends a test that hangs.
-async fn soon<T>(wait: impl Future<Output = Outcome<T>>) -> Outcome<Outcome<T>> {
-    let limit = Deadline::lasting(Duration::from_mins(1));
-    Ok(Clock::start(0).within(limit, wait).await?)
+/// Ends a test that hangs: for a minute of the computer's clock, `wait` did not end and the app began
+/// no wait. The app's own clock stands still in these tests. A form takes hundreds of waits, and a
+/// computer with much else to do takes over a minute for all of them.
+async fn soon<T>(seam: &Seam, wait: impl Future<Output = Outcome<T>>) -> Outcome<Outcome<T>> {
+    let (clock, limit) = (Clock::start(0), Deadline::lasting(Duration::from_mins(1)));
+    let (mut wait, mut waits) = (pin!(wait), seam.waits());
+    loop {
+        let step = async {
+            select! {
+                biased;
+                done = &mut wait => Ok(Some(done)),
+                begun = waits.changed() => begun.map(|()| None),
+            }
+        };
+        if let Some(done) = clock.within(limit, step).await?? {
+            return Ok(done);
+        }
+    }
 }
 
 fn facts() -> Value {
