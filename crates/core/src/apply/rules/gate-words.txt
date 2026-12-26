@@ -1,0 +1,117 @@
+same|code of conduct=policy
+same|terms and conditions=terms
+same|have read=read
+same|have reviewed=read
+same|have provided=provided
+same|have given=given
+same|have submitted=submitted
+same|am applying=applying
+same|am submitting=submitting
+same|working age=age
+same|legal age=age
+same|can you start=start
+same|could you start=start
+same|on call=oncall
+same|can commute=willing to commute
+same|able to commute=willing to commute
+same|can you commute=willing to commute
+same|can you=able to
+same|including but not limited to=including
+same|in person=onsite
+same|the role you re applying for=this role
+same|this position=this role
+same|per cent=percent
+glue|a an the and or of in on at to for with from by as into about your you our we i my me us is are was were be been have has had do does did this that these those it its all both each one which what how when where who why will would please more most than also just other another such company role s first time tell give name select choose list enter provide mention specify indicate any total number many much
+work|experience experienced years year months month worked working work used using use built build led lead leading managed manage managing developed develop designed design deployed wrote know knowledge familiar familiarity proficient proficiency skill skills skilled expertise expert level degree education graduated graduate university college school major study studied field title job position designation certification certifications language languages tool tools technology technologies framework frameworks project projects current currently professional relevant highest seniority background portfolio links production hands industry employer completed obtained qualification qualifications description responsibilities duties history commercial technical programming software engineering team teams environment large scale last recent previous previously area areas specialization discipline institution overall least primary related stack best describes following add type post
+trigger|experience experienced years proficient proficiency familiar familiarity knowledge skill skills skilled expertise worked used built led managed developed designed deployed wrote know degree education graduated university college school major study studied field title employer company role position designation certification certifications language languages tools technologies frameworks projects seniority qualification qualifications institution
+will|willing open comfortable happy prepared okay available flexible relocate relocation relocating commute commuting travel traveling travelling move moving work working come coming join joining attend undergo take participate office offices onsite site hybrid remote remotely week weeks weekly day days daily month months monthly times year yearly percent weekend weekends holidays monday mondays tuesday tuesdays wednesday wednesdays thursday thursdays friday fridays saturday saturdays sunday sundays night nights evening evenings shift shifts rotational rotating overtime oncall schedule schedules timezone timezones zone zones business background check checks drug test tests screening assessment assessments coding interview interviews environment fast paced team teams startup job position contract full part model setup commutable distance occasional occasionally regular regularly up mon tue tues wed thu thur thurs fri typical hours per one two three four five least fine good screen submit initial downtown location type hr am pm
+able|able come coming attend work working job position environment team teams functions function essential perform day days week schedule schedules full time mon tue tues wed thu thur thurs fri per one two three four five least hours typical
+when|office offices onsite site hybrid weekend weekends monday mondays tuesday tuesdays wednesday wednesdays thursday thursdays friday fridays saturday saturdays sunday sundays night nights evening evenings shift shifts rotational rotating overtime oncall flexible fast paced lift essential
+self|am are was were been being have has had from do did does live
+news|told informed receive received hear like want updates news newsletter newsletters alerts job jobs role roles opening openings opportunity opportunities future marketing emails email messages message sms text notified similar vacancies
+contact|contact contacted reach message call text whatsapp sms phone email mobile telegram method way preferred prefer best mode channel communication may can application job opportunity regarding interview recruitment process
+consent|agree consent accept acknowledge acknowledged understand confirm certify declare attest authorize authorise hereby above below following statement statements information provided given contained submitted submit submitting application applications applying apply applicant applicants candidate candidates recruitment recruiting hiring employment process processing processed personal data privacy policy policies notice terms use usage used store stored storing retain retained collect collected collection share shared sharing third party parties gdpr true complete accurate correct best knowledge belief read reviewed contact contacted references reference employer employers history verify background check checks purposes purpose future job position description disclosure disclosures agreement email electronic electronically signature sign signing jobs opportunities consideration considered yes checking box boxes collecting responses response demographic survey surveys arbitration arbitrate mutual accordance applicable law laws receipt linked global transfer point confidential review interview recording recorded record ai notes conversations accuracy per acknowledgement acknowledgment important selecting checkbox conditions clicking button regarding see under identity processes understood
+place|address contact information details personal your location located current currently city town state province region county country territory residence reside live living based home mailing postal zip code street line apply application applicant candidate basic profile general phone email preferred work office last
+start|start starting date available availability earliest soon join joining begin work notice period days weeks months current currently official last working day expected if long month already mode employer role new
+adult|18 years year old age older over at least above time application yes
+applied|applied apply application applications before previously ever past position positions role roles job jobs employer directly indirectly group submitted
+worked|worked employed employee employees work working employment contractor intern previously ever currently current former formerly past before capacity subsidiary subsidiaries affiliate affiliates company here group part full history any its predecessor predecessors firm firms member members affiliated brands businesses contracted contract provide provided services service contingent worker consultant interns internship directly indirectly accepted offer time length years year last three including related entities entity organization direct indirect been form either now if etc inc llc ie eg previous role
+referred|referred referral referrals referrer employee employees current someone anyone person member team knowledge best relative
+today|date today signed signature sign electronic application acknowledgement
+right|work authorization authorisation authorized eligibility employment visa sponsorship right status legal immigration questions question section application information details country general position job screening eligible
+legal|authorization authorisation authorized authorised authority authorities visa visas sponsor sponsors sponsored sponsoring sponsorship citizen citizens citizenship permit permits permitted resident residents residency residence clearance clearances status eligible eligibility legal legally right rights license licensed licence immigration passport passports national nationals nationality domicile
+two|settled settle settlement permanent permanently pr opt cpt ead h1b tn gc cleared clearing native natural naturalized naturalised leave remain remaining indefinite dual refugee asylum born birth domiciled paper papers document documents filing file free able allowed allow allows entitled entitlement valid hold holds held holder holding limit limits limited unlimited restriction restrictions restricted unrestricted unconditional condition conditions need needs needed require requires required approval approved petition route status stay stayed live lives lived living reside based local abroad foreign overseas home family married spouse salary pay paid earn earned earns ctc compensation bonus disability disabled veteran tax insurance number green card cards alien
+people|afghan albanian algerian american angolan argentine argentinian armenian australian austrian azerbaijani bahraini bangladeshi belarusian belgian beninese bhutanese bolivian bosnian brazilian british briton bulgarian burmese cambodian cameroonian canadian chilean chinese colombian congolese croatian cuban cypriot czech danish dane dominican dutch ecuadorian egyptian emirati english eritrean estonian ethiopian european fijian filipino filipina finnish finn french gambian georgian german ghanaian greek guatemalan guinean haitian honduran hungarian icelandic indian indonesian iranian iraqi irish israeli italian ivorian jamaican japanese jordanian kazakh kenyan korean kosovar kuwaiti kyrgyz lao laotian latvian lebanese liberian libyan lithuanian luxembourgish macedonian malagasy malawian malaysian maldivian malian maltese mauritian mexican moldovan mongolian montenegrin moroccan mozambican namibian nepali nepalese nicaraguan nigerian norwegian omani pakistani palestinian panamanian paraguayan peruvian polish pole portuguese qatari romanian russian rwandan saudi scottish scot welsh senegalese serbian singaporean slovak slovenian somali spanish spaniard sudanese swedish swede swiss syrian taiwanese tajik tanzanian thai tibetan tunisian turkish turk turkmen ugandan ukrainian uruguayan uzbek venezuelan vietnamese yemeni zambian zimbabwean asian african schengen
+function|a about after all also am an and another are as at be because been before being both by did do does each every few for from had has have he here how i in into is it its just many more most much my now of on one or other others our over own same several she since so some such than that the their them then there these they this those to today too under very was we well were what when where which while who why will with would you your
+heading|submit application applications apply applying autofill resume cv basic personal details detail information info additional preliminary questionnaire questions question form profile contact general candidate applicant job specific voluntary self identification disability demographic survey custom required other more details screening section step review my your overview complete employment education needs correction corrections basics acquainted availability date started get let s hr operational india latam
+say|inc=
+say|llc=
+say|either now or in the future=now or in the future
+say|do you now or will you in the future=will you now or in the future
+say|do you now or in the future=will you now or in the future
+say|will you now or will you in the future=will you now or in the future
+say|will you or will you in the future=will you now or in the future
+say|at any point=
+say|at any time=
+say|in order to=to
+say|or jurisdiction=
+say|where the position to which you are applying is located=
+say|in which the job you re applying for is located=
+say|in which the job you are applying for is located=
+say|where the position you are applying for is located=
+say|in which the position you are applying for is located=
+say|in which the position for which you are applying is located=
+say|where the job you are applying for is located=
+say|where you are applying to work=
+say|where you are applying=
+say|where the job is located=
+say|where the role is located=
+say|where this role is located=
+say|where this job is located=
+say|in which this role is located=
+say|where this job is posted=
+say|in the location of=in
+say|you are applying to=
+say|you re applying to=
+say|for which you applied=
+say|you are applying for=
+say|you re applying for=
+say|the country of hire=the country
+say|the location in the country=the country
+say|i e=e g
+say|for example=e g
+say|etc=
+say|h 1b visa status=h 1b
+say|h 1b visa=h 1b
+say|h 1b etc=h 1b
+say|work visa visa transfer=visa
+say|visa transfer=visa
+say|or other employment based visa sponsorship=
+say|employment based=employment
+say|tn=h 1b
+say|o 1=h 1b
+say|j1=h 1b
+say|f1=h 1b
+say|opt=h 1b
+say|maintain or extend=
+say|retain or extend=
+say|continue or extend=
+say|extend or maintain=
+say|maintain=
+say|company sponsorship=sponsorship
+say|s sponsorship=sponsorship
+say|employer visa sponsorship=visa sponsorship
+say|to legally work=to work
+say|to work legally=to work
+say|work lawfully=work
+say|are you now=are you
+say|are you currently=are you
+say|can you confirm that you have=do you have
+say|can you confirm you are=are you
+say|employment at=employment
+say|to work at=to work
+say|employment with=employment
+say|an employment visa=a visa
+say|a work visa=a visa
+say|employment visa status=visa status
+say|the united states of america=the united states

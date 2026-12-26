@@ -1352,3 +1352,6 @@ fn later(from: [u32; 3], days: u32) -> [u32; 3] {
 pub(super) fn shown(choices: &[Choice]) -> Vec<String> {
     choices.iter().map(|choice| choice.label.clone()).collect()
 }
+
+#[cfg(test)]
+mod gate;
