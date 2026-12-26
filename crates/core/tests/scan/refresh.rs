@@ -277,3 +277,44 @@ async fn a_search_finds_a_changed_posting_by_its_new_words_alone() -> Outcome {
     }
     Ok(())
 }
+
+#[tokio::test]
+async fn a_posting_whose_text_alone_changes_stays_in_step_with_the_search() -> Outcome {
+    let boards = Boards::default();
+    let saying = |text: &str| [engineer("Engineer", "Pune", text)];
+    boards.list(GREENHOUSE_API, &saying("You run Redis. Rustの実践"));
+    let app = App::open(boards).await?;
+    app.follow(&[GREENHOUSE]).await?;
+    app.scan().await?;
+    let found = async |search: &str| app.titles(json!({ "search": search })).await;
+    for word in ["redis", "rust", "実践"] {
+        assert_eq!(found(word).await?, ["Engineer"], "{word}");
+    }
+    for (text, now, before) in [
+        (
+            "You run Kafka. Goの開発",
+            ["kafka", "go", "開発"],
+            ["redis", "rust", "実践"],
+        ),
+        (
+            "You run Spark in plain words.",
+            ["spark", "run", "plain"],
+            ["kafka", "go", "開発"],
+        ),
+        (
+            "You run Flink. Elmの保守",
+            ["flink", "elm", "保守"],
+            ["spark", "plain", "開発"],
+        ),
+    ] {
+        app.boards.list(GREENHOUSE_API, &saying(text));
+        app.scan().await?;
+        for word in now {
+            assert_eq!(found(word).await?, ["Engineer"], "{word} of {text}");
+        }
+        for word in before {
+            assert_eq!(found(word).await?, [""; 0], "{word} before {text}");
+        }
+    }
+    Ok(())
+}
