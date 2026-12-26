@@ -14,7 +14,7 @@ A user connects an AI provider here: a Claude plan they already pay for, through
 - `models-plan-pays` refuses a call when the tool changed to an API key, and never counts it as covered by the plan.
 - `models-key` saves a key and checks it with 1 press of "Check key". The address is under "Advanced". The first provider gets all 9 kinds of work.
 - `models-refused` shows "OpenRouter refused this key.", keeps the field for a new key open on the row, and never shows "Ready". [Job search](./onboarding.md) then offers "Paste a new key" in place of the titles.
-- `models-answered` shows the model that answered, its time and what the check cost, or that the plan covers it.
+- `models-answered` says "Testing" from the press on. Then it shows the model that answered, its time and what the check cost, or that the plan covers it.
 - `models-names-the-call` says before each press what call it starts and its likely cost: the check, "Test", and the 1 read of a kept resume by the first model. For a plan it says when the call costs extra. Each other press that starts a call, such as "Score now", says the same on its own screen.
 - `models-use-for-all` gives every kind of work to 1 provider.
 - `models-routes` gives each kind of work its provider and its model, or "Off".

@@ -6,7 +6,7 @@ import { type UserEvent, userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { eventChannel, type ErrorCode, type Provider, type Resume, type Routes, type Subscription } from "../api/types";
 import { violations } from "../tests/axe";
-import { type FakeCore, fakeCore, fakeDisplay, openPage, openSettings } from "../tests/fakes";
+import { type FakeCore, fakeCore, fakeDisplay, hold, openPage, openSettings } from "../tests/fakes";
 
 const resume: Resume = { markdown: "# Asha Raman", version: 1, source_format: "md", source_filename: "asha.md", updated_at: 0, warnings: [] };
 const asha: Partial<Subscription> = { state: "signed_in", account: "asha@example.com", plan: "max" };
@@ -512,6 +512,39 @@ test("the row for reading a resume says what the pick of a model starts, until a
   await user.selectOptions(menu, "llama");
   await vi.waitFor(() => expect(core.wanted.calls()).toBe(1));
   await vi.waitFor(() => expect(menu.closest("li")?.textContent).not.toContain(working));
+});
+
+test("a row answers a press on Connect and on Test at once, and takes no second press until the core is done", async () => {
+  const core = fakeCore();
+  core.models.plans.set("claude", asha);
+  const user = await settings(core);
+  const connect = await screen.findByRole<HTMLButtonElement>("button", { name: "Connect, Claude Code" });
+  const connected = hold(core, "llm.providers.connect");
+  await user.click(connect);
+  expect(connect.disabled).toBe(true);
+  connected();
+  await press(user, "Test, Claude Code");
+  await vi.waitFor(() => expect(row("Claude Code").textContent).toContain("claude-small answered in"));
+
+  const tested = hold(core, "llm.providers.test");
+  await press(user, "Test, Claude Code");
+  expect(row("Claude Code").textContent).toContain("Testing");
+  expect(row("Claude Code").textContent).not.toContain("claude-small answered in");
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Test, Claude Code" }).disabled).toBe(true);
+  tested();
+  await vi.waitFor(() => expect(row("Claude Code").textContent).toContain("claude-small answered in"));
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Test, Claude Code" }).disabled).toBe(false);
+});
+
+test("a Test that the core refuses gives the button back with the reason", async () => {
+  const core = fakeCore();
+  core.models.plans.set("claude", asha);
+  const user = await settings(core);
+  await press(user, "Connect, Claude Code");
+  core.refusals.set("llm.providers.test", { code: "store_failed", detail: "disk full" });
+  await press(user, "Test, Claude Code");
+  await screen.findByRole("alert");
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Test, Claude Code" }).disabled).toBe(false);
 });
 
 test("Test says that it makes 1 small call and what that costs, until its answer names the cost", async () => {

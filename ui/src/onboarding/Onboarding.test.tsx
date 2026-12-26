@@ -6,7 +6,7 @@ import { type UserEvent, userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { eventChannel, type Resume, type Step } from "../api/types";
 import { violations } from "../tests/axe";
-import { type FakeCore, fakeCore, fakeDisplay, openPage, openResume } from "../tests/fakes";
+import { type FakeCore, fakeCore, fakeDisplay, hold, openPage, openResume } from "../tests/fakes";
 
 const resume: Resume = {
   markdown: "# Asha Raman\n\n- Built the billing service",
@@ -46,13 +46,6 @@ function pick(user: UserEvent, name: string, text: string, filename: string): Pr
 
 function editor(): Promise<HTMLTextAreaElement> {
   return screen.findByRole<HTMLTextAreaElement>("textbox", { name: "The text of your resume, in markdown" });
-}
-
-/** Holds the core's answer to `action` until the test lets it go. */
-function hold(core: FakeCore, action: string): () => void {
-  let answer = (): void => undefined;
-  core.holds.set(action, new Promise<void>((resolve) => (answer = resolve)));
-  return () => answer();
 }
 
 const readsOnce = "After the save, open/small reads your resume 1 time to suggest job titles. This call likely costs less than 2 cents.";

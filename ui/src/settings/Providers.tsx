@@ -91,6 +91,7 @@ function healthOf({ kept, known }: OptionProps, isPaused: boolean): Health {
   if (connection === null) return command === null ? "unset" : plan ? plans[plan] : "none";
   if (isPaused) return "paused";
   if (isShut(kept, known)) return "failed";
+  if (kept.busy.includes(provider)) return "testing";
   switch (connection.last_test?.state) {
     case "queued":
     case "running":
@@ -351,7 +352,7 @@ function Buttons({ shell, store, usage, inOnboarding, kept, known, holds, health
     if (state === "signed_in" && !inOnboarding && (connection === null || connection.refused)) {
       return (
         <>
-          {button(t("models.plan.connect"), () => store.connect({ provider }), strong)}
+          {button(t("models.plan.connect"), () => store.connect({ provider }), strong, kept.busy.includes(provider))}
           {remove}
           {isAllOff(kept) && note(readsResume(t, kept, known))}
         </>
@@ -435,7 +436,7 @@ function Option(props: OptionProps & { ring?: string }) {
       ))}
       {state.failed?.provider === provider && <Failure t={t} title={t("models.failed")} error={state.failed.error} />}
       <div role="status" className="empty:hidden">
-        <Verdict {...props} />
+        {health !== "testing" && <Verdict {...props} />}
       </div>
       {(form || needsKey(known)) && <KeyForm {...props} form={form} />}
     </li>

@@ -126,6 +126,13 @@ export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<Ap
   };
 }
 
+/** Holds the core's answer to `action` until the test lets it go. */
+export function hold(core: FakeCore, action: string): () => void {
+  let answer = (): void => undefined;
+  core.holds.set(action, new Promise<void>((resolve) => (answer = resolve)));
+  return () => answer();
+}
+
 export type FakeCore = ReturnType<typeof fakeCore>;
 
 class FakeQuery extends EventTarget {

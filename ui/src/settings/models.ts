@@ -16,6 +16,8 @@ export type Kept = {
   lists: Partial<Record<Provider, List | undefined>>;
   /** What the tool behind each plan said about its sign-in, once it answered. */
   plans: Partial<Record<Provider, Plan>>;
+  /** The providers whose connection or test the user asked for, until the core has done it. */
+  busy: readonly Provider[];
   /** The provider the user picked for all the work. */
   picked: Provider | undefined;
   /** The provider whose key and address the user types. */
@@ -138,7 +140,7 @@ export function startModels(changed: () => void): ModelsStore {
     const { routes, resume_waits } = await call("llm.routes.get", {});
     if (turn !== asked) return;
     const kept = { providers, pricesChecked: prices_checked, routes, resumeWaits: resume_waits };
-    show(state.phase === "kept" ? { ...state, ...kept } : { phase: "kept", ...kept, lists: {}, plans: {}, picked: undefined, form: undefined, failed: undefined });
+    show(state.phase === "kept" ? { ...state, ...kept } : { phase: "kept", ...kept, lists: {}, plans: {}, busy: [], picked: undefined, form: undefined, failed: undefined });
   }
 
   const relist = (): Promise<void> => refresh(() => call("llm.providers.list", {}));
@@ -209,6 +211,16 @@ export function startModels(changed: () => void): ModelsStore {
     }
   }
 
+  /** Keeps `provider` busy until `work` ends, so its row answers a press at once and takes no second one. */
+  async function busily(provider: Provider, work: () => Promise<void>): Promise<void> {
+    if (state.phase === "kept") change({ busy: [...state.busy, provider] });
+    try {
+      await work();
+    } finally {
+      if (state.phase === "kept") change({ busy: state.busy.filter((each) => each !== provider) });
+    }
+  }
+
   /** Says why the core did not connect `provider`: in its form, or above the list if it has none open. A plan is asked again who is signed in, so its row stops saying "Ready". */
   async function notConnected(provider: Provider, error: unknown): Promise<void> {
     if (state.phase === "kept" && state.form?.provider === provider) {
@@ -226,7 +238,7 @@ export function startModels(changed: () => void): ModelsStore {
     change({ failed: undefined });
     changeForm(provider, { provider, saving: true, error: undefined });
     try {
-      await refresh(() => call("llm.providers.connect", input));
+      await busily(provider, () => refresh(() => call("llm.providers.connect", input)));
     } catch (error: unknown) {
       await notConnected(provider, error);
       return;
@@ -294,8 +306,10 @@ export function startModels(changed: () => void): ModelsStore {
   }
 
   async function test(provider: Provider): Promise<void> {
-    const { id } = await call("llm.providers.test", { provider });
-    await showTest(id);
+    await busily(provider, async () => {
+      const { id } = await call("llm.providers.test", { provider });
+      await showTest(id);
+    });
   }
 
   async function route(next: SetRoute): Promise<void> {
