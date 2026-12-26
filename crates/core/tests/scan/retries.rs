@@ -222,6 +222,39 @@ async fn a_board_that_answers_too_late_is_read_on_its_second_try() -> Outcome {
 }
 
 #[tokio::test]
+async fn a_board_whose_reply_breaks_off_is_read_on_its_second_try() -> Outcome {
+    let boards = Boards::default();
+    let broken = Page::Text("{\"jobs\": [{\"title\": ".to_owned());
+    let turns = vec![broken, listed(&[job(1, "Engineer")])];
+    boards.set(GREENHOUSE_API, Page::InTurn(turns));
+    let app = following(boards, &[GREENHOUSE]).await?;
+    assert_eq!(last(&app.scan().await?, "state"), "succeeded");
+    assert_eq!(app.unread().await?, []);
+    assert_eq!(app.titles(json!({})).await?, ["Engineer"]);
+    assert_eq!(app.asked(GREENHOUSE_API), 2);
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_scan_that_no_board_answers_in_time_ends_as_no_network_after_its_first_boards() -> Outcome
+{
+    let boards = Boards::default();
+    let mut links = Vec::new();
+    for number in 0..40 {
+        let (link, api) = greenhouse(number);
+        boards.set(&api, Page::Never);
+        links.push(link);
+    }
+    let links: Vec<&str> = links.iter().map(String::as_str).collect();
+    let app = following(boards, &links).await?;
+    let events = app.scan().await?;
+    assert_eq!(last(&events, "error_code"), "network");
+    let asked = app.server.paths().len();
+    assert!(asked < 40, "{asked} requests for 40 boards");
+    Ok(())
+}
+
+#[tokio::test]
 async fn a_board_that_answers_too_late_2_times_is_named_as_timed_out_and_not_asked_again() -> Outcome
 {
     let boards = Boards::default();

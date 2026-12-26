@@ -206,6 +206,8 @@ fn a_short_form_inside_a_title_reads_as_its_words() {
         ("Product Manager", "Nurse, 7PM to 7AM", false),
         ("PM", "Laboratory Scientist, Oncology (PM Shift)", false),
         ("PM", "Property Accountant", false),
+        ("Program Manager", "PM, Payments", true),
+        ("Project Manager", "Payments - PM", true),
         ("SDE", "Software Engineer II", true),
         ("SWE", "Sr. Software Engineer", true),
         ("Senior SWE", "Sr. SDE", true),

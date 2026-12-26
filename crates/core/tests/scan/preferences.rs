@@ -1,4 +1,6 @@
+use findsyoujobs_store::{MIGRATIONS, Store};
 use serde_json::{Value, json};
+use tempfile::TempDir;
 
 use super::{
     App, Boards, DUTIES, GREENHOUSE, GREENHOUSE_API, LEVER, LEVER_API, NOW, Outcome, Page, last,
@@ -250,6 +252,8 @@ impl App {
         assert_eq!(counts["counts"]["left_out"], missed.len());
         assert_eq!(counts["unfiltered"], listed.len());
         assert_eq!(counts["to_score"], listed.len());
+        let left_out = self.call("jobs.list", json!({ "tab": "left_out" }));
+        assert_eq!(left_out.await?["to_score"], 0, "a score costs money");
         Ok((listed, missed))
     }
 }
@@ -474,5 +478,93 @@ async fn r5_10_each_board_counts_what_it_left_out() -> Outcome {
         .map(|source| &source["last_read"]["not_wanted"])
         .collect();
     assert_eq!(left_out, [&json!(1), &json!(0)]);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r5_10_an_old_job_that_is_left_out_is_not_folded_away_in_its_tab() -> Outcome {
+    let boards = Boards::default();
+    let old = json!({ "first_published": "2026-11-01T00:00:00Z" });
+    boards.list(GREENHOUSE_API, &[job("Baker", old)]);
+    let app = App::open(boards).await?;
+    app.follow(&[GREENHOUSE]).await?;
+    app.scan().await?;
+    let older = async |tab: &str| -> Result<_, Box<dyn std::error::Error>> {
+        let list = app.call("jobs.list", json!({ "tab": tab })).await?;
+        Ok((list["older"].clone(), list["jobs"][0]["is_older"].clone()))
+    };
+    assert_eq!(older("all").await?, (json!(1), json!(true)));
+    app.call("prefs.save", json!({ "titles": ["Pilot"] }))
+        .await?;
+    assert_eq!(older("left_out").await?, (json!(0), json!(false)));
+    Ok(())
+}
+
+#[tokio::test]
+async fn r5_11_a_new_pay_floor_leaves_out_the_stored_jobs_that_pay_less() -> Outcome {
+    let boards = Boards::default();
+    let paying = |title: &str, amounts: &str| {
+        let range = format!(
+            "<div class=\"title\">Pay</div><div class=\"pay-range\"><span>{amounts}</span></div>"
+        );
+        job(title, json!({ "content": format!("{DUTIES}{range}") }))
+    };
+    let jobs = [
+        paying("Baker", "$50,000 - $60,000 USD"),
+        paying("Pilot", "$90,000 - $190,000 USD"),
+        job("Writer", json!({})),
+    ];
+    boards.list(GREENHOUSE_API, &jobs);
+    let app = App::open(boards).await?;
+    app.follow(&[GREENHOUSE]).await?;
+    app.scan().await?;
+    for (currency, listed, missed) in [
+        ("USD", vec!["Pilot", "Writer"], vec!["Baker pay"]),
+        ("EUR", vec!["Baker", "Pilot", "Writer"], vec![]),
+    ] {
+        let floor = json!({ "pay_floor": { "amount": 100_000, "currency": currency } });
+        app.call("prefs.save", floor).await?;
+        let split = app.split().await?;
+        assert_eq!(split.0, listed, "{currency}");
+        assert_eq!(split.1, missed, "{currency}");
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn r2_2_the_jobs_and_the_last_scan_of_an_older_version_open_in_this_one() -> Outcome {
+    let boards = Boards::default();
+    let folder = TempDir::new()?;
+    let old = Store::open_with(folder.path(), &MIGRATIONS[..19])?;
+    let result = json!({ "boards": [{
+        "url": GREENHOUSE, "source": "greenhouse", "fetched": 1, "inserted": 1, "seen_again": 0,
+        "waiting": 0, "dropped": [], "closed": 0, "failure": null,
+    }] });
+    old.write(move |db| {
+        db.execute(
+            "INSERT INTO operations (id, kind, state, requested_by, result, created_at, finished_at)
+                VALUES ('old', 'scan', 'succeeded', 'user', ?1, ?2, ?2)",
+            (result.to_string(), NOW),
+        )?;
+        db.execute(
+            "INSERT INTO jobs (id, canonical_url, title, description, search_text, source, origin,
+                    ingested_at, feed_since)
+                VALUES ('kept', 'https://acme.example/1', 'Baker', 'You run Kafka.', 'baker acme',
+                    'greenhouse', 'scan', ?1, ?1)",
+            [NOW],
+        )?;
+        Ok(())
+    })
+    .await?;
+    old.close()?;
+    let server = boards.serve().await?;
+    let app = App::on(folder, boards, server, NOW).await?;
+    let last_scan = app.call("sources.list", json!({})).await?["last_scan"].clone();
+    assert_eq!(last_scan["read_none"], false);
+    assert_eq!(last_scan["unread"], json!([]));
+    for search in ["", "kafka", "bak"] {
+        let titles = app.titles(json!({ "search": search })).await?;
+        assert_eq!(titles, ["Baker"], "{search}");
+    }
     Ok(())
 }
