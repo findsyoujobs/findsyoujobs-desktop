@@ -43,7 +43,7 @@ struct Job {
 
 #[derive(Deserialize)]
 struct Employment {
-    label: String,
+    label: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -133,7 +133,8 @@ fn read(address: &Address, reply: &Reply) -> Result<Page, SourceError> {
             ),
             job_types: job
                 .type_of_employment
-                .map_or_else(Vec::new, |kind| JobType::from_text(&kind.label)),
+                .and_then(|kind| kind.label)
+                .map_or_else(Vec::new, |kind| JobType::from_text(&kind)),
             posted_at: moment(&posted_text),
             posted_text,
             ..Posting::default()
