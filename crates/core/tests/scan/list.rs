@@ -422,6 +422,7 @@ async fn a_search_finds_each_job_whose_text_holds_the_words_in_any_script() -> O
         "Plain text on python, sql, saas and a manager of 24 people in R&D",
         "Pay is \u{20b9}24LPA or \u{20bd}90K, on \u{201c}Excel\u{201d}\u{2026}Word\u{2014}and Miro\u{2122}\u{a0}boards\u{2022}Jira",
         "Javascript, pythonic, saaspool, sqlite, managers",
+        "Übergrößenträger für日本, абвг бвгд, ソフトウェアエンジニア",
     ];
     let jobs: Vec<Value> = (1..)
         .zip(texts)
@@ -477,6 +478,12 @@ async fn a_search_finds_each_job_whose_text_holds_the_words_in_any_script() -> O
         "büro",
         "sap",
         "größe",
+        "übergrößenträger",
+        "größenträger",
+        "абвгд",
+        "ソフトウェア",
+        "エンジニア",
+        "日本",
         "gr",
         "stra",
         "caf",

@@ -102,7 +102,7 @@ macro_rules! searched {
             UNION ALL
             SELECT word, job_split_text.rowid
             FROM names CROSS JOIN job_split_text
-                ON job_split_text MATCH '\"' || replace(ifnull(split_signs(name), name), '\"', '') || '\"'
+                ON job_split_text MATCH '\"' || replace(split_word(name), '\"', '') || '\"'
         ), searched AS MATERIALIZED (
             SELECT rowid AS at, id, posted_at, score AS listed_score, trashed_at IS NOT NULL AS is_trashed,
                 misses IS NOT NULL AS is_left_out, closed_at IS NOT NULL AS is_closed,
