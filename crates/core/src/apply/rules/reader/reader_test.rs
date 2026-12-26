@@ -172,7 +172,9 @@ fn a_right_answers_only_what_it_settles() {
 
 #[test]
 fn a_model_reads_only_a_question_about_work_with_no_word_of_the_law() {
-    let resume = Said::new("Built Kafka pipelines. Moved 40M visa payments. Settled refunds.");
+    let resume = Said::new(
+        "Built Kafka pipelines. Moved 40M visa payments. Settled refunds. An engineer for Indian banks.",
+    );
     for (label, control, choices, is_read) in [
         (
             "Do you know Kafka?",
@@ -218,6 +220,18 @@ fn a_model_reads_only_a_question_about_work_with_no_word_of_the_law() {
             false,
         ),
         ("What is home to you?", Control::LongText, &[], false),
+        (
+            "Are you an engineer with experience?",
+            Control::Radio,
+            &["Yes", "No"],
+            true,
+        ),
+        (
+            "Are you an Indian engineer with experience?",
+            Control::Radio,
+            &["Yes", "No"],
+            false,
+        ),
         ("Where do you work from?", Control::LongText, &[], false),
         (
             "Are you in a large team?",

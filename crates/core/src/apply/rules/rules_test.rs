@@ -1,6 +1,7 @@
 use super::gate::Proof;
 use super::*;
 use crate::applicant::WorkRight;
+use crate::apply::ask::{Answer, Material, checked};
 use crate::apply::legal_test::offer;
 use crate::prefs::PayFloor;
 
@@ -811,4 +812,86 @@ fn a_question_with_the_word_preferred_is_about_a_channel_only_when_it_offers_one
     assert_eq!(says(&me, &name, &[]), "writes Asha");
     let channel = field("Preferred contact method", Control::Radio, true);
     assert_eq!(says(&me, &channel, &["Phone", "Email"]), "picks Email");
+}
+
+#[test]
+fn an_employer_that_is_called_like_a_country_or_a_visa_hides_neither() {
+    for (company, label) in [
+        ("Jersey", "Are you authorized to work in Jersey?"),
+        ("Visa", "Do you agree that you have a visa?"),
+    ] {
+        let me = Me {
+            company: company.to_owned(),
+            ..me(Some(RightToWork::Unrestricted), "DE")
+        };
+        let asked = field(label, Control::Radio, true);
+        assert_eq!(says(&me, &asked, &YES_NO), "asks the candidate", "{label}");
+    }
+}
+
+#[test]
+fn a_text_whose_end_the_app_cut_gets_no_answer() {
+    let me = Me {
+        words: Said::new("Built Kafka pipelines"),
+        ..me(Some(RightToWork::Unrestricted), "DE")
+    };
+    let long = "to ".repeat(1_334);
+    for (label, control, options, says_it) in [
+        (
+            "Are you authorized to work in Germany?",
+            Control::Radio,
+            &YES_NO[..],
+            "picks Yes",
+        ),
+        (
+            "What interests you about this role?",
+            Control::LongText,
+            &[],
+            "asks a model",
+        ),
+    ] {
+        let mut asked = field(label, control, true);
+        assert_eq!(says(&me, &asked, options), says_it, "{label}");
+        asked.about = long.clone();
+        assert_eq!(says(&me, &asked, options), "asks the candidate", "{label}");
+    }
+}
+
+#[test]
+fn a_model_gets_no_box_and_no_question_with_a_visa_in_its_placeholder() {
+    let me = Me {
+        words: Said::new("Built pipelines in Python"),
+        ..me(None, "US")
+    };
+    let label = "Describe your experience with Python";
+    let mut story = field(label, Control::LongText, true);
+    assert_eq!(says(&me, &story, &[]), "asks a model");
+    story.format = "Tell us of your visa and citizenship".to_owned();
+    assert_eq!(says(&me, &story, &[]), "asks the candidate");
+    let label = "I have experience with Python";
+    let radio = field(label, Control::Radio, true);
+    assert_eq!(says(&me, &radio, &YES_NO), "asks a model");
+    let tick = field(label, Control::Checkbox, true);
+    assert_eq!(says(&me, &tick, &[]), "asks the candidate");
+}
+
+#[test]
+fn an_answer_of_a_model_is_kept_as_an_answer_of_a_model() -> Result<(), String> {
+    let answer = Answer {
+        id: 1,
+        answer: json!("I like data."),
+        evidence: String::new(),
+    };
+    let material = Material {
+        facts: String::new(),
+        resume: String::new(),
+        posting: String::new(),
+    };
+    let story = field("Why do you want this job?", Control::LongText, true);
+    let answer = checked(&answer, &story, &[], None, &material)?.ok_or("no answer")?;
+    let letter = Gated::letter(&answer, PathBuf::from("letter.pdf"));
+    for kept in [letter, Gated::model(answer)] {
+        assert_eq!((kept.source(), kept.proof), (Source::Model, Proof::Model));
+    }
+    Ok(())
 }
