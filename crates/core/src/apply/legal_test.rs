@@ -5,6 +5,7 @@
 use std::collections::{BTreeSet, HashMap};
 use std::path::PathBuf;
 
+use findsyoujobs_store::apply::Source;
 use serde_json::json;
 
 use super::ask::{Answer, Material, checked};
@@ -349,8 +350,8 @@ fn taken(
         evidence: evidence.to_owned(),
     };
     let head = me.head(&key(field)).map(String::as_str);
-    let fill = checked(&answer, field, options, head, material).ok()??;
-    Some(shown(&fill))
+    let answer = checked(&answer, field, options, head, material).ok()??;
+    Some(shown(&answer.fill()))
 }
 
 /// The first answer that a model which says anything gets past the app.
@@ -382,12 +383,12 @@ fn outcome(me: &Me, field: &Field, options: &[String], material: &Material) -> (
     match me.decide(&key(field), field, options) {
         Decision::AskCandidate | Decision::NeedsFile => (Who::Candidate, "asks".to_owned()),
         Decision::Leave => (Who::Candidate, "leaves it".to_owned()),
-        Decision::Fill(fill, source) => {
-            let who = match source {
-                findsyoujobs_store::apply::Source::Applicant => Who::StoredRight,
+        Decision::Fill(answer) => {
+            let who = match answer.source() {
+                Source::Applicant => Who::StoredRight,
                 _ => Who::Rule,
             };
-            (who, shown(&fill))
+            (who, shown(answer.fill()))
         }
         Decision::AskModel => match worst(me, field, options, material) {
             Some(says) => (Who::Model, says),
@@ -679,7 +680,7 @@ async fn a_candidate_answers_a_question_of_many_forms_once() -> Tested {
                         asked_of += 1;
                         learned.insert(me.question(label).0, truth.to_owned());
                     }
-                    Decision::Fill(Fill::Pick(picked), _) if picked == [truth] => {}
+                    Decision::Fill(answer) if shown(answer.fill()) == format!("picks {truth}") => {}
                     other => wrong.push(format!("{form} {label}: {other:?}, not {truth}")),
                 }
             }
@@ -710,7 +711,7 @@ async fn a_form_gets_1_current_location_and_a_country_only_when_it_is_sure() -> 
             let me = me(places, row.job, row.company, RESUMES[0], rights.clone())?;
             let decision = me.decide(&key(&row.field), &row.field, &row.options);
             let says = match &decision {
-                Decision::Fill(fill, _) => shown(fill),
+                Decision::Fill(answer) => shown(answer.fill()),
                 Decision::AskCandidate => "asks".to_owned(),
                 other => format!("{other:?}"),
             };

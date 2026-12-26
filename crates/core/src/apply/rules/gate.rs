@@ -1,0 +1,98 @@
+//! The answers that may go in a form. Each one carries a proof of where it comes from, and only this
+//! module makes one, so nothing else can put a word in the candidate's mouth.
+
+use std::path::PathBuf;
+
+use findsyoujobs_store::apply::Source;
+
+use super::Fill;
+use crate::apply::ask::Checked;
+
+/// Why an answer may leave the app.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Proof {
+    /// A value that says only itself, such as a name, a phone number or the stored pay.
+    Own(Source),
+    /// The right to work that the candidate stored for the country of the question.
+    Right,
+    /// The candidate's own reply to the same question.
+    Reply,
+    /// What the candidate wants or agrees to.
+    Will,
+    /// What the app itself knows, such as the employers the candidate applied to.
+    App(Source),
+    /// A line of the resume.
+    Resume,
+    /// What a model said, after the app checked it.
+    Model,
+}
+
+/// An answer with its proof.
+#[derive(Clone, Debug)]
+pub(in crate::apply) struct Gated {
+    fill: Fill,
+    pub(super) proof: Proof,
+}
+
+impl Gated {
+    pub(super) fn own(fill: Fill, source: Source) -> Self {
+        let proof = Proof::Own(source);
+        Self { fill, proof }
+    }
+
+    pub(super) fn right(fill: Fill) -> Self {
+        let proof = Proof::Right;
+        Self { fill, proof }
+    }
+
+    pub(super) fn reply(fill: Fill) -> Self {
+        let proof = Proof::Reply;
+        Self { fill, proof }
+    }
+
+    pub(super) fn will(fill: Fill) -> Self {
+        let proof = Proof::Will;
+        Self { fill, proof }
+    }
+
+    pub(super) fn app(fill: Fill, source: Source) -> Self {
+        let proof = Proof::App(source);
+        Self { fill, proof }
+    }
+
+    pub(super) fn resume(fill: Fill) -> Self {
+        let proof = Proof::Resume;
+        Self { fill, proof }
+    }
+
+    pub fn model(answer: Checked) -> Self {
+        Self {
+            fill: answer.fill(),
+            proof: Proof::Model,
+        }
+    }
+
+    /// The file that the app printed of a model's text.
+    pub fn letter(_: &Checked, file: PathBuf) -> Self {
+        Self {
+            fill: Fill::File(file),
+            proof: Proof::Model,
+        }
+    }
+
+    pub fn fill(&self) -> &Fill {
+        &self.fill
+    }
+
+    /// What the store keeps of the proof.
+    pub fn source(&self) -> Source {
+        match self.proof {
+            Proof::Own(source) | Proof::App(source) => source,
+            Proof::Right => Source::Applicant,
+            Proof::Reply => Source::Candidate,
+            Proof::Will => Source::Rule,
+            Proof::Resume => Source::Resume,
+            Proof::Model => Source::Model,
+        }
+    }
+}

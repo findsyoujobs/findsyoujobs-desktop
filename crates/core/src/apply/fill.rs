@@ -10,7 +10,7 @@ use serde_json::json;
 
 use super::ask::{self, Material};
 use super::form::{Choice, Control, FieldKey, Sheet, Spot, same_text};
-use super::rules::{Decision, Fill, Me, Part, SOURCE, is_phone_code};
+use super::rules::{Decision, Fill, Gated, Me, Part, SOURCE, is_phone_code};
 use super::words::Said;
 use crate::browser::{BrowserError, PageError};
 use crate::clock::Deadline;
@@ -239,15 +239,17 @@ impl Filler {
             let options = self.options(&spot).await?;
             let decision = self.me.decide(&spot.key, &spot.field, &options);
             let decision = match (decision, wrong) {
-                (Decision::Fill(fill, _), Some(wrong)) if wrong.refused.contains(&said(&fill)) => {
+                (Decision::Fill(answer), Some(wrong))
+                    if wrong.refused.contains(&said(answer.fill())) =>
+                {
                     self.other(&spot, wrong)?
                 }
                 (decision, _) => decision,
             };
             keys.push(spot.key.clone());
             match decision {
-                Decision::Fill(fill, source) => self.keep(&spot, Some(fill), source),
-                Decision::Leave => self.keep(&spot, None, Source::LeftEmpty),
+                Decision::Fill(answer) => self.keep(&spot, Some(answer)),
+                Decision::Leave => self.keep(&spot, None),
                 Decision::AskCandidate => unknown.push((spot, options)),
                 Decision::NeedsFile => {
                     let label = spot.field.label;
@@ -264,20 +266,21 @@ impl Filler {
         if !asked.is_empty() {
             let mut answers = ask::answers(&self.run, &self.material, &asked).await?;
             for (at, asked) in asked.into_iter().enumerate() {
-                let fill = match answers.remove(&at) {
-                    Some(Fill::Text(letter)) if asked.spot.field.control == Control::File => {
-                        Some(Fill::File(self.letter(&letter).await?))
+                let Some(checked) = answers.remove(&at) else {
+                    match asked.spot.field.required {
+                        true => unknown.push((asked.spot, asked.options)),
+                        false => self.keep(&asked.spot, None),
                     }
-                    fill => fill,
+                    continue;
                 };
-                match fill {
-                    Some(fill) => {
-                        self.refuse_twice(&asked.spot.key, &fill)?;
-                        self.keep(&asked.spot, Some(fill), Source::Model);
+                let answer = match checked.text() {
+                    Some(letter) if asked.spot.field.control == Control::File => {
+                        Gated::letter(&checked, self.letter(letter).await?)
                     }
-                    None if asked.spot.field.required => unknown.push((asked.spot, asked.options)),
-                    None => self.keep(&asked.spot, None, Source::LeftEmpty),
-                }
+                    _ => Gated::model(checked),
+                };
+                self.refuse_twice(&asked.spot.key, answer.fill())?;
+                self.keep(&asked.spot, Some(answer));
             }
         }
         if !unknown.is_empty() {
@@ -292,12 +295,12 @@ impl Filler {
 
     /// Another way to say what the form refused.
     fn other(&self, spot: &Spot, wrong: &Wrong) -> Result<Decision, Stop> {
-        let phone = self.me.national_phone();
-        let phone = phone.filter(|phone| !wrong.refused.contains(phone));
+        let phone = self.me.phone_apart();
+        let phone = phone.filter(|phone| !wrong.refused.contains(&said(phone.fill())));
         if Said::new(&spot.field.label).has_any(&["phone", "mobile", "telephone"])
             && let Some(phone) = phone
         {
-            return Ok(Decision::Fill(Fill::Text(phone), Source::Applicant));
+            return Ok(Decision::Fill(phone));
         }
         Err(refused(&spot.key, &wrong.error))
     }
@@ -309,7 +312,9 @@ impl Filler {
         }
     }
 
-    fn keep(&mut self, spot: &Spot, fill: Option<Fill>, source: Source) {
+    fn keep(&mut self, spot: &Spot, answer: Option<Gated>) {
+        let source = answer.as_ref().map_or(Source::LeftEmpty, Gated::source);
+        let fill = answer.map(|answer| answer.fill().clone());
         let is_text = matches!(spot.field.control, Control::Text | Control::LongText);
         let is_written_over = is_text && self.first.get(&spot.key) != Some(&spot.field.value);
         let fill = fill.or_else(|| is_written_over.then(|| Fill::Text(String::new())));

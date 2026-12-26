@@ -13,6 +13,12 @@ use crate::applicant::{Facts, Notice, RightToWork, day};
 use crate::countries::{COUNTRIES, Country};
 use crate::places::Located;
 
+mod gate;
+#[cfg(test)]
+mod rules_test;
+
+pub(super) use gate::Gated;
+
 /// Everything the app may say about the candidate and the job.
 pub(super) struct Me {
     pub facts: Facts,
@@ -83,7 +89,7 @@ pub(super) enum Fill {
 /// What a rule says of a field.
 #[derive(Clone, Debug)]
 pub(super) enum Decision {
-    Fill(Fill, Source),
+    Fill(Gated),
     /// It stays as it is.
     Leave,
     /// No rule knows the answer, and a model may.
@@ -305,7 +311,7 @@ impl Me {
             };
             let say = Answer::Say(answer.clone(), want);
             if let Some(fill) = fitted(field, options, say) {
-                return Decision::Fill(fill, Source::Candidate);
+                return Decision::Fill(Gated::reply(fill));
             }
             return missing(field);
         }
@@ -316,7 +322,7 @@ impl Me {
             let goes_on = self.head(key).map(|head| Span::of(head).is_open);
             return match goes_on {
                 Some(goes_on) if label.has_any(&["currently", "current", "present"]) => {
-                    Decision::Fill(Fill::Tick(goes_on), Source::Resume)
+                    Decision::Fill(Gated::resume(Fill::Tick(goes_on)))
                 }
                 _ => tick(field, &label),
             };
@@ -355,7 +361,7 @@ impl Me {
             return Decision::Leave;
         }
         if says(&["resume", "cv", "curriculum vitae", "lebenslauf"]) {
-            return Decision::Fill(Fill::File(self.resume.clone()), Source::Resume);
+            return Decision::Fill(Gated::resume(Fill::File(self.resume.clone())));
         }
         match field.required {
             true => Decision::NeedsFile,
@@ -389,7 +395,7 @@ impl Me {
         let found = |answer: Option<Answer>| {
             let fill = answer.and_then(|answer| fitted(field, options, answer));
             Some(match fill {
-                Some(fill) => Decision::Fill(fill, Source::Resume),
+                Some(fill) => Decision::Fill(Gated::resume(fill)),
                 None if field.required => Decision::AskCandidate,
                 None => Decision::Leave,
             })
@@ -422,7 +428,7 @@ impl Me {
         let own = |text: &str| (!text.is_empty()).then(|| text.to_owned());
         let give = |answer: Answer, source: Source| {
             Some(match fitted(field, options, answer) {
-                Some(fill) => Decision::Fill(fill, source),
+                Some(fill) => Decision::Fill(Gated::own(fill, source)),
                 None => Decision::AskModel,
             })
         };
@@ -433,17 +439,19 @@ impl Me {
             ),
             None => Some(missing(field)),
         };
-        let yes_or_no = |yes: bool, source: Source| {
+        let yes_or_no = |yes: bool, proven: &dyn Fn(Fill) -> Gated| {
             let say = match yes {
                 true => Answer::Say("Yes".to_owned(), Want::Yes),
                 false => Answer::Say("No".to_owned(), Want::No),
             };
             Some(match fitted(field, options, say) {
-                Some(fill) => Decision::Fill(fill, source),
+                Some(fill) => Decision::Fill(proven(fill)),
                 None if field.required => Decision::AskModel,
                 None => Decision::Leave,
             })
         };
+
+        let by_app = |source| move |fill| Gated::app(fill, source);
 
         if label.has_any(&SECRETS) {
             return Some(missing(field));
@@ -475,7 +483,7 @@ impl Me {
                 Some(days) => {
                     let start = later(self.today, days);
                     match fitted(field, options, Answer::Day(start)) {
-                        Some(fill) => Decision::Fill(fill, Source::Applicant),
+                        Some(fill) => Decision::Fill(Gated::app(fill, Source::Applicant)),
                         None => self.notice(field, options, days),
                     }
                 }
@@ -487,7 +495,7 @@ impl Me {
         if (label.has_any(&SELF_ID) || is_about_health) && !label.has("accommodation") {
             let decline = Want::Decline.among(options).map(|at| options[at].clone());
             return Some(match decline {
-                Some(option) => Decision::Fill(Fill::Pick(vec![option]), Source::Rule),
+                Some(option) => Decision::Fill(Gated::own(Fill::Pick(vec![option]), Source::Rule)),
                 None if field.required => Decision::AskCandidate,
                 None => Decision::Leave,
             });
@@ -495,7 +503,7 @@ impl Me {
         if label.has_any(&["referred", "referral", "referrer", "who referred you"])
             && !label.has_any(&["how did you hear", "hear about"])
         {
-            return yes_or_no(false, Source::Rule);
+            return yes_or_no(false, &by_app(Source::Rule));
         }
         if label.has_any(&[
             "how did you hear",
@@ -539,7 +547,7 @@ impl Me {
         {
             let name = Said::new(&self.company);
             let before = self.applied_to.iter().any(|one| Said::new(one) == name);
-            return yes_or_no(before, Source::Rule);
+            return yes_or_no(before, &by_app(Source::Rule));
         }
         if label.has_any(&["worked", "employed", "employee", "work for"])
             && label.has_any(&[
@@ -566,7 +574,7 @@ impl Me {
                 .jobs
                 .iter()
                 .any(|job| Said::new(job).has(name.key()));
-            return yes_or_no(was, Source::Resume);
+            return yes_or_no(was, &by_app(Source::Resume));
         }
         if label.has_any(&[
             "18 years",
@@ -575,7 +583,7 @@ impl Me {
             "legal working age",
             "legal age",
         ]) {
-            return yes_or_no(true, Source::Rule);
+            return yes_or_no(true, &by_app(Source::Rule));
         }
         let offers = |want: &Want| want.among(options).is_some();
         if is_choice && offers(&Want::Yes) && offers(&Want::No) {
@@ -593,15 +601,18 @@ impl Me {
                 "hybrid",
             ]);
             if is_flexible && !label.has_any(SKILL) {
-                return yes_or_no(true, Source::Rule);
+                return yes_or_no(true, &Gated::will);
             }
         }
         if is_choice && label.has_any(&MARKETING) && offers(&Want::No) {
-            return yes_or_no(false, Source::Rule);
+            return yes_or_no(false, &Gated::will);
         }
         if options.len() <= 2 && is_choice && label.has_any(&CONSENT) && !label.has("sponsorship") {
             let say = Answer::Say(String::new(), Want::FirstOf(AGREE));
-            return give(say, Source::Rule);
+            return Some(match fitted(field, options, say) {
+                Some(fill) => Decision::Fill(Gated::will(fill)),
+                None => Decision::AskModel,
+            });
         }
         if label.is_any(&[
             "date",
@@ -621,13 +632,17 @@ impl Me {
             || is_phone_code(field)
         {
             return Some(match self.phone_code(options) {
-                Some(option) => Decision::Fill(Fill::Pick(vec![option]), Source::Applicant),
+                Some(option) => {
+                    let fill = Fill::Pick(vec![option]);
+                    Decision::Fill(Gated::own(fill, Source::Applicant))
+                }
                 None if options.is_empty() => {
                     let name = self.phone_country().map(|country| country.name.to_owned());
                     match (name, self.dial_code()) {
                         (Some(name), Some(code)) => {
                             let want = Want::PhoneCode(code, self.phone_country());
-                            Decision::Fill(Fill::Search(name, want), Source::Applicant)
+                            let fill = Fill::Search(name, want);
+                            Decision::Fill(Gated::own(fill, Source::Applicant))
                         }
                         _ => missing(field),
                     }
@@ -760,7 +775,9 @@ impl Me {
                 return Some(missing(field));
             };
             let fill = fitted(field, options, Answer::Say(text.clone(), want));
-            Some(fill.map_or(missing(field), |fill| Decision::Fill(fill, Source::Posting)))
+            Some(fill.map_or(missing(field), |fill| {
+                Decision::Fill(Gated::app(fill, Source::Posting))
+            }))
         };
         if label.is_any(&[
             "address",
@@ -890,9 +907,7 @@ impl Me {
             (_, true) => fitted(field, options, Answer::Say("Yes".to_owned(), Want::Yes)),
             (_, false) => fitted(field, options, Answer::Say("No".to_owned(), Want::No)),
         });
-        Some(fill.map_or(missing(field), |fill| {
-            Decision::Fill(fill, Source::Applicant)
-        }))
+        Some(fill.map_or(missing(field), |fill| Decision::Fill(Gated::right(fill))))
     }
 
     /// Whether the candidate may work in the country that a question names, or in the job's.
@@ -937,7 +952,7 @@ impl Me {
             _ => Want::Number(amount),
         };
         match fitted(field, options, Answer::Say(text, want)) {
-            Some(fill) => Decision::Fill(fill, Source::Applicant),
+            Some(fill) => Decision::Fill(Gated::app(fill, Source::Applicant)),
             None => Decision::AskModel,
         }
     }
@@ -985,7 +1000,9 @@ impl Me {
         };
         let shown = f64::from(amount) / if in_lakhs { 100_000.0 } else { 1.0 };
         let fill = fitted(field, options, Answer::Say(text, Want::Number(shown)));
-        Some(fill.map_or(Decision::AskModel, |fill| Decision::Fill(fill, source)))
+        Some(fill.map_or(Decision::AskModel, |fill| {
+            Decision::Fill(Gated::own(fill, source))
+        }))
     }
 
     fn phone_country(&self) -> Option<&'static Country> {
@@ -1026,8 +1043,14 @@ impl Me {
         want.among(options).map(|at| options[at].clone())
     }
 
+    /// The phone number for a form that refuses the country code.
+    pub fn phone_apart(&self) -> Option<Gated> {
+        let phone = Fill::Text(self.national_phone()?);
+        Some(Gated::own(phone, Source::Applicant))
+    }
+
     /// The phone number for a form that asks the country code in a field of its own.
-    pub fn national_phone(&self) -> Option<String> {
+    fn national_phone(&self) -> Option<String> {
         let code = self.dial_code()?;
         let rest = self.facts.phone.strip_prefix(&code)?;
         Some(rest.trim_start_matches([' ', '-']).to_owned())
@@ -1107,13 +1130,13 @@ fn missing(field: &Field) -> Decision {
 
 fn tick(field: &Field, label: &Said) -> Decision {
     if field.required {
-        return Decision::Fill(Fill::Tick(true), Source::Rule);
+        return Decision::Fill(Gated::will(Fill::Tick(true)));
     }
     if label.has_any(&MARKETING) || !label.has_any(&CONSENT) {
         return Decision::Leave;
     }
     match label.has_any(&["certify", "attest", "declare", "true and complete"]) {
-        true => Decision::Fill(Fill::Tick(true), Source::Rule),
+        true => Decision::Fill(Gated::will(Fill::Tick(true))),
         false => Decision::Leave,
     }
 }
@@ -1285,237 +1308,4 @@ fn later(from: [u32; 3], days: u32) -> [u32; 3] {
 /// The options of a field that shows them all the time.
 pub(super) fn shown(choices: &[Choice]) -> Vec<String> {
     choices.iter().map(|choice| choice.label.clone()).collect()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::applicant::WorkRight;
-
-    const YES_NO: [&str; 2] = ["Yes", "No"];
-
-    /// A candidate who said `right` of Germany, for a job in the country `job`.
-    fn me(right: Option<RightToWork>, job: &str) -> Me {
-        let facts = Facts {
-            work_rights: vec![WorkRight {
-                country: "DE".to_owned(),
-                right,
-            }],
-            ..Facts::default()
-        };
-        let country = COUNTRIES.iter().find(|country| country.code == job);
-        Me {
-            facts,
-            about: About::default(),
-            place: country.map(|country| Located {
-                city: None,
-                region: None,
-                country,
-            }),
-            floor: None,
-            learned: HashMap::new(),
-            company: "Kelpie Pay".to_owned(),
-            applied_to: Vec::new(),
-            today: [2026, 12, 25],
-            resume: PathBuf::new(),
-            has_code_apart: false,
-        }
-    }
-
-    fn field(label: &str, control: Control, required: bool) -> Field {
-        Field {
-            section: String::new(),
-            within: String::new(),
-            label: label.to_owned(),
-            control,
-            kind: String::new(),
-            required,
-            multiple: control == Control::Checkboxes,
-            value: String::new(),
-            on: false,
-            limit: None,
-            format: String::new(),
-            trap: false,
-            error: None,
-            refusal: None,
-            about: String::new(),
-            choices: Vec::new(),
-        }
-    }
-
-    /// What `me` says to a field, as 1 word and the answer.
-    fn says(me: &Me, field: &Field, options: &[&str]) -> String {
-        let key = FieldKey {
-            section: String::new(),
-            within: String::new(),
-            label: field.label.clone(),
-            nth: 0,
-        };
-        let options: Vec<String> = options.iter().map(|&option| option.to_owned()).collect();
-        match me.decide(&key, field, &options) {
-            Decision::Fill(Fill::Pick(labels), _) => format!("picks {}", labels.join(", ")),
-            Decision::Fill(Fill::Text(text), _) => format!("writes {text}"),
-            Decision::Fill(Fill::Tick(on), _) => format!("ticks {on}"),
-            Decision::Fill(fill, _) => format!("fills {fill:?}"),
-            Decision::Leave => "leaves it".to_owned(),
-            Decision::AskModel => "asks a model".to_owned(),
-            Decision::AskCandidate => "asks the candidate".to_owned(),
-            Decision::NeedsFile => "needs a file".to_owned(),
-        }
-    }
-
-    const PERMITS: [&str; 16] = [
-        "Are you legally authorized to work in Germany?",
-        "Are you able to legally work in Germany?",
-        "Are you able to work in Germany?",
-        "Do you have the legal right to work here?",
-        "Do you have authorization to work in this country?",
-        "Can you give proof of your eligibility to work?",
-        "Do you hold a valid residence permit?",
-        "Are you willing to sort out your own visa?",
-        "Do you need a visa to work in Germany?",
-        "Will you require visa support?",
-        "Will you now or in the future require sponsorship?",
-        "Which visa do you hold?",
-        "What is your immigration status?",
-        "Are you comfortable with a role that has no visa sponsorship?",
-        "I confirm that I have a work permit",
-        "I can work in Germany without sponsorship",
-    ];
-
-    #[test]
-    fn no_rule_and_no_model_answers_a_permit_question_the_candidate_left_open() {
-        for right in [None, Some(RightToWork::Unrestricted)] {
-            let job = if right.is_none() { "DE" } else { "FR" };
-            let me = me(right, job);
-            for label in PERMITS {
-                if right.is_some() && label.contains("Germany") {
-                    continue;
-                }
-                for (control, options) in [
-                    (Control::Radio, &YES_NO[..]),
-                    (Control::Text, &[]),
-                    (Control::Checkbox, &[]),
-                ] {
-                    let asked = says(&me, &field(label, control, true), options);
-                    assert_eq!(asked, "asks the candidate", "{label} {control:?} {job}");
-                    let left = says(&me, &field(label, control, false), options);
-                    assert_eq!(left, "leaves it", "{label} {control:?} {job}");
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn a_permit_question_gets_what_the_candidate_said_and_nothing_more() {
-        use RightToWork::{SponsorshipLater, SponsorshipNow, Unrestricted};
-        let authorized = "Are you legally authorized to work in Germany?";
-        let sponsored = "Will you require visa support to work in Germany?";
-        let box_authorized = "I am authorized to work in Germany";
-        let box_alone = "I can work in Germany without sponsorship";
-        let box_sponsored = "I will require sponsorship";
-        for (right, answers, ticks) in [
-            (
-                Unrestricted,
-                ["picks Yes", "picks No"],
-                ["ticks true", "ticks true", "leaves it"],
-            ),
-            (
-                SponsorshipLater,
-                ["picks Yes", "picks Yes"],
-                ["ticks true", "leaves it", "ticks true"],
-            ),
-            (
-                SponsorshipNow,
-                ["picks No", "picks Yes"],
-                ["leaves it", "leaves it", "ticks true"],
-            ),
-        ] {
-            let me = me(Some(right), "DE");
-            for (label, answer) in [authorized, sponsored].into_iter().zip(answers) {
-                let field = field(label, Control::Radio, true);
-                assert_eq!(says(&me, &field, &YES_NO), answer, "{label} {right:?}");
-            }
-            let boxes = [box_authorized, box_alone, box_sponsored];
-            for (label, tick) in boxes.into_iter().zip(ticks) {
-                let field = field(label, Control::Checkbox, false);
-                assert_eq!(says(&me, &field, &[]), tick, "{label} {right:?}");
-            }
-        }
-        let me = me(Some(Unrestricted), "DE");
-        let status = ["Citizen", "Permanent resident", "Visa holder"];
-        let asked = field("What is your work authorization?", Control::Radio, true);
-        assert_eq!(says(&me, &asked, &status), "asks the candidate");
-        let must = field(box_sponsored, Control::Checkbox, true);
-        assert_eq!(says(&me, &must, &[]), "asks the candidate");
-    }
-
-    #[test]
-    fn a_permit_answer_for_a_country_the_form_does_not_name_stays_in_that_country() {
-        let label = "Are you authorized to work in the country of this job?";
-        let mut german = me(None, "DE");
-        let (key, asked) = german.question(label);
-        assert_eq!(asked, format!("{label} (Germany)"));
-        german.learned = HashMap::from([(key, "Yes".to_owned())]);
-        let radio = field(label, Control::Radio, true);
-        let tick = field(label, Control::Checkbox, true);
-        assert_eq!(says(&german, &radio, &YES_NO), "picks Yes");
-        assert_eq!(says(&german, &tick, &[]), "ticks true");
-        let french = Me {
-            learned: german.learned,
-            ..me(None, "FR")
-        };
-        assert_eq!(says(&french, &radio, &YES_NO), "asks the candidate");
-        let (key, asked) = french.question("Are you authorized to work in Germany?");
-        assert_eq!(key, "are you authorized to work in germany");
-        assert_eq!(asked, "Are you authorized to work in Germany?");
-    }
-
-    #[test]
-    fn a_notice_with_no_days_and_no_last_day_goes_to_the_candidate() {
-        let asked = "What is your notice period?";
-        for (notice, answer) in [
-            (Notice::Working { days: None }, "asks the candidate"),
-            (Notice::Serving { last_day: None }, "asks the candidate"),
-            (Notice::Working { days: Some(60) }, "writes 60 days"),
-        ] {
-            let mut me = me(None, "DE");
-            me.facts.notice = Some(notice.clone());
-            let field = field(asked, Control::Text, true);
-            assert_eq!(says(&me, &field, &[]), answer, "{notice:?}");
-        }
-    }
-
-    #[test]
-    fn a_question_that_only_sounds_like_a_permit_keeps_its_own_rule() {
-        let me = me(None, "DE");
-        for (label, control, says_it) in [
-            (
-                "Are you able to work in our Berlin office 3 days a week?",
-                Control::Radio,
-                "picks Yes",
-            ),
-            (
-                "Do you have experience with Visa and Mastercard payments?",
-                Control::Radio,
-                "asks a model",
-            ),
-            (
-                "I authorize Kelpie Pay to keep my data",
-                Control::Checkbox,
-                "ticks true",
-            ),
-        ] {
-            let options = if control == Control::Radio {
-                &YES_NO[..]
-            } else {
-                &[]
-            };
-            assert_eq!(
-                says(&me, &field(label, control, true), options),
-                says_it,
-                "{label}"
-            );
-        }
-    }
 }

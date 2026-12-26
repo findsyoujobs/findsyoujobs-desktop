@@ -45,6 +45,23 @@ pub(super) struct Answer {
     pub evidence: String,
 }
 
+/// What a model said, once the app checked it. Only [`checked`] makes one.
+#[derive(Clone, Debug)]
+pub(super) struct Checked(Fill);
+
+impl Checked {
+    pub fn fill(self) -> Fill {
+        self.0
+    }
+
+    pub fn text(&self) -> Option<&str> {
+        match &self.0 {
+            Fill::Text(text) => Some(text),
+            _ => None,
+        }
+    }
+}
+
 /// 1 text as words alone, so a quote is found whatever its line breaks and its marks.
 struct Text(String);
 
@@ -68,7 +85,7 @@ pub(super) async fn answers(
     run: &OpCtx,
     material: &Material,
     asked: &[Asked],
-) -> Result<HashMap<usize, Fill>, CoreError> {
+) -> Result<HashMap<usize, Checked>, CoreError> {
     let mut request = Request {
         kind: Kind::Apply,
         system: PROMPT.to_owned(),
@@ -171,14 +188,14 @@ fn read(reply: &str) -> Result<Vec<Answer>, CoreError> {
     Ok(answers.answers)
 }
 
-/// The fill that an answer makes, `None` when the model knows no answer, or why the app refuses it.
+/// The answer in the form that the field takes, `None` when the model knows no answer, or why the app refuses it.
 pub(super) fn checked(
     answer: &Answer,
     field: &Field,
     options: &[String],
     head: Option<&str>,
     material: &Material,
-) -> Result<Option<Fill>, String> {
+) -> Result<Option<Checked>, String> {
     let texts = match &answer.answer {
         Value::Null => return Ok(None),
         Value::String(text) if text.trim().is_empty() => return Ok(None),
@@ -207,7 +224,7 @@ pub(super) fn checked(
         } else {
             proven(&answer.evidence, &field.label, &own)?;
         }
-        return Ok((!texts.is_empty()).then_some(Fill::Pick(texts)));
+        return Ok((!texts.is_empty()).then_some(Checked(Fill::Pick(texts))));
     }
     let [text] = &texts[..] else {
         return Err("it takes 1 text".to_owned());
@@ -238,12 +255,12 @@ pub(super) fn checked(
     if field.kind == "number" && !is_number {
         return Err("the field takes a number alone".to_owned());
     }
-    Ok(Some(match field.control {
+    Ok(Some(Checked(match field.control {
         Control::Combobox | Control::Prompt | Control::Typeahead | Control::Menu => {
             Fill::Search(text.clone(), Want::Named(text.clone()))
         }
         _ => Fill::Text(text.clone()),
-    }))
+    })))
 }
 
 /// Whether the resume says what an answer rests on. A question that names a number, such as
