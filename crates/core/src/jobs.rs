@@ -11,6 +11,7 @@ use crate::app::NoOutput;
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
 use crate::places;
+use crate::postings;
 use crate::scoring::Fit;
 use crate::search::SearchPart;
 use crate::settings::known;
@@ -177,6 +178,8 @@ pub struct Job {
     pub workplace: Workplace,
     /// The posting's text, 1 line for each paragraph and "- " before a list item.
     pub description: String,
+    /// Whether the app left the text on the job's board. `jobs.read` gets it.
+    pub is_unread: bool,
     #[cfg_attr(feature = "schema", schemars(range(min = LEAST, max = MOST)))]
     pub posted_at: Option<i64>,
     /// The kind of job board, such as `greenhouse`.
@@ -221,8 +224,8 @@ pub struct Duplicate {
     pub same_percent: u8,
 }
 
-/// The job that `jobs.get`, `jobs.trash` or `jobs.restore` is about.
-#[derive(Deserialize)]
+/// The job that `jobs.get`, `jobs.read`, `jobs.trash` or `jobs.restore` is about.
+#[derive(Clone, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct JobInput {
@@ -356,6 +359,7 @@ pub async fn get(ctx: Ctx, input: JobInput) -> Result<Job, CoreError> {
         names_place: names_a_place(&job.location_text),
         location: job.location_text,
         description: job.description,
+        is_unread: job.is_unread,
         posted_at: job.posted_at,
         source: job.source,
         pay: Pay::of(job.pay),
@@ -377,7 +381,12 @@ pub async fn trash(ctx: Ctx, input: JobInput) -> Result<Job, CoreError> {
     get(ctx, input).await
 }
 
+/// Takes a job out of the trash, or brings 1 that the search left out into the list, with its text.
 pub async fn restore(ctx: Ctx, input: JobInput) -> Result<Job, CoreError> {
+    let job = get(ctx.clone(), input.clone()).await?;
+    if job.trashed_at.is_none() && job.misses.is_some() {
+        postings::read(ctx.clone(), input.clone()).await?;
+    }
     let (id, now) = (input.id.clone(), ctx.clock.now());
     ctx.store
         .write(move |db| jobs::restore(db, &id, now))

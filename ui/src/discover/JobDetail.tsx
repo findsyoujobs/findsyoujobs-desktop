@@ -9,7 +9,7 @@ import { Avatar } from "../Avatar";
 import { Fit, type Setting } from "./Fit";
 import { Ring } from "./Score";
 import type { DiscoverStore, Failed } from "./store";
-import { ago, boardName, moment, payWords, place } from "./words";
+import { ago, boardName, moment, parts, payWords, place } from "./words";
 
 const quiet = "flex min-h-[38px] shrink-0 items-center gap-2 rounded-[10px] bg-fill px-3.5 text-[13.5px] font-semibold";
 const small = "min-h-[31px] shrink-0 rounded-[9px] bg-panel px-3 text-[12.5px] font-semibold shadow-flat";
@@ -61,6 +61,13 @@ function States(props: Props) {
           </button>
         </State>
       )}
+      {job.misses !== null && job.trashed_at === null && (
+        <State icon="filter" title={t("discover.left_out.title")} line={t("discover.left_out.line", { part: t(parts[job.misses]) })}>
+          <button type="button" onClick={() => store.restore(job.id)} className={small}>
+            {t("discover.left_out.back")}
+          </button>
+        </State>
+      )}
       {job.closed_at !== null && (
         <State
           icon="clock"
@@ -88,11 +95,17 @@ function blocksOf(text: string): Block[] {
   return blocks;
 }
 
-function Posting({ shell: { t, settings }, job }: Props) {
+function Posting({ shell: { t, settings }, store, job, failed }: Props & { failed: Failed | undefined }) {
   const facts = { board: boardName(job.source), when: job.last_seen_at === null ? "" : moment(settings.language, job.last_seen_at) };
   return (
     <section aria-label={t("discover.posting")} className="flex max-w-[680px] flex-col gap-3">
       <h3 className="text-[15px] font-extrabold">{t("discover.posting")}</h3>
+      {failed?.act === "read" && <Failure t={t} title={t("discover.failed.read")} error={failed.error} again={t("failed.retry")} retry={() => store.readText(job.id)} />}
+      {job.is_unread && failed?.act !== "read" && (
+        <p role="status" className="text-[13px] font-semibold text-accText">
+          {t("discover.reading", facts)}
+        </p>
+      )}
       <div dir="auto" className="flex flex-col gap-3 text-[14.5px] leading-[1.6] font-normal wrap-anywhere">
         {blocksOf(job.description).map(({ list, lines }, at) =>
           list ? (
@@ -212,7 +225,7 @@ export function JobDetail(props: Props & Tracking & { failed: Failed | undefined
       {job.is_tracked && <Started shell={shell} job={job} applications={applications} track={track} />}
       <States shell={shell} store={store} job={job} />
       <Fit shell={shell} store={store} job={job} missing={missing} failed={failed} />
-      <Posting shell={shell} store={store} job={job} />
+      <Posting shell={shell} store={store} job={job} failed={failed} />
     </article>
   );
 }

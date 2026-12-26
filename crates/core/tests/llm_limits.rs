@@ -259,6 +259,7 @@ fn posting(number: u32) -> ScannedJob {
         },
         source: "greenhouse",
         board_url: Some("https://boards.greenhouse.io/acme".to_owned()),
+        job_types: "[]".to_owned(),
         trust_flags: "[]".to_owned(),
         search_text: format!("engineer {number}"),
         role_key: None,

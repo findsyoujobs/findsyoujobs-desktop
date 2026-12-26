@@ -153,7 +153,7 @@ export function Fit(props: Props) {
   const { t, settings } = shell;
   const { fit } = job;
   const isIdle = fit === null && job.scoring === null;
-  if (isIdle && (job.closed_at !== null || job.trashed_at !== null || job.is_tracked)) return null;
+  if (isIdle && (job.closed_at !== null || job.trashed_at !== null || job.is_tracked || job.is_unread)) return null;
   if (isIdle && job.can_score && missing !== null && job.score_error === null && failed?.act !== "rescore") return null;
   return (
     <section aria-label={t("discover.fit.title")} className="flex flex-col gap-3.5 rounded-2xl bg-panel px-[18px] py-4 shadow-cardSh">

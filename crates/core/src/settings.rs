@@ -239,7 +239,7 @@ pub async fn update(ctx: Ctx, patch: SettingsPatch) -> Result<Settings, CoreErro
             spend_limit_day_usd: patch.spend_limit_day_usd.unwrap_or(old.spend_limit_day_usd),
         };
         settings::set(db, &new)?;
-        let checked = index.map_or(Ok(()), |index| search::check(db, index));
+        let checked = index.map_or(Ok(()), |index| search::check(db, index, None));
         let sets_a_limit =
             patch.spend_limit_month_usd.is_some() || patch.spend_limit_day_usd.is_some();
         let freed = match sets_a_limit {

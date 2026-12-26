@@ -10,12 +10,12 @@ use crate::{StoreError, new_id};
 const INSERT: &str = "INSERT INTO jobs (
         id, canonical_url, fingerprint, title, company, location_text, workplace, description,
         posted_at, posted_text, salary_text, salary_min, salary_max, salary_currency,
-        source, board_url, origin, trust_flags, search_text, role_key,
+        source, board_url, origin, job_types, trust_flags, search_text, role_key,
         ingested_at, feed_since, last_seen_at
     ) VALUES (
         :id, :canonical_url, :fingerprint, :title, :company, :location_text, :workplace, :description,
         :posted_at, :posted_text, :salary_text, :salary_min, :salary_max, :salary_currency,
-        :source, :board_url, 'scan', :trust_flags, :search_text, :role_key,
+        :source, :board_url, 'scan', :job_types, :trust_flags, :search_text, :role_key,
         :now, :now, :now
     ) ON CONFLICT (canonical_url) DO UPDATE SET last_seen_at = :now, closed_at = NULL";
 const INSERT_MANUAL: &str = "INSERT INTO jobs (
@@ -28,7 +28,7 @@ const INSERT_MANUAL: &str = "INSERT INTO jobs (
 const FIND: &str = "SELECT id FROM jobs WHERE canonical_url = ?1
     UNION ALL SELECT id FROM jobs WHERE content_hash = ?2";
 const SEEN: &str = "UPDATE jobs SET last_seen_at = ?2, closed_at = NULL WHERE canonical_url = ?1
-    RETURNING title, iif(trashed_at IS NULL, page_read_at, NULL)";
+    RETURNING title, description <> '', misses IS NOT NULL, trashed_at IS NOT NULL, page_read_at";
 const PAGE_READ: &str = "UPDATE jobs SET page_read_at = ?2 WHERE canonical_url = ?1";
 const REFRESH: &str = "UPDATE jobs SET
         posting_version = posting_version + (title <> :title OR company <> :company
@@ -36,19 +36,26 @@ const REFRESH: &str = "UPDATE jobs SET
         title = :title, company = :company, location_text = :location_text, workplace = :workplace,
         description = :description, fingerprint = :fingerprint, salary_text = :salary_text,
         salary_min = :salary_min, salary_max = :salary_max, salary_currency = :salary_currency,
+        posted_at = ifnull(posted_at, :posted_at), job_types = :job_types,
         trust_flags = :trust_flags, search_text = :search_text, role_key = :role_key,
         score_attempts = 0, score_error = NULL
     WHERE canonical_url = :canonical_url AND board_url IS :board_url
         AND (title <> :title OR company <> :company OR location_text <> :location_text
             OR workplace <> :workplace OR description <> :description
-            OR salary_text <> :salary_text)
+            OR salary_text <> :salary_text OR job_types <> :job_types)
     RETURNING id";
-const FOUND: &str = "SELECT id, title, company, location_text, workplace, description,
-        salary_min, salary_max, salary_currency, salary_text, misses
-    FROM jobs WHERE origin = 'scan'";
+const FOUND: &str = "SELECT id, canonical_url, board_url, title, company, location_text, workplace,
+        job_types, description, posted_at, ingested_at, salary_min, salary_max, salary_currency,
+        salary_text, misses
+    FROM jobs WHERE origin = 'scan' AND brought_back_at IS NULL AND id = ifnull(?1, id)";
 const OPEN_TITLES: &str =
     "SELECT title FROM jobs WHERE origin = 'scan' AND closed_at IS NULL AND misses IS NULL";
 const SET_MISSES: &str = "UPDATE jobs SET misses = ?2 WHERE id = ?1";
+const DROP_UNLISTED: &str = "DELETE FROM jobs
+    WHERE board_url = ?1 AND misses IS NOT NULL AND description = '' AND trashed_at IS NULL
+        AND last_seen_at IS NOT ?2 AND id NOT IN (SELECT job_id FROM applications)
+        AND NOT EXISTS (SELECT 1 FROM json_each(?3)
+            WHERE value = title OR value = substr(canonical_url, -length(value)))";
 const CLOSE_UNLISTED: &str = "UPDATE jobs SET closed_at = ?2
     WHERE board_url = ?1 AND closed_at IS NULL AND last_seen_at IS NOT ?2
         AND NOT EXISTS (SELECT 1 FROM json_each(?3)
@@ -68,8 +75,10 @@ const DISMISS: &str = "UPDATE job_duplicates SET dismissed_at = ?3
     WHERE (job_id, other_job_id) IN (VALUES (?1, ?2), (?2, ?1))";
 const TRASH: &str = "UPDATE jobs SET feed_state = 'removed', trashed_at = ?2
     WHERE id = ?1 AND trashed_at IS NULL";
-const RESTORE: &str = "UPDATE jobs SET feed_state = 'active', trashed_at = NULL, feed_since = ?2
-    WHERE id = ?1 AND trashed_at IS NOT NULL";
+const RESTORE: &str = "UPDATE jobs SET feed_state = 'active', trashed_at = NULL, feed_since = ?2,
+        misses = iif(trashed_at IS NULL, NULL, misses),
+        brought_back_at = iif(trashed_at IS NULL, ?2, brought_back_at)
+    WHERE id = ?1 AND (trashed_at IS NOT NULL OR misses IS NOT NULL)";
 
 /// Whether the score still stands: it judged this posting, and the resume has had no major edit since.
 macro_rules! is_current {
@@ -172,7 +181,7 @@ const PAGE: &str = concat!(
         EXISTS (SELECT 1 FROM operations WHERE job_id = jobs.id
             AND kind = 'score' AND state IN ('queued', 'running', 'waiting')) AS is_scoring,
         EXISTS (SELECT 1 FROM job_twins JOIN jobs AS twin ON twin.id = twin_id
-            WHERE job_id = jobs.id AND twin.trashed_at IS NULL) AS is_duplicate
+            WHERE job_id = jobs.id AND twin.trashed_at IS NULL AND twin.misses IS NULL) AS is_duplicate
     FROM page AS tab JOIN jobs ON jobs.rowid = tab.at",
     in_order!()
 );
@@ -184,6 +193,7 @@ const TO_SCORE: &str = concat!(
 );
 const GET: &str = concat!(
     "SELECT id, canonical_url, title, company, location_text, workplace, description,
+        description = '' AND board_url IS NOT NULL AS is_unread,
         posted_at, source, salary_min, salary_max, salary_currency, salary_text, fingerprint,
         last_seen_at, closed_at, trashed_at, misses, posting_version,
         closed_at IS NULL AND trashed_at IS NULL AND has_text
@@ -209,7 +219,7 @@ const DUPLICATES: &str = "SELECT twin.id, twin.title, twin.company, twin.source,
         twin.ingested_at, twin.fingerprint,
         twin.id IN (SELECT job_id FROM applications WHERE removed_at IS NULL) AS is_tracked
     FROM job_twins JOIN jobs AS twin ON twin.id = twin_id
-    WHERE job_id = ?1 AND twin.trashed_at IS NULL ORDER BY twin.ingested_at, twin.id";
+    WHERE job_id = ?1 AND twin.trashed_at IS NULL AND twin.misses IS NULL ORDER BY twin.ingested_at, twin.id";
 
 pub(crate) const STATEMENTS: &[&str] = &[
     INSERT,
@@ -221,6 +231,7 @@ pub(crate) const STATEMENTS: &[&str] = &[
     FOUND,
     OPEN_TITLES,
     SET_MISSES,
+    DROP_UNLISTED,
     CLOSE_UNLISTED,
     SAME_ROLE,
     PAIR,
@@ -256,6 +267,8 @@ pub struct ScannedJob {
     pub source: &'static str,
     /// The `sources.url` that listed it.
     pub board_url: Option<String>,
+    /// A JSON list of the core's words for them.
+    pub job_types: String,
     /// A JSON list of strings.
     pub trust_flags: String,
     /// The folded words a search looks in.
@@ -379,6 +392,8 @@ pub struct Job {
     pub location_text: String,
     pub workplace: String,
     pub description: String,
+    /// Whether the app left the posting's text on its board.
+    pub is_unread: bool,
     pub posted_at: Option<i64>,
     pub source: String,
     pub pay: Pay,
@@ -497,6 +512,7 @@ pub fn insert(db: &Connection, job: &ScannedJob, now: i64) -> Result<String, Sto
         ":salary_currency": job.pay.currency,
         ":source": job.source,
         ":board_url": job.board_url,
+        ":job_types": job.job_types,
         ":trust_flags": job.trust_flags,
         ":search_text": job.search_text,
         ":role_key": job.role_key,
@@ -528,8 +544,11 @@ pub fn dismiss_pair(db: &Connection, id: &str, other: &str, now: i64) -> Result<
 /// What the app keeps of a job that a board lists again.
 pub struct Kept {
     pub title: String,
-    /// When the app last read the job's page, on a board that keeps the text there. `None` for a job
-    /// in the trash, which nobody reads.
+    pub has_text: bool,
+    /// Whether it missed a part of the user's search.
+    pub is_left_out: bool,
+    pub is_trashed: bool,
+    /// When the app last read the job's page, on a board that keeps the text there.
     pub page_read_at: Option<i64>,
 }
 
@@ -544,7 +563,10 @@ pub fn see(
     let kept = seen.query_row((canonical_url, now), |row| {
         Ok(Kept {
             title: row.get(0)?,
-            page_read_at: row.get(1)?,
+            has_text: row.get(1)?,
+            is_left_out: row.get(2)?,
+            is_trashed: row.get(3)?,
+            page_read_at: row.get(4)?,
         })
     });
     Ok(kept.optional()?)
@@ -571,10 +593,12 @@ pub fn refresh(db: &Connection, job: &ScannedJob) -> Result<Option<String>, Stor
         ":location_text": job.location_text,
         ":workplace": job.workplace,
         ":description": job.description,
+        ":posted_at": job.posted_at,
         ":salary_text": job.pay.text,
         ":salary_min": job.pay.min,
         ":salary_max": job.pay.max,
         ":salary_currency": job.pay.currency,
+        ":job_types": job.job_types,
         ":trust_flags": job.trust_flags,
         ":search_text": job.search_text,
         ":role_key": job.role_key,
@@ -586,27 +610,40 @@ pub fn refresh(db: &Connection, job: &ScannedJob) -> Result<Option<String>, Stor
 #[derive(Clone, Debug)]
 pub struct FoundJob {
     pub id: String,
+    pub canonical_url: Option<String>,
+    pub board_url: Option<String>,
     pub title: String,
     pub company: String,
     pub location_text: String,
     pub workplace: String,
+    pub job_types: Value,
+    /// Empty when the app left the text on the board.
     pub description: String,
+    pub posted_at: Option<i64>,
+    /// When a scan first saw it.
+    pub ingested_at: i64,
     pub pay: Pay,
     /// The part of the user's search that it misses, as the core's word for it.
     pub misses: Option<String>,
 }
 
-/// Every job that a scan found, also the closed and the trashed ones.
-pub fn found(db: &Connection) -> Result<Vec<FoundJob>, StoreError> {
+/// Every job that a scan found, or the 1 with this id, also the closed and the trashed ones. It leaves out a job
+/// that the user brought back, because no search judges it again.
+pub fn found(db: &Connection, id: Option<&str>) -> Result<Vec<FoundJob>, StoreError> {
     let mut query = db.prepare(FOUND)?;
-    let jobs = query.query_map([], |row| {
+    let jobs = query.query_map([id], |row| {
         Ok(FoundJob {
             id: row.get("id")?,
+            canonical_url: row.get("canonical_url")?,
+            board_url: row.get("board_url")?,
             title: row.get("title")?,
             company: row.get("company")?,
             location_text: row.get("location_text")?,
             workplace: row.get("workplace")?,
+            job_types: row.get("job_types")?,
             description: row.get("description")?,
+            posted_at: row.get("posted_at")?,
+            ingested_at: row.get("ingested_at")?,
             pay: pay(row)?,
             misses: row.get("misses")?,
         })
@@ -627,17 +664,19 @@ pub fn set_misses(db: &Connection, id: &str, misses: Option<&str>) -> Result<(),
     Ok(())
 }
 
-/// Closes the open jobs of a board that its read at `now` did not list, and counts them. `unreadable`
-/// names each job that the board lists and the app can't read, by its title or by the end of its link.
-/// A job with such a title or link may be 1 of those, so it stays open.
+/// Closes the open jobs of a board that its read at `now` did not list, and counts them. It deletes a left-out one
+/// whose text the app never read, since nobody can read it any more. `unreadable` names each job that the board
+/// lists and the app can't read, by its title or by the end of its link. A job with such a title or link may be 1
+/// of those, so it stays as it was.
 pub fn close_unlisted(
     db: &Connection,
     board_url: &str,
     now: i64,
     unreadable: &[String],
 ) -> Result<usize, StoreError> {
-    let unreadable = serde_json::json!(unreadable).to_string();
-    Ok(db.execute(CLOSE_UNLISTED, (board_url, now, unreadable))?)
+    let unlisted = (board_url, now, json!(unreadable).to_string());
+    db.execute(DROP_UNLISTED, unlisted.clone())?;
+    Ok(db.execute(CLOSE_UNLISTED, unlisted)?)
 }
 
 pub fn trash(db: &Connection, id: &str, now: i64) -> Result<(), StoreError> {
@@ -645,6 +684,8 @@ pub fn trash(db: &Connection, id: &str, now: i64) -> Result<(), StoreError> {
     Ok(())
 }
 
+/// Takes a job out of the trash. A job that is not in it and that the search left out comes into the list, and
+/// stays there whatever the user looks for.
 pub fn restore(db: &Connection, id: &str, now: i64) -> Result<(), StoreError> {
     db.execute(RESTORE, (id, now))?;
     Ok(())
@@ -784,6 +825,7 @@ pub fn get(db: &Connection, id: &str) -> Result<Option<(Job, Vec<Twin>)>, StoreE
             location_text: row.get("location_text")?,
             workplace: row.get("workplace")?,
             description: row.get("description")?,
+            is_unread: row.get("is_unread")?,
             posted_at: row.get("posted_at")?,
             source: row.get("source")?,
             pay: pay(row)?,

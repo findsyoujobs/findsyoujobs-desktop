@@ -183,8 +183,10 @@ async fn r5_3_new_jobs_come_before_the_pages_to_read_again_and_100_is_the_most_o
             .count()
     };
     assert_eq!(counts(&app.report().await?), [100, 0, 30, 0]);
+    let listed = app.titles(json!({ "limit": 200 })).await?;
+    assert_eq!(listed.len(), 130, "the list has the 30 that wait too");
     app.seam.move_wall(1);
-    assert_eq!(counts(&app.report().await?), [30, 100, 0, 0]);
+    assert_eq!(counts(&app.report().await?), [0, 130, 0, 0]);
     assert_eq!(read(&app), 130);
 
     bamboo(&app.boards, 1..=131);

@@ -406,7 +406,7 @@ export type Changed = "posting" | "resume";
  */
 export type ReasonKind = "fit" | "gap";
 /**
- * The part of the user's search that a job misses.
+ * The part of the user's search that a job misses. The app keeps a posting that misses any part but the title.
  */
 export type SearchPart = "title" | "place" | "workplace" | "job_type" | "pay" | "company" | "keyword" | "age";
 /**
@@ -724,6 +724,10 @@ export interface Contract {
     "jobs.list": {
       input: JobQuery;
       output: JobList;
+    };
+    "jobs.read": {
+      input: JobInput;
+      output: Job;
     };
     "jobs.restore": {
       input: JobInput;
@@ -1493,7 +1497,7 @@ export interface EditDocument {
   markdown: string;
 }
 /**
- * The job that `jobs.get`, `jobs.trash` or `jobs.restore` is about.
+ * The job that `jobs.get`, `jobs.read`, `jobs.trash` or `jobs.restore` is about.
  */
 export interface JobInput {
   id: string;
@@ -1533,6 +1537,10 @@ export interface Job {
    * Whether the user has an application for it, so the list leaves it out.
    */
   is_tracked: boolean;
+  /**
+   * Whether the app left the text on the job's board. `jobs.read` gets it.
+   */
+  is_unread: boolean;
   /**
    * When a scan last saw it on its board.
    */
@@ -3172,7 +3180,7 @@ export function readImportedResume(value: unknown, at: string, fail: Fail): Impo
 }
 
 export function readJob(value: unknown, at: string, fail: Fail): Job {
-  const fields = readFields(value, at, fail, ["can_score", "closed_at", "company", "description", "duplicates", "fit", "id", "is_tracked", "last_seen_at", "location", "misses", "names_place", "pay", "posted_at", "score_error", "scoring", "source", "title", "trashed_at", "url", "workplace"]);
+  const fields = readFields(value, at, fail, ["can_score", "closed_at", "company", "description", "duplicates", "fit", "id", "is_tracked", "is_unread", "last_seen_at", "location", "misses", "names_place", "pay", "posted_at", "score_error", "scoring", "source", "title", "trashed_at", "url", "workplace"]);
   return {
     "can_score": readBoolean(fields["can_score"], child(at, "can_score"), fail),
     "closed_at": (fields["closed_at"] === null ? null : readInteger(fields["closed_at"], child(at, "closed_at"), fail, -9007199254740991, 9007199254740991)),
@@ -3182,6 +3190,7 @@ export function readJob(value: unknown, at: string, fail: Fail): Job {
     "fit": (fields["fit"] === null ? null : readFit(fields["fit"], child(at, "fit"), fail)),
     "id": readString(fields["id"], child(at, "id"), fail),
     "is_tracked": readBoolean(fields["is_tracked"], child(at, "is_tracked"), fail),
+    "is_unread": readBoolean(fields["is_unread"], child(at, "is_unread"), fail),
     "last_seen_at": (fields["last_seen_at"] === null ? null : readInteger(fields["last_seen_at"], child(at, "last_seen_at"), fail, -9007199254740991, 9007199254740991)),
     "location": readString(fields["location"], child(at, "location"), fail),
     "misses": (fields["misses"] === null ? null : readSearchPart(fields["misses"], child(at, "misses"), fail)),
@@ -4094,6 +4103,7 @@ export const readOutput: { readonly [A in keyof Contract["actions"]]: (value: un
   "jobs.dismiss_duplicate": (value, fail) => readNoOutput(value, "", fail),
   "jobs.get": (value, fail) => readJob(value, "", fail),
   "jobs.list": (value, fail) => readJobList(value, "", fail),
+  "jobs.read": (value, fail) => readJob(value, "", fail),
   "jobs.restore": (value, fail) => readJob(value, "", fail),
   "jobs.trash": (value, fail) => readJob(value, "", fail),
   "llm.holds.list": (value, fail) => readHolds(value, "", fail),

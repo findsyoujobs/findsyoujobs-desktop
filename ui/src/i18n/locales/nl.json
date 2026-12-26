@@ -53,7 +53,6 @@
     "unread": "Niet volledig gelezen bronnen: {{number}}. De volgende zoekopdracht leest ze opnieuw.",
     "unread_title": "Niet volledig gelezen bronnen",
     "search_old": "Wat je zoekt is na deze zoekactie gewijzigd. De volgende vindt de vacatures die erbij passen.",
-    "gone": "Vacatures die uit deze lijst zijn omdat ze er niet bij passen: {{number}}.",
     "no_title": "Geen vacature heeft de titel “{{title}}”.",
     "title_elsewhere": "Geen vacature voor “{{title}}” past bij de rest van wat je zoekt. Vacatures met die titel: {{number}}.",
     "instead": "Zoek in plaats daarvan {{title}}",
@@ -132,12 +131,19 @@
       "other": "De andere tonen",
       "different": "Ze zijn verschillend"
     },
+    "left_out": {
+      "title": "Weggelaten.",
+      "line": "Dit deel van je zoekopdracht past niet: {{part}}.",
+      "back": "Terughalen"
+    },
+    "reading": "De app leest de vacature nu op {{board}}.",
     "trashed": {
       "title": "In de prullenbak.",
       "line": "Je gooide deze vacature weg: {{when}}. De volgende zoekactie brengt haar niet terug.",
       "restore": "Deze vacature terugzetten"
     },
     "failed": {
+      "read": "De app heeft de vacature niet gelezen",
       "open": "De vacature ging niet open",
       "trash": "De vacature ging niet naar de prullenbak",
       "restore": "De vacature kwam niet terug",
