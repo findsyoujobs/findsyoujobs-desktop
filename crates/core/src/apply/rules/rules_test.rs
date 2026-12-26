@@ -22,6 +22,9 @@ fn me(right: Option<RightToWork>, job: &str) -> Me {
             region: None,
             country,
         }),
+        countries: vec![country],
+        posted: String::new(),
+        application: "1".to_owned(),
         floor: None,
         learned: HashMap::new(),
         company: "Kelpie Pay".to_owned(),
@@ -261,6 +264,88 @@ fn a_question_that_only_sounds_like_a_permit_keeps_its_own_rule() {
         let field = field(label, control, true);
         assert_eq!(says(&me, &field, options), says_it, "{label}");
     }
+}
+
+#[test]
+fn a_name_that_may_be_a_town_or_the_employer_is_no_country() -> Result<(), &'static str> {
+    let find = |code| COUNTRIES.iter().find(|country| country.code == code);
+    let (de, us) = (find("DE"), find("US"));
+    let may = "Are you authorized to work in Germany?";
+    let georgia = "Are you authorized to work in Georgia?";
+    let here = "Are you authorized to work in this country?";
+    let asks = "asks the candidate";
+    for (label, posted, countries, company, says_it) in [
+        (may, "Berlin", vec![de], "Kelpie Pay", "picks Yes"),
+        (may, "Austin", vec![us], "Kelpie Pay", "picks Yes"),
+        (may, "Germany, Texas", vec![None], "Kelpie Pay", asks),
+        (may, "Berlin", vec![de], "Germany Trade", "picks Yes"),
+        (may, "Austin", vec![us], "Germany Trade", asks),
+        (
+            may,
+            "US or Germany",
+            vec![us, de],
+            "Kelpie Pay",
+            "picks Yes",
+        ),
+        (here, "Berlin", vec![de], "Kelpie Pay", "picks Yes"),
+        (
+            here,
+            "Berlin; Bonn",
+            vec![de, de],
+            "Kelpie Pay",
+            "picks Yes",
+        ),
+        (here, "Berlin; Austin", vec![de, us], "Kelpie Pay", asks),
+        (here, "Berlin; Nowhere", vec![de, None], "Kelpie Pay", asks),
+        (here, "Remote", vec![], "Kelpie Pay", asks),
+        (georgia, "Austin", vec![us], "Kelpie Pay", asks),
+        (
+            georgia,
+            "Tbilisi",
+            vec![find("GE")],
+            "Kelpie Pay",
+            "picks Yes",
+        ),
+    ] {
+        let mut me = Me {
+            countries,
+            posted: posted.to_owned(),
+            company: company.to_owned(),
+            ..me(Some(RightToWork::Unrestricted), "DE")
+        };
+        let mut georgian = me.facts.work_rights.clone();
+        georgian.first_mut().ok_or("no right")?.country = "GE".to_owned();
+        me.facts.work_rights.extend(georgian);
+        let asked = field(label, Control::Radio, true);
+        assert_eq!(
+            says(&me, &asked, &YES_NO),
+            says_it,
+            "{label} {posted} {company}"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn a_reply_about_a_country_in_doubt_stays_with_its_application() {
+    let label = "Do you hold a visa?";
+    let asked = field(label, Control::Radio, true);
+    let first = Me {
+        countries: Vec::new(),
+        ..me(None, "DE")
+    };
+    let (key, words) = kept(&first, label);
+    assert_eq!(words, "Do you hold a visa? (Kelpie Pay)");
+    let first = Me {
+        learned: HashMap::from([(key, "Yes".to_owned())]),
+        ..first
+    };
+    assert_eq!(says(&first, &asked, &YES_NO), "picks Yes");
+    let second = Me {
+        application: "2".to_owned(),
+        ..first
+    };
+    assert_eq!(says(&second, &asked, &YES_NO), "asks the candidate");
 }
 
 #[test]

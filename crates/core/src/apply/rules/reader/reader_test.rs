@@ -110,6 +110,26 @@ fn a_question_for_the_right_to_work_says_what_it_asks_and_where() {
         ("Are you authorized to work in New Jersey?", two, None),
         ("I am authorized to work in India", two, None),
         (
+            "Do you require sponsorship for your right to work in your current location?",
+            two,
+            Some((needs, "")),
+        ),
+        (
+            "Are you authorized to work in your country of residence?",
+            two,
+            Some((may, "")),
+        ),
+        (
+            "Are you authorized to work in India in your current location?",
+            two,
+            None,
+        ),
+        (
+            "Do you require sponsorship to work in your country?",
+            two,
+            None,
+        ),
+        (
             "Are you authorized to work in India?",
             &["Yes, I am authorized to work in India", "No, I am not"],
             Some((may, "IN")),

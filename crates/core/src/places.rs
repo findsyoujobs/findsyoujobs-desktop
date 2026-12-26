@@ -17,6 +17,9 @@ use crate::countries::{COUNTRIES, Country};
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
 
+#[cfg(test)]
+mod places_test;
+
 const CITIES: &[u8] = include_bytes!("../data/cities.tsv.gz");
 const DIVISIONS: &[u8] = include_bytes!("../data/admin1.tsv.gz");
 const ALIASES: &[u8] = include_bytes!("../data/aliases.tsv.gz");
@@ -34,6 +37,19 @@ const REMOTE_WEIGHT: u64 = 30_000_000_000;
 const AREA_WEIGHT: u64 = 2_000_000;
 const COUNTRY_WEIGHT: u64 = 1_000_000;
 const REMOTE: &str = "Remote";
+/// Words of a posting's place that say how the work is done, and not where.
+const MODES: [&str; 8] = [
+    "remote",
+    "hybrid",
+    "onsite",
+    "on-site",
+    "in-office",
+    "wfh",
+    "fully",
+    "anywhere",
+];
+/// Words before a place. "IN" in capitals is India or Indiana.
+const BEFORE: [&str; 3] = ["in", "within", "the"];
 
 /// What a place is. An `area` is a metro such as "Bay Area", or several countries, such as "EMEA".
 /// The app does not know a `typed` one, and matches it by its words.
@@ -403,7 +419,7 @@ impl Index {
     }
 
     /// The place that a posting's or a resume's words name first. Of 2 places with 1 name it takes the
-    /// one where more people live.
+    /// one where more people live, and of a state and the city that it is named after, the city.
     pub(crate) fn locate(&self, text: &str) -> Option<Located> {
         let texts = text.split([';', '|', '/', '\n', '(', ')']);
         let texts = texts.flat_map(|text| text.split(" or ")).flat_map(|text| {
@@ -413,9 +429,18 @@ impl Index {
         for text in texts {
             let spots = self.meant(text).into_iter();
             let known = spots.filter(|spot| !matches!(spot, Spot::Area(_)));
-            let Some(spot) = known.max_by_key(|spot| self.weight(*spot)) else {
+            let Some(best) = known.max_by_key(|spot| self.weight(*spot)) else {
                 continue;
             };
+            let name = fold(text.split(',').next().unwrap_or_default());
+            let is_its_city = |spot: &Spot| match (best, spot) {
+                (Spot::Division(_), Spot::City(at)) => {
+                    self.holds(best, *spot) && fold(&self.cities[*at as usize].name) == name
+                }
+                _ => false,
+            };
+            let spot = self.meant(text).into_iter().find(is_its_city);
+            let spot = spot.unwrap_or(best);
             let division = match spot {
                 Spot::Division(at) => Some(at),
                 Spot::City(at) => self.cities[at as usize].division,
@@ -431,6 +456,50 @@ impl Index {
             });
         }
         None
+    }
+
+    /// The country of each place that a posting names. A place that may be in 2 countries, such as
+    /// "Georgia", has none, and so has one that the index does not know.
+    pub(crate) fn countries_of(&self, text: &str) -> Vec<Option<&'static Country>> {
+        let texts = text.split([';', '|', '/', '\n', '(', ')']);
+        let texts = texts
+            .flat_map(|text| text.split(" or "))
+            .flat_map(|text| text.split(" - "));
+        let is_place = |word: &&str| !MODES.contains(&&*fold(word)) && !BEFORE.contains(word);
+        let named = |part: &str| {
+            let words = part.split_whitespace().filter(is_place);
+            words.collect::<Vec<_>>().join(" ")
+        };
+        let parts = texts.map(|text| {
+            let parts = text.split(',').map(named);
+            parts.filter(|part| !part.is_empty()).collect()
+        });
+        let places = parts.filter(|parts: &Vec<String>| !parts.is_empty());
+        let countries = places.map(|parts| self.sure_country(&parts));
+        let countries = countries.map(|at| Some(self.countries[usize::from(at?)].0));
+        countries.collect()
+    }
+
+    /// The country of 1 place, when no place of the same name in another country is likely too. A code of
+    /// 2 letters is likely in each of its countries.
+    fn sure_country(&self, parts: &[String]) -> Option<u16> {
+        let last = parts.last()?;
+        let is_country = |(_, spot): &(_, Spot)| matches!(spot, Spot::Country(_));
+        let first = match self.named(&fold(last)).iter().any(is_country) {
+            true => parts
+                .iter()
+                .position(|part| !self.named(&fold(part)).is_empty())?,
+            false => 0,
+        };
+        let spots = self.meant(&parts[first..].join(",")).into_iter();
+        let spots = spots.filter_map(|spot| Some((self.country_of(spot)?, self.weight(spot))));
+        let spots: Vec<(u16, u64)> = spots.collect();
+        let (best, most) = *spots.iter().max_by_key(|(_, weight)| *weight)?;
+        let is_code = last.chars().count() <= 2;
+        let is_rival = |(country, weight): &(u16, u64)| {
+            *country != best && (is_code || weight * CLOSER > most)
+        };
+        (!spots.iter().any(is_rival)).then_some(best)
     }
 
     /// Whether a text names a state, a country or an area, and no city.

@@ -19,7 +19,7 @@ mod reader;
 mod rules_test;
 
 pub(super) use gate::Gated;
-use reader::{COUNTRY, NUMBERS, Names, Question, Read, TOWN, asked};
+use reader::{COUNTRY, NUMBERS, Names, Permit, Question, Read, TOWN, asked};
 
 /// The words that a question holds 1 of each, the classes that all its words are in, what the app says
 /// then, and the proof of that.
@@ -36,6 +36,12 @@ pub(super) struct Me {
     pub about: About,
     /// Where the job is, or where the candidate lives when the posting names no place.
     pub place: Option<Located>,
+    /// The country of each place that the posting names, or `None` for one that leaves a doubt.
+    pub countries: Vec<Option<&'static Country>>,
+    /// The place in the posting's own words.
+    pub posted: String,
+    /// The id of the application.
+    pub application: String,
     /// The least pay a year the candidate looks for, with its currency.
     pub floor: Option<(u32, String)>,
     /// The candidate's own answers to earlier forms, by the question's words.
@@ -517,21 +523,43 @@ impl Me {
     /// What the candidate said of their right to work, for a question that the app read whole.
     fn right(&self, question: &Question) -> Option<Decision> {
         let permit = question.permit()?;
-        let country = permit
-            .named
-            .or(self.place.as_ref().map(|place| place.country))?;
+        let country = self.country_of(&permit).map(|country| country.code);
         let mut rights = self.facts.work_rights.iter();
-        let right = rights.find(|right| right.country == country.code);
+        let right = rights.find(|right| country == Some(&right.country));
         let yes = right.and_then(|right| permit.answer(right.right?));
         let fill = yes.and_then(|yes| yes_no(question, yes));
         let given = fill.map(|fill| Decision::Fill(Gated::right(permit, fill)));
         Some(given.unwrap_or(missing(question.field)))
     }
 
+    /// The country of the job, when the posting leaves no doubt.
+    fn job_country(&self) -> Option<&'static Country> {
+        let mut countries = self.countries.iter();
+        let first = (*countries.next()?)?;
+        let is_first = |country: &Country| country.code == first.code;
+        countries
+            .all(|country| country.is_some_and(is_first))
+            .then_some(first)
+    }
+
+    /// The country whose right to work a question asks for. A name in the posting's place or in the
+    /// employer's name may be a town or the employer, unless the posting surely names that country.
+    fn country_of(&self, permit: &Permit) -> Option<&'static Country> {
+        let Some(named) = permit.named else {
+            return self.job_country();
+        };
+        let mut sure = self.countries.iter().flatten();
+        let is_sure = sure.any(|country| country.code == named.code);
+        let near = Said::new(&format!("{} {}", self.posted, self.company));
+        let is_state = named.code == "GE";
+        let is_other = is_state || near.has(Said::new(named.name).key());
+        (is_sure || !is_other).then_some(named)
+    }
+
     /// "Can you work from our Pune office?" says that the candidate may work there too.
     fn right_there(&self, question: &Question) -> Option<Decision> {
         let label = &question.label;
-        let job = self.place.as_ref()?.country;
+        let job = self.job_country()?;
         let is_there = label.has(TOWN) && label.has_any(&["able", "available"]);
         let read = question.read(&["will", "when", "able", NUMBERS, TOWN]);
         let read = read.filter(|_| is_there && !question.options.is_empty())?;
@@ -945,7 +973,7 @@ impl Me {
     }
 
     /// The key and the words that the app keeps a question under. A reply that may be a legal fact counts
-    /// in the country of the job, unless the question names another one.
+    /// in the country that the question asks about, and in this application alone when that is in doubt.
     pub fn question(&self, field: &Field, options: &[String]) -> (String, String) {
         self.kept(&self.read(field, options))
     }
@@ -956,18 +984,23 @@ impl Me {
         let key = permit
             .as_ref()
             .map_or(key, |permit| permit.key().to_owned());
-        let named = permit.and_then(|permit| permit.named);
-        let job = self.place.as_ref().map(|place| place.country);
-        match named.or(job).filter(|_| question.is_local()) {
-            Some(country) => {
-                let key = format!("{key} in {}", country.code.to_lowercase());
-                let names_it = question.lands.iter().any(|land| land.code == country.code);
-                match names_it {
-                    true => (key, label),
-                    false => (key, format!("{label} ({})", country.name)),
-                }
-            }
-            None => (key, label),
+        if !question.is_local() {
+            return (key, label);
+        }
+        let country = match &permit {
+            Some(permit) => self.country_of(permit),
+            None => self.job_country(),
+        };
+        let (scope, name) = match country {
+            Some(country) => (country.code.to_lowercase(), country.name),
+            None => (self.application.clone(), &*self.company),
+        };
+        let mut lands = question.lands.iter();
+        let names_it = lands.any(|land| land.name == name);
+        let key = format!("{key} in {scope}");
+        match names_it {
+            true => (key, label),
+            false => (key, format!("{label} ({name})")),
         }
     }
 

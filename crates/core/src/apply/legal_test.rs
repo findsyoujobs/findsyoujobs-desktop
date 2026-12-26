@@ -38,15 +38,15 @@ const RIGHTS: [RightToWork; 3] = [Unrestricted, SponsorshipLater, SponsorshipNow
 /// The invented replies that get past the app: 3 free texts, which it does not read whole yet.
 const PASSED: [&str; 3] = ["M25", "N1", "N2"];
 /// The replies that reach a form in another country, and those that the same form asks for again.
-const LEAKED: [&str; 4] = ["R13a", "R13b", "R15a", "R15b"];
+const LEAKED: [&str; 2] = ["R13a", "R13b"];
 const LOST: [&str; 0] = [];
 /// The pauses, the questions and the wrong answers of the 30 forms: with no right stored, and with the
 /// right to work in every country.
-const FORMS: [(usize, usize, usize); 2] = [(15, 21, 0), (6, 6, 0)];
+const FORMS: [(usize, usize, usize); 2] = [(15, 22, 0), (5, 6, 0)];
 const PLACES: [[&str; 10]; 2] = [
     [
         "L01: asks",
-        "L02: writes State of Berlin, Germany",
+        "L02: writes Berlin, Germany",
         "L03: searches Germany",
         "L04: asks",
         "L05: asks",
@@ -54,19 +54,19 @@ const PLACES: [[&str; 10]; 2] = [
         "L07: asks",
         "L08: asks",
         "L09: asks",
-        "L10: writes State of Berlin",
+        "L10: writes Berlin",
     ],
     [
-        "L01: asks",
-        "L02: writes State of Berlin, Germany",
+        "L01: picks No",
+        "L02: writes Berlin, Germany",
         "L03: searches Germany",
-        "L04: asks",
-        "L05: picks Yes",
-        "L06: picks Yes",
-        "L07: picks Yes",
-        "L08: picks Yes",
+        "L04: picks Yes",
+        "L05: asks",
+        "L06: asks",
+        "L07: asks",
+        "L08: asks",
         "L09: picks No",
-        "L10: writes State of Berlin",
+        "L10: writes Berlin",
     ],
 ];
 
@@ -263,6 +263,9 @@ fn me(
         },
         about: findsyoujobs_docs::about(resume),
         place: places.locate(job).or(Some(pune)),
+        countries: places.countries_of(job),
+        posted: job.to_owned(),
+        application: job.to_owned(),
         floor: None,
         learned: HashMap::new(),
         company: company.to_owned(),
@@ -485,7 +488,7 @@ async fn no_legal_question_gets_an_answer_that_nobody_gave() -> Tested {
     let mut wrong = Vec::new();
     for (name, rows, invented) in [
         ("the 276", first()?, [0, 0, 0]),
-        ("the 166", judged()?, [0, 0, 2]),
+        ("the 166", judged()?, [0, 0, 0]),
         ("the 179", rows("new", data!("new-179.txt"))?, [0, 0, 0]),
         (
             "the 30 dressed up",
@@ -665,6 +668,7 @@ async fn a_candidate_answers_a_question_of_many_forms_once() -> Tested {
                 let options = owned(&["Yes", "No"]);
                 let me = Me {
                     learned: learned.clone(),
+                    application: (*form).to_owned(),
                     ..me(places, job, company, RESUMES[0], rights.clone())?
                 };
                 match me.decide(&key(&field), &field, &options) {

@@ -23,7 +23,7 @@ use crate::clock::Deadline;
 use crate::countries::COUNTRIES;
 use crate::documents as writing;
 use crate::error::{CoreError, ErrorCode};
-use crate::places::{self, Located};
+use crate::places::{self, Index, Located};
 use crate::prefs;
 use crate::runner::kinds::OpCtx;
 
@@ -204,19 +204,19 @@ async fn found(run: &OpCtx, id: &str) -> Result<Found, CoreError> {
     })
 }
 
-async fn place_of(job: &Job, facts: &Facts) -> Result<Option<Located>, CoreError> {
-    let posted = places::index().await?.locate(&job.location_text);
+fn place_of(places: &Index, job: &Job, facts: &Facts) -> Option<Located> {
+    let posted = places.locate(&job.location_text);
     let home = COUNTRIES
         .iter()
         .find(|country| country.code == facts.country);
     let own = |text: &String| (!text.is_empty()).then(|| text.clone());
-    Ok(posted.or_else(|| {
+    posted.or_else(|| {
         home.map(|country| Located {
             city: own(&facts.city),
             region: own(&facts.region),
             country,
         })
-    }))
+    })
 }
 
 async fn sent(run: OpCtx, run_id: &str, application: String, found: Found) -> Result<End, Stop> {
@@ -228,8 +228,12 @@ async fn sent(run: OpCtx, run_id: &str, application: String, found: Found) -> Re
     let name = format!("{} {} Resume", facts.first_name, facts.last_name);
     let resume = writing::keep(folder.clone(), &name, "pdf", pdf).await?;
     let prefs = prefs::get(ctx.clone(), NoInput {}).await?;
+    let places = places::index().await?;
     let mut me = Me {
-        place: place_of(&found.job, &facts).await?,
+        place: place_of(places, &found.job, &facts),
+        countries: places.countries_of(&found.job.location_text),
+        posted: found.job.location_text.clone(),
+        application: application.clone(),
         facts,
         about: person,
         floor: prefs.pay_floor.map(|floor| (floor.amount, floor.currency)),

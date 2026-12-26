@@ -328,6 +328,10 @@ impl<'a> Question<'a> {
                 .all(|word| is_in(&["glue", "heading", "right"], word))
             && self.choices.each().all(is_said)
             && self.options.iter().filter(is_yes).count() < 2;
+        let is_home = self
+            .label
+            .has_any(&["your current location", "your country of residence"]);
+        let is_read = is_read && (named.is_none() || !is_home);
         let wide: &[&str] = match asks_need {
             true => &["future"],
             false => &["any", "full", "unrestricted"],
