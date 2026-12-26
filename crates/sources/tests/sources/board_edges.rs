@@ -465,6 +465,24 @@ async fn a_job_with_no_place_and_no_text_is_kept() -> Checked {
     Ok(())
 }
 
+/// On 2026-12-26, 4 of the 842 jobs of `jobs.smartrecruiters.com/Intuitive` had an empty `typeOfEmployment`.
+#[tokio::test]
+async fn a_smartrecruiters_job_with_no_kind_of_employment_is_kept() -> Checked {
+    let shape = SHAPES
+        .iter()
+        .find(|shape| shape.source == "smartrecruiters");
+    let shape = shape.ok_or("no smartrecruiters")?;
+    for kind in [json!({}), json!({ "label": null }), json!(null)] {
+        let listing = shape
+            .read_with(|job| job["typeOfEmployment"] = kind.clone())
+            .await?;
+        assert_eq!(listing.rejected, [], "{kind}");
+        assert_eq!(listing.postings.len(), 2, "{kind}");
+        assert_eq!(listing.postings[0].job_types, [], "{kind}");
+    }
+    Ok(())
+}
+
 #[tokio::test]
 async fn a_long_text_and_html_in_a_title_are_read() -> Checked {
     let long = "x".repeat(100_000);
