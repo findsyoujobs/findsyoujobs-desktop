@@ -106,6 +106,7 @@
     "any": "Maakt niet uit",
     "where": "Waar je werkt",
     "no_place": "Geen plaats vermeld",
+    "place_unread": "Plaats nog niet gelezen",
     "no_country": "Geen land vermeld",
     "where_stay": "Vacatures die niet zeggen waar je werkt, blijven staan.",
     "without": "Geen {{place}}",

@@ -106,6 +106,7 @@
     "any": "指定なし",
     "where": "働く場所",
     "no_place": "場所の記載なし",
+    "place_unread": "場所はまだ読み取っていません",
     "no_country": "国の記載なし",
     "where_stay": "働く場所の記載がない求人は残ります。",
     "without": "{{place}} を除く",

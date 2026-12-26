@@ -106,6 +106,7 @@
     "any": "Egal",
     "where": "Arbeitsort",
     "no_place": "Kein Ort angegeben",
+    "place_unread": "Ort noch nicht gelesen",
     "no_country": "Kein Land angegeben",
     "where_stay": "Jobs ohne Angabe zum Arbeitsort bleiben dabei.",
     "without": "Ohne {{place}}",

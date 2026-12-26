@@ -106,6 +106,7 @@
     "any": "Dowolnie",
     "where": "Miejsce pracy",
     "no_place": "Nie podano miejsca",
+    "place_unread": "Miejsce jeszcze nieodczytane",
     "no_country": "Nie podano kraju",
     "where_stay": "Oferty bez podanego miejsca pracy zostają.",
     "without": "Bez: {{place}}",
