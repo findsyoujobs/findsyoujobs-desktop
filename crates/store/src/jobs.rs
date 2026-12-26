@@ -33,6 +33,7 @@ const SEEN: &str = "UPDATE jobs SET last_seen_at = ?2, closed_at = NULL WHERE ca
 const PAGE_READ: &str =
     "UPDATE jobs SET page_read_at = ?2, text_error = iif(description = '', ?3, NULL)
     WHERE canonical_url = ?1";
+const TEXT_FAILED: &str = "UPDATE jobs SET text_error = ?2 WHERE id = ?1 AND description = ''";
 const REFRESH: &str = "UPDATE jobs SET
         posting_version = posting_version + (title <> :title OR company <> :company
             OR location_text <> :location_text OR description <> :description),
@@ -237,6 +238,7 @@ pub(crate) const STATEMENTS: &[&str] = &[
     FIND,
     SEEN,
     PAGE_READ,
+    TEXT_FAILED,
     REFRESH,
     FOUND,
     OPEN_TITLES,
@@ -615,6 +617,12 @@ pub fn page_read(
 ) -> Result<(), StoreError> {
     db.prepare_cached(PAGE_READ)?
         .execute((canonical_url, now, error))?;
+    Ok(())
+}
+
+/// Keeps why a click got no text of the job. It is no page read of a scan, so the next scan still reads the page.
+pub fn text_failed(db: &Connection, id: &str, error: &str) -> Result<(), StoreError> {
+    db.prepare_cached(TEXT_FAILED)?.execute((id, error))?;
     Ok(())
 }
 

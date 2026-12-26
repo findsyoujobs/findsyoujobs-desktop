@@ -574,6 +574,17 @@ fn why_read(kept: &Kept, title: &str, now: i64) -> Option<Why> {
     }
 }
 
+/// Whether the board gave no answer for now. Such an error says nothing of the posting.
+pub(crate) fn is_silent(error: &SourceError) -> bool {
+    matches!(
+        error,
+        SourceError::RateLimited { .. }
+            | SourceError::CoolingDown { .. }
+            | SourceError::Timeout { .. }
+            | SourceError::Unreachable { .. }
+    )
+}
+
 /// Reads the page of each job whose listing has no description, and keeps the job at once, also when the page
 /// fails. If the board stops answering, its next turn goes on with the rest. The last turn keeps the new jobs
 /// that it leaves with no description, and a later scan reads them.
@@ -593,12 +604,7 @@ async fn describe(
         let (posting, error) = match board.detail(listed.clone(), &ctx.http).await {
             Ok(posting) if has_words(&posting) => (posting, None),
             Ok(posting) => (posting, Some(ErrorCode::PostingEmpty)),
-            Err(
-                silent @ (SourceError::RateLimited { .. }
-                | SourceError::CoolingDown { .. }
-                | SourceError::Timeout { .. }
-                | SourceError::Unreachable { .. }),
-            ) => {
+            Err(silent) if is_silent(&silent) => {
                 next = turn.stop(&silent);
                 stopped_by = Some(silent);
                 break;

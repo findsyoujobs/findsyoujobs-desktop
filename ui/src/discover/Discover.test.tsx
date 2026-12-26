@@ -559,10 +559,14 @@ test("R5.10: a left-out job says what it misses, gets its text from the board, a
 test("R5.10: a posting that is gone says so, asks again only when the user does, and says nothing on another job", async () => {
   const { core, user } = await launchLeftOut();
   core.refusals.set("jobs.read", { code: "posting_closed", detail: "gone" });
+  const row3 = { misses: "place", text_error: "posting_closed" } as const;
+  core.answers.set("jobs.list", list([row("3", "Data Engineer", row3)]));
   await user.click(jobButton("Data Engineer"));
   const alert = await screen.findByRole("alert");
   expect(alert.textContent).toContain("The app did not read the posting");
   expect(alert.textContent).toContain("The job board closed this posting.");
+  await vi.waitFor(() => expect(jobButton("Data Engineer").textContent).toContain("Posting did not load"));
+  expect(screen.getByText("From Greenhouse"), "the app has not read it").toBeTruthy();
   expect(screen.queryByText(/is reading the posting/)).toBeNull();
   await moved("succeeded");
   expect(sent(core, "jobs.read")).toHaveLength(1);

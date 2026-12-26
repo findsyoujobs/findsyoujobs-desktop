@@ -123,7 +123,7 @@ function Posting({ shell: { t, settings }, store, job, failed }: Props & { faile
           ),
         )}
       </div>
-      <p className="text-[12.5px] text-ink3">{job.last_seen_at === null ? t("discover.on", facts) : t("discover.read", facts)}</p>
+      <p className="text-[12.5px] text-ink3">{t(job.last_seen_at === null || job.is_unread ? "discover.on" : "discover.read", facts)}</p>
     </section>
   );
 }

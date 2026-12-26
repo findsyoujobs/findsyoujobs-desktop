@@ -177,11 +177,11 @@ export function startDiscover(tracked: () => void): DiscoverStore {
     reading.add(id);
     try {
       await call("jobs.read", { id });
-      void reload();
     } catch (error: unknown) {
       reportError(error);
       if (state.detail?.id === id) show({ failed: { act: "read", error } });
     }
+    void reload();
     reading.delete(id);
   }
 
