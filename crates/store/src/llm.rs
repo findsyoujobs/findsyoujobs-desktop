@@ -10,15 +10,23 @@ use crate::{DueAt, StoreError};
 const PROVIDERS: &str = "SELECT provider, base_url, has_key, key_hint, test_id FROM llm_providers";
 const PROVIDER: &str = "SELECT provider, base_url, has_key, key_hint, test_id FROM llm_providers
     WHERE provider = ?1";
+const LAST_WORD: &str =
+    "SELECT iif(error_code IN ('auth_failed', 'cli_started_on_key'), error_code, NULL),
+        pays_extra, created_at + ifnull(latency_ms, 0), plan_resets_at
+    FROM llm_calls JOIN llm_providers USING (provider)
+    WHERE provider = ?1 AND created_at >= added_at AND (state = 'ok'
+        OR error_code IN ('auth_failed', 'cli_started_on_key') OR pays_extra)
+    ORDER BY llm_calls.rowid DESC LIMIT 1";
 const CONNECT: &str = "INSERT INTO llm_providers (provider, base_url, has_key, key_hint, added_at)
     VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT (provider) DO UPDATE SET base_url = excluded.base_url,
-    has_key = excluded.has_key, key_hint = excluded.key_hint, test_id = NULL";
+    has_key = excluded.has_key, key_hint = excluded.key_hint, test_id = NULL,
+    added_at = excluded.added_at";
 const DISCONNECT: &str = "DELETE FROM llm_providers WHERE provider = ?1";
 const SET_TEST: &str = "UPDATE llm_providers SET test_id = ?2 WHERE provider = ?1";
 const ROUTES: &str = "SELECT kind, provider, model FROM llm_routes ORDER BY rowid";
 const ROUTE: &str = "SELECT kind, provider, model FROM llm_routes WHERE kind = ?1";
 const SET_ROUTE: &str = "UPDATE llm_routes SET provider = ?2, model = ?3 WHERE kind = ?1";
-const ROUTE_ALL: &str = "UPDATE llm_routes SET provider = ?1, model = ?2";
+const FILL_MODELS: &str = "UPDATE llm_routes SET model = ?2 WHERE provider = ?1 AND model IS NULL";
 const UNROUTE: &str = "UPDATE llm_routes SET provider = NULL, model = NULL WHERE provider = ?1";
 const SENT: &str = "INSERT INTO llm_calls
     (id, operation_id, kind, provider, model, attempt, state, created_at)
@@ -27,6 +35,8 @@ const RETRIES_AT: &str = "UPDATE llm_calls SET retry_at = ?2 WHERE id = ?1";
 const LAST_ERRORS: &str = "SELECT ifnull(error_code, '') FROM llm_calls
     WHERE provider = ?1 AND state IN ('ok', 'failed') ORDER BY rowid DESC LIMIT ?2";
 const SET_REFERENCE: &str = "UPDATE llm_calls SET provider_ref = ?2 WHERE id = ?1";
+const SET_PAYS_EXTRA: &str =
+    "UPDATE llm_calls SET pays_extra = 1, plan_resets_at = ?2 WHERE id = ?1";
 const SETTLE: &str = "UPDATE llm_calls SET state = ?2, error_code = ?3, tokens_in = ?4,
     tokens_out = ?5, tokens_cache_read = ?6, tokens_cache_write = ?7, cost_usd = ?8,
     cost_source = ?9, latency_ms = ?10 WHERE id = ?1 AND state = 'sent' RETURNING id";
@@ -43,18 +53,20 @@ const UNSETTLED: &str = "SELECT id, provider FROM llm_calls WHERE state = 'sent'
 pub(crate) const STATEMENTS: &[&str] = &[
     PROVIDERS,
     PROVIDER,
+    LAST_WORD,
     CONNECT,
     DISCONNECT,
     SET_TEST,
     ROUTES,
     ROUTE,
     SET_ROUTE,
-    ROUTE_ALL,
+    FILL_MODELS,
     UNROUTE,
     SENT,
     RETRIES_AT,
     LAST_ERRORS,
     SET_REFERENCE,
+    SET_PAYS_EXTRA,
     SETTLE,
     SAVE_ANSWER,
     ANSWER_TO,
@@ -75,6 +87,15 @@ pub struct Provider {
     pub key_hint: Option<String>,
     /// The operation that tested this connection last.
     pub test_id: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum LastWord {
+    Worked,
+    /// The provider refused the key or the sign-in, or the tool of a plan started on a key. With the code.
+    Refused(String),
+    /// The call went beyond the plan, for money. With the time when the plan resets, if the provider said it.
+    PaidExtra(Option<i64>),
 }
 
 /// The model that does 1 kind of work. With no provider, the work is off.
@@ -131,21 +152,31 @@ pub fn provider(db: &Connection, provider: &str) -> Result<Option<Provider>, Sto
         .optional()?)
 }
 
-/// Keeps a provider, or its new key and address. The first one connected gets every kind of work.
+/// What the last call that tells it says about a provider since its key or its plan was connected. A call
+/// that failed for another reason, such as a lost network, tells nothing. `None` when no call tells. With the
+/// time when that call ended.
+pub fn last_word(db: &Connection, provider: &str) -> Result<Option<(LastWord, i64)>, StoreError> {
+    let last = db.query_row(LAST_WORD, [provider], |row| {
+        let word = match (row.get(0)?, row.get(1)?) {
+            (Some(code), _) => LastWord::Refused(code),
+            (None, true) => LastWord::PaidExtra(row.get(3)?),
+            (None, false) => LastWord::Worked,
+        };
+        Ok((word, row.get(2)?))
+    });
+    Ok(last.optional()?)
+}
+
+/// Keeps a provider, or its new key and address.
 pub fn connect(
     db: &Connection,
     provider: &str,
     base_url: Option<&str>,
     has_key: bool,
     key_hint: Option<&str>,
-    default_model: Option<&str>,
     now_ms: i64,
 ) -> Result<(), StoreError> {
-    let first = providers(db)?.is_empty();
     db.execute(CONNECT, (provider, base_url, has_key, key_hint, now_ms))?;
-    if first {
-        db.execute(ROUTE_ALL, (provider, default_model))?;
-    }
     Ok(())
 }
 
@@ -177,6 +208,11 @@ pub fn set_route(db: &Connection, route: &Route) -> Result<(), StoreError> {
     Ok(())
 }
 
+/// Names the model of each kind of work that a provider has and no model does. True when there was one.
+pub fn fill_models(db: &Connection, provider: &str, model: &str) -> Result<bool, StoreError> {
+    Ok(db.execute(FILL_MODELS, (provider, model))? > 0)
+}
+
 /// Adds the call's row in the state `sent`. The call leaves only after this commits.
 pub fn sent(db: &Connection, call: &Sent) -> Result<(), StoreError> {
     db.execute(
@@ -197,6 +233,18 @@ pub fn sent(db: &Connection, call: &Sent) -> Result<(), StoreError> {
 /// Keeps the provider's own id for a call.
 pub fn set_reference(db: &Connection, id: &str, reference: &str) -> Result<(), StoreError> {
     db.execute(SET_REFERENCE, (id, reference))?;
+    Ok(())
+}
+
+/// Keeps that the plan does not cover a call, as soon as the provider says so, and when the plan resets.
+pub fn set_pays_extra(
+    db: &Connection,
+    id: &str,
+    now_ms: i64,
+    resets_in: Option<Duration>,
+) -> Result<(), StoreError> {
+    let resets_at = resets_in.map(|wait| DueAt::after(now_ms, wait).at_ms());
+    db.execute(SET_PAYS_EXTRA, (id, resets_at))?;
     Ok(())
 }
 

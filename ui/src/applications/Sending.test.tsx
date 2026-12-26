@@ -8,6 +8,7 @@ import { type Application, type ApplicationCard, type ApplicationForm, eventChan
 import { violations } from "../tests/axe";
 import { formOf } from "../tests/fake-applying";
 import { type FakeCore, fakeCore, fakeDisplay, openPage } from "../tests/fakes";
+import { payers, pays } from "../tests/payers";
 import { application } from "../tests/tracker";
 
 const id = "Backend Engineer";
@@ -225,4 +226,16 @@ test("the form breaks no rule of accessibility", async () => {
   const { form } = await launch({ runs: [run({ status: "waiting_for_user", code: "needs_answer", evidence: "" })] }, core);
   await form.findByRole("textbox");
   expect(await violations()).toEqual([]);
+});
+
+test.each(payers("$0.18"))("before Send, with %s, the review says that the form can need calls and what each one costs, and so does a start that failed", async (_, input, words) => {
+  const core = fakeCore({ applications: [discovered()] });
+  await pays(core, input);
+  const { user, form } = await launch({}, core);
+  const dialog = await review(user, form);
+  const cost = `The app can call your AI model for some answers. ${words}`;
+  await waitFor(() => expect(dialog.getByText(/After that, nobody can take it back/).textContent).toContain(cost));
+  core.refusals.set("apply.start", { code: "store_failed", detail: "the disk is full" });
+  await user.click(dialog.getByRole("button", { name: "Send to Tideline" }));
+  expect((await screen.findByRole("alert")).textContent).toContain(`Try again${cost}`);
 });

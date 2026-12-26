@@ -677,6 +677,27 @@
       "title": "Axis",
       "type": "string"
     },
+    "Billing": {
+      "description": "How the candidate pays for the calls to a provider, whatever its address.",
+      "oneOf": [
+        {
+          "const": "per_call",
+          "description": "Each call adds to the spend.",
+          "type": "string"
+        },
+        {
+          "const": "plan",
+          "description": "A plan covers the calls.",
+          "type": "string"
+        },
+        {
+          "const": "free",
+          "description": "The model runs on this computer.",
+          "type": "string"
+        }
+      ],
+      "title": "Billing"
+    },
     "Build": {
       "description": "How the running binary was built.",
       "enum": [
@@ -780,6 +801,56 @@
       "title": "Column",
       "type": "object"
     },
+    "Command": {
+      "description": "How the candidate gets a command-line tool ready.",
+      "properties": {
+        "install_page": {
+          "description": "The maker's own page on how to install it.",
+          "type": "string"
+        },
+        "most_at_once": {
+          "description": "How many calls it runs at once, whatever \"Calls at once\" says.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "sign_in": {
+          "description": "What they type in a terminal to sign in.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "sign_in",
+        "install_page",
+        "most_at_once"
+      ],
+      "title": "Command",
+      "type": "object"
+    },
+    "Company": {
+      "description": "Who the candidate pays. A company can offer a plan and an API key.",
+      "oneOf": [
+        {
+          "enum": [
+            "anthropic",
+            "openai",
+            "google",
+            "xai",
+            "zai",
+            "openrouter",
+            "opencode"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "local",
+          "description": "Nobody: a model on this computer.",
+          "type": "string"
+        }
+      ],
+      "title": "Company"
+    },
     "Connect": {
       "additionalProperties": false,
       "description": "The input of `llm.providers.connect`. It has no `Debug`, because it holds the key.",
@@ -854,8 +925,22 @@
     "ConnectedProvider": {
       "properties": {
         "base_url": {
-          "description": "The address the app calls.",
-          "type": "string"
+          "description": "The address the app calls, or null for a plan.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "fault": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorCode"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why its last result was bad, or null. `auth_failed` and `cli_started_on_key` come from any call, and any\nother code from a test. It stands until a call works."
         },
         "has_key": {
           "description": "The candidate gave a key when they connected it.",
@@ -884,6 +969,7 @@
         "base_url",
         "has_key",
         "key_hint",
+        "fault",
         "last_test"
       ],
       "title": "ConnectedProvider",
@@ -911,6 +997,11 @@
         {
           "const": "plan",
           "description": "A plan covers it, so it adds nothing to the spend.",
+          "type": "string"
+        },
+        {
+          "const": "extra_usage",
+          "description": "The plan was used up and the account pays for more, as the tool reports it.",
           "type": "string"
         },
         {
@@ -1066,6 +1157,7 @@
         "credits_out",
         "refused_content",
         "quota_exceeded",
+        "extra_usage_off",
         "paused",
         "rate_limited",
         "provider_error",
@@ -1083,6 +1175,12 @@
         "address_invalid",
         "key_invalid",
         "key_missing",
+        "cli_missing",
+        "cli_signed_out",
+        "cli_pays_per_call",
+        "cli_overridden",
+        "cli_started_on_key",
+        "cli_unsupported",
         "keychain_unavailable",
         "score_unparseable",
         "posting_closed",
@@ -1885,6 +1983,11 @@
           "type": "string"
         },
         {
+          "const": "extra_usage_off",
+          "description": "The plan has no use left, and the user did not allow the app to pay for more.",
+          "type": "string"
+        },
+        {
           "const": "rate_limited",
           "description": "The provider asked the app to wait.",
           "type": "string"
@@ -1915,10 +2018,18 @@
             "$ref": "#/$defs/Hold"
           },
           "type": "array"
+        },
+        "paid_extra": {
+          "description": "The plans that are used up while the user allows paid extra usage, so each call now costs money.",
+          "items": {
+            "$ref": "#/$defs/Provider"
+          },
+          "type": "array"
         }
       },
       "required": [
-        "holds"
+        "holds",
+        "paid_extra"
       ],
       "title": "Holds",
       "type": "object"
@@ -2586,6 +2697,24 @@
     },
     "KnownProvider": {
       "properties": {
+        "billing": {
+          "$ref": "#/$defs/Billing",
+          "description": "Who pays for the next call, as far as the last one says. A plan that is used up can go on for money."
+        },
+        "command": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Command"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The command-line tool behind a plan that the app runs, or null."
+        },
+        "company": {
+          "$ref": "#/$defs/Company"
+        },
         "connection": {
           "anyOf": [
             {
@@ -2598,7 +2727,18 @@
           "description": "Null until the candidate connects it."
         },
         "default_base_url": {
-          "description": "The provider's own address, or null for a model on this computer.",
+          "description": "The provider's own address. Null for a plan, and for a model on this computer.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "is_supported": {
+          "description": "Whether the app gives it work. If not, the provider's own tool can't turn its tools off, so the app\nnever starts it.",
+          "type": "boolean"
+        },
+        "keys_page": {
+          "description": "The page where the candidate makes a key, or null for a provider that takes none.",
           "type": [
             "string",
             "null"
@@ -2610,7 +2750,12 @@
       },
       "required": [
         "provider",
+        "company",
+        "billing",
+        "is_supported",
         "default_base_url",
+        "keys_page",
+        "command",
         "connection"
       ],
       "title": "KnownProvider",
@@ -3880,13 +4025,35 @@
       "oneOf": [
         {
           "enum": [
-            "openrouter",
             "anthropic",
             "openai",
-            "zai",
+            "google",
+            "xai",
             "zai-coding",
+            "zai",
+            "openrouter",
             "opencode"
           ],
+          "type": "string"
+        },
+        {
+          "const": "claude",
+          "description": "A Claude plan, through Claude Code.",
+          "type": "string"
+        },
+        {
+          "const": "codex",
+          "description": "A ChatGPT plan, through Codex. The app does not run it.",
+          "type": "string"
+        },
+        {
+          "const": "agy",
+          "description": "A Google AI plan, through Antigravity's `agy`. The app does not run it.",
+          "type": "string"
+        },
+        {
+          "const": "grok",
+          "description": "A Grok plan, through Grok Build. The app does not run it.",
           "type": "string"
         },
         {
@@ -4170,7 +4337,7 @@
           "$ref": "#/$defs/Kind"
         },
         "model": {
-          "description": "Null until the candidate picks one.",
+          "description": "Null until the candidate picks one or a test finds one.",
           "type": [
             "string",
             "null"
@@ -4199,6 +4366,10 @@
     "Routes": {
       "description": "The provider and the model of each kind of work.",
       "properties": {
+        "resume_waits": {
+          "description": "The app keeps a resume that no model was asked to read. The next model that gets the work `extract`\nreads it in 1 call, for the job titles it fits.",
+          "type": "boolean"
+        },
         "routes": {
           "items": {
             "$ref": "#/$defs/Route"
@@ -4207,7 +4378,8 @@
         }
       },
       "required": [
-        "routes"
+        "routes",
+        "resume_waits"
       ],
       "title": "Routes",
       "type": "object"
@@ -4378,6 +4550,26 @@
       "title": "SearchPart",
       "type": "string"
     },
+    "SetAllRoutes": {
+      "additionalProperties": false,
+      "description": "The input of `llm.routes.set_all`. With no model, each kind of work gets the provider's default for it.",
+      "properties": {
+        "model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "provider": {
+          "$ref": "#/$defs/Provider"
+        }
+      },
+      "required": [
+        "provider"
+      ],
+      "title": "SetAllRoutes",
+      "type": "object"
+    },
     "SetRoute": {
       "additionalProperties": false,
       "description": "The input of `llm.routes.set`.",
@@ -4417,6 +4609,10 @@
             "string",
             "null"
           ]
+        },
+        "extra_usage_allowed": {
+          "description": "Whether the app may pay for calls once a plan is used up. While it is false, those calls wait for the\nplan to reset.",
+          "type": "boolean"
         },
         "language": {
           "$ref": "#/$defs/Language"
@@ -4474,7 +4670,8 @@
         "log_retention_days",
         "scoring_cap",
         "spend_limit_month_usd",
-        "spend_limit_day_usd"
+        "spend_limit_day_usd",
+        "extra_usage_allowed"
       ],
       "title": "Settings",
       "type": "object"
@@ -4485,6 +4682,9 @@
       "properties": {
         "country": {
           "type": "string"
+        },
+        "extra_usage_allowed": {
+          "type": "boolean"
         },
         "language": {
           "$ref": "#/$defs/Language"
@@ -4652,6 +4852,70 @@
         }
       ],
       "title": "Step"
+    },
+    "Subscription": {
+      "description": "How a plan's tool stands on this computer.",
+      "properties": {
+        "account": {
+          "description": "The email of the account, or null when the tool names none.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "plan": {
+          "description": "The maker's own word for the plan, such as `pro`, or null when the tool names none.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "provider": {
+          "$ref": "#/$defs/Provider"
+        },
+        "state": {
+          "$ref": "#/$defs/SubscriptionState"
+        },
+        "variable": {
+          "description": "The variable of `overridden`, or null.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "provider",
+        "state",
+        "account",
+        "plan",
+        "variable"
+      ],
+      "title": "Subscription",
+      "type": "object"
+    },
+    "SubscriptionState": {
+      "oneOf": [
+        {
+          "enum": [
+            "missing",
+            "signed_out",
+            "signed_in"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "pays_per_call",
+          "description": "Signed in with an API key, so each call costs money and no plan covers it.",
+          "type": "string"
+        },
+        {
+          "const": "overridden",
+          "description": "The app was started with a variable that names a key or another address for the calls.",
+          "type": "string"
+        }
+      ],
+      "title": "SubscriptionState"
     },
     "SuggestedPlaces": {
       "description": "The output of `places.suggest`: up to 8 places, the best first.",
@@ -5878,6 +6142,38 @@
           ],
           "type": "object"
         },
+        "llm.routes.set_all": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/SetAllRoutes"
+            },
+            "output": {
+              "$ref": "#/$defs/Routes"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "llm.subscriptions.check": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ProviderInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Subscription"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
         "mail.attach": {
           "additionalProperties": false,
           "properties": {
@@ -6510,6 +6806,8 @@
         "llm.providers.test",
         "llm.routes.get",
         "llm.routes.set",
+        "llm.routes.set_all",
+        "llm.subscriptions.check",
         "mail.attach",
         "mail.check_now",
         "mail.connect",

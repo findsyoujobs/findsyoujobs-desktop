@@ -9,7 +9,13 @@ use std::collections::BTreeSet;
 use std::error::Error;
 use std::ffi::OsString;
 use std::io::{BufRead, BufReader, Write};
+#[cfg(unix)]
+use std::os::unix::fs::PermissionsExt;
+#[cfg(unix)]
+use std::os::unix::process::ExitStatusExt;
 use std::path::Path;
+#[cfg(unix)]
+use std::path::PathBuf;
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
@@ -28,6 +34,8 @@ type Outcome = Result<(), Box<dyn Error>>;
 const FOLDER: &str = "FINDSYOUJOBS_QUIT_TEST_FOLDER";
 const READY: &str = "the window is ready";
 const WAIT: Duration = Duration::from_secs(5);
+#[cfg(unix)]
+const SIGKILL: i32 = 9;
 
 fn main() -> Outcome {
     match env::var_os(FOLDER) {
@@ -119,6 +127,17 @@ fn every_quit_path_leaves_only_the_main_file_and_no_app_starts_before_it_recover
             (name, quits_clean(*quit, &screen, &dock))
         })
         .collect();
+    #[cfg(unix)]
+    {
+        let kill: (&str, Quit) = ("SIGKILL", |app| send("-KILL", app));
+        for (path, quit) in paths.iter().chain([&kill]) {
+            let name = format!(
+                "r3_4_the_tool_of_a_call_and_its_child_end_by_{}",
+                path.replace(' ', "_")
+            );
+            results.push((name, ends_the_tool(*quit, &screen)));
+        }
+    }
     let name = "r2_40_an_app_that_can_not_recover_ends_with_the_store_s_error";
     results.push((name.to_owned(), ends_before_its_window(&screen)));
     let mut failed = 0;
@@ -176,13 +195,7 @@ fn quits_clean(quit: Quit, screen: &Screen, dock: &Dock) -> Outcome {
     let home = TempDir::new()?;
     let folder = home.path().join("findsyoujobs");
     leave_operations(&folder)?;
-    let mut app = the_app_on(&folder, screen)?.spawn()?;
-    let mut said = String::new();
-    let output = app.stdout.take().ok_or("the child has no stdout")?;
-    BufReader::new(output).read_line(&mut said)?;
-    if said.trim() != READY {
-        return Err(format!("the child said {said:?} and ended {}", ended(app)?).into());
-    }
+    let mut app = once_ready(the_app_on(&folder, screen)?.spawn()?)?;
     let wal = format!("{FILE_NAME}-wal");
     if !folder.join(&wal).exists() {
         return Err(format!("no {wal} while the app runs, so its close proves nothing").into());
@@ -204,6 +217,118 @@ fn quits_clean(quit: Quit, screen: &Screen, dock: &Dock) -> Outcome {
         return Err(format!("the app left {left:?}").into());
     }
     both_operations_ended_after_the_time_the_store_held(&folder)
+}
+
+fn once_ready(mut app: Child) -> Result<Child, Box<dyn Error>> {
+    let mut said = String::new();
+    let output = app.stdout.take().ok_or("the child has no stdout")?;
+    BufReader::new(output).read_line(&mut said)?;
+    if said.trim() != READY {
+        return Err(format!("the child said {said:?} and ended {}", ended(app)?).into());
+    }
+    Ok(app)
+}
+
+/// The app ends in the middle of a call. The fake `claude` and its child hold a pipe open for as long
+/// as they live, so the pipe ends once both have. Before that call, the app clears the folder of a call
+/// that an app before it left.
+#[cfg(unix)]
+fn ends_the_tool(quit: Quit, screen: &Screen) -> Outcome {
+    let home = TempDir::new()?;
+    let folder = home.path().join("findsyoujobs");
+    leave_operations(&folder)?;
+    leave_a_test_of_claude(&folder)?;
+    let left_call = home.path().join("left-call");
+    fs::create_dir(&left_call)?;
+    let left = serde_json::json!({ "folder": left_call, "program": null });
+    fs::create_dir(folder.join("tools"))?;
+    fs::write(folder.join("tools").join("left"), left.to_string())?;
+    let shell = fake_tools(home.path())?;
+    let (tell, told) = mpsc::channel();
+    let pipe = home.path().join("alive");
+    thread::spawn(move || {
+        let heard = fs::File::open(pipe)
+            .map(BufReader::new)
+            .and_then(|mut pipe| {
+                let mut said = String::new();
+                pipe.read_line(&mut said)?;
+                tell.send(said).map_err(io::Error::other)?;
+                io::read_to_string(pipe)
+            });
+        match heard {
+            Ok(rest) => tell.send(rest).map_err(io::Error::other),
+            Err(error) => Err(error),
+        }
+    });
+
+    let mut app = the_app_on(&folder, screen)?.env("SHELL", shell).spawn()?;
+    let started = arrived(&told).map_err(|error| format!("no call started: {error}"));
+    if started.is_err() {
+        run(&mut kill("-KILL", app.id()))?;
+    }
+    if started? != "the child runs\n" {
+        return Err("the fake tool said something else".into());
+    }
+    app = once_ready(app)?;
+
+    quit(&mut app)?;
+
+    let status = ended(app)?;
+    if !status.success() && status.signal() != Some(SIGKILL) {
+        return Err(format!("the app ended {status}").into());
+    }
+    if left_call.exists() {
+        return Err("the app kept the folder that an app before it left".into());
+    }
+    arrived(&told).map_err(|_| format!("the tool or its child still ran after {WAIT:?}"))?;
+    let store = Store::open(&folder)?;
+    let left: (String, String) = block_on(store.read(|db| {
+        Ok(db.query_row(
+            "SELECT operations.state, llm_calls.state FROM operations
+            JOIN llm_calls ON llm_calls.operation_id = operations.id",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )?)
+    }))?;
+    if left != ("running".to_owned(), "sent".to_owned()) {
+        return Err(format!("the next start finds {left:?}, and has nothing to recover").into());
+    }
+    Ok(store.close()?)
+}
+
+#[cfg(unix)]
+fn leave_a_test_of_claude(folder: &Path) -> Outcome {
+    let store = Store::open(folder)?;
+    block_on(store.write(|db| {
+        Ok(db.execute_batch(
+            r#"INSERT INTO llm_providers (provider, has_key, added_at) VALUES ('claude', 0, 0);
+            INSERT INTO operations (id, kind, state, requested_by, created_at, input)
+            VALUES ('test', 'llm_test', 'queued', 'user', 0, '{"provider":"claude"}');"#,
+        )?)
+    }))?;
+    Ok(store.close()?)
+}
+
+/// A shell whose `PATH` starts with a folder of 1 fake tool.
+#[cfg(unix)]
+fn fake_tools(home: &Path) -> Result<PathBuf, Box<dyn Error>> {
+    let script = |name: &str, lines: &str| {
+        let file = home.join(name);
+        fs::write(&file, format!("#!/bin/sh\n{lines}\n"))?;
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o700))?;
+        Ok::<_, io::Error>(file)
+    };
+    run(Command::new("mkfifo").arg(home.join("alive")))?;
+    script(
+        "claude",
+        r#"if [ "$1" = auth ]; then echo '{"loggedIn":true,"authMethod":"claude.ai"}'; exit; fi
+exec 3>"$(dirname "$0")/alive"
+sleep 30 &
+echo "the child runs" >&3
+wait"#,
+    )?;
+    let path = r#"PATH="$(dirname "$0"):$PATH" exec /bin/sh -c "$2""#;
+    Ok(script("shell", path)?)
 }
 
 const HELD_MS: i64 = 86_400_000;

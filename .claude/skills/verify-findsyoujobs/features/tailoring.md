@@ -26,12 +26,12 @@ On 2026-12-26 a run drove "Apply", "Read what is old" and a restart. Nobody has 
 
 Preconditions:
 
-- **The fake server.** `titles` answers the call for job titles, which the app makes by itself when the model is first connected. `answer` and `models` answer the test. `scores` answers every later request. For a tailored resume it chooses lines: the ones with a word of the guidance come first, and the last line is left out. Guidance that starts with "Add" makes it answer with a line of its own, as a model that lies does.
+- **The fake server.** 2 replies are `titles`, because "Check key" sends 2 calls at the same time: the check, and the call for job titles that the app makes by itself when the model is first connected. `models` answers the list of models. `scores` answers every later request. For a tailored resume it chooses lines: the ones with a word of the guidance come first, and the last line is left out. Guidance that starts with "Add" makes it answer with a line of its own, as a model that lies does.
 
   ```sh
   cargo build -p findsyoujobs-fake-llm --example serve
   log="$(mktemp)"
-  sleep 3600 | ./target/debug/examples/serve titles answer models scores > "$log" &
+  sleep 3600 | ./target/debug/examples/serve titles titles models scores > "$log" &
   ```
 
   The file `$log` then holds its address, `<fake>` below.

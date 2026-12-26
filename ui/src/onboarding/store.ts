@@ -1,5 +1,5 @@
 import { call } from "../api/client";
-import type { Step } from "../api/types";
+import type { Provider, Step } from "../api/types";
 import type { DiscoverStore } from "../discover/store";
 import type { ResumeStore } from "../resume/resume";
 import type { ModelsStore } from "../settings/models";
@@ -20,7 +20,8 @@ export type OnboardingStore = {
   open: () => void;
   /** Opens `view` in the card, once the core has kept the resume the user leaves. */
   look: (view: OpenStep) => void;
-  complete: (step: OpenStep) => void;
+  /** Ends `step`. In the step of the AI model, `provider` gets all the work first. */
+  complete: (step: OpenStep, provider?: Provider) => void;
 };
 
 /** Tells if the user is past `step` when they are at `at`. */
@@ -28,7 +29,7 @@ export function isPast(step: OpenStep, at: OpenStep): boolean {
   return steps.indexOf(step) < steps.indexOf(at);
 }
 
-/** Keeps the step the user is at in step with the core, and loads what the card shows. The last step starts the first scan, so Discover then opens on it. */
+/** Keeps the step the user is at in step with the core, and loads what the card shows. After the last one it loads who pays for each kind of work, which the app's screens say before a paid call. The last step starts the first scan, so Discover then opens on it. */
 export function startOnboarding(models: ModelsStore, resume: ResumeStore, wanted: WantedStore, discover: DiscoverStore): OnboardingStore {
   const watchers = new Set<() => void>();
   let state: OnboardingState = { phase: "loading" };
@@ -56,6 +57,7 @@ export function startOnboarding(models: ModelsStore, resume: ResumeStore, wanted
   /** Opens the step the core says the user is at, or the app after the last one. */
   function goTo(step: Step): void {
     if (step === "done") {
+      models.load();
       show({ phase: "finished" });
       return;
     }
@@ -81,15 +83,16 @@ export function startOnboarding(models: ModelsStore, resume: ResumeStore, wanted
   }
 
   /** Saves what `step` still holds, and tells if the core kept it. */
-  async function keep(step: OpenStep): Promise<boolean> {
+  async function keep(step: OpenStep, provider: Provider | undefined): Promise<boolean> {
+    if (provider !== undefined) return models.use(provider);
     if (step === "resume") return resume.keep();
     return step !== "wanted" || wanted.saved();
   }
 
-  async function complete(step: OpenStep): Promise<void> {
+  async function complete(step: OpenStep, provider: Provider | undefined): Promise<void> {
     change({ saving: true, error: undefined });
     try {
-      if (!(await keep(step))) {
+      if (!(await keep(step, provider))) {
         change({ saving: false });
         return;
       }
@@ -114,6 +117,6 @@ export function startOnboarding(models: ModelsStore, resume: ResumeStore, wanted
     },
     open: () => void open(),
     look: (view) => void look(view),
-    complete: (step) => void complete(step),
+    complete: (step, provider) => void complete(step, provider),
   };
 }

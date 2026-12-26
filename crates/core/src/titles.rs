@@ -248,7 +248,7 @@ pub async fn from_resume(ctx: Ctx, input: NoInput) -> Result<Prefs, CoreError> {
 /// model to read it. A call that failed counts, so the app never repeats it by itself.
 pub(crate) async fn ask_once(ctx: &Ctx) -> Result<(), CoreError> {
     let claim = |db: &Connection, id: &str| {
-        let is_due = resume::titles_id(db)? == Some(None) && has_model(db)?;
+        let is_due = resume_waits(db)? && has_model(db)?;
         if is_due {
             resume::set_titles_id(db, id)?;
         }
@@ -257,6 +257,11 @@ pub(crate) async fn ask_once(ctx: &Ctx) -> Result<(), CoreError> {
     ctx.runner
         .submit_if(KIND, RequestedBy::App, json!({}), claim)
         .await
+}
+
+/// Whether the app keeps a resume whose titles no model was asked for.
+pub(crate) fn resume_waits(db: &Connection) -> Result<bool, StoreError> {
+    Ok(resume::titles_id(db)? == Some(None))
 }
 
 fn has_model(db: &Connection) -> Result<bool, StoreError> {

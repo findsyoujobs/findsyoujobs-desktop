@@ -13,14 +13,14 @@ afterEach(() => {
 test("the fake core answers app.info, settings.get and app.ready with whole answers the contract takes", async () => {
   mockIPC(fakeCore().answer);
   expect(await call("app.info", {})).toEqual({ version: "0.1.0", data_dir: "/data", os: "macos", arch: "aarch64", build: "release" });
-  expect(await call("settings.get", {})).toEqual({ country: "US", language: "en", theme: "system", operations_retention_days: 90, log_retention_days: 30, scoring_cap: 4, spend_limit_month_usd: 25, spend_limit_day_usd: 3 });
+  expect(await call("settings.get", {})).toEqual({ country: "US", language: "en", theme: "system", operations_retention_days: 90, log_retention_days: 30, scoring_cap: 4, spend_limit_month_usd: 25, spend_limit_day_usd: 3, extra_usage_allowed: false });
   expect(await call("app.ready", {})).toEqual({});
 });
 
 test("the fake core keeps what settings.update names, and lists only the updates it was sent", async () => {
   const core = fakeCore();
   mockIPC(core.answer);
-  expect(await call("settings.update", { theme: "dark" })).toEqual({ country: "US", language: "en", theme: "dark", operations_retention_days: 90, log_retention_days: 30, scoring_cap: 4, spend_limit_month_usd: 25, spend_limit_day_usd: 3 });
+  expect(await call("settings.update", { theme: "dark" })).toEqual({ country: "US", language: "en", theme: "dark", operations_retention_days: 90, log_retention_days: 30, scoring_cap: 4, spend_limit_month_usd: 25, spend_limit_day_usd: 3, extra_usage_allowed: false });
   expect(await call("settings.get", {})).toEqual(core.settings());
   expect(core.updates()).toEqual([{ theme: "dark" }]);
 });

@@ -7,8 +7,8 @@ use std::time::Duration;
 use findsyoujobs_core::clock::{Clock, Seam};
 use findsyoujobs_core::error::ErrorCode;
 use findsyoujobs_core::llm::{
-    Call, Client, Engine, Failure, Kind, Message, Progress, Provider, Reply, Request, Role, Url,
-    Usage,
+    Address, Call, Client, Engine, Failure, Format, Kind, Message, Progress, Provider, Reply,
+    Request, Role, Url, Usage,
 };
 use findsyoujobs_fake_llm::{FakeLlm, recorded_folder};
 use serde::Deserialize;
@@ -38,6 +38,8 @@ pub enum Preset {
     Openrouter,
     Anthropic,
     Openai,
+    Google,
+    Xai,
     Zai,
     ZaiCoding,
     Opencode,
@@ -50,6 +52,8 @@ impl From<Preset> for Provider {
             Preset::Openrouter => Self::OpenRouter,
             Preset::Anthropic => Self::Anthropic,
             Preset::Openai => Self::OpenAi,
+            Preset::Google => Self::Google,
+            Preset::Xai => Self::Xai,
             Preset::Zai => Self::Zai,
             Preset::ZaiCoding => Self::ZaiCoding,
             Preset::Opencode => Self::OpenCode,
@@ -70,6 +74,7 @@ pub struct Ask {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Said {
     Reference(String),
+    PaysExtra,
     Text(String),
 }
 
@@ -105,10 +110,13 @@ impl Rig {
         let base_url = Url::parse(base)?;
         Ok(Ask {
             provider: preset.into(),
-            engine: match wire {
-                Wire::Chat => Engine::OpenAiChat { base_url },
-                Wire::Messages => Engine::Anthropic { base_url },
-            },
+            engine: Engine::Http(Address {
+                format: match wire {
+                    Wire::Chat => Format::OpenAiChat,
+                    Wire::Messages => Format::Anthropic,
+                },
+                base_url,
+            }),
             model: MODEL.to_owned(),
             key: Some(KEY.to_owned()),
             request: Request {
@@ -131,11 +139,13 @@ impl Rig {
             engine: &ask.engine,
             model: &ask.model,
             key: ask.key.as_deref(),
+            may_pay_extra: false,
             request: &ask.request,
         };
         let hear = |progress: Progress<'_>| {
             let said = match progress {
                 Progress::Reference(reference) => Said::Reference(reference.to_owned()),
+                Progress::PaysExtra(_) => Said::PaysExtra,
                 Progress::Text(piece) => Said::Text(piece.to_owned()),
             };
             self.said.send_modify(|all| all.push(said));
@@ -153,7 +163,7 @@ impl Rig {
         let pieces = self.said();
         let pieces = pieces.iter().filter_map(|said| match said {
             Said::Text(piece) => Some(piece.as_str()),
-            Said::Reference(_) => None,
+            Said::Reference(_) | Said::PaysExtra => None,
         });
         pieces.collect()
     }
@@ -271,6 +281,7 @@ impl From<Tokens> for Usage {
             tokens_cache_read: tokens.tokens_cache_read,
             tokens_cache_write: tokens.tokens_cache_write,
             cost_usd: tokens.cost_usd,
+            pays_extra: false,
         }
     }
 }

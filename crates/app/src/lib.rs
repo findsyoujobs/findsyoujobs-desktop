@@ -109,8 +109,9 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     start(builder, tauri::generate_context!(), &data_folder, |_| {})
 }
 
-/// Opens the store, starts the core, opens the window, then marks what the last app left running
-/// and runs the queue. Every way the app quits ends in [`RunEvent::Exit`], which closes the store.
+/// Opens the store, starts the core, opens the window, then ends the tools and marks the operations that
+/// the last app left running, and runs the queue. Every way the app quits ends in [`RunEvent::Exit`], which closes the store,
+/// then ends the tools that run.
 /// `before_launch` gets the built app before the event loop starts, the last point where a macOS
 /// activation policy holds through the launch.
 pub fn start<R: Runtime>(
@@ -146,19 +147,22 @@ pub fn start<R: Runtime>(
     let mut app = with_core(builder, dispatcher).build(context)?;
     before_launch(&mut app);
     tauri::async_runtime::block_on(async {
+        ctx.tools.end_left().await;
         ctx.runner.recover().await?;
         scan::recover(&ctx).await?;
         apply::recover(&ctx).await
     })?;
+    let tools = Arc::clone(&ctx.tools);
     tauri::async_runtime::spawn(mail::watch(ctx.clone()));
     tauri::async_runtime::spawn(dispatch_loop(ctx));
     #[cfg(unix)]
     tauri::async_runtime::spawn(signals::quit_on(signals, app.handle().clone()));
     app.run(move |_, event| {
-        if let RunEvent::Exit = event
-            && let Err(error) = store.close()
-        {
-            eprintln!("the store did not close: {error}");
+        if let RunEvent::Exit = event {
+            if let Err(error) = store.close() {
+                eprintln!("the store did not close: {error}");
+            }
+            tauri::async_runtime::block_on(tools.quit());
         }
     });
     Ok(())

@@ -3,7 +3,7 @@ import type { UserEvent } from "@testing-library/user-event";
 import { vi } from "vitest";
 import html from "../../index.html?raw";
 import type { Input } from "../api/client";
-import type { AppInfo, Application, Prefs, Resume, Route, Settings, SettingsPatch, Step } from "../api/types";
+import type { AppInfo, Application, Missing, Prefs, Resume, Routes, Settings, SettingsPatch, Step } from "../api/types";
 import { fakeApplying } from "./fake-applying";
 import { fakeMail } from "./fake-mail";
 import { fakeModels } from "./fake-models";
@@ -21,22 +21,29 @@ export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<Ap
   const refusals = new Map<string, unknown>();
   const answers = new Map<string, unknown>();
   const holds = new Map<string, Promise<void>>();
-  let settings: Settings = { country: "US", language: "en", theme: "system", operations_retention_days: 90, log_retention_days: 30, scoring_cap: 4, spend_limit_month_usd: 25, spend_limit_day_usd: 3, ...kept.settings };
+  let settings: Settings = { country: "US", language: "en", theme: "system", operations_retention_days: 90, log_retention_days: 30, scoring_cap: 4, spend_limit_month_usd: 25, spend_limit_day_usd: 3, extra_usage_allowed: false, ...kept.settings };
   let resume = kept.resume ?? null;
   const tracker = fakeTracker(kept.applications ?? []);
-  const models = fakeModels();
   const usage = fakeUsage();
   const applying = fakeApplying();
   const mail = fakeMail();
   const wanted = fakeWanted(kept.step ?? "done", kept.prefs ?? {});
+  const models = fakeModels(() => resume !== null && wanted.prefs().titles_call === null);
   vi.stubGlobal("reportError", (error: unknown) => {
     reported.push(error);
   });
 
   /** Asks a model for titles once the core has a resume and a model to read it, as the core does by itself. */
   function askForTitles(): void {
-    const { routes } = models.run("llm.routes.get", {}) as { routes: Route[] };
+    const { routes } = models.run("llm.routes.get", {}) as Routes;
     if (resume !== null && routes.some(({ kind, model }) => kind === "extract" && model !== null)) wanted.askOnce();
+  }
+
+  /** What the core lacks before it can score a job. */
+  function missing(): Missing | null {
+    const { routes } = models.run("llm.routes.get", {}) as Routes;
+    if (resume === null) return "resume";
+    return routes.some(({ kind, model }) => kind === "score" && model !== null) ? null : "model";
   }
 
   function run({ name, input }: Sent): unknown {
@@ -59,7 +66,7 @@ export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<Ap
       case "jobs.list":
         return { counts: { all: 0, new: 0, closed: 0, trashed: 0, left_out: 0 }, older: 0, hidden: 0, to_score: 0, unfiltered: 0, jobs: [] };
       case "scoring.status":
-        return { missing: null, run: null, stopped_by: null };
+        return { missing: missing(), run: null, stopped_by: null };
       case "operations.list":
         return { operations: [], total: 0 };
       case "sources.list":
@@ -82,11 +89,11 @@ export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<Ap
         return resume;
       }
       case "llm.providers.connect":
-      case "llm.routes.set": {
-        const answer = models.run(name, input);
+      case "llm.routes.set_all":
+      case "llm.routes.set":
+        models.run(name, input);
         askForTitles();
-        return answer;
-      }
+        return models.run(name === "llm.providers.connect" ? "llm.providers.list" : "llm.routes.get", {});
       default:
         return wanted.run(name, input, settings.country) ?? tracker(name, input) ?? applying.run(name, input) ?? mail.run(name, input) ?? usage.run(name, input, settings) ?? models.run(name, input);
     }
@@ -117,6 +124,13 @@ export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<Ap
       return answers.has(call.name) ? answers.get(call.name) : run(call);
     },
   };
+}
+
+/** Holds the core's answer to `action` until the test lets it go. */
+export function hold(core: FakeCore, action: string): () => void {
+  let answer = (): void => undefined;
+  core.holds.set(action, new Promise<void>((resolve) => (answer = resolve)));
+  return () => answer();
 }
 
 export type FakeCore = ReturnType<typeof fakeCore>;
@@ -178,6 +192,7 @@ function fakeMethods(): void {
       this.open = false;
     },
   });
+  Object.assign(HTMLElement.prototype, { scrollIntoView: () => undefined });
 }
 
 export async function openPage(): Promise<void> {

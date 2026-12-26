@@ -456,7 +456,7 @@ pub static ACTIONS: &[ActionSpec] = &[
     },
     ActionSpec {
         name: "llm.holds.retry",
-        description: "Lets 1 waiting run try a held provider now. If it answers, the others go on too. Returns every hold",
+        description: "Lets 1 waiting run try a held provider now. If it answers, the others go on too. A plan that is used up is not tried before it resets, because each try can cost a part. Returns every hold",
         cost: Cost::LlmSpend,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
@@ -516,7 +516,7 @@ pub static ACTIONS: &[ActionSpec] = &[
     },
     ActionSpec {
         name: "llm.providers.test",
-        description: "Asks a connected provider for 1 word, as an operation, and returns the operation. How it went is in llm.providers.list",
+        description: "Asks a connected provider for 1 word, as an operation, and returns the operation. How it went is in llm.providers.list. A plan that is used up gets no call before it resets, while extra_usage_allowed is false",
         cost: Cost::LlmSpend,
         reversibility: Reversibility::Read,
         autonomy: None,
@@ -528,7 +528,7 @@ pub static ACTIONS: &[ActionSpec] = &[
     },
     ActionSpec {
         name: "llm.routes.get",
-        description: "Which provider and model does each kind of work, or null where the work is off",
+        description: "Which provider and model does each kind of work, or null where the work is off, and whether the next model that gets `extract` reads the kept resume in 1 call",
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
@@ -549,6 +549,30 @@ pub static ACTIONS: &[ActionSpec] = &[
         #[cfg(feature = "schema")]
         output_schema: output_schema::<llm::settings::Routes>,
         call: |ctx, input| json_call(ctx, input, llm::settings::set_route),
+    },
+    ActionSpec {
+        name: "llm.routes.set_all",
+        description: "Gives every kind of work to 1 connected provider and 1 of its models. With no model, each kind takes the provider's default one. Returns every route",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<llm::settings::SetAllRoutes>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<llm::settings::Routes>,
+        call: |ctx, input| json_call(ctx, input, llm::settings::set_all_routes),
+    },
+    ActionSpec {
+        name: "llm.subscriptions.check",
+        description: "Whether the candidate can use a plan they already pay for: if the maker's command-line tool is on this computer, who is signed in to it, and on which plan. It asks the tool's own free command, which takes up to 11 seconds, and makes no call to a model",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<llm::settings::ProviderInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<llm::subscriptions::Subscription>,
+        call: |ctx, input| json_call(ctx, input, llm::subscriptions::check),
     },
     ActionSpec {
         name: "mail.attach",
@@ -1008,6 +1032,8 @@ pub struct Ctx {
     pub data_dir: PathBuf,
     /// Asks every model. `llm::complete` is the way in.
     pub llm: Arc<llm::Client>,
+    /// Finds the command-line tools that answer on the candidate's plans.
+    pub tools: Arc<llm::Tools>,
     pub secrets: Secrets,
     pub open_link: OpenLink,
     pub store: Arc<Store>,
@@ -1034,8 +1060,9 @@ impl Ctx {
         let browser = Host::new(installed_at(), &data_dir, Arc::clone(&clock));
         Ok(Self {
             events,
-            data_dir,
             llm: Arc::new(llm::Client::new(Arc::clone(&clock))?),
+            tools: Arc::new(llm::Tools::of_this_computer(&data_dir)),
+            data_dir,
             secrets: Secrets::keychain(),
             open_link: Arc::new(link::open_in_browser),
             store,

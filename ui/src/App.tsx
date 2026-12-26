@@ -48,9 +48,9 @@ function Main({ shell, discover, applicant, applications, resume, models, wanted
 
   switch (place) {
     case "discover":
-      return <Discover shell={shell} store={discover} wide={wide} set={open} applications={applications} track={track} />;
+      return <Discover shell={shell} store={discover} models={models} wide={wide} set={open} applications={applications} track={track} />;
     case "applications":
-      return <Applications shell={shell} store={applications} applicant={applicant} />;
+      return <Applications shell={shell} store={applications} models={models} applicant={applicant} />;
     case "resume":
       return <MyResume shell={shell} store={resume} />;
     case "usage":
@@ -69,20 +69,24 @@ function Screens({ shell, discover, applicant, applications, resume, models, wan
   const [place, setPlace] = useState<Place>("discover");
   const { jobs } = useSyncExternalStore(discover.subscribe, discover.read);
   const { list } = useSyncExternalStore(applications.subscribe, applications.read);
-  const { usage: spend, holds } = useSyncExternalStore(usage.subscribe, usage.read);
+  const { usage: spend, holds, paidExtra } = useSyncExternalStore(usage.subscribe, usage.read);
   const summary = spend.phase === "shown" ? spend.summary : undefined;
 
   function go(screen: Screen): void {
     if (screen === "discover") discover.refresh();
     if (screen === "applications") applications.refresh();
+    if (screen === "discover" || screen === "applications") models.load();
     setPlace(screen === "settings" ? "general" : screen);
   }
 
   function open(next: Place): void {
-    if (next === "models") models.open();
+    if (next === "models" || next === "wanted") models.open();
     if (next === "wanted") wanted.open();
     if (next === "applicant") applicant.open();
-    if (next === "mailbox") mailbox.open();
+    if (next === "mailbox") {
+      models.load();
+      mailbox.open();
+    }
     setPlace(next);
   }
 
@@ -98,7 +102,7 @@ function Screens({ shell, discover, applicant, applications, resume, models, wan
         go={go}
       />
       <div className="grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)]">
-        <Banners shell={shell} holds={holds} summary={summary} open={open} />
+        <Banners shell={shell} holds={holds} paidExtra={paidExtra} summary={summary} open={open} />
         <Main shell={shell} discover={discover} applicant={applicant} applications={applications} resume={resume} models={models} wanted={wanted} mailbox={mailbox} usage={usage} wide={wide} place={place} open={open} />
       </div>
     </div>

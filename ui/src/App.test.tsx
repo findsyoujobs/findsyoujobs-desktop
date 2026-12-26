@@ -280,7 +280,7 @@ test.each(["en", "ar"] as const)("R1.18: axe finds no WCAG 2.2 AA violation on a
 
   await user.click(models as HTMLElement);
   const setUp = await vi.waitFor(() => {
-    const button = document.querySelector<HTMLElement>("section section li button");
+    const button = [...document.querySelectorAll<HTMLElement>("section section li button")].at(-1);
     if (!button) throw new Error("no provider shows yet");
     return button;
   });

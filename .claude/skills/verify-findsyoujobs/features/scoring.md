@@ -21,12 +21,12 @@ The app asks the user's AI model how well each job in Discover fits their resume
 
 Preconditions:
 
-- **The fake server.** `titles` answers the call for job titles, which the app makes by itself when the model is first connected. `answer` and `models` answer the test. `held` starts 1 reply that never ends, so the run is still on the screen when you look. `scores` answers every later request.
+- **The fake server.** 2 replies are `titles`, because "Check key" sends 2 calls at the same time: the check, and the call for job titles that the app makes by itself when the model is first connected. `models` answers the list of models. `held` starts 1 reply that never ends, so the run is still on the screen when you look. `scores` answers every later request.
 
   ```sh
   cargo build -p findsyoujobs-fake-llm --example serve
   log="$(mktemp)"
-  sleep 3600 | ./target/debug/examples/serve titles answer models held scores > "$log" &
+  sleep 3600 | ./target/debug/examples/serve titles titles models held scores > "$log" &
   ```
 
   The file `$log` then holds its address, `<fake>` below.
@@ -35,7 +35,7 @@ Preconditions:
 
 - **Get jobs.** Run `qa.py click --run <run> --role button --name "Companies you follow"`, `qa.py fill --run <run> --role textbox --name "A company's name, or a link to its job board" --value "https://job-boards.greenhouse.io/gitlab"` and `qa.py click --run <run> --role button --name "Follow"`. Run `qa.py wait --run <run> --line 'button "Stop following GitLab"' --seconds 90`, then click "Close". Wait for the end of the scan. Fill the searchbox "Search jobs" with `gitlab`, so the run scores only those jobs.
 - **Read what is missing.** The bar has `To score jobs, the app needs an AI model.` Run `qa.py shot --run <run> 1-no-model`.
-- **Set a model.** Click "Open AI models". Connect OpenRouter with the key `sk-or-v1-fake-0123456789abcdef-GOOD` and the address `<fake>`, and test it, as in [AI models](./ai-models.md). Click "Discover".
+- **Set a model.** Click "Open AI models". Connect OpenRouter with the key `sk-or-v1-fake-0123456789abcdef-GOOD` and the address `<fake>`, and click "Check key", as in [AI models](./ai-models.md). Click "Discover".
 - **Read the count.** The bar has a text that starts with `Jobs to score:`, and the fake server has had no request with a posting. Run `qa.py shot --run <run> 3-to-score`.
 - **Score.** Click "Score now". Run `qa.py wait --run <run> --line 'text "Scoring, <n - 1> of <n> jobs"' --seconds 90`, where `<n>` is the count. Every row but 1 has its score. Run `qa.py shot --run <run> 4-running`.
 - **Stop.** Click "Stop". The bar has `Jobs to score: 1`.

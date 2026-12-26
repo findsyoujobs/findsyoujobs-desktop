@@ -5,12 +5,12 @@
 use std::time::Duration;
 
 use findsyoujobs_store::holds::{self, Hold, Put, Reason};
-use findsyoujobs_store::llm::{self as rows, Sent};
+use findsyoujobs_store::llm::{self as rows, LastWord, Sent};
 use findsyoujobs_store::ops::{self, Moved, RequestedBy};
 use findsyoujobs_store::usage::{self, Period};
 use findsyoujobs_store::{Connection, DueAt, StoreError, settings};
 
-use super::prices::costs_money;
+use super::prices::Billing;
 use super::{Failure, Kind, Provider};
 use crate::error::ErrorCode;
 use crate::settings::known;
@@ -24,14 +24,17 @@ const FIRST_PAUSE: i64 = MINUTE;
 const LONGEST_PAUSE: i64 = 60 * MINUTE;
 const LONGEST_GAP: Duration = Duration::from_secs(30);
 /// The longest the app waits because a provider said so. No plan resets later than a month on.
-const LONGEST_ASKED: Duration = Duration::from_hours(31 * 24);
+pub(super) const LONGEST_ASKED: Duration = Duration::from_hours(31 * 24);
 /// The user, who pressed something, waits this long for a provider at most.
 const LONGEST_PRESS: i64 = MINUTE;
+/// Why no call on a plan leaves while the user does not allow paid extra usage.
+pub(super) const USED_UP: &str = "the plan is used up, and paid extra usage is off in the app";
 
 /// Who a call is for.
 #[derive(Clone)]
 pub(super) enum Asker {
-    /// The test of a provider. No hold and no limit stops it, and it is tried once.
+    /// The test of a provider, tried once. No limit stops it, and no hold but that of a plan that is known
+    /// to be used up.
     Test,
     /// An action that the user pressed and waits for.
     Press,
@@ -53,6 +56,36 @@ pub(super) enum Next {
     Held(Box<Hold>),
 }
 
+/// The hold that stops a call before it leaves, or `None` for a call that may.
+pub(super) fn stopped(
+    db: &Connection,
+    asker: &Asker,
+    provider: Provider,
+    kind: Kind,
+    call: &Sent,
+) -> Result<Option<Box<Hold>>, StoreError> {
+    let now = call.created_at;
+    let mut over = holds::over(db, &call.provider, &call.model)?.into_iter();
+    let hold = match asker {
+        Asker::Test => over.find(|hold| is_used_up(hold, now)),
+        Asker::Press => over.find(|hold| stops_a_press(hold, now)),
+        Asker::Run(id) => {
+            let is_let = |hold: &Hold| {
+                hold.probe_id.as_ref() == Some(id) || (hold.is_due(now) && !hold.is_probed)
+            };
+            let held = over.find(|hold| !is_let(hold));
+            let billing = Billing::of(provider, pays_extra(db, &call.provider)?);
+            let is_free_to_go =
+                billing != Billing::PerCall || !is_limited(ops::requested_by(db, id)?, kind);
+            match held.is_some() || is_free_to_go {
+                true => held,
+                false => reached_limit(db, now)?,
+            }
+        }
+    };
+    Ok(hold.map(Box::new))
+}
+
 /// Keeps the row of a call that may leave, or names the hold that stops it.
 pub(super) fn enter(
     db: &Connection,
@@ -61,44 +94,66 @@ pub(super) fn enter(
     kind: Kind,
     call: &Sent,
 ) -> Result<Gate, StoreError> {
-    let now = call.created_at;
-    let over = holds::over(db, &call.provider, &call.model)?;
-    let (stopped, probe) = match asker {
-        Asker::Test => (None, None),
-        Asker::Press => (
-            over.iter().find(|hold| stops_a_press(hold, now)),
-            Some(&call.id),
-        ),
-        Asker::Run(id) => {
-            let is_let = |hold: &&Hold| {
-                hold.probe_id.as_ref() == Some(id) || (hold.is_due(now) && !hold.is_probed)
-            };
-            (over.iter().find(|hold| !is_let(hold)), Some(id))
-        }
-    };
-    if let Some(hold) = stopped {
-        return Ok(Gate::Held(Box::new(hold.clone())));
-    }
-    if let Asker::Run(id) = asker
-        && costs_money(provider)
-        && is_limited(ops::requested_by(db, id)?, kind)
-        && let Some(hold) = reached_limit(db, now)?
-    {
-        return Ok(Gate::Held(Box::new(hold)));
+    if let Some(hold) = stopped(db, asker, provider, kind, call)? {
+        return Ok(Gate::Held(hold));
     }
     rows::sent(db, call)?;
+    let tried = holds::over(db, &call.provider, &call.model)?;
+    let probe = match asker {
+        Asker::Test => None,
+        Asker::Press => Some(&call.id),
+        Asker::Run(id) => Some(id),
+    };
     if let Some(probe) = probe {
-        over.iter()
+        tried
+            .iter()
             .try_for_each(|hold| holds::set_probe(db, &hold.id, probe))?;
     }
-    Ok(Gate::Open(over))
+    Ok(Gate::Open(tried))
 }
 
-/// A press is a try, so a hold with no wait of the provider's own lets it through.
+/// Whether the next call costs money although the provider sells a plan: the last call went past the end of
+/// the plan, and the user allows that.
+pub(super) fn pays_extra(db: &Connection, provider: &str) -> Result<bool, StoreError> {
+    let went_past = matches!(
+        rows::last_word(db, provider)?,
+        Some((LastWord::PaidExtra(_), _))
+    );
+    Ok(went_past && settings::get(db)?.extra_usage_allowed)
+}
+
+/// Whether a call can only find out again that the plan is used up, and cost a part, because the plan has
+/// not reset yet.
+pub(super) fn is_used_up(hold: &Hold, now: i64) -> bool {
+    hold.reason == Reason::ExtraUsageOff && hold.until_at.is_some_and(|resets| resets > now)
+}
+
+/// The user allows no more paid extra usage, so the work on each plan that is used up waits for its reset.
+pub(crate) fn forbid_extra(db: &Connection, now: i64) -> Result<(), StoreError> {
+    for connected in rows::providers(db)? {
+        let last = rows::last_word(db, &connected.provider)?;
+        if let Some((LastWord::PaidExtra(Some(resets_at)), _)) = last
+            && resets_at > now
+        {
+            let hold = Put {
+                provider: Some(&connected.provider),
+                model: None,
+                reason: Reason::ExtraUsageOff,
+                detail: USED_UP,
+                wait_ms: Some(resets_at.saturating_sub(now)),
+            };
+            holds::put(db, &hold, false, now)?;
+        }
+    }
+    Ok(())
+}
+
+/// A press is a try, so a hold with no wait of the provider's own lets it through, unless the try can cost
+/// money that the user did not allow.
 fn stops_a_press(hold: &Hold, now: i64) -> bool {
     !hold.is_due(now)
         && match hold.reason {
-            Reason::RateLimited | Reason::Paused => true,
+            Reason::RateLimited | Reason::Paused | Reason::ExtraUsageOff => true,
             Reason::QuotaExceeded => hold.until_at.is_some(),
             _ => false,
         }
@@ -219,7 +274,8 @@ pub(super) fn failed(
     Ok((Next::Fail, freed))
 }
 
-/// The hold that this failure opens, with how long it waits. `None` as the wait is for the user.
+/// The hold that this failure opens, with how long it waits. `None` as the wait is for the user. The user can
+/// allow paid extra usage while a call runs that may not use it, so that call holds nothing and goes again.
 fn opens(
     db: &Connection,
     call: &Sent,
@@ -227,6 +283,9 @@ fn opens(
     failure: &Failure,
     sort: &Sort,
 ) -> Result<Option<(Reason, Option<i64>)>, StoreError> {
+    if sort.reason == Reason::ExtraUsageOff && settings::get(db)?.extra_usage_allowed {
+        return Ok(None);
+    }
     let asked = failure
         .retry_after
         .filter(|wait| *wait >= Duration::from_secs(1))
@@ -276,6 +335,7 @@ impl Sort {
             ErrorCode::KeyLimit => (Reason::KeyLimit, true, false, false),
             ErrorCode::CreditsOut => (Reason::CreditsOut, true, false, false),
             ErrorCode::QuotaExceeded => (Reason::QuotaExceeded, true, false, false),
+            ErrorCode::ExtraUsageOff => (Reason::ExtraUsageOff, true, true, false),
             ErrorCode::ModelUnavailable => (Reason::ModelUnavailable, true, false, false),
             ErrorCode::AuthFailed => (Reason::AuthFailed, false, false, true),
             ErrorCode::RateLimited => (Reason::RateLimited, false, true, false),

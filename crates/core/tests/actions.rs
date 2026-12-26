@@ -4,12 +4,14 @@ mod model;
 
 use std::collections::BTreeSet;
 use std::error::Error;
+use std::ffi::OsString;
 use std::sync::Arc;
 
 use common::{Started, context, start};
 use findsyoujobs_core::dispatch::{ACTIONS, Cost, Dispatcher, Reversibility};
 use findsyoujobs_core::error::ErrorCode;
 use findsyoujobs_core::identity;
+use findsyoujobs_core::llm::Tools;
 use findsyoujobs_fake_llm::FakeLlm;
 use model::{connect_to, streamed};
 use serde_json::{Value, json};
@@ -212,6 +214,18 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
                 true
             ),
             (
+                "llm.routes.set_all",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
+                "llm.subscriptions.check",
+                Cost::Free,
+                Reversibility::Read,
+                true
+            ),
+            (
                 "mail.attach",
                 Cost::Free,
                 Reversibility::ReversibleWrite,
@@ -399,8 +413,9 @@ fn r1_3_every_input_and_output_schema_describes_an_object_and_only_the_kept_resu
 #[tokio::test]
 async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
 -> Result<(), Box<dyn Error>> {
-    let (mut ctx, _folder) = context()?;
+    let (mut ctx, folder) = context()?;
     ctx.open_link = Arc::new(|_link| Ok(()));
+    ctx.tools = Arc::new(Tools::in_folders(OsString::new(), folder.path()));
     ctx.store
         .write(|db| {
             db.execute(
@@ -501,6 +516,8 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
             "llm.holds.retry" | "llm.providers.test" => json!({ "provider": "openrouter" }),
             "usage.summary" => json!({ "by": "day" }),
             "llm.routes.set" => json!({ "kind": "chat" }),
+            "llm.routes.set_all" => json!({ "provider": "openrouter" }),
+            "llm.subscriptions.check" => json!({ "provider": "claude" }),
             "operations.cancel" | "operations.get" | "operations.retry" => {
                 json!({ "id": "operation-1" })
             }

@@ -1,16 +1,20 @@
 //! 1 call to a connected model, and its row in the ledger (`coding-agent/specs/03-llm.md`, R3.5).
 
+use std::time::Duration;
+
 use findsyoujobs_store::holds::Hold;
 use findsyoujobs_store::llm::{self as rows, Sent, Settled};
-use findsyoujobs_store::{DueAt, new_id};
+use findsyoujobs_store::ops::{Moved, State};
+use findsyoujobs_store::{DueAt, new_id, settings};
 use serde_json::json;
 use sha2::{Digest, Sha256};
 use tokio_util::sync::CancellationToken;
 
-use super::gate::{self, Asker, Gate, MOST_ATTEMPTS, Next};
+use super::gate::{self, Asker, Gate, LONGEST_ASKED, MOST_ATTEMPTS, Next};
 use super::prices::{Cost, cost};
 use super::settings::{Target, routed};
-use super::{Call, Progress, Provider, Reach, Reply, Request, Role, Usage, holds};
+use super::subscriptions::on_a_plan;
+use super::{Call, Engine, Progress, Provider, Reach, Reply, Request, Role, Usage, holds};
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
 use crate::runner::kinds::OpCtx;
@@ -158,7 +162,8 @@ fn hash(request: &Request) -> String {
     digest.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
-/// Tests a provider: 1 call that no hold and no limit stops. An answer ends the provider's holds.
+/// Tests a provider: 1 call that no limit stops, and no hold but that of a plan that is known to be used up.
+/// An answer ends the provider's holds.
 pub(super) async fn try_once(
     run: &OpCtx,
     target: &Target,
@@ -171,7 +176,9 @@ pub(super) async fn try_once(
     }
 }
 
-/// The row is on the disk before the request leaves, so a crash in between loses no call.
+/// The row is on the disk before the request leaves, so a crash in between loses no call. A plan that does
+/// not cover the call gets no request and no row. That check starts the tool of the plan, so it runs only for
+/// a call that has its turn and that no hold stops.
 async fn call(
     caller: &Caller<'_>,
     asker: &Asker,
@@ -180,10 +187,16 @@ async fn call(
     attempt: u8,
 ) -> Result<Ended, CoreError> {
     let ctx = caller.ctx;
-    if caller.cancel.is_cancelled() {
-        return Err(cancelled());
-    }
-    let sent = Sent {
+    let _turn = match &target.engine {
+        Engine::Http(_) => None,
+        Engine::Command(tool) => tokio::select! {
+            biased;
+            () = caller.cancel.cancelled() => return Err(cancelled()),
+            turn = tool.turn() => Some(turn?),
+        },
+    };
+    let (provider, kind) = (target.provider, request.kind);
+    let mut sent = Sent {
         id: new_id(),
         operation_id: caller.run.map(|run| run.id.clone()),
         kind: request.kind.name().to_owned(),
@@ -192,8 +205,30 @@ async fn call(
         attempt,
         created_at: ctx.clock.now(),
     };
-    let id = sent.id.clone();
-    let (provider, kind, entering) = (target.provider, request.kind, asker.clone());
+    let mut may_pay_extra = false;
+    if let Engine::Command(tool) = &target.engine {
+        let looking = asker.clone();
+        let look = move |db: &_| {
+            let stopped = gate::stopped(db, &looking, provider, kind, &sent)?;
+            Ok((stopped, settings::get(db)?.extra_usage_allowed, sent))
+        };
+        let (stopped, is_allowed, looked) = ctx.store.write(look).await?;
+        may_pay_extra = is_allowed;
+        if let Some(hold) = stopped {
+            return Ok(Ended::Stopped(hold));
+        }
+        tokio::select! {
+            biased;
+            () = caller.cancel.cancelled() => return Err(cancelled()),
+            covered = on_a_plan(&ctx.clock, tool) => covered?,
+        }
+        sent = looked;
+        sent.created_at = ctx.clock.now();
+    }
+    if caller.cancel.is_cancelled() {
+        return Err(cancelled());
+    }
+    let (id, entering) = (sent.id.clone(), asker.clone());
     let enter = move |db: &_| {
         let gate = gate::enter(db, &entering, provider, kind, &sent)?;
         Ok((gate, sent))
@@ -208,27 +243,31 @@ async fn call(
         engine: &target.engine,
         model: &target.model,
         key: target.key.as_ref().map(|key| key.expose()),
+        may_pay_extra,
         request,
     };
-    let mut reference = None;
+    let mut notes = Vec::new();
     let began = ctx.clock.running();
     let ended = ctx
         .llm
-        .run(call, &caller.cancel, |progress| {
-            if let Progress::Reference(name) = progress {
-                reference = Some(tokio::spawn(keep_reference(
-                    ctx.clone(),
-                    id.clone(),
-                    name.to_owned(),
-                )));
+        .run(call, &caller.cancel, |progress| match progress {
+            Progress::Reference(name) => {
+                let kept = keep_reference(ctx.clone(), id.clone(), name.to_owned());
+                notes.push(tokio::spawn(kept));
             }
+            Progress::PaysExtra(resets_in) => {
+                let run = caller.run.map(running);
+                let kept = keep_pays_extra(ctx.clone(), id.clone(), resets_in, run);
+                notes.push(tokio::spawn(kept));
+            }
+            Progress::Text(_) => {}
         })
         .await;
     let latency_ms = ctx.clock.running() - began;
-    if let Some(kept) = reference
-        && let Err(error) = kept.await
-    {
-        eprintln!("the ledger did not keep the provider's id of call {id}: {error}");
+    for kept in notes {
+        if let Err(error) = kept.await {
+            eprintln!("the ledger did not keep what the provider said of call {id}: {error}");
+        }
     }
 
     let (state, error, usage, reach) = match &ended {
@@ -272,7 +311,12 @@ async fn call(
         }
         match failure {
             None => Ok((Next::Fail, gate::answered(db, &tried, now)?)),
-            Some(_) if matches!(asker, Asker::Test) => Ok((Next::Fail, Vec::new())),
+            Some(failure)
+                if matches!(asker, Asker::Test)
+                    && failure.error.code() != ErrorCode::ExtraUsageOff =>
+            {
+                Ok((Next::Fail, Vec::new()))
+            }
             Some(failure) => gate::failed(db, &asker, &sent, &tried, &failure, now),
         }
     };
@@ -295,6 +339,30 @@ async fn keep_reference(ctx: Ctx, id: String, reference: String) {
         .await;
     if let Err(error) = kept {
         eprintln!("the ledger did not keep the provider's id of call {call}: {error}");
+    }
+}
+
+fn running(run: &OpCtx) -> Moved {
+    Moved {
+        id: run.id.clone(),
+        kind: run.kind.to_owned(),
+        state: State::Running,
+    }
+}
+
+/// Keeps that a call costs money, and tells the window of its run, so the screen says it at once.
+async fn keep_pays_extra(ctx: Ctx, id: String, resets_in: Option<Duration>, run: Option<Moved>) {
+    let call = id.clone();
+    let (now, resets_in) = (
+        ctx.clock.now(),
+        resets_in.map(|wait| wait.min(LONGEST_ASKED)),
+    );
+    let keep = move |db: &_| {
+        rows::set_pays_extra(db, &id, now, resets_in)?;
+        Ok(((), run.into_iter().collect()))
+    };
+    if let Err(error) = ctx.runner.moving(keep).await {
+        eprintln!("the ledger did not keep that call {call} costs money: {error}");
     }
 }
 
