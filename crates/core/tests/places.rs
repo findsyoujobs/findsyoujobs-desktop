@@ -4,7 +4,7 @@ use std::error::Error;
 
 use common::{Started, start};
 use findsyoujobs_core::dispatch::ACTIONS;
-use findsyoujobs_core::places::{Index, PlaceKind, WantedPlace, index};
+use findsyoujobs_core::places::{Index, PlaceKind, PlaceMatch, WantedPlace, index};
 use findsyoujobs_sources::posting::{Posting, Workplace};
 use serde_json::{Value, json};
 
@@ -31,15 +31,20 @@ fn wanted(index: &Index, text: &str) -> WantedPlace {
     })
 }
 
-/// Whether a candidate who wants work in `asked`, names with "; " between them, sees a job in `place`.
-fn shows(index: &Index, asked: &str, place: &str, workplace: Workplace) -> bool {
+/// How a job in `place` fits a candidate who wants work in `asked`, names with "; " between them.
+fn read(index: &Index, asked: &str, place: &str, workplace: Workplace) -> PlaceMatch {
     let asked: Vec<WantedPlace> = asked.split("; ").map(|text| wanted(index, text)).collect();
     let posting = Posting {
         location_text: place.to_owned(),
         workplace,
         ..Posting::default()
     };
-    !index.is_elsewhere(&asked, &posting)
+    index.place_match(&asked, &posting)
+}
+
+/// Whether that candidate sees the job in their list.
+fn shows(index: &Index, asked: &str, place: &str, workplace: Workplace) -> bool {
+    read(index, asked, place, workplace) != PlaceMatch::Miss
 }
 
 /// The rows of a table whose answer is wrong.
@@ -675,6 +680,86 @@ async fn r5_37_a_text_that_can_be_read_2_ways_shows_for_each_of_them() -> Outcom
     Ok(())
 }
 
+#[tokio::test]
+async fn r5_37_a_place_is_sure_or_unclear_or_missed() -> Outcome {
+    let rows = [
+        ("pune", "Pune, India", PlaceMatch::Sure),
+        ("pune", "India, Pune", PlaceMatch::Sure),
+        ("bengaluru", "IN-KA-Bangalore", PlaceMatch::Sure),
+        ("bengaluru", "Bengaluru, IN", PlaceMatch::Sure),
+        ("india", "Pune", PlaceMatch::Sure),
+        ("india", "Hyderabad", PlaceMatch::Sure),
+        ("pune", "Berlin / Pune", PlaceMatch::Sure),
+        ("pune", "Amsterdam; Pune; Tokyo", PlaceMatch::Sure),
+        ("united states", "Bangalore, US, Canada", PlaceMatch::Sure),
+        ("london", "Canary Wharf, London E14", PlaceMatch::Sure),
+        ("pune", "Embassy Tech Village; Pune", PlaceMatch::Sure),
+        ("pune", "Remote - India", PlaceMatch::Sure),
+        ("pune", "Remote, Mumbai", PlaceMatch::Sure),
+        ("germany", "Remote, EMEA", PlaceMatch::Sure),
+        ("emea", "Berlin", PlaceMatch::Sure),
+        ("new york city", "New York", PlaceMatch::Sure),
+        ("berlin", "Berlin", PlaceMatch::Sure),
+        ("singapore", "Singapore", PlaceMatch::Sure),
+        ("remote; pune", "Remote - India", PlaceMatch::Sure),
+        (
+            "Embassy Tech Village",
+            "embassy tech village, Block 4",
+            PlaceMatch::Sure,
+        ),
+        ("pune", "", PlaceMatch::Unclear),
+        ("pune", "Remote", PlaceMatch::Unclear),
+        ("pune", "Hybrid", PlaceMatch::Unclear),
+        ("pune", "Remote; London", PlaceMatch::Unclear),
+        ("pune", "Embassy Tech Village", PlaceMatch::Unclear),
+        ("pune", "Berlin, Embassy Tech Village", PlaceMatch::Unclear),
+        ("pune", "India", PlaceMatch::Unclear),
+        ("germany", "EMEA", PlaceMatch::Unclear),
+        ("india", "US, IN", PlaceMatch::Unclear),
+        ("india", "Newburgh, IN", PlaceMatch::Unclear),
+        ("germany", "Remote - DE", PlaceMatch::Unclear),
+        ("united kingdom", "Cambridge", PlaceMatch::Unclear),
+        ("united states", "Georgia", PlaceMatch::Unclear),
+        ("london ontario", "London", PlaceMatch::Unclear),
+        ("denmark", "3627 Denmark Dr Ste 200", PlaceMatch::Unclear),
+        ("india", "India Street, Boston", PlaceMatch::Unclear),
+        ("united states", "Barcelona, CT, Spain", PlaceMatch::Unclear),
+        ("spain", "Barcelona, CT, Spain", PlaceMatch::Sure),
+        ("india", "NCR, Philippines", PlaceMatch::Unclear),
+        ("india", "Taguig, NCR, Philippines", PlaceMatch::Miss),
+        ("india", "Noida, NCR", PlaceMatch::Sure),
+        (
+            "united states",
+            "Remote - Toronto, Vancouver",
+            PlaceMatch::Unclear,
+        ),
+        ("united states", "Remote in TX, CA, NY", PlaceMatch::Sure),
+        ("united states", "DC, Tokyo, Singapore", PlaceMatch::Sure),
+        ("pune", "Berlin, Germany", PlaceMatch::Miss),
+        ("pune", "Paris; London", PlaceMatch::Miss),
+        ("pune", "Remote - USA", PlaceMatch::Miss),
+        ("remote; pune", "London", PlaceMatch::Miss),
+    ];
+    let index = index().await?;
+    let answers = rows.map(|(asked, place, _)| {
+        let is = read(index, asked, place, Workplace::Unknown);
+        (asked, place, is)
+    });
+    assert_eq!(answers, rows);
+    let remote = [
+        ("remote", "Remote", PlaceMatch::Sure),
+        ("remote", "Remote - USA only", PlaceMatch::Sure),
+        ("remote; pune", "", PlaceMatch::Sure),
+        ("pune", "Remote", PlaceMatch::Unclear),
+    ];
+    let answers = remote.map(|(asked, place, _)| {
+        let is = read(index, asked, place, Workplace::Remote);
+        (asked, place, is)
+    });
+    assert_eq!(answers, remote);
+    Ok(())
+}
+
 /// The only texts that hold a wanted name and are sure to mean another place: the name stands beside a state or a
 /// province that holds another place of that name, as in "London, Ontario, Canada".
 const NAMESAKES: [(&str, &[&str]); 9] = [
@@ -835,7 +920,8 @@ async fn r5_37_a_wanted_place_joined_to_any_other_piece_keeps_the_job() -> Outco
                 ..Posting::default()
             };
             texts += 1;
-            if index.is_elsewhere(&asked, &posting) && !others.iter().all(may_be_a_namesake) {
+            let is_missed = index.place_match(&asked, &posting) == PlaceMatch::Miss;
+            if is_missed && !others.iter().all(may_be_a_namesake) {
                 missed.push(format!(
                     "{:?} for {}",
                     posting.location_text, asked[0].label
@@ -914,7 +1000,7 @@ async fn r4_12_a_typed_place_is_matched_by_its_words() -> Outcome {
         location_text: "London".to_owned(),
         ..Posting::default()
     };
-    assert!(!index.is_elsewhere(&[], &any_place));
+    assert_eq!(index.place_match(&[], &any_place), PlaceMatch::Sure);
     Ok(())
 }
 
