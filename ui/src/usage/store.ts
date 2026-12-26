@@ -8,6 +8,8 @@ export type UsageState = {
   usage: Usage;
   /** What stops the app's model calls now. */
   holds: readonly Hold[];
+  /** The plans that are used up, so each of their calls costs extra now. */
+  paidExtra: readonly Provider[];
   /** Why the app could not try a provider again. */
   failed: { provider: Provider; error: unknown } | undefined;
 };
@@ -24,7 +26,7 @@ export type UsageStore = {
 /** Keeps the spend and the holds in step with the core. It asks again each time work moves or the window gets the focus. */
 export function startUsage(): UsageStore {
   const watchers = new Set<() => void>();
-  let state: UsageState = { by: "day", usage: { phase: "loading" }, holds: [], failed: undefined };
+  let state: UsageState = { by: "day", usage: { phase: "loading" }, holds: [], paidExtra: [], failed: undefined };
   let listening = false;
   let reloading = false;
   let stale = false;
@@ -45,8 +47,8 @@ export function startUsage(): UsageStore {
         });
         listening = true;
       }
-      const [summary, { holds }] = await Promise.all([call("usage.summary", { by }), call("llm.holds.list", {})]);
-      show({ usage: { phase: "shown", by, summary }, holds });
+      const [summary, { holds, paid_extra }] = await Promise.all([call("usage.summary", { by }), call("llm.holds.list", {})]);
+      show({ usage: { phase: "shown", by, summary }, holds, paidExtra: paid_extra });
     } catch (error: unknown) {
       reportError(error);
       show({ usage: { phase: "unread", error } });
@@ -67,8 +69,8 @@ export function startUsage(): UsageStore {
   async function retry(provider: Provider): Promise<void> {
     show({ failed: undefined });
     try {
-      const { holds } = await call("llm.holds.retry", { provider });
-      show({ holds });
+      const { holds, paid_extra } = await call("llm.holds.retry", { provider });
+      show({ holds, paidExtra: paid_extra });
     } catch (error: unknown) {
       reportError(error);
       show({ failed: { provider, error } });

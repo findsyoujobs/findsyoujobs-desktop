@@ -10,6 +10,7 @@ use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+use super::gate::pays_extra;
 use super::ledger::try_once;
 use super::prices::CHECKED;
 use super::subscriptions::{installed, on_a_plan};
@@ -206,12 +207,13 @@ pub async fn providers(ctx: Ctx, _input: NoInput) -> Result<Providers, CoreError
                 None => None,
             };
             let last = rows::last_word(db, &row.provider)?;
-            connected.push((row, last, test));
+            let pays_extra = pays_extra(db, &row.provider)?;
+            connected.push((row, last, pays_extra, test));
         }
         Ok(connected)
     });
     let mut connected = Vec::new();
-    for (row, last, test) in read.await? {
+    for (row, last, pays_extra, test) in read.await? {
         let provider: Provider = known("provider", &row.provider)?;
         let preset = provider.preset();
         let shown = ConnectedProvider {
@@ -221,7 +223,6 @@ pub async fn providers(ctx: Ctx, _input: NoInput) -> Result<Providers, CoreError
             fault: fault(last.as_ref(), test.as_ref().map(|(test, _)| test))?,
             last_test: test.map(last_test).transpose()?,
         };
-        let pays_extra = matches!(last, Some((LastWord::PaidExtra, _)));
         connected.push((provider, pays_extra, shown));
     }
     let providers = Provider::ALL.map(|provider| {

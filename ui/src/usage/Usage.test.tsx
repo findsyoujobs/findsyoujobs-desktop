@@ -217,6 +217,10 @@ test.each<[Hold, string]>([
   [{ reason: "credits_out", provider: "openrouter", model: null, detail: "402", until: null, waiting: 3 }, "Your credits at the AI provider ran out. OpenRouter. Work that waits: 3."],
   [{ reason: "auth_failed", provider: "openrouter", model: null, detail: "401", until: midnight, waiting: 0 }, "The AI provider refused your key or sign-in. OpenRouter. Next try: Dec 26, 12:00 AM."],
   [{ reason: "model_unavailable", provider: "openrouter", model: "open/small", detail: "404", until: null, waiting: 1 }, "This AI model is not available. OpenRouter, open/small. Work that waits: 1."],
+  [
+    { reason: "extra_usage_off", provider: "claude", model: null, detail: "", until: midnight, waiting: 9 },
+    "Your plan at the AI provider is used up for now, and paid extra usage is off. Claude Code. Next try: Dec 26, 12:00 AM. Work that waits: 9.",
+  ],
 ])("a hold that needs the user names the provider and leads to AI models: %#", async (hold, line) => {
   const core = spent();
   core.usage.hold(hold);
@@ -225,6 +229,44 @@ test.each<[Hold, string]>([
   expect(within(banner).getByText(/./, { selector: "p" }).textContent).toBe(line);
   await user.click(within(banner).getByRole("button", { name: "Open AI models" }));
   expect(await screen.findByRole("heading", { name: "AI models" })).toBeTruthy();
+});
+
+test("the moment a plan is used up and calls cost extra, every screen says so with today's spend, until the plan covers them again", async () => {
+  const core = spent();
+  await core.answer("dispatch", { name: "settings.update", input: { extra_usage_allowed: true } });
+  const { user } = await launch(core);
+  await screen.findByRole("button", { name: "Usage: $4.12 in 7 days" });
+  expect(screen.queryByRole("alert")).toBeNull();
+
+  core.usage.useUp("claude");
+  await moved("running");
+  const banner = await screen.findByRole("alert");
+  expect(within(banner).getByText(/./, { selector: "p" }).textContent).toBe("Your plan is used up, so each AI call now costs extra. Claude Code. Spent today: $0.56 of $3.00.");
+  await user.click(within(banner).getByRole("button", { name: "Open AI models" }));
+  expect(await screen.findByRole("heading", { name: "AI models" })).toBeTruthy();
+  expect(screen.getByRole("alert")).toBeTruthy();
+
+  core.usage.useUp();
+  await moved("running");
+  await vi.waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+});
+
+test("a hidden notice of paid extra usage comes back the next time a plan is used up", async () => {
+  const core = spent();
+  await core.answer("dispatch", { name: "settings.update", input: { extra_usage_allowed: true } });
+  core.usage.useUp("claude");
+  const { user } = await launch(core);
+  await user.click(await screen.findByRole("button", { name: "Hide this message" }));
+  expect(screen.queryByRole("alert")).toBeNull();
+  await moved("succeeded");
+  expect(screen.queryByRole("alert")).toBeNull();
+  core.usage.useUp();
+  core.usage.show({ last_7_days_usd: 5 });
+  await moved("succeeded");
+  await screen.findByRole("button", { name: "Usage: $5.00 in 7 days" });
+  core.usage.useUp("claude");
+  await moved("running");
+  expect(await screen.findByRole("alert")).toBeTruthy();
 });
 
 test("a hold that ends by itself raises no banner", async () => {

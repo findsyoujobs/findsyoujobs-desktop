@@ -69,7 +69,7 @@ function Screens({ shell, discover, applicant, applications, resume, models, wan
   const [place, setPlace] = useState<Place>("discover");
   const { jobs } = useSyncExternalStore(discover.subscribe, discover.read);
   const { list } = useSyncExternalStore(applications.subscribe, applications.read);
-  const { usage: spend, holds } = useSyncExternalStore(usage.subscribe, usage.read);
+  const { usage: spend, holds, paidExtra } = useSyncExternalStore(usage.subscribe, usage.read);
   const summary = spend.phase === "shown" ? spend.summary : undefined;
 
   function go(screen: Screen): void {
@@ -102,7 +102,7 @@ function Screens({ shell, discover, applicant, applications, resume, models, wan
         go={go}
       />
       <div className="grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)]">
-        <Banners shell={shell} holds={holds} summary={summary} open={open} />
+        <Banners shell={shell} holds={holds} paidExtra={paidExtra} summary={summary} open={open} />
         <Main shell={shell} discover={discover} applicant={applicant} applications={applications} resume={resume} models={models} wanted={wanted} mailbox={mailbox} usage={usage} wide={wide} place={place} open={open} />
       </div>
     </div>

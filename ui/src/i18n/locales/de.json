@@ -588,7 +588,9 @@
     "waits": "Wie KI-Arbeit wartet",
     "at_once": "Gleichzeitige Aufrufe",
     "at_once_line": "Wie viele Jobs die App gleichzeitig bewertet. Bei mehr als 8 kann dein Anbieter Aufrufe ablehnen, und die App wartet.",
-    "at_once_plan": "Wie viele Jobs die App gleichzeitig bewertet. Mit deinem Tarif laufen höchstens {{most}} Aufrufe gleichzeitig, für alle Aufgaben der App."
+    "at_once_plan": "Wie viele Jobs die App gleichzeitig bewertet. Mit deinem Tarif laufen höchstens {{most}} Aufrufe gleichzeitig, für alle Aufgaben der App.",
+    "extra": "Bezahlte Zusatznutzung",
+    "extra_line": "Wenn dein Tarif aufgebraucht ist, macht die App weiter und jeder Aufruf kostet Geld, falls dein Konto das erlaubt. Solange das aus ist, wartet die Arbeit, bis dein Tarif sich erneuert. Die Aufrufe, die das bemerken, können trotzdem einen Teil kosten."
   },
   "unsaved": {
     "title": "{{value}} wurde nicht gespeichert",
@@ -643,6 +645,7 @@
     "credits_out": "Dein Guthaben beim KI-Anbieter ist aufgebraucht.",
     "refused_content": "Der KI-Anbieter hat diese Anfrage abgelehnt.",
     "quota_exceeded": "Dein Tarif beim KI-Anbieter ist im Moment aufgebraucht.",
+    "extra_usage_off": "Dein Tarif beim KI-Anbieter ist im Moment aufgebraucht, und bezahlte Zusatznutzung ist aus.",
     "rate_limited": "Der KI-Anbieter hat zu viele Anfragen auf einmal bekommen.",
     "provider_error": "Beim KI-Anbieter ist etwas kaputtgegangen.",
     "timeout": "Die Antwort hat zu lange gedauert.",
@@ -808,6 +811,7 @@
   "holds": {
     "spend_limit_day": "Dein Tageslimit für Ausgaben ist erreicht.",
     "spend_limit_month": "Dein Monatslimit für Ausgaben ist erreicht.",
+    "paid_extra": "Dein Tarif ist aufgebraucht, darum kostet jeder KI-Aufruf jetzt extra.",
     "next": "Nächster Versuch: {{when}}.",
     "resets": "Das Limit beginnt neu: {{when}}.",
     "waiting": "Wartende Arbeiten: {{number}}.",

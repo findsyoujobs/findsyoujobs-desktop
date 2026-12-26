@@ -13,6 +13,7 @@ function names({ t, settings: { language, country, theme, ...kept } }: Ready, ch
     if (change[limit] !== undefined) return [t(`usage.limit.${span}`), still === null ? t("usage.no_limit") : dollars(language, still)];
   }
   if (change.scoring_cap !== undefined) return [t("models.at_once"), kept.scoring_cap === null ? t("usage.no_limit") : count(language, kept.scoring_cap)];
+  if (change.extra_usage_allowed !== undefined) return [t("models.extra"), undefined];
   return [t(`general.${change.theme ?? theme}`), t(`general.${theme}`)];
 }
 

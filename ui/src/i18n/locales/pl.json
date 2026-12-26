@@ -588,7 +588,9 @@
     "waits": "Jak czeka praca AI",
     "at_once": "Wywołania naraz",
     "at_once_line": "Ile ofert aplikacja ocenia jednocześnie. Powyżej 8 dostawca może odrzucać wywołania, a aplikacja czeka.",
-    "at_once_plan": "Ile ofert aplikacja ocenia jednocześnie. W Twoim planie działa naraz najwyżej tyle wywołań: {{most}}, dla całej pracy aplikacji."
+    "at_once_plan": "Ile ofert aplikacja ocenia jednocześnie. W Twoim planie działa naraz najwyżej tyle wywołań: {{most}}, dla całej pracy aplikacji.",
+    "extra": "Płatne dodatkowe użycie",
+    "extra_line": "Gdy plan się wyczerpie, aplikacja działa dalej, a każde wywołanie kosztuje, jeśli Twoje konto na to pozwala. Gdy ta opcja jest wyłączona, praca czeka na odnowienie planu. Wywołania, które to wykryją, mogą i tak częściowo kosztować."
   },
   "unsaved": {
     "title": "Nie zapisano: {{value}}",
@@ -643,6 +645,7 @@
     "credits_out": "Twoje środki u dostawcy AI się skończyły.",
     "refused_content": "Dostawca AI odrzucił to żądanie.",
     "quota_exceeded": "Twój plan u dostawcy AI jest na razie wykorzystany.",
+    "extra_usage_off": "Twój plan u dostawcy AI jest na razie wykorzystany, a płatne dodatkowe użycie jest wyłączone.",
     "rate_limited": "Dostawca AI dostał zbyt wiele żądań naraz.",
     "provider_error": "Coś zepsuło się u dostawcy AI.",
     "timeout": "Odpowiedź trwała zbyt długo.",
@@ -808,6 +811,7 @@
   "holds": {
     "spend_limit_day": "Dzienny limit wydatków został osiągnięty.",
     "spend_limit_month": "Miesięczny limit wydatków został osiągnięty.",
+    "paid_extra": "Twój plan jest wykorzystany, więc każde wywołanie AI kosztuje teraz dodatkowo.",
     "next": "Następna próba: {{when}}.",
     "resets": "Limit odnowi się: {{when}}.",
     "waiting": "Prace oczekujące: {{number}}.",

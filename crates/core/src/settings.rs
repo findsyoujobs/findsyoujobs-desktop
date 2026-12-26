@@ -1,6 +1,6 @@
 use std::fmt;
 
-use findsyoujobs_store::holds;
+use findsyoujobs_store::holds::{self, Reason};
 use findsyoujobs_store::settings::{self, Settings as Row};
 #[cfg(feature = "schema")]
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
@@ -88,6 +88,9 @@ pub struct Settings {
     /// The same for a day.
     #[cfg_attr(feature = "schema", schemars(schema_with = "limit"))]
     pub spend_limit_day_usd: Dollars,
+    /// Whether the app may pay for calls once a plan is used up. While it is false, those calls wait for the
+    /// plan to reset.
+    pub extra_usage_allowed: bool,
 }
 
 /// The input of `settings.update`. A field it leaves out stays as it is.
@@ -151,6 +154,13 @@ pub struct SettingsPatch {
     )]
     #[cfg_attr(feature = "schema", schemars(schema_with = "limit"))]
     pub spend_limit_day_usd: Option<Dollars>,
+    #[serde(
+        default,
+        deserialize_with = "named",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[cfg_attr(feature = "schema", schemars(with = "bool"))]
+    pub extra_usage_allowed: Option<bool>,
 }
 
 impl TryFrom<Row> for Settings {
@@ -166,6 +176,7 @@ impl TryFrom<Row> for Settings {
             scoring_cap: row.scoring_cap,
             spend_limit_month_usd: row.spend_limit_month_usd,
             spend_limit_day_usd: row.spend_limit_day_usd,
+            extra_usage_allowed: row.extra_usage_allowed,
         })
     }
 }
@@ -231,14 +242,22 @@ pub async fn update(ctx: Ctx, patch: SettingsPatch) -> Result<Settings, CoreErro
                 .spend_limit_month_usd
                 .unwrap_or(old.spend_limit_month_usd),
             spend_limit_day_usd: patch.spend_limit_day_usd.unwrap_or(old.spend_limit_day_usd),
+            extra_usage_allowed: patch.extra_usage_allowed.unwrap_or(old.extra_usage_allowed),
         };
         settings::set(db, &new)?;
         let sets_a_limit =
             patch.spend_limit_month_usd.is_some() || patch.spend_limit_day_usd.is_some();
-        let freed = match sets_a_limit {
+        let mut freed = match sets_a_limit {
             true => holds::clear_all(db, None, now_ms)?,
             false => Vec::new(),
         };
+        if patch.extra_usage_allowed == Some(true) {
+            for hold in holds::open(db)? {
+                if hold.reason == Reason::ExtraUsageOff {
+                    freed.extend(holds::clear(db, &hold.id, now_ms)?);
+                }
+            }
+        }
         Ok((new, freed))
     });
     row.await?.try_into()

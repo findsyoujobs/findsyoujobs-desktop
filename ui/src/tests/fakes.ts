@@ -21,7 +21,7 @@ export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<Ap
   const refusals = new Map<string, unknown>();
   const answers = new Map<string, unknown>();
   const holds = new Map<string, Promise<void>>();
-  let settings: Settings = { country: "US", language: "en", theme: "system", operations_retention_days: 90, log_retention_days: 30, scoring_cap: 4, spend_limit_month_usd: 25, spend_limit_day_usd: 3, ...kept.settings };
+  let settings: Settings = { country: "US", language: "en", theme: "system", operations_retention_days: 90, log_retention_days: 30, scoring_cap: 4, spend_limit_month_usd: 25, spend_limit_day_usd: 3, extra_usage_allowed: false, ...kept.settings };
   let resume = kept.resume ?? null;
   const tracker = fakeTracker(kept.applications ?? []);
   const usage = fakeUsage();

@@ -166,6 +166,8 @@ pub struct Call<'a> {
     pub engine: &'a Engine,
     pub model: &'a str,
     pub key: Option<&'a str>,
+    /// Whether the call may go on once the plan is used up and it costs money.
+    pub may_pay_extra: bool,
     pub request: &'a Request,
 }
 
@@ -173,6 +175,8 @@ pub struct Call<'a> {
 pub enum Progress<'a> {
     /// The provider's id for the call, which comes with the headers.
     Reference(&'a str),
+    /// The plan does not cover the call, so it costs money from here on.
+    PaysExtra,
     /// The next piece of the answer. The answer is complete only when the call returns it.
     Text(&'a str),
 }

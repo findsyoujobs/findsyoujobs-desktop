@@ -5,6 +5,7 @@ import { Failure } from "../Failure";
 import { Icon } from "../icons";
 import { Select } from "../Select";
 import type { Ready } from "../shell";
+import { Switch } from "../Switch";
 import { joined } from "../usage/holds";
 import type { UsageStore } from "../usage/store";
 import { Card, Group, Row } from "./Card";
@@ -115,25 +116,38 @@ function CallsAtOnce({ shell: { t, settings, picked, save }, kept }: { shell: Re
   const chosen = offered.includes(picked.scoring_cap) ? picked.scoring_cap : most;
   const line = most === null ? t("models.at_once_line") : t("models.at_once_plan", { most: count(settings.language, most) });
   return (
-    <Group id="waits" title={t("models.waits")}>
-      <Card>
-        <Row title={t("models.at_once")} titleId="at_once" line={line}>
-          <div className="w-[160px]">
-            <Select labelledBy="at_once" value={String(chosen)} pick={(value) => void save({ scoring_cap: callsAtOnce.find((cap) => String(cap) === value) ?? null })}>
-              {offered.map((cap) => (
-                <option key={cap} value={String(cap)}>
-                  {cap === null ? t("usage.no_limit") : count(settings.language, cap)}
-                </option>
-              ))}
-            </Select>
-          </div>
-        </Row>
-      </Card>
-    </Group>
+    <Row title={t("models.at_once")} titleId="at_once" line={line}>
+      <div className="w-[160px]">
+        <Select labelledBy="at_once" value={String(chosen)} pick={(value) => void save({ scoring_cap: callsAtOnce.find((cap) => String(cap) === value) ?? null })}>
+          {offered.map((cap) => (
+            <option key={cap} value={String(cap)}>
+              {cap === null ? t("usage.no_limit") : count(settings.language, cap)}
+            </option>
+          ))}
+        </Select>
+      </div>
+    </Row>
   );
 }
 
-/** The AI providers the user connects, which model does each kind of work, and how many calls run at once. */
+/** Whether the app may pay for calls once a plan is used up. */
+function ExtraUsage({ shell: { t, picked, save }, store, usage }: Props & { usage: UsageStore }) {
+  async function allow(isAllowed: boolean): Promise<void> {
+    if (!(await save({ extra_usage_allowed: isAllowed }))) return;
+    usage.refresh();
+    store.load();
+  }
+
+  return (
+    <label className="block border-t border-line">
+      <Row title={t("models.extra")} line={t("models.extra_line")}>
+        <Switch on={picked.extra_usage_allowed} turn={(on) => void allow(on)} />
+      </Row>
+    </label>
+  );
+}
+
+/** The AI providers the user connects, which model does each kind of work, how many calls run at once, and whether a plan may cost extra. */
 export function AiModels({ usage, ...props }: Props & { usage: UsageStore }) {
   const { shell, store } = props;
   return (
@@ -152,7 +166,12 @@ export function AiModels({ usage, ...props }: Props & { usage: UsageStore }) {
             </Card>
             <WaitForTest shell={shell} kept={kept} />
           </Group>
-          <CallsAtOnce shell={shell} kept={kept} />
+          <Group id="waits" title={shell.t("models.waits")}>
+            <Card>
+              <CallsAtOnce shell={shell} kept={kept} />
+              {kept.providers.some(({ command, connection }) => command !== null && connection !== null) && <ExtraUsage {...props} usage={usage} />}
+            </Card>
+          </Group>
         </>
       )}
     </Opened>

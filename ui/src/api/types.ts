@@ -203,6 +203,10 @@ export type HoldReason =
    */
   | "quota_exceeded"
   /**
+   * The plan has no use left, and the user did not allow the app to pay for more.
+   */
+  | "extra_usage_off"
+  /**
    * The provider asked the app to wait.
    */
   | "rate_limited"
@@ -247,6 +251,7 @@ export type ErrorCode =
   | "credits_out"
   | "refused_content"
   | "quota_exceeded"
+  | "extra_usage_off"
   | "paused"
   | "rate_limited"
   | "provider_error"
@@ -1827,6 +1832,10 @@ export interface JobRow {
  */
 export interface Holds {
   holds: Hold[];
+  /**
+   * The plans that are used up while the user allows paid extra usage, so each call now costs money.
+   */
+  paid_extra: Provider[];
 }
 /**
  * The provider that an action is about.
@@ -2458,6 +2467,11 @@ export interface Settings {
    * ISO 3166-1 alpha-2, or null until the user picks 1.
    */
   country: string | null;
+  /**
+   * Whether the app may pay for calls once a plan is used up. While it is false, those calls wait for the
+   * plan to reset.
+   */
+  extra_usage_allowed: boolean;
   language: Language;
   log_retention_days: 7 | 30 | 90 | null;
   operations_retention_days: 30 | 90 | 365 | null;
@@ -2481,6 +2495,7 @@ export interface Settings {
  */
 export interface SettingsPatch {
   country?: string;
+  extra_usage_allowed?: boolean;
   language?: Language;
   log_retention_days?: 7 | 30 | 90 | null;
   operations_retention_days?: 30 | 90 | 365 | null;
@@ -2677,7 +2692,7 @@ export interface ModelUsage {
   used: Used;
 }
 
-export const errorCodes: readonly ErrorCode[] = ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "paused", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "no_resume", "address_invalid", "key_invalid", "key_missing", "cli_missing", "cli_signed_out", "cli_pays_per_call", "cli_overridden", "cli_started_on_key", "cli_unsupported", "keychain_unavailable", "score_unparseable", "posting_closed", "posting_empty", "resume_flat", "document_unparseable", "gate_failed", "unknown_document", "document_superseded", "browser_missing", "browser_failed", "browser_timed_out", "file_not_written", "titles_unparseable", "no_title", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "no_identity", "not_a_web_link", "already_tracked", "unknown_application", "unknown_question", "needs_answer", "file_needed", "account_needed", "captcha_shown", "email_code_needed", "form_not_found", "form_stuck", "field_not_filled", "submit_refused", "submit_unconfirmed", "already_sent", "application_rejected", "no_link", "resume_not_written", "answers_unparseable", "mail_off", "no_mailbox", "mail_refused", "mail_unreachable", "mail_unreadable", "mail_timeout", "mail_unparseable", "mail_moved", "unknown_mail", "email_invalid", "phone_invalid"];
+export const errorCodes: readonly ErrorCode[] = ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "extra_usage_off", "paused", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "no_resume", "address_invalid", "key_invalid", "key_missing", "cli_missing", "cli_signed_out", "cli_pays_per_call", "cli_overridden", "cli_started_on_key", "cli_unsupported", "keychain_unavailable", "score_unparseable", "posting_closed", "posting_empty", "resume_flat", "document_unparseable", "gate_failed", "unknown_document", "document_superseded", "browser_missing", "browser_failed", "browser_timed_out", "file_not_written", "titles_unparseable", "no_title", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "no_identity", "not_a_web_link", "already_tracked", "unknown_application", "unknown_question", "needs_answer", "file_needed", "account_needed", "captcha_shown", "email_code_needed", "form_not_found", "form_stuck", "field_not_filled", "submit_refused", "submit_unconfirmed", "already_sent", "application_rejected", "no_link", "resume_not_written", "answers_unparseable", "mail_off", "no_mailbox", "mail_refused", "mail_unreachable", "mail_unreadable", "mail_timeout", "mail_unparseable", "mail_moved", "unknown_mail", "email_invalid", "phone_invalid"];
 export const eventChannel: Contract["event_channel"] = "core-event";
 
 /** Called with the field of an answer that breaks the contract, and what the contract wants there. */
@@ -3032,7 +3047,7 @@ export function readEditDocument(value: unknown, at: string, fail: Fail): EditDo
 }
 
 export function readErrorCode(value: unknown, at: string, fail: Fail): ErrorCode {
-  return readOneOf(value, at, fail, ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "paused", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "no_resume", "address_invalid", "key_invalid", "key_missing", "cli_missing", "cli_signed_out", "cli_pays_per_call", "cli_overridden", "cli_started_on_key", "cli_unsupported", "keychain_unavailable", "score_unparseable", "posting_closed", "posting_empty", "resume_flat", "document_unparseable", "gate_failed", "unknown_document", "document_superseded", "browser_missing", "browser_failed", "browser_timed_out", "file_not_written", "titles_unparseable", "no_title", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "no_identity", "not_a_web_link", "already_tracked", "unknown_application", "unknown_question", "needs_answer", "file_needed", "account_needed", "captcha_shown", "email_code_needed", "form_not_found", "form_stuck", "field_not_filled", "submit_refused", "submit_unconfirmed", "already_sent", "application_rejected", "no_link", "resume_not_written", "answers_unparseable", "mail_off", "no_mailbox", "mail_refused", "mail_unreachable", "mail_unreadable", "mail_timeout", "mail_unparseable", "mail_moved", "unknown_mail", "email_invalid", "phone_invalid"]);
+  return readOneOf(value, at, fail, ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "extra_usage_off", "paused", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "no_resume", "address_invalid", "key_invalid", "key_missing", "cli_missing", "cli_signed_out", "cli_pays_per_call", "cli_overridden", "cli_started_on_key", "cli_unsupported", "keychain_unavailable", "score_unparseable", "posting_closed", "posting_empty", "resume_flat", "document_unparseable", "gate_failed", "unknown_document", "document_superseded", "browser_missing", "browser_failed", "browser_timed_out", "file_not_written", "titles_unparseable", "no_title", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "no_identity", "not_a_web_link", "already_tracked", "unknown_application", "unknown_question", "needs_answer", "file_needed", "account_needed", "captcha_shown", "email_code_needed", "form_not_found", "form_stuck", "field_not_filled", "submit_refused", "submit_unconfirmed", "already_sent", "application_rejected", "no_link", "resume_not_written", "answers_unparseable", "mail_off", "no_mailbox", "mail_refused", "mail_unreachable", "mail_unreadable", "mail_timeout", "mail_unparseable", "mail_moved", "unknown_mail", "email_invalid", "phone_invalid"]);
 }
 
 export function readEvent(value: unknown, at: string, fail: Fail): Event {
@@ -3222,13 +3237,14 @@ export function readHold(value: unknown, at: string, fail: Fail): Hold {
 }
 
 export function readHoldReason(value: unknown, at: string, fail: Fail): HoldReason {
-  return readOneOf(value, at, fail, ["credits_out", "network", "model_unavailable", "auth_failed", "key_limit", "quota_exceeded", "rate_limited", "paused", "spend_limit_day", "spend_limit_month"]);
+  return readOneOf(value, at, fail, ["credits_out", "network", "model_unavailable", "auth_failed", "key_limit", "quota_exceeded", "extra_usage_off", "rate_limited", "paused", "spend_limit_day", "spend_limit_month"]);
 }
 
 export function readHolds(value: unknown, at: string, fail: Fail): Holds {
-  const fields = readFields(value, at, fail, ["holds"]);
+  const fields = readFields(value, at, fail, ["holds", "paid_extra"]);
   return {
     "holds": readList(fields["holds"], child(at, "holds"), fail, (item, at) => readHold(item, at, fail)),
+    "paid_extra": readList(fields["paid_extra"], child(at, "paid_extra"), fail, (item, at) => readProvider(item, at, fail)),
   };
 }
 
@@ -3908,9 +3924,10 @@ export function readSetRoute(value: unknown, at: string, fail: Fail): SetRoute {
 }
 
 export function readSettings(value: unknown, at: string, fail: Fail): Settings {
-  const fields = readFields(value, at, fail, ["country", "language", "log_retention_days", "operations_retention_days", "scoring_cap", "spend_limit_day_usd", "spend_limit_month_usd", "theme"]);
+  const fields = readFields(value, at, fail, ["country", "extra_usage_allowed", "language", "log_retention_days", "operations_retention_days", "scoring_cap", "spend_limit_day_usd", "spend_limit_month_usd", "theme"]);
   return {
     "country": (fields["country"] === null ? null : readString(fields["country"], child(at, "country"), fail)),
+    "extra_usage_allowed": readBoolean(fields["extra_usage_allowed"], child(at, "extra_usage_allowed"), fail),
     "language": readLanguage(fields["language"], child(at, "language"), fail),
     "log_retention_days": readOneOf(fields["log_retention_days"], child(at, "log_retention_days"), fail, [7, 30, 90, null]),
     "operations_retention_days": readOneOf(fields["operations_retention_days"], child(at, "operations_retention_days"), fail, [30, 90, 365, null]),
@@ -3922,9 +3939,10 @@ export function readSettings(value: unknown, at: string, fail: Fail): Settings {
 }
 
 export function readSettingsPatch(value: unknown, at: string, fail: Fail): SettingsPatch {
-  const fields = readFields(value, at, fail, ["country", "language", "log_retention_days", "operations_retention_days", "scoring_cap", "spend_limit_day_usd", "spend_limit_month_usd", "theme"]);
+  const fields = readFields(value, at, fail, ["country", "extra_usage_allowed", "language", "log_retention_days", "operations_retention_days", "scoring_cap", "spend_limit_day_usd", "spend_limit_month_usd", "theme"]);
   return {
     ...(fields["country"] === undefined ? {} : { "country": readString(fields["country"], child(at, "country"), fail) }),
+    ...(fields["extra_usage_allowed"] === undefined ? {} : { "extra_usage_allowed": readBoolean(fields["extra_usage_allowed"], child(at, "extra_usage_allowed"), fail) }),
     ...(fields["language"] === undefined ? {} : { "language": readLanguage(fields["language"], child(at, "language"), fail) }),
     ...(fields["log_retention_days"] === undefined ? {} : { "log_retention_days": readOneOf(fields["log_retention_days"], child(at, "log_retention_days"), fail, [7, 30, 90, null]) }),
     ...(fields["operations_retention_days"] === undefined ? {} : { "operations_retention_days": readOneOf(fields["operations_retention_days"], child(at, "operations_retention_days"), fail, [30, 90, 365, null]) }),

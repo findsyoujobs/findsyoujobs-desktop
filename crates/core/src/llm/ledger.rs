@@ -2,7 +2,8 @@
 
 use findsyoujobs_store::holds::Hold;
 use findsyoujobs_store::llm::{self as rows, Sent, Settled};
-use findsyoujobs_store::{DueAt, new_id};
+use findsyoujobs_store::ops::{Moved, State};
+use findsyoujobs_store::{DueAt, new_id, settings};
 use serde_json::json;
 use sha2::{Digest, Sha256};
 use tokio_util::sync::CancellationToken;
@@ -201,10 +202,15 @@ async fn call(
         attempt,
         created_at: ctx.clock.now(),
     };
+    let mut may_pay_extra = false;
     if let Engine::Command(tool) = &target.engine {
         let looking = asker.clone();
-        let look = move |db: &_| Ok((gate::stopped(db, &looking, provider, kind, &sent)?, sent));
-        let (stopped, looked) = ctx.store.write(look).await?;
+        let look = move |db: &_| {
+            let stopped = gate::stopped(db, &looking, provider, kind, &sent)?;
+            Ok((stopped, settings::get(db)?.extra_usage_allowed, sent))
+        };
+        let (stopped, is_allowed, looked) = ctx.store.write(look).await?;
+        may_pay_extra = is_allowed;
         if let Some(hold) = stopped {
             return Ok(Ended::Stopped(hold));
         }
@@ -234,27 +240,30 @@ async fn call(
         engine: &target.engine,
         model: &target.model,
         key: target.key.as_ref().map(|key| key.expose()),
+        may_pay_extra,
         request,
     };
-    let mut reference = None;
+    let mut notes = Vec::new();
     let began = ctx.clock.running();
     let ended = ctx
         .llm
-        .run(call, &caller.cancel, |progress| {
-            if let Progress::Reference(name) = progress {
-                reference = Some(tokio::spawn(keep_reference(
-                    ctx.clone(),
-                    id.clone(),
-                    name.to_owned(),
-                )));
+        .run(call, &caller.cancel, |progress| match progress {
+            Progress::Reference(name) => {
+                let kept = keep_reference(ctx.clone(), id.clone(), name.to_owned());
+                notes.push(tokio::spawn(kept));
             }
+            Progress::PaysExtra => {
+                let kept = keep_pays_extra(ctx.clone(), id.clone(), caller.run.map(running));
+                notes.push(tokio::spawn(kept));
+            }
+            Progress::Text(_) => {}
         })
         .await;
     let latency_ms = ctx.clock.running() - began;
-    if let Some(kept) = reference
-        && let Err(error) = kept.await
-    {
-        eprintln!("the ledger did not keep the provider's id of call {id}: {error}");
+    for kept in notes {
+        if let Err(error) = kept.await {
+            eprintln!("the ledger did not keep what the provider said of call {id}: {error}");
+        }
     }
 
     let (state, error, usage, reach) = match &ended {
@@ -321,6 +330,26 @@ async fn keep_reference(ctx: Ctx, id: String, reference: String) {
         .await;
     if let Err(error) = kept {
         eprintln!("the ledger did not keep the provider's id of call {call}: {error}");
+    }
+}
+
+fn running(run: &OpCtx) -> Moved {
+    Moved {
+        id: run.id.clone(),
+        kind: run.kind.to_owned(),
+        state: State::Running,
+    }
+}
+
+/// Keeps that a call costs money, and tells the window of its run, so the screen says it at once.
+async fn keep_pays_extra(ctx: Ctx, id: String, run: Option<Moved>) {
+    let call = id.clone();
+    let keep = move |db: &_| {
+        rows::set_pays_extra(db, &id)?;
+        Ok(((), run.into_iter().collect()))
+    };
+    if let Err(error) = ctx.runner.moving(keep).await {
+        eprintln!("the ledger did not keep that call {call} costs money: {error}");
     }
 }
 

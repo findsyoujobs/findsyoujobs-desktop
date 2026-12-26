@@ -588,7 +588,9 @@
     "waits": "Hoe AI-werk wacht",
     "at_once": "Aanroepen tegelijk",
     "at_once_line": "Hoeveel vacatures de app tegelijk een score geeft. Boven 8 kan je aanbieder aanroepen weigeren, en dan wacht de app.",
-    "at_once_plan": "Hoeveel vacatures de app tegelijk een score geeft. Met je abonnement lopen er hooguit {{most}} aanroepen tegelijk, voor al het werk in de app."
+    "at_once_plan": "Hoeveel vacatures de app tegelijk een score geeft. Met je abonnement lopen er hooguit {{most}} aanroepen tegelijk, voor al het werk in de app.",
+    "extra": "Betaald extra gebruik",
+    "extra_line": "Als je abonnement op is, gaat de app door en kost elke aanroep geld, als je account dat toestaat. Zolang dit uit staat, wacht het werk tot je abonnement weer ruimte heeft. De aanroepen die dit ontdekken, kunnen nog wel een deel kosten."
   },
   "unsaved": {
     "title": "{{value}} is niet bewaard",
@@ -643,6 +645,7 @@
     "credits_out": "Je tegoed bij de AI-aanbieder is op.",
     "refused_content": "De AI-aanbieder weigerde dit verzoek.",
     "quota_exceeded": "Je abonnement bij de AI-aanbieder is voor nu opgebruikt.",
+    "extra_usage_off": "Je abonnement bij de AI-aanbieder is voor nu opgebruikt, en betaald extra gebruik staat uit.",
     "rate_limited": "De AI-aanbieder kreeg te veel verzoeken tegelijk.",
     "provider_error": "Er is iets stukgegaan bij de AI-aanbieder.",
     "timeout": "Het antwoord duurde te lang.",
@@ -808,6 +811,7 @@
   "holds": {
     "spend_limit_day": "Je daglimiet voor uitgaven is bereikt.",
     "spend_limit_month": "Je maandlimiet voor uitgaven is bereikt.",
+    "paid_extra": "Je abonnement is opgebruikt, dus elke AI-aanroep kost nu extra.",
     "next": "Volgende poging: {{when}}.",
     "resets": "De limiet begint opnieuw: {{when}}.",
     "waiting": "Werk dat wacht: {{number}}.",

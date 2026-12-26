@@ -50,6 +50,7 @@ test("R1.5: the UI holds each of the core's error codes, and reads each", () => 
     "credits_out",
     "refused_content",
     "quota_exceeded",
+    "extra_usage_off",
     "paused",
     "rate_limited",
     "provider_error",

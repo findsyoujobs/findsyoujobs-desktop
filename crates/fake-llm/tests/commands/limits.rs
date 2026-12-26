@@ -3,13 +3,14 @@
 use std::collections::VecDeque;
 use std::error::Error;
 
+use findsyoujobs_store::Connection;
 use findsyoujobs_store::jobs::{self, Pay, ScannedJob};
 use serde_json::{Value, json};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::task::JoinSet;
 
 use crate::app::{App, work};
-use crate::rig::{CLAUDE, Outcome, START, answer, call, has, lines, plays, soon};
+use crate::rig::{CLAUDE, Outcome, START, answer, call, extra_usage, has, lines, plays, soon};
 
 const MOST: usize = 4;
 const MANY: usize = 12;
@@ -71,6 +72,25 @@ fn posting(number: usize) -> ScannedJob {
     }
 }
 
+async fn count(app: &App, sql: &'static str) -> Result<i64, Box<dyn Error>> {
+    let read = move |db: &Connection| Ok(db.query_row(sql, [], |row| row.get(0))?);
+    Ok(app.ctx.store.read(read).await?)
+}
+
+/// Queues the score of [`MANY`] jobs, and no other work.
+async fn score_many(app: &App) -> Outcome {
+    let extract = json!({ "kind": "extract" });
+    app.call("llm.routes.set", extract).await?;
+    let resume = json!({ "markdown": "# Asha Verma", "source_format": "typed" });
+    app.call("resume.save", resume).await?;
+    let keep =
+        |db: &_| (0..MANY).try_for_each(|job| jobs::insert(db, &posting(job), START).map(drop));
+    app.ctx.store.write(keep).await?;
+    app.call("scoring.run", json!({ "jobs": {}, "most": MANY }))
+        .await?;
+    Ok(())
+}
+
 /// Each call is a process of `claude`, with its own memory and its own share of the plan.
 #[tokio::test]
 async fn r3_13_a_plan_runs_4_calls_at_once_and_the_next_one_waits_for_the_end_of_1() -> Outcome {
@@ -95,31 +115,89 @@ async fn r3_13_a_plan_runs_4_calls_at_once_and_the_next_one_waits_for_the_end_of
     Ok(())
 }
 
+/// Each job that waits would cost money. Only the calls that were with the tool when the plan ran out find
+/// that out, and all the jobs go on once the user allows it.
+#[tokio::test]
+async fn r3_6_no_job_that_waits_starts_a_call_once_the_plan_is_used_up() -> Outcome {
+    let app = App::new().await?;
+    let limits = json!({ "status": "rejected", "overageStatus": "allowed", "resetsAt": START / 1000 + 7_200 });
+    let paid = extra_usage("OK", limits, json!(0.01));
+    app.folder.install(CLAUDE, &plays(call(&paid)))?;
+    app.connect(CLAUDE).await?;
+    let mut events = app.ctx.events.subscribe();
+    score_many(&app).await?;
+    let waits = async {
+        loop {
+            let holds = app.call("llm.holds.list", json!({})).await?;
+            if holds["holds"][0]["waiting"] == MANY {
+                return Ok::<_, Box<dyn Error>>(holds);
+            }
+            events.recv().await?;
+        }
+    };
+    let holds = soon(waits).await??;
+    assert_eq!(holds["holds"][0]["reason"], "extra_usage_off", "{holds}");
+    assert!(started(&app)? <= MOST, "{} calls", started(&app)?);
+
+    let before = started(&app)?;
+    let allow = json!({ "extra_usage_allowed": true });
+    app.call("settings.update", allow).await?;
+    let left = "SELECT count(*) FROM operations WHERE state IN ('waiting', 'queued', 'running')";
+    let done = async {
+        while count(&app, left).await? > 0 {
+            events.recv().await?;
+        }
+        Ok::<_, Box<dyn Error>>(())
+    };
+    soon(done).await??;
+    assert_eq!(started(&app)? - before, MANY);
+    Ok(())
+}
+
+/// A call can take minutes, and the money is spent by the time it ends.
+#[tokio::test]
+async fn r3_6_the_app_says_that_calls_cost_extra_while_the_first_one_still_runs() -> Outcome {
+    let app = App::new().await?;
+    let allow = json!({ "extra_usage_allowed": true });
+    app.call("settings.update", allow).await?;
+    let limits = json!({ "status": "allowed", "isUsingOverage": true });
+    let paid = extra_usage("OK", limits, json!(0.01));
+    let begins: String = paid.split_inclusive('\n').take(2).collect();
+    let mut hangs = call(&begins);
+    hangs["hangs"] = json!(true);
+    app.folder.install(CLAUDE, &plays(hangs))?;
+    app.connect(CLAUDE).await?;
+    let mut events = app.ctx.events.subscribe();
+    score_many(&app).await?;
+    let says = async {
+        while app.call("llm.holds.list", json!({})).await?["paid_extra"] != json!([CLAUDE]) {
+            events.recv().await?;
+        }
+        Ok::<_, Box<dyn Error>>(())
+    };
+    soon(says).await??;
+    let ended = "SELECT count(*) FROM llm_calls WHERE state <> 'sent'";
+    assert_eq!(count(&app, ended).await?, 0);
+    app.call("scoring.stop", json!({})).await?;
+    Ok(())
+}
+
 /// The setting can hold more from a time when a key did the scoring.
 #[tokio::test]
 async fn r3_13_no_limit_is_4_jobs_at_once_while_a_plan_scores_them() -> Outcome {
     let app = App::new().await?;
     let mut calls = Calls::of(&app).await?;
-    let extract = json!({ "kind": "extract" });
-    app.call("llm.routes.set", extract).await?;
-    let resume = json!({ "markdown": "# Asha Verma", "source_format": "typed" });
-    app.call("resume.save", resume).await?;
     app.call("settings.update", json!({ "scoring_cap": Value::Null }))
         .await?;
-    let keep =
-        |db: &_| (0..MANY).try_for_each(|job| jobs::insert(db, &posting(job), START).map(drop));
-    app.ctx.store.write(keep).await?;
-    app.call("scoring.run", json!({ "jobs": {}, "most": MANY }))
-        .await?;
+    score_many(&app).await?;
     for _ in 0..MOST {
         calls.next().await?;
     }
-    let running = "SELECT count(*) FROM operations WHERE state = 'running'";
-    let running = app
-        .ctx
-        .store
-        .read(move |db| Ok(db.query_row(running, [], |row| row.get(0))?));
-    let running: i64 = running.await?;
+    let running = count(
+        &app,
+        "SELECT count(*) FROM operations WHERE state = 'running'",
+    )
+    .await?;
     assert_eq!((usize::try_from(running)?, started(&app)?), (MOST, MOST));
     Ok(())
 }

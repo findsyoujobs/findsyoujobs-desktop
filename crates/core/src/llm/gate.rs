@@ -109,18 +109,22 @@ pub(super) fn enter(
     Ok(Gate::Open(tried))
 }
 
-fn pays_extra(db: &Connection, provider: &str) -> Result<bool, StoreError> {
-    Ok(matches!(
+/// Whether the next call costs money although the provider sells a plan: the last call went past the end of
+/// the plan, and the user allows that.
+pub(super) fn pays_extra(db: &Connection, provider: &str) -> Result<bool, StoreError> {
+    let went_past = matches!(
         rows::last_word(db, provider)?,
         Some((LastWord::PaidExtra, _))
-    ))
+    );
+    Ok(went_past && settings::get(db)?.extra_usage_allowed)
 }
 
-/// A press is a try, so a hold with no wait of the provider's own lets it through.
+/// A press is a try, so a hold with no wait of the provider's own lets it through, unless the try can cost
+/// money that the user did not allow.
 fn stops_a_press(hold: &Hold, now: i64) -> bool {
     !hold.is_due(now)
         && match hold.reason {
-            Reason::RateLimited | Reason::Paused => true,
+            Reason::RateLimited | Reason::Paused | Reason::ExtraUsageOff => true,
             Reason::QuotaExceeded => hold.until_at.is_some(),
             _ => false,
         }
@@ -298,6 +302,7 @@ impl Sort {
             ErrorCode::KeyLimit => (Reason::KeyLimit, true, false, false),
             ErrorCode::CreditsOut => (Reason::CreditsOut, true, false, false),
             ErrorCode::QuotaExceeded => (Reason::QuotaExceeded, true, false, false),
+            ErrorCode::ExtraUsageOff => (Reason::ExtraUsageOff, true, false, false),
             ErrorCode::ModelUnavailable => (Reason::ModelUnavailable, true, false, false),
             ErrorCode::AuthFailed => (Reason::AuthFailed, false, false, true),
             ErrorCode::RateLimited => (Reason::RateLimited, false, true, false),

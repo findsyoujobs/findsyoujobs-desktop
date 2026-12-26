@@ -194,6 +194,11 @@ The card's second line takes 4 forms on the `Shell` board: "5 queued", "5 queued
 
 **The banner.** A failure that stops one kind of work raises a banner across the top of the main pane, with `role="alert"`. The `Shell` board draws "**LinkedIn signed you out at 8:12.** Referral asks wait, applications keep going." with "Sign in to LinkedIn" (primary), "Show details" (opens Activity, Risk) and a Dismiss x.
 
+A plan that is used up raises 1 of 2 banners, by the setting "Paid extra usage" of [section 4.11][s-settings]:
+
+- Off: "**Your plan at the AI provider is used up for now, and paid extra usage is off.** Claude Code. Next try: Dec 26, 12:00 AM. Work that waits: 9." with "Open AI models".
+- On: "**Your plan is used up, so each AI call now costs extra.** Claude Code. Spent today: $0.56 of $3.00." in warn colours, with "Open AI models". It comes up during the first such call and goes away once the plan covers a call again.
+
 **The sign-in sheet.** A 440 px dialog with a title, a body, a status line and its buttons. While it waits, the status line has a clock in `mute` and the button is "Cancel". Once signed in, it has a check in `goodInk` and the button is "Done".
 
 | Sheet | Body | Waiting | Signed in |
@@ -245,7 +250,7 @@ The AI model comes before the resume, so Build my profile can call the model (Fl
 | "Claude Code", signed in with an API key | "Signed in with an API key, which pays for each call. To use your plan, type this in Terminal:", over the same command | A "Sign in needed" pill, and "Try again" |
 | "Claude Code", while the app's environment names a key or another address | "{{variable}} is set on this computer, and it points Claude Code away from your plan. Remove it, then open the app again." | A "Not working" pill, and "Remove" once it is connected |
 | "Claude Code", missing | "Not on this computer. Install it to use your Claude plan." | A "Not installed" pill, and "How to install" |
-| "Claude Code", used up, and Claude goes on for money | "asha.raman@example.com · Max plan · used up, so each call costs extra" | A "Ready" pill |
+| "Claude Code", used up, and Claude goes on for money because "Paid extra usage" is on | "asha.raman@example.com · Max plan · used up, so each call costs extra" | A "Ready" pill |
 | "Claude Code", connected, and its last call was refused | "Your last call was refused. To sign in again, type this in Terminal:" | A "Not working" pill, "Try again", and in Settings "Connect" and "Remove" |
 | "Claude Code", connected, and its last call started on an API key | "Signed in with an API key, which pays for each call. To use your plan, type this in Terminal:" | As in the row above, and an alert says that the app ended the call |
 | "Codex on your ChatGPT plan", "Gemini" and "Grok" | "Its tool can't switch off its own commands, so a job posting could misuse them." ([step 3 section 5.1][s03-command]) | A "Not supported yet" pill, and no button |
@@ -979,7 +984,7 @@ The group "Which model does each job" gives each kind of work 2 selects: the pro
 | "Filling applications" | "About $0.04 a form." |
 | "Casey" | "Every chat turn, covered by your plan." |
 
-The group "A puzzle on a form" holds "CAPTCHA solver key" (warn shield), "Not set. 1 application is waiting on you now.", and "Add a key". The row's tooltip reads "Autopilot asks you when a form shows a puzzle it cannot pass on its own." The group "How AI work waits" holds "Calls at once", a select of "4", "1", "2", "8", "20" and "No limit", with the tooltip "Above 8, your provider may refuse calls, and the app waits." While a plan scores the jobs, the select offers "1", "2" and "4", and the line reads "Your plan runs 4 calls at once at most, for all the work in the app."
+The group "A puzzle on a form" holds "CAPTCHA solver key" (warn shield), "Not set. 1 application is waiting on you now.", and "Add a key". The row's tooltip reads "Autopilot asks you when a form shows a puzzle it cannot pass on its own." The group "How AI work waits" holds "Calls at once", a select of "4", "1", "2", "8", "20" and "No limit", with the tooltip "Above 8, your provider may refuse calls, and the app waits." While a plan scores the jobs, the select offers "1", "2" and "4", and the line reads "Your plan runs 4 calls at once at most, for all the work in the app." Once Claude Code is connected, the group also holds the switch "Paid extra usage", off at install, with the line "Once your plan is used up, the app goes on and each call costs money, if your account allows it. While this is off, the work waits until your plan resets. The calls that find out can still cost a part."
 
 **Built today, AI models.** A provider that a hold stops has the pill "Paused until" with the time, or "Paused" when it waits for the user. Its row has the reason, the provider's own words as a code line, and "Try again". If work waits, a line beside "Try again" says that it is 1 call and what that likely costs. A refused key keeps the field for a new key open on its row. The providers show as in step 2 of [onboarding][s-onb], with "Connect" on a plan and "Use for all work" on a provider that lacks some work ([step 3 section 5.7][s3-built]).
 

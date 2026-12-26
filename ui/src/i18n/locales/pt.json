@@ -588,7 +588,9 @@
     "waits": "Como o trabalho de IA espera",
     "at_once": "Chamadas ao mesmo tempo",
     "at_once_line": "Quantas vagas o app avalia ao mesmo tempo. Acima de 8, seu provedor pode recusar chamadas, e o app espera.",
-    "at_once_plan": "Quantas vagas o app avalia ao mesmo tempo. Com seu plano, no máximo {{most}} chamadas são feitas ao mesmo tempo, para todo o trabalho do app."
+    "at_once_plan": "Quantas vagas o app avalia ao mesmo tempo. Com seu plano, no máximo {{most}} chamadas são feitas ao mesmo tempo, para todo o trabalho do app.",
+    "extra": "Uso extra pago",
+    "extra_line": "Quando seu plano se esgota, o app continua e cada chamada custa dinheiro, se sua conta permitir. Enquanto isto está desativado, o trabalho espera até o plano ser renovado. As chamadas que descobrem isso ainda podem custar uma parte."
   },
   "unsaved": {
     "title": "{{value}} não foi salvo",
@@ -643,6 +645,7 @@
     "credits_out": "Seus créditos no provedor de IA acabaram.",
     "refused_content": "O provedor de IA recusou este pedido.",
     "quota_exceeded": "Seu plano no provedor de IA está esgotado por enquanto.",
+    "extra_usage_off": "Seu plano no provedor de IA está esgotado por enquanto, e o uso extra pago está desativado.",
     "rate_limited": "O provedor de IA recebeu pedidos demais de uma vez.",
     "provider_error": "Algo quebrou no provedor de IA.",
     "timeout": "A resposta demorou demais.",
@@ -808,6 +811,7 @@
   "holds": {
     "spend_limit_day": "Seu limite de gasto diário foi atingido.",
     "spend_limit_month": "Seu limite de gasto mensal foi atingido.",
+    "paid_extra": "Seu plano está esgotado, então cada chamada de IA agora tem custo extra.",
     "next": "Próxima tentativa: {{when}}.",
     "resets": "O limite recomeça: {{when}}.",
     "waiting": "Trabalhos em espera: {{number}}.",

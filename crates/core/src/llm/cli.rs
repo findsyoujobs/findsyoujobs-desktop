@@ -24,7 +24,7 @@ pub(super) async fn exchange(
     heard: &mut Heard,
     mut report: impl FnMut(Progress<'_>),
 ) -> Result<(), CoreError> {
-    let hear = |line: &[u8]| event(&read(line)?, call.request, heard, clock.now(), &mut report);
+    let hear = |line: &[u8]| event(&read(line)?, call, heard, clock.now(), &mut report);
     let end = tool.within(clock, Deadline::CLI_CALL, start(call), hear);
     match end.await? {
         End::Said(()) => Ok(()),
@@ -84,7 +84,7 @@ fn prompt(messages: &[Message]) -> String {
 
 fn event(
     event: &Value,
-    request: &Request,
+    call: &Call<'_>,
     heard: &mut Heard,
     now_ms: i64,
     report: &mut impl FnMut(Progress<'_>),
@@ -96,7 +96,7 @@ fn event(
         "system" if subtype == Some("api_retry") && event["error_status"].is_null() => {
             return Err(failure(ErrorCode::Network, "it lost the network"));
         }
-        "rate_limit_event" => limits(&event["rate_limit_info"], heard, now_ms)?,
+        "rate_limit_event" => limits(&event["rate_limit_info"], call, heard, now_ms, report)?,
         "assistant" => {
             heard.model = event["message"]["model"].as_str().map(str::to_owned);
             heard.why = event["error"].as_str().unwrap_or_default().to_owned();
@@ -107,7 +107,7 @@ fn event(
             let text = event["result"].as_str().unwrap_or_default();
             if event["is_error"] == true || subtype != Some("success") {
                 let status = &event["api_error_status"];
-                let said = unless_quoted(text, request);
+                let said = unless_quoted(text, call.request);
                 let why = format!("{} {status} {said}", heard.why);
                 return Err(failure(code_of(&heard.why, status), &why));
             }
@@ -132,25 +132,40 @@ fn starts_on_the_plan(init: &Value) -> Result<(), CoreError> {
     }
 }
 
-/// A plan that is used up ends the call, unless the account pays for extra usage. Then `claude` goes on,
-/// and the call costs money.
-fn limits(info: &Value, heard: &mut Heard, now_ms: i64) -> Result<(), CoreError> {
+/// A plan that is used up ends the call, unless the account pays for extra usage and the user allowed the
+/// app to use it. Then `claude` goes on, and the call costs money.
+fn limits(
+    info: &Value,
+    call: &Call<'_>,
+    heard: &mut Heard,
+    now_ms: i64,
+    report: &mut impl FnMut(Progress<'_>),
+) -> Result<(), CoreError> {
     let is_used_up = info["status"] == "rejected";
     let sells_more = matches!(
         info["overageStatus"].as_str(),
         Some("allowed" | "allowed_warning")
     );
-    if is_used_up && !sells_more {
-        let resets = info["resetsAt"].as_i64();
-        heard.reach = Reach::Refused;
-        heard.retry_after = resets.and_then(|resets| wait(resets.checked_mul(1_000)?, now_ms));
-        return Err(failure(ErrorCode::QuotaExceeded, "the plan is used up"));
-    }
-    heard.usage.pays_extra |= is_used_up
+    let pays_extra = (is_used_up && sells_more)
         || info["isUsingOverage"] == true
         || info["overageInUse"] == true
         || info["rateLimitType"] == "overage";
-    Ok(())
+    if pays_extra && !heard.usage.pays_extra {
+        heard.usage.pays_extra = true;
+        report(Progress::PaysExtra);
+    }
+    let (code, why) = match (is_used_up, pays_extra) {
+        (_, true) if !call.may_pay_extra => (
+            ErrorCode::ExtraUsageOff,
+            "the plan is used up, and paid extra usage is off in the app",
+        ),
+        (true, _) if !sells_more => (ErrorCode::QuotaExceeded, "the plan is used up"),
+        _ => return Ok(()),
+    };
+    let resets = info["resetsAt"].as_i64();
+    heard.reach = Reach::Refused;
+    heard.retry_after = resets.and_then(|resets| wait(resets.checked_mul(1_000)?, now_ms));
+    Err(failure(code, why))
 }
 
 /// The names of `SDKAssistantMessageError` in Anthropic's own `@anthropic-ai/claude-agent-sdk`. The status

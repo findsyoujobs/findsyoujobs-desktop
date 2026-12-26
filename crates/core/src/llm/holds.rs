@@ -1,11 +1,13 @@
 //! What stops the app's model calls now, for the screens (`coding-agent/specs/03-llm.md`, R3.17).
 
 use findsyoujobs_store::holds::{self as rows, Hold as Row, Reason};
+use findsyoujobs_store::llm::providers;
 #[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::Serialize;
 
 use super::Provider;
+use super::gate::pays_extra;
 use super::settings::ProviderInput;
 use crate::app::NoInput;
 use crate::dispatch::Ctx;
@@ -17,6 +19,8 @@ use crate::settings::known;
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct Holds {
     pub holds: Vec<Hold>,
+    /// The plans that are used up while the user allows paid extra usage, so each call now costs money.
+    pub paid_extra: Vec<Provider>,
 }
 
 /// Why calls wait, and for how long.
@@ -56,12 +60,26 @@ impl Hold {
 
 pub async fn list(ctx: Ctx, _input: NoInput) -> Result<Holds, CoreError> {
     let now_ms = ctx.clock.now();
-    let open = ctx.store.read(rows::open).await?.into_iter();
+    let read = ctx.store.read(|db| {
+        let mut paid_extra = Vec::new();
+        for connected in providers(db)? {
+            if pays_extra(db, &connected.provider)? {
+                paid_extra.push(connected.provider);
+            }
+        }
+        Ok((rows::open(db)?, paid_extra))
+    });
+    let (open, paid_extra) = read.await?;
     let holds = open
+        .into_iter()
         .filter(|hold| hold.waiting > 0 || !hold.is_due(now_ms))
         .map(Hold::of);
     Ok(Holds {
         holds: holds.collect::<Result<_, _>>()?,
+        paid_extra: paid_extra
+            .iter()
+            .map(|name| known("provider", name))
+            .collect::<Result<_, _>>()?,
     })
 }
 
@@ -87,6 +105,7 @@ pub(super) fn code_of(reason: Reason) -> ErrorCode {
         Reason::KeyLimit => ErrorCode::KeyLimit,
         Reason::CreditsOut => ErrorCode::CreditsOut,
         Reason::QuotaExceeded => ErrorCode::QuotaExceeded,
+        Reason::ExtraUsageOff => ErrorCode::ExtraUsageOff,
         Reason::RateLimited => ErrorCode::RateLimited,
         Reason::Network => ErrorCode::Network,
         Reason::ModelUnavailable => ErrorCode::ModelUnavailable,

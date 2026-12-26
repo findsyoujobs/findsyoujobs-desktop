@@ -381,17 +381,38 @@ async fn r3_9_a_plan_that_is_used_up_says_when_it_resets() -> Outcome {
     Ok(())
 }
 
-/// The user allowed paid extra usage in their account, so `claude` goes on past the end of the plan.
-#[tokio::test]
-async fn r3_6_a_call_on_paid_extra_usage_says_so_with_its_cost() -> Outcome {
-    let rig = Rig::new()?;
-    for limits in [
+/// How `claude` says that the user's account pays for this call, beyond the plan.
+fn paid_extra() -> [Value; 5] {
+    [
         json!({ "status": "allowed", "isUsingOverage": true }),
         json!({ "status": "allowed", "overageInUse": true }),
         json!({ "status": "allowed", "rateLimitType": "overage" }),
         json!({ "status": "rejected", "isUsingOverage": true, "overageStatus": "allowed" }),
         json!({ "status": "rejected", "overageStatus": "allowed_warning" }),
-    ] {
+    ]
+}
+
+/// The user allowed paid extra usage in their account, and not in the app.
+#[tokio::test]
+async fn r3_6_a_call_on_paid_extra_usage_is_ended_with_all_it_started_unless_the_user_allows_it()
+-> Outcome {
+    for mut limits in paid_extra() {
+        limits["resetsAt"] = json!(START / 1000 + 3_600);
+        let event = json!({ "type": "rate_limit_event", "rate_limit_info": limits });
+        let failure = ends_all(&event, ErrorCode::ExtraUsageOff).await?;
+        assert_eq!(failure.retry_after, Some(Duration::from_hours(1)));
+        assert!(failure.usage.pays_extra, "a part of it can cost money");
+        assert_eq!(failure.usage.cost_usd, None);
+    }
+    Ok(())
+}
+
+/// The user allowed it in the app too, so `claude` goes on past the end of the plan.
+#[tokio::test]
+async fn r3_6_a_call_on_paid_extra_usage_says_so_with_its_cost() -> Outcome {
+    let mut rig = Rig::new()?;
+    rig.may_pay_extra = true;
+    for limits in paid_extra() {
         let out = extra_usage(REPLY, limits.clone(), json!(0.42));
         rig.folder.install(CLAUDE, &json!([call(&out)]))?;
         let reply = soon(rig.ask()).await??.map_err(|failure| failure.error)?;

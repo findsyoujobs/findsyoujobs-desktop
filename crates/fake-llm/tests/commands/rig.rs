@@ -128,6 +128,7 @@ pub struct Rig {
     pub cancel: CancellationToken,
     pub clock: Arc<Clock>,
     pub tools: Tools,
+    pub may_pay_extra: bool,
     client: Client,
 }
 
@@ -141,6 +142,7 @@ impl Rig {
             folder,
             seam,
             cancel: CancellationToken::new(),
+            may_pay_extra: false,
             client: Client::new(Arc::clone(&clock))?,
             clock,
         })
@@ -171,6 +173,7 @@ impl Rig {
             engine: &engine,
             model: MODEL,
             key: None,
+            may_pay_extra: self.may_pay_extra,
             request: &request,
         };
         Ok(self.client.run(call, &self.cancel, |_| {}).await)

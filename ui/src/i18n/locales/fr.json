@@ -588,7 +588,9 @@
     "waits": "Comment le travail d'IA attend",
     "at_once": "Appels simultanés",
     "at_once_line": "Le nombre d'offres que l'app évalue en même temps. Au-delà de 8, votre fournisseur peut refuser des appels et l'app attend.",
-    "at_once_plan": "Le nombre d'offres que l'app évalue en même temps. Avec votre forfait, {{most}} appels au plus se font en même temps, pour tout le travail de l'app."
+    "at_once_plan": "Le nombre d'offres que l'app évalue en même temps. Avec votre forfait, {{most}} appels au plus se font en même temps, pour tout le travail de l'app.",
+    "extra": "Usage supplémentaire payant",
+    "extra_line": "Quand votre forfait est épuisé, l'app continue et chaque appel coûte de l'argent, si votre compte le permet. Tant que ce réglage est désactivé, le travail attend le renouvellement du forfait. Les appels qui le découvrent peuvent quand même coûter une partie."
   },
   "unsaved": {
     "title": "{{value}} n'a pas été enregistré",
@@ -643,6 +645,7 @@
     "credits_out": "Ton crédit chez le fournisseur d'IA est épuisé.",
     "refused_content": "Le fournisseur d'IA a refusé cette demande.",
     "quota_exceeded": "Ton forfait chez le fournisseur d'IA est épuisé pour le moment.",
+    "extra_usage_off": "Votre forfait chez le fournisseur d'IA est épuisé pour le moment, et l'usage supplémentaire payant est désactivé.",
     "rate_limited": "Le fournisseur d'IA a reçu trop de demandes à la fois.",
     "provider_error": "Quelque chose s'est cassé chez le fournisseur d'IA.",
     "timeout": "La réponse a pris trop de temps.",
@@ -808,6 +811,7 @@
   "holds": {
     "spend_limit_day": "Votre limite de dépenses par jour est atteinte.",
     "spend_limit_month": "Votre limite de dépenses par mois est atteinte.",
+    "paid_extra": "Votre forfait est épuisé, donc chaque appel à l'IA coûte maintenant un supplément.",
     "next": "Prochain essai : {{when}}.",
     "resets": "La limite repart à zéro : {{when}}.",
     "waiting": "Travaux en attente : {{number}}.",

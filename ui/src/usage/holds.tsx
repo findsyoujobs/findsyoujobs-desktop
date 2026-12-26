@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { Hold, HoldReason, UsageSummary } from "../api/types";
+import type { Hold, HoldReason, Provider, UsageSummary } from "../api/types";
 import { count, moment } from "../discover/words";
 import { dollars } from "../dollars";
 import { Icon } from "../icons";
@@ -32,38 +32,30 @@ export function joined(...parts: readonly string[]): string {
   return parts.filter((part) => part !== "").join(" ");
 }
 
-/** A hold that ends only when the user does something, or that costs them a day when they do not. */
+/** A hold that ends only when the user does something, or sooner if they do, or that costs them a day when they do not. */
 function needsTheUser({ reason, until }: Hold): boolean {
-  return isLimit(reason) || reason === "auth_failed" || until === null;
+  return isLimit(reason) || reason === "auth_failed" || reason === "extra_usage_off" || until === null;
 }
 
 function identity({ reason, provider, model, detail, until }: Hold): string {
   return JSON.stringify([reason, provider, model, detail, isLimit(reason) ? until : null]);
 }
 
-type BannerProps = { shell: Ready; hold: Hold; summary: UsageSummary | undefined; open: (place: "usage" | "models") => void; hide: () => void };
+type Open = (place: "usage" | "models") => void;
+type StripProps = { shell: Ready; isWarning?: boolean; title: string; line: string; place: "usage" | "models"; open: Open; hide: () => void };
 
-function Banner({ shell, hold, summary, open, hide }: BannerProps) {
-  const { t, settings } = shell;
-  const { reason, provider, model, waiting } = hold;
-  const about = isLimit(reason)
-    ? summary && spentWords(shell, summary, reason === "spend_limit_day" ? "day" : "month")
-    : provider && `${[t(`models.name.${provider}`), model].filter((part) => part !== null).join(", ")}.`;
-  const waits = waiting === 0 ? "" : t("holds.waiting", { number: count(settings.language, waiting) });
+function Strip({ shell: { t }, isWarning = false, title, line, place, open, hide }: StripProps) {
+  const ink = isWarning ? "text-warnInk" : "text-bad";
   return (
-    <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line bg-badSoft px-[18px] py-2.5">
-      <span className="text-bad">
+    <div role="alert" className={`flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-[18px] py-2.5 ${isWarning ? "bg-warnSoft" : "bg-badSoft"}`}>
+      <span className={ink}>
         <Icon name="alert" size={17} />
       </span>
       <p className="min-w-0 flex-[1_1_320px] text-[13px] leading-[1.5]">
-        <strong className="font-extrabold text-bad">{because(shell, hold)}</strong> {joined(about ?? "", goesOn(shell, hold), waits)}
+        <strong className={`font-extrabold ${ink}`}>{title}</strong> {line}
       </p>
-      <button
-        type="button"
-        onClick={() => open(isLimit(reason) ? "usage" : "models")}
-        className="min-h-[34px] shrink-0 rounded-[9px] bg-acc px-3.5 text-[13px] font-bold text-white"
-      >
-        {t(isLimit(reason) ? "holds.raise" : "discover.score.add_model")}
+      <button type="button" onClick={() => open(place)} className="min-h-[34px] shrink-0 rounded-[9px] bg-acc px-3.5 text-[13px] font-bold text-white">
+        {t(place === "usage" ? "holds.raise" : "discover.score.add_model")}
       </button>
       <button type="button" aria-label={t("holds.hide")} title={t("holds.hide")} onClick={hide} className="grid size-[34px] shrink-0 place-items-center rounded-[9px] text-ink2">
         <Icon name="x" size={16} />
@@ -72,11 +64,38 @@ function Banner({ shell, hold, summary, open, hide }: BannerProps) {
   );
 }
 
-/** Across the top of every screen: what stopped the app's AI work and needs the user. */
-export function Banners({ shell, holds, summary, open }: Pick<BannerProps, "shell" | "summary" | "open"> & { holds: readonly Hold[] }) {
+type BannerProps = { shell: Ready; hold: Hold; summary: UsageSummary | undefined; open: Open; hide: () => void };
+
+function Banner({ shell, hold, summary, open, hide }: BannerProps) {
+  const { t, settings } = shell;
+  const { reason, provider, model, waiting } = hold;
+  const about = isLimit(reason)
+    ? summary && spentWords(shell, summary, reason === "spend_limit_day" ? "day" : "month")
+    : provider && `${[t(`models.name.${provider}`), model].filter((part) => part !== null).join(", ")}.`;
+  const waits = waiting === 0 ? "" : t("holds.waiting", { number: count(settings.language, waiting) });
+  const place = isLimit(reason) ? "usage" : "models";
+  return <Strip shell={shell} title={because(shell, hold)} line={joined(about ?? "", goesOn(shell, hold), waits)} place={place} open={open} hide={hide} />;
+}
+
+/** Says that the calls of a plan cost extra now. Hidden, it stays away for as long as they do. */
+function PaidExtra({ shell, plan, summary, open }: Omit<BannerProps, "hold" | "hide"> & { plan: Provider }) {
+  const [isHidden, setIsHidden] = useState(false);
+  if (isHidden) return null;
+  const { t } = shell;
+  const line = joined(`${t(`models.name.${plan}`)}.`, summary ? spentWords(shell, summary, "day") : "");
+  return <Strip shell={shell} isWarning title={t("holds.paid_extra")} line={line} place="models" open={open} hide={() => setIsHidden(true)} />;
+}
+
+type BannersProps = Pick<BannerProps, "shell" | "summary" | "open"> & { holds: readonly Hold[]; paidExtra: readonly Provider[] };
+
+/** Across the top of every screen: what stopped the app's AI work and needs the user, and the plans whose calls cost extra now. */
+export function Banners({ shell, holds, paidExtra, summary, open }: BannersProps) {
   const [hidden, setHidden] = useState<readonly string[]>([]);
   return (
     <div>
+      {paidExtra.map((plan) => (
+        <PaidExtra key={plan} shell={shell} plan={plan} summary={summary} open={open} />
+      ))}
       {holds
         .filter((hold) => needsTheUser(hold) && !hidden.includes(identity(hold)))
         .map((hold) => (

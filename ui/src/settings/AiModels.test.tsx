@@ -359,6 +359,43 @@ test("while a plan scores the jobs, no more calls at once are offered than it ru
   await waitFor(() => expect([...menu.options].map(({ text }) => text)).toEqual(["1", "2", "4", "8", "20", "No limit"]));
 });
 
+test("paid extra usage is off, is offered only with a plan, and ends what waits for it once the user turns it on", async () => {
+  const core = fakeCore();
+  core.models.plans.set("claude", { state: "signed_in" });
+  const { user } = await launch(core);
+  await screen.findByRole("combobox", { name: "Calls at once" });
+  expect(screen.queryByRole("switch", { name: /^Paid extra usage/ })).toBeNull();
+
+  await press(user, "Connect, Claude Code");
+  const paid = await screen.findByRole<HTMLInputElement>("switch", { name: /^Paid extra usage/ });
+  expect(paid.checked).toBe(false);
+  core.models.usedUp.add("claude");
+  core.usage.useUp("claude");
+  await user.click(paid);
+  await waitFor(() => expect(core.updates()).toEqual([{ extra_usage_allowed: true }]));
+  expect(paid.checked).toBe(true);
+  expect((await screen.findByRole("alert")).textContent).toContain("so each AI call now costs extra");
+  await waitFor(() => expect(row("Claude Code").textContent).toContain("used up, so each call costs extra"));
+
+  core.models.usedUp.clear();
+  await user.click(paid);
+  await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  await waitFor(() => expect(row("Claude Code").textContent).toContain("nothing extra to pay"));
+  expect(paid.checked).toBe(false);
+});
+
+test("paid extra usage that did not save says so and stays off", async () => {
+  const core = fakeCore();
+  core.models.plans.set("claude", { state: "signed_in" });
+  await core.answer("dispatch", { name: "llm.providers.connect", input: { provider: "claude" } });
+  core.refusals.set("settings.update", { code: "store_failed", detail: "the disk is full" });
+  const { user } = await launch(core);
+  const paid = await screen.findByRole<HTMLInputElement>("switch", { name: /^Paid extra usage/ });
+  await user.click(paid);
+  expect((await screen.findByRole("alert")).textContent).toContain("Paid extra usage did not save");
+  expect(paid.checked).toBe(false);
+});
+
 test("a number of calls that did not save says so, with the one the app still uses", async () => {
   const core = fakeCore();
   core.refusals.set("settings.update", { code: "store_failed", detail: "the disk is full" });

@@ -369,10 +369,58 @@ async fn r3_4_a_plan_whose_tool_starts_on_a_key_says_so_and_gets_no_more_work() 
     Ok(())
 }
 
+/// The plan is used up and the account sells more. The first call finds that out, and the app pays for no
+/// other one until the user allows it.
+#[tokio::test]
+async fn r3_6_the_app_pays_for_no_extra_usage_until_the_user_allows_it() -> Outcome {
+    let app = App::new().await?;
+    let stands = async || {
+        let holds = app.call("llm.holds.list", json!({})).await?;
+        let billing = app.known(CLAUDE).await?["billing"].clone();
+        let reason = holds["holds"][0]["reason"].clone();
+        Ok::<_, Box<dyn Error>>((reason, holds["paid_extra"].clone(), billing))
+    };
+    let settings = app.call("settings.get", json!({})).await?;
+    assert_eq!(settings["extra_usage_allowed"], false);
+    let limits = json!({ "status": "rejected", "overageStatus": "allowed", "resetsAt": START / 1000 + 7_200 });
+    let paid = extra_usage("OK", limits, json!(0.42));
+    app.folder.install(CLAUDE, &plays(call(&paid)))?;
+    app.connect(CLAUDE).await?;
+
+    let off = Some(ErrorCode::ExtraUsageOff);
+    assert_eq!(code(app.work().await), off);
+    let held = (json!("extra_usage_off"), json!([]), json!("plan"));
+    assert_eq!(stands().await?, held);
+    let holds = app.call("llm.holds.list", json!({})).await?;
+    assert_eq!(holds["holds"][0]["until"], START + 7_200_000, "{holds}");
+    let starts = app.folder.log(CLAUDE)?.len();
+    assert_eq!(code(app.work().await), off);
+    assert_eq!(app.folder.log(CLAUDE)?.len(), starts, "it was started");
+
+    let allow = json!({ "extra_usage_allowed": true });
+    app.call("settings.update", allow).await?;
+    assert_eq!(app.work().await?, "OK");
+    let pays = (Value::Null, json!([CLAUDE]), json!("per_call"));
+    assert_eq!(stands().await?, pays);
+    let ledger = app.ledger().await?;
+    let costs: Vec<_> = ledger.iter().map(|row| &row["cost_usd"]).collect();
+    assert_eq!(costs, [&Value::Null, &json!(0.42)]);
+    assert_eq!(ledger[0]["cost_source"], "extra_usage", "{ledger:?}");
+
+    let forbid = json!({ "extra_usage_allowed": false });
+    app.call("settings.update", forbid).await?;
+    assert_eq!(stands().await?, (Value::Null, json!([]), json!("plan")));
+    assert_eq!(code(app.work().await), off);
+    assert_eq!(stands().await?, held);
+    Ok(())
+}
+
 /// The plan is used up and the account pays for more, so the call costs money.
 #[tokio::test]
 async fn r3_6_paid_extra_usage_is_counted_as_spend_and_never_as_the_plan() -> Outcome {
     let app = App::new().await?;
+    let allow = json!({ "extra_usage_allowed": true });
+    app.call("settings.update", allow).await?;
     let extra = |usd: Value| {
         let limits =
             json!({ "status": "rejected", "isUsingOverage": true, "overageStatus": "allowed" });
@@ -446,7 +494,7 @@ async fn r3_20_paid_extra_usage_stops_at_a_spend_limit_and_a_plan_that_covers_th
         let limits = json!({ "status": "allowed", "isUsingOverage": is_extra });
         let answer = extra_usage(titles, limits, json!(0.42));
         app.folder.install(CLAUDE, &plays(call(&answer)))?;
-        let limit = json!({ "spend_limit_day_usd": 0.4 });
+        let limit = json!({ "spend_limit_day_usd": 0.4, "extra_usage_allowed": true });
         app.call("settings.update", limit).await?;
         app.connect(CLAUDE).await?;
         app.test(CLAUDE).await?;

@@ -588,7 +588,9 @@
     "waits": "Come attende il lavoro dell'IA",
     "at_once": "Chiamate simultanee",
     "at_once_line": "Quante offerte l'app valuta insieme. Oltre 8, il tuo fornitore può rifiutare le chiamate e l'app attende.",
-    "at_once_plan": "Quante offerte l'app valuta insieme. Con il tuo piano si fanno al massimo {{most}} chiamate insieme, per tutto il lavoro dell'app."
+    "at_once_plan": "Quante offerte l'app valuta insieme. Con il tuo piano si fanno al massimo {{most}} chiamate insieme, per tutto il lavoro dell'app.",
+    "extra": "Uso extra a pagamento",
+    "extra_line": "Quando il tuo piano è esaurito, l'app continua e ogni chiamata costa denaro, se il tuo account lo permette. Finché questa opzione è disattivata, il lavoro aspetta il rinnovo del piano. Le chiamate che lo scoprono possono comunque costare una parte."
   },
   "unsaved": {
     "title": "{{value}} non è stato salvato",
@@ -643,6 +645,7 @@
     "credits_out": "Il tuo credito presso il fornitore di IA è finito.",
     "refused_content": "Il fornitore di IA ha rifiutato questa richiesta.",
     "quota_exceeded": "Il tuo piano presso il fornitore di IA è esaurito per ora.",
+    "extra_usage_off": "Il tuo piano presso il fornitore di IA è esaurito per ora e l'uso extra a pagamento è disattivato.",
     "rate_limited": "Il fornitore di IA ha ricevuto troppe richieste insieme.",
     "provider_error": "Qualcosa si è rotto presso il fornitore di IA.",
     "timeout": "La risposta ha richiesto troppo tempo.",
@@ -808,6 +811,7 @@
   "holds": {
     "spend_limit_day": "Hai raggiunto il limite di spesa giornaliero.",
     "spend_limit_month": "Hai raggiunto il limite di spesa mensile.",
+    "paid_extra": "Il tuo piano è esaurito, quindi ora ogni chiamata all'IA ha un costo extra.",
     "next": "Prossimo tentativo: {{when}}.",
     "resets": "Il limite riparte: {{when}}.",
     "waiting": "Lavori in attesa: {{number}}.",

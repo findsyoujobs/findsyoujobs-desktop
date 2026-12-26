@@ -12,10 +12,10 @@ const PROVIDER: &str = "SELECT provider, base_url, has_key, key_hint, test_id FR
     WHERE provider = ?1";
 const LAST_WORD: &str =
     "SELECT iif(error_code IN ('auth_failed', 'cli_started_on_key'), error_code, NULL),
-        cost_source = 'extra_usage', created_at + ifnull(latency_ms, 0)
+        pays_extra, created_at + ifnull(latency_ms, 0)
     FROM llm_calls JOIN llm_providers USING (provider)
     WHERE provider = ?1 AND created_at >= added_at AND (state = 'ok'
-        OR error_code IN ('auth_failed', 'cli_started_on_key') OR cost_source = 'extra_usage')
+        OR error_code IN ('auth_failed', 'cli_started_on_key') OR pays_extra)
     ORDER BY llm_calls.rowid DESC LIMIT 1";
 const CONNECT: &str = "INSERT INTO llm_providers (provider, base_url, has_key, key_hint, added_at)
     VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT (provider) DO UPDATE SET base_url = excluded.base_url,
@@ -35,6 +35,7 @@ const RETRIES_AT: &str = "UPDATE llm_calls SET retry_at = ?2 WHERE id = ?1";
 const LAST_ERRORS: &str = "SELECT ifnull(error_code, '') FROM llm_calls
     WHERE provider = ?1 AND state IN ('ok', 'failed') ORDER BY rowid DESC LIMIT ?2";
 const SET_REFERENCE: &str = "UPDATE llm_calls SET provider_ref = ?2 WHERE id = ?1";
+const SET_PAYS_EXTRA: &str = "UPDATE llm_calls SET pays_extra = 1 WHERE id = ?1";
 const SETTLE: &str = "UPDATE llm_calls SET state = ?2, error_code = ?3, tokens_in = ?4,
     tokens_out = ?5, tokens_cache_read = ?6, tokens_cache_write = ?7, cost_usd = ?8,
     cost_source = ?9, latency_ms = ?10 WHERE id = ?1 AND state = 'sent' RETURNING id";
@@ -64,6 +65,7 @@ pub(crate) const STATEMENTS: &[&str] = &[
     RETRIES_AT,
     LAST_ERRORS,
     SET_REFERENCE,
+    SET_PAYS_EXTRA,
     SETTLE,
     SAVE_ANSWER,
     ANSWER_TO,
@@ -230,6 +232,12 @@ pub fn sent(db: &Connection, call: &Sent) -> Result<(), StoreError> {
 /// Keeps the provider's own id for a call.
 pub fn set_reference(db: &Connection, id: &str, reference: &str) -> Result<(), StoreError> {
     db.execute(SET_REFERENCE, (id, reference))?;
+    Ok(())
+}
+
+/// Keeps that the plan does not cover a call, as soon as the provider says so.
+pub fn set_pays_extra(db: &Connection, id: &str) -> Result<(), StoreError> {
+    db.execute(SET_PAYS_EXTRA, [id])?;
     Ok(())
 }
 

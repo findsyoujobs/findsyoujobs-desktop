@@ -74,6 +74,7 @@ pub struct Ask {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Said {
     Reference(String),
+    PaysExtra,
     Text(String),
 }
 
@@ -138,11 +139,13 @@ impl Rig {
             engine: &ask.engine,
             model: &ask.model,
             key: ask.key.as_deref(),
+            may_pay_extra: false,
             request: &ask.request,
         };
         let hear = |progress: Progress<'_>| {
             let said = match progress {
                 Progress::Reference(reference) => Said::Reference(reference.to_owned()),
+                Progress::PaysExtra => Said::PaysExtra,
                 Progress::Text(piece) => Said::Text(piece.to_owned()),
             };
             self.said.send_modify(|all| all.push(said));
@@ -160,7 +163,7 @@ impl Rig {
         let pieces = self.said();
         let pieces = pieces.iter().filter_map(|said| match said {
             Said::Text(piece) => Some(piece.as_str()),
-            Said::Reference(_) => None,
+            Said::Reference(_) | Said::PaysExtra => None,
         });
         pieces.collect()
     }

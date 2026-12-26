@@ -1129,6 +1129,7 @@
         "credits_out",
         "refused_content",
         "quota_exceeded",
+        "extra_usage_off",
         "paused",
         "rate_limited",
         "provider_error",
@@ -1938,6 +1939,11 @@
           "type": "string"
         },
         {
+          "const": "extra_usage_off",
+          "description": "The plan has no use left, and the user did not allow the app to pay for more.",
+          "type": "string"
+        },
+        {
           "const": "rate_limited",
           "description": "The provider asked the app to wait.",
           "type": "string"
@@ -1968,10 +1974,18 @@
             "$ref": "#/$defs/Hold"
           },
           "type": "array"
+        },
+        "paid_extra": {
+          "description": "The plans that are used up while the user allows paid extra usage, so each call now costs money.",
+          "items": {
+            "$ref": "#/$defs/Provider"
+          },
+          "type": "array"
         }
       },
       "required": [
-        "holds"
+        "holds",
+        "paid_extra"
       ],
       "title": "Holds",
       "type": "object"
@@ -4475,6 +4489,10 @@
             "null"
           ]
         },
+        "extra_usage_allowed": {
+          "description": "Whether the app may pay for calls once a plan is used up. While it is false, those calls wait for the\nplan to reset.",
+          "type": "boolean"
+        },
         "language": {
           "$ref": "#/$defs/Language"
         },
@@ -4531,7 +4549,8 @@
         "log_retention_days",
         "scoring_cap",
         "spend_limit_month_usd",
-        "spend_limit_day_usd"
+        "spend_limit_day_usd",
+        "extra_usage_allowed"
       ],
       "title": "Settings",
       "type": "object"
@@ -4542,6 +4561,9 @@
       "properties": {
         "country": {
           "type": "string"
+        },
+        "extra_usage_allowed": {
+          "type": "boolean"
         },
         "language": {
           "$ref": "#/$defs/Language"

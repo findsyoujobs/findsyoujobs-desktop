@@ -588,7 +588,9 @@
     "waits": "How AI work waits",
     "at_once": "Calls at once",
     "at_once_line": "How many jobs the app scores at the same time. Above 8, your provider may refuse calls, and the app waits.",
-    "at_once_plan": "How many jobs the app scores at the same time. Your plan runs {{most}} calls at once at most, for all the work in the app."
+    "at_once_plan": "How many jobs the app scores at the same time. Your plan runs {{most}} calls at once at most, for all the work in the app.",
+    "extra": "Paid extra usage",
+    "extra_line": "Once your plan is used up, the app goes on and each call costs money, if your account allows it. While this is off, the work waits until your plan resets. The calls that find out can still cost a part."
   },
   "unsaved": {
     "title": "{{value}} did not save",
@@ -643,6 +645,7 @@
     "credits_out": "Your credits at the AI provider ran out.",
     "refused_content": "The AI provider refused this request.",
     "quota_exceeded": "Your plan at the AI provider is used up for now.",
+    "extra_usage_off": "Your plan at the AI provider is used up for now, and paid extra usage is off.",
     "rate_limited": "The AI provider got too many requests at once.",
     "provider_error": "Something broke at the AI provider.",
     "timeout": "The answer took too long.",
@@ -808,6 +811,7 @@
   "holds": {
     "spend_limit_day": "Your daily spend limit is reached.",
     "spend_limit_month": "Your monthly spend limit is reached.",
+    "paid_extra": "Your plan is used up, so each AI call now costs extra.",
     "next": "Next try: {{when}}.",
     "resets": "The limit resets: {{when}}.",
     "waiting": "Work that waits: {{number}}.",
