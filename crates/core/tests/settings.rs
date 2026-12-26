@@ -41,6 +41,7 @@ fn row(operations: impl Into<Value>, logs: impl Into<Value>) -> Value {
         "scoring_cap": 4,
         "spend_limit_month_usd": 25.0,
         "spend_limit_day_usd": 3.0,
+        "extra_usage_allowed": false,
     })
 }
 
@@ -54,6 +55,7 @@ fn arabic_and_dark() -> Value {
         "scoring_cap": 4,
         "spend_limit_month_usd": 25.0,
         "spend_limit_day_usd": 3.0,
+        "extra_usage_allowed": false,
     })
 }
 

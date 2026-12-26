@@ -8,16 +8,15 @@ use reqwest::{Request, Url};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
-use tokio_util::sync::CancellationToken;
 
 use super::sse::Events;
-use super::{Call, Engine, Failure, Progress, Provider, Reach, Reply, Role, Usage, errors};
+use super::{Address, Call, Format, Progress, Provider, Reach, Reply, Role, Usage, errors};
 use crate::clock::{Clock, Deadline, TimedOut};
 use crate::error::{CoreError, ErrorCode};
 
 const USER_AGENT: &str = concat!("findsyoujobs/", env!("CARGO_PKG_VERSION"));
 const ANTHROPIC_VERSION: &str = "2026-10-21";
-const REPLY_LIMIT: usize = 20 * 1024 * 1024;
+pub(super) const REPLY_LIMIT: usize = 20 * 1024 * 1024;
 const REFERENCES: [&str; 3] = ["x-generation-id", "request-id", "x-request-id"];
 
 /// A client that follows no redirect, because it would send the key and the prompt to the address
@@ -39,54 +38,21 @@ pub(super) fn client() -> Result<reqwest::Client, CoreError> {
         .map_err(|error| connection_error(&error))
 }
 
-pub(super) async fn run(
-    http: &reqwest::Client,
-    clock: &Clock,
-    call: Call<'_>,
-    cancel: &CancellationToken,
-    report: impl FnMut(Progress<'_>),
-) -> Result<Reply, Box<Failure>> {
-    let mut heard = Heard::default();
-    let ended = tokio::select! {
-        biased;
-        () = cancel.cancelled() => Err(CoreError::new(ErrorCode::Cancelled, "the run was cancelled")),
-        ended = exchange(http, clock, &call, &mut heard, report) => ended,
-    };
-    let Heard {
-        usage,
-        retry_after,
-        reach,
-        ..
-    } = heard;
-    let failed = |error, reach| {
-        Box::new(Failure {
-            error,
-            usage,
-            reach,
-            retry_after,
-        })
-    };
-    ended.map_err(|error| failed(error, reach))?;
-    heard
-        .answer(&call)
-        .map_err(|error| failed(error, Reach::Whole))
-}
-
 /// The ids of the models that a provider lists. It asks for no work, so it costs nothing.
 pub(super) async fn models(
     http: &reqwest::Client,
     clock: &Clock,
     provider: Provider,
-    engine: &Engine,
+    at: &Address,
     key: Option<&str>,
 ) -> Result<Vec<String>, CoreError> {
-    let (path, base_url) = match engine {
-        Engine::OpenAiChat { base_url } => ("models", base_url),
-        Engine::Anthropic { base_url } => ("v1/models?limit=1000", base_url),
+    let path = match at.format {
+        Format::OpenAiChat => "models",
+        Format::Anthropic => "v1/models?limit=1000",
     };
     let request = http
-        .get(under(base_url, path))
-        .headers(identified(engine, key)?)
+        .get(under(&at.base_url, path))
+        .headers(identified(at.format, key)?)
         .build()
         .map_err(|error| connection_error(&error))?;
     let read = clock.within(Deadline::LLM_IDLE, async {
@@ -125,14 +91,15 @@ struct ListedModel {
 }
 
 /// Reads the reply up to its last event. `Ok` means that the last event came.
-async fn exchange(
+pub(super) async fn exchange(
     http: &reqwest::Client,
     clock: &Clock,
     call: &Call<'_>,
+    at: &Address,
     heard: &mut Heard,
     mut report: impl FnMut(Progress<'_>),
 ) -> Result<(), CoreError> {
-    let request = request(http, call).inspect_err(|_| heard.reach = Reach::Refused)?;
+    let request = request(http, call, at).inspect_err(|_| heard.reach = Reach::Refused)?;
     let first = clock.within(Deadline::LLM_FIRST_BYTE, async {
         let mut response = http.execute(request).await?;
         if let Some(reference) = REFERENCES
@@ -179,7 +146,7 @@ async fn exchange(
         }
         if streams {
             for event in events.completed_by(&bytes) {
-                if heard.event(call, &event, &mut report)? {
+                if heard.event(call, at.format, &event, &mut report)? {
                     return Ok(());
                 }
             }
@@ -204,7 +171,7 @@ async fn exchange(
     })
 }
 
-fn request(http: &reqwest::Client, call: &Call<'_>) -> Result<Request, CoreError> {
+fn request(http: &reqwest::Client, call: &Call<'_>, at: &Address) -> Result<Request, CoreError> {
     let messages = call.request.messages.iter().map(|message| {
         let role = match message.role {
             Role::User => "user",
@@ -213,10 +180,10 @@ fn request(http: &reqwest::Client, call: &Call<'_>) -> Result<Request, CoreError
         json!({ "role": role, "content": message.text })
     });
     let system = &call.request.system;
-    let mut headers = identified(call.engine, call.key)?;
+    let mut headers = identified(at.format, call.key)?;
     headers.insert(CONTENT_TYPE, HeaderValue::from_static("application/json"));
-    let (url, body) = match call.engine {
-        Engine::OpenAiChat { base_url } => {
+    let (path, body) = match at.format {
+        Format::OpenAiChat => {
             let limit = match call.provider {
                 Provider::OpenAi => "max_completion_tokens",
                 _ => "max_tokens",
@@ -230,9 +197,9 @@ fn request(http: &reqwest::Client, call: &Call<'_>) -> Result<Request, CoreError
                 "stream": true,
                 "stream_options": { "include_usage": true },
             });
-            (under(base_url, "chat/completions"), body)
+            ("chat/completions", body)
         }
-        Engine::Anthropic { base_url } => {
+        Format::Anthropic => {
             let body = json!({
                 "model": call.model,
                 "system": system,
@@ -240,10 +207,10 @@ fn request(http: &reqwest::Client, call: &Call<'_>) -> Result<Request, CoreError
                 "max_tokens": call.request.max_tokens,
                 "stream": true,
             });
-            (under(base_url, "v1/messages"), body)
+            ("v1/messages", body)
         }
     };
-    http.post(url)
+    http.post(under(&at.base_url, path))
         .headers(headers)
         .body(body.to_string())
         .build()
@@ -251,15 +218,15 @@ fn request(http: &reqwest::Client, call: &Call<'_>) -> Result<Request, CoreError
 }
 
 /// The headers that say who asks, in the way of each format.
-fn identified(engine: &Engine, key: Option<&str>) -> Result<HeaderMap, CoreError> {
+fn identified(format: Format, key: Option<&str>) -> Result<HeaderMap, CoreError> {
     let mut headers = HeaderMap::new();
-    match engine {
-        Engine::OpenAiChat { .. } => {
+    match format {
+        Format::OpenAiChat => {
             if let Some(key) = key {
                 headers.insert("authorization", secret(&format!("Bearer {key}"))?);
             }
         }
-        Engine::Anthropic { .. } => {
+        Format::Anthropic => {
             if let Some(key) = key {
                 headers.insert("x-api-key", secret(key)?);
             }
@@ -309,12 +276,12 @@ fn retry_after(value: &str, now_ms: i64) -> Option<Duration> {
     Some(date.saturating_sub(now))
 }
 
-fn too_large() -> CoreError {
+pub(super) fn too_large() -> CoreError {
     let detail = format!("the reply is larger than {REPLY_LIMIT} bytes");
     CoreError::new(ErrorCode::ReplyTooLarge, detail)
 }
 
-fn timeout(detail: &str) -> CoreError {
+pub(super) fn timeout(detail: &str) -> CoreError {
     CoreError::new(ErrorCode::Timeout, detail)
 }
 
@@ -336,15 +303,15 @@ fn connection_error(error: &reqwest::Error) -> CoreError {
 
 /// What a stream has said so far.
 #[derive(Default)]
-struct Heard {
-    text: String,
-    model: Option<String>,
-    stop: Option<String>,
-    why: String,
-    usage: Usage,
+pub(super) struct Heard {
+    pub text: String,
+    pub model: Option<String>,
+    pub stop: Option<String>,
+    pub why: String,
+    pub usage: Usage,
     messages_usage: MessagesUsage,
-    retry_after: Option<Duration>,
-    reach: Reach,
+    pub retry_after: Option<Duration>,
+    pub reach: Reach,
 }
 
 impl Heard {
@@ -352,12 +319,13 @@ impl Heard {
     fn event(
         &mut self,
         call: &Call<'_>,
+        format: Format,
         event: &[u8],
         report: &mut impl FnMut(Progress<'_>),
     ) -> Result<bool, CoreError> {
-        match call.engine {
-            Engine::OpenAiChat { .. } => self.chat(call, event, report),
-            Engine::Anthropic { .. } => self.messages(call, event, report),
+        match format {
+            Format::OpenAiChat => self.chat(call, event, report),
+            Format::Anthropic => self.messages(call, event, report),
         }
     }
 
@@ -425,14 +393,14 @@ impl Heard {
         Ok(false)
     }
 
-    fn say(&mut self, piece: &str, report: &mut impl FnMut(Progress<'_>)) {
+    pub fn say(&mut self, piece: &str, report: &mut impl FnMut(Progress<'_>)) {
         if !piece.is_empty() {
             self.text.push_str(piece);
             report(Progress::Text(piece));
         }
     }
 
-    fn count(&mut self, usage: Option<MessagesUsage>) {
+    pub fn count(&mut self, usage: Option<MessagesUsage>) {
         if let Some(usage) = usage {
             self.messages_usage = usage.over(self.messages_usage);
             self.usage = self.messages_usage.into();
@@ -440,7 +408,7 @@ impl Heard {
     }
 
     /// The complete answer, once the last event came.
-    fn answer(self, call: &Call<'_>) -> Result<Reply, CoreError> {
+    pub fn answer(self, call: &Call<'_>) -> Result<Reply, CoreError> {
         let unknown = |detail: String| Err(CoreError::new(ErrorCode::UnknownReply, detail));
         let stop = self.stop.as_deref().unwrap_or("no finish reason");
         if let Some(error) = errors::of_stop(call, stop, &self.why) {
@@ -464,13 +432,13 @@ impl Heard {
     }
 }
 
-fn read<T: DeserializeOwned>(event: &[u8]) -> Result<T, CoreError> {
+pub(super) fn read<T: DeserializeOwned>(event: &[u8]) -> Result<T, CoreError> {
     read_json(event, "an event")
 }
 
 /// The detail of a failure says only where it is, because the reader's own message can quote the
 /// answer.
-fn read_json<T: DeserializeOwned>(body: &[u8], what: &str) -> Result<T, CoreError> {
+pub(super) fn read_json<T: DeserializeOwned>(body: &[u8], what: &str) -> Result<T, CoreError> {
     serde_json::from_slice(body).map_err(|error| {
         let detail = format!(
             "{what} has an unexpected shape: {:?} at column {} of {}",
@@ -526,6 +494,7 @@ impl From<ChatUsage> for Usage {
             tokens_cache_read: details.cached_tokens,
             tokens_cache_write: details.cache_write_tokens,
             cost_usd: usage.cost,
+            pays_extra: false,
         }
     }
 }
@@ -588,7 +557,7 @@ struct StopDetails {
 /// Anthropic counts the tokens of the cache apart from `input_tokens`, and reports the numbers of
 /// 1 call in 2 events.
 #[derive(Clone, Copy, Default, Deserialize)]
-struct MessagesUsage {
+pub(super) struct MessagesUsage {
     input_tokens: Option<u64>,
     output_tokens: Option<u64>,
     cache_read_input_tokens: Option<u64>,
@@ -630,6 +599,7 @@ impl From<MessagesUsage> for Usage {
             tokens_cache_read: usage.cache_read_input_tokens,
             tokens_cache_write: usage.cache_creation_input_tokens,
             cost_usd: usage.cost,
+            pays_extra: false,
         }
     }
 }

@@ -8,7 +8,8 @@
 const TAG_ROLES = {
   a: "link", article: "article", aside: "complementary", button: "button", dialog: "dialog", fieldset: "group", form: "form",
   img: "img", li: "listitem", main: "main", nav: "navigation", ol: "list", option: "option", output: "status",
-  progress: "progressbar", select: "combobox", table: "table", td: "cell", textarea: "textbox", th: "columnheader", tr: "row", ul: "list",
+  progress: "progressbar", select: "combobox", summary: "button", table: "table", td: "cell", textarea: "textbox", th: "columnheader", tr: "row",
+  ul: "list",
 };
 const INPUT_ROLES = {
   button: "button", checkbox: "checkbox", file: "button", image: "button", number: "spinbutton", radio: "radio",
@@ -64,7 +65,7 @@ function textOf(node, skipControls) {
   if (node.nodeType !== Node.ELEMENT_NODE || !seen(node)) {
     return "";
   }
-  if (skipControls && ["button", "input", "select", "textarea"].includes(node.localName)) {
+  if (skipControls && ["button", "input", "select", "summary", "textarea"].includes(node.localName)) {
     return "";
   }
   if (node.localName === "img") {
@@ -127,8 +128,9 @@ function statesOf(el, role) {
   if (says("aria-pressed") === "true") {
     states.push("pressed");
   }
-  if (says("aria-expanded")) {
-    states.push(says("aria-expanded") === "true" ? "expanded" : "collapsed");
+  const isOpen = el.localName === "summary" ? String(el.parentElement.open) : says("aria-expanded");
+  if (isOpen) {
+    states.push(isOpen === "true" ? "expanded" : "collapsed");
   }
   if (says("aria-current") && says("aria-current") !== "false") {
     states.push(`current=${says("aria-current")}`);

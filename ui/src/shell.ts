@@ -7,7 +7,7 @@ const systems = ["macos", "windows", "linux"] as const;
 export type System = (typeof systems)[number];
 
 type Picks = Pick<Settings, "language" | "theme">;
-export type Change = Pick<SettingsPatch, "language" | "theme" | "country" | "scoring_cap" | "spend_limit_day_usd" | "spend_limit_month_usd">;
+export type Change = Pick<SettingsPatch, "language" | "theme" | "country" | "scoring_cap" | "spend_limit_day_usd" | "spend_limit_month_usd" | "extra_usage_allowed">;
 type Waiting = { phase: "waiting" };
 type Failed = { phase: "failed"; t: Translate; settings: Picks; error: unknown; retry: () => void };
 export type Unsaved = { change: Change; error: unknown; retry: () => void };

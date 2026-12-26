@@ -140,7 +140,7 @@ async fn r3_21_a_401_402_or_403_that_no_row_names_is_an_unknown_reply_with_its_b
         ),
         (Preset::Openrouter, 401, budget("openrouter_key_limit")),
         (Preset::Openrouter, 418, "a teapot".to_owned()),
-        (Preset::Openrouter, 401, "[{\"error\":\"no\"}]".to_owned()),
+        (Preset::Openrouter, 401, "[\"no\"]".to_owned()),
         (Preset::Openai, 404, "a page that names no model".to_owned()),
     ] {
         rig.fake.script(Reply::new(status, &[]).chunk(&body));

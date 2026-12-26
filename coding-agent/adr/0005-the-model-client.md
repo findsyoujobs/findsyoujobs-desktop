@@ -4,7 +4,7 @@ Status: Decision taken by the agent, 2026-12-23, in [the step 3 plan][plan]. It 
 
 ## Decision
 
-The app calls models through a module of the core, `crates/core/src/llm/`, with a client written by hand on `reqwest` 0.13.5. The client uses `rustls` with its `ring` provider, the same features as step 1's updater plugin, `tauri-plugin-updater` 2.14.1. It speaks 2 wire formats, Anthropic Messages and OpenAI's `/chat/completions`, and streams every call. The 3 commands `claude`, `codex` and `agy` run as child processes.
+The app calls models through a module of the core, `crates/core/src/llm/`, with a client written by hand on `reqwest` 0.13.5. The client uses `rustls` with its `ring` provider, the same features as step 1's updater plugin, `tauri-plugin-updater` 2.14.1. It speaks 2 wire formats, Anthropic Messages and OpenAI's `/chat/completions`, and streams every call. The command `claude` runs as a child process. `codex`, `agy` and `grok` do not run, because no maker of them documents a way to switch off every tool ([spec 03 section 5.1][s03-5.1]).
 
 The phrase "the `llm` crate" in [ADR 0001][adr1] means this module. A module and no crate, because `complete` needs the runner, the store, the clock and the keychain, which all live in the core.
 
@@ -37,6 +37,7 @@ This ADR answers the client fork of Linear SRI-43 and replaces "the `llm` crate"
 [plan]: ../plans/2026-12-23-step-03-llm.md
 [adr1]: 0001-desktop-stack.md
 [spec03]: ../specs/03-llm.md
+[s03-5.1]: ../specs/03-llm.md#51-the-module
 [values]: ../VALUES.md
 [j0]: ../docs/test.md#j0
 [ev]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-23-step-03-prototypes/README.md

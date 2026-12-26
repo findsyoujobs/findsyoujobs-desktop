@@ -44,6 +44,7 @@ async fn r3_2_a_recorded_openrouter_reply_gives_its_text_model_usage_and_cost_in
                 tokens_cache_read: Some(0),
                 tokens_cache_write: Some(0),
                 cost_usd: Some(0.000_004_4),
+                pays_extra: false,
             },
             "{wire:?}"
         );
@@ -228,6 +229,7 @@ async fn r3_2_the_last_usage_a_stream_reports_is_the_replys_usage() -> Outcome {
         tokens_cache_read: Some(100),
         tokens_cache_write: Some(20),
         cost_usd: Some(0.5),
+        pays_extra: false,
     };
     assert_eq!(replied(rig.run(&ask).await)?.usage, expected);
 

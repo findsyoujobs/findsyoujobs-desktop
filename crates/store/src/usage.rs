@@ -8,7 +8,8 @@ use crate::StoreError;
 /// The dollars that count as spend. A plan and a model on this computer add none.
 macro_rules! spend {
     () => {
-        "ifnull(sum(cost_usd) FILTER (WHERE cost_source IN ('provider', 'price_list')), 0.0)"
+        "ifnull(sum(cost_usd)
+            FILTER (WHERE cost_source IN ('provider', 'price_list', 'extra_usage')), 0.0)"
     };
 }
 
@@ -16,10 +17,11 @@ macro_rules! totals {
     () => {
         concat!(
             "count(*) AS calls,
-            count(*) FILTER (WHERE cost_source IN ('provider', 'price_list')) AS paid,
+            count(cost_usd)
+                FILTER (WHERE cost_source IN ('provider', 'price_list', 'extra_usage')) AS paid,
             count(*) FILTER (WHERE cost_source = 'plan') AS plan,
             count(*) FILTER (WHERE cost_source = 'local') AS local,
-            count(*) FILTER (WHERE cost_source = 'unknown') AS unpriced,
+            count(*) FILTER (WHERE cost_source IS NOT NULL AND cost_usd IS NULL) AS unpriced,
             ifnull(sum(tokens_in), 0) AS tokens_in, ifnull(sum(tokens_out), 0) AS tokens_out, ",
             spend!(),
             " AS spend_usd"

@@ -21,7 +21,10 @@ pub(super) fn before_a_stream(
         Provider::OpenAi => open_ai(status, &error),
         Provider::Zai | Provider::ZaiCoding => zai(status, &error),
         Provider::OpenCode => open_code(status, &error),
-        Provider::Local => None,
+        Provider::Google | Provider::Xai => google_or_xai(status, &error),
+        Provider::Local | Provider::Claude | Provider::Codex | Provider::Agy | Provider::Grok => {
+            None
+        }
     };
     let code = named.unwrap_or_else(|| any(model, status, &error));
     let words = match error {
@@ -93,9 +96,14 @@ pub(super) fn of_stop(call: &Call<'_>, reason: &str, why: &str) -> Option<CoreEr
     Some(failure(call.key, code, detail.trim_end()))
 }
 
+/// The `error` of a body, which can be the only item of a list.
 fn error_in(body: &[u8]) -> Option<Value> {
     let mut body: Value = serde_json::from_slice(body).ok()?;
-    let error = body.get_mut("error")?.take();
+    let object = match &mut body {
+        Value::Array(items) => items.first_mut()?,
+        body => body,
+    };
+    let error = object.get_mut("error")?.take();
     (!error.is_null()).then_some(error)
 }
 
@@ -175,6 +183,17 @@ fn zai(status: u16, error: &Value) -> Option<ErrorCode> {
         (_, 1200 | 1230 | 1234 | 1305) => ErrorCode::ProviderError,
         _ => ErrorCode::UnknownReply,
     })
+}
+
+/// Both refuse a key with status 400 too, so the words of the message tell it from a bad request.
+fn google_or_xai(status: u16, error: &Value) -> Option<ErrorCode> {
+    let is_the_key = message(error).is_some_and(|message| message.contains("API key"));
+    match status {
+        401 => Some(ErrorCode::AuthFailed),
+        400 | 403 if is_the_key => Some(ErrorCode::AuthFailed),
+        402 => Some(ErrorCode::CreditsOut),
+        _ => None,
+    }
 }
 
 fn open_code(status: u16, error: &Value) -> Option<ErrorCode> {

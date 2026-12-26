@@ -4,7 +4,10 @@ import { CoreError } from "../api/client";
 import type { Duplicate, ErrorCode, Job, Missing } from "../api/types";
 import { Failure } from "../Failure";
 import { Icon, type IconName } from "../icons";
+import { eachCost } from "../settings/cost";
+import type { ModelsStore } from "../settings/models";
 import type { Ready } from "../shell";
+import { joined } from "../usage/holds";
 import { Avatar } from "../Avatar";
 import { Fit, type Setting } from "./Fit";
 import { Ring } from "./Score";
@@ -169,13 +172,15 @@ function Started({ shell: { t }, job, applications, track }: { shell: Ready; job
   );
 }
 
-export function JobDetail(props: Props & Tracking & { failed: Failed | undefined; missing: Missing | null; set: (setting: Setting) => void; starting: boolean }) {
-  const { shell, store, job, failed, missing, set, starting, applications, track } = props;
+export function JobDetail(props: Props & Tracking & { models: ModelsStore; failed: Failed | undefined; missing: Missing | null; set: (setting: Setting) => void; starting: boolean }) {
+  const { shell, store, models, job, failed, missing, set, starting, applications, track } = props;
   const { t, settings } = shell;
+  const known = useSyncExternalStore(models.subscribe, models.read);
   const { language } = settings;
   const { url } = job;
   const act = shownHere.find((name) => name === failed?.act);
   const board = boardName(job.source);
+  const canApply = !starting && !job.is_tracked && !job.duplicates.some(({ is_tracked }) => is_tracked);
   return (
     <article aria-label={job.title} className="flex max-w-[860px] flex-col gap-4">
       <div className="flex items-start gap-4">
@@ -199,8 +204,7 @@ export function JobDetail(props: Props & Tracking & { failed: Failed | undefined
         {job.closed_at === null && job.trashed_at === null && (
           <button
             type="button"
-            title={t("discover.apply_tip")}
-            disabled={starting || job.is_tracked || job.duplicates.some(({ is_tracked }) => is_tracked)}
+            disabled={!canApply}
             onClick={() => store.apply(job.id)}
             className="flex min-h-[38px] shrink-0 items-center gap-2 rounded-[10px] bg-acc px-4 text-[13.5px] font-bold text-white disabled:opacity-50"
           >
@@ -220,11 +224,14 @@ export function JobDetail(props: Props & Tracking & { failed: Failed | undefined
           </button>
         )}
       </div>
+      {canApply && job.closed_at === null && job.trashed_at === null && (
+        <p className="text-[12.5px] leading-[1.45] text-ink3">{joined(t("discover.apply_line"), eachCost(shell, known, "tailor"))}</p>
+      )}
       {act !== undefined && <Failure t={t} title={t(`discover.failed.${act}`)} error={failed?.error} />}
       {failed?.act === "apply" && <NotApplied shell={shell} error={failed.error} set={set} />}
       {job.is_tracked && <Started shell={shell} job={job} applications={applications} track={track} />}
       <States shell={shell} store={store} job={job} />
-      <Fit shell={shell} store={store} job={job} missing={missing} failed={failed} />
+      <Fit shell={shell} store={store} models={known} job={job} missing={missing} failed={failed} />
       <Posting shell={shell} store={store} job={job} failed={failed} />
     </article>
   );

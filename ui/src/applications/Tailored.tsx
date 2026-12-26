@@ -6,6 +6,8 @@ import { Dialog } from "../Dialog";
 import { dollars } from "../dollars";
 import { Failure } from "../Failure";
 import { Icon } from "../icons";
+import { eachCost } from "../settings/cost";
+import type { ModelsStore } from "../settings/models";
 import type { Ready } from "../shell";
 import { because, goesOn, joined } from "../usage/holds";
 import { CloseButton } from "./CloseButton";
@@ -34,7 +36,7 @@ export function ResumeRow({ shell: { t }, card, open }: { shell: Ready; card: Ap
         {t(card.resume === "ready" || isOld ? "tailored.read" : "tailored.open")}
       </button>
       {isOld && (
-        <button type="button" title={t("tailored.cost")} onClick={() => open(true)} className={strong}>
+        <button type="button" onClick={() => open(true)} className={strong}>
           {t("tailored.again")}
         </button>
       )}
@@ -140,7 +142,7 @@ function Editor({ shell: { t }, store, id, edit }: Props & { id: string; edit: E
   );
 }
 
-function Guidance({ shell: { t }, edited, start, write, close }: { shell: Ready; edited: boolean; start: string; write: (guidance: string) => void; close: () => void }) {
+function Guidance({ shell: { t }, cost, edited, start, write, close }: { shell: Ready; cost: string; edited: boolean; start: string; write: (guidance: string) => void; close: () => void }) {
   const [text, setText] = useState(start);
   return (
     <Dialog name={t("tailored.again")} panel="w-full max-w-[520px] rounded-[18px]" close={close}>
@@ -165,21 +167,22 @@ function Guidance({ shell: { t }, edited, start, write, close }: { shell: Ready;
         </label>
         <p className="text-[12.5px] leading-[1.45] text-ink2">{t("tailored.only_yours")}</p>
         {edited && <p className="rounded-[10px] bg-warnSoft px-3 py-2 text-[12.5px] leading-[1.45] font-semibold text-warnInk">{t("tailored.edits_go")}</p>}
+        <p className="text-[12.5px] leading-[1.45] text-ink2">{cost}</p>
         <div className="flex justify-end gap-2">
           <button type="button" onClick={close} className={quiet}>{t("resume.cancel")}</button>
-          <button type="submit" title={t("tailored.cost")} className={strong}>{t("tailored.write")}</button>
+          <button type="submit" className={strong}>{t("tailored.write")}</button>
         </div>
       </form>
     </Dialog>
   );
 }
 
-function NotWritten({ shell: { t }, failed, kept, again }: { shell: Ready; failed: FailedWriting; kept: boolean; again: (() => void) | undefined }) {
+function NotWritten({ shell: { t }, cost, failed, kept, again }: { shell: Ready; cost: string; failed: FailedWriting; kept: boolean; again: (() => void) | undefined }) {
   const error = failed.code === null ? undefined : new CoreError("documents.generate", failed.code, "");
   const line = failed.state === "interrupted" ? t("tailored.interrupted") : t("error.cancelled");
   return (
     <div className="flex shrink-0 flex-col gap-2">
-      <Failure t={t} title={t(kept ? "tailored.not_replaced" : "tailored.not_written")} error={error} line={error === undefined ? line : undefined} again={t("failed.retry")} retry={again} />
+      <Failure t={t} title={t(kept ? "tailored.not_replaced" : "tailored.not_written")} error={error} line={error === undefined ? line : undefined} again={t("failed.retry")} retry={again} cost={cost} />
       {failed.findings.length > 0 && (
         <div className="rounded-[14px] bg-panel px-4 py-3.5 shadow-flat">
           <List name={t("tailored.found")} texts={failed.findings.map(({ code, text }) => t(`tailored.finding.${code}`, { text: plain(text) }))} />
@@ -189,13 +192,13 @@ function NotWritten({ shell: { t }, failed, kept, again }: { shell: Ready; faile
   );
 }
 
-function Notices({ shell, store, reading, resume, ask }: Props & { reading: Reading; resume: ApplicationResume; ask: () => void }) {
+function Notices({ shell, store, cost, reading, resume, ask }: Props & { cost: string; reading: Reading; resume: ApplicationResume; ask: () => void }) {
   const { t } = shell;
   const { document, writing, failed, refused } = resume;
   const act = reading.failed;
   return (
     <>
-      {act !== undefined && <Failure t={t} title={t(`tailored.failed.${act.act}`)} error={act.error} again={t("failed.retry")} retry={act.retry} />}
+      {act !== undefined && <Failure t={t} title={t(`tailored.failed.${act.act}`)} error={act.error} again={t("failed.retry")} retry={act.retry} cost={act.act === "generate" ? cost : undefined} />}
       {writing !== null && (
         <div className="flex shrink-0 flex-wrap items-center gap-3 rounded-[14px] bg-accSoft px-4 py-3">
           <p role="status" className="min-w-0 flex-[1_1_240px] text-[13.5px] font-semibold text-accText">
@@ -205,7 +208,7 @@ function Notices({ shell, store, reading, resume, ask }: Props & { reading: Read
         </div>
       )}
       {failed !== null && (
-        <NotWritten shell={shell} failed={failed} kept={document !== null} again={refused === null ? () => store.generate(resume.application_id, failed.guidance) : undefined} />
+        <NotWritten shell={shell} cost={cost} failed={failed} kept={document !== null} again={refused === null ? () => store.generate(resume.application_id, failed.guidance) : undefined} />
       )}
       {document === null && writing === null && failed === null && refused === null && (
         <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center">
@@ -241,15 +244,16 @@ function Tools({ shell: { t }, store, reading, resume, document, edit, ask }: Pr
   return (
     <>
       <button type="button" disabled={isBusy} onClick={() => store.edit(id, document)} className={quiet}>{t("resume.edit")}</button>
-      <button type="button" disabled={isBusy || resume.refused !== null} title={t("tailored.cost")} onClick={ask} className={quiet}>{t("tailored.again")}</button>
+      <button type="button" disabled={isBusy || resume.refused !== null} onClick={ask} className={quiet}>{t("tailored.again")}</button>
       <button type="button" disabled={reading.exporting} onClick={() => store.exportPdf(document.id)} className={strong}>{t(reading.exporting ? "tailored.exporting" : "tailored.export")}</button>
     </>
   );
 }
 
 /** The resume of 1 application, as the PDF shows it, with what the app did to it. */
-export function TailoredDialog({ shell, store, reading }: Props & { reading: Reading }) {
+export function TailoredDialog({ shell, store, models, reading }: Props & { models: ModelsStore; reading: Reading }) {
   const { t } = shell;
+  const cost = joined(t("tailored.cost"), eachCost(shell, useSyncExternalStore(models.subscribe, models.read), "tailor"));
   const [asking, setAsking] = useState(reading.again);
   const { edits } = useSyncExternalStore(store.subscribe, store.read);
   const { card, detail } = reading;
@@ -272,7 +276,7 @@ export function TailoredDialog({ shell, store, reading }: Props & { reading: Rea
         <div aria-busy={detail.phase === "loading"} className="flex min-h-0 flex-1">
           <div tabIndex={0} role="group" aria-label={t("tailored.title")} className="flex min-w-0 flex-1 flex-col gap-3 overflow-y-auto bg-bg p-5 outline-offset-[-2px]">
             {detail.phase === "unopened" && <Failure t={t} title={t("tailored.unopened")} error={detail.error} again={t("failed.retry")} retry={() => store.open(card)} />}
-            {resume !== undefined && <Notices shell={shell} store={store} reading={reading} resume={resume} ask={ask} />}
+            {resume !== undefined && <Notices shell={shell} store={store} cost={cost} reading={reading} resume={resume} ask={ask} />}
             {document !== undefined && edit !== undefined && <Editor shell={shell} store={store} id={card.id} edit={edit} />}
             {document !== undefined && edit === undefined && <Page name={t("tailored.preview")} store={store} html={document.html} />}
           </div>
@@ -282,6 +286,7 @@ export function TailoredDialog({ shell, store, reading }: Props & { reading: Rea
       {asking && resume !== undefined && (
         <Guidance
           shell={shell}
+          cost={cost}
           edited={document !== undefined && document.edited_at !== null}
           start={document?.guidance ?? ""}
           close={() => setAsking(false)}

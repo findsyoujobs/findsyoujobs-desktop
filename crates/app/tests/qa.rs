@@ -234,6 +234,7 @@ document.body.innerHTML = `
     <div style="overflow: hidden; height: 20px"><div style="height: 3000px"></div><button>Deep</button></div>
     <button style="display: none">Unseen</button>
     <button>Twin</button> <button>Twin</button>
+    <details><summary>Rest</summary><button>Inside</button></details>
     <p id="echo"></p>
     <div id="root" aria-busy="true"><i></i></div>
   </main>`;
@@ -293,6 +294,7 @@ const FIRST_SNAPSHOT: &str = r#"- navigation "Screens"
   - button "Deep"
   - button "Twin"
   - button "Twin"
+  - button "Rest" [collapsed]
 "#;
 
 type Case = (&'static str, &'static str, Value, fn(&Value) -> bool);
@@ -321,6 +323,15 @@ fn cases() -> Vec<Case> {
             "click",
             json!({"role": "button", "name": "Count"}),
             |answer| snapshot_has(answer, "- button \"Clicked 1\"\n"),
+        ),
+        (
+            "a_click_on_a_summary_opens_its_details",
+            "click",
+            json!({"role": "button", "name": "Rest"}),
+            |answer| {
+                snapshot_has(answer, "- button \"Rest\" [expanded]\n")
+                    && snapshot_has(answer, "- button \"Inside\"\n")
+            },
         ),
         (
             "a_click_on_a_disabled_button_fails",

@@ -34,6 +34,7 @@ pub enum ErrorCode {
     CreditsOut,
     RefusedContent,
     QuotaExceeded,
+    ExtraUsageOff,
     Paused,
     RateLimited,
     ProviderError,
@@ -51,6 +52,12 @@ pub enum ErrorCode {
     AddressInvalid,
     KeyInvalid,
     KeyMissing,
+    CliMissing,
+    CliSignedOut,
+    CliPaysPerCall,
+    CliOverridden,
+    CliStartedOnKey,
+    CliUnsupported,
     KeychainUnavailable,
     ScoreUnparseable,
     PostingClosed,
@@ -140,7 +147,7 @@ pub struct CoreError {
     detail: String,
 }
 
-const DETAIL_LIMIT: usize = 200;
+pub(crate) const DETAIL_LIMIT: usize = 200;
 
 impl CoreError {
     pub fn code(&self) -> ErrorCode {

@@ -194,6 +194,11 @@ The card's second line takes 4 forms on the `Shell` board: "5 queued", "5 queued
 
 **The banner.** A failure that stops one kind of work raises a banner across the top of the main pane, with `role="alert"`. The `Shell` board draws "**LinkedIn signed you out at 8:12.** Referral asks wait, applications keep going." with "Sign in to LinkedIn" (primary), "Show details" (opens Activity, Risk) and a Dismiss x.
 
+A plan that is used up raises 1 of 2 banners, by the setting "Paid extra usage" of [section 4.11][s-settings]:
+
+- Off: "**Your plan at the AI provider is used up for now, and paid extra usage is off.** Claude Code. Your plan resets: Dec 26, 12:00 AM. Work that waits: 9." with "Open AI models".
+- On: "**Your plan is used up, so each AI call now costs extra.** Claude Code. Spent today: $0.56 of $3.00." in warn colours, with "Open AI models". It comes up during the first such call and goes away once the plan covers a call again.
+
 **The sign-in sheet.** A 440 px dialog with a title, a body, a status line and its buttons. While it waits, the status line has a clock in `mute` and the button is "Cancel". Once signed in, it has a check in `goodInk` and the button is "Done".
 
 | Sheet | Body | Waiting | Signed in |
@@ -236,22 +241,56 @@ The AI model comes before the resume, so Build my profile can call the model (Fl
 
 **Step 1, "Language and country".** 2 selects side by side: "The app's language", which lists the languages of [section 7][s-a11y], and "Your country", which lists every country. The line under them reads "Sets currency, dates and job boards. India, the US, Germany and Australia have their own defaults. Every other country gets the general ones. Change any of them in Settings." The button is "Continue". With no country picked it is disabled, beside "Pick your country to go on."
 
-**Step 2, "AI model".** The line "Your resume goes only to the provider you pick." heads a list of radio rows (radius 12).
+**Step 2, "AI model".** The line "Your resume goes only to the provider you pick." heads a list with 1 box per company (radius 12). The box names the company, and every way to connect it stands below, its plan above its API key (Requirement, maintainer, 2026-12-26, which wins over the canvas's list). A company with 1 way is a radio row by itself. The boxes are Anthropic, OpenAI, Google, xAI, Z.ai, OpenRouter, OpenCode and "A model on this computer". No box folds, so a user sees every way with no press.
 
-| Row | Its line | Its control |
+| Option | Its line | Its control |
 |---|---|---|
-| Claude (claude mark) | "Signed in as … through claude.ai · Max plan · until 1 Jan" | a "Ready" pill |
-| Codex (openai mark) | "Installed · 0.98.0 · Not signed in" | "Sign in", with the tooltip "Opens Terminal and runs codex login. Come back here when it says you're signed in." |
-| Gemini (gemini mark) | "Not installed on this Mac" | "How to install", with the tooltip "Shows the 1 line to paste in Terminal. The app checks again by itself." |
-| "Add another provider" | the openrouter, zai, opencode, ollama and key marks, with the tooltips "OpenRouter", "Z.ai", "OpenCode", "A model on this computer" and "Any other API key" | a down chevron |
-| "An API key" (key icon) | "OpenRouter, Anthropic, OpenAI, Z.ai, OpenCode, or a model on this computer" | "Add a key" |
+| "Claude Code", signed in | "asha.raman@example.com · Max plan · nothing extra to pay" | A "Ready" pill, and in Settings "Connect". Until it is connected, a line below says what its calls run |
+| "Claude Code", signed out | "Installed, but not signed in. To sign in, type this in Terminal:", over `claude auth login` | A "Sign in needed" pill, and "Try again" |
+| "Claude Code", signed in with an API key | "Signed in with an API key, which pays for each call. To use your plan, type this in Terminal:", over the same command | A "Sign in needed" pill, and "Try again" |
+| "Claude Code", while the app's environment names a key or another address | "{{variable}} is set on this computer, and it points Claude Code away from your plan. Remove it, then open the app again." | A "Not working" pill, and "Remove" once it is connected |
+| "Claude Code", missing | "Not on this computer. Install it to use your Claude plan." | A "Not installed" pill, and "How to install" |
+| "Claude Code", used up, and "Paid extra usage" is off | "asha.raman@example.com · Max plan · used up for now", over "Your plan at the AI provider is used up for now, and paid extra usage is off. Your plan resets: Dec 26, 12:00 AM. Work that waits: 9." | A "Paused until Dec 26, 12:00 AM" pill, and in Settings "Test" with the line "Until your plan resets, Test does not start a call." "Try again" shows only if Claude did not say when the plan resets |
+| "Claude Code", used up, and Claude goes on for money because "Paid extra usage" is on | "asha.raman@example.com · Max plan · used up, so each call costs extra" | A "Ready" pill |
+| "Claude Code", connected, and its last call was refused | "Your last call was refused. To sign in again, type this in Terminal:" | A "Not working" pill, "Try again", and in Settings "Connect" and "Remove" |
+| "Claude Code", connected, and its last call started on an API key | "Signed in with an API key, which pays for each call. To use your plan, type this in Terminal:" | As in the row above, and an alert says that the app ended the call |
+| "Codex on your ChatGPT plan", "Gemini" and "Grok" | "Its tool can't switch off its own commands, so a job posting could misuse them." ([step 3 section 5.1][s03-command]) | A "Not supported yet" pill, and no button |
+| "API key" | "No key yet. You pay for each call." | A "Not set up" pill, and "Add a key" |
+| "Z.ai Coding Plan" | "No key yet. Your plan covers each call." | A "Not set up" pill, and "Add a key" |
+| "A model on this computer" | "No address yet. It uses no key." | A "Not set up" pill, and "Set up" |
 
-- "Add a key" opens a "Provider" select ("OpenRouter", "Anthropic", "OpenAI", "Z.ai", "Z.ai Coding Plan", "OpenCode", "On this computer"), an "API key" field and "Check key".
-- A bad key shows an alert: "OpenRouter says this key isn't valid." and "Nothing was charged.", with "Open OpenRouter keys", "Paste a new key" and "Show details", which turns to "Hide details" and shows the code line `401 Unauthorized · invalid_api_key · checked at 10:42 with 1 call`.
-- A good key shows "The key works.", "claude-haiku-5-5 answered through OpenRouter in 0.8 s. The check cost $0.00002." and "Saved in your Mac's Keychain."
-- A shield card offers "**CAPTCHA solver key**, optional. Without one, autopilot asks you when a form shows one." with "Add key".
-- With a resume kept and no provider connected, the form of a provider says above its "Save": "When you connect a provider, its model reads your resume 1 time to suggest job titles. Your provider can charge you for that call." The form of a model on this computer does not, because that model waits until the candidate picks it in Settings.
-- The buttons are "Continue with Claude" (the picked provider's name) and "Start without AI", over the line "Without a model, jobs get a keyword score. Autopilot applies the day you add one."
+- Until a plan is connected, its row says "For each AI call, the app runs Claude Code on this computer, with its own tools switched off. Each call counts toward your plan's limits."
+- If the tool says that nobody is signed in, or it is missing, a line above the list says "No AI app is signed in on this computer. If you pay for a Claude plan, set up Claude Code below. The app can't use ChatGPT, Gemini or Grok plans yet." If the tool gave no answer, the line stays away, and the row says "The app could not tell who is signed in".
+- If the core refuses "Connect" on a plan, an alert says why, and the app asks the tool again who is signed in. The alert goes away once the tool says that the user is signed in to a plan, and on "Try again".
+- "Add a key" opens an "API key" field, "Check key" and "Open OpenRouter keys" inside the row. The app saves the key and checks it with 1 call. In Settings, "Advanced" holds the address.
+- A bad key shows an alert, "OpenRouter refused this key.", with "Details" over the provider's own words. The field for a new key stays open under it.
+- A row shows the last result. "Not working" after a Test that failed turns to "Ready" once a call of real work gets an answer.
+- A good key shows "The key works.", then the model that answered, its time and the cost of the check.
+- Every press that makes a call names the call and its likely cost before it runs. The words come from who pays the provider, so onboarding and Settings say the same:
+
+  | Who pays | The call that reads the resume | The call that checks a provider |
+  |---|---|---|
+  | The candidate, for each call | "This call likely costs less than 2 cents." | "This call costs a fraction of a cent." |
+  | A plan, while "Paid extra usage" is off | "This call uses your plan. If the plan is used up, the app stops the call, and a part of it can still cost extra." | The same |
+  | A plan, while "Paid extra usage" is on | "This call uses your plan. It costs extra only if the plan is used up." | The same |
+  | A plan with a key, such as the Z.ai Coding Plan | "Your plan covers the call." | The same |
+  | Nobody, for a model on this computer | "This call costs nothing." | The same |
+
+- A press that starts other work names the calls and what each one likely costs, on the screen and in no tooltip. So does each "Try again" after such a press. For a plan with a command the words are the same as in the table, with "Each call" in place of "This call". For a plan with a key they are "Your plan covers each call.", and for a model on this computer "Each call costs nothing." For the rest they are "Each call likely costs less than $0.08." with the amount of the work:
+
+  | Work | Tokens in and out of 1 call | By the dearest listed model, at $8 and $40 a million | The screen says |
+  |---|---|---|---|
+  | A score | 5,000 and 800 ([estimate][d-9.1]) | $0.072 | $0.08 |
+  | A tailored resume, 1 to 3 calls | 6,000 and 3,000 ([estimate][d-9.1]) | $0.168 | $0.17 |
+  | A page of a form | 15,244 and 1,417 ([measured on 1 form][d-9.1]) | $0.179 | $0.18 |
+  | A mail | 1,000 and 100, an estimate from the 2,000 characters it sends | $0.012 | $0.02 |
+
+  A small model costs far less: Haiku 5.5 scores a job for $0.0009. A test in [`prices.rs`](../../crates/core/src/llm/prices.rs) fails if a listed model costs more than the screen says.
+- A call that went beyond a used-up plan says "Your plan is used up, so this call was paid extra usage." and its dollars, in place of "Your plan covers the call."
+- "Check key" says "The check is 1 small call." and its cost. In Settings, "Test" says "Test makes 1 small call." and its cost, until its answer names the real cost.
+- While the app keeps a resume that no model was asked to read, each way to a first model says that the model will read it, and the cost. The form of a key, "Connect" and "Continue with Claude Code" say "When you connect a provider, its model reads your resume 1 time to suggest job titles." "Use for all work" and the row "Reading your resume" say "When you give a model your work, it reads your resume 1 time to suggest job titles." The form of a model on this computer says it too, because the test that finds its model also gives it the work.
+- The button names the provider that is picked, "Continue with Claude Code". It gives that provider every kind of work. "Start without AI" stays beside it until a provider works.
+- The CAPTCHA solver key is in Settings only ([R4.19][R4.19]).
 
 **Step 3, "Your resume".** A drop zone (250 px tall, radius 16) holds an upload circle, "Upload your latest resume", "Drag it here. PDF, Word, Pages or text, up to 20 MB." and "Choose a file". Under it come "or", "Fill in my profile by hand", "Paste the text", and the lock line "Read on this computer. Only its text goes to your AI model."
 
@@ -269,7 +308,7 @@ The AI model comes before the resume, so Build my profile can call the model (Fl
 |---|---|---|
 | No file, or an unreadable one with no good file before it | Disabled | "Add your resume to go on." |
 | Reading | Disabled | "Reading your resume." |
-| Read, or text in the box | On | "Continue saves it.", then with an AI model connected "After the save, claude-haiku-5-5 reads your resume 1 time to suggest job titles. Your provider can charge you for that call." |
+| Read, or text in the box | On | "Continue saves it, and so does opening another step.", then with an AI model connected "After the save, claude-haiku-5-5 reads your resume 1 time to suggest job titles." and its cost, such as "This call uses your plan. If the plan is used up, the app stops the call, and a part of it can still cost extra." A candidate who came back to this step sees "Save keeps it, and so does opening another step." |
 | Not saved | On, and it tries again | The same line as Read |
 
 **Build my profile.** "Fill in my profile by hand" opens 4 pages, with a "Profile pages" row of pills ("You", "Jobs", "Education and skills", "Your resume") and "2 pages left", "1 page left" or "Last page".
@@ -387,10 +426,10 @@ The footer reads "18 of 23 jobs show", with "Clear all" and "Done" (primary).
 - During the first scan, Casey (44 px) sits over the rows on `accSoft` and counts the jobs in the list: "I'm looking for your first jobs.", then "Jobs so far: 23. I'm still looking.". "Close" hides the line, and it goes when the scan ends. A later scan has no such line. The live count of the `OnbDone` board is here, because the app builds no "You're set." screen.
 - The tabs are "All", "New", "Closed" and "Trashed". "Left out" joins them while an open job misses the changed job search, and each of its rows has a chip such as "Misses: Places". "Queued" and "Applied" arrive with step 7. "Sort by" has "Best match" and "Newest".
 - The "+" button and the filters by commute, source and company arrive with the parts that fill them.
-- A bar over the rows reads "Jobs to score: 40" with "Score now", whose tooltip says that each job is 1 paid call. During a run it reads "Scoring, 12 of 40 jobs" with "Stop". With no resume or no model it says which one is missing, its button opens the screen that sets it, and a job with no score shows no Fit card ([step 6 section 5.5][s6-built]).
+- A bar over the rows reads "Jobs to score: 40" with "Score now", over "Each job is 1 call to your AI model." and what each call likely costs ([section 4.2][s-onb]). The Fit card says the same for 1 job beside "Score this job", "Score it again" and "Try again". During a run it reads "Scoring, 12 of 40 jobs" with "Stop". With no resume or no model it says which one is missing, its button opens the screen that sets it, and a job with no score shows no Fit card ([step 6 section 5.5][s6-built]).
 - The badge shows "–" for no score, "!" for a failed try, a clock while the job waits, and a dashed outline for an old score.
 - The duplicate line has "Show the other one" in place of "Show both", because the detail pane holds 1 job.
-- "Start application" is the primary button of a job, and "Apply with referral" is not built. The button sends nothing, so it does not say "Apply now". A candidate read "Apply now" here and "Apply now" in an application as the same act ([user walk of 2026-12-26][user-walk], S5).
+- "Start application" is the primary button of a job, and "Apply with referral" is not built. A line under it says that it writes a resume with 1 to 3 calls to the AI model, what each call likely costs, and that it sends nothing. The button sends nothing, so it does not say "Apply now". A candidate read "Apply now" here and "Apply now" in an application as the same act ([user walk of 2026-12-26][user-walk], S5).
 - After a press the job leaves the list, and the detail stays on it with the button off, so a second click does nothing. A box under the buttons reads "Application started." with the state of the resume, "Undo" and "Open it" ([step 7 section 5.6][s7-built]).
 
 ### 4.4 Job detail
@@ -549,7 +588,7 @@ An application the candidate logged (`AppDetailManual`) reads "Tideline Systems 
 - Writing shows "Writing it now", "Started 40 seconds ago on Sonnet 5.5." and "Stop" (`AppDocsWriting`).
 - A failed fact check shows the alert "The fact check stopped this resume", `It wrote "led a team of 8". Your master resume says you mentored 2 engineers.` and "Nothing went to Northwind Robotics. It rewrote the resume 3 times.", with "Write it again" and "Open your master resume" (`AppDocsFailed`).
 
-**Built today.** A card shows the job's score and 1 pill in place of the 4 segments: "Writing the resume", "Resume ready" or "No resume". The dialog is named "Tailored resume" and has no cover letter tab ([step 7 section 5.6][s7-built]). These parts differ from the boards (Decisions taken by the agent):
+**Built today.** A card shows the job's score and 1 pill in place of the 4 segments: "Writing the resume", "Resume ready" or "No resume". The dialog is named "Tailored resume" and has no cover letter tab ([step 7 section 5.6][s7-built]). "Write it", and "Try again" after a writing that failed, stand beside "This is 1 to 3 calls to your AI model." and what each call likely costs ([section 4.2][s-onb]). These parts differ from the boards (Decisions taken by the agent):
 
 - The left column is the resume, drawn as the PDF draws it. The right column lists what changed from My resume under "Not in My resume", "Moved up", "Shortened or in a new order" and "Left out", then the model's reasons, the model and the cost. The user's own resume is not beside it, because a list of the changes is shorter to check.
 - "Edit" opens the text in markdown with "Save" and "Cancel". The words stay when a save fails or the dialog closes.
@@ -773,8 +812,6 @@ The Help chat's header reads "Help" and "Tours and how-to".
 |---|---|---|
 | "Claude · your Max plan, through the claude command" | "Ready · signed in, checked with 1 call" | "Sonnet 5.5" ("Answers in about 3s. What Casey uses."), "Opus 5.5" ("Slower, better on long plans."), "Haiku 5.5" ("Fastest, for short questions.") |
 | "An Anthropic API key" | "Key saved · paid per call" | "Sonnet 5.5" ("Paid per call, about $0.01 a turn.") |
-| "Codex · your ChatGPT plan, through the codex command" | "Installed, not signed in." | "Sign in" |
-| "Gemini · your Google plan, through the agy command" | "Not installed on this Mac." | "How to install" |
 | "OpenRouter" | "Key saved · 320 models, paid per call" | "Choose" |
 | "A model on this computer" | "Not set up. Nothing leaves your machine with one." | "Set up" |
 
@@ -825,7 +862,7 @@ A column's tip reads "14: $0.56, so far". The axis line reads "Dollars a day. Th
 
 **By provider and model.** The columns are "Provider and model", "Calls", "Tokens in", "Out", "Spend" and "Cost from". Rows: "Your Anthropic key" (each model, "The app's price list, checked Dec 1"), "Your Claude Max plan" (Sonnet 5.5, through the claude command, "On your plan", "The plan charges no money per call"), and "OpenRouter" (z-ai/glm-4.6, "Reported by OpenRouter"). The footer row is "All providers", with "12 calls of the 1,611 have no price".
 
-**What your plans covered.** A Claude row: "Claude Max, through the claude command", "This week 41% used · resets Sunday 3:40 am" with a bar, "Reported by the claude command at 11:02 today.", "140 calls, about $3.26 at your key's prices. They are not in the $7.78 above." and "About 12,000 of the 16,000 input tokens in a call are the command's own prompt. Straight through your key the same work would be about $2.76." A Codex row: "Codex, your ChatGPT plan. Installed, not signed in." with "Sign in". The line reads "A plan reports a share used, not dollars."
+**What your plans covered.** A Claude row: "Claude Max, through the claude command", "This week 41% used · resets Sunday 3:40 am" with a bar, "Reported by the claude command at 11:02 today.", "140 calls, about $3.26 at your key's prices. They are not in the $7.78 above." and "About 12,000 of the 16,000 input tokens in a call are the command's own prompt. Straight through your key the same work would be about $2.76." The line reads "A plan reports a share used, not dollars."
 
 **Your limits.** "Stop the app's own work at" a "$25.00" field "a month" (named "Spend limit a month, in dollars"), with "$7.78 of $25.00 used in December. It resets on January 1." Then "and at" a "$3.00" field "a day", with "$0.56 of $3.00 used today. It resets at midnight where you are." The switch "Tell me at 80% of a limit" reads "1 notification, once per limit per month." The section ends with "At a limit, autopilot stops starting paid model work. Scans, reads and anything you press keep going."
 
@@ -935,8 +972,7 @@ The group "Set by your country" follows.
 | "Claude" | "Your Max plan, through the claude command 2.1.340." | "Ready", "Test", "Remove" |
 | "An Anthropic API key" | "sk-ant-…4f2a, in your Keychain. $7.78 in December." | "Ready", "Test", "Remove" |
 | "OpenRouter" | "sk-or-v1-…3c7e, in your Keychain. 320 models." | "Ready", "Test", "Remove" |
-| "Codex" | "Your ChatGPT plan, through the codex command 0.98.0." | "Sign in needed" (warn), "Sign in" |
-| "Gemini" | "Your Google plan, through the agy command." | "Not installed" (`mute`), "How to install" |
+| "Codex", "Gemini" and "Grok" | Why the app can't use the plan ([section 4.2][s-onb]) | "Not supported yet" (`fill`) |
 | "A model on this computer" | "No server address set." Tooltip "Nothing leaves your Mac with a model that runs on it." | "Not set up" (`mute`), "Set up" |
 
 A refused key (`SetModelsBad`) reads "Refused 5 calls in a row, so the app stopped calling it.", with the pill "Paused 42 s" (`bad`), "Paste a new key" (primary), "Remove", and the code `auth_failed · 401 invalid x-api-key · 5 calls, 10:19 to 10:21 · sk-ant-…4f2a`. The banner (`bad`, alert icon) reads "Your Anthropic key was refused 5 calls in a row, so paid model work stopped" and "Paste a fresh key and the 3 queued scoring runs and 1 tailor start where they left off. Casey keeps answering on your Max plan.", with "Paste a new key", "Route this work to your Max plan" and the code `auth_failed · 401 invalid x-api-key · 5 calls, 10:19 to 10:21`.
@@ -954,9 +990,9 @@ The group "Which model does each job" gives each kind of work 2 selects: the pro
 | "Filling applications" | "About $0.04 a form." |
 | "Casey" | "Every chat turn, covered by your plan." |
 
-The group "A puzzle on a form" holds "CAPTCHA solver key" (warn shield), "Not set. 1 application is waiting on you now.", and "Add a key". The row's tooltip reads "Autopilot asks you when a form shows a puzzle it cannot pass on its own." The group "How AI work waits" holds "Calls at once", a select of "4", "1", "2", "8", "20" and "No limit", with the tooltip "Above 8, your provider may refuse calls, and the app waits."
+The group "A puzzle on a form" holds "CAPTCHA solver key" (warn shield), "Not set. 1 application is waiting on you now.", and "Add a key". The row's tooltip reads "Autopilot asks you when a form shows a puzzle it cannot pass on its own." The group "How AI work waits" holds "Calls at once", a select of "4", "1", "2", "8", "20" and "No limit", with the tooltip "Above 8, your provider may refuse calls, and the app waits." While a plan scores the jobs, the select offers "1", "2" and "4", and the line reads "Your plan runs 4 calls at once at most, for all the work in the app." Once Claude Code is connected, the group also holds the switch "Paid extra usage", off at install, with the line "Once your plan is used up, the app goes on and each call costs money, if your account allows it. While this is off, the work waits until your plan resets. The calls that find out can still cost a part."
 
-**Built today, AI models.** A provider that a hold stops has the pill "Paused until" with the time, or "Paused" when it waits for the user. Its row has the reason, the provider's own words as a code line, and "Try again", or "Paste a new key" for a refused key ([step 3 section 5.7][s3-built]).
+**Built today, AI models.** A provider that a hold stops has the pill "Paused until" with the time, or "Paused" when it waits for the user. Its row has the reason, the provider's own words as a code line, and "Try again". If work waits, a line beside "Try again" says that it is 1 call and what that likely costs. A refused key keeps the field for a new key open on its row. The providers show as in step 2 of [onboarding][s-onb], with "Connect" on a plan and "Use for all work" on a provider that lacks some work ([step 3 section 5.7][s3-built]).
 
 **Job search.**
 
@@ -1234,7 +1270,7 @@ The canvas leaves these out, or draws them 2 ways. Each rule is a Decision taken
 | The focus ring | A visible 2 px `acc` ring with a 2 px offset on every control | The canvas draws no focus style, and [section 7][s-a11y] needs one |
 | The app's name at the start of a row | The About row reads "Finds you jobs 0.1.0". The wordmark stays "finds you jobs." | `AGENTS.md` names the app "Finds you jobs", lowercase only inside a sentence. The wordmark is a logo |
 | The spend limit in `CaseyLimit` | The card names the limit that was reached, a month or a day, for all paid work: "Your daily spend limit is reached", "You set $3.00 a day, and today used $3.02. Raise the limit, or the work waits until midnight.", with "Raise the limit" and "Wait until midnight". At the monthly limit it reads "monthly", "this month" and "until the 1st" | The coordinator's ruling, 2026-12-23. `CaseyLimit` drew "$10 a week for your Anthropic key", and Usage and Settings' "Your spend limits", the 2 screens that set and show the limits, draw only a month and a day for all paid work ([R3.20][R3.20]). No screen can set a weekly limit for 1 key |
-| The command behind the Gemini row | The Gemini rows read "through the agy command", and "How to install" shows the `agy` install line. The row name "Gemini" and its mark stay | The coordinator's ruling, 2026-12-23. Google's developer blog says the Gemini CLI stopped serving Google AI Pro and Ultra plans on June 18, 2026 ([Google's notice][g-agy]), and `agy` 1.6.3 answered on a Google plan ([agy runs][agy-runs]) |
+| The Codex, Gemini and Grok plans | Their rows say "Not supported yet" and why. The boards draw Codex signed out and Gemini not installed. The menu of Casey's model and Usage have no row for them | The coordinator's ruling, 2026-12-26. No maker of the 3 tools documents a way to switch off every tool, and a job posting can ask one to run a command ([step 3 section 5.1][s03-command]) |
 | "Cost from" for OpenRouter, and for a model on this computer | An OpenRouter row reads "Reported by OpenRouter", and a model on this computer reads "On this computer". A call with no cost reads "Not known", and the footer counts it | The coordinator's ruling, 2026-12-23. Usage drew OpenRouter's z-ai/glm-4.6 as "Not known". OpenRouter reported `usage.cost` on every call that ended, GLM-5.3 Flash included, and the cost of each killed call by its lookup ([run log][or-cost], [kill runs][or-kill]) |
 | A run that waits with no question | A run that waits on a provider's hold that posts no Casey message, such as the circuit, a plan's cap or a lost network, reads "Working" in Activity's "How it ended" | Activity draws "Casey asked" for a run that waits, and these holds ask the candidate nothing ([spec 03 section 5.4][s03-holds]) |
 | A key past its own limit | Casey's card takes `CaseyFailed`'s form in warn: "Your OpenRouter key reached its own limit", "The key's limit at openrouter.ai is used up. Raise it there and press Try again, or paste another key.", with "Try again", "Paste a new key" and "Show details" | The canvas draws a refused key and a spend limit of the app, and no limit that the provider keeps for 1 key. The words name the provider and its site ([R3.21][R3.21]) |
@@ -1272,7 +1308,7 @@ Each flow is numbered steps that name the screens and controls of [section 4][s-
 ### 8.1 First run
 
 1. Onboarding opens on step 1 ([section 4.2][s-onb]). The candidate picks "The app's language" and "Your country", then presses "Continue".
-2. Step 2, "AI model", lists Claude, Codex and Gemini with their state. The candidate presses "Continue with Claude", or adds a key under "An API key" and presses "Check key".
+2. Step 2, "AI model", lists each company with its plan and its API key. The candidate presses "Continue with Claude", or adds a key under "An API key" and presses "Check key".
 3. Step 3, "Your resume". The candidate drops a file or presses "Choose a file". The step shows "Reading page 2 of 2", then the profile it read and its 3 checks, and the candidate presses "Continue".
 4. A candidate with no resume presses "Fill in my profile by hand" instead. Build my profile's 4 pages end with "Write my resume", then "Use this resume".
 5. Step 4, "What you want". The candidate sets titles, places, the right to work, "Where you work", the lowest pay and the job types, then presses "Continue".
@@ -1294,7 +1330,7 @@ If the candidate quits during onboarding, the next launch reopens it at the firs
 
 ### 8.3 Apply now
 
-**Built today.** The boards send a form from 1 press. The app takes 2, because a candidate could not tell which press sends ([user walk of 2026-12-26][user-walk], S5). "Start application" in Discover makes the application and its resume, and sends nothing. "Review and send" in the application opens the dialog "Send this application?". It names the job, the company and the site of the form, says what goes out, and says that nobody can take it back after the submit. If My resume changed after the app wrote this one, it says so with "Write it again". "Send to Northwind Robotics" starts the form, and "Cancel" sends nothing. The steps below are the boards'.
+**Built today.** The boards send a form from 1 press. The app takes 2, because a candidate could not tell which press sends ([user walk of 2026-12-26][user-walk], S5). "Start application" in Discover makes the application and its resume, and sends nothing. "Review and send" in the application opens the dialog "Send this application?". It names the job, the company and the site of the form, says what goes out, and says that nobody can take it back after the submit. If My resume changed after the app wrote this one, it says so with "Write it again". It says that the app can call the AI model for some answers, and what each call likely costs. "Send to Northwind Robotics" starts the form, and "Cancel" sends nothing. The steps below are the boards'.
 
 1. On Discover, the candidate selects a job. Job detail shows the ring, the Fit card and "Safety checks" ([section 4.4][s-job]).
 2. The candidate presses "Apply now". The job goes to the top of the Queue, and its application lands in Applications' "Queued" column ([section 4.5][s-apps]).
@@ -1411,6 +1447,7 @@ If the candidate quits during onboarding, the next launch reopens it at the firs
 [R4.5]: 04-onboarding.md#r4-5
 [R4.9]: 04-onboarding.md#r4-9
 [R4.28]: 04-onboarding.md#r4-28
+[R4.19]: 04-onboarding.md#r4-19
 [R5.29]: 05-discovery.md#r5-29
 [R6.22]: 06-scoring.md#r6-22
 [R6.23]: 06-scoring.md#r6-23
@@ -1430,9 +1467,9 @@ If the candidate quits during onboarding, the next launch reopens it at the firs
 [s2-5.9]: 02-store-and-runner.md#59-the-ui
 [R3.20]: 03-llm.md#r3-20
 [R3.21]: 03-llm.md#r3-21
+[s03-command]: 03-llm.md#51-the-module
+[d-9.1]: ../docs/design/product-and-build.md#91-the-model-is-the-main-cost
 [s03-holds]: 03-llm.md#54-retries-holds-and-the-circuit
-[g-agy]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-23-step-03-prototypes/out/docs/google-gemini-cli-to-agy.png
-[agy-runs]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-23-step-03-prototypes/out/cli2/agy-stdin.json
 [or-cost]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-23-step-03-prototypes/out/live-run.txt
 [or-kill]: https://github.com/findsyoujobs/findsyoujobs-lab/tree/main/coding-agent/evidence/2026-12-23-step-03-prototypes/out/kill
 [s7.8]: ../docs/design/browser-and-safety.md#78-risk-signals-and-pauses

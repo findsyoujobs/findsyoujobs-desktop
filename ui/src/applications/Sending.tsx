@@ -6,6 +6,8 @@ import { Dialog } from "../Dialog";
 import { Failure } from "../Failure";
 import type { Translate } from "../i18n/i18n";
 import { Icon } from "../icons";
+import { eachCost } from "../settings/cost";
+import type { ModelsStore } from "../settings/models";
 import type { Ready } from "../shell";
 import { because, goesOn, joined } from "../usage/holds";
 import type { SendingStore } from "./forms";
@@ -111,7 +113,7 @@ function Shown({ shell, store, applicant, form, step }: Props & { applicant: App
 type What = { card: ApplicationCard; url: string | null; again: () => void };
 
 /** What goes out and to whom, before the app starts on the form. */
-function Review({ shell: { t }, card, url, again, send, close }: What & { shell: Ready; send: () => void; close: () => void }) {
+function Review({ shell: { t }, cost, card, url, again, send, close }: What & { shell: Ready; cost: string; send: () => void; close: () => void }) {
   const { title, company, resume } = card;
   const facts = [
     { name: t("sending.review.to"), words: [title, company].filter(Boolean).join(" · "), host: url === null ? undefined : new URL(url).hostname },
@@ -132,11 +134,11 @@ function Review({ shell: { t }, card, url, again, send, close }: What & { shell:
         {resume === "out_of_date" && (
           <div className="flex flex-wrap items-center gap-3 rounded-[10px] bg-warnSoft px-3.5 py-3">
             <p className="min-w-0 flex-[1_1_220px] text-[13px] leading-[1.45] font-semibold text-warnInk">{t("tailored.out_of_date")}</p>
-            <button type="button" title={t("tailored.cost")} onClick={again} className={quiet}>{t("tailored.again")}</button>
+            <button type="button" onClick={again} className={quiet}>{t("tailored.again")}</button>
           </div>
         )}
         {resume === "writing" && <p className="text-[13px] leading-[1.45] text-ink2">{t("sending.review.waits")}</p>}
-        <p className="text-[13px] leading-[1.45] text-ink2">{t("sending.review.how")}</p>
+        <p className="text-[13px] leading-[1.45] text-ink2">{joined(t("sending.review.how"), cost)}</p>
         <div className="flex flex-wrap justify-end gap-2">
           <button type="button" onClick={close} className={quiet}>{t("resume.cancel")}</button>
           <button type="button" onClick={send} className={`${strong} min-w-0 wrap-anywhere`}>{t("sending.review.send", { company })}</button>
@@ -147,9 +149,10 @@ function Review({ shell: { t }, card, url, again, send, close }: What & { shell:
 }
 
 /** The employer's own form for 1 application: what the app does with it, and what became of it. */
-export function Sending({ shell, store, applicant, ...what }: Props & What & { applicant: ApplicantStore }) {
+export function Sending({ shell, store, models, applicant, ...what }: Props & What & { models: ModelsStore; applicant: ApplicantStore }) {
   const [reviewing, setReviewing] = useState(false);
   const { t } = shell;
+  const cost = joined(t("sending.calls"), eachCost(shell, useSyncExternalStore(models.subscribe, models.read), "apply"));
   const { id, form, step, failed } = useSyncExternalStore(store.subscribe, store.read);
   const shown = form.phase === "shown" ? form.form : undefined;
   const [run] = shown?.runs ?? [];
@@ -173,11 +176,12 @@ export function Sending({ shell, store, applicant, ...what }: Props & What & { a
         )}
       </div>
       {form.phase === "unopened" && id !== undefined && <Failure t={t} title={t("sending.unopened")} error={form.error} again={t("failed.retry")} retry={() => store.open(id)} />}
-      {failed !== undefined && <Failure t={t} title={t(`sending.failed.${failed.act}`)} error={failed.error} again={t("failed.retry")} retry={failed.retry} />}
+      {failed !== undefined && <Failure t={t} title={t(`sending.failed.${failed.act}`)} error={failed.error} again={t("failed.retry")} retry={failed.retry} cost={failed.act === "start" ? cost : undefined} />}
       {shown !== undefined && <Shown shell={shell} store={store} applicant={applicant} form={shown} step={step} />}
       {reviewing && canStart && (
         <Review
           shell={shell}
+          cost={cost}
           {...what}
           again={() => {
             setReviewing(false);

@@ -12,6 +12,7 @@ use std::time::Duration;
 use findsyoujobs_core::clock::{Clock, Deadline, Seam};
 use findsyoujobs_core::dispatch::{ACTIONS, Ctx, Dispatcher};
 use findsyoujobs_core::error::{CoreError, ErrorCode};
+use findsyoujobs_core::llm::Tools;
 use findsyoujobs_core::runner::dispatch_loop;
 use findsyoujobs_core::secrets::Secrets;
 use findsyoujobs_fake_llm::{FakeLlm, Received, Reply};
@@ -29,6 +30,8 @@ const NOW: i64 = 1_798_102_800_000;
 const DAY: i64 = 86_400_000;
 const RESUME: &str =
     "# Asha Verma\n\nBackend engineer, Pune.\n\n- 6 years of Python and PostgreSQL";
+/// The only folder where the app looks for command-line tools.
+const TOOLS: &str = "tools";
 const DUTIES: &str = "You own the billing service from its database to its screens. You talk to the \
     customers who use it every week, you write down what breaks for them, and you ship the fix \
     yourself. You review the work of 3 other engineers and you are on call 1 week in 6.";
@@ -112,7 +115,15 @@ fn core(folder: &Path, secrets: Secrets) -> Result<(Ctx, Seam), Box<dyn Error>> 
         Arc::new(Store::open(folder)?),
         Arc::new(clock),
     )?;
-    Ok((Ctx { secrets, ..ctx }, seam))
+    let tools = Arc::new(Tools::in_folders(folder.join(TOOLS).into(), folder));
+    Ok((
+        Ctx {
+            secrets,
+            tools,
+            ..ctx
+        },
+        seam,
+    ))
 }
 
 impl App {
@@ -480,6 +491,45 @@ async fn an_error_that_no_wait_can_mend_stops_the_run_and_uses_up_no_try() -> Ou
     let list = app.list(json!({})).await?;
     assert_eq!(list["to_score"], 0);
     assert_eq!(list["jobs"][0]["has_score_failed"], false);
+    Ok(())
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn a_plan_that_takes_no_call_stops_the_run_and_uses_up_no_try() -> Outcome {
+    use std::fs::{self, Permissions};
+    use std::os::unix::fs::PermissionsExt;
+
+    let app = App::with(&["Engineer 82", "Engineer 83"]).await?;
+    let folder = app.folder.path().join(TOOLS);
+    fs::create_dir(&folder)?;
+    let nobody = json!({ "loggedIn": false, "authMethod": "none" });
+    let a_key = json!({ "loggedIn": true, "authMethod": "api_key" });
+    for (provider, says, stopped_by) in [
+        ("claude", None, "cli_missing"),
+        ("claude", Some(nobody), "cli_signed_out"),
+        ("claude", Some(a_key), "cli_pays_per_call"),
+        ("codex", None, "cli_unsupported"),
+    ] {
+        if let Some(says) = says {
+            let tool = folder.join(provider);
+            fs::write(&tool, format!("#!/bin/sh\necho '{says}'\n"))?;
+            fs::set_permissions(&tool, Permissions::from_mode(0o700))?;
+        }
+        let work = format!(
+            "INSERT OR IGNORE INTO llm_providers (provider, has_key, added_at)
+            VALUES ('{provider}', 0, 0);
+            UPDATE llm_routes SET provider = '{provider}', model = 'a-model'"
+        );
+        app.ctx
+            .store
+            .write(move |db| Ok(db.execute_batch(&work)?))
+            .await?;
+        app.run(json!({}), 2).await?;
+        assert_eq!(app.settled().await?["stopped_by"], stopped_by);
+        assert_eq!(app.list(json!({})).await?["to_score"], 2, "{stopped_by}");
+    }
+    assert_eq!(app.asked().len(), 0);
     Ok(())
 }
 

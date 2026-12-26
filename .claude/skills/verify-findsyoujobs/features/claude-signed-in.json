@@ -1,0 +1,15 @@
+[
+  {
+    "on": [
+      "auth",
+      "status"
+    ],
+    "out": "{\"loggedIn\": true, \"authMethod\": \"claude.ai\", \"email\": \"asha.raman@example.com\", \"subscriptionType\": \"max\"}"
+  },
+  {
+    "on": [
+      "-p"
+    ],
+    "out": "{\"type\": \"system\", \"subtype\": \"init\", \"session_id\": \"a\", \"model\": \"claude-haiku-5-5\"}\n{\"type\": \"assistant\", \"message\": {\"model\": \"claude-haiku-5-5\", \"content\": [{\"type\": \"text\", \"text\": \"OK\"}]}}\n{\"type\": \"result\", \"subtype\": \"success\", \"is_error\": false, \"result\": \"OK\", \"stop_reason\": \"end_turn\", \"modelUsage\": {\"claude-haiku-5-5\": {\"inputTokens\": 2, \"outputTokens\": 4, \"cacheReadInputTokens\": 0, \"cacheCreationInputTokens\": 0}}}\n"
+  }
+]

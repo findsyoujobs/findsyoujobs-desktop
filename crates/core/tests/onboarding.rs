@@ -54,10 +54,15 @@ async fn running(folder: &Path, secrets: Secrets) -> Result<(Dispatcher, Ctx), B
 
 /// The preferences once every call for titles ended.
 async fn settled(app: &Dispatcher, ctx: &Ctx) -> Result<Value, Box<dyn Error>> {
+    once_ended(app, ctx, "titles").await
+}
+
+/// The preferences once every operation of `kind` ended.
+async fn once_ended(app: &Dispatcher, ctx: &Ctx, kind: &str) -> Result<Value, Box<dyn Error>> {
     let wait = async {
         loop {
             let mut events = ctx.events.subscribe();
-            let open = json!({ "kind": "titles", "states": ["queued", "running"] });
+            let open = json!({ "kind": kind, "states": ["queued", "running"] });
             if app.dispatch("operations.list", open).await?["total"] == 0 {
                 return Ok(app.dispatch("prefs.get", json!({})).await?);
             }
@@ -468,6 +473,68 @@ async fn r4_21_a_model_picked_after_its_provider_starts_the_call() -> Outcome {
     assert_eq!(prefs["titles"], json!(["Pilot"]));
     assert_eq!(prefs["titles_call"]["cost_source"], "local");
     assert_eq!(fake.requests().len(), 1);
+    Ok(())
+}
+
+/// A model on this computer has a name only once a test worked, and then it does the work like any other.
+#[tokio::test]
+async fn r4_21_a_first_test_that_finds_a_local_model_starts_the_call() -> Outcome {
+    let fake = FakeLlm::start().await?;
+    let list = Reply::new(200, &[("content-type", "application/json")]);
+    fake.script(list.chunk(r#"{"data":[{"id":"qwen"}]}"#));
+    fake.script(streamed("OK"));
+    fake.script(streamed("{\"titles\": [\"Pilot\"]}"));
+    let folder = TempDir::new()?;
+    let (app, ctx) = running(folder.path(), Secrets::in_memory()?).await?;
+    save_resume(&app, "# Asha Raman").await?;
+    let local = json!({ "provider": "local", "base_url": fake.url() });
+    app.dispatch("llm.providers.connect", local).await?;
+    app.dispatch("llm.providers.test", json!({ "provider": "local" }))
+        .await?;
+    once_ended(&app, &ctx, "llm_test").await?;
+    let prefs = settled(&app, &ctx).await?;
+    assert_eq!(prefs["titles"], json!(["Pilot"]), "{prefs}");
+    let jobs = app.dispatch("scoring.status", json!({})).await?;
+    assert_eq!(jobs["missing"], Value::Null, "{jobs}");
+    Ok(())
+}
+
+/// Whether the routes say that a kept resume waits for its first model.
+async fn waits(app: &Dispatcher) -> Result<Value, Box<dyn Error>> {
+    let mut routes = app.dispatch("llm.routes.get", json!({})).await?;
+    Ok(routes["resume_waits"].take())
+}
+
+#[tokio::test]
+async fn r4_21_the_routes_say_if_the_next_model_reads_the_resume() -> Outcome {
+    let fake = FakeLlm::start().await?;
+    fake.otherwise(|_| streamed("{\"titles\": [\"Pilot\"]}"));
+    let folder = TempDir::new()?;
+    let (app, ctx) = running(folder.path(), Secrets::in_memory()?).await?;
+    assert_eq!(waits(&app).await?, false, "with no resume");
+    save_resume(&app, "# Asha Raman").await?;
+    assert_eq!(waits(&app).await?, true, "with a resume and no model");
+
+    let local = json!({ "provider": "local", "base_url": fake.url() });
+    app.dispatch("llm.providers.connect", local).await?;
+    assert_eq!(waits(&app).await?, true, "a provider with no model");
+    let all = json!({ "provider": "local", "model": "small" });
+    let routes = app.dispatch("llm.routes.set_all", all).await?;
+    assert_eq!(routes["resume_waits"], false, "the call is queued");
+    settled(&app, &ctx).await?;
+
+    save_resume(&app, "# Asha Raman\n\nPlatform engineer").await?;
+    assert_eq!(waits(&app).await?, false, "a model reads a new one at once");
+    settled(&app, &ctx).await?;
+    let local = json!({ "provider": "local" });
+    app.dispatch("llm.providers.disconnect", local).await?;
+    assert_eq!(waits(&app).await?, false, "a model read it before");
+    save_resume(&app, "# Asha Raman\n\nPilot").await?;
+    assert_eq!(waits(&app).await?, true, "a new one with no model");
+    connect_to(&fake, &ctx).await?;
+    assert_eq!(waits(&app).await?, false, "the first provider got the work");
+    settled(&app, &ctx).await?;
+    assert_eq!(fake.requests().len(), 3);
     Ok(())
 }
 

@@ -24,12 +24,12 @@ Usage shows what the app's AI work used and cost, in dollars and tokens, for eac
 
 Preconditions:
 
-- **The fake server.** `titles` answers the call for job titles, which the app makes by itself when the model is first connected. `answer` and `models` answer the test. `busy` asks the app to wait 10 minutes. `costly` answers every later request, and each answer costs $0.01.
+- **The fake server.** 2 replies are `titles`, because "Check key" sends 2 calls at the same time: the check, and the call for job titles that the app makes by itself when the model is first connected. `models` answers the list of models. `busy` asks the app to wait 10 minutes. `costly` answers every later request, and each answer costs $0.01.
 
   ```sh
   cargo build -p findsyoujobs-fake-llm --example serve
   log="$(mktemp)"
-  sleep 3600 | ./target/debug/examples/serve titles answer models busy costly > "$log" &
+  sleep 3600 | ./target/debug/examples/serve titles titles models busy costly > "$log" &
   ```
 
   The file `$log` then holds its address, `<fake>` below.
@@ -38,12 +38,12 @@ Preconditions:
 
 - **Read the empty screen.** Run `qa.py click --run <run> --role button --name "Usage"`, `qa.py wait --run <run> --line 'text "Nothing has cost anything yet"'` and `qa.py shot --run <run> 1-empty`.
 - **Get jobs.** Open Discover and follow `https://job-boards.greenhouse.io/gitlab`, as in [Scoring](./scoring.md).
-- **Set a model.** Open Settings, "AI models". Connect OpenRouter with the key `sk-or-v1-fake-0123456789abcdef-GOOD` and the address `<fake>`, and test it, as in [AI models](./ai-models.md). Wait for `text "OpenRouter Ready"`.
+- **Set a model.** Open Settings, "AI models". Connect OpenRouter with the key `sk-or-v1-fake-0123456789abcdef-GOOD` and the address `<fake>`, and click "Check key", as in [AI models](./ai-models.md). Wait for `text "The key works.`.
 - **Score 1 job at a time.** Run `qa.py select --run <run> --role combobox --name "Calls at once" --option "1"`.
 - **Set a daily limit.** Click "Usage". Run `qa.py fill --run <run> --role textbox --name "Spend limit a day, in dollars" --value "a lot"` and `qa.py press --run <run> --key Enter`. The line under the field starts with `Type an amount from 0 to 100,000`. Run `qa.py shot --run <run> 2-wrong-amount`. Fill the field with `0.05` and press Enter. The line ends that message and says `of $0.05`.
 - **Meet a busy provider.** Click "Discover", then "Score now". Run `qa.py wait --run <run> --line 'text "Scoring waits, 0 of'`. The bar has `The AI provider got too many requests at once.` and `Next try:` with a time 10 minutes on. Run `qa.py shot --run <run> 3-busy`.
-- **Confirm the hold is kept.** Run `qa.py quit --run <run>` and `qa.py launch --run <run>`. The bar has the same time. Open "AI models". Run `qa.py wait --run <run> --line 'text "OpenRouter Paused until'` and `qa.py shot --run <run> 4-paused`.
-- **Try again.** Run `qa.py click --run <run> --role button --name "Try again, OpenRouter"`, then `qa.py wait --run <run> --line 'text "OpenRouter Ready"' --seconds 30`.
+- **Confirm the hold is kept.** Run `qa.py quit --run <run>` and `qa.py launch --run <run>`. The bar has the same time. Open "AI models". Run `qa.py wait --run <run> --line 'text "Paused until'` and `qa.py shot --run <run> 4-paused`.
+- **Try again.** Run `qa.py click --run <run> --role button --name "Try again, OpenRouter"`, then `qa.py wait --run <run> --line 'text "Ready"' --seconds 30`.
 - **Reach the limit.** Run `qa.py wait --run <run> --line 'button "Raise the limit"' --seconds 60`. The line across the top has `Your daily spend limit is reached.` and `Spent today: $0.05 of $0.05.` Run `qa.py shot --run <run> 5-limit`. Click "Discover". The bar has `Scoring waits, 5 of <n> jobs`, where `<n>` is the number of jobs in the run. Run `qa.py shot --run <run> 6-stopped-at-5`.
 - **Raise the limit.** Click "Raise the limit". Usage opens. Fill "Spend limit a day, in dollars" with `0.10` and press Enter. Run `qa.py wait --run <run> --line 'button "Raise the limit"' --gone`, then wait for `button "Raise the limit"` again. Click "Discover". The bar has `Scoring waits, 10 of <n> jobs`.
 - **Go past the limit by hand.** Open a job that has no score, and click "Score this job" in its Fit card. It gets a score, and the bar still says that scoring waits. The user started this one, so the limit does not stop it.

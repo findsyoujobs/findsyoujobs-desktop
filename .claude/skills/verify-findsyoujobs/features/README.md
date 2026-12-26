@@ -53,7 +53,7 @@ Each file covers 1 part of the app, named as in [the test plan's list of parts](
 - [Usage and the spend limits](./usage.md) covers the spend, the calls and the tokens, the 2 limits, a run that waits for a limit or a busy provider, and what a restart keeps.
 - [My resume](./resume.md) covers the upload, the resume check, the editor, the second file and what a restart keeps.
 - [Settings: the language and the theme](./settings.md) covers the nav between the sections, the 13 languages, the 3 themes, the text direction and what a restart keeps.
-- [Settings: AI models](./ai-models.md) covers a provider's key and address, the test, the model of each kind of work and what a restart keeps.
+- [Settings: AI models](./ai-models.md) covers a plan through its command-line tool, a provider's key and address, a refused key, the model of each kind of work and what a restart keeps.
 - [Settings: Applicant details](./applicant-details.md) covers a refused email, phone or link, a country with no answer yet, a notice period with no days, and what a restart keeps.
 - [Settings: About](./about.md) covers the version, the build, the computer and the licences.
 - [The data folder](./data-folder.md) covers the files the app writes while it runs and what a quit leaves.

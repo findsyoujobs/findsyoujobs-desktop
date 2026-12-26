@@ -4,7 +4,10 @@ import type { Axis, Factor, Fit as FitOf, Job, Missing, Reason, ReasonKind } fro
 import { Failure } from "../Failure";
 import { Icon } from "../icons";
 import { Markdown } from "../resume/Markdown";
+import { eachCost } from "../settings/cost";
+import type { ModelsState } from "../settings/models";
 import type { Ready } from "../shell";
+import { joined } from "../usage/holds";
 import type { DiscoverStore, Failed } from "./store";
 import { moment } from "./words";
 
@@ -110,25 +113,29 @@ function Breakdown({ shell: { t }, text }: { shell: Ready; text: string }) {
   );
 }
 
-type Props = { shell: Ready; store: DiscoverStore; job: Job; missing: Missing | null; failed: Failed | undefined };
+type Props = { shell: Ready; store: DiscoverStore; models: ModelsState; job: Job; missing: Missing | null; failed: Failed | undefined };
 
 /** Where the job's next score stands, with the 1 thing the user can do about it. */
-function Next({ shell, store, job, missing, failed }: Props): ReactNode {
+function Next({ shell, store, models, job, missing, failed }: Props): ReactNode {
   const { t } = shell;
   if (job.scoring !== null) return <p role="status" className="text-[13px] font-semibold text-accText">{t(job.scoring === "running" ? "discover.fit.running" : "discover.score.waiting")}</p>;
   if (!job.can_score) return job.closed_at === null && job.trashed_at === null && !job.is_tracked && <p className="text-[13px] text-ink2">{t("discover.fit.short")}</p>;
   if (job.fit !== null && job.fit.out_of_date === null && job.score_error === null) return null;
   const again = (): void => store.rescore(job.id);
-  if (failed?.act === "rescore") return <Failure t={t} title={t("discover.failed.rescore")} error={failed.error} again={t("failed.retry")} retry={again} />;
+  const cost = joined(t("wanted.one_call"), eachCost(shell, models, "score"));
+  if (failed?.act === "rescore") return <Failure t={t} title={t("discover.failed.rescore")} error={failed.error} again={t("failed.retry")} retry={again} cost={cost} />;
   if (job.score_error !== null) {
-    return <Failure t={t} title={t("discover.failed.rescore")} error={new CoreError("scoring.rescore", job.score_error, job.id)} again={t("failed.retry")} retry={again} />;
+    return <Failure t={t} title={t("discover.failed.rescore")} error={new CoreError("scoring.rescore", job.score_error, job.id)} again={t("failed.retry")} retry={again} cost={cost} />;
   }
   if (missing !== null) return null;
   const line = job.fit?.out_of_date;
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-      <p className="min-w-0 flex-[1_1_180px] text-[13px] leading-[1.5]">{t(line == null ? "discover.fit.unscored" : `discover.fit.${line}_changed`)}</p>
-      <button type="button" title={t("discover.score.cost")} onClick={again} className={primary}>
+      <div className="min-w-0 flex-[1_1_180px]">
+        <p className="text-[13px] leading-[1.5]">{t(line == null ? "discover.fit.unscored" : `discover.fit.${line}_changed`)}</p>
+        <p className="text-[12.5px] leading-[1.45] text-ink3">{cost}</p>
+      </div>
+      <button type="button" onClick={again} className={primary}>
         {t(line == null ? "discover.fit.one" : "discover.fit.again")}
       </button>
     </div>

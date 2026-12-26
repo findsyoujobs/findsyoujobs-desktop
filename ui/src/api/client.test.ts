@@ -153,7 +153,7 @@ test.each([
 });
 
 test("R2.12: settings.update sends only the fields it names, null included, and returns the whole row", async () => {
-  const row: Settings = { country: null, language: "ar", theme: "dark", operations_retention_days: null, log_retention_days: 30, scoring_cap: null, spend_limit_month_usd: 25, spend_limit_day_usd: null };
+  const row: Settings = { country: null, language: "ar", theme: "dark", operations_retention_days: null, log_retention_days: 30, scoring_cap: null, spend_limit_month_usd: 25, spend_limit_day_usd: null, extra_usage_allowed: false };
   const sent = fakeCore(() => row);
   const answer: Settings = await call("settings.update", { operations_retention_days: null });
   expect(answer).toEqual(row);
@@ -173,7 +173,7 @@ test("R2.12: a window the setting does not offer fails tsc and arrives as the co
   expect(error).toMatchObject({ action: "settings.update", code: "invalid_input", detail });
 });
 
-const picks = { country: "IN", language: "en", theme: "system", scoring_cap: 4, spend_limit_month_usd: 25, spend_limit_day_usd: 3 };
+const picks = { country: "IN", language: "en", theme: "system", scoring_cap: 4, spend_limit_month_usd: 25, spend_limit_day_usd: 3, extra_usage_allowed: false };
 
 test.each([
   ["a window nobody offers", { ...picks, operations_retention_days: 31, log_retention_days: 30 }, "operations_retention_days", "one of 30, 90, 365, null"],

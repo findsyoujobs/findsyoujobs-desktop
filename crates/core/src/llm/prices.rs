@@ -5,6 +5,9 @@
 //!   5-minute cache write
 //! - OpenAI: <https://developers.openai.com/api/docs/pricing>, with the price of a 30-minute cache
 //!   write
+//! - Google: <https://ai.google.dev/gemini-api/docs/pricing>, read on 2026-12-26. From 2027-01-12 a
+//!   cache write costs more than the input rate, so the price of a call that reports one is unknown
+//! - xAI: <https://docs.x.ai/developers/pricing>, read on 2026-12-26
 //! - Z.ai: <https://docs.z.ai/guides/overview/pricing>
 //! - OpenCode: <https://opencode.ai/docs/zen/>
 
@@ -28,6 +31,8 @@ pub enum CostSource {
     PriceList,
     /// A plan covers it, so it adds nothing to the spend.
     Plan,
+    /// The plan was used up and the account pays for more, as the tool reports it.
+    ExtraUsage,
     /// A model on this computer.
     Local,
     Unknown,
@@ -39,6 +44,7 @@ impl CostSource {
             Self::Provider => "provider",
             Self::PriceList => "price_list",
             Self::Plan => "plan",
+            Self::ExtraUsage => "extra_usage",
             Self::Local => "local",
             Self::Unknown => "unknown",
         }
@@ -48,19 +54,47 @@ impl CostSource {
     fn usual(provider: Provider) -> Self {
         match provider {
             Provider::OpenRouter | Provider::OpenCode => Self::Provider,
-            Provider::Anthropic | Provider::OpenAi | Provider::Zai => Self::PriceList,
-            Provider::ZaiCoding => Self::Plan,
+            Provider::Anthropic
+            | Provider::OpenAi
+            | Provider::Google
+            | Provider::Xai
+            | Provider::Zai => Self::PriceList,
+            Provider::ZaiCoding
+            | Provider::Claude
+            | Provider::Codex
+            | Provider::Agy
+            | Provider::Grok => Self::Plan,
             Provider::Local => Self::Local,
         }
     }
 }
 
-/// Whether a call to this provider can add to the spend, whatever its address.
-pub(super) fn costs_money(provider: Provider) -> bool {
-    matches!(
-        CostSource::usual(provider),
-        CostSource::Provider | CostSource::PriceList
-    )
+/// How the candidate pays for the calls to a provider, whatever its address.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum Billing {
+    /// Each call adds to the spend.
+    PerCall,
+    /// A plan covers the calls.
+    Plan,
+    /// The model runs on this computer.
+    Free,
+}
+
+impl Billing {
+    /// `pays_extra` says that the provider's last call was one that its plan did not cover.
+    pub(super) fn of(provider: Provider, pays_extra: bool) -> Self {
+        match CostSource::usual(provider) {
+            _ if pays_extra => Self::PerCall,
+            CostSource::Provider
+            | CostSource::PriceList
+            | CostSource::ExtraUsage
+            | CostSource::Unknown => Self::PerCall,
+            CostSource::Plan => Self::Plan,
+            CostSource::Local => Self::Free,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -84,7 +118,8 @@ impl Cost {
 }
 
 /// The cost of a call that got as far as `reach`. It is never a guess: a call that broke off has a
-/// known cost only when the provider reported one.
+/// known cost only when the provider reported one. Claude can go on for money once its plan is used up, so
+/// its plan covers only a call that Claude ended.
 pub(super) fn cost(
     provider: Provider,
     own_address: bool,
@@ -92,6 +127,12 @@ pub(super) fn cost(
     usage: &Usage,
     reach: Reach,
 ) -> Cost {
+    if usage.pays_extra {
+        return Cost {
+            usd: usage.cost_usd,
+            source: CostSource::ExtraUsage,
+        };
+    }
     let usual = CostSource::usual(provider);
     if usual == CostSource::Local || reach == Reach::Refused {
         return Cost::nothing(usual);
@@ -106,7 +147,10 @@ pub(super) fn cost(
         return Cost::UNKNOWN;
     }
     if usual == CostSource::Plan {
-        return Cost::nothing(usual);
+        return match (provider, reach) {
+            (Provider::Claude, Reach::BrokeOff) => Cost::UNKNOWN,
+            _ => Cost::nothing(usual),
+        };
     }
     let listed = match reach {
         Reach::Whole => price_of(provider, model).and_then(|price| price.of(usage)),
@@ -176,6 +220,23 @@ fn price_of(provider: Provider, model: &str) -> Option<Price> {
             rates(8.0, 40.0, 0.40, 10.0),
             Some((272_000, rates(16.0, 60.0, 0.80, 20.0))),
         ),
+        (Provider::Google, "gemini-helium" | "gemini-4-hydrogen") => {
+            (no_write(1.50, 7.50, 0.075), None)
+        }
+        (Provider::Google, "gemini-4-neon") => (no_write(3.0, 15.0, 0.15), None),
+        (Provider::Google, "gemini-4-carbon") => (no_write(4.0, 20.0, 0.20), None),
+        (Provider::Xai, "grok-4.3") => (
+            no_write(1.25, 2.50, 0.20),
+            Some((199_999, no_write(2.50, 5.0, 0.40))),
+        ),
+        (Provider::Xai, "grok-4.5") => (
+            no_write(2.0, 6.0, 0.30),
+            Some((199_999, no_write(4.0, 12.0, 0.60))),
+        ),
+        (Provider::Xai, "grok-4.6" | "grok-4.7") => (
+            no_write(2.0, 6.0, 0.50),
+            Some((199_999, no_write(4.0, 12.0, 1.0))),
+        ),
         (Provider::Zai | Provider::OpenCode, "glm-5.3-flash") => (no_write(0.15, 0.50, 0.03), None),
         (Provider::Zai, "glm-5.3-flashx") => (no_write(0.37, 1.25, 0.075), None),
         (Provider::Zai, "glm-5.3" | "glm-5.4") => (no_write(1.4, 4.4, 0.26), None),
@@ -224,6 +285,43 @@ mod tests {
             tokens_in: Some(tokens_in),
             tokens_out: Some(tokens_out),
             ..Usage::default()
+        }
+    }
+
+    #[test]
+    fn r4_21_a_read_of_a_4_page_resume_costs_less_than_2_cents_by_each_default_model() {
+        let read = used(3_000, 1_000);
+        let costs = Provider::ALL.iter().filter_map(|&provider| {
+            let model = provider.preset().default_model?;
+            let is_listed = CostSource::usual(provider) == CostSource::PriceList;
+            is_listed.then(|| cost(provider, false, model, &read, Reach::Whole).usd)
+        });
+        let costs: Vec<_> = costs.collect();
+        assert_eq!(costs.len(), 5);
+        assert!(
+            costs.iter().all(|usd| usd.is_some_and(|usd| usd < 0.02)),
+            "{costs:?}"
+        );
+    }
+
+    /// The screen names these dollars before a press (`ui/src/settings/cost.ts`, and
+    /// `coding-agent/specs/ui.md` section 4.2 for the tokens).
+    #[test]
+    fn each_likely_cost_on_screen_is_enough_for_every_listed_model() {
+        let works = [
+            ("score", used(5_000, 800), 0.08),
+            ("tailor", used(6_000, 3_000), 0.17),
+            ("apply", used(15_244, 1_417), 0.18),
+            ("mail", used(1_000, 100), 0.02),
+        ];
+        for provider in Provider::ALL {
+            for model in provider.preset().models.unwrap_or_default() {
+                for (work, tokens, at_most) in &works {
+                    let usd = cost(provider, false, model, tokens, Reach::Whole).usd;
+                    let is_enough = usd.is_some_and(|usd| usd < *at_most);
+                    assert!(is_enough, "{work} by {provider:?} {model}: {usd:?}");
+                }
+            }
         }
     }
 

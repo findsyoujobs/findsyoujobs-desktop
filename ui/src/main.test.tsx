@@ -22,7 +22,7 @@ test("main renders the app into the element with the id root and sends app.ready
   document.body.innerHTML = '<div id="root"></div>';
   await import("./main");
   await vi.waitFor(() => expect(document.querySelector("#root h1")?.textContent).toBe("Discover"));
-  const names = ["settings.get", "resume.get", "applications.list", "jobs.list", "operations.list", "sources.list", "scoring.status", "usage.summary", "llm.holds.list", "onboarding.state", "countries.list", "app.info", "app.ready"];
+  const names = ["settings.get", "resume.get", "applications.list", "jobs.list", "operations.list", "sources.list", "scoring.status", "usage.summary", "llm.holds.list", "llm.providers.list", "llm.routes.get", "onboarding.state", "countries.list", "app.info", "app.ready"];
   expect(core.sent.map(({ name }) => name).sort()).toEqual(names.sort());
 });
 

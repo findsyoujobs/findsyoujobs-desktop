@@ -1031,5 +1031,105 @@
     "code": "model_unavailable",
     "says": "is not a valid model ID",
     "source": "https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-23-step-03-prototypes/out/live/unknown-model-chat.json"
+  },
+  {
+    "provider": "google",
+    "engine": "chat",
+    "status": 400,
+    "body": "{\"error\": {\"code\": 400, \"message\": \"API key not valid. Please pass a valid API key.\", \"status\": \"INVALID_ARGUMENT\"}}",
+    "code": "auth_failed",
+    "says": "API key not valid",
+    "source": "https://ai.google.dev/gemini-api/docs/troubleshooting",
+    "note": "The page names the status and its cause. The body's shape is a guess, because no call was made"
+  },
+  {
+    "provider": "google",
+    "engine": "chat",
+    "status": 400,
+    "body": "[{\"error\": {\"code\": 400, \"message\": \"API key not valid. Please pass a valid API key.\", \"status\": \"INVALID_ARGUMENT\"}}]",
+    "code": "auth_failed",
+    "says": "API key not valid",
+    "source": "https://ai.google.dev/gemini-api/docs/troubleshooting",
+    "note": "The page names the status and its cause. The body's shape is a guess, because no call was made"
+  },
+  {
+    "provider": "google",
+    "engine": "chat",
+    "status": 400,
+    "body": "{\"error\": {\"code\": 400, \"message\": \"Unknown name\", \"status\": \"INVALID_ARGUMENT\"}}",
+    "code": "bad_request",
+    "says": "Unknown name",
+    "source": "https://ai.google.dev/gemini-api/docs/troubleshooting",
+    "note": "The page names the status and its cause. The body's shape is a guess, because no call was made"
+  },
+  {
+    "provider": "google",
+    "engine": "chat",
+    "status": 402,
+    "body": "{\"error\": {\"code\": 402, \"message\": \"Your Prepay credits are depleted.\"}}",
+    "code": "credits_out",
+    "says": "depleted",
+    "source": "https://ai.google.dev/gemini-api/docs/troubleshooting",
+    "note": "The page names the status and its cause. The body's shape is a guess, because no call was made"
+  },
+  {
+    "provider": "google",
+    "engine": "chat",
+    "status": 403,
+    "body": "{\"error\": {\"code\": 403, \"message\": \"Your API key was reported as leaked. Please use another API key.\", \"status\": \"PERMISSION_DENIED\"}}",
+    "code": "auth_failed",
+    "says": "leaked",
+    "source": "https://ai.google.dev/gemini-api/docs/troubleshooting",
+    "note": "The page names the status and its cause. The body's shape is a guess, because no call was made"
+  },
+  {
+    "provider": "google",
+    "engine": "chat",
+    "status": 429,
+    "body": "{\"error\": {\"code\": 429, \"message\": \"You exceeded your current quota.\", \"status\": \"RESOURCE_EXHAUSTED\"}}",
+    "code": "rate_limited",
+    "says": "quota",
+    "source": "https://ai.google.dev/gemini-api/docs/troubleshooting",
+    "note": "The page names the status and its cause. The body's shape is a guess, because no call was made"
+  },
+  {
+    "provider": "xai",
+    "engine": "chat",
+    "status": 400,
+    "body": "{\"code\": \"Client specified an invalid argument\", \"error\": \"Incorrect API key provided.\"}",
+    "code": "auth_failed",
+    "says": "Incorrect API key",
+    "source": "https://docs.x.ai/docs/key-information/debugging",
+    "note": "The page names the status and its cause. The body's shape is a guess, because no call was made"
+  },
+  {
+    "provider": "xai",
+    "engine": "chat",
+    "status": 400,
+    "body": "{\"code\": \"Client specified an invalid argument\", \"error\": \"Argument not supported\"}",
+    "code": "bad_request",
+    "says": "Argument not supported",
+    "source": "https://docs.x.ai/docs/key-information/debugging",
+    "note": "The page names the status and its cause. The body's shape is a guess, because no call was made"
+  },
+  {
+    "provider": "xai",
+    "engine": "chat",
+    "status": 401,
+    "body": "{\"code\": \"unauthenticated\", \"error\": \"No authorization header was provided.\"}",
+    "code": "auth_failed",
+    "says": "No authorization header",
+    "source": "https://docs.x.ai/docs/key-information/debugging",
+    "note": "The page names the status and its cause. The body's shape is a guess, because no call was made"
+  },
+  {
+    "provider": "xai",
+    "engine": "chat",
+    "status": 403,
+    "body": "{\"code\": \"permission-denied\", \"error\": \"Your API key or team is blocked.\"}",
+    "code": "auth_failed",
+    "says": "blocked",
+    "source": "https://docs.x.ai/docs/key-information/debugging",
+    "note": "The page names the status and its cause. The body's shape is a guess, because no call was made"
   }
 ]

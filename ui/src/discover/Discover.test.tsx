@@ -7,6 +7,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { eventChannel, type Event, type Fit, type Job, type JobList, type JobRow, type LastScan, type Operation, type ResumeState, type Scoring } from "../api/types";
 import { type FakeCore, fakeCore, fakeDisplay, openPage, openSettings } from "../tests/fakes";
 import { violations } from "../tests/axe";
+import { payers, pays } from "../tests/payers";
 import { application } from "../tests/tracker";
 
 const day = 86_400_000;
@@ -106,12 +107,13 @@ function scans(core: FakeCore, ...operations: Operation[]): void {
   core.answers.set("operations.list", { operations, total: operations.length });
 }
 
-function full(): FakeCore {
-  const core = fakeCore();
+function full(kept: Parameters<typeof fakeCore>[0] = {}): FakeCore {
+  const core = fakeCore(kept);
   core.answers.set("jobs.list", list(rows));
   core.answers.set("jobs.get", job());
   core.answers.set("sources.list", { sources: [greenhouse, lever], last_scan: lastScan });
   scans(core, scan("succeeded"));
+  scoring(core, {});
   return core;
 }
 
@@ -941,7 +943,6 @@ test("the list says how many jobs a run scores, a press runs those, and Stop end
   core.answers.set("jobs.list", list(rows, { to_score: 40 }));
   const { user } = await launch(core);
   expect(screen.getByText("Jobs to score: 40")).toBeTruthy();
-  expect(press("Score now").title).toBe("Each job is 1 call to your AI model, and your provider charges you for it");
   expect(sent(core, "scoring.run")).toEqual([]);
 
   scoring(core, { run: { done: 0, total: 40, waits_for: null } });
@@ -971,6 +972,20 @@ test("a run that does not start says why", async () => {
   const alert = await screen.findByRole("alert");
   expect(alert.textContent).toContain("Scoring did not start");
   expect(alert.textContent).toContain("store_failed");
+});
+
+test("the list stops asking for an AI model once the user connected their plan with 1 click", async () => {
+  const core = full({ resume: { markdown: "# Asha Raman", version: 1, source_format: "md", source_filename: null, updated_at: 0, warnings: [] } });
+  core.answers.set("jobs.list", list(rows, { to_score: 2 }));
+  core.answers.delete("scoring.status");
+  core.models.plans.set("claude", { state: "signed_in" });
+  const { user } = await launch(core);
+  await user.click(await screen.findByRole("button", { name: "Open AI models" }));
+  await user.click(await screen.findByRole("button", { name: "Connect, Claude Code" }));
+  await screen.findByRole("button", { name: "Test, Claude Code" });
+  await user.click(within(screen.getAllByRole("navigation")[0] as HTMLElement).getAllByRole("button")[0] as HTMLElement);
+  await screen.findByRole("button", { name: "Score now" });
+  expect(screen.queryByText("To score jobs, the app needs an AI model.")).toBeNull();
 });
 
 test.each([
@@ -1225,4 +1240,62 @@ test.each([
   await launch(core);
   await screen.findByRole("heading", { name: "AI Engineer" });
   expect(screen.queryByRole("button", { name: "Start application" })).toBeNull();
+});
+
+test.each(payers("$0.08"))("before a press that scores, with %s, the list and the Fit card say how many calls it is and what each one costs", async (_, input, words) => {
+  const core = full();
+  core.answers.set("jobs.list", list(rows, { to_score: 40 }));
+  await pays(core, input);
+  await launch(core);
+  await vi.waitFor(() => expect(press("Score now").parentElement?.textContent).toBe(`Jobs to score: 40Each job is 1 call to your AI model. ${words}Score now`));
+  const card = await screen.findByRole("region", { name: "Fit" });
+  expect(card.textContent).toContain(`This job has no score yet.This is 1 call to your AI model. ${words}`);
+});
+
+test.each(payers("$0.17"))("before Start application, with %s, the job says how many calls it is and what each one costs", async (_, input, words) => {
+  const core = full();
+  await pays(core, input);
+  await launch(core);
+  const line = `“Start application” writes a resume for this job with 1 to 3 calls to your AI model, and puts the job in Applications. It sends nothing. ${words}`;
+  expect(await screen.findByText(line)).toBeTruthy();
+});
+
+test.each([{ is_tracked: true }, { closed_at: now }, { trashed_at: now }] satisfies Partial<Job>[])("a job with %j that can't start names no call", async (more) => {
+  const core = full();
+  core.answers.set("jobs.get", job(more));
+  await launch(core);
+  await screen.findByRole("article", { name: "AI Engineer" });
+  expect(screen.queryByText(/1 to 3 calls to your AI model/)).toBeNull();
+});
+
+test("a score that failed names the call and its cost beside Try again, and also after a press the core refused", async () => {
+  const core = full();
+  await pays(core, { connects: { provider: "openai", key: "sk-test-key-WXYZ" } });
+  core.answers.set("jobs.get", job({ score_error: "score_unparseable" }));
+  const { user } = await launch(core);
+  const cost = "This is 1 call to your AI model. Each call likely costs less than $0.08.";
+  await vi.waitFor(() => expect(screen.getByRole("alert").textContent).toContain(`Try again${cost}`));
+  core.refusals.set("scoring.rescore", broke);
+  await user.click(press("Try again"));
+  await screen.findByText("store_failed");
+  expect(screen.getByRole("alert").textContent).toContain(`Try again${cost}`);
+});
+
+test("Discover and Applications ask again who pays each time they open, because a plan can be used up since the start", async () => {
+  const core = full();
+  const made = started("ready");
+  core.answers.set("applications.list", { applications: [made.card] });
+  core.answers.set("applications.get", made);
+  await pays(core, { connects: { provider: "claude" } });
+  const { user } = await launch(core);
+  await screen.findByText(/It sends nothing\. Each call uses your plan\./);
+  await user.click(press("Applications"));
+  core.models.usedUp.add("claude");
+  await user.click(screen.getByRole("button", { name: /^Discover/ }));
+  await screen.findByText(/It sends nothing\. Each call likely costs less than \$0\.17\./);
+  core.models.usedUp.delete("claude");
+  await user.click(press("Applications"));
+  await user.click(await screen.findByRole("button", { name: /^AI Engineer/ }));
+  await user.click(await screen.findByRole("button", { name: "Review and send" }));
+  expect(await screen.findByText(/The app can call your AI model for some answers\. Each call uses your plan\./)).toBeTruthy();
 });

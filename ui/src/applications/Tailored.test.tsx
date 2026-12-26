@@ -7,6 +7,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { type Application, type ApplicationResume, eventChannel, type Event, type FailedWriting, type ResumeState, type TailoredResume } from "../api/types";
 import { violations } from "../tests/axe";
 import { type FakeCore, fakeCore, fakeDisplay, openPage } from "../tests/fakes";
+import { payers, pays } from "../tests/payers";
 import { application } from "../tests/tracker";
 
 const id = "Backend Engineer";
@@ -300,4 +301,24 @@ test("R1.18: axe finds no WCAG 2.2 AA violation on the resume, its editor and th
   await user.click(within(screen.getByRole("dialog", { name: "Write it again" })).getByRole("button", { name: "Cancel" }));
   await user.click(dialog.getByRole("button", { name: "Edit" }));
   expect(await violations()).toEqual([]);
+});
+
+test.each(payers("$0.17"))("before a new version, with %s, the app says how many calls it is and what each one costs", async (_, input, words) => {
+  const core = fakeCore({ applications: [tracked("ready")] });
+  await pays(core, input);
+  const { user, dialog } = await launch(resume(), "ready", core);
+  await user.click(dialog.getByRole("button", { name: "Write it again" }));
+  const ask = within(screen.getByRole("dialog", { name: "Write it again" }));
+  expect(await ask.findByText(`This is 1 to 3 calls to your AI model. ${words}`)).toBeTruthy();
+});
+
+test("a writing that failed or did not start names the calls and their cost beside Try again", async () => {
+  const core = fakeCore({ applications: [tracked("not_written")] });
+  await pays(core, { connects: { provider: "openai", key: "sk-test-key-WXYZ" } });
+  const { user, dialog } = await launch(resume({ document: null, failed: failure() }), "not_written", core);
+  const cost = "This is 1 to 3 calls to your AI model. Each call likely costs less than $0.17.";
+  expect(dialog.getByRole("alert").textContent).toContain(`Try again${cost}`);
+  core.refusals.set("documents.generate", { code: "store_failed", detail: "the disk is full" });
+  await user.click(dialog.getByRole("button", { name: "Try again" }));
+  await waitFor(() => expect(dialog.getAllByRole("alert").map(({ textContent }) => textContent)).toEqual([expect.stringContaining(cost), expect.stringContaining(cost)]));
 });

@@ -83,6 +83,8 @@ pub enum Reason {
     CreditsOut,
     /// The plan has no use left.
     QuotaExceeded,
+    /// The plan has no use left, and the user did not allow the app to pay for more.
+    ExtraUsageOff,
     /// The provider asked the app to wait.
     RateLimited,
     /// The provider kept failing.

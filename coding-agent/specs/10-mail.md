@@ -86,7 +86,7 @@ Settings, Data, Mail (and the same screen from the Applier's first account wall 
 
 1. What's read: the app connects read-only and looks for mail from job-application systems. It reads the full text only of mail that matches. The sign-in allows reading only, or with an app password the app uses only reads.
 2. Where it goes: the sender, subject, a link or code and a status guess, stored on this machine. No server of ours.
-3. What leaves: the connection to the user's mail provider. With LLM classification on (a separate switch), the sender, subject and first 2,000 characters of matched mail go to the user's LLM provider, on their key.
+3. What leaves: the connection to the user's mail provider. With LLM classification on (a separate switch), the sender, subject and first 2,000 characters of matched mail go to the user's LLM provider. The switch says that each such mail is 1 call to the AI model, and what it likely costs.
 4. Turning it off stops all reading at once. Disconnect deletes the token or password and every signal.
 5. Which mailbox: the screen suggests a fresh address made only for the job search. The app reads every ATS mail in it, and the ATS accounts it creates (step 11) use it as their identity. A separate mailbox keeps the user's personal mail out of reach. A candidate who connects another mailbox picks a folder or a label ([R10.4b][R10.4b]).
 
