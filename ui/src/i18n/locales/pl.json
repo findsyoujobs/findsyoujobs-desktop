@@ -97,7 +97,9 @@
       "hide": "Ukryj je",
       "show": "Pokazuj oferty z niejasnym miejscem",
       "none": "Bez niejasnych miejsc",
-      "means": "Aplikacja nie potrafi ocenić, czy ich miejsce jest jednym z tych, których szukasz."
+      "means": "Aplikacja nie potrafi ocenić, czy ich miejsce jest jednym z tych, których szukasz.",
+      "title": "Miejsce niejasne.",
+      "line": "Aplikacja nie potrafi ocenić, czy to miejsce jest jednym z tych, których szukasz."
     },
     "clear": "Wyczyść wszystko",
     "unopened": "Nie udało się otworzyć ofert",
@@ -145,6 +147,7 @@
     },
     "left_out": {
       "title": "Pominięta.",
+      "moved": "Przeniesiona do „Pominięte”.",
       "line": "Nie pasuje do tej części twojego wyszukiwania: {{part}}.",
       "back": "Przywróć na listę"
     },

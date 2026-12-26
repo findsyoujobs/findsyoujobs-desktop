@@ -97,7 +97,9 @@
       "hide": "Ausblenden",
       "show": "Jobs mit unklarem Ort zeigen",
       "none": "Ohne unklare Orte",
-      "means": "Die App kann nicht erkennen, ob der Ort einer ist, den du suchst."
+      "means": "Die App kann nicht erkennen, ob der Ort einer ist, den du suchst.",
+      "title": "Ort unklar.",
+      "line": "Die App kann nicht erkennen, ob dieser Ort einer ist, den du suchst."
     },
     "clear": "Alle entfernen",
     "unopened": "Deine Jobs konnten nicht geöffnet werden",
@@ -145,6 +147,7 @@
     },
     "left_out": {
       "title": "Weggelassen.",
+      "moved": "Nach „Weggelassen“ verschoben.",
       "line": "Dieser Teil deiner Jobsuche passt nicht: {{part}}.",
       "back": "Zurückholen"
     },

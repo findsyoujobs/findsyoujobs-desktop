@@ -97,7 +97,9 @@
       "hide": "Hide them",
       "show": "Show jobs with an unclear place",
       "none": "No unclear places",
-      "means": "The app can't tell if their place is one you want."
+      "means": "The app can't tell if their place is one you want.",
+      "title": "Place unclear.",
+      "line": "The app can't tell if this place is one you want."
     },
     "clear": "Clear all",
     "unopened": "Your jobs did not open",
@@ -145,6 +147,7 @@
     },
     "left_out": {
       "title": "Left out.",
+      "moved": "Moved to “Left out”.",
       "line": "It misses this part of your job search: {{part}}.",
       "back": "Bring it back"
     },

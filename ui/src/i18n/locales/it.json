@@ -97,7 +97,9 @@
       "hide": "Nascondile",
       "show": "Mostra le offerte con un luogo non chiaro",
       "none": "Senza luoghi non chiari",
-      "means": "L'app non riesce a capire se il loro luogo è uno di quelli che vuoi."
+      "means": "L'app non riesce a capire se il loro luogo è uno di quelli che vuoi.",
+      "title": "Luogo non chiaro.",
+      "line": "L'app non riesce a capire se questo luogo è uno di quelli che vuoi."
     },
     "clear": "Togli tutti",
     "unopened": "Le tue offerte non si sono aperte",
@@ -145,6 +147,7 @@
     },
     "left_out": {
       "title": "Esclusa.",
+      "moved": "Spostata in “Escluse”.",
       "line": "Non corrisponde a questa parte della tua ricerca: {{part}}.",
       "back": "Riportala nell'elenco"
     },

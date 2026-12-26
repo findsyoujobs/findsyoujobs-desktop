@@ -10,7 +10,7 @@ import type { Ready } from "../shell";
 import { Avatar } from "../Avatar";
 import { because, goesOn, joined } from "../usage/holds";
 import { Companies } from "./Companies";
-import { type DiscoverState, type DiscoverStore, type Failed, noFilters, type Scans, type Shown } from "./store";
+import { type DiscoverState, type DiscoverStore, type Failed, leaves, noFilters, type Scans, type Shown } from "./store";
 import { Chips, Filters, filtersOn } from "./Filters";
 import { Needs, type Setting } from "./Fit";
 import { JobDetail, type Tracking } from "./JobDetail";
@@ -494,7 +494,7 @@ function Column({ shell, store, models, state, shown, open, set }: Props & { mod
   );
 }
 
-function Pane({ shell, store, models, state: { jobs, detail, failed, started }, set, applications, track }: Props & Tracking & { models: ModelsStore; set: (setting: Setting) => void }): ReactNode {
+function Pane({ shell, store, models, state: { jobs, view, detail, failed, started }, set, applications, track }: Props & Tracking & { models: ModelsStore; set: (setting: Setting) => void }): ReactNode {
   const { t } = shell;
   switch (detail?.phase) {
     case undefined:
@@ -504,7 +504,7 @@ function Pane({ shell, store, models, state: { jobs, detail, failed, started }, 
     case "unopened":
       return <Failure t={t} title={t("discover.job_unopened")} error={detail.error} again={t("failed.retry")} retry={() => store.select(detail.id)} />;
     case "shown":
-      return <JobDetail shell={shell} store={store} models={models} job={detail.job} failed={failed} missing={jobs.phase === "shown" ? jobs.scoring.missing : null} set={set} starting={started === detail.id} applications={applications} track={track} />;
+      return <JobDetail shell={shell} store={store} models={models} job={detail.job} moved={leaves(detail.job, view.tab)} failed={failed} missing={jobs.phase === "shown" ? jobs.scoring.missing : null} set={set} starting={started === detail.id} applications={applications} track={track} />;
   }
 }
 

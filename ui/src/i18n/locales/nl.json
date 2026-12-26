@@ -97,7 +97,9 @@
       "hide": "Verbergen",
       "show": "Vacatures met een onduidelijke plaats tonen",
       "none": "Geen onduidelijke plaatsen",
-      "means": "De app kan niet zien of hun plaats er een is die je wilt."
+      "means": "De app kan niet zien of hun plaats er een is die je wilt.",
+      "title": "Plaats onduidelijk.",
+      "line": "De app kan niet zien of deze plaats er een is die je wilt."
     },
     "clear": "Alles wissen",
     "unopened": "Je vacatures gingen niet open",
@@ -145,6 +147,7 @@
     },
     "left_out": {
       "title": "Weggelaten.",
+      "moved": "Verplaatst naar “Weggelaten”.",
       "line": "Dit deel van je zoekopdracht past niet: {{part}}.",
       "back": "Terughalen"
     },
