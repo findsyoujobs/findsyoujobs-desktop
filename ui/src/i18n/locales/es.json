@@ -96,7 +96,9 @@
       "hide": "Ocultarlos",
       "show": "Mostrar empleos con un lugar poco claro",
       "none": "Sin lugares poco claros",
-      "means": "La app no puede saber si su lugar es uno de los que buscas."
+      "means": "La app no puede saber si su lugar es uno de los que buscas.",
+      "title": "Lugar poco claro.",
+      "line": "La app no puede saber si este lugar es uno de los que buscas."
     },
     "clear": "Quitar todo",
     "unopened": "Tus empleos no se abrieron",
@@ -144,6 +146,7 @@
     },
     "left_out": {
       "title": "Descartado.",
+      "moved": "Pasó a “Descartados”.",
       "line": "No encaja con esta parte de tu búsqueda: {{part}}.",
       "back": "Traer de vuelta"
     },

@@ -82,9 +82,9 @@ function scansOf(operations: readonly Operation[]): Scans {
   };
 }
 
-/** Tells if the user tracks the job now, or if their new job search took it out of the tab. */
-function hasLeft({ is_tracked, misses }: Job, tab: JobTab): boolean {
-  return is_tracked || (misses !== null && (tab === "all" || tab === "new"));
+/** Tells if a job of this tab is under "Left out" now, because its page or a new job search says that it misses a part. */
+export function leaves({ misses }: Job, tab: JobTab): boolean {
+  return misses !== null && (tab === "all" || tab === "new");
 }
 
 /** Asks the core for the jobs the scans found, and asks again each time a scan or a score moves or the window gets the focus. `tracked` hears that a job became an application. */
@@ -103,6 +103,8 @@ export function startDiscover(tracked: () => void): DiscoverStore {
   let reloading = false;
   let stale = false;
   let shown: View | undefined;
+  /** Whether the user just came to this list, so an open job that is not in it leaves the pane. */
+  let arrives = false;
   const reading = new Set<string>();
 
   function show(change: Partial<DiscoverState>): void {
@@ -114,6 +116,8 @@ export function startDiscover(tracked: () => void): DiscoverStore {
 
   async function loadOnce(): Promise<void> {
     const { view } = state;
+    const hasArrived = arrives;
+    arrives = false;
     try {
       if (!listening) {
         await on("operation.changed", ({ kind }) => {
@@ -134,7 +138,7 @@ export function startDiscover(tracked: () => void): DiscoverStore {
       const first = (list.jobs.find((job) => !job.is_older) ?? list.jobs[0])?.id;
       const id = state.detail?.id ?? first;
       if (id !== undefined) await detail(id);
-      if (state.detail?.phase === "shown" && hasLeft(state.detail.job, view.tab) && state.detail.id !== state.started) {
+      if (hasArrived && state.detail?.phase === "shown" && state.detail.id !== state.started && (state.detail.job.is_tracked || leaves(state.detail.job, view.tab))) {
         show({ detail: undefined });
         if (first !== undefined) await detail(first);
       }
@@ -227,10 +231,12 @@ export function startDiscover(tracked: () => void): DiscoverStore {
     },
     hush: () => show({ hushed: true }),
     refresh() {
+      arrives = true;
       show({ started: undefined });
       void reload();
     },
     look(change) {
+      arrives = true;
       rows = page;
       show({ view: { ...state.view, ...change } });
       void reload();

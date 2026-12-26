@@ -620,6 +620,62 @@ test("a left-out job in the trash shows only the way out of the trash", async ()
   expect(screen.queryByRole("button", { name: "Bring it back" })).toBeNull();
 });
 
+test("R5.37: a job whose place nobody read yet says so in its row and its pane, and one with an unclear place says why", async () => {
+  const core = full();
+  const nowhere = { location: "", names_place: false, is_place_unread: true } as const;
+  core.answers.set("jobs.list", list([row("1", "AI Engineer", nowhere), row("2", "Backend Engineer", { ...nowhere, workplace: "remote", is_place_unread: false })]));
+  core.answers.set("jobs.get", job(nowhere));
+  await launch(core);
+  expect(jobButton("AI Engineer").textContent).toContain("Halcyon Labs · Hybrid · Place not read yet");
+  expect(jobButton("Backend Engineer").textContent).toContain("Halcyon Labs · Remote · No country stated");
+  expect(within(await screen.findByRole("article")).getByText("Halcyon Labs · Hybrid · Place not read yet")).toBeTruthy();
+  expect(screen.queryByText("Place unclear.")).toBeNull();
+
+  core.answers.set("jobs.get", job({ location: "Koregaon Heights", is_place_unclear: true }));
+  await moved("running");
+  const why = await screen.findByText("Place unclear.");
+  expect(why.parentElement?.textContent).toContain("The app can't tell if this place is one you want.");
+});
+
+test.each([
+  ["All", /^All/, "all"],
+  ["New", /^New/, "new"],
+] as const)("R5.10: a job that the app moves to Left out while it is open in %s stays open and says why", async (_, name, tab) => {
+  const core = full();
+  const { user } = await launch(core);
+  const tabs = within(screen.getByRole("group", { name: "Job state" }));
+  await user.click(tabs.getByRole("button", { name }));
+  await vi.waitFor(() => expect(sent(core, "jobs.list").at(-1)).toMatchObject({ tab }));
+  const unclear = { id: "2", title: "Backend Engineer", description: "", is_unread: true, is_place_unclear: true };
+  const read = job({ ...unclear, is_unread: false, is_place_unclear: false, misses: "place", location: "Hanoi, Vietnam" });
+  let answer = (): void => undefined;
+  core.holds.set("jobs.read", new Promise((resolve) => (answer = resolve)));
+  core.answers.set("jobs.get", job(unclear));
+  core.answers.set("jobs.read", read);
+  await user.click(jobButton("Backend Engineer"));
+  await screen.findByRole("article", { name: "Backend Engineer" });
+  const before = sent(core, "jobs.get").length;
+  const opened = (): unknown[] => [...new Set(sent(core, "jobs.get").slice(before).map((input) => JSON.stringify(input)))];
+
+  core.answers.set("jobs.list", list([rows[0] as JobRow]));
+  core.answers.set("jobs.get", read);
+  answer();
+  const pane = within(await screen.findByRole("article", { name: "Backend Engineer" }));
+  const why = await pane.findByText("Moved to “Left out”.");
+  expect(why.parentElement?.textContent).toContain("It misses this part of your job search: Places.");
+  expect(pane.getByText("Halcyon Labs · Hanoi, Vietnam · Hybrid")).toBeTruthy();
+  expect(titles()).toEqual(["AI Engineer"]);
+  expect(await violations()).toEqual([]);
+  const asked = sent(core, "jobs.get").length;
+  await moved("running");
+  await moved("succeeded");
+  await vi.waitFor(() => expect(sent(core, "jobs.get").length).toBeGreaterThan(asked + 1));
+  expect(opened(), "a scan opens no other job").toEqual(['{"id":"2"}']);
+  await user.click(tabs.getByRole("button", { name: /^Closed/ }));
+  await user.click(tabs.getByRole("button", { name }));
+  await vi.waitFor(() => expect(opened(), "another look at the list opens its first job").toContain('{"id":"1"}'));
+});
+
 test("with no job left out there is no tab for them", async () => {
   await launch();
   expect(screen.queryByRole("button", { name: /^Left out/ })).toBeNull();

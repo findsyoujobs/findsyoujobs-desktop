@@ -96,7 +96,9 @@
       "hide": "Esconder essas vagas",
       "show": "Mostrar vagas com local incerto",
       "none": "Sem locais incertos",
-      "means": "O app não consegue saber se o local delas é um dos que você quer."
+      "means": "O app não consegue saber se o local delas é um dos que você quer.",
+      "title": "Local incerto.",
+      "line": "O app não consegue saber se este local é um dos que você quer."
     },
     "clear": "Limpar tudo",
     "unopened": "Suas vagas não abriram",
@@ -144,6 +146,7 @@
     },
     "left_out": {
       "title": "Deixada de fora.",
+      "moved": "Movida para “Deixadas de fora”.",
       "line": "Não combina com esta parte da sua busca: {{part}}.",
       "back": "Trazer de volta"
     },

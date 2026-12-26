@@ -96,7 +96,9 @@
       "hide": "Les masquer",
       "show": "Afficher les offres au lieu incertain",
       "none": "Sans lieu incertain",
-      "means": "L'application ne peut pas dire si leur lieu est un de ceux que vous voulez."
+      "means": "L'application ne peut pas dire si leur lieu est un de ceux que vous voulez.",
+      "title": "Lieu incertain.",
+      "line": "L'application ne peut pas dire si ce lieu est un de ceux que vous voulez."
     },
     "clear": "Tout effacer",
     "unopened": "Vos offres ne se sont pas ouvertes",
@@ -144,6 +146,7 @@
     },
     "left_out": {
       "title": "Écartée.",
+      "moved": "Déplacée dans « Écartées ».",
       "line": "Elle ne correspond pas à cette partie de votre recherche : {{part}}.",
       "back": "La ramener"
     },

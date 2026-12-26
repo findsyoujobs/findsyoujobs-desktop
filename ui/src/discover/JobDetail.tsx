@@ -49,8 +49,8 @@ function Twin({ shell: { t, settings }, store, job, twin }: Props & { twin: Dupl
   );
 }
 
-function States(props: Props) {
-  const { shell, store, job } = props;
+function States(props: Props & { moved: boolean }) {
+  const { shell, store, job, moved } = props;
   const { t, settings } = shell;
   return (
     <>
@@ -62,12 +62,13 @@ function States(props: Props) {
         </State>
       )}
       {job.misses !== null && job.trashed_at === null && (
-        <State icon="filter" title={t("discover.left_out.title")} line={t("discover.left_out.line", { part: t(parts[job.misses]) })}>
+        <State icon="filter" title={t(moved ? "discover.left_out.moved" : "discover.left_out.title")} line={t("discover.left_out.line", { part: t(parts[job.misses]) })}>
           <button type="button" onClick={() => store.restore(job.id)} className={small}>
             {t("discover.left_out.back")}
           </button>
         </State>
       )}
+      {job.is_place_unclear && <State icon="pin" title={t("discover.unclear.title")} line={t("discover.unclear.line")} />}
       {job.closed_at !== null && (
         <State
           icon="clock"
@@ -169,8 +170,8 @@ function Started({ shell: { t }, job, applications, track }: { shell: Ready; job
   );
 }
 
-export function JobDetail(props: Props & Tracking & { failed: Failed | undefined; missing: Missing | null; set: (setting: Setting) => void; starting: boolean }) {
-  const { shell, store, job, failed, missing, set, starting, applications, track } = props;
+export function JobDetail(props: Props & Tracking & { moved: boolean; failed: Failed | undefined; missing: Missing | null; set: (setting: Setting) => void; starting: boolean }) {
+  const { shell, store, job, moved, failed, missing, set, starting, applications, track } = props;
   const { t, settings } = shell;
   const { language } = settings;
   const { url } = job;
@@ -223,7 +224,7 @@ export function JobDetail(props: Props & Tracking & { failed: Failed | undefined
       {act !== undefined && <Failure t={t} title={t(`discover.failed.${act}`)} error={failed?.error} />}
       {failed?.act === "apply" && <NotApplied shell={shell} error={failed.error} set={set} />}
       {job.is_tracked && <Started shell={shell} job={job} applications={applications} track={track} />}
-      <States shell={shell} store={store} job={job} />
+      <States shell={shell} store={store} job={job} moved={moved} />
       <Fit shell={shell} store={store} job={job} missing={missing} failed={failed} />
       <Posting shell={shell} store={store} job={job} failed={failed} />
     </article>
