@@ -15,17 +15,23 @@ use crate::rig::{
     extra_usage, has, lines, soon,
 };
 
-/// What the app was started with, and whether `claude` may see it.
-const VARIABLES: [(&str, bool); 8] = [
-    ("ANTHROPIC_API_KEY", false),
-    ("ANTHROPIC_AUTH_TOKEN", false),
-    ("ANTHROPIC_BASE_URL", false),
-    ("CLAUDE_CODE_USE_BEDROCK", false),
-    ("NODE_OPTIONS", false),
-    ("SOMEONE_ELSES_SECRET", false),
-    ("CLAUDE_CONFIG_DIR", true),
-    ("HTTPS_PROXY", true),
+/// What the app was started with, and `claude` must not see.
+const HIDDEN: [&str; 6] = [
+    "SOMEONE_ELSES_SECRET",
+    "ANTHROPIC_API_KEY",
+    "ANTHROPIC_AUTH_TOKEN",
+    "ANTHROPIC_BASE_URL",
+    "CLAUDE_CODE_USE_BEDROCK",
+    "NODE_OPTIONS",
 ];
+/// What `claude` needs. With no `USER` it finds no sign-in on macOS, with no proxy it finds no network in some
+/// offices, and with no `SystemRoot` it does not start on Windows. The app passes on `SSL_CERT_FILE` and
+/// `SSL_CERT_DIR` too, and this test can't set them, because the app reads its own certificates by them.
+const NEEDED: &str = "USER HOME LOGNAME SHELL TMPDIR TZ LANG LC_ALL LC_CTYPE PATH
+    CLAUDE_CONFIG_DIR CLAUDE_CODE_OAUTH_TOKEN CLAUDE_CODE_GIT_BASH_PATH
+    HTTP_PROXY HTTPS_PROXY ALL_PROXY NO_PROXY http_proxy https_proxy all_proxy no_proxy
+    NODE_EXTRA_CA_CERTS SystemRoot SystemDrive ComSpec PATHEXT TEMP TMP USERNAME USERPROFILE HOMEDRIVE
+    HOMEPATH APPDATA LOCALAPPDATA ProgramData ProgramFiles";
 
 /// Asks for 1 good answer, and gives what `claude` was started with.
 async fn start_of_a_call() -> Result<Value, Box<dyn Error>> {
@@ -129,20 +135,36 @@ async fn r3_4_only_the_user_can_open_the_folder_of_a_call() -> Outcome {
 /// only the variables that the app names.
 #[tokio::test]
 async fn r3_4_claude_sees_only_the_variables_it_needs() -> Outcome {
-    if env::var_os(VARIABLES[0].0).is_none() {
+    if env::var_os(HIDDEN[0]).is_none() {
         let this = "calls::r3_4_claude_sees_only_the_variables_it_needs";
+        let unset = NEEDED
+            .split_whitespace()
+            .filter(|name| env::var_os(name).is_none());
         let mut again = Command::new(env::current_exe()?);
         again
             .args(["--exact", this])
-            .envs(VARIABLES.map(|(name, _)| (name, "x")));
+            .envs(HIDDEN.map(|name| (name, "x")))
+            .envs(unset.map(|name| (name, "C")))
+            .env("TMPDIR", env::temp_dir());
         assert!(again.status()?.success());
         return Ok(());
     }
     let start = start_of_a_call().await?;
     let seen = start["variables"].as_array().ok_or("no variables")?;
-    for (name, may_see) in VARIABLES.into_iter().chain([("PATH", true)]) {
-        assert_eq!(seen.contains(&json!(name)), may_see, "{name} in {seen:?}");
-    }
+    let sees = |name: &str| {
+        let mut seen = seen.iter().filter_map(Value::as_str);
+        seen.any(|seen| match cfg!(windows) {
+            true => seen.eq_ignore_ascii_case(name),
+            false => seen == name,
+        })
+    };
+    let lost: Vec<_> = NEEDED
+        .split_whitespace()
+        .filter(|name| !sees(name))
+        .collect();
+    assert!(lost.is_empty(), "it does not see {lost:?}");
+    let shown: Vec<_> = HIDDEN.into_iter().filter(|name| sees(name)).collect();
+    assert!(shown.is_empty(), "it sees {shown:?}");
     Ok(())
 }
 

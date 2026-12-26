@@ -1,6 +1,7 @@
 //! Whether `claude` is on this computer, and who is signed in to it.
 
 use std::env;
+use std::ffi::OsString;
 #[cfg(unix)]
 use std::fs;
 #[cfg(unix)]
@@ -15,8 +16,18 @@ use serde_json::{Value, json};
 
 use crate::app::App;
 use crate::rig::{
-    CLAUDE, Outcome, Rig, call, has, pays_by_key, plays, signed_in, signed_out, soon, status,
+    CLAUDE, Outcome, Rig, answer, call, has, lines, pays_by_key, plays, signed_in, signed_out,
+    soon, status,
 };
+
+/// Each sends the calls of `claude` to another payer or address than the plan.
+const OVERRIDES: [&str; 3] = [
+    "ANTHROPIC_API_KEY",
+    "ANTHROPIC_AUTH_TOKEN",
+    "ANTHROPIC_BASE_URL",
+];
+/// Set only in a test that started itself again.
+const AGAIN: &str = "FINDSYOUJOBS_TEST_STARTED_ITSELF_AGAIN";
 
 fn found(state: &str, account: Value, plan: Value) -> Value {
     json!({ "provider": CLAUDE, "state": state, "account": account, "plan": plan, "variable": null })
@@ -127,13 +138,11 @@ async fn r4_31_a_tool_that_pays_by_api_key_is_no_subscription() -> Outcome {
 #[tokio::test]
 async fn r4_31_a_variable_that_names_a_key_or_an_address_is_no_plan_and_gets_named() -> Outcome {
     let this = "status::r4_31_a_variable_that_names_a_key_or_an_address_is_no_plan_and_gets_named";
-    let names = [
-        "ANTHROPIC_API_KEY",
-        "ANTHROPIC_AUTH_TOKEN",
-        "ANTHROPIC_BASE_URL",
-    ];
-    let Some(set) = names.into_iter().find(|name| env::var_os(name).is_some()) else {
-        for name in names {
+    let set = OVERRIDES
+        .into_iter()
+        .find(|name| env::var_os(name).is_some());
+    let Some(set) = set else {
+        for name in OVERRIDES {
             let mut again = Command::new(env::current_exe()?);
             let again = again.args(["--exact", this]).env(name, "x");
             assert!(again.status()?.success(), "{name}");
@@ -152,6 +161,31 @@ async fn r4_31_a_variable_that_names_a_key_or_an_address_is_no_plan_and_gets_nam
     let refused = app.work().await.err().ok_or("it worked")?;
     assert_eq!(refused.code(), ErrorCode::CliOverridden);
     assert!(app.folder.log(CLAUDE)?.is_empty(), "it was started");
+    Ok(())
+}
+
+/// Some users turn a variable off by an empty value, and `claude` then goes on the plan.
+#[tokio::test]
+async fn r4_31_a_key_or_address_variable_with_no_value_leaves_the_plan_as_it_is() -> Outcome {
+    if env::var_os(AGAIN).is_none() {
+        let this = "status::r4_31_a_key_or_address_variable_with_no_value_leaves_the_plan_as_it_is";
+        let mut again = Command::new(env::current_exe()?);
+        again
+            .args(["--exact", this])
+            .env(AGAIN, "x")
+            .envs(OVERRIDES.map(|name| (name, "")));
+        assert!(again.status()?.success());
+        return Ok(());
+    }
+    for name in OVERRIDES {
+        assert_eq!(env::var_os(name), Some(OsString::new()), "{name}");
+    }
+    let app = App::new().await?;
+    app.folder
+        .install(CLAUDE, &plays(call(&lines(&answer("OK")))))?;
+    assert_eq!(app.check(CLAUDE).await?["state"], "signed_in");
+    app.connect(CLAUDE).await?;
+    assert_eq!(app.work().await?, "OK");
     Ok(())
 }
 

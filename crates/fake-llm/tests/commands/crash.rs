@@ -17,6 +17,10 @@ use crate::rig::{CLAUDE, Folder, Grandchild, Outcome, REPLY, Rig, answer, lines,
 
 const FOLDER: &str = "FINDSYOUJOBS_TEST_FOLDER_OF_THE_KILLED_APP";
 
+/// Where the killed app ran. The user can fly to another time zone, or change the language, before the next
+/// start, and the start time of a program must read the same.
+const ELSEWHERE: [(&str, &str); 2] = [("TZ", "Pacific/Kiritimati"), ("LC_ALL", "de_DE.UTF-8")];
+
 /// The app that a test kills: it asks for an answer that never comes.
 async fn asks(folder: OsString) -> Outcome {
     let mut rig = Rig::new()?;
@@ -45,6 +49,7 @@ impl Running {
         let app = Command::new(env::current_exe()?)
             .args(["--exact", test])
             .env(FOLDER, folder.path())
+            .envs(ELSEWHERE)
             .stdout(Stdio::null())
             .spawn()?;
         Ok(Self {

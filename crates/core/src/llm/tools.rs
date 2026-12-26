@@ -469,15 +469,17 @@ async fn run<T>(
 const BESIDE_ITS_WATCH: &str =
     r#"( { read -r _; kill -KILL 0; } <&2 >/dev/null & ) && exec "$0" "$@""#;
 
-/// Starts a program that ends with the app, and gives its standard error. Starts take turns, because macOS
-/// makes a socket or a pipe first and hides it from child processes after. A program that started in between
-/// would hold it open.
+/// A start holds this from its first socket to its last. macOS makes a socket or a pipe first and hides it
+/// from child processes after, so a program that started in between would hold it open.
+#[cfg(unix)]
+static START: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// Starts a program that ends with the app, and gives its standard error.
 #[cfg(unix)]
 fn spawn(
     program: &Path,
     set_up: impl FnOnce(&mut Command),
 ) -> io::Result<(Tree, impl AsyncRead + Unpin)> {
-    static START: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let _my_turn = START.lock().unwrap_or_else(PoisonError::into_inner);
     let (ours, theirs) = UnixStream::pair()?;
     let mut command = CommandWrap::with_new("/bin/sh", |command| {
@@ -591,5 +593,54 @@ impl Drop for Folder {
         {
             eprintln!("the file {} stays: {error}", self.record.display());
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[cfg(unix)]
+    use std::cell::Cell;
+    use std::pin::pin;
+
+    use futures_util::FutureExt;
+
+    use super::*;
+
+    /// The moment in which another start does harm is too short to hit, so this looks at what keeps every
+    /// other start out of it.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn r3_4_no_tool_starts_in_the_middle_of_the_start_of_another() -> io::Result<()> {
+        let is_alone = Cell::new(false);
+        let set_up = |command: &mut Command| {
+            command.args(["-c", ":"]);
+            is_alone.set(START.try_lock().is_err());
+        };
+        let (mut tree, _stderr) = spawn(Path::new("/bin/sh"), set_up)?;
+        tree.end().await?;
+        assert!(is_alone.get());
+        Ok(())
+    }
+
+    /// The store is closed by then, so a call that gets its turn in the quit can't read what it needs.
+    #[tokio::test]
+    async fn r2_42_a_call_that_waits_for_its_turn_ends_when_the_app_quits() -> Result<(), CoreError>
+    {
+        let tools = Tools::in_folders(OsString::new(), Path::new(""));
+        let installed = Installed {
+            program: PathBuf::new(),
+            path: OsString::new(),
+            running: Arc::clone(&tools.running),
+        };
+        let mut turns = Vec::new();
+        for _ in 0..MOST_AT_ONCE {
+            turns.push(installed.turn().await?);
+        }
+        let mut waits = pin!(installed.turn());
+        assert!(waits.as_mut().now_or_never().is_none(), "it had a turn");
+        tools.quit().await;
+        let ended = waits.now_or_never().and_then(Result::err);
+        assert_eq!(ended.map(|error| error.code()), Some(ErrorCode::Cancelled));
+        Ok(())
     }
 }
