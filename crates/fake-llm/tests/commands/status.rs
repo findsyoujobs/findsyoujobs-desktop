@@ -1,6 +1,5 @@
 //! Whether `claude` is on this computer, and who is signed in to it.
 
-#[cfg(unix)]
 use std::env;
 #[cfg(unix)]
 use std::fs;
@@ -8,6 +7,7 @@ use std::fs;
 use std::os::unix::fs::PermissionsExt;
 #[cfg(unix)]
 use std::path::PathBuf;
+use std::process::Command;
 
 use findsyoujobs_core::error::ErrorCode;
 #[cfg(unix)]
@@ -15,10 +15,12 @@ use findsyoujobs_core::llm::Tools;
 use serde_json::{Value, json};
 
 use crate::app::App;
-use crate::rig::{CLAUDE, Outcome, Rig, has, pays_by_key, signed_in, signed_out, soon, status};
+use crate::rig::{
+    CLAUDE, Outcome, Rig, call, has, pays_by_key, plays, signed_in, signed_out, soon, status,
+};
 
 fn found(state: &str, account: Value, plan: Value) -> Value {
-    json!({ "provider": CLAUDE, "state": state, "account": account, "plan": plan })
+    json!({ "provider": CLAUDE, "state": state, "account": account, "plan": plan, "variable": null })
 }
 
 fn alone(state: &str) -> Value {
@@ -119,6 +121,38 @@ async fn r4_31_a_tool_that_pays_by_api_key_is_no_subscription() -> Outcome {
         let refused = app.connect(CLAUDE).await.err().map(|error| error.code());
         assert_eq!(refused, Some(ErrorCode::CliPaysPerCall));
     }
+    Ok(())
+}
+
+/// `claude auth status` reports a plan also when 1 of these sends each call to another payer or address.
+#[tokio::test]
+async fn r4_31_a_variable_that_names_a_key_or_an_address_is_no_plan_and_gets_named() -> Outcome {
+    let this = "status::r4_31_a_variable_that_names_a_key_or_an_address_is_no_plan_and_gets_named";
+    let names = [
+        "ANTHROPIC_API_KEY",
+        "ANTHROPIC_AUTH_TOKEN",
+        "ANTHROPIC_BASE_URL",
+    ];
+    let Some(set) = names.into_iter().find(|name| env::var_os(name).is_some()) else {
+        for name in names {
+            let mut again = Command::new(env::current_exe()?);
+            let again = again.args(["--exact", this]).env(name, "x");
+            assert!(again.status()?.success(), "{name}");
+        }
+        return Ok(());
+    };
+    let app = App::new().await?;
+    app.folder.install(CLAUDE, &plays(call("")))?;
+    let mut expected = alone("overridden");
+    expected["variable"] = json!(set);
+    assert_eq!(app.check(CLAUDE).await?, expected);
+    let refused = app.connect(CLAUDE).await.err().ok_or("it connected")?;
+    assert_eq!(refused.code(), ErrorCode::CliOverridden);
+    assert!(refused.detail().contains(set), "{refused}");
+    app.connect_unchecked().await?;
+    let refused = app.work().await.err().ok_or("it worked")?;
+    assert_eq!(refused.code(), ErrorCode::CliOverridden);
+    assert!(app.folder.log(CLAUDE)?.is_empty(), "it was started");
     Ok(())
 }
 

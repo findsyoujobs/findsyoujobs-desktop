@@ -432,6 +432,7 @@ fn fails_every_call(code: ErrorCode) -> bool {
             | ErrorCode::CliMissing
             | ErrorCode::CliSignedOut
             | ErrorCode::CliPaysPerCall
+            | ErrorCode::CliOverridden
             | ErrorCode::CliUnsupported
             | ErrorCode::KeychainUnavailable
             | ErrorCode::AddressInvalid

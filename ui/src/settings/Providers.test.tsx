@@ -11,6 +11,8 @@ import { type FakeCore, fakeCore, fakeDisplay, hold, openPage, openSettings } fr
 const resume: Resume = { markdown: "# Asha Raman", version: 1, source_format: "md", source_filename: "asha.md", updated_at: 0, warnings: [] };
 const asha: Partial<Subscription> = { state: "signed_in", account: "asha@example.com", plan: "max" };
 const noPlan = /^No AI app is signed in on this computer\./;
+const overridden = { state: "overridden", variable: "PLAN_ADDRESS" } as const;
+const overriddenLine = "PLAN_ADDRESS is set on this computer, and it points Claude Code away from your plan.";
 const refusedLine = "Your last call was refused. To sign in again, type this in Terminal:";
 const runs = "For each AI call, the app runs Claude Code on this computer, with its own tools switched off. Each call counts toward your plan's limits.";
 /** The plans whose tool can't turn its own tools off. */
@@ -597,6 +599,23 @@ async function planInUse(): Promise<{ core: FakeCore; user: UserEvent }> {
   return { core, user };
 }
 
+test("a plan whose tool a variable points elsewhere names the variable, and offers no press that can't help", async () => {
+  const { core } = await planInUse();
+  core.models.plans.set("claude", overridden);
+  fireEvent.focus(window);
+  await vi.waitFor(() => expect(row("Claude Code").textContent).toContain(`${overriddenLine} Remove it, then open the app again.`));
+  expect(row("Claude Code").textContent).toContain("Not working");
+  expect(row("Claude Code").textContent).not.toContain("claude auth login");
+  expect(within(row("Claude Code")).getAllByRole("button").map(({ textContent }) => textContent)).toEqual(["Remove"]);
+});
+
+test("in onboarding, a plan whose tool a variable points elsewhere can't be picked, and its row says why", async () => {
+  await step({ claude: overridden });
+  await vi.waitFor(() => expect(row("Claude Code").textContent).toContain(overriddenLine));
+  expect(screen.getByRole<HTMLInputElement>("radio", { name: "Claude Code" }).disabled).toBe(true);
+  expect(document.body.textContent).not.toContain("No AI app is signed in on this computer.");
+});
+
 /** The end of a job's score, which the core sends for real work. */
 async function scoreEnds(error_code: ErrorCode | null): Promise<void> {
   await emit(eventChannel, { type: "operation.changed", id: "score-1", kind: "score", state: error_code ? "failed" : "succeeded", error_code, progress: null, progress_note: null });
@@ -606,6 +625,7 @@ test.each([
   ["cli_signed_out", { state: "signed_out" }, "Nobody is signed in to this plan. Sign in, then try again.", "Installed, but not signed in."],
   ["cli_pays_per_call", { state: "pays_per_call" }, "The command-line tool for this plan is signed in with an API key, which pays for each call.", "Signed in with an API key, which pays for each call."],
   ["cli_missing", { state: "missing" }, "The command-line tool for this plan is not on this computer.", "Not on this computer."],
+  ["cli_overridden", overridden, "A variable on this computer points the tool of this plan to a key or to another address.", overriddenLine],
 ] as const)("in Settings, a Connect that ends in %s says so, and the row stops saying that the plan is ready", async (code, plan, message, line) => {
   const core = fakeCore();
   core.models.plans.set("claude", asha);
@@ -685,6 +705,7 @@ test.each([
   ["cli_signed_out", { state: "signed_out" }, "Installed, but not signed in."],
   ["cli_pays_per_call", { state: "pays_per_call" }, "Signed in with an API key, which pays for each call."],
   ["cli_missing", { state: "missing" }, "Not on this computer."],
+  ["cli_overridden", overridden, overriddenLine],
 ] as const)("work that ends in %s asks again who is signed in to the plan, with no focus and no press", async (code, plan, line) => {
   const { core } = await planInUse();
   const before = asked(core, "llm.subscriptions.check").length;

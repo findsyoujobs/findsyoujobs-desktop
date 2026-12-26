@@ -42,8 +42,23 @@ pub(super) const SIGN_IN: &str = "claude auth login";
 pub(super) const INSTALL_PAGE: &str = "https://code.claude.com/docs/en/setup";
 pub(super) const SYSTEM_FILE: &str = "system.md";
 
-/// If `claude` finds one of these, it pays by the key and not by the plan.
-const KEYS: [&str; 2] = ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"];
+/// Each names a key, which pays for every call, or an address that gets the calls in place of Anthropic. The
+/// candidate who set one may mean that and not the plan, so the app refuses the plan and names the variable.
+const OVERRIDES: [&str; 3] = [
+    "ANTHROPIC_API_KEY",
+    "ANTHROPIC_AUTH_TOKEN",
+    "ANTHROPIC_BASE_URL",
+];
+
+/// All that `claude` gets of the app's own environment, beside the `PATH`: who the candidate is and where
+/// their files are, their language, their sign-in to the plan, and the way to the network that they set up.
+/// The last 2 lines are for Windows. On macOS `claude` finds its sign-in only with `USER`.
+const PASSED_ON: &str = "HOME USER LOGNAME SHELL TMPDIR TZ LANG LC_ALL LC_CTYPE
+    CLAUDE_CONFIG_DIR CLAUDE_CODE_OAUTH_TOKEN CLAUDE_CODE_GIT_BASH_PATH
+    HTTP_PROXY HTTPS_PROXY ALL_PROXY NO_PROXY http_proxy https_proxy all_proxy no_proxy
+    NODE_EXTRA_CA_CERTS SSL_CERT_FILE SSL_CERT_DIR
+    SystemRoot SystemDrive ComSpec PATHEXT TEMP TMP USERNAME USERPROFILE HOMEDRIVE HOMEPATH
+    APPDATA LOCALAPPDATA ProgramData ProgramFiles";
 
 const COMPLAINT_LIMIT: u64 = 1024 * 1024;
 
@@ -228,6 +243,8 @@ pub(super) enum SignIn {
     Nobody,
     /// Someone who pays for each call, by an API key.
     PaysPerCall,
+    /// The app was started with this variable of [`OVERRIDES`].
+    Overridden(&'static str),
     Plan {
         account: Option<String>,
         plan: Option<String>,
@@ -245,6 +262,10 @@ struct Status {
 
 impl Installed {
     pub(super) async fn sign_in(&self, clock: &Clock) -> Result<SignIn, CoreError> {
+        let is_set = |name: &&str| env::var_os(name).is_some_and(|value| !value.is_empty());
+        if let Some(name) = OVERRIDES.into_iter().find(is_set) {
+            return Ok(SignIn::Overridden(name));
+        }
         let start = Start {
             args: ["auth", "status", "--json"].map(str::to_owned).into(),
             ..Start::default()
@@ -330,6 +351,8 @@ enum Stop<T> {
     Failed(CoreError),
 }
 
+/// Runs a program. `claude` gets a `path` and only what [`PASSED_ON`] names. The candidate's own shell, which
+/// is asked for that path, gets the environment as the app has it.
 async fn run<T>(
     program: &Path,
     path: Option<&OsStr>,
@@ -346,10 +369,9 @@ async fn run<T>(
             .stdin(Stdio::piped())
             .stdout(Stdio::piped());
         if let Some(path) = path {
-            command.env("PATH", path);
-        }
-        for key in KEYS {
-            command.env_remove(key);
+            let kept = PASSED_ON.split_whitespace();
+            let kept = kept.filter_map(|name| Some((name, env::var_os(name)?)));
+            command.env_clear().envs(kept).env("PATH", path);
         }
     });
     let (mut tree, stderr) = started.map_err(broken)?;

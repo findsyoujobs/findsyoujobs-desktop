@@ -75,6 +75,20 @@ impl App {
         self.call("llm.providers.connect", input).await
     }
 
+    /// Gives Claude the scoring in the store, as an earlier connect did.
+    pub async fn connect_unchecked(&self) -> Outcome {
+        let connect = |db: &_| {
+            rows::connect(db, CLAUDE, None, false, None, START)?;
+            let route = Route {
+                kind: "score".to_owned(),
+                provider: Some(CLAUDE.to_owned()),
+                model: Some("m".to_owned()),
+            };
+            rows::set_route(db, &route)
+        };
+        Ok(self.ctx.store.write(connect).await?)
+    }
+
     async fn known(&self, provider: &str) -> Result<Value, Box<dyn Error>> {
         let list = self.call("llm.providers.list", json!({})).await?;
         let rows = list["providers"].as_array().ok_or("no providers")?;
@@ -100,7 +114,7 @@ impl App {
         Ok(self.known(provider).await?["connection"]["last_test"].clone())
     }
 
-    async fn work(&self) -> Result<String, CoreError> {
+    pub async fn work(&self) -> Result<String, CoreError> {
         let request = Request {
             kind: Kind::Score,
             system: SYSTEM.to_owned(),

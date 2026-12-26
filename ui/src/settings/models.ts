@@ -26,7 +26,7 @@ export type Kept = {
   failed: { error: unknown } | undefined;
 };
 /** How a call ends once the sign-in of a plan changed. */
-const signInErrors: readonly (ErrorCode | null)[] = ["auth_failed", "cli_missing", "cli_signed_out", "cli_pays_per_call"];
+const signInErrors: readonly (ErrorCode | null)[] = ["auth_failed", "cli_missing", "cli_signed_out", "cli_pays_per_call", "cli_overridden"];
 /** Where Ollama answers, shown as an example. */
 export const exampleAddress = "http://localhost:11434/v1";
 

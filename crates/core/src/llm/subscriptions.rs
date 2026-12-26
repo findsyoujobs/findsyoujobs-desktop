@@ -22,6 +22,8 @@ pub struct Subscription {
     pub account: Option<String>,
     /// The maker's own word for the plan, such as `pro`, or null when the tool names none.
     pub plan: Option<String>,
+    /// The variable of `overridden`, or null.
+    pub variable: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -32,6 +34,8 @@ pub enum SubscriptionState {
     SignedOut,
     /// Signed in with an API key, so each call costs money and no plan covers it.
     PaysPerCall,
+    /// The app was started with a variable that names a key or another address for the calls.
+    Overridden,
     SignedIn,
 }
 
@@ -43,20 +47,29 @@ pub async fn check(ctx: Ctx, input: ProviderInput) -> Result<Subscription, CoreE
         let detail = format!("{} is no plan of a tool", provider.name());
         return Err(CoreError::new(ErrorCode::InvalidInput, detail));
     }
-    let (state, account, plan) = match ctx.tools.find(&ctx.clock).await? {
-        None => (SubscriptionState::Missing, None, None),
-        Some(installed) => match installed.sign_in(&ctx.clock).await? {
-            SignIn::Nobody => (SubscriptionState::SignedOut, None, None),
-            SignIn::PaysPerCall => (SubscriptionState::PaysPerCall, None, None),
-            SignIn::Plan { account, plan } => (SubscriptionState::SignedIn, account, plan),
-        },
-    };
-    Ok(Subscription {
+    let mut found = Subscription {
         provider,
-        state,
-        account,
-        plan,
-    })
+        state: SubscriptionState::Missing,
+        account: None,
+        plan: None,
+        variable: None,
+    };
+    let Some(installed) = ctx.tools.find(&ctx.clock).await? else {
+        return Ok(found);
+    };
+    found.state = match installed.sign_in(&ctx.clock).await? {
+        SignIn::Nobody => SubscriptionState::SignedOut,
+        SignIn::PaysPerCall => SubscriptionState::PaysPerCall,
+        SignIn::Overridden(name) => {
+            found.variable = Some(name.to_owned());
+            SubscriptionState::Overridden
+        }
+        SignIn::Plan { account, plan } => {
+            (found.account, found.plan) = (account, plan);
+            SubscriptionState::SignedIn
+        }
+    };
+    Ok(found)
 }
 
 /// Fails unless the tool is signed in to a plan now. The candidate can sign out, or sign in with an API
@@ -64,10 +77,11 @@ pub async fn check(ctx: Ctx, input: ProviderInput) -> Result<Subscription, CoreE
 pub(super) async fn on_a_plan(clock: &Clock, tool: &Installed) -> Result<(), CoreError> {
     let (code, why) = match tool.sign_in(clock).await? {
         SignIn::Plan { .. } => return Ok(()),
-        SignIn::Nobody => (ErrorCode::CliSignedOut, "nobody is signed in to"),
-        SignIn::PaysPerCall => (ErrorCode::CliPaysPerCall, "an API key pays for"),
+        SignIn::Nobody => (ErrorCode::CliSignedOut, "nobody is signed in"),
+        SignIn::PaysPerCall => (ErrorCode::CliPaysPerCall, "an API key pays"),
+        SignIn::Overridden(name) => (ErrorCode::CliOverridden, name),
     };
-    Err(CoreError::new(code, format!("{why} {PROGRAM}")))
+    Err(CoreError::new(code, format!("{PROGRAM}: {why}")))
 }
 
 /// The tool as a call needs it.

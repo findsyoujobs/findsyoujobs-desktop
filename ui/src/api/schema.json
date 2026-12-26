@@ -1134,6 +1134,7 @@
         "cli_missing",
         "cli_signed_out",
         "cli_pays_per_call",
+        "cli_overridden",
         "cli_unsupported",
         "keychain_unavailable",
         "score_unparseable",
@@ -4715,13 +4716,21 @@
         },
         "state": {
           "$ref": "#/$defs/SubscriptionState"
+        },
+        "variable": {
+          "description": "The variable of `overridden`, or null.",
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "required": [
         "provider",
         "state",
         "account",
-        "plan"
+        "plan",
+        "variable"
       ],
       "title": "Subscription",
       "type": "object"
@@ -4739,6 +4748,11 @@
         {
           "const": "pays_per_call",
           "description": "Signed in with an API key, so each call costs money and no plan covers it.",
+          "type": "string"
+        },
+        {
+          "const": "overridden",
+          "description": "The app was started with a variable that names a key or another address for the calls.",
           "type": "string"
         }
       ],

@@ -243,6 +243,7 @@ The AI model comes before the resume, so Build my profile can call the model (Fl
 | "Claude Code", signed in | "asha.raman@example.com · Max plan · nothing extra to pay" | A "Ready" pill, and in Settings "Connect". Until it is connected, a line below says what its calls run |
 | "Claude Code", signed out | "Installed, but not signed in. To sign in, type this in Terminal:", over `claude auth login` | A "Sign in needed" pill, and "Try again" |
 | "Claude Code", signed in with an API key | "Signed in with an API key, which pays for each call. To use your plan, type this in Terminal:", over the same command | A "Sign in needed" pill, and "Try again" |
+| "Claude Code", while the app's environment names a key or another address | "{{variable}} is set on this computer, and it points Claude Code away from your plan. Remove it, then open the app again." | A "Not working" pill, and "Remove" once it is connected |
 | "Claude Code", missing | "Not on this computer. Install it to use your Claude plan." | A "Not installed" pill, and "How to install" |
 | "Claude Code", used up, and Claude goes on for money | "asha.raman@example.com · Max plan · used up, so each call costs extra" | A "Ready" pill |
 | "Claude Code", connected, and its last call was refused | "Your last call was refused. To sign in again, type this in Terminal:" | A "Not working" pill, "Try again", and in Settings "Connect" and "Remove" |

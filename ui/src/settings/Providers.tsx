@@ -64,7 +64,7 @@ function optionName(t: Translate, { provider, company }: KnownProvider, isOnly: 
 }
 
 /** What the sign-in of a plan says before the user connects it. It says nothing until the tool answers. */
-const plans = { missing: "missing", signed_out: "sign_in", pays_per_call: "sign_in", signed_in: "ready" } as const satisfies Record<Subscription["state"], Health>;
+const plans = { missing: "missing", signed_out: "sign_in", pays_per_call: "sign_in", overridden: "failed", signed_in: "ready" } as const satisfies Record<Subscription["state"], Health>;
 
 /** Tells if a tool is on this computer, and nobody is signed in to its plan or the company refused who is. */
 function needsSignIn(kept: Kept, { provider, command, connection }: KnownProvider): boolean {
@@ -119,6 +119,8 @@ function planLine({ shell: { t }, kept, known: { provider, connection, billing }
       return t("models.plan.signed_out");
     case "pays_per_call":
       return t("models.plan.pays_per_call");
+    case "overridden":
+      return t("models.plan.overridden", { variable: plan.variable });
     case "signed_in": {
       const name = plan.plan === null ? null : t("models.plan.name", { plan: plan.plan.charAt(0).toUpperCase() + plan.plan.slice(1) });
       return [plan.account ?? t("models.plan.signed_in"), name, t(billing === "per_call" ? "models.plan.extra" : "models.plan.covers")].filter((part) => part !== null).join(" · ");
@@ -358,6 +360,7 @@ function Buttons({ shell, store, usage, inOnboarding, kept, known, holds, health
         </>
       );
     }
+    if (state === "overridden") return remove;
   }
   if (connection === null) return command === null && button(t(provider === "local" ? "models.set_up" : "models.add_key"), edit);
   const canGetWork = !inOnboarding && health === "ready" && !kept.routes.every((route) => route.provider === provider && route.model !== null);
@@ -467,7 +470,7 @@ function CompanyRow(props: KeptProps & { company: Company; options: readonly Kno
 
 /** Tells if every plan answered that nobody is signed in. A plan that gave no answer says nothing. */
 function hasNoPlan(kept: Kept): boolean {
-  const isSignedOut = (provider: Provider): boolean => ![undefined, "signed_in"].includes(subscriptionOf(kept, provider)?.state);
+  const isSignedOut = (provider: Provider): boolean => ![undefined, "signed_in", "overridden"].includes(subscriptionOf(kept, provider)?.state);
   return kept.providers.every(({ provider, command, connection }) => connection === null && (command === null || isSignedOut(provider)));
 }
 

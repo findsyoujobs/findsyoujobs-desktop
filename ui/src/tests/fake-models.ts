@@ -33,7 +33,7 @@ const offered: Readonly<Record<Provider, readonly string[]>> = {
   opencode: ["glm-small"],
   local: ["llama"],
 };
-const signInErrors = { missing: "cli_missing", signed_out: "cli_signed_out", pays_per_call: "cli_pays_per_call" } as const satisfies Partial<Record<Subscription["state"], ErrorCode>>;
+const signInErrors = { missing: "cli_missing", signed_out: "cli_signed_out", pays_per_call: "cli_pays_per_call", overridden: "cli_overridden" } as const satisfies Partial<Record<Subscription["state"], ErrorCode>>;
 /** An error as the core sends it. */
 function refusal(code: ErrorCode): Error {
   return Object.assign(new Error(code), { code, detail: "" });
@@ -67,7 +67,7 @@ export function fakeModels(waits: () => boolean) {
   }
 
   function check(provider: Provider): Subscription {
-    return { provider, state: "missing", account: null, plan: null, ...plans.get(provider) };
+    return { provider, state: "missing", account: null, plan: null, variable: null, ...plans.get(provider) };
   }
 
   function connect({ provider, key, base_url }: Input<"llm.providers.connect">): Providers {

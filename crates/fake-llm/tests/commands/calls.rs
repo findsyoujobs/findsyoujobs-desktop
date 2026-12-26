@@ -15,7 +15,17 @@ use crate::rig::{
     extra_usage, has, lines, soon,
 };
 
-const KEYS: [&str; 2] = ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"];
+/// What the app was started with, and whether `claude` may see it.
+const VARIABLES: [(&str, bool); 8] = [
+    ("ANTHROPIC_API_KEY", false),
+    ("ANTHROPIC_AUTH_TOKEN", false),
+    ("ANTHROPIC_BASE_URL", false),
+    ("CLAUDE_CODE_USE_BEDROCK", false),
+    ("NODE_OPTIONS", false),
+    ("SOMEONE_ELSES_SECRET", false),
+    ("CLAUDE_CONFIG_DIR", true),
+    ("HTTPS_PROXY", true),
+];
 
 /// Asks for 1 good answer, and gives what `claude` was started with.
 async fn start_of_a_call() -> Result<Value, Box<dyn Error>> {
@@ -115,25 +125,24 @@ async fn r3_4_only_the_user_can_open_the_folder_of_a_call() -> Outcome {
     Ok(())
 }
 
-/// The app would pay by the key and not by the plan, if `claude` found one.
+/// A key makes the user pay for each call, and an address sends their resume somewhere else. So `claude` gets
+/// only the variables that the app names.
 #[tokio::test]
-async fn r3_4_claude_sees_no_api_key_of_the_environment() -> Outcome {
-    if env::var_os(KEYS[0]).is_none() {
-        let this = "calls::r3_4_claude_sees_no_api_key_of_the_environment";
+async fn r3_4_claude_sees_only_the_variables_it_needs() -> Outcome {
+    if env::var_os(VARIABLES[0].0).is_none() {
+        let this = "calls::r3_4_claude_sees_only_the_variables_it_needs";
         let mut again = Command::new(env::current_exe()?);
         again
             .args(["--exact", this])
-            .envs(KEYS.map(|key| (key, "x")));
+            .envs(VARIABLES.map(|(name, _)| (name, "x")));
         assert!(again.status()?.success());
         return Ok(());
     }
     let start = start_of_a_call().await?;
-    let variables = start["variables"].as_array().ok_or("no variables")?;
-    assert!(!variables.is_empty());
-    let key = variables
-        .iter()
-        .find(|name| KEYS.iter().any(|key| *name == key));
-    assert_eq!(key, None);
+    let seen = start["variables"].as_array().ok_or("no variables")?;
+    for (name, may_see) in VARIABLES.into_iter().chain([("PATH", true)]) {
+        assert_eq!(seen.contains(&json!(name)), may_see, "{name} in {seen:?}");
+    }
     Ok(())
 }
 
