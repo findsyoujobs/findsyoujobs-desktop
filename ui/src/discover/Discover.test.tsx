@@ -410,22 +410,32 @@ test("R5.33: a search, a tab, a filter and the order each ask the core, and the 
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
-test("the count beside Discover is the count of the tab All", async () => {
+test("R5.33: the count beside Discover is the whole list, and only the tabs follow the filters and the search", async () => {
   const core = full();
   core.answers.set("jobs.list", list(rows, { counts: { all: 28, new: 5, closed: 0, trashed: 4, left_out: 0 }, hidden: 90, unfiltered: 118 }));
-  await launch(core);
-  expect(press("Discover").textContent).toBe("Discover28");
+  const { user } = await launch(core);
+  expect(press("Discover").textContent).toBe("Discover118");
   expect(screen.getByRole("button", { name: "All28" })).toBeTruthy();
   expect(screen.getByText("Jobs your filters hide: 90")).toBeTruthy();
+  core.answers.set("jobs.list", list(rows, { counts: { all: 3, new: 1, closed: 0, trashed: 0, left_out: 0 }, unfiltered: 118 }));
+  await user.type(screen.getByRole("searchbox", { name: "Search jobs" }), "k");
+  expect(await screen.findByRole("button", { name: "All3" })).toBeTruthy();
+  expect(press("Discover").textContent).toBe("Discover118");
+});
+
+test("the search box leaves the words as the candidate types them", async () => {
+  await launch();
+  const { autocapitalize, autocorrect, spellcheck } = Object.fromEntries([...screen.getByRole("searchbox", { name: "Search jobs" }).attributes].map(({ name, value }) => [name, value]));
+  expect({ autocapitalize, autocorrect, spellcheck }).toEqual({ autocapitalize: "off", autocorrect: "off", spellcheck: "false" });
 });
 
 test("the count beside Discover follows a job search that changes in Settings", async () => {
   const core = full();
-  core.answers.set("jobs.list", list(rows, { counts: { all: 50, new: 0, closed: 0, trashed: 0, left_out: 142 } }));
+  core.answers.set("jobs.list", list(rows, { counts: { all: 50, new: 0, closed: 0, trashed: 0, left_out: 142 }, unfiltered: 50 }));
   const { user } = await launch(core);
   await openSettings(user);
   await user.click(press("Job search"));
-  core.answers.set("jobs.list", list(rows, { counts: { all: 192, new: 0, closed: 0, trashed: 0, left_out: 0 } }));
+  core.answers.set("jobs.list", list(rows, { counts: { all: 192, new: 0, closed: 0, trashed: 0, left_out: 0 }, unfiltered: 192 }));
   await user.type(await screen.findByRole("combobox", { name: "Add a title" }), "PM{Enter}");
   await vi.waitFor(() => expect(press("Discover").textContent).toBe("Discover192"));
 });

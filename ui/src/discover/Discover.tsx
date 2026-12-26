@@ -429,6 +429,9 @@ function Column({ shell, store, state, shown, open, set }: Props & { shown: Show
             type="search"
             aria-label={t("discover.search")}
             placeholder={t("discover.search")}
+            autoCapitalize="off"
+            autoCorrect="off"
+            spellCheck={false}
             value={view.search}
             onChange={({ target }) => store.look({ search: target.value })}
             className="h-[38px] min-w-0 flex-1 rounded-[10px] bg-fill px-3 text-[13.5px] placeholder:text-ink3"
