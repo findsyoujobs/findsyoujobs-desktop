@@ -162,6 +162,12 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
             ("jobs.get", Cost::Free, Reversibility::Read, true),
             ("jobs.list", Cost::Free, Reversibility::Read, true),
             (
+                "jobs.read",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
                 "jobs.restore",
                 Cost::Free,
                 Reversibility::ReversibleWrite,
@@ -503,7 +509,7 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
             "documents.update" => json!({ "id": "document-1", "markdown": "# Asha Raman" }),
             "jobs.apply" => json!({ "id": "new-job" }),
             "resume.import" => json!({ "filename": "resume.txt", "bytes": "QWRh" }),
-            "jobs.get" | "jobs.restore" | "jobs.trash" => json!({ "id": "job-1" }),
+            "jobs.get" | "jobs.read" | "jobs.restore" | "jobs.trash" => json!({ "id": "job-1" }),
             "jobs.dismiss_duplicate" => json!({ "id": "job-1", "other_id": "job-2" }),
             "llm.providers.connect" => json!({ "provider": "anthropic", "key": "a-key" }),
             "llm.models.list" | "llm.providers.disconnect" => json!({ "provider": "anthropic" }),

@@ -22,7 +22,7 @@ export type Scans = { going: Operation | undefined; ended: Operation | undefined
 export type Shown = { phase: "shown"; list: JobList; scans: Scans; sources: FollowedSource[]; lastScan: LastScan | null; scoring: Scoring };
 type Jobs = { phase: "loading" } | { phase: "unopened"; error: unknown } | Shown;
 export type Detail = { id: string } & ({ phase: "loading" } | { phase: "unopened"; error: unknown } | { phase: "shown"; job: Job });
-export type Act = "open" | "trash" | "restore" | "different" | "scan" | "apply" | "score" | "stop" | "rescore";
+export type Act = "open" | "read" | "trash" | "restore" | "different" | "scan" | "apply" | "score" | "stop" | "rescore";
 export type Failed = { act: Act; error: unknown };
 
 /** `started` is the job whose application the user starts or started here, so its pane stays. */
@@ -40,7 +40,10 @@ export type DiscoverStore = {
   select: (id: string) => void;
   apply: (id: string) => void;
   trash: (id: string) => void;
+  /** Takes a job out of the trash, or brings 1 that was left out into the list. */
   restore: (id: string) => void;
+  /** Gets the text that a scan left on the job's board. */
+  readText: (id: string) => void;
   different: (id: string, other: string) => void;
   openPosting: (url: string) => void;
   scan: () => void;
@@ -98,6 +101,7 @@ export function startDiscover(tracked: () => void): DiscoverStore {
   let reloading = false;
   let stale = false;
   let shown: View | undefined;
+  const reading = new Set<string>();
 
   function show(change: Partial<DiscoverState>): void {
     state = { ...state, ...change };
@@ -153,11 +157,26 @@ export function startDiscover(tracked: () => void): DiscoverStore {
     if (state.detail?.id !== id) show({ detail: { phase: "loading", id }, failed: undefined });
     try {
       const job = await call("jobs.get", { id });
-      if (state.detail?.id === id) show({ detail: { phase: "shown", id, job } });
+      if (state.detail?.id !== id) return;
+      show({ detail: { phase: "shown", id, job } });
+      if (job.is_unread && state.failed?.act !== "read") void readText(id);
     } catch (error: unknown) {
       reportError(error);
       if (state.detail?.id === id) show({ detail: { phase: "unopened", id, error } });
     }
+  }
+
+  async function readText(id: string): Promise<void> {
+    if (reading.has(id)) return;
+    reading.add(id);
+    try {
+      await call("jobs.read", { id });
+      void reload();
+    } catch (error: unknown) {
+      reportError(error);
+      if (state.detail?.id === id) show({ failed: { act: "read", error } });
+    }
+    reading.delete(id);
   }
 
   async function act(name: Act, work: () => Promise<unknown>): Promise<void> {
@@ -231,6 +250,10 @@ export function startDiscover(tracked: () => void): DiscoverStore {
     },
     trash: (id) => void act("trash", () => call("jobs.trash", { id })),
     restore: (id) => void act("restore", () => call("jobs.restore", { id })),
+    readText(id) {
+      show({ failed: undefined });
+      void readText(id);
+    },
     different: (id, other) => void act("different", () => call("jobs.dismiss_duplicate", { id, other_id: other })),
     openPosting: (url) => void act("open", () => call("app.open_external", { url })),
     scan: () => void scan(),

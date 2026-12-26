@@ -11,7 +11,7 @@ use findsyoujobs_sources::identity::{JobKey, fingerprint, is_duplicate, role_key
 use findsyoujobs_sources::posting::{Posting, Workplace};
 use findsyoujobs_sources::trust::trust_flags;
 use findsyoujobs_sources::words::words;
-use findsyoujobs_store::jobs::{self, Pay, ScannedJob, Twin};
+use findsyoujobs_store::jobs::{self, Kept, Pay, ScannedJob, Twin};
 use findsyoujobs_store::ops::{self, RequestedBy, State, Subject};
 use findsyoujobs_store::sources::{self, Source};
 use findsyoujobs_store::{Connection, StoreError};
@@ -25,7 +25,7 @@ use crate::error::{CoreError, ErrorCode};
 use crate::places::{self, WantedPlace};
 use crate::runner::kinds::OpCtx;
 use crate::runner::{self, ListInput, Operation, OperationInput};
-use crate::search::{self, Search};
+use crate::search::{self, Search, SearchPart};
 use crate::titles;
 
 /// The kind of operation a scan is.
@@ -76,16 +76,17 @@ pub struct FoundTitle {
 }
 
 /// What a scan did with 1 job board. Each job it fetched is inserted, seen again, waiting, dropped or
-/// [not wanted](BoardReport::not_wanted).
+/// [not wanted](BoardReport::not_wanted). The app keeps every one but the dropped ones and those with no wanted
+/// title.
 #[derive(Default, Serialize, Deserialize)]
 pub struct BoardReport {
     pub url: String,
     /// The kind of job board, such as `greenhouse`.
     pub source: String,
     pub fetched: u32,
-    /// The new jobs the app kept.
+    /// The new jobs that fit the user's search, with their descriptions.
     pub inserted: u32,
-    /// The jobs the app already had.
+    /// The jobs the app already had and did not leave out.
     pub seen_again: u32,
     /// The new jobs whose descriptions a later scan reads, because 1 scan reads at most 100 a board.
     pub waiting: u32,
@@ -108,7 +109,7 @@ pub struct DroppedJob {
 }
 
 impl BoardReport {
-    /// How many of the board's new jobs miss what the user looks for. The app does not keep them.
+    /// How many of the board's jobs miss what the user looks for.
     pub fn not_wanted(&self) -> u32 {
         let dropped = self.dropped.len() as u32;
         self.fetched - self.inserted - self.seen_again - self.waiting - dropped
@@ -118,7 +119,7 @@ impl BoardReport {
     fn left_for_later(&mut self, why: Why) {
         match why {
             Why::New => self.waiting += 1,
-            Why::Renamed | Why::Aged(_) => self.seen_again += 1,
+            Why::Unread | Why::Renamed | Why::Aged(_) => self.seen_again += 1,
         }
     }
 }
@@ -182,7 +183,8 @@ pub(crate) async fn scan(ctx: OpCtx, _input: NoInput) -> Result<ScanReport, Core
         boards = read_boards(&ctx, &search) => boards,
         () = ctx.cancel.cancelled() => Err(CoreError::new(ErrorCode::Cancelled, "the scan stopped")),
     };
-    let checked = store.write(move |db| Ok((search::check(db, index), jobs::open_titles(db)?)));
+    let checked =
+        store.write(move |db| Ok((search::check(db, index, None), jobs::open_titles(db)?)));
     let (checked, open) = checked.await?;
     checked?;
     let boards = boards?;
@@ -466,6 +468,8 @@ async fn company_of(
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Why {
     New,
+    /// A job the app kept with no text fits the user's search now.
+    Unread,
     /// The board lists a job the app has under another title.
     Renamed,
     /// The app read the page of a job it has at this time, a day ago or more. No list of a board
@@ -473,9 +477,9 @@ enum Why {
     Aged(i64),
 }
 
-/// Marks the jobs the app has as listed again, with what the board says of them now. Returns the
-/// new ones the user wants, and those the app has whose page it reads again. If a board lists 1 link
-/// more than 1 time, its first posting counts.
+/// Marks the jobs the app has as listed again, with what the board says of them now, and adds the new ones that
+/// have a wanted title and miss the rest of the search. Returns the new ones the user wants, and those the app has
+/// whose page it reads. If a board lists 1 link more than 1 time, its first posting counts.
 async fn to_read(
     ctx: &Ctx,
     postings: Vec<Posting>,
@@ -492,30 +496,34 @@ async fn to_read(
         for posting in &batch {
             count(&mut report.named, &named(&posting.title, search.titles()));
         }
-        let batch: Vec<(bool, Posting)> = batch
+        let batch: Vec<(Option<SearchPart>, Posting)> = batch
             .into_iter()
-            .map(|posting| (search.misses(&posting).is_none(), posting))
+            .map(|posting| (search.misses(&posting), posting))
             .collect();
         let left = ctx.store.write(move |db| {
             let mut left = Vec::new();
             let mut not_wanted = 0;
-            for (is_wanted, posting) in batch {
+            for (misses, posting) in batch {
                 let Some(kept) = jobs::see(db, posting.url.as_deref(), now)? else {
-                    match is_wanted {
-                        true => left.push((Why::New, posting)),
-                        false => not_wanted += 1,
+                    match misses {
+                        None => left.push((Why::New, posting)),
+                        Some(misses) => {
+                            not_wanted += 1;
+                            leave_out(db, posting, misses, now)?;
+                        }
                     }
                     continue;
                 };
-                if is_described(&posting) {
-                    refresh(db, &scanned(posting, now), now)?;
-                } else if kept.title != posting.title {
-                    left.push((Why::Renamed, posting));
-                } else if let Some(read_at) = kept.page_read_at
-                    && read_at <= now - PAGE_READ_EVERY
+                let stays_unread = misses.is_some() && !kept.has_text;
+                if is_described(&posting) || stays_unread && kept.page_read_at.is_none() {
+                    refresh(db, &scanned(posting, stays_unread, now), now)?;
+                } else if let Some(why) = why_read(&kept, &posting.title, now)
+                    && !stays_unread
                 {
-                    left.push((Why::Aged(read_at), posting));
+                    left.push((why, posting));
+                    continue;
                 }
+                not_wanted += usize::from(kept.is_left_out);
             }
             Ok((left, not_wanted))
         });
@@ -527,8 +535,35 @@ async fn to_read(
     Ok(to_read)
 }
 
+/// Keeps a new job that misses a part of the search other than the title, under that part. Its text stays on the
+/// board, unless the part it misses is a word of the text.
+fn leave_out(
+    db: &Connection,
+    posting: Posting,
+    misses: SearchPart,
+    now: i64,
+) -> Result<(), StoreError> {
+    if misses != SearchPart::Title {
+        let job = scanned(posting, misses != SearchPart::Keyword, now);
+        let id = jobs::insert(db, &job, now)?;
+        jobs::set_misses(db, &id, Some(&misses.to_string()))?;
+    }
+    Ok(())
+}
+
+/// Why a scan reads the page of a job the app has, or `None` when it does not.
+fn why_read(kept: &Kept, title: &str, now: i64) -> Option<Why> {
+    match kept.page_read_at {
+        _ if kept.title != title => Some(Why::Renamed),
+        _ if kept.is_trashed => None,
+        None => (!kept.has_text).then_some(Why::Unread),
+        Some(read_at) => (read_at <= now - PAGE_READ_EVERY).then_some(Why::Aged(read_at)),
+    }
+}
+
 /// Reads the page of each job whose listing has no description, and keeps the job at once. If the board
-/// stops answering, its next turn goes on with the rest. What the last turn leaves is for a later scan.
+/// stops answering, its next turn goes on with the rest. The last turn keeps the new jobs that it leaves with no
+/// description, and a later scan reads them.
 async fn describe(
     ctx: &Ctx,
     board: &Board,
@@ -578,6 +613,21 @@ async fn describe(
         for (why, _) in &left {
             turn.report.left_for_later(*why);
         }
+        let new = left.iter().filter(|(why, _)| *why == Why::New);
+        let new: Vec<Posting> = new.map(|(_, posting)| posting.clone()).collect();
+        search.found.fetch_add(new.len() as u32, Ordering::Relaxed);
+        for batch in batches(new) {
+            let batch: Vec<_> = batch
+                .into_iter()
+                .map(|job| scanned(job, true, now))
+                .collect();
+            let add = move |db: &_| {
+                batch
+                    .iter()
+                    .try_for_each(|job| jobs::insert(db, job, now).map(drop))
+            };
+            ctx.store.write(add).await?;
+        }
     }
     turn.pages = Some(left.into());
     Ok(next)
@@ -590,7 +640,7 @@ enum TextFrom {
     Page,
 }
 
-/// Adds each new job the user wants, and refreshes each one the app has.
+/// Adds each new job, under "Left out" when it misses the search, and refreshes each one the app has.
 async fn keep(
     ctx: &Ctx,
     batch: Vec<Posting>,
@@ -599,23 +649,28 @@ async fn keep(
     search: &Search,
 ) -> Result<(), CoreError> {
     let now = search.now;
-    let batch: Vec<(bool, ScannedJob)> = batch
+    let batch: Vec<(Option<SearchPart>, Posting)> = batch
         .into_iter()
-        .map(|posting| (search.misses(&posting).is_none(), scanned(posting, now)))
+        .map(|posting| (search.misses(&posting), posting))
         .collect();
     let kept = ctx.store.write(move |db| {
         let (mut inserted, mut seen_again) = (0, 0);
-        for (is_wanted, job) in batch {
-            if jobs::see(db, job.canonical_url.as_deref(), now)?.is_some() {
-                refresh(db, &job, now)?;
+        for (misses, posting) in batch {
+            let url = posting.url.clone();
+            if let Some(kept) = jobs::see(db, url.as_deref(), now)? {
+                let stays_unread = misses.is_some() && !kept.has_text;
+                refresh(db, &scanned(posting, stays_unread, now), now)?;
                 seen_again += 1;
-            } else if is_wanted {
+            } else if let Some(misses) = misses {
+                leave_out(db, posting, misses, now)?;
+            } else {
+                let job = scanned(posting, false, now);
                 let id = jobs::insert(db, &job, now)?;
                 pair_twins(db, &id, &job, now)?;
                 inserted += 1;
             }
             if text == TextFrom::Page {
-                jobs::page_read(db, job.canonical_url.as_deref(), now)?;
+                jobs::page_read(db, url.as_deref(), now)?;
             }
         }
         Ok((inserted, seen_again))
@@ -628,7 +683,7 @@ async fn keep(
 }
 
 /// Writes what the board changed of a job the app has.
-fn refresh(db: &Connection, job: &ScannedJob, now: i64) -> Result<(), StoreError> {
+pub(crate) fn refresh(db: &Connection, job: &ScannedJob, now: i64) -> Result<(), StoreError> {
     match jobs::refresh(db, job)? {
         Some(id) => pair_twins(db, &id, job, now),
         None => Ok(()),
@@ -659,7 +714,8 @@ fn is_twin(job: &ScannedJob, twin: &Twin) -> bool {
     )
 }
 
-fn scanned(posting: Posting, now: i64) -> ScannedJob {
+/// The posting as the app keeps it. An `unread` one leaves its text on the board.
+pub(crate) fn scanned(posting: Posting, unread: bool, now: i64) -> ScannedJob {
     let salary = posting.salary.as_ref();
     let pay = Pay {
         min: salary.and_then(|salary| salary.min),
@@ -677,6 +733,7 @@ fn scanned(posting: Posting, now: i64) -> ScannedJob {
         role_key: role_key(&posting.company, &posting.title),
         pay,
         fingerprint: fingerprint(&posting.description),
+        job_types: json!(posting.job_types).to_string(),
         trust_flags: json!(trust_flags(&posting, now)).to_string(),
         canonical_url: posting.url,
         title: posting.title,
@@ -688,7 +745,11 @@ fn scanned(posting: Posting, now: i64) -> ScannedJob {
             Workplace::Onsite => "onsite",
             Workplace::Unknown => "unknown",
         },
-        description: posting.description,
+        description: if unread {
+            String::new()
+        } else {
+            posting.description
+        },
         posted_at: posting.posted_at,
         posted_text: posting.posted_text,
         source: posting.source,

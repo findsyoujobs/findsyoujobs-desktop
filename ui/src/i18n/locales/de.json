@@ -54,7 +54,6 @@
     "unread": "Nicht ganz gelesene Quellen: {{number}}. Die nächste Suche liest sie noch einmal.",
     "unread_title": "Nicht ganz gelesene Quellen",
     "search_old": "Deine Jobsuche hat sich nach dieser Suche geändert. Die nächste Suche findet die Jobs, die dazu passen.",
-    "gone": "Jobs, die diese Liste verlassen haben, weil sie nicht dazu passen: {{number}}.",
     "no_title": "Keine Anzeige hat den Titel „{{title}}“.",
     "title_elsewhere": "Kein Job für „{{title}}“ passt zum Rest deiner Jobsuche. Anzeigen mit diesem Titel: {{number}}.",
     "instead": "Stattdessen {{title}} suchen",
@@ -133,12 +132,19 @@
       "other": "Den anderen zeigen",
       "different": "Das sind verschiedene Jobs"
     },
+    "left_out": {
+      "title": "Weggelassen.",
+      "line": "Dieser Teil deiner Jobsuche passt nicht: {{part}}.",
+      "back": "Zurückholen"
+    },
+    "reading": "Die App liest gerade die Anzeige auf {{board}}.",
     "trashed": {
       "title": "Im Papierkorb.",
       "line": "Du hast diesen Job weggeworfen: {{when}}. Die nächste Suche bringt ihn nicht zurück.",
       "restore": "Diesen Job wiederherstellen"
     },
     "failed": {
+      "read": "Die App hat die Anzeige nicht gelesen",
       "open": "Die Anzeige wurde nicht geöffnet",
       "trash": "Der Job kam nicht in den Papierkorb",
       "restore": "Der Job kam nicht zurück",

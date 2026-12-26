@@ -36,6 +36,7 @@ use crate::llm;
 use crate::mail;
 use crate::onboarding;
 use crate::places;
+use crate::postings;
 use crate::prefs;
 use crate::resume;
 use crate::runner::kinds::KINDS;
@@ -406,8 +407,20 @@ pub static ACTIONS: &[ActionSpec] = &[
         call: |ctx, input| json_call(ctx, input, jobs::list),
     },
     ActionSpec {
+        name: "jobs.read",
+        description: "Returns 1 job with its text. When the app left the text on the job's board, it reads it there first and keeps it. Fails when the board no longer has the posting",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<jobs::JobInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<jobs::Job>,
+        call: |ctx, input| json_call(ctx, input, postings::read),
+    },
+    ActionSpec {
         name: "jobs.restore",
-        description: "Takes 1 job out of the trash and returns it",
+        description: "Takes 1 job out of the trash, or brings 1 that misses the user's search into the list for good, and returns it",
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,

@@ -54,7 +54,6 @@
     "unread": "Fonti non lette per intero: {{number}}. La prossima ricerca le legge di nuovo.",
     "unread_title": "Fonti non lette per intero",
     "search_old": "Hai cambiato ciò che cerchi dopo questa ricerca. La prossima trova le offerte che corrispondono.",
-    "gone": "Offerte uscite da questo elenco perché non corrispondono: {{number}}.",
     "no_title": "Nessun annuncio ha il ruolo “{{title}}”.",
     "title_elsewhere": "Nessuna offerta per “{{title}}” corrisponde al resto di ciò che cerchi. Annunci con quel ruolo: {{number}}.",
     "instead": "Cerca invece {{title}}",
@@ -133,12 +132,19 @@
       "other": "Mostra l'altra",
       "different": "Sono diverse"
     },
+    "left_out": {
+      "title": "Esclusa.",
+      "line": "Non corrisponde a questa parte della tua ricerca: {{part}}.",
+      "back": "Riportala nell'elenco"
+    },
+    "reading": "L'app sta leggendo l'annuncio su {{board}}.",
     "trashed": {
       "title": "Nel cestino.",
       "line": "Hai cestinato questa offerta: {{when}}. La prossima ricerca non la riporterà.",
       "restore": "Ripristina questa offerta"
     },
     "failed": {
+      "read": "L'app non ha letto l'annuncio",
       "open": "L'annuncio non si è aperto",
       "trash": "L'offerta non è andata nel cestino",
       "restore": "L'offerta non è tornata",

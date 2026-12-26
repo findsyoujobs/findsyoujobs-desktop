@@ -65,6 +65,7 @@ function job(more: Partial<Job> = {}): Job {
     names_place: true,
     workplace: "hybrid",
     description: "Build the agents.\n- Write Rust\n- Ship weekly\nApply in English.",
+    is_unread: false,
     posted_at: now - 2 * day,
     source: "greenhouse",
     pay: { min: 90_000, max: 120_000, currency: "EUR", text: "€90,000 to €120,000" },
@@ -413,14 +414,13 @@ test("a search that finds nothing empties the right side too, and the next one o
   expect(await screen.findByRole("article", { name: "AI Engineer" })).toBeTruthy();
 });
 
-test("R5.10: after the job search changes, Discover says how many jobs left, shows them with what they miss, and scans", async () => {
+test("R5.10: after the job search changes, Discover shows the jobs it leaves out with what they miss, and scans", async () => {
   const core = full();
   core.answers.set("sources.list", { sources: [], last_scan: { ...lastScan, is_search_old: true } });
   const counts = { all: 1, new: 0, closed: 0, trashed: 0, left_out: 2 };
   core.answers.set("jobs.list", list(rows.slice(0, 1), { counts }));
   const { user } = await launch(core);
-  const note = screen.getByText(/^Your job search changed/).parentElement as HTMLElement;
-  expect(note.textContent).toContain("Jobs that left this list because they do not match it: 2.");
+  expect(screen.getByText(/^Your job search changed/).textContent).not.toMatch(/\d/);
 
   const left = [row("2", "Backend Engineer", { misses: "title" }), row("3", "Data Engineer", { misses: "place" })];
   core.answers.set("jobs.list", list(left, { counts }));
@@ -454,6 +454,80 @@ test("R5.10: after the job search changes, Discover says how many jobs left, sho
   await user.click(screen.getByRole("button", { name: "Scan now" }));
   expect(sent(core, "scan.run")).toEqual([{}]);
   await vi.waitFor(() => expect(screen.queryByText(/^Your job search changed/)).toBeNull());
+});
+
+const unread = { id: "3", title: "Data Engineer", misses: "place", description: "", is_unread: true } as const;
+
+/** The tab of a core with 1 job left out for its place, whose text the scan left on the board. */
+async function launchLeftOut() {
+  const core = full();
+  const counts = { all: 3, new: 1, closed: 0, trashed: 0, left_out: 1 };
+  core.answers.set("jobs.list", list(rows, { counts }));
+  core.answers.set("jobs.read", job({ ...unread, description: "Move the data.", is_unread: false }));
+  const { user } = await launch(core);
+  await screen.findByRole("article");
+  core.answers.set("jobs.list", list([row("3", "Data Engineer", { misses: "place" })], { counts }));
+  await user.click(press("Left out1"));
+  await vi.waitFor(() => expect(titles()).toEqual(["Data Engineer"]));
+  core.answers.set("jobs.get", job(unread));
+  return { core, user };
+}
+
+test("R5.10: a left-out job says what it misses, gets its text from the board, and comes back to the list", async () => {
+  const { core, user } = await launchLeftOut();
+  let read = (): void => undefined;
+  core.holds.set("jobs.read", new Promise((resolve) => (read = resolve)));
+  await user.click(jobButton("Data Engineer"));
+  const pane = await screen.findByRole("article", { name: "Data Engineer" });
+  expect(within(pane).getByText(/^Left out\./).parentElement?.textContent).toContain("It misses this part of your job search: Places.");
+  expect(within(pane).getByText("The app is reading the posting on Greenhouse.").getAttribute("role")).toBe("status");
+  expect(within(pane).queryByText(/too short/), "nobody read the text yet").toBeNull();
+  const asked = sent(core, "jobs.get").length;
+  await moved("succeeded");
+  await vi.waitFor(() => expect(sent(core, "jobs.get").length).toBeGreaterThan(asked));
+
+  core.answers.set("jobs.get", job({ ...unread, description: "Move the data.", is_unread: false }));
+  read();
+  expect(await screen.findByText("Move the data.")).toBeTruthy();
+  expect(screen.queryByText(/is reading the posting/)).toBeNull();
+  expect(sent(core, "jobs.read"), "1 read, whatever asks for the job again").toEqual([{ id: "3" }]);
+
+  core.answers.set("jobs.restore", job({ id: "3", title: "Data Engineer" }));
+  core.answers.set("jobs.get", job({ id: "3", title: "Data Engineer" }));
+  await user.click(press("Bring it back"));
+  await vi.waitFor(() => expect(screen.queryByText(/^Left out\./)).toBeNull());
+  expect(sent(core, "jobs.restore")).toEqual([{ id: "3" }]);
+});
+
+test("R5.10: a posting that is gone says so, asks again only when the user does, and says nothing on another job", async () => {
+  const { core, user } = await launchLeftOut();
+  core.refusals.set("jobs.read", { code: "posting_closed", detail: "gone" });
+  await user.click(jobButton("Data Engineer"));
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toContain("The app did not read the posting");
+  expect(alert.textContent).toContain("The job board closed this posting.");
+  expect(screen.queryByText(/is reading the posting/)).toBeNull();
+  await moved("succeeded");
+  expect(sent(core, "jobs.read")).toHaveLength(1);
+  await user.click(within(alert).getByRole("button", { name: "Try again" }));
+  await vi.waitFor(() => expect(sent(core, "jobs.read")).toHaveLength(2));
+  await screen.findByRole("alert");
+
+  core.answers.set("jobs.list", list(rows));
+  core.answers.set("jobs.get", job());
+  await user.click(screen.getByRole("button", { name: /^All/ }));
+  await vi.waitFor(() => expect(titles()).toContain("AI Engineer"));
+  await user.click(jobButton("AI Engineer"));
+  await screen.findByRole("article", { name: "AI Engineer" });
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("a left-out job in the trash shows only the way out of the trash", async () => {
+  const core = full();
+  core.answers.set("jobs.get", job({ misses: "place", trashed_at: now }));
+  await launch(core);
+  expect(await screen.findByText(/^Trashed\./)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Bring it back" })).toBeNull();
 });
 
 test("with no job left out there is no tab for them", async () => {

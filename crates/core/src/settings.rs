@@ -252,7 +252,7 @@ pub async fn update(ctx: Ctx, patch: SettingsPatch) -> Result<Settings, CoreErro
             extra_usage_allowed: patch.extra_usage_allowed.unwrap_or(old.extra_usage_allowed),
         };
         settings::set(db, &new)?;
-        let checked = index.map_or(Ok(()), |index| search::check(db, index));
+        let checked = index.map_or(Ok(()), |index| search::check(db, index, None));
         let sets_a_limit =
             patch.spend_limit_month_usd.is_some() || patch.spend_limit_day_usd.is_some();
         let mut freed = match sets_a_limit {

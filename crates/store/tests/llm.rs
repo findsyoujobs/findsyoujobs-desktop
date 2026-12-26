@@ -32,7 +32,7 @@ fn indexes(db: &Connection) -> Result<Vec<(String, String)>, StoreError> {
 async fn r3_6_the_ledger_of_an_older_version_stays_as_it_was_and_takes_paid_extra_usage() -> Outcome
 {
     let folder = TempDir::new()?;
-    let old = Store::open_with(folder.path(), &MIGRATIONS[..21])?;
+    let old = Store::open_with(folder.path(), &MIGRATIONS[..22])?;
     old.write(|db| {
         Ok(db.execute_batch(
             "INSERT INTO llm_calls (rowid, id, operation_id, kind, provider, model, provider_ref,
@@ -85,7 +85,7 @@ fn hold_indexes(db: &Connection) -> Result<Vec<(String, String)>, StoreError> {
 async fn r3_9_the_holds_of_an_older_version_keep_their_runs_and_the_new_version_takes_a_new_reason()
 -> Outcome {
     let folder = TempDir::new()?;
-    let old = Store::open_with(folder.path(), &MIGRATIONS[..22])?;
+    let old = Store::open_with(folder.path(), &MIGRATIONS[..23])?;
     old.write(|db| {
         Ok(db.execute_batch(
             "INSERT INTO llm_holds (rowid, id, provider, model, reason, detail, until_at, wait_ms,

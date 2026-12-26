@@ -54,7 +54,6 @@
     "unread": "Sources non lues en entier : {{number}}. La prochaine recherche les relira.",
     "unread_title": "Sources non lues en entier",
     "search_old": "Vous avez changé ce que vous cherchez après cette recherche. La prochaine trouvera les offres qui correspondent.",
-    "gone": "Offres sorties de cette liste, car elles ne correspondent pas : {{number}}.",
     "no_title": "Aucune annonce n'a l'intitulé « {{title}} ».",
     "title_elsewhere": "Aucune offre pour « {{title}} » ne correspond au reste de ce que vous cherchez. Annonces avec cet intitulé : {{number}}.",
     "instead": "Chercher plutôt {{title}}",
@@ -133,12 +132,19 @@
       "other": "Afficher l'autre",
       "different": "Elles sont différentes"
     },
+    "left_out": {
+      "title": "Écartée.",
+      "line": "Elle ne correspond pas à cette partie de votre recherche : {{part}}.",
+      "back": "La ramener"
+    },
+    "reading": "L'app lit l'annonce sur {{board}}.",
     "trashed": {
       "title": "À la corbeille.",
       "line": "Vous avez jeté cette offre : {{when}}. La prochaine recherche ne la ramènera pas.",
       "restore": "Restaurer cette offre"
     },
     "failed": {
+      "read": "L'app n'a pas lu l'annonce",
       "open": "L'annonce ne s'est pas ouverte",
       "trash": "L'offre n'est pas allée à la corbeille",
       "restore": "L'offre n'est pas revenue",

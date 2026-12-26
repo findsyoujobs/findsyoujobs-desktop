@@ -54,7 +54,6 @@
     "unread": "Sources not fully read: {{number}}. The next scan reads them again.",
     "unread_title": "Sources not fully read",
     "search_old": "Your job search changed after this scan. The next scan finds the jobs that match it.",
-    "gone": "Jobs that left this list because they do not match it: {{number}}.",
     "no_title": "No posting has the title “{{title}}”.",
     "title_elsewhere": "No job for “{{title}}” matches the rest of your job search. Postings with that title: {{number}}.",
     "instead": "Look for {{title}} instead",
@@ -133,12 +132,19 @@
       "other": "Show the other one",
       "different": "They're different"
     },
+    "left_out": {
+      "title": "Left out.",
+      "line": "It misses this part of your job search: {{part}}.",
+      "back": "Bring it back"
+    },
+    "reading": "The app is reading the posting on {{board}}.",
     "trashed": {
       "title": "Trashed.",
       "line": "You trashed this job on {{when}}. The next scan will not bring it back.",
       "restore": "Restore this job"
     },
     "failed": {
+      "read": "The app did not read the posting",
       "open": "The posting did not open",
       "trash": "The job did not go to the Trash",
       "restore": "The job did not come back",

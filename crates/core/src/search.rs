@@ -1,6 +1,7 @@
-//! Which jobs fit what the user looks for (`coding-agent/specs/05-discovery.md`, R5.10). A scan asks it
-//! before it keeps a job. A change of the search asks it again about every job a scan found.
+//! Which jobs fit what the user looks for (`coding-agent/specs/05-discovery.md`, R5.10). A scan asks it where a
+//! new job goes. A change of the search asks it again about every job a scan found.
 
+use std::collections::HashMap;
 use std::fmt;
 use std::sync::atomic::AtomicU32;
 
@@ -17,9 +18,9 @@ use crate::error::CoreError;
 use crate::jobs::Workplace;
 use crate::places::{Index, WantedPlace};
 use crate::prefs;
-use crate::settings::known;
+use crate::settings::{known, stored};
 
-/// The part of the user's search that a job misses.
+/// The part of the user's search that a job misses. The app keeps a posting that misses any part but the title.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "snake_case")]
@@ -60,6 +61,7 @@ pub(crate) struct Search {
     preferences: Preferences,
     pub places: Vec<WantedPlace>,
     index: &'static Index,
+    /// The moment that a posting's age counts to.
     pub now: i64,
     /// The new jobs of every board, those still being read too, so the live count is that of the list.
     pub found: AtomicU32,
@@ -83,8 +85,19 @@ impl Search {
 
     /// The first part of the search that the posting misses.
     pub fn misses(&self, posting: &Posting) -> Option<SearchPart> {
-        let is_elsewhere = |posting: &Posting| self.index.is_elsewhere(&self.places, posting);
+        self.misses_if(posting, |posting| self.is_elsewhere(posting))
+    }
+
+    fn misses_if(
+        &self,
+        posting: &Posting,
+        is_elsewhere: impl FnOnce(&Posting) -> bool,
+    ) -> Option<SearchPart> {
         hidden_by(posting, &self.preferences, is_elsewhere, self.now).map(Into::into)
+    }
+
+    fn is_elsewhere(&self, posting: &Posting) -> bool {
+        self.index.is_elsewhere(&self.places, posting)
     }
 }
 
@@ -95,17 +108,27 @@ pub(crate) fn set(
     preferences: &rows::Preferences,
 ) -> Result<Result<(), CoreError>, StoreError> {
     rows::set(db, preferences)?;
-    Ok(check(db, index))
+    Ok(check(db, index, None))
 }
 
-/// Marks each job a scan found with the part of the user's search that it misses now, or with none. A job
-/// that only grew old misses nothing.
-pub(crate) fn check(db: &Connection, index: &'static Index) -> Result<(), CoreError> {
+/// Marks each job a scan found, or the 1 with this id, with the part of the user's search that it misses now, or
+/// with none. A job's age counts to the moment a scan found it, so 1 that only grew old misses nothing. Many jobs
+/// share 1 place text, and the reader reads each text 1 time.
+pub(crate) fn check(
+    db: &Connection,
+    index: &'static Index,
+    id: Option<&str>,
+) -> Result<(), CoreError> {
     let mut search = Search::read(db, index, 0)?;
-    search.preferences.max_age_days = None;
-    for job in jobs::found(db)? {
+    let mut places = HashMap::new();
+    for job in jobs::found(db, id)? {
         let (id, marked) = (job.id.clone(), job.misses.clone());
-        let misses = search.misses(&posting(job)?);
+        search.now = job.ingested_at;
+        let misses = search.misses_if(&posting(job)?, |posting| {
+            let text = (posting.location_text.clone(), posting.workplace);
+            let place = places.entry(text);
+            *place.or_insert_with(|| search.is_elsewhere(posting))
+        });
         let misses = misses.map(|part| part.to_string());
         if misses != marked {
             jobs::set_misses(db, &id, misses.as_deref())?;
@@ -114,8 +137,14 @@ pub(crate) fn check(db: &Connection, index: &'static Index) -> Result<(), CoreEr
     Ok(())
 }
 
-fn posting(job: FoundJob) -> Result<Posting, CoreError> {
+/// The job as its board listed it. It names no source.
+pub(crate) fn posting(job: FoundJob) -> Result<Posting, CoreError> {
     Ok(Posting {
+        url: job.canonical_url,
+        board_url: job.board_url,
+        job_types: stored("job_types", job.job_types)?,
+        posted_at: job.posted_at,
+        salary_text: job.pay.text,
         title: job.title,
         company: job.company,
         location_text: job.location_text,

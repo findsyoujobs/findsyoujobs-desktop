@@ -277,6 +277,7 @@ fn posting(title: &str, posted_at: i64, description: &str) -> ScannedJob {
         },
         source: "greenhouse",
         board_url: Some("https://boards.greenhouse.io/acme".to_owned()),
+        job_types: "[]".to_owned(),
         trust_flags: "[]".to_owned(),
         search_text: title.to_lowercase(),
         role_key: None,

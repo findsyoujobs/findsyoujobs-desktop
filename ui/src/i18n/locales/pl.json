@@ -54,7 +54,6 @@
     "unread": "Źródła nieodczytane w całości: {{number}}. Następne wyszukiwanie odczyta je ponownie.",
     "unread_title": "Źródła nieodczytane w całości",
     "search_old": "Po tym wyszukiwaniu zmieniło się to, czego szukasz. Następne znajdzie pasujące oferty.",
-    "gone": "Oferty, które zniknęły z tej listy, bo nie pasują: {{number}}.",
     "no_title": "Żadne ogłoszenie nie ma stanowiska „{{title}}”.",
     "title_elsewhere": "Żadna oferta na „{{title}}” nie pasuje do reszty tego, czego szukasz. Ogłoszenia z tym stanowiskiem: {{number}}.",
     "instead": "Szukaj zamiast tego: {{title}}",
@@ -133,12 +132,19 @@
       "other": "Pokaż drugą",
       "different": "To różne oferty"
     },
+    "left_out": {
+      "title": "Pominięta.",
+      "line": "Nie pasuje do tej części twojego wyszukiwania: {{part}}.",
+      "back": "Przywróć na listę"
+    },
+    "reading": "Aplikacja czyta ogłoszenie w serwisie {{board}}.",
     "trashed": {
       "title": "W koszu.",
       "line": "Wyrzucono tę ofertę: {{when}}. Następne wyszukiwanie jej nie przywróci.",
       "restore": "Przywróć tę ofertę"
     },
     "failed": {
+      "read": "Aplikacja nie odczytała ogłoszenia",
       "open": "Ogłoszenie się nie otworzyło",
       "trash": "Oferta nie trafiła do kosza",
       "restore": "Oferta nie wróciła",

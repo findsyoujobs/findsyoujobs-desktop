@@ -15,6 +15,7 @@ pub mod llm;
 pub mod mail;
 pub mod onboarding;
 pub mod places;
+pub mod postings;
 pub mod prefs;
 pub mod resume;
 pub mod runner;

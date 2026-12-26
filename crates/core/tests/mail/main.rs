@@ -147,6 +147,7 @@ impl App {
             pay: Pay::default(),
             source: "greenhouse",
             board_url: None,
+            job_types: "[]".to_owned(),
             trust_flags: "[]".to_owned(),
             search_text: title.to_lowercase(),
             role_key: None,

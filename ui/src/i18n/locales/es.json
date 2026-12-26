@@ -54,7 +54,6 @@
     "unread": "Fuentes no leídas del todo: {{number}}. La próxima búsqueda las lee de nuevo.",
     "unread_title": "Fuentes no leídas del todo",
     "search_old": "Cambiaste lo que buscas después de esta búsqueda. La próxima encuentra los empleos que encajan.",
-    "gone": "Empleos que salieron de esta lista porque no encajan: {{number}}.",
     "no_title": "Ningún anuncio tiene el puesto “{{title}}”.",
     "title_elsewhere": "Ningún empleo de “{{title}}” encaja con el resto de lo que buscas. Anuncios con ese puesto: {{number}}.",
     "instead": "Buscar {{title}} en su lugar",
@@ -133,12 +132,19 @@
       "other": "Mostrar el otro",
       "different": "Son distintos"
     },
+    "left_out": {
+      "title": "Descartado.",
+      "line": "No encaja con esta parte de tu búsqueda: {{part}}.",
+      "back": "Traer de vuelta"
+    },
+    "reading": "La app está leyendo el anuncio en {{board}}.",
     "trashed": {
       "title": "En la papelera.",
       "line": "Tiraste este empleo: {{when}}. La próxima búsqueda no lo traerá de vuelta.",
       "restore": "Recuperar este empleo"
     },
     "failed": {
+      "read": "La app no leyó el anuncio",
       "open": "El anuncio no se abrió",
       "trash": "El empleo no fue a la papelera",
       "restore": "El empleo no volvió",

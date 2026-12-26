@@ -1,6 +1,6 @@
 import { type KeyboardEvent, type ReactNode, type UIEvent, useState, useSyncExternalStore } from "react";
 import { CoreError } from "../api/client";
-import type { JobRow, JobSort, JobTab, LastScan, SearchPart } from "../api/types";
+import type { JobRow, JobSort, JobTab, LastScan } from "../api/types";
 import { Casey } from "../Casey";
 import { Failure } from "../Failure";
 import { Icon, type IconName } from "../icons";
@@ -16,23 +16,13 @@ import { Needs, type Setting } from "./Fit";
 import { JobDetail, type Tracking } from "./JobDetail";
 import { Badge } from "./Score";
 import { Unread } from "./Unread";
-import { ago, boardName, count, moment, payEnds, place } from "./words";
+import { ago, boardName, count, moment, parts, payEnds, place } from "./words";
 
 const tabs: readonly JobTab[] = ["all", "new", "closed", "trashed", "left_out"];
 const nearTheEnd = 800;
 const orders = { best_match: ["highest", "lowest"], newest: ["newest", "oldest"] } as const satisfies Record<JobSort, readonly [string, string]>;
 const sorts = ["best_match", "newest"] as const satisfies readonly JobSort[];
 
-const parts = {
-  title: "wanted.titles",
-  place: "wanted.places",
-  workplace: "discover.where",
-  job_type: "wanted.types",
-  pay: "wanted.pay",
-  company: "wanted.companies",
-  keyword: "wanted.words",
-  age: "discover.within",
-} as const satisfies Record<SearchPart, string>;
 const box = "flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl bg-fill px-3 py-2";
 const quiet = "min-h-[31px] shrink-0 rounded-[9px] bg-panel px-3 text-[12.5px] font-semibold shadow-flat";
 
@@ -166,7 +156,7 @@ function ScoringBar({ shell, store, models, shown: { list, scoring }, failed, op
 }
 
 /** What the last scan could not read, what it did not look for, and the titles it found no job for. */
-function ScanNotes({ shell: { t, settings }, store, lastScan, leftOut, openUnread }: Omit<Props, "state"> & { lastScan: LastScan; leftOut: number; openUnread: () => void }) {
+function ScanNotes({ shell: { t, settings }, store, lastScan, openUnread }: Omit<Props, "state"> & { lastScan: LastScan; openUnread: () => void }) {
   const number = (value: number): string => count(settings.language, value);
   const { unread, is_search_old, empty_titles } = lastScan;
   return (
@@ -182,10 +172,7 @@ function ScanNotes({ shell: { t, settings }, store, lastScan, leftOut, openUnrea
       )}
       {is_search_old && (
         <div role="status" className={box}>
-          <p className="min-w-0 flex-1 text-[13px] font-semibold">
-            {t("discover.search_old")}
-            {leftOut > 0 && ` ${t("discover.gone", { number: number(leftOut) })}`}
-          </p>
+          <p className="min-w-0 flex-1 text-[13px] font-semibold">{t("discover.search_old")}</p>
           <button type="button" onClick={store.scan} className={quiet}>
             {t("discover.scan")}
           </button>
@@ -438,7 +425,7 @@ function Column({ shell, store, models, state, shown, open, set }: Props & { mod
             <Status shell={shell} shown={shown} />
           </p>
         </div>
-        {noted !== null && <ScanNotes shell={shell} store={store} lastScan={noted} leftOut={list.counts.left_out} openUnread={() => open("unread")} />}
+        {noted !== null && <ScanNotes shell={shell} store={store} lastScan={noted} openUnread={() => open("unread")} />}
         <ScanFailure shell={shell} store={store} shown={shown} />
         {failed?.act === "scan" && <Failure t={t} title={t("discover.failed.scan")} error={failed.error} />}
         <ScoringBar shell={shell} store={store} models={models} shown={shown} failed={failed} open={set} />

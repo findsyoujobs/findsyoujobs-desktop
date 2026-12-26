@@ -73,6 +73,10 @@ pub enum SourceError {
     BoardClosed {
         url: String,
     },
+    /// The board no longer has this posting.
+    PostingGone {
+        url: String,
+    },
     BadReply {
         url: String,
         reason: String,
@@ -130,6 +134,7 @@ impl fmt::Display for SourceError {
                 write!(out, "{url} is not a job board the app can read")
             }
             SourceError::BoardClosed { url } => write!(out, "{url} is closed or does not exist"),
+            SourceError::PostingGone { url } => write!(out, "{url} is no longer on its board"),
             SourceError::BadReply { url, reason } => {
                 write!(out, "{url} sent a reply the app can't read: {reason}")
             }
