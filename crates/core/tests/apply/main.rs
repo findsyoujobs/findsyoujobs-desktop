@@ -98,7 +98,7 @@ fn answer(question: &Value) -> Value {
         "Do you have 5+ years of experience in payments?" => (json!("Yes"), "6 years in payments"),
         "Which of these have you used at work?" => (json!(["Kafka", "PostgreSQL"]), ""),
         "Why do you want to work at Kelpie Pay?" => (json!(WHY), ""),
-        "Current company" => (json!("Brightwater"), ""),
+        "Current company" => (json!("Brightwater"), "Senior engineer, Brightwater"),
         "Which team do you want to join?" if has_error => (json!("Kafka"), ""),
         "Which team do you want to join?" => (json!("The team that runs Kafka."), ""),
         _ => (Value::Null, ""),

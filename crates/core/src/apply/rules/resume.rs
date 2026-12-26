@@ -1,15 +1,21 @@
-//! Who the candidate worked for, as the jobs of the resume say it.
+//! What the resume proves: who the candidate worked for, and each skill that 1 of its lines names.
 
 use super::reader::{FIRMS, NUMBERS, is_in, is_loaded};
-use crate::apply::words::{Said, Span};
+use crate::apply::words::{Level, Said, Span, Want};
 
 /// The words before the name of a firm that somebody worked for, and before 1 more of them.
 const FOR: [&str; 5] = ["for", "at", "by", "of", "to"];
 const NEXT: [&str; 4] = ["or", "and", "formerly", "including"];
 const ARTICLES: [&str; 4] = ["a", "an", "the", "any"];
 
-/// Proof that the jobs of the resume settle who the candidate worked for. Only [`worked_for`] makes one.
-pub(super) struct Passage(());
+/// Words after which a question for a skill is enough for 1 of the things that it names.
+const EITHER: [&str; 6] = ["or", "such as", "e g", "like", "including", "equivalent"];
+
+const YEARS: [&str; 4] = ["year", "years", "yrs", "yr"];
+
+/// Proof that the resume says an answer. Only [`worked_for`] and [`proven`] make one.
+#[derive(Clone, Debug)]
+pub(in crate::apply) struct Passage(());
 
 /// The firms that a question about past work names: each run of words in capitals that the app does not
 /// know, after a word such as "for". `own` is the employer itself. `None` when 1 of them may be an office,
@@ -110,4 +116,95 @@ pub(super) fn worked_for(
     };
     let is_settled = !jobs.is_empty() && !firms.is_empty() && !firms.iter().any(may_be);
     is_settled.then_some((false, Passage(())))
+}
+
+/// Whether `text` has a word, or the same word with or without an "s" at its end.
+pub(super) fn has_word(text: &Said, word: &str) -> bool {
+    let one = word.strip_suffix('s').unwrap_or(word);
+    [word, one, &format!("{word}s")]
+        .iter()
+        .any(|word| text.has(word))
+}
+
+/// Whether an answer says no. The resume never proves that.
+pub(in crate::apply) fn is_no(answer: &str) -> bool {
+    let first = Said::new(answer).each().next().map(str::to_owned);
+    first.is_some_and(|word| ["no", "none", "never", "not"].contains(&&*word))
+}
+
+/// The proof that `evidence` is a part of 1 line of `own`, that it names what the question names, and that
+/// it holds each number, degree and name of the answer. Without 1 of them, the reason for a model.
+pub(in crate::apply) fn proven(
+    evidence: &str,
+    question: &str,
+    (answer, options): (&str, &[String]),
+    own: &[&str],
+) -> Result<Passage, String> {
+    let (passage, asked, said) = (Said::new(evidence), Said::new(question), Said::new(answer));
+    let mut lines = own.iter().flat_map(|text| text.lines());
+    if passage.key().is_empty() || !lines.any(|line| Said::new(line).has(passage.key())) {
+        return Err("`evidence` is not a part of 1 line of the resume or the facts".to_owned());
+    }
+    let is_plain = |word: &&str| {
+        let classes = ["glue", "work", "role", "skill", "choice", "unit", NUMBERS];
+        is_in(&classes, word) || Level::of(word).is_some()
+    };
+    let is_there = |word: &&str| has_word(&passage, word);
+    let mut named = asked.each().filter(|word| !is_plain(word)).peekable();
+    let is_named = match asked.has_any(&EITHER) {
+        true => named.peek().is_none() || named.any(|word| word.len() > 1 && is_there(&word)),
+        false => named.all(|word| is_there(&word)),
+    };
+    if !is_named {
+        return Err("`evidence` does not name what the question asks for".to_owned());
+    }
+    let levels = question
+        .split([',', '/'])
+        .flat_map(|part| part.split(" or "));
+    let levels = levels.filter_map(Level::of);
+    let least = match asked.has("or") {
+        true => levels.min(),
+        false => levels.max(),
+    };
+    let level = Level::of(evidence);
+    if level < least || Level::of(answer).is_some_and(|own| level != Some(own)) {
+        return Err("`evidence` states another degree".to_owned());
+    }
+    let counts = |said: &Said| -> Vec<u32> {
+        let counts = said.each().filter_map(|word| word.parse().ok());
+        counts
+            .filter(|count| !(1950..=2100).contains(count))
+            .collect()
+    };
+    let words: Vec<&str> = passage.each().collect();
+    let of_years = words.windows(2).filter(|pair| YEARS.contains(&pair[1]));
+    let of_years: Vec<&str> = of_years.map(|pair| pair[0]).collect();
+    let stated = match asked.has_any(&YEARS) {
+        true => counts(&Said::new(&of_years.join(" "))),
+        false => counts(&passage),
+    };
+    if let Some(wanted) = counts(&asked).into_iter().max()
+        && stated.iter().all(|count| *count < wanted)
+    {
+        return Err(format!("`evidence` states no number of {wanted} or more"));
+    }
+    let numbers = counts(&said);
+    let is_said = match options.is_empty() {
+        true => {
+            let is_count = asked.has_any(&["how many", "years of"]);
+            let mut words = said.each().filter(|word| !is_plain(word));
+            words.all(|word| is_there(&word))
+                && numbers.iter().all(|number| stated.contains(number))
+                && (!is_count || !numbers.is_empty())
+        }
+        false => {
+            let picks = |count: &u32| Want::Number(f64::from(*count)).among(options);
+            let picks = |count| picks(count).is_some_and(|at| options[at] == answer);
+            numbers.is_empty() || stated.iter().any(picks)
+        }
+    };
+    match is_said {
+        true => Ok(Passage(())),
+        false => Err(format!("`evidence` does not say \"{answer}\"")),
+    }
 }

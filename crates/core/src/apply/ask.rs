@@ -9,8 +9,8 @@ use serde_json::{Value, json};
 
 use super::fill::Asked;
 use super::form::{Control, Field};
-use super::rules::{Fill, Offered};
-use super::words::{Said, Want};
+use super::rules::{Fill, Offered, Passage, is_fact, is_no, proven};
+use super::words::Want;
 use crate::error::{CoreError, ErrorCode};
 use crate::llm::{Kind, Message, Request, Role, complete};
 use crate::runner::kinds::OpCtx;
@@ -45,17 +45,24 @@ pub(super) struct Answer {
     pub evidence: String,
 }
 
-/// What a model said, once the app checked it. Only [`checked`] makes one.
+/// What a model said, once the app checked it, with the proof that a fact needs. Only [`checked`] makes one.
 #[derive(Clone, Debug)]
-pub(super) struct Checked(Fill);
+pub(super) struct Checked {
+    fill: Fill,
+    passage: Option<Passage>,
+}
 
 impl Checked {
     pub fn fill(self) -> Fill {
-        self.0
+        self.fill
+    }
+
+    pub fn is_proven(&self) -> bool {
+        self.passage.is_some()
     }
 
     pub fn text(&self) -> Option<&str> {
-        match &self.0 {
+        match &self.fill {
             Fill::Text(text) => Some(text),
             _ => None,
         }
@@ -65,7 +72,10 @@ impl Checked {
     pub fn among(&self, options: &[String]) -> Option<Self> {
         let want = Want::Exactly(self.text()?.to_owned());
         let option = Offered::by(&want, options)?;
-        Some(Self(Fill::Pick(vec![option])))
+        Some(Self {
+            fill: Fill::Pick(vec![option]),
+            passage: self.passage.clone(),
+        })
     }
 }
 
@@ -161,6 +171,8 @@ fn table(material: &Material, asked: &[Asked]) -> String {
         }
         if field.multiple {
             say("several", json!(true));
+        } else if asked.head.is_none() && is_fact(field, &asked.offer.options) {
+            say("proof", json!(true));
         }
         if let Some(limit) = field.limit {
             say("limit", json!(limit));
@@ -220,24 +232,31 @@ pub(super) fn checked(
         let option = Offered::by(&Want::Exactly(text.clone()), options);
         option.ok_or_else(|| format!("\"{text}\" is not among the options"))
     };
+    let prove = |text: &str| {
+        let own = [&*material.resume, &*material.facts];
+        proven(&answer.evidence, &field.label, (text, options), &own)
+    };
     let is_listed = (1..=LONGEST_LIST).contains(&options.len());
     if is_listed {
         let picked = texts.iter().map(option).collect::<Result<Vec<_>, _>>()?;
         if !field.multiple && texts.len() != 1 {
             return Err("it takes 1 option".to_owned());
         }
-        if field.multiple {
-            if let Some(stray) = texts.iter().find(|text| !own.has(text)) {
-                return Err(format!("the resume does not name \"{stray}\""));
-            }
-        } else {
-            proven(&answer.evidence, &field.label, &own)?;
+        let passage = match &texts[..] {
+            [text] if !field.multiple && is_no(text) => return Ok(None),
+            [text] if !field.multiple => Some(prove(text)?),
+            _ => None,
+        };
+        if let Some(stray) = texts.iter().find(|text| field.multiple && !own.has(text)) {
+            return Err(format!("the resume does not name \"{stray}\""));
         }
-        return Ok((!picked.is_empty()).then_some(Checked(Fill::Pick(picked))));
+        let fill = Fill::Pick(picked);
+        return Ok((!texts.is_empty()).then_some(Checked { fill, passage }));
     }
     let [text] = &texts[..] else {
         return Err("it takes 1 text".to_owned());
     };
+    let mut passage = None;
     if head.is_some() && field.control == Control::LongText {
         if !own.has(text) {
             return Err("it is not copied from the resume".to_owned());
@@ -246,6 +265,11 @@ pub(super) fn checked(
         if !Text::new(&[head]).has(text) {
             return Err(format!("this entry of the resume does not say \"{text}\""));
         }
+    } else if is_fact(field, options) {
+        if is_no(text) {
+            return Ok(None);
+        }
+        passage = Some(prove(text)?);
     } else {
         let known = [
             &material.resume,
@@ -264,32 +288,11 @@ pub(super) fn checked(
     if field.kind == "number" && !is_number {
         return Err("the field takes a number alone".to_owned());
     }
-    Ok(Some(Checked(match options.is_empty() {
+    let fill = match options.is_empty() {
         true => Fill::Text(text.clone()),
         false => Fill::Pick(vec![option(text)?]),
-    })))
-}
-
-/// Whether the resume says what an answer rests on. A question that names a number, such as
-/// "8+ years", needs a passage with a number as high.
-fn proven(evidence: &str, question: &str, own: &Text) -> Result<(), String> {
-    if !own.has(evidence) {
-        return Err("`evidence` is not a passage of the resume or the facts".to_owned());
-    }
-    let counts = |text: &str| -> Vec<u32> {
-        let counts = Said::new(text);
-        let counts = counts.each().filter_map(|word| word.parse().ok());
-        counts
-            .filter(|count| !(1950..=2100).contains(count))
-            .collect()
     };
-    let Some(wanted) = counts(question).into_iter().max() else {
-        return Ok(());
-    };
-    match counts(evidence).into_iter().any(|count| count >= wanted) {
-        true => Ok(()),
-        false => Err(format!("`evidence` states no number of {wanted} or more")),
-    }
+    Ok(Some(Checked { fill, passage }))
 }
 
 /// The first number or name of a text that `known` does not hold. A name is a word with a capital
@@ -319,6 +322,7 @@ fn stray_fact(text: &str, known: &Text) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::apply::legal_test::{field, offer};
 
     #[test]
     fn a_text_states_no_number_and_no_name_that_the_app_does_not_have() {
@@ -335,15 +339,112 @@ mod tests {
         }
     }
 
+    /// What the app takes of `answer`, with `evidence` from a small resume.
+    fn takes(label: &str, options: &[&str], [answer, evidence]: [&str; 2]) -> Option<Checked> {
+        let control = match options.is_empty() {
+            true => Control::Text,
+            false => Control::Radio,
+        };
+        let resume = "Backend engineer with 6 years in payments.\nKafka since 2018.\nJava with Selenium: 4 years.\nRan Kubernetes clusters in production.\nMoved 12 services in payments.\nB.Tech Computer Science, COEP, 2016";
+        let material = Material {
+            facts: "City: Pune".to_owned(),
+            resume: resume.to_owned(),
+            posting: "We use COBOL and 9 mainframes.".to_owned(),
+        };
+        let said = Answer {
+            id: 1,
+            answer: json!(answer),
+            evidence: evidence.to_owned(),
+        };
+        let field = field(["", "", label, ""], control);
+        let options = offer(options).options;
+        checked(&said, &field, &options, None, &material)
+            .ok()
+            .flatten()
+    }
+
     #[test]
-    fn a_number_of_years_needs_a_passage_that_states_it() {
-        let own = Text::new(&["Backend engineer with 6 years in payments. Kafka since 2018."]);
-        let question = "Do you have 5+ years of experience in payments?";
-        assert_eq!(proven("6 years in payments", question, &own), Ok(()));
-        assert!(proven("Kafka since 2018", question, &own).is_err());
-        assert!(proven("9 years in payments", question, &own).is_err());
-        let more = "Do you have 8+ years of experience in payments?";
-        assert!(proven("6 years in payments", more, &own).is_err());
-        assert!(proven("", "Do you know Kafka?", &own).is_err());
+    fn a_fact_of_the_candidate_needs_a_line_of_the_resume_that_fits() {
+        const YES_NO: &[&str] = &["Yes", "No"];
+        const YEARS: &[&str] = &["Less than 3 years", "3-5 years", "More than 5 years"];
+        const LEVELS: &[&str] = &["High school", "Bachelor's", "Master's"];
+        let (kafka, java) = ("Kafka since 2018", "Java with Selenium: 4 years");
+        let (years, clusters) = ("6 years in payments", "Ran Kubernetes clusters");
+        let degree = "B.Tech Computer Science, COEP, 2016";
+        let five = "Do you have 5+ years of experience in payments?";
+        let eight = "Do you have 8+ years of experience in payments?";
+        let has_kafka = "Do you have experience with Kafka?";
+        let either =
+            "Do you have experience with Kubernetes or an equivalent platform such as ECS?";
+        let tests = "Do you have experience with A/B or canary tests?";
+        let in_java = "How many years of experience do you have in Java?";
+        let bachelor = "Do you have a Bachelor's degree in Computer Science?";
+        let master = "Do you have a Master's degree in Computer Science?";
+        let any = "Do you have a Bachelor's, Master's or PhD in Computer Science, Mathematics or a related field?";
+        for (label, options, answer, evidence, is_taken) in [
+            (five, YES_NO, "Yes", years, true),
+            (five, YES_NO, "Yes", kafka, false),
+            (five, YES_NO, "Yes", "9 years in payments", false),
+            (eight, YES_NO, "Yes", years, false),
+            (five, YES_NO, "Yes", "Moved 12 services in payments", false),
+            (tests, YES_NO, "Yes", degree, false),
+            (in_java, &[], "Java", java, false),
+            (has_kafka, YES_NO, "Yes", kafka, true),
+            (has_kafka, YES_NO, "Yes", "", false),
+            (has_kafka, YES_NO, "Yes", clusters, false),
+            (has_kafka, YES_NO, "No", kafka, false),
+            (has_kafka, YES_NO, "Yes", "Kafka since 2018. Java", false),
+            (either, YES_NO, "Yes", clusters, true),
+            (either, YES_NO, "Yes", java, false),
+            (
+                "Do you have experience with Java and Selenium?",
+                YES_NO,
+                "Yes",
+                java,
+                true,
+            ),
+            (
+                "Do you have experience with Java and Cucumber?",
+                YES_NO,
+                "Yes",
+                java,
+                false,
+            ),
+            (
+                "Do you have experience with COBOL?",
+                YES_NO,
+                "Yes",
+                java,
+                false,
+            ),
+            (in_java, YEARS, "3-5 years", java, true),
+            (in_java, YEARS, "More than 5 years", java, false),
+            (in_java, YEARS, "3-5 years", kafka, false),
+            (in_java, &[], "4", java, true),
+            (in_java, &[], "9", java, false),
+            (in_java, &[], "6", years, false),
+            (in_java, &[], "4 years, and I am a citizen", java, false),
+            (bachelor, YES_NO, "Yes", degree, true),
+            (master, YES_NO, "Yes", degree, false),
+            (any, YES_NO, "Yes", degree, true),
+            (
+                "Highest level of education",
+                LEVELS,
+                "Bachelor's",
+                degree,
+                true,
+            ),
+            (
+                "Highest level of education",
+                LEVELS,
+                "Master's",
+                degree,
+                false,
+            ),
+            ("Current employer", &[], "Brightwater", kafka, false),
+        ] {
+            let taken = takes(label, options, [answer, evidence]);
+            assert_eq!(taken.is_some(), is_taken, "{label} {answer}: {evidence}");
+        }
     }
 }

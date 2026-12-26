@@ -1031,3 +1031,60 @@ fn a_country_under_a_question_about_past_work_is_the_place_of_the_job() {
         assert_eq!(says(&me, &asked, &[]), says_it, "{section} {label}");
     }
 }
+
+#[test]
+fn a_question_for_a_skill_goes_to_a_model_and_one_with_a_word_of_the_law_does_not() {
+    let me = with_jobs();
+    let (model, asks) = ("asks a model", "asks the candidate");
+    for (label, says_it) in [
+        (
+            "How many years of experience do you have with Postman?",
+            model,
+        ),
+        ("Do you have experience in Cucumber?", model),
+        ("Are you proficient in COBOL?", model),
+        ("Have you worked with Zorble tools?", model),
+        (
+            "Do you have hands-on experience in creating CI/CD pipelines?",
+            model,
+        ),
+        (
+            "Please respond truthfully. How many years of hands-on experience do you have with AI-assisted test automation (e.g. Playwright)?",
+            model,
+        ),
+        (
+            "Do you have a Bachelor's, Master's, or Ph.D. degree in Computer Science, Engineering, Mathematics, or related field?",
+            model,
+        ),
+        (
+            "How many years of experience do you have in the role you're applying for, such as QA?",
+            model,
+        ),
+        ("How was your experience on this website?", asks),
+        ("Do you have experience with visa sponsorship?", asks),
+        ("Do you have experience working in Germany?", asks),
+        ("Do you have experience as a German national?", asks),
+        ("Do you have experience with a salary of 90 Zorble?", asks),
+        ("Do you have experience of being arrested?", asks),
+        (
+            "Do you have experience with Postman and are you free to join?",
+            asks,
+        ),
+        (
+            "Do you have experience with Postman? Will Zorble let you go?",
+            asks,
+        ),
+        ("How many years have you been here?", asks),
+        ("How many years do you zorble?", asks),
+        ("Zorble until 2030, with experience?", asks),
+        ("Do you zorble?", asks),
+    ] {
+        let asked = field(label, Control::Radio, true);
+        assert_eq!(says(&me, &asked, &YES_NO), says_it, "{label}");
+    }
+    let mut asked = field("Do you have experience in Cucumber?", Control::Radio, true);
+    let of_visa = ["Yes", "No, I need a visa"];
+    assert_eq!(says(&me, &asked, &of_visa), asks);
+    asked.about = "Zorble".to_owned();
+    assert_eq!(says(&me, &asked, &YES_NO), asks);
+}

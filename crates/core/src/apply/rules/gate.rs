@@ -10,7 +10,7 @@ use findsyoujobs_store::apply::Source;
 
 use super::Fill;
 use super::reader::{Permit, Read};
-use super::worked::Passage;
+use super::resume::Passage;
 use crate::apply::ask::Checked;
 use crate::apply::words::Want;
 
@@ -67,7 +67,9 @@ pub(super) enum Proof {
     App(Source),
     /// A line of the resume, for a question that the app read whole.
     Resume,
-    /// What a model said, after the app checked it.
+    /// What a model said, with the line of the resume that says it too.
+    Passage,
+    /// The text of a model, after the app checked its names and its numbers.
     Model,
 }
 
@@ -119,10 +121,12 @@ impl Gated {
     }
 
     pub fn model(answer: Checked) -> Self {
-        Self {
-            fill: answer.fill(),
-            proof: Proof::Model,
-        }
+        let proof = match answer.is_proven() {
+            true => Proof::Passage,
+            false => Proof::Model,
+        };
+        let fill = answer.fill();
+        Self { fill, proof }
     }
 
     /// The file that the app printed of a model's text.
@@ -145,7 +149,7 @@ impl Gated {
             Proof::Reply => Source::Candidate,
             Proof::Will => Source::Rule,
             Proof::Resume => Source::Resume,
-            Proof::Model => Source::Model,
+            Proof::Passage | Proof::Model => Source::Model,
         }
     }
 }

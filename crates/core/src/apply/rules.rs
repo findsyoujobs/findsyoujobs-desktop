@@ -16,13 +16,15 @@ use crate::places::Located;
 
 mod gate;
 mod reader;
+mod resume;
 #[cfg(test)]
 mod rules_test;
-mod worked;
 
 pub(super) use gate::{Gated, Offered, Replies};
+pub(super) use reader::is_fact;
 use reader::{COUNTRY, DOLLARS, NUMBERS, Names, Permit, Question, Read, TOWN, asked};
-use worked::{firms, worked_for};
+pub(super) use resume::{Passage, is_no, proven};
+use resume::{firms, worked_for};
 
 /// The words that a question holds 1 of each, the classes that all its words are in, what the app says
 /// then, and the proof of that.

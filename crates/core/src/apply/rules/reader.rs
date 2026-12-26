@@ -11,7 +11,7 @@ use crate::apply::words::{Level, Said};
 use crate::countries::{COUNTRIES, Country};
 use crate::places::Located;
 
-use super::worked::is_past_work;
+use super::resume::{has_word, is_past_work};
 
 #[cfg(test)]
 mod reader_test;
@@ -302,6 +302,56 @@ fn help(field: &Field, options: &[String]) -> String {
     words.collect::<Vec<_>>().join(" ")
 }
 
+/// Whether a label asks why or how, or for a story, because "What do you make?" asks for a fact.
+fn is_story(label: &Said) -> bool {
+    let asks = [
+        "how do",
+        "how did",
+        "how have",
+        "how would",
+        "when have",
+        "what have",
+        "want to join",
+    ];
+    label.has_any(&asks) || label.each().any(|word| is_in(&["frame"], word))
+}
+
+/// Whether a field takes a fact of the candidate, and not a text that a model writes.
+pub(in crate::apply) fn is_fact(field: &Field, options: &[String]) -> bool {
+    let label = Said::new(&field.label);
+    let is_count = label.has_any(&["how many", "how long", "number", "years", "id"]);
+    match field.control {
+        Control::LongText | Control::File => false,
+        Control::Text => !options.is_empty() || label.count() <= 4 || is_count || !is_story(&label),
+        _ => true,
+    }
+}
+
+/// Whether a label asks for 1 skill, such as "How many years of experience do you have with Postman?".
+/// The app knows each word before the skill. The skill may be any word, but no word of the law, no
+/// country and no second question.
+fn names_skill(label: &Said) -> bool {
+    let known = [
+        "do you have",
+        "have you",
+        "you have",
+        "this role",
+        OWN_COMPANY,
+    ];
+    let label = label.saying(&Said::new("worked with"), "experience with");
+    let label = known
+        .iter()
+        .fold(label, |said, known| said.saying(&Said::new(known), ""));
+    let mut words = label.each();
+    let is_skill = |word: &&str| is_in(&["skill"], word);
+    let is_known =
+        |word: &str| is_in(&["glue", "work", "role", NUMBERS], word) || Level::of(word).is_some();
+    let is_asked = words.by_ref().take_while(|word| !is_skill(word));
+    let is_asked = is_asked.fold(true, |known, word| known && is_known(word));
+    let is_other = |word: &str| is_loaded(word) || word == COUNTRY || is_in(&["clause"], word);
+    is_asked && label.each().any(|word| is_skill(&word)) && !words.any(is_other)
+}
+
 /// 1 field with all that a form says around it.
 pub(super) struct Question<'a> {
     pub field: &'a Field,
@@ -511,18 +561,11 @@ impl<'a> Question<'a> {
     }
 
     /// Whether a model may answer: the question is about the candidate's work, and it holds no word
-    /// that may ask for a legal fact, for pay or for a crime. A free text asks why or how, or for a story,
-    /// because "What do you make?" asks for a fact. `resume` is every word of the resume.
+    /// that may ask for a legal fact, for pay or for a crime. A free text asks for a story.
+    /// `resume` is every word of the resume.
     pub fn is_about_work(&self, resume: &Said) -> bool {
         let field = self.field;
-        let is_count = self
-            .label
-            .has_any(&["how many", "how long", "number", "years", "id"]);
-        let is_free = match field.control {
-            Control::LongText | Control::File => true,
-            Control::Text => self.options.is_empty() && self.label.count() > 4 && !is_count,
-            _ => false,
-        };
+        let is_free = !is_fact(field, self.options);
         let (topic, plain) = match is_free {
             true => (
                 "topic",
@@ -530,36 +573,21 @@ impl<'a> Question<'a> {
             ),
             false => ("trigger", &["glue", "work", NUMBERS][..]),
         };
-        let is_own = |word: &str| {
-            let one = word.strip_suffix('s').unwrap_or(word);
-            [word, one, &format!("{word}s")]
-                .iter()
-                .any(|word| resume.has(word))
-        };
         let is_plain = |word: &str| {
-            is_in(plain, word) || Level::of(word).is_some() || is_own(word) && !is_loaded(word)
+            let is_own = has_word(resume, word) && !is_loaded(word);
+            is_in(plain, word) || Level::of(word).is_some() || is_own
         };
         let is_topic = |word: &str| is_in(&[topic], word) || Level::of(word).is_some();
-        let is_story = self.label.each().any(|word| is_in(&["frame"], word))
-            || self.label.has_any(&[
-                "how do",
-                "how did",
-                "how have",
-                "how would",
-                "when have",
-                "what have",
-                "want to join",
-            ]);
-        let is_story = is_story && counts_no_money(&self.label);
+        let is_story = is_story(&self.label) && counts_no_money(&self.label);
         let format = Said::new(&field.format);
         let is_harmless = |word: &str| !is_loaded(word) && word != COUNTRY;
         let names_schools = self
             .label
             .has_any(&["school", "university", "college", "institution"]);
+        let is_read = self.label.each().any(is_topic) && self.label.each().all(is_plain);
         !self.is_cut
             && (!is_free || is_story)
-            && self.label.each().any(is_topic)
-            && self.label.each().all(is_plain)
+            && (is_read || !is_free && names_skill(&self.label))
             && self
                 .around
                 .each()
