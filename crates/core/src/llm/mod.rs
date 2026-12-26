@@ -21,20 +21,27 @@ use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
 
 use crate::clock::Clock;
-use crate::error::CoreError;
+use crate::error::{CoreError, ErrorCode};
 
+use http::Heard;
 pub(crate) use ledger::interrupted;
 pub use ledger::{Caller, complete};
 pub use prices::CostSource;
 pub use providers::Provider;
 
-/// How the app talks to a provider.
+/// Where a provider answers, and in which format.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Engine {
+pub struct Address {
+    pub format: Format,
+    pub base_url: Url,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Format {
     /// Anthropic's Messages format.
-    Anthropic { base_url: Url },
+    Anthropic,
     /// OpenAI's `/chat/completions` format.
-    OpenAiChat { base_url: Url },
+    OpenAiChat,
 }
 
 /// The work a call is for. Each kind but the test has a route to a provider and a model.
@@ -127,7 +134,7 @@ pub struct Usage {
 #[derive(Clone, Copy)]
 pub struct Call<'a> {
     pub provider: Provider,
-    pub engine: &'a Engine,
+    pub at: &'a Address,
     pub model: &'a str,
     pub key: Option<&'a str>,
     pub request: &'a Request,
@@ -186,16 +193,39 @@ impl Client {
         cancel: &CancellationToken,
         report: impl FnMut(Progress<'_>),
     ) -> Result<Reply, Box<Failure>> {
-        http::run(&self.http, &self.clock, call, cancel, report).await
+        let mut heard = Heard::default();
+        let ended = tokio::select! {
+            biased;
+            () = cancel.cancelled() => Err(CoreError::new(ErrorCode::Cancelled, "the run was cancelled")),
+            ended = http::exchange(&self.http, &self.clock, &call, call.at, &mut heard, report) => ended,
+        };
+        let Heard {
+            usage,
+            retry_after,
+            reach,
+            ..
+        } = heard;
+        let failed = |error, reach| {
+            Box::new(Failure {
+                error,
+                usage,
+                reach,
+                retry_after,
+            })
+        };
+        ended.map_err(|error| failed(error, reach))?;
+        heard
+            .answer(&call)
+            .map_err(|error| failed(error, Reach::Whole))
     }
 
     /// The ids of the models that the provider lists at its address.
     pub(crate) async fn models(
         &self,
         provider: Provider,
-        engine: &Engine,
+        at: &Address,
         key: Option<&str>,
     ) -> Result<Vec<String>, CoreError> {
-        http::models(&self.http, &self.clock, provider, engine, key).await
+        http::models(&self.http, &self.clock, provider, at, key).await
     }
 }

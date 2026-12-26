@@ -205,7 +205,7 @@ async fn call(
 
     let call = Call {
         provider: target.provider,
-        engine: &target.engine,
+        at: &target.at,
         model: &target.model,
         key: target.key.as_ref().map(|key| key.expose()),
         request,

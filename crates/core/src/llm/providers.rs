@@ -8,7 +8,7 @@ use serde::de::IntoDeserializer;
 use serde::de::value::Error as UnknownWord;
 use serde::{Deserialize, Serialize};
 
-use super::Engine;
+use super::{Address, Format};
 
 /// A provider, whose rows of the error tables sort its replies.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
@@ -140,11 +140,11 @@ impl Provider {
         }
     }
 
-    pub(super) fn engine(self, base_url: Url) -> Engine {
-        if self.preset().messages {
-            Engine::Anthropic { base_url }
-        } else {
-            Engine::OpenAiChat { base_url }
-        }
+    pub(super) fn at(self, base_url: Url) -> Address {
+        let format = match self.preset().messages {
+            true => Format::Anthropic,
+            false => Format::OpenAiChat,
+        };
+        Address { format, base_url }
     }
 }

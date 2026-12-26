@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 
 use super::ledger::try_once;
 use super::prices::CHECKED;
-use super::{CostSource, Engine, Kind, Message, Provider, Request, Role};
+use super::{Address, CostSource, Kind, Message, Provider, Request, Role};
 use crate::app::NoInput;
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
@@ -148,7 +148,7 @@ pub struct SetRoute {
 /// A connected provider, 1 of its models, and all that a call needs.
 pub(super) struct Target {
     pub provider: Provider,
-    pub engine: Engine,
+    pub at: Address,
     pub model: String,
     pub key: Option<Secret>,
     /// The candidate gave the address, so the app's price list says nothing about it.
@@ -403,7 +403,7 @@ async fn target(
     let key = stored_key(ctx, provider, row).await?;
     Ok(Target {
         provider,
-        engine: provider.engine(base_url),
+        at: provider.at(base_url),
         model,
         key,
         own_address: row.base_url.is_some(),
@@ -434,8 +434,8 @@ async fn live_models(
         None => None,
     };
     let key = key.as_ref().map(Secret::expose);
-    let engine = provider.engine(base_url);
-    let mut models = ctx.llm.models(provider, &engine, key).await?;
+    let at = provider.at(base_url);
+    let mut models = ctx.llm.models(provider, &at, key).await?;
     models.sort_unstable();
     models.dedup();
     Ok(models)
