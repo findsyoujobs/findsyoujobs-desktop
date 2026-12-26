@@ -32,6 +32,9 @@ const LATER: [&str; 4] = [
 /// rows to them.
 const SHIPPED: [&str; 3] = ["kind_lanes", "llm_routes", "sources"];
 
+/// The column that a migration moves to a table of its own, so the old table loses it.
+const MOVED: (&str, &str) = ("questions", "application_id");
+
 type Note = (i64, String, Option<f64>, Option<Vec<u8>>);
 type Rows = BTreeMap<String, Vec<Vec<Value>>>;
 
@@ -74,9 +77,9 @@ fn tables(db: &Connection) -> rusqlite::Result<Vec<(String, String)>> {
     db.prepare(
         "SELECT schema.name, group_concat(columns.name)
         FROM sqlite_schema AS schema, pragma_table_info(schema.name) AS columns
-        WHERE schema.type = 'table' GROUP BY schema.name",
+        WHERE schema.type = 'table' AND (schema.name, columns.name) <> (?1, ?2) GROUP BY schema.name",
     )?
-    .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+    .query_map(MOVED, |row| Ok((row.get(0)?, row.get(1)?)))?
     .collect()
 }
 
