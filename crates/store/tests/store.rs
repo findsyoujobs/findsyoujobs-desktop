@@ -7,8 +7,8 @@ use std::sync::{Arc, mpsc};
 use std::time::Duration;
 
 use findsyoujobs_store::{
-    FILE_NAME, MIGRATIONS, STATEMENTS, Store, StoreError, new_id, onboarding, prefs, resume,
-    settings,
+    FILE_NAME, MIGRATIONS, STATEMENTS, Store, StoreError, add_functions, new_id, onboarding, prefs,
+    resume, settings,
 };
 use rusqlite::types::Type;
 use rusqlite::{Connection, OpenFlags};
@@ -209,6 +209,11 @@ fn r2_3_every_table_of_the_latest_schema_has_a_writer() -> Outcome {
             "form_answers",
             "held_back",
             "job_duplicates",
+            "job_split_text",
+            "job_split_text_config",
+            "job_split_text_data",
+            "job_split_text_docsize",
+            "job_split_text_idx",
             "job_text",
             "job_text_config",
             "job_text_data",
@@ -387,6 +392,7 @@ fn r2_2_every_named_statement_prepares_against_the_latest_schema() -> Outcome {
     let folder = TempDir::new()?;
     Store::open(folder.path())?.close()?;
     let db = Connection::open(database(folder.path()))?;
+    add_functions(&db)?;
     assert!(STATEMENTS.iter().copied().flatten().count() > 0);
     assert_eq!(first_statement_that_fails(&db), None);
 

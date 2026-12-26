@@ -8,7 +8,7 @@ use std::ffi::OsString;
 use std::fs;
 use std::path::Path;
 
-use findsyoujobs_store::{FILE_NAME, MIGRATIONS, Store, StoreError};
+use findsyoujobs_store::{FILE_NAME, MIGRATIONS, Store, StoreError, add_functions};
 use proptest::prelude::*;
 use proptest::test_runner::{RngSeed, TestCaseResult};
 use rusqlite::types::Value;
@@ -139,6 +139,7 @@ struct Left {
 fn leave(migrations: &[&str], drawn: &Drawn) -> Result<Left, TestCaseError> {
     let folder = TempDir::new()?;
     let db = Connection::open(folder.path().join(FILE_NAME))?;
+    add_functions(&db)?;
     db.execute_batch("PRAGMA synchronous = OFF; PRAGMA journal_mode = WAL; BEGIN;")?;
     db.execute_batch(&migrations.concat())?;
     db.pragma_update(None, "user_version", migrations.len() as u32)?;

@@ -100,10 +100,9 @@ macro_rules! searched {
             SELECT word, job_text.rowid AS at
             FROM names CROSS JOIN job_text ON job_text MATCH '\"' || replace(name, '\"', '') || '\"'
             UNION ALL
-            SELECT word, jobs.rowid
-            FROM names CROSS JOIN jobs ON instr(lower(description), name) > 0
-            WHERE name GLOB '*[\u{3040}-\u{9fff}\u{ac00}-\u{d7a3}]*'
-                AND description GLOB '*[\u{3040}-\u{9fff}\u{ac00}-\u{d7a3}]*'
+            SELECT word, job_split_text.rowid
+            FROM names CROSS JOIN job_split_text
+                ON job_split_text MATCH '\"' || replace(ifnull(split_signs(name), name), '\"', '') || '\"'
         ), searched AS MATERIALIZED (
             SELECT rowid AS at, id, posted_at, score AS listed_score, trashed_at IS NOT NULL AS is_trashed,
                 misses IS NOT NULL AS is_left_out, closed_at IS NOT NULL AS is_closed,
