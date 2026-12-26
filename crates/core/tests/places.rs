@@ -796,6 +796,7 @@ async fn r5_37_a_text_that_denies_or_only_mentions_a_wanted_place_is_never_sure(
                 "Paris (travel to India)",
                 "Berlin with travel to India",
                 "Gandhinagar St, Kathmandu",
+                "Little India, Singapore",
                 "Delhi, NY",
                 "New Delhi, NY",
                 "Delhi, Ontario",
@@ -876,6 +877,8 @@ async fn r5_37_a_list_of_places_and_a_few_plain_words_leave_a_wanted_place_sure(
                 "Pune Maharashtra India",
                 "Bengaluru, KA 560001",
                 "Koregaon Park, Pune, India",
+                "Pune, Maharastra, India",
+                "IN-Bangalore-MSO",
             ],
         ),
         (

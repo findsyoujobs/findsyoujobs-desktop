@@ -81,7 +81,6 @@ const TRASH: &str = "UPDATE jobs SET feed_state = 'removed', trashed_at = ?2
     WHERE id = ?1 AND trashed_at IS NULL";
 const RESTORE: &str = "UPDATE jobs SET feed_state = 'active', trashed_at = NULL, feed_since = ?2,
         misses = iif(trashed_at IS NULL, NULL, misses),
-        is_place_unclear = iif(trashed_at IS NULL, 0, is_place_unclear),
         brought_back_at = iif(trashed_at IS NULL, ?2, brought_back_at)
     WHERE id = ?1 AND (trashed_at IS NOT NULL OR misses IS NOT NULL)";
 
