@@ -115,7 +115,7 @@ fn core(folder: &Path, secrets: Secrets) -> Result<(Ctx, Seam), Box<dyn Error>> 
         Arc::new(Store::open(folder)?),
         Arc::new(clock),
     )?;
-    let tools = Arc::new(Tools::in_folders(folder.join(TOOLS).into()));
+    let tools = Arc::new(Tools::in_folders(folder.join(TOOLS).into(), folder));
     Ok((
         Ctx {
             secrets,

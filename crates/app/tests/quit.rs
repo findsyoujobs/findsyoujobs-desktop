@@ -11,6 +11,8 @@ use std::ffi::OsString;
 use std::io::{BufRead, BufReader, Write};
 #[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
+#[cfg(unix)]
+use std::os::unix::process::ExitStatusExt;
 use std::path::Path;
 #[cfg(unix)]
 use std::path::PathBuf;
@@ -32,6 +34,8 @@ type Outcome = Result<(), Box<dyn Error>>;
 const FOLDER: &str = "FINDSYOUJOBS_QUIT_TEST_FOLDER";
 const READY: &str = "the window is ready";
 const WAIT: Duration = Duration::from_secs(5);
+#[cfg(unix)]
+const SIGKILL: i32 = 9;
 
 fn main() -> Outcome {
     match env::var_os(FOLDER) {
@@ -124,12 +128,15 @@ fn every_quit_path_leaves_only_the_main_file_and_no_app_starts_before_it_recover
         })
         .collect();
     #[cfg(unix)]
-    for (path, quit) in paths {
-        let name = format!(
-            "r3_4_the_tool_of_a_call_and_its_child_end_by_{}",
-            path.replace(' ', "_")
-        );
-        results.push((name, ends_the_tool(*quit, &screen)));
+    {
+        let kill: (&str, Quit) = ("SIGKILL", |app| send("-KILL", app));
+        for (path, quit) in paths.iter().chain([&kill]) {
+            let name = format!(
+                "r3_4_the_tool_of_a_call_and_its_child_end_by_{}",
+                path.replace(' ', "_")
+            );
+            results.push((name, ends_the_tool(*quit, &screen)));
+        }
     }
     let name = "r2_40_an_app_that_can_not_recover_ends_with_the_store_s_error";
     results.push((name.to_owned(), ends_before_its_window(&screen)));
@@ -222,14 +229,20 @@ fn once_ready(mut app: Child) -> Result<Child, Box<dyn Error>> {
     Ok(app)
 }
 
-/// The app quits in the middle of a call. The fake `claude` and its child hold a pipe open for as long
-/// as they live, so the pipe ends once both have.
+/// The app ends in the middle of a call. The fake `claude` and its child hold a pipe open for as long
+/// as they live, so the pipe ends once both have. Before that call, the app clears the folder of a call
+/// that an app before it left.
 #[cfg(unix)]
 fn ends_the_tool(quit: Quit, screen: &Screen) -> Outcome {
     let home = TempDir::new()?;
     let folder = home.path().join("findsyoujobs");
     leave_operations(&folder)?;
     leave_a_test_of_claude(&folder)?;
+    let left_call = home.path().join("left-call");
+    fs::create_dir(&left_call)?;
+    let left = serde_json::json!({ "folder": left_call, "program": null });
+    fs::create_dir(folder.join("tools"))?;
+    fs::write(folder.join("tools").join("left"), left.to_string())?;
     let shell = fake_tools(home.path())?;
     let (tell, told) = mpsc::channel();
     let pipe = home.path().join("alive");
@@ -261,8 +274,11 @@ fn ends_the_tool(quit: Quit, screen: &Screen) -> Outcome {
     quit(&mut app)?;
 
     let status = ended(app)?;
-    if !status.success() {
+    if !status.success() && status.signal() != Some(SIGKILL) {
         return Err(format!("the app ended {status}").into());
+    }
+    if left_call.exists() {
+        return Err("the app kept the folder that an app before it left".into());
     }
     arrived(&told).map_err(|_| format!("the tool or its child still ran after {WAIT:?}"))?;
     let store = Store::open(&folder)?;

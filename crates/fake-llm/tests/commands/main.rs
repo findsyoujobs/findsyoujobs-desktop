@@ -3,5 +3,6 @@
 
 mod app;
 mod calls;
+mod crash;
 mod rig;
 mod status;

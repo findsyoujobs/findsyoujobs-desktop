@@ -8,22 +8,30 @@ use std::ffi::{OsStr, OsString};
 use std::fs::{self, DirBuilder};
 use std::io;
 use std::ops::ControlFlow;
+#[cfg(unix)]
+use std::os::fd::OwnedFd;
+#[cfg(unix)]
+use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::process::{ExitStatus, Stdio};
 use std::sync::Arc;
+#[cfg(unix)]
+use std::sync::PoisonError;
 
 use findsyoujobs_store::new_id;
-#[cfg(windows)]
-use process_wrap::tokio::JobObject;
 #[cfg(unix)]
 use process_wrap::tokio::ProcessSession;
 use process_wrap::tokio::{ChildWrapper, CommandWrap};
+#[cfg(windows)]
+use process_wrap::tokio::{JobObject, KillOnDrop};
 use serde::Deserialize;
-use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
+use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWriteExt, BufReader};
+use tokio::process::Command;
 use tokio::sync::{Mutex, RwLock};
 use tokio_util::sync::CancellationToken;
 
 use super::http::{REPLY_LIMIT, read_json, timeout, too_large};
+use super::left;
 use crate::clock::{Clock, Deadline, TimedOut};
 use crate::error::{CoreError, ErrorCode};
 
@@ -38,6 +46,7 @@ pub(super) const SYSTEM_FILE: &str = "system.md";
 const KEYS: [&str; 2] = ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"];
 
 /// The shell can print a greeting first, so its `PATH` comes on the line after this one.
+#[cfg(unix)]
 const NEXT_IS_THE_PATH: &str = "findsyoujobs-path";
 
 /// Where the app looks for the tool, and what of it runs now.
@@ -55,9 +64,10 @@ enum Looks {
     WhereThisShellDoes(PathBuf),
 }
 
-/// The programs that run now. Each holds `programs` open for reading.
-#[derive(Default)]
+/// The programs that run now. Each holds `programs` open for reading, and has a file in `records` for the
+/// next start of the app.
 struct Running {
+    records: PathBuf,
     quit: CancellationToken,
     programs: RwLock<()>,
 }
@@ -80,32 +90,48 @@ impl Running {
 }
 
 impl Tools {
-    pub fn of_this_computer() -> Self {
+    pub fn of_this_computer(data_folder: &Path) -> Self {
         #[cfg(unix)]
-        return Self::of_shell(env::var_os("SHELL").unwrap_or("/bin/sh".into()).into());
+        return Self::of_shell(
+            env::var_os("SHELL").unwrap_or("/bin/sh".into()).into(),
+            data_folder,
+        );
         #[cfg(not(unix))]
-        Self::in_folders(env::var_os("PATH").unwrap_or_default())
+        Self::in_folders(env::var_os("PATH").unwrap_or_default(), data_folder)
     }
 
     #[cfg(unix)]
-    pub fn of_shell(shell: PathBuf) -> Self {
-        Self::that(Looks::WhereThisShellDoes(shell))
+    pub fn of_shell(shell: PathBuf, data_folder: &Path) -> Self {
+        Self::that(Looks::WhereThisShellDoes(shell), data_folder)
     }
 
-    pub fn in_folders(path: OsString) -> Self {
-        Self::that(Looks::In(path))
+    pub fn in_folders(path: OsString, data_folder: &Path) -> Self {
+        Self::that(Looks::In(path), data_folder)
     }
 
-    fn that(looks: Looks) -> Self {
+    fn that(looks: Looks, data_folder: &Path) -> Self {
         Self {
             looks,
             path: Mutex::default(),
-            running: Arc::default(),
+            running: Arc::new(Running {
+                records: data_folder.join("tools"),
+                quit: CancellationToken::new(),
+                programs: RwLock::default(),
+            }),
+        }
+    }
+
+    /// Ends each program that an app before this one left running. The app calls this when it starts,
+    /// before it runs a program of its own.
+    pub async fn end_left(&self) {
+        if let Err(error) = left::clear(&self.running.records).await {
+            eprintln!("the app did not look for what the last one left: {error}");
         }
     }
 
     /// `claude`, or `None` when it is not on this computer. The shell is asked once, and again while the
     /// tool is not there, because its installer can add a folder.
+    #[cfg_attr(windows, expect(unused_variables, reason = "no shell is asked there"))]
     pub async fn find(&self, clock: &Clock) -> Result<Option<Installed>, CoreError> {
         let mut known = self.path.lock().await;
         let within = |path: &OsString| {
@@ -122,7 +148,8 @@ impl Tools {
             Looks::In(path) => path.clone(),
             #[cfg(unix)]
             Looks::WhereThisShellDoes(shell) => {
-                self.running.unless_quit(path_of(clock, shell)).await?
+                let path = path_of(clock, shell, &self.running.records);
+                self.running.unless_quit(path).await?
             }
         };
         Ok(within(known.insert(path)))
@@ -160,7 +187,7 @@ fn can_run(program: &Path) -> bool {
 }
 
 #[cfg(unix)]
-async fn path_of(clock: &Clock, shell: &Path) -> Result<OsString, CoreError> {
+async fn path_of(clock: &Clock, shell: &Path, records: &Path) -> Result<OsString, CoreError> {
     let print = format!("printf '\\n%s\\n' {NEXT_IS_THE_PATH}; /usr/bin/printenv PATH");
     let start = Start {
         args: vec!["-ilc".to_owned(), print],
@@ -175,7 +202,7 @@ async fn path_of(clock: &Clock, shell: &Path) -> Result<OsString, CoreError> {
         Ok(ControlFlow::Continue(()))
     };
     let said = clock
-        .within(Deadline::CLI_STATUS, run(shell, None, start, hear))
+        .within(Deadline::CLI_STATUS, run(shell, None, records, start, hear))
         .await
         .map_err(|TimedOut| timeout("the shell did not name its folders before the deadline"))??;
     let path = match said {
@@ -248,9 +275,11 @@ impl Installed {
         start: Start,
         hear: impl FnMut(&[u8]) -> Result<ControlFlow<T>, CoreError>,
     ) -> Result<End<T>, CoreError> {
+        let records = &self.running.records;
         let ended = async {
+            let run = run(&self.program, Some(&self.path), records, start, hear);
             clock
-                .within(limit, run(&self.program, Some(&self.path), start, hear))
+                .within(limit, run)
                 .await
                 .map_err(|TimedOut| timeout("claude did not end before the deadline"))?
         };
@@ -302,18 +331,18 @@ enum Stop<T> {
 async fn run<T>(
     program: &Path,
     path: Option<&OsStr>,
+    records: &Path,
     start: Start,
     mut hear: impl FnMut(&[u8]) -> Result<ControlFlow<T>, CoreError>,
 ) -> Result<End<T>, CoreError> {
     let broken = |error: io::Error| unknown(&format!("{} broke: {error}", program.display()));
-    let folder = Folder::new(start.system.as_deref()).map_err(broken)?;
-    let mut command = CommandWrap::with_new(program, |command| {
+    let folder = Folder::new(records, start.system.as_deref()).map_err(broken)?;
+    let started = spawn(program, |command| {
         command
             .args(&start.args)
-            .current_dir(&folder.0)
+            .current_dir(&folder.path)
             .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped());
+            .stdout(Stdio::piped());
         if let Some(path) = path {
             command.env("PATH", path);
         }
@@ -321,21 +350,19 @@ async fn run<T>(
             command.env_remove(key);
         }
     });
-    #[cfg(unix)]
-    command.wrap(ProcessSession);
-    #[cfg(windows)]
-    command.wrap(JobObject);
-    let mut tree = Tree {
-        child: command.spawn().map_err(broken)?,
-        has_ended: false,
-    };
-    let pipes = (
+    let (mut tree, mut stderr) = started.map_err(broken)?;
+    let started = (
+        tree.child.id(),
         tree.child.stdin().take(),
         tree.child.stdout().take(),
-        tree.child.stderr().take(),
     );
-    let (Some(mut stdin), Some(stdout), Some(mut stderr)) = pipes else {
-        return Err(unknown("a program started with no pipes"));
+    let (Some(id), Some(mut stdin), Some(stdout)) = started else {
+        return Err(unknown("a program started with no number or no pipes"));
+    };
+
+    let keep = async {
+        let kept = left::keep(&folder.record, &folder.path, id).await;
+        kept.map_err(|error| Stop::Failed(broken(error)))
     };
 
     let tell = async {
@@ -374,14 +401,60 @@ async fn run<T>(
         let ended = tree.end().await;
         ended.map_err(|error| Stop::Failed(broken(error)))
     };
-    match tokio::try_join!(tell, listen, complain, end) {
-        Ok(((), (), err, status)) => Ok(End::Quit(Quit {
+    match tokio::try_join!(keep, tell, listen, complain, end) {
+        Ok(((), (), (), err, status)) => Ok(End::Quit(Quit {
             code: status.code(),
             err,
         })),
         Err(Stop::Said(said)) => Ok(End::Said(said)),
         Err(Stop::Failed(error)) => Err(error),
     }
+}
+
+/// Runs a program beside a small shell in the same process group. That shell reads from the program's
+/// standard error, a socket whose other end only the app holds. If the app ends in any way, also by a kill,
+/// the system closes that end, and the shell kills the group. The round brackets make the shell no child of
+/// the program.
+#[cfg(unix)]
+const BESIDE_ITS_WATCH: &str =
+    r#"( { read -r _; kill -KILL 0; } <&2 >/dev/null & ) && exec "$0" "$@""#;
+
+/// Starts a program that ends with the app, and gives its standard error. Starts take turns, because macOS
+/// makes a socket or a pipe first and hides it from child processes after. A program that started in between
+/// would hold it open.
+#[cfg(unix)]
+fn spawn(
+    program: &Path,
+    set_up: impl FnOnce(&mut Command),
+) -> io::Result<(Tree, impl AsyncRead + Unpin)> {
+    static START: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _my_turn = START.lock().unwrap_or_else(PoisonError::into_inner);
+    let (ours, theirs) = UnixStream::pair()?;
+    let mut command = CommandWrap::with_new("/bin/sh", |command| {
+        command.args(["-c", BESIDE_ITS_WATCH]).arg(program);
+        command.stderr(OwnedFd::from(theirs));
+        set_up(command);
+    });
+    let tree = Tree::of(command.wrap(ProcessSession))?;
+    ours.set_nonblocking(true)?;
+    Ok((tree, tokio::net::UnixStream::from_std(ours)?))
+}
+
+/// Starts a program that ends with the app, and gives its standard error. Only the app holds the job
+/// object, and Windows ends every process of the job once the last handle to it closes.
+#[cfg(windows)]
+fn spawn(
+    program: &Path,
+    set_up: impl FnOnce(&mut Command),
+) -> io::Result<(Tree, impl AsyncRead + Unpin)> {
+    let mut command = CommandWrap::with_new(program, |command| {
+        command.stderr(Stdio::piped());
+        set_up(command);
+    });
+    let mut tree = Tree::of(command.wrap(KillOnDrop).wrap(JobObject))?;
+    let stderr = tree.child.stderr().take();
+    let stderr = stderr.ok_or_else(|| io::Error::other("it has no standard error"))?;
+    Ok((tree, stderr))
 }
 
 /// A program and everything it started. They end with this value.
@@ -391,10 +464,18 @@ struct Tree {
 }
 
 impl Tree {
+    fn of(command: &mut CommandWrap) -> io::Result<Self> {
+        Ok(Self {
+            child: command.spawn()?,
+            has_ended: false,
+        })
+    }
+
     /// Waits until the program ends by itself, and then ends what it started and left behind. Such a
-    /// process can hold the program's output open for as long as it lives.
+    /// process can hold the program's output open for as long as it lives, so this waits for the program
+    /// alone. On Windows the wait of the wrapper is for the whole job.
     async fn end(&mut self) -> io::Result<ExitStatus> {
-        let status = self.child.wait().await?;
+        let status = self.child.inner_mut().wait().await?;
         self.has_ended = true;
         self.kill();
         Ok(status)
@@ -424,18 +505,27 @@ fn is_nobody_left(error: &io::Error) -> bool {
     error.kind() == io::ErrorKind::PermissionDenied || error.raw_os_error() == Some(ESRCH)
 }
 
-/// A new folder that only the candidate can read, outside any project whose files a tool would read.
-struct Folder(PathBuf);
+/// A new folder that only the candidate can read, outside any project whose files a tool would read, and
+/// the file that names it for the next app.
+struct Folder {
+    path: PathBuf,
+    record: PathBuf,
+}
 
 impl Folder {
-    fn new(system: Option<&str>) -> io::Result<Self> {
-        let folder = Self(env::temp_dir().join(format!("findsyoujobs-{}", new_id())));
-        let mut builder = DirBuilder::new();
+    fn new(records: &Path, system: Option<&str>) -> io::Result<Self> {
+        let id = new_id();
+        let folder = Self {
+            path: env::temp_dir().join(format!("findsyoujobs-{id}")),
+            record: records.join(id),
+        };
         #[cfg(unix)]
-        std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
-        builder.create(&folder.0)?;
+        std::os::unix::fs::DirBuilderExt::mode(&mut DirBuilder::new(), 0o700)
+            .create(&folder.path)?;
+        #[cfg(windows)]
+        DirBuilder::new().create(&folder.path)?;
         if let Some(system) = system {
-            fs::write(folder.0.join(SYSTEM_FILE), system)?;
+            fs::write(folder.path.join(SYSTEM_FILE), system)?;
         }
         Ok(folder)
     }
@@ -443,8 +533,13 @@ impl Folder {
 
 impl Drop for Folder {
     fn drop(&mut self) {
-        if let Err(error) = fs::remove_dir_all(&self.0) {
-            eprintln!("the folder {} stays: {error}", self.0.display());
+        if let Err(error) = fs::remove_dir_all(&self.path) {
+            eprintln!("the folder {} stays: {error}", self.path.display());
+        }
+        if let Err(error) = fs::remove_file(&self.record)
+            && error.kind() != io::ErrorKind::NotFound
+        {
+            eprintln!("the file {} stays: {error}", self.record.display());
         }
     }
 }

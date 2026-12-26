@@ -22,7 +22,9 @@ struct Play {
     on: Vec<String>,
     /// How many lines of standard input it reads. It reads to the end when this is left out.
     reads: Option<usize>,
-    /// The address that a child of this process connects to, and holds open for as long as it lives.
+    /// An address that this process connects to, and holds open for as long as it lives.
+    alive: Option<String>,
+    /// The same for a child of this process.
     child: Option<String>,
     #[serde(default)]
     out: String,
@@ -55,6 +57,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         .find(|play| play.on.iter().all(has))
         .ok_or("no run is for these arguments")?;
     log(&me, &args, &read(play.reads)?)?;
+    let _open = play.alive.map(TcpStream::connect).transpose()?;
     if let Some(address) = play.child {
         let mut child = Command::new(&me);
         let child = child.args([GRANDCHILD, &address]).stdout(Stdio::piped());
@@ -122,6 +125,7 @@ fn log(me: &Path, args: &[OsString], input: &str) -> Result<(), Box<dyn Error>> 
         "mode": mode(&folder)?,
         "files": files,
         "variables": variables,
+        "process": std::process::id(),
     });
     let mut log = OpenOptions::new()
         .create(true)

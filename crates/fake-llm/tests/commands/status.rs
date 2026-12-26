@@ -72,14 +72,19 @@ async fn r4_31_a_file_that_can_not_run_is_no_tool() -> Outcome {
     fs::write(&notes, "notes")?;
     fs::set_permissions(&notes, fs::Permissions::from_mode(0o600))?;
     assert!(
-        Tools::in_folders(first.path().into())
+        Tools::in_folders(first.path().into(), &rig.folder.data())
             .find(&rig.clock)
             .await?
             .is_none()
     );
     rig.folder.install(CLAUDE, &json!([signed_in()]))?;
     let both = env::join_paths([first.path(), rig.folder.path()])?;
-    assert!(Tools::in_folders(both).find(&rig.clock).await?.is_some());
+    assert!(
+        Tools::in_folders(both, &rig.folder.data())
+            .find(&rig.clock)
+            .await?
+            .is_some()
+    );
     Ok(())
 }
 
@@ -94,7 +99,7 @@ async fn r4_31_a_tool_in_a_relative_folder_is_not_run() -> Outcome {
     let mut relative: PathBuf = here.components().skip(1).map(|_| "..").collect();
     relative.push(folder.strip_prefix("/")?);
     assert!(relative.join(CLAUDE).is_file(), "{}", relative.display());
-    let tools = Tools::in_folders(relative.into());
+    let tools = Tools::in_folders(relative.into(), &rig.folder.data());
     assert!(tools.find(&rig.clock).await?.is_none());
     Ok(())
 }
@@ -161,7 +166,7 @@ async fn r3_4_a_tool_is_found_where_the_login_shell_looks() -> Outcome {
     )?;
     fs::set_permissions(&shell, fs::Permissions::from_mode(0o700))?;
     rig.folder.install(CLAUDE, &json!([signed_in()]))?;
-    let tools = Tools::of_shell(shell);
+    let tools = Tools::of_shell(shell, &rig.folder.data());
     assert!(soon(tools.find(&rig.clock)).await??.is_some());
     Ok(())
 }

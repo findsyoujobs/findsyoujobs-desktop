@@ -29,19 +29,39 @@ pub const CLAUDE: &str = "claude";
 pub const UNSUPPORTED: [&str; 3] = ["codex", "agy", "grok"];
 
 /// A folder of fake tools, the only one that the app looks in.
-pub struct Folder(TempDir);
+pub struct Folder {
+    path: PathBuf,
+    _temporary: Option<TempDir>,
+}
 
 impl Folder {
     pub fn new() -> io::Result<Self> {
-        TempDir::new().map(Self)
+        let folder = TempDir::new()?;
+        Ok(Self {
+            path: folder.path().to_owned(),
+            _temporary: Some(folder),
+        })
+    }
+
+    /// The folder of another process.
+    pub fn at(path: PathBuf) -> Self {
+        Self {
+            path,
+            _temporary: None,
+        }
     }
 
     pub fn path(&self) -> &Path {
-        self.0.path()
+        &self.path
     }
 
     pub fn tools(&self) -> Tools {
-        Tools::in_folders(OsString::from(self.path()))
+        Tools::in_folders(OsString::from(self.path()), &self.data())
+    }
+
+    /// The data folder of an app that has no other files.
+    pub fn data(&self) -> PathBuf {
+        self.path().join("data")
     }
 
     /// Puts the tool `name` in the folder, or changes what it plays.
@@ -164,7 +184,7 @@ impl Rig {
     }
 }
 
-/// The child of a fake tool, which holds a connection open for as long as it lives.
+/// Hears from a fake tool or its child, which holds a connection open for as long as it lives.
 pub struct Grandchild(TcpListener);
 
 impl Grandchild {

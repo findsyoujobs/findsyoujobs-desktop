@@ -1047,9 +1047,9 @@ impl Ctx {
         let browser = Host::new(installed_at(), &data_dir, Arc::clone(&clock));
         Ok(Self {
             events,
-            data_dir,
             llm: Arc::new(llm::Client::new(Arc::clone(&clock))?),
-            tools: Arc::new(llm::Tools::of_this_computer()),
+            tools: Arc::new(llm::Tools::of_this_computer(&data_dir)),
+            data_dir,
             secrets: Secrets::keychain(),
             open_link: Arc::new(link::open_in_browser),
             store,
