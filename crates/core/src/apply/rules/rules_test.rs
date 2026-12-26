@@ -772,3 +772,32 @@ fn a_model_reads_no_pay_and_no_right_to_work() {
         "{sheet}"
     );
 }
+
+#[test]
+fn a_wish_takes_a_yes_for_a_time_or_a_share_and_never_for_a_price() {
+    let me = me(None, "DE");
+    let asks = "asks the candidate";
+    for (label, says_it) in [
+        (
+            "Are you willing to travel up to 50% of the time?",
+            "picks Yes",
+        ),
+        (
+            "Are you comfortable with 2 to 3 days per week on site?",
+            "picks Yes",
+        ),
+        ("Are you open to a 6 month contract?", "picks Yes"),
+        (
+            "Are you able to work 5 days a week in the office?",
+            "picks Yes",
+        ),
+        ("Are you okay with 500 per day?", asks),
+        ("Are you okay with 90 a month?", asks),
+        ("Are you okay with 500 day?", asks),
+        ("Are you open to work for 20?", asks),
+        ("Are you able to work for 100 per day?", asks),
+    ] {
+        let asked = field(label, Control::Radio, true);
+        assert_eq!(says(&me, &asked, &YES_NO), says_it, "{label}");
+    }
+}

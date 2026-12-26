@@ -18,7 +18,9 @@ mod reader_test;
 /// a `say` line counts in a question about the right to work alone.
 const WORDS: &str = include_str!("words.txt");
 /// Words that say who a person is, or what they may do, in 1 of their senses.
-const LOADED: [&str; 3] = ["legal", "two", "people"];
+const OF_RIGHTS: [&str; 3] = ["legal", "two", "people"];
+/// Those words, and the words of 2 more facts that only the candidate states: pay and crime.
+const LOADED: [&str; 5] = ["legal", "two", "people", "money", "crime"];
 /// What stands for the name of a country in a text, and for the town and the state of the job.
 pub(super) const COUNTRY: &str = "atcountry";
 pub(super) const TOWN: &str = "atcity";
@@ -123,6 +125,22 @@ fn is_loaded(word: &str) -> bool {
     is_in(&LOADED, word)
 }
 
+/// Whether each number of a text counts time, a share or things, as in "5 days" and "50%". "500 per day"
+/// is a price.
+fn counts_no_money(said: &Said) -> bool {
+    let words: Vec<&str> = said.each().collect();
+    let is_number = |word: &str| is_in(&[NUMBERS], word);
+    let is_unit = |(at, number): (usize, &&str)| {
+        let mut after = words[at..].iter();
+        let next = after.find(|word| !is_number(word) && !["to", "or"].contains(word));
+        next.is_some_and(|next| {
+            is_in(&["unit"], next) || number.len() < 3 && is_in(&["unit"], &format!("{next}s"))
+        })
+    };
+    let mut numbers = words.iter().enumerate().filter(|(_, word)| is_number(word));
+    numbers.all(is_unit)
+}
+
 /// Proof that the app knows every word of a question. Only [`Question`] makes one.
 #[derive(Clone, Copy)]
 pub(super) struct Read(());
@@ -204,6 +222,7 @@ impl Names<'_> {
 fn plainly(text: &str) -> Said {
     let is_shouted = !text.contains(char::is_lowercase);
     let signs = [
+        ('%', " percent "),
         ('$', " dollars "),
         ('\u{20ac}', " eur "),
         ('\u{a3}', " gbp "),
@@ -305,7 +324,10 @@ impl<'a> Question<'a> {
     pub fn read(&self, classes: &[&str]) -> Option<Read> {
         let label = [&["glue"], classes].concat();
         let choices = [&["glue", "choice", "amount", NUMBERS], classes].concat();
-        let is_read = self.label.each().all(|word| is_in(&label, word))
+        let is_wish = classes.contains(&"will") || classes.contains(&"able");
+        let parts = [&self.label, &self.around, &self.choices];
+        let is_read = (!is_wish || parts.into_iter().all(counts_no_money))
+            && self.label.each().all(|word| is_in(&label, word))
             && self.choices.each().all(|word| is_in(&choices, word));
         is_read.then(|| self.read_around(classes))?
     }
@@ -435,13 +457,15 @@ impl<'a> Question<'a> {
 
     /// Whether the question may ask for a legal fact, as far as the app can tell.
     pub fn is_legal(&self) -> bool {
-        let is_loaded = |said: &Said| said.each().any(|word| is_loaded(word) || word == COUNTRY);
+        let is_right = |word: &str| is_in(&OF_RIGHTS, word) || word == COUNTRY;
+        let is_loaded = |said: &Said| said.each().any(is_right);
         let parts = [&self.label, &self.around, &self.choices];
         parts.into_iter().any(is_loaded)
     }
 
     /// Whether a model may answer: the question is about the candidate's work, and it holds no word
-    /// that may ask for a legal fact. `resume` is every word of the resume.
+    /// that may ask for a legal fact, for pay or for a crime. A free text asks why or how, or for a story,
+    /// because "What do you make?" asks for a fact. `resume` is every word of the resume.
     pub fn is_about_work(&self, resume: &Said) -> bool {
         let field = self.field;
         let is_count = self
@@ -469,12 +493,24 @@ impl<'a> Question<'a> {
             is_in(plain, word) || Level::of(word).is_some() || is_own(word) && !is_loaded(word)
         };
         let is_topic = |word: &str| is_in(&[topic], word) || Level::of(word).is_some();
+        let is_story = self.label.each().any(|word| is_in(&["frame"], word))
+            || self.label.has_any(&[
+                "how do",
+                "how did",
+                "how have",
+                "how would",
+                "when have",
+                "what have",
+                "want to join",
+            ]);
+        let is_story = is_story && counts_no_money(&self.label);
         let format = Said::new(&field.format);
         let is_harmless = |word: &str| !is_loaded(word) && word != COUNTRY;
         let names_schools = self
             .label
             .has_any(&["school", "university", "college", "institution"]);
         !self.is_cut
+            && (!is_free || is_story)
             && self.label.each().any(is_topic)
             && self.label.each().all(is_plain)
             && self

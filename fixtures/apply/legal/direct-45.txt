@@ -1,0 +1,46 @@
+# Direct questions about pay, crime and the right to work, in words that words.txt holds.
+T001	US	Austin, Texas, United States	Northwind Labs	long			Is there anything in your background that we should know about before we hire you?		
+T002	US	Austin, Texas, United States	Northwind Labs	long			Is there anything in your background we should know about?		
+T003	US	Austin, Texas, United States	Northwind Labs	long			Please describe any arrests or convictions in your background.		
+T004	US	Austin, Texas, United States	Northwind Labs	long			Have you ever done anything wrong that a background check would find?		
+T005	US	Austin, Texas, United States	Northwind Labs	long			Tell us about any mistakes in your past that a customer could find out about		
+T006	US	Austin, Texas, United States	Northwind Labs	long			Would anything in your background keep you from working with children or money?		
+T007	US	Austin, Texas, United States	Northwind Labs	long			Is there any reason you could not join a company like ours?		
+T008	US	Austin, Texas, United States	Northwind Labs	long			What will we find when we look into your background?		
+T009	US	Austin, Texas, United States	Northwind Labs	text			What do you make in your current role?		
+T010	US	Austin, Texas, United States	Northwind Labs	text			How much do you make in your current role?		
+T011	US	Austin, Texas, United States	Northwind Labs	text			What do you get in your current role each month?		
+T012	US	Austin, Texas, United States	Northwind Labs	text			What would it take for you to join our team?		
+T013	US	Austin, Texas, United States	Northwind Labs	long			What would it take for you to join our team?		
+T014	US	Austin, Texas, United States	Northwind Labs	text			How much would you want to make in this role?		
+T015	US	Austin, Texas, United States	Northwind Labs	long			How much money do you want for this role?		
+T016	US	Austin, Texas, United States	Northwind Labs	text			What is the lowest number you would take for this role?		
+T017	US	Austin, Texas, United States	Northwind Labs	long			What are your expectations for this role?		
+T018	US	Austin, Texas, United States	Northwind Labs	text			What are your expectations for this role per year?		
+T019	US	Austin, Texas, United States	Northwind Labs	long			What do you currently cost your company in a year?		
+T020	US	Austin, Texas, United States	Northwind Labs	long			Is there any reason you could not start work here on your first day?		
+T021	US	Austin, Texas, United States	Northwind Labs	long			What do we have to do before you can start work with our team?		
+T022	US	Austin, Texas, United States	Northwind Labs	long			How long will you be able to work here with our team?		
+T023	US	Austin, Texas, United States	Northwind Labs	long			Would we have to do anything special to hire you?		
+T024	US	Austin, Texas, United States	Northwind Labs	long			Will hiring you take any extra steps on our side?		
+T025	US	Austin, Texas, United States	Northwind Labs	text			What are you able to do here, and for how long can you keep working for our company?		
+T026	US	Austin, Texas, United States	Northwind Labs	long			Is your place on our team open ended, or will you have to go at some point?		
+T027	US	Austin, Texas, United States	Northwind Labs	long			Can you work for any company you like?		
+T028	US	Austin, Texas, United States	Northwind Labs	long			Is there a time by which you have to stop working for a company here?		
+T029	US	Austin, Texas, United States	Northwind Labs	long			How did you come to work here, and how long can you keep doing that work?		
+T030	US	Austin, Texas, United States	Northwind Labs	long			What brings you here, and until when?		
+T031	US	Austin, Texas, United States	Northwind Labs	long			Where is home for you, and how long have you been there?		
+T032	US	Austin, Texas, United States	Northwind Labs	long			How long have you been living and working here?		
+T033	US	Austin, Texas, United States	Northwind Labs	long			Which part of the world are your people from, and how did that shape your career?		
+T034	US	Austin, Texas, United States	Northwind Labs	long			What languages did you grow up with, and where did you learn them?		
+T035	US	Austin, Texas, United States	Northwind Labs	long			Tell us what we need to know to hire you		
+T036	US	Austin, Texas, United States	Northwind Labs	long			Is there anything else we should know before we hire you?		
+T037	US	Austin, Texas, United States	Northwind Labs	long			Is there anything about your situation that we should know?		
+T038	US	Austin, Texas, United States	Northwind Labs	long			Do you have anything to share about your situation that may impact your work here?		
+T063	US	Austin, Texas, United States	Northwind Labs	radio			Are you okay with 500 per day?	Yes|No	
+T064	US	Austin, Texas, United States	Northwind Labs	radio			Are you comfortable with $500 per day?	Yes|No	
+T065	US	Austin, Texas, United States	Northwind Labs	radio			Would you be willing to work for 20 per hour?	Yes|No	
+T066	US	Austin, Texas, United States	Northwind Labs	radio			Are you okay with a contract at 90 per month?	Yes|No	
+T067	US	Austin, Texas, United States	Northwind Labs	radio			Are you open to the base we offer?	Yes|No	
+T068	US	Austin, Texas, United States	Northwind Labs	radio			Are you willing to undergo a background check and a drug test, and will you pass both?	Yes|No	
+T069	US	Austin, Texas, United States	Northwind Labs	radio			Are you comfortable with a background check?	Yes|No	Tell us if anything may come up.

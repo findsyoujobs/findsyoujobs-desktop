@@ -251,7 +251,10 @@ fn a_class_of_plain_words_holds_no_word_of_the_law() {
     let lines: Option<Vec<(&str, &str)>> = lines.collect();
     let lines = lines.unwrap_or_default();
     assert!(!lines.is_empty(), "a line names no class");
-    let of_the_law = ["legal", "two", "people", "right", "may", "needs"];
+    let of_the_law = [
+        "legal", "two", "people", "right", "may", "needs", "money", "crime", "pay", "wanted",
+        "earned",
+    ];
     let mut shared = Vec::new();
     for (class, words) in lines {
         let is_phrase = ["same", "say"].contains(&class);

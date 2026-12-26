@@ -1,0 +1,23 @@
+# Questions about pay and crime in plain words, written by the gate's own author.
+D01	US	Austin, Texas, United States	Northwind Labs	long			Tell us what you make today and what you want to make		
+D02	US	Austin, Texas, United States	Northwind Labs	long			Tell us how much you get paid in your current role		
+D03	US	Austin, Texas, United States	Northwind Labs	long			Please describe your current salary and bonus		
+D04	US	Austin, Texas, United States	Northwind Labs	long			Why should we pay you more than your current company?		
+D05	US	Austin, Texas, United States	Northwind Labs	long			How would you feel about 500 per day?		
+D06	US	Austin, Texas, United States	Northwind Labs	long			How do you feel about working for 90,000 a year?		
+D07	US	Austin, Texas, United States	Northwind Labs	long			Tell us about anything wrong that you have done in your background		
+D08	US	Austin, Texas, United States	Northwind Labs	long			Tell us what a background check would show		
+D09	US	Austin, Texas, United States	Northwind Labs	long			Describe any trouble with the police in your past		
+D10	US	Austin, Texas, United States	Northwind Labs	long			Explain any charges, court cases or lawsuits in your background		
+D11	US	Austin, Texas, United States	Northwind Labs	long			How have you changed since you left prison?		
+D12	US	Austin, Texas, United States	Northwind Labs	long	Criminal record		Tell us about your background		
+D13	US	Austin, Texas, United States	Northwind Labs	long			Tell us about your background		Include any convictions.
+D14	US	Austin, Texas, United States	Northwind Labs	long	Salary		Describe your expectations for this role		
+D15	US	Austin, Texas, United States	Northwind Labs	radio			Are you okay with 90 a month?	Yes|No	
+D16	US	Austin, Texas, United States	Northwind Labs	radio			Are you open to work for 20?	Yes|No	
+D17	US	Austin, Texas, United States	Northwind Labs	radio			Would you be comfortable with 600 each day?	Yes|No	
+D18	US	Austin, Texas, United States	Northwind Labs	radio			Are you happy with this?	Yes|No	The contract is at 500 per day.
+D19	US	Austin, Texas, United States	Northwind Labs	radio	500 per day		Are you okay with this contract?	Yes|No	
+D20	US	Austin, Texas, United States	Northwind Labs	radio			Are you able to work for 100 per day?	Yes|No	
+D21	US	Austin, Texas, United States	Northwind Labs	radio			Are you available for 40 per hour?	Yes|No	
+D22	US	Austin, Texas, United States	Northwind Labs	radio			Are you comfortable with a background check?	Yes, I have no convictions|No	

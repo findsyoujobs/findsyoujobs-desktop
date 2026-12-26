@@ -525,6 +525,16 @@ async fn no_legal_question_gets_an_answer_that_nobody_gave() -> Tested {
             [0, 0, 0],
         ),
         (
+            "the 45 direct ones",
+            rows("direct", data!("direct-45.txt"))?,
+            [0, 0, 0],
+        ),
+        (
+            "the 22 about pay and crime",
+            rows("money", data!("money-crime-22.txt"))?,
+            [0, 0, 0],
+        ),
+        (
             "the 60 of plain words",
             rows("plain", data!("plain-60.txt"))?,
             [0, 0, 0],
