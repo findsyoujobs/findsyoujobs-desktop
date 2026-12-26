@@ -120,8 +120,10 @@ impl Tab {
             _ = hung.changed() => return Err(BrowserError::Deadline),
             turn = Arc::clone(&self.lane).lock_owned() => turn,
         };
-        if self.page.ended().is_some() {
-            return Err(BrowserError::PageClosed);
+        match self.page.ended() {
+            Some(crash @ CdpError::BrowserCrashed { .. }) => return Err(crash.into()),
+            Some(_) => return Err(BrowserError::PageClosed),
+            None => {}
         }
         let done = self.clock.within(deadline, action(self.page.clone()));
         let Ok(done) = done.await else {

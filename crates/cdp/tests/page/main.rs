@@ -2,11 +2,14 @@
 
 #[path = "../chrome/mod.rs"]
 mod chrome;
+#[path = "../crash_handler/mod.rs"]
+mod crash_handler;
 mod fields;
 mod frames;
 mod loads;
 mod print;
 mod rig;
+#[allow(dead_code, reason = "each test program uses its own part of it")]
 #[path = "../site/mod.rs"]
 mod site;
 mod verbs;

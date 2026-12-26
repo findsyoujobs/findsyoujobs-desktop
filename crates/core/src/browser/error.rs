@@ -14,7 +14,7 @@ pub enum BrowserError {
     LaunchFailed { reason: String },
     /// The work did not end in time.
     Deadline,
-    /// The tab had ended before the work's turn came.
+    /// The tab had ended before the work's turn came, and Chrome still ran.
     PageClosed,
     /// Chrome or the page refused or failed the act.
     Page(PageError),

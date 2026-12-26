@@ -9,7 +9,7 @@ use rcgen::{BasicConstraints, CertificateParams, CertifiedIssuer, DnType, IsCa, 
 use reqwest::Certificate;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
-use tokio::sync::Notify;
+use tokio::sync::{Notify, watch};
 use tokio_rustls::TlsAcceptor;
 use tokio_rustls::rustls::ServerConfig;
 use tokio_rustls::rustls::pki_types::PrivateKeyDer;
@@ -50,7 +50,7 @@ type Respond = dyn Fn(&Request) -> Answer + Send + Sync;
 
 pub struct Server {
     pub address: SocketAddr,
-    seen: Arc<Mutex<Vec<Request>>>,
+    pub seen: watch::Sender<Vec<Request>>,
     connections: Arc<Mutex<usize>>,
     roots: Vec<Certificate>,
 }
@@ -103,7 +103,7 @@ impl Server {
     ) -> io::Result<Server> {
         let listener = TcpListener::bind("127.0.0.1:0").await?;
         let address = listener.local_addr()?;
-        let seen = Arc::new(Mutex::new(Vec::new()));
+        let seen = watch::Sender::default();
         let connections = Arc::new(Mutex::new(0));
         let (log, count) = (seen.clone(), connections.clone());
         tokio::spawn(async move {
@@ -121,10 +121,7 @@ impl Server {
     }
 
     pub fn seen(&self) -> Vec<Request> {
-        self.seen
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
+        self.seen.borrow().clone()
     }
 
     pub fn paths(&self) -> Vec<String> {
@@ -173,7 +170,7 @@ impl Server {
 async fn serve(
     stream: TcpStream,
     tls: Option<TlsAcceptor>,
-    log: Arc<Mutex<Vec<Request>>>,
+    log: watch::Sender<Vec<Request>>,
     respond: Arc<Respond>,
 ) {
     let served = match tls {
@@ -190,13 +187,11 @@ async fn serve(
 
 async fn answer(
     mut stream: impl AsyncRead + AsyncWrite + Unpin,
-    log: &Mutex<Vec<Request>>,
+    log: &watch::Sender<Vec<Request>>,
     respond: &Respond,
 ) -> io::Result<()> {
     let request = read(&mut stream).await?;
-    log.lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .push(request.clone());
+    log.send_modify(|seen| seen.push(request.clone()));
     match respond(&request) {
         Answer::Whole(bytes) => stream.write_all(&bytes).await?,
         Answer::After(released, bytes) => {

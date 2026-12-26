@@ -1,7 +1,7 @@
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use tokio::sync::Notify;
+use tokio::sync::{Notify, watch};
 
 use super::{Clock, Reading, Source, ms};
 
@@ -21,6 +21,7 @@ impl Clock {
                 last_wake_ms: None,
             }),
             ran: Notify::new(),
+            waits: watch::Sender::default(),
         });
         let wake = Arc::<Notify>::default();
         let clock = Self {
@@ -48,6 +49,11 @@ impl Seam {
         self.time.ran.notify_waiters();
     }
 
+    /// Changes each time the app begins a wait on this clock, which shows that the app goes on.
+    pub fn waits(&self) -> watch::Receiver<()> {
+        self.time.waits.subscribe()
+    }
+
     /// Sleeps the computer for `span`, wakes it and fires the wake signal.
     pub fn sleep(&self, span: Duration) {
         let mut hands = self.time.hands();
@@ -61,6 +67,7 @@ impl Seam {
 pub(super) struct Time {
     hands: Mutex<Hands>,
     ran: Notify,
+    waits: watch::Sender<()>,
 }
 
 struct Hands {
@@ -89,6 +96,7 @@ impl Time {
     }
 
     pub async fn reaches(&self, awake: Duration) -> Reading {
+        self.waits.send_replace(());
         loop {
             let ran = self.ran.notified();
             if let Some(reading) = self.passed(awake) {
