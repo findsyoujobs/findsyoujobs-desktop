@@ -14,12 +14,21 @@ use crate::countries::{COUNTRIES, Country};
 use crate::places::Located;
 
 mod gate;
-#[cfg(test)]
 mod reader;
 #[cfg(test)]
 mod rules_test;
 
 pub(super) use gate::Gated;
+use reader::{COUNTRY, NUMBERS, Names, Question, Read, TOWN, asked};
+
+/// The words that a question holds 1 of each, the classes that all its words are in, what the app says
+/// then, and the proof of that.
+type Rule<'a> = (
+    &'a [&'a [&'a str]],
+    &'a [&'a str],
+    bool,
+    fn(Read, Fill) -> Gated,
+);
 
 /// Everything the app may say about the candidate and the job.
 pub(super) struct Me {
@@ -32,6 +41,10 @@ pub(super) struct Me {
     /// The candidate's own answers to earlier forms, by the question's words.
     pub learned: HashMap<String, String>,
     pub company: String,
+    /// The title of the job.
+    pub title: String,
+    /// Every word of the resume.
+    pub words: Said,
     /// The employers the candidate applied to before.
     pub applied_to: Vec<String>,
     /// The year, the month and the day where the candidate is.
@@ -147,52 +160,6 @@ const SECRETS: [&str; 34] = [
     "reason for leaving",
     "terminated",
 ];
-/// Words that ask whether the candidate needs a visa from the employer.
-const SPONSOR: [&str; 10] = [
-    "sponsorship",
-    "sponsor",
-    "sponsored",
-    "visa support",
-    "need a visa",
-    "need visa",
-    "need a work visa",
-    "require a visa",
-    "require visa",
-    "require a work visa",
-];
-/// Words that ask whether the candidate may work in a country now.
-const RIGHT: [&str; 19] = [
-    "authorized to work",
-    "authorised to work",
-    "legally authorized",
-    "legally authorised",
-    "right to work",
-    "eligible to work",
-    "permitted to work",
-    "legally able to work",
-    "legally work",
-    "allowed to work",
-    "work authorization",
-    "work authorisation",
-    "authorization to work",
-    "authorisation to work",
-    "eligibility to work",
-    "work permit",
-    "able to work in the us",
-    "able to work in the usa",
-    "able to work in the uk",
-];
-/// Words about a status that Applicant details do not hold.
-const STATUS: [&str; 8] = [
-    "visa",
-    "immigration",
-    "residence permit",
-    "residency permit",
-    "green card",
-    "permanent resident",
-    "citizen",
-    "citizens",
-];
 const SELF_ID: [&str; 17] = [
     "gender",
     "sex",
@@ -212,6 +179,8 @@ const SELF_ID: [&str; 17] = [
     "protected veteran",
     "age range",
 ];
+/// A question about health that says so in its options alone.
+const HEALTH: &str = "have a disability";
 const PAY: [&str; 8] = [
     "salary",
     "ctc",
@@ -222,35 +191,6 @@ const PAY: [&str; 8] = [
     "salaries",
     "wage",
 ];
-const CONSENT: [&str; 14] = [
-    "agree",
-    "consent",
-    "acknowledge",
-    "certify",
-    "confirm",
-    "accept",
-    "terms",
-    "privacy",
-    "i have read",
-    "attest",
-    "declare",
-    "understand",
-    "authorize",
-    "true and complete",
-];
-const MARKETING: [&str; 11] = [
-    "marketing",
-    "newsletter",
-    "talent pool",
-    "talent community",
-    "job alerts",
-    "future opportunities",
-    "future openings",
-    "sms",
-    "text messages",
-    "promotional",
-    "keep me informed",
-];
 const AGREE: &[&str] = &[
     "agree",
     "acknowledge",
@@ -259,18 +199,78 @@ const AGREE: &[&str] = &[
     "confirm",
     "yes",
 ];
-/// Words of a question about what the candidate can do, which only their resume answers.
-const SKILL: &[&str] = &[
-    "experience",
-    "years",
-    "proficient",
-    "proficiency",
-    "familiar",
-    "knowledge",
-    "skilled",
-    "fluent",
-    "worked with",
-    "hands on",
+const ADULT: [&str; 4] = ["years", "age", "older", "over 18"];
+const PAST: [&str; 9] = [
+    "previously",
+    "ever",
+    "currently",
+    "current",
+    "former",
+    "formerly",
+    "past",
+    "before",
+    "last",
+];
+const US: [&str; 5] = ["us", "here", "this company", "subsidiary", "affiliate"];
+const NEWS: [&str; 10] = [
+    "told",
+    "informed",
+    "receive",
+    "notified",
+    "like to hear",
+    "text messages",
+    "sms",
+    "newsletter",
+    "job alerts",
+    "talent pool",
+];
+const REACH: [&str; 5] = ["contact", "reach", "message", "call", "text"];
+const WILLING: [&str; 14] = [
+    "willing",
+    "open",
+    "comfortable",
+    "happy",
+    "prepared",
+    "okay",
+    "flexible",
+    "commutable",
+    "relocate",
+    "would you consider",
+    "would you take",
+    "would you work",
+    "would you travel",
+    "would you commute",
+];
+/// What says when or how the candidate works, and not where.
+const DAYS: [&str; 24] = [
+    "office",
+    "onsite",
+    "hybrid",
+    "weekend",
+    "weekends",
+    "monday",
+    "mondays",
+    "tuesday",
+    "tuesdays",
+    "wednesday",
+    "wednesdays",
+    "thursday",
+    "thursdays",
+    "friday",
+    "fridays",
+    "night",
+    "nights",
+    "shift",
+    "shifts",
+    "overtime",
+    "schedule",
+    "timezone",
+    "essential",
+    "week",
+];
+/// The first word of a question that takes a yes or a no.
+const ASKS_YES: [&str; 11] = [
+    "are", "can", "could", "did", "do", "has", "have", "is", "were", "will", "would",
 ];
 const SOURCES: &[&str] = &[
     "company website",
@@ -295,56 +295,55 @@ pub(super) const SOURCE: Want = Want::FirstOf(SOURCES);
 const CAREERS_PAGE: &str = "Company careers page";
 
 impl Me {
-    /// What the candidate's data says to a field that offers `options`. The first rule that knows the
-    /// question decides.
+    /// What the candidate's data says to a field that offers `options`: their own reply, their right to
+    /// work, then a rule that knows every word of the question. The candidate gets every other question,
+    /// unless it is about their work, which a model reads out of the resume.
     pub fn decide(&self, key: &FieldKey, field: &Field, options: &[String]) -> Decision {
         if field.trap {
             return Decision::Leave;
         }
-        let label = Said::new(&field.label);
         if field.control == Control::File {
-            return self.file(field, &label);
+            return self.file(field, &Said::new(&field.label));
         }
-        if let Some(answer) = self.learned.get(&self.question(&field.label).0) {
-            let want = match answer.to_lowercase().as_str() {
+        let question = self.read(field, options);
+        if let Some(answer) = self.learned.get(&self.kept(&question).0) {
+            let said = Said::new(answer);
+            let is_right = question.permit().is_some();
+            let says = said.each().next().filter(|_| is_right);
+            let want = match says.unwrap_or(said.key()) {
                 "yes" => Want::Yes,
                 "no" => Want::No,
                 _ => Want::Named(answer.clone()),
             };
-            let say = Answer::Say(answer.clone(), want);
-            if let Some(fill) = fitted(field, options, say) {
-                return Decision::Fill(Gated::reply(fill));
+            let fill = fitted(field, options, Answer::Say(answer.clone(), want));
+            return fill.map_or(missing(field), |fill| Decision::Fill(Gated::reply(fill)));
+        }
+        let head = self.head(key);
+        let found = self.right(&question).or_else(|| match field.control {
+            Control::Checkbox => self.tick(&question, head),
+            _ => {
+                let of_entry = head.and_then(|head| self.entry(head, &question));
+                of_entry.or_else(|| self.known(&question, Part::of(key).is_some()))
             }
-            return missing(field);
-        }
-        if let Some(permit) = self.permit(field, &label, options) {
-            return permit;
-        }
-        if field.control == Control::Checkbox {
-            let goes_on = self.head(key).map(|head| Span::of(head).is_open);
-            return match goes_on {
-                Some(goes_on) if label.has_any(&["currently", "current", "present"]) => {
-                    Decision::Fill(Gated::resume(Fill::Tick(goes_on)))
-                }
-                _ => tick(field, &label),
-            };
-        }
-        if label.key().is_empty() {
-            return match field.required {
-                true => Decision::AskModel,
-                false => Decision::Leave,
-            };
-        }
-        let is_part = label.is_any(&["month", "day", "year"]) && !field.within.is_empty();
-        let asked = match is_part {
-            true => Said::new(&field.within),
-            false => label.saying(&Said::new(&self.company), "this company"),
+        });
+        let is_past_place = || {
+            let is_place = head.is_some() && question.label.is("location");
+            is_place && question.read_around(&["entry"]).is_some()
         };
-        let known = match self.head(key) {
-            Some(head) => self.entry(head, field, &label, options),
-            None => self.known(field, &asked, options),
+        let is_work = question.is_about_work(&self.words) || is_past_place();
+        found.unwrap_or_else(|| match is_work {
+            true if field.control != Control::Checkbox => Decision::AskModel,
+            _ => missing(field),
+        })
+    }
+
+    fn read<'a>(&self, field: &'a Field, options: &'a [String]) -> Question<'a> {
+        let names = Names {
+            company: &self.company,
+            title: &self.title,
+            place: self.place.as_ref(),
         };
-        known.unwrap_or(Decision::AskModel)
+        Question::new(field, options, &names)
     }
 
     fn file(&self, field: &Field, label: &Said) -> Decision {
@@ -363,7 +362,8 @@ impl Me {
             return Decision::Leave;
         }
         if says(&["resume", "cv", "curriculum vitae", "lebenslauf"]) {
-            return Decision::Fill(Gated::resume(Fill::File(self.resume.clone())));
+            let resume = Fill::File(self.resume.clone());
+            return Decision::Fill(Gated::own(resume, Source::Resume));
         }
         match field.required {
             true => Decision::NeedsFile,
@@ -385,24 +385,24 @@ impl Me {
     }
 
     /// A date or the level of a degree, read out of the resume's own line.
-    fn entry(
-        &self,
-        head: &str,
-        field: &Field,
-        label: &Said,
-        options: &[String],
-    ) -> Option<Decision> {
+    fn entry(&self, head: &str, question: &Question) -> Option<Decision> {
+        let Question { field, options, .. } = *question;
+        let is_degree = question
+            .label
+            .is_any(&["degree", "degree type", "level of education"]);
+        let read = match is_degree {
+            true => question.read_around(&["entry", NUMBERS]),
+            false => question.read(&["entry", NUMBERS]),
+        }?;
         let span = Span::of(head);
         let place = Said::new(&format!("{} {}", field.within, field.label));
         let found = |answer: Option<Answer>| {
             let fill = answer.and_then(|answer| fitted(field, options, answer));
-            Some(match fill {
-                Some(fill) => Decision::Fill(Gated::resume(fill)),
-                None if field.required => Decision::AskCandidate,
-                None => Decision::Leave,
-            })
+            Some(fill.map_or(missing(field), |fill| {
+                Decision::Fill(Gated::resume(read, fill))
+            }))
         };
-        if label.is_any(&["degree", "degree type", "level of education"]) {
+        if is_degree {
             let level = Level::of(head)?;
             return found(Some(Answer::Say(String::new(), Want::Level(level))))
                 .filter(|_| !options.is_empty());
@@ -424,15 +424,138 @@ impl Me {
         None
     }
 
-    fn known(&self, field: &Field, label: &Said, options: &[String]) -> Option<Decision> {
+    /// A box that the candidate has to tick, or 1 that signs what they wrote.
+    fn tick(&self, question: &Question, head: Option<&String>) -> Option<Decision> {
+        let label = &question.label;
+        if let Some(head) = head
+            && label.has_any(&["currently", "current", "present"])
+        {
+            let goes_on = Fill::Tick(Span::of(head).is_open);
+            let read = question.read(&["now"])?;
+            return Some(Decision::Fill(Gated::resume(read, goes_on)));
+        }
+        let signs = label.has_any(&["certify", "attest", "declare", "true and complete"]);
+        if !question.field.required && !signs {
+            return None;
+        }
+        let on = Fill::Tick(true);
+        let adult = || {
+            let is_adult = label.has("18") && label.has_any(&ADULT);
+            let read = is_adult.then(|| question.read(&["adult"]))??;
+            Some(Gated::app(read, on.clone(), Source::Rule))
+        };
+        let agrees = || Some(Gated::will(consent(question)?, on.clone()));
+        agrees().or_else(adult).map(Decision::Fill)
+    }
+
+    /// A yes or a no to a question that the app read whole.
+    fn yes_or_no(&self, question: &Question) -> Option<Gated> {
+        let label = &question.label;
+        let is_asked = label
+            .each()
+            .next()
+            .is_some_and(|word| ASKS_YES.contains(&word));
+        if question.options.is_empty() && !is_asked {
+            return None;
+        }
+        let name = Said::new(&self.company);
+        let mut jobs = self.about.jobs.iter();
+        let has_worked = jobs.any(|job| Said::new(job).has(name.key()));
+        let has_applied = self.applied_to.iter().any(|one| Said::new(one) == name);
+        let since = |yes: bool| if yes { "glue" } else { "span" };
+        let is_move = label.has("to atcountry") && !label.has_any(&["work", "working"]);
+        let there = if is_move { COUNTRY } else { TOWN };
+        let rules: [Rule; 9] = [
+            (&[&["18"], &ADULT], &["adult"], true, by_app),
+            (
+                &[&["applied", "application"], &PAST],
+                &["applied", since(has_applied), NUMBERS],
+                has_applied,
+                by_app,
+            ),
+            (
+                &[&["worked", "work", "employed", "employee"], &PAST, &US],
+                &["worked", since(has_worked), NUMBERS],
+                has_worked,
+                Gated::resume,
+            ),
+            (
+                &[&["referred", "referral", "referrer"]],
+                &["referred"],
+                false,
+                by_app,
+            ),
+            (&[&NEWS], &["news"], false, Gated::will),
+            (&[&["may we"], &REACH], &["contact"], true, Gated::will),
+            (
+                &[&WILLING],
+                &["will", "when", NUMBERS, TOWN, there],
+                true,
+                Gated::will,
+            ),
+            (
+                &[&["available"]],
+                &["will", "when", NUMBERS],
+                true,
+                Gated::will,
+            ),
+            (
+                &[&["able"], &DAYS],
+                &["able", "when", NUMBERS],
+                true,
+                Gated::will,
+            ),
+        ];
+        let fits = |(frames, classes, yes, proven): &Rule| {
+            let is_it = frames.iter().all(|words| label.has_any(words));
+            let read = is_it.then(|| question.read(classes))??;
+            Some(proven(read, yes_no(question, *yes)?))
+        };
+        rules.iter().find_map(fits)
+    }
+
+    /// What the candidate said of their right to work, for a question that the app read whole.
+    fn right(&self, question: &Question) -> Option<Decision> {
+        let permit = question.permit()?;
+        let country = permit
+            .named
+            .or(self.place.as_ref().map(|place| place.country))?;
+        let mut rights = self.facts.work_rights.iter();
+        let right = rights.find(|right| right.country == country.code);
+        let yes = right.and_then(|right| permit.answer(right.right?));
+        let fill = yes.and_then(|yes| yes_no(question, yes));
+        let given = fill.map(|fill| Decision::Fill(Gated::right(permit, fill)));
+        Some(given.unwrap_or(missing(question.field)))
+    }
+
+    /// "Can you work from our Pune office?" says that the candidate may work there too.
+    fn right_there(&self, question: &Question) -> Option<Decision> {
+        let label = &question.label;
+        let job = self.place.as_ref()?.country;
+        let is_there = label.has(TOWN) && label.has_any(&["able", "available"]);
+        let read = question.read(&["will", "when", "able", NUMBERS, TOWN]);
+        let read = read.filter(|_| is_there && !question.options.is_empty())?;
+        let mut rights = self.facts.work_rights.iter();
+        let is_free = rights.any(|right| {
+            right.country == job.code && right.right == Some(RightToWork::Unrestricted)
+        });
+        let fill = is_free.then(|| yes_no(question, true)).flatten();
+        let given = fill.map(|fill| Decision::Fill(Gated::will(read, fill)));
+        Some(given.unwrap_or(missing(question.field)))
+    }
+
+    /// The rules for a question that is about no entry of the resume, or `is_entry`.
+    fn known(&self, question: &Question, is_entry: bool) -> Option<Decision> {
+        let Question { field, options, .. } = *question;
         let facts = &self.facts;
-        let is_choice = !options.is_empty();
+        let label = Said::new(asked(field)).saying(&Said::new(&self.company), "this company");
+        let label = &label;
         let own = |text: &str| (!text.is_empty()).then(|| text.to_owned());
         let give = |answer: Answer, source: Source| {
-            Some(match fitted(field, options, answer) {
-                Some(fill) => Decision::Fill(Gated::own(fill, source)),
-                None => Decision::AskModel,
-            })
+            let fill = fitted(field, options, answer);
+            Some(fill.map_or(missing(field), |fill| {
+                Decision::Fill(Gated::own(fill, source))
+            }))
         };
         let fact = |text: Option<String>| match text {
             Some(text) => give(
@@ -441,33 +564,52 @@ impl Me {
             ),
             None => Some(missing(field)),
         };
-        let yes_or_no = |yes: bool, proven: &dyn Fn(Fill) -> Gated| {
-            let say = match yes {
-                true => Answer::Say("Yes".to_owned(), Want::Yes),
-                false => Answer::Say("No".to_owned(), Want::No),
-            };
-            Some(match fitted(field, options, say) {
-                Some(fill) => Decision::Fill(proven(fill)),
-                None if field.required => Decision::AskModel,
-                None => Decision::Leave,
-            })
-        };
-
-        let by_app = |source| move |fill| Gated::app(fill, source);
 
         if label.has_any(&SECRETS) {
             return Some(missing(field));
         }
-        if label.has_any(&PAY) {
-            return self.pay(field, label, options);
+        if let Some(answer) = self.yes_or_no(question) {
+            return Some(Decision::Fill(answer));
         }
-        if label.has_any(&["notice period", "notice", "days notice"]) {
-            return Some(match self.days_left() {
+        if let Some(found) = self.right_there(question) {
+            return Some(found);
+        }
+        if (1..=2).contains(&options.len())
+            && let Some(read) = consent(question)
+        {
+            let agree = Answer::Say(String::new(), Want::FirstOf(AGREE));
+            let options = options
+                .iter()
+                .filter(|option| !Said::new(option).has("not"));
+            let options: Vec<String> = options.cloned().collect();
+            return Some(match fitted(field, &options, agree) {
+                Some(fill) => Decision::Fill(Gated::will(read, fill)),
                 None => missing(field),
-                Some(days) => self.notice(field, options, days),
             });
         }
-        if label.has_any(&[
+        if label.has_any(&PAY) {
+            return Some(self.pay(question, label).unwrap_or(missing(field)));
+        }
+        if label.has_any(&["preferred", "prefer", "best"])
+            && let Some(read) = question.read(&["contact"])
+            && let Some(fill) = fitted(
+                field,
+                options,
+                Answer::Say(String::new(), Want::FirstOf(&["email"])),
+            )
+        {
+            return Some(Decision::Fill(Gated::will(read, fill)));
+        }
+        let start = || question.read(&["start"]).filter(|_| !is_entry);
+        if label.has("notice")
+            && let Some(read) = start()
+        {
+            return Some(match self.days_left() {
+                None => missing(field),
+                Some(days) => self.notice(read, field, options, days),
+            });
+        }
+        let says_when = label.has_any(&[
             "start date",
             "available to start",
             "start work",
@@ -479,21 +621,20 @@ impl Me {
             "earliest start",
             "earliest date",
             "how soon",
-        ]) {
+        ]);
+        if says_when && let Some(read) = start() {
             return Some(match self.days_left() {
                 None => missing(field),
                 Some(days) => {
                     let start = later(self.today, days);
                     match fitted(field, options, Answer::Day(start)) {
-                        Some(fill) => Decision::Fill(Gated::app(fill, Source::Applicant)),
-                        None => self.notice(field, options, days),
+                        Some(fill) => Decision::Fill(Gated::app(read, fill, Source::Applicant)),
+                        None => self.notice(read, field, options, days),
                     }
                 }
             });
         }
-        let is_about_health = options
-            .iter()
-            .any(|option| Said::new(option).has("have a disability"));
+        let is_about_health = options.iter().any(|option| Said::new(option).has(HEALTH));
         if (label.has_any(&SELF_ID) || is_about_health) && !label.has("accommodation") {
             let decline = Want::Decline.among(options).map(|at| options[at].clone());
             return Some(match decline {
@@ -501,11 +642,6 @@ impl Me {
                 None if field.required => Decision::AskCandidate,
                 None => Decision::Leave,
             });
-        }
-        if label.has_any(&["referred", "referral", "referrer", "who referred you"])
-            && !label.has_any(&["how did you hear", "hear about"])
-        {
-            return yes_or_no(false, &by_app(Source::Rule));
         }
         if label.has_any(&[
             "how did you hear",
@@ -543,79 +679,6 @@ impl Me {
         ]) {
             return Some(missing(field));
         }
-        if label.has_any(&["applied", "application"])
-            && label.has_any(&["before", "previously", "in the past", "ever"])
-            && (is_choice || field.control == Control::Buttons)
-        {
-            let name = Said::new(&self.company);
-            let before = self.applied_to.iter().any(|one| Said::new(one) == name);
-            return yes_or_no(before, &by_app(Source::Rule));
-        }
-        if label.has_any(&["worked", "employed", "employee", "work for"])
-            && label.has_any(&[
-                "previously",
-                "ever",
-                "currently",
-                "former",
-                "formerly",
-                "past",
-                "before",
-            ])
-            && label.has_any(&[
-                "us",
-                "our company",
-                "here",
-                "subsidiary",
-                "affiliate",
-                "this company",
-            ])
-        {
-            let name = Said::new(&self.company);
-            let was = self
-                .about
-                .jobs
-                .iter()
-                .any(|job| Said::new(job).has(name.key()));
-            return yes_or_no(was, &by_app(Source::Resume));
-        }
-        if label.has_any(&[
-            "18 years",
-            "over 18",
-            "at least 18",
-            "legal working age",
-            "legal age",
-        ]) {
-            return yes_or_no(true, &by_app(Source::Rule));
-        }
-        let offers = |want: &Want| want.among(options).is_some();
-        if is_choice && offers(&Want::Yes) && offers(&Want::No) {
-            let is_flexible = label.has_any(&[
-                "willing",
-                "comfortable",
-                "able",
-                "open",
-                "okay",
-                "relocate",
-                "commute",
-                "travel",
-                "onsite",
-                "on site",
-                "hybrid",
-            ]);
-            if is_flexible && !label.has_any(SKILL) {
-                return yes_or_no(true, &Gated::will);
-            }
-        }
-        if is_choice && label.has_any(&MARKETING) && offers(&Want::No) {
-            return yes_or_no(false, &Gated::will);
-        }
-        if options.len() <= 2 && is_choice && label.has_any(&CONSENT) && !label.has("sponsorship") {
-            let say = Answer::Say(String::new(), Want::FirstOf(AGREE));
-            return Some(match fitted(field, options, say) {
-                Some(fill) => Decision::Fill(Gated::will(fill)),
-                None => Decision::AskModel,
-            });
-        }
         if label.is_any(&[
             "date",
             "today s date",
@@ -623,7 +686,11 @@ impl Me {
             "signature date",
             "date of signature",
         ]) {
-            return give(Answer::Day(self.today), Source::Rule);
+            let read = question.read_around(&["today"]).filter(|_| !is_entry)?;
+            let fill = fitted(field, options, Answer::Day(self.today));
+            return Some(fill.map_or(missing(field), |fill| {
+                Decision::Fill(Gated::app(read, fill, Source::Rule))
+            }));
         }
         if options
             .iter()
@@ -735,7 +802,7 @@ impl Me {
             let national = self.national_phone().filter(|_| self.has_code_apart);
             return fact(national.or(own(&facts.phone)));
         }
-        if label.has("linkedin") {
+        if label.has("linkedin") || label.is_any(&["link", "links"]) {
             return fact(own(&facts.linkedin));
         }
         if label.has_any(&["github", "gitlab"]) {
@@ -761,24 +828,25 @@ impl Me {
         ]) {
             return Some(missing(field));
         }
-        self.location(field, label, options, &fact)
+        self.location(question, label, &fact).filter(|_| !is_entry)
     }
 
     fn location(
         &self,
-        field: &Field,
+        question: &Question,
         label: &Said,
-        options: &[String],
         fact: &impl Fn(Option<String>) -> Option<Decision>,
     ) -> Option<Decision> {
+        let Question { field, options, .. } = *question;
         let place = self.place.as_ref();
         let give = |text: Option<&String>, want: Option<Want>| {
-            let Some((text, want)) = text.zip(want) else {
-                return Some(missing(field));
-            };
-            let fill = fitted(field, options, Answer::Say(text.clone(), want));
+            let read = question.read_around(&["place"])?;
+            let answer = text
+                .zip(want)
+                .map(|(text, want)| Answer::Say(text.clone(), want));
+            let fill = answer.and_then(|answer| fitted(field, options, answer));
             Some(fill.map_or(missing(field), |fill| {
-                Decision::Fill(Gated::app(fill, Source::Posting))
+                Decision::Fill(Gated::app(read, fill, Source::Posting))
             }))
         };
         if label.is_any(&[
@@ -841,13 +909,14 @@ impl Me {
             "city country",
             "city state country",
             "city and state",
-        ]) || label.has_any(&[
+            "what is your location",
+            "what is your current location",
             "where are you located",
             "where are you based",
+            "where are you currently located",
+            "where are you currently based",
             "where do you live",
-            "where are you currently",
-            "currently located",
-            "currently based",
+            "where do you currently live",
         ]);
         if !is_place {
             return None;
@@ -875,50 +944,31 @@ impl Me {
         give(Some(&text), Some(Want::Place(city.clone(), around)))
     }
 
-    /// The key and the words that the app keeps a question under. A question about the right to work
-    /// that names no country has 1 answer for each country.
-    pub fn question(&self, label: &str) -> (String, String) {
-        let said = Said::new(label);
-        let place = self.place.as_ref();
-        match place.filter(|_| asks_permit(&said) && country_in(&said).is_none()) {
-            Some(Located { country, .. }) => (
-                format!("{} in {}", said.key(), country.code.to_lowercase()),
-                format!("{label} ({})", country.name),
-            ),
-            None => (said.key().to_owned(), label.to_owned()),
-        }
+    /// The key and the words that the app keeps a question under. A reply that may be a legal fact counts
+    /// in the country of the job, unless the question names another one.
+    pub fn question(&self, field: &Field, options: &[String]) -> (String, String) {
+        self.kept(&self.read(field, options))
     }
 
-    /// What the candidate said of their right to work. A question that this does not answer goes to
-    /// the candidate and never to a model.
-    fn permit(&self, field: &Field, label: &Said, options: &[String]) -> Option<Decision> {
-        if !asks_permit(label) {
-            return None;
+    fn kept(&self, question: &Question) -> (String, String) {
+        let (key, label) = question.wording();
+        let permit = question.permit();
+        let key = permit
+            .as_ref()
+            .map_or(key, |permit| permit.key().to_owned());
+        let named = permit.and_then(|permit| permit.named);
+        let job = self.place.as_ref().map(|place| place.country);
+        match named.or(job).filter(|_| question.is_local()) {
+            Some(country) => {
+                let key = format!("{key} in {}", country.code.to_lowercase());
+                let names_it = question.lands.iter().any(|land| land.code == country.code);
+                match names_it {
+                    true => (key, label),
+                    false => (key, format!("{label} ({})", country.name)),
+                }
+            }
+            None => (key, label),
         }
-        let right = self.right_in(label);
-        let yes = if label.has_any(&SPONSOR) {
-            let is_alone = label.has_any(&["without", "not require", "not need"]);
-            right.map(|right| (right == RightToWork::Unrestricted) == is_alone)
-        } else if label.has_any(&RIGHT) || is_able(label) {
-            right.map(|right| right != RightToWork::SponsorshipNow)
-        } else {
-            None
-        };
-        let fill = yes.and_then(|yes| match (field.control, yes) {
-            (Control::Checkbox, false) => None,
-            (_, true) => fitted(field, options, Answer::Say("Yes".to_owned(), Want::Yes)),
-            (_, false) => fitted(field, options, Answer::Say("No".to_owned(), Want::No)),
-        });
-        Some(fill.map_or(missing(field), |fill| Decision::Fill(Gated::right(fill))))
-    }
-
-    /// Whether the candidate may work in the country that a question names, or in the job's.
-    fn right_in(&self, label: &Said) -> Option<RightToWork> {
-        let of_job = || self.place.as_ref().map(|place| place.country);
-        let country = country_in(label).or_else(of_job)?;
-        let rights = self.facts.work_rights.iter();
-        let mut rights = rights.filter(|right| right.country == country.code);
-        rights.next()?.right
     }
 
     fn days_left(&self) -> Option<u32> {
@@ -932,7 +982,7 @@ impl Me {
         }
     }
 
-    fn notice(&self, field: &Field, options: &[String], days: u32) -> Decision {
+    fn notice(&self, read: Read, field: &Field, options: &[String], days: u32) -> Decision {
         let label = Said::new(&field.label);
         let text = match days {
             _ if field.kind == "number" || label.has_any(&["in days", "days"]) => days.to_string(),
@@ -954,12 +1004,13 @@ impl Me {
             _ => Want::Number(amount),
         };
         match fitted(field, options, Answer::Say(text, want)) {
-            Some(fill) => Decision::Fill(Gated::app(fill, Source::Applicant)),
-            None => Decision::AskModel,
+            Some(fill) => Decision::Fill(Gated::app(read, fill, Source::Applicant)),
+            None => missing(field),
         }
     }
 
-    fn pay(&self, field: &Field, label: &Said, options: &[String]) -> Option<Decision> {
+    fn pay(&self, question: &Question, label: &Said) -> Option<Decision> {
+        let Question { field, options, .. } = *question;
         let is_current = label.has_any(&["current", "present", "last drawn", "existing"]);
         let is_wanted = label.has_any(&[
             "expected",
@@ -975,20 +1026,22 @@ impl Me {
             "require",
             "range",
         ]);
-        let (pay, source) = if is_current && !is_wanted {
+        let (pay, source, kind) = if is_current && !is_wanted {
             let pay = self.facts.current_pay.as_ref();
             (
                 pay.map(|pay| (pay.amount, pay.currency.clone())),
                 Source::Applicant,
+                "earned",
             )
         } else if is_wanted {
-            (self.floor.clone(), Source::Search)
+            (self.floor.clone(), Source::Search, "wanted")
         } else {
             return None;
         };
-        let Some((amount, currency)) = pay else {
-            return Some(missing(field));
-        };
+        let (amount, currency) = pay?;
+        let code = currency.to_lowercase();
+        let lakhs = if code == "inr" { "lakhs" } else { "pay" };
+        question.read(&["pay", kind, &code, lakhs])?;
         let in_lakhs =
             label.has_any(&["lpa", "lakh", "lakhs", "lacs"]) || field.format.contains("LPA");
         let count = match in_lakhs {
@@ -1002,9 +1055,7 @@ impl Me {
         };
         let shown = f64::from(amount) / if in_lakhs { 100_000.0 } else { 1.0 };
         let fill = fitted(field, options, Answer::Say(text, Want::Number(shown)));
-        Some(fill.map_or(Decision::AskModel, |fill| {
-            Decision::Fill(Gated::own(fill, source))
-        }))
+        fill.map(|fill| Decision::Fill(Gated::own(fill, source)))
     }
 
     fn phone_country(&self) -> Option<&'static Country> {
@@ -1088,57 +1139,48 @@ impl Me {
     }
 }
 
-/// The country that a question names.
-fn country_in(label: &Said) -> Option<&'static Country> {
-    let named = COUNTRIES
-        .iter()
-        .find(|country| label.has(Said::new(country.name).key()));
-    named.or_else(|| {
-        let is_us = label.has_any(&["the us", "the u s", "usa", "in us"]);
-        let code = if is_us {
-            "US"
-        } else if label.has("the uk") {
-            "GB"
-        } else {
-            ""
-        };
-        COUNTRIES.iter().find(|country| country.code == code)
-    })
+fn by_app(read: Read, fill: Fill) -> Gated {
+    Gated::app(read, fill, Source::Rule)
 }
 
-/// Whether a question asks if the candidate is able to work in a country, and not in an office.
-fn is_able(label: &Said) -> bool {
-    country_in(label).is_some_and(|country| {
-        let name = Said::new(country.name);
-        let name = name.key();
-        let ways = ["able to work in", "able to work in the"];
-        ways.iter().any(|way| label.has(&format!("{way} {name}")))
-    })
+fn yes_no(question: &Question, yes: bool) -> Option<Fill> {
+    let say = match yes {
+        true => Answer::Say("Yes".to_owned(), Want::Yes),
+        false => Answer::Say("No".to_owned(), Want::No),
+    };
+    fitted(question.field, question.options, say)
 }
 
-fn asks_permit(label: &Said) -> bool {
-    label.has_any(&SPONSOR)
-        || label.has_any(&RIGHT)
-        || is_able(label)
-        || label.has_any(&STATUS) && !label.has_any(SKILL)
+/// The proof that a text asks the candidate to agree, or to sign that their answers are true, and says
+/// nothing else of them.
+fn consent(question: &Question) -> Option<Read> {
+    let label = &question.label;
+    let signs = label.has_any(&["confirm", "certify", "declare", "attest"]);
+    let is_true = label.has_any(&["true", "accurate", "complete", "correct"]);
+    let agrees = label.has_any(&[
+        "agree",
+        "consent",
+        "accept",
+        "acknowledge",
+        "acknowledged",
+        "understand",
+        "authorize",
+        "authorise",
+        "read",
+    ]);
+    if label.has_any(&["commute", "willing"]) && (signs || agrees) {
+        return question.read(&["consent", "will", NUMBERS, TOWN]);
+    }
+    let there = match signs || question.says_of_self() {
+        true => "glue",
+        false => COUNTRY,
+    };
+    (agrees || signs && is_true).then(|| question.read(&["consent", there]))?
 }
 
 fn missing(field: &Field) -> Decision {
     match field.required {
         true => Decision::AskCandidate,
-        false => Decision::Leave,
-    }
-}
-
-fn tick(field: &Field, label: &Said) -> Decision {
-    if field.required {
-        return Decision::Fill(Gated::will(Fill::Tick(true)));
-    }
-    if label.has_any(&MARKETING) || !label.has_any(&CONSENT) {
-        return Decision::Leave;
-    }
-    match label.has_any(&["certify", "attest", "declare", "true and complete"]) {
-        true => Decision::Fill(Gated::will(Fill::Tick(true))),
         false => Decision::Leave,
     }
 }

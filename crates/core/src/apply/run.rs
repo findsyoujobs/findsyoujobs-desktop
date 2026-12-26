@@ -235,6 +235,8 @@ async fn sent(run: OpCtx, run_id: &str, application: String, found: Found) -> Re
         floor: prefs.pay_floor.map(|floor| (floor.amount, floor.currency)),
         learned: found.learned.into_iter().collect(),
         company: found.job.company.clone(),
+        title: found.job.title.clone(),
+        words: Said::new(&found.own),
         applied_to: found.applied_to,
         today: [1970, 1, 1],
         resume,

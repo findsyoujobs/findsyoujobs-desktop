@@ -25,6 +25,8 @@ fn me(right: Option<RightToWork>, job: &str) -> Me {
         floor: None,
         learned: HashMap::new(),
         company: "Kelpie Pay".to_owned(),
+        title: "Data engineer".to_owned(),
+        words: Said::new(""),
         applied_to: Vec::new(),
         today: [2026, 12, 25],
         resume: PathBuf::new(),
@@ -51,6 +53,14 @@ fn field(label: &str, control: Control, required: bool) -> Field {
         about: String::new(),
         choices: Vec::new(),
     }
+}
+
+/// The key and the words that `me` keeps a question with a yes and a no under.
+fn kept(me: &Me, label: &str) -> (String, String) {
+    me.question(
+        &field(label, Control::Radio, true),
+        &YES_NO.map(str::to_owned),
+    )
 }
 
 /// What `me` says to a field, as 1 word and the answer.
@@ -121,52 +131,52 @@ fn no_rule_and_no_model_answers_a_permit_question_the_candidate_left_open() {
 #[test]
 fn a_permit_question_gets_what_the_candidate_said_and_nothing_more() {
     use RightToWork::{SponsorshipLater, SponsorshipNow, Unrestricted};
-    let authorized = "Are you legally authorized to work in Germany?";
-    let sponsored = "Will you require visa support to work in Germany?";
-    let box_authorized = "I am authorized to work in Germany";
-    let box_alone = "I can work in Germany without sponsorship";
-    let box_sponsored = "I will require sponsorship";
-    for (right, answers, ticks) in [
+    let questions = [
+        "Are you legally authorized to work in Germany?",
+        "Are you authorized to work in Germany for any employer?",
+        "Will you require visa sponsorship to work in Germany?",
+        "Will you now or in the future require visa sponsorship to work in Germany?",
+    ];
+    let asks = "asks the candidate";
+    for (right, answers) in [
         (
             Unrestricted,
-            ["picks Yes", "picks No"],
-            ["ticks true", "ticks true", "leaves it"],
+            ["picks Yes", "picks Yes", "picks No", "picks No"],
         ),
-        (
-            SponsorshipLater,
-            ["picks Yes", "picks Yes"],
-            ["ticks true", "leaves it", "ticks true"],
-        ),
+        (SponsorshipLater, ["picks Yes", asks, asks, "picks Yes"]),
         (
             SponsorshipNow,
-            ["picks No", "picks Yes"],
-            ["leaves it", "leaves it", "ticks true"],
+            ["picks No", "picks No", "picks Yes", "picks Yes"],
         ),
     ] {
         let me = me(Some(right), "DE");
-        for (label, answer) in [authorized, sponsored].into_iter().zip(answers) {
+        for (label, answer) in questions.into_iter().zip(answers) {
             let field = field(label, Control::Radio, true);
             assert_eq!(says(&me, &field, &YES_NO), answer, "{label} {right:?}");
-        }
-        let boxes = [box_authorized, box_alone, box_sponsored];
-        for (label, tick) in boxes.into_iter().zip(ticks) {
-            let field = field(label, Control::Checkbox, false);
-            assert_eq!(says(&me, &field, &[]), tick, "{label} {right:?}");
         }
     }
     let me = me(Some(Unrestricted), "DE");
     let status = ["Citizen", "Permanent resident", "Visa holder"];
     let asked = field("What is your work authorization?", Control::Radio, true);
-    assert_eq!(says(&me, &asked, &status), "asks the candidate");
-    let must = field(box_sponsored, Control::Checkbox, true);
-    assert_eq!(says(&me, &must, &[]), "asks the candidate");
+    assert_eq!(says(&me, &asked, &status), asks);
+    for label in [
+        "I am authorized to work in Germany",
+        "I can work in Germany without sponsorship",
+        "I agree that I am authorized to work in Germany",
+        "I will require sponsorship",
+    ] {
+        for (required, says_it) in [(true, asks), (false, "leaves it")] {
+            let field = field(label, Control::Checkbox, required);
+            assert_eq!(says(&me, &field, &[]), says_it, "{label}");
+        }
+    }
 }
 
 #[test]
 fn a_permit_answer_for_a_country_the_form_does_not_name_stays_in_that_country() {
     let label = "Are you authorized to work in the country of this job?";
     let mut german = me(None, "DE");
-    let (key, asked) = german.question(label);
+    let (key, asked) = kept(&german, label);
     assert_eq!(asked, format!("{label} (Germany)"));
     german.learned = HashMap::from([(key, "Yes".to_owned())]);
     let radio = field(label, Control::Radio, true);
@@ -178,9 +188,27 @@ fn a_permit_answer_for_a_country_the_form_does_not_name_stays_in_that_country() 
         ..me(None, "FR")
     };
     assert_eq!(says(&french, &radio, &YES_NO), "asks the candidate");
-    let (key, asked) = french.question("Are you authorized to work in Germany?");
-    assert_eq!(key, "are you authorized to work in germany");
+    let (key, asked) = kept(&french, "Are you authorized to work in Germany?");
+    let (same, _) = kept(&french, "Do you have the right to work in Germany?");
+    assert_eq!((&*key, &*same), ("may work in de", "may work in de"));
     assert_eq!(asked, "Are you authorized to work in Germany?");
+}
+
+#[test]
+fn a_reply_in_the_words_of_1_form_answers_the_same_question_of_another() {
+    let mut me = me(None, "DE");
+    let label = "Are you authorized to work in Germany?";
+    let (key, _) = kept(&me, label);
+    let reply = "Yes, I am authorized to work in Germany";
+    me.learned = HashMap::from([(key, reply.to_owned())]);
+    for (label, options) in [
+        (label, [reply, "No, I am not"]),
+        ("Do you have the right to work in Germany?", YES_NO),
+    ] {
+        let asked = field(label, Control::Radio, true);
+        let says_it = format!("picks {}", options[0]);
+        assert_eq!(says(&me, &asked, &options), says_it, "{label}");
+    }
 }
 
 #[test]
@@ -200,34 +228,98 @@ fn a_notice_with_no_days_and_no_last_day_goes_to_the_candidate() {
 
 #[test]
 fn a_question_that_only_sounds_like_a_permit_keeps_its_own_rule() {
-    let me = me(None, "DE");
+    let me = Me {
+        words: Said::new("Built the card payments of a bank"),
+        ..me(None, "DE")
+    };
     for (label, control, says_it) in [
         (
-            "Are you able to work in our Berlin office 3 days a week?",
+            "Do you have experience with card payments?",
             Control::Radio,
-            "picks Yes",
+            "asks the candidate",
         ),
         (
-            "Do you have experience with Visa and Mastercard payments?",
+            "Do you have experience with payments?",
             Control::Radio,
             "asks a model",
         ),
         (
             "I authorize Kelpie Pay to keep my data",
             Control::Checkbox,
+            "asks the candidate",
+        ),
+        (
+            "I authorize Kelpie Pay to store my data",
+            Control::Checkbox,
             "ticks true",
         ),
     ] {
-        let options = if control == Control::Radio {
-            &YES_NO[..]
-        } else {
-            &[]
+        let options = match control {
+            Control::Radio => &YES_NO[..],
+            _ => &[],
         };
-        assert_eq!(
-            says(&me, &field(label, control, true), options),
-            says_it,
-            "{label}"
-        );
+        let field = field(label, control, true);
+        assert_eq!(says(&me, &field, options), says_it, "{label}");
+    }
+}
+
+#[test]
+fn a_question_that_says_the_candidate_may_work_in_a_town_waits_for_the_right_to() {
+    let later = RightToWork::SponsorshipLater;
+    for label in [
+        "Are you able to work in our Berlin office 3 days a week?",
+        "Are you willing and able to work in Berlin?",
+    ] {
+        let asked = field(label, Control::Radio, true);
+        for (right, job, says_it) in [
+            (None, "DE", "asks the candidate"),
+            (Some(later), "DE", "asks the candidate"),
+            (Some(RightToWork::Unrestricted), "DE", "picks Yes"),
+            (Some(RightToWork::Unrestricted), "FR", "asks the candidate"),
+        ] {
+            let mut me = me(right, job);
+            if let Some(place) = &mut me.place {
+                place.city = Some("Berlin".to_owned());
+            }
+            assert_eq!(says(&me, &asked, &YES_NO), says_it, "{label} {job}");
+        }
+    }
+}
+
+#[test]
+fn a_form_that_asks_to_agree_never_gets_that_the_candidate_does_not() {
+    let me = me(None, "DE");
+    let asked = field("Do you agree to our privacy policy?", Control::Radio, true);
+    let options = ["I do not agree", "I agree"];
+    assert_eq!(says(&me, &asked, &options), "picks I agree");
+    let only = ["I do not agree"];
+    assert_eq!(says(&me, &asked, &only), "asks the candidate");
+}
+
+#[test]
+fn the_place_of_an_earlier_job_comes_from_the_resume() {
+    let mut me = me(None, "DE");
+    me.about.jobs = vec!["Engineer, Brightwater, Mar 2021 - Present".to_owned()];
+    let asked = |section: &str, label: &str| {
+        let mut field = field(label, Control::Text, true);
+        field.section = section.to_owned();
+        let key = FieldKey {
+            section: section.to_owned(),
+            within: String::new(),
+            label: label.to_owned(),
+            nth: 0,
+        };
+        me.decide(&key, &field, &[])
+    };
+    let of_job = asked("Work experience 1", "Location");
+    assert!(matches!(of_job, Decision::AskModel), "{of_job:?}");
+    for (section, label) in [
+        ("Work experience 1: your visa", "Location"),
+        ("Work experience 2", "Location"),
+        ("Work experience 1", "Current location"),
+    ] {
+        let other = asked(section, label);
+        assert!(matches!(other, Decision::AskCandidate), "{section} {label}");
     }
 }
 
@@ -236,7 +328,7 @@ fn an_answer_names_its_proof_and_the_store_keeps_who_gave_it() {
     let mut me = me(Some(RightToWork::Unrestricted), "DE");
     me.facts.first_name = "Asha".to_owned();
     me.about.jobs = vec!["Engineer, Brightwater, Mar 2021 - Present".to_owned()];
-    let (key, _) = me.question("Do you know COBOL?");
+    let (key, _) = kept(&me, "Do you know COBOL?");
     me.learned = HashMap::from([(key, "No".to_owned())]);
     let yes_no = YES_NO.map(str::to_owned);
     for (section, label, control, proof, source) in [

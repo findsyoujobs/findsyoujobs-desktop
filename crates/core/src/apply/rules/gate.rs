@@ -1,11 +1,13 @@
 //! The answers that may go in a form. Each one carries a proof of where it comes from, and only this
-//! module makes one, so nothing else can put a word in the candidate's mouth.
+//! module makes one, so nothing else can put a word in the candidate's mouth. A yes, a no and all that
+//! the app itself knows take the reader's proof that it read the whole question.
 
 use std::path::PathBuf;
 
 use findsyoujobs_store::apply::Source;
 
 use super::Fill;
+use super::reader::{Permit, Read};
 use crate::apply::ask::Checked;
 
 /// Why an answer may leave the app.
@@ -17,11 +19,11 @@ pub(super) enum Proof {
     Right,
     /// The candidate's own reply to the same question.
     Reply,
-    /// What the candidate wants or agrees to.
+    /// What the candidate wants or agrees to, in a question that the app read whole.
     Will,
-    /// What the app itself knows, such as the employers the candidate applied to.
+    /// What the app itself knows, in a question that it read whole.
     App(Source),
-    /// A line of the resume.
+    /// A line of the resume, for a question that the app read whole.
     Resume,
     /// What a model said, after the app checked it.
     Model,
@@ -40,7 +42,7 @@ impl Gated {
         Self { fill, proof }
     }
 
-    pub(super) fn right(fill: Fill) -> Self {
+    pub(super) fn right(_: Permit, fill: Fill) -> Self {
         let proof = Proof::Right;
         Self { fill, proof }
     }
@@ -50,17 +52,17 @@ impl Gated {
         Self { fill, proof }
     }
 
-    pub(super) fn will(fill: Fill) -> Self {
+    pub(super) fn will(_: Read, fill: Fill) -> Self {
         let proof = Proof::Will;
         Self { fill, proof }
     }
 
-    pub(super) fn app(fill: Fill, source: Source) -> Self {
+    pub(super) fn app(_: Read, fill: Fill, source: Source) -> Self {
         let proof = Proof::App(source);
         Self { fill, proof }
     }
 
-    pub(super) fn resume(fill: Fill) -> Self {
+    pub(super) fn resume(_: Read, fill: Fill) -> Self {
         let proof = Proof::Resume;
         Self { fill, proof }
     }

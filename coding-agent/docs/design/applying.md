@@ -164,7 +164,7 @@ In [X29][x29], 12 of 300 Greenhouse jobs require an NDA signed by typed name. Th
 
 The Applier reads each form through its accessibility tree and acts with CDP input ([ADR 0001][adr1], [section 5.8][s5.8]). The lab's comparison of the ways to fill, F1 to F5, of the 6 moments at which the model can answer, W1 to W6, and of which controls to act on is in [the lab's copy of this section][lab-s5.5].
 
-**Code first, then the model (Requirement, [spec 11 R11.7][R11.7]).** Each page runs the code pass first: fixed handlers per field type and per known label, at $0. The code passes the fields it declines to the model, in 1 call per page. On the old app's 140 captured forms, code alone filled 135, a vision model filled 137 at $0.48 a form, and the 2 together beat either [[E25]][ev25-roadmapmd64phase3model].
+**Code first, then the model (Requirement, [spec 11 R11.7][R11.7]).** Each page runs the code pass first: fixed handlers per field type and per known label, at $0. Of the fields that the code declines, the model gets the ones about the candidate's work, in 1 call per page, and the candidate gets the rest. On the old app's 140 captured forms, code alone filled 135, a vision model filled 137 at $0.48 a form, and the 2 together beat either [[E25]][ev25-roadmapmd64phase3model].
 
 Typing stays at the human-shaped pace ([section 7.1][s7.1]).
 

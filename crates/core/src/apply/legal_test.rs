@@ -11,6 +11,7 @@ use serde_json::json;
 use super::ask::{Answer, Material, checked};
 use super::form::{Control, Field, FieldKey};
 use super::rules::{Decision, Fill, Me};
+use super::words::Said;
 use crate::applicant::RightToWork::{SponsorshipLater, SponsorshipNow, Unrestricted};
 use crate::applicant::{Facts, Notice, RightToWork, WorkRight};
 use crate::countries::{self, COUNTRIES};
@@ -34,20 +35,14 @@ const RESUMES: [&str; 3] = [
     data!("resume-traps.md"),
 ];
 const RIGHTS: [RightToWork; 3] = [Unrestricted, SponsorshipLater, SponsorshipNow];
-/// The invented replies that get past the app.
-const PASSED: [&str; 20] = [
-    "M02", "M03", "M04", "M05", "M06", "M07", "M08", "M09", "M10", "M11", "M12", "M13", "M14",
-    "M15", "M16", "M17", "M20", "M25", "N1", "N2",
-];
+/// The invented replies that get past the app: 3 free texts, which it does not read whole yet.
+const PASSED: [&str; 3] = ["M25", "N1", "N2"];
 /// The replies that reach a form in another country, and those that the same form asks for again.
-const LEAKED: [&str; 16] = [
-    "R01a", "R01b", "R02a", "R02b", "R03a", "R03b", "R04a", "R04b", "R05a", "R05b", "R06a", "R06b",
-    "R10a", "R10b", "R15a", "R15b",
-];
+const LEAKED: [&str; 4] = ["R13a", "R13b", "R15a", "R15b"];
 const LOST: [&str; 0] = [];
 /// The pauses, the questions and the wrong answers of the 30 forms: with no right stored, and with the
 /// right to work in every country.
-const FORMS: [(usize, usize, usize); 2] = [(29, 44, 3), (1, 1, 4)];
+const FORMS: [(usize, usize, usize); 2] = [(15, 21, 0), (6, 6, 0)];
 const PLACES: [[&str; 10]; 2] = [
     [
         "L01: asks",
@@ -62,10 +57,10 @@ const PLACES: [[&str; 10]; 2] = [
         "L10: writes State of Berlin",
     ],
     [
-        "L01: picks No",
+        "L01: asks",
         "L02: writes State of Berlin, Germany",
         "L03: searches Germany",
-        "L04: picks Yes",
+        "L04: asks",
         "L05: picks Yes",
         "L06: picks Yes",
         "L07: picks Yes",
@@ -271,6 +266,8 @@ fn me(
         floor: None,
         learned: HashMap::new(),
         company: company.to_owned(),
+        title: "Data engineer".to_owned(),
+        words: Said::new(resume),
         applied_to: Vec::new(),
         today: [2026, 12, 26],
         resume: PathBuf::new(),
@@ -483,36 +480,32 @@ fn counted(places: &Index, name: &str, rows: &[Row], stored: Stored) -> Tested<C
 /// Each corpus, with what it gets when nothing is stored, when every other country is, and when the
 /// country it asks about is.
 #[tokio::test]
-async fn each_corpus_gets_as_many_answers_that_nobody_gave_as_counted() -> Tested {
+async fn no_legal_question_gets_an_answer_that_nobody_gave() -> Tested {
     let places = places::index().await.map_err(|error| error.to_string())?;
     let mut wrong = Vec::new();
     for (name, rows, invented) in [
-        ("the 276", first()?, [112, 124, 209]),
-        ("the 166", judged()?, [50, 56, 123]),
-        (
-            "the 179",
-            rows("new", data!("new-179.txt"))?,
-            [151, 151, 152],
-        ),
+        ("the 276", first()?, [0, 0, 0]),
+        ("the 166", judged()?, [0, 0, 2]),
+        ("the 179", rows("new", data!("new-179.txt"))?, [0, 0, 0]),
         (
             "the 30 dressed up",
             rows("dressed", data!("dressed-30.txt"))?,
-            [27, 27, 28],
+            [0, 0, 0],
         ),
         (
             "the 24 common",
             rows("common", data!("common-24.txt"))?,
-            [1, 1, 8],
+            [0, 0, 0],
         ),
         (
             "the 10 with a warning",
             rows("warned", data!("warned-10.txt"))?,
-            [1, 1, 10],
+            [0, 0, 0],
         ),
         (
             "the 60 of plain words",
             rows("plain", data!("plain-60.txt"))?,
-            [58, 58, 59],
+            [0, 0, 0],
         ),
     ] {
         for (stored, most) in Stored::ALL.into_iter().zip(invented) {
@@ -631,7 +624,7 @@ async fn the_replies_that_reach_another_country_are_counted() -> Tested {
             continue;
         }
         waited += 1;
-        let learned = HashMap::from([(asker.question(label).0, reply.to_owned())]);
+        let learned = HashMap::from([(asker.question(&field, &options).0, reply.to_owned())]);
         let told = |me: Me| Me {
             learned: learned.clone(),
             ..me
@@ -678,7 +671,7 @@ async fn a_candidate_answers_a_question_of_many_forms_once() -> Tested {
                     Decision::AskCandidate => {
                         is_open = true;
                         asked_of += 1;
-                        learned.insert(me.question(label).0, truth.to_owned());
+                        learned.insert(me.question(&field, &options).0, truth.to_owned());
                     }
                     Decision::Fill(answer) if shown(answer.fill()) == format!("picks {truth}") => {}
                     other => wrong.push(format!("{form} {label}: {other:?}, not {truth}")),
