@@ -345,7 +345,7 @@ mod tests {
             true => Control::Text,
             false => Control::Radio,
         };
-        let resume = "Backend engineer with 6 years in payments.\nKafka since 2018.\nJava with Selenium: 4 years.\nRan Kubernetes clusters in production.\nMoved 12 services in payments.\nB.Tech Computer Science, COEP, 2016";
+        let resume = "Backend engineer with 6 years in payments.\nKafka since 2018.\nMoved to Kafka with no lost message.\nJava with Selenium: 4 years.\nRan Kubernetes clusters in production.\nMoved 12 services in payments.\nB.Tech Computer Science, COEP, 2016";
         let material = Material {
             facts: "City: Pune".to_owned(),
             resume: resume.to_owned(),
@@ -400,6 +400,8 @@ mod tests {
             ),
             (skills, &[], "Yes", java, false),
             (has_kafka, &[], "Yes", kafka, true),
+            (has_kafka, &[], "Yes", clusters, false),
+            (has_kafka, &[], "No", "Kafka with no lost message", false),
             ("Highest degree", &[], "Bachelor's", degree, true),
             ("Highest degree", &[], "Master's", degree, false),
             (has_kafka, YES_NO, "Yes", kafka, true),

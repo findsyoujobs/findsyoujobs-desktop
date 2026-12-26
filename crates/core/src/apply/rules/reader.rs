@@ -11,6 +11,7 @@ use crate::apply::words::{Level, Said};
 use crate::countries::{COUNTRIES, Country};
 use crate::places::Located;
 
+use super::ASKS_YES;
 use super::resume::{has_word, is_past_work};
 
 #[cfg(test)]
@@ -316,13 +317,19 @@ fn is_story(label: &Said) -> bool {
     label.has_any(&asks) || label.each().any(|word| is_in(&["frame"], word))
 }
 
-/// Whether a field takes a fact of the candidate, and not a text that a model writes.
+/// Whether a field takes a fact of the candidate, and not a text that a model writes. "Do you have
+/// experience with Kafka?" takes a yes, and "What is your experience with Kafka?" takes a text.
 pub(in crate::apply) fn is_fact(field: &Field, options: &[String]) -> bool {
     let label = Said::new(&field.label);
     let is_count = label.has_any(&["how many", "how long", "number", "years", "id"]);
+    let mut words = label.each();
+    let is_story = match words.next().is_some_and(|word| ASKS_YES.contains(&word)) {
+        true => is_story(&label.saying(&Said::new("experience"), "")),
+        false => is_story(&label),
+    };
     match field.control {
         Control::LongText | Control::File => false,
-        Control::Text => !options.is_empty() || label.count() <= 4 || is_count || !is_story(&label),
+        Control::Text => !options.is_empty() || label.count() <= 4 || is_count || !is_story,
         _ => true,
     }
 }

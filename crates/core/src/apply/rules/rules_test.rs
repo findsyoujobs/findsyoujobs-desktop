@@ -1119,6 +1119,13 @@ fn a_question_for_a_skill_goes_to_a_model_and_one_with_a_word_of_the_law_does_no
         let asked = field(label, Control::Radio, true);
         assert_eq!(says(&me, &asked, &YES_NO), says_it, "{label}");
     }
+    for (label, says_it) in [
+        ("Do you have experience in Cucumber?", model),
+        ("Do you have experience with visa sponsorship?", asks),
+    ] {
+        let asked = field(label, Control::Text, true);
+        assert_eq!(says(&me, &asked, &[]), says_it, "a text: {label}");
+    }
     let mut asked = field("Do you have experience in Cucumber?", Control::Radio, true);
     let of_visa = ["Yes", "No, I need a visa"];
     assert_eq!(says(&me, &asked, &of_visa), asks);
