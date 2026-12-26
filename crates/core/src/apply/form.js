@@ -235,6 +235,7 @@
     const name = box && (box.querySelectorAll(CONTROL).length > 1 || node.getAttribute("role") === "spinbutton") && (byId(box, "aria-labelledby")[0] ?? box.querySelector(":scope > legend"));
     const around = name ? readable(words(name)) : "";
     const label = clean(text.replace(MARK, "").replace(/\(\s*(required|optional)\s*\)/gi, "")).replace(/\s*:$/, "");
+    const about = [...question.querySelectorAll("select")].reduce((all, list) => all.replace(list.innerText, " "), question.innerText);
     return {
       section: sectionOf(node, around && !question.contains(box) ? box : question),
       within: clean(around.replace(MARK, "")),
@@ -250,7 +251,7 @@
       trap: isTrap(node, text),
       error: errorOf(group, question, label),
       refusal: refusalOf(group),
-      about: clean(question.innerText).slice(0, 600),
+      about: clean(about).slice(0, 4_000),
       choices,
     };
   };

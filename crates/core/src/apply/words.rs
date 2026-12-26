@@ -52,9 +52,13 @@ impl Said {
 
     /// The same words with `phrase` said another way.
     pub fn saying(&self, phrase: &Self, other: &str) -> Self {
+        let other = match other.is_empty() {
+            true => " ".to_owned(),
+            false => format!(" {other} "),
+        };
         match phrase.0.trim().is_empty() {
             true => self.clone(),
-            false => Self(self.0.replace(&phrase.0, &format!(" {other} "))),
+            false => Self(self.0.replace(&phrase.0, &other)),
         }
     }
 

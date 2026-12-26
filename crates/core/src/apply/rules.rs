@@ -15,6 +15,8 @@ use crate::places::Located;
 
 mod gate;
 #[cfg(test)]
+mod reader;
+#[cfg(test)]
 mod rules_test;
 
 pub(super) use gate::Gated;
