@@ -10,15 +10,20 @@ use crate::{DueAt, StoreError};
 const PROVIDERS: &str = "SELECT provider, base_url, has_key, key_hint, test_id FROM llm_providers";
 const PROVIDER: &str = "SELECT provider, base_url, has_key, key_hint, test_id FROM llm_providers
     WHERE provider = ?1";
+const REFUSED: &str = "SELECT ifnull(error_code, '') = 'auth_failed'
+    FROM llm_calls JOIN llm_providers USING (provider)
+    WHERE provider = ?1 AND created_at >= added_at AND (state = 'ok' OR error_code = 'auth_failed')
+    ORDER BY llm_calls.rowid DESC LIMIT 1";
 const CONNECT: &str = "INSERT INTO llm_providers (provider, base_url, has_key, key_hint, added_at)
     VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT (provider) DO UPDATE SET base_url = excluded.base_url,
-    has_key = excluded.has_key, key_hint = excluded.key_hint, test_id = NULL";
+    has_key = excluded.has_key, key_hint = excluded.key_hint, test_id = NULL,
+    added_at = excluded.added_at";
 const DISCONNECT: &str = "DELETE FROM llm_providers WHERE provider = ?1";
 const SET_TEST: &str = "UPDATE llm_providers SET test_id = ?2 WHERE provider = ?1";
 const ROUTES: &str = "SELECT kind, provider, model FROM llm_routes ORDER BY rowid";
 const ROUTE: &str = "SELECT kind, provider, model FROM llm_routes WHERE kind = ?1";
 const SET_ROUTE: &str = "UPDATE llm_routes SET provider = ?2, model = ?3 WHERE kind = ?1";
-const ROUTE_ALL: &str = "UPDATE llm_routes SET provider = ?1, model = ?2";
+const FILL_MODELS: &str = "UPDATE llm_routes SET model = ?2 WHERE provider = ?1 AND model IS NULL";
 const UNROUTE: &str = "UPDATE llm_routes SET provider = NULL, model = NULL WHERE provider = ?1";
 const SENT: &str = "INSERT INTO llm_calls
     (id, operation_id, kind, provider, model, attempt, state, created_at)
@@ -43,13 +48,14 @@ const UNSETTLED: &str = "SELECT id, provider FROM llm_calls WHERE state = 'sent'
 pub(crate) const STATEMENTS: &[&str] = &[
     PROVIDERS,
     PROVIDER,
+    REFUSED,
     CONNECT,
     DISCONNECT,
     SET_TEST,
     ROUTES,
     ROUTE,
     SET_ROUTE,
-    ROUTE_ALL,
+    FILL_MODELS,
     UNROUTE,
     SENT,
     RETRIES_AT,
@@ -131,21 +137,23 @@ pub fn provider(db: &Connection, provider: &str) -> Result<Option<Provider>, Sto
         .optional()?)
 }
 
-/// Keeps a provider, or its new key and address. The first one connected gets every kind of work.
+/// Whether the last call that tells it says that a provider refused its key, since that key was connected. A
+/// call that failed for another reason, such as a lost network, tells nothing.
+pub fn is_refused(db: &Connection, provider: &str) -> Result<bool, StoreError> {
+    let last = db.query_row(REFUSED, [provider], |row| row.get(0));
+    Ok(last.optional()?.unwrap_or(false))
+}
+
+/// Keeps a provider, or its new key and address.
 pub fn connect(
     db: &Connection,
     provider: &str,
     base_url: Option<&str>,
     has_key: bool,
     key_hint: Option<&str>,
-    default_model: Option<&str>,
     now_ms: i64,
 ) -> Result<(), StoreError> {
-    let first = providers(db)?.is_empty();
     db.execute(CONNECT, (provider, base_url, has_key, key_hint, now_ms))?;
-    if first {
-        db.execute(ROUTE_ALL, (provider, default_model))?;
-    }
     Ok(())
 }
 
@@ -175,6 +183,11 @@ pub fn route(db: &Connection, kind: &str) -> Result<Route, StoreError> {
 pub fn set_route(db: &Connection, route: &Route) -> Result<(), StoreError> {
     db.execute(SET_ROUTE, (&route.kind, &route.provider, &route.model))?;
     Ok(())
+}
+
+/// Names the model of each kind of work that a provider has and no model does. True when there was one.
+pub fn fill_models(db: &Connection, provider: &str, model: &str) -> Result<bool, StoreError> {
+    Ok(db.execute(FILL_MODELS, (provider, model))? > 0)
 }
 
 /// Adds the call's row in the state `sent`. The call leaves only after this commits.

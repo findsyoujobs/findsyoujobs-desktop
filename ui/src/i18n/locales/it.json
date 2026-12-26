@@ -472,7 +472,9 @@
       "zai": "Z.ai",
       "zai-coding": "Z.ai Coding Plan",
       "opencode": "OpenCode",
-      "local": "Un modello su questo computer"
+      "local": "Un modello su questo computer",
+      "google": "Una chiave API di Google",
+      "xai": "Una chiave API di xAI"
     },
     "state": {
       "none": "Non configurato",

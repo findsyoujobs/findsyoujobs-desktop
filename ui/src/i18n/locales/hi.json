@@ -472,7 +472,9 @@
       "zai": "Z.ai",
       "zai-coding": "Z.ai Coding Plan",
       "opencode": "OpenCode",
-      "local": "इस कंप्यूटर पर मौजूद मॉडल"
+      "local": "इस कंप्यूटर पर मौजूद मॉडल",
+      "google": "Google की API कुंजी",
+      "xai": "xAI की API कुंजी"
     },
     "state": {
       "none": "सेट नहीं है",

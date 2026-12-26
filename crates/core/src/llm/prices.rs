@@ -5,6 +5,9 @@
 //!   5-minute cache write
 //! - OpenAI: <https://developers.openai.com/api/docs/pricing>, with the price of a 30-minute cache
 //!   write
+//! - Google: <https://ai.google.dev/gemini-api/docs/pricing>, read on 2026-12-26. From 2027-01-12 a
+//!   cache write costs more than the input rate, so the price of a call that reports one is unknown
+//! - xAI: <https://docs.x.ai/developers/pricing>, read on 2026-12-26
 //! - Z.ai: <https://docs.z.ai/guides/overview/pricing>
 //! - OpenCode: <https://opencode.ai/docs/zen/>
 
@@ -48,19 +51,38 @@ impl CostSource {
     fn usual(provider: Provider) -> Self {
         match provider {
             Provider::OpenRouter | Provider::OpenCode => Self::Provider,
-            Provider::Anthropic | Provider::OpenAi | Provider::Zai => Self::PriceList,
+            Provider::Anthropic
+            | Provider::OpenAi
+            | Provider::Google
+            | Provider::Xai
+            | Provider::Zai => Self::PriceList,
             Provider::ZaiCoding => Self::Plan,
             Provider::Local => Self::Local,
         }
     }
 }
 
-/// Whether a call to this provider can add to the spend, whatever its address.
-pub(super) fn costs_money(provider: Provider) -> bool {
-    matches!(
-        CostSource::usual(provider),
-        CostSource::Provider | CostSource::PriceList
-    )
+/// How the candidate pays for the calls to a provider, whatever its address.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum Billing {
+    /// Each call adds to the spend.
+    PerCall,
+    /// A plan covers the calls.
+    Plan,
+    /// The model runs on this computer.
+    Free,
+}
+
+impl Billing {
+    pub(super) fn of(provider: Provider) -> Self {
+        match CostSource::usual(provider) {
+            CostSource::Provider | CostSource::PriceList | CostSource::Unknown => Self::PerCall,
+            CostSource::Plan => Self::Plan,
+            CostSource::Local => Self::Free,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -176,6 +198,23 @@ fn price_of(provider: Provider, model: &str) -> Option<Price> {
             rates(8.0, 40.0, 0.40, 10.0),
             Some((272_000, rates(16.0, 60.0, 0.80, 20.0))),
         ),
+        (Provider::Google, "gemini-helium" | "gemini-4-hydrogen") => {
+            (no_write(1.50, 7.50, 0.075), None)
+        }
+        (Provider::Google, "gemini-4-neon") => (no_write(3.0, 15.0, 0.15), None),
+        (Provider::Google, "gemini-4-carbon") => (no_write(4.0, 20.0, 0.20), None),
+        (Provider::Xai, "grok-4.3") => (
+            no_write(1.25, 2.50, 0.20),
+            Some((199_999, no_write(2.50, 5.0, 0.40))),
+        ),
+        (Provider::Xai, "grok-4.5") => (
+            no_write(2.0, 6.0, 0.30),
+            Some((199_999, no_write(4.0, 12.0, 0.60))),
+        ),
+        (Provider::Xai, "grok-4.6" | "grok-4.7") => (
+            no_write(2.0, 6.0, 0.50),
+            Some((199_999, no_write(4.0, 12.0, 1.0))),
+        ),
         (Provider::Zai | Provider::OpenCode, "glm-5.3-flash") => (no_write(0.15, 0.50, 0.03), None),
         (Provider::Zai, "glm-5.3-flashx") => (no_write(0.37, 1.25, 0.075), None),
         (Provider::Zai, "glm-5.3" | "glm-5.4") => (no_write(1.4, 4.4, 0.26), None),
@@ -225,6 +264,22 @@ mod tests {
             tokens_out: Some(tokens_out),
             ..Usage::default()
         }
+    }
+
+    #[test]
+    fn r4_21_a_read_of_a_4_page_resume_costs_less_than_2_cents_by_each_default_model() {
+        let read = used(3_000, 1_000);
+        let costs = Provider::ALL.iter().filter_map(|&provider| {
+            let model = provider.preset().default_model?;
+            let is_listed = CostSource::usual(provider) == CostSource::PriceList;
+            is_listed.then(|| cost(provider, false, model, &read, Reach::Whole).usd)
+        });
+        let costs: Vec<_> = costs.collect();
+        assert_eq!(costs.len(), 5);
+        assert!(
+            costs.iter().all(|usd| usd.is_some_and(|usd| usd < 0.02)),
+            "{costs:?}"
+        );
     }
 
     fn haiku(usage: &Usage, reach: Reach) -> Cost {

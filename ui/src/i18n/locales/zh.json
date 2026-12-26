@@ -472,7 +472,9 @@
       "zai": "Z.ai",
       "zai-coding": "Z.ai Coding Plan",
       "opencode": "OpenCode",
-      "local": "这台电脑上的模型"
+      "local": "这台电脑上的模型",
+      "google": "Google API 密钥",
+      "xai": "xAI API 密钥"
     },
     "state": {
       "none": "未设置",

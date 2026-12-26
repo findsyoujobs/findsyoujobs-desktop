@@ -206,6 +206,12 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
                 true
             ),
             (
+                "llm.routes.set_all",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
                 "mail.attach",
                 Cost::Free,
                 Reversibility::ReversibleWrite,
@@ -495,6 +501,7 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
             "llm.holds.retry" | "llm.providers.test" => json!({ "provider": "openrouter" }),
             "usage.summary" => json!({ "by": "day" }),
             "llm.routes.set" => json!({ "kind": "chat" }),
+            "llm.routes.set_all" => json!({ "provider": "openrouter" }),
             "operations.cancel" | "operations.get" | "operations.retry" => {
                 json!({ "id": "operation-1" })
             }

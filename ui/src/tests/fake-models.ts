@@ -1,20 +1,25 @@
 import type { Input } from "../api/client";
-import type { ErrorCode, Kind, KnownProvider, LastTest, Operation, Provider, Providers, Route, TestAnswer } from "../api/types";
+import type { Company, ErrorCode, Kind, KnownProvider, LastTest, Operation, Provider, Providers, Route, Routes, TestAnswer } from "../api/types";
 
 const kinds: readonly Kind[] = ["score", "tailor", "cover", "research", "extract", "draft", "apply", "chat", "mail"];
-const addresses: Readonly<Record<Provider, string | null>> = {
-  openrouter: "https://openrouter.example/v1",
-  anthropic: "https://anthropic.example",
-  openai: "https://openai.example/v1",
-  zai: "https://zai.example/v4",
-  "zai-coding": "https://coding.example/v4",
-  opencode: "https://opencode.example/v1",
-  local: null,
+type Preset = { company: Company; address: string | null };
+const presets: Readonly<Record<Provider, Preset>> = {
+  openrouter: { company: "openrouter", address: "https://openrouter.example/v1" },
+  anthropic: { company: "anthropic", address: "https://anthropic.example" },
+  openai: { company: "openai", address: "https://openai.example/v1" },
+  google: { company: "google", address: "https://google.example" },
+  xai: { company: "xai", address: "https://xai.example/v1" },
+  zai: { company: "zai", address: "https://zai.example/v4" },
+  "zai-coding": { company: "zai", address: "https://coding.example/v4" },
+  opencode: { company: "opencode", address: "https://opencode.example/v1" },
+  local: { company: "local", address: null },
 };
 const offered: Readonly<Record<Provider, readonly string[]>> = {
   openrouter: ["open/small", "open/large"],
   anthropic: ["claude-small", "claude-large"],
   openai: ["gpt-small"],
+  google: ["gemini-small"],
+  xai: ["grok-small"],
   zai: ["glm-small"],
   "zai-coding": ["glm-small"],
   opencode: ["glm-small"],
@@ -29,10 +34,13 @@ export function fakeModels() {
   let tests = 0;
 
   function providers(): Providers {
-    const names = Object.keys(addresses) as Provider[];
+    const names = Object.keys(presets) as Provider[];
     return {
       prices_checked: "2026-12-24",
-      providers: names.map((provider) => ({ provider, default_base_url: addresses[provider], connection: connected.get(provider) ?? null })),
+      providers: names.map((provider) => {
+        const { company, address } = presets[provider];
+        return { provider, company, billing: "per_call", default_base_url: address, keys_page: null, connection: connected.get(provider) ?? null };
+      }),
     };
   }
 
@@ -40,9 +48,10 @@ export function fakeModels() {
     const first = offered[provider][0] ?? null;
     if (connected.size === 0) routes = kinds.map((kind) => ({ kind, provider, model: first }));
     connected.set(provider, {
-      base_url: base_url || (addresses[provider] ?? ""),
+      base_url: base_url || (presets[provider].address ?? ""),
       has_key: Boolean(key),
       key_hint: key ? `…${key.slice(-4)}` : null,
+      refused: false,
       last_test: null,
     });
     return providers();
@@ -82,10 +91,10 @@ export function fakeModels() {
     };
   }
 
-  function route({ kind, provider = null, model }: Input<"llm.routes.set">): { routes: Route[] } {
+  function route({ kind, provider = null, model }: Input<"llm.routes.set">): Routes {
     const next = model ?? (provider && (offered[provider][0] ?? null));
     routes = routes.map((old) => (old.kind === kind ? { kind, provider, model: next } : old));
-    return { routes };
+    return { routes, resume_waits: false };
   }
 
   return {
@@ -110,7 +119,7 @@ export function fakeModels() {
         case "llm.models.list":
           return { models: offered[(input as Input<"llm.models.list">).provider], checked: null };
         case "llm.routes.get":
-          return { routes };
+          return { routes, resume_waits: false };
         case "llm.routes.set":
           return route(input as Input<"llm.routes.set">);
         default:

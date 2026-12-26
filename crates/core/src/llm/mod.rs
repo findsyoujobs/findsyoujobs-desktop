@@ -26,8 +26,8 @@ use crate::error::{CoreError, ErrorCode};
 use http::Heard;
 pub(crate) use ledger::interrupted;
 pub use ledger::{Caller, complete};
-pub use prices::CostSource;
-pub use providers::Provider;
+pub use prices::{Billing, CostSource};
+pub use providers::{Company, Provider};
 
 /// Where a provider answers, and in which format.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -63,6 +63,19 @@ pub enum Kind {
 }
 
 impl Kind {
+    /// The work that the candidate gives to a model.
+    const ROUTED: [Self; 9] = [
+        Self::Score,
+        Self::Tailor,
+        Self::Cover,
+        Self::Research,
+        Self::Extract,
+        Self::Draft,
+        Self::Apply,
+        Self::Chat,
+        Self::Mail,
+    ];
+
     pub fn name(self) -> &'static str {
         match self {
             Self::Score => "score",

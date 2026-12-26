@@ -472,7 +472,9 @@
       "zai": "Z.ai",
       "zai-coding": "Z.ai Coding Plan",
       "opencode": "OpenCode",
-      "local": "このコンピューター上のモデル"
+      "local": "このコンピューター上のモデル",
+      "google": "Google の API キー",
+      "xai": "xAI の API キー"
     },
     "state": {
       "none": "未設定",

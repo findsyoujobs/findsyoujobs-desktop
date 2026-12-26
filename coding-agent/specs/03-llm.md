@@ -126,6 +126,8 @@ pub async fn complete(ctx: &OpCtx, req: Request) -> Result<Reply, CoreError>;
 | `openrouter` | OpenRouter | OpenAI chat | `https://openrouter.ai/api/v1` | `sk-or-v1-` | The provider, and a lookup for a call with no cost |
 | `anthropic` | An Anthropic API key | Messages | `https://api.anthropic.com` | `sk-ant-` | The price list |
 | `openai` | An OpenAI API key | OpenAI chat | `https://api.openai.com/v1` | `sk-` | The price list |
+| `google` | A Google API key | OpenAI chat | `https://generativelanguage.googleapis.com/v1beta/openai` | None | The price list |
+| `xai` | An xAI API key | OpenAI chat | `https://api.x.ai/v1` | `xai-` | The price list |
 | `zai` | Z.ai | OpenAI chat | `https://api.z.ai/api/paas/v4` | None | The price list |
 | `zai-coding` | Z.ai Coding Plan | Messages | `https://api.z.ai/api/anthropic` | None | The plan |
 | `opencode` | OpenCode | OpenAI chat | `https://opencode.ai/inference/openai/v1` | `sk-` | The provider, else the price list |
@@ -159,6 +161,7 @@ The 8 route kinds and the Settings row of each:
 | `draft` | Referral messages | 8 |
 | `apply` | Filling applications | 11 and 12 |
 | `chat` | Casey | 13 |
+| `mail` | Sorting unclear mail | 10 |
 
 `llm_test` is the kind of Test, and its request names its provider and model. Its output limit is 1,024 tokens, because a model that reasons spends tokens before its first word. On 1 line of JSON, [GPT-6 Luna][ev-luna] spent 38 and [GLM-5.3 Flash][ev-glm] spent 152. A limit of 8 would fail a key that works with `reply_cut`.
 
@@ -369,7 +372,8 @@ The app sorts each reply by the first row that matches it, in the order of these
 | `llm.providers.disconnect` | Free, ReversibleWrite | Deletes the row and the key; routes to it become off |
 | `llm.providers.test` | LlmSpend, Read | [R3.10][R3.10], as an operation of kind `llm_test` in the `ai_requests` lane |
 | `llm.models.list` | Free, Read | A provider's models with their prices and the date each was checked |
-| `llm.routes.get`, `llm.routes.set` | Free, Read / ReversibleWrite | The kind-to-model table |
+| `llm.routes.get`, `llm.routes.set` | Free, Read / ReversibleWrite | The kind-to-model table, and `resume_waits`: the app keeps a resume that no model was asked to read, so the next model that gets `extract` reads it in 1 call |
+| `llm.routes.set_all` | Free, ReversibleWrite | Gives every kind of work to 1 connected provider |
 | `usage.summary` | Free, Read | For a range: spend, calls, runs, tokens and unknown-cost calls, by operation and by provider and model, and each limit's use |
 | `usage.calls` | Free, Read | Paged `llm_calls` rows, filterable by kind, model and date |
 | `usage.plans` | Free, Read | Per plan: calls, an estimate at list prices, the command's share of the tokens from its last Test, the newest `plan_report` of `claude`, and `agy usage --json`, run each time it's asked |

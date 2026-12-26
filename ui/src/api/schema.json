@@ -677,6 +677,27 @@
       "title": "Axis",
       "type": "string"
     },
+    "Billing": {
+      "description": "How the candidate pays for the calls to a provider, whatever its address.",
+      "oneOf": [
+        {
+          "const": "per_call",
+          "description": "Each call adds to the spend.",
+          "type": "string"
+        },
+        {
+          "const": "plan",
+          "description": "A plan covers the calls.",
+          "type": "string"
+        },
+        {
+          "const": "free",
+          "description": "The model runs on this computer.",
+          "type": "string"
+        }
+      ],
+      "title": "Billing"
+    },
     "Build": {
       "description": "How the running binary was built.",
       "enum": [
@@ -780,6 +801,29 @@
       "title": "Column",
       "type": "object"
     },
+    "Company": {
+      "description": "Who the candidate pays. A company can offer more than 1 way to pay.",
+      "oneOf": [
+        {
+          "enum": [
+            "anthropic",
+            "openai",
+            "google",
+            "xai",
+            "zai",
+            "openrouter",
+            "opencode"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "local",
+          "description": "Nobody: a model on this computer.",
+          "type": "string"
+        }
+      ],
+      "title": "Company"
+    },
     "Connect": {
       "additionalProperties": false,
       "description": "The input of `llm.providers.connect`. It has no `Debug`, because it holds the key.",
@@ -878,12 +922,17 @@
             }
           ],
           "description": "Null until this connection is tested."
+        },
+        "refused": {
+          "description": "A call since the key was connected ended in `auth_failed`, and none worked after it. No work can go\nthrough it until the candidate gives a new key.",
+          "type": "boolean"
         }
       },
       "required": [
         "base_url",
         "has_key",
         "key_hint",
+        "refused",
         "last_test"
       ],
       "title": "ConnectedProvider",
@@ -2494,6 +2543,12 @@
     },
     "KnownProvider": {
       "properties": {
+        "billing": {
+          "$ref": "#/$defs/Billing"
+        },
+        "company": {
+          "$ref": "#/$defs/Company"
+        },
         "connection": {
           "anyOf": [
             {
@@ -2512,13 +2567,23 @@
             "null"
           ]
         },
+        "keys_page": {
+          "description": "The page where the candidate makes a key, or null for a provider that takes none.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "provider": {
           "$ref": "#/$defs/Provider"
         }
       },
       "required": [
         "provider",
+        "company",
+        "billing",
         "default_base_url",
+        "keys_page",
         "connection"
       ],
       "title": "KnownProvider",
@@ -3774,11 +3839,13 @@
       "oneOf": [
         {
           "enum": [
-            "openrouter",
             "anthropic",
             "openai",
-            "zai",
+            "google",
+            "xai",
             "zai-coding",
+            "zai",
+            "openrouter",
             "opencode"
           ],
           "type": "string"
@@ -4064,7 +4131,7 @@
           "$ref": "#/$defs/Kind"
         },
         "model": {
-          "description": "Null until the candidate picks one.",
+          "description": "Null until the candidate picks one or a test finds one.",
           "type": [
             "string",
             "null"
@@ -4093,6 +4160,10 @@
     "Routes": {
       "description": "The provider and the model of each kind of work.",
       "properties": {
+        "resume_waits": {
+          "description": "The app keeps a resume that no model was asked to read. The next model that gets the work `extract`\nreads it in 1 call, for the job titles it fits.",
+          "type": "boolean"
+        },
         "routes": {
           "items": {
             "$ref": "#/$defs/Route"
@@ -4101,7 +4172,8 @@
         }
       },
       "required": [
-        "routes"
+        "routes",
+        "resume_waits"
       ],
       "title": "Routes",
       "type": "object"
@@ -4255,6 +4327,26 @@
         "waits_for"
       ],
       "title": "ScoringRun",
+      "type": "object"
+    },
+    "SetAllRoutes": {
+      "additionalProperties": false,
+      "description": "The input of `llm.routes.set_all`. With no model, each kind of work gets the provider's default for it.",
+      "properties": {
+        "model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "provider": {
+          "$ref": "#/$defs/Provider"
+        }
+      },
+      "required": [
+        "provider"
+      ],
+      "title": "SetAllRoutes",
       "type": "object"
     },
     "SetRoute": {
@@ -5690,6 +5782,22 @@
           ],
           "type": "object"
         },
+        "llm.routes.set_all": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/SetAllRoutes"
+            },
+            "output": {
+              "$ref": "#/$defs/Routes"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
         "mail.attach": {
           "additionalProperties": false,
           "properties": {
@@ -6321,6 +6429,7 @@
         "llm.providers.test",
         "llm.routes.get",
         "llm.routes.set",
+        "llm.routes.set_all",
         "mail.attach",
         "mail.check_now",
         "mail.connect",

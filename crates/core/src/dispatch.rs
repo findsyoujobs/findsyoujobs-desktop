@@ -515,7 +515,7 @@ pub static ACTIONS: &[ActionSpec] = &[
     },
     ActionSpec {
         name: "llm.routes.get",
-        description: "Which provider and model does each kind of work, or null where the work is off",
+        description: "Which provider and model does each kind of work, or null where the work is off, and whether the next model that gets `extract` reads the kept resume in 1 call",
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
@@ -536,6 +536,18 @@ pub static ACTIONS: &[ActionSpec] = &[
         #[cfg(feature = "schema")]
         output_schema: output_schema::<llm::settings::Routes>,
         call: |ctx, input| json_call(ctx, input, llm::settings::set_route),
+    },
+    ActionSpec {
+        name: "llm.routes.set_all",
+        description: "Gives every kind of work to 1 connected provider and 1 of its models. With no model, each kind takes the provider's default one. Returns every route",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<llm::settings::SetAllRoutes>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<llm::settings::Routes>,
+        call: |ctx, input| json_call(ctx, input, llm::settings::set_all_routes),
     },
     ActionSpec {
         name: "mail.attach",

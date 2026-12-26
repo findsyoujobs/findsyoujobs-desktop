@@ -58,9 +58,9 @@ afterEach(() => {
   history.replaceState(null, "", "/");
 });
 
-test("before the first key, 7 providers wait to be set up and every kind of work is off", async () => {
+test("before the first key, 9 providers wait to be set up and every kind of work is off", async () => {
   const { core } = await launch();
-  expect(await screen.findAllByText("Not set up")).toHaveLength(7);
+  expect(await screen.findAllByText("Not set up")).toHaveLength(9);
   const menus = within(screen.getByRole("region", { name: "Which model does each job" })).getAllByRole<HTMLSelectElement>("combobox");
   expect(menus).toHaveLength(18);
   expect(menus.filter(({ disabled }) => !disabled)).toEqual([]);
@@ -253,7 +253,7 @@ test("providers that do not open say why, and open on the next try", async () =>
   expect(alert.textContent).toContain("Your AI providers did not open");
   core.refusals.clear();
   await user.click(within(alert).getByRole("button"));
-  expect(await screen.findAllByText("Not set up")).toHaveLength(7);
+  expect(await screen.findAllByText("Not set up")).toHaveLength(9);
 });
 
 test("a new launch shows the provider, its last test and its models again", async () => {

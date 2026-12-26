@@ -155,11 +155,13 @@ export type OperationState =
  * A provider, whose rows of the error tables sort its replies.
  */
 export type Provider =
-  | "openrouter"
   | "anthropic"
   | "openai"
-  | "zai"
+  | "google"
+  | "xai"
   | "zai-coding"
+  | "zai"
+  | "openrouter"
   | "opencode"
   /**
    * A model on this computer.
@@ -421,6 +423,37 @@ export type JobSort =
  * and a trashed one is in `Trashed` alone.
  */
 export type JobTab = "all" | "new" | "closed" | "trashed";
+/**
+ * How the candidate pays for the calls to a provider, whatever its address.
+ */
+export type Billing =
+  /**
+   * Each call adds to the spend.
+   */
+  | "per_call"
+  /**
+   * A plan covers the calls.
+   */
+  | "plan"
+  /**
+   * The model runs on this computer.
+   */
+  | "free";
+/**
+ * Who the candidate pays. A company can offer more than 1 way to pay.
+ */
+export type Company =
+  | "anthropic"
+  | "openai"
+  | "google"
+  | "xai"
+  | "zai"
+  | "openrouter"
+  | "opencode"
+  /**
+   * Nobody: a model on this computer.
+   */
+  | "local";
 /**
  * Who says what a call cost.
  */
@@ -752,6 +785,10 @@ export interface Contract {
     };
     "llm.routes.set": {
       input: SetRoute;
+      output: Routes;
+    };
+    "llm.routes.set_all": {
+      input: SetAllRoutes;
       output: Routes;
     };
     "mail.attach": {
@@ -1790,6 +1827,8 @@ export interface Providers {
   providers: KnownProvider[];
 }
 export interface KnownProvider {
+  billing: Billing;
+  company: Company;
   /**
    * Null until the candidate connects it.
    */
@@ -1798,6 +1837,10 @@ export interface KnownProvider {
    * The provider's own address, or null for a model on this computer.
    */
   default_base_url: string | null;
+  /**
+   * The page where the candidate makes a key, or null for a provider that takes none.
+   */
+  keys_page: string | null;
   provider: Provider;
 }
 export interface ConnectedProvider {
@@ -1818,6 +1861,11 @@ export interface ConnectedProvider {
    * Null until this connection is tested.
    */
   last_test: LastTest | null;
+  /**
+   * A call since the key was connected ended in `auth_failed`, and none worked after it. No work can go
+   * through it until the candidate gives a new key.
+   */
+  refused: boolean;
 }
 export interface LastTest {
   answer: TestAnswer | null;
@@ -1869,12 +1917,17 @@ export interface Operation {
  * The provider and the model of each kind of work.
  */
 export interface Routes {
+  /**
+   * The app keeps a resume that no model was asked to read. The next model that gets the work `extract`
+   * reads it in 1 call, for the job titles it fits.
+   */
+  resume_waits: boolean;
   routes: Route[];
 }
 export interface Route {
   kind: Kind;
   /**
-   * Null until the candidate picks one.
+   * Null until the candidate picks one or a test finds one.
    */
   model: string | null;
   /**
@@ -1889,6 +1942,13 @@ export interface SetRoute {
   kind: Kind;
   model?: string | null;
   provider?: Provider | null;
+}
+/**
+ * The input of `llm.routes.set_all`. With no model, each kind of work gets the provider's default for it.
+ */
+export interface SetAllRoutes {
+  model?: string | null;
+  provider: Provider;
 }
 /**
  * The input of `mail.attach`.
@@ -2759,6 +2819,10 @@ export function readAxis(value: unknown, at: string, fail: Fail): Axis {
   return readOneOf(value, at, fail, ["hard_requirements", "core_stack", "years", "level", "location_preference", "logistics", "nice_to_haves"]);
 }
 
+export function readBilling(value: unknown, at: string, fail: Fail): Billing {
+  return readOneOf(value, at, fail, ["per_call", "plan", "free"]);
+}
+
 export function readBuild(value: unknown, at: string, fail: Fail): Build {
   return readOneOf(value, at, fail, ["release", "debug"]);
 }
@@ -2795,6 +2859,10 @@ export function readColumn(value: unknown, at: string, fail: Fail): Column {
   };
 }
 
+export function readCompany(value: unknown, at: string, fail: Fail): Company {
+  return readOneOf(value, at, fail, ["anthropic", "openai", "google", "xai", "zai", "openrouter", "opencode", "local"]);
+}
+
 export function readConnect(value: unknown, at: string, fail: Fail): Connect {
   const fields = readFields(value, at, fail, ["base_url", "key", "provider"]);
   return {
@@ -2816,12 +2884,13 @@ export function readConnectMailbox(value: unknown, at: string, fail: Fail): Conn
 }
 
 export function readConnectedProvider(value: unknown, at: string, fail: Fail): ConnectedProvider {
-  const fields = readFields(value, at, fail, ["base_url", "has_key", "key_hint", "last_test"]);
+  const fields = readFields(value, at, fail, ["base_url", "has_key", "key_hint", "last_test", "refused"]);
   return {
     "base_url": readString(fields["base_url"], child(at, "base_url"), fail),
     "has_key": readBoolean(fields["has_key"], child(at, "has_key"), fail),
     "key_hint": (fields["key_hint"] === null ? null : readString(fields["key_hint"], child(at, "key_hint"), fail)),
     "last_test": (fields["last_test"] === null ? null : readLastTest(fields["last_test"], child(at, "last_test"), fail)),
+    "refused": readBoolean(fields["refused"], child(at, "refused"), fail),
   };
 }
 
@@ -3208,10 +3277,13 @@ export function readKindUsage(value: unknown, at: string, fail: Fail): KindUsage
 }
 
 export function readKnownProvider(value: unknown, at: string, fail: Fail): KnownProvider {
-  const fields = readFields(value, at, fail, ["connection", "default_base_url", "provider"]);
+  const fields = readFields(value, at, fail, ["billing", "company", "connection", "default_base_url", "keys_page", "provider"]);
   return {
+    "billing": readBilling(fields["billing"], child(at, "billing"), fail),
+    "company": readCompany(fields["company"], child(at, "company"), fail),
     "connection": (fields["connection"] === null ? null : readConnectedProvider(fields["connection"], child(at, "connection"), fail)),
     "default_base_url": (fields["default_base_url"] === null ? null : readString(fields["default_base_url"], child(at, "default_base_url"), fail)),
+    "keys_page": (fields["keys_page"] === null ? null : readString(fields["keys_page"], child(at, "keys_page"), fail)),
     "provider": readProvider(fields["provider"], child(at, "provider"), fail),
   };
 }
@@ -3576,7 +3648,7 @@ export function readPrefsPatch(value: unknown, at: string, fail: Fail): PrefsPat
 }
 
 export function readProvider(value: unknown, at: string, fail: Fail): Provider {
-  return readOneOf(value, at, fail, ["openrouter", "anthropic", "openai", "zai", "zai-coding", "opencode", "local"]);
+  return readOneOf(value, at, fail, ["anthropic", "openai", "google", "xai", "zai-coding", "zai", "openrouter", "opencode", "local"]);
 }
 
 export function readProviderInput(value: unknown, at: string, fail: Fail): ProviderInput {
@@ -3665,8 +3737,9 @@ export function readRoute(value: unknown, at: string, fail: Fail): Route {
 }
 
 export function readRoutes(value: unknown, at: string, fail: Fail): Routes {
-  const fields = readFields(value, at, fail, ["routes"]);
+  const fields = readFields(value, at, fail, ["resume_waits", "routes"]);
   return {
+    "resume_waits": readBoolean(fields["resume_waits"], child(at, "resume_waits"), fail),
     "routes": readList(fields["routes"], child(at, "routes"), fail, (item, at) => readRoute(item, at, fail)),
   };
 }
@@ -3713,6 +3786,14 @@ export function readScoringRun(value: unknown, at: string, fail: Fail): ScoringR
     "done": readInteger(fields["done"], child(at, "done"), fail, 0, 4294967295),
     "total": readInteger(fields["total"], child(at, "total"), fail, 0, 4294967295),
     "waits_for": (fields["waits_for"] === null ? null : readHold(fields["waits_for"], child(at, "waits_for"), fail)),
+  };
+}
+
+export function readSetAllRoutes(value: unknown, at: string, fail: Fail): SetAllRoutes {
+  const fields = readFields(value, at, fail, ["model", "provider"]);
+  return {
+    ...(fields["model"] === undefined ? {} : { "model": (fields["model"] === null ? null : readString(fields["model"], child(at, "model"), fail)) }),
+    "provider": readProvider(fields["provider"], child(at, "provider"), fail),
   };
 }
 
@@ -3979,6 +4060,7 @@ export const readOutput: { readonly [A in keyof Contract["actions"]]: (value: un
   "llm.providers.test": (value, fail) => readOperation(value, "", fail),
   "llm.routes.get": (value, fail) => readRoutes(value, "", fail),
   "llm.routes.set": (value, fail) => readRoutes(value, "", fail),
+  "llm.routes.set_all": (value, fail) => readRoutes(value, "", fail),
   "mail.attach": (value, fail) => readMailSignal(value, "", fail),
   "mail.check_now": (value, fail) => readMailStatus(value, "", fail),
   "mail.connect": (value, fail) => readMailStatus(value, "", fail),

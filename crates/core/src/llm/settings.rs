@@ -1,9 +1,9 @@
 //! The providers the candidate connects, the model that does each kind of work, and the test of a
 //! provider (`coding-agent/specs/03-llm.md` section 5.6).
 
-use findsyoujobs_store::holds;
 use findsyoujobs_store::llm::{self as rows, Provider as ProviderRow, Route as RouteRow};
 use findsyoujobs_store::ops::{self, RequestedBy, State, Subject};
+use findsyoujobs_store::{Connection, StoreError, holds};
 use reqwest::Url;
 #[cfg(feature = "schema")]
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 
 use super::ledger::try_once;
 use super::prices::CHECKED;
-use super::{Address, CostSource, Kind, Message, Provider, Request, Role};
+use super::{Address, Billing, Company, CostSource, Kind, Message, Provider, Request, Role};
 use crate::app::NoInput;
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
@@ -43,8 +43,12 @@ pub struct Providers {
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct KnownProvider {
     pub provider: Provider,
+    pub company: Company,
+    pub billing: Billing,
     /// The provider's own address, or null for a model on this computer.
     pub default_base_url: Option<String>,
+    /// The page where the candidate makes a key, or null for a provider that takes none.
+    pub keys_page: Option<String>,
     /// Null until the candidate connects it.
     pub connection: Option<ConnectedProvider>,
 }
@@ -59,6 +63,9 @@ pub struct ConnectedProvider {
     /// The provider's public prefix, "…" and the key's last 4 characters, or null when that would
     /// leave too little of the key hidden.
     pub key_hint: Option<String>,
+    /// A call since the key was connected ended in `auth_failed`, and none worked after it. No work can go
+    /// through it until the candidate gives a new key.
+    pub refused: bool,
     /// Null until this connection is tested.
     pub last_test: Option<LastTest>,
 }
@@ -123,6 +130,9 @@ pub struct Models {
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct Routes {
     pub routes: Vec<Route>,
+    /// The app keeps a resume that no model was asked to read. The next model that gets the work `extract`
+    /// reads it in 1 call, for the job titles it fits.
+    pub resume_waits: bool,
 }
 
 #[derive(Serialize)]
@@ -131,7 +141,7 @@ pub struct Route {
     pub kind: Kind,
     /// Null when this work is off.
     pub provider: Option<Provider>,
-    /// Null until the candidate picks one.
+    /// Null until the candidate picks one or a test finds one.
     pub model: Option<String>,
 }
 
@@ -142,6 +152,15 @@ pub struct Route {
 pub struct SetRoute {
     pub kind: Kind,
     pub provider: Option<Provider>,
+    pub model: Option<String>,
+}
+
+/// The input of `llm.routes.set_all`. With no model, each kind of work gets the provider's default for it.
+#[derive(Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct SetAllRoutes {
+    pub provider: Provider,
     pub model: Option<String>,
 }
 
@@ -166,24 +185,29 @@ pub async fn providers(ctx: Ctx, _input: NoInput) -> Result<Providers, CoreError
                 },
                 None => None,
             };
-            connected.push((row, test));
+            let refused = rows::is_refused(db, &row.provider)?;
+            connected.push((row, refused, test));
         }
         Ok(connected)
     });
     let mut connected = Vec::new();
-    for (row, test) in read.await? {
+    for (row, refused, test) in read.await? {
         let provider: Provider = known("provider", &row.provider)?;
         let shown = ConnectedProvider {
             base_url: address(provider, &row)?.0,
             has_key: row.has_key,
             key_hint: row.key_hint,
+            refused,
             last_test: test.map(last_test).transpose()?,
         };
         connected.push((provider, shown));
     }
     let providers = Provider::ALL.map(|provider| KnownProvider {
         provider,
+        company: provider.company(),
+        billing: Billing::of(provider),
         default_base_url: provider.preset().base_url.map(str::to_owned),
+        keys_page: provider.preset().keys_page.map(str::to_owned),
         connection: connected
             .iter()
             .position(|(known, _)| *known == provider)
@@ -195,6 +219,8 @@ pub async fn providers(ctx: Ctx, _input: NoInput) -> Result<Providers, CoreError
     })
 }
 
+/// While no provider has work, the connected one gets every kind of it.
+///
 /// The key goes to the keychain before the row is written. A crash in between leaves a key that the
 /// next connect replaces. The row keeps the key's hint, so no screen reads the keychain to show it.
 pub async fn connect(ctx: Ctx, input: Connect) -> Result<Providers, CoreError> {
@@ -214,9 +240,15 @@ pub async fn connect(ctx: Ctx, input: Connect) -> Result<Providers, CoreError> {
     let now_ms = ctx.clock.now();
     ctx.runner
         .moving(move |db| {
-            let (name, model) = (provider.name(), preset.default_model);
+            let name = provider.name();
             let (base_url, key_hint) = (base_url.as_deref(), key_hint.as_deref());
-            rows::connect(db, name, base_url, has_key, key_hint, model, now_ms)?;
+            rows::connect(db, name, base_url, has_key, key_hint, now_ms)?;
+            if rows::routes(db)?
+                .iter()
+                .all(|route| route.provider.is_none())
+            {
+                route_all(db, provider, None)?;
+            }
             Ok(((), holds::clear_all(db, Some(name), now_ms)?))
         })
         .await?;
@@ -259,7 +291,8 @@ pub async fn models(ctx: Ctx, input: ProviderInput) -> Result<Models, CoreError>
 }
 
 pub async fn routes(ctx: Ctx, _input: NoInput) -> Result<Routes, CoreError> {
-    let routes = ctx.store.read(rows::routes).await?;
+    let read = |db: &_| Ok((rows::routes(db)?, titles::resume_waits(db)?));
+    let (routes, resume_waits) = ctx.store.read(read).await?;
     let routes = routes.into_iter().map(|row| {
         let provider = row.provider.as_deref();
         Ok(Route {
@@ -270,39 +303,68 @@ pub async fn routes(ctx: Ctx, _input: NoInput) -> Result<Routes, CoreError> {
     });
     Ok(Routes {
         routes: routes.collect::<Result<_, CoreError>>()?,
+        resume_waits,
     })
 }
 
 pub async fn set_route(ctx: Ctx, input: SetRoute) -> Result<Routes, CoreError> {
+    let named = named_model(input.provider, input.model.as_deref())?;
+    let route = route_to(input.provider, input.kind, named);
+    move_work(ctx, input.provider, move |db| rows::set_route(db, &route)).await
+}
+
+pub async fn set_all_routes(ctx: Ctx, input: SetAllRoutes) -> Result<Routes, CoreError> {
     let provider = input.provider;
-    let model = input.model.as_deref().map(str::trim);
-    let model = match (provider, model) {
-        (_, Some("")) | (None, Some(_)) => {
-            return Err(CoreError::new(
-                ErrorCode::InvalidInput,
-                "a model needs a name and a provider",
-            ));
-        }
-        (Some(provider), None) => provider.preset().default_model,
-        (_, model) => model,
-    };
-    let route = RouteRow {
-        kind: input.kind.name().to_owned(),
+    let named = named_model(Some(provider), input.model.as_deref())?.map(str::to_owned);
+    let set = move |db: &Connection| route_all(db, provider, named.as_deref());
+    move_work(ctx, Some(provider), set).await
+}
+
+fn named_model(provider: Option<Provider>, named: Option<&str>) -> Result<Option<&str>, CoreError> {
+    match (provider, named.map(str::trim)) {
+        (_, Some("")) | (None, Some(_)) => Err(CoreError::new(
+            ErrorCode::InvalidInput,
+            "a model needs a name and a provider",
+        )),
+        (_, named) => Ok(named),
+    }
+}
+
+/// `kind` goes to the model that the candidate named, or to the provider's default one for it.
+fn route_to(provider: Option<Provider>, kind: Kind, named: Option<&str>) -> RouteRow {
+    let model = named.or_else(|| provider?.model_for(kind));
+    RouteRow {
+        kind: kind.name().to_owned(),
         provider: provider.map(|provider| provider.name().to_owned()),
         model: model.map(str::to_owned),
-    };
-    let set = ctx.runner.moving(move |db| {
-        let connected = match &route.provider {
-            Some(provider) => rows::provider(db, provider)?.is_some(),
+    }
+}
+
+fn route_all(db: &Connection, provider: Provider, named: Option<&str>) -> Result<(), StoreError> {
+    for kind in Kind::ROUTED {
+        rows::set_route(db, &route_to(Some(provider), kind, named))?;
+    }
+    Ok(())
+}
+
+/// Changes which provider does which work. A provider that is not connected gets none.
+async fn move_work(
+    ctx: Ctx,
+    provider: Option<Provider>,
+    set: impl FnOnce(&Connection) -> Result<(), StoreError> + Send + 'static,
+) -> Result<Routes, CoreError> {
+    let moved = ctx.runner.moving(move |db| {
+        let connected = match provider {
+            Some(provider) => rows::provider(db, provider.name())?.is_some(),
             None => true,
         };
         if !connected {
             return Ok((false, Vec::new()));
         }
-        rows::set_route(db, &route)?;
+        set(db)?;
         Ok((true, holds::free_all(db)?))
     });
-    match (set.await?, provider) {
+    match (moved.await?, provider) {
         (false, Some(provider)) => Err(not_connected(provider)),
         _ => {
             titles::ask_once(&ctx).await?;
@@ -337,7 +399,8 @@ pub async fn test(ctx: Ctx, input: ProviderInput) -> Result<Operation, CoreError
     runner::get(ctx, OperationInput { id }).await
 }
 
-/// 1 call that asks for 1 word. It makes no second attempt, so a refused key shows at once.
+/// 1 call that asks for 1 word. It makes no second attempt, so a refused key shows at once. The model that
+/// answers gets the work that the provider has and no model does, which a model on this computer starts with.
 pub(crate) async fn run_test(run: OpCtx, input: ProviderInput) -> Result<TestAnswer, CoreError> {
     let provider = input.provider;
     let read = run.core.store.read(move |db| {
@@ -354,7 +417,7 @@ pub(crate) async fn run_test(run: OpCtx, input: ProviderInput) -> Result<TestAns
         Some(model) => model,
         None => first_model(&run.core, provider, &row).await?,
     };
-    let target = target(&run.core, provider, &row, model).await?;
+    let target = target(&run.core, provider, &row, model.clone()).await?;
     let request = Request {
         kind: Kind::LlmTest,
         system: "Reply with the single word OK.".to_owned(),
@@ -365,6 +428,17 @@ pub(crate) async fn run_test(run: OpCtx, input: ProviderInput) -> Result<TestAns
         max_tokens: TEST_TOKENS,
     };
     let answer = try_once(&run, &target, &request).await?;
+    let filled = run.core.runner.moving(move |db| {
+        let filled = rows::fill_models(db, provider.name(), &model)?;
+        let freed = match filled {
+            true => holds::free_all(db)?,
+            false => Vec::new(),
+        };
+        Ok((filled, freed))
+    });
+    if filled.await? {
+        titles::ask_once(&run.core).await?;
+    }
     Ok(TestAnswer {
         model: answer.reply.model,
         latency_ms: answer.latency_ms,
@@ -422,7 +496,7 @@ async fn stored_key(
     key.map(Some).ok_or_else(|| key_missing(provider))
 }
 
-/// `OpenRouter` is the only one with a live list at its own address, and gives it without a key.
+/// At its own address only `OpenRouter` has a live list, and it gives that list without a key.
 async fn live_models(
     ctx: &Ctx,
     provider: Provider,

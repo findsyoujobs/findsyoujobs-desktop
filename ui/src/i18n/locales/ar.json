@@ -472,7 +472,9 @@
       "zai": "Z.ai",
       "zai-coding": "Z.ai Coding Plan",
       "opencode": "OpenCode",
-      "local": "نموذج على هذا الكمبيوتر"
+      "local": "نموذج على هذا الكمبيوتر",
+      "google": "مفتاح API من Google",
+      "xai": "مفتاح API من xAI"
     },
     "state": {
       "none": "غير مُعدّ",
