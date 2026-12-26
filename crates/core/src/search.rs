@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use std::fmt;
 use std::sync::atomic::AtomicU32;
 
-use findsyoujobs_sources::filters::{Filter, Preferences, hidden_by};
+use findsyoujobs_sources::filters::{Filter, Preferences, WantedTitle, hidden_by};
 use findsyoujobs_sources::posting::{Posting, Workplace as PostedWorkplace};
 use findsyoujobs_sources::salary::Salary;
 use findsyoujobs_store::jobs::{self, FoundJob};
@@ -88,7 +88,7 @@ impl Search {
         })
     }
 
-    pub fn titles(&self) -> &[String] {
+    pub fn titles(&self) -> &[WantedTitle] {
         &self.preferences.titles
     }
 

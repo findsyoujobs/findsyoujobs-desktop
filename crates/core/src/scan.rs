@@ -5,7 +5,7 @@ use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use findsyoujobs_sources::board::{Board, Listing};
-use findsyoujobs_sources::filters::named;
+use findsyoujobs_sources::filters::{WantedTitle, named};
 use findsyoujobs_sources::http::SourceError;
 use findsyoujobs_sources::identity::{JobKey, fingerprint, is_duplicate, role_key};
 use findsyoujobs_sources::posting::{Posting, Workplace};
@@ -196,7 +196,7 @@ pub(crate) async fn scan(ctx: OpCtx, _input: NoInput) -> Result<ScanReport, Core
 }
 
 async fn found_titles(
-    wanted: &[String],
+    wanted: &[WantedTitle],
     boards: &[BoardReport],
     open: &[String],
 ) -> Result<Vec<FoundTitle>, CoreError> {
@@ -205,13 +205,13 @@ async fn found_titles(
         count(&mut jobs, &named(title, wanted));
     }
     let mut found = Vec::new();
-    for (at, (title, jobs)) in wanted.iter().zip(jobs).enumerate() {
+    for (at, (WantedTitle { text, .. }, jobs)) in wanted.iter().zip(jobs).enumerate() {
         found.push(FoundTitle {
-            title: title.clone(),
+            title: text.clone(),
             postings: boards.iter().filter_map(|board| board.named.get(at)).sum(),
             jobs,
             nearest: match jobs {
-                0 => titles::nearest(title.clone()).await?,
+                0 => titles::nearest(text.clone()).await?,
                 _ => Vec::new(),
             },
         });

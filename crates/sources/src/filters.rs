@@ -18,10 +18,32 @@ pub struct Floor {
     pub currency: String,
 }
 
+/// A job title that the candidate looks for. The app compares it with every job it keeps, so it reads the words of
+/// the title 1 time.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WantedTitle {
+    pub text: String,
+    /// The words of each reading, each word 1 time. So "AI Engineer (Artificial Intelligence Engineer)" keeps an
+    /// AI Engineer.
+    pub readings: Vec<Vec<String>>,
+}
+
+impl WantedTitle {
+    pub fn new(text: String) -> Self {
+        let mut readings: Vec<_> = readings(&text).into_iter().map(singular_words).collect();
+        for words in &mut readings {
+            let mut seen = HashSet::new();
+            words.retain(|word| seen.insert(word.clone()));
+        }
+        readings.retain(|words| !words.is_empty());
+        Self { text, readings }
+    }
+}
+
 /// What the candidate looks for. An empty list and a `None` hide nothing.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Preferences {
-    pub titles: Vec<String>,
+    pub titles: Vec<WantedTitle>,
     pub workplaces: Vec<Workplace>,
     pub job_types: Vec<JobType>,
     pub floor: Option<Floor>,
@@ -101,9 +123,8 @@ pub fn hidden_by(
     .or_else(|| is_elsewhere(posting).then_some(Filter::Place))
 }
 
-/// For each wanted title, whether a reading of a posting's title names a reading of it. A word that the wanted
-/// title repeats counts 1 time, so "AI Engineer (Artificial Intelligence Engineer)" keeps an AI Engineer.
-pub fn named(title: &str, wanted: &[String]) -> Vec<bool> {
+/// For each wanted title, whether a reading of a posting's title names a reading of it.
+pub fn named(title: &str, wanted: &[WantedTitle]) -> Vec<bool> {
     let title = fold(title);
     let parts: Vec<Vec<Vec<String>>> = BETWEEN_PARTS.split(&title).map(readings).collect();
     let most = parts.iter().map(Vec::len).max().unwrap_or_default();
@@ -115,15 +136,12 @@ pub fn named(title: &str, wanted: &[String]) -> Vec<bool> {
             (parts, title)
         })
         .collect();
-    let is_named = |wanted: &String| {
-        readings(wanted).into_iter().any(|wanted| {
-            let mut seen = HashSet::new();
-            let mut wanted = singular_words(wanted);
-            wanted.retain(|word| seen.insert(word.clone()));
+    let is_named = |wanted: &WantedTitle| {
+        wanted.readings.iter().any(|wanted| {
             let names = |(parts, title): &(Vec<_>, Vec<_>)| {
-                holds(title, &wanted) || is_turned(parts, &wanted)
+                holds(title, wanted) || is_turned(parts, wanted)
             };
-            !wanted.is_empty() && titles.iter().any(names)
+            titles.iter().any(names)
         })
     };
     wanted.iter().map(is_named).collect()
