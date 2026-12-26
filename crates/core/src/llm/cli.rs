@@ -7,6 +7,7 @@ use std::time::Duration;
 
 use serde_json::Value;
 
+use super::gate::USED_UP;
 use super::http::{Heard, read};
 use super::tools::{End, Installed, PROGRAM, SYSTEM_FILE, Start};
 use super::{Call, Message, Progress, Reach, Request, Role, Usage};
@@ -133,7 +134,8 @@ fn starts_on_the_plan(init: &Value) -> Result<(), CoreError> {
 }
 
 /// A plan that is used up ends the call, unless the account pays for extra usage and the user allowed the
-/// app to use it. Then `claude` goes on, and the call costs money.
+/// app to use it. Then `claude` goes on, and the call costs money. `claude` can name a reset of the extra
+/// usage itself, and that says nothing of the plan's.
 fn limits(
     info: &Value,
     call: &Call<'_>,
@@ -146,25 +148,24 @@ fn limits(
         info["overageStatus"].as_str(),
         Some("allowed" | "allowed_warning")
     );
+    let is_of_the_extra = info["rateLimitType"] == "overage";
     let pays_extra = (is_used_up && sells_more)
         || info["isUsingOverage"] == true
         || info["overageInUse"] == true
-        || info["rateLimitType"] == "overage";
+        || is_of_the_extra;
+    let resets = info["resetsAt"].as_i64().filter(|_| !is_of_the_extra);
+    let resets_in = resets.and_then(|resets| wait(resets.checked_mul(1_000)?, now_ms));
     if pays_extra && !heard.usage.pays_extra {
         heard.usage.pays_extra = true;
-        report(Progress::PaysExtra);
+        report(Progress::PaysExtra(resets_in));
     }
     let (code, why) = match (is_used_up, pays_extra) {
-        (_, true) if !call.may_pay_extra => (
-            ErrorCode::ExtraUsageOff,
-            "the plan is used up, and paid extra usage is off in the app",
-        ),
+        (_, true) if !call.may_pay_extra => (ErrorCode::ExtraUsageOff, USED_UP),
         (true, _) if !sells_more => (ErrorCode::QuotaExceeded, "the plan is used up"),
         _ => return Ok(()),
     };
-    let resets = info["resetsAt"].as_i64();
     heard.reach = Reach::Refused;
-    heard.retry_after = resets.and_then(|resets| wait(resets.checked_mul(1_000)?, now_ms));
+    heard.retry_after = resets_in;
     Err(failure(code, why))
 }
 

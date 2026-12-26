@@ -601,7 +601,8 @@ async fn first_model(
     })
 }
 
-/// A refusal stands whatever a later test says, because only a call that works ends it.
+/// A refusal stands whatever a later test says, because only a call that works ends it. A plan that is used up
+/// is no fault, because its hold says so for as long as it is true.
 fn fault(
     last: Option<&(LastWord, i64)>,
     test: Option<&ops::Operation>,
@@ -612,7 +613,8 @@ fn fault(
         (_, Some(test)) if test.state == State::Failed => test.error_code.as_deref(),
         _ => None,
     };
-    code.map(|code| known("error_code", code)).transpose()
+    let code = code.map(|code| known("error_code", code)).transpose()?;
+    Ok(code.filter(|code| *code != ErrorCode::ExtraUsageOff))
 }
 
 fn last_test((row, result): (ops::Operation, Option<Value>)) -> Result<LastTest, CoreError> {

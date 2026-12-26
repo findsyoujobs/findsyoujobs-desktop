@@ -13,6 +13,7 @@ use findsyoujobs_core::llm::{Kind, Message, Request, Role, complete};
 use findsyoujobs_core::runner::dispatch_loop;
 use findsyoujobs_core::secrets::Secrets;
 use findsyoujobs_store::Store;
+use findsyoujobs_store::holds;
 use findsyoujobs_store::llm::{self as rows, Route};
 use findsyoujobs_store::ops::State;
 use serde_json::{Value, json};
@@ -29,7 +30,7 @@ pub struct App {
     pub folder: Folder,
     pub ctx: Ctx,
     dispatcher: Dispatcher,
-    seam: Seam,
+    pub seam: Seam,
     queue: JoinHandle<()>,
     _data: TempDir,
 }
@@ -398,7 +399,7 @@ async fn r3_6_the_app_pays_for_no_extra_usage_until_the_user_allows_it() -> Outc
     assert_eq!(app.folder.log(CLAUDE)?.len(), starts, "it was started");
 
     let allow = json!({ "extra_usage_allowed": true });
-    app.call("settings.update", allow).await?;
+    app.call("settings.update", allow.clone()).await?;
     assert_eq!(app.work().await?, "OK");
     let pays = (Value::Null, json!([CLAUDE]), json!("per_call"));
     assert_eq!(stands().await?, pays);
@@ -408,10 +409,99 @@ async fn r3_6_the_app_pays_for_no_extra_usage_until_the_user_allows_it() -> Outc
     assert_eq!(ledger[0]["cost_source"], "extra_usage", "{ledger:?}");
 
     let forbid = json!({ "extra_usage_allowed": false });
-    app.call("settings.update", forbid).await?;
-    assert_eq!(stands().await?, (Value::Null, json!([]), json!("plan")));
-    assert_eq!(code(app.work().await), off);
+    app.call("settings.update", forbid.clone()).await?;
     assert_eq!(stands().await?, held);
+    let starts = app.folder.log(CLAUDE)?.len();
+    assert_eq!(code(app.work().await), off);
+    assert_eq!(app.folder.log(CLAUDE)?.len(), starts, "it was started");
+
+    app.call("settings.update", allow).await?;
+    app.seam.run(Duration::from_hours(3));
+    app.call("settings.update", forbid).await?;
+    let covers = (Value::Null, json!([]), json!("plan"));
+    assert_eq!(stands().await?, covers, "the plan has reset");
+    assert_eq!(app.ctx.store.read(holds::open).await?.len(), 0);
+    Ok(())
+}
+
+/// Each call that finds the plan used up can cost a part, so 1 finds it out and no other one leaves until
+/// the plan resets. The row says so for that long, and no longer.
+#[tokio::test]
+async fn r3_10_no_press_starts_the_tool_while_the_plan_is_known_to_be_used_up() -> Outcome {
+    let app = App::new().await?;
+    let limits = json!({ "status": "rejected", "overageStatus": "allowed", "resetsAt": START / 1000 + 7_200 });
+    let paid = extra_usage("OK", limits, json!(0.42));
+    app.folder.install(CLAUDE, &plays(call(&paid)))?;
+    app.connect(CLAUDE).await?;
+    let provider = json!({ "provider": CLAUDE });
+    let stands = |holds: Value| {
+        assert_eq!(holds["holds"][0]["reason"], "extra_usage_off", "{holds}");
+        assert_eq!(holds["holds"][0]["until"], START + 7_200_000, "{holds}");
+    };
+
+    let test = app.test(CLAUDE).await?;
+    assert_eq!(test["error_code"], "extra_usage_off", "{test}");
+    stands(app.call("llm.holds.list", json!({})).await?);
+    let starts = app.folder.log(CLAUDE)?.len();
+    let test = app.test(CLAUDE).await?;
+    assert_eq!(test["error_code"], "extra_usage_off", "{test}");
+    stands(app.call("llm.holds.retry", provider).await?);
+    let pressed = code(app.work().await);
+    assert_eq!(pressed, Some(ErrorCode::ExtraUsageOff));
+    assert_eq!(app.folder.log(CLAUDE)?.len(), starts, "it was started");
+    let row = app.known(CLAUDE).await?;
+    assert_eq!(row["connection"]["fault"], Value::Null, "the hold says it");
+
+    app.folder
+        .install(CLAUDE, &plays(call(&lines(&answer("OK")))))?;
+    app.seam.run(Duration::from_hours(2));
+    let test = app.test(CLAUDE).await?;
+    assert_eq!(test["answer"]["cost_source"], "plan", "{test}");
+    let holds = app.call("llm.holds.list", json!({})).await?;
+    assert_eq!(holds["holds"], json!([]));
+    Ok(())
+}
+
+/// A time that makes no sense must not stop the work for good.
+#[tokio::test]
+async fn r3_6_a_plan_that_resets_years_from_now_is_tried_after_a_month() -> Outcome {
+    let app = App::new().await?;
+    let allows = |is_allowed: bool| json!({ "extra_usage_allowed": is_allowed });
+    app.call("settings.update", allows(true)).await?;
+    let limits = json!({ "status": "allowed", "isUsingOverage": true, "resetsAt": START });
+    let paid = extra_usage("OK", limits, json!(0.42));
+    app.folder.install(CLAUDE, &plays(call(&paid)))?;
+    app.connect(CLAUDE).await?;
+    assert_eq!(app.work().await?, "OK");
+    app.call("settings.update", allows(false)).await?;
+    let holds = app.call("llm.holds.list", json!({})).await?;
+    assert_eq!(holds["holds"][0]["reason"], "extra_usage_off", "{holds}");
+    let month: i64 = 31 * 24 * 3_600_000;
+    assert_eq!(holds["holds"][0]["until"], START + month, "{holds}");
+    Ok(())
+}
+
+/// The user got a bigger plan, or the plan reset. The app can't know that, so the user can try.
+#[tokio::test]
+async fn r3_10_a_press_tries_a_plan_that_did_not_say_when_it_resets() -> Outcome {
+    let app = App::new().await?;
+    let limits = json!({ "status": "rejected", "overageStatus": "allowed" });
+    let paid = extra_usage("OK", limits, json!(0.42));
+    app.folder.install(CLAUDE, &plays(call(&paid)))?;
+    app.connect(CLAUDE).await?;
+    app.test(CLAUDE).await?;
+    let holds = app.call("llm.holds.list", json!({})).await?;
+    assert_eq!(holds["holds"][0]["reason"], "extra_usage_off", "{holds}");
+    assert_eq!(holds["holds"][0]["until"], Value::Null, "{holds}");
+    let starts = app.folder.log(CLAUDE)?.len();
+    app.test(CLAUDE).await?;
+    assert!(app.folder.log(CLAUDE)?.len() > starts, "Test did not try");
+
+    app.folder
+        .install(CLAUDE, &plays(call(&lines(&answer("OK")))))?;
+    let provider = json!({ "provider": CLAUDE });
+    app.call("llm.holds.retry", provider).await?;
+    assert_eq!(app.work().await?, "OK");
     Ok(())
 }
 

@@ -2,6 +2,7 @@
 
 use std::collections::VecDeque;
 use std::error::Error;
+use std::time::Duration;
 
 use findsyoujobs_store::Connection;
 use findsyoujobs_store::jobs::{self, Pay, ScannedJob};
@@ -23,8 +24,12 @@ struct Calls {
 
 impl Calls {
     async fn of(app: &App) -> Result<Self, Box<dyn Error>> {
+        Self::that_say(app, &lines(&answer("OK"))).await
+    }
+
+    async fn that_say(app: &App, out: &str) -> Result<Self, Box<dyn Error>> {
         let door = TcpListener::bind("127.0.0.1:0").await?;
-        let mut waits = call(&lines(&answer("OK")));
+        let mut waits = call(out);
         waits["alive"] = json!(door.local_addr()?.to_string());
         waits["waits"] = json!(true);
         app.folder.install(CLAUDE, &plays(waits))?;
@@ -151,6 +156,35 @@ async fn r3_6_no_job_that_waits_starts_a_call_once_the_plan_is_used_up() -> Outc
     };
     soon(done).await??;
     assert_eq!(started(&app)? - before, MANY);
+    Ok(())
+}
+
+/// The call left while the app did not pay for more, and it finds the plan used up after the user said yes.
+#[tokio::test]
+async fn r3_6_a_call_that_runs_while_the_user_allows_extra_usage_goes_again_and_holds_nothing()
+-> Outcome {
+    let app = App::new().await?;
+    let limits = json!({ "status": "rejected", "overageStatus": "allowed", "resetsAt": START / 1000 + 7_200 });
+    let mut calls = Calls::that_say(&app, &extra_usage("OK", limits, json!(0.01))).await?;
+    let work = tokio::spawn(work(app.ctx.clone()));
+    calls.next().await?;
+    let allow = json!({ "extra_usage_allowed": true });
+    app.call("settings.update", allow).await?;
+    calls.with_it.clear();
+    let goes_again = async {
+        let kept = "SELECT count(*) FROM llm_calls WHERE retry_at IS NOT NULL";
+        while count(&app, kept).await? == 0 {
+            tokio::task::yield_now().await;
+        }
+        Ok::<_, Box<dyn Error>>(())
+    };
+    soon(goes_again).await??;
+    app.seam.run(Duration::from_secs(4));
+    calls.next().await?;
+    calls.with_it.clear();
+    assert_eq!(soon(work).await???, "OK");
+    let holds = app.call("llm.holds.list", json!({})).await?;
+    assert_eq!(holds, json!({ "holds": [], "paid_extra": [CLAUDE] }));
     Ok(())
 }
 

@@ -1,4 +1,5 @@
 use std::error::Error;
+use std::time::Duration;
 
 use findsyoujobs_store::llm::{self, LastWord};
 use findsyoujobs_store::{Connection, MIGRATIONS, Store, StoreError};
@@ -167,8 +168,14 @@ async fn r3_10_only_a_call_that_tells_something_of_the_key_or_the_plan_is_the_la
             false,
             Some(LastWord::Refused("auth_failed".to_owned())),
         ),
-        (15, "ok", "", true, Some(LastWord::PaidExtra)),
-        (16, "failed", "timeout", false, Some(LastWord::PaidExtra)),
+        (15, "ok", "", true, Some(LastWord::PaidExtra(None))),
+        (
+            16,
+            "failed",
+            "timeout",
+            false,
+            Some(LastWord::PaidExtra(None)),
+        ),
         (17, "ok", "", false, Some(LastWord::Worked)),
         (
             18,
@@ -177,10 +184,16 @@ async fn r3_10_only_a_call_that_tells_something_of_the_key_or_the_plan_is_the_la
             false,
             Some(LastWord::Refused("cli_started_on_key".to_owned())),
         ),
-        (19, "failed", "reply_cut", true, Some(LastWord::PaidExtra)),
+        (
+            19,
+            "failed",
+            "reply_cut",
+            true,
+            Some(LastWord::PaidExtra(None)),
+        ),
         (20, "ok", "", false, Some(LastWord::Worked)),
         (21, "sent", "", false, Some(LastWord::Worked)),
-        (22, "sent", "", true, Some(LastWord::PaidExtra)),
+        (22, "sent", "", true, Some(LastWord::PaidExtra(None))),
     ] {
         let last = store.write(move |db| {
             db.execute(
@@ -194,5 +207,11 @@ async fn r3_10_only_a_call_that_tells_something_of_the_key_or_the_plan_is_the_la
         });
         assert_eq!(last.await?.map(|(word, _)| word), expected, "{at}");
     }
+    let resets = store.write(|db| {
+        llm::set_pays_extra(db, "22", 50, Some(Duration::from_millis(20)))?;
+        llm::last_word(db, "claude")
+    });
+    let word = resets.await?.map(|(word, _)| word);
+    assert_eq!(word, Some(LastWord::PaidExtra(Some(70))));
     Ok(())
 }

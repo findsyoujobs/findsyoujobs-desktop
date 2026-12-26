@@ -145,7 +145,7 @@ impl Rig {
         let hear = |progress: Progress<'_>| {
             let said = match progress {
                 Progress::Reference(reference) => Said::Reference(reference.to_owned()),
-                Progress::PaysExtra => Said::PaysExtra,
+                Progress::PaysExtra(_) => Said::PaysExtra,
                 Progress::Text(piece) => Said::Text(piece.to_owned()),
             };
             self.said.send_modify(|all| all.push(said));

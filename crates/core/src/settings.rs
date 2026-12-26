@@ -13,6 +13,7 @@ use crate::app::NoInput;
 use crate::countries;
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
+use crate::llm::forbid_extra;
 use crate::places;
 use crate::search;
 
@@ -258,12 +259,16 @@ pub async fn update(ctx: Ctx, patch: SettingsPatch) -> Result<Settings, CoreErro
             true => holds::clear_all(db, None, now_ms)?,
             false => Vec::new(),
         };
-        if patch.extra_usage_allowed == Some(true) {
-            for hold in holds::open(db)? {
-                if hold.reason == Reason::ExtraUsageOff {
-                    freed.extend(holds::clear(db, &hold.id, now_ms)?);
+        match patch.extra_usage_allowed {
+            Some(true) => {
+                for hold in holds::open(db)? {
+                    if hold.reason == Reason::ExtraUsageOff {
+                        freed.extend(holds::clear(db, &hold.id, now_ms)?);
+                    }
                 }
             }
+            Some(false) => forbid_extra(db, now_ms)?,
+            None => {}
         }
         Ok((checked.map(|()| new), freed))
     });

@@ -12,7 +12,7 @@ const PROVIDER: &str = "SELECT provider, base_url, has_key, key_hint, test_id FR
     WHERE provider = ?1";
 const LAST_WORD: &str =
     "SELECT iif(error_code IN ('auth_failed', 'cli_started_on_key'), error_code, NULL),
-        pays_extra, created_at + ifnull(latency_ms, 0)
+        pays_extra, created_at + ifnull(latency_ms, 0), plan_resets_at
     FROM llm_calls JOIN llm_providers USING (provider)
     WHERE provider = ?1 AND created_at >= added_at AND (state = 'ok'
         OR error_code IN ('auth_failed', 'cli_started_on_key') OR pays_extra)
@@ -35,7 +35,8 @@ const RETRIES_AT: &str = "UPDATE llm_calls SET retry_at = ?2 WHERE id = ?1";
 const LAST_ERRORS: &str = "SELECT ifnull(error_code, '') FROM llm_calls
     WHERE provider = ?1 AND state IN ('ok', 'failed') ORDER BY rowid DESC LIMIT ?2";
 const SET_REFERENCE: &str = "UPDATE llm_calls SET provider_ref = ?2 WHERE id = ?1";
-const SET_PAYS_EXTRA: &str = "UPDATE llm_calls SET pays_extra = 1 WHERE id = ?1";
+const SET_PAYS_EXTRA: &str =
+    "UPDATE llm_calls SET pays_extra = 1, plan_resets_at = ?2 WHERE id = ?1";
 const SETTLE: &str = "UPDATE llm_calls SET state = ?2, error_code = ?3, tokens_in = ?4,
     tokens_out = ?5, tokens_cache_read = ?6, tokens_cache_write = ?7, cost_usd = ?8,
     cost_source = ?9, latency_ms = ?10 WHERE id = ?1 AND state = 'sent' RETURNING id";
@@ -93,8 +94,8 @@ pub enum LastWord {
     Worked,
     /// The provider refused the key or the sign-in, or the tool of a plan started on a key. With the code.
     Refused(String),
-    /// The call went beyond the plan, for money.
-    PaidExtra,
+    /// The call went beyond the plan, for money. With the time when the plan resets, if the provider said it.
+    PaidExtra(Option<i64>),
 }
 
 /// The model that does 1 kind of work. With no provider, the work is off.
@@ -158,7 +159,7 @@ pub fn last_word(db: &Connection, provider: &str) -> Result<Option<(LastWord, i6
     let last = db.query_row(LAST_WORD, [provider], |row| {
         let word = match (row.get(0)?, row.get(1)?) {
             (Some(code), _) => LastWord::Refused(code),
-            (None, true) => LastWord::PaidExtra,
+            (None, true) => LastWord::PaidExtra(row.get(3)?),
             (None, false) => LastWord::Worked,
         };
         Ok((word, row.get(2)?))
@@ -235,9 +236,15 @@ pub fn set_reference(db: &Connection, id: &str, reference: &str) -> Result<(), S
     Ok(())
 }
 
-/// Keeps that the plan does not cover a call, as soon as the provider says so.
-pub fn set_pays_extra(db: &Connection, id: &str) -> Result<(), StoreError> {
-    db.execute(SET_PAYS_EXTRA, [id])?;
+/// Keeps that the plan does not cover a call, as soon as the provider says so, and when the plan resets.
+pub fn set_pays_extra(
+    db: &Connection,
+    id: &str,
+    now_ms: i64,
+    resets_in: Option<Duration>,
+) -> Result<(), StoreError> {
+    let resets_at = resets_in.map(|wait| DueAt::after(now_ms, wait).at_ms());
+    db.execute(SET_PAYS_EXTRA, (id, resets_at))?;
     Ok(())
 }
 

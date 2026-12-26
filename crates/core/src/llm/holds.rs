@@ -7,7 +7,7 @@ use schemars::JsonSchema;
 use serde::Serialize;
 
 use super::Provider;
-use super::gate::pays_extra;
+use super::gate::{is_used_up, pays_extra};
 use super::settings::ProviderInput;
 use crate::app::NoInput;
 use crate::dispatch::Ctx;
@@ -83,12 +83,14 @@ pub async fn list(ctx: Ctx, _input: NoInput) -> Result<Holds, CoreError> {
     })
 }
 
-/// Lets 1 run try a held provider now. Its answer ends the hold for the rest.
+/// Lets 1 run try a held provider now. Its answer ends the hold for the rest. A plan that is known to be used
+/// up is not tried, because each try can cost a part.
 pub async fn retry(ctx: Ctx, input: ProviderInput) -> Result<Holds, CoreError> {
     let now_ms = ctx.clock.now();
     let end_waits = move |db: &_| {
         for hold in rows::open(db)? {
-            if hold.provider.as_deref() == Some(input.provider.name()) {
+            let is_its = hold.provider.as_deref() == Some(input.provider.name());
+            if is_its && !is_used_up(&hold, now_ms) {
                 rows::end_wait(db, &hold.id, now_ms)?;
             }
         }

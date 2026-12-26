@@ -27,6 +27,7 @@ use tokio_util::sync::CancellationToken;
 use crate::clock::Clock;
 use crate::error::{CoreError, ErrorCode};
 
+pub(crate) use gate::forbid_extra;
 use http::Heard;
 pub(crate) use ledger::interrupted;
 pub use ledger::{Caller, complete};
@@ -175,8 +176,9 @@ pub struct Call<'a> {
 pub enum Progress<'a> {
     /// The provider's id for the call, which comes with the headers.
     Reference(&'a str),
-    /// The plan does not cover the call, so it costs money from here on.
-    PaysExtra,
+    /// The plan does not cover the call, so it costs money from here on. With the time until the plan resets,
+    /// if the provider says it.
+    PaysExtra(Option<Duration>),
     /// The next piece of the answer. The answer is complete only when the call returns it.
     Text(&'a str),
 }

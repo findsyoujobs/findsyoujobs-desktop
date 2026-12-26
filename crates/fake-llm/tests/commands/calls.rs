@@ -392,15 +392,18 @@ fn paid_extra() -> [Value; 5] {
     ]
 }
 
-/// The user allowed paid extra usage in their account, and not in the app.
+/// The user allowed paid extra usage in their account, and not in the app. A time that `claude` gives for
+/// the extra usage itself is not when the plan resets.
 #[tokio::test]
 async fn r3_6_a_call_on_paid_extra_usage_is_ended_with_all_it_started_unless_the_user_allows_it()
 -> Outcome {
     for mut limits in paid_extra() {
         limits["resetsAt"] = json!(START / 1000 + 3_600);
-        let event = json!({ "type": "rate_limit_event", "rate_limit_info": limits });
+        let event = json!({ "type": "rate_limit_event", "rate_limit_info": &limits });
         let failure = ends_all(&event, ErrorCode::ExtraUsageOff).await?;
-        assert_eq!(failure.retry_after, Some(Duration::from_hours(1)));
+        let is_of_the_plan = limits["rateLimitType"] != "overage";
+        let resets = is_of_the_plan.then_some(Duration::from_hours(1));
+        assert_eq!(failure.retry_after, resets, "{limits}");
         assert!(failure.usage.pays_extra, "a part of it can cost money");
         assert_eq!(failure.usage.cost_usd, None);
     }

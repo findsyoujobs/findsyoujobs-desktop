@@ -2,6 +2,7 @@ ALTER TABLE settings ADD COLUMN extra_usage_allowed INTEGER NOT NULL DEFAULT 0 C
 
 ALTER TABLE llm_calls ADD COLUMN pays_extra INTEGER NOT NULL DEFAULT 0 CHECK (pays_extra IN (0, 1));
 UPDATE llm_calls SET pays_extra = 1 WHERE cost_source = 'extra_usage';
+ALTER TABLE llm_calls ADD COLUMN plan_resets_at INTEGER;
 
 CREATE TABLE new_llm_holds (
   id         TEXT PRIMARY KEY,

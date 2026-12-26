@@ -443,7 +443,7 @@ pub static ACTIONS: &[ActionSpec] = &[
     },
     ActionSpec {
         name: "llm.holds.retry",
-        description: "Lets 1 waiting run try a held provider now. If it answers, the others go on too. Returns every hold",
+        description: "Lets 1 waiting run try a held provider now. If it answers, the others go on too. A plan that is used up is not tried before it resets, because each try can cost a part. Returns every hold",
         cost: Cost::LlmSpend,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
@@ -503,7 +503,7 @@ pub static ACTIONS: &[ActionSpec] = &[
     },
     ActionSpec {
         name: "llm.providers.test",
-        description: "Asks a connected provider for 1 word, as an operation, and returns the operation. How it went is in llm.providers.list",
+        description: "Asks a connected provider for 1 word, as an operation, and returns the operation. How it went is in llm.providers.list. A plan that is used up gets no call before it resets, while extra_usage_allowed is false",
         cost: Cost::LlmSpend,
         reversibility: Reversibility::Read,
         autonomy: None,

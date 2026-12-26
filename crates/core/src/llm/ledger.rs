@@ -1,5 +1,7 @@
 //! 1 call to a connected model, and its row in the ledger (`coding-agent/specs/03-llm.md`, R3.5).
 
+use std::time::Duration;
+
 use findsyoujobs_store::holds::Hold;
 use findsyoujobs_store::llm::{self as rows, Sent, Settled};
 use findsyoujobs_store::ops::{Moved, State};
@@ -8,7 +10,7 @@ use serde_json::json;
 use sha2::{Digest, Sha256};
 use tokio_util::sync::CancellationToken;
 
-use super::gate::{self, Asker, Gate, MOST_ATTEMPTS, Next};
+use super::gate::{self, Asker, Gate, LONGEST_ASKED, MOST_ATTEMPTS, Next};
 use super::prices::{Cost, cost};
 use super::settings::{Target, routed};
 use super::subscriptions::on_a_plan;
@@ -160,7 +162,8 @@ fn hash(request: &Request) -> String {
     digest.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
-/// Tests a provider: 1 call that no hold and no limit stops. An answer ends the provider's holds.
+/// Tests a provider: 1 call that no limit stops, and no hold but that of a plan that is known to be used up.
+/// An answer ends the provider's holds.
 pub(super) async fn try_once(
     run: &OpCtx,
     target: &Target,
@@ -252,8 +255,9 @@ async fn call(
                 let kept = keep_reference(ctx.clone(), id.clone(), name.to_owned());
                 notes.push(tokio::spawn(kept));
             }
-            Progress::PaysExtra => {
-                let kept = keep_pays_extra(ctx.clone(), id.clone(), caller.run.map(running));
+            Progress::PaysExtra(resets_in) => {
+                let run = caller.run.map(running);
+                let kept = keep_pays_extra(ctx.clone(), id.clone(), resets_in, run);
                 notes.push(tokio::spawn(kept));
             }
             Progress::Text(_) => {}
@@ -307,7 +311,12 @@ async fn call(
         }
         match failure {
             None => Ok((Next::Fail, gate::answered(db, &tried, now)?)),
-            Some(_) if matches!(asker, Asker::Test) => Ok((Next::Fail, Vec::new())),
+            Some(failure)
+                if matches!(asker, Asker::Test)
+                    && failure.error.code() != ErrorCode::ExtraUsageOff =>
+            {
+                Ok((Next::Fail, Vec::new()))
+            }
             Some(failure) => gate::failed(db, &asker, &sent, &tried, &failure, now),
         }
     };
@@ -342,10 +351,14 @@ fn running(run: &OpCtx) -> Moved {
 }
 
 /// Keeps that a call costs money, and tells the window of its run, so the screen says it at once.
-async fn keep_pays_extra(ctx: Ctx, id: String, run: Option<Moved>) {
+async fn keep_pays_extra(ctx: Ctx, id: String, resets_in: Option<Duration>, run: Option<Moved>) {
     let call = id.clone();
+    let (now, resets_in) = (
+        ctx.clock.now(),
+        resets_in.map(|wait| wait.min(LONGEST_ASKED)),
+    );
     let keep = move |db: &_| {
-        rows::set_pays_extra(db, &id)?;
+        rows::set_pays_extra(db, &id, now, resets_in)?;
         Ok(((), run.into_iter().collect()))
     };
     if let Err(error) = ctx.runner.moving(keep).await {

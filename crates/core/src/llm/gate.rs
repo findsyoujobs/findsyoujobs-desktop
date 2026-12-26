@@ -24,14 +24,17 @@ const FIRST_PAUSE: i64 = MINUTE;
 const LONGEST_PAUSE: i64 = 60 * MINUTE;
 const LONGEST_GAP: Duration = Duration::from_secs(30);
 /// The longest the app waits because a provider said so. No plan resets later than a month on.
-const LONGEST_ASKED: Duration = Duration::from_hours(31 * 24);
+pub(super) const LONGEST_ASKED: Duration = Duration::from_hours(31 * 24);
 /// The user, who pressed something, waits this long for a provider at most.
 const LONGEST_PRESS: i64 = MINUTE;
+/// Why no call on a plan leaves while the user does not allow paid extra usage.
+pub(super) const USED_UP: &str = "the plan is used up, and paid extra usage is off in the app";
 
 /// Who a call is for.
 #[derive(Clone)]
 pub(super) enum Asker {
-    /// The test of a provider. No hold and no limit stops it, and it is tried once.
+    /// The test of a provider, tried once. No limit stops it, and no hold but that of a plan that is known
+    /// to be used up.
     Test,
     /// An action that the user pressed and waits for.
     Press,
@@ -64,7 +67,7 @@ pub(super) fn stopped(
     let now = call.created_at;
     let mut over = holds::over(db, &call.provider, &call.model)?.into_iter();
     let hold = match asker {
-        Asker::Test => None,
+        Asker::Test => over.find(|hold| is_used_up(hold, now)),
         Asker::Press => over.find(|hold| stops_a_press(hold, now)),
         Asker::Run(id) => {
             let is_let = |hold: &Hold| {
@@ -114,9 +117,35 @@ pub(super) fn enter(
 pub(super) fn pays_extra(db: &Connection, provider: &str) -> Result<bool, StoreError> {
     let went_past = matches!(
         rows::last_word(db, provider)?,
-        Some((LastWord::PaidExtra, _))
+        Some((LastWord::PaidExtra(_), _))
     );
     Ok(went_past && settings::get(db)?.extra_usage_allowed)
+}
+
+/// Whether a call can only find out again that the plan is used up, and cost a part, because the plan has
+/// not reset yet.
+pub(super) fn is_used_up(hold: &Hold, now: i64) -> bool {
+    hold.reason == Reason::ExtraUsageOff && hold.until_at.is_some_and(|resets| resets > now)
+}
+
+/// The user allows no more paid extra usage, so the work on each plan that is used up waits for its reset.
+pub(crate) fn forbid_extra(db: &Connection, now: i64) -> Result<(), StoreError> {
+    for connected in rows::providers(db)? {
+        let last = rows::last_word(db, &connected.provider)?;
+        if let Some((LastWord::PaidExtra(Some(resets_at)), _)) = last
+            && resets_at > now
+        {
+            let hold = Put {
+                provider: Some(&connected.provider),
+                model: None,
+                reason: Reason::ExtraUsageOff,
+                detail: USED_UP,
+                wait_ms: Some(resets_at.saturating_sub(now)),
+            };
+            holds::put(db, &hold, false, now)?;
+        }
+    }
+    Ok(())
 }
 
 /// A press is a try, so a hold with no wait of the provider's own lets it through, unless the try can cost
@@ -245,7 +274,8 @@ pub(super) fn failed(
     Ok((Next::Fail, freed))
 }
 
-/// The hold that this failure opens, with how long it waits. `None` as the wait is for the user.
+/// The hold that this failure opens, with how long it waits. `None` as the wait is for the user. The user can
+/// allow paid extra usage while a call runs that may not use it, so that call holds nothing and goes again.
 fn opens(
     db: &Connection,
     call: &Sent,
@@ -253,6 +283,9 @@ fn opens(
     failure: &Failure,
     sort: &Sort,
 ) -> Result<Option<(Reason, Option<i64>)>, StoreError> {
+    if sort.reason == Reason::ExtraUsageOff && settings::get(db)?.extra_usage_allowed {
+        return Ok(None);
+    }
     let asked = failure
         .retry_after
         .filter(|wait| *wait >= Duration::from_secs(1))
@@ -302,7 +335,7 @@ impl Sort {
             ErrorCode::KeyLimit => (Reason::KeyLimit, true, false, false),
             ErrorCode::CreditsOut => (Reason::CreditsOut, true, false, false),
             ErrorCode::QuotaExceeded => (Reason::QuotaExceeded, true, false, false),
-            ErrorCode::ExtraUsageOff => (Reason::ExtraUsageOff, true, false, false),
+            ErrorCode::ExtraUsageOff => (Reason::ExtraUsageOff, true, true, false),
             ErrorCode::ModelUnavailable => (Reason::ModelUnavailable, true, false, false),
             ErrorCode::AuthFailed => (Reason::AuthFailed, false, false, true),
             ErrorCode::RateLimited => (Reason::RateLimited, false, true, false),
