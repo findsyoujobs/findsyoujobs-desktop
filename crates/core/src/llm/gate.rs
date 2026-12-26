@@ -5,7 +5,7 @@
 use std::time::Duration;
 
 use findsyoujobs_store::holds::{self, Hold, Put, Reason};
-use findsyoujobs_store::llm::{self as rows, Sent};
+use findsyoujobs_store::llm::{self as rows, LastWord, Sent};
 use findsyoujobs_store::ops::{self, Moved, RequestedBy};
 use findsyoujobs_store::usage::{self, Period};
 use findsyoujobs_store::{Connection, DueAt, StoreError, settings};
@@ -80,7 +80,7 @@ pub(super) fn enter(
         return Ok(Gate::Held(Box::new(hold.clone())));
     }
     if let Asker::Run(id) = asker
-        && Billing::of(provider) == Billing::PerCall
+        && Billing::of(provider, pays_extra(db, &call.provider)?) == Billing::PerCall
         && is_limited(ops::requested_by(db, id)?, kind)
         && let Some(hold) = reached_limit(db, now)?
     {
@@ -92,6 +92,10 @@ pub(super) fn enter(
             .try_for_each(|hold| holds::set_probe(db, &hold.id, probe))?;
     }
     Ok(Gate::Open(over))
+}
+
+fn pays_extra(db: &Connection, provider: &str) -> Result<bool, StoreError> {
+    Ok(rows::last_word(db, provider)? == Some(LastWord::PaidExtra))
 }
 
 /// A press is a try, so a hold with no wait of the provider's own lets it through.

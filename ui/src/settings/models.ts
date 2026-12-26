@@ -38,7 +38,7 @@ export type ModelsStore = {
   test: (provider: Provider) => void;
   route: (route: SetRoute) => void;
   pick: (provider: Provider) => void;
-  /** Gives the provider every kind of work. Tells if it went through. */
+  /** Connects the plan if it needs that, and gives the provider every kind of work. Tells if it went through. */
   use: (provider: Provider) => Promise<boolean>;
 };
 
@@ -69,7 +69,7 @@ export function isAllOff({ routes }: Kept): boolean {
 
 /** The provider that all the work goes to once the user goes on: their own pick, or the one that has work now. */
 export function pickOf({ providers, routes, picked }: Kept): KnownProvider | undefined {
-  const usable = providers.filter(works);
+  const usable = providers.filter((known) => works(known) || (known.command !== null && known.is_supported));
   const named = [picked, ...routes.map((route) => route.provider)];
   return named.map((name) => usable.find(({ provider }) => provider === name)).find((known) => known !== undefined);
 }
@@ -213,7 +213,7 @@ export function startModels(changed: () => void): ModelsStore {
     change({ picked: provider, lists: { ...state.lists, [provider]: undefined } });
     const known = state.providers.find((each) => each.provider === provider);
     const listing = known && listsWithoutKey(known) ? list(provider) : undefined;
-    await attempt(() => test(provider));
+    if (known?.command === null) await attempt(() => test(provider));
     await listing;
   }
 
@@ -221,6 +221,7 @@ export function startModels(changed: () => void): ModelsStore {
     change({ failed: undefined });
     try {
       const known = state.phase === "kept" ? state.providers.find((each) => each.provider === provider) : undefined;
+      if (known?.command && (known.connection === null || known.connection.refused)) await refresh(() => call("llm.providers.connect", { provider }));
       if (state.phase === "kept" && state.routes.some((route) => route.provider !== provider || route.model === null)) {
         const model = provider === "local" ? (known?.connection?.last_test?.answer?.model ?? null) : null;
         const { routes, resume_waits } = await call("llm.routes.set_all", { provider, model });

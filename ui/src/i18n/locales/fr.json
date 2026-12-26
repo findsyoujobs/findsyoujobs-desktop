@@ -481,6 +481,11 @@
       "opencode": "OpenCode",
       "local": "Un modèle sur cet ordinateur"
     },
+    "plan": {
+      "unsupported": "Son outil ne peut pas désactiver ses propres commandes, donc une offre d'emploi pourrait en abuser.",
+      "runs": "Pour chaque appel d'IA, l'app lance Claude Code sur cet ordinateur, avec ses propres outils désactivés. Chaque appel compte dans les limites de votre forfait.",
+      "connect": "Connecter"
+    },
     "use_for_all": "Utiliser pour tout le travail",
     "state": {
       "untested": "Non testé",
@@ -539,6 +544,7 @@
       "local": "Le test n'a rien coûté.",
       "unknown": "Le coût du test n'est pas connu."
     },
+    "beyond_plan": "Votre forfait est épuisé, donc cet appel a été facturé en supplément.",
     "routes": "Quel modèle fait quel travail",
     "work": {
       "score": "Noter les offres",
@@ -639,6 +645,9 @@
     "email_invalid": "Ce n'est pas une adresse e-mail complète. Saisissez-en une comme asha@example.com.",
     "phone_invalid": "Ce n'est pas un numéro de téléphone complet. Saisissez 1 numéro avec l'indicatif du pays, comme +91 98765 43210.",
     "key_missing": "Il n'y a pas de clé pour ce fournisseur d'IA. Collez-en une.",
+    "cli_missing": "L'outil en ligne de commande de ce forfait n'est pas sur cet ordinateur.",
+    "cli_signed_out": "Personne n'est connecté à ce forfait. Connectez-vous, puis réessayez.",
+    "cli_pays_per_call": "L'outil en ligne de commande de ce forfait est connecté avec une clé API, qui paie chaque appel. Connectez-vous avec votre forfait, puis réessayez.",
     "cli_unsupported": "L'app ne peut pas encore utiliser ce forfait. Utilisez plutôt une clé API.",
     "keychain_unavailable": "L'app n'a pas pu utiliser le trousseau de cet ordinateur. Déverrouillez-le et réessayez.",
     "score_unparseable": "La réponse du modèle d'IA ne contenait aucun score lisible par l'app.",
@@ -828,6 +837,7 @@
       "provider": "Indiqué par le fournisseur",
       "price_list": "La liste de prix de l'app",
       "plan": "Dans votre forfait",
+      "extra_usage": "Usage supplémentaire payant, au-delà de votre forfait",
       "local": "Sur cet ordinateur",
       "unknown": "Inconnu"
     },

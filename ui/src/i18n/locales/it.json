@@ -481,6 +481,11 @@
       "opencode": "OpenCode",
       "local": "Un modello su questo computer"
     },
+    "plan": {
+      "unsupported": "Il suo strumento non può disattivare i propri comandi, quindi un annuncio di lavoro potrebbe abusarne.",
+      "runs": "Per ogni chiamata all'IA, l'app avvia Claude Code su questo computer, con i suoi strumenti disattivati. Ogni chiamata conta nei limiti del tuo piano.",
+      "connect": "Collega"
+    },
     "use_for_all": "Usa per tutto il lavoro",
     "state": {
       "untested": "Non provato",
@@ -539,6 +544,7 @@
       "local": "La prova non è costata nulla.",
       "unknown": "Il costo della prova non è noto."
     },
+    "beyond_plan": "Il tuo piano è esaurito, quindi questa chiamata è stata uso extra a pagamento.",
     "routes": "Quale modello fa ogni lavoro",
     "work": {
       "score": "Valutare le offerte",
@@ -639,6 +645,9 @@
     "email_invalid": "Questo non è un indirizzo email completo. Scrivine uno come asha@example.com.",
     "phone_invalid": "Questo non è un numero di telefono completo. Scrivi 1 numero con il prefisso del paese, come +91 98765 43210.",
     "key_missing": "Non c'è una chiave per questo fornitore di IA. Incollane una.",
+    "cli_missing": "Lo strumento a riga di comando di questo piano non è su questo computer.",
+    "cli_signed_out": "Nessuno ha effettuato l'accesso a questo piano. Accedi e riprova.",
+    "cli_pays_per_call": "Lo strumento a riga di comando di questo piano ha l'accesso con una chiave API, che paga ogni chiamata. Accedi con il tuo piano e riprova.",
     "cli_unsupported": "L'app non può ancora usare questo piano. Usa invece una chiave API.",
     "keychain_unavailable": "L'app non ha potuto usare il portachiavi di questo computer. Sbloccalo e riprova.",
     "score_unparseable": "La risposta del modello di IA non conteneva un punteggio leggibile dall'app.",
@@ -828,6 +837,7 @@
       "provider": "Comunicato dal fornitore",
       "price_list": "Il listino dell'app",
       "plan": "Nel tuo piano",
+      "extra_usage": "Uso extra a pagamento, oltre il tuo piano",
       "local": "Su questo computer",
       "unknown": "Sconosciuto"
     },

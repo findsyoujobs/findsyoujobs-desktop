@@ -481,6 +481,11 @@
       "opencode": "OpenCode",
       "local": "Um modelo neste computador"
     },
+    "plan": {
+      "unsupported": "A ferramenta dele não consegue desligar os próprios comandos, então um anúncio de vaga poderia abusar deles.",
+      "runs": "Para cada chamada de IA, o app executa o Claude Code neste computador, com as ferramentas dele desligadas. Cada chamada conta para os limites do seu plano.",
+      "connect": "Conectar"
+    },
     "use_for_all": "Usar para todo o trabalho",
     "state": {
       "untested": "Não testado",
@@ -539,6 +544,7 @@
       "local": "O teste não custou nada.",
       "unknown": "O custo do teste não é conhecido."
     },
+    "beyond_plan": "Seu plano está esgotado, então esta chamada foi uso extra pago.",
     "routes": "Qual modelo faz cada trabalho",
     "work": {
       "score": "Pontuar vagas",
@@ -639,6 +645,9 @@
     "email_invalid": "Este não é um endereço de e-mail completo. Digite um como asha@example.com.",
     "phone_invalid": "Este não é um número de telefone completo. Digite 1 número com o código do país, como +91 98765 43210.",
     "key_missing": "Não há chave para este provedor de IA. Cole uma.",
+    "cli_missing": "A ferramenta de linha de comando deste plano não está neste computador.",
+    "cli_signed_out": "Ninguém entrou na conta deste plano. Entre e tente de novo.",
+    "cli_pays_per_call": "A ferramenta de linha de comando deste plano está com login de uma chave de API, que paga por chamada. Entre com seu plano e tente de novo.",
     "cli_unsupported": "O app ainda não pode usar este plano. Use uma chave de API.",
     "keychain_unavailable": "O app não conseguiu usar as chaves deste computador. Desbloqueie-as e tente de novo.",
     "score_unparseable": "A resposta do modelo de IA não tinha uma pontuação que o app consiga ler.",
@@ -828,6 +837,7 @@
       "provider": "Informado pelo provedor",
       "price_list": "A lista de preços do app",
       "plan": "No seu plano",
+      "extra_usage": "Uso extra pago, além do seu plano",
       "local": "Neste computador",
       "unknown": "Desconhecido"
     },

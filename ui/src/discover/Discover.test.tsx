@@ -730,16 +730,15 @@ test("a run that does not start says why", async () => {
   expect(alert.textContent).toContain("store_failed");
 });
 
-test("the list stops asking for an AI model once the user connected a provider", async () => {
+test("the list stops asking for an AI model once the user connected their plan with 1 click", async () => {
   const core = full({ resume: { markdown: "# Asha Raman", version: 1, source_format: "md", source_filename: null, updated_at: 0, warnings: [] } });
   core.answers.set("jobs.list", list(rows, { to_score: 2 }));
   core.answers.delete("scoring.status");
+  core.models.plans.set("claude", { state: "signed_in" });
   const { user } = await launch(core);
   await user.click(await screen.findByRole("button", { name: "Open AI models" }));
-  await user.click(await screen.findByRole("button", { name: "Add a key, OpenRouter" }));
-  await user.type(await screen.findByLabelText("API key"), "sk-test-key-WXYZ");
-  await user.click(screen.getByRole("button", { name: "Check key" }));
-  await screen.findByRole("button", { name: "Test, OpenRouter" });
+  await user.click(await screen.findByRole("button", { name: "Connect, Claude Code" }));
+  await screen.findByRole("button", { name: "Test, Claude Code" });
   await user.click(within(screen.getAllByRole("navigation")[0] as HTMLElement).getAllByRole("button")[0] as HTMLElement);
   await screen.findByRole("button", { name: "Score now" });
   expect(screen.queryByText("To score jobs, the app needs an AI model.")).toBeNull();
@@ -1035,3 +1034,21 @@ test("a score that failed names the call and its cost beside Try again, and also
   expect(screen.getByRole("alert").textContent).toContain(`Try again${cost}`);
 });
 
+test("Discover and Applications ask again who pays each time they open, because a plan can be used up since the start", async () => {
+  const core = full();
+  const made = started("ready");
+  core.answers.set("applications.list", { applications: [made.card] });
+  core.answers.set("applications.get", made);
+  await pays(core, { provider: "claude" });
+  const { user } = await launch(core);
+  await screen.findByText(/It sends nothing\. Each call uses your plan\./);
+  await user.click(press("Applications"));
+  core.models.usedUp.add("claude");
+  await user.click(screen.getByRole("button", { name: /^Discover/ }));
+  await screen.findByText(/It sends nothing\. Each call likely costs less than \$0\.17\./);
+  core.models.usedUp.delete("claude");
+  await user.click(press("Applications"));
+  await user.click(await screen.findByRole("button", { name: /^AI Engineer/ }));
+  await user.click(await screen.findByRole("button", { name: "Review and send" }));
+  expect(await screen.findByText(/The app can call your AI model for some answers\. Each call uses your plan\./)).toBeTruthy();
+});

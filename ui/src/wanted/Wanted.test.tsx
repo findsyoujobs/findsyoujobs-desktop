@@ -374,7 +374,8 @@ test.each(["en", "de", "es", "fr", "hi", "it", "ja", "nl", "pl", "pt", "ru", "zh
 
 test("the button that asks a plan's model for titles says when the call costs extra", async () => {
   const core = fakeCore({ prefs: { titles: ["Cook"], suggested: { titles: ["Cook", "Baker"], is_old: true } } });
-  await core.answer("dispatch", { name: "llm.providers.connect", input: { provider: "zai-coding", key: "sk-test-key-WXYZ" } });
+  core.models.plans.set("claude", { state: "signed_in" });
+  await core.answer("dispatch", { name: "llm.providers.connect", input: { provider: "claude" } });
   await launch(core);
   expect(await screen.findByText("This is 1 call to your AI model. This call uses your plan. It costs extra only if the plan is used up and you turned on paid extra usage.")).toBeTruthy();
 });
@@ -394,8 +395,8 @@ test("a resume saved after the suggestion offers a new one with its cost, and a 
 });
 
 test.each([
-  ["provider", 0.42, "The call cost $0.42, as the provider reports it."],
-  ["unknown", null, "The cost of the call is not known."],
+  ["extra_usage", 0.42, "Your plan is used up, so this call was paid extra usage. The call cost $0.42, as the provider reports it."],
+  ["extra_usage", null, "Your plan is used up, so this call was paid extra usage. The cost of the call is not known."],
   ["plan", 0, "Your plan covers the call."],
 ] as const)("titles whose call ended as %s at %j say what it cost", async (cost_source, cost_usd, words) => {
   const titles_call = { state: "succeeded", error_code: null, model: "claude-opus-5-5", cost_usd, cost_source, waits_for: null } as const;

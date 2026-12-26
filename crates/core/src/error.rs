@@ -51,6 +51,9 @@ pub enum ErrorCode {
     AddressInvalid,
     KeyInvalid,
     KeyMissing,
+    CliMissing,
+    CliSignedOut,
+    CliPaysPerCall,
     CliUnsupported,
     KeychainUnavailable,
     ScoreUnparseable,
@@ -138,7 +141,7 @@ pub struct CoreError {
     detail: String,
 }
 
-const DETAIL_LIMIT: usize = 200;
+pub(crate) const DETAIL_LIMIT: usize = 200;
 
 impl CoreError {
     pub fn code(&self) -> ErrorCode {

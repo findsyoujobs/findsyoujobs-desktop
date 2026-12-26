@@ -429,6 +429,10 @@ fn fails_every_call(code: ErrorCode) -> bool {
         ErrorCode::NoResume
             | ErrorCode::NoModel
             | ErrorCode::KeyMissing
+            | ErrorCode::CliMissing
+            | ErrorCode::CliSignedOut
+            | ErrorCode::CliPaysPerCall
+            | ErrorCode::CliUnsupported
             | ErrorCode::KeychainUnavailable
             | ErrorCode::AddressInvalid
     )

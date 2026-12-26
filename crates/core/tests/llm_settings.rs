@@ -439,7 +439,7 @@ async fn r3_12_a_key_or_an_address_that_can_not_work_is_refused_and_changes_noth
         (json!({ "provider": "local" }), ErrorCode::AddressInvalid),
         (
             json!({ "provider": "claude", "key": KEY }),
-            ErrorCode::CliUnsupported,
+            ErrorCode::InvalidInput,
         ),
     ] {
         let refused = app.refused("llm.providers.connect", input.clone()).await;

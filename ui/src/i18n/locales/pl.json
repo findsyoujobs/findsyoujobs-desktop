@@ -481,6 +481,11 @@
       "opencode": "OpenCode",
       "local": "Model na tym komputerze"
     },
+    "plan": {
+      "unsupported": "Jego narzędzie nie potrafi wyłączyć własnych poleceń, więc ogłoszenie o pracę mogłoby ich nadużyć.",
+      "runs": "Przy każdym wywołaniu AI aplikacja uruchamia na tym komputerze Claude Code i wyłącza jego własne narzędzia. Każde wywołanie wlicza się do limitów Twojego planu.",
+      "connect": "Połącz"
+    },
     "use_for_all": "Użyj do całej pracy",
     "state": {
       "untested": "Nie sprawdzono",
@@ -539,6 +544,7 @@
       "local": "Test nic nie kosztował.",
       "unknown": "Koszt testu nie jest znany."
     },
+    "beyond_plan": "Twój plan jest wykorzystany, więc to wywołanie było płatnym dodatkowym użyciem.",
     "routes": "Który model wykonuje którą pracę",
     "work": {
       "score": "Ocenianie ofert",
@@ -639,6 +645,9 @@
     "email_invalid": "To nie jest pełny adres e-mail. Wpisz adres taki jak asha@example.com.",
     "phone_invalid": "To nie jest pełny numer telefonu. Wpisz 1 numer z numerem kierunkowym kraju, na przykład +91 98765 43210.",
     "key_missing": "Brakuje klucza dla tego dostawcy AI. Wklej go.",
+    "cli_missing": "Na tym komputerze nie ma narzędzia wiersza poleceń dla tego planu.",
+    "cli_signed_out": "Nikt nie jest zalogowany do tego planu. Zaloguj się i spróbuj ponownie.",
+    "cli_pays_per_call": "Narzędzie wiersza poleceń dla tego planu jest zalogowane kluczem API, który płaci za każde wywołanie. Zaloguj się swoim planem i spróbuj ponownie.",
     "cli_unsupported": "Aplikacja nie obsługuje jeszcze tego planu. Użyj zamiast tego klucza API.",
     "keychain_unavailable": "Aplikacja nie mogła użyć pęku kluczy tego komputera. Odblokuj go i spróbuj ponownie.",
     "score_unparseable": "Odpowiedź modelu AI nie zawierała oceny, którą aplikacja może odczytać.",
@@ -828,6 +837,7 @@
       "provider": "Podany przez dostawcę",
       "price_list": "Cennik aplikacji",
       "plan": "W ramach planu",
+      "extra_usage": "Płatne dodatkowe użycie, poza planem",
       "local": "Na tym komputerze",
       "unknown": "Nieznany"
     },

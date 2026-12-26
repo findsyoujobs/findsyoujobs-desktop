@@ -6,7 +6,7 @@ import { dollars } from "../dollars";
 import { Failure } from "../Failure";
 import { Icon } from "../icons";
 import { chosen, pill } from "../pill";
-import { readCost } from "../settings/cost";
+import { paidWords, readCost } from "../settings/cost";
 import { type ModelsStore, readerOf } from "../settings/models";
 import { fixWords } from "../settings/Providers";
 import type { Translate } from "../i18n/i18n";
@@ -66,7 +66,7 @@ function Paid({ shell: { t, settings }, asked: { model, cost_usd, cost_source, s
   if (cost_source === null) return null;
   const read = model !== null && state === "succeeded" ? `${t("wanted.read", { model })} ` : "";
   const cost = cost_usd === null ? "" : dollars(settings.language, cost_usd);
-  return <p className={small}>{`${read}${t(`wanted.paid.${cost_source}`, { cost })}`}</p>;
+  return <p className={small}>{`${read}${paidWords(t, cost_source, cost_usd, (way) => t(`wanted.paid.${way}`, { cost }))}`}</p>;
 }
 
 function NoTitles({ shell, store, billing, fix, error, line }: { shell: Ready; store: WantedStore; billing: Billing | undefined; fix: Fix; error: unknown; line?: string | undefined }) {

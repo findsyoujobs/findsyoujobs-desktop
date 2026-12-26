@@ -75,6 +75,7 @@ function Screens({ shell, discover, applicant, applications, resume, models, wan
   function go(screen: Screen): void {
     if (screen === "discover") discover.refresh();
     if (screen === "applications") applications.refresh();
+    if (screen === "discover" || screen === "applications") models.load();
     setPlace(screen === "settings" ? "general" : screen);
   }
 
@@ -82,7 +83,10 @@ function Screens({ shell, discover, applicant, applications, resume, models, wan
     if (next === "models" || next === "wanted") models.open();
     if (next === "wanted") wanted.open();
     if (next === "applicant") applicant.open();
-    if (next === "mailbox") mailbox.open();
+    if (next === "mailbox") {
+      models.load();
+      mailbox.open();
+    }
     setPlace(next);
   }
 

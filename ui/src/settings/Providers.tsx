@@ -11,7 +11,7 @@ import { because, goesOn, joined } from "../usage/holds";
 import type { UsageStore } from "../usage/store";
 import { Group } from "./Card";
 import { quiet, strong } from "./controls";
-import { anyCost, checkCost, readsResume } from "./cost";
+import { anyCost, checkCost, paidWords, readsResume } from "./cost";
 import { exampleAddress, isAllOff, type Kept, type ModelsStore, pickOf } from "./models";
 import { Opened } from "./Opened";
 
@@ -24,7 +24,7 @@ type Props = {
 };
 type KeptProps = Props & { kept: Kept };
 type OptionProps = KeptProps & { known: KnownProvider };
-type Health = "unset" | "unsupported" | "untested" | "testing" | "ready" | "failed" | "paused";
+type Health = "none" | "unset" | "unsupported" | "untested" | "testing" | "ready" | "failed" | "paused";
 
 const companies: Readonly<Record<Exclude<Company, "local">, string>> = {
   anthropic: "Anthropic",
@@ -36,6 +36,7 @@ const companies: Readonly<Record<Exclude<Company, "local">, string>> = {
   opencode: "OpenCode",
 };
 const looks: Readonly<Record<Health, string>> = {
+  none: "",
   unset: "bg-fill text-ink2",
   unsupported: "bg-fill text-ink2",
   untested: "bg-fill text-ink2",
@@ -60,9 +61,10 @@ function optionName(t: Translate, { provider, company }: KnownProvider, isOnly: 
   return provider === company && !isOnly ? t("models.key") : t(`models.name.${provider}`);
 }
 
-function healthOf({ connection, is_supported }: KnownProvider, isPaused: boolean): Health {
+/** A plan says nothing before the user connects it, because the core asks who is signed in only then. */
+function healthOf({ command, connection, is_supported }: KnownProvider, isPaused: boolean): Health {
   if (!is_supported) return "unsupported";
-  if (connection === null) return "unset";
+  if (connection === null) return command === null ? "unset" : "none";
   if (isPaused) return "paused";
   if (connection.refused) return "failed";
   switch (connection.last_test?.state) {
@@ -75,18 +77,20 @@ function healthOf({ connection, is_supported }: KnownProvider, isPaused: boolean
     case "failed":
       return "failed";
     default:
-      return "untested";
+      return command === null ? "untested" : "ready";
   }
 }
 
-function lineOf({ shell, known: { provider, connection, billing, is_supported } }: OptionProps): string {
-  if (!is_supported) return shell.t("error.cli_unsupported");
+function lineOf({ shell, known: { provider, command, connection, billing, is_supported } }: OptionProps): string {
+  if (!is_supported) return shell.t("models.plan.unsupported");
+  if (command !== null) return shell.t(connection === null ? "models.plan.runs" : payers[billing]);
   if (connection === null) return joined(shell.t(provider === "local" ? "models.no_address" : "models.no_key"), shell.t(payers[billing]));
   if (connection.key_hint) return shell.t("models.key_hint", { hint: connection.key_hint });
   return shell.t(connection.has_key ? "models.key_kept" : payers[billing]);
 }
 
 function Pill({ health, children }: { health: Health; children: ReactNode }) {
+  if (health === "none") return null;
   return (
     <span className={`flex shrink-0 items-center gap-[5px] rounded-full px-[9px] py-[3px] text-[12px] font-bold ${looks[health]}`}>
       {health === "ready" && <Icon name="check" size={13} />}
@@ -104,8 +108,8 @@ function Tile({ company }: { company: Company }) {
 }
 
 /** Tells if the provider takes a key and has none that it accepts. */
-function needsKey({ provider, connection }: KnownProvider): boolean {
-  if (connection === null) return false;
+function needsKey({ provider, command, connection }: KnownProvider): boolean {
+  if (command !== null || connection === null) return false;
   return connection.refused || connection.last_test?.error_code === "key_missing" || (!connection.has_key && provider !== "local");
 }
 
@@ -208,7 +212,7 @@ function intoView(shown: HTMLElement | null): void {
 
 /** What the last call said: a refused key, a check that failed, or the model that answered. */
 function Verdict({ shell: { t, settings }, inOnboarding, kept, known }: OptionProps) {
-  const { company, connection } = known;
+  const { company, command, connection } = known;
   const test = connection?.last_test;
   const bad = (title: string, code: ErrorCode): ReactNode => (
     <div role="alert" ref={inOnboarding ? intoView : null} className="flex gap-2.5 rounded-xl bg-badSoft px-3.5 py-3">
@@ -226,7 +230,7 @@ function Verdict({ shell: { t, settings }, inOnboarding, kept, known }: OptionPr
       </div>
     </div>
   );
-  if (connection?.refused) return bad(t("models.refused", { name: companyName(t, company) }), "auth_failed");
+  if (connection?.refused) return bad(command ? t("error.auth_failed") : t("models.refused", { name: companyName(t, company) }), "auth_failed");
   if (test?.state === "failed" && test.error_code) return bad(t(test.error_code === "network" ? "models.unreachable" : `error.${test.error_code}`), test.error_code);
   if (!test?.answer) return null;
   const { model, latency_ms, cost_usd, cost_source } = test.answer;
@@ -240,7 +244,7 @@ function Verdict({ shell: { t, settings }, inOnboarding, kept, known }: OptionPr
       </span>
       <div className="min-w-0 flex-1">
         {connection?.has_key && <p className="text-[14px] font-bold">{t("models.works")}</p>}
-        <p className="text-[13px] leading-[1.5] text-ink2">{`${t("models.answered", { model, time })} ${t(`models.cost.${cost_source}`, { cost, date })}`}</p>
+        <p className="text-[13px] leading-[1.5] text-ink2">{`${t("models.answered", { model, time })} ${paidWords(t, cost_source, cost_usd, (way) => t(`models.cost.${way}`, { cost, date }))}`}</p>
       </div>
     </div>
   );
@@ -261,7 +265,7 @@ function Waits({ shell, hold }: { shell: Ready; hold: Hold }) {
 }
 
 function Buttons({ shell, store, usage, inOnboarding, kept, known, holds, health }: OptionProps & { holds: readonly Hold[]; health: Health }) {
-  const { provider, connection, billing, is_supported } = known;
+  const { provider, command, connection, billing, is_supported } = known;
   const { t } = shell;
   const name = t(`models.name.${provider}`);
   const note = (text: string): ReactNode => text !== "" && <p className={`basis-full ${small} ${inOnboarding ? "ps-[30px]" : ""}`}>{text}</p>;
@@ -271,8 +275,18 @@ function Buttons({ shell, store, usage, inOnboarding, kept, known, holds, health
     </button>
   );
   const edit = (): void => store.edit(provider);
+  const remove = connection !== null && button(t("models.remove"), () => store.disconnect(provider));
   if (!is_supported) return null;
-  if (connection === null) return button(t(provider === "local" ? "models.set_up" : "models.add_key"), edit);
+  if (command !== null && !inOnboarding && (connection === null || connection.refused)) {
+    return (
+      <>
+        {button(t("models.plan.connect"), () => store.connect({ provider }), strong)}
+        {remove}
+        {isAllOff(kept) && note(readsResume(t, kept, known))}
+      </>
+    );
+  }
+  if (connection === null) return command === null && button(t(provider === "local" ? "models.set_up" : "models.add_key"), edit);
   const canGetWork = !inOnboarding && health === "ready" && !kept.routes.every((route) => route.provider === provider && route.model !== null);
   const canTest = (!inOnboarding || health === "failed") && !needsKey(known);
   return (
@@ -280,8 +294,8 @@ function Buttons({ shell, store, usage, inOnboarding, kept, known, holds, health
       {holds.length > 0 && button(t("failed.retry"), () => usage.retry(provider))}
       {canGetWork && button(t("models.use_for_all"), () => void store.use(provider))}
       {canTest && button(t("models.test"), () => store.test(provider), quiet, health === "testing")}
-      {!needsKey(known) && button(t("models.change"), edit)}
-      {button(t("models.remove"), () => store.disconnect(provider))}
+      {command === null && !needsKey(known) && button(t("models.change"), edit)}
+      {remove}
       {holds.some(({ waiting }) => waiting > 0) && note(joined(t("wanted.one_call"), anyCost(shell, known)))}
       {canGetWork && note(readsResume(t, kept, known))}
       {canTest && health !== "testing" && !connection.last_test?.answer && note(joined(t("models.test_note"), checkCost(t, billing)))}
@@ -308,7 +322,7 @@ function Option(props: OptionProps & { ring?: string }) {
     </span>
   );
   const isPicked = pickOf(kept)?.provider === provider;
-  const canPick = isPicked || health === "ready" || health === "untested";
+  const canPick = isPicked || health === "ready" || health === "untested" || health === "none";
   return (
     <li className={`flex flex-col gap-2.5 px-3.5 py-[11px] ${inOnboarding ? "[&>:not(:first-child)]:ms-[30px]" : ""} ${ring ?? "border-t border-line"}`}>
       <div className="flex flex-wrap items-center gap-3">
@@ -332,7 +346,7 @@ function Option(props: OptionProps & { ring?: string }) {
             {words}
           </>
         )}
-        <Pill health={health}>{paused?.until != null ? t("models.paused_until", { when: moment(settings.language, paused.until) }) : t(`models.state.${health}`)}</Pill>
+        <Pill health={health}>{health !== "none" && (paused?.until != null ? t("models.paused_until", { when: moment(settings.language, paused.until) }) : t(`models.state.${health}`))}</Pill>
         {!form && <Buttons {...props} holds={holds} health={health} />}
       </div>
       {connection !== null && connection.base_url !== default_base_url && (
@@ -401,12 +415,12 @@ export function Providers(props: Props) {
 }
 
 /** What the user does about a provider that can't work. */
-export function fixWords(t: Translate, { connection }: KnownProvider): string {
-  return t(connection?.refused ? "models.new_key" : "models.set_up");
+export function fixWords(t: Translate, { command, connection }: KnownProvider): string {
+  return t(command === null && connection?.refused ? "models.new_key" : "models.set_up");
 }
 
 /** Why a connected provider can't work, in 1 line. */
-export function whyNot(t: Translate, { provider, company, connection }: KnownProvider): string {
-  if (connection?.refused) return t("models.refused", { name: companyName(t, company) });
+export function whyNot(t: Translate, { provider, company, command, connection }: KnownProvider): string {
+  if (connection?.refused && command === null) return t("models.refused", { name: companyName(t, company) });
   return `${t(`models.name.${provider}`)} · ${t("models.state.failed")}`;
 }

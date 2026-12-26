@@ -1,6 +1,7 @@
 //! The candidate's own `claude`, the command-line tool of Claude Code, signed in to a plan they already
-//! pay for: where it is, and who is signed in to it (`coding-agent/specs/03-llm.md` section 5.1). Every
-//! command that this file writes is free, and none asks the tool for work.
+//! pay for: where it is, who is signed in to it, and how the app runs it
+//! (`coding-agent/specs/03-llm.md` section 5.1). Every command that this file writes is free. Only
+//! `cli.rs` asks the tool for work.
 
 use std::env;
 use std::ffi::{OsStr, OsString};
@@ -8,7 +9,8 @@ use std::fs::{self, DirBuilder};
 use std::io;
 use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
-use std::process::Stdio;
+use std::process::{ExitStatus, Stdio};
+use std::sync::Arc;
 
 use findsyoujobs_store::new_id;
 #[cfg(windows)]
@@ -17,24 +19,32 @@ use process_wrap::tokio::JobObject;
 use process_wrap::tokio::ProcessSession;
 use process_wrap::tokio::{ChildWrapper, CommandWrap};
 use serde::Deserialize;
-use tokio::io::{AsyncBufReadExt, AsyncReadExt, BufReader};
-use tokio::sync::Mutex;
+use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
+use tokio::sync::{Mutex, RwLock};
+use tokio_util::sync::CancellationToken;
 
 use super::http::{REPLY_LIMIT, read_json, timeout, too_large};
 use crate::clock::{Clock, Deadline, TimedOut};
 use crate::error::{CoreError, ErrorCode};
 
-const PROGRAM: &str = "claude";
+pub(super) const PROGRAM: &str = "claude";
+/// What the candidate types to sign in to their plan.
+pub(super) const SIGN_IN: &str = "claude auth login";
+/// Anthropic's own page on how to install it.
+pub(super) const INSTALL_PAGE: &str = "https://code.claude.com/docs/en/setup";
+pub(super) const SYSTEM_FILE: &str = "system.md";
+
 /// If `claude` finds one of these, it pays by the key and not by the plan.
 const KEYS: [&str; 2] = ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"];
 
 /// The shell can print a greeting first, so its `PATH` comes on the line after this one.
 const NEXT_IS_THE_PATH: &str = "findsyoujobs-path";
 
-/// Where the app looks for the tool.
+/// Where the app looks for the tool, and what of it runs now.
 pub struct Tools {
     looks: Looks,
     path: Mutex<Option<OsString>>,
+    running: Arc<Running>,
 }
 
 enum Looks {
@@ -43,6 +53,30 @@ enum Looks {
     /// asks their shell for it.
     #[cfg(unix)]
     WhereThisShellDoes(PathBuf),
+}
+
+/// The programs that run now. Each holds `programs` open for reading.
+#[derive(Default)]
+struct Running {
+    quit: CancellationToken,
+    programs: RwLock<()>,
+}
+
+impl Running {
+    /// Does `work`, which runs a program. Once the app quits, this drops `work`, which ends the program.
+    async fn unless_quit<T>(
+        &self,
+        work: impl Future<Output = Result<T, CoreError>>,
+    ) -> Result<T, CoreError> {
+        let _program = self.programs.read().await;
+        tokio::select! {
+            biased;
+            () = self.quit.cancelled() => {
+                Err(CoreError::new(ErrorCode::Cancelled, "the app quits"))
+            }
+            done = work => done,
+        }
+    }
 }
 
 impl Tools {
@@ -66,6 +100,7 @@ impl Tools {
         Self {
             looks,
             path: Mutex::default(),
+            running: Arc::default(),
         }
     }
 
@@ -77,6 +112,7 @@ impl Tools {
             Some(Installed {
                 program: program(path)?,
                 path: path.clone(),
+                running: Arc::clone(&self.running),
             })
         };
         if let Some(found) = known.as_ref().and_then(within) {
@@ -85,9 +121,19 @@ impl Tools {
         let path = match &self.looks {
             Looks::In(path) => path.clone(),
             #[cfg(unix)]
-            Looks::WhereThisShellDoes(shell) => path_of(clock, shell).await?,
+            Looks::WhereThisShellDoes(shell) => {
+                self.running.unless_quit(path_of(clock, shell)).await?
+            }
         };
         Ok(within(known.insert(path)))
+    }
+
+    /// Ends each program that runs, with all it started, and starts no other. The app calls this when it
+    /// quits, after it closed the store. So nothing keeps the end of the operation that asked, and the
+    /// next start recovers it.
+    pub async fn quit(&self) {
+        self.running.quit.cancel();
+        drop(self.running.programs.write().await);
     }
 }
 
@@ -116,7 +162,10 @@ fn can_run(program: &Path) -> bool {
 #[cfg(unix)]
 async fn path_of(clock: &Clock, shell: &Path) -> Result<OsString, CoreError> {
     let print = format!("printf '\\n%s\\n' {NEXT_IS_THE_PATH}; /usr/bin/printenv PATH");
-    let args = ["-ilc", &print];
+    let start = Start {
+        args: vec!["-ilc".to_owned(), print],
+        ..Start::default()
+    };
     let mut is_next = false;
     let hear = |line: &[u8]| {
         if is_next {
@@ -126,11 +175,14 @@ async fn path_of(clock: &Clock, shell: &Path) -> Result<OsString, CoreError> {
         Ok(ControlFlow::Continue(()))
     };
     let said = clock
-        .within(Deadline::CLI_STATUS, run(shell, None, &args, hear))
+        .within(Deadline::CLI_STATUS, run(shell, None, start, hear))
         .await
         .map_err(|TimedOut| timeout("the shell did not name its folders before the deadline"))??;
-    said.and_then(|path| String::from_utf8(path).ok())
-        .map(OsString::from)
+    let path = match said {
+        End::Said(path) => String::from_utf8(path).ok(),
+        End::Quit(_) => None,
+    };
+    path.map(OsString::from)
         .ok_or_else(|| unknown("the shell named no folders"))
 }
 
@@ -139,6 +191,7 @@ async fn path_of(clock: &Clock, shell: &Path) -> Result<OsString, CoreError> {
 pub struct Installed {
     program: PathBuf,
     path: OsString,
+    running: Arc<Running>,
 }
 
 /// Who is signed in to the tool.
@@ -163,20 +216,18 @@ struct Status {
 
 impl Installed {
     pub(super) async fn sign_in(&self, clock: &Clock) -> Result<SignIn, CoreError> {
+        let start = Start {
+            args: ["auth", "status", "--json"].map(str::to_owned).into(),
+            ..Start::default()
+        };
         let mut out = Vec::new();
         let hear = |line: &[u8]| {
             out.extend_from_slice(line);
             out.push(b'\n');
             Ok(ControlFlow::<()>::Continue(()))
         };
-        let args = ["auth", "status", "--json"];
-        clock
-            .within(
-                Deadline::CLI_STATUS,
-                run(&self.program, Some(&self.path), &args, hear),
-            )
-            .await
-            .map_err(|TimedOut| timeout("claude did not end before the deadline"))??;
+        self.within(clock, Deadline::CLI_STATUS, start, hear)
+            .await?;
         let status: Status = read_json(&out, "claude's sign-in")?;
         Ok(match status.auth_method.as_str() {
             _ if !status.logged_in => SignIn::Nobody,
@@ -187,10 +238,59 @@ impl Installed {
             _ => SignIn::PaysPerCall,
         })
     }
+
+    /// Runs the tool until it ends, or until `hear` breaks at a line of its output. Everything it
+    /// started ends with it.
+    pub(super) async fn within<T>(
+        &self,
+        clock: &Clock,
+        limit: Deadline,
+        start: Start,
+        hear: impl FnMut(&[u8]) -> Result<ControlFlow<T>, CoreError>,
+    ) -> Result<End<T>, CoreError> {
+        let ended = async {
+            clock
+                .within(limit, run(&self.program, Some(&self.path), start, hear))
+                .await
+                .map_err(|TimedOut| timeout("claude did not end before the deadline"))?
+        };
+        self.running.unless_quit(ended).await
+    }
 }
 
 fn unknown(detail: &str) -> CoreError {
     CoreError::new(ErrorCode::UnknownReply, detail)
+}
+
+/// What a program is started with.
+#[derive(Default)]
+pub(super) struct Start {
+    pub args: Vec<String>,
+    /// What [`SYSTEM_FILE`] holds, in the empty folder that the program starts in.
+    pub system: Option<String>,
+    pub input: String,
+}
+
+pub(super) enum End<T> {
+    Said(T),
+    Quit(Quit),
+}
+
+/// How a program ended by itself.
+pub(super) struct Quit {
+    pub code: Option<i32>,
+    err: String,
+}
+
+impl Quit {
+    /// The last thing it complained about.
+    pub fn complaint(&self) -> &str {
+        let lines = self.err.lines().map(str::trim);
+        lines
+            .rev()
+            .find(|line| !line.is_empty())
+            .unwrap_or("nothing")
+    }
 }
 
 /// Why a program stops being heard before its output ends.
@@ -199,23 +299,21 @@ enum Stop<T> {
     Failed(CoreError),
 }
 
-/// Runs a program until it ends, or until `hear` breaks at a line of its output, which is what this gives.
-/// Everything it started ends with it.
 async fn run<T>(
     program: &Path,
     path: Option<&OsStr>,
-    args: &[&str],
+    start: Start,
     mut hear: impl FnMut(&[u8]) -> Result<ControlFlow<T>, CoreError>,
-) -> Result<Option<T>, CoreError> {
+) -> Result<End<T>, CoreError> {
     let broken = |error: io::Error| unknown(&format!("{} broke: {error}", program.display()));
-    let folder = Folder::new().map_err(broken)?;
+    let folder = Folder::new(start.system.as_deref()).map_err(broken)?;
     let mut command = CommandWrap::with_new(program, |command| {
         command
-            .args(args)
+            .args(&start.args)
             .current_dir(&folder.0)
-            .stdin(Stdio::null())
+            .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::null());
+            .stderr(Stdio::piped());
         if let Some(path) = path {
             command.env("PATH", path);
         }
@@ -231,8 +329,22 @@ async fn run<T>(
         child: command.spawn().map_err(broken)?,
         has_ended: false,
     };
-    let stdout = tree.child.stdout().take();
-    let stdout = stdout.ok_or_else(|| unknown("a program started with no output"))?;
+    let pipes = (
+        tree.child.stdin().take(),
+        tree.child.stdout().take(),
+        tree.child.stderr().take(),
+    );
+    let (Some(mut stdin), Some(stdout), Some(mut stderr)) = pipes else {
+        return Err(unknown("a program started with no pipes"));
+    };
+
+    let tell = async {
+        if let Err(error) = stdin.write_all(start.input.as_bytes()).await {
+            eprintln!("{} did not read its input: {error}", program.display());
+        }
+        drop(stdin);
+        Ok(())
+    };
     let listen = async {
         let limit = u64::try_from(REPLY_LIMIT).unwrap_or(u64::MAX);
         let mut lines = BufReader::new(stdout.take(limit.saturating_add(1)));
@@ -252,13 +364,22 @@ async fn run<T>(
             }
         }
     };
+    let complain = async {
+        let mut words = Vec::new();
+        let read = stderr.read_to_end(&mut words).await;
+        read.map_err(|error| Stop::Failed(broken(error)))?;
+        Ok(String::from_utf8_lossy(&words).into_owned())
+    };
     let end = async {
         let ended = tree.end().await;
         ended.map_err(|error| Stop::Failed(broken(error)))
     };
-    match tokio::try_join!(listen, end) {
-        Ok(((), ())) => Ok(None),
-        Err(Stop::Said(said)) => Ok(Some(said)),
+    match tokio::try_join!(tell, listen, complain, end) {
+        Ok(((), (), err, status)) => Ok(End::Quit(Quit {
+            code: status.code(),
+            err,
+        })),
+        Err(Stop::Said(said)) => Ok(End::Said(said)),
         Err(Stop::Failed(error)) => Err(error),
     }
 }
@@ -272,11 +393,11 @@ struct Tree {
 impl Tree {
     /// Waits until the program ends by itself, and then ends what it started and left behind. Such a
     /// process can hold the program's output open for as long as it lives.
-    async fn end(&mut self) -> io::Result<()> {
-        self.child.wait().await?;
+    async fn end(&mut self) -> io::Result<ExitStatus> {
+        let status = self.child.wait().await?;
         self.has_ended = true;
         self.kill();
-        Ok(())
+        Ok(status)
     }
 
     fn kill(&mut self) {
@@ -307,12 +428,15 @@ fn is_nobody_left(error: &io::Error) -> bool {
 struct Folder(PathBuf);
 
 impl Folder {
-    fn new() -> io::Result<Self> {
+    fn new(system: Option<&str>) -> io::Result<Self> {
         let folder = Self(env::temp_dir().join(format!("findsyoujobs-{}", new_id())));
         let mut builder = DirBuilder::new();
         #[cfg(unix)]
         std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
         builder.create(&folder.0)?;
+        if let Some(system) = system {
+            fs::write(folder.0.join(SYSTEM_FILE), system)?;
+        }
         Ok(folder)
     }
 }

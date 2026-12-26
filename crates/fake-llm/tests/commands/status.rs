@@ -111,6 +111,8 @@ async fn r4_31_a_tool_that_pays_by_api_key_is_no_subscription() -> Outcome {
     ] {
         app.folder.install(CLAUDE, &json!([says]))?;
         assert_eq!(app.check(CLAUDE).await?, alone("pays_per_call"));
+        let refused = app.connect(CLAUDE).await.err().map(|error| error.code());
+        assert_eq!(refused, Some(ErrorCode::CliPaysPerCall));
     }
     Ok(())
 }

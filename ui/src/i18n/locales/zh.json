@@ -481,6 +481,11 @@
       "opencode": "OpenCode",
       "local": "这台电脑上的模型"
     },
+    "plan": {
+      "unsupported": "它的工具无法关闭自己的命令，所以一则招聘信息就可能滥用这些命令。",
+      "runs": "每次调用 AI 时，应用都会在这台电脑上运行 Claude Code，并关闭它自己的工具。每次调用都计入你套餐的用量限制。",
+      "connect": "连接"
+    },
     "use_for_all": "用于所有工作",
     "state": {
       "untested": "未测试",
@@ -539,6 +544,7 @@
       "local": "这次测试没有花费。",
       "unknown": "这次测试的花费未知。"
     },
+    "beyond_plan": "你的套餐已用完，所以这次调用是付费的额外用量。",
     "routes": "每项工作使用的模型",
     "work": {
       "score": "职位评分",
@@ -639,6 +645,9 @@
     "email_invalid": "这不是完整的电子邮箱地址。请输入类似 asha@example.com 的地址。",
     "phone_invalid": "这不是完整的电话号码。请输入 1 个带国家区号的号码，例如 +91 98765 43210。",
     "key_missing": "这个 AI 提供商还没有密钥。请粘贴一个。",
+    "cli_missing": "这台电脑上没有这个套餐的命令行工具。",
+    "cli_signed_out": "没有人登录这个套餐。请登录后重试。",
+    "cli_pays_per_call": "这个套餐的命令行工具是用 API 密钥登录的，每次调用都要付费。请用你的套餐登录后重试。",
     "cli_unsupported": "应用暂时还不能使用这个套餐。请改用 API 密钥。",
     "keychain_unavailable": "应用无法使用这台电脑的钥匙串。请解锁后重试。",
     "score_unparseable": "AI 模型的响应中没有应用可读取的评分。",
@@ -828,6 +837,7 @@
       "provider": "由服务商报告",
       "price_list": "应用的价格表",
       "plan": "套餐内",
+      "extra_usage": "超出套餐的付费额外用量",
       "local": "在此电脑上",
       "unknown": "未知"
     },

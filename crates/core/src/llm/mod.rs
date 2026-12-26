@@ -1,6 +1,7 @@
 //! A call to a model at a provider that the candidate connected (`coding-agent/specs/03-llm.md`,
 //! `coding-agent/adr/0005-the-model-client.md`).
 
+mod cli;
 mod errors;
 mod gate;
 pub mod holds;
@@ -31,6 +32,14 @@ pub use ledger::{Caller, complete};
 pub use prices::{Billing, CostSource};
 pub use providers::{Company, Provider};
 pub use tools::{Installed, Tools};
+
+/// How the app talks to a provider.
+#[derive(Clone)]
+pub enum Engine {
+    Http(Address),
+    /// The candidate's own `claude`, which answers on their plan.
+    Command(Installed),
+}
 
 /// Where a provider answers, and in which format.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -144,13 +153,16 @@ pub struct Usage {
     pub tokens_cache_read: Option<u64>,
     pub tokens_cache_write: Option<u64>,
     pub cost_usd: Option<f64>,
+    /// The plan does not cover the call, so it costs money. The ledger keeps this as the source of the cost.
+    #[serde(skip)]
+    pub pays_extra: bool,
 }
 
 /// 1 attempt at a provider.
 #[derive(Clone, Copy)]
 pub struct Call<'a> {
     pub provider: Provider,
-    pub at: &'a Address,
+    pub engine: &'a Engine,
     pub model: &'a str,
     pub key: Option<&'a str>,
     pub request: &'a Request,
@@ -202,7 +214,8 @@ impl Client {
     }
 
     /// Sends 1 request and reads its reply to the end. Every failure is a named error, and a
-    /// stream that stops early is never an answer. A cancel closes the connection.
+    /// stream that stops early is never an answer. A cancel closes the connection, or ends the
+    /// tool with everything it started.
     pub async fn run(
         &self,
         call: Call<'_>,
@@ -210,10 +223,20 @@ impl Client {
         report: impl FnMut(Progress<'_>),
     ) -> Result<Reply, Box<Failure>> {
         let mut heard = Heard::default();
+        let asked = async {
+            match call.engine {
+                Engine::Http(at) => {
+                    http::exchange(&self.http, &self.clock, &call, at, &mut heard, report).await
+                }
+                Engine::Command(tool) => {
+                    cli::exchange(&self.clock, tool, &call, &mut heard, report).await
+                }
+            }
+        };
         let ended = tokio::select! {
             biased;
             () = cancel.cancelled() => Err(CoreError::new(ErrorCode::Cancelled, "the run was cancelled")),
-            ended = http::exchange(&self.http, &self.clock, &call, call.at, &mut heard, report) => ended,
+            ended = asked => ended,
         };
         let Heard {
             usage,

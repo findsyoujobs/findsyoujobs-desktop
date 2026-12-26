@@ -101,6 +101,14 @@ test("each kind of work has its runs, calls, tokens and dollars, and a cost nobo
   ]);
 });
 
+test("a plan that went on for money says so beside its dollars", async () => {
+  const core = spent();
+  const used = { ...nothingUsed, calls: 3, paid: 1, plan: 2, tokens_in: 900, tokens_out: 90, spend_usd: 0.42 };
+  core.usage.show({ models: [{ provider: "claude", model: "claude-opus-5-5", cost_sources: ["plan", "extra_usage"], used }] });
+  await open(core);
+  expect(rowsOf("Where it went, by provider and model")[0]).toEqual(["claude-opus-5-5Claude Code", "3", "900", "90", "$0.42", "On your plan, Paid extra usage, beyond your plan"]);
+});
+
 test("each model names its provider and where its cost comes from", async () => {
   await open();
   expect(rowsOf("Where it went, by provider and model")).toEqual([

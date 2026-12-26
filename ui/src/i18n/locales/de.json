@@ -481,6 +481,11 @@
       "opencode": "OpenCode",
       "local": "Ein Modell auf diesem Computer"
     },
+    "plan": {
+      "unsupported": "Sein Programm kann seine eigenen Befehle nicht abschalten, darum könnte eine Stellenanzeige sie missbrauchen.",
+      "runs": "Für jeden KI-Aufruf startet die App Claude Code auf diesem Computer und schaltet dabei dessen eigene Werkzeuge aus. Jeder Aufruf zählt für die Limits deines Tarifs.",
+      "connect": "Verbinden"
+    },
     "use_for_all": "Für alle Arbeiten verwenden",
     "state": {
       "untested": "Nicht getestet",
@@ -539,6 +544,7 @@
       "local": "Der Test hat nichts gekostet.",
       "unknown": "Die Kosten des Tests sind nicht bekannt."
     },
+    "beyond_plan": "Dein Tarif ist aufgebraucht, darum war dieser Aufruf bezahlte Zusatznutzung.",
     "routes": "Welches Modell welche Arbeit macht",
     "work": {
       "score": "Jobs bewerten",
@@ -639,6 +645,9 @@
     "email_invalid": "Das ist keine vollständige E-Mail-Adresse. Gib eine ein wie asha@example.com.",
     "phone_invalid": "Das ist keine vollständige Telefonnummer. Gib 1 Nummer mit Ländervorwahl ein, zum Beispiel +91 98765 43210.",
     "key_missing": "Für diesen KI-Anbieter gibt es keinen Schlüssel. Füge einen ein.",
+    "cli_missing": "Das Kommandozeilenprogramm für diesen Tarif ist nicht auf diesem Computer.",
+    "cli_signed_out": "Niemand ist bei diesem Tarif angemeldet. Melde dich an und versuche es noch einmal.",
+    "cli_pays_per_call": "Das Kommandozeilenprogramm für diesen Tarif ist mit einem API-Schlüssel angemeldet, der für jeden Aufruf zahlt. Melde dich mit deinem Tarif an und versuche es noch einmal.",
     "cli_unsupported": "Die App kann diesen Tarif noch nicht nutzen. Nimm stattdessen einen API-Schlüssel.",
     "keychain_unavailable": "Die App konnte den Schlüsselbund dieses Computers nicht verwenden. Entsperre ihn und versuche es noch einmal.",
     "score_unparseable": "Die Antwort des KI-Modells enthielt keine Bewertung, die die App lesen kann.",
@@ -828,6 +837,7 @@
       "provider": "Vom Anbieter gemeldet",
       "price_list": "Preisliste der App",
       "plan": "In deinem Tarif",
+      "extra_usage": "Bezahlte Zusatznutzung über deinen Tarif hinaus",
       "local": "Auf diesem Computer",
       "unknown": "Nicht bekannt"
     },

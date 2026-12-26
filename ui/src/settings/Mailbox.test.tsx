@@ -226,6 +226,17 @@ test("the help for an app password opens in the browser", async () => {
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
+test("the mailbox asks again who pays each time it opens, because a plan can be used up since the start", async () => {
+  const core = connected();
+  await pays(core, { provider: "claude" });
+  const { user } = await launch(core);
+  await screen.findByText(/Each call uses your plan\./);
+  await press(user, "General");
+  core.models.usedUp.add("claude");
+  await press(user, "Mailbox");
+  expect(await screen.findByText(/Each call likely costs less than \$0\.02\./)).toBeTruthy();
+});
+
 test.each(payers("$0.02"))("beside the switch that lets AI sort mail, with %s, the app says that each such mail is a call and what it costs", async (_, input, words) => {
   const core = connected();
   await pays(core, input);

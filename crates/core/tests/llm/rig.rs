@@ -7,8 +7,8 @@ use std::time::Duration;
 use findsyoujobs_core::clock::{Clock, Seam};
 use findsyoujobs_core::error::ErrorCode;
 use findsyoujobs_core::llm::{
-    Address, Call, Client, Failure, Format, Kind, Message, Progress, Provider, Reply, Request,
-    Role, Url, Usage,
+    Address, Call, Client, Engine, Failure, Format, Kind, Message, Progress, Provider, Reply,
+    Request, Role, Url, Usage,
 };
 use findsyoujobs_fake_llm::{FakeLlm, recorded_folder};
 use serde::Deserialize;
@@ -65,7 +65,7 @@ impl From<Preset> for Provider {
 /// The parts of a call that a test may change.
 pub struct Ask {
     pub provider: Provider,
-    pub at: Address,
+    pub engine: Engine,
     pub model: String,
     pub key: Option<String>,
     pub request: Request,
@@ -109,13 +109,13 @@ impl Rig {
         let base_url = Url::parse(base)?;
         Ok(Ask {
             provider: preset.into(),
-            at: Address {
+            engine: Engine::Http(Address {
                 format: match wire {
                     Wire::Chat => Format::OpenAiChat,
                     Wire::Messages => Format::Anthropic,
                 },
                 base_url,
-            },
+            }),
             model: MODEL.to_owned(),
             key: Some(KEY.to_owned()),
             request: Request {
@@ -135,7 +135,7 @@ impl Rig {
         self.said.send_replace(Vec::new());
         let call = Call {
             provider: ask.provider,
-            at: &ask.at,
+            engine: &ask.engine,
             model: &ask.model,
             key: ask.key.as_deref(),
             request: &ask.request,
@@ -278,6 +278,7 @@ impl From<Tokens> for Usage {
             tokens_cache_read: tokens.tokens_cache_read,
             tokens_cache_write: tokens.tokens_cache_write,
             cost_usd: tokens.cost_usd,
+            pays_extra: false,
         }
     }
 }

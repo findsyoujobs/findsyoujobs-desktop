@@ -40,7 +40,7 @@ The cached tokens are the CLI's own prompt, which a direct call doesn't send. At
 
 **The measured costs are higher, and the gap is unexplained in part ([AS29][as29], Open).** The old app's tailor cost a median $0.78 a resume on Opus 4.8 through the `claude` CLI [[E23]][ev23]. That is about 9 times the estimate for the same step on Opus 5.5. 3 causes are known. The CLI adds 2 to 3 times the app's own prompt to every call [[E1]][ev1]. The model's thinking tokens bill as output. Opus 4.8 lists at $5 and $25 a million tokens, against Opus 5.5's $4 and $20. Step 3 measures a direct call before any of these numbers reaches the candidate.
 
-**The candidate's subscription.** A candidate who pays for Claude or ChatGPT already can run the app's model calls through that subscription's command-line tool, at no extra charge. The limit is the subscription's usage cap. The old app's tailor bench stopped mid-run with "You've hit your session limit · resets 3:40am" (Fact [[E23]][ev23]). So the app spreads subscription work over the day and shows the cap it hit.
+**The candidate's subscription.** A candidate who pays for Claude already can run the app's model calls through that subscription's command-line tool, at no extra charge. The limit is the subscription's usage cap. Past the cap, Claude goes on for money if the account turned on paid extra usage. The app says so and counts those dollars as spend ([R3.6][u-r3-6]). A ChatGPT, Gemini or Grok subscription does not work yet, because its tool can't run with its own tools off ([R3.3][u-r3-3]). The old app's tailor bench stopped mid-run with "You've hit your session limit · resets 3:40am" (Fact [[E23]][ev23]). So the app spreads subscription work over the day and shows the cap it hit.
 
 ### 9.2 The browser and the machine
 
@@ -133,7 +133,7 @@ A middle path keeps the browser home: a hosted service that drives a helper on t
 | What the candidate brings | How the app uses it | What's known |
 |---|---|---|
 | An API key | The app's own HTTP client for 2 wire formats: Anthropic's Messages, and the OpenAI-style `/chat/completions`, which covers OpenAI, OpenRouter and local model servers. The key lives in the OS keychain | The old app ships both [[E1]][ev1] |
-| A subscription | The candidate's logged-in `claude` or `codex` CLI, run as a subprocess in an empty folder with the API-key variables removed, so it bills to the subscription | The old app ships it. The CLI adds 2 to 3 times the prompt to every call, and the subscription's cap stops work mid-run ([section 9.1][s9.1]) |
+| A subscription | The candidate's logged-in `claude` CLI, run as a subprocess in an empty folder with its own tools off and the API-key variables removed, so it bills to the subscription. A CLI whose tools can't be switched off is not run ([R3.3][u-r3-3]) | The old app ships it. The CLI adds 2 to 3 times the prompt to every call, and the subscription's cap stops work mid-run ([section 9.1][s9.1]) |
 | A local model | Any local server with the OpenAI-style format | Small local models failed at scoring: Laya gave every job nearly the same score ([section 4.7][s4.7]) |
 | An agent | The app offers its actions as MCP tools, so Claude Desktop, Claude Code, Codex or Cursor can drive it: "find 20 backend roles in Bengaluru, score them, and apply to the top 5" | An MCP server can be a local process or a remote service [[13]][r13]. Not built |
 | A workflow | The candidate's own steps, written as an Agent Skill that calls the app's MCP tools. Agent Skills is an open format: a folder with a `SKILL.md`, supported by many agent clients that the project lists on its site, Claude Code among them [[14]][r14] [[15]][r15] | career-ops is a workflow of this kind. Its support table lists 12 agent CLIs, Claude Code first [[16]][r16] [[E32]][ev32-careeropsmd] |
@@ -563,7 +563,7 @@ The canvas [Finds you jobs v0.1.0 screens][u-canvas] draws every screen, flow an
 
 | Axis | v0.1.0 | What v0.1.1 adds |
 |---|---|---|
-| AI access | An API key, a subscription CLI (`claude` or `codex`) or a local model ([section 10.3][s10.3]) | Managed: we run the model and count applications, and the candidate brings no key ([Flow 12][u-flowmanaged]) |
+| AI access | An API key, a subscription CLI (`claude`) or a local model ([section 10.3][s10.3]) | Managed: we run the model and count applications, and the candidate brings no key ([Flow 12][u-flowmanaged]) |
 | Job boards | Career pages first, then the boards of each target country ([R5.26][u-r5-26]). A board with its own Apply, such as Naukri, Indeed or Seek, uses the candidate's account there ([R11.45][u-r11-45], [Sources][u-setsources]) | Managed job search: our server scans career pages and the boards that need no sign-in. Shared jobs, only if study S5 shows thin scans ([board][u-v11shared]) |
 | LinkedIn | Optional. It adds referral asks and Easy Apply | Not settled. The maintainer waits on what v0.1.0's beta shows |
 | Mailbox | Optional. Without one, Casey asks for each verification code ([board][u-caseycode]) | Nothing |
@@ -589,7 +589,7 @@ The canvas [Finds you jobs v0.1.0 screens][u-canvas] draws every screen, flow an
 | User | Versions | Journey | Personas |
 |---|---|---|---|
 | Brings an API key and a resume | Both | [Flow 1][u-flow1], then [Flow 3][u-flow3] for a day of autopilot | [Arjun][u-arjun], [Dana][u-dana] |
-| Pays for Claude or ChatGPT | Both | Flow 1, with the subscription picked at the AI model step | [Kiran][u-kiran] |
+| Pays for Claude | Both | Flow 1, with the subscription picked at the AI model step | [Kiran][u-kiran] |
 | Has no resume | Both | [Flow 2][u-flow2] | [Priya][u-priya] |
 | Has no key and pays us | v0.1.1 | [Flow 12][u-flowmanaged]: sign in by email and a code, 10 free applications, then a monthly plan, an invite or a pasted key | [Leah][u-leah] |
 | Applies through Naukri, Indeed or Seek | Both | [Flow 14][u-flowboards]: sign in to the board once, in the app's Chrome | [Priya][u-priya], [Mei][u-mei] |
@@ -930,6 +930,8 @@ The price floor comes from study S7. Sonnet filled 649 submitted forms at a medi
 [u-s4]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-22-embedded-signin/README.md
 [u-s8]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-22-agent-clients/README.md
 [u-q-price]: README.md#21-open-questions
+[u-r3-3]: ../../specs/03-llm.md#r3-3
+[u-r3-6]: ../../specs/03-llm.md#r3-6
 [u-r7-25]: ../../specs/07-tailoring.md#r7-25
 [u-q-referral-friend]: README.md#21-open-questions
 [u-q-spend-cap]: README.md#21-open-questions

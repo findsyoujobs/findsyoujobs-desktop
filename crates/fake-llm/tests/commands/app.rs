@@ -1,4 +1,4 @@
-//! A subscription in the whole app: what the user sees of it.
+//! A subscription in the whole app: what the user connects, tests and gives work to.
 
 use std::error::Error;
 use std::path::PathBuf;
@@ -8,16 +8,21 @@ use std::time::Duration;
 use findsyoujobs_core::clock::{Clock, Seam};
 use findsyoujobs_core::dispatch::{ACTIONS, Ctx, Dispatcher};
 use findsyoujobs_core::error::{CoreError, ErrorCode};
+use findsyoujobs_core::event::Event;
 use findsyoujobs_core::llm::{Kind, Message, Request, Role, complete};
 use findsyoujobs_core::runner::dispatch_loop;
 use findsyoujobs_core::secrets::Secrets;
 use findsyoujobs_store::Store;
 use findsyoujobs_store::llm::{self as rows, Route};
+use findsyoujobs_store::ops::State;
 use serde_json::{Value, json};
 use tempfile::TempDir;
 use tokio::task::JoinHandle;
 
-use crate::rig::{CLAUDE, Folder, Outcome, PROMPT, START, SYSTEM};
+use crate::rig::{
+    CLAUDE, Folder, Outcome, PROMPT, START, SYSTEM, UNSUPPORTED, answer, call, extra_usage, has,
+    lines, pays_by_key, plays, signed_in, signed_out, soon,
+};
 
 /// The app on 1 data folder and 1 folder of tools, with its queue running.
 pub struct App {
@@ -77,6 +82,24 @@ impl App {
         Ok(row.ok_or("no such provider")?.clone())
     }
 
+    /// Presses Test, and waits for its end.
+    async fn test(&self, provider: &str) -> Result<Value, Box<dyn Error>> {
+        let mut events = self.ctx.events.subscribe();
+        self.call("llm.providers.test", json!({ "provider": provider }))
+            .await?;
+        let ended = async {
+            loop {
+                if let Event::OperationChanged { state, .. } = events.recv().await?
+                    && !matches!(state, State::Queued | State::Running)
+                {
+                    return Ok::<_, Box<dyn Error>>(());
+                }
+            }
+        };
+        soon(ended).await??;
+        Ok(self.known(provider).await?["connection"]["last_test"].clone())
+    }
+
     async fn work(&self) -> Result<String, CoreError> {
         let request = Request {
             kind: Kind::Score,
@@ -117,16 +140,82 @@ fn code<T>(outcome: Result<T, CoreError>) -> Option<ErrorCode> {
     outcome.err().map(|error| error.code())
 }
 
-/// A job posting could make a command-line tool run a command. The app starts none of them for work,
-/// whatever the store holds.
 #[tokio::test]
-async fn r3_3_a_plan_behind_a_tool_gets_no_work_and_its_tool_never_starts() -> Outcome {
-    for name in [CLAUDE, "codex", "agy", "grok"] {
+async fn r3_3_a_signed_in_tool_is_connected_with_no_key_and_does_all_the_work_at_no_cost() -> Outcome
+{
+    let app = App::new().await?;
+    app.folder
+        .install(CLAUDE, &plays(call(&lines(&answer("OK")))))?;
+    app.connect(CLAUDE).await?;
+    let connected = json!({ "base_url": null, "has_key": false, "key_hint": null, "refused": false, "last_test": null });
+    let known = app.known(CLAUDE).await?;
+    assert_eq!(known["connection"], connected);
+    assert_eq!(known["billing"], "plan");
+    let routes = app.call("llm.routes.get", json!({})).await?;
+    let routes = routes["routes"].as_array().ok_or("no routes")?;
+    let given: Vec<_> = routes
+        .iter()
+        .map(|route| (&route["provider"], &route["model"]))
+        .collect();
+    let (claude, quick, careful) = (
+        json!(CLAUDE),
+        json!("claude-haiku-5-5"),
+        json!("claude-sonnet-5-6"),
+    );
+    let (quick, careful) = ((&claude, &quick), (&claude, &careful));
+    let expected = [
+        quick, careful, careful, quick, quick, quick, careful, careful, quick,
+    ];
+    assert_eq!(given, expected, "{routes:?}");
+
+    let test = app.test(CLAUDE).await?;
+    assert_eq!(test["state"], "succeeded", "{test}");
+    assert_eq!(test["answer"]["cost_source"], "plan");
+    assert_eq!(test["answer"]["cost_usd"], 0.0);
+    assert_eq!(app.work().await?, "OK");
+
+    let ledger = app.ledger().await?;
+    assert_eq!(ledger.len(), 2);
+    for row in &ledger {
+        assert_eq!(row["provider"], CLAUDE);
+        assert_eq!(row["state"], "ok");
+        assert_eq!(row["cost_source"], "plan");
+        assert_eq!(row["cost_usd"], 0.0);
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn r3_3_a_tool_that_can_not_work_is_refused_and_changes_nothing() -> Outcome {
+    let app = App::new().await?;
+    assert_eq!(code(app.connect(CLAUDE).await), Some(ErrorCode::CliMissing));
+    app.folder.install(CLAUDE, &json!([signed_out()]))?;
+    assert_eq!(
+        code(app.connect(CLAUDE).await),
+        Some(ErrorCode::CliSignedOut)
+    );
+    app.folder.install(CLAUDE, &json!([signed_in()]))?;
+    for extra in ["key", "base_url"] {
+        let input = json!({ "provider": CLAUDE, extra: "http://a.b" });
+        let refused = code(app.call("llm.providers.connect", input).await);
+        assert_eq!(refused, Some(ErrorCode::InvalidInput), "{extra}");
+    }
+    assert_eq!(app.known(CLAUDE).await?["connection"], Value::Null);
+    Ok(())
+}
+
+/// `codex`, `agy` and `grok` have no documented way to run with their own tools off, so a job posting
+/// could make them run a command. The app starts none of them, whatever the store holds.
+#[tokio::test]
+async fn r3_3_a_tool_that_can_not_run_with_its_tools_off_is_refused_and_never_started() -> Outcome {
+    for name in UNSUPPORTED {
         let app = App::new().await?;
         app.folder.install(name, &json!([{}]))?;
         let known = app.known(name).await?;
         assert_eq!(known["is_supported"], false, "{name}");
+        assert_eq!(known["command"], Value::Null, "{name}");
         let refused = Some(ErrorCode::CliUnsupported);
+        assert_eq!(code(app.check(name).await), refused, "{name}");
         assert_eq!(code(app.connect(name).await), refused, "{name}");
         assert_eq!(app.known(name).await?["connection"], Value::Null, "{name}");
 
@@ -146,6 +235,7 @@ async fn r3_3_a_plan_behind_a_tool_gets_no_work_and_its_tool_never_starts() -> O
         for (action, input) in [
             ("llm.providers.connect", provider.clone()),
             ("llm.providers.test", provider.clone()),
+            ("llm.subscriptions.check", provider.clone()),
             ("llm.models.list", provider),
             (
                 "llm.routes.set",
@@ -164,21 +254,186 @@ async fn r3_3_a_plan_behind_a_tool_gets_no_work_and_its_tool_never_starts() -> O
         assert!(app.folder.log(name)?.is_empty(), "{name} was started");
     }
     let app = App::new().await?;
-    for name in ["anthropic", "openai", "zai-coding", "local"] {
+    for name in [CLAUDE, "anthropic", "openai", "zai-coding", "local"] {
         assert_eq!(app.known(name).await?["is_supported"], true, "{name}");
     }
     Ok(())
 }
 
 /// The app never turns to another provider by itself, not even to one that would work.
+#[tokio::test]
+async fn r3_3_a_tool_that_is_gone_fails_the_work_and_nothing_takes_its_place() -> Outcome {
+    let app = App::new().await?;
+    app.folder
+        .install(CLAUDE, &plays(call(&lines(&answer("OK")))))?;
+    app.connect(CLAUDE).await?;
+    let local = json!({ "provider": "local", "base_url": "http://127.0.0.1:9/v1" });
+    app.call("llm.providers.connect", local).await?;
+    app.folder.remove(CLAUDE)?;
+    assert_eq!(code(app.work().await), Some(ErrorCode::CliMissing));
+    assert!(app.ledger().await?.is_empty());
+    Ok(())
+}
+
 /// The user can sign in with an API key, or out, after Connect. Each would change who pays.
+#[tokio::test]
+async fn r3_4_the_sign_in_is_checked_before_every_call_and_not_only_at_connect() -> Outcome {
+    let app = App::new().await?;
+    let good = call(&lines(&answer("OK")));
+    app.folder.install(CLAUDE, &plays(good.clone()))?;
+    app.connect(CLAUDE).await?;
+    assert_eq!(app.work().await?, "OK");
+    for (sign_in, refusal) in [
+        (pays_by_key(), ErrorCode::CliPaysPerCall),
+        (signed_out(), ErrorCode::CliSignedOut),
+    ] {
+        app.folder.install(CLAUDE, &json!([good, sign_in]))?;
+        assert_eq!(code(app.work().await), Some(refusal));
+        let test = app.test(CLAUDE).await?;
+        assert_eq!(test["state"], "failed", "{test}");
+        assert_eq!(test["error_code"], refusal.to_string(), "{test}");
+    }
+    let asked = app.folder.log(CLAUDE)?;
+    let prompts = asked.iter().filter(|start| has(start, "-p")).count();
+    assert_eq!(prompts, 1, "a refused call sent its prompt");
+    assert_eq!(app.ledger().await?.len(), 1, "a refused call was billed");
+    app.folder.install(CLAUDE, &plays(good))?;
+    assert_eq!(app.work().await?, "OK");
+    Ok(())
+}
+
 /// The plan is used up and the account pays for more, so the call costs money.
+#[tokio::test]
+async fn r3_6_paid_extra_usage_is_counted_as_spend_and_never_as_the_plan() -> Outcome {
+    let app = App::new().await?;
+    let extra = |usd: Value| {
+        let limits =
+            json!({ "status": "rejected", "isUsingOverage": true, "overageStatus": "allowed" });
+        plays(call(&extra_usage("OK", limits, usd)))
+    };
+    app.folder.install(CLAUDE, &extra(json!(0.42)))?;
+    app.connect(CLAUDE).await?;
+    assert_eq!(app.known(CLAUDE).await?["billing"], "plan");
+    let test = app.test(CLAUDE).await?;
+    assert_eq!(test["answer"]["cost_source"], "extra_usage", "{test}");
+    assert_eq!(test["answer"]["cost_usd"], 0.42, "{test}");
+    assert_eq!(app.known(CLAUDE).await?["billing"], "per_call");
+    assert_eq!(app.work().await?, "OK");
+
+    app.folder.install(CLAUDE, &extra(Value::Null))?;
+    assert_eq!(app.work().await?, "OK");
+    let ledger = app.ledger().await?;
+    let costs: Vec<_> = ledger
+        .iter()
+        .map(|row| (&row["cost_source"], &row["cost_usd"]))
+        .collect();
+    let source = json!("extra_usage");
+    let expected = [json!(0.42), json!(0.42), Value::Null];
+    assert_eq!(costs, expected.each_ref().map(|usd| (&source, usd)));
+    let usage = app.call("usage.summary", json!({ "by": "day" })).await?;
+    assert_eq!(usage["total"]["paid"], 2, "{usage}");
+    assert_eq!(usage["total"]["plan"], 0, "{usage}");
+    assert_eq!(usage["total"]["unpriced"], 1, "{usage}");
+    assert_eq!(usage["total"]["spend_usd"], 0.84, "{usage}");
+
+    app.folder
+        .install(CLAUDE, &plays(call(&lines(&answer("OK")))))?;
+    assert_eq!(app.work().await?, "OK");
+    assert_eq!(app.known(CLAUDE).await?["billing"], "plan");
+    Ok(())
+}
+
 /// Claude can go on for money, and it says so only during the call. So the app does not know what a call
 /// cost if Claude did not end it.
-/// The app reads a new resume by itself, so a spend limit stops that call once the plan costs money.
-/// The UI draws 1 row per company.
 #[tokio::test]
-async fn r4_31_each_provider_names_its_company() -> Outcome {
+async fn r3_6_a_call_that_broke_off_is_never_counted_as_covered_by_the_plan() -> Outcome {
+    let app = App::new().await?;
+    app.folder
+        .install(CLAUDE, &plays(call(&lines(&answer("OK")[..1]))))?;
+    app.connect(CLAUDE).await?;
+    assert_eq!(code(app.work().await), Some(ErrorCode::UnknownReply));
+
+    let refused = json!({ "type": "result", "subtype": "success", "is_error": true, "api_error_status": 400, "result": "no" });
+    app.folder
+        .install(CLAUDE, &plays(call(&lines(&[refused]))))?;
+    assert_eq!(code(app.work().await), Some(ErrorCode::BadRequest));
+
+    let ledger = app.ledger().await?;
+    let costs: Vec<_> = ledger
+        .iter()
+        .map(|row| (&row["cost_source"], &row["cost_usd"]))
+        .collect();
+    let (unknown, plan) = (json!("unknown"), json!("plan"));
+    assert_eq!(costs, [(&unknown, &Value::Null), (&plan, &json!(0.0))]);
+    Ok(())
+}
+
+/// The app reads a new resume by itself, so a spend limit stops that call once the plan costs money.
+#[tokio::test]
+async fn r3_20_paid_extra_usage_stops_at_a_spend_limit_and_a_plan_that_covers_the_call_does_not()
+-> Outcome {
+    for is_extra in [false, true] {
+        let app = App::new().await?;
+        let titles = r#"{"titles":["Cook"]}"#;
+        let limits = json!({ "status": "allowed", "isUsingOverage": is_extra });
+        let answer = extra_usage(titles, limits, json!(0.42));
+        app.folder.install(CLAUDE, &plays(call(&answer)))?;
+        let limit = json!({ "spend_limit_day_usd": 0.4 });
+        app.call("settings.update", limit).await?;
+        app.connect(CLAUDE).await?;
+        app.test(CLAUDE).await?;
+        let mut events = app.ctx.events.subscribe();
+        let resume = json!({ "markdown": "# Asha Raman", "source_format": "typed" });
+        app.call("resume.save", resume).await?;
+        let stands = async {
+            loop {
+                let prefs = app.call("prefs.get", json!({})).await?;
+                let state = prefs["titles_call"]["state"].clone();
+                if state != "queued" && state != "running" {
+                    return Ok::<_, Box<dyn Error>>(state);
+                }
+                events.recv().await?;
+            }
+        };
+        let stands = soon(stands).await??;
+        let holds = app.call("llm.holds.list", json!({})).await?;
+        let expected = match is_extra {
+            true => (json!("waiting"), json!("spend_limit_day")),
+            false => (json!("succeeded"), Value::Null),
+        };
+        assert_eq!((stands, holds["holds"][0]["reason"].clone()), expected);
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn r3_9_a_plan_that_is_used_up_holds_its_work_until_it_resets() -> Outcome {
+    let app = App::new().await?;
+    let limit = json!({ "type": "rate_limit_event", "rate_limit_info": { "status": "rejected", "resetsAt": START / 1000 + 7_200 } });
+    let used_up = json!({ "on": ["-p"], "out": lines(&[limit]), "hangs": true });
+    app.folder.install(CLAUDE, &plays(used_up))?;
+    app.connect(CLAUDE).await?;
+    let failed = code(soon(app.work()).await?);
+    assert_eq!(failed, Some(ErrorCode::QuotaExceeded));
+    let holds = app.call("llm.holds.list", json!({})).await?;
+    assert_eq!(holds["holds"][0]["reason"], "quota_exceeded", "{holds}");
+    assert_eq!(holds["holds"][0]["until"], START + 7_200_000, "{holds}");
+    Ok(())
+}
+
+#[tokio::test]
+async fn r3_11_a_plan_lists_the_models_the_app_knows() -> Outcome {
+    let app = App::new().await?;
+    let list = app
+        .call("llm.models.list", json!({ "provider": CLAUDE }))
+        .await?;
+    assert_eq!(list["models"][0], "claude-haiku-5-5");
+    Ok(())
+}
+
+/// The UI draws 1 row per company, and learns from the core how to install a tool and sign in.
+#[tokio::test]
+async fn r4_31_each_provider_names_its_company_and_the_tool_its_help() -> Outcome {
     let app = App::new().await?;
     for (provider, company) in [
         (CLAUDE, "anthropic"),
@@ -195,6 +450,9 @@ async fn r4_31_each_provider_names_its_company() -> Outcome {
     ] {
         let known = app.known(provider).await?;
         assert_eq!(known["company"], company, "{provider}");
+        assert_eq!(known["command"].is_object(), provider == CLAUDE);
     }
+    let claude = app.known(CLAUDE).await?;
+    assert_eq!(claude["command"]["sign_in"], "claude auth login");
     Ok(())
 }

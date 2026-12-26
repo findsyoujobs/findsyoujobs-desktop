@@ -494,6 +494,7 @@ impl From<ChatUsage> for Usage {
             tokens_cache_read: details.cached_tokens,
             tokens_cache_write: details.cache_write_tokens,
             cost_usd: usage.cost,
+            pays_extra: false,
         }
     }
 }
@@ -598,6 +599,7 @@ impl From<MessagesUsage> for Usage {
             tokens_cache_read: usage.cache_read_input_tokens,
             tokens_cache_write: usage.cache_creation_input_tokens,
             cost_usd: usage.cost,
+            pays_extra: false,
         }
     }
 }

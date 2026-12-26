@@ -788,8 +788,6 @@ The Help chat's header reads "Help" and "Tours and how-to".
 |---|---|---|
 | "Claude · your Max plan, through the claude command" | "Ready · signed in, checked with 1 call" | "Sonnet 5.5" ("Answers in about 3s. What Casey uses."), "Opus 5.5" ("Slower, better on long plans."), "Haiku 5.5" ("Fastest, for short questions.") |
 | "An Anthropic API key" | "Key saved · paid per call" | "Sonnet 5.5" ("Paid per call, about $0.01 a turn.") |
-| "Codex · your ChatGPT plan, through the codex command" | "Installed, not signed in." | "Sign in" |
-| "Gemini · your Google plan, through the agy command" | "Not installed on this Mac." | "How to install" |
 | "OpenRouter" | "Key saved · 320 models, paid per call" | "Choose" |
 | "A model on this computer" | "Not set up. Nothing leaves your machine with one." | "Set up" |
 
@@ -840,7 +838,7 @@ A column's tip reads "14: $0.56, so far". The axis line reads "Dollars a day. Th
 
 **By provider and model.** The columns are "Provider and model", "Calls", "Tokens in", "Out", "Spend" and "Cost from". Rows: "Your Anthropic key" (each model, "The app's price list, checked Dec 1"), "Your Claude Max plan" (Sonnet 5.5, through the claude command, "On your plan", "The plan charges no money per call"), and "OpenRouter" (z-ai/glm-4.6, "Reported by OpenRouter"). The footer row is "All providers", with "12 calls of the 1,611 have no price".
 
-**What your plans covered.** A Claude row: "Claude Max, through the claude command", "This week 41% used · resets Sunday 3:40 am" with a bar, "Reported by the claude command at 11:02 today.", "140 calls, about $3.26 at your key's prices. They are not in the $7.78 above." and "About 12,000 of the 16,000 input tokens in a call are the command's own prompt. Straight through your key the same work would be about $2.76." A Codex row: "Codex, your ChatGPT plan. Installed, not signed in." with "Sign in". The line reads "A plan reports a share used, not dollars."
+**What your plans covered.** A Claude row: "Claude Max, through the claude command", "This week 41% used · resets Sunday 3:40 am" with a bar, "Reported by the claude command at 11:02 today.", "140 calls, about $3.26 at your key's prices. They are not in the $7.78 above." and "About 12,000 of the 16,000 input tokens in a call are the command's own prompt. Straight through your key the same work would be about $2.76." The line reads "A plan reports a share used, not dollars."
 
 **Your limits.** "Stop the app's own work at" a "$25.00" field "a month" (named "Spend limit a month, in dollars"), with "$7.78 of $25.00 used in December. It resets on January 1." Then "and at" a "$3.00" field "a day", with "$0.56 of $3.00 used today. It resets at midnight where you are." The switch "Tell me at 80% of a limit" reads "1 notification, once per limit per month." The section ends with "At a limit, autopilot stops starting paid model work. Scans, reads and anything you press keep going."
 
@@ -950,8 +948,7 @@ The group "Set by your country" follows.
 | "Claude" | "Your Max plan, through the claude command 2.1.340." | "Ready", "Test", "Remove" |
 | "An Anthropic API key" | "sk-ant-…4f2a, in your Keychain. $7.78 in December." | "Ready", "Test", "Remove" |
 | "OpenRouter" | "sk-or-v1-…3c7e, in your Keychain. 320 models." | "Ready", "Test", "Remove" |
-| "Codex" | "Your ChatGPT plan, through the codex command 0.98.0." | "Sign in needed" (warn), "Sign in" |
-| "Gemini" | "Your Google plan, through the agy command." | "Not installed" (`mute`), "How to install" |
+| "Codex", "Gemini" and "Grok" | Why the app can't use the plan ([section 4.2][s-onb]) | "Not supported yet" (`fill`) |
 | "A model on this computer" | "No server address set." Tooltip "Nothing leaves your Mac with a model that runs on it." | "Not set up" (`mute`), "Set up" |
 
 A refused key (`SetModelsBad`) reads "Refused 5 calls in a row, so the app stopped calling it.", with the pill "Paused 42 s" (`bad`), "Paste a new key" (primary), "Remove", and the code `auth_failed · 401 invalid x-api-key · 5 calls, 10:19 to 10:21 · sk-ant-…4f2a`. The banner (`bad`, alert icon) reads "Your Anthropic key was refused 5 calls in a row, so paid model work stopped" and "Paste a fresh key and the 3 queued scoring runs and 1 tailor start where they left off. Casey keeps answering on your Max plan.", with "Paste a new key", "Route this work to your Max plan" and the code `auth_failed · 401 invalid x-api-key · 5 calls, 10:19 to 10:21`.
@@ -1249,7 +1246,7 @@ The canvas leaves these out, or draws them 2 ways. Each rule is a Decision taken
 | The focus ring | A visible 2 px `acc` ring with a 2 px offset on every control | The canvas draws no focus style, and [section 7][s-a11y] needs one |
 | The app's name at the start of a row | The About row reads "Finds you jobs 0.1.0". The wordmark stays "finds you jobs." | `AGENTS.md` names the app "Finds you jobs", lowercase only inside a sentence. The wordmark is a logo |
 | The spend limit in `CaseyLimit` | The card names the limit that was reached, a month or a day, for all paid work: "Your daily spend limit is reached", "You set $3.00 a day, and today used $3.02. Raise the limit, or the work waits until midnight.", with "Raise the limit" and "Wait until midnight". At the monthly limit it reads "monthly", "this month" and "until the 1st" | The coordinator's ruling, 2026-12-23. `CaseyLimit` drew "$10 a week for your Anthropic key", and Usage and Settings' "Your spend limits", the 2 screens that set and show the limits, draw only a month and a day for all paid work ([R3.20][R3.20]). No screen can set a weekly limit for 1 key |
-| The command behind the Gemini row | The Gemini rows read "through the agy command", and "How to install" shows the `agy` install line. The row name "Gemini" and its mark stay | The coordinator's ruling, 2026-12-23. Google's developer blog says the Gemini CLI stopped serving Google AI Pro and Ultra plans on June 18, 2026 ([Google's notice][g-agy]), and `agy` 1.6.3 answered on a Google plan ([agy runs][agy-runs]) |
+| The Codex, Gemini and Grok plans | Their rows say "Not supported yet" and why. The boards draw Codex signed out and Gemini not installed. The menu of Casey's model and Usage have no row for them | The coordinator's ruling, 2026-12-26. No maker of the 3 tools documents a way to switch off every tool, and a job posting can ask one to run a command ([step 3 section 5.1][s03-command]) |
 | "Cost from" for OpenRouter, and for a model on this computer | An OpenRouter row reads "Reported by OpenRouter", and a model on this computer reads "On this computer". A call with no cost reads "Not known", and the footer counts it | The coordinator's ruling, 2026-12-23. Usage drew OpenRouter's z-ai/glm-4.6 as "Not known". OpenRouter reported `usage.cost` on every call that ended, GLM-5.3 Flash included, and the cost of each killed call by its lookup ([run log][or-cost], [kill runs][or-kill]) |
 | A run that waits with no question | A run that waits on a provider's hold that posts no Casey message, such as the circuit, a plan's cap or a lost network, reads "Working" in Activity's "How it ended" | Activity draws "Casey asked" for a run that waits, and these holds ask the candidate nothing ([spec 03 section 5.4][s03-holds]) |
 | A key past its own limit | Casey's card takes `CaseyFailed`'s form in warn: "Your OpenRouter key reached its own limit", "The key's limit at openrouter.ai is used up. Raise it there and press Try again, or paste another key.", with "Try again", "Paste a new key" and "Show details" | The canvas draws a refused key and a spend limit of the app, and no limit that the provider keeps for 1 key. The words name the provider and its site ([R3.21][R3.21]) |
@@ -1445,10 +1442,9 @@ If the candidate quits during onboarding, the next launch reopens it at the firs
 [s2-5.9]: 02-store-and-runner.md#59-the-ui
 [R3.20]: 03-llm.md#r3-20
 [R3.21]: 03-llm.md#r3-21
+[s03-command]: 03-llm.md#51-the-module
 [d-9.1]: ../docs/design/product-and-build.md#91-the-model-is-the-main-cost
 [s03-holds]: 03-llm.md#54-retries-holds-and-the-circuit
-[g-agy]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-23-step-03-prototypes/out/docs/google-gemini-cli-to-agy.png
-[agy-runs]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-23-step-03-prototypes/out/cli2/agy-stdin.json
 [or-cost]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-23-step-03-prototypes/out/live-run.txt
 [or-kill]: https://github.com/findsyoujobs/findsyoujobs-lab/tree/main/coding-agent/evidence/2026-12-23-step-03-prototypes/out/kill
 [s7.8]: ../docs/design/browser-and-safety.md#78-risk-signals-and-pauses

@@ -1,10 +1,10 @@
 import type { Input } from "../api/client";
-import type { Billing, Company, ErrorCode, Kind, KnownProvider, LastTest, Operation, Provider, Providers, Route, TestAnswer } from "../api/types";
+import type { Billing, Company, ErrorCode, Kind, KnownProvider, LastTest, Operation, Provider, Providers, Route, Subscription, TestAnswer } from "../api/types";
 
 const kinds: readonly Kind[] = ["score", "tailor", "cover", "research", "extract", "draft", "apply", "chat", "mail"];
-type Preset = { company: Company; address?: string; billing?: Billing; unsupported?: true };
+type Preset = { company: Company; address?: string; sign_in?: string; billing?: Billing; unsupported?: true };
 const presets: Readonly<Record<Provider, Preset>> = {
-  claude: { company: "anthropic", billing: "plan", unsupported: true },
+  claude: { company: "anthropic", sign_in: "claude auth login" },
   anthropic: { company: "anthropic", address: "https://anthropic.example" },
   codex: { company: "openai", billing: "plan", unsupported: true },
   openai: { company: "openai", address: "https://openai.example/v1" },
@@ -19,7 +19,7 @@ const presets: Readonly<Record<Provider, Preset>> = {
   local: { company: "local", billing: "free" },
 };
 const offered: Readonly<Record<Provider, readonly string[]>> = {
-  claude: [],
+  claude: ["claude-small", "claude-large"],
   anthropic: ["claude-small", "claude-large"],
   codex: [],
   openai: ["gpt-small"],
@@ -33,6 +33,7 @@ const offered: Readonly<Record<Provider, readonly string[]>> = {
   opencode: ["glm-small"],
   local: ["llama"],
 };
+const signInErrors = { missing: "cli_missing", signed_out: "cli_signed_out", pays_per_call: "cli_pays_per_call" } as const satisfies Partial<Record<Subscription["state"], ErrorCode>>;
 /** An error as the core sends it. */
 function refusal(code: ErrorCode): Error {
   return Object.assign(new Error(code), { code, detail: "" });
@@ -43,8 +44,11 @@ export const goodAnswer: TestAnswer = { model: "open/small", latency_ms: 1240, c
 /** The core's AI models as the app sees them: what each connect, test and route leaves behind. `waits` tells if a kept resume was not read yet. */
 export function fakeModels(waits: () => boolean) {
   const connected = new Map<Provider, NonNullable<KnownProvider["connection"]>>();
+  const plans = new Map<Provider, Partial<Subscription>>();
   /** How the next tests of a provider end. With nothing here each one works at once, and "waits" leaves it to `end`. */
   const verdicts = new Map<Provider, ErrorCode | "waits">();
+  /** The plans that are used up, whose calls go on for money. */
+  const usedUp = new Set<Provider>();
   let routes: Route[] = kinds.map((kind) => ({ kind, provider: null, model: null }));
   let tests = 0;
 
@@ -53,18 +57,26 @@ export function fakeModels(waits: () => boolean) {
     return {
       prices_checked: "2026-12-24",
       providers: names.map((provider) => {
-        const { company, address = null, billing = "per_call", unsupported } = presets[provider];
+        const { company, address = null, sign_in, billing: usual = sign_in === undefined ? "per_call" : "plan", unsupported } = presets[provider];
+        const billing = usedUp.has(provider) ? "per_call" : usual;
+        const command = sign_in === undefined ? null : { sign_in, install_page: `https://${provider}.example/install` };
         const keys_page = address && `https://${provider}.example/keys`;
-        return { provider, company, billing, is_supported: !unsupported, default_base_url: address, keys_page, connection: connected.get(provider) ?? null };
+        return { provider, company, billing, is_supported: !unsupported, default_base_url: address, keys_page, command, connection: connected.get(provider) ?? null };
       }),
     };
   }
 
+  function check(provider: Provider): Subscription {
+    return { provider, state: "missing", account: null, plan: null, ...plans.get(provider) };
+  }
+
   function connect({ provider, key, base_url }: Input<"llm.providers.connect">): Providers {
-    const { address = null, unsupported } = presets[provider];
+    const { address = null, sign_in, unsupported } = presets[provider];
+    const { state } = check(provider);
     if (unsupported) throw refusal("cli_unsupported");
+    if (sign_in !== undefined && state !== "signed_in") throw refusal(signInErrors[state]);
     if (routes.every((route) => route.provider === null)) routeAll({ provider, model: null });
-    connected.set(provider, { base_url: base_url || (address ?? ""), has_key: Boolean(key), key_hint: key ? `…${key.slice(-4)}` : null, refused: false, last_test: null });
+    connected.set(provider, { base_url: base_url || address, has_key: Boolean(key), key_hint: key ? `…${key.slice(-4)}` : null, refused: false, last_test: null });
     return providers();
   }
 
@@ -126,7 +138,9 @@ export function fakeModels(waits: () => boolean) {
   }
 
   return {
+    plans,
     verdicts,
+    usedUp,
     /** Ends the last test of `provider`, and gives the event the core sends for it. */
     end,
     /** The provider refuses its key in real work, and not in a test. */
@@ -146,6 +160,8 @@ export function fakeModels(waits: () => boolean) {
           return test((input as Input<"llm.providers.test">).provider);
         case "llm.models.list":
           return { models: offered[(input as Input<"llm.models.list">).provider], checked: null };
+        case "llm.subscriptions.check":
+          return check((input as Input<"llm.subscriptions.check">).provider);
         case "llm.routes.set_all":
           routeAll(input as Input<"llm.routes.set_all">);
           return {};

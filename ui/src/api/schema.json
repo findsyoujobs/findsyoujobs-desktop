@@ -801,6 +801,25 @@
       "title": "Column",
       "type": "object"
     },
+    "Command": {
+      "description": "How the candidate gets a command-line tool ready.",
+      "properties": {
+        "install_page": {
+          "description": "The maker's own page on how to install it.",
+          "type": "string"
+        },
+        "sign_in": {
+          "description": "What they type in a terminal to sign in.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "sign_in",
+        "install_page"
+      ],
+      "title": "Command",
+      "type": "object"
+    },
     "Company": {
       "description": "Who the candidate pays. A company can offer a plan and an API key.",
       "oneOf": [
@@ -898,8 +917,11 @@
     "ConnectedProvider": {
       "properties": {
         "base_url": {
-          "description": "The address the app calls.",
-          "type": "string"
+          "description": "The address the app calls, or null for a plan.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "has_key": {
           "description": "The candidate gave a key when they connected it.",
@@ -924,7 +946,7 @@
           "description": "Null until this connection is tested."
         },
         "refused": {
-          "description": "A call since the key was connected ended in `auth_failed`, and none worked after it. No work can go\nthrough it until the candidate gives a new key.",
+          "description": "A call since the key or the plan was connected ended in `auth_failed`, and none worked after it. No\nwork can go through it until the candidate gives a new key or signs in again.",
           "type": "boolean"
         }
       },
@@ -960,6 +982,11 @@
         {
           "const": "plan",
           "description": "A plan covers it, so it adds nothing to the spend.",
+          "type": "string"
+        },
+        {
+          "const": "extra_usage",
+          "description": "The plan was used up and the account pays for more, as the tool reports it.",
           "type": "string"
         },
         {
@@ -1104,6 +1131,9 @@
         "address_invalid",
         "key_invalid",
         "key_missing",
+        "cli_missing",
+        "cli_signed_out",
+        "cli_pays_per_call",
         "cli_unsupported",
         "keychain_unavailable",
         "score_unparseable",
@@ -2545,7 +2575,19 @@
     "KnownProvider": {
       "properties": {
         "billing": {
-          "$ref": "#/$defs/Billing"
+          "$ref": "#/$defs/Billing",
+          "description": "Who pays for the next call, as far as the last one says. A plan that is used up can go on for money."
+        },
+        "command": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Command"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The command-line tool behind a plan that the app runs, or null."
         },
         "company": {
           "$ref": "#/$defs/Company"
@@ -2569,7 +2611,7 @@
           ]
         },
         "is_supported": {
-          "description": "Whether the app gives it work.",
+          "description": "Whether the app gives it work. If not, the provider's own tool can't turn its tools off, so the app\nnever starts it.",
           "type": "boolean"
         },
         "keys_page": {
@@ -2590,6 +2632,7 @@
         "is_supported",
         "default_base_url",
         "keys_page",
+        "command",
         "connection"
       ],
       "title": "KnownProvider",
@@ -3858,7 +3901,7 @@
         },
         {
           "const": "claude",
-          "description": "A Claude plan, through Claude Code. The app does not run it.",
+          "description": "A Claude plan, through Claude Code.",
           "type": "string"
         },
         {

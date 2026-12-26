@@ -7,7 +7,8 @@ use serde::Serialize;
 
 use super::Provider;
 use super::settings::ProviderInput;
-use super::tools::SignIn;
+use super::tools::{Installed, PROGRAM, SignIn};
+use crate::clock::Clock;
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
 
@@ -37,8 +38,8 @@ pub enum SubscriptionState {
 /// The input is a provider that has a tool. It makes no call to a model.
 pub async fn check(ctx: Ctx, input: ProviderInput) -> Result<Subscription, CoreError> {
     let provider = input.provider;
+    provider.supported()?;
     if provider != Provider::Claude {
-        provider.supported()?;
         let detail = format!("{} is no plan of a tool", provider.name());
         return Err(CoreError::new(ErrorCode::InvalidInput, detail));
     }
@@ -55,5 +56,25 @@ pub async fn check(ctx: Ctx, input: ProviderInput) -> Result<Subscription, CoreE
         state,
         account,
         plan,
+    })
+}
+
+/// Fails unless the tool is signed in to a plan now. The candidate can sign out, or sign in with an API
+/// key, at any time, so the app asks before every call.
+pub(super) async fn on_a_plan(clock: &Clock, tool: &Installed) -> Result<(), CoreError> {
+    let (code, why) = match tool.sign_in(clock).await? {
+        SignIn::Plan { .. } => return Ok(()),
+        SignIn::Nobody => (ErrorCode::CliSignedOut, "nobody is signed in to"),
+        SignIn::PaysPerCall => (ErrorCode::CliPaysPerCall, "an API key pays for"),
+    };
+    Err(CoreError::new(code, format!("{why} {PROGRAM}")))
+}
+
+/// The tool as a call needs it.
+pub(super) async fn installed(ctx: &Ctx) -> Result<Installed, CoreError> {
+    let found = ctx.tools.find(&ctx.clock).await?;
+    found.ok_or_else(|| {
+        let detail = format!("{PROGRAM} is not on this computer");
+        CoreError::new(ErrorCode::CliMissing, detail)
     })
 }

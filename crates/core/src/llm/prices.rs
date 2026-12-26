@@ -31,6 +31,8 @@ pub enum CostSource {
     PriceList,
     /// A plan covers it, so it adds nothing to the spend.
     Plan,
+    /// The plan was used up and the account pays for more, as the tool reports it.
+    ExtraUsage,
     /// A model on this computer.
     Local,
     Unknown,
@@ -42,6 +44,7 @@ impl CostSource {
             Self::Provider => "provider",
             Self::PriceList => "price_list",
             Self::Plan => "plan",
+            Self::ExtraUsage => "extra_usage",
             Self::Local => "local",
             Self::Unknown => "unknown",
         }
@@ -80,9 +83,14 @@ pub enum Billing {
 }
 
 impl Billing {
-    pub(super) fn of(provider: Provider) -> Self {
+    /// `pays_extra` says that the provider's last call was one that its plan did not cover.
+    pub(super) fn of(provider: Provider, pays_extra: bool) -> Self {
         match CostSource::usual(provider) {
-            CostSource::Provider | CostSource::PriceList | CostSource::Unknown => Self::PerCall,
+            _ if pays_extra => Self::PerCall,
+            CostSource::Provider
+            | CostSource::PriceList
+            | CostSource::ExtraUsage
+            | CostSource::Unknown => Self::PerCall,
             CostSource::Plan => Self::Plan,
             CostSource::Local => Self::Free,
         }
@@ -110,7 +118,8 @@ impl Cost {
 }
 
 /// The cost of a call that got as far as `reach`. It is never a guess: a call that broke off has a
-/// known cost only when the provider reported one.
+/// known cost only when the provider reported one. Claude can go on for money once its plan is used up, so
+/// its plan covers only a call that Claude ended.
 pub(super) fn cost(
     provider: Provider,
     own_address: bool,
@@ -118,6 +127,12 @@ pub(super) fn cost(
     usage: &Usage,
     reach: Reach,
 ) -> Cost {
+    if usage.pays_extra {
+        return Cost {
+            usd: usage.cost_usd,
+            source: CostSource::ExtraUsage,
+        };
+    }
     let usual = CostSource::usual(provider);
     if usual == CostSource::Local || reach == Reach::Refused {
         return Cost::nothing(usual);
@@ -132,7 +147,10 @@ pub(super) fn cost(
         return Cost::UNKNOWN;
     }
     if usual == CostSource::Plan {
-        return Cost::nothing(usual);
+        return match (provider, reach) {
+            (Provider::Claude, Reach::BrokeOff) => Cost::UNKNOWN,
+            _ => Cost::nothing(usual),
+        };
     }
     let listed = match reach {
         Reach::Whole => price_of(provider, model).and_then(|price| price.of(usage)),

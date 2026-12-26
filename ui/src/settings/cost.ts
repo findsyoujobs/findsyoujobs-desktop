@@ -1,4 +1,4 @@
-import type { Billing, KnownProvider } from "../api/types";
+import type { Billing, CostSource, KnownProvider } from "../api/types";
 import { dollars } from "../dollars";
 import type { Translate } from "../i18n/i18n";
 import type { Ready } from "../shell";
@@ -22,6 +22,14 @@ export function eachCost(shell: Ready, models: ModelsState, work: Work): string 
 /** What 1 more call to a provider likely costs, whatever its work. */
 export function anyCost(shell: Ready, { billing }: KnownProvider): string {
   return each(shell, billing, Math.max(...Object.values(likely)));
+}
+
+type Way = Exclude<CostSource, "extra_usage">;
+
+/** What a call cost, by the app's ledger. `say` has the words for each way to know it. If the plan was used up, that comes first. */
+export function paidWords(t: Translate, source: CostSource, usd: number | null, say: (way: Way) => string): string {
+  if (source !== "extra_usage") return say(source);
+  return joined(t("models.beyond_plan"), say(usd === null ? "unknown" : "provider"));
 }
 
 /** What the call that reads a resume costs the user. Nobody knows who pays for it until the providers open. */

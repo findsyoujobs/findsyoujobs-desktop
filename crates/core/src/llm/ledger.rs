@@ -10,7 +10,8 @@ use tokio_util::sync::CancellationToken;
 use super::gate::{self, Asker, Gate, MOST_ATTEMPTS, Next};
 use super::prices::{Cost, cost};
 use super::settings::{Target, routed};
-use super::{Call, Progress, Provider, Reach, Reply, Request, Role, Usage, holds};
+use super::subscriptions::on_a_plan;
+use super::{Call, Engine, Progress, Provider, Reach, Reply, Request, Role, Usage, holds};
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
 use crate::runner::kinds::OpCtx;
@@ -171,7 +172,8 @@ pub(super) async fn try_once(
     }
 }
 
-/// The row is on the disk before the request leaves, so a crash in between loses no call.
+/// The row is on the disk before the request leaves, so a crash in between loses no call. A plan that does
+/// not cover the call gets no request and no row.
 async fn call(
     caller: &Caller<'_>,
     asker: &Asker,
@@ -180,6 +182,13 @@ async fn call(
     attempt: u8,
 ) -> Result<Ended, CoreError> {
     let ctx = caller.ctx;
+    if let Engine::Command(tool) = &target.engine {
+        tokio::select! {
+            biased;
+            () = caller.cancel.cancelled() => return Err(cancelled()),
+            covered = on_a_plan(&ctx.clock, tool) => covered?,
+        }
+    }
     if caller.cancel.is_cancelled() {
         return Err(cancelled());
     }
@@ -205,7 +214,7 @@ async fn call(
 
     let call = Call {
         provider: target.provider,
-        at: &target.at,
+        engine: &target.engine,
         model: &target.model,
         key: target.key.as_ref().map(|key| key.expose()),
         request,

@@ -2,5 +2,6 @@
 //! one, so none can make a paid call. No test waits on real time: the deadlines run on the clock's seam.
 
 mod app;
+mod calls;
 mod rig;
 mod status;

@@ -11,6 +11,13 @@ use serde::{Deserialize, Serialize};
 use super::{Address, Format, Kind};
 use crate::error::{CoreError, ErrorCode};
 
+const CLAUDE_MODELS: &[&str] = &[
+    "claude-haiku-5-5",
+    "claude-sonnet-5-6",
+    "claude-opus-5-6",
+    "claude-fable-5-2",
+];
+
 /// Who the candidate pays. A company can offer a plan and an API key.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
@@ -31,7 +38,7 @@ pub enum Company {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub enum Provider {
-    /// A Claude plan, through Claude Code. The app does not run it.
+    /// A Claude plan, through Claude Code.
     #[serde(rename = "claude")]
     Claude,
     #[serde(rename = "anthropic")]
@@ -129,16 +136,18 @@ impl Provider {
         }
     }
 
-    /// Whether the app gives the provider work. It runs no command-line tool, so it uses no plan behind one.
+    /// Whether the app gives the provider work. `codex`, `agy` and `grok` have no documented way to run
+    /// with their own tools off. A posting could make such a tool run a command, so the app starts none
+    /// of them.
     pub(super) fn is_supported(self) -> bool {
-        !matches!(self, Self::Claude | Self::Codex | Self::Agy | Self::Grok)
+        !matches!(self, Self::Codex | Self::Agy | Self::Grok)
     }
 
     pub(super) fn supported(self) -> Result<(), CoreError> {
         if self.is_supported() {
             return Ok(());
         }
-        let detail = format!("the app does not run {}", self.name());
+        let detail = format!("{} can't turn its own tools off", self.name());
         Err(CoreError::new(ErrorCode::CliUnsupported, detail))
     }
 
@@ -152,18 +161,18 @@ impl Provider {
             messages: false,
         };
         match self {
-            Self::Claude | Self::Codex | Self::Agy | Self::Grok | Self::Local => nothing,
+            Self::Claude => Preset {
+                default_model: Some("claude-haiku-5-5"),
+                models: Some(CLAUDE_MODELS),
+                ..nothing
+            },
+            Self::Codex | Self::Agy | Self::Grok | Self::Local => nothing,
             Self::Anthropic => Preset {
                 base_url: Some("https://api.anthropic.com"),
                 keys_page: Some("https://platform.claude.com/settings/keys"),
                 key_prefix: Some("sk-ant-"),
                 default_model: Some("claude-haiku-5-5"),
-                models: Some(&[
-                    "claude-haiku-5-5",
-                    "claude-sonnet-5-6",
-                    "claude-opus-5-6",
-                    "claude-fable-5-2",
-                ]),
+                models: Some(CLAUDE_MODELS),
                 messages: true,
             },
             Self::OpenAi => Preset {
@@ -246,9 +255,10 @@ impl Provider {
     /// does get a stronger one.
     pub(super) fn model_for(self, kind: Kind) -> Option<&'static str> {
         match (self, kind) {
-            (Self::Anthropic, Kind::Tailor | Kind::Cover | Kind::Apply | Kind::Chat) => {
-                Some("claude-sonnet-5-6")
-            }
+            (
+                Self::Claude | Self::Anthropic,
+                Kind::Tailor | Kind::Cover | Kind::Apply | Kind::Chat,
+            ) => Some("claude-sonnet-5-6"),
             _ => self.preset().default_model,
         }
     }

@@ -481,6 +481,11 @@
       "opencode": "OpenCode",
       "local": "Een model op deze computer"
     },
+    "plan": {
+      "unsupported": "De tool ervan kan zijn eigen opdrachten niet uitzetten, dus een vacature zou ze kunnen misbruiken.",
+      "runs": "Voor elke AI-aanroep start de app Claude Code op deze computer, met de eigen tools ervan uitgeschakeld. Elke aanroep telt mee voor de limieten van je abonnement.",
+      "connect": "Verbinden"
+    },
     "use_for_all": "Voor al het werk gebruiken",
     "state": {
       "untested": "Niet getest",
@@ -539,6 +544,7 @@
       "local": "De test kostte niets.",
       "unknown": "De kosten van de test zijn niet bekend."
     },
+    "beyond_plan": "Je abonnement is opgebruikt, dus deze aanroep was betaald extra gebruik.",
     "routes": "Welk model doet welk werk",
     "work": {
       "score": "Vacatures scoren",
@@ -639,6 +645,9 @@
     "email_invalid": "Dit is geen volledig e-mailadres. Typ er een zoals asha@example.com.",
     "phone_invalid": "Dit is geen volledig telefoonnummer. Typ 1 nummer met landnummer, zoals +91 98765 43210.",
     "key_missing": "Er is geen sleutel voor deze AI-aanbieder. Plak er een.",
+    "cli_missing": "De opdrachtregeltool voor dit abonnement staat niet op deze computer.",
+    "cli_signed_out": "Niemand is ingelogd bij dit abonnement. Log in en probeer het opnieuw.",
+    "cli_pays_per_call": "De opdrachtregeltool voor dit abonnement is ingelogd met een API-sleutel, die voor elke aanroep betaalt. Log in met je abonnement en probeer het opnieuw.",
     "cli_unsupported": "De app kan dit abonnement nog niet gebruiken. Gebruik in plaats daarvan een API-sleutel.",
     "keychain_unavailable": "De app kon de sleutelhanger van deze computer niet gebruiken. Ontgrendel hem en probeer het opnieuw.",
     "score_unparseable": "Het antwoord van het AI-model bevatte geen score die de app kan lezen.",
@@ -828,6 +837,7 @@
       "provider": "Gemeld door de aanbieder",
       "price_list": "De prijslijst van de app",
       "plan": "Via je abonnement",
+      "extra_usage": "Betaald extra gebruik, bovenop je abonnement",
       "local": "Op deze computer",
       "unknown": "Niet bekend"
     },

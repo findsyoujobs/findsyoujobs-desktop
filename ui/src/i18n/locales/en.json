@@ -481,6 +481,11 @@
       "opencode": "OpenCode",
       "local": "A model on this computer"
     },
+    "plan": {
+      "unsupported": "Its tool can't switch off its own commands, so a job posting could misuse them.",
+      "runs": "For each AI call, the app runs Claude Code on this computer, with its own tools switched off. Each call counts toward your plan's limits.",
+      "connect": "Connect"
+    },
     "use_for_all": "Use for all work",
     "state": {
       "untested": "Not tested",
@@ -539,6 +544,7 @@
       "local": "The check cost nothing.",
       "unknown": "The cost of the check is not known."
     },
+    "beyond_plan": "Your plan is used up, so this call was paid extra usage.",
     "routes": "Which model does each job",
     "work": {
       "score": "Scoring jobs",
@@ -639,6 +645,9 @@
     "email_invalid": "This is not a full email address. Type one such as asha@example.com.",
     "phone_invalid": "This is not a full phone number. Type 1 number with its country code, such as +91 98765 43210.",
     "key_missing": "There is no key for this AI provider. Paste one.",
+    "cli_missing": "The command-line tool for this plan is not on this computer.",
+    "cli_signed_out": "Nobody is signed in to this plan. Sign in, then try again.",
+    "cli_pays_per_call": "The command-line tool for this plan is signed in with an API key, which pays for each call. Sign in with your plan, then try again.",
     "cli_unsupported": "The app can't use this plan yet. Use an API key instead.",
     "keychain_unavailable": "The app could not use this computer's keychain. Unlock it and try again.",
     "score_unparseable": "The AI model's answer held no score the app can read.",
@@ -828,6 +837,7 @@
       "provider": "Reported by the provider",
       "price_list": "The app's price list",
       "plan": "On your plan",
+      "extra_usage": "Paid extra usage, beyond your plan",
       "local": "On this computer",
       "unknown": "Not known"
     },

@@ -481,6 +481,11 @@
       "opencode": "OpenCode",
       "local": "Un modelo en este ordenador"
     },
+    "plan": {
+      "unsupported": "Su herramienta no puede desactivar sus propios comandos, así que una oferta de empleo podría abusar de ellos.",
+      "runs": "Para cada llamada de IA, la app ejecuta Claude Code en este ordenador, con sus propias herramientas desactivadas. Cada llamada cuenta para los límites de tu plan.",
+      "connect": "Conectar"
+    },
     "use_for_all": "Usar para todo el trabajo",
     "state": {
       "untested": "Sin probar",
@@ -539,6 +544,7 @@
       "local": "La prueba no costó nada.",
       "unknown": "No se sabe cuánto costó la prueba."
     },
+    "beyond_plan": "Tu plan está agotado, así que esta llamada fue uso extra de pago.",
     "routes": "Qué modelo hace cada trabajo",
     "work": {
       "score": "Puntuar empleos",
@@ -639,6 +645,9 @@
     "email_invalid": "Esta no es una dirección de correo completa. Escribe una como asha@example.com.",
     "phone_invalid": "Este no es un número de teléfono completo. Escribe 1 número con el prefijo del país, como +91 98765 43210.",
     "key_missing": "No hay clave para este proveedor de IA. Pega una.",
+    "cli_missing": "La herramienta de línea de comandos de este plan no está en este ordenador.",
+    "cli_signed_out": "Nadie ha iniciado sesión en este plan. Inicia sesión y vuelve a intentarlo.",
+    "cli_pays_per_call": "La herramienta de línea de comandos de este plan tiene la sesión iniciada con una clave API, que paga por cada llamada. Inicia sesión con tu plan y vuelve a intentarlo.",
     "cli_unsupported": "La app todavía no puede usar este plan. Usa una clave API en su lugar.",
     "keychain_unavailable": "La app no pudo usar el llavero de este ordenador. Desbloquéalo e inténtalo de nuevo.",
     "score_unparseable": "La respuesta del modelo de IA no tenía una puntuación que la app pueda leer.",
@@ -828,6 +837,7 @@
       "provider": "Informado por el proveedor",
       "price_list": "La lista de precios de la app",
       "plan": "En tu plan",
+      "extra_usage": "Uso extra de pago, aparte de tu plan",
       "local": "En este ordenador",
       "unknown": "Desconocido"
     },
