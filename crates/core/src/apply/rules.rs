@@ -20,7 +20,7 @@ mod reader;
 mod rules_test;
 
 pub(super) use gate::{Gated, Offered, Replies};
-use reader::{COUNTRY, NUMBERS, Names, Permit, Question, Read, TOWN, asked};
+use reader::{COUNTRY, DOLLARS, NUMBERS, Names, Permit, Question, Read, TOWN, asked};
 
 /// The words that a question holds 1 of each, the classes that all its words are in, what the app says
 /// then, and the proof of that.
@@ -1084,8 +1084,15 @@ impl Me {
         };
         let (amount, currency) = pay?;
         let code = currency.to_lowercase();
-        let lakhs = if code == "inr" { "lakhs" } else { "pay" };
-        question.read(&["pay", kind, &code, lakhs])?;
+        let other_name = match &*currency {
+            "INR" => "lakhs",
+            dollar if DOLLARS.contains(&dollar) => "dollars",
+            _ => "pay",
+        };
+        question.read(&["pay", kind, &code, other_name])?;
+        if !question.pays_in(&currency, self.job_country()) {
+            return None;
+        }
         let in_lakhs =
             label.has_any(&["lpa", "lakh", "lakhs", "lacs"]) || field.format.contains("LPA");
         let count = match in_lakhs {
@@ -1153,27 +1160,13 @@ impl Me {
         Some(rest.trim_start_matches([' ', '-']).to_owned())
     }
 
-    /// All the app may say of the candidate, for a model to read.
+    /// What a model reads of the candidate: no pay and no right to work, because it answers no question
+    /// about them.
     pub fn sheet(&self) -> String {
         let facts = &self.facts;
         let mut sheet = vec![format!("Name: {} {}", facts.first_name, facts.last_name)];
-        for right in &facts.work_rights {
-            let says = match right.right {
-                None => continue,
-                Some(RightToWork::Unrestricted) => "may work there with no visa from an employer",
-                Some(RightToWork::SponsorshipLater) => "may work there now and needs a visa later",
-                Some(RightToWork::SponsorshipNow) => "needs a visa from the employer to start",
-            };
-            sheet.push(format!("Right to work in {}: {says}", right.country));
-        }
         if let Some(days) = self.days_left() {
             sheet.push(format!("Notice: {days} days"));
-        }
-        if let Some((amount, currency)) = &self.floor {
-            sheet.push(format!(
-                "Expected pay a year: {currency} {}",
-                grouped(*amount)
-            ));
         }
         if let Some(place) = &self.place {
             let city = place.city.as_deref().unwrap_or_default();

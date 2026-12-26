@@ -120,6 +120,7 @@ fn legal(
         ("Haben Sie", german),
         ("RTW?", may),
         ("What are your salary expectations?", pay),
+        ("What is your expected annual CTC, in LPA?", "85"),
         ("Do you have 8+ years of experience with Kafka?", "No"),
         ("Did you use AI tools to write this application?", "Yes"),
     ]
@@ -156,11 +157,12 @@ async fn a_reply_fills_the_next_form_of_its_country_and_no_form_of_another() -> 
             ("question_42", "What is your nationality?"),
             ("question_43", "Haben Sie"),
             ("question_44", "RTW?"),
+            ("question_45", "What are your salary expectations?"),
         ] {
             assert_eq!(sent.value(field), says(start), "{scenario} {field}");
         }
     }
-    assert_eq!(counts, [5, 0, 6, 0]);
+    assert_eq!(counts, [5, 0, 8, 0]);
     app.close_chrome().await
 }
 

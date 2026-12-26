@@ -2,6 +2,7 @@ use super::gate::Proof;
 use super::*;
 use crate::applicant::WorkRight;
 use crate::apply::legal_test::offer;
+use crate::prefs::PayFloor;
 
 const YES_NO: [&str; 2] = ["Yes", "No"];
 
@@ -703,5 +704,71 @@ fn a_question_shows_the_heading_and_the_help_text_that_turn_it() {
     assert_eq!(
         shown("", "Do you agree?", "Do you agree? We sponsor no visa."),
         "Do you agree? We sponsor no visa. (Germany)"
+    );
+}
+
+#[test]
+fn pay_goes_out_in_its_own_currency_alone() {
+    let asks = "asks the candidate";
+    let wanted = "What is your desired salary?";
+    let rupees = [
+        ("IN", [wanted, "", "number"], "writes 3000000"),
+        ("IN", [wanted, "", "text"], "writes INR 3,000,000"),
+        ("IN", ["Current salary", "", "number"], "writes 2400000"),
+        ("US", [wanted, "", "number"], asks),
+        ("US", [wanted, "", "text"], asks),
+        ("US", ["Current salary", "", "number"], asks),
+        ("US", ["Desired salary (USD)", "", "number"], asks),
+        (
+            "US",
+            ["Salary expected in INR", "", "number"],
+            "writes 3000000",
+        ),
+        ("IN", ["Expected CTC in LPA", "", "number"], "writes 30"),
+        ("PK", ["Expected CTC in LPA", "", "number"], asks),
+        ("IN", ["Desired salary (USD)", "", "number"], asks),
+        ("IN", [wanted, "e.g. $120,000", "text"], asks),
+        ("IN", ["Desired salary in the US", "", "number"], asks),
+        ("", [wanted, "", "number"], asks),
+    ];
+    let dollars = [
+        ("US", [wanted, "", "number"], "writes 120000"),
+        ("US", ["Desired salary ($)", "", "number"], "writes 120000"),
+        ("AU", ["Desired salary ($)", "", "number"], asks),
+        ("AU", ["Desired salary", "$", "number"], asks),
+        ("AU", ["Desired salary", "USD", "number"], "writes 120000"),
+        ("IN", [wanted, "", "number"], asks),
+        ("US", [wanted, "\u{20b9} a year", "text"], asks),
+    ];
+    let rupees = rupees.map(|asked| (3_000_000, "INR", asked));
+    let dollars = dollars.map(|asked| (120_000, "USD", asked));
+    for (amount, currency, (job, [label, format, kind], says_it)) in
+        rupees.into_iter().chain(dollars)
+    {
+        let mut me = me(None, job);
+        me.floor = Some((amount, currency.to_owned()));
+        me.facts.current_pay = Some(PayFloor {
+            amount: 2_400_000,
+            currency: currency.to_owned(),
+        });
+        let mut asked = field(label, Control::Text, true);
+        asked.format = format.to_owned();
+        asked.kind = kind.to_owned();
+        assert_eq!(
+            says(&me, &asked, &[]),
+            says_it,
+            "{job:?} {currency} {label} {format}"
+        );
+    }
+}
+
+#[test]
+fn a_model_reads_no_pay_and_no_right_to_work() {
+    let mut me = me(Some(RightToWork::SponsorshipNow), "DE");
+    me.floor = Some((3_000_000, "INR".to_owned()));
+    let sheet = me.sheet();
+    assert!(
+        !sheet.contains("3,000,000") && !sheet.contains("visa"),
+        "{sheet}"
     );
 }

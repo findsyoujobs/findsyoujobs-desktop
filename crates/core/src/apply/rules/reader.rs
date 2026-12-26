@@ -54,6 +54,8 @@ const TO_WORK: [&str; 8] = [
     "work rights",
     "employment authorization",
 ];
+/// The currencies that a form may write as "$".
+pub(super) const DOLLARS: [&str; 7] = ["USD", "AUD", "CAD", "NZD", "SGD", "HKD", "TWD"];
 const OWN_COMPANY: &str = "this company";
 /// Words that end the full name of an employer.
 const FIRMS: [&str; 8] = [
@@ -202,7 +204,7 @@ impl Names<'_> {
 fn plainly(text: &str) -> Said {
     let is_shouted = !text.contains(char::is_lowercase);
     let signs = [
-        ('$', " usd "),
+        ('$', " dollars "),
         ('\u{20ac}', " eur "),
         ('\u{a3}', " gbp "),
         ('\u{20b9}', " inr "),
@@ -414,6 +416,21 @@ impl<'a> Question<'a> {
             .trim_end()
             .to_owned();
         (turns.join(" | "), label)
+    }
+
+    /// Whether pay in `currency` may answer the question: the form names no other one, and either it names
+    /// this one or the job is in a country that pays in it. "$" is the dollar of that country.
+    pub fn pays_in(&self, currency: &str, job: Option<&Country>) -> bool {
+        let format = plainly(&self.field.format);
+        let is_dollar = DOLLARS.contains(&currency);
+        let codes = COUNTRIES.iter().map(|country| country.currency);
+        let mut others = codes.filter(|code| *code != currency);
+        let names_other = others.any(|other| format.has(&other.to_lowercase()))
+            || !is_dollar && format.has("dollars");
+        let parts = [&self.label, &self.around, &self.choices, &format];
+        let code = currency.to_lowercase();
+        let is_named = parts.into_iter().any(|said| said.has(&code));
+        !names_other && (is_named || job.is_some_and(|job| job.currency == currency))
     }
 
     /// Whether the question may ask for a legal fact, as far as the app can tell.
