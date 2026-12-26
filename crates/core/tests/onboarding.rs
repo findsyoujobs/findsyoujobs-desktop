@@ -310,6 +310,62 @@ async fn r4_10_the_places_are_the_users_country_until_they_pick_some() -> Outcom
 }
 
 #[tokio::test]
+async fn r4_12_a_text_that_lists_places_is_each_of_them_and_a_name_the_user_has_adds_none()
+-> Outcome {
+    let pune = "Pune, Maharashtra, India";
+    let mumbai = "Mumbai, Maharashtra, India";
+    let bengaluru = "Bengaluru, Karnataka, India";
+    for (typed, labels) in [
+        ("Pune or Mumbai", vec![pune, mumbai]),
+        ("Pune, Mumbai", vec![pune, mumbai]),
+        ("Pune and Bombay; Bangalore", vec![pune, mumbai, bengaluru]),
+        ("Pune / Remote", vec![pune, "Remote"]),
+        ("Bengaluru, Pune, India", vec![bengaluru, pune]),
+        (
+            "Berlin, Germany or Pune",
+            vec!["Berlin, State of Berlin, Germany", pune],
+        ),
+        (
+            "London, Ontario or Pune",
+            vec!["London, Ontario, Canada", pune],
+        ),
+        ("Pune, India", vec!["Pune, India"]),
+        ("Trinidad and Tobago", vec!["Trinidad and Tobago"]),
+        ("Pune or Narnia", vec!["Pune or Narnia"]),
+        ("Koregaon Park", vec!["Koregaon Park"]),
+    ] {
+        let app = start(ACTIONS)?;
+        let place = json!({ "geonames_id": null, "label": typed, "kind": "typed" });
+        let saved = app
+            .dispatch("prefs.save", json!({ "places": [place] }))
+            .await?;
+        let saved: Vec<&str> = saved["places"]
+            .as_array()
+            .ok_or("no places")?
+            .iter()
+            .filter_map(|place| place["label"].as_str())
+            .collect();
+        assert_eq!(saved, labels, "{typed}");
+    }
+    let app = start(ACTIONS)?;
+    let listed = json!({ "geonames_id": 1_277_333, "label": bengaluru, "kind": "city" });
+    for typed in ["Bangalore", "bengaluru, india", "Bengaluru or Pune"] {
+        let place = json!({ "geonames_id": null, "label": typed, "kind": "typed" });
+        let saved = app
+            .dispatch("prefs.save", json!({ "places": [listed, place] }))
+            .await?;
+        assert_eq!(saved["places"][0], listed, "{typed}");
+        let more = usize::from(typed.contains("Pune"));
+        assert_eq!(
+            saved["places"].as_array().map(Vec::len),
+            Some(1 + more),
+            "{typed}"
+        );
+    }
+    Ok(())
+}
+
+#[tokio::test]
 async fn r4_30_a_new_country_changes_the_default_currency_and_no_pay_the_user_typed() -> Outcome {
     let app = start(ACTIONS)?;
     let set = |country: &str| app.dispatch("settings.update", json!({ "country": country }));
@@ -605,9 +661,13 @@ async fn r4_9_the_first_letters_of_a_title_that_employers_use_find_it() -> Outco
     let expected = ["Product Manager", "Program Manager", "Project Manager"];
     assert_eq!(titles.get(..3), Some(&expected.map(str::to_owned)[..]));
     let titles = suggested_titles(&app, "np").await?;
+    assert_eq!(
+        titles.first().map(String::as_str),
+        Some("Nurse Practitioner")
+    );
     assert!(
-        titles.iter().all(|title| title.contains("NP")),
-        "no employer uses NBA Player: {titles:?}"
+        !titles.contains(&"NBA Player".to_owned()),
+        "no employer uses it: {titles:?}"
     );
     Ok(())
 }

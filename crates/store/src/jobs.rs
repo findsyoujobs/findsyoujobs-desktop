@@ -43,8 +43,16 @@ const REFRESH: &str = "UPDATE jobs SET
             OR workplace <> :workplace OR description <> :description
             OR salary_text <> :salary_text)
     RETURNING id";
+const FOUND: &str = "SELECT id, title, company, location_text, workplace, description,
+        salary_min, salary_max, salary_currency, salary_text, misses
+    FROM jobs WHERE origin = 'scan'";
+const OPEN_TITLES: &str =
+    "SELECT title FROM jobs WHERE origin = 'scan' AND closed_at IS NULL AND misses IS NULL";
+const SET_MISSES: &str = "UPDATE jobs SET misses = ?2 WHERE id = ?1";
 const CLOSE_UNLISTED: &str = "UPDATE jobs SET closed_at = ?2
-    WHERE board_url = ?1 AND closed_at IS NULL AND last_seen_at IS NOT ?2";
+    WHERE board_url = ?1 AND closed_at IS NULL AND last_seen_at IS NOT ?2
+        AND NOT EXISTS (SELECT 1 FROM json_each(?3)
+            WHERE value = title OR value = substr(canonical_url, -length(value)))";
 
 const SAME_ROLE: &str = "SELECT other.id, other.company, other.title, other.source,
         other.ingested_at, other.fingerprint,
@@ -74,7 +82,8 @@ macro_rules! is_current {
 macro_rules! in_tab {
     () => {
         "is_trashed = (:tab = 'trashed') AND (:tab <> 'new' OR is_new)
-            AND (is_trashed OR is_closed = (:tab = 'closed'))"
+            AND (is_trashed OR is_closed = (:tab = 'closed'))
+            AND (is_trashed OR is_closed OR is_left_out = (:tab = 'left_out'))"
     };
 }
 
@@ -82,12 +91,25 @@ macro_rules! in_tab {
 macro_rules! searched {
     () => {
         concat!(
-            "WITH searched AS (
-            SELECT rowid AS at, posted_at, score AS listed_score, trashed_at IS NOT NULL AS is_trashed,
-                closed_at IS NOT NULL AS is_closed,
+            "WITH typed AS MATERIALIZED (
+            SELECT key AS word, value ->> 0 AS name FROM json_each(:words)
+        ), names AS MATERIALIZED (
+            SELECT word.key AS word, name.value AS name
+            FROM json_each(:words) AS word, json_each(word.value) AS name
+        ), in_text AS (
+            SELECT word, job_text.rowid AS at
+            FROM names CROSS JOIN job_text ON job_text MATCH '\"' || replace(name, '\"', '') || '\"'
+            UNION ALL
+            SELECT word, job_split_text.rowid
+            FROM names CROSS JOIN job_split_text
+                ON job_split_text MATCH '\"' || replace(split_word(name), '\"', '') || '\"'
+        ), searched AS MATERIALIZED (
+            SELECT rowid AS at, id, posted_at, score AS listed_score, trashed_at IS NOT NULL AS is_trashed,
+                misses IS NOT NULL AS is_left_out, closed_at IS NOT NULL AS is_closed,
                 closed_at IS NULL AND ingested_at >= :new_since AS is_new,
                 ifnull(posted_at < :older_before, 0) AS is_older,
-                closed_at IS NULL AND trashed_at IS NULL AND has_text AND score_attempts < 3
+                closed_at IS NULL AND trashed_at IS NULL AND misses IS NULL AND has_text
+                    AND score_attempts < 3
                     AND NOT ",
             is_current!(),
             " AND id NOT IN (SELECT job_id FROM operations
@@ -96,13 +118,14 @@ macro_rules! searched {
                     AND workplace NOT IN (SELECT value FROM json_each(:without_workplaces))
                     AND (NOT :only_with_pay OR salary_text <> '')
                     AND (:min_score IS NULL OR score IS NULL OR score >= :min_score) AS passes
-            FROM jobs
+            FROM jobs INDEXED BY ix_jobs_list
             WHERE id NOT IN (SELECT job_id FROM applications WHERE removed_at IS NULL)
-                AND NOT EXISTS (
-                    SELECT 1 FROM json_each(:words) WHERE instr(search_text, value) = 0)
+                AND json_array_length(:words) = (
+                    SELECT count(*) FROM typed
+                    WHERE instr(search_text, name) > 0 OR (word, jobs.rowid) IN in_text)
         ), tab AS (
-            SELECT at, posted_at, listed_score, is_new, is_to_score,
-                is_older AND :tab <> 'closed' AS is_older
+            SELECT at, id, posted_at, listed_score, is_new, is_to_score,
+                is_older AND :tab NOT IN ('closed', 'left_out') AS is_older
             FROM searched WHERE passes AND ",
             in_tab!(),
             ") "
@@ -114,31 +137,35 @@ macro_rules! in_order {
     () => {
         " ORDER BY is_older, :by_score AND tab.listed_score IS NULL,
             iif(:by_score, tab.listed_score * iif(:reversed, 1, -1), 0), tab.posted_at IS NULL,
-            tab.posted_at * iif(:reversed AND NOT :by_score, 1, -1), jobs.id "
+            tab.posted_at * iif(:reversed AND NOT :by_score, 1, -1), tab.id "
     };
 }
 
 const COUNTS: &str = concat!(
     searched!(),
-    "SELECT count(*) FILTER (WHERE passes AND NOT is_trashed AND NOT is_closed),
-        count(*) FILTER (WHERE passes AND NOT is_trashed AND is_new),
+    "SELECT count(*) FILTER (WHERE passes AND NOT is_trashed AND NOT is_closed AND NOT is_left_out),
+        count(*) FILTER (WHERE passes AND NOT is_trashed AND is_new AND NOT is_left_out),
         count(*) FILTER (WHERE passes AND NOT is_trashed AND is_closed),
         count(*) FILTER (WHERE passes AND is_trashed),
+        count(*) FILTER (WHERE passes AND NOT is_trashed AND NOT is_closed AND is_left_out),
         count(*) FILTER (WHERE NOT passes AND ",
     in_tab!(),
     "),
         (SELECT count(*) FROM tab WHERE is_older),
         (SELECT count(*) FROM tab WHERE is_to_score),
         (SELECT count(*) FROM jobs
-            WHERE trashed_at IS NULL AND closed_at IS NULL
+            WHERE trashed_at IS NULL AND closed_at IS NULL AND misses IS NULL
                 AND id NOT IN (SELECT job_id FROM applications WHERE removed_at IS NULL))
     FROM searched"
 );
 const PAGE: &str = concat!(
     searched!(),
-    "SELECT jobs.id, title, company, location_text, workplace, jobs.posted_at, source,
+    ", page AS (SELECT * FROM tab",
+    in_order!(),
+    "LIMIT :limit OFFSET :offset)
+    SELECT jobs.id, title, company, location_text, workplace, jobs.posted_at, source,
         salary_min, salary_max, salary_currency, salary_text, is_new, is_older,
-        closed_at IS NOT NULL AS is_closed, trashed_at IS NOT NULL AS is_trashed, jobs.score,
+        closed_at IS NOT NULL AS is_closed, trashed_at IS NOT NULL AS is_trashed, misses, jobs.score,
         jobs.score IS NOT NULL AND NOT ",
     is_current!(),
     " AS is_score_old, score_error IS NOT NULL AS has_score_failed,
@@ -146,20 +173,19 @@ const PAGE: &str = concat!(
             AND kind = 'score' AND state IN ('queued', 'running', 'waiting')) AS is_scoring,
         EXISTS (SELECT 1 FROM job_twins JOIN jobs AS twin ON twin.id = twin_id
             WHERE job_id = jobs.id AND twin.trashed_at IS NULL) AS is_duplicate
-    FROM tab JOIN jobs ON jobs.rowid = tab.at",
-    in_order!(),
-    "LIMIT :limit OFFSET :offset"
+    FROM page AS tab JOIN jobs ON jobs.rowid = tab.at",
+    in_order!()
 );
 const TO_SCORE: &str = concat!(
     searched!(),
-    "SELECT jobs.id FROM tab JOIN jobs ON jobs.rowid = tab.at WHERE is_to_score",
+    "SELECT id FROM tab WHERE is_to_score",
     in_order!(),
     "LIMIT :most"
 );
 const GET: &str = concat!(
     "SELECT id, canonical_url, title, company, location_text, workplace, description,
         posted_at, source, salary_min, salary_max, salary_currency, salary_text, fingerprint,
-        last_seen_at, closed_at, trashed_at, posting_version,
+        last_seen_at, closed_at, trashed_at, misses, posting_version,
         closed_at IS NULL AND trashed_at IS NULL AND has_text
             AND id NOT IN (SELECT job_id FROM applications WHERE removed_at IS NULL) AS can_score,
         id IN (SELECT job_id FROM applications WHERE removed_at IS NULL) AS is_tracked,
@@ -192,6 +218,9 @@ pub(crate) const STATEMENTS: &[&str] = &[
     SEEN,
     PAGE_READ,
     REFRESH,
+    FOUND,
+    OPEN_TITLES,
+    SET_MISSES,
     CLOSE_UNLISTED,
     SAME_ROLE,
     PAIR,
@@ -259,6 +288,8 @@ pub enum Tab {
     New,
     Closed,
     Trashed,
+    /// The open jobs that miss a part of the user's search.
+    LeftOut,
 }
 
 impl fmt::Display for Tab {
@@ -271,8 +302,10 @@ impl fmt::Display for Tab {
 #[derive(Clone, Debug)]
 pub struct Query {
     pub tab: Tab,
-    /// The folded words a job must hold, each of them.
-    pub words: Vec<String>,
+    /// The words the user searches for, in lowercase, each with the other names of the place it names after it.
+    /// The title, the company or the place holds the word as any part of it, or holds another name as whole
+    /// words. The posting's text holds either as whole words.
+    pub words: Vec<Vec<String>>,
     /// A job posted before this is left out. One with no date stays.
     pub posted_since: Option<i64>,
     pub without_workplaces: Vec<String>,
@@ -299,13 +332,14 @@ pub struct Counts {
     pub new: u32,
     pub closed: u32,
     pub trashed: u32,
+    pub left_out: u32,
     /// The ones in the tab of the query that match its words and miss a filter.
     pub hidden: u32,
     /// The older ones in the tab of the query.
     pub older: u32,
     /// The ones in the tab of the query that a scoring run would score.
     pub to_score: u32,
-    /// Every open job outside the trash, with no filter.
+    /// Every open job outside the trash that fits the user's search, with no filter.
     pub unfiltered: u32,
 }
 
@@ -324,6 +358,8 @@ pub struct Listed {
     pub is_older: bool,
     pub is_closed: bool,
     pub is_trashed: bool,
+    /// The part of the user's search that it misses, as the core's word for it.
+    pub misses: Option<String>,
     pub is_duplicate: bool,
     pub score: Option<u8>,
     /// The posting or the resume changed after the score.
@@ -350,6 +386,8 @@ pub struct Job {
     pub last_seen_at: Option<i64>,
     pub closed_at: Option<i64>,
     pub trashed_at: Option<i64>,
+    /// The part of the user's search that it misses, as the core's word for it.
+    pub misses: Option<String>,
     /// Goes up by 1 when the board changes the posting's words.
     pub posting_version: u32,
     /// Whether it is open, out of the trash and with no application, and says enough to judge it by.
@@ -544,9 +582,62 @@ pub fn refresh(db: &Connection, job: &ScannedJob) -> Result<Option<String>, Stor
     Ok(refresh.query_row(changed, |row| row.get(0)).optional()?)
 }
 
-/// Closes the open jobs of a board that its read at `now` did not list, and counts them.
-pub fn close_unlisted(db: &Connection, board_url: &str, now: i64) -> Result<usize, StoreError> {
-    Ok(db.execute(CLOSE_UNLISTED, (board_url, now))?)
+/// A job that a scan found, by what the user's search reads of it.
+#[derive(Clone, Debug)]
+pub struct FoundJob {
+    pub id: String,
+    pub title: String,
+    pub company: String,
+    pub location_text: String,
+    pub workplace: String,
+    pub description: String,
+    pub pay: Pay,
+    /// The part of the user's search that it misses, as the core's word for it.
+    pub misses: Option<String>,
+}
+
+/// Every job that a scan found, also the closed and the trashed ones.
+pub fn found(db: &Connection) -> Result<Vec<FoundJob>, StoreError> {
+    let mut query = db.prepare(FOUND)?;
+    let jobs = query.query_map([], |row| {
+        Ok(FoundJob {
+            id: row.get("id")?,
+            title: row.get("title")?,
+            company: row.get("company")?,
+            location_text: row.get("location_text")?,
+            workplace: row.get("workplace")?,
+            description: row.get("description")?,
+            pay: pay(row)?,
+            misses: row.get("misses")?,
+        })
+    })?;
+    Ok(jobs.collect::<Result<_, _>>()?)
+}
+
+/// The title of each open job that a scan found and that fits the user's search.
+pub fn open_titles(db: &Connection) -> Result<Vec<String>, StoreError> {
+    let mut query = db.prepare(OPEN_TITLES)?;
+    let titles = query.query_map([], |row| row.get(0))?;
+    Ok(titles.collect::<Result<_, _>>()?)
+}
+
+/// Keeps the part of the user's search that a job misses.
+pub fn set_misses(db: &Connection, id: &str, misses: Option<&str>) -> Result<(), StoreError> {
+    db.prepare_cached(SET_MISSES)?.execute((id, misses))?;
+    Ok(())
+}
+
+/// Closes the open jobs of a board that its read at `now` did not list, and counts them. `unreadable`
+/// names each job that the board lists and the app can't read, by its title or by the end of its link.
+/// A job with such a title or link may be 1 of those, so it stays open.
+pub fn close_unlisted(
+    db: &Connection,
+    board_url: &str,
+    now: i64,
+    unreadable: &[String],
+) -> Result<usize, StoreError> {
+    let unreadable = serde_json::json!(unreadable).to_string();
+    Ok(db.execute(CLOSE_UNLISTED, (board_url, now, unreadable))?)
 }
 
 pub fn trash(db: &Connection, id: &str, now: i64) -> Result<(), StoreError> {
@@ -599,10 +690,11 @@ pub fn list(db: &Connection, query: &Query) -> Result<(Counts, Vec<Listed>), Sto
             new: row.get(1)?,
             closed: row.get(2)?,
             trashed: row.get(3)?,
-            hidden: row.get(4)?,
-            older: row.get(5)?,
-            to_score: row.get(6)?,
-            unfiltered: row.get(7)?,
+            left_out: row.get(4)?,
+            hidden: row.get(5)?,
+            older: row.get(6)?,
+            to_score: row.get(7)?,
+            unfiltered: row.get(8)?,
         })
     })?;
     let order: [(&str, &dyn ToSql); 4] = [
@@ -627,6 +719,7 @@ pub fn list(db: &Connection, query: &Query) -> Result<(Counts, Vec<Listed>), Sto
                 is_older: row.get("is_older")?,
                 is_closed: row.get("is_closed")?,
                 is_trashed: row.get("is_trashed")?,
+                misses: row.get("misses")?,
                 is_duplicate: row.get("is_duplicate")?,
                 score: row.get("score")?,
                 is_score_old: row.get("is_score_old")?,
@@ -698,6 +791,7 @@ pub fn get(db: &Connection, id: &str) -> Result<Option<(Job, Vec<Twin>)>, StoreE
             last_seen_at: row.get("last_seen_at")?,
             closed_at: row.get("closed_at")?,
             trashed_at: row.get("trashed_at")?,
+            misses: row.get("misses")?,
             posting_version: row.get("posting_version")?,
             can_score: row.get("can_score")?,
             is_tracked: row.get("is_tracked")?,

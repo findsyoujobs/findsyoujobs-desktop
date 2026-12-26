@@ -1,5 +1,6 @@
 use std::error::Error;
 use std::ops::RangeInclusive;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use findsyoujobs_sources::board::{Board, Listing, Rejected, SOURCES};
@@ -185,7 +186,13 @@ impl Shape {
             return Err(format!("{named}: {:?}", listing.rejected).into());
         };
         assert!(said.contains(reason), "{named}: {said}");
-        assert!(!listing.is_complete(), "{named}");
+        let none_is_left = listing.postings.is_empty();
+        assert_eq!(listing.is_complete(), !none_is_left, "{named}");
+        assert_eq!(
+            matches!(listing.stopped_by, Some(SourceError::NoneReadable { .. })),
+            none_is_left,
+            "{named}"
+        );
         Ok(())
     }
 }
@@ -370,6 +377,59 @@ async fn a_workplace_greenhouse_leaves_out_comes_from_the_place_or_the_title() -
 }
 
 #[tokio::test]
+async fn a_greenhouse_job_whose_location_names_no_place_is_in_its_offices() -> Checked {
+    for (location, offices, place, workplace) in [
+        (
+            "Hybrid",
+            json!([{"name": "Austin, TX"}, {"name": "London, United Kingdom"}]),
+            "Hybrid (Austin, TX; London, United Kingdom)",
+            Workplace::Hybrid,
+        ),
+        (
+            "In-Office",
+            json!([{"name": "Remote India"}]),
+            "In-Office (Remote India)",
+            Workplace::Onsite,
+        ),
+        (
+            "Remote",
+            json!([{"name": "US - Remote"}, {"name": "Remote"}, {"name": null}]),
+            "Remote (US - Remote)",
+            Workplace::Remote,
+        ),
+        ("", json!([{"name": "Pune"}]), "Pune", Workplace::Unknown),
+        (
+            "Remote",
+            json!([{"name": "Remote"}]),
+            "Remote",
+            Workplace::Remote,
+        ),
+        ("Remote", json!(null), "Remote", Workplace::Remote),
+        (
+            "Pune",
+            json!([{"name": "Austin, TX"}]),
+            "Pune",
+            Workplace::Unknown,
+        ),
+    ] {
+        let listing = SHAPES[0]
+            .read_with(|job| {
+                job["metadata"] = json!(null);
+                job["location"] = json!({"name": location});
+                job["offices"] = offices.clone();
+            })
+            .await?;
+        let read = &listing.postings[0];
+        assert_eq!(
+            (read.location_text.as_str(), read.workplace),
+            (place, workplace),
+            "{location} {offices}"
+        );
+    }
+    Ok(())
+}
+
+#[tokio::test]
 async fn a_job_with_no_place_and_no_text_is_kept() -> Checked {
     for shape in SHAPES {
         for gone in [
@@ -382,6 +442,9 @@ async fn a_job_with_no_place_and_no_text_is_kept() -> Checked {
             let listing = shape
                 .read_with(|job| {
                     gone(job, shape.place);
+                    for beside in ["offices", "country", "address"] {
+                        gone(job, beside);
+                    }
                     if let Some(text) = shape.text {
                         gone(job, text);
                     }
@@ -832,6 +895,35 @@ async fn a_board_that_breaks_after_a_page_keeps_that_page_and_is_not_complete() 
     Ok(())
 }
 
+/// The third read finds the last page, and asks for no page 2 times.
+#[tokio::test]
+async fn a_list_that_stopped_goes_on_from_the_page_it_did_not_get() -> Checked {
+    let template: Value = serde_json::from_str(&fixture("smartrecruiters.json")?)?;
+    let tries = AtomicUsize::new(0);
+    let (server, listing) = paged(move |offset| {
+        if offset == 100 && tries.fetch_add(1, Ordering::Relaxed) < 2 {
+            return reply(500, &[], b"");
+        }
+        ok(&page(&template, offset, 250))
+    })
+    .await?;
+    let mut listing = listing?;
+    let board = Board::find("https://jobs.smartrecruiters.com/Freshworks")?;
+    let http = server.http()?;
+    board.go_on(&mut listing, &http).await;
+    assert_eq!(
+        (listing.postings.len(), listing.is_complete()),
+        (100, false)
+    );
+    board.go_on(&mut listing, &http).await;
+    assert_eq!((listing.postings.len(), listing.is_complete()), (250, true));
+    board.go_on(&mut listing, &http).await;
+    assert_eq!((listing.postings.len(), listing.is_complete()), (250, true));
+    let asked: Vec<usize> = server.seen().iter().map(offset).collect();
+    assert_eq!(asked, [0, 100, 100, 100, 200]);
+    Ok(())
+}
+
 #[tokio::test]
 async fn a_job_that_moves_to_the_next_page_during_the_read_is_listed_once() -> Checked {
     let template: Value = serde_json::from_str(&fixture("smartrecruiters.json")?)?;
@@ -898,7 +990,7 @@ async fn a_page_of_broken_jobs_does_not_end_the_read() -> Checked {
     let listing = listing?;
     assert_eq!((listing.postings.len(), listing.rejected.len()), (150, 100));
     assert_eq!(listing.stopped_by, None);
-    assert!(!listing.is_complete());
+    assert!(listing.is_complete());
     Ok(())
 }
 
@@ -1061,7 +1153,8 @@ async fn a_detail_that_names_no_place_keeps_the_listed_one() -> Checked {
     for detail in &DETAILS[..3] {
         let body = fixture(detail.fixture)?
             .replace("\"location\"", "\"renamed\"")
-            .replace("\"additionalLocations\"", "\"more\"");
+            .replace("\"additionalLocations\"", "\"more\"")
+            .replace("\"country\"", "\"nation\"");
         let site = site(&[(detail.api, body)]).await?;
         let whole = Board::find(detail.board)?
             .detail(listed(detail.job), &site.http)

@@ -1,6 +1,7 @@
 //! What `jobs.list` answers for each tab, filter, search, order and page.
 
 use super::*;
+use findsyoujobs_sources::words::words;
 
 /// 6 jobs: 2 from this week, 1 with no date, 1 from 20 days ago, 1 from 40 days ago and 1 that its
 /// board has closed.
@@ -9,11 +10,13 @@ async fn filled() -> Result<App, Box<dyn Error>> {
     let mut paid = greenhouse_job(1, "Rust Engineer", "Remote - India", "2026-12-23T00:00:00Z");
     let pay =
         "<div class=\"title\">Pay</div><div class=\"pay-range\">$120,000 to $150,000 USD</div>";
-    paid["content"] = json!(format!("{DUTIES}{pay}"));
+    paid["content"] = json!(format!("{DUTIES} You meet the team in Bangalore.{pay}"));
+    let mut undated = greenhouse_job(3, "No date", "Pune", "");
+    undated["content"] = json!(format!("{DUTIES} You run KAFKA for the whole company."));
     let jobs = [
         paid,
         greenhouse_job(2, "Designer", "Hybrid - São Paulo", "2026-12-22T00:00:00Z"),
-        greenhouse_job(3, "No date", "Pune", ""),
+        undated,
         greenhouse_job(4, "20 days old", "Pune", "2026-12-04T09:00:00Z"),
         greenhouse_job(5, "40 days old", "Pune", "2026-11-14T09:00:00Z"),
     ];
@@ -56,7 +59,7 @@ async fn the_list_puts_older_jobs_last_and_leaves_closed_ones_to_their_own_tab()
     assert_eq!(list["older"], 2);
     assert_eq!(
         list["counts"],
-        json!({ "all": 5, "new": 5, "closed": 1, "trashed": 0 })
+        json!({ "all": 5, "new": 5, "closed": 1, "trashed": 0, "left_out": 0 })
     );
     assert_eq!(list["unfiltered"], 5, "the closed job is not in it");
     assert_eq!(
@@ -109,6 +112,35 @@ async fn each_filter_narrows_the_rows_the_counts_and_the_fold_together() -> Outc
             1,
             1,
         ),
+        (json!({ "search": "sampa" }), vec!["Designer"], 0, 0),
+        (
+            json!({ "search": "poona" }),
+            vec!["No date", "20 days old", "40 days old"],
+            2,
+            0,
+        ),
+        (json!({ "search": "Poona date" }), vec!["No date"], 0, 0),
+        (
+            json!({ "search": "bangalore" }),
+            vec!["Rust Engineer"],
+            0,
+            0,
+        ),
+        (
+            json!({ "search": "Bengaluru" }),
+            vec!["Rust Engineer"],
+            0,
+            0,
+        ),
+        (json!({ "search": "kafka" }), vec!["No date"], 0, 0),
+        (json!({ "search": "Kafka engineer" }), vec![], 0, 0),
+        (
+            json!({ "search": "kafka acme pune" }),
+            vec!["No date"],
+            0,
+            0,
+        ),
+        (json!({ "search": "kafk" }), vec![], 0, 0),
         (
             json!({ "search": "  " }),
             vec![
@@ -158,6 +190,7 @@ async fn a_row_carries_its_place_its_pay_and_its_date() -> Outcome {
     assert_eq!(row["company"], "Acme");
     assert_eq!(row["location"], "Remote - India");
     assert_eq!(row["workplace"], "remote");
+    assert_eq!(row["names_place"], true);
     assert_eq!(row["source"], "greenhouse");
     assert_eq!(row["posted_at"], 1_797_984_000_000_i64);
     assert_eq!(row["is_new"], true);
@@ -165,6 +198,39 @@ async fn a_row_carries_its_place_its_pay_and_its_date() -> Outcome {
         row["pay"],
         json!({ "min": 120_000, "max": 150_000, "currency": "USD", "text": "Pay $120,000 to $150,000 USD" })
     );
+    Ok(())
+}
+
+#[tokio::test]
+async fn r5_10_a_job_that_names_no_place_says_so_in_the_list_and_on_its_page() -> Outcome {
+    let boards = Boards::default();
+    let places = [
+        ("Pune, India", true),
+        ("Remote - EMEA", true),
+        ("Worldwide", true),
+        ("Embassy Tech Village", true),
+        ("", false),
+        ("Remote", false),
+        ("Hybrid", false),
+        ("Multiple locations", false),
+    ];
+    let jobs: Vec<Value> = places
+        .iter()
+        .zip(1..)
+        .map(|((place, _), at)| greenhouse_job(at, "Engineer", place, "2026-12-22T00:00:00Z"))
+        .collect();
+    boards.list(GREENHOUSE_API, &jobs);
+    let app = App::open(boards).await?;
+    app.follow(&[GREENHOUSE]).await?;
+    app.scan().await?;
+    let rows = app.jobs(json!({})).await?;
+    for (place, names_place) in places {
+        let row = rows.iter().find(|row| row["location"] == place);
+        let row = row.ok_or(place)?;
+        assert_eq!(row["names_place"], names_place, "{place}");
+        let job = app.call("jobs.get", json!({ "id": row["id"] })).await?;
+        assert_eq!(job["names_place"], names_place, "{place}");
+    }
     Ok(())
 }
 
@@ -178,7 +244,7 @@ async fn a_trashed_job_leaves_every_other_tab_and_no_scan_brings_it_back() -> Ou
     let list = app.call("jobs.list", json!({ "tab": "trashed" })).await?;
     assert_eq!(
         list["counts"],
-        json!({ "all": 4, "new": 4, "closed": 1, "trashed": 1 })
+        json!({ "all": 4, "new": 4, "closed": 1, "trashed": 1, "left_out": 0 })
     );
     assert_eq!(list["jobs"][0]["id"], id);
     assert_eq!(app.titles(json!({ "limit": 1 })).await?, ["Designer"]);
@@ -207,7 +273,7 @@ async fn a_closed_job_the_user_trashed_is_in_the_trash_alone() -> Outcome {
     let list = app.call("jobs.list", json!({ "tab": "closed" })).await?;
     assert_eq!(
         list["counts"],
-        json!({ "all": 5, "new": 5, "closed": 0, "trashed": 1 })
+        json!({ "all": 5, "new": 5, "closed": 0, "trashed": 1, "left_out": 0 })
     );
     Ok(())
 }
@@ -226,7 +292,7 @@ async fn a_job_with_an_application_leaves_every_tab_and_count() -> Outcome {
     let list = app.call("jobs.list", json!({})).await?;
     assert_eq!(
         list["counts"],
-        json!({ "all": 3, "new": 3, "closed": 1, "trashed": 0 })
+        json!({ "all": 3, "new": 3, "closed": 1, "trashed": 0, "left_out": 0 })
     );
     assert_eq!(list["unfiltered"], 3);
     assert_eq!(list["jobs"][0]["title"], "No date");
@@ -269,5 +335,206 @@ async fn a_job_the_app_does_not_have_is_unknown_job() -> Outcome {
         let code = refused.map_err(|error| error.code());
         assert_eq!(code, Err(ErrorCode::UnknownJob), "{action}");
     }
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_search_reads_the_whole_posting_and_each_name_of_a_city() -> Outcome {
+    let saying = |number, title: &str, place: &str, text: &str| {
+        let mut job = greenhouse_job(number, title, place, "2026-12-22T00:00:00Z");
+        job["content"] = json!(format!("{DUTIES} {text}"));
+        job
+    };
+    let boards = Boards::default();
+    boards.list(
+        GREENHOUSE_API,
+        &[
+            saying(1, "NYC Field Lead", "", ""),
+            saying(2, "Nurse", "New York City, NY", ""),
+            saying(
+                3,
+                "Barista",
+                "Pune",
+                "Our Café opens at 7. You know C++ and Node.js.",
+            ),
+            saying(
+                4,
+                "Seller",
+                "",
+                "東京で営業を担当する方を募集しています。Web開発もあります。",
+            ),
+            saying(5, "Keeper", "", "서울에서 일합니다."),
+        ],
+    );
+    let app = App::open(boards).await?;
+    app.follow(&[GREENHOUSE]).await?;
+    app.scan().await?;
+    for (search, expected) in [
+        ("nyc", vec!["NYC Field Lead", "Nurse"]),
+        ("ny", vec!["NYC Field Lead", "Nurse"]),
+        ("cafe", vec!["Barista"]),
+        ("CAFÉ", vec!["Barista"]),
+        ("node.js c++", vec!["Barista"]),
+        ("caf", vec!["Barista"]),
+        ("営業", vec!["Seller"]),
+        ("Web開発", vec!["Seller"]),
+        ("担当 募集", vec!["Seller"]),
+        ("担当 看護", vec![]),
+        ("서울", vec!["Keeper"]),
+        ("\"nurse\" AND", vec!["Nurse"]),
+        ("nurse* NOT barista", vec![]),
+        ("'); DROP TABLE jobs; --", vec![]),
+    ] {
+        let mut titles = app.titles(json!({ "search": search })).await?;
+        titles.sort();
+        assert_eq!(titles, expected, "{search}");
+    }
+    Ok(())
+}
+
+/// Whether a text holds each word, as `LIKE` with a border finds it: any sign but `a` to `z` and `0` to `9` ends
+/// a word.
+fn holds(text: &str, search: &str) -> bool {
+    let text = text.to_ascii_lowercase();
+    let is_border = |sign: Option<char>| !sign.is_some_and(|sign| sign.is_ascii_alphanumeric());
+    search.to_lowercase().split_whitespace().all(|word| {
+        text.match_indices(word).any(|(at, _)| {
+            let (before, after) = (&text[..at], &text[at + word.len()..]);
+            is_border(before.chars().next_back()) && is_border(after.chars().next())
+        })
+    })
+}
+
+#[tokio::test]
+async fn a_search_finds_each_job_whose_text_holds_the_words_in_any_script() -> Outcome {
+    let texts = [
+        "SQLおよびPythonの実践的な習熟度。Snowflake Frontier、東京勤務",
+        "熟悉Python编程和Linux系统，3年以上B2B销售经验",
+        "SaaS영업 경험과 Slack사용 능력, AWS기반 서비스",
+        "ทำงานกับSQLและExcelทุกวัน ทีมขายในกรุงเทพ",
+        "Нужен Javaпрограммист, опыт разработки на Go, знание CRMсистем",
+        "نبحث عن مهندسPython لديه خبرة فيSQL",
+        "המשרה דורשת ידע בPython ובSalesforce",
+        "हमें Pythonडेवलपर चाहिए, SQLका अनुभव",
+        "Für unser Münchner Büro: SAPBeraterin, Größe L, Straße 5",
+        "Votre résumé et vos cafés, développé à Paris, C++ exigé",
+        "Python\u{2460}, SQL\u{b2}, \u{e0b7}Figma, Tableau\u{2122}, e\u{301}lan, node.js, C#",
+        "Plain text on python, sql, saas and a manager of 24 people in R&D",
+        "Pay is \u{20b9}24LPA or \u{20bd}90K, on \u{201c}Excel\u{201d}\u{2026}Word\u{2014}and Miro\u{2122}\u{a0}boards\u{2022}Jira",
+        "Javascript, pythonic, saaspool, sqlite, managers",
+        "Übergrößenträger für日本, абвг бвгд, ソフトウェアエンジニア",
+    ];
+    let jobs: Vec<Value> = (1..)
+        .zip(texts)
+        .map(|(number, text)| {
+            let title = format!("Q{number:02}");
+            let mut job = greenhouse_job(number, &title, "", "2026-12-22T00:00:00Z");
+            job["content"] = json!(format!("{DUTIES} {text}"));
+            job
+        })
+        .collect();
+    let boards = Boards::default();
+    boards.list(GREENHOUSE_API, &jobs);
+    let app = App::open(boards).await?;
+    app.follow(&[GREENHOUSE]).await?;
+    app.scan().await?;
+    let queries = [
+        "python",
+        "sql",
+        "snowflake",
+        "snowflake frontier python",
+        "frontier 東京",
+        "東京",
+        "東京勤務",
+        "実践",
+        "linux",
+        "b2b",
+        "3",
+        "编程",
+        "销售 python",
+        "saas",
+        "slack",
+        "aws",
+        "영업",
+        "사용",
+        "excel",
+        "ทีมขาย",
+        "กรุงเทพ",
+        "java",
+        "go",
+        "crm",
+        "программист",
+        "разработ",
+        "опыт go",
+        "مهندس",
+        "خبرة",
+        "salesforce",
+        "ידע",
+        "अनुभव",
+        "डेवलपर",
+        "für",
+        "münchner",
+        "nchner",
+        "büro",
+        "sap",
+        "größe",
+        "übergrößenträger",
+        "größenträger",
+        "абвгд",
+        "ソフトウェア",
+        "エンジニア",
+        "日本",
+        "gr",
+        "stra",
+        "caf",
+        "cafés",
+        "développ",
+        "résum",
+        "sum",
+        "figma",
+        "tableau",
+        "lan",
+        "node",
+        "js",
+        "manager",
+        "24",
+        "r",
+        "d",
+        "python sql",
+        "saas slack",
+        "javascript",
+        "jav",
+        "ython",
+        "pythonの",
+    ];
+    let mut wrong = Vec::new();
+    for query in queries {
+        let mut found = app.titles(json!({ "search": query })).await?;
+        found.sort();
+        for (number, text) in (1..).zip(texts) {
+            let text = format!("{DUTIES} {text}");
+            let is_found = found.contains(&format!("Q{number:02}"));
+            let mut parts = query.split_whitespace();
+            let is_in_it = parts.all(|part| text.to_lowercase().contains(part));
+            if holds(&text, query) && !is_found || is_found && !is_in_it {
+                wrong.push(format!("{query} in Q{number:02}: found is {is_found}"));
+            }
+        }
+    }
+    assert_eq!(wrong, [""; 0]);
+    let mut missed = Vec::new();
+    for (number, text) in (1..).zip(texts) {
+        let title = format!("Q{number:02}");
+        for word in words(text, &[]) {
+            for (end, _) in word.char_indices().skip(1).chain([(word.len(), ' ')]) {
+                let part = &word[..end];
+                let found = app.titles(json!({ "search": part })).await?;
+                if holds(text, part) && !found.contains(&title) {
+                    missed.push(format!("{part} in {title}"));
+                }
+            }
+        }
+    }
+    assert_eq!(missed, [""; 0]);
     Ok(())
 }

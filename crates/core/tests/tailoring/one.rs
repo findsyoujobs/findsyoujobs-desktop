@@ -285,7 +285,7 @@ async fn the_history_says_that_the_app_wrote_the_resume_the_candidate_asked_for(
 async fn a_closed_posting_still_lets_the_candidate_remove_its_application() -> Outcome {
     let app = App::with(RESUME).await?;
     let (id, _) = app.written().await?;
-    let close = |db: &_| jobs::close_unlisted(db, crate::BOARD, NOW + 1);
+    let close = |db: &_| jobs::close_unlisted(db, crate::BOARD, NOW + 1, &[]);
     app.ctx.store.write(close).await?;
     app.does("applications.remove", &id).await?;
     assert_eq!(app.listed().await?, 0);

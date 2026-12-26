@@ -51,6 +51,12 @@
     "read_none": "Die App konnte keine der {{number}} Jobbörsen lesen.",
     "kept": "Die Jobs unten stammen aus der Suche vom {{when}}.",
     "unread": "Nicht ganz gelesene Quellen: {{number}}. Die nächste Suche liest sie noch einmal.",
+    "unread_title": "Nicht ganz gelesene Quellen",
+    "search_old": "Deine Jobsuche hat sich nach dieser Suche geändert. Die nächste Suche findet die Jobs, die dazu passen.",
+    "gone": "Jobs, die diese Liste verlassen haben, weil sie nicht dazu passen: {{number}}.",
+    "no_title": "Keine Anzeige hat den Titel „{{title}}“.",
+    "title_elsewhere": "Kein Job für „{{title}}“ passt zum Rest deiner Jobsuche. Anzeigen mit diesem Titel: {{number}}.",
+    "instead": "Stattdessen {{title}} suchen",
     "scan": "Jetzt suchen",
     "companies": "Firmen, denen du folgst",
     "search": "Jobs durchsuchen",
@@ -62,15 +68,18 @@
       "all": "Alle",
       "new": "Neu",
       "closed": "Geschlossen",
-      "trashed": "Papierkorb"
+      "trashed": "Papierkorb",
+      "left_out": "Weggelassen"
     },
     "chip": {
       "new": "Neu",
       "closed": "Geschlossen",
       "trashed": "Im Papierkorb",
-      "duplicate": "Doppelt"
+      "duplicate": "Doppelt",
+      "misses": "Passt nicht: {{part}}"
     },
     "older": "Ältere Jobs zeigen",
+    "older_hide": "Ältere Jobs ausblenden",
     "older_tip": "Ältere Jobs: vor mehr als 14 Tagen veröffentlicht",
     "folded": "Vor mehr als 14 Tagen veröffentlicht: {{number}}",
     "empty": "Noch keine Jobs",
@@ -87,6 +96,9 @@
     "within": "Veröffentlicht innerhalb von",
     "any": "Egal",
     "where": "Arbeitsort",
+    "no_place": "Kein Ort angegeben",
+    "no_country": "Kein Land angegeben",
+    "where_stay": "Jobs ohne Angabe zum Arbeitsort bleiben dabei.",
     "without": "Ohne {{place}}",
     "workplace": {
       "remote": "Homeoffice",
@@ -138,7 +150,11 @@
       "apply": "Die Bewerbung wurde nicht begonnen"
     },
     "follow": {
-      "link": "Link zur Jobseite einer Firma",
+      "link": "Name einer Firma oder Link zu ihrer Jobseite",
+      "kinds": "Die App liest Jobseiten auf {{boards}}.",
+      "now": "Du folgst jetzt {{company}}.",
+      "already": "Du folgst {{company}} schon.",
+      "stopped": "Du folgst {{company}} nicht mehr. Die Jobs der Firma bleiben in deiner Liste.",
       "add": "Folgen",
       "stop": "Nicht mehr folgen",
       "stop_company": "{{company}} nicht mehr folgen",
@@ -175,6 +191,7 @@
       "old": "Die Anzeige oder dein Lebenslauf hat sich nach dieser Bewertung geändert",
       "failed": "Der letzte Versuch, diesen Job zu bewerten, ist fehlgeschlagen",
       "at_least": "Mindestpunktzahl",
+      "stay": "Jobs ohne Bewertung bleiben dabei.",
       "chip": "Ab {{score}} Punkten",
       "waits": "Bewertung wartet, {{done}} von {{total}} Jobs"
     },
@@ -387,6 +404,7 @@
     "any_place": "Ohne Ort hier zählt jeder Ort.",
     "typed": "„{{text}}“ so hinzufügen, wie du es getippt hast",
     "too_long": "Ein Eintrag darf höchstens {{number}} Zeichen haben. Kürze ihn, um ihn hinzuzufügen.",
+    "too_short": "Tippe mindestens 2 Buchstaben.",
     "remove": "{{name}} entfernen",
     "add": "{{name}} hinzufügen",
     "suggestions": "Vorschläge",
@@ -434,7 +452,7 @@
     "add_word": "Wort hinzufügen",
     "unopened": "Deine Jobsuche wurde nicht geöffnet",
     "unsaved": "Deine Jobsuche wurde nicht gespeichert",
-    "next_scan": "Wird bei jeder Änderung gespeichert. Die nächste Suche nutzt es."
+    "next_scan": "Wird bei jeder Änderung gespeichert. Jobs, die nicht passen, verlassen deine Liste sofort, und die nächste Suche findet neue."
   },
   "settings": {
     "sections": "Bereiche der Einstellungen",
@@ -615,11 +633,14 @@
     "text_not_utf8": "Die App konnte die Buchstaben dieser Textdatei nicht lesen. Speichere sie als UTF-8.",
     "pages_no_preview": "Diese Pages-Datei enthält keine Vorschau. Exportiere sie in Pages als PDF.",
     "pdf_no_text": "Dieses PDF enthält Bilder von Text, keinen Text. Exportiere es noch einmal aus dem Programm, mit dem es erstellt wurde.",
-    "board_unknown": "Die App kann unter diesem Link keine Jobbörse lesen.",
+    "board_unknown": "Die App kennt keine Jobseite mit diesem Namen oder Link. Öffne 1 Stellenanzeige der Firma und füge ihre Adresse hier ein.",
     "board_closed": "Diese Jobbörse ist geschlossen, oder es gibt sie nicht.",
     "board_unreachable": "Die App konnte diese Jobbörse nicht erreichen.",
     "board_busy": "Diese Jobbörse hat die App gebeten zu warten. Versuche es später noch einmal.",
     "board_unreadable": "Die App konnte nicht lesen, was diese Jobbörse gesendet hat.",
+    "board_timed_out": "Diese Jobbörse hat zu lange nicht geantwortet.",
+    "board_refused": "Diese Jobbörse hat die App abgewiesen.",
+    "board_incomplete": "Diese Jobbörse hat mehr Stellen, als sie der App gezeigt hat.",
     "no_identity": "Hier steht nicht, um welche Stelle es geht. Füge den Link oder den Text der Anzeige ein.",
     "not_a_web_link": "Das ist kein Link zu einer Webseite. Kopiere ihn aus der Adressleiste deines Browsers.",
     "already_tracked": "Diese Stelle ist schon in deinen Bewerbungen.",

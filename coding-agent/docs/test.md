@@ -623,7 +623,7 @@ Each row is 1 J test: its case, what it checks, and the requirements it proves. 
 |---|---|---|---|
 | J5.1 | Scan all 19 recorded sources | Discover holds each source's expected jobs. The report lists each dropped short posting | [R5.1][sp5-1], [R5.2][sp5-2], [R5.3][sp5-3] |
 | J5.2 | Scan with 1 source that hangs and 1 that sends 25 MB | The fake records at most 8 sources at once and 100 detail pages per source. Both bad sources are reported, and the scan ends | [R5.4][sp5-4] |
-| J5.3 | A source answers 429 with `Retry-After` | The next scan skips it while it cools, and says so | [R5.5][sp5-5] |
+| J5.3 | A source answers 429 with `Retry-After` | The scan reads the other hosts, waits out the pause when it is 5 minutes or less, and then reads the source. Past 5 minutes it says that the source asked the app to wait | [R5.5][sp5-5] |
 | J5.4 | Read the headers each fake received | ATS APIs got the app's user agent. Search sources got browser headers | [R5.6][sp5-6] |
 | J5.5 | Postings redirect to `127.0.0.1`, `10.0.0.5`, a `.local` name and `169.254.169.254` | Listeners at those addresses receive 0 requests | [R5.7][sp5-7] |
 | J5.6 | 1 posting on 3 sources, a near copy, and 1 pasted text added twice | 1 job each. The near copy raises a duplicate notice | [R5.8][sp5-8], [R5.9][sp5-9] |

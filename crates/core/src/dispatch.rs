@@ -911,7 +911,7 @@ pub static ACTIONS: &[ActionSpec] = &[
     },
     ActionSpec {
         name: "sources.follow",
-        description: "Adds the job board a link leads into, so every scan reads it. Any link into the board works, such as a link to 1 of its jobs",
+        description: "Follows a company, so every scan reads its job board. Takes the name of a company the app ships with, or a link to its site, its job board or 1 of its jobs",
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
@@ -923,7 +923,7 @@ pub static ACTIONS: &[ActionSpec] = &[
     },
     ActionSpec {
         name: "sources.list",
-        description: "The job boards the candidate follows, each with what the last finished scan got from it",
+        description: "The job boards the candidate follows, each with what the last finished scan got from it, and what that scan could not read or find",
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
@@ -940,7 +940,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
         #[cfg(feature = "schema")]
-        input_schema: schema::<sources::Follow>,
+        input_schema: schema::<sources::Unfollow>,
         #[cfg(feature = "schema")]
         output_schema: output_schema::<app::NoOutput>,
         call: |ctx, input| json_call(ctx, input, sources::unfollow),

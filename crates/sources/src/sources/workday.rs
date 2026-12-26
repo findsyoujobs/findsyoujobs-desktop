@@ -2,7 +2,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use url::Url;
 
-use crate::board::{self, Address, Detail, Page, Request, Source, jobs, path, places};
+use crate::board::{self, Address, Detail, Page, Request, Source, jobs, path, place, places};
 use crate::http::{Reply, SourceError};
 use crate::posting::{JobType, Posting};
 use crate::text::{moment, plain};
@@ -50,8 +50,14 @@ struct Info {
     job_description: String,
     location: Option<String>,
     additional_locations: Option<Vec<String>>,
+    country: Option<Country>,
     start_date: Option<String>,
     time_type: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct Country {
+    descriptor: String,
 }
 
 fn address(url: &Url) -> Option<Address> {
@@ -107,18 +113,17 @@ fn job_address(address: &Address, link: &str) -> Option<String> {
 
 fn read_job(reply: &Reply, posting: Posting) -> Result<Posting, SourceError> {
     let info = board::json::<Whole>(reply)?.job_posting_info;
-    let location_text = places(
-        info.location
-            .into_iter()
-            .chain(info.additional_locations.unwrap_or_default()),
-    );
+    let location = info.location.unwrap_or(posting.location_text);
+    let country = info.country.map(|country| country.descriptor);
+    let country = country.filter(|country| !location.contains(country));
+    let more = info.additional_locations.unwrap_or_default();
     Ok(Posting {
         description: plain(&info.job_description),
-        location_text: if location_text.is_empty() {
-            posting.location_text
-        } else {
-            location_text
-        },
+        location_text: places(
+            [place(Some(location), None, country)]
+                .into_iter()
+                .chain(more),
+        ),
         posted_at: moment(&info.start_date.unwrap_or_default()),
         job_types: JobType::from_text(&info.time_type.unwrap_or_default()),
         ..posting

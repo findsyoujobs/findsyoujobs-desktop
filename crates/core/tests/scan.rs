@@ -17,6 +17,8 @@ mod preferences;
 mod refresh;
 #[path = "scan/registry.rs"]
 mod registry;
+#[path = "scan/retries.rs"]
+mod retries;
 #[path = "../../sources/tests/sources/server.rs"]
 #[expect(
     dead_code,
@@ -37,12 +39,13 @@ use findsyoujobs_core::event::Event;
 use findsyoujobs_core::runner::dispatch_loop;
 use findsyoujobs_core::scan;
 use findsyoujobs_core::secrets::Secrets;
-use findsyoujobs_sources::http::Http;
+use findsyoujobs_sources::http::{Http, Network};
 use findsyoujobs_store::Store;
 use serde_json::{Value, json};
 use server::{Answer, Server, ok, reply};
 use tempfile::TempDir;
 use tokio::sync::{Notify, broadcast};
+use tokio::time::Instant;
 
 type Outcome = Result<(), Box<dyn Error>>;
 
@@ -71,6 +74,12 @@ enum Page {
     /// The text, once the test rings the bell.
     After(Arc<Notify>, String),
     Never,
+    /// The connection ends with no answer.
+    Cut,
+    /// Status 429, with this `Retry-After`.
+    SlowDown(Option<&'static str>),
+    /// 1 page a request, in this order. The last one stays.
+    InTurn(Vec<Page>),
 }
 
 /// The job boards as their own servers would answer. A test changes a page between 2 scans.
@@ -92,19 +101,30 @@ impl Boards {
         self.set(address, Page::Text(body.to_string()));
     }
 
+    fn next(&self, address: &str) -> Option<Page> {
+        let mut pages = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        match pages.get_mut(address)? {
+            Page::InTurn(turns) if turns.len() > 1 => Some(turns.remove(0)),
+            Page::InTurn(turns) => turns.first().cloned(),
+            page => Some(page.clone()),
+        }
+    }
+
     async fn serve(&self) -> Result<Server, Box<dyn Error>> {
         let boards = self.clone();
         Server::tls(HOSTS, move |request| {
-            let pages = boards.0.lock().unwrap_or_else(PoisonError::into_inner);
-            match pages.get(&format!("{}{}", request.host, request.path)) {
-                Some(Page::Text(body)) => ok(body),
-                Some(Page::Status(status)) => reply(*status, &[], b"no"),
-                Some(Page::After(bell, body)) => match ok(body) {
-                    Answer::Whole(answer) => Answer::After(bell.clone(), answer),
+            match boards.next(&format!("{}{}", request.host, request.path)) {
+                Some(Page::Text(body)) => ok(&body),
+                Some(Page::Status(status)) => reply(status, &[], b"no"),
+                Some(Page::After(bell, body)) => match ok(&body) {
+                    Answer::Whole(answer) => Answer::After(bell, answer),
                     held => held,
                 },
                 Some(Page::Never) => Answer::After(Arc::new(Notify::new()), Vec::new()),
-                None => reply(404, &[], b"not here"),
+                Some(Page::Cut) => Answer::Whole(Vec::new()),
+                Some(Page::SlowDown(Some(asked))) => reply(429, &[("retry-after", asked)], b""),
+                Some(Page::SlowDown(None)) => reply(429, &[], b""),
+                Some(Page::InTurn(_)) | None => reply(404, &[], b"not here"),
             }
         })
         .await
@@ -151,11 +171,16 @@ struct App {
     folder: TempDir,
 }
 
-fn core(folder: &Path, http: Http, now: i64) -> Result<(Ctx, Seam), Box<dyn Error>> {
+fn core(folder: &Path, mut network: Network, now: i64) -> Result<(Ctx, Seam), Box<dyn Error>> {
     let (clock, seam) = Clock::seam(now, 0);
+    let clock = Arc::new(clock);
+    let (started, time) = (Instant::now(), clock.clone());
+    network.now = Arc::new(move || {
+        started + Duration::from_millis(time.running().try_into().unwrap_or_default())
+    });
     let store = Arc::new(Store::open(folder)?);
-    let mut ctx = Ctx::new(folder.to_owned(), store, Arc::new(clock))?;
-    ctx.http = Arc::new(http);
+    let mut ctx = Ctx::new(folder.to_owned(), store, clock)?;
+    ctx.http = Arc::new(Http::with(network)?);
     ctx.secrets = Secrets::in_memory()?;
     Ok((ctx, seam))
 }
@@ -189,7 +214,18 @@ impl App {
         server: Server,
         now: i64,
     ) -> Result<Self, Box<dyn Error>> {
-        let (ctx, seam) = core(folder.path(), server.http()?, now)?;
+        let network = server.network();
+        Self::on_network(folder, boards, server, network, now).await
+    }
+
+    async fn on_network(
+        folder: TempDir,
+        boards: Boards,
+        server: Server,
+        network: Network,
+        now: i64,
+    ) -> Result<Self, Box<dyn Error>> {
+        let (ctx, seam) = core(folder.path(), network, now)?;
         ctx.runner.recover().await?;
         scan::recover(&ctx).await?;
         tokio::spawn(dispatch_loop(ctx.clone()));
@@ -215,7 +251,8 @@ impl App {
 
     async fn follow(&self, urls: &[&str]) -> Outcome {
         for url in urls {
-            self.call("sources.follow", json!({ "url": url })).await?;
+            self.call("sources.follow", json!({ "company": url }))
+                .await?;
         }
         Ok(())
     }
@@ -225,6 +262,21 @@ impl App {
         let mut events = self.ctx.events.subscribe();
         let asked = self.call("scan.run", json!({})).await?;
         ended(&mut events, &asked["id"]).await
+    }
+
+    /// Scans while the app's clock runs, so a pause that a board asks for ends in no time.
+    async fn scan_as_time_passes(&self) -> Result<Vec<Value>, Box<dyn Error>> {
+        tokio::select! {
+            events = self.scan() => events,
+            () = self.time_passes() => Err("the clock stopped".into()),
+        }
+    }
+
+    async fn time_passes(&self) {
+        loop {
+            self.seam.run(Duration::from_secs(1));
+            tokio::task::yield_now().await;
+        }
     }
 
     async fn jobs(&self, query: Value) -> Result<Vec<Value>, Box<dyn Error>> {
@@ -425,7 +477,7 @@ async fn a_second_scan_adds_only_new_jobs_and_closes_the_ones_the_board_dropped(
     let list = app.call("jobs.list", json!({})).await?;
     assert_eq!(
         list["counts"],
-        json!({ "all": 2, "new": 1, "closed": 1, "trashed": 0 })
+        json!({ "all": 2, "new": 1, "closed": 1, "trashed": 0, "left_out": 0 })
     );
     let open: BTreeSet<_> = app.titles(json!({})).await?.into_iter().collect();
     assert_eq!(open, BTreeSet::from(["Comes", "Stays"].map(str::to_owned)));
@@ -555,7 +607,7 @@ async fn a_scan_that_reaches_no_board_fails_as_a_lost_network_and_keeps_the_list
     let mut offline = app.server.network();
     offline.lookup = Arc::new(|_| Box::pin(async { Err(std::io::Error::other("no network")) }));
     app.ctx.store.close()?;
-    let (mut ctx, _seam) = core(app.folder.path(), Http::with(offline)?, NOW + DAY)?;
+    let (mut ctx, _seam) = core(app.folder.path(), offline, NOW + DAY)?;
     ctx.data_dir = app.folder.path().to_owned();
     tokio::spawn(dispatch_loop(ctx.clone()));
     let dispatcher = Dispatcher::start(ACTIONS, || ctx.clone())?;
@@ -596,7 +648,7 @@ async fn a_scan_asked_while_1_waits_is_the_waiting_one() -> Outcome {
     let boards = Boards::default();
     let server = boards.serve().await?;
     let folder = TempDir::new()?;
-    let (ctx, _seam) = core(folder.path(), server.http()?, NOW)?;
+    let (ctx, _seam) = core(folder.path(), server.network(), NOW)?;
     let dispatcher = Dispatcher::start(ACTIONS, || ctx.clone())?;
     let first = dispatcher.dispatch("scan.run", json!({})).await?;
     assert_eq!(first["kind"], "scan");
@@ -635,7 +687,7 @@ async fn an_unfollowed_board_is_not_read_again_and_its_jobs_stay() -> Outcome {
 async fn a_link_that_is_no_job_board_is_refused_by_name() -> Outcome {
     let app = App::open(Boards::default()).await?;
     for link in ["https://example.com/careers", "acme", ""] {
-        let refused = app.call("sources.follow", json!({ "url": link })).await;
+        let refused = app.call("sources.follow", json!({ "company": link })).await;
         let code = refused.map_err(|error| error.code());
         assert_eq!(code, Err(ErrorCode::BoardUnknown), "{link}");
     }

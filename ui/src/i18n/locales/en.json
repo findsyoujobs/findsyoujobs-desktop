@@ -51,6 +51,12 @@
     "read_none": "The app could not read any of the {{number}} job boards.",
     "kept": "The jobs below are from the scan of {{when}}.",
     "unread": "Sources not fully read: {{number}}. The next scan reads them again.",
+    "unread_title": "Sources not fully read",
+    "search_old": "Your job search changed after this scan. The next scan finds the jobs that match it.",
+    "gone": "Jobs that left this list because they do not match it: {{number}}.",
+    "no_title": "No posting has the title “{{title}}”.",
+    "title_elsewhere": "No job for “{{title}}” matches the rest of your job search. Postings with that title: {{number}}.",
+    "instead": "Look for {{title}} instead",
     "scan": "Scan now",
     "companies": "Companies you follow",
     "search": "Search jobs",
@@ -62,15 +68,18 @@
       "all": "All",
       "new": "New",
       "closed": "Closed",
-      "trashed": "Trashed"
+      "trashed": "Trashed",
+      "left_out": "Left out"
     },
     "chip": {
       "new": "New",
       "closed": "Closed",
       "trashed": "Trashed",
-      "duplicate": "Duplicate"
+      "duplicate": "Duplicate",
+      "misses": "Misses: {{part}}"
     },
     "older": "Show older jobs",
+    "older_hide": "Hide older jobs",
     "older_tip": "Older jobs: posted more than 14 days ago",
     "folded": "Posted more than 14 days ago: {{number}}",
     "empty": "No jobs yet",
@@ -87,6 +96,9 @@
     "within": "Posted within",
     "any": "Any",
     "where": "Where you work",
+    "no_place": "No place stated",
+    "no_country": "No country stated",
+    "where_stay": "Jobs that do not say where you work stay in.",
     "without": "No {{place}}",
     "workplace": {
       "remote": "Remote",
@@ -138,7 +150,11 @@
       "apply": "The application did not start"
     },
     "follow": {
-      "link": "Link to a company's job board",
+      "link": "A company's name, or a link to its job board",
+      "kinds": "The app reads job boards on {{boards}}.",
+      "now": "You follow {{company}} now.",
+      "already": "You already follow {{company}}.",
+      "stopped": "You no longer follow {{company}}. Its jobs stay in your list.",
       "add": "Follow",
       "stop": "Stop following",
       "stop_company": "Stop following {{company}}",
@@ -175,6 +191,7 @@
       "old": "The posting or your resume changed after this score",
       "failed": "The last try to score this job failed",
       "at_least": "Score at least",
+      "stay": "Jobs with no score yet stay in.",
       "chip": "Score {{score}}+",
       "waits": "Scoring waits, {{done}} of {{total}} jobs"
     },
@@ -387,6 +404,7 @@
     "any_place": "With no place here, every place counts.",
     "typed": "Add “{{text}}” as you typed it",
     "too_long": "An entry can have {{number}} characters at most. Shorten this one to add it.",
+    "too_short": "Type at least 2 letters.",
     "remove": "Remove {{name}}",
     "add": "Add {{name}}",
     "suggestions": "Suggestions",
@@ -434,7 +452,7 @@
     "add_word": "Add a word",
     "unopened": "Your job search did not open",
     "unsaved": "Your job search did not save",
-    "next_scan": "Saved as you change it. The next scan uses it."
+    "next_scan": "Saved as you change it. Jobs that do not match leave your list at once, and the next scan finds new ones."
   },
   "settings": {
     "sections": "Settings sections",
@@ -615,11 +633,14 @@
     "text_not_utf8": "The app could not read the letters of this text file. Save it as UTF-8.",
     "pages_no_preview": "This Pages file holds no preview. Export it from Pages as PDF.",
     "pdf_no_text": "This PDF holds pictures of text, not text. Export it again from the program that made it.",
-    "board_unknown": "The app can't read a job board at this link.",
+    "board_unknown": "The app knows no job board by this name or link. Open 1 of the company's job postings and paste its address here.",
     "board_closed": "This job board is closed, or it does not exist.",
     "board_unreachable": "The app could not reach this job board.",
     "board_busy": "This job board asked the app to wait. Try again later.",
     "board_unreadable": "The app could not read what this job board sent.",
+    "board_timed_out": "This job board took too long to answer.",
+    "board_refused": "This job board refused the app.",
+    "board_incomplete": "This job board has more jobs than it showed the app.",
     "no_identity": "Nothing here names the job. Add the link, or paste the posting text.",
     "not_a_web_link": "This is not a link to a web page. Copy it from your browser's address bar.",
     "already_tracked": "This job is already in your applications.",

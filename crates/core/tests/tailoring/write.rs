@@ -262,7 +262,7 @@ async fn a_failed_call_says_why_and_a_posting_that_closed_makes_no_call() -> Out
     assert_eq!(resume["failed"]["code"], "bad_request");
     let card = app.call("applications.get", json!({ "id": id })).await?;
     assert_eq!(card["card"]["resume"], "not_written");
-    let close = |db: &_| jobs::close_unlisted(db, BOARD, NOW + 1);
+    let close = |db: &_| jobs::close_unlisted(db, BOARD, NOW + 1, &[]);
     assert_eq!(app.ctx.store.write(close).await?, 1);
     assert_eq!(app.resume(&id).await?["refused"], "posting_closed");
     assert_eq!(

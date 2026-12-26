@@ -1,7 +1,9 @@
 use serde::Deserialize;
 use url::Url;
 
-use crate::board::{Address, Page, Pay, Source, jobs, json, path, places, section, whole};
+use crate::board::{
+    Address, Page, Pay, Source, jobs, json, path, place_beside, places, section, whole,
+};
 use crate::http::{Reply, SourceError};
 use crate::posting::{JobType, Posting, Workplace};
 use crate::text::plain;
@@ -23,6 +25,7 @@ struct Job {
     text: String,
     hosted_url: String,
     categories: Option<Categories>,
+    country: Option<String>,
     workplace_type: Option<String>,
     created_at: Option<i64>,
     description: Option<String>,
@@ -96,7 +99,10 @@ fn posting(job: Job) -> Posting {
     let posting = Posting {
         url: Some(job.hosted_url),
         title: job.text,
-        location_text: places(all_locations.unwrap_or_else(|| location.into_iter().collect())),
+        location_text: place_beside(
+            places(all_locations.unwrap_or_else(|| location.into_iter().collect())),
+            job.country.unwrap_or_default(),
+        ),
         workplace: match job.workplace_type.as_deref() {
             Some("remote") => Workplace::Remote,
             Some("hybrid") => Workplace::Hybrid,

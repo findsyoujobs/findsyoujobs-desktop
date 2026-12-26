@@ -13,6 +13,8 @@ use crate::app::NoInput;
 use crate::countries;
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
+use crate::places;
+use crate::search;
 
 type Days = Option<u16>;
 type Cap = Option<u8>;
@@ -212,9 +214,13 @@ pub async fn update(ctx: Ctx, patch: SettingsPatch) -> Result<Settings, CoreErro
             return Err(CoreError::new(ErrorCode::InvalidInput, detail));
         }
     }
-    if let Some(country) = &patch.country {
-        countries::find(country)?;
-    }
+    let index = match &patch.country {
+        Some(country) => {
+            countries::find(country)?;
+            Some(places::index().await?)
+        }
+        None => None,
+    };
     let now_ms = ctx.clock.now();
     let row = ctx.runner.moving(move |db| {
         let old = settings::get(db)?;
@@ -233,15 +239,16 @@ pub async fn update(ctx: Ctx, patch: SettingsPatch) -> Result<Settings, CoreErro
             spend_limit_day_usd: patch.spend_limit_day_usd.unwrap_or(old.spend_limit_day_usd),
         };
         settings::set(db, &new)?;
+        let checked = index.map_or(Ok(()), |index| search::check(db, index));
         let sets_a_limit =
             patch.spend_limit_month_usd.is_some() || patch.spend_limit_day_usd.is_some();
         let freed = match sets_a_limit {
             true => holds::clear_all(db, None, now_ms)?,
             false => Vec::new(),
         };
-        Ok((new, freed))
+        Ok((checked.map(|()| new), freed))
     });
-    row.await?.try_into()
+    row.await??.try_into()
 }
 
 fn offered<T: PartialEq + Serialize, const N: usize>(

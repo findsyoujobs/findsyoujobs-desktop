@@ -2,7 +2,7 @@ use serde::Deserialize;
 use serde_json::Value;
 use url::Url;
 
-use crate::board::{Address, Page, Source, jobs, json, path, places, whole};
+use crate::board::{Address, Page, Source, jobs, json, path, place, place_beside, places, whole};
 use crate::http::{Reply, SourceError};
 use crate::posting::{JobType, Posting, Workplace};
 use crate::salary::{Period, Salary};
@@ -29,7 +29,8 @@ struct Listed {
 struct Job {
     title: String,
     job_url: String,
-    location: Option<String>,
+    #[serde(flatten)]
+    location: Location,
     secondary_locations: Option<Vec<Location>>,
     workplace_type: Option<String>,
     employment_type: Option<String>,
@@ -40,7 +41,34 @@ struct Job {
 
 #[derive(Deserialize)]
 struct Location {
-    location: String,
+    location: Option<String>,
+    address: Option<Stated>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Stated {
+    postal_address: Option<Postal>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Postal {
+    address_locality: Option<String>,
+    address_region: Option<String>,
+    address_country: Option<String>,
+}
+
+impl Location {
+    fn text(self) -> String {
+        let stated = self.address.and_then(|address| address.postal_address);
+        let stated =
+            stated.map(|at| place(at.address_locality, at.address_region, at.address_country));
+        place_beside(
+            self.location.unwrap_or_default(),
+            stated.unwrap_or_default(),
+        )
+    }
 }
 
 #[derive(Deserialize)]
@@ -101,16 +129,13 @@ fn posting(job: Job) -> Posting {
             Period::named(&pay.interval)?,
         )
     });
-    let others = job
-        .secondary_locations
-        .unwrap_or_default()
-        .into_iter()
-        .map(|other| other.location);
+    let others = job.secondary_locations.unwrap_or_default();
+    let locations = [job.location].into_iter().chain(others);
     let posted_text = job.published_at.unwrap_or_default();
     Posting {
         url: Some(job.job_url),
         title: job.title,
-        location_text: places(job.location.into_iter().chain(others)),
+        location_text: places(locations.map(Location::text)),
         workplace: match job.workplace_type.as_deref() {
             Some("Remote") => Workplace::Remote,
             Some("Hybrid") => Workplace::Hybrid,

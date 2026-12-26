@@ -9,6 +9,7 @@ mod filters;
 mod http;
 mod identity;
 mod job_type;
+mod place;
 mod public_address;
 mod salary;
 mod server;
