@@ -1022,19 +1022,10 @@ impl Me {
             0 => "Available immediately".to_owned(),
             days => format!("{days} days"),
         };
-        let as_months = options
-            .iter()
-            .any(|option| Said::new(option).has_any(&["month", "months"]));
-        let days = f64::from(days);
-        let amount = if as_months {
-            (days / 30.0).round()
-        } else {
-            days
-        };
         let at_once = Want::FirstOf(&["immediate", "immediately", "available now", "none"]);
         let want = match days {
-            0.0 if at_once.among(options).is_some() => at_once,
-            _ => Want::Number(amount),
+            0 if at_once.among(options).is_some() => at_once,
+            days => Want::Days(f64::from(days)),
         };
         match fitted(field, options, Answer::Say(text, want)) {
             Some(fill) => Decision::Fill(Gated::app(read, fill, Source::Applicant)),

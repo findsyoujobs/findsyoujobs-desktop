@@ -230,6 +230,26 @@ fn a_notice_with_no_days_and_no_last_day_goes_to_the_candidate() {
 }
 
 #[test]
+fn a_notice_is_counted_in_the_unit_of_each_option() {
+    let weeks = ["0-2 weeks", "3-5 weeks", "12+ weeks"];
+    let mixed = ["2 weeks", "1 month", "2 months"];
+    let asked = field("What is your notice period?", Control::Radio, true);
+    for (days, options, says_it) in [
+        (30, weeks, "picks 3-5 weeks"),
+        (90, weeks, "picks 12+ weeks"),
+        (45, weeks, "asks the candidate"),
+        (14, mixed, "picks 2 weeks"),
+        (31, mixed, "picks 1 month"),
+        (60, mixed, "picks 2 months"),
+        (15, ["15 days", "30 days", "60 days"], "picks 15 days"),
+    ] {
+        let mut me = me(None, "DE");
+        me.facts.notice = Some(Notice::Working { days: Some(days) });
+        assert_eq!(says(&me, &asked, &options), says_it, "{days} {options:?}");
+    }
+}
+
+#[test]
 fn a_question_that_only_sounds_like_a_permit_keeps_its_own_rule() {
     let me = Me {
         words: Said::new("Built the card payments of a bank"),

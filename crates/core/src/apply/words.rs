@@ -178,6 +178,8 @@ pub(super) enum Want {
     /// Not to answer a question about the candidate's person.
     Decline,
     Number(f64),
+    /// A count of days, for options that count in days, weeks or months.
+    Days(f64),
     Country(&'static Country),
     /// The country code of a phone number, such as `+91`.
     PhoneCode(String, Option<&'static Country>),
@@ -198,7 +200,16 @@ impl Want {
             Self::Yes => answered(&said, &["yes", "true"]),
             Self::No => answered(&said, &["no", "never", "none", "false"]),
             Self::Decline => first(&said, |option| option.has_any(&DECLINE)),
-            Self::Number(number) => holding(options, *number),
+            Self::Number(number) => holding(options, |_| *number),
+            Self::Days(days) => holding(options, |option| {
+                if option.has_any(&["month", "months"]) {
+                    (days / 30.0).round()
+                } else if option.has_any(&["week", "weeks"]) {
+                    (days / 7.0).round()
+                } else {
+                    *days
+                }
+            }),
             Self::Country(country) => named(&said, country.name)
                 .or_else(|| only(&said, |option| option.is(&country.code.to_lowercase())))
                 .or_else(|| only(&said, |option| option.is(&country.iso3.to_lowercase()))),
@@ -270,27 +281,24 @@ fn named(said: &[Said], name: &str) -> Option<usize> {
     is_near.then_some(shortest.0)
 }
 
-/// The range that holds a number. "5+" and "more than 5" have no end, and "less than 1" no start.
-fn holding(options: &[String], number: f64) -> Option<usize> {
-    let ranges = options.iter().map(|option| {
+/// The range that holds its number, counted as the option counts. "5+" and "more than 5" have no end,
+/// and "less than 1" no start.
+fn holding(options: &[String], counted: impl Fn(&Said) -> f64) -> Option<usize> {
+    options.iter().position(|option| {
         let said = Said::new(&option.replace(',', ""));
         let numbers = said.numbers();
         let is_open = option.contains('+')
             || said.has_any(&["more", "over", "above", "or more", "at least", "greater"]);
         let is_below = said.has_any(&["less", "under", "below", "up to", "fewer"]);
-        match numbers[..] {
-            [least, most] => Some((least, most)),
-            [least] if is_open => Some((least, f64::INFINITY)),
-            [most] if is_below => Some((0.0, most)),
-            [exact] => Some((exact, exact)),
-            _ => None,
-        }
-    });
-    let ranges: Vec<Option<(f64, f64)>> = ranges.collect();
-    let holds = |range: &Option<(f64, f64)>| {
-        range.is_some_and(|(least, most)| least <= number && number <= most)
-    };
-    ranges.iter().position(holds)
+        let (least, most) = match numbers[..] {
+            [least, most] => (least, most),
+            [least] if is_open => (least, f64::INFINITY),
+            [most] if is_below => (0.0, most),
+            [exact] => (exact, exact),
+            _ => return false,
+        };
+        (least..=most).contains(&counted(&said))
+    })
 }
 
 /// A month and a year of a resume. A year alone has no month.
