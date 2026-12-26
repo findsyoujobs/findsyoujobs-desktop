@@ -365,12 +365,12 @@ pub async fn set_all_routes(ctx: Ctx, input: SetAllRoutes) -> Result<Routes, Cor
     move_work(ctx, Some(provider), set).await
 }
 
+/// The tool of a plan gets the name as an argument, where one that starts with a dash is a flag.
 fn named_model(provider: Option<Provider>, named: Option<&str>) -> Result<Option<&str>, CoreError> {
+    let refused = |why: &str| Err(CoreError::new(ErrorCode::InvalidInput, why));
     match (provider, named.map(str::trim)) {
-        (_, Some("")) | (None, Some(_)) => Err(CoreError::new(
-            ErrorCode::InvalidInput,
-            "a model needs a name and a provider",
-        )),
+        (_, Some("")) | (None, Some(_)) => refused("a model needs a name and a provider"),
+        (_, Some(flag)) if flag.starts_with('-') => refused("no model's name starts with a dash"),
         (_, named) => Ok(named),
     }
 }

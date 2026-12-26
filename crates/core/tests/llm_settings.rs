@@ -695,6 +695,10 @@ async fn r3_7_a_route_to_nothing_is_refused() -> Outcome {
             ErrorCode::InvalidInput,
         ),
         (
+            json!({ "kind": "score", "provider": "anthropic", "model": " --a-flag" }),
+            ErrorCode::InvalidInput,
+        ),
+        (
             json!({ "kind": "llm_test", "provider": "anthropic" }),
             ErrorCode::InvalidInput,
         ),
