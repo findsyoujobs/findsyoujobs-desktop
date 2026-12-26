@@ -11,7 +11,7 @@ import { because, goesOn, joined } from "../usage/holds";
 import type { UsageStore } from "../usage/store";
 import { Group } from "./Card";
 import { quiet, strong } from "./controls";
-import { readsResume } from "./cost";
+import { anyCost, checkCost, readsResume } from "./cost";
 import { exampleAddress, isAllOff, type Kept, type ModelsStore, pickOf } from "./models";
 import { Opened } from "./Opened";
 
@@ -145,7 +145,7 @@ function Address({ shell: { t }, known: { provider, connection, default_base_url
 function KeyForm(props: OptionProps & { form: Kept["form"] }) {
   const { shell, store, inOnboarding, kept, known, form } = props;
   const { t } = shell;
-  const { provider, connection } = known;
+  const { provider, connection, billing } = known;
   const isLocal = provider === "local";
   const reads = isAllOff(kept) ? readsResume(t, kept, known) : "";
   const isSaving = form?.saving ?? false;
@@ -185,7 +185,7 @@ function KeyForm(props: OptionProps & { form: Kept["form"] }) {
           </div>
         </details>
       )}
-      <p className={small}>{joined(t("models.key_note"), isLocal ? "" : t("models.check_note"))}</p>
+      <p className={small}>{joined(t("models.key_note"), ...(isLocal ? [] : [t("models.check_note"), checkCost(t, billing)]))}</p>
       {reads !== "" && <p className="text-[12.5px] leading-[1.45] text-ink2">{reads}</p>}
       <div className="flex flex-wrap gap-2">
         <KeysLink {...props} />
@@ -258,7 +258,7 @@ function Waits({ shell, hold }: { shell: Ready; hold: Hold }) {
 }
 
 function Buttons({ shell, store, usage, inOnboarding, kept, known, holds, health }: OptionProps & { holds: readonly Hold[]; health: Health }) {
-  const { provider, connection } = known;
+  const { provider, connection, billing } = known;
   const { t } = shell;
   const name = t(`models.name.${provider}`);
   const note = (text: string): ReactNode => text !== "" && <p className={`basis-full ${small} ${inOnboarding ? "ps-[30px]" : ""}`}>{text}</p>;
@@ -278,8 +278,9 @@ function Buttons({ shell, store, usage, inOnboarding, kept, known, holds, health
       {canTest && button(t("models.test"), () => store.test(provider), quiet, health === "testing")}
       {!needsKey(known) && button(t("models.change"), edit)}
       {button(t("models.remove"), () => store.disconnect(provider))}
+      {holds.some(({ waiting }) => waiting > 0) && note(joined(t("wanted.one_call"), anyCost(shell, known)))}
       {canGetWork && note(readsResume(t, kept, known))}
-      {canTest && health !== "testing" && !connection.last_test?.answer && note(t("models.test_note"))}
+      {canTest && health !== "testing" && !connection.last_test?.answer && note(joined(t("models.test_note"), checkCost(t, billing)))}
     </>
   );
 }

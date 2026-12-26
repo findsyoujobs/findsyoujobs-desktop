@@ -76,7 +76,7 @@ This part needs a new run. It uses no AI model.
 This part needs a new run and a new fake server with the same arguments.
 
 1. Take [the short way through](#the-short-way-through).
-2. Click "Settings", then "Job search". The snapshot has `button "Suggest titles from my resume"` and no line with a cost.
+2. Click "Settings", then "Job search". The snapshot has `button "Suggest titles from my resume"` and no text says what a call cost.
 3. Click "AI models". Add a key for OpenRouter, `sk-or-v1-fake-0123456789abcdef-GOOD`, with the address of the new fake server, as in [AI models](./ai-models.md), and click "Check key".
 4. Click "Job search" and wait for `button "Add Backend Engineer"`. "Engineer" is still the only title of the user, and the line with the cost shows. Run `qa.py shot --run <run> later-1-titles`.
 5. Click "General", then "Job search". The same line shows, and no text says that the model reads the resume now.

@@ -74,14 +74,14 @@ test("before the first key, 8 companies wait to be set up and every kind of work
   expect(asked(core, "llm.models.list")).toEqual([]);
 });
 
-test("the launch and General ask nothing about the AI models, so the keychain stays closed", async () => {
+test("the launch and General ask only who pays for each work, so the keychain stays closed and no tool starts", async () => {
   const core = fakeCore();
   mockIPC(core.answer, { shouldMockEvents: true });
   fakeDisplay();
   await openPage();
   await openSettings(userEvent.setup());
   const asks = core.sent.map(({ name }) => name).filter((name) => name.startsWith("llm."));
-  expect(asks).toEqual(["llm.holds.list"]);
+  expect([...new Set(asks)].sort()).toEqual(["llm.holds.list", "llm.providers.list", "llm.routes.get"]);
 });
 
 test("a pasted key connects the provider, gives it all the work, and the page keeps no copy of the key", async () => {
@@ -298,6 +298,7 @@ test("a provider the app paused says until when, why and what waits, and Try aga
   await waitFor(() => expect(row("OpenRouter").textContent).toContain("Paused until Dec 26, 12:00 AM"));
   expect(row("OpenRouter").textContent).toContain("The AI provider kept failing, so the app paused its calls. Next try: Dec 26, 12:00 AM. Work that waits: 4.");
   expect(row("OpenRouter").textContent).toContain("paused · 503 overloaded");
+  expect(row("OpenRouter").textContent).toContain("This is 1 call to your AI model. Each call likely costs less than $0.18.");
   await press(user, "Try again, OpenRouter");
   await waitFor(() => expect(row("OpenRouter").textContent).toContain("Not tested"));
   expect(asked(core, "llm.holds.retry")).toEqual([{ provider: "openrouter" }]);

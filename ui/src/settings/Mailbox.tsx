@@ -6,9 +6,12 @@ import { Failure } from "../Failure";
 import { Select } from "../Select";
 import type { Ready } from "../shell";
 import { Switch } from "../Switch";
+import { joined } from "../usage/holds";
 import { Card, Group, Row } from "./Card";
 import { field, quiet, strong } from "./controls";
+import { eachCost } from "./cost";
 import { exampleHost, type Folders, type Kept, type MailboxStore } from "./mail";
+import type { ModelsStore } from "./models";
 
 const appPasswords = "https://support.google.com/accounts/answer/185833";
 const consent = ["reads", "keeps", "leaves", "stops", "which"] as const;
@@ -251,8 +254,9 @@ function KeptMails({ shell, store, kept: { kept }, applications }: KeptProps & {
   );
 }
 
-function Connected({ shell, store, kept }: KeptProps) {
+function Connected({ shell, store, models, kept }: KeptProps & { models: ModelsStore }) {
   const { t } = shell;
+  const cost = eachCost(shell, useSyncExternalStore(models.subscribe, models.read), "mail");
   const { mailbox, uses_model } = kept.status;
   if (mailbox === null || kept.form !== undefined) {
     return (
@@ -274,7 +278,7 @@ function Connected({ shell, store, kept }: KeptProps) {
         <Card>
           <Reads shell={shell} store={store} kept={kept} reads={mailbox.reads} />
           <label className="block border-t border-line">
-            <Row title={t("mailbox.uses_model")} line={t("mailbox.uses_model_line")}>
+            <Row title={t("mailbox.uses_model")} line={joined(t("mailbox.uses_model_line"), cost)}>
               <Switch on={uses_model} turn={(on) => store.set({ uses_model: on })} />
             </Row>
           </label>
@@ -298,7 +302,7 @@ function TurnOff({ shell: { t }, store }: Props) {
 }
 
 /** The mailbox of the user's job search: what the app may read in it, and what it kept. */
-export function Mailbox({ shell, store, applications }: Props & { applications: ApplicationsStore }) {
+export function Mailbox({ shell, store, models, applications }: Props & { models: ModelsStore; applications: ApplicationsStore }) {
   const { t } = shell;
   const state = useSyncExternalStore(store.subscribe, store.read);
   if (state.phase === "loading") return <div aria-busy="true" className="h-[320px] shrink-0 rounded-2xl bg-fill" />;
@@ -310,7 +314,7 @@ export function Mailbox({ shell, store, applications }: Props & { applications: 
     <>
       <p className="text-[13px] text-ink3">{t("mailbox.line")}</p>
       {state.failed && <Failure t={t} title={t("models.failed")} error={state.failed.error} />}
-      {is_on ? <Connected shell={shell} store={store} kept={state} /> : <Consent shell={shell} store={store} />}
+      {is_on ? <Connected shell={shell} store={store} models={models} kept={state} /> : <Consent shell={shell} store={store} />}
       {is_on && <TurnOff shell={shell} store={store} />}
       {(mailbox !== null || state.kept.total > 0) && <KeptMails shell={shell} store={store} kept={state} applications={applications} />}
     </>

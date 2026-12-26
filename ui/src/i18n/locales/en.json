@@ -35,7 +35,7 @@
     "reading_resume": "Reading your resume.",
     "saves": "Continue saves it, and so does opening another step.",
     "save_or_leave": "Save keeps it, and so does opening another step.",
-    "then_reads": "After the save, {{model}} reads your resume 1 time to suggest job titles. Your provider can charge you for that call.",
+    "then_reads": "After the save, {{model}} reads your resume 1 time to suggest job titles.",
     "skipped_model": "Skipped · jobs get no score",
     "wanted_line": "Titles, places, pay and job types"
   },
@@ -158,7 +158,7 @@
     "score": {
       "to_score": "Jobs to score: {{number}}",
       "now": "Score now",
-      "cost": "Each job is 1 call to your AI model, and your provider charges you for it",
+      "cost": "Each job is 1 call to your AI model.",
       "going": "Scoring, {{done}} of {{total}} jobs",
       "stop": "Stop",
       "stopped": "Scoring stopped",
@@ -209,7 +209,7 @@
     "not_wanted": "No new job matches your job search",
     "change_wanted": "Change your job search",
     "apply": "Start application",
-    "apply_tip": "Writes a resume for this job and puts the job in Applications. It sends nothing. It makes 1 to 3 calls to your AI model",
+    "apply_line": "“Start application” writes a resume for this job with 1 to 3 calls to your AI model, and puts the job in Applications. It sends nothing.",
     "applied": {
       "title": "Application started.",
       "writing": "The app is writing a resume for it. Nothing is sent.",
@@ -360,7 +360,7 @@
     "use": "Use this resume",
     "keep": "Keep the old one",
     "unkept": "It is not saved yet.",
-    "asks": "If an AI model is connected, it reads a new resume 1 time to suggest job titles. Your provider can charge you for that call.",
+    "asks": "If an AI model is connected, it reads a new resume 1 time to suggest job titles.",
     "edit": "Edit",
     "save": "Save",
     "text": "The text of your resume, in markdown",
@@ -395,7 +395,7 @@
     "from_resume": "{{number}} suggested from your resume",
     "suggest": "Suggest titles from my resume",
     "again": "Suggest again",
-    "cost": "This is 1 call to your AI model, and your provider can charge you for it.",
+    "one_call": "This is 1 call to your AI model.",
     "reading": "Your AI model reads your resume now.",
     "read": "{{model}} read your resume.",
     "paid": {
@@ -499,8 +499,21 @@
     "key_note": "The key stays in this computer's keychain. The app sends it only to this provider.",
     "check_note": "The check is 1 small call.",
     "test_note": "Test makes 1 small call.",
-    "connecting_reads": "When you connect a provider, its model reads your resume 1 time to suggest job titles. Your provider can charge you for that call.",
-    "work_reads": "When you give a model your work, it reads your resume 1 time to suggest job titles. Your provider can charge you for that call.",
+    "connecting_reads": "When you connect a provider, its model reads your resume 1 time to suggest job titles.",
+    "work_reads": "When you give a model your work, it reads your resume 1 time to suggest job titles.",
+    "call_cost": {
+      "per_call": "This call likely costs less than 2 cents.",
+      "small": "This call costs a fraction of a cent.",
+      "plan": "This call uses your plan. It costs extra only if the plan is used up and you turned on paid extra usage.",
+      "free": "This call costs nothing.",
+      "unknown": "On a plan, this call costs extra only if the plan is used up. If you pay for each call, it likely costs less than 2 cents."
+    },
+    "each_cost": {
+      "per_call": "Each call likely costs less than {{cost}}.",
+      "plan": "Each call uses your plan. It costs extra only if the plan is used up and you turned on paid extra usage.",
+      "free": "Each call costs nothing.",
+      "unknown": "On a plan, a call costs extra only if the plan is used up. If you pay for each call, it likely costs less than {{cost}}."
+    },
     "open_keys": "Open {{name}} keys",
     "refused": "{{name}} refused this key.",
     "works": "The key works.",
@@ -712,7 +725,7 @@
     "only_yours": "It can only use what My resume says. It adds nothing.",
     "edits_go": "Your edits don't carry over to the new version.",
     "write": "Write it",
-    "cost": "1 to 3 calls to your AI model, and your provider charges you for them",
+    "cost": "This is 1 to 3 calls to your AI model.",
     "export": "Export PDF",
     "exporting": "Exporting",
     "exported": "Saved in your Downloads folder as {{file}}",
@@ -937,10 +950,11 @@
       "to": "To",
       "what": "What goes out",
       "papers": "Your tailored resume, your contact details and an answer to each question of the form, under your name.",
-      "how": "The app fills the employer's form and presses submit by itself. You can stop it before that. After that, nobody can take it back. The app can call your AI model for some answers.",
+      "how": "The app fills the employer's form and presses submit by itself. You can stop it before that. After that, nobody can take it back.",
       "waits": "The resume is not done yet. The app waits for it first.",
       "send": "Send to {{company}}"
-    }
+    },
+    "calls": "The app can call your AI model for some answers."
   },
   "mailbox": {
     "line": "The 1 address your whole job search uses.",
@@ -994,7 +1008,7 @@
     "unlisted": "The folders did not load",
     "foot": "The app never sends mail from your address.",
     "uses_model": "Let AI sort unclear mail",
-    "uses_model_line": "When the app can't tell what a mail says, its sender, its subject and its first 2,000 characters go to your AI provider, on your key.",
+    "uses_model_line": "When the app can't tell what a mail says, its sender, its subject and its first 2,000 characters go to your AI provider. Each such mail is 1 call to your AI model.",
     "turn_off": "Turn off",
     "turn_off_line": "The app stops reading at once, and keeps the mailbox and what it found.",
     "kept": "Mail the app kept",

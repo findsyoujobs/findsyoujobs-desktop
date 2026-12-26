@@ -6,6 +6,7 @@ import { Check } from "../resume/Check";
 import { Blocks, FileButton, FileCard, Page, Reading, savedWords, sizeWords, Text, Upload } from "../resume/MyResume";
 import type { Editing, Read, ResumeState, ResumeStore } from "../resume/resume";
 import { quiet } from "../settings/controls";
+import { readCost } from "../settings/cost";
 import { type ModelsState, readerOf } from "../settings/models";
 import type { Ready } from "../shell";
 import { joined } from "../usage/holds";
@@ -14,11 +15,11 @@ type Props = { shell: Ready; store: ResumeStore };
 /** Tells if the user can go on, and the line beside the button that takes them. */
 type Way = { isOpen: boolean; before?: string | undefined };
 
-/** What the AI model does with a new resume, and that the call can cost money. */
+/** What the AI model does with a new resume, and what the call costs. */
 function readsIt(t: Translate, models: ModelsState): string {
   const reader = readerOf(models);
   if (reader === null) return "";
-  return reader ? t("onboarding.then_reads", { model: reader }) : t("resume.asks");
+  return joined(reader ? t("onboarding.then_reads", { model: reader.model }) : t("resume.asks"), readCost(t, reader?.billing));
 }
 
 export function wayOn(t: Translate, isFirstTime: boolean, { kept, work }: ResumeState, models: ModelsState): Way {

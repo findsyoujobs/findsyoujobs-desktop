@@ -7,6 +7,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { eventChannel, type Event, type Fit, type Job, type JobList, type JobRow, type Operation, type ResumeState, type Scoring } from "../api/types";
 import { type FakeCore, fakeCore, fakeDisplay, openPage } from "../tests/fakes";
 import { violations } from "../tests/axe";
+import { payers, pays } from "../tests/payers";
 import { application } from "../tests/tracker";
 
 const day = 86_400_000;
@@ -993,5 +994,44 @@ test.each([
   await launch(core);
   await screen.findByRole("heading", { name: "AI Engineer" });
   expect(screen.queryByRole("button", { name: "Start application" })).toBeNull();
+});
+
+test.each(payers("$0.08"))("before a press that scores, with %s, the list and the Fit card say how many calls it is and what each one costs", async (_, input, words) => {
+  const core = full();
+  core.answers.set("jobs.list", list(rows, { to_score: 40 }));
+  await pays(core, input);
+  await launch(core);
+  await vi.waitFor(() => expect(press("Score now").parentElement?.textContent).toBe(`Jobs to score: 40Each job is 1 call to your AI model. ${words}Score now`));
+  const card = await screen.findByRole("region", { name: "Fit" });
+  expect(card.textContent).toContain(`This job has no score yet.This is 1 call to your AI model. ${words}`);
+});
+
+test.each(payers("$0.17"))("before Start application, with %s, the job says how many calls it is and what each one costs", async (_, input, words) => {
+  const core = full();
+  await pays(core, input);
+  await launch(core);
+  const line = `“Start application” writes a resume for this job with 1 to 3 calls to your AI model, and puts the job in Applications. It sends nothing. ${words}`;
+  expect(await screen.findByText(line)).toBeTruthy();
+});
+
+test.each([{ is_tracked: true }, { closed_at: now }, { trashed_at: now }] satisfies Partial<Job>[])("a job with %j that can't start names no call", async (more) => {
+  const core = full();
+  core.answers.set("jobs.get", job(more));
+  await launch(core);
+  await screen.findByRole("article", { name: "AI Engineer" });
+  expect(screen.queryByText(/1 to 3 calls to your AI model/)).toBeNull();
+});
+
+test("a score that failed names the call and its cost beside Try again, and also after a press the core refused", async () => {
+  const core = full();
+  await pays(core, { provider: "openai", key: "sk-test-key-WXYZ" });
+  core.answers.set("jobs.get", job({ score_error: "score_unparseable" }));
+  const { user } = await launch(core);
+  const cost = "This is 1 call to your AI model. Each call likely costs less than $0.08.";
+  await vi.waitFor(() => expect(screen.getByRole("alert").textContent).toContain(`Try again${cost}`));
+  core.refusals.set("scoring.rescore", broke);
+  await user.click(press("Try again"));
+  await screen.findByText("store_failed");
+  expect(screen.getByRole("alert").textContent).toContain(`Try again${cost}`);
 });
 

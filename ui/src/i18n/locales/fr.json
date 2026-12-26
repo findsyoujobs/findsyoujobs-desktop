@@ -35,7 +35,7 @@
     "reading_resume": "Lecture de votre CV.",
     "saves": "« Continuer » l'enregistre, et ouvrir une autre étape aussi.",
     "save_or_leave": "« Enregistrer » le garde, et ouvrir une autre étape aussi.",
-    "then_reads": "Après l'enregistrement, {{model}} lit votre CV 1 fois pour proposer des intitulés de poste. Votre fournisseur peut vous facturer cet appel.",
+    "then_reads": "Après l'enregistrement, {{model}} lit votre CV 1 fois pour proposer des intitulés de poste.",
     "skipped_model": "Ignorée · les offres n'ont pas de score",
     "wanted_line": "Intitulés de poste, lieux, salaire et types de contrat"
   },
@@ -158,7 +158,7 @@
     "score": {
       "to_score": "Offres à évaluer : {{number}}",
       "now": "Évaluer maintenant",
-      "cost": "Chaque offre est 1 appel à votre modèle d'IA, facturé par votre fournisseur",
+      "cost": "Chaque offre est 1 appel à votre modèle d'IA.",
       "going": "Évaluation en cours, {{done}} offres sur {{total}}",
       "stop": "Arrêter",
       "stopped": "L'évaluation s'est arrêtée",
@@ -209,7 +209,7 @@
     "not_wanted": "Aucune nouvelle offre ne correspond à ce que vous cherchez",
     "change_wanted": "Changer ce que vous cherchez",
     "apply": "Commencer la candidature",
-    "apply_tip": "Écrit un CV pour cette offre et la place dans Candidatures. Rien n'est envoyé. Cela fait 1 à 3 appels à votre modèle d'IA",
+    "apply_line": "« Commencer la candidature » écrit un CV pour cette offre avec 1 à 3 appels à votre modèle d'IA et la place dans Candidatures. Rien n'est envoyé.",
     "applied": {
       "title": "Candidature commencée.",
       "writing": "L'app écrit un CV pour elle. Rien n'est envoyé.",
@@ -360,7 +360,7 @@
     "use": "Utiliser ce CV",
     "keep": "Garder l'ancien",
     "unkept": "Il n'est pas encore enregistré.",
-    "asks": "Si un modèle d'IA est connecté, il lit un nouveau CV 1 fois pour proposer des intitulés de poste. Votre fournisseur peut vous facturer cet appel.",
+    "asks": "Si un modèle d'IA est connecté, il lit un nouveau CV 1 fois pour proposer des intitulés de poste.",
     "edit": "Modifier",
     "save": "Enregistrer",
     "text": "Le texte de votre CV, en Markdown",
@@ -395,7 +395,7 @@
     "from_resume": "Suggérés d'après votre CV : {{number}}",
     "suggest": "Suggérer des intitulés d'après mon CV",
     "again": "Suggérer à nouveau",
-    "cost": "C'est 1 appel à votre modèle d'IA, que votre fournisseur peut vous facturer.",
+    "one_call": "C'est 1 appel à votre modèle d'IA.",
     "reading": "Votre modèle d'IA lit votre CV.",
     "read": "{{model}} a lu votre CV.",
     "paid": {
@@ -499,8 +499,21 @@
     "key_note": "La clé reste dans le trousseau de cet ordinateur. L'app ne l'envoie qu'à ce fournisseur.",
     "check_note": "La vérification est 1 petit appel.",
     "test_note": "« Tester » fait 1 petit appel.",
-    "connecting_reads": "Quand vous connectez un fournisseur, son modèle lit votre CV 1 fois pour proposer des intitulés de poste. Votre fournisseur peut vous facturer cet appel.",
-    "work_reads": "Quand vous confiez le travail à un modèle, il lit votre CV 1 fois pour proposer des intitulés de poste. Votre fournisseur peut vous facturer cet appel.",
+    "connecting_reads": "Quand vous connectez un fournisseur, son modèle lit votre CV 1 fois pour proposer des intitulés de poste.",
+    "work_reads": "Quand vous confiez le travail à un modèle, il lit votre CV 1 fois pour proposer des intitulés de poste.",
+    "call_cost": {
+      "per_call": "Cet appel coûte probablement moins de 2 centimes.",
+      "small": "Cet appel coûte une fraction de centime.",
+      "plan": "Cet appel utilise votre forfait. Il ne coûte un supplément que si le forfait est épuisé et que vous avez activé l'usage supplémentaire payant.",
+      "free": "Cet appel ne coûte rien.",
+      "unknown": "Avec un forfait, cet appel ne coûte un supplément que si le forfait est épuisé. Si vous payez chaque appel, il coûte probablement moins de 2 centimes."
+    },
+    "each_cost": {
+      "per_call": "Chaque appel coûte probablement moins de {{cost}}.",
+      "plan": "Chaque appel utilise votre forfait. Il ne coûte un supplément que si le forfait est épuisé et que vous avez activé l'usage supplémentaire payant.",
+      "free": "Chaque appel est gratuit.",
+      "unknown": "Avec un forfait, un appel ne coûte un supplément que si le forfait est épuisé. Si vous payez chaque appel, il coûte probablement moins de {{cost}}."
+    },
     "open_keys": "Ouvrir les clés {{name}}",
     "refused": "{{name}} a refusé cette clé.",
     "works": "La clé fonctionne.",
@@ -712,7 +725,7 @@
     "only_yours": "Elle ne peut utiliser que ce que dit Mon CV. Elle n'ajoute rien.",
     "edits_go": "Vos modifications ne passent pas dans la nouvelle version.",
     "write": "L'écrire",
-    "cost": "1 à 3 appels à votre modèle d'IA, que votre fournisseur vous facture",
+    "cost": "Cela fait 1 à 3 appels à votre modèle d'IA.",
     "export": "Exporter en PDF",
     "exporting": "Export en cours",
     "exported": "Enregistré dans votre dossier Téléchargements sous le nom {{file}}",
@@ -937,10 +950,11 @@
       "to": "À",
       "what": "Ce qui part",
       "papers": "Votre CV adapté, vos coordonnées et une réponse à chaque question du formulaire, en votre nom.",
-      "how": "L'app remplit le formulaire de l'employeur et l'envoie elle-même. Vous pouvez l'arrêter avant. Après, personne ne peut le reprendre. Elle peut appeler votre modèle d'IA pour certaines réponses.",
+      "how": "L'app remplit le formulaire de l'employeur et l'envoie elle-même. Vous pouvez l'arrêter avant. Après, personne ne peut le reprendre.",
       "waits": "Le CV n'est pas encore fini. L'app l'attend d'abord.",
       "send": "Envoyer à {{company}}"
-    }
+    },
+    "calls": "L'app peut appeler votre modèle d'IA pour certaines réponses."
   },
   "mailbox": {
     "line": "La seule adresse de toute votre recherche d'emploi.",
@@ -994,7 +1008,7 @@
     "unlisted": "Les dossiers ne se sont pas chargés",
     "foot": "L'app n'envoie jamais de mail depuis votre adresse.",
     "uses_model": "Laisser l'IA trier les mails peu clairs",
-    "uses_model_line": "Quand l'app ne sait pas ce que dit un mail, l'expéditeur, l'objet et les 2 000 premiers caractères vont à votre fournisseur d'IA, avec votre clé.",
+    "uses_model_line": "Quand l'app ne sait pas ce que dit un mail, l'expéditeur, l'objet et les 2 000 premiers caractères vont à votre fournisseur d'IA. Chaque mail de ce type est 1 appel à votre modèle d'IA.",
     "turn_off": "Désactiver",
     "turn_off_line": "L'app arrête aussitôt de lire. Elle garde la boîte mail et ce qu'elle a trouvé.",
     "kept": "Mails que l'app a gardés",

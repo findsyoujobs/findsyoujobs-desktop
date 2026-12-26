@@ -164,6 +164,43 @@ test("a user who goes on with a refused key gets a row that says so, and not a f
   await screen.findByRole("heading", { level: 1, name: "Set up your job search. 1 of 4 ready." });
 });
 
+test("a key that the call for titles finds refused stops counting, and its message leads to the field for a new one", async () => {
+  const core = fakeCore({ step: "wanted", resume });
+  core.wanted.hold();
+  await core.answer("dispatch", { name: "llm.providers.connect", input: { provider: "openrouter", key: "sk-test-key-WXYZ" } });
+  const user = await launch(core);
+  await heading("What you want");
+  await vi.waitFor(() => expect(modelRow()).toEqual(["AI model", "OpenRouter", "Change"]));
+
+  core.models.refuse("openrouter");
+  await emit(eventChannel, core.wanted.end("auth_failed"));
+  await vi.waitFor(() => expect(modelRow()).toEqual(["AI model", "OpenRouter refused this key.", "Paste a new key"]));
+  await user.click(within(await screen.findByRole("alert")).getByRole("button", { name: "Paste a new key" }));
+  await heading("AI model");
+  await addKey(user, "sk-test-the-second-key");
+  await press(user, "Continue with OpenRouter");
+  await heading("What you want");
+  expect(modelRow()).toEqual(["AI model", "OpenRouter", "Change"]);
+  expect(await screen.findByRole("button", { name: "Try again" })).toBeTruthy();
+});
+
+test("in Settings, Job search leads from a refused key to the field for a new one, and then asks again", async () => {
+  const core = fakeCore({ resume, prefs: { titles: ["Cook"] } });
+  core.wanted.hold();
+  await core.answer("dispatch", { name: "llm.providers.connect", input: { provider: "openrouter", key: "sk-test-key-WXYZ" } });
+  core.models.refuse("openrouter");
+  const user = await launch(core);
+  await openSettings(user);
+  await press(user, "Job search");
+  await emit(eventChannel, core.wanted.end("auth_failed"));
+  const alert = await screen.findByRole("alert");
+  await user.click(await within(alert).findByRole("button", { name: "Paste a new key" }));
+  await addKey(user, "sk-test-the-second-key");
+  await vi.waitFor(() => expect(row("OpenRouter").textContent).toContain("Ready"));
+  await press(user, "Job search");
+  expect(within(await screen.findByRole("alert")).getByRole("button", { name: "Try again" })).toBeTruthy();
+});
+
 test.each([
   ["the first", {}, []],
   ["the second", { openrouter: "sk-test-key-WXYZ" }, [{ provider: "local", model: "llama" }]],
@@ -180,26 +217,29 @@ test.each([
   expect(new Set(routes.map(({ provider, model }) => `${provider} ${model}`))).toEqual(new Set(["local llama"]));
 });
 
-const connecting = "When you connect a provider, its model reads your resume 1 time to suggest job titles. Your provider can charge you for that call.";
-const working = "When you give a model your work, it reads your resume 1 time to suggest job titles. Your provider can charge you for that call.";
+const connecting = "When you connect a provider, its model reads your resume 1 time to suggest job titles.";
+const working = "When you give a model your work, it reads your resume 1 time to suggest job titles.";
+const paid = "This call likely costs less than 2 cents.";
+const covered = "This call uses your plan. It costs extra only if the plan is used up and you turned on paid extra usage.";
+const free = "This call costs nothing.";
 
 async function keyForm(user: UserEvent, name: string): Promise<string> {
   await press(user, `Add a key, ${name}`);
   return (await screen.findByRole("form", { name })).textContent;
 }
 
-test("in Settings, the form of the first provider names the call that reads the resume before the call goes out", async () => {
+test("in Settings, the form of the first provider names the call that reads the resume and its likely cost before the call goes out", async () => {
   const core = fakeCore({ resume });
   const user = await settings(core);
   expect(document.body.textContent).not.toContain(working);
-  expect(await keyForm(user, "OpenRouter")).toContain(connecting);
+  expect(await keyForm(user, "OpenRouter")).toContain(`${connecting} ${paid}`);
   expect(row("Z.ai Coding Plan").textContent).toContain("Your plan covers each call.");
   const form = await keyForm(user, "Z.ai Coding Plan");
-  expect(form).toContain("The check is 1 small call.");
-  expect(form).toContain(connecting);
+  expect(form).toContain(`The check is 1 small call. ${covered}`);
+  expect(form).toContain(`${connecting} ${covered}`);
   expect(core.wanted.calls()).toBe(0);
 
-  expect(await keyForm(user, "OpenRouter")).toContain("The check is 1 small call.");
+  expect(await keyForm(user, "OpenRouter")).toContain("The check is 1 small call. This call costs a fraction of a cent.");
   await addKey(user);
   await vi.waitFor(() => expect(core.wanted.calls()).toBe(1));
   expect(await keyForm(user, "OpenCode")).not.toContain(connecting);
@@ -214,21 +254,21 @@ test("the row for reading a resume says what the pick of a model starts, until a
   await core.answer("dispatch", { name: "llm.providers.connect", input: { provider: "local", base_url: "http://localhost:1234/v1" } });
   const user = await settings(core);
   const menu = await screen.findByRole("combobox", { name: "Reading your resume, model" });
-  expect(menu.closest("li")?.textContent).toContain(working);
+  expect(menu.closest("li")?.textContent).toContain(`${working} ${free}`);
   expect(screen.getByRole("combobox", { name: "Scoring jobs, model" }).closest("li")?.textContent).not.toContain(working);
   await user.selectOptions(menu, "llama");
   await vi.waitFor(() => expect(core.wanted.calls()).toBe(1));
   await vi.waitFor(() => expect(menu.closest("li")?.textContent).not.toContain(working));
 });
 
-test("Test says that it makes 1 small call, until its answer names the cost", async () => {
+test("Test says that it makes 1 small call and what that costs, until its answer names the cost", async () => {
   const core = fakeCore();
   await core.answer("dispatch", { name: "llm.providers.connect", input: { provider: "openrouter", key: "sk-test-key-WXYZ" } });
   await core.answer("dispatch", { name: "llm.providers.connect", input: { provider: "zai-coding", key: "sk-test-key-WXYZ" } });
   const user = await settings(core);
   await screen.findByRole("button", { name: "Test, OpenRouter" });
-  expect(row("OpenRouter").textContent).toContain("Test makes 1 small call.");
-  expect(row("Z.ai Coding Plan").textContent).toContain("Test makes 1 small call.");
+  expect(row("OpenRouter").textContent).toContain("Test makes 1 small call. This call costs a fraction of a cent.");
+  expect(row("Z.ai Coding Plan").textContent).toContain(`Test makes 1 small call. ${covered}`);
   await press(user, "Test, Z.ai Coding Plan");
   await vi.waitFor(() => expect(row("Z.ai Coding Plan").textContent).toContain("glm-small answered in"));
   expect(row("Z.ai Coding Plan").textContent).not.toContain("Test makes 1 small call.");

@@ -8,6 +8,7 @@ import { eventChannel } from "../api/types";
 import { violations } from "../tests/axe";
 import { mail } from "../tests/fake-mail";
 import { type FakeCore, fakeCore, fakeDisplay, openPage, openSettings } from "../tests/fakes";
+import { payers, pays } from "../tests/payers";
 import { application } from "../tests/tracker";
 
 const password = "abcd efgh ijkl mnop";
@@ -223,4 +224,12 @@ test("the help for an app password opens in the browser", async () => {
   await press(user, "How to make one for Gmail");
   expect(asked(core, "app.open_external")).toEqual([{ url }]);
   expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test.each(payers("$0.02"))("beside the switch that lets AI sort mail, with %s, the app says that each such mail is a call and what it costs", async (_, input, words) => {
+  const core = connected();
+  await pays(core, input);
+  await launch(core);
+  await screen.findByRole("switch", { name: /^Let AI sort unclear mail/ });
+  await waitFor(() => expect(screen.getByText(/Each such mail is 1 call to your AI model\./).textContent).toContain(`Each such mail is 1 call to your AI model. ${words}`));
 });

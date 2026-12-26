@@ -282,6 +282,27 @@ mod tests {
         );
     }
 
+    /// The screen names these dollars before a press (`ui/src/settings/cost.ts`, and
+    /// `coding-agent/specs/ui.md` section 4.2 for the tokens).
+    #[test]
+    fn each_likely_cost_on_screen_is_enough_for_every_listed_model() {
+        let works = [
+            ("score", used(5_000, 800), 0.08),
+            ("tailor", used(6_000, 3_000), 0.17),
+            ("apply", used(15_244, 1_417), 0.18),
+            ("mail", used(1_000, 100), 0.02),
+        ];
+        for provider in Provider::ALL {
+            for model in provider.preset().models.unwrap_or_default() {
+                for (work, tokens, at_most) in &works {
+                    let usd = cost(provider, false, model, tokens, Reach::Whole).usd;
+                    let is_enough = usd.is_some_and(|usd| usd < *at_most);
+                    assert!(is_enough, "{work} by {provider:?} {model}: {usd:?}");
+                }
+            }
+        }
+    }
+
     fn haiku(usage: &Usage, reach: Reach) -> Cost {
         cost(Provider::Anthropic, false, "claude-haiku-5-5", usage, reach)
     }

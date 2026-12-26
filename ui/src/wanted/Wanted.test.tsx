@@ -256,7 +256,7 @@ test("R4.10: the places start as the user's country, follow a new one, and stop 
   await user.click(screen.getByRole("button", { name: "General" }));
   await user.selectOptions(screen.getByRole("combobox", { name: "Your country" }), "India");
   await user.click(screen.getByRole("button", { name: "Job search" }));
-  await vi.waitFor(() => expect(core.sent.at(-1)?.name).toBe("prefs.get"));
+  await vi.waitFor(() => expect(core.sent.filter(({ name }) => ["settings.update", "prefs.get"].includes(name)).at(-1)?.name).toBe("prefs.get"));
   expect(screen.getByText("With no place here, every place counts.")).toBeTruthy();
 });
 
@@ -372,10 +372,17 @@ test.each(["en", "de", "es", "fr", "hi", "it", "ja", "nl", "pl", "pt", "ru", "zh
   }
 });
 
+test("the button that asks a plan's model for titles says when the call costs extra", async () => {
+  const core = fakeCore({ prefs: { titles: ["Cook"], suggested: { titles: ["Cook", "Baker"], is_old: true } } });
+  await core.answer("dispatch", { name: "llm.providers.connect", input: { provider: "zai-coding", key: "sk-test-key-WXYZ" } });
+  await launch(core);
+  expect(await screen.findByText("This is 1 call to your AI model. This call uses your plan. It costs extra only if the plan is used up and you turned on paid extra usage.")).toBeTruthy();
+});
+
 test("a resume saved after the suggestion offers a new one with its cost, and a tap adds a suggested title", async () => {
   const { core, user } = await launch(fakeCore({ prefs: { titles: ["Cook"], suggested: { titles: ["Cook", "Baker"], is_old: true } } }));
   expect(await screen.findByText("Your resume changed after these suggestions.")).toBeTruthy();
-  expect(screen.getByText("This is 1 call to your AI model, and your provider can charge you for it.")).toBeTruthy();
+  expect(screen.getByText("This is 1 call to your AI model. On a plan, this call costs extra only if the plan is used up. If you pay for each call, it likely costs less than 2 cents.")).toBeTruthy();
   const suggested = within(screen.getByRole("list", { name: "Suggested from your resume" }));
   expect(suggested.getAllByRole("button").map((chip) => chip.getAttribute("aria-label"))).toEqual(["Add Baker"]);
   await user.click(suggested.getByRole("button"));
@@ -384,6 +391,25 @@ test("a resume saved after the suggestion offers a new one with its cost, and a 
   await user.click(screen.getByRole("button", { name: "Suggest again" }));
   expect(await screen.findByRole("button", { name: "Add Site Reliability Engineer" })).toBeTruthy();
   expect(core.wanted.prefs().titles).toEqual(["Cook", "Baker"]);
+});
+
+test.each([
+  ["provider", 0.42, "The call cost $0.42, as the provider reports it."],
+  ["unknown", null, "The cost of the call is not known."],
+  ["plan", 0, "Your plan covers the call."],
+] as const)("titles whose call ended as %s at %j say what it cost", async (cost_source, cost_usd, words) => {
+  const titles_call = { state: "succeeded", error_code: null, model: "claude-opus-5-5", cost_usd, cost_source, waits_for: null } as const;
+  await launch(fakeCore({ prefs: { titles: ["Cook"], suggested: { titles: ["Baker"], is_old: false }, titles_call } }));
+  expect(await screen.findByText(`claude-opus-5-5 read your resume. ${words}`)).toBeTruthy();
+});
+
+test("titles that failed name the call and its cost beside Try again", async () => {
+  const titles_call = { state: "failed", error_code: "timeout", model: null, cost_usd: null, cost_source: null, waits_for: null } as const;
+  const core = fakeCore({ prefs: { titles: ["Cook"], titles_call } });
+  await core.answer("dispatch", { name: "llm.providers.connect", input: { provider: "openai", key: "sk-test-key-WXYZ" } });
+  await launch(core);
+  const cost = "Try againThis is 1 call to your AI model. This call likely costs less than 2 cents.";
+  await vi.waitFor(() => expect(screen.getByRole("alert").textContent).toContain(cost));
 });
 
 test("More filters keeps how fresh, and the companies and the words to skip", async () => {

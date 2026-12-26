@@ -4,6 +4,8 @@ import type { JobRow, JobSort, JobTab } from "../api/types";
 import { Casey } from "../Casey";
 import { Failure } from "../Failure";
 import { Icon, type IconName } from "../icons";
+import { eachCost } from "../settings/cost";
+import type { ModelsStore } from "../settings/models";
 import type { Ready } from "../shell";
 import { Avatar } from "../Avatar";
 import { because, goesOn, joined } from "../usage/holds";
@@ -97,8 +99,9 @@ function FirstLook({ shell: { t, settings }, store, state, shown: { list, scans 
 }
 
 /** What the scoring of this list costs, how far it is, or what it still needs. */
-function ScoringBar({ shell, store, shown: { list, scoring }, failed, open }: Omit<Props, "state"> & { shown: Shown; failed: Failed | undefined; open: (setting: Setting) => void }) {
+function ScoringBar({ shell, store, models, shown: { list, scoring }, failed, open }: Omit<Props, "state"> & { models: ModelsStore; shown: Shown; failed: Failed | undefined; open: (setting: Setting) => void }) {
   const { t, settings } = shell;
+  const known = useSyncExternalStore(models.subscribe, models.read);
   const { missing, run, stopped_by } = scoring;
   const act = (["score", "stop"] as const).find((name) => name === failed?.act);
   const number = (value: number): string => count(settings.language, value);
@@ -132,8 +135,11 @@ function ScoringBar({ shell, store, shown: { list, scoring }, failed, open }: Om
         <div className={box}>
           {missing === null ? (
             <>
-              <p className="min-w-0 flex-1 text-[13px] font-semibold">{t("discover.score.to_score", { number: number(list.to_score) })}</p>
-              <button type="button" title={t("discover.score.cost")} onClick={store.score} className="min-h-[31px] rounded-[9px] bg-acc px-3 text-[12.5px] font-bold text-white">
+              <div className="min-w-0 flex-1">
+                <p className="text-[13px] font-semibold">{t("discover.score.to_score", { number: number(list.to_score) })}</p>
+                <p className="text-[12.5px] leading-[1.45] text-ink3">{joined(t("discover.score.cost"), eachCost(shell, known, "score"))}</p>
+              </div>
+              <button type="button" onClick={store.score} className="min-h-[31px] rounded-[9px] bg-acc px-3 text-[12.5px] font-bold text-white">
                 {t("discover.score.now")}
               </button>
             </>
@@ -356,7 +362,7 @@ function List({ shell, store, state, shown, set }: Props & { shown: Shown; set: 
   return <Empty words={t("discover.none")} />;
 }
 
-function Column({ shell, store, state, shown, open, set }: Props & { shown: Shown; open: (dialog: Open) => void; set: (setting: Setting) => void }) {
+function Column({ shell, store, models, state, shown, open, set }: Props & { models: ModelsStore; shown: Shown; open: (dialog: Open) => void; set: (setting: Setting) => void }) {
   const { t, settings } = shell;
   const { view, failed } = state;
   const { list, scans, lastScan } = shown;
@@ -384,7 +390,7 @@ function Column({ shell, store, state, shown, open, set }: Props & { shown: Show
         )}
         <ScanFailure shell={shell} store={store} shown={shown} />
         {failed?.act === "scan" && <Failure t={t} title={t("discover.failed.scan")} error={failed.error} />}
-        <ScoringBar shell={shell} store={store} shown={shown} failed={failed} open={set} />
+        <ScoringBar shell={shell} store={store} models={models} shown={shown} failed={failed} open={set} />
         <div className="flex gap-2">
           <input
             type="search"
@@ -438,7 +444,7 @@ function Column({ shell, store, state, shown, open, set }: Props & { shown: Show
   );
 }
 
-function Pane({ shell, store, state: { jobs, detail, failed, started }, set, applications, track }: Props & Tracking & { set: (setting: Setting) => void }): ReactNode {
+function Pane({ shell, store, models, state: { jobs, detail, failed, started }, set, applications, track }: Props & Tracking & { models: ModelsStore; set: (setting: Setting) => void }): ReactNode {
   const { t } = shell;
   switch (detail?.phase) {
     case undefined:
@@ -448,13 +454,13 @@ function Pane({ shell, store, state: { jobs, detail, failed, started }, set, app
     case "unopened":
       return <Failure t={t} title={t("discover.job_unopened")} error={detail.error} again={t("failed.retry")} retry={() => store.select(detail.id)} />;
     case "shown":
-      return <JobDetail shell={shell} store={store} job={detail.job} failed={failed} missing={jobs.phase === "shown" ? jobs.scoring.missing : null} set={set} starting={started === detail.id} applications={applications} track={track} />;
+      return <JobDetail shell={shell} store={store} models={models} job={detail.job} failed={failed} missing={jobs.phase === "shown" ? jobs.scoring.missing : null} set={set} starting={started === detail.id} applications={applications} track={track} />;
   }
 }
 
-type Screen = { shell: Ready; store: DiscoverStore; wide: boolean; set: (setting: Setting) => void } & Tracking;
+type Screen = { shell: Ready; store: DiscoverStore; models: ModelsStore; wide: boolean; set: (setting: Setting) => void } & Tracking;
 
-export function Discover({ shell, store, wide, set, applications, track }: Screen) {
+export function Discover({ shell, store, models, wide, set, applications, track }: Screen) {
   const state = useSyncExternalStore(store.subscribe, store.read);
   const [open, setOpen] = useState<Open>();
   const { t } = shell;
@@ -464,7 +470,7 @@ export function Discover({ shell, store, wide, set, applications, track }: Scree
     <main aria-busy={jobs.phase === "loading"} className={`grid min-h-0 ${wide ? "grid-cols-[380px_minmax(0,1fr)]" : "grid-cols-[320px_minmax(0,1fr)]"}`}>
       <div className="flex min-h-0 flex-col border-e border-line bg-panel">
         {jobs.phase === "shown" ? (
-          <Column shell={shell} store={store} state={state} shown={jobs} open={setOpen} set={set} />
+          <Column shell={shell} store={store} models={models} state={state} shown={jobs} open={setOpen} set={set} />
         ) : (
           <>
             <h1 className="px-[18px] py-[18px] text-[26px] font-extrabold tracking-[-0.02em]">{t("nav.discover")}</h1>
@@ -479,7 +485,7 @@ export function Discover({ shell, store, wide, set, applications, track }: Scree
         )}
       </div>
       <div key={detail?.id} className="min-h-0 overflow-y-auto px-8 pt-6 pb-12">
-        <Pane shell={shell} store={store} state={state} set={set} applications={applications} track={track} />
+        <Pane shell={shell} store={store} models={models} state={state} set={set} applications={applications} track={track} />
       </div>
       {jobs.phase === "shown" && open === "filters" && <Filters shell={shell} store={store} view={view} list={jobs.list} wide={wide} close={close} />}
       {jobs.phase === "shown" && open === "companies" && <Companies shell={shell} store={store} sources={jobs.sources} failed={failed} close={close} />}

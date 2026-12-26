@@ -253,7 +253,7 @@ function ResumeStep(props: Props) {
 }
 
 function WantedStep(props: Props) {
-  const { shell, models, wanted } = props;
+  const { shell, onboarding, models, wanted } = props;
   const { t } = shell;
   const state = useSyncExternalStore(wanted.subscribe, wanted.read);
   const reader = readerOf(useSyncExternalStore(models.subscribe, models.read));
@@ -267,7 +267,7 @@ function WantedStep(props: Props) {
       before={state.phase === "kept" && !hasTitle ? t("error.no_title") : undefined}
       failure={state.phase === "kept" && state.unsaved && <Failure t={t} title={t("wanted.unsaved")} error={state.unsaved.error} again={t("unsaved.retry")} retry={state.unsaved.retry} />}
     >
-      <Wanted shell={shell} store={wanted} inOnboarding noReader={reader === null ? t("onboarding.no_reader", { row: t("onboarding.step.model") }) : undefined} />
+      <Wanted shell={shell} store={wanted} inOnboarding noReader={reader === null ? t("onboarding.no_reader", { row: t("onboarding.step.model") }) : undefined} models={models} fix={() => onboarding.look("model")} />
     </OpenedStep>
   );
 }

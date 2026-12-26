@@ -55,9 +55,10 @@ function hold(core: FakeCore, action: string): () => void {
   return () => answer();
 }
 
-const readsOnce = "After the save, open/small reads your resume 1 time to suggest job titles. Your provider can charge you for that call.";
-const connectingReads = "When you connect a provider, its model reads your resume 1 time to suggest job titles. Your provider can charge you for that call.";
+const readsOnce = "After the save, open/small reads your resume 1 time to suggest job titles. This call likely costs less than 2 cents.";
+const connectingReads = "When you connect a provider, its model reads your resume 1 time to suggest job titles. This call likely costs less than 2 cents.";
 const saves = "Continue saves it, and so does opening another step.";
+const unknownCost = "On a plan, this call costs extra only if the plan is used up. If you pay for each call, it likely costs less than 2 cents.";
 const broke = { code: "store_failed", detail: "disk full" };
 const resumeKinds = "PDF, DOCX, ODT, Markdown, or TXT";
 const wantedLine = "Titles, places, pay and job types";
@@ -274,7 +275,7 @@ test("an AI model the user went without is a skipped row, and Set up opens it ag
   expect(card()[1]).toBe("AI model | OpenRouter | Change");
 });
 
-test("with a resume kept, the form of a provider says before the check that the model reads it and may cost money", async () => {
+test("with a resume kept, the form of a provider says before the check that the model reads it, and the likely cost", async () => {
   const core = fakeCore({ step: "wanted", resume, prefs: { titles: ["Cook"] } });
   const user = await launch(core);
   await press(user, "Set up, AI model");
@@ -283,8 +284,7 @@ test("with a resume kept, the form of a provider says before the check that the 
   expect(within(form).getByText(connectingReads)).toBeTruthy();
   expect(core.wanted.calls()).toBe(0);
   await press(user, "Set up, A model on this computer");
-  await screen.findByRole("form", { name: "A model on this computer" });
-  expect(screen.queryByText(connectingReads)).toBeNull();
+  expect((await screen.findByRole("form", { name: "A model on this computer" })).textContent).toContain("suggest job titles. This call costs nothing.");
   await press(user, "Add a key, OpenRouter");
   await user.type(screen.getByLabelText("API key"), "sk-test-key-WXYZ");
   await press(user, "Check key");
@@ -738,15 +738,18 @@ test("a new file the user leaves for another row is saved, and a restart still h
   expect(asked(core, "resume.save")).toHaveLength(1);
 });
 
-test("a new file says that another row saves it too, and names the call, before the user leaves", async () => {
+test.each([
+  ["openrouter", { provider: "openrouter", key: "sk-test-key-WXYZ" }, readsOnce],
+  ["zai-coding", { provider: "zai-coding", key: "sk-test-key-WXYZ" }, "After the save, glm-small reads your resume 1 time to suggest job titles. This call uses your plan. It costs extra only if the plan is used up and you turned on paid extra usage."],
+])("a new file on %s says that another row saves it too, and names the call and its cost, before the user leaves", async (_, input, reads) => {
   const core = fakeCore({ step: "wanted", resume, prefs: { titles: ["Cook"] } });
-  await connect(core);
+  await core.answer("dispatch", { name: "llm.providers.connect", input });
   const user = await launch(core);
   await press(user, "Change, Your resume");
   await screen.findByRole("article", { name: "My resume" });
   await pick(user, "Replace file", "# New", "new.md");
   await screen.findByRole("article", { name: "new.md" });
-  expect(await screen.findByText(`Save keeps it, and so does opening another step. ${readsOnce}`)).toBeTruthy();
+  expect(await screen.findByText(`Save keeps it, and so does opening another step. ${reads}`)).toBeTruthy();
   expect(core.wanted.calls()).toBe(1);
   await press(user, "Change, Language and country");
   await heading("Language and country");
@@ -882,7 +885,7 @@ test("when the app can't tell if a model is connected, the step says what a conn
   const user = await launch(core);
   await screen.findByLabelText("Choose a file");
   await pick(user, "Choose a file", resume.markdown, "asha.md");
-  expect(await screen.findByText(`${saves} If an AI model is connected, it reads a new resume 1 time to suggest job titles. Your provider can charge you for that call.`)).toBeTruthy();
+  expect(await screen.findByText(`${saves} If an AI model is connected, it reads a new resume 1 time to suggest job titles. ${unknownCost}`)).toBeTruthy();
 });
 
 test("when the kept resume does not open, the step offers no upload over it, and Try again opens it", async () => {

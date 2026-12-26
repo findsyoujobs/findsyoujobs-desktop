@@ -35,7 +35,7 @@
     "reading_resume": "Lendo seu currículo.",
     "saves": "\"Continuar\" salva o currículo, e abrir outra etapa também.",
     "save_or_leave": "\"Salvar\" guarda o currículo, e abrir outra etapa também.",
-    "then_reads": "Depois de salvar, {{model}} lê seu currículo 1 vez para sugerir cargos. Seu provedor pode cobrar por essa chamada.",
+    "then_reads": "Depois de salvar, {{model}} lê seu currículo 1 vez para sugerir cargos.",
     "skipped_model": "Pulada · as vagas não recebem pontuação",
     "wanted_line": "Cargos, lugares, salário e tipos de vaga"
   },
@@ -158,7 +158,7 @@
     "score": {
       "to_score": "Vagas para avaliar: {{number}}",
       "now": "Avaliar agora",
-      "cost": "Cada vaga é 1 chamada ao seu modelo de IA, cobrada pelo seu provedor",
+      "cost": "Cada vaga é 1 chamada ao seu modelo de IA.",
       "going": "Avaliando, {{done}} de {{total}} vagas",
       "stop": "Parar",
       "stopped": "A avaliação parou",
@@ -209,7 +209,7 @@
     "not_wanted": "Nenhuma vaga nova combina com o que você procura",
     "change_wanted": "Mudar o que você procura",
     "apply": "Começar candidatura",
-    "apply_tip": "Escreve um currículo para esta vaga e a coloca em Candidaturas. Não envia nada. Faz de 1 a 3 chamadas ao seu modelo de IA",
+    "apply_line": "“Começar candidatura” escreve um currículo para esta vaga com 1 a 3 chamadas ao seu modelo de IA e a coloca em Candidaturas. Não envia nada.",
     "applied": {
       "title": "Candidatura iniciada.",
       "writing": "O app está escrevendo um currículo para ela. Nada é enviado.",
@@ -360,7 +360,7 @@
     "use": "Usar este currículo",
     "keep": "Manter o antigo",
     "unkept": "Ele ainda não foi salvo.",
-    "asks": "Se um modelo de IA estiver conectado, ele lê um currículo novo 1 vez para sugerir cargos. Seu provedor pode cobrar por essa chamada.",
+    "asks": "Se um modelo de IA estiver conectado, ele lê um currículo novo 1 vez para sugerir cargos.",
     "edit": "Editar",
     "save": "Salvar",
     "text": "O texto do seu currículo, em Markdown",
@@ -395,7 +395,7 @@
     "from_resume": "Sugeridos a partir do seu currículo: {{number}}",
     "suggest": "Sugerir cargos a partir do meu currículo",
     "again": "Sugerir de novo",
-    "cost": "É 1 chamada ao seu modelo de IA, e seu provedor pode cobrar por ela.",
+    "one_call": "É 1 chamada ao seu modelo de IA.",
     "reading": "Seu modelo de IA está lendo seu currículo.",
     "read": "{{model}} leu seu currículo.",
     "paid": {
@@ -499,8 +499,21 @@
     "key_note": "A chave fica no gerenciador de chaves deste computador. O app só a envia para este provedor.",
     "check_note": "A verificação é 1 chamada pequena.",
     "test_note": "\"Testar\" faz 1 chamada pequena.",
-    "connecting_reads": "Quando você conecta um provedor, o modelo dele lê seu currículo 1 vez para sugerir cargos. Seu provedor pode cobrar por essa chamada.",
-    "work_reads": "Quando você dá o trabalho a um modelo, ele lê seu currículo 1 vez para sugerir cargos. Seu provedor pode cobrar por essa chamada.",
+    "connecting_reads": "Quando você conecta um provedor, o modelo dele lê seu currículo 1 vez para sugerir cargos.",
+    "work_reads": "Quando você dá o trabalho a um modelo, ele lê seu currículo 1 vez para sugerir cargos.",
+    "call_cost": {
+      "per_call": "Esta chamada provavelmente custa menos de 2 centavos de dólar.",
+      "small": "Esta chamada custa uma fração de centavo de dólar.",
+      "plan": "Esta chamada usa seu plano. Só custa a mais se o plano estiver esgotado e você tiver ativado o uso extra pago.",
+      "free": "Esta chamada não custa nada.",
+      "unknown": "Com um plano, esta chamada só custa a mais se o plano estiver esgotado. Se você paga por chamada, ela provavelmente custa menos de 2 centavos de dólar."
+    },
+    "each_cost": {
+      "per_call": "Cada chamada provavelmente custa menos de {{cost}}.",
+      "plan": "Cada chamada usa seu plano. Só custa a mais se o plano estiver esgotado e você tiver ativado o uso extra pago.",
+      "free": "Cada chamada é grátis.",
+      "unknown": "Com um plano, uma chamada só custa a mais se o plano estiver esgotado. Se você paga por chamada, ela provavelmente custa menos de {{cost}}."
+    },
     "open_keys": "Abrir as chaves de {{name}}",
     "refused": "{{name}} recusou esta chave.",
     "works": "A chave funciona.",
@@ -712,7 +725,7 @@
     "only_yours": "Ela só pode usar o que diz Meu currículo. Não acrescenta nada.",
     "edits_go": "Suas edições não passam para a nova versão.",
     "write": "Escrever",
-    "cost": "De 1 a 3 chamadas ao seu modelo de IA, que o provedor cobra de você",
+    "cost": "São de 1 a 3 chamadas ao seu modelo de IA.",
     "export": "Exportar PDF",
     "exporting": "Exportando",
     "exported": "Salvo na sua pasta Downloads como {{file}}",
@@ -937,10 +950,11 @@
       "to": "Para",
       "what": "O que sai",
       "papers": "Seu currículo adaptado, seus contatos e uma resposta a cada pergunta do formulário, em seu nome.",
-      "how": "O app preenche o formulário da empresa e o envia sozinho. Antes disso você pode parar. Depois, ninguém pode voltar atrás. Ele pode chamar o seu modelo de IA para algumas respostas.",
+      "how": "O app preenche o formulário da empresa e o envia sozinho. Antes disso você pode parar. Depois, ninguém pode voltar atrás.",
       "waits": "O currículo ainda não está pronto. O app espera por ele primeiro.",
       "send": "Enviar para {{company}}"
-    }
+    },
+    "calls": "O app pode chamar o seu modelo de IA para algumas respostas."
   },
   "mailbox": {
     "line": "O único endereço que toda a sua busca de emprego usa.",
@@ -994,7 +1008,7 @@
     "unlisted": "As pastas não carregaram",
     "foot": "O app nunca envia e-mails do seu endereço.",
     "uses_model": "Deixar a IA classificar e-mails pouco claros",
-    "uses_model_line": "Quando o app não sabe o que um e-mail diz, o remetente, o assunto e os primeiros 2.000 caracteres vão para seu provedor de IA, com sua chave.",
+    "uses_model_line": "Quando o app não sabe o que um e-mail diz, o remetente, o assunto e os primeiros 2.000 caracteres vão para seu provedor de IA. Cada e-mail assim é 1 chamada ao seu modelo de IA.",
     "turn_off": "Desativar",
     "turn_off_line": "O app para de ler na hora e guarda a caixa de e-mail e o que encontrou.",
     "kept": "E-mails que o app guardou",

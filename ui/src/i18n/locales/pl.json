@@ -35,7 +35,7 @@
     "reading_resume": "Trwa odczyt Twojego CV.",
     "saves": "„Dalej” je zapisuje, a otwarcie innego kroku też.",
     "save_or_leave": "„Zapisz” je zapisuje, a otwarcie innego kroku też.",
-    "then_reads": "Po zapisaniu {{model}} czyta Twoje CV 1 raz, aby zaproponować stanowiska. Dostawca może pobrać opłatę za to wywołanie.",
+    "then_reads": "Po zapisaniu {{model}} czyta Twoje CV 1 raz, aby zaproponować stanowiska.",
     "skipped_model": "Pominięto · oferty nie dostają oceny",
     "wanted_line": "Stanowiska, miejsca, wynagrodzenie i rodzaje pracy"
   },
@@ -158,7 +158,7 @@
     "score": {
       "to_score": "Oferty do oceny: {{number}}",
       "now": "Oceń teraz",
-      "cost": "Każda oferta to 1 wywołanie Twojego modelu AI, za które płacisz dostawcy",
+      "cost": "Każda oferta to 1 wywołanie Twojego modelu AI.",
       "going": "Trwa ocena, {{done}} z {{total}} ofert",
       "stop": "Zatrzymaj",
       "stopped": "Ocena się zatrzymała",
@@ -209,7 +209,7 @@
     "not_wanted": "Żadna nowa oferta nie pasuje do tego, czego szukasz",
     "change_wanted": "Zmień, czego szukasz",
     "apply": "Rozpocznij aplikację",
-    "apply_tip": "Pisze CV pod tę ofertę i przenosi ją do Aplikacji. Niczego nie wysyła. To od 1 do 3 zapytań do Twojego modelu AI",
+    "apply_line": "„Rozpocznij aplikację” pisze CV pod tę ofertę za pomocą od 1 do 3 wywołań Twojego modelu AI i przenosi ją do Aplikacji. Niczego nie wysyła.",
     "applied": {
       "title": "Zgłoszenie rozpoczęte.",
       "writing": "Aplikacja pisze do niej CV. Nic nie jest wysyłane.",
@@ -360,7 +360,7 @@
     "use": "Użyj tego CV",
     "keep": "Zachowaj stare",
     "unkept": "Nie jest jeszcze zapisane.",
-    "asks": "Jeśli model AI jest połączony, czyta nowe CV 1 raz, aby zaproponować stanowiska. Dostawca może pobrać opłatę za to wywołanie.",
+    "asks": "Jeśli model AI jest połączony, czyta nowe CV 1 raz, aby zaproponować stanowiska.",
     "edit": "Edytuj",
     "save": "Zapisz",
     "text": "Tekst Twojego CV w formacie Markdown",
@@ -395,7 +395,7 @@
     "from_resume": "Podpowiedzi z Twojego CV: {{number}}",
     "suggest": "Podpowiedz stanowiska z mojego CV",
     "again": "Podpowiedz ponownie",
-    "cost": "To 1 wywołanie Twojego modelu AI, za które dostawca może pobrać opłatę.",
+    "one_call": "To 1 wywołanie Twojego modelu AI.",
     "reading": "Twój model AI czyta teraz Twoje CV.",
     "read": "{{model}} przeczytał Twoje CV.",
     "paid": {
@@ -499,8 +499,21 @@
     "key_note": "Klucz zostaje w pęku kluczy tego komputera. Aplikacja wysyła go tylko do tego dostawcy.",
     "check_note": "Sprawdzenie to 1 małe wywołanie.",
     "test_note": "„Sprawdź” wykonuje 1 małe wywołanie.",
-    "connecting_reads": "Gdy połączysz dostawcę, jego model czyta Twoje CV 1 raz, aby zaproponować stanowiska. Dostawca może pobrać opłatę za to wywołanie.",
-    "work_reads": "Gdy powierzysz modelowi pracę, przeczyta on Twoje CV 1 raz, aby zaproponować stanowiska. Dostawca może pobrać opłatę za to wywołanie.",
+    "connecting_reads": "Gdy połączysz dostawcę, jego model czyta Twoje CV 1 raz, aby zaproponować stanowiska.",
+    "work_reads": "Gdy powierzysz modelowi pracę, przeczyta on Twoje CV 1 raz, aby zaproponować stanowiska.",
+    "call_cost": {
+      "per_call": "To wywołanie kosztuje prawdopodobnie mniej niż 2 centy.",
+      "small": "To wywołanie kosztuje ułamek centa.",
+      "plan": "To wywołanie korzysta z Twojego planu. Kosztuje dodatkowo tylko wtedy, gdy plan jest wykorzystany, a płatne dodatkowe użycie jest włączone.",
+      "free": "To wywołanie nic nie kosztuje.",
+      "unknown": "W ramach planu to wywołanie kosztuje dodatkowo tylko wtedy, gdy plan jest wykorzystany. Jeśli płacisz za każde wywołanie, kosztuje prawdopodobnie mniej niż 2 centy."
+    },
+    "each_cost": {
+      "per_call": "Każde wywołanie kosztuje prawdopodobnie mniej niż {{cost}}.",
+      "plan": "Każde wywołanie korzysta z Twojego planu. Kosztuje dodatkowo tylko wtedy, gdy plan jest wykorzystany, a płatne dodatkowe użycie jest włączone.",
+      "free": "Każde wywołanie jest bezpłatne.",
+      "unknown": "W ramach planu wywołanie kosztuje dodatkowo tylko wtedy, gdy plan jest wykorzystany. Jeśli płacisz za każde wywołanie, kosztuje prawdopodobnie mniej niż {{cost}}."
+    },
     "open_keys": "Otwórz klucze {{name}}",
     "refused": "{{name}} odrzuca ten klucz.",
     "works": "Klucz działa.",
@@ -712,7 +725,7 @@
     "only_yours": "Może użyć tylko tego, co jest w Moim CV. Niczego nie dodaje.",
     "edits_go": "Twoje zmiany nie przejdą do nowej wersji.",
     "write": "Napisz",
-    "cost": "Od 1 do 3 zapytań do Twojego modelu AI, za które płacisz dostawcy",
+    "cost": "To od 1 do 3 wywołań Twojego modelu AI.",
     "export": "Eksportuj PDF",
     "exporting": "Trwa eksport",
     "exported": "Zapisano w folderze Pobrane jako {{file}}",
@@ -937,10 +950,11 @@
       "to": "Do",
       "what": "Co zostanie wysłane",
       "papers": "Twoje dopasowane CV, dane kontaktowe i odpowiedź na każde pytanie formularza, w Twoim imieniu.",
-      "how": "Program wypełnia formularz pracodawcy i sam go wysyła. Wcześniej możesz go zatrzymać. Potem nikt nie może tego cofnąć. Dla niektórych odpowiedzi może zapytać Twój model AI.",
+      "how": "Program wypełnia formularz pracodawcy i sam go wysyła. Wcześniej możesz go zatrzymać. Potem nikt nie może tego cofnąć.",
       "waits": "CV nie jest jeszcze gotowe. Program najpierw na nie poczeka.",
       "send": "Wyślij do {{company}}"
-    }
+    },
+    "calls": "Dla niektórych odpowiedzi program może zapytać Twój model AI."
   },
   "mailbox": {
     "line": "Jeden adres do całego szukania pracy.",
@@ -994,7 +1008,7 @@
     "unlisted": "Foldery się nie wczytały",
     "foot": "Aplikacja nigdy nie wysyła poczty z Twojego adresu.",
     "uses_model": "Pozwól AI rozpoznawać niejasne wiadomości",
-    "uses_model_line": "Gdy aplikacja nie wie, co mówi wiadomość, jej nadawca, temat i pierwsze 2000 znaków trafiają do Twojego dostawcy AI, z Twoim kluczem.",
+    "uses_model_line": "Gdy aplikacja nie wie, co mówi wiadomość, jej nadawca, temat i pierwsze 2000 znaków trafiają do Twojego dostawcy AI. Każda taka wiadomość to 1 wywołanie Twojego modelu AI.",
     "turn_off": "Wyłącz",
     "turn_off_line": "Aplikacja od razu przestaje czytać. Zachowuje skrzynkę i to, co znalazła.",
     "kept": "Wiadomości, które aplikacja zachowała",

@@ -35,7 +35,7 @@
     "reading_resume": "Je cv wordt gelezen.",
     "saves": "\"Doorgaan\" bewaart het, en een andere stap openen ook.",
     "save_or_leave": "\"Bewaren\" bewaart het, en een andere stap openen ook.",
-    "then_reads": "Na het bewaren leest {{model}} je cv 1 keer om functietitels voor te stellen. Je aanbieder kan die aanroep in rekening brengen.",
+    "then_reads": "Na het bewaren leest {{model}} je cv 1 keer om functietitels voor te stellen.",
     "skipped_model": "Overgeslagen · vacatures krijgen geen score",
     "wanted_line": "Functietitels, plaatsen, salaris en soorten werk"
   },
@@ -158,7 +158,7 @@
     "score": {
       "to_score": "Vacatures zonder score: {{number}}",
       "now": "Nu scoren",
-      "cost": "Elke vacature is 1 aanroep van je AI-model, die je aanbieder in rekening brengt",
+      "cost": "Elke vacature is 1 aanroep van je AI-model.",
       "going": "Bezig met scoren, {{done}} van {{total}} vacatures",
       "stop": "Stoppen",
       "stopped": "Het scoren is gestopt",
@@ -209,7 +209,7 @@
     "not_wanted": "Geen nieuwe vacature past bij wat je zoekt",
     "change_wanted": "Wijzigen wat je zoekt",
     "apply": "Sollicitatie beginnen",
-    "apply_tip": "Schrijft een cv voor deze baan en zet de baan in Sollicitaties. Er wordt niets verstuurd. Het zijn 1 tot 3 aanvragen aan je AI-model",
+    "apply_line": "‘Sollicitatie beginnen’ schrijft met 1 tot 3 aanroepen van je AI-model een cv voor deze baan en zet de baan in Sollicitaties. Er wordt niets verstuurd.",
     "applied": {
       "title": "Sollicitatie begonnen.",
       "writing": "De app schrijft er een cv voor. Er wordt niets verstuurd.",
@@ -360,7 +360,7 @@
     "use": "Dit cv gebruiken",
     "keep": "Het oude houden",
     "unkept": "Het is nog niet bewaard.",
-    "asks": "Als er een AI-model verbonden is, leest het een nieuw cv 1 keer om functietitels voor te stellen. Je aanbieder kan die aanroep in rekening brengen.",
+    "asks": "Als er een AI-model verbonden is, leest het een nieuw cv 1 keer om functietitels voor te stellen.",
     "edit": "Bewerken",
     "save": "Bewaren",
     "text": "De tekst van je cv, in Markdown",
@@ -395,7 +395,7 @@
     "from_resume": "{{number}} voorgesteld op basis van je cv",
     "suggest": "Titels voorstellen op basis van mijn cv",
     "again": "Opnieuw voorstellen",
-    "cost": "Dit is 1 aanroep van je AI-model, die je aanbieder in rekening kan brengen.",
+    "one_call": "Dit is 1 aanroep van je AI-model.",
     "reading": "Je AI-model leest nu je cv.",
     "read": "{{model}} heeft je cv gelezen.",
     "paid": {
@@ -499,8 +499,21 @@
     "key_note": "De sleutel blijft in de sleutelhanger van deze computer. De app stuurt hem alleen naar deze aanbieder.",
     "check_note": "De controle is 1 kleine aanroep.",
     "test_note": "\"Testen\" doet 1 kleine aanroep.",
-    "connecting_reads": "Als je een aanbieder verbindt, leest het model daarvan je cv 1 keer om functietitels voor te stellen. Je aanbieder kan die aanroep in rekening brengen.",
-    "work_reads": "Als je het werk aan een model geeft, leest het je cv 1 keer om functietitels voor te stellen. Je aanbieder kan die aanroep in rekening brengen.",
+    "connecting_reads": "Als je een aanbieder verbindt, leest het model daarvan je cv 1 keer om functietitels voor te stellen.",
+    "work_reads": "Als je het werk aan een model geeft, leest het je cv 1 keer om functietitels voor te stellen.",
+    "call_cost": {
+      "per_call": "Deze aanroep kost waarschijnlijk minder dan 2 cent.",
+      "small": "Deze aanroep kost een fractie van een cent.",
+      "plan": "Deze aanroep gebruikt je abonnement. Hij kost alleen extra als het abonnement op is en je betaald extra gebruik hebt aangezet.",
+      "free": "Deze aanroep kost niets.",
+      "unknown": "Met een abonnement kost deze aanroep alleen extra als het abonnement op is. Als je voor elke aanroep betaalt, kost hij waarschijnlijk minder dan 2 cent."
+    },
+    "each_cost": {
+      "per_call": "Elke aanroep kost waarschijnlijk minder dan {{cost}}.",
+      "plan": "Elke aanroep gebruikt je abonnement. Hij kost alleen extra als het abonnement op is en je betaald extra gebruik hebt aangezet.",
+      "free": "Elke aanroep is gratis.",
+      "unknown": "Met een abonnement kost een aanroep alleen extra als het abonnement op is. Als je voor elke aanroep betaalt, kost hij waarschijnlijk minder dan {{cost}}."
+    },
     "open_keys": "Sleutels van {{name}} openen",
     "refused": "{{name}} weigerde deze sleutel.",
     "works": "De sleutel werkt.",
@@ -712,7 +725,7 @@
     "only_yours": "Hij kan alleen gebruiken wat er in Mijn cv staat. Hij voegt niets toe.",
     "edits_go": "Je wijzigingen gaan niet mee naar de nieuwe versie.",
     "write": "Schrijven",
-    "cost": "1 tot 3 aanvragen aan je AI-model, die je aanbieder je in rekening brengt",
+    "cost": "Dit zijn 1 tot 3 aanroepen van je AI-model.",
     "export": "Pdf exporteren",
     "exporting": "Bezig met exporteren",
     "exported": "Bewaard in je map Downloads als {{file}}",
@@ -937,10 +950,11 @@
       "to": "Aan",
       "what": "Wat er verstuurd wordt",
       "papers": "Je cv op maat, je contactgegevens en een antwoord op elke vraag van het formulier, onder jouw naam.",
-      "how": "De app vult het formulier van de werkgever in en verstuurt het zelf. Daarvoor kun je haar stoppen. Daarna kan niemand het terughalen. Voor sommige antwoorden kan ze je AI-model vragen.",
+      "how": "De app vult het formulier van de werkgever in en verstuurt het zelf. Daarvoor kun je haar stoppen. Daarna kan niemand het terughalen.",
       "waits": "Het cv is nog niet klaar. De app wacht daar eerst op.",
       "send": "Versturen naar {{company}}"
-    }
+    },
+    "calls": "Voor sommige antwoorden kan de app je AI-model vragen."
   },
   "mailbox": {
     "line": "Het ene adres voor je hele zoektocht naar werk.",
@@ -994,7 +1008,7 @@
     "unlisted": "De mappen zijn niet geladen",
     "foot": "De app stuurt nooit mail vanaf je adres.",
     "uses_model": "Laat AI onduidelijke mail indelen",
-    "uses_model_line": "Als de app niet weet wat een mail zegt, gaan de afzender, het onderwerp en de eerste 2.000 tekens met je sleutel naar je AI-aanbieder.",
+    "uses_model_line": "Als de app niet weet wat een mail zegt, gaan de afzender, het onderwerp en de eerste 2.000 tekens naar je AI-aanbieder. Elke mail van dat soort is 1 aanroep van je AI-model.",
     "turn_off": "Uitzetten",
     "turn_off_line": "De app stopt meteen met lezen en bewaart de mailbox en wat ze vond.",
     "kept": "Mail die de app bewaarde",

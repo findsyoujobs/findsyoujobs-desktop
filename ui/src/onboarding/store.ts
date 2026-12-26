@@ -29,7 +29,7 @@ export function isPast(step: OpenStep, at: OpenStep): boolean {
   return steps.indexOf(step) < steps.indexOf(at);
 }
 
-/** Keeps the step the user is at in step with the core, and loads what the card shows. The last step starts the first scan, so Discover then opens on it. */
+/** Keeps the step the user is at in step with the core, and loads what the card shows. After the last one it loads who pays for each kind of work, which the app's screens say before a paid call. The last step starts the first scan, so Discover then opens on it. */
 export function startOnboarding(models: ModelsStore, resume: ResumeStore, wanted: WantedStore, discover: DiscoverStore): OnboardingStore {
   const watchers = new Set<() => void>();
   let state: OnboardingState = { phase: "loading" };
@@ -57,6 +57,7 @@ export function startOnboarding(models: ModelsStore, resume: ResumeStore, wanted
   /** Opens the step the core says the user is at, or the app after the last one. */
   function goTo(step: Step): void {
     if (step === "done") {
+      models.load();
       show({ phase: "finished" });
       return;
     }

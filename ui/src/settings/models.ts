@@ -1,5 +1,5 @@
 import { call, on } from "../api/client";
-import type { Connect, KnownProvider, Provider, Providers, Route, SetRoute } from "../api/types";
+import type { Billing, Connect, Kind, KnownProvider, Provider, Providers, Route, SetRoute } from "../api/types";
 
 type List = { phase: "loading" } | { phase: "listed"; models: string[] } | { phase: "unlisted"; error: unknown };
 type Loading = { phase: "loading" };
@@ -29,6 +29,8 @@ export type ModelsStore = {
   subscribe: (changed: () => void) => () => void;
   /** Loads the providers, the routes, and the models of each provider that lists them without its key. */
   open: () => void;
+  /** Loads the providers and the routes, which say who pays for each kind of work. */
+  load: () => void;
   list: (provider: Provider) => void;
   edit: (provider: Provider | undefined) => void;
   connect: (input: Connect) => void;
@@ -45,11 +47,19 @@ export function works({ connection }: KnownProvider): boolean {
   return connection !== null && !connection.refused && connection.last_test?.state !== "failed";
 }
 
-/** The model that reads a resume, or null if none is connected. It is unknown until the providers open. */
-export function readerOf(models: ModelsState): string | null | undefined {
+/** The model that reads a resume and who pays for it, or null if none is connected. It is unknown until the providers open. */
+export function readerOf(models: ModelsState): { model: string; billing: Billing } | null | undefined {
   if (models.phase !== "kept") return undefined;
   const route = models.routes.find(({ kind }) => kind === "extract");
-  return models.providers.some((known) => known.provider === route?.provider && works(known)) ? (route?.model ?? null) : null;
+  const known = models.providers.find((each) => each.provider === route?.provider && works(each));
+  return known && route?.model ? { model: route.model, billing: known.billing } : null;
+}
+
+/** Who pays for a kind of work, or null if no model does it. It is unknown until the providers open. */
+export function payerOf(models: ModelsState, kind: Kind): Billing | null | undefined {
+  if (models.phase !== "kept") return undefined;
+  const route = models.routes.find((each) => each.kind === kind);
+  return models.providers.find(({ provider }) => provider === route?.provider)?.billing ?? null;
 }
 
 /** Tells if no provider does any work yet. The next one connected then gets every kind of it. */
@@ -137,7 +147,7 @@ export function startModels(changed: () => void): ModelsStore {
     }
   }
 
-  async function open(): Promise<void> {
+  async function load(): Promise<void> {
     if (state.phase === "unopened") show({ phase: "loading" });
     try {
       await listen();
@@ -145,8 +155,11 @@ export function startModels(changed: () => void): ModelsStore {
     } catch (error: unknown) {
       reportError(error);
       show({ phase: "unopened", error });
-      return;
     }
+  }
+
+  async function open(): Promise<void> {
+    await load();
     if (state.phase !== "kept") return;
     await Promise.all(state.providers.filter(listsWithoutKey).map(({ provider }) => list(provider)));
   }
@@ -257,6 +270,7 @@ export function startModels(changed: () => void): ModelsStore {
       };
     },
     open: () => void open(),
+    load: () => void load(),
     list: (provider) => void list(provider),
     edit: (provider) => change({ form: provider && { provider, saving: false, error: undefined } }),
     pick: (provider) => change({ picked: provider }),

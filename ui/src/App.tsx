@@ -48,9 +48,9 @@ function Main({ shell, discover, applicant, applications, resume, models, wanted
 
   switch (place) {
     case "discover":
-      return <Discover shell={shell} store={discover} wide={wide} set={open} applications={applications} track={track} />;
+      return <Discover shell={shell} store={discover} models={models} wide={wide} set={open} applications={applications} track={track} />;
     case "applications":
-      return <Applications shell={shell} store={applications} applicant={applicant} />;
+      return <Applications shell={shell} store={applications} models={models} applicant={applicant} />;
     case "resume":
       return <MyResume shell={shell} store={resume} />;
     case "usage":
@@ -79,7 +79,7 @@ function Screens({ shell, discover, applicant, applications, resume, models, wan
   }
 
   function open(next: Place): void {
-    if (next === "models") models.open();
+    if (next === "models" || next === "wanted") models.open();
     if (next === "wanted") wanted.open();
     if (next === "applicant") applicant.open();
     if (next === "mailbox") mailbox.open();

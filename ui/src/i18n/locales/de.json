@@ -35,7 +35,7 @@
     "reading_resume": "Dein Lebenslauf wird gelesen.",
     "saves": "„Weiter“ speichert ihn, und ein Wechsel zu einem anderen Schritt auch.",
     "save_or_leave": "„Speichern“ sichert ihn, und ein Wechsel zu einem anderen Schritt auch.",
-    "then_reads": "Nach dem Speichern liest {{model}} deinen Lebenslauf 1 Mal, um Jobtitel vorzuschlagen. Dein Anbieter kann dir diesen Aufruf berechnen.",
+    "then_reads": "Nach dem Speichern liest {{model}} deinen Lebenslauf 1 Mal, um Jobtitel vorzuschlagen.",
     "skipped_model": "Übersprungen · Jobs bekommen keine Bewertung",
     "wanted_line": "Jobtitel, Orte, Gehalt und Jobarten"
   },
@@ -158,7 +158,7 @@
     "score": {
       "to_score": "Jobs ohne Bewertung: {{number}}",
       "now": "Jetzt bewerten",
-      "cost": "Jeder Job ist 1 Aufruf deines KI-Modells, den dein Anbieter dir berechnet",
+      "cost": "Jeder Job ist 1 Aufruf deines KI-Modells.",
       "going": "Bewertung läuft, {{done}} von {{total}} Jobs",
       "stop": "Anhalten",
       "stopped": "Bewertung angehalten",
@@ -209,7 +209,7 @@
     "not_wanted": "Kein neuer Job passt zu deiner Jobsuche",
     "change_wanted": "Jobsuche ändern",
     "apply": "Bewerbung beginnen",
-    "apply_tip": "Schreibt einen Lebenslauf für diese Stelle und legt sie unter Bewerbungen ab. Es wird nichts gesendet. Das sind 1 bis 3 Anfragen an dein KI-Modell",
+    "apply_line": "„Bewerbung beginnen“ schreibt mit 1 bis 3 Aufrufen deines KI-Modells einen Lebenslauf für diese Stelle und legt sie unter Bewerbungen ab. Es wird nichts gesendet.",
     "applied": {
       "title": "Bewerbung begonnen.",
       "writing": "Die App schreibt einen Lebenslauf dafür. Es wird nichts gesendet.",
@@ -360,7 +360,7 @@
     "use": "Diesen Lebenslauf verwenden",
     "keep": "Den alten behalten",
     "unkept": "Er ist noch nicht gespeichert.",
-    "asks": "Wenn ein KI-Modell verbunden ist, liest es einen neuen Lebenslauf 1 Mal, um Jobtitel vorzuschlagen. Dein Anbieter kann dir diesen Aufruf berechnen.",
+    "asks": "Wenn ein KI-Modell verbunden ist, liest es einen neuen Lebenslauf 1 Mal, um Jobtitel vorzuschlagen.",
     "edit": "Bearbeiten",
     "save": "Speichern",
     "text": "Der Text deines Lebenslaufs in Markdown",
@@ -395,7 +395,7 @@
     "from_resume": "{{number}} aus deinem Lebenslauf vorgeschlagen",
     "suggest": "Titel aus meinem Lebenslauf vorschlagen",
     "again": "Neu vorschlagen",
-    "cost": "Das ist 1 Aufruf deines KI-Modells, den dein Anbieter dir berechnen kann.",
+    "one_call": "Das ist 1 Aufruf deines KI-Modells.",
     "reading": "Dein KI-Modell liest gerade deinen Lebenslauf.",
     "read": "{{model}} hat deinen Lebenslauf gelesen.",
     "paid": {
@@ -499,8 +499,21 @@
     "key_note": "Der Schlüssel bleibt im Schlüsselbund dieses Computers. Die App sendet ihn nur an diesen Anbieter.",
     "check_note": "Die Prüfung ist 1 kleiner Aufruf.",
     "test_note": "„Testen“ macht 1 kleinen Aufruf.",
-    "connecting_reads": "Wenn du einen Anbieter verbindest, liest sein Modell deinen Lebenslauf 1 Mal, um Jobtitel vorzuschlagen. Dein Anbieter kann dir diesen Aufruf berechnen.",
-    "work_reads": "Wenn du einem Modell die Arbeit gibst, liest es deinen Lebenslauf 1 Mal, um Jobtitel vorzuschlagen. Dein Anbieter kann dir diesen Aufruf berechnen.",
+    "connecting_reads": "Wenn du einen Anbieter verbindest, liest sein Modell deinen Lebenslauf 1 Mal, um Jobtitel vorzuschlagen.",
+    "work_reads": "Wenn du einem Modell die Arbeit gibst, liest es deinen Lebenslauf 1 Mal, um Jobtitel vorzuschlagen.",
+    "call_cost": {
+      "per_call": "Dieser Aufruf kostet wahrscheinlich weniger als 2 Cent.",
+      "small": "Dieser Aufruf kostet den Bruchteil eines Cents.",
+      "plan": "Dieser Aufruf läuft über deinen Tarif. Er kostet nur dann extra, wenn der Tarif aufgebraucht ist und du bezahlte Zusatznutzung eingeschaltet hast.",
+      "free": "Dieser Aufruf kostet nichts.",
+      "unknown": "Mit einem Tarif kostet dieser Aufruf nur dann extra, wenn der Tarif aufgebraucht ist. Wenn du für jeden Aufruf zahlst, kostet er wahrscheinlich weniger als 2 Cent."
+    },
+    "each_cost": {
+      "per_call": "Jeder Aufruf kostet wahrscheinlich weniger als {{cost}}.",
+      "plan": "Jeder Aufruf läuft über deinen Tarif. Er kostet nur dann extra, wenn der Tarif aufgebraucht ist und du bezahlte Zusatznutzung eingeschaltet hast.",
+      "free": "Jeder Aufruf ist kostenlos.",
+      "unknown": "Mit einem Tarif kostet ein Aufruf nur dann extra, wenn der Tarif aufgebraucht ist. Wenn du für jeden Aufruf zahlst, kostet er wahrscheinlich weniger als {{cost}}."
+    },
     "open_keys": "Schlüssel bei {{name}} öffnen",
     "refused": "{{name}} hat diesen Schlüssel abgelehnt.",
     "works": "Der Schlüssel funktioniert.",
@@ -712,7 +725,7 @@
     "only_yours": "Sie kann nur nutzen, was in Mein Lebenslauf steht. Sie fügt nichts hinzu.",
     "edits_go": "Deine Änderungen gehen nicht in die neue Version über.",
     "write": "Schreiben",
-    "cost": "1 bis 3 Anfragen an dein KI-Modell, die dir dein Anbieter berechnet",
+    "cost": "Das sind 1 bis 3 Aufrufe deines KI-Modells.",
     "export": "Als PDF exportieren",
     "exporting": "Export läuft",
     "exported": "Im Ordner Downloads gespeichert als {{file}}",
@@ -937,10 +950,11 @@
       "to": "An",
       "what": "Was gesendet wird",
       "papers": "Dein angepasster Lebenslauf, deine Kontaktdaten und eine Antwort auf jede Frage des Formulars, unter deinem Namen.",
-      "how": "Die App füllt das Formular des Arbeitgebers aus und schickt es selbst ab. Davor kannst du sie stoppen. Danach kann es niemand zurückholen. Für manche Antworten kann sie dein KI-Modell fragen.",
+      "how": "Die App füllt das Formular des Arbeitgebers aus und schickt es selbst ab. Davor kannst du sie stoppen. Danach kann es niemand zurückholen.",
       "waits": "Der Lebenslauf ist noch nicht fertig. Die App wartet zuerst darauf.",
       "send": "An {{company}} senden"
-    }
+    },
+    "calls": "Für manche Antworten kann die App dein KI-Modell fragen."
   },
   "mailbox": {
     "line": "Die 1 Adresse für deine ganze Jobsuche.",
@@ -994,7 +1008,7 @@
     "unlisted": "Die Ordner ließen sich nicht laden",
     "foot": "Die App sendet nie Mails von deiner Adresse.",
     "uses_model": "KI darf unklare Mails einordnen",
-    "uses_model_line": "Wenn die App nicht erkennt, was eine Mail sagt, gehen Absender, Betreff und die ersten 2.000 Zeichen mit deinem Schlüssel an deinen KI-Anbieter.",
+    "uses_model_line": "Wenn die App nicht erkennt, was eine Mail sagt, gehen Absender, Betreff und die ersten 2.000 Zeichen an deinen KI-Anbieter. Jede solche Mail ist 1 Aufruf deines KI-Modells.",
     "turn_off": "Ausschalten",
     "turn_off_line": "Die App hört sofort auf zu lesen. Das Postfach und was sie gefunden hat, bleiben.",
     "kept": "Mails, die die App behalten hat",
