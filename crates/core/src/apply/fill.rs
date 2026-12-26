@@ -6,7 +6,6 @@ use std::sync::Arc;
 
 use findsyoujobs_store::applicant::{self, Question};
 use findsyoujobs_store::apply::{self, Answer, AnswerState, Source, Status};
-use serde_json::json;
 
 use super::ask::{self, Checked, Material};
 use super::form::{Control, Field, FieldKey, Offer, Sheet, Spot, same_text};
@@ -101,7 +100,6 @@ struct Wrong {
 pub(super) struct Filler {
     pub run: OpCtx,
     pub run_id: String,
-    pub application_id: String,
     pub folder: PathBuf,
     pub sheet: Arc<Sheet>,
     pub me: Me,
@@ -167,7 +165,7 @@ fn holds(field: &Field, fill: &Fill, offered: &[String]) -> bool {
 impl Filler {
     pub fn new(
         run: OpCtx,
-        (run_id, application_id): (String, String),
+        run_id: String,
         folder: PathBuf,
         sheet: Arc<Sheet>,
         me: Me,
@@ -176,7 +174,6 @@ impl Filler {
         Self {
             run,
             run_id,
-            application_id,
             folder,
             sheet,
             me,
@@ -409,22 +406,7 @@ impl Filler {
         let now = self.run.core.clock.now();
         let questions: Vec<Question> = unknown
             .into_iter()
-            .map(|(spot, offer)| {
-                let (key, label) = self.me.question(&spot.field, &offer);
-                let is_own = offer.typed.is_empty() || self.me.learned.contains_key(&key);
-                let options = match spot.field.control {
-                    Control::Checkbox => json!(["Yes", "No"]),
-                    _ if is_own => json!(offer.options),
-                    _ => json!([]),
-                };
-                Question {
-                    key,
-                    label,
-                    options,
-                    answer: None,
-                    application_id: Some(self.application_id.clone()),
-                }
-            })
+            .map(|(spot, offer)| self.me.question(&spot.field, &offer))
             .collect();
         let keep = move |db: &_| {
             let mut questions = questions.iter();

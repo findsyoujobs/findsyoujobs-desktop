@@ -145,11 +145,16 @@ fn r2_2_reopening_the_latest_version_changes_no_byte() -> Outcome {
     Ok(())
 }
 
+/// Pull request 40 adds 20 and 21, and the stack of the AI settings adds 22. Whoever adds 1 of those
+/// files takes its number out here, or this test fails.
+const IN_OTHER_PULL_REQUESTS: [u32; 3] = [20, 21, 22];
+
 #[test]
 fn r2_2_every_migration_file_runs_in_the_order_of_its_number() -> Outcome {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("migrations");
     let mut files = Vec::new();
-    for (name, number) in names(&folder)?.into_iter().zip(1..) {
+    let numbers = (1..).filter(|number| !IN_OTHER_PULL_REQUESTS.contains(number));
+    for (name, number) in names(&folder)?.into_iter().zip(numbers) {
         assert!(name.starts_with(&format!("{number:04}_")), "{name}");
         files.push(fs::read_to_string(folder.join(&name))?);
     }

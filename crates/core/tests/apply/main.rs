@@ -183,16 +183,15 @@ impl App {
         Ok(app)
     }
 
-    /// Keeps the candidate's answer to a question that an earlier form asked.
+    /// Keeps the candidate's answer to a question that an earlier form in India asked.
     async fn tell(&self, label: &str, answer: &str) -> Outcome {
-        let key = label
-            .to_lowercase()
-            .replace(['?', '+'], "")
-            .trim()
-            .to_owned();
+        let words = label.to_lowercase().replace(['?', '+'], "");
+        let key = format!("{} | yes or no in in", words.trim());
         let question = Question {
             key: key.clone(),
             label: label.to_owned(),
+            country: Some("IN".to_owned()),
+            is_legal: false,
             options: json!(["Yes", "No"]),
             answer: None,
             application_id: None,

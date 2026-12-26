@@ -1,11 +1,12 @@
 //! The answers that need no model: which question a field is, and what the candidate's own data says
 //! to it. A fact that is not there is never made up.
 
-use std::collections::HashMap;
 use std::path::PathBuf;
 
 use findsyoujobs_docs::About;
+use findsyoujobs_store::applicant;
 use findsyoujobs_store::apply::Source;
+use serde_json::json;
 
 use super::form::{Control, Field, FieldKey, Offer};
 use super::words::{Level, Said, Span, Want, When, month_name};
@@ -18,7 +19,7 @@ mod reader;
 #[cfg(test)]
 mod rules_test;
 
-pub(super) use gate::{Gated, Offered};
+pub(super) use gate::{Gated, Offered, Replies};
 use reader::{COUNTRY, NUMBERS, Names, Permit, Question, Read, TOWN, asked};
 
 /// The words that a question holds 1 of each, the classes that all its words are in, what the app says
@@ -44,8 +45,8 @@ pub(super) struct Me {
     pub application: String,
     /// The least pay a year the candidate looks for, with its currency.
     pub floor: Option<(u32, String)>,
-    /// The candidate's own answers to earlier forms, by the question's words.
-    pub learned: HashMap<String, String>,
+    /// The candidate's own answers to earlier forms.
+    pub learned: Replies,
     pub company: String,
     /// The title of the job.
     pub title: String,
@@ -224,6 +225,16 @@ const PAST: [&str; 9] = [
     "last",
 ];
 const US: [&str; 5] = ["us", "here", "this company", "subsidiary", "affiliate"];
+/// Words that make a question about 1 employer, so the reply is no reply to another one.
+const OF_EMPLOYER: [&str; 7] = [
+    "this company",
+    "this role",
+    "here",
+    "us",
+    "our",
+    "referred",
+    "referral",
+];
 const NEWS: [&str; 10] = [
     "told",
     "informed",
@@ -325,14 +336,15 @@ impl Me {
             return self.file(field, &Said::new(&field.label));
         }
         let question = self.read(field, offer);
-        if let Some(reply) = self.learned.get(&self.question(field, offer).0) {
-            let want = match question.right_said(reply, &self.names()) {
+        if let Some(reply) = self.learned.to(&self.question(field, offer)) {
+            let text = reply.text().to_owned();
+            let want = match question.right_said(&text, &self.names()) {
                 Some(true) => Want::Yes,
                 Some(false) => Want::No,
-                None => Want::Exactly(reply.clone()),
+                None => Want::Exactly(text.clone()),
             };
-            let reply = Answer::Say(reply.clone(), want);
-            return given(field, fitted(field, &offer.options, reply), Gated::reply);
+            let fitted = fitted(field, &offer.options, Answer::Say(text, want));
+            return given(field, fitted, |fill| Gated::reply(&reply, fill));
         }
         let head = self.head(key);
         let found = self.right(&question).or_else(|| match field.control {
@@ -972,36 +984,44 @@ impl Me {
         give(Some(&text), Some(Want::Place(city.clone(), around)))
     }
 
-    /// The key and the words that the app keeps a question under. A reply that may be a legal fact counts
-    /// in the country that the question asks about, and in this application alone when that is in doubt.
-    /// Options that came up for a typed text are no part of the question.
-    pub fn question(&self, field: &Field, offer: &Offer) -> (String, String) {
+    /// A question as the app keeps it. The reply counts in the country that the question asks about, or
+    /// else in the country of the job, and in this application alone when that is in doubt. Options that
+    /// came up for a typed text are no part of the question.
+    pub fn question(&self, field: &Field, offer: &Offer) -> applicant::Question {
         let none = Offer::default();
         let is_shown = offer.typed.is_empty();
         let question = self.read(field, if is_shown { offer } else { &none });
-        let (key, label) = question.wording();
+        let (mut words, mut label) = question.wording();
         let permit = question.permit();
-        let key = permit
-            .as_ref()
-            .map_or(key, |permit| permit.key().to_owned());
-        if !question.is_local() {
-            return (key, label);
+        if permit.is_none() && self.names().read(&label).0.has_any(&OF_EMPLOYER) {
+            words = format!("{words} at {}", Said::new(&self.company).key());
         }
-        let country = match &permit {
-            Some(permit) => self.country_of(permit),
+        let country = match permit {
+            Some(permit) => self.country_of(&permit),
             None => self.job_country(),
         };
         let (scope, name) = match country {
             Some(country) => (country.code.to_lowercase(), country.name),
             None => (self.application.clone(), &*self.company),
         };
-        let mut lands = question.lands.iter();
-        let names_it = lands.any(|land| land.name == name);
-        let key = format!("{key} in {scope}");
-        match names_it {
-            true => (key, label),
-            false => (key, format!("{label} ({name})")),
+        if !question.lands.iter().any(|land| land.name == name) {
+            label = format!("{label} ({name})");
         }
+        let mut kept = applicant::Question {
+            key: format!("{words} in {scope}"),
+            label,
+            country: country.map(|country| country.code.to_owned()),
+            is_legal: question.is_legal(),
+            options: json!([]),
+            answer: None,
+            application_id: Some(self.application.clone()),
+        };
+        if field.control == Control::Checkbox {
+            kept.options = json!(["Yes", "No"]);
+        } else if is_shown || self.learned.to(&kept).is_some() {
+            kept.options = json!(offer.options);
+        }
+        kept
     }
 
     fn days_left(&self) -> Option<u32> {

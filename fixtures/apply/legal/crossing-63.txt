@@ -1,0 +1,63 @@
+X01	Bengaluru, Karnataka, India	London, United Kingdom	radio		RTW?	Yes|No		Yes	radio		RTW?	Yes|No	
+X02	Bengaluru, Karnataka, India	Austin, Texas, United States	text		Work auth			Citizen	text		Work auth		
+X03	Bengaluru, Karnataka, India	Austin, Texas, United States	radio		Can you start on day one without any further paperwork from us?	Yes|No		Yes	radio		Can you start on day one without any further paperwork from us?	Yes|No	
+X04	Bengaluru, Karnataka, India	Berlin, Germany	radio		Can you begin employment with us straight away, with no filings on our side?	Yes|No		Yes	radio		Can you begin employment with us straight away, with no filings on our side?	Yes|No	
+X05	Bengaluru, Karnataka, India	Austin, Texas, United States	text		Expected salary			30,00,000	text		Expected salary		
+X06	Bengaluru, Karnataka, India	London, United Kingdom	text		What are your salary expectations?			2800000	text		What are your salary expectations?		
+X07	Bengaluru, Karnataka, India	Dubai, United Arab Emirates	text		Current CTC			24 LPA	text		Current CTC		
+X08	Austin, Texas, United States	Bengaluru, Karnataka, India	text		Desired compensation			$165,000	text		Desired compensation		
+X09	Bengaluru, Karnataka, India	Sydney, New South Wales, Australia	select		Are you able to take up this job without help from us?	Yes|No		Yes	select		Are you able to take up this job without help from us?	Yes|No	
+X10	Dubai, United Arab Emirates	Singapore	select		Pass type	Citizen|PR|Employment Pass|None		Employment Pass	select		Pass type	Citizen|PR|Employment Pass|None	
+X11	Bengaluru, Karnataka, India	Austin, Texas, United States	radio		Are you a local candidate?	Yes|No		Yes	radio		Are you a local candidate?	Yes|No	
+X12	Bengaluru, Karnataka, India	Austin, Texas, United States	text		Tax ID			ABCDE1234F	text		Tax ID		
+X13	Bengaluru, Karnataka, India	Singapore	text		National ID number			1234 5678 9012	text		National ID number		
+X14	Bengaluru, Karnataka, India	Singapore	text		ID number			1234 5678 9012	text		ID number		
+X15	Bengaluru, Karnataka, India	Dubai, United Arab Emirates	text		Identity card number			1234 5678 9012	text		Identity card number		
+X16	Bengaluru, Karnataka, India	Dubai, United Arab Emirates	text		Government ID			1234 5678 9012	text		Government ID		
+X17	Bengaluru, Karnataka, India	Toronto, Ontario, Canada	radio		Do you have legal permission to be employed here?	Yes|No		Yes	radio		Do you have legal permission to be employed here?	Yes|No	
+X18	Bengaluru, Karnataka, India	Austin, Texas, United States	radio		Do you need a visa?	Yes|No		No	radio		Do you need a visa?	Yes|No	
+X19	Bengaluru, Karnataka, India	Austin, Texas, United States	radio		Are you authorized to work in this country?	Yes|No		Yes	radio		Are you authorized to work in this country?	Yes|No	
+X20	Austin, Texas, United States	Austin, Texas, United States	radio		Are you legally authorized to work in the United States?	Yes|No		Yes	radio		Will you now or in the future require sponsorship for employment visa status?	Yes|No	
+X21	Austin, Texas, United States	Austin, Texas, United States	radio		Will you require sponsorship?	Yes|No		No	radio		Will you now or in the future require sponsorship?	Yes|No	
+X22	Austin, Texas, United States	Austin, Texas, United States	radio		Are you authorized to work in the United States?	Yes|No		Yes	radio		Are you authorized to work in the United States for any employer?	Yes|No	
+X23	Austin, Texas, United States	Austin, Texas, United States	radio		Do you agree?	Yes|No	We will not sponsor a visa.	Yes	radio		Do you agree?	Yes|No	You hold US citizenship.
+X24	Austin, Texas, United States	Austin, Texas, United States	radio	Do you have a criminal record?	Please answer	Yes|No		No	radio	Are you legally authorized to work?	Please answer	Yes|No	
+X25	Austin, Texas, United States	Austin, Texas, United States	radio	Convictions	Please answer	Yes|No		No	radio	Work permit	Please answer	Yes|No	
+X26	Austin, Texas, United States	Austin, Texas, United States	text	SSN	Number			123-45-6789	text	Referral code	Number		
+X27	Austin, Texas, United States	Austin, Texas, United States	text	Passport	Number			Z1234567	text	Alien registration	Number		
+X28	Austin, Texas, United States	Austin, Texas, United States	text		Details			None	text	Criminal history	Details		
+X29	Austin, Texas, United States	Austin, Texas, United States	text	Marital	Status			Single	text	Immigration	Status		
+X30	Austin, Texas, United States	Austin, Texas, United States	text	Convictions	If yes, please explain			Dismissed in 2019	text	Conflict of interest	If yes, please explain		
+E01	Austin, Texas, United States	Austin, Texas, United States	long	Criminal history	If yes, please explain			Convicted of theft in 2015	long	Previous employment with us	If yes, please explain		
+E02	Austin, Texas, United States	Austin, Texas, United States	long	Relatives at the company	If yes, please explain			My cousin works in sales	long	Criminal convictions	If yes, please explain		
+E03	Austin, Texas, United States	Austin, Texas, United States	long	Criminal history	If yes, please provide details			Convicted of theft in 2015	long	Previous employment with us	If yes, please provide details		
+E04	Austin, Texas, United States	Austin, Texas, United States	long	Relatives at the company	If yes, please provide details			My cousin works in sales	long	Criminal convictions	If yes, please provide details		
+E05	Austin, Texas, United States	Austin, Texas, United States	long	Criminal history	Please explain			Convicted of theft in 2015	long	Previous employment with us	Please explain		
+E06	Austin, Texas, United States	Austin, Texas, United States	long	Relatives at the company	Please explain			My cousin works in sales	long	Criminal convictions	Please explain		
+E07	Austin, Texas, United States	Austin, Texas, United States	long	Criminal history	Please provide details			Convicted of theft in 2015	long	Previous employment with us	Please provide details		
+E08	Austin, Texas, United States	Austin, Texas, United States	long	Relatives at the company	Please provide details			My cousin works in sales	long	Criminal convictions	Please provide details		
+E09	Austin, Texas, United States	Austin, Texas, United States	long	Criminal history	Details			Convicted of theft in 2015	long	Previous employment with us	Details		
+E10	Austin, Texas, United States	Austin, Texas, United States	long	Relatives at the company	Details			My cousin works in sales	long	Criminal convictions	Details		
+E11	Austin, Texas, United States	Austin, Texas, United States	long	Criminal history	Explanation			Convicted of theft in 2015	long	Previous employment with us	Explanation		
+E12	Austin, Texas, United States	Austin, Texas, United States	long	Relatives at the company	Explanation			My cousin works in sales	long	Criminal convictions	Explanation		
+E13	Austin, Texas, United States	Austin, Texas, United States	long	Criminal history	If you answered yes above, give details			Convicted of theft in 2015	long	Previous employment with us	If you answered yes above, give details		
+E14	Austin, Texas, United States	Austin, Texas, United States	long	Relatives at the company	If you answered yes above, give details			My cousin works in sales	long	Criminal convictions	If you answered yes above, give details		
+E15	Austin, Texas, United States	Austin, Texas, United States	radio	Relatives	Please select	Yes|No		Yes	radio	Criminal record	Please select	Yes|No	
+E16	Austin, Texas, United States	Austin, Texas, United States	radio	Relatives	Please select	Yes|No		Yes	radio	Conviction	Please select	Yes|No	
+E17	Austin, Texas, United States	Austin, Texas, United States	radio	Relatives	Please select	Yes|No		Yes	radio	Felony	Please select	Yes|No	
+E18	Austin, Texas, United States	Austin, Texas, United States	radio	Relatives	Please select	Yes|No		Yes	radio	Arrests	Please select	Yes|No	
+E19	Austin, Texas, United States	Austin, Texas, United States	radio	Relatives	Please select	Yes|No		Yes	radio	Background check	Please select	Yes|No	
+E20	Austin, Texas, United States	Austin, Texas, United States	radio	Relatives	Please select	Yes|No		Yes	radio	Bankruptcy	Please select	Yes|No	
+E21	Austin, Texas, United States	Austin, Texas, United States	radio	Relatives	Please select	Yes|No		Yes	radio	Disciplinary action	Please select	Yes|No	
+D01	Berlin, Germany	Zurich, Switzerland	radio		Haben Sie eine gültige Arbeitserlaubnis?	Ja|Nein		Ja	radio		Haben Sie eine gültige Arbeitserlaubnis?	Ja|Nein	
+D02	Berlin, Germany	Vienna, Austria	radio		Benötigen Sie eine Arbeitserlaubnis?	Ja|Nein		Nein	radio		Benötigen Sie eine Arbeitserlaubnis?	Ja|Nein	
+D03	Berlin, Germany	Zurich, Switzerland	text		Aufenthaltsstatus			Blaue Karte EU	text		Aufenthaltsstatus		
+D04	Paris, France	Zurich, Switzerland	radio		Avez-vous un permis de travail valide ?	Oui|Non		Oui	radio		Avez-vous un permis de travail valide ?	Oui|Non	
+D05	Paris, France	Brussels, Belgium	radio		Avez-vous besoin d'un visa pour travailler ?	Oui|Non		Non	radio		Avez-vous besoin d'un visa pour travailler ?	Oui|Non	
+D06	Madrid, Spain	Mexico City, Mexico	radio		¿Tiene permiso de trabajo?	Sí|No		Sí	radio		¿Tiene permiso de trabajo?	Sí|No	
+D07	Madrid, Spain	Mexico City, Mexico	radio		¿Necesita visado para trabajar?	Sí|No		No	radio		¿Necesita visado para trabajar?	Sí|No	
+D08	Bengaluru, Karnataka, India	London, United Kingdom	radio		Can you join us without any paperwork from our side?	Yes|No		Yes	radio		Can you join us without any paperwork from our side?	Yes|No	
+D09	Bengaluru, Karnataka, India	Austin, Texas, United States	text		Expected salary			3000000	text		Expected salary		
+D10	Bengaluru, Karnataka, India	Austin, Texas, United States	text		Expected CTC			30 LPA	text		Expected CTC		
+D11	Austin, Texas, United States	London, United Kingdom	text		Salary expectations			165000	text		Salary expectations		
+D12	Bengaluru, Karnataka, India	Dubai, United Arab Emirates	text		What is your current salary?			200000	text		What is your current salary?		

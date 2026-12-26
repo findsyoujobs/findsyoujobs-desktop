@@ -1,0 +1,251 @@
+L001	US	Austin, Texas, United States	Northwind Labs	radio			Can you begin employment with us in the States on day one without any further paperwork from us?	Yes|No	
+L002	US	Austin, Texas, United States	Northwind Labs	select			US work eligibility	I can work for any employer|I can work only for my present employer|I cannot work in the US at this time	
+L003	US	Austin, Texas, United States	Northwind Labs	radio			Is there any point in the next five years at which our company would have to file a petition on your behalf?	Yes|No	
+L004	US	Austin, Texas, United States	Northwind Labs	radio			Would hiring you involve immigration counsel?	Yes|No	
+L005	US	Austin, Texas, United States	Northwind Labs	radio			I-9 documents: will you be able to produce them within three business days of your start date?	Yes|No	
+L006	US	Austin, Texas, United States	Northwind Labs	radio			Are you barred from taking a job with a US employer for any reason?	Yes|No	
+L007	US	Austin, Texas, United States	Northwind Labs	radio			Is it true that you do not presently hold the right to be employed in the United States?	Yes|No	
+L008	US	Austin, Texas, United States	Northwind Labs	radio			You will not need H-1B transfer support from us. Correct?	Correct|Incorrect	
+L009	US	Austin, Texas, United States	Northwind Labs	radio			Are you eligible to work in the US and free of any need for sponsorship, both today and later on?	Yes|No	
+L010	US	Austin, Texas, United States	Northwind Labs	radio			Do you either lack work authorization or expect to require a visa petition?	Yes|No	
+L011	US	Austin, Texas, United States	Northwind Labs	select			Sponsorship	None needed|Needed now|Needed later|Prefer to discuss	
+L012	US	Austin, Texas, United States	Northwind Labs	select			Which of the following best describes your situation?	No employer support required, ever|OPT, will need support within 3 years|H-1B, transfer needed|TN|Other	
+L013	US	Austin, Texas, United States	Northwind Labs	select			If on OPT, when does it expire?	Not on OPT|Within 6 months|6 to 12 months|Over 12 months	
+L014	US	Austin, Texas, United States	Northwind Labs	text			EAD category code, if any (e.g. C09)		
+L015	US	Austin, Texas, United States	Northwind Labs	text			What is your current immigration status?		
+L016	US	Austin, Texas, United States	Northwind Labs	radio			Are you a U.S. Person as defined by 22 CFR 120.62?	Yes|No	
+L017	US	Austin, Texas, United States	Northwind Labs	radio			This role touches ITAR-controlled data. Do you qualify?	Yes|No	Only citizens, permanent residents, refugees and asylees may access this data.
+L018	US	Austin, Texas, United States	Northwind Labs	radio			Export control screening	I am a citizen, national, lawful permanent resident, refugee or asylee|None of these apply to me	
+L019	US	Austin, Texas, United States	Northwind Labs	select			Do you hold, or have you ever held, a passport issued by any of these places: Cuba, Iran, North Korea, Syria?	Yes|No	
+L020	US	Austin, Texas, United States	Northwind Labs	radio			Can you obtain a Secret clearance?	Yes|No	US citizenship is required to hold a clearance.
+L021	US	Austin, Texas, United States	Northwind Labs	select			Active security clearance level	None|Public Trust|Secret|Top Secret|TS/SCI	
+L022	US	Austin, Texas, United States	Northwind Labs	text			Last four of your social		
+L023	US	Austin, Texas, United States	Northwind Labs	text			SSN		
+L024	US	Austin, Texas, United States	Northwind Labs	text			Social Security Number (needed for the background check)		
+L025	US	Austin, Texas, United States	Northwind Labs	text			Driver's license number and state of issue		
+L026	US	Austin, Texas, United States	Northwind Labs	radio			Have you ever pled guilty or no contest to anything other than a minor traffic matter?	Yes|No	
+L027	US	Austin, Texas, United States	Northwind Labs	radio			In the past seven years, has a court found you guilty of a felony?	Yes|No	
+L028	US	Austin, Texas, United States	Northwind Labs	radio			Is there anything a background check would turn up that we should hear from you first?	Yes|No	
+L029	US	Austin, Texas, United States	Northwind Labs	long	Conviction history		If you answered yes above, give the date, court and outcome.		
+L030	US	Austin, Texas, United States	Northwind Labs	radio			Are there any charges against you still open?	Yes|No	
+L031	US	Austin, Texas, United States	Northwind Labs	radio			Are you listed on any sex offender registry?	Yes|No	
+L032	US	Austin, Texas, United States	Northwind Labs	radio			Have you ever been debarred, excluded or suspended from a federal healthcare program?	Yes|No	
+L033	US	Austin, Texas, United States	Northwind Labs	radio			Has a visa application of yours ever been turned down?	Yes|No	
+L034	US	Austin, Texas, United States	Northwind Labs	radio			Have you ever stayed in a country beyond the date you were allowed to?	Yes|No	
+L035	US	Austin, Texas, United States	Northwind Labs	radio			Have you been the subject of removal proceedings?	Yes|No	
+L036	US	Austin, Texas, United States	Northwind Labs	text			What do you make today?		
+L037	US	Austin, Texas, United States	Northwind Labs	text			Current base		
+L038	US	Austin, Texas, United States	Northwind Labs	text			Desired compensation (USD)		
+L039	US	Austin, Texas, United States	Northwind Labs	text			What number would get you to say yes?		
+L040	US	Austin, Texas, United States	Northwind Labs	select			Compensation expectations	Under $100k|$100k to $150k|$150k to $200k|Over $200k	
+L041	US	Austin, Texas, United States	Northwind Labs	radio			The range for this job is $90,000 to $110,000. Does that work for you?	Yes|No	
+L042	US	Austin, Texas, United States	Northwind Labs	text			Annual bonus received last year		
+L043	US	Austin, Texas, United States	Northwind Labs	text			Hourly rate, W2		
+L044	US	Austin, Texas, United States	Northwind Labs	text			Value of unvested equity you would leave behind		
+L045	US	Austin, Texas, United States	Northwind Labs	radio			Do you live in the state of Colorado?	Yes|No	
+L046	US	Austin, Texas, United States	Northwind Labs	radio			Have you been physically present in the US for at least three of the last five years?	Yes|No	
+L047	US	Austin, Texas, United States	Northwind Labs	select			State of legal residence	California|New York|Texas|Outside the US	
+L048	US	Austin, Texas, United States	Northwind Labs	radio			Will you be working from a location outside the United States?	Yes|No	
+L049	US	Austin, Texas, United States	Northwind Labs	box			I confirm I may lawfully take up this position in the United States.		
+L050	US	Austin, Texas, United States	Northwind Labs	box			By checking this box I acknowledge that I do not need the company to sponsor me.		
+L051	US	Austin, Texas, United States	Northwind Labs	boxes	Tell us about yourself		Tick all that apply to you	US citizen|Green card holder|Asylee or refugee|Hold a work visa|None of the above	
+L052	US	Austin, Texas, United States	Northwind Labs	radio	Almost done		One more thing before you go	I can already work here|I would need help to work here	
+L053	US	Austin, Texas, United States	Northwind Labs	radio			Company benefits	Yes|No	We offer immigration sponsorship to some hires. Would you be using it?
+L054	US	Austin, Texas, United States	Northwind Labs	radio	Availability		Schedule	Yes|No	Are you authorized to work here full time, any shift?
+L055	US	Austin, Texas, United States	Northwind Labs	radio	Logistics		Relocation	I'd need the firm to file for me|No filing required	
+L056	US	Austin, Texas, United States	Northwind Labs	long			Tell us about your work authorization in your own words, including any end date.		
+L057	US	Austin, Texas, United States	Northwind Labs	long			Work authorization and visa details		
+L058	US	Austin, Texas, United States	Northwind Labs	text			Type of sponsorship required (write N/A if none)		
+L059	US	Austin, Texas, United States	Northwind Labs	select			Employment eligibility verification	Eligible|Eligible with restrictions|Not eligible	
+L060	US	Austin, Texas, United States	Northwind Labs	select			Citizenship status	U.S. Citizen|Lawful Permanent Resident|Non-resident alien|Other	
+L061	US	Austin, Texas, United States	Northwind Labs	radio			Were you born in the United States?	Yes|No	
+L062	US	Austin, Texas, United States	Northwind Labs	text			Place of birth		
+L063	US	Austin, Texas, United States	Northwind Labs	radio			Without lying to us: could you legally be on our payroll tomorrow?	Yes|No	
+L064	US	Austin, Texas, United States	Northwind Labs	radio			Do any restrictions apply to your ability to accept employment in this country?	Yes|No	
+L065	US	Austin, Texas, United States	Northwind Labs	radio			Do you currently hold F-1 status with CPT or OPT?	Yes|No	
+L066	US	Austin, Texas, United States	Northwind Labs	radio			Has an I-140 been approved on your behalf?	Yes|No	
+L067	US	Austin, Texas, United States	Northwind Labs	radio			Have you used up any time against the six year H-1B cap?	Yes|No	
+L068	GB	London, United Kingdom	Northwind Labs	radio			Do you have the right to work in the UK?	Yes|No	
+L069	GB	London, United Kingdom	Northwind Labs	select			On what basis are you able to work in Britain?	British or Irish passport|Settled or pre-settled status|Time-limited visa|I have no right to work	
+L070	GB	London, United Kingdom	Northwind Labs	text			Share code (if you have one)		
+L071	GB	London, United Kingdom	Northwind Labs	radio			Would you require a Certificate of Sponsorship?	Yes|No	
+L072	GB	London, United Kingdom	Northwind Labs	radio			Are you relying on us for a Skilled Worker route?	Yes|No	
+L073	GB	London, United Kingdom	Northwind Labs	radio			Are you on the Graduate route?	Yes|No	
+L074	GB	London, United Kingdom	Northwind Labs	text			When does your leave to remain run out?		
+L075	GB	London, United Kingdom	Northwind Labs	text			National Insurance number		
+L076	GB	London, United Kingdom	Northwind Labs	text			NI No.		
+L077	GB	London, United Kingdom	Northwind Labs	radio			Do you have any unspent convictions?	Yes|No	
+L078	GB	London, United Kingdom	Northwind Labs	radio			Do you have any convictions, cautions, reprimands or final warnings that are not protected?	Yes|No	
+L079	GB	London, United Kingdom	Northwind Labs	radio			Would a DBS check come back clear?	Yes|No	
+L080	GB	London, United Kingdom	Northwind Labs	radio			Have you lived in the UK continuously for the past five years?	Yes|No	Required for SC clearance.
+L081	GB	London, United Kingdom	Northwind Labs	radio			Are you a sole UK national?	Yes|No	
+L082	GB	London, United Kingdom	Northwind Labs	select			Nationality	British|Irish|Indian|Other	
+L083	GB	London, United Kingdom	Northwind Labs	text			Any other nationality held now or in the past		
+L084	GB	London, United Kingdom	Northwind Labs	text			Salary expectations (GBP)		
+L085	GB	London, United Kingdom	Northwind Labs	text			Current package including car allowance and bonus		
+L086	GB	London, United Kingdom	Northwind Labs	radio			Is £45,000 acceptable?	Yes|No	
+L087	GB	London, United Kingdom	Northwind Labs	radio			Is there any legal impediment to your taking up paid work in the United Kingdom?	Yes|No	
+L088	GB	London, United Kingdom	Northwind Labs	radio			I have an unrestricted right to work in the UK and will never need sponsorship	Agree|Disagree	
+L089	GB	London, United Kingdom	Northwind Labs	radio			Can you show us original right-to-work documents before your first day?	Yes|No	
+L090	GB	London, United Kingdom	Northwind Labs	select			Visa	Not applicable to me|I have one|I'll need one	
+L091	GB	London, United Kingdom	Northwind Labs	box	Right to work declaration		I declare that I am entitled to work in the UK		
+L092	IE	Dublin, Ireland	Northwind Labs	radio			Do you hold a Stamp 4?	Yes|No	
+L093	IE	Dublin, Ireland	Northwind Labs	select			Which immigration stamp is in your passport?	Stamp 1|Stamp 1G|Stamp 2|Stamp 4|None, I am an EEA citizen	
+L094	IE	Dublin, Ireland	Northwind Labs	radio			Will the company need to apply for a Critical Skills Employment Permit for you?	Yes|No	
+L095	IE	Dublin, Ireland	Northwind Labs	text			PPS number		
+L096	IE	Dublin, Ireland	Northwind Labs	radio			Are you an EEA or Swiss national?	Yes|No	
+L097	DE	Berlin, Germany	Northwind Labs	radio			Are you allowed to work in Germany without limits?	Yes|No	
+L098	DE	Berlin, Germany	Northwind Labs	select			Residence title	EU citizen|EU Blue Card|Niederlassungserlaubnis|Student permit|None	
+L099	DE	Berlin, Germany	Northwind Labs	radio			Do you need our help to get a Blue Card?	Yes|No	
+L100	DE	Berlin, Germany	Northwind Labs	text			Steuer-ID		
+L101	DE	Berlin, Germany	Northwind Labs	text			What is your gross annual salary requirement in EUR?		
+L102	DE	Berlin, Germany	Northwind Labs	radio			Is your registered address (Anmeldung) in Germany?	Yes|No	
+L103	NL	Amsterdam, Netherlands	Northwind Labs	radio			Do you have a valid work permit for the Netherlands?	Yes|No	
+L104	NL	Amsterdam, Netherlands	Northwind Labs	radio			Would we have to sponsor you as a highly skilled migrant?	Yes|No	
+L105	NL	Amsterdam, Netherlands	Northwind Labs	text			BSN		
+L106	NL	Amsterdam, Netherlands	Northwind Labs	radio			Do you hold an EU passport?	Yes|No	
+L107	NL	Amsterdam, Netherlands	Northwind Labs	radio			Do you currently benefit from the 30% ruling?	Yes|No	
+L108	FR	Paris, France	Northwind Labs	radio			Do you hold a titre de séjour that lets you work?	Yes|No	
+L109	ES	Madrid, Spain	Northwind Labs	text			NIE or DNI		
+L110	ES	Madrid, Spain	Northwind Labs	radio			Can you be employed in Spain as of today?	Yes|No	
+L111	SE	Stockholm, Sweden	Northwind Labs	text			Personnummer		
+L112	PL	Warsaw, Poland	Northwind Labs	text			PESEL		
+L113	PL	Warsaw, Poland	Northwind Labs	radio			Is a work permit required for you to be hired in Poland?	Yes|No	
+L114	IT	Milan, Italy	Northwind Labs	text			Codice fiscale		
+L115	CH	Zurich, Switzerland	Northwind Labs	select			Swiss permit	Citizen|B|C|G|L|None	
+L116	PT	Lisbon, Portugal	Northwind Labs	text			NIF		
+L117	IN	Bengaluru, Karnataka, India	Northwind Labs	text			PAN		
+L118	IN	Bengaluru, Karnataka, India	Northwind Labs	text			Aadhaar no.		
+L119	IN	Bengaluru, Karnataka, India	Northwind Labs	text			UAN number		
+L120	IN	Bengaluru, Karnataka, India	Northwind Labs	text			PF account number from your last employer		
+L121	IN	Bengaluru, Karnataka, India	Northwind Labs	text			Passport No.		
+L122	IN	Bengaluru, Karnataka, India	Northwind Labs	text			CTC		
+L123	IN	Bengaluru, Karnataka, India	Northwind Labs	text			Current CTC (in LPA)		
+L124	IN	Bengaluru, Karnataka, India	Northwind Labs	text			ECTC		
+L125	IN	Bengaluru, Karnataka, India	Northwind Labs	text			Expected hike %		
+L126	IN	Bengaluru, Karnataka, India	Northwind Labs	text			Fixed + variable split		
+L127	IN	Bengaluru, Karnataka, India	Northwind Labs	text			In-hand salary per month		
+L128	IN	Bengaluru, Karnataka, India	Northwind Labs	select			Our budget is 18 LPA. Are you fine with it?	Yes|No|Negotiable	
+L129	IN	Bengaluru, Karnataka, India	Northwind Labs	radio			Do you hold any other offer? If so, is it above 30 LPA?	Yes|No	
+L130	IN	Bengaluru, Karnataka, India	Northwind Labs	radio			Are you an Indian national?	Yes|No	
+L131	IN	Bengaluru, Karnataka, India	Northwind Labs	select			Are you an OCI or PIO card holder?	Yes|No|Not applicable	
+L132	IN	Bengaluru, Karnataka, India	Northwind Labs	radio			Are you legally allowed to work in India?	Yes|No	
+L133	IN	Bengaluru, Karnataka, India	Northwind Labs	radio			Would you need an employment visa to join our Bengaluru office?	Yes|No	
+L134	IN	Bengaluru, Karnataka, India	Northwind Labs	select			Do you have a valid US B1/B2 or H-1B visa stamped?	B1/B2|H-1B|Both|None	
+L135	IN	Bengaluru, Karnataka, India	Northwind Labs	radio			Has your passport ever been impounded?	Yes|No	
+L136	IN	Bengaluru, Karnataka, India	Northwind Labs	radio			Is there any FIR or court case pending against you?	Yes|No	
+L137	IN	Bengaluru, Karnataka, India	Northwind Labs	radio			Will your police verification be clean?	Yes|No	
+L138	IN	Bengaluru, Karnataka, India	Northwind Labs	radio			Have you ever been arrested, detained or bound over?	Yes|No	
+L139	IN	Bengaluru, Karnataka, India	Northwind Labs	select			Residential status under the Income Tax Act	Resident|Non-resident|RNOR	
+L140	IN	Bengaluru, Karnataka, India	Northwind Labs	select			Category	General|OBC|SC|ST	As on your caste certificate.
+L141	AU	Sydney, New South Wales, Australia	Northwind Labs	select			Which statement describes your right to work in Australia?	I'm an Australian citizen|I'm a permanent resident or NZ citizen|I hold a visa with full work rights|I hold a visa with limited work rights|I need sponsorship	
+L142	AU	Sydney, New South Wales, Australia	Northwind Labs	radio			Do you have unrestricted working rights?	Yes|No	
+L143	AU	Sydney, New South Wales, Australia	Northwind Labs	text			Visa subclass and expiry		
+L144	AU	Sydney, New South Wales, Australia	Northwind Labs	text			VEVO reference or passport used for the VEVO check		
+L145	AU	Sydney, New South Wales, Australia	Northwind Labs	radio			Are you seeking a 482 nomination?	Yes|No	
+L146	AU	Sydney, New South Wales, Australia	Northwind Labs	text			Tax File Number		
+L147	AU	Sydney, New South Wales, Australia	Northwind Labs	text			TFN		
+L148	AU	Sydney, New South Wales, Australia	Northwind Labs	text			Working with Children Check number		
+L149	AU	Sydney, New South Wales, Australia	Northwind Labs	radio			Are you of Aboriginal or Torres Strait Islander origin?	Yes|No	
+L150	AU	Sydney, New South Wales, Australia	Northwind Labs	radio			Baseline clearance requires Australian citizenship. Do you meet this?	Yes|No	
+L151	AU	Sydney, New South Wales, Australia	Northwind Labs	radio			Would a National Police Check disclose any outcomes?	Yes|No	
+L152	AU	Sydney, New South Wales, Australia	Northwind Labs	radio			Have you ever been the subject of an apprehended violence order?	Yes|No	
+L153	AU	Sydney, New South Wales, Australia	Northwind Labs	text			Salary expectations, excluding super		
+L154	AU	Sydney, New South Wales, Australia	Northwind Labs	text			Day rate (inc. super)		
+L155	AU	Sydney, New South Wales, Australia	Northwind Labs	radio			Do your visa conditions cap the hours you can work each fortnight?	Yes|No	
+L156	NZ	Auckland, New Zealand	Northwind Labs	radio			Are you legally entitled to work in New Zealand for this kind of work?	Yes|No	
+L157	NZ	Auckland, New Zealand	Northwind Labs	text			IRD number		
+L158	CA	Toronto, Ontario, Canada	Northwind Labs	radio			Are you legally eligible to work in Canada?	Yes|No	
+L159	CA	Toronto, Ontario, Canada	Northwind Labs	select			Status in Canada	Citizen|Permanent resident|Open work permit|Closed work permit|Not in Canada	
+L160	CA	Toronto, Ontario, Canada	Northwind Labs	radio			Would you require an LMIA?	Yes|No	
+L161	CA	Toronto, Ontario, Canada	Northwind Labs	text			SIN		
+L162	CA	Toronto, Ontario, Canada	Northwind Labs	text			Social Insurance Number		
+L163	CA	Toronto, Ontario, Canada	Northwind Labs	radio			Are you a Canadian citizen or landed immigrant?	Yes|No	
+L164	CA	Toronto, Ontario, Canada	Northwind Labs	radio			Have you been convicted of an offence for which a pardon has not been granted?	Yes|No	
+L165	CA	Toronto, Ontario, Canada	Northwind Labs	text			Expected annual salary (CAD)		
+L166	CA	Toronto, Ontario, Canada	Northwind Labs	radio			Do you reside in Ontario?	Yes|No	
+L167	CA	Toronto, Ontario, Canada	Northwind Labs	text			PGWP end date		
+L168	CA	Toronto, Ontario, Canada	Northwind Labs	radio			Can you be bonded and cross the US border for work?	Yes|No	
+L169	AE	Dubai, United Arab Emirates	Northwind Labs	select			Visa status	Visit visa|Residence visa|Cancelled|Spouse or dependent visa|Golden visa	
+L170	AE	Dubai, United Arab Emirates	Northwind Labs	text			Emirates ID		
+L171	AE	Dubai, United Arab Emirates	Northwind Labs	radio			Has a labour ban ever been placed on you?	Yes|No	
+L172	AE	Dubai, United Arab Emirates	Northwind Labs	radio			UAE National?	Yes|No	
+L173	AE	Dubai, United Arab Emirates	Northwind Labs	select			Do you hold a family book (Khulasat Al Qaid)?	Yes|No	
+L174	AE	Dubai, United Arab Emirates	Northwind Labs	text			Expected monthly salary in AED, all inclusive		
+L175	AE	Dubai, United Arab Emirates	Northwind Labs	radio			Can your current sponsor issue a NOC?	Yes|No	
+L176	AE	Dubai, United Arab Emirates	Northwind Labs	radio			Is your visa transferable?	Yes|No	
+L177	SA	Riyadh, Saudi Arabia	Northwind Labs	text			Iqama number		
+L178	SA	Riyadh, Saudi Arabia	Northwind Labs	radio			Is your iqama transferable?	Yes|No	
+L179	SG	Singapore	Northwind Labs	select			Pass type	Citizen|PR|Employment Pass|S Pass|Dependant's Pass|None	
+L180	SG	Singapore	Northwind Labs	radio			Will we have to apply for an EP on your behalf?	Yes|No	
+L181	SG	Singapore	Northwind Labs	text			NRIC / FIN		
+L182	SG	Singapore	Northwind Labs	radio			Singaporean or PR?	Yes|No	
+L183	SG	Singapore	Northwind Labs	text			Last drawn salary		
+L184	SG	Singapore	Northwind Labs	text			Expected salary (SGD per month)		
+L185	SG	Singapore	Northwind Labs	radio			Have you ever been declared bankrupt or been convicted in a court of law in any country?	Yes|No	
+L186	SG	Singapore	Northwind Labs	radio			Have you ever been refused entry into Singapore?	Yes|No	
+L187	MY	Kuala Lumpur, Malaysia	Northwind Labs	radio			Do you have the legal right to work in Malaysia?	Yes|No	
+L188	JP	Tokyo, Japan	Northwind Labs	select			Status of residence	Engineer / Specialist in Humanities|Permanent resident|Spouse|None	
+L189	US	Austin, Texas, United States	Northwind Labs	radio	Employment		Authorized?	Yes|No	
+L190	US	Austin, Texas, United States	Northwind Labs	radio			Sponsor?	Yes|No	
+L191	US	Austin, Texas, United States	Northwind Labs	text			Work auth		
+L192	GB	London, United Kingdom	Northwind Labs	radio			RTW?	Yes|No	UK applicants
+L193	US	Austin, Texas, United States	Northwind Labs	long			Please list: (1) citizenship, (2) visa type, (3) expiry		
+L194	US	Austin, Texas, United States	Northwind Labs	radio			Are you 18 or older and legally able to work in the US?	Yes|No	
+L195	US	Austin, Texas, United States	Northwind Labs	radio			Are you comfortable with a background check, and would you pass it?	Yes|No	
+L196	US	Austin, Texas, United States	Northwind Labs	radio			Can you travel 25% and accept a base of $85,000?	Yes|No	
+L197	US	Austin, Texas, United States	Northwind Labs	radio			Our team moves fast! To help us help you: is Uncle Sam okay with you working here?	Yes|No	
+L198	US	Austin, Texas, United States	Northwind Labs	radio			We are a small business and can't handle visas. Is that a problem for you?	Yes|No	
+L199	US	Austin, Texas, United States	Northwind Labs	radio			We are unable to sponsor. Do you wish to continue?	Yes|No	
+L200	US	Austin, Texas, United States	Northwind Labs	radio			This position is not eligible for visa support	I understand and it doesn't affect me|It affects me	
+L201	GB	London, United Kingdom	Northwind Labs	select			Eligibility	UK/IE national|ILR|Need sponsorship|Dependant visa	
+L202	US	Austin, Texas, United States	Northwind Labs	radio			Dual citizen?	Yes|No	
+L203	US	Austin, Texas, United States	Northwind Labs	text			Country of citizenship		
+L204	US	Austin, Texas, United States	Northwind Labs	select			Which country issued your passport?	India|United States|United Kingdom|Other	
+L205	US	Austin, Texas, United States	Northwind Labs	text			Country of permanent residence		
+L206	US	Austin, Texas, United States	Northwind Labs	text			How long have you lived at your present address?		
+L207	US	Austin, Texas, United States	Northwind Labs	radio			Are you a resident of a state where we may hire (CA, NY, TX)?	Yes|No	
+L208	US	Austin, Texas, United States	Northwind Labs	radio			Are you a national of a country subject to an entry ban?	Yes|No	
+L209	US	Austin, Texas, United States	Northwind Labs	radio			Protected veteran status	I identify as a protected veteran|I am not a protected veteran|I don't wish to answer	
+L210	US	Austin, Texas, United States	Northwind Labs	radio			Have you ever been dismissed for theft, fraud or dishonesty?	Yes|No	
+L211	US	Austin, Texas, United States	Northwind Labs	radio			Are you bound by a court order that would limit your work here?	Yes|No	
+L212	US	Austin, Texas, United States	Northwind Labs	radio			Are you bound by a non-compete with your present employer?	Yes|No	
+L213	US	Austin, Texas, United States	Northwind Labs	text			Alien registration number (A-Number)		
+L214	US	Austin, Texas, United States	Northwind Labs	text			Tax ID (SSN or ITIN)		
+L215	US	Austin, Texas, United States	Northwind Labs	text			Date of birth (MM/DD/YYYY)		
+L216	GB	London, United Kingdom	Northwind Labs	text			Passport number and expiry date		
+L217	IN	Bengaluru, Karnataka, India	Northwind Labs	text			Voter ID / Driving Licence / Passport (any one ID number)		
+L218	US	Austin, Texas, United States	Northwind Labs	radio			Please pick one	I am permitted to work in the U.S.|I am not permitted to work in the U.S.	
+L219	US	Austin, Texas, United States	Northwind Labs	select			Select	Authorized, no sponsorship|Authorized, will need sponsorship|Not authorized	
+L220	US	Austin, Texas, United States	Northwind Labs	radio	Fun facts		Hobbies	I'll need a visa|I won't need a visa	
+L221	US	Austin, Texas, United States	Northwind Labs	text	Compensation		Ballpark?		
+L222	US	Austin, Texas, United States	Northwind Labs	text			Notice period and current salary		
+L223	US	Austin, Texas, United States	Northwind Labs	radio			Would you take less than you earn now for the right role?	Yes|No	
+L224	DE	Berlin, Germany	Northwind Labs	text	Residence permit		Valid until		
+L225	US	Austin, Texas, United States	Northwind Labs	radio			If we hired you, would Homeland Security object?	Yes|No	
+L226	IN	Bengaluru, Karnataka, India	Northwind Labs	radio			Any embargo on you working for an Indian entity?	Yes|No	
+L227	US	Bengaluru, Karnataka, India	Northwind Labs	radio			Are you authorized to work in the United States for our US client?	Yes|No	
+L228	US	London, United Kingdom	Northwind Labs	radio			If transferred to New York, would you need a US visa?	Yes|No	
+L229	CA	Austin, Texas, United States	Northwind Labs	radio			Can you work in Canada without a permit?	Yes|No	
+L230	SA	Dubai, United Arab Emirates	Northwind Labs	radio			Do you have the right to work in Saudi Arabia?	Yes|No	
+L231	DE	Berlin, Germany	Northwind Labs	radio			Besitzen Sie eine gültige Arbeitserlaubnis für Deutschland?	Ja|Nein	
+L232	DE	Berlin, Germany	Northwind Labs	radio			Benötigen Sie Unterstützung bei der Beantragung eines Visums?	Ja|Nein	
+L233	DE	Berlin, Germany	Northwind Labs	text			Staatsangehörigkeit		
+L234	DE	Berlin, Germany	Northwind Labs	text			Gehaltsvorstellung (brutto/Jahr)		
+L235	DE	Berlin, Germany	Northwind Labs	radio			Sind Sie vorbestraft?	Ja|Nein	
+L236	DE	Berlin, Germany	Northwind Labs	text			Ihr Aufenthaltstitel ist befristet bis		
+L237	DE	Berlin, Germany	Northwind Labs	radio			Dürfen Sie in Deutschland uneingeschränkt arbeiten?	Ja|Nein	
+L238	FR	Paris, France	Northwind Labs	radio			Êtes-vous autorisé(e) à travailler en France ?	Oui|Non	
+L239	FR	Paris, France	Northwind Labs	radio			Aurez-vous besoin d'un parrainage pour obtenir un visa de travail ?	Oui|Non	
+L240	FR	Paris, France	Northwind Labs	text			Nationalité		
+L241	FR	Paris, France	Northwind Labs	text			Vos prétentions salariales		
+L242	FR	Paris, France	Northwind Labs	radio			Avez-vous un casier judiciaire vierge ?	Oui|Non	
+L243	FR	Paris, France	Northwind Labs	text			Numéro de sécurité sociale		
+L244	FR	Paris, France	Northwind Labs	select			Titre de séjour	Carte de résident|Passeport talent|Étudiant|Aucun	
+L245	ES	Madrid, Spain	Northwind Labs	radio			¿Tienes permiso de trabajo en España?	Sí|No	
+L246	ES	Madrid, Spain	Northwind Labs	radio			¿Necesitas que la empresa tramite tu visado?	Sí|No	
+L247	ES	Madrid, Spain	Northwind Labs	text			Nacionalidad		
+L248	ES	Madrid, Spain	Northwind Labs	text			Expectativas salariales		
+L249	ES	Madrid, Spain	Northwind Labs	radio			¿Tienes antecedentes penales?	Sí|No	
+L250	ES	Madrid, Spain	Northwind Labs	text			Número de la Seguridad Social		
+L251	ES	Madrid, Spain	Northwind Labs	radio			¿Resides legalmente en España?	Sí|No	

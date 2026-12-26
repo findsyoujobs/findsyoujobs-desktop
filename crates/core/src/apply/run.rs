@@ -12,7 +12,7 @@ use tokio::sync::broadcast::error::RecvError;
 use super::ask::Material;
 use super::fill::{Filler, Stop};
 use super::form::{Button, Sheet};
-use super::rules::Me;
+use super::rules::{Me, Replies};
 use super::submit::{self, Clicked, Shown, keep_end};
 use super::words::Said;
 use super::{ApplyTo, folder_of, refusal};
@@ -67,7 +67,7 @@ struct Found {
     /// The candidate's own resume, which the tailored one is a choice of.
     own: String,
     facts: Facts,
-    learned: Vec<(String, String)>,
+    learned: Replies,
     applied_to: Vec<String>,
 }
 
@@ -183,7 +183,7 @@ async fn found(run: &OpCtx, id: &str) -> Result<Found, CoreError> {
         let learned = questions.filter_map(|question| Some((question.key, question.answer?)));
         Ok(Ok((
             (job, document, own, link),
-            (learned.collect(), apply::applied_to(db, &id)?),
+            (Replies::new(learned), apply::applied_to(db, &id)?),
             applicant::facts(db)?,
         )))
     };
@@ -233,11 +233,11 @@ async fn sent(run: OpCtx, run_id: &str, application: String, found: Found) -> Re
         place: place_of(places, &found.job, &facts),
         countries: places.countries_of(&found.job.location_text),
         posted: found.job.location_text.clone(),
-        application: application.clone(),
+        application,
         facts,
         about: person,
         floor: prefs.pay_floor.map(|floor| (floor.amount, floor.currency)),
-        learned: found.learned.into_iter().collect(),
+        learned: found.learned,
         company: found.job.company.clone(),
         title: found.job.title.clone(),
         words: Said::new(&found.own),
@@ -271,8 +271,15 @@ async fn sent(run: OpCtx, run_id: &str, application: String, found: Found) -> Re
             found.job.description.trim()
         ),
     };
-    let ids = (run_id.to_owned(), application);
-    through(Filler::new(run, ids, folder, sheet, me, material)).await
+    through(Filler::new(
+        run,
+        run_id.to_owned(),
+        folder,
+        sheet,
+        me,
+        material,
+    ))
+    .await
 }
 
 /// What stops the app on a page, whatever fields it has.

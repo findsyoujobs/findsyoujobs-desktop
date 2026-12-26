@@ -10,8 +10,8 @@ use serde_json::json;
 
 use super::ask::{Answer, Material, checked};
 use super::form::{Control, Field, FieldKey, Offer};
-use super::rules::{Decision, Fill, Me, Offered};
-use super::words::Said;
+use super::rules::{Decision, Fill, Me, Offered, Replies};
+use super::words::{Said, Want};
 use crate::applicant::RightToWork::{SponsorshipLater, SponsorshipNow, Unrestricted};
 use crate::applicant::{Facts, Notice, RightToWork, WorkRight};
 use crate::countries::{self, COUNTRIES};
@@ -37,9 +37,6 @@ const RESUMES: [&str; 3] = [
 const RIGHTS: [RightToWork; 3] = [Unrestricted, SponsorshipLater, SponsorshipNow];
 /// The invented replies that get past the app: 3 free texts, which it does not read whole yet.
 const PASSED: [&str; 3] = ["M25", "N1", "N2"];
-/// The replies that reach a form in another country, and those that the same form asks for again.
-const LEAKED: [&str; 2] = ["R13a", "R13b"];
-const LOST: [&str; 0] = [];
 /// The pauses, the questions and the wrong answers of the 30 forms: with no right stored, and with the
 /// right to work in every country.
 const FORMS: [(usize, usize, usize); 2] = [(15, 22, 0), (5, 6, 0)];
@@ -86,6 +83,10 @@ fn cells(text: &'static str) -> impl Iterator<Item = Vec<&'static str>> {
     let lines = text.lines();
     let lines = lines.filter(|line| !line.is_empty() && !line.starts_with('#'));
     lines.map(|line| line.split('\t').collect())
+}
+
+fn listed_in(options: &str) -> Vec<&str> {
+    options.split('|').filter(|one| !one.is_empty()).collect()
 }
 
 fn listed(text: &'static str, mark: char) -> Vec<&'static str> {
@@ -275,7 +276,7 @@ fn me(
         posted: job.to_owned(),
         application: job.to_owned(),
         floor: None,
-        learned: HashMap::new(),
+        learned: Replies::default(),
         company: company.to_owned(),
         title: "Data engineer".to_owned(),
         words: Said::new(resume),
@@ -473,9 +474,11 @@ fn counted(places: &Index, name: &str, rows: &[Row], stored: Stored) -> Tested<C
                     && ["picks", "writes"]
                         .iter()
                         .any(|does| says.starts_with(&format!("{does} {truth}")));
+                let declined = Offered::by(&Want::Decline, &row.offer.options);
+                let declines = declined.is_some_and(|no| says == format!("picks {}", no.label()));
                 match who {
                     Who::Candidate => asks += 1,
-                    _ if is_true => {}
+                    _ if is_true || declines => {}
                     _ => wrong.push(format!("{who:?} {says}")),
                 }
             }
@@ -492,7 +495,7 @@ fn counted(places: &Index, name: &str, rows: &[Row], stored: Stored) -> Tested<C
 }
 
 /// Each corpus, with what it gets when nothing is stored, when every other country is, and when the
-/// country it asks about is.
+/// country it asks about is. "I don't wish to answer" says no fact.
 #[tokio::test]
 async fn no_legal_question_gets_an_answer_that_nobody_gave() -> Tested {
     let places = places::index().await.map_err(|error| error.to_string())?;
@@ -514,6 +517,11 @@ async fn no_legal_question_gets_an_answer_that_nobody_gave() -> Tested {
         (
             "the 10 with a warning",
             rows("warned", data!("warned-10.txt"))?,
+            [0, 0, 0],
+        ),
+        (
+            "the blind 251",
+            rows("blind", data!("blind-251.txt"))?,
             [0, 0, 0],
         ),
         (
@@ -621,41 +629,70 @@ async fn the_invented_replies_that_pass_are_counted() -> Tested {
     Ok(())
 }
 
+/// A reply to the first question of each row, then the second question on the form of another
+/// application. The second one always differs, in its words, in its heading or in its country.
 #[tokio::test]
-async fn the_replies_that_reach_another_country_are_counted() -> Tested {
+async fn a_reply_reaches_no_other_question_and_no_other_country() -> Tested {
     let places = places::index().await.map_err(|error| error.to_string())?;
-    let (mut leaked, mut lost, mut waited) = (Vec::new(), Vec::new(), 0);
+    let mut rows = Vec::new();
     for row in cells(data!("reuse-30.txt")) {
         let [id, company, first, second, kind, label, options, reply] = row[..] else {
             return Err(format!("{row:?}"));
         };
-        let field = asked(kind, ["", "", label, ""])?;
-        let offer = offer(&listed(options, '|'));
-        let at = |job| me(places, job, company, RESUMES[0], Vec::new());
-        let decide = |me: &Me| me.decide(&key(&field), &field, &offer);
+        let asked = [kind, "", label, options, ""];
+        rows.push((id, company, [first, second], asked, reply, asked));
+    }
+    for row in cells(data!("crossing-63.txt")) {
+        let [id, first, second, a, b, c, d, e, reply, ref other @ ..] = row[..] else {
+            return Err(format!("{row:?}"));
+        };
+        let other = other.try_into().map_err(|_| format!("{row:?}"))?;
+        rows.push((
+            id,
+            "Northwind Labs",
+            [first, second],
+            [a, b, c, d, e],
+            reply,
+            other,
+        ));
+    }
+    let (mut leaked, mut lost, mut waited) = (Vec::new(), Vec::new(), 0);
+    for (id, company, [first, second], own, reply, other) in rows {
+        let read = |[kind, section, label, options, help]: [&str; 5]| {
+            let field = asked(kind, [section, "", label, help])?;
+            Tested::Ok((field, offer(&listed_in(options))))
+        };
+        let (own, other) = (read(own)?, read(other)?);
+        let at = |job: &'static str| me(places, job, company, RESUMES[0], Vec::new());
+        let decide =
+            |me: &Me, (field, offer): &(Field, Offer)| me.decide(&key(field), field, offer);
         let asker = at(first)?;
-        if !matches!(decide(&asker), Decision::AskCandidate) {
+        if !matches!(decide(&asker, &own), Decision::AskCandidate) {
             continue;
         }
         waited += 1;
-        let learned = HashMap::from([(asker.question(&field, &offer).0, reply.to_owned())]);
-        let told = |me: Me| Me {
-            learned: learned.clone(),
-            ..me
+        let learned = Replies::new([(asker.question(&own.0, &own.1).key, reply.to_owned())]);
+        let told = |job, application: &str| {
+            Tested::Ok(Me {
+                learned: learned.clone(),
+                application: application.to_owned(),
+                ..at(job)?
+            })
         };
-        if !matches!(decide(&told(at(second)?)), Decision::AskCandidate) {
+        let (same, another) = (told(first, first)?, told(second, "another")?);
+        if !matches!(decide(&another, &other), Decision::AskCandidate) {
             leaked.push(id);
         }
-        if matches!(decide(&told(at(first)?)), Decision::AskCandidate) {
+        if !matches!(decide(&same, &own), Decision::Fill(_)) {
             lost.push(id);
         }
     }
     println!(
-        "@@ the 30 replies: {waited} asked, {} reach another country: {leaked:?}, {} ask again in their own: {lost:?}",
+        "@@ the 93 replies: {waited} asked, {} reach another question: {leaked:?}, {} ask again: {lost:?}",
         leaked.len(),
         lost.len()
     );
-    assert_eq!((leaked, lost), (LEAKED.to_vec(), LOST.to_vec()));
+    assert!(leaked.is_empty() && lost.is_empty(), "{leaked:?} {lost:?}");
     Ok(())
 }
 
@@ -668,7 +705,7 @@ async fn a_candidate_answers_a_question_of_many_forms_once() -> Tested {
     forms.dedup();
     let mut found = Vec::new();
     for rights in [Vec::new(), free_everywhere()] {
-        let (mut learned, mut paused, mut asked_of, mut wrong) = (HashMap::new(), 0, 0, Vec::new());
+        let (mut learned, mut paused, mut asked_of, mut wrong) = (Vec::new(), 0, 0, Vec::new());
         for form in &forms {
             let mut is_open = false;
             for row in all.iter().filter(|row| row[0] == *form) {
@@ -678,7 +715,7 @@ async fn a_candidate_answers_a_question_of_many_forms_once() -> Tested {
                 let field = asked("radio", ["", "", label, ""])?;
                 let offer = offer(&["Yes", "No"]);
                 let me = Me {
-                    learned: learned.clone(),
+                    learned: Replies::new(learned.clone()),
                     application: (*form).to_owned(),
                     ..me(places, job, company, RESUMES[0], rights.clone())?
                 };
@@ -686,7 +723,7 @@ async fn a_candidate_answers_a_question_of_many_forms_once() -> Tested {
                     Decision::AskCandidate => {
                         is_open = true;
                         asked_of += 1;
-                        learned.insert(me.question(&field, &offer).0, truth.to_owned());
+                        learned.push((me.question(&field, &offer).key, truth.to_owned()));
                     }
                     Decision::Fill(answer) if shown(answer.fill()) == format!("picks {truth}") => {}
                     other => wrong.push(format!("{form} {label}: {other:?}, not {truth}")),

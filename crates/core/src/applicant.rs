@@ -340,12 +340,27 @@ impl FormQuestion {
     }
 }
 
-/// Replaces every fact.
+/// Replaces every fact. A right to work that changes ends the replies that rest on the old one.
 pub async fn save(ctx: Ctx, input: Facts) -> Result<Applicant, CoreError> {
-    let facts = serde_json::json!(input.checked()?);
-    ctx.store
-        .write(move |db| applicant::save(db, &facts))
-        .await?;
+    let facts = input.checked()?;
+    let old = saved(ctx.store.read(applicant::facts).await?)?.work_rights;
+    let gone = old
+        .iter()
+        .filter(|right| !facts.work_rights.contains(right));
+    let changed = gone.chain(
+        facts
+            .work_rights
+            .iter()
+            .filter(|right| !old.contains(right)),
+    );
+    let changed: Vec<String> = changed.map(|right| right.country.clone()).collect();
+    let facts = serde_json::json!(facts);
+    let keep = move |db: &_| {
+        applicant::save(db, &facts)?;
+        let mut countries = changed.iter();
+        countries.try_for_each(|country| applicant::forget(db, country))
+    };
+    ctx.store.write(keep).await?;
     get(ctx, NoInput {}).await
 }
 

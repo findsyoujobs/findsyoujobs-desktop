@@ -28,7 +28,7 @@ const send = async (more = {}) => {
 
 const wanted = (option, typed) => option.toLowerCase().includes(typed.toLowerCase());
 
-const PEOPLE = ["Pune, Maharashtra, India", "Pune, Wayne County, Indiana, United States", "Mumbai, Maharashtra, India", "London, England, United Kingdom"];
+const PEOPLE = ["Pune, Maharashtra, India", "Pune, Wayne County, Indiana, United States", "Mumbai, Maharashtra, India", "London, England, United Kingdom", "Berlin, Germany", "Munich, Bavaria, Germany"];
 
 const reactSelect = ({ id, label, required = false, options = [], multiple = false, load, shows = (option) => option, chosen = () => {} }) => {
   const star = required ? '<span aria-hidden="true">*</span>' : "";

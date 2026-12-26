@@ -257,7 +257,7 @@ const degree = (name) => [
 const YES_NO = ["Yes", "No"];
 const PAGES = [
   ["My Information", () => [
-    prompt("source", "How Did You Hear About Us?", { required: true, tree: [["Careers Website", ["Kelpie Careers Site"]], ["Job Board", ["Indeed", "LinkedIn"]], "Referral"] }),
+    prompt("source", "How Did You Hear About Us?", { required: true, tree: [["Careers Website", [scenario === "branch" ? "I was referred by an employee" : "Kelpie Careers Site"]], ["Job Board", ["Indeed", "LinkedIn"]], "Referral"] }),
     radios("worked", "Have you previously worked for Kelpie Pay?", YES_NO, { required: true }),
     menu("country", "Country", ["India", "United Kingdom", "United States of America"], { required: true, value: "India" }),
     section("Legal Name", text("given", "Given Name(s)", { required: true }), text("family", "Family Name", { required: true }), tick("preferred", "I have a preferred name")),

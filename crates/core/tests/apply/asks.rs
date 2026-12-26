@@ -1,8 +1,10 @@
 //! What a form asks the candidate, what it does with the reply, and which later form may use it.
 
+use findsyoujobs_store::Connection;
+use findsyoujobs_store::applicant::{self, Question};
 use serde_json::{Value, json};
 
-use super::{App, Outcome};
+use super::{App, NOW, Outcome, facts};
 
 const PUNE: &str = "Pune, Maharashtra, India";
 
@@ -88,4 +90,135 @@ async fn an_option_that_shows_only_after_typing_is_read_before_it_is_an_answer()
     assert_eq!(asked, [ask(&format!("{right} (India)"), &[])]);
     assert_eq!(app.sent()?.value("question_71"), Some("No"));
     app.close_chrome().await
+}
+
+#[tokio::test]
+async fn the_only_option_below_a_branch_is_read_too() -> Outcome {
+    let app = App::ready().await?;
+    let referred = "I was referred by an employee";
+    let heard = "Careers Website: How Did You Hear About Us? (India)";
+    let (asked, _) = told(&app, ("workday", "branch", PUNE), &[(heard, referred)]).await?;
+    assert_eq!(asked, [ask(heard, &[referred])]);
+    assert_eq!(app.sent()?.value("source"), Some(referred));
+    app.close_chrome().await
+}
+
+const MAY: &str = "Are you legally authorized to work in the country where this job is located?";
+
+/// The replies of a candidate to the questions of the form, for a job in 1 country. The app has their
+/// pay in rupees.
+fn legal(
+    may: &'static str,
+    german: &'static str,
+    pay: &'static str,
+) -> Vec<(&'static str, &'static str)> {
+    vec![
+        (MAY, may),
+        ("Are you legally authorized to work in India?", "Yes"),
+        ("Will you now or in the future require", "No"),
+        ("What is your nationality?", "Indian"),
+        ("Haben Sie", german),
+        ("RTW?", may),
+        ("What are your salary expectations?", pay),
+        ("Do you have 8+ years of experience with Kafka?", "No"),
+        ("Did you use AI tools to write this application?", "Yes"),
+    ]
+}
+
+#[tokio::test]
+async fn a_reply_fills_the_next_form_of_its_country_and_no_form_of_another() -> Outcome {
+    let app = App::ready().await?;
+    let mut unsaid = facts();
+    unsaid["work_rights"] = json!([]);
+    app.call("applicant.save", unsaid).await?;
+    let (indian, german) = (
+        legal("Yes", "Ja", "INR 1,800,000"),
+        legal("No", "Nein", "90000 EUR"),
+    );
+    let mut counts = Vec::new();
+    for (scenario, place, replies) in [
+        ("legal-1", PUNE, &indian),
+        ("legal-2", "Mumbai, Maharashtra, India", &indian),
+        ("legal-3", "Berlin, Germany", &german),
+        ("legal-4", "Munich, Germany", &german),
+    ] {
+        let (asked, _) = told(&app, ("greenhouse", scenario, place), replies).await?;
+        counts.push(asked.len());
+        let sent = app.ats.sent().pop().ok_or("nothing came")?;
+        let says = |start: &str| {
+            replies
+                .iter()
+                .find(|(own, _)| *own == start)
+                .map(|(_, reply)| *reply)
+        };
+        for (field, start) in [
+            ("question_41", MAY),
+            ("question_42", "What is your nationality?"),
+            ("question_43", "Haben Sie"),
+            ("question_44", "RTW?"),
+        ] {
+            assert_eq!(sent.value(field), says(start), "{scenario} {field}");
+        }
+    }
+    assert_eq!(counts, [5, 0, 6, 0]);
+    app.close_chrome().await
+}
+
+#[tokio::test]
+async fn an_explanation_stays_under_its_own_heading() -> Outcome {
+    let app = App::ready().await?;
+    let crime = "Criminal history: If yes, please explain (India)";
+    let conflict = "Conflict of interest: If yes, please explain (India)";
+    for (scenario, label, reply) in [
+        ("crime-1", crime, "Dismissed in 2019"),
+        ("conflict-1", conflict, "My cousin works in sales"),
+    ] {
+        let (asked, _) = told(&app, ("greenhouse", scenario, PUNE), &[(label, reply)]).await?;
+        assert_eq!(asked, [ask(label, &[])]);
+        let sent = app.ats.sent().pop().ok_or("nothing came")?;
+        assert_eq!(sent.value("question_51"), Some(reply));
+    }
+    app.close_chrome().await
+}
+
+#[tokio::test]
+async fn a_right_that_changes_ends_the_legal_replies_of_its_country() -> Outcome {
+    let app = App::ready().await?;
+    let id = app.application("greenhouse", "open").await?;
+    for (key, country, is_legal) in [
+        ("visa", "IN", true),
+        ("visa", "DE", true),
+        ("shirt", "IN", false),
+    ] {
+        let question = Question {
+            key: format!("{key} {country}"),
+            label: key.to_owned(),
+            country: Some(country.to_owned()),
+            is_legal,
+            options: json!([]),
+            answer: None,
+            application_id: Some(id.clone()),
+        };
+        let keep = move |db: &Connection| applicant::ask(db, &question, NOW);
+        app.ctx.store.write(keep).await?;
+        let told = json!({ "key": format!("{key} {country}"), "answer": "M" });
+        app.call("applicant.answer", told).await?;
+    }
+    let mut kept = Vec::new();
+    for right in ["unrestricted", "sponsorship_now"] {
+        let mut facts = facts();
+        facts["work_rights"][0]["right"] = json!(right);
+        let applicant = app.call("applicant.save", facts).await?;
+        let questions = applicant["questions"].as_array().ok_or("no questions")?;
+        let keys = questions.iter().filter_map(|one| one["key"].as_str());
+        let mut keys: Vec<String> = keys
+            .filter(|key| key.starts_with(['v', 's']))
+            .map(str::to_owned)
+            .collect();
+        keys.sort();
+        kept.push(keys);
+    }
+    assert_eq!(kept[0], ["shirt IN", "visa DE", "visa IN"]);
+    assert_eq!(kept[1], ["shirt IN", "visa DE"]);
+    Ok(())
 }

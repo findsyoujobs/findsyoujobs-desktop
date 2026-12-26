@@ -22,3 +22,9 @@ common	P21	YYN
 common	P22	YYN
 common	P23	YYN
 common	P24	NYY
+blind	L068	YYN
+blind	L132	YYN
+blind	L142	Y?N
+blind	L158	YYN
+blind	L187	YYN
+blind	L230	YYN

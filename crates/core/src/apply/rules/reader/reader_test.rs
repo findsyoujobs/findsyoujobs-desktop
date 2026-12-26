@@ -246,26 +246,6 @@ fn a_text_that_says_what_the_candidate_is_or_did_is_more_than_a_wish() {
 }
 
 #[test]
-fn what_turns_the_answer_is_a_part_of_the_questions_key() {
-    let key = |section: &str, help: &str| {
-        let field = field([section, "", "Do you hold 1?", help], Control::Radio);
-        let choices = offer(&["Yes", "No"]);
-        let question = Question::new(&field, &choices, &NAMES);
-        (question.wording(), question.is_local())
-    };
-    let ((plain, label), _) = key("Your details", "");
-    assert_eq!((&*plain, &*label), ("do you hold 1", "Do you hold 1?"));
-    let ((visa, label), is_local) = key("Visa", "");
-    assert_eq!(
-        (&*visa, &*label),
-        ("do you hold 1 visa", "Visa: Do you hold 1?")
-    );
-    assert!(is_local);
-    let ((german, _), _) = key("", "A German passport");
-    assert_eq!(german, "do you hold 1 a german passport");
-}
-
-#[test]
 fn a_class_of_plain_words_holds_no_word_of_the_law() {
     let lines = WORDS.lines().map(|line| line.split_once('|'));
     let lines: Option<Vec<(&str, &str)>> = lines.collect();

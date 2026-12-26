@@ -2,8 +2,10 @@
 //! module makes one, so nothing else can put a word in the candidate's mouth. A yes, a no and all that
 //! the app itself knows take the reader's proof that it read the whole question.
 
+use std::collections::HashMap;
 use std::path::PathBuf;
 
+use findsyoujobs_store::applicant::Question;
 use findsyoujobs_store::apply::Source;
 
 use super::Fill;
@@ -23,6 +25,29 @@ impl Offered {
 
     pub fn label(&self) -> &str {
         &self.0
+    }
+}
+
+/// The candidate's replies, each under the key of its question.
+#[derive(Clone, Debug, Default)]
+pub(in crate::apply) struct Replies(HashMap<String, String>);
+
+/// What the candidate replied to 1 question. Only a look under the key of that question gives one.
+pub(super) struct Reply<'a>(&'a str);
+
+impl Replies {
+    pub fn new(replies: impl IntoIterator<Item = (String, String)>) -> Self {
+        Self(replies.into_iter().collect())
+    }
+
+    pub(super) fn to(&self, question: &Question) -> Option<Reply<'_>> {
+        self.0.get(&question.key).map(|reply| Reply(reply))
+    }
+}
+
+impl Reply<'_> {
+    pub fn text(&self) -> &str {
+        self.0
     }
 }
 
@@ -63,7 +88,7 @@ impl Gated {
         Self { fill, proof }
     }
 
-    pub(super) fn reply(fill: Fill) -> Self {
+    pub(super) fn reply(_: &Reply, fill: Fill) -> Self {
         let proof = Proof::Reply;
         Self { fill, proof }
     }

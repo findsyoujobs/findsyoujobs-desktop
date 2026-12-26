@@ -27,7 +27,7 @@ fn me(right: Option<RightToWork>, job: &str) -> Me {
         posted: String::new(),
         application: "1".to_owned(),
         floor: None,
-        learned: HashMap::new(),
+        learned: Replies::default(),
         company: "Kelpie Pay".to_owned(),
         title: "Data engineer".to_owned(),
         words: Said::new(""),
@@ -61,7 +61,8 @@ fn field(label: &str, control: Control, required: bool) -> Field {
 
 /// The key and the words that `me` keeps a question with a yes and a no under.
 fn kept(me: &Me, label: &str) -> (String, String) {
-    me.question(&field(label, Control::Radio, true), &offer(&YES_NO))
+    let kept = me.question(&field(label, Control::Radio, true), &offer(&YES_NO));
+    (kept.key, kept.label)
 }
 
 /// What `me` says to a field, as 1 word and the answer.
@@ -182,20 +183,28 @@ fn a_permit_answer_for_a_country_the_form_does_not_name_stays_in_that_country() 
     let mut german = me(None, "DE");
     let (key, asked) = kept(&german, label);
     assert_eq!(asked, format!("{label} (Germany)"));
-    german.learned = HashMap::from([(key, "Yes".to_owned())]);
+    german.learned = Replies::new([(key, "Yes".to_owned())]);
     let radio = field(label, Control::Radio, true);
     let tick = field(label, Control::Checkbox, true);
     assert_eq!(says(&german, &radio, &YES_NO), "picks Yes");
+    assert_eq!(says(&german, &tick, &[]), "asks the candidate");
+    let key = german.question(&tick, &offer(&[])).key;
+    german.learned = Replies::new([(key, "Yes".to_owned())]);
     assert_eq!(says(&german, &tick, &[]), "ticks true");
     let french = Me {
         learned: german.learned,
         ..me(None, "FR")
     };
-    assert_eq!(says(&french, &radio, &YES_NO), "asks the candidate");
+    assert_eq!(says(&french, &tick, &[]), "asks the candidate");
     let (key, asked) = kept(&french, "Are you authorized to work in Germany?");
     let (same, _) = kept(&french, "Do you have the right to work in Germany?");
-    assert_eq!((&*key, &*same), ("may work in de", "may work in de"));
+    assert_eq!(
+        (&*key, &*same),
+        ("may work | yes or no in de", "may work | yes or no in de")
+    );
     assert_eq!(asked, "Are you authorized to work in Germany?");
+    let known = french.question(&radio, &offer(&YES_NO));
+    assert!(known.is_legal);
 }
 
 #[test]
@@ -204,7 +213,7 @@ fn a_reply_in_the_words_of_1_form_answers_the_same_question_of_another() {
     let label = "Are you authorized to work in Germany?";
     let (key, _) = kept(&me, label);
     let reply = "Yes, I am authorized to work in Germany";
-    me.learned = HashMap::from([(key, reply.to_owned())]);
+    me.learned = Replies::new([(key, reply.to_owned())]);
     for (label, options) in [
         (label, [reply, "No, I am not"]),
         ("Do you have the right to work in Germany?", YES_NO),
@@ -358,7 +367,7 @@ fn a_reply_about_a_country_in_doubt_stays_with_its_application() {
     let (key, words) = kept(&first, label);
     assert_eq!(words, "Do you hold a visa? (Kelpie Pay)");
     let first = Me {
-        learned: HashMap::from([(key, "Yes".to_owned())]),
+        learned: Replies::new([(key, "Yes".to_owned())]),
         ..first
     };
     assert_eq!(says(&first, &asked, &YES_NO), "picks Yes");
@@ -435,7 +444,7 @@ fn an_answer_names_its_proof_and_the_store_keeps_who_gave_it() {
     me.facts.first_name = "Asha".to_owned();
     me.about.jobs = vec!["Engineer, Brightwater, Mar 2021 - Present".to_owned()];
     let (key, _) = kept(&me, "Do you know COBOL?");
-    me.learned = HashMap::from([(key, "No".to_owned())]);
+    me.learned = Replies::new([(key, "No".to_owned())]);
     for (section, label, control, proof, source) in [
         (
             "",
@@ -527,8 +536,8 @@ fn a_reply_picks_the_option_that_is_the_reply_and_no_other() {
         ("Permit", ["Citizen", "Other"], asks),
     ] {
         let mut me = me(None, "DE");
-        let (key, _) = me.question(&asked, &offer(&options));
-        me.learned = HashMap::from([(key, reply.to_owned())]);
+        let key = me.question(&asked, &offer(&options)).key;
+        me.learned = Replies::new([(key, reply.to_owned())]);
         assert_eq!(says(&me, &asked, &options), says_it, "{reply} {options:?}");
     }
 }
@@ -549,7 +558,7 @@ fn a_reply_is_a_yes_only_when_it_says_nothing_more_than_the_question() {
     ] {
         let mut me = me(None, "DE");
         let (key, _) = kept(&me, label);
-        me.learned = HashMap::from([(key, reply.to_owned())]);
+        me.learned = Replies::new([(key, reply.to_owned())]);
         assert_eq!(says(&me, &asked, &YES_NO), says_it, "{reply}");
     }
 }
@@ -586,4 +595,113 @@ fn only_the_question_where_a_job_was_found_takes_an_option_called_other() {
     assert_eq!(says(&me, &heard, &options), "picks Other");
     let status = field("Which source of income do you have?", Control::Radio, true);
     assert_eq!(says(&me, &status, &options), "asks the candidate");
+}
+
+/// The key of a radio question under a heading, with a help text, in the form that `me` fills.
+fn key_of(me: &Me, [section, label, help]: [&str; 3], options: &[&str]) -> String {
+    let mut field = field(label, Control::Radio, true);
+    field.section = section.to_owned();
+    field.about = help.to_owned();
+    me.question(&field, &offer(options)).key
+}
+
+#[test]
+fn a_question_keeps_its_reply_under_all_that_the_form_says_of_it() {
+    let me = me(None, "DE");
+    let label = "Do you hold 1?";
+    let plain = key_of(&me, ["", label, ""], &YES_NO);
+    for (words, options) in [
+        (["Your details", label, ""], YES_NO),
+        (["Data engineer at Kelpie Pay", label, ""], YES_NO),
+        (["Application questions", label, "* required"], YES_NO),
+        (["", "Do you hold 1", ""], YES_NO),
+        (["", label, ""], ["yes", "NO"]),
+    ] {
+        assert_eq!(key_of(&me, words, &options), plain, "{words:?} {options:?}");
+    }
+    let mut keys = vec![plain];
+    let of_employer = [
+        ["", "Did you work here?", ""],
+        ["Working with us", label, ""],
+    ];
+    for words in of_employer {
+        let own = key_of(&me, words, &YES_NO);
+        let company = "Another".to_owned();
+        let another = Me {
+            company,
+            ..self::me(None, "DE")
+        };
+        assert_ne!(key_of(&another, words, &YES_NO), own, "{words:?}");
+    }
+    for (words, options) in [
+        (["Criminal history", label, ""], YES_NO),
+        (["Conflict of interest", label, ""], YES_NO),
+        (["Employment history", label, ""], YES_NO),
+        (["", label, "A German passport"], YES_NO),
+        (["", label, "This is not a requirement"], YES_NO),
+        (["", label, ""], ["Yes, 1", "No"]),
+        (["", label, ""], ["Citizen", "Other"]),
+        (["", label, ""], ["Student", "Other"]),
+    ] {
+        let key = key_of(&me, words, &options);
+        assert!(!keys.contains(&key), "{words:?} {options:?}: {key}");
+        keys.push(key);
+    }
+    for control in [Control::Text, Control::Checkbox, Control::Combobox] {
+        let key = me.question(&field(label, control, true), &offer(&[])).key;
+        assert!(!keys.contains(&key), "{control:?}: {key}");
+        keys.push(key);
+    }
+}
+
+#[test]
+fn a_reply_counts_in_the_country_of_its_job_alone() {
+    let label = "What is your shirt size?";
+    let asked = field(label, Control::Text, true);
+    let german = me(None, "DE");
+    let kept = german.question(&asked, &offer(&[]));
+    assert_eq!(kept.country.as_deref(), Some("DE"));
+    assert_eq!(kept.label, format!("{label} (Germany)"));
+    assert!(!kept.is_legal);
+    let told = |me: Me| Me {
+        learned: Replies::new([(kept.key.clone(), "M".to_owned())]),
+        application: "2".to_owned(),
+        ..me
+    };
+    assert_eq!(says(&told(me(None, "DE")), &asked, &[]), "writes M");
+    assert_eq!(
+        says(&told(me(None, "FR")), &asked, &[]),
+        "asks the candidate"
+    );
+    let unsure = Me {
+        countries: vec![None],
+        ..me(None, "DE")
+    };
+    let kept = unsure.question(&asked, &offer(&[]));
+    assert_eq!((kept.country, kept.key.ends_with(" in 1")), (None, true));
+    assert_eq!(says(&told(unsure), &asked, &[]), "asks the candidate");
+}
+
+#[test]
+fn a_question_shows_the_heading_and_the_help_text_that_turn_it() {
+    let me = me(None, "DE");
+    let shown = |section: &str, label: &str, about: &str| {
+        let mut field = field(label, Control::Text, true);
+        field.section = section.to_owned();
+        field.about = about.to_owned();
+        me.question(&field, &offer(&[])).label
+    };
+    let explain = "If yes, please explain";
+    assert_eq!(
+        shown("Criminal history", explain, ""),
+        "Criminal history: If yes, please explain (Germany)"
+    );
+    assert_eq!(
+        shown("Your details", explain, ""),
+        "If yes, please explain (Germany)"
+    );
+    assert_eq!(
+        shown("", "Do you agree?", "Do you agree? We sponsor no visa."),
+        "Do you agree? We sponsor no visa. (Germany)"
+    );
 }

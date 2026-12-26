@@ -205,16 +205,51 @@ fn a_run_cut_off_before_the_click_resumes_once() -> Outcome {
     Ok(())
 }
 
+fn question(key: &str, country: Option<&str>, application: &str) -> Question {
+    Question {
+        key: key.to_owned(),
+        label: format!("{key}?"),
+        country: country.map(str::to_owned),
+        is_legal: key.starts_with("visa"),
+        options: json!([]),
+        answer: None,
+        application_id: Some(application.to_owned()),
+    }
+}
+
+#[test]
+fn a_right_that_changes_drops_the_legal_replies_of_its_country_alone() -> Outcome {
+    let (db, application) = database()?;
+    for (key, country) in [
+        ("visa in de", Some("DE")),
+        ("visa in fr", Some("FR")),
+        ("visa in doubt", None),
+        ("shirt in de", Some("DE")),
+        ("visa and no answer in de", Some("DE")),
+    ] {
+        applicant::ask(&db, &question(key, country, &application), 1)?;
+        if !key.contains("no answer") {
+            assert!(applicant::answer(&db, key, "Yes", 2)?);
+        }
+    }
+    applicant::forget(&db, "DE")?;
+    let kept = applicant::questions(&db)?.into_iter().map(|one| one.key);
+    let mut kept: Vec<String> = kept.collect();
+    kept.sort();
+    let left = [
+        "shirt in de",
+        "visa and no answer in de",
+        "visa in doubt",
+        "visa in fr",
+    ];
+    assert_eq!(kept, left);
+    Ok(())
+}
+
 #[test]
 fn a_question_keeps_its_answer_until_a_form_asks_it_again() -> Outcome {
     let (db, application) = database()?;
-    let question = Question {
-        key: "notice".to_owned(),
-        label: "Notice?".to_owned(),
-        options: json!([]),
-        answer: None,
-        application_id: Some(application),
-    };
+    let question = question("notice", Some("IN"), &application);
     applicant::ask(&db, &question, 1)?;
     assert!(applicant::answer(&db, "notice", "30 days", 2)?);
     assert!(!applicant::answer(&db, "another", "30 days", 2)?);

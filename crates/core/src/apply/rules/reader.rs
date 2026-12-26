@@ -165,7 +165,7 @@ pub(super) struct Names<'a> {
 
 impl Names<'_> {
     /// A text in the plain words of `words.txt`, and the countries it names.
-    fn read(&self, text: &str) -> (Said, Vec<&'static Country>) {
+    pub fn read(&self, text: &str) -> (Said, Vec<&'static Country>) {
         let mut said = plainly(text);
         let company = plainly(self.company);
         let short = company.each().take_while(|word| !FIRMS.contains(word));
@@ -228,13 +228,15 @@ pub(super) fn asked(field: &Field) -> &str {
     }
 }
 
-/// The words around a field that neither its label nor its options say.
+/// The words around a field that neither its headings, its label nor its options say.
 fn help(field: &Field, options: &[String]) -> String {
     let error = field.error.iter().map(|error| &*error.words);
     let long = options.iter().map(String::as_str);
     let long = long.filter(|option| option.len() > 3);
     let joined = options.concat();
-    let known = [asked(field), &field.label, &field.format, &joined].into_iter();
+    let headings = [&field.section, &field.within].map(|text| text.trim());
+    let known = [asked(field), &field.label, &field.format, &joined];
+    let known = known.into_iter().chain(headings);
     let known = known
         .chain(field.value.split('\n'))
         .chain(error)
@@ -255,6 +257,9 @@ pub(super) struct Question<'a> {
     pub options: &'a [String],
     pub label: Said,
     around: Said,
+    /// The heading and the help text, as far as they say more than a page says of itself.
+    heading: String,
+    help: String,
     choices: Said,
     /// The countries that the label, the heading and the help text name.
     pub lands: Vec<&'static Country>,
@@ -268,12 +273,23 @@ impl<'a> Question<'a> {
             true => "",
             false => &field.within,
         };
-        let around = [&*field.section, within, &*help(field, options)].join(" \n ");
+        let help = help(field, options);
+        let around = [&*field.section, within, &*help].join(" \n ");
+        let turning = |texts: &[&str]| {
+            let says_more = |text: &&&str| {
+                let said = names.read(text).0;
+                !said.each().all(|word| is_in(&["glue", "page"], word))
+            };
+            let texts: Vec<&str> = texts.iter().filter(says_more).copied().collect();
+            texts.join(" ").trim().to_owned()
+        };
         let (label, mut lands) = names.read(asked(field));
         let (around, more) = names.read(&around);
         lands.extend(more);
         Self {
             choices: names.read(&options.join(" \n ")).0,
+            heading: turning(&[&*field.section, within]),
+            help: turning(&[&*help]),
             is_cut: field.about.len() >= MOST_AROUND,
             field,
             options,
@@ -371,31 +387,40 @@ impl<'a> Question<'a> {
         self.label.each().any(|word| is_in(&["self"], word))
     }
 
-    /// The key of the question and its own words. A heading, a help text or options that may turn the
-    /// answer are a part of the key, so a reply never fills another question.
+    /// What a reply is kept under, and what the candidate reads. Both hold all that the form says of the
+    /// question, and the first one the kind of answer too, so a reply never fills another question.
     pub fn wording(&self) -> (String, String) {
-        let is_local = |said: &&Said| said.each().any(|word| is_loaded(word) || word == COUNTRY);
-        let label = asked(self.field);
-        let mut key = Said::new(label).key().to_owned();
-        for turns in [&self.around, &self.choices].into_iter().filter(is_local) {
-            key = format!("{key} {}", turns.key());
-        }
-        let heading = [&*self.field.section, &self.field.within].join(" ");
-        let label = match is_local(&&self.around) && !heading.trim().is_empty() {
-            true => format!("{}: {label}", heading.trim()),
-            false => label.to_owned(),
+        let label = asked(self.field).trim().to_owned();
+        let is_yes_no = |option: &String| Said::new(option).is_any(&["yes", "no"]);
+        let permit = self.permit();
+        let kind = match self.field.control {
+            Control::Checkbox => "tick".to_owned(),
+            Control::Text | Control::LongText => "text".to_owned(),
+            _ if self.options.is_empty() && permit.is_none() => "list".to_owned(),
+            _ if permit.is_some() || self.options.iter().all(is_yes_no) => "yes or no".to_owned(),
+            _ => self.options.join(" or "),
         };
-        (key, label)
+        if let Some(permit) = permit {
+            return (format!("{} | {kind}", permit.key()), label);
+        }
+        let turns = [&label, &self.heading, &self.help, &kind].into_iter();
+        let turns = turns.filter(|text| !text.is_empty());
+        let turns: Vec<String> = turns.map(|text| Said::new(text).key().to_owned()).collect();
+        let heading = match self.heading.is_empty() {
+            true => String::new(),
+            false => format!("{}: ", self.heading),
+        };
+        let label = format!("{heading}{label} {}", self.help)
+            .trim_end()
+            .to_owned();
+        (turns.join(" | "), label)
     }
 
-    /// Whether the candidate's reply holds in 1 country alone, as far as the app can tell.
-    pub fn is_local(&self) -> bool {
+    /// Whether the question may ask for a legal fact, as far as the app can tell.
+    pub fn is_legal(&self) -> bool {
         let is_loaded = |said: &Said| said.each().any(|word| is_loaded(word) || word == COUNTRY);
-        let places = ["location", "here"];
-        [&self.label, &self.around, &self.choices]
-            .into_iter()
-            .any(is_loaded)
-            || self.label.has_any(&places)
+        let parts = [&self.label, &self.around, &self.choices];
+        parts.into_iter().any(is_loaded)
     }
 
     /// Whether a model may answer: the question is about the candidate's work, and it holds no word

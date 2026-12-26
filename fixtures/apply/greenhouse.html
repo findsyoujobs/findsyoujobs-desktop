@@ -136,6 +136,12 @@ const submitted = async (event) => {
   location.href = `${place}/confirmation`;
 };
 
+const explained = (words) => {
+  const group = make("<div></div>");
+  group.append(heading(words), text("question_51", "If yes, please explain", { required: true }));
+  return group;
+};
+
 const fields = () => {
   const eeo = make('<div class="eeoc__container"></div>');
   const DECLINE = "Decline To Self Identify";
@@ -201,8 +207,8 @@ const fields = () => {
       select({ id: "question_44", label: "RTW?", required: true, options: YES_NO }),
       text("question_45", "What are your salary expectations?", { required: true }),
     ] : []),
-    ...(scenario.startsWith("crime") ? [heading("Criminal history"), text("question_51", "If yes, please explain", { required: true })] : []),
-    ...(scenario.startsWith("conflict") ? [heading("Conflict of interest"), text("question_51", "If yes, please explain", { required: true })] : []),
+    ...(scenario.startsWith("crime") ? [explained("Criminal history")] : []),
+    ...(scenario.startsWith("conflict") ? [explained("Conflict of interest")] : []),
     ...(scenario === "menu" ? [select({ id: "question_61", label: "What is your work authorization status in the country of this job?", required: true, load: async () => {
       await drawnSoon();
       return state.has("question_4") ? ["Citizen or national", "Permit holder", "Other"] : ["Citizen", "Permit", "Other"];

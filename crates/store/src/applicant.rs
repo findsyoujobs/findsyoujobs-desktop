@@ -9,24 +9,31 @@ use crate::StoreError;
 const FACTS: &str = "SELECT facts FROM applicant";
 const SAVE: &str = "INSERT INTO applicant (id, facts) VALUES (1, ?1)
     ON CONFLICT (id) DO UPDATE SET facts = excluded.facts";
-const ASK: &str = "INSERT INTO questions (key, label, options, application_id, asked_at)
-    VALUES (:key, :label, :options, :application_id, :now)
+const ASK: &str =
+    "INSERT INTO questions (key, label, country, is_legal, options, application_id, asked_at)
+    VALUES (:key, :label, :country, :is_legal, :options, :application_id, :now)
     ON CONFLICT (key) DO UPDATE SET label = excluded.label, options = excluded.options,
         application_id = excluded.application_id, asked_at = excluded.asked_at,
         answer = NULL, answered_at = NULL";
 const ANSWER: &str = "UPDATE questions SET answer = ?2, answered_at = ?3 WHERE key = ?1";
-const QUESTIONS: &str = "SELECT key, label, options, answer, application_id FROM questions
-    ORDER BY answered_at IS NOT NULL, answered_at DESC, rowid";
+const FORGET: &str = "DELETE FROM questions
+    WHERE country = ?1 AND is_legal = 1 AND answer IS NOT NULL";
+const QUESTIONS: &str = "SELECT key, label, country, is_legal, options, answer, application_id
+    FROM questions ORDER BY answered_at IS NOT NULL, answered_at DESC, rowid";
 
-pub(crate) const STATEMENTS: &[&str] = &[FACTS, SAVE, ASK, ANSWER, QUESTIONS];
+pub(crate) const STATEMENTS: &[&str] = &[FACTS, SAVE, ASK, ANSWER, FORGET, QUESTIONS];
 
 /// A question of a form that neither the app nor a model may answer.
 #[derive(Clone, Debug)]
 pub struct Question {
-    /// The question's words in 1 form, so 2 forms that ask the same share it.
+    /// The question's words and its country, so 2 forms that ask the same share it.
     pub key: String,
     /// The words of the form that asked it last.
     pub label: String,
+    /// The country that the answer counts in, or `None` when it counts in 1 application alone.
+    pub country: Option<String>,
+    /// It may ask for a legal fact, so a new right to work there makes the answer old.
+    pub is_legal: bool,
     /// A JSON list of the answers that form offers, which only the core reads.
     pub options: Value,
     /// `None` until the candidate answers.
@@ -52,6 +59,8 @@ pub fn ask(db: &Connection, question: &Question, now: i64) -> Result<(), StoreEr
         named_params! {
             ":key": question.key,
             ":label": question.label,
+            ":country": question.country,
+            ":is_legal": question.is_legal,
             ":options": question.options,
             ":application_id": question.application_id,
             ":now": now,
@@ -63,6 +72,12 @@ pub fn ask(db: &Connection, question: &Question, now: i64) -> Result<(), StoreEr
 /// Keeps the candidate's answer. `false` says that no form asked this.
 pub fn answer(db: &Connection, key: &str, answer: &str, now: i64) -> Result<bool, StoreError> {
     Ok(db.execute(ANSWER, (key, answer, now))? == 1)
+}
+
+/// Drops the answers to legal questions that count in `country`.
+pub fn forget(db: &Connection, country: &str) -> Result<(), StoreError> {
+    db.execute(FORGET, [country])?;
+    Ok(())
 }
 
 /// Every question, the ones with no answer first.
@@ -78,6 +93,8 @@ fn question(row: &Row<'_>) -> rusqlite::Result<Question> {
         label: row.get("label")?,
         options: row.get("options")?,
         answer: row.get("answer")?,
+        country: row.get("country")?,
+        is_legal: row.get("is_legal")?,
         application_id: row.get("application_id")?,
     })
 }
