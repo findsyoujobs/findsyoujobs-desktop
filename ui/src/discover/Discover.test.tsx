@@ -34,6 +34,7 @@ function row(id: string, title: string, more: Partial<JobRow> = {}): JobRow {
     is_closed: false,
     is_trashed: false,
     misses: null,
+    is_place_unclear: false,
     is_duplicate: false,
     score: null,
     is_score_old: false,
@@ -51,7 +52,8 @@ const rows = [
 
 function list(jobs: JobRow[], more: Partial<JobList> = {}): JobList {
   const older = jobs.filter((job) => job.is_older).length;
-  return { counts: { all: jobs.length, new: 1, closed: older, trashed: 0, left_out: 0 }, older, hidden: 0, to_score: 0, unfiltered: jobs.length, jobs, ...more };
+  const unclear = jobs.filter((job) => job.is_place_unclear).length;
+  return { counts: { all: jobs.length, new: 1, closed: older, trashed: 0, left_out: 0 }, older, hidden: 0, unclear, to_score: 0, unfiltered: jobs.length, jobs, ...more };
 }
 
 function job(more: Partial<Job> = {}): Job {
@@ -338,10 +340,37 @@ test("the list counts the jobs its filters hide, and 1 press shows them and keep
   expect(sent(core, "jobs.list").at(-1)).toMatchObject({ search: "e", posted_within_days: null, only_with_pay: false });
 });
 
+test("R5.37: a job with an unclear place says so, the list counts them, and Filters or 1 press hides them", async () => {
+  const core = full();
+  const unclear = row("2", "Backend Engineer", { is_place_unclear: true });
+  core.answers.set("jobs.list", list([rows[0] as JobRow, unclear], { unclear: 1361 }));
+  const { user } = await launch(core);
+  expect(jobButton("Backend Engineer").textContent).toContain("Place unclear");
+  expect(jobButton("AI Engineer").textContent).not.toContain("Place unclear");
+  expect(screen.getByText("Jobs with an unclear place: 1,361")).toBeTruthy();
+  expect(await violations()).toEqual([]);
+
+  core.answers.set("jobs.list", list(rows.slice(0, 1), { hidden: 1361 }));
+  await user.click(press("Jobs with an unclear place: 1,361 Hide them"));
+  await vi.waitFor(() => expect(titles()).toEqual(["AI Engineer"]));
+  expect(sent(core, "jobs.list").at(-1)).toMatchObject({ hide_unclear_places: true });
+  expect(screen.queryByText(/^Jobs with an unclear place/)).toBeNull();
+  expect(screen.getByText("Jobs your filters hide: 1,361")).toBeTruthy();
+  expect(press("Remove filter: No unclear places")).toBeTruthy();
+
+  await user.click(screen.getByRole("button", { name: /^Filters/ }));
+  const show = within(screen.getByRole("dialog", { name: "Filters" })).getByRole("switch", { name: "Show jobs with an unclear place" });
+  expect(show).toHaveProperty("checked", false);
+  expect(await violations()).toEqual([]);
+  await user.click(show);
+  await vi.waitFor(() => expect(sent(core, "jobs.list").at(-1)).toMatchObject({ hide_unclear_places: false }));
+  expect(show).toHaveProperty("checked", true);
+});
+
 test("R5.33: a search, a tab, a filter and the order each ask the core, and the list is what it answers", async () => {
   const { core, user } = await launch();
   const last = () => sent(core, "jobs.list").at(-1);
-  expect(last()).toEqual({ tab: "all", search: "", posted_within_days: null, without_workplaces: [], only_with_pay: false, min_score: null, sort: "best_match", reversed: false, limit: 100 });
+  expect(last()).toEqual({ tab: "all", search: "", posted_within_days: null, without_workplaces: [], only_with_pay: false, hide_unclear_places: false, min_score: null, sort: "best_match", reversed: false, limit: 100 });
 
   core.answers.set("jobs.list", list([rows[1] as JobRow]));
   await user.type(screen.getByRole("searchbox", { name: "Search jobs" }), "back");
@@ -366,7 +395,7 @@ test("R5.33: a search, a tab, a filter and the order each ask the core, and the 
   await user.click(filters.getByRole("button", { name: "75" }));
   await user.click(filters.getByRole("button", { name: "Remote" }));
   await user.click(filters.getByRole("switch", { name: "Only jobs that list pay" }));
-  const wanted = { tab: "new", search: "back", posted_within_days: 1, without_workplaces: ["remote"], only_with_pay: true, min_score: 75, sort: "newest", reversed: true, limit: 100 };
+  const wanted = { tab: "new", search: "back", posted_within_days: 1, without_workplaces: ["remote"], only_with_pay: true, hide_unclear_places: false, min_score: 75, sort: "newest", reversed: true, limit: 100 };
   await vi.waitFor(() => expect(last()).toEqual(wanted));
   expect(press("Remove filter: No Remote")).toBeTruthy();
   expect(press("Remove filter: Lists pay")).toBeTruthy();
@@ -914,7 +943,7 @@ test.each(["en", "ar"] as const)("R1.18: axe finds no WCAG 2.2 AA violation on a
   expect(await violations()).toEqual([]);
   await user.click(within(screen.getByRole("dialog")).getAllByRole("button")[0] as HTMLElement);
   await user.click(filters as HTMLElement);
-  await screen.findByRole("switch");
+  await screen.findAllByRole("switch");
   expect(await violations()).toEqual([]);
 });
 

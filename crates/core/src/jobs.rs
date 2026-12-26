@@ -74,6 +74,8 @@ pub struct JobQuery {
     /// The workplaces to leave out.
     pub without_workplaces: Option<Vec<Workplace>>,
     pub only_with_pay: Option<bool>,
+    /// Leaves out the jobs whose place is unclear.
+    pub hide_unclear_places: Option<bool>,
     /// The lowest score that passes. A job with no score passes.
     #[cfg_attr(feature = "schema", schemars(range(max = 100)))]
     pub min_score: Option<u8>,
@@ -96,6 +98,8 @@ pub struct JobList {
     pub older: u32,
     /// How many jobs of this tab match the search and are not in the list, because of the filters.
     pub hidden: u32,
+    /// How many jobs of this tab, on every page, have an unclear place. They come after the sure ones.
+    pub unclear: u32,
     /// How many jobs of this tab, on every page, `scoring.run` would score.
     pub to_score: u32,
     /// Every open job outside the trash that has no application and fits the user's search, before any filter.
@@ -138,6 +142,8 @@ pub struct JobRow {
     pub is_trashed: bool,
     /// The part of the user's search that it misses, or null when it fits.
     pub misses: Option<SearchPart>,
+    /// The app can't read a word of the place, or the place may be a wanted one and may be another one.
+    pub is_place_unclear: bool,
     pub is_duplicate: bool,
     /// From 0 to 100, or null before its first score.
     #[cfg_attr(feature = "schema", schemars(range(max = 100)))]
@@ -270,6 +276,7 @@ pub(crate) async fn query(input: JobQuery, now: i64) -> Result<Query, CoreError>
             .map(|place| place.word().to_owned())
             .collect(),
         only_with_pay: input.only_with_pay.unwrap_or_default(),
+        hide_unclear_places: input.hide_unclear_places.unwrap_or_default(),
         min_score: input.min_score,
         by_score: input.sort.unwrap_or_default() == JobSort::BestMatch,
         reversed: input.reversed.unwrap_or_default(),
@@ -299,6 +306,7 @@ pub async fn list(ctx: Ctx, input: JobQuery) -> Result<JobList, CoreError> {
             is_closed: row.is_closed,
             is_trashed: row.is_trashed,
             misses: missed(row.misses)?,
+            is_place_unclear: row.is_place_unclear,
             is_duplicate: row.is_duplicate,
             score: row.score,
             is_score_old: row.is_score_old,
@@ -317,6 +325,7 @@ pub async fn list(ctx: Ctx, input: JobQuery) -> Result<JobList, CoreError> {
         },
         older: counts.older,
         hidden: counts.hidden,
+        unclear: counts.unclear,
         to_score: counts.to_score,
         unfiltered: counts.unfiltered,
     })

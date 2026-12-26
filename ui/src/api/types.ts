@@ -1665,6 +1665,10 @@ export interface Pay {
  */
 export interface JobQuery {
   /**
+   * Leaves out the jobs whose place is unclear.
+   */
+  hide_unclear_places?: boolean | null;
+  /**
    * The most jobs to return, 100 when it is left out.
    */
   limit?: number | null;
@@ -1722,6 +1726,10 @@ export interface JobList {
    */
   to_score: number;
   /**
+   * How many jobs of this tab, on every page, have an unclear place. They come after the sure ones.
+   */
+  unclear: number;
+  /**
    * Every open job outside the trash that has no application and fits the user's search, before any filter.
    */
   unfiltered: number;
@@ -1756,6 +1764,10 @@ export interface JobRow {
    */
   is_new: boolean;
   is_older: boolean;
+  /**
+   * The app can't read a word of the place, or the place may be a wanted one and may be another one.
+   */
+  is_place_unclear: boolean;
   /**
    * The posting or the resume changed after the score.
    */
@@ -3215,13 +3227,14 @@ export function readJobInput(value: unknown, at: string, fail: Fail): JobInput {
 }
 
 export function readJobList(value: unknown, at: string, fail: Fail): JobList {
-  const fields = readFields(value, at, fail, ["counts", "hidden", "jobs", "older", "to_score", "unfiltered"]);
+  const fields = readFields(value, at, fail, ["counts", "hidden", "jobs", "older", "to_score", "unclear", "unfiltered"]);
   return {
     "counts": readTabCounts(fields["counts"], child(at, "counts"), fail),
     "hidden": readInteger(fields["hidden"], child(at, "hidden"), fail, 0, 4294967295),
     "jobs": readList(fields["jobs"], child(at, "jobs"), fail, (item, at) => readJobRow(item, at, fail)),
     "older": readInteger(fields["older"], child(at, "older"), fail, 0, 4294967295),
     "to_score": readInteger(fields["to_score"], child(at, "to_score"), fail, 0, 4294967295),
+    "unclear": readInteger(fields["unclear"], child(at, "unclear"), fail, 0, 4294967295),
     "unfiltered": readInteger(fields["unfiltered"], child(at, "unfiltered"), fail, 0, 4294967295),
   };
 }
@@ -3235,8 +3248,9 @@ export function readJobPair(value: unknown, at: string, fail: Fail): JobPair {
 }
 
 export function readJobQuery(value: unknown, at: string, fail: Fail): JobQuery {
-  const fields = readFields(value, at, fail, ["limit", "min_score", "offset", "only_with_pay", "posted_within_days", "reversed", "search", "sort", "tab", "without_workplaces"]);
+  const fields = readFields(value, at, fail, ["hide_unclear_places", "limit", "min_score", "offset", "only_with_pay", "posted_within_days", "reversed", "search", "sort", "tab", "without_workplaces"]);
   return {
+    ...(fields["hide_unclear_places"] === undefined ? {} : { "hide_unclear_places": (fields["hide_unclear_places"] === null ? null : readBoolean(fields["hide_unclear_places"], child(at, "hide_unclear_places"), fail)) }),
     ...(fields["limit"] === undefined ? {} : { "limit": (fields["limit"] === null ? null : readInteger(fields["limit"], child(at, "limit"), fail, 0, 65535)) }),
     ...(fields["min_score"] === undefined ? {} : { "min_score": (fields["min_score"] === null ? null : readInteger(fields["min_score"], child(at, "min_score"), fail, 0, 100)) }),
     ...(fields["offset"] === undefined ? {} : { "offset": (fields["offset"] === null ? null : readInteger(fields["offset"], child(at, "offset"), fail, 0, 4294967295)) }),
@@ -3251,7 +3265,7 @@ export function readJobQuery(value: unknown, at: string, fail: Fail): JobQuery {
 }
 
 export function readJobRow(value: unknown, at: string, fail: Fail): JobRow {
-  const fields = readFields(value, at, fail, ["company", "has_score_failed", "id", "is_closed", "is_duplicate", "is_new", "is_older", "is_score_old", "is_scoring", "is_trashed", "location", "misses", "names_place", "pay", "posted_at", "score", "source", "title", "workplace"]);
+  const fields = readFields(value, at, fail, ["company", "has_score_failed", "id", "is_closed", "is_duplicate", "is_new", "is_older", "is_place_unclear", "is_score_old", "is_scoring", "is_trashed", "location", "misses", "names_place", "pay", "posted_at", "score", "source", "title", "workplace"]);
   return {
     "company": readString(fields["company"], child(at, "company"), fail),
     "has_score_failed": readBoolean(fields["has_score_failed"], child(at, "has_score_failed"), fail),
@@ -3260,6 +3274,7 @@ export function readJobRow(value: unknown, at: string, fail: Fail): JobRow {
     "is_duplicate": readBoolean(fields["is_duplicate"], child(at, "is_duplicate"), fail),
     "is_new": readBoolean(fields["is_new"], child(at, "is_new"), fail),
     "is_older": readBoolean(fields["is_older"], child(at, "is_older"), fail),
+    "is_place_unclear": readBoolean(fields["is_place_unclear"], child(at, "is_place_unclear"), fail),
     "is_score_old": readBoolean(fields["is_score_old"], child(at, "is_score_old"), fail),
     "is_scoring": readBoolean(fields["is_scoring"], child(at, "is_scoring"), fail),
     "is_trashed": readBoolean(fields["is_trashed"], child(at, "is_trashed"), fail),

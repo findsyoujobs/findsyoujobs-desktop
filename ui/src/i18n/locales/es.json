@@ -75,7 +75,8 @@
       "closed": "Cerrado",
       "trashed": "En la papelera",
       "duplicate": "Duplicado",
-      "misses": "No encaja: {{part}}"
+      "misses": "No encaja: {{part}}",
+      "place_unclear": "Lugar poco claro"
     },
     "older": "Mostrar empleos más antiguos",
     "older_hide": "Ocultar empleos más antiguos",
@@ -88,6 +89,13 @@
     "filtered": "Ningún empleo pasa tu búsqueda y tus filtros",
     "hidden": "Empleos que ocultan tus filtros: {{number}}",
     "show_hidden": "Mostrarlos",
+    "unclear": {
+      "number": "Empleos con un lugar poco claro: {{number}}",
+      "hide": "Ocultarlos",
+      "show": "Mostrar empleos con un lugar poco claro",
+      "none": "Sin lugares poco claros",
+      "means": "La app no puede saber si su lugar es uno de los que buscas."
+    },
     "clear": "Quitar todo",
     "unopened": "Tus empleos no se abrieron",
     "job_unopened": "Este empleo no se abrió",

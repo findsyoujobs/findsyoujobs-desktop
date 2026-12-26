@@ -75,7 +75,8 @@
       "closed": "Geschlossen",
       "trashed": "Im Papierkorb",
       "duplicate": "Doppelt",
-      "misses": "Passt nicht: {{part}}"
+      "misses": "Passt nicht: {{part}}",
+      "place_unclear": "Ort unklar"
     },
     "older": "Ältere Jobs zeigen",
     "older_hide": "Ältere Jobs ausblenden",
@@ -88,6 +89,13 @@
     "filtered": "Kein Job passt zu deiner Suche und deinen Filtern",
     "hidden": "Von deinen Filtern ausgeblendete Jobs: {{number}}",
     "show_hidden": "Einblenden",
+    "unclear": {
+      "number": "Jobs mit unklarem Ort: {{number}}",
+      "hide": "Ausblenden",
+      "show": "Jobs mit unklarem Ort zeigen",
+      "none": "Ohne unklare Orte",
+      "means": "Die App kann nicht erkennen, ob der Ort einer ist, den du suchst."
+    },
     "clear": "Alle entfernen",
     "unopened": "Deine Jobs konnten nicht geöffnet werden",
     "job_unopened": "Dieser Job konnte nicht geöffnet werden",

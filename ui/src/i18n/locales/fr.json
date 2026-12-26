@@ -75,7 +75,8 @@
       "closed": "Fermée",
       "trashed": "À la corbeille",
       "duplicate": "En double",
-      "misses": "Ne correspond pas : {{part}}"
+      "misses": "Ne correspond pas : {{part}}",
+      "place_unclear": "Lieu incertain"
     },
     "older": "Afficher les offres plus anciennes",
     "older_hide": "Masquer les offres plus anciennes",
@@ -88,6 +89,13 @@
     "filtered": "Aucune offre ne passe votre recherche et vos filtres",
     "hidden": "Offres masquées par vos filtres : {{number}}",
     "show_hidden": "Les afficher",
+    "unclear": {
+      "number": "Offres au lieu incertain : {{number}}",
+      "hide": "Les masquer",
+      "show": "Afficher les offres au lieu incertain",
+      "none": "Sans lieu incertain",
+      "means": "L'application ne peut pas dire si leur lieu est un de ceux que vous voulez."
+    },
     "clear": "Tout effacer",
     "unopened": "Vos offres ne se sont pas ouvertes",
     "job_unopened": "Cette offre ne s'est pas ouverte",

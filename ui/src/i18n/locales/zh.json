@@ -75,7 +75,8 @@
       "closed": "已关闭",
       "trashed": "在回收站",
       "duplicate": "重复",
-      "misses": "不符合：{{part}}"
+      "misses": "不符合：{{part}}",
+      "place_unclear": "地点不明确"
     },
     "older": "显示较早的职位",
     "older_hide": "隐藏较早的职位",
@@ -88,6 +89,13 @@
     "filtered": "没有职位符合你的搜索和筛选",
     "hidden": "被筛选隐藏的职位:{{number}}",
     "show_hidden": "显示这些职位",
+    "unclear": {
+      "number": "地点不明确的职位:{{number}}",
+      "hide": "隐藏这些职位",
+      "show": "显示地点不明确的职位",
+      "none": "不含地点不明确的职位",
+      "means": "应用无法判断这些职位的地点是不是你想要的。"
+    },
     "clear": "全部清除",
     "unopened": "无法打开你的职位",
     "job_unopened": "无法打开这个职位",

@@ -2165,6 +2165,12 @@
           "minimum": 0,
           "type": "integer"
         },
+        "unclear": {
+          "description": "How many jobs of this tab, on every page, have an unclear place. They come after the sure ones.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
         "unfiltered": {
           "description": "Every open job outside the trash that has no application and fits the user's search, before any filter.",
           "format": "uint32",
@@ -2176,6 +2182,7 @@
         "counts",
         "older",
         "hidden",
+        "unclear",
         "to_score",
         "unfiltered",
         "jobs"
@@ -2205,6 +2212,13 @@
       "additionalProperties": false,
       "description": "The input of `jobs.list`. A field it leaves out filters nothing.",
       "properties": {
+        "hide_unclear_places": {
+          "description": "Leaves out the jobs whose place is unclear.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
         "limit": {
           "description": "The most jobs to return, 100 when it is left out.",
           "format": "uint16",
@@ -2326,6 +2340,10 @@
         "is_older": {
           "type": "boolean"
         },
+        "is_place_unclear": {
+          "description": "The app can't read a word of the place, or the place may be a wanted one and may be another one.",
+          "type": "boolean"
+        },
         "is_score_old": {
           "description": "The posting or the resume changed after the score.",
           "type": "boolean"
@@ -2410,6 +2428,7 @@
         "is_closed",
         "is_trashed",
         "misses",
+        "is_place_unclear",
         "is_duplicate",
         "score",
         "is_score_old",

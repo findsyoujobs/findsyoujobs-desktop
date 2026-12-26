@@ -343,7 +343,7 @@ The list column (`panel`, a `line` border on its right) holds, from the top:
 | "New" | `accText` on `accSoft` |
 | "Queued" | `ink2` on `fill` |
 | "Applied" | `goodInk` on `goodSoft` |
-| "Closed", "Trashed", "Duplicate" | `ink3` on `fill` |
+| "Closed", "Trashed", "Duplicate", "Place unclear" | `ink3` on `fill` |
 | "Casey asked" | `warnInk` on `warnSoft` |
 | "Applying", "Tailoring" | `accText` text with no background |
 
@@ -360,6 +360,7 @@ The list is virtualized, as the old app's list is with `@tanstack/react-virtual`
 | "Found on" | Toggle pills "Employer sites", "Job boards", "LinkedIn posts" |
 | "Companies to skip" | Chips such as "Corvid Labs You work here" and "Accenture", the field "Add a company", and "The same list as Settings, Postings to skip. A skipped company's jobs leave every list." |
 | "Only jobs that list pay" | A switch |
+| "Show jobs with an unclear place" | A switch, on by default, over "The app can't tell if their place is one you want." |
 
 The footer reads "18 of 23 jobs show", with "Clear all" and "Done" (primary).
 
@@ -372,12 +373,13 @@ The footer reads "18 of 23 jobs show", with "Clear all" and "Done" (primary).
 | Error | A card above the old list, `role="alert"`, radius 13: "The 11:00 scan failed: no internet" and "The 23 jobs below are from the 7:02 scan. 2 applications wait for the network.", with "Scan now" and "Show details", which opens Activity |
 | Older shown | The fold open, its rows at 0.6 opacity until selected |
 
-**Built today.** The list, its counts, the search, 3 of the filters, the fold and the job's detail work on the jobs of followed companies ([step 5 section 5.6][s5-built]). These parts differ from the boards (Decisions taken by the agent):
+**Built today.** The list, its counts, the search, 5 of the filters, the fold and the job's detail work on the jobs of followed companies ([step 5 section 5.6][s5-built]). These parts differ from the boards (Decisions taken by the agent):
 
 - The title row has 2 more buttons, "Companies you follow" and "Scan now". The dialog "Companies you follow" is 620 px wide. It has the field "A company's name, or a link to its job board" with "Follow" and a line that names the kinds of job board the app reads. A name or a link the app does not know stays in the field, with a line that says what to paste. Then comes each followed company with its board, the count of jobs, the time of the last read or why it failed, and "Stop following".
 - The line under the title reads "Updated Dec 25 at 11:02 AM", in place of "Updated 2h ago". A date stays true in a window that stands open for hours.
 - Under the filters that are on, "Jobs your filters hide: 2,067" counts the jobs of the tab that match the search and miss a filter. "Show them" takes every filter off and keeps the search. With no row to show, "Clear all" takes its place.
 - "Posted more than 14 days ago: 847" counts the closed fold in the same place, and "Show them" opens it. On 2026-12-26 a first scan for "Software Engineer" in India kept 933 jobs, and the fold held 847 of them, below 86 rows.
+- "Jobs with an unclear place: 3,361" stands under it when the tab lists such jobs, and "Hide them" turns the filter on. Each of them has the chip "Place unclear" and comes after the sure ones ([R5.37][R5.37]). A chip "No unclear places" then turns the filter off.
 - A tab that holds only older jobs shows them with no fold, because a closed fold alone would look like an empty list.
 - "Sources not fully read: 1" shows under the title when a board gave the last scan an error. A click on it opens the list of those boards, each with its company, its kind and its reason, such as "This job board took too long to answer." The dialog of the followed companies names the reason for each of them too.
 - After the candidate changes the titles or the places, a line says that the last scan looked for the old ones, and how many jobs left the list. Its "Scan now" takes the place of the one in the title row, until a scan ends.
@@ -1412,6 +1414,7 @@ If the candidate quits during onboarding, the next launch reopens it at the firs
 [R4.9]: 04-onboarding.md#r4-9
 [R4.28]: 04-onboarding.md#r4-28
 [R5.29]: 05-discovery.md#r5-29
+[R5.37]: 05-discovery.md#r5-37
 [R6.22]: 06-scoring.md#r6-22
 [R6.23]: 06-scoring.md#r6-23
 [R6.24]: 06-scoring.md#r6-24

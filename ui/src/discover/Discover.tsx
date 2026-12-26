@@ -255,6 +255,7 @@ function Row({ shell, store, job, selected, reached }: Omit<Props, "state"> & { 
             {job.is_trashed && <Chip words={t("discover.chip.trashed")} />}
             {job.is_duplicate && <Chip words={t("discover.chip.duplicate")} />}
             {job.misses !== null && <Chip words={t("discover.chip.misses", { part: t(parts[job.misses]) })} />}
+            {job.is_place_unclear && <Chip words={t("discover.chip.place_unclear")} />}
           </span>
         </span>
         <Badge shell={shell} job={job} />
@@ -280,8 +281,8 @@ function folds({ older, jobs }: Shown["list"]): boolean {
   return older > 0 && !jobs.every((job) => job.is_older);
 }
 
-/** How many jobs of the tab have no row, and the press that shows them. */
-function OutOfSight({ words, action, press }: { words: string; action: string; press: () => void }) {
+/** How many jobs of the tab have no row or have an unclear place, and the press that shows or hides them. */
+function Tally({ words, action, press }: { words: string; action: string; press: () => void }) {
   return (
     <p className="flex items-center gap-2 text-[12.5px] text-ink2">
       {words}
@@ -450,10 +451,13 @@ function Column({ shell, store, state, shown, open, set }: Props & { shown: Show
           <Sort shell={shell} store={store} view={view} />
         </div>
         {list.hidden > 0 && list.jobs.length > 0 && (
-          <OutOfSight words={t("discover.hidden", { number: count(settings.language, list.hidden) })} action={t("discover.show_hidden")} press={() => store.look(noFilters)} />
+          <Tally words={t("discover.hidden", { number: count(settings.language, list.hidden) })} action={t("discover.show_hidden")} press={() => store.look(noFilters)} />
         )}
         {folds(list) && !state.older && (
-          <OutOfSight words={t("discover.folded", { number: count(settings.language, list.older) })} action={t("discover.show_hidden")} press={store.fold} />
+          <Tally words={t("discover.folded", { number: count(settings.language, list.older) })} action={t("discover.show_hidden")} press={store.fold} />
+        )}
+        {list.unclear > 0 && (
+          <Tally words={t("discover.unclear.number", { number: count(settings.language, list.unclear) })} action={t("discover.unclear.hide")} press={() => store.look({ hideUnclear: true })} />
         )}
         <div role="group" aria-label={t("discover.states")} className="flex justify-between gap-0.5">
           {tabs.filter((tab) => tab !== "left_out" || tab === view.tab || list.counts.left_out > 0).map((tab) => (

@@ -75,7 +75,8 @@
       "closed": "Encerrada",
       "trashed": "Na lixeira",
       "duplicate": "Duplicada",
-      "misses": "Não combina: {{part}}"
+      "misses": "Não combina: {{part}}",
+      "place_unclear": "Local incerto"
     },
     "older": "Mostrar vagas mais antigas",
     "older_hide": "Ocultar vagas mais antigas",
@@ -88,6 +89,13 @@
     "filtered": "Nenhuma vaga passa pela sua busca e pelos filtros",
     "hidden": "Vagas que seus filtros escondem: {{number}}",
     "show_hidden": "Mostrar essas vagas",
+    "unclear": {
+      "number": "Vagas com local incerto: {{number}}",
+      "hide": "Esconder essas vagas",
+      "show": "Mostrar vagas com local incerto",
+      "none": "Sem locais incertos",
+      "means": "O app não consegue saber se o local delas é um dos que você quer."
+    },
     "clear": "Limpar tudo",
     "unopened": "Suas vagas não abriram",
     "job_unopened": "Esta vaga não abriu",

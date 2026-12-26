@@ -56,6 +56,15 @@ impl From<Filter> for SearchPart {
     }
 }
 
+/// How a posting fits the user's search.
+#[derive(Clone, Copy)]
+pub(crate) struct Fits {
+    /// The first part of the search that the posting misses.
+    pub misses: Option<SearchPart>,
+    /// Whether the posting misses nothing and its place may be another one than a wanted one.
+    pub is_place_unclear: bool,
+}
+
 /// What the user looked for at 1 moment, and how many new jobs a scan has kept for it.
 pub(crate) struct Search {
     preferences: Preferences,
@@ -83,21 +92,22 @@ impl Search {
         &self.preferences.titles
     }
 
-    /// The first part of the search that the posting misses.
-    pub fn misses(&self, posting: &Posting) -> Option<SearchPart> {
-        self.misses_if(posting, |posting| self.is_elsewhere(posting))
+    pub fn fits(&self, posting: &Posting) -> Fits {
+        self.fits_with(posting, self.place_match(posting))
     }
 
-    fn misses_if(
-        &self,
-        posting: &Posting,
-        is_elsewhere: impl FnOnce(&Posting) -> bool,
-    ) -> Option<SearchPart> {
-        hidden_by(posting, &self.preferences, is_elsewhere, self.now).map(Into::into)
+    fn fits_with(&self, posting: &Posting, place: PlaceMatch) -> Fits {
+        let is_elsewhere = |_: &Posting| place == PlaceMatch::Miss;
+        let misses =
+            hidden_by(posting, &self.preferences, is_elsewhere, self.now).map(SearchPart::from);
+        Fits {
+            misses,
+            is_place_unclear: misses.is_none() && place == PlaceMatch::Unclear,
+        }
     }
 
-    fn is_elsewhere(&self, posting: &Posting) -> bool {
-        self.index.place_match(&self.places, posting) == PlaceMatch::Miss
+    fn place_match(&self, posting: &Posting) -> PlaceMatch {
+        self.index.place_match(&self.places, posting)
     }
 }
 
@@ -112,8 +122,8 @@ pub(crate) fn set(
 }
 
 /// Marks each job a scan found, or the 1 with this id, with the part of the user's search that it misses now, or
-/// with none. A job's age counts to the moment a scan found it, so 1 that only grew old misses nothing. Many jobs
-/// share 1 place text, and the reader reads each text 1 time.
+/// with none, and with whether its place is unclear. A job's age counts to the moment a scan found it, so 1 that
+/// only grew old misses nothing. Many jobs share 1 place text, and the reader reads each text 1 time.
 pub(crate) fn check(
     db: &Connection,
     index: &'static Index,
@@ -122,16 +132,17 @@ pub(crate) fn check(
     let mut search = Search::read(db, index, 0)?;
     let mut places = HashMap::new();
     for job in jobs::found(db, id)? {
-        let (id, marked) = (job.id.clone(), job.misses.clone());
+        let (id, was) = (job.id.clone(), (job.misses.clone(), job.is_place_unclear));
         search.now = job.ingested_at;
-        let misses = search.misses_if(&posting(job)?, |posting| {
-            let text = (posting.location_text.clone(), posting.workplace);
-            let place = places.entry(text);
-            *place.or_insert_with(|| search.is_elsewhere(posting))
-        });
-        let misses = misses.map(|part| part.to_string());
-        if misses != marked {
-            jobs::set_misses(db, &id, misses.as_deref())?;
+        let posting = posting(job)?;
+        let text = (posting.location_text.clone(), posting.workplace);
+        let place = *places
+            .entry(text)
+            .or_insert_with(|| search.place_match(&posting));
+        let fits = search.fits_with(&posting, place);
+        let misses = fits.misses.map(|part| part.to_string());
+        if (misses.as_deref(), fits.is_place_unclear) != (was.0.as_deref(), was.1) {
+            jobs::set_fit(db, &id, misses.as_deref(), fits.is_place_unclear)?;
         }
     }
     Ok(())

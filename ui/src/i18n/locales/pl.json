@@ -75,7 +75,8 @@
       "closed": "Zamknięta",
       "trashed": "W koszu",
       "duplicate": "Duplikat",
-      "misses": "Nie pasuje: {{part}}"
+      "misses": "Nie pasuje: {{part}}",
+      "place_unclear": "Miejsce niejasne"
     },
     "older": "Pokaż starsze oferty",
     "older_hide": "Ukryj starsze oferty",
@@ -88,6 +89,13 @@
     "filtered": "Żadna oferta nie pasuje do wyszukiwania i filtrów",
     "hidden": "Oferty ukryte przez Twoje filtry: {{number}}",
     "show_hidden": "Pokaż je",
+    "unclear": {
+      "number": "Oferty z niejasnym miejscem: {{number}}",
+      "hide": "Ukryj je",
+      "show": "Pokazuj oferty z niejasnym miejscem",
+      "none": "Bez niejasnych miejsc",
+      "means": "Aplikacja nie potrafi ocenić, czy ich miejsce jest jednym z tych, których szukasz."
+    },
     "clear": "Wyczyść wszystko",
     "unopened": "Nie udało się otworzyć ofert",
     "job_unopened": "Nie udało się otworzyć tej oferty",

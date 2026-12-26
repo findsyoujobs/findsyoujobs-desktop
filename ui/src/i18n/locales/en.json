@@ -75,7 +75,8 @@
       "closed": "Closed",
       "trashed": "Trashed",
       "duplicate": "Duplicate",
-      "misses": "Misses: {{part}}"
+      "misses": "Misses: {{part}}",
+      "place_unclear": "Place unclear"
     },
     "older": "Show older jobs",
     "older_hide": "Hide older jobs",
@@ -88,6 +89,13 @@
     "filtered": "No job passes your search and filters",
     "hidden": "Jobs your filters hide: {{number}}",
     "show_hidden": "Show them",
+    "unclear": {
+      "number": "Jobs with an unclear place: {{number}}",
+      "hide": "Hide them",
+      "show": "Show jobs with an unclear place",
+      "none": "No unclear places",
+      "means": "The app can't tell if their place is one you want."
+    },
     "clear": "Clear all",
     "unopened": "Your jobs did not open",
     "job_unopened": "This job did not open",

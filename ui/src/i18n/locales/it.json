@@ -75,7 +75,8 @@
       "closed": "Chiusa",
       "trashed": "Nel cestino",
       "duplicate": "Doppione",
-      "misses": "Non corrisponde: {{part}}"
+      "misses": "Non corrisponde: {{part}}",
+      "place_unclear": "Luogo non chiaro"
     },
     "older": "Mostra le offerte meno recenti",
     "older_hide": "Nascondi le offerte meno recenti",
@@ -88,6 +89,13 @@
     "filtered": "Nessuna offerta supera la ricerca e i filtri",
     "hidden": "Offerte nascoste dai tuoi filtri: {{number}}",
     "show_hidden": "Mostrale",
+    "unclear": {
+      "number": "Offerte con un luogo non chiaro: {{number}}",
+      "hide": "Nascondile",
+      "show": "Mostra le offerte con un luogo non chiaro",
+      "none": "Senza luoghi non chiari",
+      "means": "L'app non riesce a capire se il loro luogo è uno di quelli che vuoi."
+    },
     "clear": "Togli tutti",
     "unopened": "Le tue offerte non si sono aperte",
     "job_unopened": "Questa offerta non si è aperta",

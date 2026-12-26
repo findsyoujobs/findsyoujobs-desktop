@@ -27,6 +27,8 @@ mod retries;
     reason = "the board readers' own tests use the rest of this server"
 )]
 mod server;
+#[path = "scan/unclear.rs"]
+mod unclear;
 
 use std::collections::{BTreeSet, HashMap};
 use std::error::Error;

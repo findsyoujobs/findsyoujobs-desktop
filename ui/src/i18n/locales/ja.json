@@ -75,7 +75,8 @@
       "closed": "募集終了",
       "trashed": "ゴミ箱",
       "duplicate": "重複",
-      "misses": "合わない条件: {{part}}"
+      "misses": "合わない条件: {{part}}",
+      "place_unclear": "場所が不明確"
     },
     "older": "古い求人を表示",
     "older_hide": "古い求人を隠す",
@@ -88,6 +89,13 @@
     "filtered": "検索と絞り込みに合う求人がありません",
     "hidden": "絞り込みで隠れている求人: {{number}}",
     "show_hidden": "表示する",
+    "unclear": {
+      "number": "場所が不明確な求人: {{number}}",
+      "hide": "隠す",
+      "show": "場所が不明確な求人を表示する",
+      "none": "場所が不明確な求人を除く",
+      "means": "希望する場所かどうかを、アプリが判断できない求人です。"
+    },
     "clear": "すべて解除",
     "unopened": "求人を開けませんでした",
     "job_unopened": "この求人を開けませんでした",

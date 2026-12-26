@@ -75,7 +75,8 @@
       "closed": "Gesloten",
       "trashed": "In de prullenbak",
       "duplicate": "Dubbel",
-      "misses": "Past niet: {{part}}"
+      "misses": "Past niet: {{part}}",
+      "place_unclear": "Plaats onduidelijk"
     },
     "older": "Oudere vacatures tonen",
     "older_hide": "Oudere vacatures verbergen",
@@ -88,6 +89,13 @@
     "filtered": "Geen vacature past bij je zoekopdracht en filters",
     "hidden": "Vacatures die je filters verbergen: {{number}}",
     "show_hidden": "Tonen",
+    "unclear": {
+      "number": "Vacatures met een onduidelijke plaats: {{number}}",
+      "hide": "Verbergen",
+      "show": "Vacatures met een onduidelijke plaats tonen",
+      "none": "Geen onduidelijke plaatsen",
+      "means": "De app kan niet zien of hun plaats er een is die je wilt."
+    },
     "clear": "Alles wissen",
     "unopened": "Je vacatures gingen niet open",
     "job_unopened": "Deze vacature ging niet open",
