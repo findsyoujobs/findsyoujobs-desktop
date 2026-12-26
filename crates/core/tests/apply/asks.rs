@@ -224,3 +224,21 @@ async fn a_right_that_changes_ends_the_legal_replies_of_its_country() -> Outcome
     assert_eq!(kept[1], ["shirt IN", "visa DE"]);
     Ok(())
 }
+
+#[tokio::test]
+async fn a_form_asks_only_what_the_resume_does_not_say() -> Outcome {
+    let app = App::ready().await?;
+    let cobol = "Do you have experience with COBOL?";
+    let (asked, form) = told(&app, ("greenhouse", "cuts", PUNE), &[(cobol, "No")]).await?;
+    assert_eq!(asked, [ask(&format!("{cobol} (India)"), &["Yes", "No"])]);
+    let sent = app.sent()?;
+    for (field, said) in [
+        ("question_81", "No"),
+        ("question_82", "Yes"),
+        ("question_83", "Yes"),
+        ("question_84", "No"),
+    ] {
+        assert_eq!(sent.value(field), Some(said), "{field} {form:#}");
+    }
+    app.close_chrome().await
+}

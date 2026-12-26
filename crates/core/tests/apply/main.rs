@@ -96,6 +96,10 @@ fn answer(question: &Value) -> Value {
             (json!("Moved 40 services to Kafka with no lost message"), "")
         }
         "Do you have 5+ years of experience in payments?" => (json!("Yes"), "6 years in payments"),
+        "Do you have experience with Kafka?" | "Do you have experience with COBOL?" => (
+            json!("Yes"),
+            "Moved 40 services to Kafka with no lost message",
+        ),
         "Which of these have you used at work?" => (json!(["Kafka", "PostgreSQL"]), ""),
         "Why do you want to work at Kelpie Pay?" => (json!(WHY), ""),
         "Current company" => (json!("Brightwater"), "Senior engineer, Brightwater"),

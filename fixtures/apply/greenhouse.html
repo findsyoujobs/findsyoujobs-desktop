@@ -217,6 +217,13 @@ const fields = () => {
       await drawnSoon();
       return typed ? ["Yes, with sponsorship from the employer", "No"].filter((one) => wanted(one, typed)) : [];
     } })] : []),
+    ...(scenario === "cuts" ? [
+      heading("Data engineer at Kelpie Pay"),
+      select({ id: "question_81", label: "Have you previously worked for Kelpie Pay?", required: true, options: YES_NO }),
+      select({ id: "question_82", label: "Have you ever worked at Harbour Bank?", required: true, options: YES_NO }),
+      select({ id: "question_83", label: "Do you have experience with Kafka?", required: true, options: YES_NO }),
+      select({ id: "question_84", label: "Do you have experience with COBOL?", required: true, options: YES_NO }),
+    ] : []),
     ...(scenario === "account" ? [make('<div><label for="password">Password*</label><input type="password" id="password" required></div>')] : []),
     eeo,
     consent("gdpr_demographic_data_consent_given_1", "By checking this box, I consent to Kelpie Pay processing the answers I gave above."),
