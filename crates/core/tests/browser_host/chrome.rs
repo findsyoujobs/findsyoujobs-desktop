@@ -73,12 +73,11 @@ async fn a_chrome_that_dies_fails_the_work_and_the_next_tab_starts_it_again() ->
         assert!(killed.is_ok_and(|status| status.success()));
         page.wait_for("#never").await
     });
-    assert_eq!(refused(killed).await?.code(), "browser_crashed");
-    let later = tab.run(
-        Deadline::PAGE_ACTION,
-        |page| async move { page.read("1").await },
-    );
-    assert_eq!(refused(later).await?, BrowserError::PageClosed);
+    let sends_nothing = || tab.run(Deadline::PAGE_ACTION, |_| async { Ok(()) });
+    let (killed, queued) = tokio::join!(refused(killed), refused(sends_nothing()));
+    assert_eq!(killed?.code(), "browser_crashed");
+    assert_eq!(queued?.code(), "browser_crashed");
+    assert_eq!(refused(sends_nothing()).await?.code(), "browser_crashed");
     let again = rig.at(Jar::Profile, "blur.html").await?;
     assert_eq!(read(&again, "1 + 1").await?, json!(2));
     let after = rig.chromes("chrome")?;

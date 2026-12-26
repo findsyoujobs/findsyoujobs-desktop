@@ -1,8 +1,10 @@
+use std::process::Command;
 use std::time::{Duration, Instant};
 
 use findsyoujobs_core::browser::{BrowserError, Jar, Page, Tab};
 use findsyoujobs_core::clock::{Clock, Deadline};
 use serde_json::json;
+use tokio::select;
 
 use crate::rig::{Outcome, Rig, click, read, refused};
 use crate::waits::{Failure, MINUTE, within};
@@ -99,4 +101,38 @@ async fn a_tab_that_ends_during_its_work_is_named_and_its_neighbour_stays() -> O
         tab.close().await?;
     }
     still_works(&neighbour).await
+}
+
+#[tokio::test]
+async fn a_chrome_that_answers_nothing_is_killed_and_every_tab_of_it_says_so() -> Outcome {
+    let (clock, hands) = Clock::seam(0, 0);
+    let mut waits = hands.waits();
+    let rig = Rig::with_clock(clock).await?;
+    let tab = rig.at(Jar::Profile, "blur.html").await?;
+    let neighbour = rig.at(Jar::Profile, "blur.html").await?;
+    let running = rig.chromes("chrome")?;
+    let [chrome] = running.as_slice() else {
+        return Err(format!("the host runs {running:?}").into());
+    };
+    let stopped = Command::new("kill").args(["-STOP", chrome]).status()?;
+    assert!(stopped.success());
+    let read_one = |page: Page| async move { page.read("1").await };
+    let refusals = async {
+        let stuck = refused(tab.run(HALF_A_SECOND, read_one)).await?;
+        let later = refused(tab.run(Deadline::PAGE_ACTION, read_one)).await?;
+        let beside = refused(neighbour.run(Deadline::PAGE_ACTION, read_one)).await?;
+        Ok::<_, Failure>([stuck, later, beside])
+    };
+    let each_wait_passes = async {
+        while waits.changed().await.is_ok() {
+            hands.run(Duration::from_secs(1));
+        }
+    };
+    let refusals = select! {
+        refusals = refusals => refusals?,
+        () = each_wait_passes => return Err("the host is gone".into()),
+    };
+    let codes = refusals.map(|refusal| refusal.code());
+    assert_eq!(codes, ["deadline", "browser_crashed", "browser_crashed"]);
+    still_works(&rig.at(Jar::Profile, "blur.html").await?).await
 }
