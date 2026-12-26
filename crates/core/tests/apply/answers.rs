@@ -172,17 +172,24 @@ async fn one_answer_moves_every_application_that_waits_for_it_and_no_other() -> 
         let form = app.ended(id).await?;
         assert_eq!(form["runs"][0]["status"], "submitted", "{form:#}");
     }
-    let (rejected, asked) = &waiting[2];
-    let still = app.form(rejected).await?;
+    let (id, asked) = &waiting[2];
+    let still = app.form(id).await?;
     assert_eq!(still["runs"].as_array().map(Vec::len), Some(1));
     assert_eq!(still["going"], Value::Null);
-    let away = rejected.clone();
-    let move_away = move |db: &_| change_stage(db, &away, Stage::Rejected, RequestedBy::User, NOW);
-    app.ctx.store.write(move_away).await?;
-    answer(&app, &asked["questions"][0], "Z1234567").await?;
-    let still = app.form(rejected).await?;
-    assert_eq!(still["runs"].as_array().map(Vec::len), Some(1));
-    assert_eq!(still["going"], Value::Null);
+    for (stage, refused) in [
+        (Stage::Rejected, "application_rejected"),
+        (Stage::Applied, "already_sent"),
+    ] {
+        let id = id.clone();
+        let away = id.clone();
+        let move_away = move |db: &_| change_stage(db, &away, stage, RequestedBy::User, NOW);
+        app.ctx.store.write(move_away).await?;
+        answer(&app, &asked["questions"][0], "Z1234567").await?;
+        let still = app.form(&id).await?;
+        assert_eq!(still["refused"], refused);
+        assert_eq!(still["runs"].as_array().map(Vec::len), Some(1));
+        assert_eq!(still["going"], Value::Null);
+    }
     let nothing = json!({ "key": "nobody asked", "answer": "x" });
     let refused = app.call("applicant.answer", nothing).await;
     assert_eq!(

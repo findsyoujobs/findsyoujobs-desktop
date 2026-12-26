@@ -202,6 +202,14 @@ test("an answer that the form refused stands on its question with the words of t
   await waitFor(() => expect(sent(core, "applications.move")).toEqual([{ id, stage: "applied" }]));
 });
 
+test("a form that the user sent by hand asks nothing more and offers no second send", async () => {
+  const sentByHand = fakeCore({ applications: [discovered({ stage: "applied", is_sent: true, form: null })] });
+  const { form } = await launch(waiting(question({ refused: { answer: "none", error: "" } })), sentByHand);
+  expect(form.getByRole("status").textContent).toBe("This application went out already, or may have.");
+  expect(form.queryByRole("button")).toBeNull();
+  expect(form.queryByText("What is your driving licence number?")).toBeNull();
+});
+
 test("a question that no form refused offers no way around the app", async () => {
   const { form } = await launch(waiting(question()));
   expect(form.queryByRole("button", { name: "Finish it yourself" })).toBeNull();

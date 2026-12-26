@@ -16,6 +16,8 @@ import type { ApplicationsStore } from "./tracker";
 
 const quiet = "min-h-[34px] shrink-0 rounded-[9px] bg-panel px-3 text-[13px] font-semibold shadow-flat";
 const strong = "min-h-[34px] shrink-0 rounded-[9px] bg-acc px-3.5 text-[13px] font-bold text-white";
+/** A try that ends like this may have sent the form. */
+const mayBeSent: readonly FormRun["status"][] = ["submitting", "submitted", "already_applied", "unconfirmed"];
 const steps = ["resume", "opening", "filling", "sending"] as const;
 
 /** The id of the section, which a row of the history leads to. */
@@ -201,10 +203,12 @@ export function Sending({ shell, store, models, board, ...what }: Props & What &
   const shown = form.phase === "shown" ? form.form : undefined;
   const [run] = shown?.runs ?? [];
   const isAsking = run?.status === "waiting_for_user" && shown?.questions.some(({ answer }) => answer === null);
-  const canStart = shown !== undefined && shown.going === null && shown.refused === null && !isAsking;
+  const canStart = shown !== undefined && shown.going === null && shown.refused === null && !isAsking && !what.card.is_sent;
+  const isByHand = what.card.is_sent && run !== undefined && !mayBeSent.includes(run.status);
   const isStuck = what.card.form !== null && !["filling", "not_sent", "stopped"].includes(what.card.form);
   let line: ReactNode = null;
-  if (what.card.form === "answered") line = t("applications.needs.is.answered");
+  if (isByHand) line = t("error.already_sent");
+  else if (what.card.form === "answered") line = t("applications.needs.is.answered");
   else if (shown?.going === null) line = t(run === undefined ? "sending.none" : `sending.status.${run.status}`);
   return (
     <section id={formSection} tabIndex={-1} aria-label={t("sending.title")} aria-busy={form.phase === "loading"} className="flex shrink-0 flex-col gap-3 rounded-xl bg-bg px-3.5 py-3">
@@ -216,7 +220,7 @@ export function Sending({ shell, store, models, board, ...what }: Props & What &
           <h3 className="text-[14px] font-bold">{t("sending.title")}</h3>
           {line !== null && <p role="status" className="text-[12.5px] text-ink3">{line}</p>}
         </div>
-        {shown?.going === null && <Finish shell={shell} board={board} card={what.card} form={shown} url={what.url} />}
+        {shown?.going === null && !what.card.is_sent && <Finish shell={shell} board={board} card={what.card} form={shown} url={what.url} />}
         {canStart && what.card.form !== "answered" && (
           <button type="button" title={t("sending.start_tip")} onClick={() => setReviewing(true)} className={isStuck ? quiet : strong}>
             {t("sending.start")}
@@ -225,7 +229,7 @@ export function Sending({ shell, store, models, board, ...what }: Props & What &
       </div>
       {form.phase === "unopened" && id !== undefined && <Failure t={t} title={t("sending.unopened")} error={form.error} again={t("failed.retry")} retry={() => store.open(id)} />}
       {failed !== undefined && <Failure t={t} title={t(`sending.failed.${failed.act}`)} error={failed.error} again={t("failed.retry")} retry={failed.retry} cost={failed.act === "start" ? cost : undefined} />}
-      {shown !== undefined && <Shown shell={shell} store={store} form={shown} step={step} />}
+      {shown !== undefined && !isByHand && <Shown shell={shell} store={store} form={shown} step={step} />}
       {reviewing && canStart && (
         <Review
           shell={shell}
