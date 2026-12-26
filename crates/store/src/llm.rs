@@ -10,9 +10,10 @@ use crate::{DueAt, StoreError};
 const PROVIDERS: &str = "SELECT provider, base_url, has_key, key_hint, test_id FROM llm_providers";
 const PROVIDER: &str = "SELECT provider, base_url, has_key, key_hint, test_id FROM llm_providers
     WHERE provider = ?1";
-const REFUSED: &str = "SELECT ifnull(error_code, '') = 'auth_failed'
+const LAST_WORD: &str = "SELECT ifnull(error_code, '') = 'auth_failed', cost_source = 'extra_usage'
     FROM llm_calls JOIN llm_providers USING (provider)
-    WHERE provider = ?1 AND created_at >= added_at AND (state = 'ok' OR error_code = 'auth_failed')
+    WHERE provider = ?1 AND created_at >= added_at
+        AND (state = 'ok' OR error_code = 'auth_failed' OR cost_source = 'extra_usage')
     ORDER BY llm_calls.rowid DESC LIMIT 1";
 const CONNECT: &str = "INSERT INTO llm_providers (provider, base_url, has_key, key_hint, added_at)
     VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT (provider) DO UPDATE SET base_url = excluded.base_url,
@@ -48,7 +49,7 @@ const UNSETTLED: &str = "SELECT id, provider FROM llm_calls WHERE state = 'sent'
 pub(crate) const STATEMENTS: &[&str] = &[
     PROVIDERS,
     PROVIDER,
-    REFUSED,
+    LAST_WORD,
     CONNECT,
     DISCONNECT,
     SET_TEST,
@@ -81,6 +82,15 @@ pub struct Provider {
     pub key_hint: Option<String>,
     /// The operation that tested this connection last.
     pub test_id: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LastWord {
+    Worked,
+    /// The provider refused the key or the sign-in.
+    Refused,
+    /// The call went beyond the plan, for money.
+    PaidExtra,
 }
 
 /// The model that does 1 kind of work. With no provider, the work is off.
@@ -137,11 +147,17 @@ pub fn provider(db: &Connection, provider: &str) -> Result<Option<Provider>, Sto
         .optional()?)
 }
 
-/// Whether the last call that tells it says that a provider refused its key, since that key was connected. A
-/// call that failed for another reason, such as a lost network, tells nothing.
-pub fn is_refused(db: &Connection, provider: &str) -> Result<bool, StoreError> {
-    let last = db.query_row(REFUSED, [provider], |row| row.get(0));
-    Ok(last.optional()?.unwrap_or(false))
+/// What the last call that tells it says about a provider since its key or its plan was connected. A call
+/// that failed for another reason, such as a lost network, tells nothing. `None` when no call tells.
+pub fn last_word(db: &Connection, provider: &str) -> Result<Option<LastWord>, StoreError> {
+    let last = db.query_row(LAST_WORD, [provider], |row| {
+        Ok(match (row.get(0)?, row.get(1)?) {
+            (true, _) => LastWord::Refused,
+            (false, true) => LastWord::PaidExtra,
+            (false, false) => LastWord::Worked,
+        })
+    });
+    Ok(last.optional()?)
 }
 
 /// Keeps a provider, or its new key and address.

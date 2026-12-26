@@ -1,7 +1,7 @@
 //! The providers the candidate connects, the model that does each kind of work, and the test of a
 //! provider (`coding-agent/specs/03-llm.md` section 5.6).
 
-use findsyoujobs_store::llm::{self as rows, Provider as ProviderRow, Route as RouteRow};
+use findsyoujobs_store::llm::{self as rows, LastWord, Provider as ProviderRow, Route as RouteRow};
 use findsyoujobs_store::ops::{self, RequestedBy, State, Subject};
 use findsyoujobs_store::{Connection, StoreError, holds};
 use reqwest::Url;
@@ -185,7 +185,7 @@ pub async fn providers(ctx: Ctx, _input: NoInput) -> Result<Providers, CoreError
                 },
                 None => None,
             };
-            let refused = rows::is_refused(db, &row.provider)?;
+            let refused = rows::last_word(db, &row.provider)? == Some(LastWord::Refused);
             connected.push((row, refused, test));
         }
         Ok(connected)
