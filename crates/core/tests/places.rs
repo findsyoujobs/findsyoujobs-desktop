@@ -545,6 +545,21 @@ async fn r5_37_a_text_that_names_several_places_shows_for_each_of_them_and_for_n
             &["austin", "toronto"],
             &["london"],
         ),
+        (
+            "INDIA OR TORONTO, CANADA",
+            &["pune", "toronto"],
+            &["london"],
+        ),
+        (
+            "San Francisco, SEA",
+            &["san francisco", "seattle"],
+            &["london", "austin"],
+        ),
+        (
+            "Denmark Drive, Canada",
+            &["toronto"],
+            &["denmark", "london"],
+        ),
         ("CA - Canada", &["toronto"], &["san francisco", "austin"]),
         ("IL - Israel", &["tel aviv"], &["chicago"]),
         (
