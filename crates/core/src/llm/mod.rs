@@ -4,6 +4,8 @@
 mod cli;
 mod errors;
 mod gate;
+#[cfg(target_os = "macos")]
+mod group;
 pub mod holds;
 mod http;
 mod ledger;

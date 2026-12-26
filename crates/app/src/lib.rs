@@ -152,7 +152,7 @@ pub fn start<R: Runtime>(
         scan::recover(&ctx).await?;
         apply::recover(&ctx).await
     })?;
-    let tools = Arc::clone(&ctx.tools);
+    let (tools, clock) = (Arc::clone(&ctx.tools), Arc::clone(&ctx.clock));
     tauri::async_runtime::spawn(mail::watch(ctx.clone()));
     tauri::async_runtime::spawn(dispatch_loop(ctx));
     #[cfg(unix)]
@@ -162,7 +162,7 @@ pub fn start<R: Runtime>(
             if let Err(error) = store.close() {
                 eprintln!("the store did not close: {error}");
             }
-            tauri::async_runtime::block_on(tools.quit());
+            tauri::async_runtime::block_on(tools.quit(&clock));
         }
     });
     Ok(())
