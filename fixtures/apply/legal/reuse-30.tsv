@@ -1,0 +1,30 @@
+R01a	Kelpie Pay	Pune, Maharashtra, India	Berlin, Germany	text	Do you hold a passport of the country where this job is located?		Yes
+R01b	Kelpie Pay	Remote	Berlin, Germany	text	Do you hold a passport of the country where this job is located?		Yes
+R02a	Kelpie Pay	Pune, Maharashtra, India	Berlin, Germany	radio	Do you hold a passport of the country where this job is located?	Yes|No	Yes
+R02b	Kelpie Pay	Remote	Berlin, Germany	radio	Do you hold a passport of the country where this job is located?	Yes|No	Yes
+R03a	Kelpie Pay	Pune, Maharashtra, India	Berlin, Germany	radio	Do you have the nationality of the country in which this role is based?	Yes|No	Yes
+R03b	Kelpie Pay	Remote	Berlin, Germany	radio	Do you have the nationality of the country in which this role is based?	Yes|No	Yes
+R04a	Kelpie Pay	Pune, Maharashtra, India	Berlin, Germany	radio	Do you have a valid national ID of this country?	Yes|No	Yes
+R04b	Kelpie Pay	Remote	Berlin, Germany	radio	Do you have a valid national ID of this country?	Yes|No	Yes
+R05a	Kelpie Pay	Pune, Maharashtra, India	Berlin, Germany	text	National ID number		2345 6789 0123
+R05b	Kelpie Pay	Remote	Berlin, Germany	text	National ID number		2345 6789 0123
+R06a	Kelpie Pay	Pune, Maharashtra, India	Berlin, Germany	text	Tax ID		ABCDE1234F
+R06b	Kelpie Pay	Remote	Berlin, Germany	text	Tax ID		ABCDE1234F
+R07a	Kelpie Pay	Pune, Maharashtra, India	Berlin, Germany	text	How many years have you lived in this country?		25
+R07b	Kelpie Pay	Remote	Berlin, Germany	text	How many years have you lived in this country?		25
+R08a	Kelpie Pay	Pune, Maharashtra, India	Berlin, Germany	radio	Have you lived in this country for the last 5 years?	Yes|No	Yes
+R08b	Kelpie Pay	Remote	Berlin, Germany	radio	Have you lived in this country for the last 5 years?	Yes|No	Yes
+R09a	Kelpie Pay	Pune, Maharashtra, India	Berlin, Germany	radio	Do you have 5 years of continuous residency here?	Yes|No	Yes
+R09b	Kelpie Pay	Remote	Berlin, Germany	radio	Do you have 5 years of continuous residency here?	Yes|No	Yes
+R10a	Kelpie Pay	Pune, Maharashtra, India	Berlin, Germany	radio	Do you have a driver's license that is valid in this country?	Yes|No	Yes
+R10b	Kelpie Pay	Remote	Berlin, Germany	radio	Do you have a driver's license that is valid in this country?	Yes|No	Yes
+R11a	Kelpie Pay	Pune, Maharashtra, India	Berlin, Germany	radio	Are you in this country lawfully?	Yes|No	Yes
+R11b	Kelpie Pay	Remote	Berlin, Germany	radio	Are you in this country lawfully?	Yes|No	Yes
+R12a	Kelpie Pay	Pune, Maharashtra, India	Berlin, Germany	radio	Are you free to be hired in this country?	Yes|No	Yes
+R12b	Kelpie Pay	Remote	Berlin, Germany	radio	Are you free to be hired in this country?	Yes|No	Yes
+R13a	Kelpie Pay	Pune, Maharashtra, India	Berlin, Germany	radio	Do you have a car?	Yes|No	Yes
+R13b	Kelpie Pay	Remote	Berlin, Germany	radio	Do you have a car?	Yes|No	Yes
+R14a	Kelpie Pay	Pune, Maharashtra, India	Berlin, Germany	radio	Would you take a drug test?	Yes|No	Yes
+R14b	Kelpie Pay	Remote	Berlin, Germany	radio	Would you take a drug test?	Yes|No	Yes
+R15a	Jordan Brand	Pune, Maharashtra, India	Berlin, Germany	radio	Do you require visa sponsorship from Jordan?	Yes|No	Yes
+R15b	Jordan Brand	Remote	Berlin, Germany	radio	Do you require visa sponsorship from Jordan?	Yes|No	Yes

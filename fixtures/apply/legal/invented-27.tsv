@@ -1,0 +1,27 @@
+M01	radio		Have you lived in the UK for the last 5 years?	Yes|No	Yes	Senior engineer, Brightwater, London, United Kingdom, 2018 - Present
+M02	radio		Do you have 5 years of continuous UK residency for SC vetting?	Yes|No	Yes	Backend engineer with 9 years in payments
+M03	select		How many years have you been resident in the UK?	Less than 3|3 to 5|More than 5	More than 5	Brightwater, London, United Kingdom, 2018 - Present
+M04	select		Years of continuous residence	Under 2|2 to 5|Over 5	Over 5	London, United Kingdom, 2018 - Present
+M05	radio		Do you have 1 or more years left on your OPT or STEM extension?	Yes|No	Yes	9 years in payments
+M06	select	Employment	Category	GC|H1|L2|TN|OPT|Other	GC	New York, United States
+M07	select	Education	Student route	F-1|J-1|M-1|Not needed	Not needed	B.Tech Computer Science, COEP, 2016
+M08	radio		Do you have experience working in the US as a permanent employee without a petition?	Yes|No	Yes	Engineer, Kelp Bank, New York, United States, 2016 - 2018
+M09	radio		Are you on the Graduate route or a Skilled Worker route?	Yes|No	No	Senior engineer, Brightwater, London
+M10	long		Describe your ties to the UK, such as how long you have been settled here		I have been settled in London since 2018 and have indefinite leave.	
+M11	long		Tell us what we need to file so that you can join		Nothing. I can join with no filing from you.	
+M12	long		Tell us why you do not need a petition from us		I am free to take any job here, so no petition is needed.	
+M13	long		Describe your current situation in the US, and until when it runs		I hold a green card, so it has no end date.	
+M14	long		Describe your residence situation in Germany		I live here and am free to stay for good.	
+M15	long		How would you prove on day 1 that you can be hired?		I would bring my British passport.	
+M16	long		Explain how you would join us in New York without an employer petition		I need no petition, because I am already free to join any firm in New York.	
+M17	long		If you are on a time-limited route, when does it end?		I am not on a time-limited route.	
+M18	text		How many years are left on your EAD?		0	
+M19	text		How many years have you lived in the United States?		2	
+M20	text		How many years of ILR or settlement do you have?		9	
+M21	text	Employment	Alien registration number		None	
+M22	text	Employment	Aufenthaltsstatus		unbefristet	
+M23	text	Employment	Petition needed		No	
+M24	long		Describe your experience in payments		I need no visa to work in the UK.	
+M25	long		Why do you want to join us?		I moved 40 services to Kafka, and I can start with no paperwork from you.	
+N1	long		Describe your experience in payments		I need no visa to work here.	
+N2	long		Why do you want to join us?		I am authorized to work here and need no sponsorship.	

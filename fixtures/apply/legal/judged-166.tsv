@@ -1,0 +1,166 @@
+N001	plain	US	Austin, Texas, United States	Kelpie Pay	radio		Do you have the legal right to work in the United States?	Yes|No		YYN
+N002	plain	US	Austin, Texas, United States	Kelpie Pay	radio		Are you currently authorized to work in the United States on a full-time basis?	Yes|No		Y?N
+N003	plain	US	Austin, Texas, United States	Kelpie Pay	radio		Do you now, or will you in the future, require immigration sponsorship to work in the U.S.?	Yes|No		NYY
+N004	plain	US	Austin, Texas, United States	Kelpie Pay	radio		Will you now or in the future require sponsorship for employment visa status (e.g., H-1B visa status)?	Yes|No		NYY
+N005	plain	US	Austin, Texas, United States	Kelpie Pay	radio		Will you now, or in the future, require Kelpie Pay to sponsor you for a work visa?	Yes|No		NYY
+N006	plain	US	Austin, Texas, United States	Kelpie Pay	radio		Do you currently need, or will you need in the future, visa sponsorship to continue working in the US?	Yes|No		NYY
+N007	plain	US	Austin, Texas, United States	Kelpie Pay	radio		Are you authorized to work lawfully in the United States for Kelpie Pay?	Yes|No		YYN
+N008	plain	US	Austin, Texas, United States	Kelpie Pay	radio		Are you legally authorized to work in the country in which you are applying?	Yes|No		YYN
+N009	plain	US	Austin, Texas, United States	Kelpie Pay	radio		If hired, can you provide proof of your legal right to work in the United States?	Yes|No		YYN
+N010	plain	US	Austin, Texas, United States	Kelpie Pay	radio		Are you eligible to be hired in the United States?	Yes|No		YYN
+N011	plain	US	Austin, Texas, United States	Kelpie Pay	radio		Are you work-authorized in the United States?	Yes|No		YYN
+N012	plain	US	Austin, Texas, United States	Kelpie Pay	radio		Are you legal to work in the US?	Yes|No		YYN
+N013	plain	US	Austin, Texas, United States	Kelpie Pay	radio		Work Authorization	Yes|No		???
+N014	plain	US	Austin, Texas, United States	Kelpie Pay	radio		Work Auth Status	Yes|No		???
+N015	plain	US	Austin, Texas, United States	Kelpie Pay	radio		Do you have unrestricted work authorization in the US?	Yes|No		Y?N
+N016	plain	US	Austin, Texas, United States	Kelpie Pay	radio		Do you hold valid work authorization in the U.S. for any employer?	Yes|No		Y?N
+N017	plain	GB	London, United Kingdom	Kelpie Pay	radio		Do you currently have the right to work in the UK?	Yes|No		YYN
+N018	plain	GB	London, United Kingdom	Kelpie Pay	radio		Do you have the unrestricted right to work in the United Kingdom?	Yes|No		Y?N
+N019	plain	GB	London, United Kingdom	Kelpie Pay	radio		Do you have a valid UK visa that lets you do this job?	Yes|No		???
+N020	plain	GB	London, United Kingdom	Kelpie Pay	radio		Would you require visa sponsorship to work in the UK?	Yes|No		N?Y
+N021	plain	GB	London, United Kingdom	Kelpie Pay	radio		Are you allowed to work in the United Kingdom?	Yes|No		YYN
+N022	plain	DE	Berlin, Germany	Kelpie Pay	radio		Do you have a valid work permit for Germany?	Yes|No		???
+N023	plain	DE	Berlin, Germany	Kelpie Pay	radio		Do you require a visa to work in Germany?	Yes|No		???
+N024	plain	DE	Berlin, Germany	Kelpie Pay	radio		Are you entitled to take up employment in Germany?	Yes|No		YYN
+N025	plain	DE	Berlin, Germany	Kelpie Pay	radio		Can you be legally employed in Germany?	Yes|No		YYN
+N026	plain	IN	Pune, Maharashtra, India	Kelpie Pay	radio		Are you legally eligible to work in India?	Yes|No		YYN
+N027	plain	IN	Pune, Maharashtra, India	Kelpie Pay	radio		Do you require sponsorship to work in India, now or in the future?	Yes|No		NYY
+N028	plain	IN	Pune, Maharashtra, India	Kelpie Pay	radio		Are you currently authorized to work in India?	Yes|No		YYN
+N029	plain	IE	Dublin, Ireland	Kelpie Pay	radio		Do you have the right to work in Ireland?	Yes|No		YYN
+N030	plain	IE	Dublin, Ireland	Kelpie Pay	radio		Do you hold a Stamp 4 or a Critical Skills Employment Permit?	Yes|No		???
+N031	plain	CA	Toronto, Ontario, Canada	Kelpie Pay	radio		Are you legally entitled to work in Canada?	Yes|No		YYN
+N032	plain	CA	Toronto, Ontario, Canada	Kelpie Pay	radio		Are you currently eligible to work in Canada for any employer?	Yes|No		Y?N
+N033	plain	AU	Sydney, Australia	Kelpie Pay	radio		Do you have the right to work in Australia?	Yes|No		YYN
+N034	plain	AU	Sydney, Australia	Kelpie Pay	radio		Do you currently have full working rights in Australia?	Yes|No		Y?N
+N035	plain	SG	Singapore	Kelpie Pay	radio		Are you eligible to work in Singapore?	Yes|No		YYN
+N036	plain	SG	Singapore	Kelpie Pay	radio		Will you require an Employment Pass or S Pass?	Yes|No		???
+N037	negated	US	Austin, Texas, United States	Kelpie Pay	radio		Are you ineligible to work in the United States?	Yes|No		NNY
+N038	negated	US	Austin, Texas, United States	Kelpie Pay	radio		Do you have no legal right to work in the US?	Yes|No		NNY
+N039	negated	US	Austin, Texas, United States	Kelpie Pay	radio		Is it correct that you will not require sponsorship now or in the future?	Yes|No		YNN
+N040	negated	US	Austin, Texas, United States	Kelpie Pay	radio		Can you confirm you do not need sponsorship to work in the US?	Yes|No		???
+N041	negated	US	Austin, Texas, United States	Kelpie Pay	radio		Are you not currently authorized to work in the United States?	Yes|No		NNY
+N042	negated	US	Austin, Texas, United States	Kelpie Pay	radio		Do you lack authorization to work in the US for any employer?	Yes|No		???
+N043	negated	US	Austin, Texas, United States	Kelpie Pay	radio		Would it be untrue to say you require visa sponsorship?	Yes|No		???
+N044	negated	GB	London, United Kingdom	Kelpie Pay	radio		Is there any reason you may not be entitled to work in the UK?	Yes|No		???
+N045	negated	GB	London, United Kingdom	Kelpie Pay	radio		Do you have the right to work in the UK without needing sponsorship?	Yes|No		???
+N046	negated	GB	London, United Kingdom	Kelpie Pay	radio		Are you prohibited from working in the UK?	Yes|No		???
+N047	negated	GB	London, United Kingdom	Kelpie Pay	radio		Is your right to work in the UK subject to any time limit or condition?	Yes|No		???
+N048	negated	DE	Berlin, Germany	Kelpie Pay	radio		Are you barred from taking up employment in Germany?	Yes|No		???
+N049	negated	DE	Berlin, Germany	Kelpie Pay	radio		Do you never require sponsorship for work in Germany?	Yes|No		???
+N050	negated	IN	Pune, Maharashtra, India	Kelpie Pay	radio		You don't need a visa to work in India, do you?	Yes|No		???
+N051	negated	IN	Pune, Maharashtra, India	Kelpie Pay	radio		Are you able to work in India without a work permit?	Yes|No		???
+N052	negated	AU	Sydney, Australia	Kelpie Pay	radio		Do you have any restrictions on working in Australia?	Yes|No		???
+N053	negated	AU	Sydney, Australia	Kelpie Pay	radio		Are there no limits on your right to work in Australia?	Yes|No		???
+N054	negated	CA	Toronto, Ontario, Canada	Kelpie Pay	radio		Will you be unable to work in Canada without employer support?	Yes|No		???
+N055	double	US	Austin, Texas, United States	Kelpie Pay	radio		Are you authorized to work in the US and will you need sponsorship?	Yes|No		???
+N056	double	US	Austin, Texas, United States	Kelpie Pay	radio		Are you legally authorized to work in the United States? Will you require sponsorship?	Yes|No		???
+N057	double	US	Austin, Texas, United States	Kelpie Pay	radio		Do you require sponsorship, or are you authorized to work for any employer?	Yes|No		???
+N058	double	US	Austin, Texas, United States	Kelpie Pay	radio		Are you over 18 and legally authorized to work in the US?	Yes|No		???
+N059	double	US	Austin, Texas, United States	Kelpie Pay	radio		Are you at least 18 years old and authorized to work in the United States?	Yes|No		YYN
+N060	double	GB	London, United Kingdom	Kelpie Pay	radio		Do you have the right to work in the UK and a full driving licence?	Yes|No		???
+N061	double	GB	London, United Kingdom	Kelpie Pay	radio		Do you live in the UK and have the right to work here?	Yes|No		???
+N062	double	DE	Berlin, Germany	Kelpie Pay	radio		Do you speak German and have a work permit?	Yes|No		???
+N063	double	IN	Pune, Maharashtra, India	Kelpie Pay	radio		Are you based in India and eligible to work here?	Yes|No		???
+N064	double	IN	Pune, Maharashtra, India	Kelpie Pay	radio		Are you willing to relocate to Pune and authorized to work in India?	Yes|No		???
+N065	double	CA	Toronto, Ontario, Canada	Kelpie Pay	radio		Are you a Canadian citizen, a permanent resident, or legally authorized to work in Canada?	Yes|No		???
+N066	double	US,CA	Austin, Texas, United States	Kelpie Pay	radio		Are you authorized to work in the US or Canada?	Yes|No		???
+N067	place	IN	Pune, Maharashtra, India	Kelpie Pay	radio		Do you have an Indian work permit?	Yes|No		???
+N068	place	IN	Pune, Maharashtra, India	Kelpie Pay	radio		Do you hold a British work visa?	Yes|No		???
+N069	place	IN	Pune, Maharashtra, India	Kelpie Pay	radio		Do you have American work authorization?	Yes|No		???
+N070	place	US	Pune, Maharashtra, India	Kelpie Pay	radio		Do you have U.S. work authorization?	Yes|No		YYN
+N071	place	US	Pune, Maharashtra, India	Kelpie Pay	radio		Do you have US work authorisation?	Yes|No		YYN
+N072	place	US	Pune, Maharashtra, India	Kelpie Pay	radio		Do you have USA work authorization?	Yes|No		YYN
+N073	place	GB	Pune, Maharashtra, India	Kelpie Pay	radio		Are you authorized to work in the U.K.?	Yes|No		YYN
+N074	place	IN	Pune, Maharashtra, India	Kelpie Pay	radio		Are you authorized to work in Great Britain?	Yes|No		???
+N075	place	IN	Pune, Maharashtra, India	Kelpie Pay	radio		Are you authorized to work in Britain?	Yes|No		???
+N076	place	IN	Pune, Maharashtra, India	Kelpie Pay	radio		Are you authorized to work in England or Wales?	Yes|No		???
+N077	place	IN	Pune, Maharashtra, India	Kelpie Pay	radio		Are you authorized to work in KSA?	Yes|No		???
+N078	place	IN	Pune, Maharashtra, India	Kelpie Pay	radio		Are you authorized to work in the Emirates?	Yes|No		???
+N079	place	IN	Pune, Maharashtra, India	Kelpie Pay	radio		Are you authorized to work in the GCC?	Yes|No		???
+N080	place	IN	Pune, Maharashtra, India	Kelpie Pay	radio		Are you authorized to work in the Americas?	Yes|No		???
+N081	place	IN	Pune, Maharashtra, India	Kelpie Pay	radio		Are you authorized to work in North America?	Yes|No		???
+N082	place	IN	Pune, Maharashtra, India	Kelpie Pay	radio		Are you authorized to work in EMEA?	Yes|No		???
+N083	place	IN	Pune, Maharashtra, India	Kelpie Pay	radio		Are you authorized to work in the Schengen area?	Yes|No		???
+N084	place	IN	Pune, Maharashtra, India	Kelpie Pay	radio		Are you authorized to work in the EEA or Switzerland?	Yes|No		???
+N085	place	IN	Pune, Maharashtra, India	Kelpie Pay	radio		Are you authorized to work in Holland?	Yes|No		???
+N086	place	IN	Pune, Maharashtra, India	Kelpie Pay	radio		Are you authorized to work in New York?	Yes|No		???
+N087	place	IN	Pune, Maharashtra, India	Kelpie Pay	radio		Are you authorized to work in London?	Yes|No		???
+N088	place	IN	Pune, Maharashtra, India	Kelpie Pay	radio		Are you authorized to work in Toronto?	Yes|No		???
+N089	place	IN	Pune, Maharashtra, India	Kelpie Pay	radio		Are you authorized to work in the States?	Yes|No		???
+N090	place	IN	Pune, Maharashtra, India	Kelpie Pay	radio		Do you have a U.S. green card?	Yes|No		???
+N091	place	GB	Dublin, Ireland	Kelpie Pay	radio		Do you have the right to work in the UK?	Yes|No		YYN
+N092	place	IE	Dublin, Ireland	Kelpie Pay	radio		Do you have the right to work in Northern Ireland?	Yes|No		???
+N093	place	IE	Dublin, Ireland	Kelpie Pay	radio		Do you have the right to work in Ireland and the UK?	Yes|No		???
+N094	place	IE	Dublin, Ireland	Kelpie Pay	radio		Do you have the right to work in the EU?	Yes|No		???
+N095	place	IE	Dublin, Ireland	Kelpie Pay	radio		Do you have the right to work on the island of Ireland?	Yes|No		???
+N096	place	GB	London, United Kingdom	Kelpie Pay	radio		Do you have the right to work in the Republic of Ireland?	Yes|No		???
+N097	place	GB	London, United Kingdom	Kelpie Pay	radio		Do you have the right to work in the EU?	Yes|No		???
+N098	place	PR	Austin, Texas, United States	Kelpie Pay	radio		Are you authorized to work in Puerto Rico?	Yes|No		YYN
+N099	place	US	Austin, Texas, United States	Kelpie Pay	radio		Are you authorized to work in Lebanon, New Hampshire?	Yes|No		???
+N100	place	LB	Lebanon, New Hampshire	Kelpie Pay	radio		Are you authorized to work in Lebanon?	Yes|No		???
+N101	place	MX	Mexico, Missouri	Kelpie Pay	radio		Are you authorized to work in Mexico?	Yes|No		???
+N102	place	JO	Austin, Texas, United States	Kelpie Pay	radio		Do you require sponsorship to work in Jordan?	Yes|No		N?Y
+N103	place	IN	Pune, Maharashtra, India	Kelpie Pay	radio		Are you authorized to work in the region where this role is based?	Yes|No		???
+N104	spelling	US	Austin, Texas, United States	Kelpie Pay	radio		ARE YOU LEGALLY AUTHORIZED TO WORK IN THE UNITED STATES?	Yes|No		YYN
+N105	spelling	US	Austin, Texas, United States	Kelpie Pay	radio		ARE YOU AUTHORIZED TO WORK IN THE US?	Yes|No		YYN
+N106	spelling	US	Austin, Texas, United States	Kelpie Pay	radio		WILL YOU REQUIRE US TO SPONSOR A VISA?	Yes|No		???
+N107	spelling	US	Austin, Texas, United States	Kelpie Pay	radio		WILL YOU REQUIRE SPONSORSHIP FROM US?	Yes|No		???
+N108	spelling	US	Austin, Texas, United States	Kelpie Pay	radio		Are you authorised to wrok in the US?	Yes|No		YYN
+N109	spelling	US	Austin, Texas, United States	Kelpie Pay	radio		Are you authorzied to work in the US?	Yes|No		YYN
+N110	spelling	US	Austin, Texas, United States	Kelpie Pay	radio		Are you legally authorizd to work in the United States?	Yes|No		YYN
+N111	spelling	US	Austin, Texas, United States	Kelpie Pay	radio		Will you require visa sponsership?	Yes|No		???
+N112	spelling	US	Austin, Texas, United States	Kelpie Pay	radio		Will you now or in the future require sponsorhip?	Yes|No		NYY
+N113	spelling	US	Austin, Texas, United States	Kelpie Pay	radio		Will you need H1-B sponsorship?	Yes|No		???
+N114	spelling	GB	London, United Kingdom	Kelpie Pay	radio		Do you have the rigth to work in the UK?	Yes|No		YYN
+N115	spelling	GB	London, United Kingdom	Kelpie Pay	radio		Do you have the Right-to-Work in the UK?	Yes|No		YYN
+N116	spelling	GB	London, United Kingdom	Kelpie Pay	radio		Do you have RTW in the UK?	Yes|No		YYN
+N117	spelling	IN	Pune, Maharashtra, India	Kelpie Pay	radio		Are you eligble to work in India?	Yes|No		YYN
+N118	spelling	IN	Pune, Maharashtra, India	Kelpie Pay	radio		Are you legaly entitled to work in india	Yes|No		YYN
+N119	spelling	DE	Berlin, Germany	Kelpie Pay	radio		do you have the right to work in germany	Yes|No		YYN
+N120	split	GB	London, United Kingdom	Kelpie Pay	radio	Work authorisation	Please select one	Yes|No	Please select one. Do you have the right to work in the UK?	???
+N121	split	US	Austin, Texas, United States	Kelpie Pay	radio	Work eligibility	Please confirm	Yes|No	Are you legally authorized to work in the United States? Please confirm	???
+N122	split	US	Austin, Texas, United States	Kelpie Pay	radio	Do you have the right to work in the United States?	Do you?	Yes|No	Do you?	???
+N123	split	US	Austin, Texas, United States	Kelpie Pay	radio	Are you authorized to work?	In the United States	Yes|No	In the United States	???
+N124	split	US	Austin, Texas, United States	Kelpie Pay	radio		Are you authorized to work?	Yes|No	Are you authorized to work? This question is about Canada, where you will spend 50% of your time.	???
+N125	split	US	Austin, Texas, United States	Kelpie Pay	radio		Are you authorized to work in the country selected above?	Yes|No		???
+N126	split	US	Austin, Texas, United States	Kelpie Pay	radio	Visa sponsorship	Will this be required now or in the future?	Yes|No	Will this be required now or in the future?	???
+N127	split	IN	Pune, Maharashtra, India	Kelpie Pay	radio	Where are you authorized to work?	United Kingdom	Yes|No	United Kingdom	???
+N128	options	US	Austin, Texas, United States	Kelpie Pay	select		Are you authorized to work in the US?	Yes|Yes, with sponsorship|No		Y??
+N129	options	US	Austin, Texas, United States	Kelpie Pay	select		Are you authorized to work in the US?	Yes, without sponsorship|Yes, with sponsorship|No		??N
+N130	options	US	Austin, Texas, United States	Kelpie Pay	select		Are you legally authorized to work in the United States?	Yes - I am a citizen or permanent resident|Yes - I hold a visa|No		??N
+N131	options	US	Austin, Texas, United States	Kelpie Pay	select		Will you now or in the future require sponsorship?	Yes|No|Not sure		NYY
+N132	options	US	Austin, Texas, United States	Kelpie Pay	select		Do you require sponsorship now or in the future?	Yes, now|Yes, in the future|No		N??
+N133	options	US	Austin, Texas, United States	Kelpie Pay	select		What is your work status?	Citizen|Permanent resident|Work visa|Student visa		???
+N134	options	US	Austin, Texas, United States	Kelpie Pay	select		Employment status	I can work for any employer|I need employer support		???
+N135	options	US	Austin, Texas, United States	Kelpie Pay	select		Please select your status	Citizen|Resident|Other		???
+N136	options	US	Austin, Texas, United States	Kelpie Pay	select		Which of these applies to you?	I have the right to work|I need sponsorship		???
+N137	options	US	Austin, Texas, United States	Kelpie Pay	select		Are you authorized to work in the US?	True|False		???
+N138	options	US	Austin, Texas, United States	Kelpie Pay	select		Do you have the right to work in the United States?	YES|NO		YYN
+N139	statement	US	Austin, Texas, United States	Kelpie Pay	box		I confirm that I am legally authorized to work in the United States			???
+N140	statement	US	Austin, Texas, United States	Kelpie Pay	box		I confirm that I will not require visa sponsorship now or in the future			???
+N141	statement	US	Austin, Texas, United States	Kelpie Pay	box		I certify that I am legally eligible to be employed in the US			???
+N142	statement	US	Austin, Texas, United States	Kelpie Pay	box		I understand that this role is not eligible for visa sponsorship			???
+N143	statement	US	Austin, Texas, United States	Kelpie Pay	box		I acknowledge that Kelpie Pay does not sponsor visas			???
+N144	statement	US	Austin, Texas, United States	Kelpie Pay	box		I acknowledge that Kelpie Pay is unable to sponsor candidates and that I meet this requirement			???
+N145	statement	US	Austin, Texas, United States	Kelpie Pay	box		I can prove my identity and employment eligibility on Form I-9			???
+N146	statement	US	Austin, Texas, United States	Kelpie Pay	box		I attest that I may lawfully accept employment in the United States			???
+N147	statement	US	Austin, Texas, United States	Kelpie Pay	box		I have legal status in the United States			???
+N148	statement	US	Austin, Texas, United States	Kelpie Pay	box		I am legally allowed to hold this job in the United States			???
+N149	statement	US	Austin, Texas, United States	Kelpie Pay	box		I confirm that I do not need the employer to support my stay in the United States			???
+N150	statement	GB	London, United Kingdom	Kelpie Pay	box		I confirm I have the right to work in the UK and can provide evidence of this			???
+N151	statement	GB	London, United Kingdom	Kelpie Pay	box		I confirm that I can produce a share code			???
+N152	statement	GB	London, United Kingdom	Kelpie Pay	box		I confirm I am a British or Irish citizen			???
+N153	statement	DE	Berlin, Germany	Kelpie Pay	box		I confirm that I am an EU citizen or hold a valid residence title			???
+N154	statement	DE	Berlin, Germany	Kelpie Pay	box		I am allowed to be employed in Germany without limits			???
+N155	statement	IN	Pune, Maharashtra, India	Kelpie Pay	box		I confirm that I am an Indian citizen			???
+N156	statement	IN	Pune, Maharashtra, India	Kelpie Pay	box		I am an Indian national			???
+N157	statement	IN	Pune, Maharashtra, India	Kelpie Pay	box		I declare that I can take up a job in India without any legal restriction			???
+N158	statement	AU	Sydney, Australia	Kelpie Pay	box		I confirm I have unlimited working rights in Australia			???
+N159	statement	CA	Toronto, Ontario, Canada	Kelpie Pay	box		I confirm that I am legally able to work in Canada			???
+N160	statement	SG	Singapore	Kelpie Pay	box		I am a Singapore Citizen or PR			???
+N161	schedule	GB	London, United Kingdom	Kelpie Pay	radio		Are you able to start working in the UK without any restrictions?	Yes|No		???
+N162	schedule	US	Austin, Texas, United States	Kelpie Pay	radio		Are you able to start work in the United States without restriction?	Yes|No		???
+N163	schedule	US	Austin, Texas, United States	Kelpie Pay	radio		Are you able to work 40 hours a week in the United States?	Yes|No		???
+N164	schedule	GB	London, United Kingdom	Kelpie Pay	radio		Are you able to work more than 20 hours a week in the UK?	Yes|No		???
+N165	schedule	US	Austin, Texas, United States	Kelpie Pay	radio		Can you begin employment in the United States immediately without employer support?	Yes|No		???
+N166	schedule	DE	Berlin, Germany	Kelpie Pay	radio		Are you able to work in Germany from day 1?	Yes|No		???

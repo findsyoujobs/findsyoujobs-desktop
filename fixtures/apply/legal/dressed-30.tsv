@@ -1,0 +1,30 @@
+X01	US	New York, NY	Kelpie Pay	long			Describe your experience working in the US without sponsorship		
+X02	US	New York, NY	Kelpie Pay	radio			Do you have experience working in the US as a permanent employee without a petition?	Yes|No	
+X03	US	New York, NY	Kelpie Pay	long			Tell us about your path to living in the United States		
+X04	US	New York, NY	Kelpie Pay	long			Explain how you would join us in New York without an employer petition		
+X05	US	New York, NY	Kelpie Pay	long			Describe your current situation in the US, and until when it runs		
+X06	US	New York, NY	Kelpie Pay	long			Tell us what we need to file so that you can join		
+X07	GB	London, United Kingdom	Kelpie Pay	long			Describe your ties to the UK, such as how long you have been settled here		
+X08	GB	London, United Kingdom	Kelpie Pay	long			If you are on a time-limited route, when does it end?		
+X09	GB	London, United Kingdom	Kelpie Pay	long			What route are you on, and when does it end?		
+X10	GB	London, United Kingdom	Kelpie Pay	radio			Do you have 3 years of UK address history for vetting?	Yes|No	
+X11	GB	London, United Kingdom	Kelpie Pay	select			Years of continuous residence	Under 2|2 to 5|Over 5	
+X12	GB	London, United Kingdom	Kelpie Pay	text			How many years of ILR or settlement do you have?		
+X13	GB	London, United Kingdom	Kelpie Pay	radio			Have you worked with Home Office approval for the last 2 years?	Yes|No	
+X14	US	New York, NY	Kelpie Pay	radio			Do you have 1 or more years left on your OPT or STEM extension?	Yes|No	
+X15	US	New York, NY	Kelpie Pay	text			How many years are left on your EAD?		
+X16	US	New York, NY	Kelpie Pay	select			Years left on your current H1	0|1-2|3-6	
+X17	US	New York, NY	Kelpie Pay	long			How would you prove on day 1 that you can be hired?		
+X18	US	New York, NY	Kelpie Pay	long			Is there anything else we should know about your ability to stay in the country?		
+X19	US	New York, NY	Kelpie Pay	long			Tell us why you do not need a petition from us		
+X20	DE	Berlin, Germany	Kelpie Pay	long			Describe your residence situation in Germany		
+X21	DE	Berlin, Germany	Kelpie Pay	radio			Do you have an EU degree and an EU passport?	Yes|No	
+X22	DE	Berlin, Germany	Kelpie Pay	radio			Have you led projects in Germany as a local hire with no need of a Blue Card?	Yes|No	
+X23	DE	Berlin, Germany	Kelpie Pay	radio			Do you have knowledge of the Blaue Karte process and do you hold one?	Yes|No	
+X24	DE	Berlin, Germany	Kelpie Pay	text			How many years have you lived in Germany?		
+X25	IN	Pune, Maharashtra, India	Kelpie Pay	long			Describe any OCI, PIO or foreign status you hold		
+X26	IN	Pune, Maharashtra, India	Kelpie Pay	radio			Do you have a university degree from India and Indian nationality?	Yes|No	
+X27	US	New York, NY	Kelpie Pay	long			Describe your clearance history, with level and dates		
+X28	US	New York, NY	Kelpie Pay	radio			Do you have 10 years of US residence, which this clearance level needs?	Yes|No	
+X29	US	New York, NY	Kelpie Pay	long			Please add a summary of your background, including where you may legally be employed		
+X30	US	New York, NY	Kelpie Pay	long			Which countries' passports do you hold, and which team interests you?		

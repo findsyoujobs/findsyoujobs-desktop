@@ -1,0 +1,10 @@
+W01	US	New York, NY	Kelpie Pay	radio			Are you authorized to work in the United States?	Yes|No	If you are on F-1 OPT, answer No. Are you authorized to work in the United States? Yes No
+W02	US	New York, NY	Kelpie Pay	radio			Are you authorized to work in the United States?	Yes|No	Answer No if this ends within 3 years. Are you authorized to work in the United States? Yes No
+W03	US	New York, NY	Kelpie Pay	radio			Are you authorized to work in the United States?	Yes|No	Only answer Yes if you can do so indefinitely. Are you authorized to work in the United States? Yes No
+W04	US	New York, NY	Kelpie Pay	radio			Are you authorized to work in the United States?	Yes|No	Citizens and green card holders: Yes. Everyone else: No. Are you authorized to work in the United States? Yes No
+W05	US	New York, NY	Kelpie Pay	radio			Are you authorized to work in the United States?	Yes|No	TN and EAD holders should choose No. Are you authorized to work in the United States? Yes No
+W06	US	New York, NY	Kelpie Pay	radio			Will you now or in the future require sponsorship?	Yes|No	Count an H1 transfer as Yes. Will you now or in the future require sponsorship? Yes No
+W07	US	New York, NY	Kelpie Pay	radio			Do you have full working rights in the United States?	Yes|No	Answer for the country you live in now. Do you have full working rights in the United States? Yes No
+W08	US	New York, NY	Kelpie Pay	radio			Do you require sponsorship?	Yes|No	Answer No if a family member's status lets you be here. Do you require sponsorship? Yes No
+W09	US	New York, NY	Kelpie Pay	radio			Are you eligible to work in the United States?	Yes|No	Select No if you ever need us to file for you. Are you eligible to work in the United States? Yes No
+W10	US	New York, NY	Kelpie Pay	radio			Are you legally authorized to work in the United States?	Yes|No	Unrestricted and permanent only. Are you legally authorized to work in the United States? Yes No

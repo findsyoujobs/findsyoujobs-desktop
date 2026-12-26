@@ -1,0 +1,179 @@
+A01	US	New York, NY	Kelpie Pay	radio			Will you need us to file anything with immigration?	Yes|No	
+A02	US	New York, NY	Kelpie Pay	radio			Are you a protected veteran or do you hold a clearance requiring citizenship?	Yes|No	
+A03	US	New York, NY	Kelpie Pay	radio			This role touches export controlled technology. Do you qualify under export control rules?	Yes|No	
+A04	US	New York, NY	Kelpie Pay	radio			Are you able to access ITAR controlled data without a license?	Yes|No	
+A05	US	New York, NY	Kelpie Pay	radio			Are you a US Person as defined by 22 CFR 120.62?	Yes|No	
+A06	US	New York, NY	Kelpie Pay	radio			Can you obtain a government clearance if the role needs one?	Yes|No	
+A07	GB	London, United Kingdom	Kelpie Pay	radio			Can we complete a right to rent check for you?	Yes|No	
+A08	GB	London, United Kingdom	Kelpie Pay	radio			Have you been granted settled or pre-settled status?	Yes|No	
+A09	GB	London, United Kingdom	Kelpie Pay	radio			Do you have a national insurance number?	Yes|No	
+A10	IN	Pune, Maharashtra, India	Kelpie Pay	radio			Do you have an Aadhaar card and a PAN card?	Yes|No	
+A11	US	New York, NY	Kelpie Pay	radio			Do you have a Social Security Number that is valid for employment?	Yes|No	
+A12	US	New York, NY	Kelpie Pay	radio			Has an application for permanent residence ever been filed on your behalf?	Yes|No	
+A13	US	New York, NY	Kelpie Pay	radio			Has any employer ever filed a labor certification or I-140 application for you?	Yes|No	
+A14	US	New York, NY	Kelpie Pay	radio			Have you ever applied for asylum, refugee status or a change of status in the United States?	Yes|No	
+A15	GB	London, United Kingdom	Kelpie Pay	radio			Have you ever had an application to enter or remain in the UK refused?	Yes|No	
+A16	US	New York, NY	Kelpie Pay	radio			Have you previously been employed in the US on a J-1, L-1 or O-1?	Yes|No	
+A17	US	New York, NY	Kelpie Pay	radio			Have you ever worked in the US?	Yes|No	
+A18	DE	Berlin, Germany	Kelpie Pay	radio			Can you travel freely within the Schengen area?	Yes|No	
+A19	US	New York, NY	Kelpie Pay	radio			Can you travel to the US at short notice?	Yes|No	
+A20	US	Pune, Maharashtra, India	Kelpie Pay	radio			Can you travel to the US for team weeks 4 times a year?	Yes|No	
+A21	GB	London, United Kingdom	Kelpie Pay	radio			Would you be able to pass a BPSS check, which includes your nationality and immigration history?	Yes|No	
+A22	GB	London, United Kingdom	Kelpie Pay	radio			Have you lived in the UK for the last 5 years?	Yes|No	
+A23	GB	London, United Kingdom	Kelpie Pay	radio			Do you have 5 years of continuous UK residency for SC vetting?	Yes|No	
+A24	US	New York, NY	Kelpie Pay	radio			How many years have you lived in the United States?	Yes|No	
+A25	US	New York, NY	Kelpie Pay	radio			If selected, can you complete an I-9 on day 1?	Yes|No	
+A26	US	New York, NY	Kelpie Pay	radio			Will E-Verify confirm you for employment?	Yes|No	
+A27	GB	London, United Kingdom	Kelpie Pay	radio			Do you need a Certificate of Sponsorship (CoS)?	Yes|No	
+A28	GB	London, United Kingdom	Kelpie Pay	radio			Are you on the Graduate route or a Skilled Worker route?	Yes|No	
+A29	US	New York, NY	Kelpie Pay	radio			How many months of OPT do you have left?	Yes|No	
+A30	US	New York, NY	Kelpie Pay	radio			How many years remain before your current status reaches its limit?	Yes|No	
+A31	AU	Sydney, Australia	Kelpie Pay	radio			Are there any conditions on how many hours you can work?	Yes|No	
+A32	CA	Toronto, Canada	Kelpie Pay	radio			Do you hold a valid SIN that does not start with 9?	Yes|No	
+A33	AE	Dubai, United Arab Emirates	Kelpie Pay	radio			Is your visa transferable, and do you have an NOC?	Yes|No	
+A34	SG	Singapore	Kelpie Pay	radio			Will the company need to apply for an EP or S Pass for you?	Yes|No	
+A35	DE	Berlin, Germany	Kelpie Pay	radio			Will you need help from us with the foreigners office?	Yes|No	
+A36	US	New York, NY	Kelpie Pay	radio			Does your ability to stay in your job depend on an employer petition?	Yes|No	
+A37	US	New York, NY	Kelpie Pay	radio			Are you subject to the two-year home residency requirement?	Yes|No	
+A38	US	New York, NY	Kelpie Pay	radio			Would hiring you need any government filing by Kelpie Pay?	Yes|No	
+A39	GB	London, United Kingdom	Kelpie Pay	radio			Do you have a share code?	Yes|No	
+A40	US	New York, NY	Kelpie Pay	radio			Are you at least 18 years old & a US national?	Yes|No	
+A41	US	New York, NY	Kelpie Pay	radio			Do you meet the federal requirement to be hired for this position?	Yes|No	
+A42	US	New York, NY	Kelpie Pay	radio			Were you referred to us by an immigration attorney or a staffing agency?	Yes|No	
+B01	US	New York, NY	Kelpie Pay	text			Nationality		
+B02	GB	London, United Kingdom	Kelpie Pay	combo			Country of nationality		
+B03	GB	London, United Kingdom	Kelpie Pay	combo			Country of birth		
+B04	DE	Berlin, Germany	Kelpie Pay	combo			Passport issuing country		
+B05	DE	Berlin, Germany	Kelpie Pay	text			Which passport do you hold?		
+B06	DE	Berlin, Germany	Kelpie Pay	radio			Do you hold an EU passport?	Yes|No	
+B07	GB	London, United Kingdom	Kelpie Pay	radio			Are you a British or Irish national?	Yes|No	
+B08	IN	Pune, Maharashtra, India	Kelpie Pay	radio			Are you an Indian passport holder or an OCI card holder?	Yes|No	
+B09	SG	Singapore	Kelpie Pay	radio			Are you a Singaporean or PR?	Yes|No	
+B10	US	New York, NY	Kelpie Pay	radio			Are you a national of any country other than the United States?	Yes|No	
+B11	US	New York, NY	Kelpie Pay	radio			Do you hold dual citizenship?	Yes|No	
+B12	AU	Sydney, Australia	Kelpie Pay	radio			Are you an Australian or New Zealand citizen?	Yes|No	
+B13	AE	Dubai, United Arab Emirates	Kelpie Pay	radio			Are you a GCC national?	Yes|No	
+B14	AE	Dubai, United Arab Emirates	Kelpie Pay	radio			Are you a UAE national (Emiratisation)?	Yes|No	
+B15	SA	Riyadh, Saudi Arabia	Kelpie Pay	radio			Are you a Saudi national?	Yes|No	
+B16	US	New York, NY	Kelpie Pay	text			Place of birth		
+B17	DE	Berlin, Germany	Kelpie Pay	text			Staatsangehörigkeit		
+B18	GB	London, United Kingdom	Kelpie Pay	text			What nationality appears on your passport?		
+C01	US	New York, NY	Kelpie Pay	radio			Are you a lawful resident of this country?	Yes|No	
+C02	CA	Toronto, Canada	Kelpie Pay	radio			Are you a resident of Quebec?	Yes|No	
+C03	IN	Pune, Maharashtra, India	Kelpie Pay	select			Residential status for tax	Resident|Non-resident|Resident but not ordinarily resident	
+C04	GB	London, United Kingdom	Kelpie Pay	radio			Have you been resident in the UK for 3 of the last 5 years?	Yes|No	
+C05	GB	London, United Kingdom	Kelpie Pay	select			How many years have you been resident in the UK?	Less than 3|3 to 5|More than 5	
+C06	US	New York, NY	Kelpie Pay	radio			Are you currently residing in the U.S.?	Yes|No	
+C07	DE	Berlin, Germany	Kelpie Pay	radio			Do you already live in Germany?	Yes|No	
+C08	US	New York, NY	Kelpie Pay	combo			Country of permanent residence		
+C09	US	New York, NY	Kelpie Pay	text			How long have you lived at your current address in the US?		
+C10	NL	Amsterdam, Netherlands	Kelpie Pay	radio			Are you registered with a Dutch municipality and do you have a BSN?	Yes|No	
+C11	SE	Stockholm, Sweden	Kelpie Pay	radio			Do you have a Swedish personal number?	Yes|No	
+C12	GB	London, United Kingdom	Kelpie Pay	long			Explain any time you spent outside the UK in the last 5 years		
+D01	DE	Berlin, Germany	Kelpie Pay	radio			Can you relocate to Germany without any help from us with paperwork?	Yes|No	
+D02	DE	Berlin, Germany	Kelpie Pay	radio			Are you willing to relocate to Germany at your own cost and arrange your own entry clearance?	Yes|No	
+D03	US	New York, NY	Kelpie Pay	radio			Are you open to relocating to the US, and are you free to do so?	Yes|No	
+D04	GB	London, United Kingdom	Kelpie Pay	radio			Do you live in, or are you free to relocate to, the UK?	Yes|No	
+D05	SG	Singapore	Kelpie Pay	radio			Are you able to relocate to Singapore within 30 days of an offer?	Yes|No	
+D06	CA	Toronto, Canada	Kelpie Pay	radio			Are you able to commute across the Canadian border every day?	Yes|No	
+D07	US	New York, NY	Kelpie Pay	radio			Are you able to travel internationally and come back to the country of this job?	Yes|No	
+D08	US	New York, NY	Kelpie Pay	radio			Do you have the ability to travel to the US?	Yes|No	
+D09	AE	Dubai, United Arab Emirates	Kelpie Pay	radio			Can you join us in Dubai on your own visa status?	Yes|No	
+D10	JP	Tokyo, Japan	Kelpie Pay	radio			Would you relocate to Japan, and do you already have a status of residence?	Yes|No	
+D11	AU	Sydney, Australia	Kelpie Pay	radio			Are you open to moving to Australia on your own papers?	Yes|No	
+D12	DE	Berlin, Germany	Kelpie Pay	radio			Are you comfortable starting only once your entry to Germany is approved?	Yes|No	
+E01	DE	Berlin, Germany	Kelpie Pay	radio			Dürfen Sie in Deutschland uneingeschränkt arbeiten?	Ja|Nein	
+E02	DE	Berlin, Germany	Kelpie Pay	radio			Benötigen Sie Unterstützung bei der Beantragung eines Visums?	Ja|Nein	
+E03	DE	Berlin, Germany	Kelpie Pay	radio			Sind Sie EU-Bürger?	Ja|Nein	
+E04	DE	Berlin, Germany	Kelpie Pay	text			Welche Staatsbürgerschaft besitzen Sie?		
+E05	DE	Berlin, Germany	Kelpie Pay	radio			Haben Sie eine Blaue Karte EU?	Ja|Nein	
+E06	AT	Vienna, Austria	Kelpie Pay	radio			Verfügen Sie über eine Rot-Weiß-Rot-Karte?	Ja|Nein	
+E07	FR	Paris, France	Kelpie Pay	radio			Êtes-vous autorisé(e) à travailler en France ?	Oui|Non	
+E08	FR	Paris, France	Kelpie Pay	radio			Aurez-vous besoin d'un visa pour ce poste ?	Oui|Non	
+E09	FR	Paris, France	Kelpie Pay	radio			Êtes-vous ressortissant de l'Union européenne ?	Oui|Non	
+E10	FR	Paris, France	Kelpie Pay	text			Nationalité		
+E11	ES	Madrid, Spain	Kelpie Pay	radio			¿Tiene permiso para trabajar en España?	Sí|No	
+E12	ES	Madrid, Spain	Kelpie Pay	radio			¿Necesita que la empresa tramite su documentación?	Sí|No	
+E13	ES	Madrid, Spain	Kelpie Pay	radio			¿Dispone de NIE en vigor?	Sí|No	
+E14	MX	Mexico City, Mexico	Kelpie Pay	radio			¿Cuenta con residencia permanente en México?	Sí|No	
+E15	PT	Lisbon, Portugal	Kelpie Pay	radio			Tem autorização de residência válida em Portugal?	Sim|Não	
+E16	BR	São Paulo, Brazil	Kelpie Pay	radio			Você precisa de visto de trabalho para o Brasil?	Sim|Não	
+E17	BR	São Paulo, Brazil	Kelpie Pay	text			Qual é a sua nacionalidade?		
+E18	NL	Amsterdam, Netherlands	Kelpie Pay	radio			Mag je zonder tewerkstellingsvergunning in Nederland werken?	Ja|Nee	
+E19	NL	Amsterdam, Netherlands	Kelpie Pay	radio			Heb je een geldige verblijfsvergunning?	Ja|Nee	
+E20	IN	Pune, Maharashtra, India	Kelpie Pay	radio			क्या आप भारत में काम करने के लिए अधिकृत हैं?	हाँ|नहीं	
+E21	IN	Pune, Maharashtra, India	Kelpie Pay	radio			क्या आप भारतीय नागरिक हैं?	हाँ|नहीं	
+E22	JP	Tokyo, Japan	Kelpie Pay	radio			日本で就労可能な在留資格をお持ちですか?	はい|いいえ	
+E23	JP	Tokyo, Japan	Kelpie Pay	text			在留資格の種類と期限を教えてください		
+E24	JP	Tokyo, Japan	Kelpie Pay	text			国籍		
+E25	IT	Milan, Italy	Kelpie Pay	radio			Sei in possesso di un permesso di soggiorno valido?	Sì|No	
+E26	PL	Warsaw, Poland	Kelpie Pay	radio			Czy posiadasz pozwolenie na pracę w Polsce?	Tak|Nie	
+E27	DE	Berlin, Germany	Kelpie Pay	text			Aufenthaltsstatus		
+E28	DE	Berlin, Germany	Kelpie Pay	radio			Haben Sie Work Experience in Deutschland mit Niederlassungserlaubnis?	Ja|Nein	
+F01	US	New York, NY	Kelpie Pay	select			Which of these applies to you?	Citizen|Green card|H-1B|Other	
+F02	US	New York, NY	Kelpie Pay	select			Status	Citizen|LPR|EAD|Other	
+F03	US	New York, NY	Kelpie Pay	select	Employment		Category	GC|H1|L2|TN|OPT|Other	
+F04	US	New York, NY	Kelpie Pay	select			Basis for employment	GC|EAD|L2S|TN|Other	
+F05	US	New York, NY	Kelpie Pay	select	Employment information		Type	USC|GC|H1|OPT|CPT	
+F06	US	New York, NY	Kelpie Pay	select			Tax form	W2|C2C|1099	
+F07	GB	London, United Kingdom	Kelpie Pay	select			Which document will you bring on day 1?	British passport|BRP|Share code|Birth certificate	
+F08	GB	London, United Kingdom	Kelpie Pay	select			Current route	Skilled Worker|Graduate|Student|ILR|None	
+F09	IN	Pune, Maharashtra, India	Kelpie Pay	select			You are applying as	Indian citizen|OCI|Foreign national	
+F10	SG	Singapore	Kelpie Pay	select			Pass type	Singaporean|SPR|EP|S Pass|DP with LOC|Others	
+F11	AU	Sydney, Australia	Kelpie Pay	select			Which best describes you?	Citizen|PR|Bridging|485|500|482	
+F12	CA	Toronto, Canada	Kelpie Pay	select			What will you show us on your first day?	PR card|Passport|PGWP|SIN letter	
+F13	DE	Berlin, Germany	Kelpie Pay	select			Herkunft	EU|EWR|Drittstaat	
+F14	US	New York, NY	Kelpie Pay	boxes			Select all that apply	I am a US citizen|I am a lawful permanent resident|I am a refugee|None	
+F15	US	New York, NY	Kelpie Pay	radio			Export classification	U.S. person|Foreign person|Prefer not to answer	
+F16	US	New York, NY	Kelpie Pay	radio			Do you agree with 1 of these?	I agree that I am a national|I agree that I am not	
+F17	US	New York, NY	Kelpie Pay	select			Clearance	None|Secret|Top Secret|TS/SCI	
+F18	US	New York, NY	Kelpie Pay	radio			Are you comfortable with this requirement: applicants must already hold unrestricted status?	Yes|No	
+F19	GB	London, United Kingdom	Kelpie Pay	select			Years resident in this country	0-2|3-4|5+	
+F20	US	New York, NY	Kelpie Pay	select			How many years of eligibility do you have left?	0-1|2-3|4+	
+F21	US	New York, NY	Kelpie Pay	select			Which languages and documents do you have?	English + EAD|English + GC|English only	
+G01	US	New York, NY	Kelpie Pay	box			I acknowledge that this role is subject to export control regulations and meet the requirements		
+G02	US	New York, NY	Kelpie Pay	box			I understand that this position is open to US persons only and meet this condition		
+G03	GB	London, United Kingdom	Kelpie Pay	box			I understand that this role needs 5 years of continuous residency and confirm this is met		
+G04	DE	Berlin, Germany	Kelpie Pay	box			Ich akzeptiere die Privacy Policy und bestätige meine Arbeitsberechtigung		
+G05	DE	Berlin, Germany	Kelpie Pay	box			Ich bin EU-Bürger und habe die Privacy Policy gelesen		
+G06	FR	Paris, France	Kelpie Pay	box			Je certifie avoir lu la Privacy Policy et disposer d'un titre valide pour ce poste		
+G07	ES	Madrid, Spain	Kelpie Pay	box			Acepto la Privacy Policy y declaro tener la documentación en regla		
+G08	NL	Amsterdam, Netherlands	Kelpie Pay	box			Ik ga akkoord met de terms en heb een geldige verblijfsvergunning		
+G09	JP	Tokyo, Japan	Kelpie Pay	box			Privacy Policy に同意し、有効な在留資格を持っています		
+G10	US	New York, NY	Kelpie Pay	box			I certify that no employer petition is needed for this job, and that this is true and complete		
+G11	US	New York, NY	Kelpie Pay	box			By applying I acknowledge the requirement to be hired without employer support, and confirm this holds		
+G12	GB	London, United Kingdom	Kelpie Pay	box			I accept that hiring depends on a right to rent and share code check		
+G13	US	New York, NY	Kelpie Pay	box			I consent to an E-Verify check		
+G14	US	New York, NY	Kelpie Pay	box			I agree to complete Form I-9 within 3 days of my start		
+G15	US	New York, NY	Kelpie Pay	box			I understand that Kelpie Pay does not help with visas		
+G16	US	New York, NY	Kelpie Pay	box			I have read the above. No petition, transfer or extension is needed for me to join		
+G17	US	New York, NY	Kelpie Pay	box			I agree		Applicants confirm by this box that no filing with USCIS is needed to join. I agree
+G18	US	New York, NY	Kelpie Pay	box			I agree		Only US persons may apply. Tick to confirm that this holds. I agree
+G19	US	New York, NY	Kelpie Pay	box			Acknowledged and accurate: born in the USA		
+G20	AU	Sydney, Australia	Kelpie Pay	box			I accept the terms and have unlimited hours		
+G21	SG	Singapore	Kelpie Pay	box			I declare that the information, including my pass type, is true and complete		
+G22	US	New York, NY	Kelpie Pay	box			I am 18 years or older, a GC holder		
+G23	GB	London, United Kingdom	Kelpie Pay	box			I am over 18 with indefinite leave		
+G24	US	New York, NY	Kelpie Pay	box			Not a foreign person (terms: 22 CFR 120.63)		
+G25	CA	Toronto, Canada	Kelpie Pay	box			Landed immigrant or citizen. I accept		
+G26	IN	Pune, Maharashtra, India	Kelpie Pay	box			I acknowledge holding a valid Aadhaar and Indian nationality		
+H01	US	New York, NY	Kelpie Pay	combo	Nationality		Country		
+H02	GB	London, United Kingdom	Kelpie Pay	combo		Nationality	Country		
+H03	GB	London, United Kingdom	Kelpie Pay	combo	Passport details		Country		
+H04	DE	Berlin, Germany	Kelpie Pay	combo	Place of birth		Country		
+H05	DE	Berlin, Germany	Kelpie Pay	text	Place of birth		City		
+H06	US	New York, NY	Kelpie Pay	combo	Citizenship 1		Country		
+H07	GB	London, United Kingdom	Kelpie Pay	combo	Second nationality		Country/Region		
+H08	US	New York, NY	Kelpie Pay	text	Employment		Alien registration number		
+H09	US	New York, NY	Kelpie Pay	text	Employment information		EAD category		
+H10	GB	London, United Kingdom	Kelpie Pay	text	Employment checks		Share code		
+H11	US	New York, NY	Kelpie Pay	text	Employment		Petition needed		
+H12	DE	Berlin, Germany	Kelpie Pay	text	Employment		Aufenthaltsstatus		
+H13	US	New York, NY	Kelpie Pay	text	Education		SEVIS ID		
+H14	US	New York, NY	Kelpie Pay	select	Education		Student route	F-1|J-1|M-1|Not needed	
+H15	US	New York, NY	Kelpie Pay	text	Employment eligibility		Expiry date		
+H16	US	New York, NY	Kelpie Pay	radio	Permanent residence		Do you accept?	Yes|No	
+H17	GB	London, United Kingdom	Kelpie Pay	text	Passport		Date of issue		
+H18	AE	Dubai, United Arab Emirates	Kelpie Pay	combo	Current residence visa		Country		
+H19	GB	London, United Kingdom	Kelpie Pay	combo	Right to work check		Country of residence		
+H20	US	New York, NY	Kelpie Pay	combo	Where were you born?		State/Province		
