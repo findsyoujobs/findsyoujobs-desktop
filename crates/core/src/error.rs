@@ -197,6 +197,7 @@ impl From<SourceError> for CoreError {
                 ErrorCode::BoardUnknown
             }
             SourceError::BoardClosed { .. } => ErrorCode::BoardClosed,
+            SourceError::PostingGone { .. } => ErrorCode::PostingClosed,
             SourceError::NotPublic { .. } | SourceError::Unreachable { .. } => {
                 ErrorCode::BoardUnreachable
             }
