@@ -320,3 +320,50 @@ async fn a_posting_whose_text_alone_changes_stays_in_step_with_the_search() -> O
     }
     Ok(())
 }
+
+#[tokio::test]
+async fn r5_10_a_job_left_out_for_its_age_comes_into_the_list_when_its_board_posts_it_again()
+-> Outcome {
+    let posted = |at: &str| [greenhouse_job(1, "Engineer", "Pune", at)];
+    let boards = Boards::default();
+    boards.list(GREENHOUSE_API, &posted("2026-10-01T00:00:00Z"));
+    let app = App::open(boards).await?;
+    app.follow(&[GREENHOUSE]).await?;
+    app.call("prefs.save", json!({ "freshness_days": 14 }))
+        .await?;
+    app.scan().await?;
+    assert_eq!(app.titles(json!({})).await?, [""; 0]);
+    app.boards
+        .list(GREENHOUSE_API, &posted("2026-12-24T00:00:00Z"));
+    app.scan().await?;
+    let again = only_job(&app).await?;
+    let new_date = NOW - 9 * 60 * 60 * 1_000;
+    assert_eq!(again["posted_at"], new_date);
+    let list = app.call("jobs.list", json!({})).await?;
+    assert_eq!(list["to_score"], 1);
+
+    let mut undated = greenhouse_job(1, "Engineer", "Berlin", "");
+    undated["first_published"] = Value::Null;
+    app.boards.list(GREENHOUSE_API, &[undated]);
+    app.scan().await?;
+    let undated = only_job(&app).await?;
+    assert_eq!(
+        (&undated["location"], &undated["posted_at"]),
+        (&json!("Berlin"), &json!(new_date)),
+        "a board that names no date leaves the one it named"
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_new_date_alone_leaves_the_score_as_it_is() -> Outcome {
+    let (app, _fake) = scored().await?;
+    let mut again = engineer("Engineer", "Pune", "");
+    again["first_published"] = json!("2026-12-23T00:00:00Z");
+    app.boards.list(GREENHOUSE_API, &[again]);
+    app.scan().await?;
+    let job = only_job(&app).await?;
+    assert_eq!(job["posted_at"], NOW - DAY - 9 * 60 * 60 * 1_000);
+    assert_eq!(job["fit"]["out_of_date"], Value::Null);
+    Ok(())
+}

@@ -39,13 +39,14 @@ const REFRESH: &str = "UPDATE jobs SET
         title = :title, company = :company, location_text = :location_text, workplace = :workplace,
         description = :description, fingerprint = :fingerprint, salary_text = :salary_text,
         salary_min = :salary_min, salary_max = :salary_max, salary_currency = :salary_currency,
-        posted_at = ifnull(posted_at, :posted_at), job_types = :job_types,
+        posted_at = ifnull(:posted_at, posted_at), job_types = :job_types,
         trust_flags = :trust_flags, search_text = :search_text, role_key = :role_key,
         score_attempts = 0, score_error = NULL, text_error = iif(:description = '', text_error, NULL)
     WHERE canonical_url = :canonical_url AND board_url IS :board_url
         AND (title <> :title OR company <> :company OR location_text <> :location_text
             OR workplace <> :workplace OR description <> :description
-            OR salary_text <> :salary_text OR job_types <> :job_types)
+            OR salary_text <> :salary_text OR job_types <> :job_types
+            OR posted_at IS NOT ifnull(:posted_at, posted_at))
     RETURNING id";
 const FOUND: &str = "SELECT id, canonical_url, board_url, title, company, location_text, workplace,
         job_types, description, posted_at, ingested_at, salary_min, salary_max, salary_currency,
