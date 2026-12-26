@@ -497,3 +497,31 @@ async fn r5_9_a_left_out_job_is_no_duplicate_of_a_job_in_the_list() -> Outcome {
     assert_eq!(app.jobs(json!({})).await?[0]["is_duplicate"], false);
     Ok(())
 }
+
+/// A save of the search judges every stored job, so what it writes decides how long it takes.
+#[tokio::test]
+async fn r5_10_a_save_of_the_search_writes_only_the_jobs_that_move() -> Outcome {
+    let boards = Boards::default();
+    let jobs: Vec<Value> = (1..=20)
+        .map(|number| at(number, "Pilot", if number == 1 { "Berlin" } else { "Pune" }))
+        .collect();
+    boards.list(GREENHOUSE_API, &jobs);
+    let app = App::wanting_a_pilot(boards, GREENHOUSE).await?;
+    let written = async || -> Result<i64, Box<dyn Error>> {
+        let count =
+            |db: &Connection| Ok(db.query_row("SELECT total_changes()", [], |row| row.get(0))?);
+        Ok(app.ctx.store.write(count).await?)
+    };
+    let mut rows = Vec::new();
+    for change in [
+        pune(),
+        json!({ "places": [pune()["places"][0], berlin()["places"][0]] }),
+        json!({ "titles": ["Zookeeper"] }),
+    ] {
+        let before = written().await?;
+        app.call("prefs.save", change).await?;
+        rows.push(written().await? - before);
+    }
+    assert_eq!(rows, [1, 2, 21], "the search, and each job that moves");
+    Ok(())
+}
