@@ -25,10 +25,11 @@ use process_wrap::tokio::{ChildWrapper, CommandWrap};
 #[cfg(windows)]
 use process_wrap::tokio::{JobObject, KillOnDrop};
 use serde::Deserialize;
-use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWriteExt, BufReader};
+use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::process::Command;
-use tokio::sync::{Mutex, RwLock, Semaphore, SemaphorePermit};
+use tokio::sync::{Mutex, Semaphore, SemaphorePermit};
 use tokio_util::sync::CancellationToken;
+use tokio_util::task::TaskTracker;
 
 use super::http::{REPLY_LIMIT, read_json, timeout, too_large};
 use super::left;
@@ -85,12 +86,12 @@ enum Looks {
     NowhereWithout(&'static str),
 }
 
-/// The programs that run now. Each holds `programs` open for reading, and has a file in `records` for the
-/// next start of the app.
+/// The programs that run now. `programs` tracks each until all it started ended and its folder is gone. Each
+/// has a file in `records` for the next start of the app.
 struct Running {
     records: PathBuf,
     quit: CancellationToken,
-    programs: RwLock<()>,
+    programs: TaskTracker,
     /// 1 for each call that a plan may run now.
     turns: Semaphore,
 }
@@ -101,7 +102,7 @@ impl Running {
         &self,
         work: impl Future<Output = Result<T, CoreError>>,
     ) -> Result<T, CoreError> {
-        let _program = self.programs.read().await;
+        let _program = self.programs.token();
         tokio::select! {
             biased;
             () = self.quit.cancelled() => {
@@ -141,7 +142,7 @@ impl Tools {
             running: Arc::new(Running {
                 records: data_folder.join("tools"),
                 quit: CancellationToken::new(),
-                programs: RwLock::default(),
+                programs: TaskTracker::new(),
                 turns: Semaphore::new(MOST_AT_ONCE.into()),
             }),
         }
@@ -174,7 +175,7 @@ impl Tools {
             Looks::In(path) => path.clone(),
             #[cfg(unix)]
             Looks::WhereThisShellDoes(shell) => {
-                let path = path_of(clock, shell, &self.running.records);
+                let path = path_of(clock, shell, &self.running);
                 self.running.unless_quit(path).await?
             }
             Looks::NowhereWithout(name) => {
@@ -191,7 +192,8 @@ impl Tools {
     pub async fn quit(&self) {
         self.running.quit.cancel();
         self.running.turns.close();
-        drop(self.running.programs.write().await);
+        self.running.programs.close();
+        self.running.programs.wait().await;
     }
 }
 
@@ -218,7 +220,7 @@ fn can_run(program: &Path) -> bool {
 }
 
 #[cfg(unix)]
-async fn path_of(clock: &Clock, shell: &Path, records: &Path) -> Result<OsString, CoreError> {
+async fn path_of(clock: &Clock, shell: &Path, running: &Running) -> Result<OsString, CoreError> {
     let print = format!("printf '\\n%s\\n' {NEXT_IS_THE_PATH}; /usr/bin/printenv PATH");
     let start = Start {
         args: vec!["-ilc".to_owned(), print],
@@ -233,7 +235,7 @@ async fn path_of(clock: &Clock, shell: &Path, records: &Path) -> Result<OsString
         Ok(ControlFlow::Continue(()))
     };
     let said = clock
-        .within(Deadline::CLI_STATUS, run(shell, None, records, start, hear))
+        .within(Deadline::CLI_STATUS, run(shell, None, running, start, hear))
         .await
         .map_err(|TimedOut| timeout("the shell did not name its folders before the deadline"))??;
     let path = match said {
@@ -320,9 +322,8 @@ impl Installed {
         start: Start,
         hear: impl FnMut(&[u8]) -> Result<ControlFlow<T>, CoreError>,
     ) -> Result<End<T>, CoreError> {
-        let records = &self.running.records;
         let ended = async {
-            let run = run(&self.program, Some(&self.path), records, start, hear);
+            let run = run(&self.program, Some(&self.path), &self.running, start, hear);
             clock
                 .within(limit, run)
                 .await
@@ -374,16 +375,17 @@ enum Stop<T> {
 }
 
 /// Runs a program. `claude` gets a `path` and only what [`PASSED_ON`] names. The candidate's own shell, which
-/// is asked for that path, gets the environment as the app has it.
+/// is asked for that path, gets the environment as the app has it. A caller that drops this stops the
+/// program too, and [`end`] goes on without it.
 async fn run<T>(
     program: &Path,
     path: Option<&OsStr>,
-    records: &Path,
+    running: &Running,
     start: Start,
     mut hear: impl FnMut(&[u8]) -> Result<ControlFlow<T>, CoreError>,
 ) -> Result<End<T>, CoreError> {
     let broken = |error: io::Error| unknown(&format!("{} broke: {error}", program.display()));
-    let folder = Folder::new(records, start.system.as_deref()).map_err(broken)?;
+    let folder = Folder::new(&running.records, start.system.as_deref()).map_err(broken)?;
     let started = spawn(program, |command| {
         command
             .args(&start.args)
@@ -396,20 +398,14 @@ async fn run<T>(
             command.env_clear().envs(kept).env("PATH", path);
         }
     });
-    let (mut tree, stderr) = started.map_err(broken)?;
-    let started = (
-        tree.child.id(),
-        tree.child.stdin().take(),
-        tree.child.stdout().take(),
-    );
+    let (mut child, stderr) = started.map_err(broken)?;
+    let started = (child.id(), child.stdin().take(), child.stdout().take());
     let (Some(id), Some(mut stdin), Some(stdout)) = started else {
         return Err(unknown("a program started with no number or no pipes"));
     };
-
-    let keep = async {
-        let kept = left::keep(&folder.record, &folder.path, id).await;
-        kept.map_err(|error| Stop::Failed(broken(error)))
-    };
+    let stop = CancellationToken::new();
+    let program_ends = running.programs.spawn(end(child, id, folder, stop.clone()));
+    let stop = stop.drop_guard();
 
     let tell = async {
         if let Err(error) = stdin.write_all(start.input.as_bytes()).await {
@@ -447,17 +443,25 @@ async fn run<T>(
         }
         Ok(String::from_utf8_lossy(&words).into_owned())
     };
-    let end = async {
-        let ended = tree.end().await;
-        ended.map_err(|error| Stop::Failed(broken(error)))
-    };
-    match tokio::try_join!(keep, tell, listen, complain, end) {
-        Ok(((), (), (), err, status)) => Ok(End::Quit(Quit {
-            code: status.code(),
+    let heard = tokio::try_join!(tell, listen, complain);
+    if heard.is_err() {
+        drop(stop);
+    }
+    let ended = program_ends.await.map_err(io::Error::from).flatten();
+    match heard {
+        Ok(((), (), err)) => Ok(End::Quit(Quit {
+            code: ended.map_err(broken)?.code(),
             err,
         })),
-        Err(Stop::Said(said)) => Ok(End::Said(said)),
-        Err(Stop::Failed(error)) => Err(error),
+        Err(why) => {
+            if let Err(error) = ended {
+                eprintln!("{} did not end well: {error}", program.display());
+            }
+            match why {
+                Stop::Said(said) => Ok(End::Said(said)),
+                Stop::Failed(error) => Err(error),
+            }
+        }
     }
 }
 
@@ -479,7 +483,7 @@ static START: std::sync::Mutex<()> = std::sync::Mutex::new(());
 fn spawn(
     program: &Path,
     set_up: impl FnOnce(&mut Command),
-) -> io::Result<(Tree, impl AsyncRead + Unpin)> {
+) -> io::Result<(Box<dyn ChildWrapper>, tokio::net::UnixStream)> {
     let _my_turn = START.lock().unwrap_or_else(PoisonError::into_inner);
     let (ours, theirs) = UnixStream::pair()?;
     let mut command = CommandWrap::with_new("/bin/sh", |command| {
@@ -487,9 +491,9 @@ fn spawn(
         command.stderr(OwnedFd::from(theirs));
         set_up(command);
     });
-    let tree = Tree::of(command.wrap(ProcessSession))?;
+    let child = command.wrap(ProcessSession).spawn()?;
     ours.set_nonblocking(true)?;
-    Ok((tree, tokio::net::UnixStream::from_std(ours)?))
+    Ok((child, tokio::net::UnixStream::from_std(ours)?))
 }
 
 /// Starts a program that ends with the app, and gives its standard error. Only the app holds the job
@@ -498,56 +502,46 @@ fn spawn(
 fn spawn(
     program: &Path,
     set_up: impl FnOnce(&mut Command),
-) -> io::Result<(Tree, impl AsyncRead + Unpin)> {
+) -> io::Result<(Box<dyn ChildWrapper>, tokio::process::ChildStderr)> {
     let mut command = CommandWrap::with_new(program, |command| {
         command.stderr(Stdio::piped());
         set_up(command);
     });
-    let mut tree = Tree::of(command.wrap(KillOnDrop).wrap(JobObject))?;
-    let stderr = tree.child.stderr().take();
+    let mut child = command.wrap(KillOnDrop).wrap(JobObject).spawn()?;
+    let stderr = child.stderr().take();
     let stderr = stderr.ok_or_else(|| io::Error::other("it has no standard error"))?;
-    Ok((tree, stderr))
+    Ok((child, stderr))
 }
 
-/// A program and everything it started. They end with this value.
-struct Tree {
-    child: Box<dyn ChildWrapper>,
-    has_ended: bool,
-}
-
-impl Tree {
-    fn of(command: &mut CommandWrap) -> io::Result<Self> {
-        Ok(Self {
-            child: command.spawn()?,
-            has_ended: false,
-        })
+/// Waits until a program ends by itself, or until `stop`. Then ends all it started, and removes its folder
+/// once they ended, because Windows removes no folder that a process still runs in. What the program left
+/// behind can live on, so the first wait is for the program alone. The second is for the whole job on
+/// Windows. Elsewhere it is for the program, and the others were killed with it.
+async fn end(
+    mut child: Box<dyn ChildWrapper>,
+    id: u32,
+    folder: Folder,
+    stop: CancellationToken,
+) -> io::Result<ExitStatus> {
+    let ran = async {
+        tokio::try_join!(
+            left::keep(&folder.record, &folder.path, id),
+            child.inner_mut().wait()
+        )
+    };
+    let kept = tokio::select! {
+        biased;
+        () = stop.cancelled() => Ok(()),
+        ran = ran => ran.map(|_| ()),
+    };
+    if let Err(error) = child.start_kill()
+        && !is_nobody_left(&error)
+    {
+        eprintln!("a command-line tool did not end: {error}");
     }
-
-    /// Waits until the program ends by itself, and then ends what it started and left behind. Such a
-    /// process can hold the program's output open for as long as it lives, so this waits for the program
-    /// alone. On Windows the wait of the wrapper is for the whole job.
-    async fn end(&mut self) -> io::Result<ExitStatus> {
-        let status = self.child.inner_mut().wait().await?;
-        self.has_ended = true;
-        self.kill();
-        Ok(status)
-    }
-
-    fn kill(&mut self) {
-        if let Err(error) = self.child.start_kill()
-            && !is_nobody_left(&error)
-        {
-            eprintln!("a command-line tool did not end: {error}");
-        }
-    }
-}
-
-impl Drop for Tree {
-    fn drop(&mut self) {
-        if !self.has_ended {
-            self.kill();
-        }
-    }
+    let status = child.wait().await?;
+    drop(folder);
+    kept.map(|()| status)
 }
 
 /// `killpg` gives ESRCH for a group with no process, and on macOS EPERM for a group whose processes have
@@ -585,13 +579,8 @@ impl Folder {
 
 impl Drop for Folder {
     fn drop(&mut self) {
-        if let Err(error) = fs::remove_dir_all(&self.path) {
+        if let Err(error) = left::remove(&self.record, &self.path) {
             eprintln!("the folder {} stays: {error}", self.path.display());
-        }
-        if let Err(error) = fs::remove_file(&self.record)
-            && error.kind() != io::ErrorKind::NotFound
-        {
-            eprintln!("the file {} stays: {error}", self.record.display());
         }
     }
 }
@@ -600,11 +589,16 @@ impl Drop for Folder {
 mod tests {
     #[cfg(unix)]
     use std::cell::Cell;
-    use std::pin::pin;
+    use std::error::Error;
+    use std::pin::{Pin, pin};
 
     use futures_util::FutureExt;
+    use tempfile::TempDir;
+    use tokio::sync::Notify;
 
     use super::*;
+
+    type Outcome = Result<(), Box<dyn Error>>;
 
     /// The moment in which another start does harm is too short to hit, so this looks at what keeps every
     /// other start out of it.
@@ -616,9 +610,97 @@ mod tests {
             command.args(["-c", ":"]);
             is_alone.set(START.try_lock().is_err());
         };
-        let (mut tree, _stderr) = spawn(Path::new("/bin/sh"), set_up)?;
-        tree.end().await?;
+        let (mut child, _stderr) = spawn(Path::new("/bin/sh"), set_up)?;
+        child.wait().await?;
         assert!(is_alone.get());
+        Ok(())
+    }
+
+    /// A program whose child lives on after the kill, until the test ends it.
+    #[derive(Debug)]
+    struct Outlived {
+        program: Box<dyn ChildWrapper>,
+        is_awaited: Arc<Notify>,
+        child_ends: Arc<Notify>,
+    }
+
+    impl ChildWrapper for Outlived {
+        fn inner(&self) -> &dyn ChildWrapper {
+            self.program.as_ref()
+        }
+
+        fn inner_mut(&mut self) -> &mut dyn ChildWrapper {
+            self.program.as_mut()
+        }
+
+        fn into_inner(self: Box<Self>) -> Box<dyn ChildWrapper> {
+            self.program
+        }
+
+        fn wait(&mut self) -> Pin<Box<dyn Future<Output = io::Result<ExitStatus>> + Send + '_>> {
+            Box::pin(async {
+                self.is_awaited.notify_one();
+                self.child_ends.notified().await;
+                self.program.wait().await
+            })
+        }
+    }
+
+    #[tokio::test]
+    async fn r3_4_the_folder_stays_until_all_that_the_tool_started_ended() -> Outcome {
+        for is_stopped in [true, false] {
+            let records = TempDir::new()?;
+            let folder = Folder::new(records.path(), None)?;
+            let path = folder.path.clone();
+            let (program, _stderr) = spawn(&env::current_exe()?, |command| {
+                command.arg("--list").stdout(Stdio::null());
+            })?;
+            let id = program.id().ok_or("it has no number")?;
+            let (is_awaited, child_ends) = (Arc::<Notify>::default(), Arc::<Notify>::default());
+            let child = Box::new(Outlived {
+                program,
+                is_awaited: Arc::clone(&is_awaited),
+                child_ends: Arc::clone(&child_ends),
+            });
+            let stop = CancellationToken::new();
+            if is_stopped {
+                stop.cancel();
+            }
+            let mut ends = pin!(end(child, id, folder, stop));
+            tokio::select! {
+                biased;
+                _ = &mut ends => return Err("it did not wait for the child of the tool".into()),
+                () = is_awaited.notified() => {}
+            }
+            assert!(
+                path.exists(),
+                "the folder went before the child of the tool"
+            );
+            child_ends.notify_one();
+            ends.await?;
+            assert!(!path.exists(), "{} stays", path.display());
+            assert_eq!(fs::read_dir(records.path())?.count(), 0);
+        }
+        Ok(())
+    }
+
+    /// A tool can end before the app wrote the file that names its folder. A file in the place of the
+    /// folder is what no system removes as a folder.
+    #[tokio::test]
+    async fn r3_4_a_folder_that_stays_gets_a_record_if_it_had_none() -> Outcome {
+        let records = TempDir::new()?;
+        let folder = Folder::new(records.path(), None)?;
+        let path = folder.path.clone();
+        fs::remove_dir(&path)?;
+        fs::write(&path, "")?;
+        drop(folder);
+        assert_eq!(fs::read_dir(records.path())?.count(), 1);
+
+        fs::remove_file(&path)?;
+        fs::create_dir(&path)?;
+        left::clear(records.path()).await?;
+        assert!(!path.exists(), "{} stays", path.display());
+        assert_eq!(fs::read_dir(records.path())?.count(), 0);
         Ok(())
     }
 

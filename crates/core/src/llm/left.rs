@@ -30,14 +30,37 @@ struct Program {
 
 /// Keeps `record` for the next app: the process `id` runs now in `folder`.
 pub(super) async fn keep(record: &Path, folder: &Path, id: u32) -> io::Result<()> {
+    write(record, folder, running(id).await?)
+}
+
+fn write(record: &Path, folder: &Path, program: Option<Program>) -> io::Result<()> {
     let left = Left {
         folder: folder.to_owned(),
-        program: running(id).await?,
+        program,
     };
     if let Some(records) = record.parent() {
         fs::create_dir_all(records)?;
     }
     fs::write(record, serde_json::to_vec(&left)?)
+}
+
+/// Removes the folder of a program that ended, and then its record. A folder that stays keeps its record, or
+/// gets one, so the next app tries again.
+pub(super) fn remove(record: &Path, folder: &Path) -> io::Result<()> {
+    if let Err(error) = unless_gone(fs::remove_dir_all(folder)) {
+        if !record.exists() {
+            write(record, folder, None)?;
+        }
+        return Err(error);
+    }
+    unless_gone(fs::remove_file(record))
+}
+
+fn unless_gone(removed: io::Result<()>) -> io::Result<()> {
+    match removed {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+        removed => removed,
+    }
 }
 
 /// Ends each program that an earlier app left running, and removes its folder.
@@ -52,13 +75,18 @@ pub(super) async fn clear(records: &Path) -> io::Result<()> {
             let record = record.display();
             eprintln!("what the last app left by {record} may still be there: {error}");
         }
-        fs::remove_file(&record)?;
     }
     Ok(())
 }
 
 async fn end(record: &Path) -> io::Result<()> {
-    let left: Left = serde_json::from_slice(&fs::read(record)?)?;
+    let left: Left = match serde_json::from_slice(&fs::read(record)?) {
+        Ok(left) => left,
+        Err(error) => {
+            eprintln!("{} names no folder: {error}", record.display());
+            return fs::remove_file(record);
+        }
+    };
     #[cfg(unix)]
     if let Some(program) = left.program
         && running(program.id).await?.as_ref() == Some(&program)
@@ -66,10 +94,7 @@ async fn end(record: &Path) -> io::Result<()> {
         let group = i32::try_from(program.id).map_err(io::Error::other)?;
         killpg(Pid::from_raw(group), Signal::SIGKILL)?;
     }
-    match fs::remove_dir_all(left.folder) {
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
-        removed => removed,
-    }
+    remove(record, &left.folder)
 }
 
 /// The process with this number, or `None` when there is none.

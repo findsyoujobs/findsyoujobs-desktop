@@ -4,6 +4,7 @@
 mod app;
 mod calls;
 mod crash;
+mod folder;
 mod limits;
 mod rig;
 mod status;

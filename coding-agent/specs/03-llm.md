@@ -103,7 +103,8 @@ pub async fn complete(ctx: &OpCtx, req: Request) -> Result<Reply, CoreError>;
 | `CLI_STATUS` | 30 s for a free command, such as the sign-in state | The candidate's own shell runs all of its start files before it names the `PATH` |
 
 - [`tools.rs`](../../crates/core/src/llm/tools.rs) runs `claude` through `process-wrap`, in a new session on Unix or a job object on Windows. It starts in a new empty folder that only the user can open, and its standard input closes after the prompt.
-- Every process that the command started ends with it. That holds if the app stops the command, if the command ends by itself, if the app quits, and if the app is killed or crashes. A quit closes the store first and then waits until they ended, so the next start finds the operation `running` and recovers it. A process that opens a session of its own escapes this.
+- Every process that the command started ends with it. That holds if the app stops the command, if the command ends by itself, if the app quits, and if the app is killed or crashes. A quit closes the store first and then waits until they ended and their folders are gone, so the next start finds the operation `running` and recovers it. A process that opens a session of its own escapes this.
+- The app removes the command's folder only after the command ended, because Windows removes no folder that a process still runs in. 1 task per command waits for that end and then removes the folder. On Windows it waits for every process of the job. On macOS and Linux it waits for the command itself, and `SIGKILL` went to the rest of its group before. The task goes on after a timeout, a cancel or a quit drops the call (Linear SRI-100).
 - A killed app runs no code of its own, so the operating system tells the command's group about it:
 
 | System | What ends the command after a kill of the app |
@@ -112,7 +113,7 @@ pub async fn complete(ctx: &OpCtx, req: Request) -> Result<Reply, CoreError>;
 | Windows | The job object has the limit `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`. Only the app holds a handle to the job, and Windows ends every process of a job when its last handle closes ([job objects][s-job]) |
 
 - Linux can also send a signal when a parent ends, by `PR_SET_PDEATHSIG`. The app does not use it, because it reaches the command and none of its children, and because it fires when the thread that started the command ends ([manual page][s-pdeathsig]).
-- If the shell itself was killed too, the next start ends the command. [`left.rs`](../../crates/core/src/llm/left.rs) keeps 1 file in `<data>/tools/` for each command that runs, with the command's process number, the time it started and its folder. The system gives the number of an ended process to a new one. So the next start ends a process only if its number and its start time both match the file, and it never goes by a name. It also removes the folder of that call. On Windows the file holds only the folder.
+- If the shell itself was killed too, the next start ends the command. [`left.rs`](../../crates/core/src/llm/left.rs) keeps 1 file in `<data>/tools/` for each command that runs, with the command's process number, the time it started and its folder. The system gives the number of an ended process to a new one. So the next start ends a process only if its number and its start time both match the file, and it never goes by a name. It also removes the folder of that call. On Windows the file holds only the folder. If a folder can't be removed, its file stays, or the app writes one, and the next start tries again.
 - [`cli.rs`](../../crates/core/src/llm/cli.rs) writes the command and reads its answer:
 
 | Part | What it is |
