@@ -24,6 +24,9 @@ const DIVISIONS: &[u8] = include_bytes!("../data/admin1.tsv.gz");
 const ALIASES: &[u8] = include_bytes!("../data/aliases.tsv.gz");
 const AREAS: &str = include_str!("../data/areas.tsv");
 const NAMES: &str = include_str!("../data/names.tsv");
+const POSTED_NAMES: &str = include_str!("../data/posted.tsv");
+const POSTED_CODES: &str = include_str!("../data/codes.tsv");
+const SUBURBS: &str = include_str!("../data/suburbs.tsv");
 const COUNTRY_NAMES: &str = include_str!("../data/country_names.tsv");
 
 const MOST: usize = 8;
@@ -131,6 +134,11 @@ pub struct Index {
     by_id: HashMap<u32, Spot>,
     /// Sorted, so a prefix is a range.
     names: Vec<(Box<str>, Spot)>,
+    /// The names that only a posting uses, such as "korea, republic of" and "banglore". Sorted. The picker never
+    /// offers a place by 1 of them.
+    posted: Vec<(Box<str>, Spot)>,
+    /// The city around each borough and suburb, both by their place in `cities`.
+    around: HashMap<u32, u32>,
 }
 
 static INDEX: LazyLock<Result<Index, String>> = LazyLock::new(Index::load);
@@ -180,6 +188,8 @@ impl Index {
             cities: Vec::new(),
             by_id: HashMap::new(),
             names: Vec::new(),
+            posted: Vec::new(),
+            around: HashMap::new(),
         };
         for (at, country) in COUNTRIES.iter().enumerate() {
             let spot = Spot::Country(at as u16);
@@ -241,13 +251,7 @@ impl Index {
         }
         for line in NAMES.lines() {
             let [name, place] = fields(line)?;
-            let spot = match place.strip_prefix('#') {
-                Some(id) => index.id(id)?,
-                None => match divisions.get(place) {
-                    Some(at) => Spot::Division(*at),
-                    None => Spot::Country(index.country(place)?),
-                },
-            };
+            let spot = index.written(place, &divisions)?;
             index.name(name, spot);
         }
         for line in AREAS.lines() {
@@ -263,7 +267,57 @@ impl Index {
         index.names.sort_unstable();
         index.names.dedup();
         index.names.shrink_to_fit();
+        index.read_posted(&divisions)?;
         Ok(index)
+    }
+
+    fn read_posted(&mut self, divisions: &HashMap<String, u16>) -> Result<(), String> {
+        for line in POSTED_NAMES.lines() {
+            let [name, place] = fields(line)?;
+            let spot = self.written(place, divisions)?;
+            self.posted.push((fold(name).into(), spot));
+        }
+        for line in POSTED_CODES.lines() {
+            let [key, codes] = fields(line)?;
+            let country = Spot::Country(self.country(key)?);
+            let known = self.names.iter().filter(|(_, spot)| *spot == country);
+            let known: Vec<String> = known.map(|(name, _)| name.to_string()).collect();
+            for code in codes.split(' ') {
+                let (code, division) = code.split_once('=').ok_or("a code has no division")?;
+                let spot = self.written(&format!("{key}.{division}"), divisions)?;
+                let code = fold(code);
+                let names = known
+                    .iter()
+                    .map(|name| (format!("{code}, {name}").into(), spot));
+                self.posted.extend(names);
+            }
+        }
+        self.posted.sort_unstable();
+        for line in SUBURBS.lines() {
+            let [name, city, parts] = fields(line)?;
+            let Spot::City(city) = self.written(city, divisions)? else {
+                return Err(format!("{name} is not a city"));
+            };
+            let suburbs = self.area(name, parts)?.cities.into_iter();
+            let suburbs = suburbs.filter(|suburb| *suburb != city);
+            self.around.extend(suburbs.map(|suburb| (suburb, city)));
+        }
+        Ok(())
+    }
+
+    /// A place in a data file: `#1277333` by its id, `US.DC` for a division, `US` for a country, and an area by its
+    /// name.
+    fn written(&self, place: &str, divisions: &HashMap<String, u16>) -> Result<Spot, String> {
+        if let Some(id) = place.strip_prefix('#') {
+            return self.id(id);
+        }
+        if let Some(at) = divisions.get(place) {
+            return Ok(Spot::Division(*at));
+        }
+        match self.areas.iter().position(|area| area.name == place) {
+            Some(at) => Ok(Spot::Area(at as u16)),
+            None => self.country(place).map(Spot::Country),
+        }
     }
 
     fn name(&mut self, name: &str, spot: Spot) {
@@ -333,10 +387,7 @@ impl Index {
             return true;
         }
         if let Spot::Area(at) = inner {
-            let area = &self.areas[usize::from(at)];
-            let countries = area.countries.iter().map(|at| Spot::Country(*at));
-            let mut parts = countries.chain(area.cities.iter().map(|at| Spot::City(*at)));
-            return parts.all(|part| self.holds(outer, part));
+            return self.parts(at).all(|part| self.holds(outer, part));
         }
         match (outer, inner) {
             (Spot::Country(at), _) => self.country_of(inner) == Some(at),
@@ -356,10 +407,14 @@ impl Index {
         }
     }
 
+    fn parts(&self, area: u16) -> impl Iterator<Item = Spot> {
+        let area = &self.areas[usize::from(area)];
+        let countries = area.countries.iter().map(|at| Spot::Country(*at));
+        countries.chain(area.cities.iter().map(|at| Spot::City(*at)))
+    }
+
     fn named(&self, name: &str) -> &[(Box<str>, Spot)] {
-        let start = self.names.partition_point(|(known, _)| **known < *name);
-        let end = self.names.partition_point(|(known, _)| **known <= *name);
-        &self.names[start..end]
+        exactly(&self.names, name)
     }
 
     fn starting(&self, start: &str) -> &[(Box<str>, Spot)] {
@@ -639,6 +694,13 @@ impl Index {
             }],
         }
     }
+}
+
+/// The places with this name in a sorted list.
+fn exactly<'a>(names: &'a [(Box<str>, Spot)], name: &str) -> &'a [(Box<str>, Spot)] {
+    let start = names.partition_point(|(known, _)| **known < *name);
+    let end = names.partition_point(|(known, _)| **known <= *name);
+    &names[start..end]
 }
 
 impl WantedPlace {
