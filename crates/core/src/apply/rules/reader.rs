@@ -60,7 +60,7 @@ const TO_WORK: [&str; 8] = [
 pub(super) const DOLLARS: [&str; 7] = ["USD", "AUD", "CAD", "NZD", "SGD", "HKD", "TWD"];
 const OWN_COMPANY: &str = "this company";
 /// Words that end the full name of an employer.
-const FIRMS: [&str; 8] = [
+pub(super) const FIRMS: [&str; 8] = [
     "inc",
     "llc",
     "ltd",
@@ -114,14 +114,14 @@ fn shorter(said: &Said, phrases: &Phrases) -> Said {
     phrases.iter().fold(said, shorten)
 }
 
-fn is_in(classes: &[&str], word: &str) -> bool {
+pub(super) fn is_in(classes: &[&str], word: &str) -> bool {
     classes.iter().any(|class| match CLASSES.get(class) {
         Some(words) => words.contains(word),
         None => *class == word || *class == NUMBERS && word.chars().all(|c| c.is_ascii_digit()),
     })
 }
 
-fn is_loaded(word: &str) -> bool {
+pub(super) fn is_loaded(word: &str) -> bool {
     is_in(&LOADED, word)
 }
 
@@ -322,13 +322,24 @@ impl<'a> Question<'a> {
 
     /// The proof that every word of the question is in 1 of these `classes`.
     pub fn read(&self, classes: &[&str]) -> Option<Read> {
+        self.read_with(classes, &Said::new(""))
+    }
+
+    /// The same for a label and options that also hold the words of `names`.
+    pub fn read_with(&self, classes: &[&str], names: &Said) -> Option<Read> {
         let label = [&["glue"], classes].concat();
         let choices = [&["glue", "choice", "amount", NUMBERS], classes].concat();
         let is_wish = classes.contains(&"will") || classes.contains(&"able");
         let parts = [&self.label, &self.around, &self.choices];
         let is_read = (!is_wish || parts.into_iter().all(counts_no_money))
-            && self.label.each().all(|word| is_in(&label, word))
-            && self.choices.each().all(|word| is_in(&choices, word));
+            && self
+                .label
+                .each()
+                .all(|word| is_in(&label, word) || names.has(word))
+            && self
+                .choices
+                .each()
+                .all(|word| is_in(&choices, word) || names.has(word));
         is_read.then(|| self.read_around(classes))?
     }
 

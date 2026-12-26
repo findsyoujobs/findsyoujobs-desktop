@@ -267,7 +267,7 @@ fn a_class_of_plain_words_holds_no_word_of_the_law() {
     assert!(!lines.is_empty(), "a line names no class");
     let of_the_law = [
         "legal", "two", "people", "right", "may", "needs", "money", "crime", "pay", "wanted",
-        "earned",
+        "earned", "office",
     ];
     let mut shared = Vec::new();
     for (class, words) in lines {

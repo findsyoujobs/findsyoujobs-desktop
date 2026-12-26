@@ -18,9 +18,11 @@ mod gate;
 mod reader;
 #[cfg(test)]
 mod rules_test;
+mod worked;
 
 pub(super) use gate::{Gated, Offered, Replies};
 use reader::{COUNTRY, DOLLARS, NUMBERS, Names, Permit, Question, Read, TOWN, asked};
+use worked::{firms, worked_for};
 
 /// The words that a question holds 1 of each, the classes that all its words are in, what the app says
 /// then, and the proof of that.
@@ -213,7 +215,7 @@ const AGREE: &[&str] = &[
     "yes",
 ];
 const ADULT: [&str; 4] = ["years", "age", "older", "over 18"];
-const PAST: [&str; 9] = [
+const PAST: [&str; 15] = [
     "previously",
     "ever",
     "currently",
@@ -223,6 +225,25 @@ const PAST: [&str; 9] = [
     "past",
     "before",
     "last",
+    "previous",
+    "earlier",
+    "prior",
+    "presently",
+    "now",
+    "been",
+];
+const NOW: [&str; 4] = ["currently", "current", "presently", "now"];
+const BEFORE: [&str; 10] = [
+    "previously",
+    "previous",
+    "ever",
+    "former",
+    "formerly",
+    "past",
+    "before",
+    "last",
+    "earlier",
+    "prior",
 ];
 const US: [&str; 5] = ["us", "here", "this company", "subsidiary", "affiliate"];
 /// Words that make a question about 1 employer, so the reply is no reply to another one.
@@ -488,25 +509,17 @@ impl Me {
             return None;
         }
         let name = Said::new(&self.company);
-        let mut jobs = self.about.jobs.iter();
-        let has_worked = jobs.any(|job| Said::new(job).has(name.key()));
         let has_applied = self.applied_to.iter().any(|one| Said::new(one) == name);
         let since = |yes: bool| if yes { "glue" } else { "span" };
         let is_move = label.has("to atcountry") && !label.has_any(&["work", "working"]);
         let there = if is_move { COUNTRY } else { TOWN };
-        let rules: [Rule; 9] = [
+        let rules: [Rule; 8] = [
             (&[&["18"], &ADULT], &["adult"], true, by_app),
             (
                 &[&["applied", "application"], &PAST],
                 &["applied", since(has_applied), NUMBERS],
                 has_applied,
                 by_app,
-            ),
-            (
-                &[&["worked", "work", "employed", "employee"], &PAST, &US],
-                &["worked", since(has_worked), NUMBERS],
-                has_worked,
-                Gated::resume,
             ),
             (
                 &[&["referred", "referral", "referrer"]],
@@ -543,7 +556,36 @@ impl Me {
                 proven(read, fill)
             }))
         };
-        rules.iter().find_map(fits)
+        rules
+            .iter()
+            .find_map(fits)
+            .or_else(|| self.worked(question))
+    }
+
+    /// Whether the candidate worked for this employer or for a firm that the question names. A model never
+    /// answers that, because no date and no old name of a firm is sure to be in the resume.
+    fn worked(&self, question: &Question) -> Option<Decision> {
+        let label = &question.label;
+        let is_past = label.has_any(&["worked", "work", "employed", "employee"])
+            && (label.has("worked") || label.has_any(&PAST))
+            && !label.has_any(&["can", "could", "will", "would"]);
+        let own = Said::new(&self.company);
+        let mut firms = is_past.then(|| firms(asked(question.field), &own))??;
+        if label.has_any(&US) {
+            firms.push(self.company.clone());
+        }
+        let is_now = label.has_any(&NOW) && !label.has_any(&BEFORE);
+        let found = worked_for(&firms, is_now, &self.about.jobs, &self.words);
+        let settled = found.and_then(|(yes, passage)| {
+            let more: &[&str] = if yes { &[] } else { &["span", "not"] };
+            let names = Said::new(&firms.join(" "));
+            let read = question.read_with(&[&["worked", NUMBERS], more].concat(), &names)?;
+            Some(given(question.field, yes_no(question, yes), |fill| {
+                Gated::worked(read, passage, fill)
+            }))
+        });
+        let is_asked = !firms.is_empty();
+        settled.or_else(|| is_asked.then(|| missing(question.field)))
     }
 
     /// What the candidate said of their right to work, for a question that the app read whole.

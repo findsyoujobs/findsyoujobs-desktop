@@ -10,6 +10,7 @@ use findsyoujobs_store::apply::Source;
 
 use super::Fill;
 use super::reader::{Permit, Read};
+use super::worked::Passage;
 use crate::apply::ask::Checked;
 use crate::apply::words::Want;
 
@@ -106,6 +107,10 @@ impl Gated {
     pub(super) fn resume(_: Read, fill: Fill) -> Self {
         let proof = Proof::Resume;
         Self { fill, proof }
+    }
+
+    pub(super) fn worked(read: Read, _: Passage, fill: Fill) -> Self {
+        Self::resume(read, fill)
     }
 
     /// Takes out a text that the form wrote on its own.

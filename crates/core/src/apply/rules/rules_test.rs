@@ -895,3 +895,106 @@ fn an_answer_of_a_model_is_kept_as_an_answer_of_a_model() -> Result<(), String> 
     }
     Ok(())
 }
+
+/// Asha of Brightwater, who worked for Kelp Bank and Tata Consultancy Services before.
+fn with_jobs() -> Me {
+    let jobs = [
+        "Senior engineer, Brightwater, Pune, 2020 - Present",
+        "Engineer, Harbour Bank Ltd, New York, 2016 - 2020",
+        "Engineer | Tata Consultancy Services | 2014 - 2016",
+    ];
+    let mut me = me(None, "DE");
+    me.about.jobs = jobs.map(str::to_owned).to_vec();
+    me.words = Said::new(&format!("{} Built a block store for Acme.", jobs.join(" ")));
+    me
+}
+
+#[test]
+fn the_jobs_of_the_resume_say_who_the_candidate_worked_for() {
+    let me = with_jobs();
+    let (yes, no, asks) = ("picks Yes", "picks No", "asks the candidate");
+    for (label, says_it) in [
+        ("Have you ever worked for Kelpie Pay?", no),
+        ("Have you worked here before?", no),
+        ("Have you previously been employed by Harbour Bank?", yes),
+        ("HAVE YOU EVER WORKED FOR HARBOUR BANK?", yes),
+        ("Have You Ever Worked At Roblox Before?", no),
+        (
+            "Are you a previous Employee of PayPal or any of its subsidiaries?",
+            no,
+        ),
+        ("Are you currently employed by Brightwater?", yes),
+        ("Are you currently employed by Harbour Bank?", no),
+        (
+            "Are you currently or have you ever been employed by Harbour Bank or contracted to provide services to Harbour Bank?",
+            yes,
+        ),
+        (
+            "Have you ever worked for or provided services to Roblox, Inc. or any of its subsidiaries as a full-time employee, part-time employee, contractor, intern, or agency worker?",
+            no,
+        ),
+        (
+            "Have you ever been employed by Citi or any of its predecessor companies (including but not limited to Citibank, Citicorp, Banamex, Salomon Brothers, or Smith Barney) whether as an employee or via an agency or as a contractor, temporary worker or consultant?",
+            no,
+        ),
+        ("Have you worked for Kelpie Pay Software before?", no),
+        ("Did you work at Harbour Bank before?", yes),
+        (
+            "Have you ever worked for Harbour Bank as an employee (not a contractor)?",
+            asks,
+        ),
+        (
+            "Have you ever worked for Roblox as an employee (not a contractor)? If so, please provide details below.",
+            no,
+        ),
+        (
+            "Have you previously worked for Fin (formerly Intercom) or Harbour Bank?",
+            yes,
+        ),
+        (
+            "Have you worked for Harbour Bank in the last 5 years?",
+            asks,
+        ),
+        ("Have you worked for Port of Riga in the last 5 years?", no),
+        ("Have you ever worked for TCS?", asks),
+        ("Have you ever worked for Tata?", asks),
+        ("Have you ever worked for Brightwaters?", asks),
+        ("Have you ever worked for Acme?", asks),
+        ("Have you ever worked for Block?", asks),
+        ("Have you ever worked for roblox?", asks),
+        ("Have you ever worked with Roblox?", asks),
+        ("Have you ever been employed as a DevOps engineer?", asks),
+        ("Have you ever been employed by the Government?", asks),
+        ("Have you ever worked for the Iranian Navy?", asks),
+        ("Have you ever worked for Roblox in Cuba?", asks),
+        ("Have you ever worked for a Competitor?", asks),
+        ("Do you know anyone employed at Roblox before?", asks),
+        ("Has your spouse ever been employed by Roblox?", asks),
+        ("Can you currently work for Roblox?", asks),
+        ("Will you currently work for Roblox?", asks),
+        ("Have you ever been employed by Roblox on a visa?", asks),
+        (
+            "Have you ever been dismissed when you worked for Roblox?",
+            asks,
+        ),
+    ] {
+        let asked = field(label, Control::Radio, true);
+        assert_eq!(says(&me, &asked, &YES_NO), says_it, "{label}");
+    }
+    let label = "Have you ever worked for Roblox?";
+    let asked = field(label, Control::Radio, true);
+    let long = ["YES, I am currently employed by Roblox", "NO, I have not"];
+    assert_eq!(says(&me, &asked, &long), "picks NO, I have not");
+    for options in [
+        ["Yes", "No, I am a citizen"],
+        ["Yes", "Never, and I left with a visa"],
+    ] {
+        assert_eq!(says(&me, &asked, &options), asks, "{options:?}");
+    }
+    let unsaid = self::me(None, "DE");
+    assert_eq!(
+        says(&unsaid, &asked, &YES_NO),
+        asks,
+        "a resume with no jobs"
+    );
+}
