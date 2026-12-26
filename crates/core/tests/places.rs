@@ -759,6 +759,188 @@ async fn r5_37_a_place_is_sure_or_unclear_or_missed() -> Outcome {
     Ok(())
 }
 
+/// The texts of a table that read as sure, or that do not, when `is_sure` is false.
+fn that_are(index: &Index, rows: &[(&str, &[&str])], is_sure: bool) -> Vec<String> {
+    let texts = rows
+        .iter()
+        .flat_map(|(asked, texts)| texts.iter().map(move |text| (asked, text)));
+    texts
+        .filter(|(asked, text)| {
+            (read(index, asked, text, Workplace::Unknown) == PlaceMatch::Sure) == is_sure
+        })
+        .map(|(asked, text)| format!("{text:?} for {asked}"))
+        .collect()
+}
+
+#[tokio::test]
+async fn r5_37_a_text_that_denies_or_only_mentions_a_wanted_place_is_never_sure() -> Outcome {
+    let rows: [(&str, &[&str]); 6] = [
+        (
+            "india",
+            &[
+                "Not in India",
+                "Remote - not India",
+                "Remote (excluding India)",
+                "Anywhere except India",
+                "Remote, no India candidates",
+                "APAC ex-India",
+                "APAC (ex. India)",
+                "Bank of India",
+                "Bank of India, London",
+                "State Bank of India, New York",
+                "High Commission of India, London",
+                "Embassy of India, Berlin",
+                "1 India St, Boston, MA",
+                "Hub: London (reports to India)",
+                "Travel to India, based in Paris",
+                "Paris (travel to India)",
+                "Berlin with travel to India",
+                "Gandhinagar St, Kathmandu",
+                "Delhi, NY",
+                "New Delhi, NY",
+                "Delhi, Ontario",
+                "Madras, OR",
+                "Madras, Oregon",
+                "Calcutta, OH",
+                "Bombay, NY",
+                "Lucknow, Ontario",
+                "Agra, KS",
+                "Kota, Japan",
+            ],
+        ),
+        (
+            "united states",
+            &[
+                "Remote (non-US)",
+                "Remote - outside US",
+                "Remote outside of the US",
+                "Remote outside the United States",
+                "US hours, Warsaw",
+                "Warsaw (US hours)",
+                "Manila - US time zone",
+                "Buenos Aires, Argentina (US EST hours)",
+                "Bank of America, London",
+                "Bank of America, Hyderabad",
+                "Republic of Ireland",
+                "Dublin, Republic of Ireland",
+                "Republic of Singapore",
+                "Seoul, Seoul, Korea, republic of",
+                "Palestine, State of",
+                "Alameda Rio Negro",
+                "San Francisco, Heredia, Costa Rica",
+                "Boston (GB)",
+                "Dorchester (GB)",
+            ],
+        ),
+        (
+            "london",
+            &[
+                "London, KY",
+                "London, OH, US",
+                "London, Canada",
+                "UK (outside of London)",
+                "Edinburgh or anywhere but London",
+                "University of London, Singapore",
+                "Lloyd's of London, Dubai",
+                "Manchester, 2 hours from London",
+            ],
+        ),
+        (
+            "paris",
+            &[
+                "Paris, Ontario",
+                "Paris, Kentucky, USA",
+                "Paris, US",
+                "US-Paris",
+                "Paris Las Vegas",
+            ],
+        ),
+        ("pune", &["Remote - India except Pune"]),
+        ("hyderabad", &["Hyderabad, Pakistan"]),
+    ];
+    assert_eq!(that_are(index().await?, &rows, true), [""; 0]);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r5_37_a_list_of_places_and_a_few_plain_words_leave_a_wanted_place_sure() -> Outcome {
+    let rows: [(&str, &[&str]); 6] = [
+        (
+            "india",
+            &[
+                "Bengaluru, India",
+                "Bengaluru / London",
+                "Hybrid - Bengaluru, Singapore",
+                "Remote - US or India",
+                "IN-KA-Bangalore",
+                "Pune Maharashtra India",
+                "Bengaluru, KA 560001",
+                "Koregaon Park, Pune, India",
+            ],
+        ),
+        (
+            "united states",
+            &[
+                "San Francisco, CA; London, UK",
+                "New York, NY 10001",
+                "Toronto, Canada, US",
+                "United States of America",
+                "Mountain View CA USA",
+                "SEA, SF, NY, Toronto",
+                "US time zones",
+                "Boston",
+            ],
+        ),
+        (
+            "london",
+            &[
+                "City of London",
+                "London, New York",
+                "London, Paris, Berlin",
+                "UK - London",
+                "London, London, United Kingdom",
+            ],
+        ),
+        ("paris", &["Paris, France", "Paris, London"]),
+        ("bengaluru", &["Hosur Road, Bengaluru", "Bangalore Office"]),
+        ("california", &["SEA, SF, NY, Toronto"]),
+    ];
+    assert_eq!(that_are(index().await?, &rows, false), [""; 0]);
+    Ok(())
+}
+
+/// A board can mark a job as remote and name only a country, or name 1 city of it. Some employers then hire in the
+/// whole country, and some near that city alone.
+#[tokio::test]
+async fn r5_37_a_job_that_its_board_marks_as_remote_is_open_to_the_country_it_names() -> Outcome {
+    let rows = [
+        ("bengaluru", "India", PlaceMatch::Sure),
+        ("london", "United Kingdom", PlaceMatch::Sure),
+        ("new york city", "United States", PlaceMatch::Sure),
+        ("new york city", "Canada; United States", PlaceMatch::Sure),
+        ("london", "EMEA", PlaceMatch::Sure),
+        ("bengaluru", "Pune, India", PlaceMatch::Unclear),
+        (
+            "new york city",
+            "Massachusetts - Boston",
+            PlaceMatch::Unclear,
+        ),
+        ("new york city", "Florida", PlaceMatch::Unclear),
+        ("bengaluru", "Bengaluru", PlaceMatch::Sure),
+        ("bengaluru", "Berlin", PlaceMatch::Miss),
+        ("bengaluru", "United States", PlaceMatch::Miss),
+    ];
+    let index = index().await?;
+    let answers = rows.map(|(asked, place, _)| {
+        let is = read(index, asked, place, Workplace::Remote);
+        (asked, place, is)
+    });
+    assert_eq!(answers, rows);
+    let hybrid = read(index, "bengaluru", "India", Workplace::Hybrid);
+    assert_eq!(hybrid, PlaceMatch::Unclear);
+    Ok(())
+}
+
 #[tokio::test]
 async fn r5_37_the_names_that_postings_use_are_read() -> Outcome {
     let rows = [
