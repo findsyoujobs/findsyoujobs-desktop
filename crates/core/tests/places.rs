@@ -324,6 +324,269 @@ async fn r5_10_a_job_in_another_place_is_hidden() -> Outcome {
 }
 
 #[tokio::test]
+async fn r5_37_a_text_that_names_several_places_shows_for_each_of_them_and_for_no_other() -> Outcome
+{
+    let several: &[(&str, &[&str], &[&str])] = &[
+        (
+            "US / Canada",
+            &["united states", "austin", "toronto"],
+            &["london", "mexico"],
+        ),
+        ("US, Canada", &["united states", "toronto"], &["pune"]),
+        ("US/Canada", &["san francisco", "canada"], &["germany"]),
+        ("US & Canada", &["san francisco", "canada"], &["germany"]),
+        ("USA, Canada", &["new york state", "toronto"], &["london"]),
+        (
+            "Remote (US, Canada)",
+            &["san francisco", "toronto"],
+            &["london"],
+        ),
+        (
+            "Remote - US, UK, Germany",
+            &["austin", "london", "berlin"],
+            &["canada", "pune"],
+        ),
+        (
+            "US, Canada, Mexico",
+            &["austin", "toronto", "guadalajara"],
+            &["london"],
+        ),
+        (
+            "UK, Ireland",
+            &["london", "dublin"],
+            &["paris", "united states"],
+        ),
+        ("UK / Germany", &["london", "berlin"], &["paris"]),
+        ("UK & Ireland", &["london", "dublin"], &["paris"]),
+        (
+            "Remote - UK, Spain, Ireland",
+            &["london", "madrid", "dublin"],
+            &["germany"],
+        ),
+        (
+            "UAE, Saudi Arabia",
+            &["dubai", "riyadh"],
+            &["pune", "united states"],
+        ),
+        ("UAE, India", &["dubai", "pune"], &["london"]),
+        ("IN, Germany", &["pune", "berlin"], &["london"]),
+        (
+            "US, IN, Singapore",
+            &["austin", "pune", "singapore"],
+            &["london", "berlin"],
+        ),
+        (
+            "DE, Austria",
+            &["germany", "vienna"],
+            &["delaware", "france"],
+        ),
+        ("FR, Germany", &["france", "berlin"], &["london"]),
+        (
+            "Remote (EMEA, NAMER, EU)",
+            &["united states", "london", "paris"],
+            &["pune", "tokyo"],
+        ),
+        (
+            "SEA, San Francisco",
+            &["san francisco", "seattle"],
+            &["london", "austin"],
+        ),
+        ("Toronto, Canada, US", &["toronto", "austin"], &["london"]),
+        ("US, Toronto, Canada", &["toronto", "austin"], &["london"]),
+        (
+            "London, UK / Dublin, Ireland",
+            &["london", "dublin"],
+            &["paris"],
+        ),
+        (
+            "Berlin, DE / Vienna, Austria",
+            &["berlin", "vienna"],
+            &["munich", "delaware"],
+        ),
+        (
+            "New York Metro, London",
+            &["new york city", "london"],
+            &["austin"],
+        ),
+        (
+            "US East, Canada",
+            &["new york city", "toronto"],
+            &["london"],
+        ),
+        ("Remote-US, Canada", &["austin", "toronto"], &["london"]),
+        (
+            "US, Germany, Berlin",
+            &["austin", "berlin"],
+            &["munich", "london"],
+        ),
+        (
+            "Pune, India / US",
+            &["pune", "austin"],
+            &["mumbai", "london"],
+        ),
+        (
+            "New York, NY, US, Canada",
+            &["new york city", "toronto"],
+            &["austin", "london"],
+        ),
+        ("PUNE OR DELHI", &["pune", "delhi"], &["bengaluru"]),
+        ("PUNE OR DELHI, India", &["pune", "delhi"], &["bengaluru"]),
+        ("US | Canada", &["austin", "toronto"], &["london"]),
+        ("US and Canada", &["austin", "toronto"], &["london"]),
+        ("US AND CANADA", &["austin", "toronto"], &["london"]),
+        ("US-Canada", &["austin", "toronto"], &["london"]),
+        (
+            "US-Canada, Mexico",
+            &["austin", "toronto", "guadalajara"],
+            &["london"],
+        ),
+        (
+            "US-Remote, Toronto, Canada",
+            &["austin", "toronto"],
+            &["london"],
+        ),
+        ("Remote in US, Canada", &["austin", "toronto"], &["london"]),
+        (
+            "Remote - US; Remote - Canada",
+            &["austin", "toronto"],
+            &["london"],
+        ),
+        (
+            "Remote; Hybrid: US, Canada",
+            &["austin", "toronto"],
+            &["london"],
+        ),
+        ("U.S., Canada", &["austin", "toronto"], &["london"]),
+        (
+            "Canada, UK, US",
+            &["austin", "toronto", "london"],
+            &["paris"],
+        ),
+        ("EMEA, US", &["austin", "london"], &["pune"]),
+        ("APAC, UK, US", &["austin", "london", "tokyo"], &["paris"]),
+        (
+            "NYC, SF, US",
+            &["new york city", "san francisco"],
+            &["austin", "london"],
+        ),
+        (
+            "SF, NYC, Toronto",
+            &["new york city", "san francisco", "toronto"],
+            &["london"],
+        ),
+        (
+            "NYC, London, UK",
+            &["new york city", "london"],
+            &["austin", "paris"],
+        ),
+        (
+            "SF, CA, Toronto, ON",
+            &["san francisco", "toronto"],
+            &["austin", "london"],
+        ),
+        (
+            "Paris, FR; Berlin, DE; Madrid, ES",
+            &["paris", "berlin", "madrid"],
+            &["london", "delaware"],
+        ),
+        (
+            "Paris, FR, Berlin, DE, Madrid, ES",
+            &["paris", "berlin", "madrid"],
+            &["london", "delaware"],
+        ),
+        (
+            "London, UK, Toronto, Canada",
+            &["london", "toronto"],
+            &["paris", "austin"],
+        ),
+        ("London, UK, US", &["london", "austin"], &["paris"]),
+        (
+            "London, UK, US, Canada",
+            &["london", "austin", "toronto"],
+            &["paris"],
+        ),
+        (
+            "TX, CA, NY",
+            &["austin", "san francisco", "buffalo"],
+            &["chicago", "london"],
+        ),
+        (
+            "CA, TX, Canada",
+            &["austin", "san francisco", "toronto"],
+            &["chicago", "london"],
+        ),
+        (
+            "Pune, IN, Singapore, SG",
+            &["pune", "singapore"],
+            &["mumbai", "london"],
+        ),
+        (
+            "Pune, Mumbai, Bangalore",
+            &["pune", "mumbai", "bengaluru"],
+            &["delhi", "london"],
+        ),
+        ("India, US", &["austin", "pune"], &["london"]),
+        ("India / US / UK", &["austin", "pune", "london"], &["paris"]),
+        (
+            "SG, MY, ID",
+            &["singapore", "kuala lumpur", "jakarta"],
+            &["london", "austin"],
+        ),
+        (
+            "DE, AT, CH",
+            &["berlin", "vienna", "zurich"],
+            &["london", "austin"],
+        ),
+        ("London / US", &["london", "austin"], &["paris"]),
+        ("Toronto / US", &["toronto", "austin"], &["london"]),
+        ("Georgia, US", &["atlanta"], &["austin", "london"]),
+        (
+            "Remote Eligible, US, Canada",
+            &["austin", "toronto"],
+            &["london"],
+        ),
+        ("CA - Canada", &["toronto"], &["san francisco", "austin"]),
+        ("IL - Israel", &["tel aviv"], &["chicago"]),
+        (
+            "In-Office (Lisbon, Portugal; Austin, TX)",
+            &["lisbon", "austin"],
+            &["pune", "indiana"],
+        ),
+        (
+            "In-Office (Singapore)",
+            &["singapore"],
+            &["pune", "indiana"],
+        ),
+        (
+            "US-SF, US-Seattle, US-West-Remote",
+            &["san francisco", "austin"],
+            &["cameroon"],
+        ),
+        (
+            "US-SF-HQ, US-NYC, US-CHI, US-SEA",
+            &["new york city", "seattle"],
+            &["singapore"],
+        ),
+        (
+            "SF, NY, SEA, Remote-US",
+            &["new york city", "seattle", "austin"],
+            &["singapore"],
+        ),
+        ("CA, US", &["san francisco"], &["austin", "london"]),
+    ];
+    let index = index().await?;
+    let mut missed = Vec::new();
+    for (place, shown, hidden) in several {
+        let shown = shown.iter().map(|asked| (*asked, *place, true));
+        let hidden = hidden.iter().map(|asked| (*asked, *place, false));
+        let rows: Vec<_> = shown.chain(hidden).collect();
+        missed.extend(wrong(index, &rows, Workplace::Unknown));
+    }
+    assert_eq!(missed, [""; 0]);
+    Ok(())
+}
+
+#[tokio::test]
 async fn r5_37_remote_is_a_choice_of_its_own() -> Outcome {
     let index = index().await?;
     let remote = [

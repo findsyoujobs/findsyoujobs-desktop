@@ -28,6 +28,8 @@ struct Named {
     is_remote: bool,
     /// Another name is around it or inside it.
     is_backed: bool,
+    /// The piece before it names a town, or a place that the index lacks, and does not say "remote".
+    is_after_town: bool,
     piece: usize,
 }
 
@@ -85,22 +87,42 @@ impl Index {
     }
 
     /// The places of 1 option. Its names explain each other: "Dublin, CA" is not in Ireland, and "India | Pune"
-    /// is Pune.
+    /// is Pune. When each name can be a country and 1 of them explains no other, the option is a list of
+    /// countries, such as "US / Canada".
     fn option(&self, option: &str) -> Vec<Spot> {
-        let mut named = Vec::new();
+        let is_region = |name: &Named| !name.spots.iter().any(|spot| matches!(spot, Spot::City(_)));
+        let mut named: Vec<Named> = Vec::new();
+        let mut is_after_town = false;
+        let mut has_unknown = false;
         for (piece, text) in option.split(BETWEEN_PIECES).enumerate() {
+            let names = self.names_in(text, false);
+            if names.is_empty() && !names_a_place(text) {
+                continue;
+            }
             let is_remote = says_remote(text);
-            let names = self.names_in(text, false).into_iter();
-            named.extend(names.map(|name| Named {
+            let is_town = !is_remote && !names.last().is_some_and(is_region);
+            has_unknown |= names.is_empty();
+            named.extend(names.into_iter().map(|name| Named {
                 piece,
                 is_remote,
+                is_after_town,
                 ..name
             }));
+            is_after_town = is_town;
         }
+        let lands: Vec<Vec<Spot>> = named.iter().map(lands).collect();
         for at in 0..named.len() {
             self.keep_likely(at, &mut named);
         }
-        let is_region = |name: &Named| !name.spots.iter().any(|spot| matches!(spot, Spot::City(_)));
+        let is_whole_land =
+            |(name, lands): (&Named, &Vec<Spot>)| !name.is_part && !lands.is_empty();
+        let is_list_of_lands = !has_unknown
+            && named.iter().any(|name| !name.is_backed)
+            && named.iter().zip(&lands).all(is_whole_land);
+        if is_list_of_lands {
+            let likely = named.into_iter().flat_map(|name| name.spots);
+            return lands.into_iter().flatten().chain(likely).collect();
+        }
         let has_backed = named.iter().any(|name| name.is_backed);
         let has_whole = named.iter().any(|name| !name.is_part);
         let is_whole_region = |name: &Named| !name.is_part && !name.is_code && is_region(name);
@@ -108,8 +130,9 @@ impl Index {
         let mut at = 0..;
         named.retain(|name| {
             let is_in_a_region = at.next() < last_region;
-            let is_chance = name.is_part && (has_backed || has_whole);
-            let is_local_code = name.is_code && (has_backed || is_in_a_region);
+            let is_chance = name.is_part && (has_backed || has_whole && !name.is_code);
+            let is_local_code =
+                name.is_code && name.is_after_town && (has_backed || is_in_a_region);
             name.is_backed || !is_chance && !is_local_code
         });
         let is_explained = |name: &Named, spot: Spot| {
@@ -131,17 +154,28 @@ impl Index {
     }
 
     /// Leaves the likeliest places of 1 name: those that most other names are around or inside, then for a code
-    /// those in the country of most other names, then the largest.
+    /// those in the country of most other names, then the largest. The code of an area explains no city, so
+    /// "SEA, San Francisco" is not the San Francisco of Southeast Asia.
     fn keep_likely(&self, at: usize, named: &mut [Named]) {
+        let is_area_code = |name: &Named, spot: Spot, inner: Spot| {
+            name.is_code && matches!((spot, inner), (Spot::Area(_), Spot::City(_)))
+        };
         let count = |spot: Spot, is_near: &dyn Fn(Spot) -> bool| {
             let others = named.iter().enumerate().filter(|(other, _)| *other != at);
-            let is_backing = |other: &Spot| *other != spot && is_near(*other);
             others
-                .filter(|(_, other)| other.spots.iter().any(is_backing))
+                .filter(|(_, other)| {
+                    let is_backing = |near: &Spot| {
+                        is_near(*near)
+                            && !is_area_code(other, *near, spot)
+                            && !is_area_code(&named[at], spot, *near)
+                    };
+                    other.spots.iter().any(is_backing)
+                })
                 .count()
         };
         let rank = |spot: Spot| {
-            let around = |other| self.holds(other, spot) || self.holds(spot, other);
+            let around =
+                |other| other != spot && (self.holds(other, spot) || self.holds(spot, other));
             let country = self.country_of(spot);
             let beside = |other| named[at].is_code && self.country_of(other) == country;
             (count(spot, &around), count(spot, &beside))
@@ -167,8 +201,14 @@ impl Index {
             }
         }
         if let Some(mark) = INSIDE_A_PIECE.iter().find(|mark| text.contains(**mark)) {
-            let is_part = is_part || *mark == "-";
             let parts = text.split(mark);
+            let mut named = parts.clone().filter(|part| names_a_place(part)).peekable();
+            let is_land = |part: &str| {
+                let name = self.named_by(part.trim(), true);
+                name.is_some_and(|name| !lands(&name).is_empty())
+            };
+            let is_lands = named.peek().is_some() && named.all(is_land);
+            let is_part = is_part || *mark == "-" && !is_lands;
             return parts
                 .flat_map(|part| self.names_in(part, is_part))
                 .collect();
@@ -200,6 +240,7 @@ impl Index {
             is_part,
             is_remote: false,
             is_backed: false,
+            is_after_town: false,
             piece: 0,
         })
     }
@@ -215,6 +256,12 @@ impl Index {
             .find(|spots: &Vec<Spot>| !spots.is_empty())
             .unwrap_or_default()
     }
+}
+
+/// The countries, and the areas such as "EMEA", that a name can mean.
+fn lands(name: &Named) -> Vec<Spot> {
+    let is_land = |spot: &Spot| matches!(spot, Spot::Country(_) | Spot::Area(_));
+    name.spots.iter().copied().filter(is_land).collect()
 }
 
 fn says_remote(text: &str) -> bool {
