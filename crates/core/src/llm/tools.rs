@@ -45,6 +45,8 @@ pub(super) const SYSTEM_FILE: &str = "system.md";
 /// If `claude` finds one of these, it pays by the key and not by the plan.
 const KEYS: [&str; 2] = ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"];
 
+const COMPLAINT_LIMIT: u64 = 1024 * 1024;
+
 /// The shell can print a greeting first, so its `PATH` comes on the line after this one.
 #[cfg(unix)]
 const NEXT_IS_THE_PATH: &str = "findsyoujobs-path";
@@ -350,7 +352,7 @@ async fn run<T>(
             command.env_remove(key);
         }
     });
-    let (mut tree, mut stderr) = started.map_err(broken)?;
+    let (mut tree, stderr) = started.map_err(broken)?;
     let started = (
         tree.child.id(),
         tree.child.stdin().take(),
@@ -392,9 +394,13 @@ async fn run<T>(
         }
     };
     let complain = async {
-        let mut words = Vec::new();
+        let (mut words, mut stderr) = (Vec::new(), stderr.take(COMPLAINT_LIMIT + 1));
         let read = stderr.read_to_end(&mut words).await;
         read.map_err(|error| Stop::Failed(broken(error)))?;
+        if stderr.limit() == 0 {
+            let why = format!("its errors are larger than {COMPLAINT_LIMIT} bytes");
+            return Err(Stop::Failed(CoreError::new(ErrorCode::ReplyTooLarge, why)));
+        }
         Ok(String::from_utf8_lossy(&words).into_owned())
     };
     let end = async {

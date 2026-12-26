@@ -308,6 +308,33 @@ async fn r3_8_a_reply_past_20_mb_is_too_large() -> Outcome {
     Ok(())
 }
 
+const ERRORS_LIMIT: usize = 1024 * 1024;
+
+/// A tool that wrote 1,000 MB of errors took the app to 2 GB of memory.
+#[tokio::test]
+async fn r3_15_errors_past_1_mb_end_the_tool_and_all_it_started() -> Outcome {
+    let rig = Rig::new()?;
+    let child = Grandchild::expected().await?;
+    let flood = "x".repeat(ERRORS_LIMIT + 1);
+    let run = json!({ "child": child.address()?, "err": flood, "hangs": true });
+    rig.folder.install(CLAUDE, &json!([run]))?;
+    let (failure, died) = tokio::join!(rig.failure(), async { child.lives().await?.await });
+    died?;
+    assert_eq!(failure?.error.code(), ErrorCode::ReplyTooLarge);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r3_15_a_tool_with_just_1_mb_of_errors_is_heard_to_its_end() -> Outcome {
+    let rig = Rig::new()?;
+    let run = json!({ "err": "x".repeat(ERRORS_LIMIT), "exit": 3 });
+    rig.folder.install(CLAUDE, &json!([run]))?;
+    let failure = rig.failure().await?;
+    assert_eq!(failure.error.code(), ErrorCode::UnknownReply);
+    assert!(failure.error.detail().contains("Some(3)"), "{failure:?}");
+    Ok(())
+}
+
 #[tokio::test]
 async fn r3_9_a_plan_that_is_used_up_says_when_it_resets() -> Outcome {
     let rig = Rig::new()?;
