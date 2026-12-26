@@ -1,4 +1,4 @@
-import type { Pay, Workplace } from "../api/types";
+import type { JobRow, Pay } from "../api/types";
 import type { Translate } from "../i18n/i18n";
 
 const day = 86_400_000;
@@ -62,10 +62,12 @@ export function payWords(t: Translate, language: string, pay: Pay): string {
   return t("discover.pay.year", { pay: ends });
 }
 
-export function place(t: Translate, company: string, location: string, workplace: Workplace): string {
-  const saysRemote = workplace === "remote" && /\bremote\b/i.test(location);
-  const how = workplace === "unknown" || saysRemote ? "" : t(`discover.workplace.${workplace}`);
-  return [company, location, how].filter((part) => part !== "").join(" · ");
+/** Who hires and where. A job that names no place says so. */
+export function place(t: Translate, { company, location, names_place, workplace }: Pick<JobRow, "company" | "location" | "names_place" | "workplace">, saysHow: boolean): string {
+  const isSaid = location.toLowerCase().replace(/[^a-z]/g, "").includes(workplace);
+  const how = workplace === "unknown" || isSaid || (names_place && !saysHow) ? "" : t(`discover.workplace.${workplace}`);
+  const nowhere = names_place ? "" : t(workplace === "remote" ? "discover.no_country" : "discover.no_place");
+  return [company, location, how, nowhere].filter((part) => part !== "").join(" · ");
 }
 
 export function daysWords(language: string, days: number): string {

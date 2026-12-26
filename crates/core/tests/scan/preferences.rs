@@ -216,29 +216,203 @@ async fn r5_11_a_scan_skips_old_jobs_and_the_companies_and_words_the_user_named(
     Ok(())
 }
 
+impl App {
+    /// The app after a scan of a backend engineer in Pune, a data scientist in Berlin and a baker, with
+    /// both engineers wanted.
+    async fn searched() -> Result<Self, Box<dyn std::error::Error>> {
+        let boards = Boards::default();
+        let jobs = [
+            at("Backend Engineer", "Pune, India"),
+            at("Data Scientist", "Berlin, Germany"),
+            at("Baker", "Pune, India"),
+        ];
+        boards.list(GREENHOUSE_API, &jobs);
+        let app = Self::open(boards).await?;
+        app.follow(&[GREENHOUSE]).await?;
+        let titles = json!({ "titles": ["Backend Engineer", "Data Scientist"] });
+        app.call("prefs.save", titles).await?;
+        app.scan().await?;
+        Ok(app)
+    }
+
+    /// The titles of the list, sorted, then what each job outside it misses.
+    async fn split(&self) -> Result<(Vec<String>, Vec<String>), Box<dyn std::error::Error>> {
+        let mut listed = self.titles(json!({})).await?;
+        listed.sort();
+        let left_out = self.jobs(json!({ "tab": "left_out" })).await?;
+        let mut missed: Vec<String> = left_out
+            .iter()
+            .map(|job| format!("{} {}", job["title"], job["misses"]).replace('"', ""))
+            .collect();
+        missed.sort();
+        let counts = self.call("jobs.list", json!({})).await?;
+        assert_eq!(counts["counts"]["all"], listed.len());
+        assert_eq!(counts["counts"]["left_out"], missed.len());
+        assert_eq!(counts["unfiltered"], listed.len());
+        assert_eq!(counts["to_score"], listed.len());
+        Ok((listed, missed))
+    }
+}
+
+const PUNE: (u32, &str) = (1_259_229, "Pune");
+const BERLIN: (u32, &str) = (2_950_159, "Berlin");
+
+fn city((id, label): (u32, &str)) -> Value {
+    json!({ "geonames_id": id, "label": label, "kind": "city" })
+}
+
 #[tokio::test]
-async fn r5_10_new_preferences_apply_to_the_next_scan_and_the_jobs_the_app_has_stay() -> Outcome {
-    let boards = Boards::default();
-    let jobs = [
-        job("Backend Engineer", json!({})),
-        job("Data Scientist", json!({})),
-    ];
-    boards.list(GREENHOUSE_API, &jobs);
-    let app = App::open(boards).await?;
-    app.follow(&[GREENHOUSE]).await?;
+async fn r5_10_a_job_that_the_new_search_misses_leaves_the_list_and_comes_back_with_it() -> Outcome
+{
+    let app = App::searched().await?;
+    let (backend, data) = ("Backend Engineer", "Data Scientist");
+    for (change, listed, missed) in [
+        (json!({}), vec![backend, data], vec![]),
+        (
+            json!({ "titles": [data] }),
+            vec![data],
+            vec!["Backend Engineer title"],
+        ),
+        (
+            json!({ "places": [city(PUNE)] }),
+            vec![],
+            vec!["Backend Engineer title", "Data Scientist place"],
+        ),
+        (
+            json!({ "titles": [backend, data] }),
+            vec![backend],
+            vec!["Data Scientist place"],
+        ),
+        (
+            json!({ "places": [city(BERLIN)] }),
+            vec![data],
+            vec!["Backend Engineer place"],
+        ),
+        (
+            json!({ "places": [], "exclude_companies": ["Acme"] }),
+            vec![],
+            vec!["Backend Engineer company", "Data Scientist company"],
+        ),
+        (
+            json!({ "exclude_companies": [], "exclude_keywords": ["billing service"] }),
+            vec![],
+            vec!["Backend Engineer keyword", "Data Scientist keyword"],
+        ),
+        (
+            json!({ "exclude_keywords": [] }),
+            vec![backend, data],
+            vec![],
+        ),
+    ] {
+        app.call("prefs.save", change.clone()).await?;
+        let split = app.split().await?;
+        assert_eq!(split.0, listed, "{change}");
+        assert_eq!(split.1, missed, "{change}");
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn r5_10_a_closed_job_that_the_new_search_misses_stays_in_its_own_tab() -> Outcome {
+    let app = App::searched().await?;
+    app.boards
+        .list(GREENHOUSE_API, &[at("Backend Engineer", "Pune, India")]);
+    app.seam.move_wall(1);
+    app.scan().await?;
     app.call("prefs.save", json!({ "titles": ["Backend Engineer"] }))
         .await?;
-    app.scan().await?;
-    assert_eq!(app.titles(json!({})).await?, ["Backend Engineer"]);
+    let list = app.call("jobs.list", json!({ "tab": "closed" })).await?;
+    let counts = json!({ "all": 1, "new": 1, "closed": 1, "trashed": 0, "left_out": 0 });
+    assert_eq!(list["counts"], counts);
+    assert_eq!(list["jobs"][0]["title"], "Data Scientist");
+    assert_eq!(list["jobs"][0]["misses"], "title");
+    assert_eq!(app.jobs(json!({ "tab": "left_out" })).await?.len(), 0);
+    Ok(())
+}
 
-    app.call("prefs.save", json!({ "titles": ["Data Scientist"] }))
+#[tokio::test]
+async fn r5_10_until_the_user_picks_a_place_a_new_country_moves_the_list_too() -> Outcome {
+    let app = App::searched().await?;
+    let (india, germany) = (json!({ "country": "IN" }), json!({ "country": "DE" }));
+    app.call("settings.update", india.clone()).await?;
+    assert_eq!(app.split().await?.0, ["Backend Engineer"]);
+    app.call("settings.update", germany).await?;
+    assert_eq!(app.split().await?.0, ["Data Scientist"]);
+    app.call("prefs.save", json!({ "places": [city(BERLIN)] }))
         .await?;
+    app.call("settings.update", india).await?;
+    assert_eq!(app.split().await?.0, ["Data Scientist"]);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r5_10_a_search_change_leaves_applications_the_trash_and_logged_jobs_alone() -> Outcome {
+    let app = App::searched().await?;
+    let jobs = app.jobs(json!({})).await?;
+    for job in &jobs {
+        let whole = app.call("jobs.get", json!({ "id": job["id"] })).await?;
+        if job["title"] == "Backend Engineer" {
+            let sent = json!({ "title": "Backend Engineer", "company": "Acme", "stage": "applied",
+                "applied_at": NOW, "url": whole["url"] });
+            app.call("applications.add_manual", sent).await?;
+        } else {
+            app.call("jobs.trash", json!({ "id": job["id"] })).await?;
+        }
+    }
+    app.call("prefs.save", json!({ "titles": ["Pilot"] }))
+        .await?;
+    let list = app.call("jobs.list", json!({ "tab": "trashed" })).await?;
+    let counts = json!({ "all": 0, "new": 0, "closed": 0, "trashed": 1, "left_out": 0 });
+    assert_eq!(list["counts"], counts);
+    assert_eq!(list["jobs"][0]["title"], "Data Scientist");
+    let tracked = app.call("applications.list", json!({})).await?;
+    let cards = tracked["applications"]
+        .as_array()
+        .ok_or("no applications")?;
+    assert_eq!(cards.len(), 1);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r5_10_a_job_that_its_board_renamed_or_moved_leaves_the_list_at_the_end_of_the_scan()
+-> Outcome {
+    let app = App::searched().await?;
+    app.call(
+        "prefs.save",
+        json!({ "places": [city(PUNE), city(BERLIN)] }),
+    )
+    .await?;
+    let mut renamed = at("Backend Engineer", "Pune, India");
+    renamed["title"] = json!("Pastry Chef");
+    let moved = at("Data Scientist", "Sydney, Australia");
+    app.boards.list(GREENHOUSE_API, &[renamed, moved]);
     app.scan().await?;
-    let mut titles = app.titles(json!({})).await?;
-    titles.sort();
-    assert_eq!(titles, ["Backend Engineer", "Data Scientist"]);
-    let read = &app.followed().await?[0]["last_read"];
-    assert_eq!((&read["jobs"], &read["not_wanted"]), (&json!(2), &json!(0)));
+    let missed = ["Data Scientist place", "Pastry Chef title"];
+    assert_eq!(
+        app.split().await?,
+        (vec![], missed.map(str::to_owned).to_vec())
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn r5_10_the_app_knows_when_the_last_scan_looked_for_another_search() -> Outcome {
+    let app = App::searched().await?;
+    let is_old = async |app: &App| -> Result<Value, Box<dyn std::error::Error>> {
+        let sources = app.call("sources.list", json!({})).await?;
+        Ok(sources["last_scan"]["is_search_old"].clone())
+    };
+    assert_eq!(is_old(&app).await?, false);
+    for change in [
+        json!({ "titles": ["Baker"] }),
+        json!({ "places": [city(PUNE)] }),
+    ] {
+        app.call("prefs.save", change.clone()).await?;
+        assert_eq!(is_old(&app).await?, true, "{change}");
+        app.scan().await?;
+        assert_eq!(is_old(&app).await?, false, "{change}");
+    }
+    assert_eq!(app.titles(json!({})).await?, ["Baker"]);
     Ok(())
 }
 

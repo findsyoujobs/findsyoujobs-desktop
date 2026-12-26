@@ -7,6 +7,7 @@ use url::Url;
 
 use crate::board::{Address, Page, Source, jobs, json, path, whole};
 use crate::http::{Reply, SourceError};
+use crate::place::names_a_place;
 use crate::posting::{JobType, Posting, Workplace};
 use crate::salary::{Salary, pattern};
 use crate::text::{moment, plain, unescape};
@@ -32,14 +33,15 @@ struct Job {
     title: String,
     absolute_url: String,
     company_name: Option<String>,
-    location: Option<Location>,
+    location: Option<Place>,
+    offices: Option<Vec<Place>>,
     content: Option<String>,
     first_published: Option<String>,
     metadata: Option<Vec<Field>>,
 }
 
 #[derive(Deserialize)]
-struct Location {
+struct Place {
     name: Option<String>,
 }
 
@@ -92,15 +94,18 @@ fn posting(job: Job) -> Posting {
         .collect();
     let salary_text = pay.join("; ");
     let posted_text = job.first_published.unwrap_or_default();
+    let location = job.location.and_then(|location| location.name);
+    let location = location.unwrap_or_default();
+    let workplace = match stated_workplace(&fields) {
+        Workplace::Unknown => Workplace::from_text(&location, ""),
+        stated => stated,
+    };
     Posting {
         url: Some(job.absolute_url),
         title: job.title,
         company: job.company_name.unwrap_or_default(),
-        location_text: job
-            .location
-            .and_then(|location| location.name)
-            .unwrap_or_default(),
-        workplace: stated_workplace(&fields),
+        location_text: with_offices(location, job.offices.unwrap_or_default()),
+        workplace,
         job_types: stated_job_types(&fields),
         description: plain(&html),
         posted_at: moment(&posted_text),
@@ -108,6 +113,18 @@ fn posting(job: Job) -> Posting {
         salary: Salary::from_text(&salary_text),
         salary_text,
         ..Posting::default()
+    }
+}
+
+/// The location, or the names of the job's offices beside a location such as "Hybrid" that names no place.
+fn with_offices(location: String, offices: Vec<Place>) -> String {
+    let offices = offices.into_iter().filter_map(|office| office.name);
+    let offices: Vec<String> = offices.filter(|name| names_a_place(name)).collect();
+    let offices = offices.join("; ");
+    match (names_a_place(&location), offices.is_empty()) {
+        (true, _) | (_, true) => location,
+        _ if location.is_empty() => offices,
+        _ => format!("{location} ({offices})"),
     }
 }
 

@@ -1,18 +1,28 @@
 use findsyoujobs_sources::board::Board;
+use findsyoujobs_sources::words::words;
 use findsyoujobs_store::ops;
-use findsyoujobs_store::sources;
+use findsyoujobs_store::sources::{self, Source};
 use serde::{Deserialize, Serialize};
 
 use crate::app::{NoInput, NoOutput};
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
+use crate::prefs::{self, Prefs, spelled_out};
 use crate::scan::{self, BoardReport, ScanReport};
 
-/// The board that `sources.follow` or `sources.unfollow` is about: any link into it.
+/// The company to follow: its name, or a link into its job board or its own site.
 #[derive(Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct Follow {
+    pub company: String,
+}
+
+/// The board that `sources.unfollow` is about: any link into it.
+#[derive(Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct Unfollow {
     pub url: String,
 }
 
@@ -24,6 +34,10 @@ pub struct FollowedBoard {
     pub url: String,
     /// The kind of job board, such as `greenhouse`.
     pub source: String,
+    /// The company's name, or null until the app has 1 of its jobs.
+    pub company: Option<String>,
+    /// Whether the user followed it already.
+    pub was_followed: bool,
 }
 
 /// The output of `sources.list`: the job boards the candidate follows, the oldest first.
@@ -39,12 +53,27 @@ pub struct Sources {
 #[derive(Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct LastScan {
-    /// The boards the app did not read whole. The next scan reads them again.
+    /// The boards the app did not read whole, by company. The next scan reads them again.
     pub unread: Vec<UnreadBoard>,
     /// Whether the app read no board at all, so the scan failed.
     pub read_none: bool,
     /// How many new jobs the app left out, because they miss what the user looks for.
     pub not_wanted: u32,
+    /// Whether the user looks for other titles or places now.
+    pub is_search_old: bool,
+    /// The titles the user wants that no job of the list has.
+    pub empty_titles: Vec<EmptyTitle>,
+}
+
+/// A wanted title that the last scan found no job for.
+#[derive(Serialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct EmptyTitle {
+    pub title: String,
+    /// How many postings name it that miss the rest of the user's search.
+    pub postings: u32,
+    /// Up to 3 titles like it that the user does not have, the nearest first.
+    pub nearest: Vec<String>,
 }
 
 /// A job board that the last finished scan did not read whole.
@@ -91,18 +120,79 @@ pub struct LastRead {
 }
 
 pub async fn follow(ctx: Ctx, input: Follow) -> Result<FollowedBoard, CoreError> {
-    let board = Board::find(&input.url)?;
-    let (url, source, now) = (board.url.clone(), board.source.name, ctx.clock.now());
+    let now = ctx.clock.now();
+    let read = |db: &_| Ok((sources::enabled(db)?, sources::followed(db)?));
+    let (known, followed) = ctx.store.read(read).await?;
+    let typed = input.company.trim();
+    let shipped = |url: &str| known.iter().find(|board| board.url == url).cloned();
+    let board = match Board::find(typed).or_else(|_| Board::find(&format!("https://{typed}"))) {
+        Ok(board) => shipped(&board.url).unwrap_or(Source {
+            url: board.url,
+            source: board.source.name.to_owned(),
+            company: None,
+        }),
+        Err(unknown) => match named(&known, typed) {
+            Some(board) => board.clone(),
+            None => return Err(unknown.into()),
+        },
+    };
+    let (url, source) = (board.url.clone(), board.source.clone());
     ctx.store
-        .write(move |db| sources::follow(db, &url, source, now))
+        .write(move |db| sources::follow(db, &url, &source, now))
         .await?;
     Ok(FollowedBoard {
+        was_followed: followed.iter().any(|other| other.url == board.url),
         url: board.url,
-        source: source.to_owned(),
+        source: board.source,
+        company: board.company,
     })
 }
 
-pub async fn unfollow(ctx: Ctx, input: Follow) -> Result<NoOutput, CoreError> {
+/// The board of the company whose name, or whose site, the user typed.
+fn named<'a>(boards: &'a [Source], typed: &str) -> Option<&'a Source> {
+    let site = site_name(typed);
+    called(boards, typed).or_else(|| match site {
+        Some(name) => called(boards, name),
+        None => started(boards, typed),
+    })
+}
+
+/// The board whose company or whose link has this name, whatever its capitals, spaces and marks.
+fn called<'a>(boards: &'a [Source], name: &str) -> Option<&'a Source> {
+    let name = words(name, &[]).concat();
+    boards.iter().find(|board| {
+        let slug = board.url.rsplit('/').next();
+        let names = [board.company.as_deref(), slug];
+        let mut names = names.into_iter().flatten();
+        !name.is_empty() && names.any(|other| words(other, &[]).concat() == name)
+    })
+}
+
+/// The board of the 1 company whose name starts with the typed words, as "Scale" does "Scale AI", or whose
+/// whole name starts them, as in "GitLab Inc."
+fn started<'a>(boards: &'a [Source], typed: &str) -> Option<&'a Source> {
+    let typed = words(typed, &[]);
+    let mut started = boards.iter().filter(|board| {
+        let company = words(board.company.as_deref().unwrap_or_default(), &[]);
+        let is_empty = company.is_empty() || typed.is_empty();
+        !is_empty && (company.starts_with(&typed) || typed.starts_with(&company))
+    });
+    started.next().filter(|_| started.next().is_none())
+}
+
+/// The name in a site's address, such as "gitlab" of `https://about.gitlab.com/jobs/`.
+fn site_name(typed: &str) -> Option<&str> {
+    let address = typed.split_once("://").map_or(typed, |(_, rest)| rest);
+    let host = address.split(['/', '?', '#']).next()?;
+    let mut labels = host.rsplit('.').skip(1).peekable();
+    if host.contains(char::is_whitespace) || labels.peek().is_none() {
+        return None;
+    }
+    let is_ending = |label: &&str| ["co", "com", "org", "net", "ac"].contains(label);
+    labels.find(|label| !is_ending(label))
+}
+
+pub async fn unfollow(ctx: Ctx, input: Unfollow) -> Result<NoOutput, CoreError> {
     let board = Board::find(&input.url)?;
     ctx.store
         .write(move |db| sources::unfollow(db, &board.url))
@@ -112,13 +202,16 @@ pub async fn unfollow(ctx: Ctx, input: Follow) -> Result<NoOutput, CoreError> {
 
 pub async fn list(ctx: Ctx, _input: NoInput) -> Result<Sources, CoreError> {
     let read = |db: &_| {
+        let last = ops::last_result(db, scan::KIND)?;
         Ok((
             sources::followed(db)?,
             sources::enabled(db)?,
-            ops::last_result(db, scan::KIND)?,
+            last,
+            prefs::read(db),
         ))
     };
-    let (followed, enabled, last) = ctx.store.read(read).await?;
+    let (followed, boards, last, wanted) = ctx.store.read(read).await?;
+    let wanted = wanted?;
     let last: Option<(i64, ScanReport)> = last
         .map(|(at, result)| serde_json::from_value(result).map(|report| (at, report)))
         .transpose()
@@ -133,23 +226,6 @@ pub async fn list(ctx: Ctx, _input: NoInput) -> Result<Sources, CoreError> {
             failure: board.failure.as_ref().map(|failure| failure.code),
         })
     };
-    let company_of = |url: &str| {
-        let mut boards = followed.iter().chain(&enabled);
-        boards.find(|board| board.url == url)?.company.clone()
-    };
-    let unread = |board: &BoardReport| {
-        Some(UnreadBoard {
-            url: board.url.clone(),
-            source: board.source.clone(),
-            company: company_of(&board.url),
-            failure: board.failure.as_ref()?.code,
-        })
-    };
-    let last_scan = last.as_ref().map(|(_, report)| LastScan {
-        unread: report.boards.iter().filter_map(unread).collect(),
-        read_none: report.read_none(),
-        not_wanted: report.boards.iter().map(BoardReport::not_wanted).sum(),
-    });
     let sources = followed
         .into_iter()
         .map(|board| FollowedSource {
@@ -159,5 +235,57 @@ pub async fn list(ctx: Ctx, _input: NoInput) -> Result<Sources, CoreError> {
             company: board.company,
         })
         .collect();
+    let last_scan = last.map(|(_, report)| LastScan::of(report, &boards, &wanted));
     Ok(Sources { sources, last_scan })
+}
+
+impl LastScan {
+    fn of(report: ScanReport, boards: &[Source], wanted: &Prefs) -> Self {
+        let looked_for = report.titles.iter().map(|found| &found.title);
+        let read_none = report.read_none();
+        let is_search_old = !looked_for.eq(&wanted.titles) || report.places != wanted.places;
+        let company = |url: &str| {
+            let board = boards.iter().find(|board| board.url == url)?;
+            board.company.clone()
+        };
+        let mut unread: Vec<UnreadBoard> = report
+            .boards
+            .iter()
+            .filter_map(|board| {
+                Some(UnreadBoard {
+                    url: board.url.clone(),
+                    source: board.source.clone(),
+                    company: company(&board.url),
+                    failure: board.failure.as_ref()?.code,
+                })
+            })
+            .collect();
+        unread.sort_by_key(|board| {
+            let link = board.url.trim_start_matches("https://");
+            board.company.as_deref().unwrap_or(link).to_lowercase()
+        });
+        let is_wanted = |title: &String| {
+            let title = spelled_out(title);
+            wanted.titles.iter().any(|kept| spelled_out(kept) == title)
+        };
+        let empty = report.titles.into_iter();
+        let empty = empty.filter(|found| found.jobs == 0 && is_wanted(&found.title));
+        Self {
+            unread,
+            read_none,
+            not_wanted: report.boards.iter().map(BoardReport::not_wanted).sum(),
+            is_search_old,
+            empty_titles: empty
+                .map(|found| EmptyTitle {
+                    title: found.title,
+                    postings: found.postings,
+                    nearest: found
+                        .nearest
+                        .into_iter()
+                        .filter(|title| !is_wanted(title))
+                        .collect(),
+                })
+                .collect(),
+        }
+    }
 }

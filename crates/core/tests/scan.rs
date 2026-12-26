@@ -251,7 +251,8 @@ impl App {
 
     async fn follow(&self, urls: &[&str]) -> Outcome {
         for url in urls {
-            self.call("sources.follow", json!({ "url": url })).await?;
+            self.call("sources.follow", json!({ "company": url }))
+                .await?;
         }
         Ok(())
     }
@@ -476,7 +477,7 @@ async fn a_second_scan_adds_only_new_jobs_and_closes_the_ones_the_board_dropped(
     let list = app.call("jobs.list", json!({})).await?;
     assert_eq!(
         list["counts"],
-        json!({ "all": 2, "new": 1, "closed": 1, "trashed": 0 })
+        json!({ "all": 2, "new": 1, "closed": 1, "trashed": 0, "left_out": 0 })
     );
     let open: BTreeSet<_> = app.titles(json!({})).await?.into_iter().collect();
     assert_eq!(open, BTreeSet::from(["Comes", "Stays"].map(str::to_owned)));
@@ -686,7 +687,7 @@ async fn an_unfollowed_board_is_not_read_again_and_its_jobs_stay() -> Outcome {
 async fn a_link_that_is_no_job_board_is_refused_by_name() -> Outcome {
     let app = App::open(Boards::default()).await?;
     for link in ["https://example.com/careers", "acme", ""] {
-        let refused = app.call("sources.follow", json!({ "url": link })).await;
+        let refused = app.call("sources.follow", json!({ "company": link })).await;
         let code = refused.map_err(|error| error.code());
         assert_eq!(code, Err(ErrorCode::BoardUnknown), "{link}");
     }

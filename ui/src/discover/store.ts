@@ -1,5 +1,5 @@
 import { call, on } from "../api/client";
-import type { FollowedSource, Job, JobList, JobQuery, JobSort, JobTab, LastScan, Operation, Scoring, Workplace } from "../api/types";
+import type { FollowedBoard, FollowedSource, Job, JobList, JobQuery, JobSort, JobTab, LastScan, Operation, Scoring, Workplace } from "../api/types";
 
 const page = 100;
 
@@ -22,7 +22,7 @@ export type Scans = { going: Operation | undefined; ended: Operation | undefined
 export type Shown = { phase: "shown"; list: JobList; scans: Scans; sources: FollowedSource[]; lastScan: LastScan | null; scoring: Scoring };
 type Jobs = { phase: "loading" } | { phase: "unopened"; error: unknown } | Shown;
 export type Detail = { id: string } & ({ phase: "loading" } | { phase: "unopened"; error: unknown } | { phase: "shown"; job: Job });
-export type Act = "open" | "trash" | "restore" | "different" | "scan" | "unfollow" | "apply" | "score" | "stop" | "rescore";
+export type Act = "open" | "trash" | "restore" | "different" | "scan" | "apply" | "score" | "stop" | "rescore";
 export type Failed = { act: Act; error: unknown };
 
 /** `started` is the job whose application the user starts or started here, so its pane stays. */
@@ -44,8 +44,11 @@ export type DiscoverStore = {
   different: (id: string, other: string) => void;
   openPosting: (url: string) => void;
   scan: () => void;
-  follow: (url: string) => Promise<void>;
-  unfollow: (url: string) => void;
+  /** Follows a company by its name or a link, and scans when the user did not follow it yet. */
+  follow: (company: string) => Promise<FollowedBoard>;
+  unfollow: (url: string) => Promise<void>;
+  /** Puts a title in the place of another in the job search, and scans. */
+  swapTitle: (title: string, other: string) => void;
   score: () => void;
   stopScoring: () => void;
   rescore: (id: string) => void;
@@ -73,6 +76,11 @@ function scansOf(operations: readonly Operation[]): Scans {
   };
 }
 
+/** Tells if the user tracks the job now, or if their new job search took it out of the tab. */
+function hasLeft({ is_tracked, misses }: Job, tab: JobTab): boolean {
+  return is_tracked || (misses !== null && (tab === "all" || tab === "new"));
+}
+
 /** Asks the core for the jobs the scans found, and asks again each time a scan or a score moves or the window gets the focus. `tracked` hears that a job became an application. */
 export function startDiscover(tracked: () => void): DiscoverStore {
   const watchers = new Set<() => void>();
@@ -89,6 +97,7 @@ export function startDiscover(tracked: () => void): DiscoverStore {
   let listening = false;
   let reloading = false;
   let stale = false;
+  let shown: View | undefined;
 
   function show(change: Partial<DiscoverState>): void {
     state = { ...state, ...change };
@@ -114,10 +123,12 @@ export function startDiscover(tracked: () => void): DiscoverStore {
       ]);
       if (view !== state.view) return;
       show({ jobs: { phase: "shown", list, scans: scansOf(operations), sources, lastScan: last_scan, scoring } });
+      if (list.jobs.length === 0 && shown !== view) show({ detail: undefined });
+      shown = view;
       const first = (list.jobs.find((job) => !job.is_older) ?? list.jobs[0])?.id;
       const id = state.detail?.id ?? first;
       if (id !== undefined) await detail(id);
-      if (state.detail?.phase === "shown" && state.detail.job.is_tracked && state.detail.id !== state.started) {
+      if (state.detail?.phase === "shown" && hasLeft(state.detail.job, view.tab) && state.detail.id !== state.started) {
         show({ detail: undefined });
         if (first !== undefined) await detail(first);
       }
@@ -170,6 +181,12 @@ export function startDiscover(tracked: () => void): DiscoverStore {
     tracked();
   }
 
+  async function swapTitle(title: string, other: string): Promise<void> {
+    const { titles } = await call("prefs.get", {});
+    await call("prefs.save", { titles: titles.map((each) => (each === title ? other : each)) });
+    await call("scan.run", {});
+  }
+
   const scan = (): Promise<void> => act("scan", () => call("scan.run", {}));
 
   window.addEventListener("focus", () => void reload());
@@ -217,11 +234,16 @@ export function startDiscover(tracked: () => void): DiscoverStore {
     different: (id, other) => void act("different", () => call("jobs.dismiss_duplicate", { id, other_id: other })),
     openPosting: (url) => void act("open", () => call("app.open_external", { url })),
     scan: () => void scan(),
-    async follow(url) {
-      await call("sources.follow", { url });
-      await scan();
+    async follow(company) {
+      const board = await call("sources.follow", { company });
+      if (!board.was_followed) await scan();
+      return board;
     },
-    unfollow: (url) => void act("unfollow", () => call("sources.unfollow", { url })),
+    async unfollow(url) {
+      await call("sources.unfollow", { url });
+      await reload();
+    },
+    swapTitle: (title, other) => void act("scan", () => swapTitle(title, other)),
     score() {
       const { jobs, view } = state;
       if (jobs.phase === "shown") void act("score", () => call("scoring.run", { jobs: query(view, rows), most: jobs.list.to_score }));

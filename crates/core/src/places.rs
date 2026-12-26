@@ -5,8 +5,7 @@ use std::collections::{HashMap, HashSet};
 use std::io::Read;
 use std::sync::LazyLock;
 
-use findsyoujobs_sources::filters::Places;
-use findsyoujobs_sources::words::{fold, words};
+use findsyoujobs_sources::words::fold;
 use findsyoujobs_store::settings;
 use flate2::read::GzDecoder;
 #[cfg(feature = "schema")]
@@ -16,6 +15,8 @@ use serde::{Deserialize, Serialize};
 use crate::countries::{COUNTRIES, Country};
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
+
+mod posted;
 
 const CITIES: &[u8] = include_bytes!("../data/cities.tsv.gz");
 const DIVISIONS: &[u8] = include_bytes!("../data/admin1.tsv.gz");
@@ -34,6 +35,8 @@ const REMOTE_WEIGHT: u64 = 30_000_000_000;
 const AREA_WEIGHT: u64 = 2_000_000;
 const COUNTRY_WEIGHT: u64 = 1_000_000;
 const REMOTE: &str = "Remote";
+/// What stands between 2 places that the user types in 1 go, beside a comma.
+const BETWEEN_TYPED: [&str; 6] = [" or ", " and ", " & ", ";", "/", "|"];
 
 /// What a place is. An `area` is a metro such as "Bay Area", or several countries, such as "EMEA".
 /// The app does not know a `typed` one, and matches it by its words.
@@ -376,32 +379,6 @@ impl Index {
         spots
     }
 
-    /// The places that `text` means, where `text` is a [`WantedPlace::key`] or the words of a posting.
-    fn read(&self, text: &str) -> Vec<Spot> {
-        match text.strip_prefix('#') {
-            Some(id) => self.id(id).into_iter().collect(),
-            None => self.meant(text),
-        }
-    }
-
-    /// Whether the first place holds the second, or `None` when the index does not know 1 of them.
-    pub fn contains(&self, outer: &str, inner: &str) -> Option<bool> {
-        if let Some((typed, other)) = outer
-            .strip_prefix('=')
-            .map(|typed| (typed, inner))
-            .or_else(|| inner.strip_prefix('=').map(|typed| (typed, outer)))
-        {
-            let (typed, other) = (words(&fold(typed), &[]), words(&fold(other), &[]));
-            return Some(!typed.is_empty() && other.windows(typed.len()).any(|run| run == typed));
-        }
-        let (outer, inner) = (self.read(outer), self.read(inner));
-        if outer.is_empty() || inner.is_empty() {
-            return None;
-        }
-        let holds_1 = |outer: &Spot| inner.iter().any(|inner| self.holds(*outer, *inner));
-        Some(outer.iter().any(holds_1))
-    }
-
     /// The place that a posting's or a resume's words name first. Of 2 places with 1 name it takes the
     /// one where more people live.
     pub(crate) fn locate(&self, text: &str) -> Option<Located> {
@@ -431,12 +408,6 @@ impl Index {
             });
         }
         None
-    }
-
-    /// Whether a text names a state, a country or an area, and no city.
-    pub fn is_region(&self, text: &str) -> bool {
-        let spots = self.meant(text);
-        !spots.is_empty() && !spots.iter().any(|spot| matches!(spot, Spot::City(_)))
     }
 
     /// Up to 8 places for what the user typed, the best first. More people live in a better one, and an
@@ -522,6 +493,25 @@ impl Index {
         Vec::new()
     }
 
+    /// The other names of the largest city with this name, such as "bengaluru" for "bangalore".
+    pub(crate) fn other_names(&self, name: &str) -> Vec<String> {
+        let cities = self.named(name).iter().filter_map(|(_, spot)| match spot {
+            Spot::City(at) => Some(*at),
+            _ => None,
+        });
+        let Some(at) = cities.max_by_key(|at| self.weight(Spot::City(*at))) else {
+            return Vec::new();
+        };
+        let is_it = |(other, spot): &&(Box<str>, Spot)| {
+            *spot == Spot::City(at) && other.chars().count() >= LEAST_ALIAS_LETTERS
+        };
+        let names = self.names.iter().filter(is_it);
+        let names = names.map(|(other, _)| other.to_string());
+        names
+            .chain([self.cities[at as usize].name.to_lowercase()])
+            .collect()
+    }
+
     fn weight(&self, spot: Spot) -> u64 {
         match spot {
             Spot::Country(at) => self.countries[usize::from(at)].1.max(COUNTRY_WEIGHT),
@@ -574,27 +564,79 @@ impl Index {
         }
     }
 
-    /// The place as the index names it, or `None` for one that is not in the index.
-    pub(crate) fn known(&self, place: &WantedPlace) -> Option<WantedPlace> {
+    /// Where the place is in the index, or `None` for remote work, a typed place and one that is not in it.
+    fn spot(&self, place: &WantedPlace) -> Option<Spot> {
         match (place.kind, place.geonames_id) {
-            (PlaceKind::Remote, None) => Some(WantedPlace::remote()),
             (PlaceKind::Area, None) => {
                 let is_it = |area: &Area| area.name == place.label;
                 let at = self.areas.iter().position(is_it)?;
-                Some(self.place(Spot::Area(at as u16)))
+                Some(Spot::Area(at as u16))
             }
-            (PlaceKind::Typed, None) => Some(place.clone()),
-            (_, Some(id)) => self.by_id.get(&id).map(|spot| self.place(*spot)),
+            (_, Some(id)) => self.by_id.get(&id).copied(),
             _ => None,
         }
     }
 
-    /// Asks a job filter's questions of this index.
-    pub fn with_filter<T>(&self, ask: impl FnOnce(&Places) -> T) -> T {
-        ask(&Places {
-            contains: &|outer, inner| self.contains(outer, inner),
-            is_region: &|text| self.is_region(text),
-        })
+    /// The place as the index names it, or `None` for one that is not in the index.
+    pub(crate) fn known(&self, place: &WantedPlace) -> Option<WantedPlace> {
+        match place.kind {
+            PlaceKind::Remote => place.geonames_id.is_none().then(WantedPlace::remote),
+            _ => self.spot(place).map(|spot| self.place(spot)),
+        }
+    }
+
+    /// The places of a text that the user typed. "Pune or Mumbai" is 2 places, and another name of a place in
+    /// `kept` is that place. Any other text is 1 place, which the app matches by its words.
+    pub(crate) fn typed(&self, label: String, kept: &[WantedPlace]) -> Vec<WantedPlace> {
+        let best = |text: &str| {
+            if fold(text) == fold(REMOTE) {
+                return Some(WantedPlace::remote());
+            }
+            let first = |text: &str| fold(text.split(',').next().unwrap_or_default());
+            let named = self.meant(text).into_iter().map(|spot| {
+                let place = self.place(spot);
+                let closer = if first(&place.label) == first(text) {
+                    CLOSER
+                } else {
+                    1
+                };
+                (self.weight(spot) * closer, place)
+            });
+            let best = named.max_by_key(|(weight, _)| *weight);
+            best.map(|(_, place)| place)
+        };
+        let own = best(&label);
+        if let Some(own) = &own
+            && kept.contains(own)
+        {
+            return vec![own.clone()];
+        }
+        let texts = BETWEEN_TYPED.iter().fold(vec![&*label], |texts, mark| {
+            texts.iter().flat_map(|text| text.split(mark)).collect()
+        });
+        let texts = texts.iter().flat_map(|text| match best(text) {
+            Some(_) => vec![*text],
+            None => text.split(',').collect(),
+        });
+        let named: Option<Vec<WantedPlace>> = texts.map(best).collect();
+        match named {
+            Some(named) if own.is_none() => {
+                let spots: Vec<Spot> = named.iter().filter_map(|place| self.spot(place)).collect();
+                let is_around = |spot: Spot| {
+                    spots
+                        .iter()
+                        .any(|inner| *inner != spot && self.holds(spot, *inner))
+                };
+                let mut named = named;
+                named.retain(|place| !self.spot(place).is_some_and(is_around));
+                named
+            }
+            _ => vec![WantedPlace {
+                geonames_id: None,
+                label,
+                kind: PlaceKind::Typed,
+            }],
+        }
     }
 }
 
@@ -604,16 +646,6 @@ impl WantedPlace {
             geonames_id: None,
             label: REMOTE.to_owned(),
             kind: PlaceKind::Remote,
-        }
-    }
-
-    /// The place in the form that [`Index::contains`] reads, or `None` for remote work, which is no place.
-    pub fn key(&self) -> Option<String> {
-        match (self.kind, self.geonames_id) {
-            (PlaceKind::Remote, _) => None,
-            (PlaceKind::Typed, _) => Some(format!("={}", self.label)),
-            (_, Some(id)) => Some(format!("#{id}")),
-            (_, None) => Some(self.label.clone()),
         }
     }
 }

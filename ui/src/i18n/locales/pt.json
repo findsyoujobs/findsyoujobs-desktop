@@ -52,6 +52,11 @@
     "kept": "As vagas abaixo são da busca de {{when}}.",
     "unread": "Fontes não lidas por completo: {{number}}. A próxima busca lê essas fontes de novo.",
     "unread_title": "Fontes não lidas por completo",
+    "search_old": "O que você procura mudou depois desta busca. A próxima acha as vagas que combinam.",
+    "gone": "Vagas que saíram desta lista porque não combinam: {{number}}.",
+    "no_title": "Nenhum anúncio tem o cargo “{{title}}”.",
+    "title_elsewhere": "Nenhuma vaga de “{{title}}” combina com o resto do que você procura. Anúncios com esse cargo: {{number}}.",
+    "instead": "Procurar {{title}} em vez disso",
     "scan": "Buscar agora",
     "companies": "Empresas que você segue",
     "search": "Buscar vagas",
@@ -63,15 +68,18 @@
       "all": "Todas",
       "new": "Novas",
       "closed": "Encerradas",
-      "trashed": "Lixeira"
+      "trashed": "Lixeira",
+      "left_out": "Deixadas de fora"
     },
     "chip": {
       "new": "Nova",
       "closed": "Encerrada",
       "trashed": "Na lixeira",
-      "duplicate": "Duplicada"
+      "duplicate": "Duplicada",
+      "misses": "Não combina: {{part}}"
     },
     "older": "Mostrar vagas mais antigas",
+    "older_hide": "Ocultar vagas mais antigas",
     "older_tip": "Vagas mais antigas: publicadas há mais de 14 dias",
     "folded": "Publicadas há mais de 14 dias: {{number}}",
     "empty": "Nenhuma vaga ainda",
@@ -88,6 +96,9 @@
     "within": "Publicada nos últimos",
     "any": "Qualquer",
     "where": "Onde você trabalha",
+    "no_place": "Local não informado",
+    "no_country": "País não informado",
+    "where_stay": "Vagas que não dizem onde você trabalha continuam.",
     "without": "Sem {{place}}",
     "workplace": {
       "remote": "Remoto",
@@ -139,7 +150,11 @@
       "apply": "A candidatura não começou"
     },
     "follow": {
-      "link": "Link da página de vagas de uma empresa",
+      "link": "Nome de uma empresa, ou link da página de vagas dela",
+      "kinds": "O app lê páginas de vagas no {{boards}}.",
+      "now": "Agora você segue {{company}}.",
+      "already": "Você já segue {{company}}.",
+      "stopped": "Você não segue mais {{company}}. As vagas dela continuam na sua lista.",
       "add": "Seguir",
       "stop": "Deixar de seguir",
       "stop_company": "Deixar de seguir {{company}}",
@@ -176,6 +191,7 @@
       "old": "O anúncio ou o seu currículo mudou depois desta nota",
       "failed": "A última tentativa de avaliar esta vaga falhou",
       "at_least": "Nota mínima",
+      "stay": "Vagas ainda sem nota continuam.",
       "chip": "Nota {{score}} ou mais",
       "waits": "A avaliação espera, {{done}} de {{total}} vagas"
     },
@@ -388,6 +404,7 @@
     "any_place": "Sem nenhum lugar aqui, qualquer lugar vale.",
     "typed": "Adicionar “{{text}}” como você digitou",
     "too_long": "Um item pode ter no máximo {{number}} caracteres. Encurte-o para adicioná-lo.",
+    "too_short": "Digite pelo menos 2 letras.",
     "remove": "Remover {{name}}",
     "add": "Adicionar {{name}}",
     "suggestions": "Sugestões",
@@ -435,7 +452,7 @@
     "add_word": "Adicione uma palavra",
     "unopened": "Sua busca de emprego não abriu",
     "unsaved": "Sua busca de emprego não foi salva",
-    "next_scan": "Salvo a cada mudança. A próxima busca usa isto."
+    "next_scan": "Salvo a cada mudança. As vagas que não combinam saem da sua lista na hora, e a próxima busca acha outras."
   },
   "settings": {
     "sections": "Seções das configurações",
@@ -616,7 +633,7 @@
     "text_not_utf8": "O app não conseguiu ler as letras deste arquivo de texto. Salve-o como UTF-8.",
     "pages_no_preview": "Este arquivo do Pages não tem prévia. Exporte-o do Pages como PDF.",
     "pdf_no_text": "Este PDF tem imagens de texto, não texto. Exporte-o de novo no programa em que foi criado.",
-    "board_unknown": "O app não consegue ler um site de vagas neste link.",
+    "board_unknown": "O app não conhece nenhuma página de vagas com este nome ou link. Abra 1 anúncio da empresa e cole o endereço aqui.",
     "board_closed": "Este site de vagas está fechado ou não existe.",
     "board_unreachable": "O app não conseguiu acessar este site de vagas.",
     "board_busy": "Este site de vagas pediu que o app esperasse. Tente de novo mais tarde.",

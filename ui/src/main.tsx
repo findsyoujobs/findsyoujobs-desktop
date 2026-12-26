@@ -20,7 +20,7 @@ if (!root) {
 const usage = startUsage();
 const models = startModels(usage.refresh);
 const resume = startResume();
-const wanted = startWanted();
+const wanted = startWanted(() => discover.refresh());
 const applicant = startApplicant();
 const discover = startDiscover(() => applications.refresh());
 const applications = startApplications(applicant, discover.refresh);

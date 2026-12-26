@@ -1,5 +1,6 @@
 use findsyoujobs_sources::identity::same_percent;
-use findsyoujobs_sources::words::words;
+use findsyoujobs_sources::place::names_a_place;
+use findsyoujobs_sources::words::{fold, words};
 use findsyoujobs_store::jobs::{self, Query, Tab};
 use findsyoujobs_store::ops::State;
 #[cfg(feature = "schema")]
@@ -9,7 +10,9 @@ use serde::{Deserialize, Serialize};
 use crate::app::NoOutput;
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
+use crate::places;
 use crate::scoring::Fit;
+use crate::search::SearchPart;
 use crate::settings::known;
 
 const DAY_MS: i64 = 86_400_000;
@@ -62,7 +65,8 @@ pub enum JobSort {
 pub struct JobQuery {
     /// `all` when it is left out.
     pub tab: Option<Tab>,
-    /// Each word must be in the title, the company or the place.
+    /// Each word must be in the title, the company, the place or the posting's text. The text holds it only
+    /// as a whole word. A city counts by each of its names.
     pub search: Option<String>,
     /// A job with no date passes.
     pub posted_within_days: Option<u16>,
@@ -93,7 +97,7 @@ pub struct JobList {
     pub hidden: u32,
     /// How many jobs of this tab, on every page, `scoring.run` would score.
     pub to_score: u32,
-    /// Every open job outside the trash that has no application, before any filter.
+    /// Every open job outside the trash that has no application and fits the user's search, before any filter.
     pub unfiltered: u32,
     pub jobs: Vec<JobRow>,
 }
@@ -106,6 +110,8 @@ pub struct TabCounts {
     pub new: u32,
     pub closed: u32,
     pub trashed: u32,
+    /// The open jobs that miss a part of the user's search. The tabs `all` and `new` hold none of them.
+    pub left_out: u32,
 }
 
 /// 1 job in the list.
@@ -116,6 +122,8 @@ pub struct JobRow {
     pub title: String,
     pub company: String,
     pub location: String,
+    /// False when the board states no place, or only a word such as "Remote".
+    pub names_place: bool,
     pub workplace: Workplace,
     #[cfg_attr(feature = "schema", schemars(range(min = LEAST, max = MOST)))]
     pub posted_at: Option<i64>,
@@ -127,6 +135,8 @@ pub struct JobRow {
     pub is_older: bool,
     pub is_closed: bool,
     pub is_trashed: bool,
+    /// The part of the user's search that it misses, or null when it fits.
+    pub misses: Option<SearchPart>,
     pub is_duplicate: bool,
     /// From 0 to 100, or null before its first score.
     #[cfg_attr(feature = "schema", schemars(range(max = 100)))]
@@ -162,6 +172,8 @@ pub struct Job {
     pub title: String,
     pub company: String,
     pub location: String,
+    /// False when the board states no place, or only a word such as "Remote".
+    pub names_place: bool,
     pub workplace: Workplace,
     /// The posting's text, 1 line for each paragraph and "- " before a list item.
     pub description: String,
@@ -177,6 +189,8 @@ pub struct Job {
     pub closed_at: Option<i64>,
     #[cfg_attr(feature = "schema", schemars(range(min = LEAST, max = MOST)))]
     pub trashed_at: Option<i64>,
+    /// The part of the user's search that it misses, or null when it fits.
+    pub misses: Option<SearchPart>,
     /// The jobs of other boards that may be the same role.
     pub duplicates: Vec<Duplicate>,
     /// Whether the user has an application for it, so the list leaves it out.
@@ -235,11 +249,17 @@ impl Pay {
     }
 }
 
-pub(crate) fn query(input: JobQuery, now: i64) -> Query {
+pub(crate) async fn query(input: JobQuery, now: i64) -> Result<Query, CoreError> {
     let without = input.without_workplaces.unwrap_or_default();
-    Query {
+    let mut sought = Vec::new();
+    for word in words(&input.search.unwrap_or_default(), &[]) {
+        let mut names = places::index().await?.other_names(&fold(&word));
+        names.push(word);
+        sought.push(names);
+    }
+    Ok(Query {
         tab: input.tab.unwrap_or_default(),
-        words: words(&input.search.unwrap_or_default(), &[]),
+        words: sought,
         posted_since: input
             .posted_within_days
             .map(|days| now - i64::from(days) * DAY_MS),
@@ -255,11 +275,11 @@ pub(crate) fn query(input: JobQuery, now: i64) -> Query {
         older_before: now - OLDER_DAYS * DAY_MS,
         offset: input.offset.unwrap_or_default(),
         limit: input.limit.unwrap_or(PAGE),
-    }
+    })
 }
 
 pub async fn list(ctx: Ctx, input: JobQuery) -> Result<JobList, CoreError> {
-    let query = query(input, ctx.clock.now());
+    let query = query(input, ctx.clock.now()).await?;
     let (counts, rows) = ctx.store.read(move |db| jobs::list(db, &query)).await?;
     let jobs = rows.into_iter().map(|row| {
         Ok(JobRow {
@@ -267,6 +287,7 @@ pub async fn list(ctx: Ctx, input: JobQuery) -> Result<JobList, CoreError> {
             id: row.id,
             title: row.title,
             company: row.company,
+            names_place: names_a_place(&row.location_text),
             location: row.location_text,
             posted_at: row.posted_at,
             source: row.source,
@@ -275,6 +296,7 @@ pub async fn list(ctx: Ctx, input: JobQuery) -> Result<JobList, CoreError> {
             is_older: row.is_older,
             is_closed: row.is_closed,
             is_trashed: row.is_trashed,
+            misses: missed(row.misses)?,
             is_duplicate: row.is_duplicate,
             score: row.score,
             is_score_old: row.is_score_old,
@@ -289,12 +311,17 @@ pub async fn list(ctx: Ctx, input: JobQuery) -> Result<JobList, CoreError> {
             new: counts.new,
             closed: counts.closed,
             trashed: counts.trashed,
+            left_out: counts.left_out,
         },
         older: counts.older,
         hidden: counts.hidden,
         to_score: counts.to_score,
         unfiltered: counts.unfiltered,
     })
+}
+
+fn missed(part: Option<String>) -> Result<Option<SearchPart>, CoreError> {
+    part.map(|part| known("misses", &part)).transpose()
 }
 
 pub async fn get(ctx: Ctx, input: JobInput) -> Result<Job, CoreError> {
@@ -327,6 +354,7 @@ pub async fn get(ctx: Ctx, input: JobInput) -> Result<Job, CoreError> {
         url: job.canonical_url,
         title: job.title,
         company: job.company,
+        names_place: names_a_place(&job.location_text),
         location: job.location_text,
         description: job.description,
         posted_at: job.posted_at,
@@ -335,6 +363,7 @@ pub async fn get(ctx: Ctx, input: JobInput) -> Result<Job, CoreError> {
         last_seen_at: job.last_seen_at,
         closed_at: job.closed_at,
         trashed_at: job.trashed_at,
+        misses: missed(job.misses)?,
         is_tracked: job.is_tracked,
         can_score: job.can_score,
         fit: fit.transpose()?,

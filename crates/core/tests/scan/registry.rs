@@ -41,13 +41,8 @@ impl App {
         Ok(companies.map(str::to_owned).collect())
     }
 
-    /// The last scan, with how many boards it did not read whole in place of their list.
     async fn last_scan(&self) -> Result<Value, Box<dyn Error>> {
-        let mut last = self.call("sources.list", json!({})).await?["last_scan"].take();
-        if let Some(unread) = last["unread"].as_array().map(Vec::len) {
-            last["unread"] = json!(unread);
-        }
-        Ok(last)
+        Ok(self.call("sources.list", json!({})).await?["last_scan"].clone())
     }
 }
 
@@ -126,6 +121,148 @@ async fn a_shipped_board_the_user_follows_and_then_unfollows_is_still_read() -> 
     Ok(())
 }
 
+#[tokio::test]
+async fn r5_19_a_company_is_followed_by_its_name_or_by_any_link_that_names_it() -> Outcome {
+    const GITLAB: &str = "https://boards.greenhouse.io/gitlab";
+    const SCALE: &str = "https://boards.greenhouse.io/scaleai";
+    const DNB: &str = "https://jobs.lever.co/dnb";
+    const HUGGING_FACE: &str = "https://apply.workable.com/huggingface";
+    const DIGITAL_OCEAN: &str = "https://boards.greenhouse.io/digitalocean98";
+    let shipped = [
+        GITLAB,
+        SCALE,
+        DNB,
+        HUGGING_FACE,
+        DIGITAL_OCEAN,
+        "https://capitalone.wd12.myworkdayjobs.com/Capital_One",
+        "https://boards.greenhouse.io/databricks",
+        "https://jobs.ashbyhq.com/openai",
+        "https://jobs.ashbyhq.com/telus-digital",
+    ];
+    for (typed, url, company) in [
+        ("gitlab", GITLAB, Some("GitLab")),
+        ("  GitLab ", GITLAB, Some("GitLab")),
+        ("GitLab Inc.", GITLAB, Some("GitLab")),
+        ("https://about.gitlab.com/jobs/", GITLAB, Some("GitLab")),
+        ("about.gitlab.com/jobs", GITLAB, Some("GitLab")),
+        ("gitlab.com", GITLAB, Some("GitLab")),
+        ("boards.greenhouse.io/gitlab", GITLAB, Some("GitLab")),
+        (
+            "https://job-boards.greenhouse.io/gitlab/jobs/8231",
+            GITLAB,
+            Some("GitLab"),
+        ),
+        ("scale", SCALE, Some("Scale AI")),
+        ("Dun & Bradstreet", DNB, Some("Dun & Bradstreet")),
+        (
+            "https://huggingface.co/jobs",
+            HUGGING_FACE,
+            Some("Hugging Face"),
+        ),
+        (
+            "https://www.huggingface.co.uk/",
+            HUGGING_FACE,
+            Some("Hugging Face"),
+        ),
+        ("digital ocean", DIGITAL_OCEAN, Some("DigitalOcean")),
+        ("digitalocean98", DIGITAL_OCEAN, Some("DigitalOcean")),
+        ("https://jobs.lever.co/acme/1234?source=x", LEVER, None),
+        ("jobs.lever.co/acme", LEVER, None),
+    ] {
+        let app = App::with_registry(Boards::default(), &shipped).await?;
+        let input = json!({ "company": typed });
+        let followed = app.call("sources.follow", input.clone()).await?;
+        assert_eq!(followed["url"], url, "{typed}");
+        assert_eq!(followed["company"], json!(company), "{typed}");
+        assert_eq!(followed["was_followed"], false, "{typed}");
+        let again = app.call("sources.follow", input).await?;
+        assert_eq!(again["was_followed"], true, "{typed}");
+        assert_eq!(app.followed().await?.len(), 1, "{typed}");
+    }
+    let app = App::with_registry(Boards::default(), &shipped).await?;
+    for typed in [
+        "",
+        " ",
+        "zzzz",
+        "d",
+        "open",
+        "labgit",
+        "example.com",
+        "https://example.com/gitlab",
+        "https://www.linkedin.com/company/gitlab",
+    ] {
+        let refused = app
+            .call("sources.follow", json!({ "company": typed }))
+            .await;
+        let code = refused.map_err(|error| error.code());
+        assert_eq!(code, Err(ErrorCode::BoardUnknown), "{typed}");
+    }
+    assert_eq!(app.followed().await?, Vec::<Value>::new());
+    Ok(())
+}
+
+#[tokio::test]
+async fn r5_10_a_title_that_no_job_has_is_named_with_the_titles_nearest_to_it() -> Outcome {
+    let boards = Boards::default();
+    let titles = ["Engineering Manager", "Backend Engineer", "Account Manager"];
+    boards.set(DATABRICKS_API, board_of("databricks", &titles));
+    let app = App::with_registry(boards, &[DATABRICKS]).await?;
+    let berlin = json!({ "geonames_id": 2_950_159, "label": "Berlin", "kind": "city" });
+    let empty = async |app: &App| -> Result<Value, Box<dyn Error>> {
+        Ok(app.last_scan().await?["empty_titles"].clone())
+    };
+    let wanted = json!([
+        "EM",
+        "bakend enginer",
+        "Backend Engineer",
+        "Rust Backend Engineer",
+        "Xyzzy"
+    ]);
+    app.call("prefs.save", json!({ "titles": wanted })).await?;
+    app.scan().await?;
+    let found = empty(&app).await?;
+    let found = found.as_array().ok_or("no titles")?;
+    let first = |at: usize| {
+        (
+            &found[at]["title"],
+            &found[at]["postings"],
+            &found[at]["nearest"][0],
+        )
+    };
+    assert_eq!(found.len(), 4, "{found:?}");
+    assert_eq!(
+        first(0),
+        (&json!("EM"), &json!(0), &json!("Engineering Manager"))
+    );
+    assert_eq!(first(1).0, "bakend enginer");
+    assert_ne!(first(1).2, "Backend Engineer", "the user has that title");
+    assert_eq!(
+        found[3],
+        json!({ "title": "Xyzzy", "postings": 0, "nearest": [] })
+    );
+
+    app.call(
+        "prefs.save",
+        json!({ "titles": ["bakend enginer", "Account Manager"] }),
+    )
+    .await?;
+    app.scan().await?;
+    assert_eq!(empty(&app).await?[0]["nearest"][0], "Backend Engineer");
+    assert_eq!(empty(&app).await?[1], Value::Null);
+
+    app.call(
+        "prefs.save",
+        json!({ "titles": ["Account Manager"], "places": [berlin] }),
+    )
+    .await?;
+    app.scan().await?;
+    assert_eq!(empty(&app).await?[0]["postings"], 1, "the job is in Pune");
+    app.call("prefs.save", json!({ "titles": ["Designer"] }))
+        .await?;
+    assert_eq!(empty(&app).await?, json!([]), "the user dropped the title");
+    Ok(())
+}
+
 #[test]
 fn an_update_keeps_the_companies_the_user_follows_and_adds_the_shipped_boards() -> Outcome {
     let folder = TempDir::new()?;
@@ -170,22 +307,33 @@ async fn the_end_of_a_scan_counts_the_boards_that_failed_and_the_next_scan_reads
     let app = App::with_registry(boards, &[DATABRICKS, STRIPE, MEESHO]).await?;
     assert_eq!(app.last_scan().await?, Value::Null);
     assert_eq!(last(&app.scan().await?, "state"), "succeeded");
+    let of_meesho =
+        json!({ "url": MEESHO, "source": "lever", "company": "Meesho", "failure": "board_closed" });
+    let of_stripe = json!({ "url": STRIPE, "source": "greenhouse", "company": "Stripe", "failure": "board_refused" });
     assert_eq!(
         app.last_scan().await?,
-        json!({ "unread": 2, "read_none": false, "not_wanted": 0 })
+        json!({
+            "unread": [of_meesho, of_stripe],
+            "read_none": false,
+            "not_wanted": 0,
+            "is_search_old": false,
+            "empty_titles": [],
+        })
     );
     assert_eq!(app.titles(json!({})).await?, ["Engineer"]);
-    let list = app.call("sources.list", json!({})).await?;
-    let unread = list["last_scan"]["unread"].as_array().ok_or("no list")?;
-    let of_stripe = json!({ "url": STRIPE, "source": "greenhouse", "company": "Stripe", "failure": "board_refused" });
-    assert!(unread.contains(&of_stripe), "{unread:?}");
 
     app.boards
         .set(STRIPE_API, board_of("stripe", &["Accountant"]));
     app.scan().await?;
     assert_eq!(
         app.last_scan().await?,
-        json!({ "unread": 1, "read_none": false, "not_wanted": 0 })
+        json!({
+            "unread": [of_meesho],
+            "read_none": false,
+            "not_wanted": 0,
+            "is_search_old": false,
+            "empty_titles": [],
+        })
     );
     assert_eq!(app.companies().await?.len(), 2);
     Ok(())
@@ -226,7 +374,13 @@ async fn a_scan_counts_the_jobs_it_kept_as_new_and_the_others_as_not_wanted() ->
     assert_eq!(notes.next_back(), Some("2/2/2"));
     assert_eq!(
         app.last_scan().await?,
-        json!({ "unread": 0, "read_none": false, "not_wanted": 3 })
+        json!({
+            "unread": [],
+            "read_none": false,
+            "not_wanted": 3,
+            "is_search_old": false,
+            "empty_titles": [],
+        })
     );
     Ok(())
 }
@@ -248,7 +402,7 @@ async fn a_board_that_cuts_its_connection_among_the_first_ones_does_not_end_the_
     }
     assert_eq!(last(&app.scan().await?, "state"), "succeeded");
     assert_eq!(app.jobs(json!({})).await?.len(), 19);
-    let unread = &app.call("sources.list", json!({})).await?["last_scan"]["unread"];
+    let unread = &app.last_scan().await?["unread"];
     let expected = json!([{
         "url": "https://boards.greenhouse.io/acme0",
         "source": "greenhouse",
@@ -267,18 +421,16 @@ async fn a_first_scan_that_reads_no_board_says_so_and_a_board_with_no_job_is_a_r
     boards.set(STRIPE_API, Page::Text("<html>We moved</html>".to_owned()));
     let app = App::with_registry(boards, &[DATABRICKS, STRIPE]).await?;
     app.scan().await?;
-    assert_eq!(
-        app.last_scan().await?,
-        json!({ "unread": 2, "read_none": true, "not_wanted": 0 })
-    );
+    let last_scan = app.last_scan().await?;
+    assert_eq!(last_scan["read_none"], true);
+    assert_eq!(last_scan["unread"].as_array().map(Vec::len), Some(2));
     assert_eq!(app.titles(json!({})).await?, Vec::<String>::new());
 
     app.boards.set(STRIPE_API, board_of("stripe", &[]));
     app.scan().await?;
-    assert_eq!(
-        app.last_scan().await?,
-        json!({ "unread": 1, "read_none": false, "not_wanted": 0 })
-    );
+    let last_scan = app.last_scan().await?;
+    assert_eq!(last_scan["read_none"], false);
+    assert_eq!(last_scan["unread"].as_array().map(Vec::len), Some(1));
     Ok(())
 }
 

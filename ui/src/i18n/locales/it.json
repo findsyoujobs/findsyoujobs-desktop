@@ -52,6 +52,11 @@
     "kept": "Le offerte qui sotto vengono dalla ricerca del {{when}}.",
     "unread": "Fonti non lette per intero: {{number}}. La prossima ricerca le legge di nuovo.",
     "unread_title": "Fonti non lette per intero",
+    "search_old": "Hai cambiato ciò che cerchi dopo questa ricerca. La prossima trova le offerte che corrispondono.",
+    "gone": "Offerte uscite da questo elenco perché non corrispondono: {{number}}.",
+    "no_title": "Nessun annuncio ha il ruolo “{{title}}”.",
+    "title_elsewhere": "Nessuna offerta per “{{title}}” corrisponde al resto di ciò che cerchi. Annunci con quel ruolo: {{number}}.",
+    "instead": "Cerca invece {{title}}",
     "scan": "Cerca ora",
     "companies": "Aziende che segui",
     "search": "Cerca tra le offerte",
@@ -63,15 +68,18 @@
       "all": "Tutte",
       "new": "Nuove",
       "closed": "Chiuse",
-      "trashed": "Cestino"
+      "trashed": "Cestino",
+      "left_out": "Escluse"
     },
     "chip": {
       "new": "Nuova",
       "closed": "Chiusa",
       "trashed": "Nel cestino",
-      "duplicate": "Doppione"
+      "duplicate": "Doppione",
+      "misses": "Non corrisponde: {{part}}"
     },
     "older": "Mostra le offerte meno recenti",
+    "older_hide": "Nascondi le offerte meno recenti",
     "older_tip": "Offerte meno recenti: pubblicate più di 14 giorni fa",
     "folded": "Pubblicate più di 14 giorni fa: {{number}}",
     "empty": "Ancora nessuna offerta",
@@ -88,6 +96,9 @@
     "within": "Pubblicata negli ultimi",
     "any": "Qualsiasi",
     "where": "Dove lavori",
+    "no_place": "Luogo non indicato",
+    "no_country": "Paese non indicato",
+    "where_stay": "Le offerte che non dicono dove si lavora restano.",
     "without": "Senza {{place}}",
     "workplace": {
       "remote": "Da remoto",
@@ -139,7 +150,11 @@
       "apply": "La candidatura non è iniziata"
     },
     "follow": {
-      "link": "Link alla pagina delle offerte di un'azienda",
+      "link": "Nome di un'azienda, o link alla sua pagina delle offerte",
+      "kinds": "L'app legge le pagine di lavoro su {{boards}}.",
+      "now": "Ora segui {{company}}.",
+      "already": "Segui già {{company}}.",
+      "stopped": "Non segui più {{company}}. Le sue offerte restano nel tuo elenco.",
       "add": "Segui",
       "stop": "Smetti di seguire",
       "stop_company": "Smetti di seguire {{company}}",
@@ -176,6 +191,7 @@
       "old": "L'annuncio o il tuo curriculum è cambiato dopo questo punteggio",
       "failed": "L'ultimo tentativo di valutare questa offerta non è riuscito",
       "at_least": "Punteggio minimo",
+      "stay": "Le offerte senza punteggio restano.",
       "chip": "Punteggio da {{score}} in su",
       "waits": "La valutazione attende, {{done}} offerte su {{total}}"
     },
@@ -388,6 +404,7 @@
     "any_place": "Senza un luogo qui, vale ogni luogo.",
     "typed": "Aggiungi “{{text}}” come l'hai scritto",
     "too_long": "Una voce può avere al massimo {{number}} caratteri. Accorciala per aggiungerla.",
+    "too_short": "Scrivi almeno 2 lettere.",
     "remove": "Togli {{name}}",
     "add": "Aggiungi {{name}}",
     "suggestions": "Suggerimenti",
@@ -435,7 +452,7 @@
     "add_word": "Aggiungi una parola",
     "unopened": "La tua ricerca di lavoro non si è aperta",
     "unsaved": "La tua ricerca di lavoro non è stata salvata",
-    "next_scan": "Salvato a ogni modifica. La prossima ricerca lo usa."
+    "next_scan": "Salvato a ogni modifica. Le offerte che non corrispondono escono subito dal tuo elenco, e la prossima ricerca ne trova di nuove."
   },
   "settings": {
     "sections": "Sezioni delle impostazioni",
@@ -616,7 +633,7 @@
     "text_not_utf8": "L'app non è riuscita a leggere le lettere di questo file di testo. Salvalo come UTF-8.",
     "pages_no_preview": "Questo file di Pages non contiene un'anteprima. Esportalo da Pages come PDF.",
     "pdf_no_text": "Questo PDF contiene immagini di testo, non testo. Esportalo di nuovo dal programma con cui è stato creato.",
-    "board_unknown": "L'app non può leggere una bacheca di lavoro a questo link.",
+    "board_unknown": "L'app non conosce nessuna pagina di offerte con questo nome o link. Apri 1 annuncio dell'azienda e incolla qui il suo indirizzo.",
     "board_closed": "Questa bacheca di lavoro è chiusa, oppure non esiste.",
     "board_unreachable": "L'app non è riuscita a raggiungere questa bacheca di lavoro.",
     "board_busy": "Questa bacheca di lavoro ha chiesto all'app di aspettare. Riprova più tardi.",

@@ -82,6 +82,7 @@ export function Filters({ shell, store, view, list, wide, close }: Props & { lis
               </button>
             ))}
           </div>
+          <p className="pt-1.5 text-[12px] text-ink3">{t("discover.score.stay")}</p>
         </fieldset>
         <fieldset>
           <legend className="float-start w-full pb-1.5 text-[12.5px] font-semibold text-ink2">{t("discover.where")}</legend>
@@ -103,6 +104,7 @@ export function Filters({ shell, store, view, list, wide, close }: Props & { lis
               );
             })}
           </div>
+          <p className="pt-1.5 text-[12px] text-ink3">{t("discover.where_stay")}</p>
         </fieldset>
         <label className="flex items-center justify-between gap-3 text-[13px] font-semibold">
           {t("discover.only_pay")}

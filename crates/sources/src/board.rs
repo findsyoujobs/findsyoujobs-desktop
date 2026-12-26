@@ -7,6 +7,7 @@ use url::Url;
 
 use crate::canonical::canonical_url;
 use crate::http::{Agent, Http, Reply, SourceError, web_address};
+use crate::place::names_a_place;
 use crate::posting::{Posting, Workplace};
 use crate::salary::{Period, Salary};
 use crate::sources::{
@@ -356,6 +357,15 @@ pub(crate) fn place(
 ) -> String {
     let city = city.filter(|city| Some(city) != country.as_ref());
     joined([city, region, country].into_iter().flatten(), ", ")
+}
+
+/// The place text. When it names no place, as "Remote" does, it gets the one that the board states beside it.
+/// "Anywhere" needs none.
+pub(crate) fn place_beside(text: String, stated: String) -> String {
+    if names_a_place(&text) || text.to_lowercase().contains("anywhere") {
+        return text;
+    }
+    joined([text, stated], ", ")
 }
 
 pub(crate) fn places(all: impl IntoIterator<Item = String>) -> String {

@@ -4,7 +4,8 @@ use std::error::Error;
 
 use common::{Started, start};
 use findsyoujobs_core::dispatch::ACTIONS;
-use findsyoujobs_core::places::{Index, index};
+use findsyoujobs_core::places::{Index, PlaceKind, WantedPlace, index};
+use findsyoujobs_sources::posting::{Posting, Workplace};
 use serde_json::{Value, json};
 
 type Outcome = Result<(), Box<dyn Error>>;
@@ -20,11 +21,35 @@ async fn suggested(app: &Started, text: &str) -> Result<Vec<String>, Box<dyn Err
         .collect())
 }
 
-/// The key of the first place the picker offers for `text`.
-fn picked(index: &Index, text: &str) -> String {
+/// The first place the picker offers for `text`, or `text` as the user typed it.
+fn wanted(index: &Index, text: &str) -> WantedPlace {
     let first = index.suggest(text, None).into_iter().next();
-    let key = first.and_then(|place| place.key());
-    key.unwrap_or_else(|| format!("nothing for {text}"))
+    first.unwrap_or_else(|| WantedPlace {
+        geonames_id: None,
+        label: text.to_owned(),
+        kind: PlaceKind::Typed,
+    })
+}
+
+/// Whether a candidate who wants work in `asked`, names with "; " between them, sees a job in `place`.
+fn shows(index: &Index, asked: &str, place: &str, workplace: Workplace) -> bool {
+    let asked: Vec<WantedPlace> = asked.split("; ").map(|text| wanted(index, text)).collect();
+    let posting = Posting {
+        location_text: place.to_owned(),
+        workplace,
+        ..Posting::default()
+    };
+    !index.is_elsewhere(&asked, &posting)
+}
+
+/// The rows of a table whose answer is wrong.
+fn wrong(index: &Index, rows: &[(&str, &str, bool)], workplace: Workplace) -> Vec<String> {
+    let answers = rows
+        .iter()
+        .filter(|(asked, place, is_shown)| shows(index, asked, place, workplace) != *is_shown);
+    answers
+        .map(|(asked, place, is_shown)| format!("{place:?} for {asked}: shown is {}", !is_shown))
+        .collect()
 }
 
 #[tokio::test]
@@ -93,95 +118,262 @@ async fn r4_20_san_jose_lists_both_and_the_users_country_comes_first() -> Outcom
 
 #[tokio::test]
 async fn r4_13_a_metro_holds_the_cities_of_its_counties_and_no_other() -> Outcome {
+    let rows = [
+        ("bay area", "Milpitas", true),
+        ("bay area", "San Francisco", true),
+        ("bay area", "Palo Alto, CA", true),
+        ("bay area", "Tracy, CA", false),
+        ("bay area", "Santa Cruz, CA", false),
+        ("bay area", "Pune", false),
+        ("delhi ncr", "Gurgaon", true),
+        ("delhi ncr", "Noida", true),
+        ("delhi ncr", "New Delhi", true),
+        ("delhi ncr", "Ghaziabad", true),
+        ("delhi ncr", "Lucknow", false),
+        ("delhi ncr", "Bengaluru, Karnataka, India", false),
+        ("india", "Delhi NCR", true),
+        ("germany", "Delhi NCR", false),
+        ("san francisco", "SF Bay Area", true),
+    ];
     let index = index().await?;
-    let bay_area = picked(index, "bay area");
-    for (city, is_in) in [
-        ("Milpitas", true),
-        ("San Francisco", true),
-        ("Palo Alto, CA", true),
-        ("Tracy, CA", false),
-        ("Santa Cruz, CA", false),
-        ("Pune", false),
-    ] {
-        assert_eq!(index.contains(&bay_area, city), Some(is_in), "{city}");
-    }
-    let ncr = picked(index, "delhi ncr");
-    for (city, is_in) in [
-        ("Gurgaon", true),
-        ("Noida", true),
-        ("New Delhi", true),
-        ("Ghaziabad", true),
-        ("Lucknow", false),
-    ] {
-        assert_eq!(index.contains(&ncr, city), Some(is_in), "{city}");
-    }
-    assert_eq!(
-        index.contains(&picked(index, "india"), "Delhi NCR"),
-        Some(true)
-    );
-    assert_eq!(
-        index.contains(&picked(index, "germany"), "Delhi NCR"),
-        Some(false)
-    );
+    assert_eq!(wrong(index, &rows, Workplace::Unknown), [""; 0]);
     Ok(())
 }
 
 #[tokio::test]
-async fn r5_10_a_postings_words_name_the_places_they_can_mean() -> Outcome {
+async fn r5_10_a_job_in_a_wanted_place_shows() -> Outcome {
+    let rows = [
+        ("bengaluru", "Bengaluru, Karnataka, India", true),
+        ("bangalore", "Bengaluru", true),
+        ("bengaluru", "Bangalore", true),
+        ("bengaluru", "Bangalore, KA, India", true),
+        ("bengaluru", "Bangalore, IND", true),
+        ("bengaluru", "Bangalore, In", true),
+        ("bengaluru", "IN-KA-Bangalore", true),
+        ("bengaluru", "IN-Karnataka-Bangalore", true),
+        ("bengaluru", "IN - Bangalore, India", true),
+        ("bengaluru", "IN-Bangalore-MSO", true),
+        ("bengaluru", "India - Bengaluru", true),
+        ("bengaluru", "India, Bengaluru (Hybrid)", true),
+        ("bengaluru", "India (Bengaluru)", true),
+        ("bengaluru", "Bengaluru, KA, India, //KA, India", true),
+        ("bengaluru", "Hosur Road Bangalore", true),
+        ("bengaluru", "Bangalore Office", true),
+        ("bengaluru", "Chennai/Bangalore", true),
+        ("bengaluru", "Pune or Bangalore, India", true),
+        ("bengaluru", "London, Montreal & Bangalore", true),
+        ("bengaluru", "Hyderabad; Bangalore", true),
+        ("bengaluru", "Karnataka", true),
+        ("bengaluru", "India", true),
+        ("bengaluru", "India (Remote)", true),
+        ("bengaluru", "Bangalore; India; Chennai, India", true),
+        ("bengaluru", "Remote (US, Canada, EU, India)", true),
+        ("bengaluru", "Remote - APAC", true),
+        ("bengaluru", "Home based - Worldwide", true),
+        ("karnataka", "Bangalore, IND", true),
+        ("india", "IN-Pune", true),
+        ("india", "Gurgaon, HR, India", true),
+        ("bengaluru", "USCA", false),
+        ("united states", "USCA", true),
+        ("united states", "US-CA-Menlo Park", true),
+        ("united states", "Washington D.C.", true),
+        ("united states", "IL Chicago", true),
+        ("united states", "Melbourne, FL", true),
+        ("united states", "US-Remote", true),
+        (
+            "california",
+            "Mountain View CA USA; San Francisco CA USA",
+            true,
+        ),
+        ("california", "US-CA-Remote", true),
+        ("germany", "DE-Berlin-Trion Building", true),
+        ("germany", "München, BY, Germany", true),
+        ("indiana", "Columbus, IN", true),
+        ("indiana", "Fort Wayne, IN, United States", true),
+        ("ontario", "Toronto, ON Hub", true),
+        ("oregon", "Portland, OR", true),
+        (
+            "austin",
+            "Austin, TX | Remote-Friendly, United States; Boston, MA",
+            true,
+        ),
+        (
+            "austin",
+            "US-Remote, US-Chicago, US-New York, US-San Francisco",
+            true,
+        ),
+        (
+            "austin",
+            "San Francisco, CA \u{2022} New York, NY \u{2022} United States",
+            true,
+        ),
+        ("austin", "Austin OR Chicago OR Miami", true),
+        ("united kingdom", "GB-London", true),
+        (
+            "bosnia and herzegovina",
+            "Bosnia and Herzegovina (Remote)",
+            true,
+        ),
+        ("netherlands", "Houten The Netherlands", true),
+        ("new hampshire", "Lebanon, NH", true),
+        ("virginia", "Woodbridge, VA 22191", true),
+        ("indiana", "Newburgh, IN", true),
+        ("guadalajara", "Mexico", true),
+        ("buffalo", "Remote, New York", true),
+        ("new york state", "New York", true),
+    ];
     let index = index().await?;
-    let (pune, india, us) = (
-        picked(index, "pune"),
-        picked(index, "india"),
-        picked(index, "united states"),
-    );
-    for (outer, inner, answer) in [
-        (&india, "Bangalore, KA", Some(true)),
-        (&india, "Bangalore, KA, India", Some(true)),
-        (&india, "Bengaluru, IN", Some(true)),
-        (&us, "Bengaluru, IN", Some(false)),
-        (&us, "Austin, TX", Some(true)),
-        (&us, "Washington, D.C.", Some(true)),
-        (&us, "NYC", Some(true)),
-        (&us, "CA", Some(true)),
-        (&us, "Toronto, ON", Some(false)),
-        (&pune, "Pune, Maharashtra, India", Some(true)),
-        (&pune, "Mumbai", Some(false)),
-        (&pune, "Embassy Tech Village", None),
-    ] {
-        assert_eq!(index.contains(outer, inner), answer, "{inner} in {outer}");
-    }
-    for (region, holds_india) in [
-        ("EMEA", false),
-        ("APAC", true),
-        ("Worldwide", true),
-        ("Europe", false),
-        ("United Kingdom", false),
-    ] {
-        assert_eq!(
-            index.contains(region, &india),
-            Some(holds_india),
-            "{region}"
-        );
-    }
-    for (text, is_region) in [
-        ("India", true),
-        ("CA", true),
-        ("Karnataka", true),
-        ("EMEA", true),
-        ("Pune", false),
-        ("Embassy Tech Village", false),
-    ] {
-        assert_eq!(index.is_region(text), is_region, "{text}");
+    assert_eq!(wrong(index, &rows, Workplace::Unknown), [""; 0]);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r5_10_a_job_that_names_no_place_the_app_knows_shows() -> Outcome {
+    let rows = [
+        ("bengaluru", "", true),
+        ("bengaluru", " ; ", true),
+        ("bengaluru", "Remote", true),
+        ("bengaluru", "Hybrid", true),
+        ("bengaluru", "In-Office", true),
+        ("bengaluru", "Hybrid; In-Office", true),
+        ("bengaluru", "Distributed", true),
+        ("bengaluru", "Multiple Locations", true),
+        ("bengaluru", "Anywhere (subject to approval)", true),
+        ("bengaluru", "N/A", true),
+        ("bengaluru", "Embassy Tech Village", true),
+        ("bengaluru", "Bulim Square", true),
+    ];
+    let index = index().await?;
+    assert_eq!(wrong(index, &rows, Workplace::Unknown), [""; 0]);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r5_10_a_job_in_another_place_is_hidden() -> Outcome {
+    let rows = [
+        ("bengaluru", "Amsterdam", false),
+        ("bengaluru", "Hybrid, Sydney NSW", false),
+        ("bengaluru", "AU-Sydney", false),
+        ("bengaluru", "Sydney Or Melbourne", false),
+        ("bengaluru", "AirTrunk HQ - North Sydney", false),
+        ("bengaluru", "San Francisco-HQ", false),
+        ("bengaluru", "US-CA-Menlo Park; US-WA-Bellevue", false),
+        ("bengaluru", "GB-London", false),
+        ("bengaluru", "JP-Tokyo", false),
+        ("bengaluru", "Tokyo Japan", false),
+        ("bengaluru", "UAE Abu Dhabi", false),
+        ("bengaluru", "Remote - EMEA", false),
+        ("bengaluru", "AMER - Remote", false),
+        ("bengaluru", "Remote - Islamabad & Lahore", false),
+        ("bengaluru", "United Kingdom Offsite (ZUK99)", false),
+        ("bengaluru", "-REMOTE, USA-", false),
+        ("bengaluru", "Office Location or Remote - USA", false),
+        ("bengaluru", "Pennsylvania- Remote", false),
+        ("bengaluru", "DE-Germany-Remote", false),
+        ("bengaluru", "Greater Chicago Area, More...", false),
+        ("bengaluru", "PL-Warsaw-Lixa C", false),
+        ("bengaluru", "Bangkok based", false),
+        ("bengaluru", "Remote US East", false),
+        ("bengaluru", "India - Pune", false),
+        ("bengaluru", "India, Hyderabad", false),
+        ("bengaluru", "India | Pune", false),
+        ("bengaluru", "Hyderabad, //TS, India", false),
+        ("bengaluru", "Chennai, TN, India", false),
+        ("bengaluru", "IN-HR-Gurugram-418-419", false),
+        ("bengaluru", "US | Illinois | Chicago", false),
+        (
+            "bengaluru",
+            "Tel Aviv-Yafo, Tel Aviv District, Israel",
+            false,
+        ),
+        ("united states", "Warsaw", false),
+        ("united states", "Melbourne", false),
+        ("united states", "Warsaw, Poland", false),
+        ("united states", "Melbourne, Victoria, Australia", false),
+        ("united states", "Bengaluru, IN", false),
+        ("united states", "Chennai, TN, India", false),
+        ("united states", "Toronto, ON", false),
+        ("tennessee", "Chennai, TN, India", false),
+        ("oregon", "Boston, MA or Remote", false),
+        ("croatia", "Gurgaon, HR, India", false),
+        ("belarus", "München, BY, Germany", false),
+        ("california", "Toronto, ON, CA", false),
+        ("canada", "San Francisco, CA", false),
+        (
+            "germany",
+            "Paris; Seine-et-Marne; Val-de-Marne; Loir-et-Cher",
+            false,
+        ),
+        ("germany", "Wilmington, DE", false),
+        ("pune", "Delhi, DELHI, India", false),
+        ("bengaluru", "U.S. Remote", false),
+        ("bengaluru", "Newburgh, IN", false),
+        ("belarus", "Bischofswiesen, BY, Germany", false),
+        (
+            "denmark",
+            "3627 Denmark Dr Ste 200, Council Bluffs, Iowa",
+            false,
+        ),
+        ("missouri", "Yongin, Korea, republic of", false),
+        ("cameroon", "South Jakarta, DKI Jakarta, Indonesia", false),
+        ("buffalo", "New York", false),
+    ];
+    let index = index().await?;
+    assert_eq!(wrong(index, &rows, Workplace::Unknown), [""; 0]);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r5_37_remote_is_a_choice_of_its_own() -> Outcome {
+    let index = index().await?;
+    let remote = [
+        ("bengaluru", "Remote, Pune", false),
+        ("bengaluru", "Remote - India", true),
+        ("bengaluru", "Remote", true),
+        ("remote", "Remote", true),
+        ("remote", "Remote - USA only", true),
+        ("remote", "Pune, India", true),
+        ("remote; bengaluru", "Remote, Pune", true),
+        ("remote; bengaluru", "Remote - USA only", false),
+        ("germany; remote", "Remote, EMEA", true),
+        ("austin; remote", "Remote - US", true),
+        ("austin; remote", "Remote, New York", true),
+        ("austin; remote", "Remote, Toronto", false),
+    ];
+    assert_eq!(wrong(index, &remote, Workplace::Remote), [""; 0]);
+    let at_an_office = [
+        ("remote", "Pune, India", false),
+        ("remote", "Hybrid", true),
+        ("remote", "", true),
+        ("remote; bengaluru", "Pune, India", false),
+        ("remote; bengaluru", "Bangalore", true),
+    ];
+    for workplace in [Workplace::Hybrid, Workplace::Onsite, Workplace::Unknown] {
+        assert_eq!(wrong(index, &at_an_office, workplace), [""; 0]);
     }
     Ok(())
 }
 
 #[tokio::test]
 async fn r4_12_a_typed_place_is_matched_by_its_words() -> Outcome {
+    let rows = [
+        (
+            "Embassy Tech Village",
+            "embassy tech village, Block 4",
+            true,
+        ),
+        ("Embassy Tech Village", "Embassy Tech Village; London", true),
+        ("Embassy Tech Village", "Pune", false),
+        ("Embassy Tech Village", "Embassy of Narnia", true),
+        ("Embassy Tech Village; pune", "Pune, India", true),
+    ];
     let index = index().await?;
-    assert_eq!(index.contains("=Whitefield", "whitefield road"), Some(true));
-    assert_eq!(index.contains("Whitefield", "=Whitefield"), Some(true));
-    assert_eq!(index.contains("=Whitefield", "Pune"), Some(false));
+    assert_eq!(wrong(index, &rows, Workplace::Unknown), [""; 0]);
+    let any_place = Posting {
+        location_text: "London".to_owned(),
+        ..Posting::default()
+    };
+    assert!(!index.is_elsewhere(&[], &any_place));
     Ok(())
 }
 

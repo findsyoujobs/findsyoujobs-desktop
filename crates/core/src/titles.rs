@@ -20,10 +20,11 @@ use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
 use crate::llm::holds::Hold;
 use crate::llm::{CostSource, Kind, Message, Request, Role, complete};
-use crate::places::{Typed, fields, unpacked};
+use crate::places::{self, Typed, fields, unpacked};
 use crate::prefs::{self, Prefs, spelled_out};
 use crate::runner::kinds::OpCtx;
 use crate::scoring::no_resume;
+use crate::search;
 use crate::settings::{known, stored};
 
 /// The kind of operation that asks a model for the titles a resume fits.
@@ -36,6 +37,9 @@ const MAX_TOKENS: u32 = 4_096;
 const MOST: usize = 8;
 const LEAST_LETTERS: usize = 2;
 const LEAST_FOR_A_SLIP: usize = 5;
+const MOST_NEAREST: usize = 3;
+/// How much 2 titles with the same words are alike.
+const ALL_ALIKE: usize = 100;
 
 struct Title {
     title: Box<str>,
@@ -85,14 +89,61 @@ pub struct SuggestedTitles {
 }
 
 pub async fn suggest(_ctx: Ctx, input: Typed) -> Result<SuggestedTitles, CoreError> {
+    let titles = look_up(input.text, matching).await?;
+    Ok(SuggestedTitles { titles })
+}
+
+/// Up to 3 titles like this one, the nearest first.
+pub(crate) async fn nearest(title: String) -> Result<Vec<String>, CoreError> {
+    look_up(title, like).await
+}
+
+async fn look_up(
+    text: String,
+    find: fn(&[Title], &str) -> Vec<String>,
+) -> Result<Vec<String>, CoreError> {
     let broken = |detail: String| CoreError::new(ErrorCode::ActionPanicked, detail);
-    tokio::task::spawn_blocking(move || {
-        let titles = INDEX.as_ref().map(|index| matching(index, &input.text));
-        titles.map(|titles| SuggestedTitles { titles })
-    })
-    .await
-    .map_err(|stopped| broken(stopped.to_string()))?
-    .map_err(|error| broken(format!("the title data is broken: {error}")))
+    tokio::task::spawn_blocking(move || INDEX.as_ref().map(|index| find(index, &text)))
+        .await
+        .map_err(|stopped| broken(stopped.to_string()))?
+        .map_err(|error| broken(format!("the title data is broken: {error}")))
+}
+
+/// The titles whose words start with the letters of the text, as "EM" names an Engineering Manager, then those
+/// that share at least half of their words with it. The words count as typed and with short forms written out.
+fn like(index: &[Title], text: &str) -> Vec<String> {
+    let (own, typed) = (spelled_out(text), fold(text));
+    let likeness = |title: &Title| {
+        if *title.initials == *own {
+            return ALL_ALIKE;
+        }
+        shared(&own, &title.words).max(shared(&typed, &fold(&title.title)))
+    };
+    let is_used = |title: &&Title| !title.initials.is_empty() && *title.words != *own;
+    let mut found: Vec<(usize, &str)> = index
+        .iter()
+        .filter(is_used)
+        .map(|title| (likeness(title), &*title.title))
+        .filter(|(likeness, _)| *likeness >= ALL_ALIKE / 2)
+        .collect();
+    found.sort_by_key(|(likeness, _)| Reverse(*likeness));
+    let nearest = found.into_iter().take(MOST_NEAREST);
+    nearest.map(|(_, title)| title.to_owned()).collect()
+}
+
+/// How many of the words of 2 titles are the same, or 1 letter apart.
+fn shared(typed: &str, title: &str) -> usize {
+    let typed: Vec<&str> = typed.split(' ').collect();
+    let title: Vec<&str> = title.split(' ').collect();
+    let is_shared = |typed: &&&str| title.iter().any(|word| is_nearly(word, typed));
+    ALL_ALIKE * 2 * typed.iter().filter(is_shared).count() / (typed.len() + title.len())
+}
+
+fn is_nearly(word: &str, typed: &str) -> bool {
+    word == typed
+        || typed.len().abs_diff(word.len()) <= 1
+            && typed.len() >= LEAST_FOR_A_SLIP
+            && nearly_starts(word, typed)
 }
 
 /// The titles that start with what the user typed or have it as their initials, then those with a word that
@@ -232,21 +283,22 @@ pub(crate) async fn run(run: OpCtx, _input: NoInput) -> Result<NoOutput, CoreErr
     };
     let titles = json!(read(&complete(&run, &request).await?.text)?);
     let id = run.id.clone();
+    let index = places::index().await?;
     run.core
         .store
         .write(move |db| {
             if !is_current(db, &id)? {
-                return Ok(());
+                return Ok(Ok(()));
             }
             rows::suggest(db, &titles, kept.version)?;
             let mut preferences = rows::get(db)?;
             if preferences.titles == json!([]) {
                 preferences.titles = titles;
-                rows::set(db, &preferences)?;
+                return search::set(db, index, &preferences);
             }
-            Ok(())
+            Ok(Ok(()))
         })
-        .await?;
+        .await??;
     Ok(NoOutput {})
 }
 

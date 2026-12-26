@@ -40,8 +40,8 @@ export async function findPlaces(t: Translate, text: string): Promise<WantedPlac
   return isRemote && places.every(({ kind }) => kind !== "remote") ? [remote, ...places] : places;
 }
 
-/** Keeps what the user looks for in step with the core. It asks nothing before the first `open`. */
-export function startWanted(): WantedStore {
+/** Keeps what the user looks for in step with the core. It asks nothing before the first `open`. `renewed` hears that the core kept a change. */
+export function startWanted(renewed: () => void): WantedStore {
   const watchers = new Set<() => void>();
   let state: WantedState = { phase: "loading" };
   let turns: Promise<void> = Promise.resolve();
@@ -113,6 +113,7 @@ export function startWanted(): WantedStore {
       async () => {
         const saved = await call("prefs.save", patch);
         change({ unsaved: undefined });
+        renewed();
         return saved;
       },
       (error) => change({ unsaved: { error, retry: () => save(patch) } }),

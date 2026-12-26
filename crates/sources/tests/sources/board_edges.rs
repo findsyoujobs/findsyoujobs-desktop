@@ -377,6 +377,59 @@ async fn a_workplace_greenhouse_leaves_out_comes_from_the_place_or_the_title() -
 }
 
 #[tokio::test]
+async fn a_greenhouse_job_whose_location_names_no_place_is_in_its_offices() -> Checked {
+    for (location, offices, place, workplace) in [
+        (
+            "Hybrid",
+            json!([{"name": "Austin, TX"}, {"name": "London, United Kingdom"}]),
+            "Hybrid (Austin, TX; London, United Kingdom)",
+            Workplace::Hybrid,
+        ),
+        (
+            "In-Office",
+            json!([{"name": "Remote India"}]),
+            "In-Office (Remote India)",
+            Workplace::Onsite,
+        ),
+        (
+            "Remote",
+            json!([{"name": "US - Remote"}, {"name": "Remote"}, {"name": null}]),
+            "Remote (US - Remote)",
+            Workplace::Remote,
+        ),
+        ("", json!([{"name": "Pune"}]), "Pune", Workplace::Unknown),
+        (
+            "Remote",
+            json!([{"name": "Remote"}]),
+            "Remote",
+            Workplace::Remote,
+        ),
+        ("Remote", json!(null), "Remote", Workplace::Remote),
+        (
+            "Pune",
+            json!([{"name": "Austin, TX"}]),
+            "Pune",
+            Workplace::Unknown,
+        ),
+    ] {
+        let listing = SHAPES[0]
+            .read_with(|job| {
+                job["metadata"] = json!(null);
+                job["location"] = json!({"name": location});
+                job["offices"] = offices.clone();
+            })
+            .await?;
+        let read = &listing.postings[0];
+        assert_eq!(
+            (read.location_text.as_str(), read.workplace),
+            (place, workplace),
+            "{location} {offices}"
+        );
+    }
+    Ok(())
+}
+
+#[tokio::test]
 async fn a_job_with_no_place_and_no_text_is_kept() -> Checked {
     for shape in SHAPES {
         for gone in [
@@ -389,6 +442,9 @@ async fn a_job_with_no_place_and_no_text_is_kept() -> Checked {
             let listing = shape
                 .read_with(|job| {
                     gone(job, shape.place);
+                    for beside in ["offices", "country", "address"] {
+                        gone(job, beside);
+                    }
                     if let Some(text) = shape.text {
                         gone(job, text);
                     }
@@ -1097,7 +1153,8 @@ async fn a_detail_that_names_no_place_keeps_the_listed_one() -> Checked {
     for detail in &DETAILS[..3] {
         let body = fixture(detail.fixture)?
             .replace("\"location\"", "\"renamed\"")
-            .replace("\"additionalLocations\"", "\"more\"");
+            .replace("\"additionalLocations\"", "\"more\"")
+            .replace("\"country\"", "\"nation\"");
         let site = site(&[(detail.api, body)]).await?;
         let whole = Board::find(detail.board)?
             .detail(listed(detail.job), &site.http)

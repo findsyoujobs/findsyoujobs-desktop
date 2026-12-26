@@ -151,7 +151,7 @@ async fn a_changed_posting_leaves_the_trash_and_the_application_as_the_user_left
     let list = app.call("jobs.list", json!({})).await?;
     assert_eq!(
         list["counts"],
-        json!({ "all": 0, "new": 0, "closed": 0, "trashed": 1 })
+        json!({ "all": 0, "new": 0, "closed": 0, "trashed": 1, "left_out": 0 })
     );
     Ok(())
 }

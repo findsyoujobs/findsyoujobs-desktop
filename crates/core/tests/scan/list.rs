@@ -9,11 +9,13 @@ async fn filled() -> Result<App, Box<dyn Error>> {
     let mut paid = greenhouse_job(1, "Rust Engineer", "Remote - India", "2026-12-23T00:00:00Z");
     let pay =
         "<div class=\"title\">Pay</div><div class=\"pay-range\">$120,000 to $150,000 USD</div>";
-    paid["content"] = json!(format!("{DUTIES}{pay}"));
+    paid["content"] = json!(format!("{DUTIES} You meet the team in Bangalore.{pay}"));
+    let mut undated = greenhouse_job(3, "No date", "Pune", "");
+    undated["content"] = json!(format!("{DUTIES} You run KAFKA for the whole company."));
     let jobs = [
         paid,
         greenhouse_job(2, "Designer", "Hybrid - São Paulo", "2026-12-22T00:00:00Z"),
-        greenhouse_job(3, "No date", "Pune", ""),
+        undated,
         greenhouse_job(4, "20 days old", "Pune", "2026-12-04T09:00:00Z"),
         greenhouse_job(5, "40 days old", "Pune", "2026-11-14T09:00:00Z"),
     ];
@@ -56,7 +58,7 @@ async fn the_list_puts_older_jobs_last_and_leaves_closed_ones_to_their_own_tab()
     assert_eq!(list["older"], 2);
     assert_eq!(
         list["counts"],
-        json!({ "all": 5, "new": 5, "closed": 1, "trashed": 0 })
+        json!({ "all": 5, "new": 5, "closed": 1, "trashed": 0, "left_out": 0 })
     );
     assert_eq!(list["unfiltered"], 5, "the closed job is not in it");
     assert_eq!(
@@ -109,6 +111,35 @@ async fn each_filter_narrows_the_rows_the_counts_and_the_fold_together() -> Outc
             1,
             1,
         ),
+        (json!({ "search": "sampa" }), vec!["Designer"], 0, 0),
+        (
+            json!({ "search": "poona" }),
+            vec!["No date", "20 days old", "40 days old"],
+            2,
+            0,
+        ),
+        (json!({ "search": "Poona date" }), vec!["No date"], 0, 0),
+        (
+            json!({ "search": "bangalore" }),
+            vec!["Rust Engineer"],
+            0,
+            0,
+        ),
+        (
+            json!({ "search": "Bengaluru" }),
+            vec!["Rust Engineer"],
+            0,
+            0,
+        ),
+        (json!({ "search": "kafka" }), vec!["No date"], 0, 0),
+        (json!({ "search": "Kafka engineer" }), vec![], 0, 0),
+        (
+            json!({ "search": "kafka acme pune" }),
+            vec!["No date"],
+            0,
+            0,
+        ),
+        (json!({ "search": "kafk" }), vec![], 0, 0),
         (
             json!({ "search": "  " }),
             vec![
@@ -158,6 +189,7 @@ async fn a_row_carries_its_place_its_pay_and_its_date() -> Outcome {
     assert_eq!(row["company"], "Acme");
     assert_eq!(row["location"], "Remote - India");
     assert_eq!(row["workplace"], "remote");
+    assert_eq!(row["names_place"], true);
     assert_eq!(row["source"], "greenhouse");
     assert_eq!(row["posted_at"], 1_797_984_000_000_i64);
     assert_eq!(row["is_new"], true);
@@ -165,6 +197,39 @@ async fn a_row_carries_its_place_its_pay_and_its_date() -> Outcome {
         row["pay"],
         json!({ "min": 120_000, "max": 150_000, "currency": "USD", "text": "Pay $120,000 to $150,000 USD" })
     );
+    Ok(())
+}
+
+#[tokio::test]
+async fn r5_10_a_job_that_names_no_place_says_so_in_the_list_and_on_its_page() -> Outcome {
+    let boards = Boards::default();
+    let places = [
+        ("Pune, India", true),
+        ("Remote - EMEA", true),
+        ("Worldwide", true),
+        ("Embassy Tech Village", true),
+        ("", false),
+        ("Remote", false),
+        ("Hybrid", false),
+        ("Multiple locations", false),
+    ];
+    let jobs: Vec<Value> = places
+        .iter()
+        .zip(1..)
+        .map(|((place, _), at)| greenhouse_job(at, "Engineer", place, "2026-12-22T00:00:00Z"))
+        .collect();
+    boards.list(GREENHOUSE_API, &jobs);
+    let app = App::open(boards).await?;
+    app.follow(&[GREENHOUSE]).await?;
+    app.scan().await?;
+    let rows = app.jobs(json!({})).await?;
+    for (place, names_place) in places {
+        let row = rows.iter().find(|row| row["location"] == place);
+        let row = row.ok_or(place)?;
+        assert_eq!(row["names_place"], names_place, "{place}");
+        let job = app.call("jobs.get", json!({ "id": row["id"] })).await?;
+        assert_eq!(job["names_place"], names_place, "{place}");
+    }
     Ok(())
 }
 
@@ -178,7 +243,7 @@ async fn a_trashed_job_leaves_every_other_tab_and_no_scan_brings_it_back() -> Ou
     let list = app.call("jobs.list", json!({ "tab": "trashed" })).await?;
     assert_eq!(
         list["counts"],
-        json!({ "all": 4, "new": 4, "closed": 1, "trashed": 1 })
+        json!({ "all": 4, "new": 4, "closed": 1, "trashed": 1, "left_out": 0 })
     );
     assert_eq!(list["jobs"][0]["id"], id);
     assert_eq!(app.titles(json!({ "limit": 1 })).await?, ["Designer"]);
@@ -207,7 +272,7 @@ async fn a_closed_job_the_user_trashed_is_in_the_trash_alone() -> Outcome {
     let list = app.call("jobs.list", json!({ "tab": "closed" })).await?;
     assert_eq!(
         list["counts"],
-        json!({ "all": 5, "new": 5, "closed": 0, "trashed": 1 })
+        json!({ "all": 5, "new": 5, "closed": 0, "trashed": 1, "left_out": 0 })
     );
     Ok(())
 }
@@ -226,7 +291,7 @@ async fn a_job_with_an_application_leaves_every_tab_and_count() -> Outcome {
     let list = app.call("jobs.list", json!({})).await?;
     assert_eq!(
         list["counts"],
-        json!({ "all": 3, "new": 3, "closed": 1, "trashed": 0 })
+        json!({ "all": 3, "new": 3, "closed": 1, "trashed": 0, "left_out": 0 })
     );
     assert_eq!(list["unfiltered"], 3);
     assert_eq!(list["jobs"][0]["title"], "No date");
