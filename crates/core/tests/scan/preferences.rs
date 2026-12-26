@@ -96,6 +96,7 @@ async fn r5_10_a_scan_keeps_the_places_the_user_picked_and_what_names_none() -> 
         App::kept(&jobs, json!({ "places": [pune] })).await?,
         [
             "in Pune",
+            "in a suburb of Bengaluru",
             "in New York or Pune",
             "in India",
             "nowhere",

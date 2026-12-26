@@ -249,13 +249,46 @@ async fn r5_10_a_job_that_names_no_place_the_app_knows_shows() -> Outcome {
 }
 
 #[tokio::test]
+async fn r5_10_a_job_shows_when_the_app_is_not_sure_where_it_is() -> Outcome {
+    let rows = [
+        ("bengaluru", "AirTrunk HQ - North Sydney", true),
+        ("bengaluru", "United Kingdom Offsite (ZUK99)", true),
+        ("bengaluru", "Greater Chicago Area, More...", true),
+        ("bengaluru", "PL-Warsaw-Lixa C", true),
+        (
+            "bengaluru",
+            "Tel Aviv-Yafo, Tel Aviv District, Israel",
+            true,
+        ),
+        ("belarus", "München, BY, Germany", true),
+        (
+            "germany",
+            "Paris; Seine-et-Marne; Val-de-Marne; Loir-et-Cher",
+            true,
+        ),
+        ("bengaluru", "Newburgh, IN", true),
+        ("belarus", "Bischofswiesen, BY, Germany", true),
+        (
+            "denmark",
+            "3627 Denmark Dr Ste 200, Council Bluffs, Iowa",
+            true,
+        ),
+        ("missouri", "Yongin, Korea, republic of", true),
+        ("cameroon", "South Jakarta, DKI Jakarta, Indonesia", true),
+        ("buffalo", "New York", true),
+    ];
+    let index = index().await?;
+    assert_eq!(wrong(index, &rows, Workplace::Unknown), [""; 0]);
+    Ok(())
+}
+
+#[tokio::test]
 async fn r5_10_a_job_in_another_place_is_hidden() -> Outcome {
     let rows = [
         ("bengaluru", "Amsterdam", false),
         ("bengaluru", "Hybrid, Sydney NSW", false),
         ("bengaluru", "AU-Sydney", false),
         ("bengaluru", "Sydney Or Melbourne", false),
-        ("bengaluru", "AirTrunk HQ - North Sydney", false),
         ("bengaluru", "San Francisco-HQ", false),
         ("bengaluru", "US-CA-Menlo Park; US-WA-Bellevue", false),
         ("bengaluru", "GB-London", false),
@@ -265,13 +298,10 @@ async fn r5_10_a_job_in_another_place_is_hidden() -> Outcome {
         ("bengaluru", "Remote - EMEA", false),
         ("bengaluru", "AMER - Remote", false),
         ("bengaluru", "Remote - Islamabad & Lahore", false),
-        ("bengaluru", "United Kingdom Offsite (ZUK99)", false),
         ("bengaluru", "-REMOTE, USA-", false),
         ("bengaluru", "Office Location or Remote - USA", false),
         ("bengaluru", "Pennsylvania- Remote", false),
         ("bengaluru", "DE-Germany-Remote", false),
-        ("bengaluru", "Greater Chicago Area, More...", false),
-        ("bengaluru", "PL-Warsaw-Lixa C", false),
         ("bengaluru", "Bangkok based", false),
         ("bengaluru", "Remote US East", false),
         ("bengaluru", "India - Pune", false),
@@ -281,11 +311,6 @@ async fn r5_10_a_job_in_another_place_is_hidden() -> Outcome {
         ("bengaluru", "Chennai, TN, India", false),
         ("bengaluru", "IN-HR-Gurugram-418-419", false),
         ("bengaluru", "US | Illinois | Chicago", false),
-        (
-            "bengaluru",
-            "Tel Aviv-Yafo, Tel Aviv District, Israel",
-            false,
-        ),
         ("united states", "Warsaw", false),
         ("united states", "Melbourne", false),
         ("united states", "Warsaw, Poland", false),
@@ -294,29 +319,15 @@ async fn r5_10_a_job_in_another_place_is_hidden() -> Outcome {
         ("united states", "Chennai, TN, India", false),
         ("united states", "Toronto, ON", false),
         ("tennessee", "Chennai, TN, India", false),
-        ("oregon", "Boston, MA or Remote", false),
         ("croatia", "Gurgaon, HR, India", false),
-        ("belarus", "München, BY, Germany", false),
         ("california", "Toronto, ON, CA", false),
         ("canada", "San Francisco, CA", false),
-        (
-            "germany",
-            "Paris; Seine-et-Marne; Val-de-Marne; Loir-et-Cher",
-            false,
-        ),
         ("germany", "Wilmington, DE", false),
         ("pune", "Delhi, DELHI, India", false),
+        ("buffalo", "New York, NY, US", false),
+        ("andorra", "PUNE AND DELHI", false),
+        ("ottawa", "TORONTO ON CANADA", false),
         ("bengaluru", "U.S. Remote", false),
-        ("bengaluru", "Newburgh, IN", false),
-        ("belarus", "Bischofswiesen, BY, Germany", false),
-        (
-            "denmark",
-            "3627 Denmark Dr Ste 200, Council Bluffs, Iowa",
-            false,
-        ),
-        ("missouri", "Yongin, Korea, republic of", false),
-        ("cameroon", "South Jakarta, DKI Jakarta, Indonesia", false),
-        ("buffalo", "New York", false),
     ];
     let index = index().await?;
     assert_eq!(wrong(index, &rows, Workplace::Unknown), [""; 0]);
@@ -377,8 +388,8 @@ async fn r5_37_a_text_that_names_several_places_shows_for_each_of_them_and_for_n
         ),
         (
             "DE, Austria",
-            &["germany", "vienna"],
-            &["delaware", "france"],
+            &["germany", "vienna", "delaware"],
+            &["france"],
         ),
         ("FR, Germany", &["france", "berlin"], &["london"]),
         (
@@ -416,8 +427,8 @@ async fn r5_37_a_text_that_names_several_places_shows_for_each_of_them_and_for_n
         ("Remote-US, Canada", &["austin", "toronto"], &["london"]),
         (
             "US, Germany, Berlin",
-            &["austin", "berlin"],
-            &["munich", "london"],
+            &["austin", "berlin", "munich"],
+            &["london"],
         ),
         (
             "Pune, India / US",
@@ -426,8 +437,8 @@ async fn r5_37_a_text_that_names_several_places_shows_for_each_of_them_and_for_n
         ),
         (
             "New York, NY, US, Canada",
-            &["new york city", "toronto"],
-            &["austin", "london"],
+            &["new york city", "toronto", "austin"],
+            &["london"],
         ),
         ("PUNE OR DELHI", &["pune", "delhi"], &["bengaluru"]),
         ("PUNE OR DELHI, India", &["pune", "delhi"], &["bengaluru"]),
@@ -453,8 +464,8 @@ async fn r5_37_a_text_that_names_several_places_shows_for_each_of_them_and_for_n
         ),
         (
             "Remote; Hybrid: US, Canada",
-            &["austin", "toronto"],
-            &["london"],
+            &["austin", "toronto", "london"],
+            &[],
         ),
         ("U.S., Canada", &["austin", "toronto"], &["london"]),
         (
@@ -466,8 +477,8 @@ async fn r5_37_a_text_that_names_several_places_shows_for_each_of_them_and_for_n
         ("APAC, UK, US", &["austin", "london", "tokyo"], &["paris"]),
         (
             "NYC, SF, US",
-            &["new york city", "san francisco"],
-            &["austin", "london"],
+            &["new york city", "san francisco", "austin"],
+            &["london"],
         ),
         (
             "SF, NYC, Toronto",
@@ -491,8 +502,8 @@ async fn r5_37_a_text_that_names_several_places_shows_for_each_of_them_and_for_n
         ),
         (
             "Paris, FR, Berlin, DE, Madrid, ES",
-            &["paris", "berlin", "madrid"],
-            &["london", "delaware"],
+            &["paris", "berlin", "madrid", "delaware"],
+            &["london"],
         ),
         (
             "London, UK, Toronto, Canada",
@@ -517,8 +528,8 @@ async fn r5_37_a_text_that_names_several_places_shows_for_each_of_them_and_for_n
         ),
         (
             "Pune, IN, Singapore, SG",
-            &["pune", "singapore"],
-            &["mumbai", "london"],
+            &["pune", "singapore", "mumbai"],
+            &["london"],
         ),
         (
             "Pune, Mumbai, Bangalore",
@@ -539,11 +550,11 @@ async fn r5_37_a_text_that_names_several_places_shows_for_each_of_them_and_for_n
         ),
         ("London / US", &["london", "austin"], &["paris"]),
         ("Toronto / US", &["toronto", "austin"], &["london"]),
-        ("Georgia, US", &["atlanta"], &["austin", "london"]),
+        ("Georgia, US", &["atlanta", "austin"], &["london"]),
         (
             "Remote Eligible, US, Canada",
-            &["austin", "toronto"],
-            &["london"],
+            &["austin", "toronto", "london"],
+            &[],
         ),
         (
             "INDIA OR TORONTO, CANADA",
@@ -557,8 +568,8 @@ async fn r5_37_a_text_that_names_several_places_shows_for_each_of_them_and_for_n
         ),
         (
             "Denmark Drive, Canada",
-            &["toronto"],
-            &["denmark", "london"],
+            &["toronto", "denmark", "london"],
+            &[],
         ),
         ("CA - Canada", &["toronto"], &["san francisco", "austin"]),
         ("IL - Israel", &["tel aviv"], &["chicago"]),
@@ -574,20 +585,20 @@ async fn r5_37_a_text_that_names_several_places_shows_for_each_of_them_and_for_n
         ),
         (
             "US-SF, US-Seattle, US-West-Remote",
-            &["san francisco", "austin"],
-            &["cameroon"],
+            &["san francisco", "austin", "cameroon"],
+            &[],
         ),
         (
             "US-SF-HQ, US-NYC, US-CHI, US-SEA",
-            &["new york city", "seattle"],
-            &["singapore"],
+            &["new york city", "seattle", "singapore"],
+            &[],
         ),
         (
             "SF, NY, SEA, Remote-US",
-            &["new york city", "seattle", "austin"],
-            &["singapore"],
+            &["new york city", "seattle", "austin", "singapore"],
+            &[],
         ),
-        ("CA, US", &["san francisco"], &["austin", "london"]),
+        ("CA, US", &["san francisco", "austin"], &["london"]),
     ];
     let index = index().await?;
     let mut missed = Vec::new();
@@ -602,10 +613,262 @@ async fn r5_37_a_text_that_names_several_places_shows_for_each_of_them_and_for_n
 }
 
 #[tokio::test]
+async fn r5_37_a_text_that_can_be_read_2_ways_shows_for_each_of_them() -> Outcome {
+    let unclear: &[(&str, &[&str])] = &[
+        (
+            "Toronto/North America (Remote)",
+            &["united states", "toronto", "chicago", "mexico"],
+        ),
+        (
+            "Bangalore, US, Canada",
+            &["bengaluru", "united states", "toronto"],
+        ),
+        ("Paris, UK, Spain", &["paris", "london", "madrid"]),
+        ("Europe, US East Coast", &["london", "new york city"]),
+        ("Canary Wharf, London E14", &["london"]),
+        ("Engineering, UK, Ireland", &["london", "dublin"]),
+        ("New York / US (Remote)", &["chicago", "san francisco"]),
+        ("London / EMEA (Remote)", &["paris", "germany"]),
+        ("Toronto / Canada (Remote)", &["vancouver"]),
+        (
+            "Berlin / Munich / Remote (Germany)",
+            &["berlin", "munich", "hamburg"],
+        ),
+        ("Dubai, UK, Germany", &["dubai", "london", "berlin"]),
+        (
+            "New York, UK, Canada",
+            &["new york city", "london", "toronto"],
+        ),
+        ("Field, US, Canada", &["chicago", "toronto"]),
+        ("Sales, UK, France", &["london", "paris"]),
+        ("Soho, London W1", &["london"]),
+        ("Remote US + CA", &["chicago", "toronto", "san francisco"]),
+        ("US, IN", &["pune", "austin", "indiana"]),
+        ("Remote - DE", &["germany", "delaware"]),
+        ("Paris, US", &["paris", "austin"]),
+        ("REMOTE IN US", &["austin", "indiana"]),
+        ("Boston, MA or Remote", &["oregon"]),
+        ("Toronto (Remote)", &["vancouver"]),
+        ("London", &["london ontario"]),
+        ("Paris (Texas)", &["paris"]),
+        ("Pune (India)", &["bengaluru"]),
+        ("Pune and India", &["bengaluru"]),
+        ("PUNE AND INDIA", &["bengaluru"]),
+        ("Vancouver, Europe, WA", &["vancouver"]),
+        ("LA / NYC", &["los angeles, ca", "new york city"]),
+        ("BLR", &["bengaluru"]),
+        ("PHL, Boston", &["philadelphia", "boston"]),
+        ("KL", &["kuala lumpur", "kerala"]),
+        ("Remote - NA", &["united states", "canada"]),
+        ("Remote (ET)", &["united states"]),
+        ("100% Remote", &["bengaluru"]),
+        ("Remote; New York; London", &["bengaluru"]),
+        ("and more", &["bengaluru"]),
+    ];
+    let index = index().await?;
+    let rows = unclear.iter().flat_map(|(place, asked)| {
+        let place = *place;
+        asked.iter().map(move |asked| (*asked, place, true))
+    });
+    let rows: Vec<_> = rows.collect();
+    assert_eq!(wrong(index, &rows, Workplace::Unknown), [""; 0]);
+    Ok(())
+}
+
+/// The only texts that hold a wanted name and are sure to mean another place: the name stands beside a state or a
+/// province that holds another place of that name, as in "London, Ontario, Canada".
+const NAMESAKES: [(&str, &[&str]); 9] = [
+    (
+        "London",
+        &["ON", "Ontario", "CA", "Canada", "Remote - Canada"],
+    ),
+    ("Paris", &["TX", "Texas", "US", "Remote US"]),
+    ("Melbourne", &["FL", "US", "Remote US"]),
+    ("Vancouver", &["WA", "US", "Remote US"]),
+    ("Dublin", &["CA", "GA", "US", "Remote US"]),
+    ("Hyderabad", &["Sindh"]),
+    ("Washington", &["IL", "US", "Remote US"]),
+    ("Portland", &["TX", "Texas", "US", "Remote US"]),
+    ("Ontario", &["CA", "US", "Remote US"]),
+];
+const NO_PLACES: [&str; 8] = [
+    "Remote",
+    "Hybrid",
+    "On-site",
+    "In-Office",
+    "Office",
+    "Anywhere",
+    "HQ",
+    "560001",
+];
+
+#[tokio::test]
+async fn r5_37_a_wanted_place_joined_to_any_other_piece_keeps_the_job() -> Outcome {
+    let places = [
+        "London",
+        "Paris",
+        "Melbourne",
+        "Vancouver",
+        "Dublin",
+        "Hyderabad",
+        "Bangalore",
+        "Pune",
+        "Toronto",
+        "New York",
+        "San Francisco",
+        "SF",
+        "Austin",
+        "Berlin",
+        "Munich",
+        "São Paulo",
+        "Tel Aviv-Yafo",
+        "Winston-Salem",
+        "Washington",
+        "Singapore",
+        "Dubai",
+        "Mexico City",
+        "Seattle",
+        "Delhi",
+        "Portland",
+        "India",
+        "United States",
+        "US",
+        "USA",
+        "U.S.",
+        "UK",
+        "United Kingdom",
+        "Canada",
+        "Germany",
+        "Ireland",
+        "Bosnia and Herzegovina",
+        "Trinidad and Tobago",
+        "Georgia",
+        "Mexico",
+        "California",
+        "Ontario",
+        "Texas",
+        "Karnataka",
+        "New South Wales",
+        "North America",
+        "Europe",
+        "EMEA",
+        "APAC",
+        "LATAM",
+        "Bay Area",
+    ];
+    let named = [
+        "Engineering",
+        "Canary Wharf",
+        "E14",
+        "US",
+        "UK",
+        "CA",
+        "IN",
+        "DE",
+        "IL",
+        "GA",
+        "TX",
+        "FL",
+        "WA",
+        "ON",
+        "OR",
+        "EU",
+        "SEA",
+        "Canada",
+        "India",
+        "Spain",
+        "Germany",
+        "Israel",
+        "London",
+        "Paris",
+        "Pune",
+        "Boston",
+        "Tokyo",
+        "Ontario",
+        "Sindh",
+        "Texas",
+        "North America",
+        "Europe",
+        "EMEA",
+        "Worldwide",
+        "Bay Area",
+        "US East Coast",
+        "Remote US",
+        "Hybrid UK",
+        "Remote - Canada",
+        "Berlin, Germany",
+        "New York, NY",
+    ];
+    let others: Vec<&str> = NO_PLACES.into_iter().chain(named).collect();
+    let lasts = ["Remote", "Canada", "IN"];
+    let between = [
+        ", ",
+        ",",
+        " / ",
+        "/",
+        "; ",
+        " | ",
+        "|",
+        " - ",
+        "-",
+        " \u{2013} ",
+        " or ",
+        " and ",
+        " & ",
+        " + ",
+        ": ",
+        " ",
+    ];
+    let index = index().await?;
+    let mut missed = Vec::new();
+    let mut texts = 0;
+    for place in places {
+        let asked = [wanted(index, place)];
+        let states = NAMESAKES.iter().find(|(name, _)| *name == place);
+        let states = states.map_or(&[][..], |(_, states)| *states);
+        let mut check = |text: String, others: &[&str]| {
+            let may_be_a_namesake = |other: &&str| {
+                *other == place || states.contains(other) || NO_PLACES.contains(other)
+            };
+            let posting = Posting {
+                location_text: text,
+                ..Posting::default()
+            };
+            texts += 1;
+            if index.is_elsewhere(&asked, &posting) && !others.iter().all(may_be_a_namesake) {
+                missed.push(format!(
+                    "{:?} for {}",
+                    posting.location_text, asked[0].label
+                ));
+            }
+        };
+        for other in &others {
+            check(format!("{place} ({other})"), &[other]);
+            check(format!("{other} ({place})"), &[other]);
+            check(format!("[{place}] {other}"), &[other]);
+            for mark in between {
+                check(format!("{place}{mark}{other}"), &[other]);
+                check(format!("{other}{mark}{place}"), &[other]);
+                check(format!("{place}{mark}{other} (Remote)"), &[other]);
+                for last in lasts {
+                    check(format!("{other}{mark}{place}{mark}{last}"), &[other, last]);
+                    check(format!("{place}{mark}{other}, {last}"), &[other, last]);
+                }
+            }
+        }
+    }
+    assert!(texts > 200_000, "{texts} texts");
+    let first: Vec<_> = missed.iter().take(40).collect();
+    assert!(missed.is_empty(), "{} of {texts}: {first:#?}", missed.len());
+    Ok(())
+}
+
+#[tokio::test]
 async fn r5_37_remote_is_a_choice_of_its_own() -> Outcome {
     let index = index().await?;
     let remote = [
-        ("bengaluru", "Remote, Pune", false),
+        ("bengaluru", "Remote, Pune", true),
+        ("bengaluru", "Remote, London", false),
         ("bengaluru", "Remote - India", true),
         ("bengaluru", "Remote", true),
         ("remote", "Remote", true),

@@ -11,7 +11,7 @@ The app answers every place and job title question from these files. It opens no
 | `country_names.tsv` | 2174 other names of those countries, in the app's 13 languages, such as `Deutschland` | [CLDR](https://cldr.unicode.org) 48, read through `Intl.DisplayNames` in Node 26.8.2 on 2026-12-25 |
 | `titles.tsv.gz` | 46,658 job titles, each after the number of employers that use it. The title that most employers use comes first | The postings of 292 public job boards, read on 2026-12-25, then [O\*NET](https://www.onetcenter.org/database.html) 30.0, `Alternate Titles.txt` |
 | `areas.tsv` | 30 metros and groups of countries, each with its parts | Written by hand. The parts are GeoNames codes |
-| `names.tsv` | 69 short names that job postings use, such as `uk` and `nsw` | Written by hand |
+| `names.tsv` | 75 short names that job postings use, such as `uk` and `nsw` | Written by hand |
 
 The old app's `sidecar/modules/geo/build_data.py` cut the 3 GeoNames files, at the old app's commit `da25ac6`. They are byte for byte the same here.
 
