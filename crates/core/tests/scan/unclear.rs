@@ -1,6 +1,9 @@
 //! A job whose place the app can't be sure of stays in the list with a mark, after the sure ones.
 
-use findsyoujobs_store::MIGRATIONS;
+use std::env;
+use std::time::UNIX_EPOCH;
+
+use findsyoujobs_store::{MIGRATIONS, prefs};
 
 use super::left_out::{BAMBOO, BAMBOO_API, BAMBOO_PAGE, bamboo_list, bamboo_page};
 use super::*;
@@ -267,6 +270,11 @@ async fn r5_37_only_the_first_start_of_another_build_judges_the_stored_jobs_agai
         app.states(json!({})).await?.contains(&wrong),
         "the same build"
     );
+    let build = app.ctx.store.read(prefs::checked_by).await?;
+    let file = env::current_exe()?.metadata()?;
+    let written = file.modified()?.duration_since(UNIX_EPOCH)?.as_millis();
+    let known = format!("{written} {}", file.len());
+    assert_eq!(build, Some(known), "2 builds can have 1 size");
 
     app.sql("UPDATE search_prefs SET checked_by = 'an older build'")
         .await?;
