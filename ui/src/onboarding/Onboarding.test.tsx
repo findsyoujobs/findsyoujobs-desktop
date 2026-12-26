@@ -57,6 +57,7 @@ function hold(core: FakeCore, action: string): () => void {
 
 const readsOnce = "After the save, open/small reads your resume 1 time to suggest job titles. Your provider can charge you for that call.";
 const connectingReads = "When you connect a provider, its model reads your resume 1 time to suggest job titles. Your provider can charge you for that call.";
+const saves = "Continue saves it, and so does opening another step.";
 const broke = { code: "store_failed", detail: "disk full" };
 const resumeKinds = "PDF, DOCX, ODT, Markdown, or TXT";
 const wantedLine = "Titles, places, pay and job types";
@@ -118,7 +119,7 @@ test("a new user walks from the language to Discover in 1 card, and the app then
   await press(user, "Add a key, OpenRouter");
   await user.type(screen.getByLabelText("API key"), "sk-test-key-WXYZ");
   await press(user, "Check key");
-  await press(user, "Continue");
+  await press(user, "Continue with OpenRouter");
 
   await heading("Your resume");
   await heading("Set up your job search. 2 of 4 ready.", 1);
@@ -126,7 +127,7 @@ test("a new user walks from the language to Discover in 1 card, and the app then
   expect(button("Continue").disabled).toBe(true);
   await pick(user, "Choose a file", resume.markdown, "asha.md");
   await screen.findByRole("article", { name: "asha.md" });
-  expect(screen.getByText(`Continue saves it. ${readsOnce}`)).toBeTruthy();
+  expect(screen.getByText(`${saves} ${readsOnce}`)).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Use this resume" })).toBeNull();
   expect(core.resume()).toBeNull();
   await press(user, "Continue");
@@ -267,13 +268,13 @@ test("an AI model the user went without is a skipped row, and Set up opens it ag
   await press(user, "Add a key, OpenRouter");
   await user.type(screen.getByLabelText("API key"), "sk-test-key-WXYZ");
   await press(user, "Check key");
-  await press(user, "Continue");
+  await press(user, "Continue with OpenRouter");
   await heading("Your resume");
   await heading("Set up your job search. 2 of 4 ready.", 1);
   expect(card()[1]).toBe("AI model | OpenRouter | Change");
 });
 
-test("with a resume kept, the form of a provider says before Save that the model reads it and may cost money", async () => {
+test("with a resume kept, the form of a provider says before the check that the model reads it and may cost money", async () => {
   const core = fakeCore({ step: "wanted", resume, prefs: { titles: ["Cook"] } });
   const user = await launch(core);
   await press(user, "Set up, AI model");
@@ -290,14 +291,14 @@ test("with a resume kept, the form of a provider says before Save that the model
   await vi.waitFor(() => expect(core.wanted.calls()).toBe(1));
   await press(user, "Add a key, An OpenAI API key");
   await screen.findByRole("form", { name: "An OpenAI API key" });
-  expect(screen.queryByText(connectingReads)).toBeNull();
+  expect(screen.queryByText(/reads your resume 1 time/)).toBeNull();
 });
 
 test("with no resume yet, the form of a provider names no call", async () => {
   const user = await launch(fakeCore({ step: "model" }));
   await press(user, "Add a key, OpenRouter");
   await screen.findByRole("form", { name: "OpenRouter" });
-  expect(screen.queryByText(connectingReads)).toBeNull();
+  expect(screen.queryByText(/reads your resume 1 time/)).toBeNull();
 });
 
 test("a row says when the app could not read what the user chose there", async () => {
@@ -406,7 +407,7 @@ test("old suggestions offer no new call without a model, and a connected model o
   await user.type(screen.getByLabelText("API key"), "sk-test-key-WXYZ");
   await press(user, "Check key");
   await emit(eventChannel, core.wanted.end("titles_unparseable"));
-  await press(user, "Continue");
+  await press(user, "Continue with OpenRouter");
   await heading("What you want");
   expect(screen.queryByText(/^No AI model is connected, so/)).toBeNull();
 });
@@ -504,7 +505,7 @@ test("the resume step says what it waits for, and Continue opens once the app ha
   await screen.findByText("Reading your resume.");
   expect(button("Continue").disabled).toBe(true);
   answer();
-  expect(await screen.findByText("Continue saves it.")).toBeTruthy();
+  expect(await screen.findByText(saves)).toBeTruthy();
   expect(button("Continue").disabled).toBe(false);
 });
 
@@ -629,7 +630,7 @@ test("a user with no file pastes the text of their resume, and Continue saves it
   expect(button("Continue").disabled).toBe(true);
   expect(screen.getByText("Add your resume to go on.")).toBeTruthy();
   await user.type(text, "# Asha Raman");
-  expect(await screen.findByText(`Continue saves it. ${readsOnce}`)).toBeTruthy();
+  expect(await screen.findByText(`${saves} ${readsOnce}`)).toBeTruthy();
   await press(user, "Continue");
   await heading("What you want");
   expect(asked(core, "resume.save")).toEqual([{ markdown: "# Asha Raman", source_format: "typed" }]);
@@ -737,6 +738,21 @@ test("a new file the user leaves for another row is saved, and a restart still h
   expect(asked(core, "resume.save")).toHaveLength(1);
 });
 
+test("a new file says that another row saves it too, and names the call, before the user leaves", async () => {
+  const core = fakeCore({ step: "wanted", resume, prefs: { titles: ["Cook"] } });
+  await connect(core);
+  const user = await launch(core);
+  await press(user, "Change, Your resume");
+  await screen.findByRole("article", { name: "My resume" });
+  await pick(user, "Replace file", "# New", "new.md");
+  await screen.findByRole("article", { name: "new.md" });
+  expect(await screen.findByText(`Save keeps it, and so does opening another step. ${readsOnce}`)).toBeTruthy();
+  expect(core.wanted.calls()).toBe(1);
+  await press(user, "Change, Language and country");
+  await heading("Language and country");
+  expect(core.wanted.calls()).toBe(2);
+});
+
 test("text the user pasted and left for another row is saved, and a box with no text is not", async () => {
   const core = fakeCore({ step: "resume" });
   const user = await launch(core);
@@ -799,16 +815,6 @@ test("a new file over a kept resume waits for Save, and Keep the old one drops i
   await press(user, "Save");
   await heading("What you want");
   expect(core.resume()).toMatchObject({ source_filename: "new.md", version: 2 });
-});
-
-test("the line beside Save for a new file over a kept resume starts with a word of its own", async () => {
-  const core = fakeCore({ step: "wanted", resume, prefs: { titles: ["Cook"] } });
-  await connect(core);
-  const user = await launch(core);
-  await press(user, "Change, Your resume");
-  await screen.findByRole("article", { name: "My resume" });
-  await pick(user, "Replace file", "# New", "new.md");
-  expect(await screen.findByText(readsOnce)).toBeTruthy();
 });
 
 test("while a new file waits for Save, the way back is Keep the old one, and Cancel follows it", async () => {
@@ -876,7 +882,7 @@ test("when the app can't tell if a model is connected, the step says what a conn
   const user = await launch(core);
   await screen.findByLabelText("Choose a file");
   await pick(user, "Choose a file", resume.markdown, "asha.md");
-  expect(await screen.findByText("Continue saves it. If an AI model is connected, it reads a new resume 1 time to suggest job titles. Your provider can charge you for that call.")).toBeTruthy();
+  expect(await screen.findByText(`${saves} If an AI model is connected, it reads a new resume 1 time to suggest job titles. Your provider can charge you for that call.`)).toBeTruthy();
 });
 
 test("when the kept resume does not open, the step offers no upload over it, and Try again opens it", async () => {

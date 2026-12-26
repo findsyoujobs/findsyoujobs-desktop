@@ -55,6 +55,16 @@ function row(name: string): HTMLElement {
   return found;
 }
 
+function radio(name: string): HTMLInputElement {
+  return screen.getByRole<HTMLInputElement>("radio", { name });
+}
+
+/** The row of the AI model in the card, as its parts. */
+function modelRow(): string[] {
+  const list = screen.getByRole("list", { name: /^Set up your job search/ });
+  return [...(list.children[1]?.firstElementChild?.children ?? [])].map((part) => part.textContent).filter((text) => text !== "");
+}
+
 async function addKey(user: UserEvent, key = "sk-test-key-WXYZ"): Promise<void> {
   await user.type(await screen.findByLabelText("API key"), key);
   await press(user, "Check key");
@@ -91,18 +101,87 @@ test("a way that is not ready says in its row what is missing, and never that it
   expect(within(screen.getByRole("list", { name: "Providers" })).queryByText("Ready")).toBeNull();
 });
 
-test("a new key goes to the address that the provider has", async () => {
-  const core = fakeCore();
+test("with no plan and no key the step says what works now, and goes on without a model", async () => {
+  const { core, user } = await step();
+  expect(await screen.findByText(/^Works now: finding jobs\./)).toBeTruthy();
+  expect(screen.getAllByRole("radio").every((each) => !(each as HTMLInputElement).checked)).toBe(true);
+  await press(user, "Start without AI");
+  await heading("Your resume");
+  expect(asked(core, "llm.providers.connect")).toEqual([]);
+});
+
+test("a key with no work is never the app's own pick", async () => {
+  const core = fakeCore({ step: "model" });
+  await core.answer("dispatch", { name: "llm.providers.connect", input: { provider: "openrouter", key: "sk-test-key-WXYZ" } });
+  for (const { kind } of (core.models.run("llm.routes.get", {}) as Routes).routes) {
+    await core.answer("dispatch", { name: "llm.routes.set", input: { kind, provider: null } });
+  }
+  await launch(core);
+  await screen.findByRole("button", { name: "Remove, OpenRouter" });
+  expect(radio("OpenRouter").checked).toBe(false);
+  expect(radio("OpenRouter").disabled).toBe(false);
+});
+
+test("a refused key is no model: the button stays, the row asks for a new key, and a good one goes on", async () => {
+  const { core, user } = await step();
+  core.models.verdicts.set("openrouter", "waits");
+  await press(user, "Add a key, OpenRouter");
+  await addKey(user);
+  await vi.waitFor(() => expect(row("OpenRouter").textContent).toContain("Testing"));
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Continue with OpenRouter" }).disabled).toBe(true);
+  await emit(eventChannel, core.models.end("openrouter", "auth_failed"));
+  expect((await screen.findByRole("alert")).textContent).toContain("OpenRouter refused this key.");
+  expect(screen.queryByRole("button", { name: /^Continue/ })).toBeNull();
+  expect(radio("OpenRouter").disabled).toBe(true);
+
+  core.models.verdicts.clear();
+  await addKey(user, "sk-test-the-second-key");
+  await press(user, "Continue with OpenRouter");
+  await heading("Your resume");
+  expect(modelRow()).toEqual(["AI model", "OpenRouter", "Change"]);
+});
+
+test("a new key goes to the address that the provider has, also where the step shows no address", async () => {
+  const core = fakeCore({ step: "model" });
   const base_url = "https://gateway.example/v1";
   await core.answer("dispatch", { name: "llm.providers.connect", input: { provider: "openrouter", key: "sk-test-key-WXYZ", base_url } });
   core.models.refuse("openrouter");
-  const user = await settings(core);
+  const user = await launch(core);
   await addKey(user, "sk-test-the-second-key");
-  await vi.waitFor(() => expect(row("OpenRouter").textContent).toContain("Ready"));
+  await screen.findByRole("button", { name: "Continue with OpenRouter" });
   expect(asked(core, "llm.providers.connect").at(-1)).toEqual({ provider: "openrouter", key: "sk-test-the-second-key", base_url });
 });
 
+test("a user who goes on with a refused key gets a row that says so, and not a finished step", async () => {
+  const { core, user } = await step();
+  core.models.verdicts.set("openrouter", "auth_failed");
+  await press(user, "Add a key, OpenRouter");
+  await addKey(user);
+  await screen.findByRole("alert");
+  await press(user, "Start without AI");
+  await heading("Your resume");
+  expect(modelRow()).toEqual(["AI model", "OpenRouter refused this key.", "Paste a new key"]);
+  await screen.findByRole("heading", { level: 1, name: "Set up your job search. 1 of 4 ready." });
+});
+
+test.each([
+  ["the first", {}, []],
+  ["the second", { openrouter: "sk-test-key-WXYZ" }, [{ provider: "local", model: "llama" }]],
+])("a model on this computer gets the work by the name that it answered with, as %s provider", async (_, connected, set) => {
+  const { core, user } = await step();
+  for (const [provider, key] of Object.entries(connected)) core.models.run("llm.providers.connect", { provider, key });
+  await press(user, "Set up, A model on this computer");
+  await user.type(screen.getByLabelText("Address"), "http://localhost:1234/v1");
+  await press(user, "Test");
+  await press(user, "Continue with A model on this computer");
+  await heading("Your resume");
+  expect(asked(core, "llm.routes.set_all")).toEqual(set);
+  const { routes } = core.models.run("llm.routes.get", {}) as Routes;
+  expect(new Set(routes.map(({ provider, model }) => `${provider} ${model}`))).toEqual(new Set(["local llama"]));
+});
+
 const connecting = "When you connect a provider, its model reads your resume 1 time to suggest job titles. Your provider can charge you for that call.";
+const working = "When you give a model your work, it reads your resume 1 time to suggest job titles. Your provider can charge you for that call.";
 
 async function keyForm(user: UserEvent, name: string): Promise<string> {
   await press(user, `Add a key, ${name}`);
@@ -112,6 +191,7 @@ async function keyForm(user: UserEvent, name: string): Promise<string> {
 test("in Settings, the form of the first provider names the call that reads the resume before the call goes out", async () => {
   const core = fakeCore({ resume });
   const user = await settings(core);
+  expect(document.body.textContent).not.toContain(working);
   expect(await keyForm(user, "OpenRouter")).toContain(connecting);
   expect(row("Z.ai Coding Plan").textContent).toContain("Your plan covers each call.");
   const form = await keyForm(user, "Z.ai Coding Plan");
@@ -127,6 +207,18 @@ test("in Settings, the form of the first provider names the call that reads the 
   await vi.waitFor(() => expect(row("OpenRouter").textContent).toContain("You pay for each call."));
   expect(await keyForm(user, "OpenRouter")).not.toContain(connecting);
   expect(core.wanted.calls()).toBe(1);
+});
+
+test("the row for reading a resume says what the pick of a model starts, until a model has read it", async () => {
+  const core = fakeCore({ resume });
+  await core.answer("dispatch", { name: "llm.providers.connect", input: { provider: "local", base_url: "http://localhost:1234/v1" } });
+  const user = await settings(core);
+  const menu = await screen.findByRole("combobox", { name: "Reading your resume, model" });
+  expect(menu.closest("li")?.textContent).toContain(working);
+  expect(screen.getByRole("combobox", { name: "Scoring jobs, model" }).closest("li")?.textContent).not.toContain(working);
+  await user.selectOptions(menu, "llama");
+  await vi.waitFor(() => expect(core.wanted.calls()).toBe(1));
+  await vi.waitFor(() => expect(menu.closest("li")?.textContent).not.toContain(working));
 });
 
 test("Test says that it makes 1 small call, until its answer names the cost", async () => {
@@ -156,10 +248,15 @@ test("a key that the core refuses says so, also once the user opened another for
   expect(screen.getByRole("form", { name: "OpenCode" }).textContent).not.toContain("The key did not save");
 });
 
-test("the address of a company hides under Advanced", async () => {
+test("the address of a company hides under Advanced in Settings, and is not in onboarding", async () => {
   const user = await settings(fakeCore());
   await press(user, "Add a key, OpenRouter");
   expect(screen.getByText("Advanced").closest("details")?.open).toBe(false);
+  await openPage();
+  const { user: other } = await step();
+  await press(other, "Add a key, OpenRouter");
+  expect(screen.queryByText("Advanced")).toBeNull();
+  expect(screen.queryByLabelText("Address")).toBeNull();
 });
 
 test("axe finds no violation in the step with a refused key", async () => {

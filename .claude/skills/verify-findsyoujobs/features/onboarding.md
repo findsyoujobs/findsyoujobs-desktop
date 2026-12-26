@@ -6,7 +6,7 @@ A new user meets onboarding on the first launch, before the rest of the app. It 
 
 - `onboarding-card` shows a check, a summary and "Change" on a finished row, "Set up" on a skipped one, and a number on a row still to do.
 - `onboarding-change` opens a finished step, and "Save" or "Cancel" goes back to the step the user was on. That step's row says "You are here".
-- `onboarding-leave` saves a new resume before another row opens.
+- `onboarding-leave` saves a new resume before another row opens. The line beside the button says so while the new resume waits.
 - `onboarding-language` presets the country from the computer, and keeps both picks.
 - `onboarding-model` connects a provider, or goes on with "Start without AI". With a resume kept, the form says before "Save" that the model reads it and that the call can cost money.
 - `onboarding-resume` saves the picked file on "Continue", and says before that a connected model reads it 1 time and that the call can cost money.
@@ -66,7 +66,7 @@ This part needs a new run. It uses no AI model.
 1. Take [the short way through](#the-short-way-through) up to step 4, with the title "Engineer" added. Stay on "What you want".
 2. The button "Find jobs" shows at the bottom of the window. The snapshot has `No AI model is connected, so the app suggests no titles.` and no `button "Suggest titles from my resume"`. Run `qa.py shot --run <run> change-1-wanted`.
 3. Click "Change, Your resume". The snapshot has a text that ends with `You are here`, and `button "Cancel"`. Run `qa.py shot --run <run> change-2-resume`.
-4. Upload `crates/docs/tests/fixtures/resumes/second/thaddeus-okonjo-pryce.docx` with "Replace file", and wait for `article "thaddeus-okonjo-pryce.docx"`. Click "Change, Language and country".
+4. Upload `crates/docs/tests/fixtures/resumes/second/thaddeus-okonjo-pryce.docx` with "Replace file", and wait for `article "thaddeus-okonjo-pryce.docx"`. The snapshot has `Save keeps it, and so does opening another step.` Click "Change, Language and country".
 5. Wait for `heading "Language and country"`. The row "Your resume" has `text "thaddeus-okonjo-pryce.docx"`. Run `qa.py shot --run <run> change-3-saved`.
 6. Click "Cancel", and wait for `heading "What you want"`. Click "Find jobs", and wait for `heading "Discover"`.
 7. Run `qa.py quit --run <run>` and `qa.py launch --run <run>`. Click "My resume". The snapshot has a text that ends with `thaddeus-okonjo-pryce.docx`. Run `qa.py shot --run <run> change-4-kept`.

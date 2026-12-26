@@ -157,7 +157,7 @@ The lists are JSON because the core reads them whole and filters jobs in Rust; S
 | `countries.list` | Free, Read | Every country's code and currency. The UI names each one in the app's language |
 | `places.suggest` | Free, Read | Up to 8 suggestions for a prefix |
 | `titles.suggest` | Free, Read | Up to 8 suggestions for a prefix |
-| `titles.from_resume` | Model spend, ReversibleWrite | It queues an operation of the kind `titles`, which makes 1 LLM call on the `extract` route: the titles the resume fits ([R4.21][R4.21]). `resume.save`, `llm.providers.connect` and `llm.routes.set` queue the same operation by themselves, 1 time for each resume. It keeps them as suggestions, and it fills the titles when the user has none. A reply of another shape is `titles_unparseable` |
+| `titles.from_resume` | Model spend, ReversibleWrite | It queues an operation of the kind `titles`, which makes 1 LLM call on the `extract` route: the titles the resume fits ([R4.21][R4.21]). `resume.save`, `llm.providers.connect`, `llm.routes.set` and `llm.routes.set_all` queue the same operation by themselves, 1 time for each resume. It keeps them as suggestions, and it fills the titles when the user has none. A reply of another shape is `titles_unparseable` |
 | `onboarding.state`, `onboarding.complete` | Free, Read / ReversibleWrite | The step the user is at: `language`, `model`, `resume`, `wanted` or `done`. `complete` takes the step the user finished and gives the next one. It refuses a step the user has not reached, a resume step with no resume (`no_resume`), and a last step with no title (`no_title`) |
 
 ### 5.5 The UI

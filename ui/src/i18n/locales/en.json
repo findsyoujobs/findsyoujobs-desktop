@@ -15,6 +15,7 @@
     "saved": "Each finished step is saved",
     "continue": "Continue",
     "find_jobs": "Find jobs",
+    "continue_with": "Continue with {{name}}",
     "number": "Step {{number}} of {{all}}",
     "here": "You are here",
     "step": {
@@ -27,12 +28,13 @@
     "needs_country": "Pick your country to go on.",
     "country_line": "It sets defaults, such as the currency of your pay and the first place in your job search. You can change each of them in Settings.",
     "model_line": "Your resume goes only to the provider you pick.",
-    "no_model": "Without a model, you type your job titles yourself, and jobs get no score. You can add a model later in Settings.",
+    "no_model": "Works now: finding jobs. You type your job titles yourself. Waits for a model: scores, tailored resumes and applying. You can add one any time in Settings, AI models.",
     "no_reader": "No AI model is connected, so the app suggests no titles. You can connect one in the row “{{row}}”, or later in Settings.",
     "without": "Start without AI",
     "needs_resume": "Add your resume to go on.",
     "reading_resume": "Reading your resume.",
-    "saves": "Continue saves it.",
+    "saves": "Continue saves it, and so does opening another step.",
+    "save_or_leave": "Save keeps it, and so does opening another step.",
     "then_reads": "After the save, {{model}} reads your resume 1 time to suggest job titles. Your provider can charge you for that call.",
     "skipped_model": "Skipped · jobs get no score",
     "wanted_line": "Titles, places, pay and job types"
@@ -475,6 +477,7 @@
       "opencode": "OpenCode",
       "local": "A model on this computer"
     },
+    "use_for_all": "Use for all work",
     "state": {
       "untested": "Not tested",
       "testing": "Testing",
@@ -497,6 +500,7 @@
     "check_note": "The check is 1 small call.",
     "test_note": "Test makes 1 small call.",
     "connecting_reads": "When you connect a provider, its model reads your resume 1 time to suggest job titles. Your provider can charge you for that call.",
+    "work_reads": "When you give a model your work, it reads your resume 1 time to suggest job titles. Your provider can charge you for that call.",
     "open_keys": "Open {{name}} keys",
     "refused": "{{name}} refused this key.",
     "works": "The key works.",

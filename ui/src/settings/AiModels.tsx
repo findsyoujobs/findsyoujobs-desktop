@@ -43,9 +43,13 @@ function RouteRow({ shell: { t }, store, route, kept }: Props & { route: Route; 
   const listed = list?.phase === "listed" ? list.models : [];
   const models = model === null || listed.includes(model) ? listed : [model, ...listed];
   const onlyOne = connected.length === 1 && provider === connected[0];
+  const reads = kind === "extract" && kept.resumeWaits && connected.length > 0;
   return (
     <li className="flex flex-wrap items-center gap-[11px] border-t border-line px-[15px] py-3 first:border-t-0">
-      <p className="min-w-0 flex-[1_1_160px] text-[14.5px] font-semibold">{work}</p>
+      <div className="min-w-0 flex-[1_1_160px]">
+        <p className="text-[14.5px] font-semibold">{work}</p>
+        {reads && <p className="text-[12.5px] leading-[1.45] text-mute">{t("models.work_reads")}</p>}
+      </div>
       <Menu
         name={t("models.provider_of", { work })}
         value={provider ?? ""}

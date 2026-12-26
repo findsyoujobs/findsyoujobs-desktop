@@ -15,6 +15,7 @@
     "saved": "Jeder fertige Schritt ist gespeichert",
     "continue": "Weiter",
     "find_jobs": "Jobs finden",
+    "continue_with": "Weiter mit {{name}}",
     "number": "Schritt {{number}} von {{all}}",
     "here": "Du bist hier",
     "step": {
@@ -27,12 +28,13 @@
     "needs_country": "Wähle dein Land, um weiterzumachen.",
     "country_line": "Das legt Vorgaben fest, zum Beispiel die Währung deines Gehalts und den ersten Ort deiner Jobsuche. Du kannst jede davon in den Einstellungen ändern.",
     "model_line": "Dein Lebenslauf geht nur an den Anbieter, den du wählst.",
-    "no_model": "Ohne Modell gibst du deine Jobtitel selbst ein, und Jobs bekommen keine Bewertung. Du kannst später in den Einstellungen ein Modell hinzufügen.",
+    "no_model": "Geht jetzt: Jobs finden. Deine Jobtitel gibst du selbst ein. Wartet auf ein Modell: Bewertungen, angepasste Lebensläufe und Bewerben. Du kannst jederzeit eins unter Einstellungen, KI-Modelle hinzufügen.",
     "no_reader": "Es ist kein KI-Modell verbunden, deshalb schlägt die App keine Jobtitel vor. Du kannst eins in der Zeile „{{row}}“ verbinden, oder später in den Einstellungen.",
     "without": "Ohne KI starten",
     "needs_resume": "Füge deinen Lebenslauf hinzu, um weiterzumachen.",
     "reading_resume": "Dein Lebenslauf wird gelesen.",
-    "saves": "„Weiter“ speichert ihn.",
+    "saves": "„Weiter“ speichert ihn, und ein Wechsel zu einem anderen Schritt auch.",
+    "save_or_leave": "„Speichern“ sichert ihn, und ein Wechsel zu einem anderen Schritt auch.",
     "then_reads": "Nach dem Speichern liest {{model}} deinen Lebenslauf 1 Mal, um Jobtitel vorzuschlagen. Dein Anbieter kann dir diesen Aufruf berechnen.",
     "skipped_model": "Übersprungen · Jobs bekommen keine Bewertung",
     "wanted_line": "Jobtitel, Orte, Gehalt und Jobarten"
@@ -475,6 +477,7 @@
       "opencode": "OpenCode",
       "local": "Ein Modell auf diesem Computer"
     },
+    "use_for_all": "Für alle Arbeiten verwenden",
     "state": {
       "untested": "Nicht getestet",
       "testing": "Wird getestet",
@@ -497,6 +500,7 @@
     "check_note": "Die Prüfung ist 1 kleiner Aufruf.",
     "test_note": "„Testen“ macht 1 kleinen Aufruf.",
     "connecting_reads": "Wenn du einen Anbieter verbindest, liest sein Modell deinen Lebenslauf 1 Mal, um Jobtitel vorzuschlagen. Dein Anbieter kann dir diesen Aufruf berechnen.",
+    "work_reads": "Wenn du einem Modell die Arbeit gibst, liest es deinen Lebenslauf 1 Mal, um Jobtitel vorzuschlagen. Dein Anbieter kann dir diesen Aufruf berechnen.",
     "open_keys": "Schlüssel bei {{name}} öffnen",
     "refused": "{{name}} hat diesen Schlüssel abgelehnt.",
     "works": "Der Schlüssel funktioniert.",

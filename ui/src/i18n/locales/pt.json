@@ -15,6 +15,7 @@
     "saved": "Cada etapa concluída fica salva",
     "continue": "Continuar",
     "find_jobs": "Encontrar vagas",
+    "continue_with": "Continuar com {{name}}",
     "number": "Etapa {{number}} de {{all}}",
     "here": "Você está aqui",
     "step": {
@@ -27,12 +28,13 @@
     "needs_country": "Escolha seu país para continuar.",
     "country_line": "Ele define valores iniciais, como a moeda do seu salário e o primeiro lugar da sua busca de emprego. Você pode mudar cada um deles nas Configurações.",
     "model_line": "Seu currículo vai só para o provedor que você escolher.",
-    "no_model": "Sem um modelo, você digita os cargos e as vagas não recebem pontuação. Você pode adicionar um modelo depois nas Configurações.",
+    "no_model": "Já funciona: encontrar vagas. Você digita os cargos. Espera um modelo: pontuações, currículos adaptados e candidaturas. Você pode adicionar um quando quiser em Configurações, Modelos de IA.",
     "no_reader": "Nenhum modelo de IA está conectado, então o app não sugere cargos. Você pode conectar um na linha \"{{row}}\", ou depois nas Configurações.",
     "without": "Começar sem IA",
     "needs_resume": "Adicione seu currículo para continuar.",
     "reading_resume": "Lendo seu currículo.",
-    "saves": "\"Continuar\" salva o currículo.",
+    "saves": "\"Continuar\" salva o currículo, e abrir outra etapa também.",
+    "save_or_leave": "\"Salvar\" guarda o currículo, e abrir outra etapa também.",
     "then_reads": "Depois de salvar, {{model}} lê seu currículo 1 vez para sugerir cargos. Seu provedor pode cobrar por essa chamada.",
     "skipped_model": "Pulada · as vagas não recebem pontuação",
     "wanted_line": "Cargos, lugares, salário e tipos de vaga"
@@ -475,6 +477,7 @@
       "opencode": "OpenCode",
       "local": "Um modelo neste computador"
     },
+    "use_for_all": "Usar para todo o trabalho",
     "state": {
       "untested": "Não testado",
       "testing": "Testando",
@@ -497,6 +500,7 @@
     "check_note": "A verificação é 1 chamada pequena.",
     "test_note": "\"Testar\" faz 1 chamada pequena.",
     "connecting_reads": "Quando você conecta um provedor, o modelo dele lê seu currículo 1 vez para sugerir cargos. Seu provedor pode cobrar por essa chamada.",
+    "work_reads": "Quando você dá o trabalho a um modelo, ele lê seu currículo 1 vez para sugerir cargos. Seu provedor pode cobrar por essa chamada.",
     "open_keys": "Abrir as chaves de {{name}}",
     "refused": "{{name}} recusou esta chave.",
     "works": "A chave funciona.",

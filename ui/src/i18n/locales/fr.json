@@ -15,6 +15,7 @@
     "saved": "Chaque étape terminée est enregistrée",
     "continue": "Continuer",
     "find_jobs": "Trouver des offres",
+    "continue_with": "Continuer avec {{name}}",
     "number": "Étape {{number}} sur {{all}}",
     "here": "Vous êtes ici",
     "step": {
@@ -27,12 +28,13 @@
     "needs_country": "Choisissez votre pays pour continuer.",
     "country_line": "Il fixe des valeurs de départ, comme la devise de votre salaire et le premier lieu de votre recherche d'emploi. Vous pouvez changer chacune d'elles dans les Réglages.",
     "model_line": "Votre CV ne va qu'au fournisseur que vous choisissez.",
-    "no_model": "Sans modèle, vous saisissez vous-même vos intitulés de poste, et les offres n'ont pas de score. Vous pouvez ajouter un modèle plus tard dans les Réglages.",
+    "no_model": "Fonctionne déjà : trouver des offres. Vous saisissez vous-même vos intitulés de poste. Attend un modèle : les scores, les CV adaptés et les candidatures. Vous pouvez en ajouter un à tout moment dans Réglages, Modèles d'IA.",
     "no_reader": "Aucun modèle d'IA n'est connecté, donc l'application ne propose aucun intitulé. Vous pouvez en connecter un sur la ligne « {{row}} », ou plus tard dans les Réglages.",
     "without": "Commencer sans IA",
     "needs_resume": "Ajoutez votre CV pour continuer.",
     "reading_resume": "Lecture de votre CV.",
-    "saves": "« Continuer » l'enregistre.",
+    "saves": "« Continuer » l'enregistre, et ouvrir une autre étape aussi.",
+    "save_or_leave": "« Enregistrer » le garde, et ouvrir une autre étape aussi.",
     "then_reads": "Après l'enregistrement, {{model}} lit votre CV 1 fois pour proposer des intitulés de poste. Votre fournisseur peut vous facturer cet appel.",
     "skipped_model": "Ignorée · les offres n'ont pas de score",
     "wanted_line": "Intitulés de poste, lieux, salaire et types de contrat"
@@ -475,6 +477,7 @@
       "opencode": "OpenCode",
       "local": "Un modèle sur cet ordinateur"
     },
+    "use_for_all": "Utiliser pour tout le travail",
     "state": {
       "untested": "Non testé",
       "testing": "Test en cours",
@@ -497,6 +500,7 @@
     "check_note": "La vérification est 1 petit appel.",
     "test_note": "« Tester » fait 1 petit appel.",
     "connecting_reads": "Quand vous connectez un fournisseur, son modèle lit votre CV 1 fois pour proposer des intitulés de poste. Votre fournisseur peut vous facturer cet appel.",
+    "work_reads": "Quand vous confiez le travail à un modèle, il lit votre CV 1 fois pour proposer des intitulés de poste. Votre fournisseur peut vous facturer cet appel.",
     "open_keys": "Ouvrir les clés {{name}}",
     "refused": "{{name}} a refusé cette clé.",
     "works": "La clé fonctionne.",

@@ -13,6 +13,8 @@ export type Kept = {
   /** The core keeps a resume that no model was asked to read. The next model that gets that work reads it. */
   resumeWaits: boolean;
   lists: Partial<Record<Provider, List | undefined>>;
+  /** The provider the user picked for all the work. */
+  picked: Provider | undefined;
   /** The provider whose key and address the user types. */
   form: Form | undefined;
   /** Why the last change did not happen. */
@@ -33,11 +35,33 @@ export type ModelsStore = {
   disconnect: (provider: Provider) => void;
   test: (provider: Provider) => void;
   route: (route: SetRoute) => void;
+  pick: (provider: Provider) => void;
+  /** Gives the provider every kind of work. Tells if it went through. */
+  use: (provider: Provider) => Promise<boolean>;
 };
+
+/** Tells if calls can go through a connected provider, as far as its last call and its last test say. */
+export function works({ connection }: KnownProvider): boolean {
+  return connection !== null && !connection.refused && connection.last_test?.state !== "failed";
+}
+
+/** The model that reads a resume, or null if none is connected. It is unknown until the providers open. */
+export function readerOf(models: ModelsState): string | null | undefined {
+  if (models.phase !== "kept") return undefined;
+  const route = models.routes.find(({ kind }) => kind === "extract");
+  return models.providers.some((known) => known.provider === route?.provider && works(known)) ? (route?.model ?? null) : null;
+}
 
 /** Tells if no provider does any work yet. The next one connected then gets every kind of it. */
 export function isAllOff({ routes }: Kept): boolean {
   return routes.every(({ provider }) => provider === null);
+}
+
+/** The provider that all the work goes to once the user goes on: their own pick, or the one that has work now. */
+export function pickOf({ providers, routes, picked }: Kept): KnownProvider | undefined {
+  const usable = providers.filter(works);
+  const named = [picked, ...routes.map((route) => route.provider)];
+  return named.map((name) => usable.find(({ provider }) => provider === name)).find((known) => known !== undefined);
 }
 
 /** Tells if the core lists the provider's models without its key. The rest wait for a test, because only a test and a model call may read the keychain. */
@@ -84,7 +108,7 @@ export function startModels(changed: () => void): ModelsStore {
     const { routes, resume_waits } = await call("llm.routes.get", {});
     if (turn !== asked) return;
     const kept = { providers, pricesChecked: prices_checked, routes, resumeWaits: resume_waits };
-    show(state.phase === "kept" ? { ...state, ...kept } : { phase: "kept", ...kept, lists: {}, form: undefined, failed: undefined });
+    show(state.phase === "kept" ? { ...state, ...kept } : { phase: "kept", ...kept, lists: {}, picked: undefined, form: undefined, failed: undefined });
   }
 
   const relist = (): Promise<void> => refresh(() => call("llm.providers.list", {}));
@@ -173,11 +197,28 @@ export function startModels(changed: () => void): ModelsStore {
     changeForm(provider, undefined);
     changed();
     if (state.phase !== "kept") return;
-    change({ lists: { ...state.lists, [provider]: undefined } });
+    change({ picked: provider, lists: { ...state.lists, [provider]: undefined } });
     const known = state.providers.find((each) => each.provider === provider);
     const listing = known && listsWithoutKey(known) ? list(provider) : undefined;
     await attempt(() => test(provider));
     await listing;
+  }
+
+  async function use(provider: Provider): Promise<boolean> {
+    change({ failed: undefined });
+    try {
+      const known = state.phase === "kept" ? state.providers.find((each) => each.provider === provider) : undefined;
+      if (state.phase === "kept" && state.routes.some((route) => route.provider !== provider || route.model === null)) {
+        const model = provider === "local" ? (known?.connection?.last_test?.answer?.model ?? null) : null;
+        const { routes, resume_waits } = await call("llm.routes.set_all", { provider, model });
+        change({ routes, resumeWaits: resume_waits });
+      }
+    } catch (error: unknown) {
+      notConnected(provider, error);
+      return false;
+    }
+    changed();
+    return true;
   }
 
   async function test(provider: Provider): Promise<void> {
@@ -218,6 +259,8 @@ export function startModels(changed: () => void): ModelsStore {
     open: () => void open(),
     list: (provider) => void list(provider),
     edit: (provider) => change({ form: provider && { provider, saving: false, error: undefined } }),
+    pick: (provider) => change({ picked: provider }),
+    use,
     connect: (input) => void connect(input),
     disconnect: (provider) => void attempt(() => disconnect(provider)),
     test: (provider) => void attempt(() => test(provider)),
