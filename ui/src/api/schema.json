@@ -2352,6 +2352,10 @@
           "description": "Its score waits in the queue or runs.",
           "type": "boolean"
         },
+        "is_text_short": {
+          "description": "The posting says too little to judge the job by.",
+          "type": "boolean"
+        },
         "is_trashed": {
           "type": "boolean"
         },
@@ -2406,6 +2410,17 @@
           "description": "The kind of job board, such as `greenhouse`.",
           "type": "string"
         },
+        "text_error": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorCode"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why the app has no text of the posting, when its page failed. A scan tries the page again a day later."
+        },
         "title": {
           "type": "string"
         },
@@ -2429,6 +2444,8 @@
         "is_trashed",
         "misses",
         "is_place_unclear",
+        "text_error",
+        "is_text_short",
         "is_duplicate",
         "score",
         "is_score_old",

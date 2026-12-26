@@ -103,7 +103,7 @@ async fn finds_an_edit_under_the_same_title(board: Recorded) -> Outcome {
     assert_eq!(app.reads_of(board.page.0), 2);
     assert_eq!(
         (&same["inserted"], &same["seen_again"]),
-        (&json!(0), &json!(1))
+        (&json!(0), &same["fetched"])
     );
     let unchanged = only_job(&app).await?;
     let fields = before.as_object().ok_or("no job")?;
@@ -203,7 +203,7 @@ async fn r5_3_new_jobs_come_before_the_pages_to_read_again_and_100_is_the_most_o
     Ok(())
 }
 
-/// The app keeps the text it has of a job whose page it can't read, and says so in the report.
+/// The app keeps the text it has of a job whose page it can't read.
 #[tokio::test]
 async fn a_page_that_breaks_or_a_board_that_goes_silent_loses_no_job() -> Outcome {
     let boards = Boards::default();
@@ -216,10 +216,8 @@ async fn a_page_that_breaks_or_a_board_that_goes_silent_loses_no_job() -> Outcom
     app.boards.set(&page_of(1), Page::Text("{".to_owned()));
     app.seam.move_wall(DAY);
     let broken = app.report().await?;
-    assert_eq!(counts(&broken), [0, 1, 0, 0]);
-    let dropped = broken["dropped"].as_array().ok_or("no list")?;
-    assert_eq!(dropped.len(), 1);
-    assert_eq!(dropped[0]["job"], "https://acme.bamboohr.com/careers/1");
+    assert_eq!(counts(&broken), [0, 2, 0, 0]);
+    assert_eq!(broken["dropped"], json!([]), "the app has the job");
     app.report().await?;
     assert_eq!(
         app.reads_of(&page_of(1)),

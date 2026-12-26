@@ -44,7 +44,7 @@ The app scans the job sources in its sources registry on a schedule the user pic
 | # | Requirement | Label, source |
 |---|---|---|
 | <a id="r5-1"></a>R5.1 | Every source in the table of [section 5.2][s5.2] ships. Each returns normalized postings with a description, either in its list call or from a detail call | Requirement, [design section 19][brief]; old app D22 |
-| <a id="r5-2"></a>R5.2 | A posting with a description under 200 characters after the detail fetch is dropped, and its URL lands in the scan's per-source report | Requirement, old app D23 |
+| <a id="r5-2"></a>R5.2 | A job with a wanted title is in the list or under "Left out", also when its page fails or its description has under 200 characters. Its row then says "Posting did not load" or "Too little text", and it gets no score ([R6.6][s6-r6-6]) | Requirement, maintainer, 2026-12-26: a scan loses no job with a wanted title. The old app dropped such a job (D23) |
 | <a id="r5-3"></a>R5.3 | A scan fetches up to 100 detail pages per source: new jobs first, then jobs that came into the list with no text, then jobs listed under another title, then the pages read longest ago. It reads the page of a job it has at most once a day. A new job past the 100 is in the list at once with no text. A click on it reads the text, and so does a later scan | Requirement, old app D24. The order, the daily read and the job with no text are a Decision |
 | <a id="r5-4"></a>R5.4 | A scan fetches at most 8 sources at once, with a 20 s timeout and a 20 MB cap per request, and a 0.3 to 0.9 s jittered pause between pages of 1 source | Requirement, old app `http.py` |
 | <a id="r5-5"></a>R5.5 | A 429 puts its host on a cool-down: the `Retry-After` value, else 60 s, at most 15 minutes. A scan reads the boards of other hosts meanwhile. It reads the boards of the cooling host when the cool-down ends, and waits at most 5 minutes in all for 1 board. Past that, the report says that the board asked the app to wait | Requirement, old app F-M9. The wait inside the scan: SRI-93. Its 5 minutes: Decision taken by the agent, 2026-12-26 |
@@ -243,10 +243,10 @@ Kind `scan`, lane `scan` (cap 1), priority 9.
 
 1. Read the enabled sources and families, the search prefs, and the keys for enabled keyed sources.
 2. List each source, 8 at once ([R5.4][R5.4]). A source that fails goes to the end of the line for 1 more try, and a source whose host cools waits for the end of the cool-down ([R5.5][R5.5]).
-3. For each source, in source order: canonicalize URLs, drop structurally broken rows and rows with no wanted title, annotate trust flags, then store each row that misses another filter ([R5.10][R5.10], [R5.11][R5.11]) as left out, with no text. Fetch descriptions for up to 100 of the other rows that lack one ([R5.3][R5.3]) and drop the ones still under 200 characters ([R5.2][R5.2]).
+3. For each source, in source order: canonicalize URLs, drop structurally broken rows and rows with no wanted title, annotate trust flags, then store each row that misses another filter ([R5.10][R5.10], [R5.11][R5.11]) as left out, with no text. Fetch descriptions for up to 100 of the other rows that lack one ([R5.3][R5.3]). Store also those whose page fails or says little, with the reason ([R5.2][R5.2]).
 4. Drop tombstoned URLs. Dedupe against the database: an existing URL or hash updates `last_seen_at` and, if trashed, stays trashed; a new posting is inserted. For each insert, run the duplicate check ([R5.9][R5.9]).
 5. Close what complete ATS boards stopped listing ([R5.16][R5.16]). Then read up to 60 job pages that no ATS board lists and whose `liveness_checked_at` is over a day old.
-6. Write the per-source report to the operation's result: fetched, kept, inserted, duplicates, tombstoned, dropped for no description (with URLs), errors (codes), latency, HTTP calls.
+6. Write the per-source report to the operation's result: fetched, kept, inserted, duplicates, tombstoned, dropped because the app can't read their row, errors (codes), latency, HTTP calls.
 
 Progress: 1 `operation.changed` per finished source. It names the finished count, the total of enabled sources and the count of new jobs so far, with those of the sources still being read.
 
@@ -283,12 +283,12 @@ Progress: 1 `operation.changed` per finished source. It names the finished count
 - **Filters** opens the panel of [R5.35][R5.35] under its button. Each filter that is on shows under the search box with an x that turns it off, and the list redraws at once ([R5.33][R5.33]).
 - **The "+" button** opens Add a job (`md`): a link field with Preview, or "Paste the posting instead" with title, company, location and the text.
 - **Settings, Job discovery**: the scan interval; each source family in the registry as a toggle with its kind; the boards of [section 5.7][s5.7], each with its toggle and its last read; the registry's ATS boards (searchable, each with a toggle); followed companies with the link each follows and Unfollow; "Add a board or feed"; Brave and Apify keys; the 3 lifecycle windows; Trash with "Empty trash".
-- **Usage, Discovery**: per source for the last scan and the last 10: fetched, kept, inserted, duplicates, dropped for no description, errors, time.
+- **Usage, Discovery**: per source for the last scan and the last 10: fetched, kept, inserted, duplicates, pages that failed, errors, time.
 - **Onboarding** gains the scan interval on the Autopilot step, the 8th ([`04-onboarding.md`][04onboarding] [R4.24][R4.24]).
 
 **Built today: the job boards that ship with the app, and those of the companies the candidate follows.** A scan reads all of them, so a candidate who follows no company gets jobs. These parts differ from the sections above or are not built yet (Decisions taken by the agent):
 
-- The schema is `crates/store/migrations/0005_jobs.sql`, `0007_discover.sql`, [`0018_registry.sql`][m18], `0022_every_title_match.sql`, `0023_place_unclear.sql` and `0024_plain_digits.sql`. It holds the jobs, the boards and the duplicate pairs. Tombstones, the schedule, the search ledger and the 3 lifecycle windows are not in it.
+- The schema is `crates/store/migrations/0005_jobs.sql`, `0007_discover.sql`, [`0018_registry.sql`][m18], `0022_every_title_match.sql`, `0023_place_unclear.sql`, `0024_plain_digits.sql` and `0025_text_error.sql`. It holds the jobs, the boards and the duplicate pairs. Tombstones, the schedule, the search ledger and the 3 lifecycle windows are not in it.
 - The registry has 356 boards of all 11 kinds: 200 Greenhouse, 46 Ashby, 36 Lever, 22 SmartRecruiters, 15 Teamtailor, 11 Workable, 10 Workday, 7 Personio, 6 Recruitee, 2 BambooHR and 1 Breezy. Each had at least 1 job on 2026-12-25 and answered the first full scan that day.
 - A scan reads the followed boards first, then the registry in the order of its rows. The 321 boards that answer in 1 request come first. The 35 on SmartRecruiters, Workday, BambooHR and Breezy come last, because they need a request for each page of the list or for each posting.
 - A full scan for "Software Engineer" and "Product Manager" in a release build on 2026-12-25 found its first 169 jobs in 0.9 s and 4,119 jobs in 32 s. It read all 356 boards in 255 s and kept 4,987 of the 52,290 jobs they listed. The process used at most 157 MB of memory. With 4,987 jobs, `jobs.list` answered in 27 to 86 ms. The [proof folder][registry-scan] has the scans and the screenshots of the app.
@@ -324,7 +324,10 @@ Progress: 1 `operation.changed` per finished source. It names the finished count
 - BambooHR, Breezy, SmartRecruiters and Workday keep each posting's text on a page of its own. The scan reads that page again when the listed title changed, and when it last read the page 24 hours ago or more ([R5.3][R5.3]). `jobs.page_read_at` holds that time. A job in the trash is not read again.
 - Those 4 lists name no change of the text. The recorded lists in `fixtures/sources/` hold no updated date, no version and no hash. Breezy gives `published_date` and SmartRecruiters gives `releasedDate`, which say when the posting went up. Workday gives only words such as "Posted Today", and BambooHR gives no date. Hypothesis: neither date moves when an employer edits the text, so the scan does not use them.
 - The daily read costs 1 request a day for each kept job on those 4 boards, and at most 100 a board in 1 scan. A read of every page in every scan would cost 1 request for each kept job each time. A board with over 100 kept jobs needs more than 1 scan to read them all again, so an edit there can take longer than a day to show.
-- If a page breaks, the job keeps the text it has, the scan's report names it under `dropped`, and the next try comes a day later.
+- If a page fails or says less than the text the app has, the job keeps that text. The next try comes a day later. If the app has no text of the job, `jobs.text_error` holds why the last page gave none, such as `posting_closed` or `posting_empty`. A job with no text shows "Posting did not load" in its row, with the reason as the tooltip. A click on the job reads the page again.
+- A job whose text has under 200 characters has the chip "Too little text" and no score. The index `ix_jobs_list` holds this mark, so the list reads no text of a job. [`ui.md` section 4.3][ui-4.3] has the colours of both chips.
+- When a page names an unwanted place, its job goes under "Left out" with no text. If the candidate then wants that place, the next scan reads the page, also on the same day.
+- A job that misses an excluded word of its text keeps that text, also when an earlier search left it out with no text. The app judges a job by the text it has, so without it the job would stay in the list.
 - The rows load 100 at a time as the candidate scrolls, and the browser skips drawing the rows off screen. So the list needs no `@tanstack/react-virtual`.
 - "Follow a company" and "Stop following" sit in a dialog that opens from Discover, until Settings, Job search holds them. Following a new company starts a scan of all boards at once, and its board is read first.
 - Add a job, Add link, Delete forever, the search preferences, the order by salary, and the sources that are not job boards are not built.
@@ -386,8 +389,8 @@ CREATE TABLE company_facts (
 | Test | Kind | Proves |
 |---|---|---|
 | Each source maps its recorded fixture to the expected postings (title, company, location, workplace, salary, posted date, description); the detail sources fetch and fill descriptions | Rust integration against a local server replaying `fixtures/sources/` | [R5.1][R5.1], [R5.12][R5.12] |
-| Description under 200 characters after detail: dropped, URL in the report | Rust integration | [R5.2][R5.2], [R5.23][R5.23] |
-| 150 rows needing details: 100 fetched, 50 dropped and reported | Rust integration | [R5.3][R5.3] |
+| A page that answers 404, 410, 403 or 500, broken JSON, no text or 11 letters: the job is in the list, or under "Left out" when the page names an unwanted place. Its row says why, 1 try a day, and the text and the score come when the page works. A job keeps the text it has when its page fails or says little | Rust integration | [R5.2][R5.2], [R5.23][R5.23] |
+| 130 rows needing details: 100 fetched, 30 in the list with no text, and the next scan reads those | Rust integration | [R5.3][R5.3] |
 | Brave: 2 pairs over 6 sites send 12 queries; each result URL goes through its ATS posting read; with 1,995 queries this month only 5 go; next month the count starts at 0 | Rust integration, fake clock | [R5.24][R5.24], [R5.25][R5.25] |
 | A server that answers 429 with `Retry-After: 120` cools that host for 120 s, and `Retry-After: 99999` cools it for 15 min. A scan reads the other hosts meanwhile and then all boards of that host. It waits for no host that asks for more than 5 minutes | Rust integration, fake clock | [R5.5][R5.5] |
 | The SSRF guard refuses `http://127.0.0.1`, `http://10.0.0.5`, `http://169.254.169.254`, `http://printer.local`, and a public URL that redirects to `http://192.168.1.1` | Rust integration | [R5.7][R5.7] |
@@ -395,7 +398,7 @@ CREATE TABLE company_facts (
 | Text hash: the same posting pasted twice keys the same row; the hash ignores case and punctuation and keeps stop words | Rust unit | [R5.8][R5.8] |
 | Fingerprint: the Python bench pairs give the same similarity within 0.5%; same company and title at 0.91 writes a pair; different title at 0.95 doesn't | Rust unit, with the old repo's corpus as a fixture | [R5.9][R5.9] |
 | Filters: a city inside a wanted state passes; a job in another country fails; no location passes; "Remote - USA only" fails for a user who wants India and passes for one who wants the United States or only "Remote"; workplace unknown passes; salary in another currency passes; a stated maximum under the floor fails; an excluded keyword in the description fails | Rust unit | [R5.10][R5.10], [R5.11][R5.11] |
-| A scan: the list and "Left out" hold every posting with a wanted title. A new title, place or job type: a job that misses it leaves the list with no scan, says which part it misses, and comes back with the old search. A job the candidate brought back stays. A left-out job gets its text on a click, on a board with pages and on one without, and a posting that is gone fails by name. A tracked or a trashed job stays where it is. A title that no job has is named with the titles nearest to it | Rust integration | [R5.10][R5.10] |
+| A scan: the list and "Left out" hold every posting with a wanted title. A new title, place or job type: a job that misses it leaves the list with no scan, says which part it misses, and comes back with the old search. A job the candidate brought back stays. A left-out job gets its text on a click, on a board with pages and on one without, and a posting that is gone fails by name. A tracked or a trashed job stays where it is. A title that no job has is named with the titles nearest to it. A left-out job whose page names the newly wanted place, and 1 whose text has a newly excluded word, are right after the next scan. A save writes only the jobs that move | Rust integration | [R5.10][R5.10] |
 | Places: 115 texts read as sure, unclear or a miss, 64 of them with a name that only postings use. An unclear job has its mark while the scan still runs, comes after the sure ones in every order, and has no mark after "Bring it back" or with no wanted place. The filter hides the unclear jobs, and each tab counts its own | Rust integration | [R5.35][R5.35], [R5.37][R5.37] |
 | Delete forever, then a scan that lists the same URL: not inserted. A pasted job deleted forever, then pasted again: inserted | Rust integration | [R5.14][R5.14] |
 | Lifecycle with a fake clock: trash purge at 7 days, older listing at 14, delete at 44; a job with an application and a manual job untouched | Rust integration | [R5.15][R5.15] |
@@ -439,6 +442,7 @@ CREATE TABLE company_facts (
 
 <!-- link targets -->
 [s6-built]: 06-scoring.md#55-the-ui
+[s6-r6-6]: 06-scoring.md#r6-6
 [R5.1]: 05-discovery.md#r5-1
 [R5.10]: 05-discovery.md#r5-10
 [R5.33]: 05-discovery.md#r5-33

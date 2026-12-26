@@ -621,7 +621,7 @@ Each row is 1 J test: its case, what it checks, and the requirements it proves. 
 
 | <a id="j5"></a>ID | Case | Checks | Proves |
 |---|---|---|---|
-| J5.1 | Scan all 19 recorded sources | Discover holds each source's expected jobs. The report lists each dropped short posting | [R5.1][sp5-1], [R5.2][sp5-2], [R5.3][sp5-3] |
+| J5.1 | Scan all 19 recorded sources | Discover holds each source's expected jobs. A short posting is there with "Too little text" | [R5.1][sp5-1], [R5.2][sp5-2], [R5.3][sp5-3] |
 | J5.2 | Scan with 1 source that hangs and 1 that sends 25 MB | The fake records at most 8 sources at once and 100 detail pages per source. Both bad sources are reported, and the scan ends | [R5.4][sp5-4] |
 | J5.3 | A source answers 429 with `Retry-After` | The scan reads the other hosts, waits out the pause when it is 5 minutes or less, and then reads the source. Past 5 minutes it says that the source asked the app to wait | [R5.5][sp5-5] |
 | J5.4 | Read the headers each fake received | ATS APIs got the app's user agent. Search sources got browser headers | [R5.6][sp5-6] |
@@ -661,7 +661,7 @@ Each row is 1 J test: its case, what it checks, and the requirements it proves. 
 | J6.2 | Score jobs by keyword, Jev and LLM, then let automatic scoring run | Each job shows the method that wins by precedence. LLM-scored jobs get 0 more calls | [R6.3][sp6-3] |
 | J6.3 | Press "Explain this one" | The LLM's score becomes the job's score | [R6.4][sp6-4] |
 | J6.4 | Save the resume with 301 characters added, then with 299, then with lines only moved | Keyword scores change only after the first, with 0 paid calls | [R6.5][sp6-5] |
-| J6.5 | A job with a 150-character description | It shows "No description", gets 0 calls, and no count holds it as 0 | [R6.6][sp6-6] |
+| J6.5 | A job with a 150-character description | It shows "Too little text", gets 0 calls, and no count holds it as 0 | [R6.6][sp6-6] |
 | J6.6 | The fake fails 3 paid scores for 1 job | It shows "Score failed", and automatic scoring never tries a 4th | [R6.7][sp6-7] |
 | J6.7 | Pick each preset, then move a slider | Every total changes at once, with 0 calls | [R6.8][sp6-8], [R6.9][sp6-9] |
 | J6.8 | Open the method menu and pick LLM with no provider | Each method shows its price and date. LLM opens the provider setup | [R6.10][sp6-10] |

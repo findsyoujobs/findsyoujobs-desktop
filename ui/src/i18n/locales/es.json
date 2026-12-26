@@ -76,7 +76,9 @@
       "trashed": "En la papelera",
       "duplicate": "Duplicado",
       "misses": "No encaja: {{part}}",
-      "place_unclear": "Lugar poco claro"
+      "place_unclear": "Lugar poco claro",
+      "no_text": "El anuncio no se cargó",
+      "short_text": "Muy poco texto"
     },
     "older": "Mostrar empleos más antiguos",
     "older_hide": "Ocultar empleos más antiguos",

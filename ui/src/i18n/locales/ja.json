@@ -76,7 +76,9 @@
       "trashed": "ゴミ箱",
       "duplicate": "重複",
       "misses": "合わない条件: {{part}}",
-      "place_unclear": "場所が不明確"
+      "place_unclear": "場所が不明確",
+      "no_text": "求人を読み込めませんでした",
+      "short_text": "本文が短すぎます"
     },
     "older": "古い求人を表示",
     "older_hide": "古い求人を隠す",

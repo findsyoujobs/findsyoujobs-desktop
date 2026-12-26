@@ -29,6 +29,8 @@ mod retries;
 mod server;
 #[path = "scan/unclear.rs"]
 mod unclear;
+#[path = "scan/unread.rs"]
+mod unread;
 
 use std::collections::{BTreeSet, HashMap};
 use std::error::Error;
@@ -459,9 +461,13 @@ async fn a_job_with_a_missing_field_is_left_out_and_the_others_are_kept() -> Out
     app.follow(&[GREENHOUSE]).await?;
     app.scan().await?;
     let jobs = app.jobs(json!({})).await?;
-    assert_eq!(jobs.len(), 1);
-    assert_eq!(jobs[0]["title"], "Engineer");
-    assert_eq!(jobs[0]["posted_at"], Value::Null);
+    let kept: Vec<_> = jobs
+        .iter()
+        .map(|job| (&job["title"], &job["is_text_short"]))
+        .collect();
+    let (short, engineer) = (json!("Too short"), json!("Engineer"));
+    assert_eq!(kept, [(&short, &json!(true)), (&engineer, &json!(false))]);
+    assert_eq!(jobs[1]["posted_at"], Value::Null);
     Ok(())
 }
 

@@ -1776,6 +1776,10 @@ export interface JobRow {
    * Its score waits in the queue or runs.
    */
   is_scoring: boolean;
+  /**
+   * The posting says too little to judge the job by.
+   */
+  is_text_short: boolean;
   is_trashed: boolean;
   location: string;
   /**
@@ -1796,6 +1800,10 @@ export interface JobRow {
    * The kind of job board, such as `greenhouse`.
    */
   source: string;
+  /**
+   * Why the app has no text of the posting, when its page failed. A scan tries the page again a day later.
+   */
+  text_error: ErrorCode | null;
   title: string;
   workplace: Workplace;
 }
@@ -3265,7 +3273,7 @@ export function readJobQuery(value: unknown, at: string, fail: Fail): JobQuery {
 }
 
 export function readJobRow(value: unknown, at: string, fail: Fail): JobRow {
-  const fields = readFields(value, at, fail, ["company", "has_score_failed", "id", "is_closed", "is_duplicate", "is_new", "is_older", "is_place_unclear", "is_score_old", "is_scoring", "is_trashed", "location", "misses", "names_place", "pay", "posted_at", "score", "source", "title", "workplace"]);
+  const fields = readFields(value, at, fail, ["company", "has_score_failed", "id", "is_closed", "is_duplicate", "is_new", "is_older", "is_place_unclear", "is_score_old", "is_scoring", "is_text_short", "is_trashed", "location", "misses", "names_place", "pay", "posted_at", "score", "source", "text_error", "title", "workplace"]);
   return {
     "company": readString(fields["company"], child(at, "company"), fail),
     "has_score_failed": readBoolean(fields["has_score_failed"], child(at, "has_score_failed"), fail),
@@ -3277,6 +3285,7 @@ export function readJobRow(value: unknown, at: string, fail: Fail): JobRow {
     "is_place_unclear": readBoolean(fields["is_place_unclear"], child(at, "is_place_unclear"), fail),
     "is_score_old": readBoolean(fields["is_score_old"], child(at, "is_score_old"), fail),
     "is_scoring": readBoolean(fields["is_scoring"], child(at, "is_scoring"), fail),
+    "is_text_short": readBoolean(fields["is_text_short"], child(at, "is_text_short"), fail),
     "is_trashed": readBoolean(fields["is_trashed"], child(at, "is_trashed"), fail),
     "location": readString(fields["location"], child(at, "location"), fail),
     "misses": (fields["misses"] === null ? null : readSearchPart(fields["misses"], child(at, "misses"), fail)),
@@ -3285,6 +3294,7 @@ export function readJobRow(value: unknown, at: string, fail: Fail): JobRow {
     "posted_at": (fields["posted_at"] === null ? null : readInteger(fields["posted_at"], child(at, "posted_at"), fail, -9007199254740991, 9007199254740991)),
     "score": (fields["score"] === null ? null : readInteger(fields["score"], child(at, "score"), fail, 0, 100)),
     "source": readString(fields["source"], child(at, "source"), fail),
+    "text_error": (fields["text_error"] === null ? null : readErrorCode(fields["text_error"], child(at, "text_error"), fail)),
     "title": readString(fields["title"], child(at, "title"), fail),
     "workplace": readWorkplace(fields["workplace"], child(at, "workplace"), fail),
   };

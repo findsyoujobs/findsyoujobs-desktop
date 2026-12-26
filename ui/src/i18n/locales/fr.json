@@ -76,7 +76,9 @@
       "trashed": "À la corbeille",
       "duplicate": "En double",
       "misses": "Ne correspond pas : {{part}}",
-      "place_unclear": "Lieu incertain"
+      "place_unclear": "Lieu incertain",
+      "no_text": "Annonce non chargée",
+      "short_text": "Texte trop court"
     },
     "older": "Afficher les offres plus anciennes",
     "older_hide": "Masquer les offres plus anciennes",

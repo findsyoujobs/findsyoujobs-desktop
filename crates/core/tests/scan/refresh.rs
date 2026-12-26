@@ -55,8 +55,10 @@ async fn score(app: &App, fake: &FakeLlm, quote: &str) -> Outcome {
     ended(&mut events, &id).await.map(drop)
 }
 
+/// The only job of the list that the app has a text of.
 pub async fn only_job(app: &App) -> Result<Value, Box<dyn Error>> {
-    let jobs = app.jobs(json!({})).await?;
+    let mut jobs = app.jobs(json!({})).await?;
+    jobs.retain(|job| job["text_error"].is_null());
     let [row] = &jobs[..] else {
         return Err(format!("{} jobs, not 1", jobs.len()).into());
     };

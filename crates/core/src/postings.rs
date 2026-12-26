@@ -34,7 +34,7 @@ pub async fn read(ctx: Ctx, input: JobInput) -> Result<Job, CoreError> {
         let (index, now) = (places::index().await?, ctx.clock.now());
         let keep = move |db: &_| {
             refresh(db, &scanned(posting, false, now), now)?;
-            rows::page_read(db, url.as_deref(), now)?;
+            rows::page_read(db, url.as_deref(), now, None)?;
             Ok(search::check(db, index, Some(&id)))
         };
         ctx.store.write(keep).await??;

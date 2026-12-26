@@ -76,7 +76,9 @@
       "trashed": "In de prullenbak",
       "duplicate": "Dubbel",
       "misses": "Past niet: {{part}}",
-      "place_unclear": "Plaats onduidelijk"
+      "place_unclear": "Plaats onduidelijk",
+      "no_text": "Vacature niet geladen",
+      "short_text": "Te weinig tekst"
     },
     "older": "Oudere vacatures tonen",
     "older_hide": "Oudere vacatures verbergen",

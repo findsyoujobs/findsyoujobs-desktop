@@ -76,7 +76,9 @@
       "trashed": "Trashed",
       "duplicate": "Duplicate",
       "misses": "Misses: {{part}}",
-      "place_unclear": "Place unclear"
+      "place_unclear": "Place unclear",
+      "no_text": "Posting did not load",
+      "short_text": "Too little text"
     },
     "older": "Show older jobs",
     "older_hide": "Hide older jobs",

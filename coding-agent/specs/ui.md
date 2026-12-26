@@ -343,7 +343,7 @@ The list column (`panel`, a `line` border on its right) holds, from the top:
 | "New" | `accText` on `accSoft` |
 | "Queued" | `ink2` on `fill` |
 | "Applied" | `goodInk` on `goodSoft` |
-| "Closed", "Trashed", "Duplicate", "Place unclear" | `ink3` on `fill` |
+| "Closed", "Trashed", "Duplicate", "Place unclear", "Posting did not load", "Too little text" | `ink3` on `fill` |
 | "Casey asked" | `warnInk` on `warnSoft` |
 | "Applying", "Tailoring" | `accText` text with no background |
 

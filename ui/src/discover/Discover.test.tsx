@@ -35,6 +35,8 @@ function row(id: string, title: string, more: Partial<JobRow> = {}): JobRow {
     is_trashed: false,
     misses: null,
     is_place_unclear: false,
+    text_error: null,
+    is_text_short: false,
     is_duplicate: false,
     score: null,
     is_score_old: false,
@@ -557,6 +559,21 @@ test("R5.10: a posting that is gone says so, asks again only when the user does,
   await user.click(jobButton("AI Engineer"));
   await screen.findByRole("article", { name: "AI Engineer" });
   expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("R5.2: a job whose posting did not load or says too little says so in its row", async () => {
+  const core = full();
+  const failed = row("2", "Backend Engineer", { text_error: "board_unreadable" });
+  const short = row("3", "Data Engineer", { is_text_short: true });
+  core.answers.set("jobs.list", list([rows[0] as JobRow, failed, short]));
+  await launch(core);
+  const [why, little] = ["Posting did not load", "Too little text"];
+  expect(within(jobButton("Backend Engineer")).getByText(why).title).toBe("The app could not read what this job board sent.");
+  expect(jobButton("Backend Engineer").textContent).not.toContain(little);
+  expect(jobButton("Data Engineer").textContent).toContain(little);
+  expect(jobButton("Data Engineer").textContent).not.toContain(why);
+  expect(jobButton("AI Engineer").textContent).not.toMatch(/did not load|little text/);
+  expect(await violations()).toEqual([]);
 });
 
 test("a left-out job in the trash shows only the way out of the trash", async () => {

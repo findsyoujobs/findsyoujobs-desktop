@@ -76,7 +76,9 @@
       "trashed": "Im Papierkorb",
       "duplicate": "Doppelt",
       "misses": "Passt nicht: {{part}}",
-      "place_unclear": "Ort unklar"
+      "place_unclear": "Ort unklar",
+      "no_text": "Anzeige nicht geladen",
+      "short_text": "Zu wenig Text"
     },
     "older": "Ältere Jobs zeigen",
     "older_hide": "Ältere Jobs ausblenden",

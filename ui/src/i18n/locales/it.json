@@ -76,7 +76,9 @@
       "trashed": "Nel cestino",
       "duplicate": "Doppione",
       "misses": "Non corrisponde: {{part}}",
-      "place_unclear": "Luogo non chiaro"
+      "place_unclear": "Luogo non chiaro",
+      "no_text": "Annuncio non caricato",
+      "short_text": "Testo troppo breve"
     },
     "older": "Mostra le offerte meno recenti",
     "older_hide": "Nascondi le offerte meno recenti",

@@ -76,7 +76,9 @@
       "trashed": "在回收站",
       "duplicate": "重复",
       "misses": "不符合：{{part}}",
-      "place_unclear": "地点不明确"
+      "place_unclear": "地点不明确",
+      "no_text": "招聘内容未加载",
+      "short_text": "招聘内容太少"
     },
     "older": "显示较早的职位",
     "older_hide": "隐藏较早的职位",

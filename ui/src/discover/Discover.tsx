@@ -222,8 +222,8 @@ function Sort({ shell: { t }, store, view }: Omit<Props, "state"> & { view: Disc
   );
 }
 
-function Chip({ words, fresh }: { words: string; fresh?: boolean }) {
-  return <span className={`shrink-0 rounded-[7px] px-1.5 py-px text-[10.5px] font-bold ${fresh ? "bg-accSoft text-accText" : "bg-fill text-ink3"}`}>{words}</span>;
+function Chip({ words, fresh, why }: { words: string; fresh?: boolean; why?: string }) {
+  return <span title={why} className={`shrink-0 rounded-[7px] px-1.5 py-px text-[10.5px] font-bold ${fresh ? "bg-accSoft text-accText" : "bg-fill text-ink3"}`}>{words}</span>;
 }
 
 function Row({ shell, store, job, selected, reached }: Omit<Props, "state"> & { job: JobRow; selected: boolean; reached: boolean }) {
@@ -256,6 +256,8 @@ function Row({ shell, store, job, selected, reached }: Omit<Props, "state"> & { 
             {job.is_duplicate && <Chip words={t("discover.chip.duplicate")} />}
             {job.misses !== null && <Chip words={t("discover.chip.misses", { part: t(parts[job.misses]) })} />}
             {job.is_place_unclear && <Chip words={t("discover.chip.place_unclear")} />}
+            {job.text_error !== null && <Chip words={t("discover.chip.no_text")} why={t(`error.${job.text_error}`)} />}
+            {job.is_text_short && <Chip words={t("discover.chip.short_text")} />}
           </span>
         </span>
         <Badge shell={shell} job={job} />

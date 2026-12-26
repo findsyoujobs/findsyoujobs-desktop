@@ -76,7 +76,9 @@
       "trashed": "W koszu",
       "duplicate": "Duplikat",
       "misses": "Nie pasuje: {{part}}",
-      "place_unclear": "Miejsce niejasne"
+      "place_unclear": "Miejsce niejasne",
+      "no_text": "Ogłoszenie się nie wczytało",
+      "short_text": "Za mało tekstu"
     },
     "older": "Pokaż starsze oferty",
     "older_hide": "Ukryj starsze oferty",

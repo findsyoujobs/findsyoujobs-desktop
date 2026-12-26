@@ -76,7 +76,9 @@
       "trashed": "Na lixeira",
       "duplicate": "Duplicada",
       "misses": "Não combina: {{part}}",
-      "place_unclear": "Local incerto"
+      "place_unclear": "Local incerto",
+      "no_text": "O anúncio não carregou",
+      "short_text": "Texto curto demais"
     },
     "older": "Mostrar vagas mais antigas",
     "older_hide": "Ocultar vagas mais antigas",
