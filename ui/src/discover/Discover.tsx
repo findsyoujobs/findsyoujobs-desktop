@@ -470,7 +470,7 @@ function Column({ shell, store, models, state, shown, open, set }: Props & { mod
           <Tally words={t("discover.folded", { number: count(settings.language, list.older) })} action={t("discover.show_hidden")} press={() => store.look({ older: true })} />
         )}
         {list.unclear > 0 && (
-          <Tally words={t("discover.unclear.number", { number: count(settings.language, list.unclear) })} action={t("discover.unclear.hide")} press={() => store.look({ hideUnclear: true })} />
+          <Tally words={t("discover.unclear.number", { clear: count(settings.language, list.counts[shown.tab] - list.unclear), number: count(settings.language, list.unclear) })} action={t("discover.unclear.hide")} press={() => store.look({ hideUnclear: true })} />
         )}
         <div role="group" aria-label={t("discover.states")} className="flex justify-between gap-0.5">
           {tabs.filter((tab) => tab !== "left_out" || tab === view.tab || list.counts.left_out > 0).map((tab) => (

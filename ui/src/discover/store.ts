@@ -21,7 +21,8 @@ export const noFilters: Filters = { days: null, without: [], onlyWithPay: false,
 
 /** The scan that waits or runs, the newest that ended by itself, and the newest that did its work. */
 export type Scans = { going: Operation | undefined; ended: Operation | undefined; good: Operation | undefined };
-export type Shown = { phase: "shown"; list: JobList; scans: Scans; sources: FollowedSource[]; lastScan: LastScan | null; scoring: Scoring };
+/** `tab` is the one that the list is of. The view can already ask for another. */
+export type Shown = { phase: "shown"; tab: JobTab; list: JobList; scans: Scans; sources: FollowedSource[]; lastScan: LastScan | null; scoring: Scoring };
 type Jobs = { phase: "loading" } | { phase: "unopened"; error: unknown } | Shown;
 export type Detail = { id: string } & ({ phase: "loading" } | { phase: "unopened"; error: unknown } | { phase: "shown"; job: Job });
 export type Act = "open" | "read" | "trash" | "restore" | "different" | "scan" | "apply" | "score" | "stop" | "rescore";
@@ -132,7 +133,7 @@ export function startDiscover(tracked: () => void): DiscoverStore {
         call("scoring.status", {}),
       ]);
       if (view !== state.view) return;
-      show({ jobs: { phase: "shown", list, scans: scansOf(operations), sources, lastScan: last_scan, scoring } });
+      show({ jobs: { phase: "shown", tab: view.tab, list, scans: scansOf(operations), sources, lastScan: last_scan, scoring } });
       if (list.jobs.length === 0 && shown !== view) show({ detail: undefined });
       shown = view;
       const first = (list.jobs.find((job) => !job.is_older) ?? list.jobs[0])?.id;

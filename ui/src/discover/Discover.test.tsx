@@ -363,18 +363,27 @@ test("the list counts the jobs its filters hide, and 1 press shows them and keep
 test("R5.37: a job with an unclear place says so, the list counts them, and Filters or 1 press hides them", async () => {
   const core = full();
   const unclear = row("2", "Backend Engineer", { is_place_unclear: true });
-  core.answers.set("jobs.list", list([rows[0] as JobRow, unclear], { unclear: 1361 }));
+  const counts = { all: 4111, new: 1366, closed: 0, trashed: 0, left_out: 0 };
+  core.answers.set("jobs.list", list([rows[0] as JobRow, unclear], { unclear: 1361, counts }));
   const { user } = await launch(core);
   expect(jobButton("Backend Engineer").textContent).toContain("Place unclear");
   expect(jobButton("AI Engineer").textContent).not.toContain("Place unclear");
-  expect(screen.getByText("Jobs with an unclear place: 1,361")).toBeTruthy();
+  expect(screen.getByText("Jobs: 2,750, and 1,361 with an unclear place")).toBeTruthy();
   expect(await violations()).toEqual([]);
 
+  let answer = (): void => undefined;
+  core.holds.set("jobs.list", new Promise((resolve) => (answer = resolve)));
+  await user.click(screen.getByRole("button", { name: /^New/ }));
+  expect(screen.getByRole("button", { name: /^New/ }).getAttribute("aria-pressed")).toBe("true");
+  expect(screen.getByText("Jobs: 2,750, and 1,361 with an unclear place"), "the list is still the one of All").toBeTruthy();
+  answer();
+  await screen.findByText("Jobs: 5, and 1,361 with an unclear place");
+
   core.answers.set("jobs.list", list(rows.slice(0, 1), { hidden: 1361 }));
-  await user.click(press("Jobs with an unclear place: 1,361 Hide them"));
+  await user.click(press("Jobs: 5, and 1,361 with an unclear place Hide them"));
   await vi.waitFor(() => expect(titles()).toEqual(["AI Engineer"]));
   expect(sent(core, "jobs.list").at(-1)).toMatchObject({ hide_unclear_places: true });
-  expect(screen.queryByText(/^Jobs with an unclear place/)).toBeNull();
+  expect(screen.queryByText(/with an unclear place$/)).toBeNull();
   expect(screen.getByText("Jobs your filters hide: 1,361")).toBeTruthy();
   expect(press("Remove filter: No unclear places")).toBeTruthy();
 

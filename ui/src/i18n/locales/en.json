@@ -93,7 +93,7 @@
     "hidden": "Jobs your filters hide: {{number}}",
     "show_hidden": "Show them",
     "unclear": {
-      "number": "Jobs with an unclear place: {{number}}",
+      "number": "Jobs: {{clear}}, and {{number}} with an unclear place",
       "hide": "Hide them",
       "show": "Show jobs with an unclear place",
       "none": "No unclear places",

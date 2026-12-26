@@ -93,7 +93,7 @@
     "hidden": "Offres masquées par vos filtres : {{number}}",
     "show_hidden": "Les afficher",
     "unclear": {
-      "number": "Offres au lieu incertain : {{number}}",
+      "number": "Offres : {{clear}}, et {{number}} au lieu incertain",
       "hide": "Les masquer",
       "show": "Afficher les offres au lieu incertain",
       "none": "Sans lieu incertain",

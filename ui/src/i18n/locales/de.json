@@ -93,7 +93,7 @@
     "hidden": "Von deinen Filtern ausgeblendete Jobs: {{number}}",
     "show_hidden": "Einblenden",
     "unclear": {
-      "number": "Jobs mit unklarem Ort: {{number}}",
+      "number": "Jobs: {{clear}}, dazu {{number}} mit unklarem Ort",
       "hide": "Ausblenden",
       "show": "Jobs mit unklarem Ort zeigen",
       "none": "Ohne unklare Orte",

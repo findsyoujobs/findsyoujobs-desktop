@@ -93,7 +93,7 @@
     "hidden": "Vacatures die je filters verbergen: {{number}}",
     "show_hidden": "Tonen",
     "unclear": {
-      "number": "Vacatures met een onduidelijke plaats: {{number}}",
+      "number": "Vacatures: {{clear}}, en {{number}} met een onduidelijke plaats",
       "hide": "Verbergen",
       "show": "Vacatures met een onduidelijke plaats tonen",
       "none": "Geen onduidelijke plaatsen",
