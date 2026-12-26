@@ -19,6 +19,7 @@ const MORE_PEOPLE: u64 = 3;
 const LONGEST_CODE: usize = 3;
 const LONGEST_NAME: usize = 8;
 const BETWEEN_PLACES: [char; 4] = [';', '\n', '\u{2022}', '\u{b7}'];
+const OR: [&str; 3] = [" or ", " Or ", " OR "];
 const BRACKETS: [char; 4] = ['(', '[', ')', ']'];
 const OPENING: [char; 2] = ['(', '['];
 const BETWEEN_OPTIONS: [char; 7] = ['/', '(', ')', '[', ']', '&', '+'];
@@ -68,6 +69,8 @@ pub enum PlaceMatch {
 /// 1 name in a posting's place text, and every place that it can mean.
 struct Name {
     spots: Vec<Spot>,
+    /// Those that the app's own list gives for the name, so a posting can mean them whatever their people.
+    posted: Vec<Spot>,
     is_code: bool,
     /// Whether a word that the app can't read stands right beside it, as in "Denmark Dr". So it may be a part of a
     /// longer name.
@@ -218,14 +221,27 @@ impl Index {
                 PlaceMatch::Miss
             }
         };
-        let places = text
-            .split(BETWEEN_PLACES)
-            .flat_map(|place| place.split(" or "))
-            .flat_map(|place| place.split(" Or "))
-            .flat_map(|place| place.split(" OR "));
-        let fits = places.map(|place| {
+        let may_be_a_list = |names: &[Name]| {
+            let is_alone = |spot: &Spot| is_wanted(spot) || may_be_wanted(spot);
+            let mut spots = names.iter().flat_map(|name| self.likely(name));
+            names.len() > 1 && !names.iter().any(|name| name.is_code) && spots.any(is_alone)
+        };
+        let places = text.split(BETWEEN_PLACES).flat_map(|places| {
+            let places: Vec<&str> = OR.iter().fold(vec![places], |places, or| {
+                places.iter().flat_map(|place| place.split(or)).collect()
+            });
+            let next = places.clone().into_iter().skip(1).map(Some).chain([None]);
+            places.into_iter().zip(next).collect::<Vec<_>>()
+        });
+        let fits = places.map(|(place, next)| {
             let named = self.options(place);
-            let least = match named.is_whole && !place.split('/').any(is_open) {
+            let is_open = place.split('/').any(is_open)
+                || next.is_some_and(|next| !next.contains(','))
+                    && named
+                        .options
+                        .iter()
+                        .any(|option| may_be_a_list(&option.names));
+            let least = match named.is_whole && !is_open {
                 true => PlaceMatch::Miss,
                 false => PlaceMatch::Unclear,
             };
@@ -568,7 +584,9 @@ impl Index {
 
     fn may_mean(&self, name: &Name, spot: Spot) -> bool {
         let people = name.spots.iter().map(|spot| self.weight(*spot)).max();
-        name.is_code || self.weight(spot) >= people.unwrap_or_default() / FEWER_PEOPLE
+        name.is_code
+            || name.posted.contains(&spot)
+            || self.weight(spot) >= people.unwrap_or_default() / FEWER_PEOPLE
     }
 
     fn named_by(&self, text: &str) -> Option<Name> {
@@ -578,6 +596,10 @@ impl Index {
             _ => false,
         };
         (!spots.is_empty()).then(|| Name {
+            posted: exactly(&self.posted, &fold(text))
+                .iter()
+                .map(|(_, spot)| *spot)
+                .collect(),
             is_part: false,
             is_joined: false,
             is_hyphened: false,

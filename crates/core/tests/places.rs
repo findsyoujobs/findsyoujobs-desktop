@@ -738,6 +738,23 @@ async fn r5_37_a_place_is_sure_or_unclear_or_missed() -> Outcome {
         ("pune", "Paris; London", PlaceMatch::Miss),
         ("pune", "Remote - USA", PlaceMatch::Miss),
         ("remote; pune", "London", PlaceMatch::Miss),
+        ("canada", "Victoria", PlaceMatch::Unclear),
+        ("canada", "Victoria, Australia", PlaceMatch::Miss),
+        (
+            "london",
+            "London, Ontario or Manchester",
+            PlaceMatch::Unclear,
+        ),
+        ("london", "London, Ontario", PlaceMatch::Miss),
+        (
+            "united kingdom",
+            "Cambridge, MA or New York",
+            PlaceMatch::Miss,
+        ),
+        ("london", "ロンドン", PlaceMatch::Sure),
+        ("bengaluru", "ಬೆಂಗಳೂರು", PlaceMatch::Sure),
+        ("bengaluru", "班加罗尔", PlaceMatch::Sure),
+        ("bengaluru", "Bengaluru East, India", PlaceMatch::Sure),
     ];
     let index = index().await?;
     let answers = rows.map(|(asked, place, _)| {
