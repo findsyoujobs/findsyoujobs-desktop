@@ -1,15 +1,11 @@
 use super::*;
-use crate::apply::legal_test::field;
+use crate::apply::legal_test::{field, offer};
 
 const NAMES: Names = Names {
     company: "Kelpie Pay Ltd",
     title: "Data engineer",
     place: None,
 };
-
-fn options(options: &[&str]) -> Vec<String> {
-    options.iter().map(|&option| option.to_owned()).collect()
-}
 
 fn radio(label: &str) -> Field {
     field(["", "", label, ""], Control::Radio)
@@ -19,7 +15,7 @@ fn radio(label: &str) -> Field {
 fn a_question_is_read_when_the_app_knows_every_word_that_a_form_says_around_it() {
     let label = "Are you willing to relocate for this role?";
     let read = |field: &Field, choices: &[&str]| {
-        let choices = options(choices);
+        let choices = offer(choices);
         let question = Question::new(field, &choices, &NAMES);
         question.read(&["will"]).is_some()
     };
@@ -145,7 +141,7 @@ fn a_question_for_the_right_to_work_says_what_it_asks_and_where() {
             None,
         ),
     ] {
-        let (field, choices) = (radio(label), options(choices));
+        let (field, choices) = (radio(label), offer(choices));
         let permit = Question::new(&field, &choices, &NAMES).permit();
         let found = permit.as_ref().map(|permit| {
             let named = permit.named.map_or("", |country| country.code);
@@ -230,7 +226,7 @@ fn a_model_reads_only_a_question_about_work_with_no_word_of_the_law() {
             false,
         ),
     ] {
-        let (field, choices) = (field(["", "", label, ""], control), options(choices));
+        let (field, choices) = (field(["", "", label, ""], control), offer(choices));
         let question = Question::new(&field, &choices, &NAMES);
         assert_eq!(question.is_about_work(&resume), is_read, "{label}");
     }
@@ -243,8 +239,8 @@ fn a_text_that_says_what_the_candidate_is_or_did_is_more_than_a_wish() {
         ("I agree that I am in India", true),
         ("I confirm that I have lived in India", true),
     ] {
-        let field = radio(label);
-        let question = Question::new(&field, &[], &NAMES);
+        let (field, none) = (radio(label), offer(&[]));
+        let question = Question::new(&field, &none, &NAMES);
         assert_eq!(question.says_of_self(), says_so, "{label}");
     }
 }
@@ -253,7 +249,7 @@ fn a_text_that_says_what_the_candidate_is_or_did_is_more_than_a_wish() {
 fn what_turns_the_answer_is_a_part_of_the_questions_key() {
     let key = |section: &str, help: &str| {
         let field = field([section, "", "Do you hold 1?", help], Control::Radio);
-        let choices = options(&["Yes", "No"]);
+        let choices = offer(&["Yes", "No"]);
         let question = Question::new(&field, &choices, &NAMES);
         (question.wording(), question.is_local())
     };

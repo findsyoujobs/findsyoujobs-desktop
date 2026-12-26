@@ -6,7 +6,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
 
 use crate::applicant::RightToWork;
-use crate::apply::form::{Control, Field};
+use crate::apply::form::{Control, Field, Offer};
 use crate::apply::words::{Level, Said};
 use crate::countries::{COUNTRIES, Country};
 use crate::places::Located;
@@ -262,7 +262,8 @@ pub(super) struct Question<'a> {
 }
 
 impl<'a> Question<'a> {
-    pub fn new(field: &'a Field, options: &'a [String], names: &Names) -> Self {
+    pub fn new(field: &'a Field, offer: &'a Offer, names: &Names) -> Self {
+        let options = &offer.options[..];
         let within = match asked(field) == field.within {
             true => "",
             false => &field.within,
@@ -341,6 +342,28 @@ impl<'a> Question<'a> {
             asks_need,
             is_wide: said.has_any(wide),
         })
+    }
+
+    /// The yes or no of the candidate's reply to a question for the right to work, when the reply says
+    /// nothing more than the question does. "Yes, but only until 2027" is no yes.
+    pub fn right_said(&self, reply: &str, names: &Names) -> Option<bool> {
+        let class = if self.permit()?.asks_need {
+            "needs"
+        } else {
+            "may"
+        };
+        let (reply, lands) = names.read(reply);
+        let mut words = reply.each();
+        let is_yes = match words.next()? {
+            "yes" => true,
+            "no" => false,
+            _ => return None,
+        };
+        let is_said = |word: &str| self.label.has(word) || is_in(&["glue", class], word);
+        let is_not = |word: &str| !is_yes && ["not", "don", "t"].contains(&word);
+        let is_here = |land: &&Country| self.lands.iter().any(|own| own.code == land.code);
+        let says_no_more = words.all(|word| is_said(word) || is_not(word));
+        (says_no_more && lands.iter().all(is_here)).then_some(is_yes)
     }
 
     /// Whether the label says what the candidate is, was or has, and not only what they agree to.

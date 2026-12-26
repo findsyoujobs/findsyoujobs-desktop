@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use findsyoujobs_docs::About;
 use findsyoujobs_store::apply::Source;
 
-use super::form::{Choice, Control, Field, FieldKey};
+use super::form::{Control, Field, FieldKey, Offer};
 use super::words::{Level, Said, Span, Want, When, month_name};
 use crate::applicant::{Facts, Notice, RightToWork, day};
 use crate::countries::{COUNTRIES, Country};
@@ -18,7 +18,7 @@ mod reader;
 #[cfg(test)]
 mod rules_test;
 
-pub(super) use gate::Gated;
+pub(super) use gate::{Gated, Offered};
 use reader::{COUNTRY, NUMBERS, Names, Permit, Question, Read, TOWN, asked};
 
 /// The words that a question holds 1 of each, the classes that all its words are in, what the app says
@@ -99,10 +99,7 @@ impl Part {
 #[derive(Clone, Debug)]
 pub(super) enum Fill {
     Text(String),
-    /// The options to choose, in the form's own words.
-    Pick(Vec<String>),
-    /// What to type in a list that has no options before that, and which one to take.
-    Search(String, Want),
+    Pick(Vec<Offered>),
     Tick(bool),
     File(PathBuf),
 }
@@ -111,6 +108,8 @@ pub(super) enum Fill {
 #[derive(Clone, Debug)]
 pub(super) enum Decision {
     Fill(Gated),
+    /// It is a list that shows no option before the app types this.
+    Look(String),
     /// It stays as it is.
     Leave,
     /// No rule knows the answer, and a model may.
@@ -119,6 +118,13 @@ pub(super) enum Decision {
     AskCandidate,
     /// The form wants a file that the app does not have.
     NeedsFile,
+}
+
+/// An answer in the form that a field takes.
+enum Fitted {
+    Fill(Fill),
+    /// What to type in a list that shows no option before that.
+    Look(String),
 }
 
 /// What a rule answers, before it fits the kind of field.
@@ -297,32 +303,36 @@ const SOURCES: &[&str] = &[
     "other",
 ];
 /// The app applies on the employer's own site, so that is where the candidate heard of the job.
-pub(super) const SOURCE: Want = Want::FirstOf(SOURCES);
+const SOURCE: Want = Want::FirstOf(SOURCES);
 const CAREERS_PAGE: &str = "Company careers page";
 
 impl Me {
     /// What the candidate's data says to a field that offers `options`: their own reply, their right to
     /// work, then a rule that knows every word of the question. The candidate gets every other question,
     /// unless it is about their work, which a model reads out of the resume.
-    pub fn decide(&self, key: &FieldKey, field: &Field, options: &[String]) -> Decision {
+    pub fn decide(&self, key: &FieldKey, field: &Field, offer: &Offer) -> Decision {
+        match self.decision(key, field, offer) {
+            Decision::Look(_) if !offer.typed.is_empty() => missing(field),
+            decision => decision,
+        }
+    }
+
+    fn decision(&self, key: &FieldKey, field: &Field, offer: &Offer) -> Decision {
         if field.trap {
             return Decision::Leave;
         }
         if field.control == Control::File {
             return self.file(field, &Said::new(&field.label));
         }
-        let question = self.read(field, options);
-        if let Some(answer) = self.learned.get(&self.kept(&question).0) {
-            let said = Said::new(answer);
-            let is_right = question.permit().is_some();
-            let says = said.each().next().filter(|_| is_right);
-            let want = match says.unwrap_or(said.key()) {
-                "yes" => Want::Yes,
-                "no" => Want::No,
-                _ => Want::Named(answer.clone()),
+        let question = self.read(field, offer);
+        if let Some(reply) = self.learned.get(&self.question(field, offer).0) {
+            let want = match question.right_said(reply, &self.names()) {
+                Some(true) => Want::Yes,
+                Some(false) => Want::No,
+                None => Want::Exactly(reply.clone()),
             };
-            let fill = fitted(field, options, Answer::Say(answer.clone(), want));
-            return fill.map_or(missing(field), |fill| Decision::Fill(Gated::reply(fill)));
+            let reply = Answer::Say(reply.clone(), want);
+            return given(field, fitted(field, &offer.options, reply), Gated::reply);
         }
         let head = self.head(key);
         let found = self.right(&question).or_else(|| match field.control {
@@ -343,13 +353,16 @@ impl Me {
         })
     }
 
-    fn read<'a>(&self, field: &'a Field, options: &'a [String]) -> Question<'a> {
-        let names = Names {
+    fn names(&self) -> Names<'_> {
+        Names {
             company: &self.company,
             title: &self.title,
             place: self.place.as_ref(),
-        };
-        Question::new(field, options, &names)
+        }
+    }
+
+    fn read<'a>(&self, field: &'a Field, offer: &'a Offer) -> Question<'a> {
+        Question::new(field, offer, &self.names())
     }
 
     fn file(&self, field: &Field, label: &Said) -> Decision {
@@ -403,10 +416,8 @@ impl Me {
         let span = Span::of(head);
         let place = Said::new(&format!("{} {}", field.within, field.label));
         let found = |answer: Option<Answer>| {
-            let fill = answer.and_then(|answer| fitted(field, options, answer));
-            Some(fill.map_or(missing(field), |fill| {
-                Decision::Fill(Gated::resume(read, fill))
-            }))
+            let fitted = answer.and_then(|answer| fitted(field, options, answer));
+            Some(given(field, fitted, |fill| Gated::resume(read, fill)))
         };
         if is_degree {
             let level = Level::of(head)?;
@@ -455,7 +466,7 @@ impl Me {
     }
 
     /// A yes or a no to a question that the app read whole.
-    fn yes_or_no(&self, question: &Question) -> Option<Gated> {
+    fn yes_or_no(&self, question: &Question) -> Option<Decision> {
         let label = &question.label;
         let is_asked = label
             .each()
@@ -515,7 +526,10 @@ impl Me {
         let fits = |(frames, classes, yes, proven): &Rule| {
             let is_it = frames.iter().all(|words| label.has_any(words));
             let read = is_it.then(|| question.read(classes))??;
-            Some(proven(read, yes_no(question, *yes)?))
+            let fitted = yes_no(question, *yes)?;
+            Some(given(question.field, Some(fitted), |fill| {
+                proven(read, fill)
+            }))
         };
         rules.iter().find_map(fits)
     }
@@ -527,9 +541,10 @@ impl Me {
         let mut rights = self.facts.work_rights.iter();
         let right = rights.find(|right| country == Some(&right.country));
         let yes = right.and_then(|right| permit.answer(right.right?));
-        let fill = yes.and_then(|yes| yes_no(question, yes));
-        let given = fill.map(|fill| Decision::Fill(Gated::right(permit, fill)));
-        Some(given.unwrap_or(missing(question.field)))
+        let fitted = yes.and_then(|yes| yes_no(question, yes));
+        Some(given(question.field, fitted, |fill| {
+            Gated::right(permit, fill)
+        }))
     }
 
     /// The country of the job, when the posting leaves no doubt.
@@ -567,9 +582,10 @@ impl Me {
         let is_free = rights.any(|right| {
             right.country == job.code && right.right == Some(RightToWork::Unrestricted)
         });
-        let fill = is_free.then(|| yes_no(question, true)).flatten();
-        let given = fill.map(|fill| Decision::Fill(Gated::will(read, fill)));
-        Some(given.unwrap_or(missing(question.field)))
+        let fitted = is_free.then(|| yes_no(question, true)).flatten();
+        Some(given(question.field, fitted, |fill| {
+            Gated::will(read, fill)
+        }))
     }
 
     /// The rules for a question that is about no entry of the resume, or `is_entry`.
@@ -580,10 +596,8 @@ impl Me {
         let label = &label;
         let own = |text: &str| (!text.is_empty()).then(|| text.to_owned());
         let give = |answer: Answer, source: Source| {
-            let fill = fitted(field, options, answer);
-            Some(fill.map_or(missing(field), |fill| {
-                Decision::Fill(Gated::own(fill, source))
-            }))
+            let fitted = fitted(field, options, answer);
+            Some(given(field, fitted, |fill| Gated::own(fill, source)))
         };
         let fact = |text: Option<String>| match text {
             Some(text) => give(
@@ -596,10 +610,8 @@ impl Me {
         if label.has_any(&SECRETS) {
             return Some(missing(field));
         }
-        if let Some(answer) = self.yes_or_no(question) {
-            return Some(Decision::Fill(answer));
-        }
-        if let Some(found) = self.right_there(question) {
+        let found = self.yes_or_no(question);
+        if let Some(found) = found.or_else(|| self.right_there(question)) {
             return Some(found);
         }
         if (1..=2).contains(&options.len())
@@ -610,23 +622,18 @@ impl Me {
                 .iter()
                 .filter(|option| !Said::new(option).has("not"));
             let options: Vec<String> = options.cloned().collect();
-            return Some(match fitted(field, &options, agree) {
-                Some(fill) => Decision::Fill(Gated::will(read, fill)),
-                None => missing(field),
-            });
+            let agree = fitted(field, &options, agree);
+            return Some(given(field, agree, |fill| Gated::will(read, fill)));
         }
         if label.has_any(&PAY) {
             return Some(self.pay(question, label).unwrap_or(missing(field)));
         }
         if label.has_any(&["preferred", "prefer", "best"])
             && let Some(read) = question.read(&["contact"])
-            && let Some(fill) = fitted(
-                field,
-                options,
-                Answer::Say(String::new(), Want::FirstOf(&["email"])),
-            )
         {
-            return Some(Decision::Fill(Gated::will(read, fill)));
+            let email = Answer::Say(String::new(), Want::FirstOf(&["email"]));
+            let email = fitted(field, options, email);
+            return Some(given(field, email, |fill| Gated::will(read, fill)));
         }
         let start = || question.read(&["start"]).filter(|_| !is_entry);
         if label.has("notice")
@@ -656,16 +663,17 @@ impl Me {
                 Some(days) => {
                     let start = later(self.today, days);
                     match fitted(field, options, Answer::Day(start)) {
-                        Some(fill) => Decision::Fill(Gated::app(read, fill, Source::Applicant)),
                         None => self.notice(read, field, options, days),
+                        start => given(field, start, |fill| {
+                            Gated::app(read, fill, Source::Applicant)
+                        }),
                     }
                 }
             });
         }
         let is_about_health = options.iter().any(|option| Said::new(option).has(HEALTH));
         if (label.has_any(&SELF_ID) || is_about_health) && !label.has("accommodation") {
-            let decline = Want::Decline.among(options).map(|at| options[at].clone());
-            return Some(match decline {
+            return Some(match Offered::by(&Want::Decline, options) {
                 Some(option) => Decision::Fill(Gated::own(Fill::Pick(vec![option]), Source::Rule)),
                 None if field.required => Decision::AskCandidate,
                 None => Decision::Leave,
@@ -715,9 +723,9 @@ impl Me {
             "date of signature",
         ]) {
             let read = question.read_around(&["today"]).filter(|_| !is_entry)?;
-            let fill = fitted(field, options, Answer::Day(self.today));
-            return Some(fill.map_or(missing(field), |fill| {
-                Decision::Fill(Gated::app(read, fill, Source::Rule))
+            let today = fitted(field, options, Answer::Day(self.today));
+            return Some(given(field, today, |fill| {
+                Gated::app(read, fill, Source::Rule)
             }));
         }
         if options
@@ -733,18 +741,10 @@ impl Me {
                     let fill = Fill::Pick(vec![option]);
                     Decision::Fill(Gated::own(fill, Source::Applicant))
                 }
-                None if options.is_empty() => {
-                    let name = self.phone_country().map(|country| country.name.to_owned());
-                    match (name, self.dial_code()) {
-                        (Some(name), Some(code)) => {
-                            let want = Want::PhoneCode(code, self.phone_country());
-                            let fill = Fill::Search(name, want);
-                            Decision::Fill(Gated::own(fill, Source::Applicant))
-                        }
-                        _ => missing(field),
-                    }
-                }
-                None => missing(field),
+                None => match self.phone_country() {
+                    Some(country) if options.is_empty() => Decision::Look(country.name.to_owned()),
+                    _ => missing(field),
+                },
             });
         }
         if label.count() > 7 {
@@ -872,9 +872,9 @@ impl Me {
             let answer = text
                 .zip(want)
                 .map(|(text, want)| Answer::Say(text.clone(), want));
-            let fill = answer.and_then(|answer| fitted(field, options, answer));
-            Some(fill.map_or(missing(field), |fill| {
-                Decision::Fill(Gated::app(read, fill, Source::Posting))
+            let fitted = answer.and_then(|answer| fitted(field, options, answer));
+            Some(given(field, fitted, |fill| {
+                Gated::app(read, fill, Source::Posting)
             }))
         };
         if label.is_any(&[
@@ -974,11 +974,11 @@ impl Me {
 
     /// The key and the words that the app keeps a question under. A reply that may be a legal fact counts
     /// in the country that the question asks about, and in this application alone when that is in doubt.
-    pub fn question(&self, field: &Field, options: &[String]) -> (String, String) {
-        self.kept(&self.read(field, options))
-    }
-
-    fn kept(&self, question: &Question) -> (String, String) {
+    /// Options that came up for a typed text are no part of the question.
+    pub fn question(&self, field: &Field, offer: &Offer) -> (String, String) {
+        let none = Offer::default();
+        let is_shown = offer.typed.is_empty();
+        let question = self.read(field, if is_shown { offer } else { &none });
         let (key, label) = question.wording();
         let permit = question.permit();
         let key = permit
@@ -1027,10 +1027,10 @@ impl Me {
             0 if at_once.among(options).is_some() => at_once,
             days => Want::Days(f64::from(days)),
         };
-        match fitted(field, options, Answer::Say(text, want)) {
-            Some(fill) => Decision::Fill(Gated::app(read, fill, Source::Applicant)),
-            None => missing(field),
-        }
+        let notice = fitted(field, options, Answer::Say(text, want));
+        given(field, notice, |fill| {
+            Gated::app(read, fill, Source::Applicant)
+        })
     }
 
     fn pay(&self, question: &Question, label: &Said) -> Option<Decision> {
@@ -1078,8 +1078,8 @@ impl Me {
             false => format!("{currency} {}", grouped(amount)),
         };
         let shown = f64::from(amount) / if in_lakhs { 100_000.0 } else { 1.0 };
-        let fill = fitted(field, options, Answer::Say(text, Want::Number(shown)));
-        fill.map(|fill| Decision::Fill(Gated::own(fill, source)))
+        let pay = fitted(field, options, Answer::Say(text, Want::Number(shown)));
+        Some(given(field, pay, |fill| Gated::own(fill, source)))
     }
 
     fn phone_country(&self) -> Option<&'static Country> {
@@ -1097,7 +1097,7 @@ impl Me {
         is_code.then(|| code.to_owned())
     }
 
-    fn phone_code(&self, options: &[String]) -> Option<String> {
+    fn phone_code(&self, options: &[String]) -> Option<Offered> {
         let phone: String = self
             .facts
             .phone
@@ -1117,7 +1117,7 @@ impl Me {
                 options.iter().any(|option| ends(&option))
             })?;
         let want = Want::PhoneCode(format!("+{code}"), self.phone_country());
-        want.among(options).map(|at| options[at].clone())
+        Offered::by(&want, options)
     }
 
     /// The phone number for a form that refuses the country code.
@@ -1167,7 +1167,7 @@ fn by_app(read: Read, fill: Fill) -> Gated {
     Gated::app(read, fill, Source::Rule)
 }
 
-fn yes_no(question: &Question, yes: bool) -> Option<Fill> {
+fn yes_no(question: &Question, yes: bool) -> Option<Fitted> {
     let say = match yes {
         true => Answer::Say("Yes".to_owned(), Want::Yes),
         false => Answer::Say("No".to_owned(), Want::No),
@@ -1228,8 +1228,17 @@ fn has_phone_code(option: &str) -> bool {
     })
 }
 
+/// An answer with its proof, or what the app does when the field takes none of it.
+fn given(field: &Field, fitted: Option<Fitted>, proven: impl FnOnce(Fill) -> Gated) -> Decision {
+    match fitted {
+        Some(Fitted::Fill(fill)) => Decision::Fill(proven(fill)),
+        Some(Fitted::Look(text)) => Decision::Look(text),
+        None => missing(field),
+    }
+}
+
 /// Puts an answer in the form that a field takes, or `None` when it takes none of it.
-fn fitted(field: &Field, options: &[String], answer: Answer) -> Option<Fill> {
+fn fitted(field: &Field, options: &[String], answer: Answer) -> Option<Fitted> {
     let (text, want) = match answer {
         Answer::Say(text, want) => (text, want),
         Answer::Number(number) => (number.to_string(), Want::Number(f64::from(number))),
@@ -1237,15 +1246,11 @@ fn fitted(field: &Field, options: &[String], answer: Answer) -> Option<Fill> {
         Answer::Day(day) => (dated_text(field, day)?, Want::Named(String::new())),
     };
     if !options.is_empty() {
-        let at = want.among(options)?;
-        return Some(Fill::Pick(vec![options[at].clone()]));
+        let option = Offered::by(&want, options)?;
+        return Some(Fitted::Fill(Fill::Pick(vec![option])));
     }
-    match field.control {
-        Control::Combobox | Control::Prompt | Control::Typeahead | Control::Menu
-            if !text.is_empty() =>
-        {
-            Some(Fill::Search(text, want))
-        }
+    let fill = match field.control {
+        control if control.opens() && !text.is_empty() => return Some(Fitted::Look(text)),
         Control::Text | Control::LongText if !text.is_empty() => {
             let fits = field
                 .limit
@@ -1253,13 +1258,15 @@ fn fitted(field: &Field, options: &[String], answer: Answer) -> Option<Fill> {
             let is_number = text.parse::<f64>().is_ok();
             (fits && (field.kind != "number" || is_number)).then_some(Fill::Text(text))
         }
-        Control::Checkbox => match want {
-            Want::Yes => Some(Fill::Tick(true)),
-            Want::No => Some(Fill::Tick(false)),
-            _ => None,
-        },
+        Control::Checkbox if Offered::by(&want, &["Yes".to_owned()]).is_some() => {
+            Some(Fill::Tick(true))
+        }
+        Control::Checkbox if Offered::by(&want, &["No".to_owned()]).is_some() => {
+            Some(Fill::Tick(false))
+        }
         _ => None,
-    }
+    };
+    fill.map(Fitted::Fill)
 }
 
 /// The part of a resume's date that a field asks: the month, the year or both.
@@ -1279,10 +1286,10 @@ fn dated(field: &Field, place: &Said, when: When) -> Option<Answer> {
     Some(Answer::When(when))
 }
 
-fn month_and_year(field: &Field, options: &[String], when: When) -> Option<Fill> {
+fn month_and_year(field: &Field, options: &[String], when: When) -> Option<Fitted> {
     if !options.is_empty() {
-        let at = Want::Number(f64::from(when.year)).among(options)?;
-        return Some(Fill::Pick(vec![options[at].clone()]));
+        let year = Offered::by(&Want::Number(f64::from(when.year)), options)?;
+        return Some(Fitted::Fill(Fill::Pick(vec![year])));
     }
     let format = field.format.to_uppercase();
     let (year, month) = (when.year, when.month);
@@ -1298,7 +1305,7 @@ fn month_and_year(field: &Field, options: &[String], when: When) -> Option<Fill>
             None => year.to_string(),
         },
     };
-    Some(Fill::Text(text))
+    Some(Fitted::Fill(Fill::Text(text)))
 }
 
 fn dated_text(field: &Field, [year, month, day]: [u32; 3]) -> Option<String> {
@@ -1371,9 +1378,4 @@ fn later(from: [u32; 3], days: u32) -> [u32; 3] {
         }
     }
     [year, month, day]
-}
-
-/// The options of a field that shows them all the time.
-pub(super) fn shown(choices: &[Choice]) -> Vec<String> {
-    choices.iter().map(|choice| choice.label.clone()).collect()
 }

@@ -45,6 +45,23 @@ pub(super) enum Control {
     File,
 }
 
+impl Control {
+    /// It shows its options in a list that opens.
+    pub fn opens(self) -> bool {
+        matches!(
+            self,
+            Self::Combobox | Self::Prompt | Self::Menu | Self::Typeahead
+        )
+    }
+}
+
+/// The options of a field, and what the app typed in it to see them.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(super) struct Offer {
+    pub typed: String,
+    pub options: Vec<String>,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 pub(super) struct Choice {
     pub label: String,
@@ -427,12 +444,36 @@ impl Sheet {
             .await
     }
 
-    /// Opens a list to read what it offers, and closes it again. A list that waits for a text offers
-    /// nothing yet.
-    pub async fn offered(&self, spot: &Spot) -> Result<Vec<String>, BrowserError> {
+    /// What a field offers. It opens a list to read that, types `typed` in it when it says something,
+    /// and closes it again. A list that waits for a text offers nothing before that.
+    pub async fn offered(&self, spot: &Spot, typed: &str) -> Result<Offer, BrowserError> {
+        let field = &spot.field;
+        let waits = field.control == Control::Typeahead && typed.is_empty();
+        let options = match field.control.opens() && !field.trap && !waits {
+            true => {
+                let options = self.opened_list(spot, typed).await?;
+                self.shut(spot).await?;
+                options
+            }
+            false => field.choices.iter().map(|one| one.label.clone()).collect(),
+        };
+        let typed = typed.to_owned();
+        Ok(Offer { typed, options })
+    }
+
+    /// Opens the list of a field, types `typed` when it says something, and gives the options.
+    pub async fn opened_list(&self, spot: &Spot, typed: &str) -> Result<Vec<String>, BrowserError> {
         self.open(spot).await?;
-        let options = self.options(&spot.node, "").await?;
-        self.shut(spot).await?;
+        if !typed.is_empty() {
+            let plan = typing(typed).staying();
+            self.act(async |page| page.type_text(&spot.node, &plan).await)
+                .await?;
+            if spot.field.control == Control::Prompt {
+                self.act(async |page| page.press(&spot.node, Key::Enter).await)
+                    .await?;
+            }
+        }
+        let options = self.options(&spot.node, typed).await?;
         Ok(options.unwrap_or_default())
     }
 
@@ -464,53 +505,12 @@ impl Sheet {
             .await
     }
 
-    /// Opens the list of a field, types `typed` when it says something, and clicks the option that
-    /// `choose` takes. It gives that option's words, or `None` when no option will do. Of
-    /// a branch it gives the leaf.
-    pub async fn pick(
-        &self,
-        spot: &Spot,
-        typed: &str,
-        choose: impl Fn(&[String]) -> Option<usize>,
-    ) -> Result<Option<String>, BrowserError> {
-        self.open(spot).await?;
-        if !typed.is_empty() {
-            let plan = typing(typed).staying();
-            self.act(async |page| page.type_text(&spot.node, &plan).await)
-                .await?;
-            if spot.field.control == Control::Prompt {
-                self.act(async |page| page.press(&spot.node, Key::Enter).await)
-                    .await?;
-            }
-        }
-        let offered = self.options(&spot.node, typed).await?.unwrap_or_default();
-        let Some(label) = choose(&offered).and_then(|at| offered.get(at)) else {
-            self.shut(spot).await?;
-            return Ok(None);
-        };
-        if self.take(spot, label).await?.is_none() {
-            return Ok(None);
-        }
-        if spot.field.control != Control::Prompt {
-            return Ok(Some(label.clone()));
-        }
-        let leaves = self.below(&spot.node, &offered).await?;
-        let leaf = match &leaves[..] {
-            [] => return Ok(Some(label.clone())),
-            [only] => only,
-            _ => match choose(&leaves).and_then(|at| leaves.get(at)) {
-                Some(leaf) => leaf,
-                None => {
-                    self.shut(spot).await?;
-                    return Ok(None);
-                }
-            },
-        };
-        self.take(spot, leaf).await
-    }
-
     /// The options that a branch opened. A leaf opens none.
-    async fn below(&self, node: &Node, offered: &[String]) -> Result<Vec<String>, BrowserError> {
+    pub async fn below(
+        &self,
+        node: &Node,
+        offered: &[String],
+    ) -> Result<Vec<String>, BrowserError> {
         let script = format!(
             "(verbs, node, offered) => verbs.until(() => ({FORM})(verbs).below(node, offered))"
         );
@@ -526,21 +526,22 @@ impl Sheet {
     }
 
     /// Clicks an option of the list that is open. A list that takes the press and hides leaves the
-    /// click with nothing to land on, so what the field holds says whether the pick worked.
-    async fn take(&self, spot: &Spot, label: &str) -> Result<Option<String>, BrowserError> {
+    /// click with nothing to land on, so what the field holds says whether the pick worked. `false`
+    /// says that the list has no such option.
+    pub async fn take(&self, spot: &Spot, label: &str) -> Result<bool, BrowserError> {
         let list = format!("(verbs) => ({FORM})(verbs).listed()");
         let options = async |page: Page| page.survey::<String>(&list).await;
         let options = self.act(options).await?;
         let option = options.into_iter().find(|(_, words)| words == label);
         let Some((option, _)) = option else {
             self.shut(spot).await?;
-            return Ok(None);
+            return Ok(false);
         };
         match self.click(&option).await {
             Err(BrowserError::Page(PageError::ClickNotReceived)) => {}
             clicked => drop(clicked?),
         }
-        Ok(Some(label.to_owned()))
+        Ok(true)
     }
 
     /// Closes a list that stays open after a pick, as one that takes several does.

@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 
 use super::fill::Asked;
 use super::form::{Control, Field};
-use super::rules::Fill;
+use super::rules::{Fill, Offered};
 use super::words::{Said, Want};
 use crate::error::{CoreError, ErrorCode};
 use crate::llm::{Kind, Message, Request, Role, complete};
@@ -60,6 +60,13 @@ impl Checked {
             _ => None,
         }
     }
+
+    /// The option of a list that is the text the model gave.
+    pub fn among(&self, options: &[String]) -> Option<Self> {
+        let want = Want::Exactly(self.text()?.to_owned());
+        let option = Offered::by(&want, options)?;
+        Some(Self(Fill::Pick(vec![option])))
+    }
 }
 
 /// 1 text as words alone, so a quote is found whatever its line breaks and its marks.
@@ -108,7 +115,7 @@ pub(super) async fn answers(
                         continue;
                     };
                     let (field, head) = (&question.spot.field, question.head.as_deref());
-                    match checked(&answer, field, &question.options, head, material) {
+                    match checked(&answer, field, &question.offer.options, head, material) {
                         Ok(Some(fill)) => {
                             taken.insert(answer.id - 1, fill);
                         }
@@ -149,8 +156,8 @@ fn table(material: &Material, asked: &[Asked]) -> String {
                 say(name, json!(text));
             }
         }
-        if (1..=LONGEST_LIST).contains(&asked.options.len()) {
-            say("options", json!(asked.options));
+        if (1..=LONGEST_LIST).contains(&asked.offer.options.len()) {
+            say("options", json!(asked.offer.options));
         }
         if field.multiple {
             say("several", json!(true));
@@ -209,11 +216,13 @@ pub(super) fn checked(
         Value::Object(_) => return Err("`answer` is an object".to_owned()),
     };
     let own = Text::new(&[&material.resume, &material.facts]);
+    let option = |text: &String| {
+        let option = Offered::by(&Want::Exactly(text.clone()), options);
+        option.ok_or_else(|| format!("\"{text}\" is not among the options"))
+    };
     let is_listed = (1..=LONGEST_LIST).contains(&options.len());
     if is_listed {
-        if let Some(stray) = texts.iter().find(|text| !options.contains(text)) {
-            return Err(format!("\"{stray}\" is not among the options"));
-        }
+        let picked = texts.iter().map(option).collect::<Result<Vec<_>, _>>()?;
         if !field.multiple && texts.len() != 1 {
             return Err("it takes 1 option".to_owned());
         }
@@ -224,7 +233,7 @@ pub(super) fn checked(
         } else {
             proven(&answer.evidence, &field.label, &own)?;
         }
-        return Ok((!texts.is_empty()).then_some(Checked(Fill::Pick(texts))));
+        return Ok((!picked.is_empty()).then_some(Checked(Fill::Pick(picked))));
     }
     let [text] = &texts[..] else {
         return Err("it takes 1 text".to_owned());
@@ -255,11 +264,9 @@ pub(super) fn checked(
     if field.kind == "number" && !is_number {
         return Err("the field takes a number alone".to_owned());
     }
-    Ok(Some(Checked(match field.control {
-        Control::Combobox | Control::Prompt | Control::Typeahead | Control::Menu => {
-            Fill::Search(text.clone(), Want::Named(text.clone()))
-        }
-        _ => Fill::Text(text.clone()),
+    Ok(Some(Checked(match options.is_empty() {
+        true => Fill::Text(text.clone()),
+        false => Fill::Pick(vec![option(text)?]),
     })))
 }
 

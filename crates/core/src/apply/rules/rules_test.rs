@@ -1,6 +1,7 @@
 use super::gate::Proof;
 use super::*;
 use crate::applicant::WorkRight;
+use crate::apply::legal_test::offer;
 
 const YES_NO: [&str; 2] = ["Yes", "No"];
 
@@ -60,10 +61,7 @@ fn field(label: &str, control: Control, required: bool) -> Field {
 
 /// The key and the words that `me` keeps a question with a yes and a no under.
 fn kept(me: &Me, label: &str) -> (String, String) {
-    me.question(
-        &field(label, Control::Radio, true),
-        &YES_NO.map(str::to_owned),
-    )
+    me.question(&field(label, Control::Radio, true), &offer(&YES_NO))
 }
 
 /// What `me` says to a field, as 1 word and the answer.
@@ -74,10 +72,13 @@ fn says(me: &Me, field: &Field, options: &[&str]) -> String {
         label: field.label.clone(),
         nth: 0,
     };
-    let options: Vec<String> = options.iter().map(|&option| option.to_owned()).collect();
-    match me.decide(&key, field, &options) {
+    match me.decide(&key, field, &offer(options)) {
+        Decision::Look(text) => format!("looks for {text}"),
         Decision::Fill(answer) => match answer.fill() {
-            Fill::Pick(labels) => format!("picks {}", labels.join(", ")),
+            Fill::Pick(picked) => {
+                let labels: Vec<&str> = picked.iter().map(Offered::label).collect();
+                format!("picks {}", labels.join(", "))
+            }
             Fill::Text(text) => format!("writes {text}"),
             Fill::Tick(on) => format!("ticks {on}"),
             fill => format!("fills {fill:?}"),
@@ -414,7 +415,7 @@ fn the_place_of_an_earlier_job_comes_from_the_resume() {
             label: label.to_owned(),
             nth: 0,
         };
-        me.decide(&key, &field, &[])
+        me.decide(&key, &field, &offer(&[]))
     };
     let of_job = asked("Work experience 1", "Location");
     assert!(matches!(of_job, Decision::AskModel), "{of_job:?}");
@@ -435,7 +436,6 @@ fn an_answer_names_its_proof_and_the_store_keeps_who_gave_it() {
     me.about.jobs = vec!["Engineer, Brightwater, Mar 2021 - Present".to_owned()];
     let (key, _) = kept(&me, "Do you know COBOL?");
     me.learned = HashMap::from([(key, "No".to_owned())]);
-    let yes_no = YES_NO.map(str::to_owned);
     for (section, label, control, proof, source) in [
         (
             "",
@@ -489,13 +489,101 @@ fn an_answer_names_its_proof_and_the_store_keeps_who_gave_it() {
             nth: 0,
         };
         let options = match control {
-            Control::Radio => &yes_no[..],
+            Control::Radio => &YES_NO[..],
             _ => &[],
         };
-        let answer = match me.decide(&key, &field, options) {
+        let answer = match me.decide(&key, &field, &offer(options)) {
             Decision::Fill(answer) => Some((answer.proof, answer.source())),
             _ => None,
         };
         assert_eq!(answer, Some((proof, source)), "{label}");
     }
+}
+
+/// What `me` says to a list that shows `options` once the app typed `typed` in it.
+fn says_typed(me: &Me, field: &Field, typed: &str, options: &[&str]) -> Decision {
+    let key = FieldKey {
+        section: String::new(),
+        within: String::new(),
+        label: field.label.clone(),
+        nth: 0,
+    };
+    let typed = typed.to_owned();
+    let options = offer(options).options;
+    me.decide(&key, field, &Offer { typed, options })
+}
+
+#[test]
+fn a_reply_picks_the_option_that_is_the_reply_and_no_other() {
+    let label = "What is your work authorization status in Germany?";
+    let asked = field(label, Control::Radio, true);
+    let asks = "asks the candidate";
+    for (reply, options, says_it) in [
+        ("Citizen", ["Citizen", "Other"], "picks Citizen"),
+        ("citizen.", ["Citizen", "Other"], "picks Citizen"),
+        ("Citizen", ["Citizen or national", "Other"], asks),
+        ("Citizen", ["Non-citizen", "Other"], asks),
+        ("Citizen", ["Citizen!", "Citizen?"], asks),
+        ("Permit", ["Citizen", "Other"], asks),
+    ] {
+        let mut me = me(None, "DE");
+        let (key, _) = me.question(&asked, &offer(&options));
+        me.learned = HashMap::from([(key, reply.to_owned())]);
+        assert_eq!(says(&me, &asked, &options), says_it, "{reply} {options:?}");
+    }
+}
+
+#[test]
+fn a_reply_is_a_yes_only_when_it_says_nothing_more_than_the_question() {
+    let label = "Are you authorized to work in Germany?";
+    let asked = field(label, Control::Radio, true);
+    let asks = "asks the candidate";
+    for (reply, says_it) in [
+        ("Yes", "picks Yes"),
+        ("Yes, I have the right to work in Germany", "picks Yes"),
+        ("Yes, but only until 2027", asks),
+        ("Yes, in Nepal", asks),
+        ("Yes, not for any employer", asks),
+        ("No, I am not", "picks No"),
+        ("I am", asks),
+    ] {
+        let mut me = me(None, "DE");
+        let (key, _) = kept(&me, label);
+        me.learned = HashMap::from([(key, reply.to_owned())]);
+        assert_eq!(says(&me, &asked, &YES_NO), says_it, "{reply}");
+    }
+}
+
+#[test]
+fn a_list_that_shows_its_options_late_is_read_before_the_app_chooses() {
+    let me = me(Some(RightToWork::Unrestricted), "DE");
+    let asked = field(
+        "Are you authorized to work in Germany?",
+        Control::Combobox,
+        true,
+    );
+    assert_eq!(says(&me, &asked, &[]), "looks for Yes");
+    let plain = says_typed(&me, &asked, "Yes", &["Yes"]);
+    assert!(matches!(&plain, Decision::Fill(answer) if answer.proof == Proof::Right));
+    for options in [
+        &["Yes, with sponsorship from the employer"][..],
+        &["No"],
+        &[],
+    ] {
+        let late = says_typed(&me, &asked, "Yes", options);
+        assert!(
+            matches!(late, Decision::AskCandidate),
+            "{options:?} {late:?}"
+        );
+    }
+}
+
+#[test]
+fn only_the_question_where_a_job_was_found_takes_an_option_called_other() {
+    let me = me(None, "DE");
+    let options = ["LinkedIn", "Other"];
+    let heard = field("How did you hear about this job?", Control::Radio, true);
+    assert_eq!(says(&me, &heard, &options), "picks Other");
+    let status = field("Which source of income do you have?", Control::Radio, true);
+    assert_eq!(says(&me, &status, &options), "asks the candidate");
 }

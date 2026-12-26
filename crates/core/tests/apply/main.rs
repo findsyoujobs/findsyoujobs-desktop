@@ -9,6 +9,7 @@ mod model;
 mod processes;
 
 mod ashby;
+mod asks;
 mod greenhouse;
 mod lever;
 mod unclear;
@@ -217,12 +218,17 @@ impl App {
 
     /// An application for the posting of `system` that plays `scenario`, with its resume written.
     async fn application(&self, system: &str, scenario: &str) -> Outcome<String> {
+        self.application_in(system, scenario, "Pune, Maharashtra, India")
+            .await
+    }
+
+    async fn application_in(&self, system: &str, scenario: &str, place: &str) -> Outcome<String> {
         let job = ScannedJob {
             canonical_url: Some(self.ats.posting(system, scenario)),
             fingerprint: None,
             title: "Data engineer".to_owned(),
             company: "Kelpie Pay".to_owned(),
-            location_text: "Pune, Maharashtra, India".to_owned(),
+            location_text: place.to_owned(),
             workplace: "onsite",
             description: "We run payments on Kafka and Postgres.".to_owned(),
             posted_at: Some(NOW),

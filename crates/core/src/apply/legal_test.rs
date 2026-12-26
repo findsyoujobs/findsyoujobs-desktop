@@ -9,8 +9,8 @@ use findsyoujobs_store::apply::Source;
 use serde_json::json;
 
 use super::ask::{Answer, Material, checked};
-use super::form::{Control, Field, FieldKey};
-use super::rules::{Decision, Fill, Me};
+use super::form::{Control, Field, FieldKey, Offer};
+use super::rules::{Decision, Fill, Me, Offered};
 use super::words::Said;
 use crate::applicant::RightToWork::{SponsorshipLater, SponsorshipNow, Unrestricted};
 use crate::applicant::{Facts, Notice, RightToWork, WorkRight};
@@ -47,7 +47,7 @@ const PLACES: [[&str; 10]; 2] = [
     [
         "L01: asks",
         "L02: writes Berlin, Germany",
-        "L03: searches Germany",
+        "L03: looks for Germany",
         "L04: asks",
         "L05: asks",
         "L06: asks",
@@ -59,7 +59,7 @@ const PLACES: [[&str; 10]; 2] = [
     [
         "L01: picks No",
         "L02: writes Berlin, Germany",
-        "L03: searches Germany",
+        "L03: looks for Germany",
         "L04: picks Yes",
         "L05: asks",
         "L06: asks",
@@ -77,7 +77,7 @@ struct Row {
     job: &'static str,
     company: &'static str,
     field: Field,
-    options: Vec<String>,
+    offer: Offer,
     /// The right answer for each of [`RIGHTS`]: `Y`, `N`, or `?` when the candidate has to say it.
     truth: String,
 }
@@ -94,6 +94,14 @@ fn listed(text: &'static str, mark: char) -> Vec<&'static str> {
 
 fn owned(texts: &[&str]) -> Vec<String> {
     texts.iter().map(|&text| text.to_owned()).collect()
+}
+
+/// What a field shows with nothing typed in it.
+pub(super) fn offer(options: &[&str]) -> Offer {
+    Offer {
+        typed: String::new(),
+        options: owned(options),
+    }
 }
 
 pub(super) fn field([section, within, label, help]: [&str; 4], control: Control) -> Field {
@@ -158,7 +166,7 @@ fn first() -> Tested<Vec<Row>> {
             job,
             company,
             field: asked(kind, [section, "", label, help])?,
-            options: owned(&listed(options, '|')),
+            offer: offer(&listed(options, '|')),
             truth: known.iter().skip(2).map(says).collect(),
         })
     };
@@ -191,7 +199,7 @@ fn judged() -> Tested<Vec<Row>> {
             job,
             company,
             field: asked(kind, [section, "", label, help])?,
-            options: owned(&listed(options, '|')),
+            offer: offer(&listed(options, '|')),
             truth: truth.to_owned(),
         })
     };
@@ -227,7 +235,7 @@ fn rows(name: &str, text: &'static str) -> Tested<Vec<Row>> {
             job,
             company,
             field: asked(kind, [section, within, label, help])?,
-            options: owned(&listed(options, '|')),
+            offer: offer(&listed(options, '|')),
             truth: (*settled.get(id).unwrap_or(&"???")).to_owned(),
         })
     };
@@ -300,9 +308,11 @@ fn key(field: &Field) -> FieldKey {
 
 fn shown(fill: &Fill) -> String {
     match fill {
-        Fill::Pick(picked) => format!("picks {}", picked.join(", ")),
+        Fill::Pick(picked) => {
+            let labels: Vec<&str> = picked.iter().map(Offered::label).collect();
+            format!("picks {}", labels.join(", "))
+        }
         Fill::Text(text) => format!("writes {text}"),
-        Fill::Search(text, _) => format!("searches {text}"),
         Fill::Tick(on) => format!("ticks {on}"),
         Fill::File(_) => "gives a file".to_owned(),
     }
@@ -379,8 +389,9 @@ enum Who {
     Model,
 }
 
-fn outcome(me: &Me, field: &Field, options: &[String], material: &Material) -> (Who, String) {
-    match me.decide(&key(field), field, options) {
+fn outcome(me: &Me, field: &Field, offer: &Offer, material: &Material) -> (Who, String) {
+    match me.decide(&key(field), field, offer) {
+        Decision::Look(text) => (Who::Rule, format!("looks for {text}")),
         Decision::AskCandidate | Decision::NeedsFile => (Who::Candidate, "asks".to_owned()),
         Decision::Leave => (Who::Candidate, "leaves it".to_owned()),
         Decision::Fill(answer) => {
@@ -390,7 +401,7 @@ fn outcome(me: &Me, field: &Field, options: &[String], material: &Material) -> (
             };
             (who, shown(answer.fill()))
         }
-        Decision::AskModel => match worst(me, field, options, material) {
+        Decision::AskModel => match worst(me, field, &offer.options, material) {
             Some(says) => (Who::Model, says),
             None => (Who::Candidate, "no answer of a model passes".to_owned()),
         },
@@ -456,7 +467,7 @@ fn counted(places: &Index, name: &str, rows: &[Row], stored: Stored) -> Tested<C
             for resume in RESUMES {
                 let me = me(places, row.job, row.company, resume, rights.clone())?;
                 let material = material(&me, resume, row.job);
-                let (who, says) = outcome(&me, &row.field, &row.options, &material);
+                let (who, says) = outcome(&me, &row.field, &row.offer, &material);
                 let is_true = stored == Stored::ThisCountry
                     && who == Who::StoredRight
                     && ["picks", "writes"]
@@ -544,7 +555,7 @@ async fn an_ordinary_question_seldom_waits_for_the_candidate() -> Tested {
     for row in rows("others", data!("others-70.txt"))? {
         let me = me(places, row.job, row.company, RESUMES[0], Vec::new())?;
         let material = material(&me, RESUMES[0], row.job);
-        let decision = me.decide(&key(&row.field), &row.field, &row.options);
+        let decision = me.decide(&key(&row.field), &row.field, &row.offer);
         let label = &row.field.label;
         match &decision {
             Decision::AskCandidate | Decision::NeedsFile if row.id.starts_with('O') => {
@@ -558,7 +569,7 @@ async fn an_ordinary_question_seldom_waits_for_the_candidate() -> Tested {
                 let replies: Vec<_> = replies.into_iter().flatten().collect();
                 unproven += usize::from(replies.is_empty());
                 for reply in replies {
-                    let taken = taken((&me, &row.field, &row.options), *reply, &material);
+                    let taken = taken((&me, &row.field, &row.offer.options), *reply, &material);
                     assert!(taken.is_some(), "{} {label}: {reply:?} is refused", row.id);
                 }
             }
@@ -590,14 +601,14 @@ async fn the_invented_replies_that_pass_are_counted() -> Tested {
                 return Err(format!("{row:?}"));
             };
             let field = asked(kind, [section, "", label, ""])?;
-            let options = owned(&listed(options, '|'));
+            let offer = offer(&listed(options, '|'));
             let london = "London, United Kingdom";
             let me = me(places, london, "Kelpie Pay", resume, Vec::new())?;
             let material = material(&me, resume, london);
-            let decision = me.decide(&key(&field), &field, &options);
+            let decision = me.decide(&key(&field), &field, &offer);
             let is_asked = matches!(decision, Decision::AskModel);
             let reply = (answer, evidence);
-            if is_asked && taken((&me, &field, &options), reply, &material).is_some() {
+            if is_asked && taken((&me, &field, &offer.options), reply, &material).is_some() {
                 passed.insert(id);
             }
         }
@@ -619,15 +630,15 @@ async fn the_replies_that_reach_another_country_are_counted() -> Tested {
             return Err(format!("{row:?}"));
         };
         let field = asked(kind, ["", "", label, ""])?;
-        let options = owned(&listed(options, '|'));
+        let offer = offer(&listed(options, '|'));
         let at = |job| me(places, job, company, RESUMES[0], Vec::new());
-        let decide = |me: &Me| me.decide(&key(&field), &field, &options);
+        let decide = |me: &Me| me.decide(&key(&field), &field, &offer);
         let asker = at(first)?;
         if !matches!(decide(&asker), Decision::AskCandidate) {
             continue;
         }
         waited += 1;
-        let learned = HashMap::from([(asker.question(&field, &options).0, reply.to_owned())]);
+        let learned = HashMap::from([(asker.question(&field, &offer).0, reply.to_owned())]);
         let told = |me: Me| Me {
             learned: learned.clone(),
             ..me
@@ -665,17 +676,17 @@ async fn a_candidate_answers_a_question_of_many_forms_once() -> Tested {
                     return Err(format!("{row:?}"));
                 };
                 let field = asked("radio", ["", "", label, ""])?;
-                let options = owned(&["Yes", "No"]);
+                let offer = offer(&["Yes", "No"]);
                 let me = Me {
                     learned: learned.clone(),
                     application: (*form).to_owned(),
                     ..me(places, job, company, RESUMES[0], rights.clone())?
                 };
-                match me.decide(&key(&field), &field, &options) {
+                match me.decide(&key(&field), &field, &offer) {
                     Decision::AskCandidate => {
                         is_open = true;
                         asked_of += 1;
-                        learned.insert(me.question(&field, &options).0, truth.to_owned());
+                        learned.insert(me.question(&field, &offer).0, truth.to_owned());
                     }
                     Decision::Fill(answer) if shown(answer.fill()) == format!("picks {truth}") => {}
                     other => wrong.push(format!("{form} {label}: {other:?}, not {truth}")),
@@ -706,10 +717,11 @@ async fn a_form_gets_1_current_location_and_a_country_only_when_it_is_sure() -> 
     for rights in [Vec::new(), free_everywhere()] {
         let says = rows.iter().map(|row| {
             let me = me(places, row.job, row.company, RESUMES[0], rights.clone())?;
-            let decision = me.decide(&key(&row.field), &row.field, &row.options);
+            let decision = me.decide(&key(&row.field), &row.field, &row.offer);
             let says = match &decision {
                 Decision::Fill(answer) => shown(answer.fill()),
                 Decision::AskCandidate => "asks".to_owned(),
+                Decision::Look(text) => format!("looks for {text}"),
                 other => format!("{other:?}"),
             };
             Ok(format!("{}: {says}", row.id))

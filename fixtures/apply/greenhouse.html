@@ -194,6 +194,23 @@ const fields = () => {
     ...(scenario === "unmarked" ? [text("question_11", "Which team do you want to join?", { required: true, marked: false })] : []),
     ...(scenario === "unknown" ? [text("question_12", "What is your driving licence number?", { required: true })] : []),
     ...(scenario === "permit" ? [consent("question_13", "I confirm that I am authorized to work in the country of this job")] : []),
+    ...(scenario.startsWith("legal") ? [
+      select({ id: "question_41", label: "Are you legally authorized to work in the country where this job is located?", required: true, options: YES_NO }),
+      text("question_42", "What is your nationality?", { required: true }),
+      select({ id: "question_43", label: "Haben Sie eine gültige Arbeitserlaubnis?", required: true, options: ["Ja", "Nein"] }),
+      select({ id: "question_44", label: "RTW?", required: true, options: YES_NO }),
+      text("question_45", "What are your salary expectations?", { required: true }),
+    ] : []),
+    ...(scenario.startsWith("crime") ? [heading("Criminal history"), text("question_51", "If yes, please explain", { required: true })] : []),
+    ...(scenario.startsWith("conflict") ? [heading("Conflict of interest"), text("question_51", "If yes, please explain", { required: true })] : []),
+    ...(scenario === "menu" ? [select({ id: "question_61", label: "What is your work authorization status in the country of this job?", required: true, load: async () => {
+      await drawnSoon();
+      return state.has("question_4") ? ["Citizen or national", "Permit holder", "Other"] : ["Citizen", "Permit", "Other"];
+    } })] : []),
+    ...(scenario === "late" ? [select({ id: "question_71", label: "Do you have the right to work in the country where this job is located?", required: true, load: async (typed) => {
+      await drawnSoon();
+      return typed ? ["Yes, with sponsorship from the employer", "No"].filter((one) => wanted(one, typed)) : [];
+    } })] : []),
     ...(scenario === "account" ? [make('<div><label for="password">Password*</label><input type="password" id="password" required></div>')] : []),
     eeo,
     consent("gdpr_demographic_data_consent_given_1", "By checking this box, I consent to Kelpie Pay processing the answers I gave above."),

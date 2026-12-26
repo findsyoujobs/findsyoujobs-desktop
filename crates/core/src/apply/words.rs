@@ -186,6 +186,8 @@ pub(super) enum Want {
     Level(Level),
     /// The option with exactly these words, or the shortest one that starts with them.
     Named(String),
+    /// The option with exactly this text, or the only one with exactly these words.
+    Exactly(String),
     /// The first of these that an option has.
     FirstOf(&'static [&'static str]),
     /// A place: the city, then the words that tell it from others of its name.
@@ -232,6 +234,11 @@ impl Want {
             }
             Self::Level(level) => first(&said, |option| Level::of(&option.0) == Some(*level)),
             Self::Named(name) => named(&said, name),
+            Self::Exactly(text) => {
+                let same = options.iter().position(|option| option == text);
+                let text = Said::new(text);
+                same.or_else(|| only(&said, |option| !text.key().is_empty() && *option == text))
+            }
             Self::FirstOf(names) => names
                 .iter()
                 .find_map(|name| first(&said, |option| option.has(name))),

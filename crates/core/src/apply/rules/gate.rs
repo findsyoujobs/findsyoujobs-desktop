@@ -9,6 +9,22 @@ use findsyoujobs_store::apply::Source;
 use super::Fill;
 use super::reader::{Permit, Read};
 use crate::apply::ask::Checked;
+use crate::apply::words::Want;
+
+/// 1 option of a list, in the form's own words. Only a look in what the list offers makes one, so an
+/// answer never names an option that the app did not read.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(in crate::apply) struct Offered(String);
+
+impl Offered {
+    pub fn by(want: &Want, options: &[String]) -> Option<Self> {
+        want.among(options).map(|at| Self(options[at].clone()))
+    }
+
+    pub fn label(&self) -> &str {
+        &self.0
+    }
+}
 
 /// Why an answer may leave the app.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -65,6 +81,11 @@ impl Gated {
     pub(super) fn resume(_: Read, fill: Fill) -> Self {
         let proof = Proof::Resume;
         Self { fill, proof }
+    }
+
+    /// Takes out a text that the form wrote on its own.
+    pub fn nothing() -> Self {
+        Self::own(Fill::Text(String::new()), Source::LeftEmpty)
     }
 
     pub fn model(answer: Checked) -> Self {
