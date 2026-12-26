@@ -52,6 +52,12 @@
     "read_none": "La app no pudo leer ninguna de las {{number}} bolsas de empleo.",
     "kept": "Los empleos de abajo son de la búsqueda del {{when}}.",
     "unread": "Fuentes no leídas del todo: {{number}}. La próxima búsqueda las lee de nuevo.",
+    "unread_title": "Fuentes no leídas del todo",
+    "search_old": "Cambiaste lo que buscas después de esta búsqueda. La próxima encuentra los empleos que encajan.",
+    "gone": "Empleos que salieron de esta lista porque no encajan: {{number}}.",
+    "no_title": "Ningún anuncio tiene el puesto “{{title}}”.",
+    "title_elsewhere": "Ningún empleo de “{{title}}” encaja con el resto de lo que buscas. Anuncios con ese puesto: {{number}}.",
+    "instead": "Buscar {{title}} en su lugar",
     "scan": "Buscar ahora",
     "companies": "Empresas que sigues",
     "search": "Buscar empleos",
@@ -63,15 +69,18 @@
       "all": "Todos",
       "new": "Nuevos",
       "closed": "Cerrados",
-      "trashed": "Papelera"
+      "trashed": "Papelera",
+      "left_out": "Descartados"
     },
     "chip": {
       "new": "Nuevo",
       "closed": "Cerrado",
       "trashed": "En la papelera",
-      "duplicate": "Duplicado"
+      "duplicate": "Duplicado",
+      "misses": "No encaja: {{part}}"
     },
     "older": "Mostrar empleos más antiguos",
+    "older_hide": "Ocultar empleos más antiguos",
     "older_tip": "Empleos más antiguos: publicados hace más de 14 días",
     "folded": "Publicados hace más de 14 días: {{number}}",
     "empty": "Aún no hay empleos",
@@ -88,6 +97,9 @@
     "within": "Publicado en",
     "any": "Cualquiera",
     "where": "Dónde trabajas",
+    "no_place": "No indica el lugar",
+    "no_country": "No indica el país",
+    "where_stay": "Los empleos que no dicen dónde se trabaja no se quitan.",
     "without": "Sin {{place}}",
     "workplace": {
       "remote": "Remoto",
@@ -139,7 +151,11 @@
       "apply": "La candidatura no empezó"
     },
     "follow": {
-      "link": "Enlace a la página de empleos de una empresa",
+      "link": "Nombre de una empresa o enlace a su página de empleos",
+      "kinds": "La app lee páginas de empleo en {{boards}}.",
+      "now": "Ahora sigues a {{company}}.",
+      "already": "Ya sigues a {{company}}.",
+      "stopped": "Ya no sigues a {{company}}. Sus empleos se quedan en tu lista.",
       "add": "Seguir",
       "stop": "Dejar de seguir",
       "stop_company": "Dejar de seguir a {{company}}",
@@ -176,6 +192,7 @@
       "old": "El anuncio o tu currículum cambió después de esta puntuación",
       "failed": "El último intento de puntuar este empleo falló",
       "at_least": "Puntuación mínima",
+      "stay": "Los empleos sin puntuación no se quitan.",
       "chip": "Puntuación {{score}} o más",
       "waits": "La puntuación espera, {{done}} de {{total}} empleos"
     },
@@ -388,6 +405,7 @@
     "any_place": "Sin ningún lugar aquí, vale cualquier lugar.",
     "typed": "Añadir “{{text}}” tal como lo escribiste",
     "too_long": "Una entrada puede tener {{number}} caracteres como máximo. Acórtala para añadirla.",
+    "too_short": "Escribe al menos 2 letras.",
     "remove": "Quitar {{name}}",
     "add": "Añadir {{name}}",
     "suggestions": "Sugerencias",
@@ -435,7 +453,7 @@
     "add_word": "Añade una palabra",
     "unopened": "Tu búsqueda de empleo no se abrió",
     "unsaved": "Tu búsqueda de empleo no se guardó",
-    "next_scan": "Se guarda cuando lo cambias. La próxima búsqueda lo usa."
+    "next_scan": "Se guarda cuando lo cambias. Los empleos que no encajan salen de tu lista al momento, y la próxima búsqueda encuentra otros."
   },
   "settings": {
     "sections": "Secciones de ajustes",
@@ -683,11 +701,14 @@
     "text_not_utf8": "La app no pudo leer las letras de este archivo de texto. Guárdalo como UTF-8.",
     "pages_no_preview": "Este archivo de Pages no tiene vista previa. Expórtalo desde Pages como PDF.",
     "pdf_no_text": "Este PDF tiene imágenes de texto, no texto. Expórtalo de nuevo desde el programa con el que se creó.",
-    "board_unknown": "La app no puede leer una bolsa de empleo en este enlace.",
+    "board_unknown": "La app no conoce ninguna página de empleos con este nombre o enlace. Abre 1 anuncio de la empresa y pega aquí su dirección.",
     "board_closed": "Esta bolsa de empleo está cerrada o no existe.",
     "board_unreachable": "La app no pudo conectarse a esta bolsa de empleo.",
     "board_busy": "Esta bolsa de empleo pidió a la app que espere. Vuelve a intentarlo más tarde.",
     "board_unreadable": "La app no pudo leer lo que envió esta bolsa de empleo.",
+    "board_timed_out": "Esta bolsa de empleo tardó demasiado en responder.",
+    "board_refused": "Esta bolsa de empleo rechazó la app.",
+    "board_incomplete": "Esta bolsa de empleo tiene más ofertas de las que mostró a la app.",
     "no_identity": "Nada aquí indica cuál es el empleo. Añade el enlace o pega el texto de la oferta.",
     "not_a_web_link": "Esto no es un enlace a una página web. Cópialo de la barra de direcciones del navegador.",
     "already_tracked": "Este empleo ya está en tus candidaturas.",

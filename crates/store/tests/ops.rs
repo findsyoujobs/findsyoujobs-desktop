@@ -1,7 +1,7 @@
 use std::error::Error;
 
 use findsyoujobs_store::ops::{self, End, Filter, New, RequestedBy, State, Subject};
-use findsyoujobs_store::{MIGRATIONS, StoreError};
+use findsyoujobs_store::{MIGRATIONS, StoreError, add_functions};
 use rusqlite::Connection;
 use serde_json::{Value, json};
 use tempfile::TempDir;
@@ -23,6 +23,7 @@ impl Queue {
     fn open() -> Result<Self, Box<dyn Error>> {
         let folder = TempDir::new()?;
         let db = Connection::open(folder.path().join("ops.sqlite"))?;
+        add_functions(&db)?;
         for migration in MIGRATIONS {
             db.execute_batch(migration)?;
         }

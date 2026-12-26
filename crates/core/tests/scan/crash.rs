@@ -32,11 +32,11 @@ fn boards() -> Boards {
 #[tokio::main(flavor = "current_thread")]
 async fn scan_and_die(folder: &Path) -> Outcome {
     let server = boards().serve().await?;
-    let (ctx, _seam) = core(folder, server.http()?, NOW)?;
+    let (ctx, _seam) = core(folder, server.network(), NOW)?;
     keep_boards(&ctx, &[]).await?;
     let dispatcher = Dispatcher::start(ACTIONS, || ctx.clone())?;
     dispatcher
-        .dispatch("sources.follow", json!({ "url": GREENHOUSE }))
+        .dispatch("sources.follow", json!({ "company": GREENHOUSE }))
         .await?;
     ctx.store.before_commit(|db| {
         if db.query_row("SELECT EXISTS (SELECT 1 FROM jobs)", [], |row| row.get(0)) == Ok(true) {

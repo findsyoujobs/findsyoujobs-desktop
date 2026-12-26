@@ -10,7 +10,7 @@ use rusqlite::{Connection, ErrorCode, OpenFlags};
 
 use crate::backup::back_up;
 use crate::migrate::migrate;
-use crate::{StoreError, database, version};
+use crate::{StoreError, add_functions, database, version};
 
 const WRITER_PRAGMAS: &str = "
     PRAGMA journal_mode = WAL;
@@ -62,6 +62,7 @@ pub(crate) fn reader(folder: &Path) -> rusqlite::Result<Connection> {
 fn connect(folder: &Path, access: OpenFlags, pragmas: &str) -> rusqlite::Result<Connection> {
     let db = Connection::open_with_flags(database(folder), access)?;
     db.execute_batch(pragmas)?;
+    add_functions(&db)?;
     Ok(db)
 }
 

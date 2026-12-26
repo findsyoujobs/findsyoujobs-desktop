@@ -151,7 +151,7 @@ async fn a_changed_posting_leaves_the_trash_and_the_application_as_the_user_left
     let list = app.call("jobs.list", json!({})).await?;
     assert_eq!(
         list["counts"],
-        json!({ "all": 0, "new": 0, "closed": 0, "trashed": 1 })
+        json!({ "all": 0, "new": 0, "closed": 0, "trashed": 1, "left_out": 0 })
     );
     Ok(())
 }
@@ -246,5 +246,75 @@ async fn every_way_a_job_is_kept_or_changed_fills_the_words_a_search_looks_in() 
             row("Typed one", "typed one acme"),
         ]
     );
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_search_finds_a_changed_posting_by_its_new_words_alone() -> Outcome {
+    let boards = Boards::default();
+    boards.list(
+        GREENHOUSE_API,
+        &[engineer("Engineer", "Pune", "You run Redis.")],
+    );
+    let app = App::open(boards).await?;
+    app.follow(&[GREENHOUSE]).await?;
+    app.scan().await?;
+    let found = async |search: &str| app.titles(json!({ "search": search })).await;
+    assert_eq!(found("redis").await?, ["Engineer"]);
+    assert_eq!(found("poona").await?, ["Engineer"]);
+    app.boards.list(
+        GREENHOUSE_API,
+        &[engineer("Engineer", "Berlin", "You run Kafka.")],
+    );
+    app.scan().await?;
+    for (search, expected) in [
+        ("redis", vec![]),
+        ("poona", vec![]),
+        ("kafka", vec!["Engineer"]),
+        ("berlin", vec!["Engineer"]),
+    ] {
+        assert_eq!(found(search).await?, expected, "{search}");
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_posting_whose_text_alone_changes_stays_in_step_with_the_search() -> Outcome {
+    let boards = Boards::default();
+    let saying = |text: &str| [engineer("Engineer", "Pune", text)];
+    boards.list(GREENHOUSE_API, &saying("You run Redis. Rustの実践"));
+    let app = App::open(boards).await?;
+    app.follow(&[GREENHOUSE]).await?;
+    app.scan().await?;
+    let found = async |search: &str| app.titles(json!({ "search": search })).await;
+    for word in ["redis", "rust", "実践"] {
+        assert_eq!(found(word).await?, ["Engineer"], "{word}");
+    }
+    for (text, now, before) in [
+        (
+            "You run Kafka. Goの開発",
+            ["kafka", "go", "開発"],
+            ["redis", "rust", "実践"],
+        ),
+        (
+            "You run Spark in plain words.",
+            ["spark", "run", "plain"],
+            ["kafka", "go", "開発"],
+        ),
+        (
+            "You run Flink. Elmの保守",
+            ["flink", "elm", "保守"],
+            ["spark", "plain", "開発"],
+        ),
+    ] {
+        app.boards.list(GREENHOUSE_API, &saying(text));
+        app.scan().await?;
+        for word in now {
+            assert_eq!(found(word).await?, ["Engineer"], "{word} of {text}");
+        }
+        for word in before {
+            assert_eq!(found(word).await?, [""; 0], "{word} before {text}");
+        }
+    }
     Ok(())
 }

@@ -280,6 +280,7 @@ export function Wanted({ shell, store, models, fix, inOnboarding = false, noRead
                   )
                 }
                 splits
+                needsWord
                 items={prefs.titles}
                 words={(title) => title}
                 typed={(text) => text}

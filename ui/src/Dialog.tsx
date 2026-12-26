@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Icon } from "./icons";
 
 type Props = { name: string; panel: string; popover?: boolean; close: () => void; children: ReactNode };
 
@@ -28,5 +29,22 @@ export function Dialog({ name, panel, popover = false, close, children }: Props)
     >
       <div className={`bg-panel shadow-winSh ${popover ? "" : "flex max-h-full min-h-0 flex-col overflow-hidden"} ${panel}`}>{children}</div>
     </dialog>
+  );
+}
+
+/** A window in the middle of the screen, with its name at the top beside the button that closes it. */
+export function TitledDialog({ name, closes, close, children }: Pick<Props, "name" | "close" | "children"> & { closes: string }) {
+  return (
+    <Dialog name={name} close={close} panel="w-full max-w-[620px] rounded-[18px]">
+      <div className="flex min-h-0 flex-col gap-4 p-6">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-[18px] font-extrabold tracking-[-0.01em]">{name}</h2>
+          <button type="button" aria-label={closes} title={closes} onClick={close} className="grid size-[34px] place-items-center rounded-[9px] bg-fill text-ink2">
+            <Icon name="x" size={16} />
+          </button>
+        </div>
+        {children}
+      </div>
+    </Dialog>
   );
 }

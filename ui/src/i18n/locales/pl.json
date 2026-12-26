@@ -52,6 +52,12 @@
     "read_none": "Aplikacja nie mogła odczytać żadnej z {{number}} tablic ofert pracy.",
     "kept": "Oferty poniżej pochodzą z wyszukiwania z {{when}}.",
     "unread": "Źródła nieodczytane w całości: {{number}}. Następne wyszukiwanie odczyta je ponownie.",
+    "unread_title": "Źródła nieodczytane w całości",
+    "search_old": "Po tym wyszukiwaniu zmieniło się to, czego szukasz. Następne znajdzie pasujące oferty.",
+    "gone": "Oferty, które zniknęły z tej listy, bo nie pasują: {{number}}.",
+    "no_title": "Żadne ogłoszenie nie ma stanowiska „{{title}}”.",
+    "title_elsewhere": "Żadna oferta na „{{title}}” nie pasuje do reszty tego, czego szukasz. Ogłoszenia z tym stanowiskiem: {{number}}.",
+    "instead": "Szukaj zamiast tego: {{title}}",
     "scan": "Szukaj teraz",
     "companies": "Obserwowane firmy",
     "search": "Szukaj ofert",
@@ -63,15 +69,18 @@
       "all": "Wszystkie",
       "new": "Nowe",
       "closed": "Zamknięte",
-      "trashed": "Kosz"
+      "trashed": "Kosz",
+      "left_out": "Pominięte"
     },
     "chip": {
       "new": "Nowa",
       "closed": "Zamknięta",
       "trashed": "W koszu",
-      "duplicate": "Duplikat"
+      "duplicate": "Duplikat",
+      "misses": "Nie pasuje: {{part}}"
     },
     "older": "Pokaż starsze oferty",
+    "older_hide": "Ukryj starsze oferty",
     "older_tip": "Starsze oferty: dodane ponad 14 dni temu",
     "folded": "Dodane ponad 14 dni temu: {{number}}",
     "empty": "Jeszcze nie ma ofert",
@@ -88,6 +97,9 @@
     "within": "Dodana w ciągu",
     "any": "Dowolnie",
     "where": "Miejsce pracy",
+    "no_place": "Nie podano miejsca",
+    "no_country": "Nie podano kraju",
+    "where_stay": "Oferty bez podanego miejsca pracy zostają.",
     "without": "Bez: {{place}}",
     "workplace": {
       "remote": "Zdalnie",
@@ -139,7 +151,11 @@
       "apply": "Zgłoszenie się nie rozpoczęło"
     },
     "follow": {
-      "link": "Link do strony z ofertami firmy",
+      "link": "Nazwa firmy albo link do jej strony z ofertami",
+      "kinds": "Aplikacja czyta strony z ofertami w {{boards}}.",
+      "now": "Obserwujesz teraz firmę {{company}}.",
+      "already": "Już obserwujesz firmę {{company}}.",
+      "stopped": "Nie obserwujesz już firmy {{company}}. Jej oferty zostają na liście.",
       "add": "Obserwuj",
       "stop": "Przestań obserwować",
       "stop_company": "Przestań obserwować {{company}}",
@@ -176,6 +192,7 @@
       "old": "Ogłoszenie lub Twoje CV zmieniło się po tej ocenie",
       "failed": "Ostatnia próba oceny tej oferty się nie udała",
       "at_least": "Wynik co najmniej",
+      "stay": "Oferty bez wyniku zostają.",
       "chip": "Wynik od {{score}}",
       "waits": "Ocenianie czeka, {{done}} z {{total}} ofert"
     },
@@ -388,6 +405,7 @@
     "any_place": "Bez miejsca na liście pasuje każde miejsce.",
     "typed": "Dodaj „{{text}}” tak, jak wpisano",
     "too_long": "Wpis może mieć najwyżej {{number}} znaków. Skróć go, aby go dodać.",
+    "too_short": "Wpisz co najmniej 2 litery.",
     "remove": "Usuń: {{name}}",
     "add": "Dodaj: {{name}}",
     "suggestions": "Podpowiedzi",
@@ -435,7 +453,7 @@
     "add_word": "Dodaj słowo",
     "unopened": "Ustawienia szukania pracy się nie otworzyły",
     "unsaved": "Ustawienia szukania pracy nie zostały zapisane",
-    "next_scan": "Zapisywane przy każdej zmianie. Użyje ich następne wyszukiwanie."
+    "next_scan": "Zapisywane przy każdej zmianie. Oferty, które nie pasują, od razu znikają z listy, a następne wyszukiwanie znajdzie nowe."
   },
   "settings": {
     "sections": "Sekcje ustawień",
@@ -683,11 +701,14 @@
     "text_not_utf8": "Aplikacja nie mogła odczytać liter z tego pliku tekstowego. Zapisz go jako UTF-8.",
     "pages_no_preview": "Ten plik Pages nie ma podglądu. Wyeksportuj go z Pages jako PDF.",
     "pdf_no_text": "Ten PDF zawiera obrazy tekstu, a nie tekst. Wyeksportuj go ponownie z programu, w którym powstał.",
-    "board_unknown": "Aplikacja nie może odczytać tablicy ofert pracy pod tym linkiem.",
+    "board_unknown": "Aplikacja nie zna strony z ofertami o tej nazwie ani pod tym linkiem. Otwórz 1 ogłoszenie firmy i wklej tutaj jego adres.",
     "board_closed": "Ta tablica ofert pracy jest zamknięta albo nie istnieje.",
     "board_unreachable": "Aplikacja nie mogła połączyć się z tą tablicą ofert pracy.",
     "board_busy": "Ta tablica ofert pracy poprosiła aplikację, żeby zaczekała. Spróbuj ponownie później.",
     "board_unreadable": "Aplikacja nie mogła odczytać tego, co wysłała ta tablica ofert pracy.",
+    "board_timed_out": "Ta tablica ofert pracy zbyt długo nie odpowiadała.",
+    "board_refused": "Ta tablica ofert pracy odrzuciła aplikację.",
+    "board_incomplete": "Ta tablica ofert pracy ma więcej ofert, niż pokazała aplikacji.",
     "no_identity": "Nic tu nie mówi, o jaką pracę chodzi. Dodaj link albo wklej tekst ogłoszenia.",
     "not_a_web_link": "To nie jest link do strony internetowej. Skopiuj go z paska adresu przeglądarki.",
     "already_tracked": "Ta praca jest już w twoich aplikacjach.",

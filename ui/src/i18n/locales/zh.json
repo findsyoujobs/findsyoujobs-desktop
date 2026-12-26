@@ -52,6 +52,12 @@
     "read_none": "应用无法读取 {{number}} 个招聘网站中的任何一个。",
     "kept": "下面的职位来自 {{when}} 的扫描。",
     "unread": "未能完整读取的来源:{{number}}。下次扫描会重新读取。",
+    "unread_title": "未能完整读取的来源",
+    "search_old": "这次扫描之后，你的求职条件有更改。下次扫描会查找符合条件的职位。",
+    "gone": "因不符合条件而离开此列表的职位：{{number}}。",
+    "no_title": "没有招聘信息使用职位名称“{{title}}”。",
+    "title_elsewhere": "没有“{{title}}”职位符合你的其他求职条件。使用该名称的招聘信息：{{number}}。",
+    "instead": "改为查找 {{title}}",
     "scan": "立即扫描",
     "companies": "你关注的公司",
     "search": "搜索职位",
@@ -63,15 +69,18 @@
       "all": "全部",
       "new": "新职位",
       "closed": "已关闭",
-      "trashed": "回收站"
+      "trashed": "回收站",
+      "left_out": "已略过"
     },
     "chip": {
       "new": "新",
       "closed": "已关闭",
       "trashed": "在回收站",
-      "duplicate": "重复"
+      "duplicate": "重复",
+      "misses": "不符合：{{part}}"
     },
     "older": "显示较早的职位",
+    "older_hide": "隐藏较早的职位",
     "older_tip": "较早的职位:发布超过 14 天",
     "folded": "发布超过 14 天:{{number}}",
     "empty": "还没有职位",
@@ -88,6 +97,9 @@
     "within": "发布时间不超过",
     "any": "不限",
     "where": "工作地点",
+    "no_place": "未写明地点",
+    "no_country": "未写明国家",
+    "where_stay": "没有写明工作地点的职位会保留。",
     "without": "不含{{place}}",
     "workplace": {
       "remote": "远程",
@@ -139,7 +151,11 @@
       "apply": "申请没有开始"
     },
     "follow": {
-      "link": "公司招聘网站的链接",
+      "link": "公司名称，或其招聘网站的链接",
+      "kinds": "应用可以读取以下平台的招聘网站：{{boards}}。",
+      "now": "你现在关注了 {{company}}。",
+      "already": "你已经关注了 {{company}}。",
+      "stopped": "你不再关注 {{company}}。它的职位会留在列表中。",
       "add": "关注",
       "stop": "取消关注",
       "stop_company": "取消关注 {{company}}",
@@ -176,6 +192,7 @@
       "old": "此次评分后，招聘内容或您的简历有变化",
       "failed": "上次为此职位评分失败",
       "at_least": "最低分数",
+      "stay": "还没有分数的职位会保留。",
       "chip": "{{score}} 分以上",
       "waits": "评分正在等待，{{done}}/{{total}} 个职位"
     },
@@ -388,6 +405,7 @@
     "any_place": "这里没有地点时，任何地点都可以。",
     "typed": "按输入内容添加“{{text}}”",
     "too_long": "每一项最多 {{number}} 个字符。请缩短后再添加。",
+    "too_short": "请至少输入 2 个字符。",
     "remove": "移除{{name}}",
     "add": "添加{{name}}",
     "suggestions": "建议",
@@ -435,7 +453,7 @@
     "add_word": "添加词",
     "unopened": "你的求职条件未能打开",
     "unsaved": "你的求职条件未保存",
-    "next_scan": "更改后立即保存，下次扫描时使用。"
+    "next_scan": "更改后立即保存。不符合条件的职位会马上离开列表，下次扫描会查找新职位。"
   },
   "settings": {
     "sections": "设置分类",
@@ -683,11 +701,14 @@
     "text_not_utf8": "应用无法读取这个文本文件里的文字。请把它保存为 UTF-8。",
     "pages_no_preview": "这个 Pages 文件里没有预览。请从 Pages 导出为 PDF。",
     "pdf_no_text": "这个 PDF 里是文字的图片，不是文字。请用制作它的软件重新导出。",
-    "board_unknown": "应用无法读取此链接的招聘网站。",
+    "board_unknown": "应用找不到此名称或链接对应的招聘网站。请打开该公司的 1 个职位，把它的网址粘贴到这里。",
     "board_closed": "这个招聘网站已关闭，或者不存在。",
     "board_unreachable": "应用无法连接到这个招聘网站。",
     "board_busy": "这个招聘网站要求应用等待。请稍后再试。",
     "board_unreadable": "应用无法读取这个招聘网站发来的内容。",
+    "board_timed_out": "这个招聘网站响应时间过长。",
+    "board_refused": "这个招聘网站拒绝了应用。",
+    "board_incomplete": "这个招聘网站的职位比它向应用显示的更多。",
     "no_identity": "这里没有说明是哪个职位。请添加链接,或粘贴职位正文。",
     "not_a_web_link": "这不是网页链接。请从浏览器的地址栏复制。",
     "already_tracked": "这个职位已在你的申请中。",

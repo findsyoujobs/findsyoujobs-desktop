@@ -412,6 +412,111 @@ async fn ashby() -> Checked {
 }
 
 #[tokio::test]
+async fn a_place_text_that_names_no_place_gets_the_one_that_the_board_states_beside_it() -> Checked
+{
+    let address = |city: Option<&str>, country: &str| {
+        let address = serde_json::json!({ "addressLocality": city, "addressCountry": country });
+        serde_json::json!({ "postalAddress": address })
+    };
+    let mut ashby: serde_json::Value = serde_json::from_str(&fixture("ashby.json")?)?;
+    for (at, (location, address)) in [
+        ("HQ", address(Some("Mountain View"), "United States")),
+        ("Remote", address(None, "United States")),
+        ("Global", address(None, "United States")),
+        ("Remote", serde_json::Value::Null),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        ashby["jobs"][at]["location"] = location.into();
+        ashby["jobs"][at]["address"] = address;
+        ashby["jobs"][at]["secondaryLocations"] = serde_json::json!([]);
+    }
+    let mut lever: serde_json::Value = serde_json::from_str(&fixture("lever.json")?)?;
+    for (at, (location, country)) in [
+        ("Remote", serde_json::json!("US")),
+        ("Remote; Canada", serde_json::json!("US")),
+        ("Anywhere", serde_json::json!("US")),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        lever[at]["categories"]["allLocations"] = serde_json::json!([location]);
+        lever[at]["country"] = country;
+    }
+    for (board, api, page, reads) in [
+        (
+            "https://jobs.ashbyhq.com/langchain",
+            "api.ashbyhq.com/posting-api/job-board/langchain?includeCompensation=true",
+            ashby,
+            vec![
+                "HQ, Mountain View, United States",
+                "Remote, United States",
+                "Global",
+                "Remote",
+            ],
+        ),
+        (
+            "https://jobs.lever.co/palantir",
+            "api.lever.co/v0/postings/palantir?mode=json",
+            lever,
+            vec!["Remote, US", "Remote; Canada", "Anywhere"],
+        ),
+    ] {
+        let site = site(&[(api, page.to_string())]).await?;
+        let listing = list(board, &site.http).await??;
+        let places = listing.postings.iter();
+        let places: Vec<&str> = places.map(|posting| &*posting.location_text).collect();
+        assert_eq!(places, reads);
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_workday_place_gets_the_country_that_the_page_states_beside_it() -> Checked {
+    let board = "https://nvidia.wd5.myworkdayjobs.com/jobs";
+    let api = "nvidia.wd5.myworkdayjobs.com/wday/cxs/nvidia/jobs/job/1";
+    let gb = "United Kingdom";
+    let us = "United States of America";
+    for (location, more, country, reads) in [
+        (
+            Some("Farringdon"),
+            vec![],
+            Some(gb),
+            "Farringdon, United Kingdom",
+        ),
+        (
+            Some("McLean, VA"),
+            vec!["Richmond, VA"],
+            Some(us),
+            "McLean, VA, United States of America; Richmond, VA",
+        ),
+        (Some("Remote"), vec![], Some("India"), "Remote, India"),
+        (Some("India - Pune"), vec![], Some("India"), "India - Pune"),
+        (Some("Penang"), vec![], None, "Penang"),
+        (None, vec![], Some(gb), gb),
+        (None, vec![], None, ""),
+    ] {
+        let mut page: serde_json::Value = serde_json::from_str(&fixture("workday-detail.json")?)?;
+        let info = &mut page["jobPostingInfo"];
+        info["location"] = serde_json::json!(location);
+        info["additionalLocations"] = serde_json::json!(more);
+        info["country"] = match country {
+            Some(name) => serde_json::json!({ "descriptor": name }),
+            None => serde_json::Value::Null,
+        };
+        let site = site(&[(api, page.to_string())]).await?;
+        let listed = Posting {
+            url: Some(format!("{board}/job/1")),
+            ..Posting::default()
+        };
+        let whole = Board::find(board)?.detail(listed, &site.http).await?;
+        assert_eq!(whole.location_text, reads, "{location:?} {country:?}");
+    }
+    Ok(())
+}
+
+#[tokio::test]
 async fn workday_and_its_detail() -> Checked {
     let job = "/NVIDIAExternalCareerSite/job/Israel-Tel-Aviv/Senior-AI-Networking-Software-Engineer_JR2032317";
     let site = site(&[

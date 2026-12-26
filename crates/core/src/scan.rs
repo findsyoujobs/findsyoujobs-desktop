@@ -1,10 +1,11 @@
-use std::collections::HashSet;
+use std::collections::{HashSet, VecDeque};
 use std::iter;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::Ordering;
+use std::time::Duration;
 
-use findsyoujobs_sources::board::Board;
-use findsyoujobs_sources::filters::{Preferences, hidden_by};
+use findsyoujobs_sources::board::{Board, Listing};
+use findsyoujobs_sources::filters::named;
 use findsyoujobs_sources::http::SourceError;
 use findsyoujobs_sources::identity::{JobKey, fingerprint, is_duplicate, role_key};
 use findsyoujobs_sources::posting::{Posting, Workplace};
@@ -16,15 +17,16 @@ use findsyoujobs_store::sources::{self, Source};
 use findsyoujobs_store::{Connection, StoreError};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use tokio::task::JoinSet;
+use tokio::task::{JoinError, JoinSet};
 
 use crate::app::NoInput;
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
-use crate::places::{self, Index};
-use crate::prefs;
+use crate::places::{self, WantedPlace};
 use crate::runner::kinds::OpCtx;
 use crate::runner::{self, ListInput, Operation, OperationInput};
+use crate::search::{self, Search};
+use crate::titles;
 
 /// The kind of operation a scan is.
 pub const KIND: &str = "scan";
@@ -32,6 +34,9 @@ pub const KIND: &str = "scan";
 const BOARDS_AT_ONCE: usize = 8;
 /// When a scan reaches none of this many boards, the network is gone and it asks no more of them.
 const BOARDS_TO_FIND_A_NETWORK: usize = 16;
+const TRIES_A_BOARD: u32 = 2;
+/// A scan waits at most this long in all for 1 board whose host asks for pauses.
+const LONGEST_WAIT: Duration = Duration::from_mins(5);
 const DESCRIPTIONS_A_BOARD: usize = 100;
 /// A scan reads the page of a job the app has at most this often, in milliseconds.
 const PAGE_READ_EVERY: i64 = 24 * 60 * 60 * 1_000;
@@ -42,19 +47,32 @@ const JOBS_A_WRITE: usize = 200;
 #[derive(Serialize, Deserialize)]
 pub struct ScanReport {
     pub boards: Vec<BoardReport>,
+    /// The titles and the places the scan looked for.
+    pub titles: Vec<FoundTitle>,
+    pub places: Vec<WantedPlace>,
 }
 
 impl ScanReport {
-    pub fn unread(&self) -> u32 {
-        let boards = self.boards.iter();
-        boards.filter(|board| board.failure.is_some()).count() as u32
-    }
-
-    /// Whether every board failed before it listed a job, so the scan says nothing about jobs.
+    /// Whether every board failed before it listed a job the app can read, so the scan says nothing about jobs.
     pub fn read_none(&self) -> bool {
         let mut boards = self.boards.iter();
-        !self.boards.is_empty() && boards.all(|board| board.failure.is_some() && board.fetched == 0)
+        !self.boards.is_empty()
+            && boards.all(|board| {
+                board.failure.is_some() && board.fetched as usize == board.dropped.len()
+            })
     }
+}
+
+/// What a scan found for 1 of the titles the user wants.
+#[derive(Serialize, Deserialize)]
+pub struct FoundTitle {
+    pub title: String,
+    /// The postings of every board that name it, wherever the job is.
+    pub postings: u32,
+    /// The open jobs in the app that name it and fit the rest of the search.
+    pub jobs: u32,
+    /// Up to 3 titles like it, when no job fits.
+    pub nearest: Vec<String>,
 }
 
 /// What a scan did with 1 job board. Each job it fetched is inserted, seen again, waiting, dropped or
@@ -76,6 +94,9 @@ pub struct BoardReport {
     pub closed: u32,
     /// Why the app did not read the whole board, or null when it did.
     pub failure: Option<BoardFailure>,
+    /// How many of its postings name each wanted title.
+    #[serde(skip)]
+    pub named: Vec<u32>,
 }
 
 /// A job the board listed and the app did not keep, or 1 it has whose page it could not read again.
@@ -99,22 +120,6 @@ impl BoardReport {
             Why::New => self.waiting += 1,
             Why::Renamed | Why::Aged(_) => self.seen_again += 1,
         }
-    }
-}
-
-/// What decides whether a scan keeps a new job, and how many it has kept.
-struct Search {
-    preferences: Preferences,
-    places: &'static Index,
-    now: i64,
-    /// The new jobs of every board, those still being read too, so the live count is that of the list.
-    found: AtomicU32,
-}
-
-impl Search {
-    fn wants(&self, posting: &Posting) -> bool {
-        self.places
-            .with_filter(|places| hidden_by(posting, &self.preferences, places, self.now).is_none())
     }
 }
 
@@ -166,30 +171,75 @@ pub async fn recover(ctx: &Ctx) -> Result<(), CoreError> {
     Ok(())
 }
 
-/// Reads every board that is turned on, until the candidate cancels. What it kept by then stays.
+/// Reads every board that is turned on, until the candidate cancels. What it kept by then stays. At its end
+/// it checks every job once more, because a board can change a job and the user their search meanwhile.
 pub(crate) async fn scan(ctx: OpCtx, _input: NoInput) -> Result<ScanReport, CoreError> {
-    tokio::select! {
-        report = read_boards(&ctx) => report,
+    let store = &ctx.core.store;
+    let (index, now) = (places::index().await?, ctx.core.clock.now());
+    let search = store.read(move |db| Ok(Search::read(db, index, now)));
+    let search = Arc::new(search.await??);
+    let boards = tokio::select! {
+        boards = read_boards(&ctx, &search) => boards,
         () = ctx.cancel.cancelled() => Err(CoreError::new(ErrorCode::Cancelled, "the scan stopped")),
+    };
+    let checked = store.write(move |db| Ok((search::check(db, index), jobs::open_titles(db)?)));
+    let (checked, open) = checked.await?;
+    checked?;
+    let boards = boards?;
+    Ok(ScanReport {
+        titles: found_titles(search.titles(), &boards, &open).await?,
+        places: search.places.clone(),
+        boards,
+    })
+}
+
+async fn found_titles(
+    wanted: &[String],
+    boards: &[BoardReport],
+    open: &[String],
+) -> Result<Vec<FoundTitle>, CoreError> {
+    let mut jobs = vec![0; wanted.len()];
+    for title in open {
+        count(&mut jobs, &named(title, wanted));
+    }
+    let mut found = Vec::new();
+    for (at, (title, jobs)) in wanted.iter().zip(jobs).enumerate() {
+        found.push(FoundTitle {
+            title: title.clone(),
+            postings: boards.iter().filter_map(|board| board.named.get(at)).sum(),
+            jobs,
+            nearest: match jobs {
+                0 => titles::nearest(title.clone()).await?,
+                _ => Vec::new(),
+            },
+        });
+    }
+    Ok(found)
+}
+
+fn count(counts: &mut [u32], named: &[bool]) {
+    for (count, is_named) in counts.iter_mut().zip(named) {
+        *count += u32::from(*is_named);
     }
 }
 
-async fn read_boards(ctx: &OpCtx) -> Result<ScanReport, CoreError> {
+async fn read_boards(ctx: &OpCtx, search: &Arc<Search>) -> Result<Vec<BoardReport>, CoreError> {
     let core = &ctx.core;
-    let search = Arc::new(Search {
-        preferences: prefs::wanted(core).await?,
-        places: places::index().await?,
-        now: core.clock.now(),
-        found: AtomicU32::new(0),
-    });
     let sources = core.store.read(sources::enabled).await?;
     let total = sources.len();
-    let mut sources = sources.into_iter();
+    let mut waiting: VecDeque<Turn> = sources
+        .into_iter()
+        .map(|source| Turn::new(source, search))
+        .collect();
     let mut reading = JoinSet::new();
+    let mut resting = JoinSet::new();
     let mut boards: Vec<BoardReport> = Vec::with_capacity(total);
+    let mut silent_turns = Some(0);
     loop {
-        for source in sources.by_ref().take(BOARDS_AT_ONCE - reading.len()) {
-            reading.spawn(read_board(core.clone(), source, search.clone()));
+        while reading.len() < BOARDS_AT_ONCE
+            && let Some(turn) = waiting.pop_front()
+        {
+            reading.spawn(read_board(core.clone(), turn, search.clone()));
         }
         let read = boards.len();
         let found = search.found.load(Ordering::Relaxed);
@@ -197,75 +247,180 @@ async fn read_boards(ctx: &OpCtx) -> Result<ScanReport, CoreError> {
             read as f32 / total.max(1) as f32,
             format!("{read}/{total}/{found}"),
         );
-        if read > 0
-            && read == total.min(BOARDS_TO_FIND_A_NETWORK)
-            && boards.iter().all(is_unreachable)
+        let is_over = reading.is_empty() && resting.is_empty();
+        if let Some(silent @ 1..) = silent_turns
+            && (is_over || silent >= BOARDS_TO_FIND_A_NETWORK)
         {
-            let detail = format!("none of {read} job boards could be reached");
+            let detail = format!("{silent} tries reached no job board");
             return Err(CoreError::new(ErrorCode::Network, detail));
         }
-        let Some(board) = reading.join_next().await else {
-            return Ok(ScanReport { boards });
+        let (turn, next) = tokio::select! {
+            Some(read) = reading.join_next() => read.map_err(panicked)??,
+            Some(rested) = resting.join_next() => {
+                waiting.push_back(rested.map_err(panicked)?);
+                continue;
+            }
+            else => return Ok(boards),
         };
-        boards
-            .push(board.map_err(|stopped| {
-                CoreError::new(ErrorCode::RunPanicked, stopped.to_string())
-            })??);
+        silent_turns = silent_turns
+            .filter(|_| turn.is_silent())
+            .map(|silent| silent + 1);
+        match next {
+            Next::Over => boards.push(turn.report),
+            Next::Again => waiting.push_back(turn),
+            Next::After(pause) => {
+                resting.spawn(rest(core.clone(), turn, pause));
+            }
+        }
     }
 }
 
-fn is_unreachable(board: &BoardReport) -> bool {
-    let failure = board.failure.as_ref();
-    failure.is_some_and(|failure| failure.code == ErrorCode::BoardUnreachable)
+fn panicked(stopped: JoinError) -> CoreError {
+    CoreError::new(ErrorCode::RunPanicked, stopped.to_string())
+}
+
+/// Gives the turn back once the pause that the board's host asked for is over.
+async fn rest(ctx: Ctx, turn: Turn, pause: Duration) -> Turn {
+    let over = sources::pause_over(ctx.clock.now(), pause);
+    ctx.clock.until(over).await;
+    turn
+}
+
+/// 1 board on its way through a scan. Each turn goes on where the last one stopped.
+struct Turn {
+    company: Option<String>,
+    report: BoardReport,
+    /// The part of the list that the earlier turns read.
+    listing: Option<Listing>,
+    /// The jobs whose pages are still to be read, once the list is done.
+    pages: Option<Vec<(Why, Posting)>>,
+    /// Why the list, or the company's name, stays unread.
+    lacks: Option<SourceError>,
+    pages_read: usize,
+    tries: u32,
+    waited: Duration,
+}
+
+/// What a board does after a turn.
+enum Next {
+    Over,
+    Again,
+    After(Duration),
+}
+
+impl Turn {
+    fn new(source: Source, search: &Search) -> Self {
+        Self {
+            company: source.company,
+            report: BoardReport {
+                url: source.url,
+                source: source.source,
+                named: vec![0; search.titles().len()],
+                ..BoardReport::default()
+            },
+            listing: None,
+            pages: None,
+            lacks: None,
+            pages_read: 0,
+            tries: 0,
+            waited: Duration::ZERO,
+        }
+    }
+
+    /// Notes the error that ended a turn. A turn that asked for nothing, because the host still
+    /// rests, is no try.
+    fn stop(&mut self, broken: &SourceError) -> Next {
+        self.report.failure = Some(broken.clone().into());
+        if !matches!(broken, SourceError::CoolingDown { .. }) {
+            self.tries += 1;
+        }
+        let pause = broken.pause();
+        self.waited += pause;
+        if !broken.may_pass() || self.tries >= TRIES_A_BOARD || self.waited > LONGEST_WAIT {
+            Next::Over
+        } else if pause.is_zero() {
+            Next::Again
+        } else {
+            Next::After(pause)
+        }
+    }
+
+    /// Whether nothing of the board reached the app.
+    fn is_silent(&self) -> bool {
+        let failure = self.report.failure.as_ref();
+        self.listing.is_none()
+            && self.pages.is_none()
+            && failure.is_some_and(|failure| {
+                matches!(
+                    failure.code,
+                    ErrorCode::BoardUnreachable | ErrorCode::BoardTimedOut
+                )
+            })
+    }
 }
 
 /// Each board has a task of its own, so the work on a large one does not hold up the download of the others.
 async fn read_board(
     ctx: Ctx,
-    source: Source,
+    mut turn: Turn,
     search: Arc<Search>,
-) -> Result<BoardReport, CoreError> {
-    let mut report = BoardReport {
-        url: source.url,
-        source: source.source,
-        ..BoardReport::default()
-    };
-    if let Err(failure) = scan_board(&ctx, &mut report, source.company, &search).await? {
-        report.failure = Some(failure.into());
-    }
-    Ok(report)
+) -> Result<(Turn, Next), CoreError> {
+    let next = take_turn(&ctx, &mut turn, &search).await?;
+    Ok((turn, next))
 }
 
-/// The outer error is the store's and ends the scan. The inner one is the board's.
-async fn scan_board(
-    ctx: &Ctx,
-    report: &mut BoardReport,
-    company: Option<String>,
-    search: &Search,
-) -> Result<Result<(), SourceError>, CoreError> {
-    let now = search.now;
-    let board = match Board::find(&report.url) {
+async fn take_turn(ctx: &Ctx, turn: &mut Turn, search: &Search) -> Result<Next, CoreError> {
+    let board = match Board::find(&turn.report.url) {
         Ok(board) => board,
-        Err(unknown) => return Ok(Err(unknown)),
+        Err(unknown) => return Ok(turn.stop(&unknown)),
     };
-    let mut listing = match board.list(&ctx.http).await {
-        Ok(listing) => listing,
-        Err(unread) => return Ok(Err(unread)),
-    };
-    let company = match company {
-        Some(company) => Some(company),
-        None => match company_of(ctx, &board).await? {
-            Ok(company) => company,
-            Err(unread) => return Ok(Err(unread)),
-        },
-    };
-    if let Some(company) = company {
-        for posting in &mut listing.postings {
-            posting.company.clone_from(&company);
+    if turn.pages.is_none() {
+        let mut listing = match turn.listing.take() {
+            Some(mut listing) => {
+                board.go_on(&mut listing, &ctx.http).await;
+                listing
+            }
+            None => match board.list(&ctx.http).await {
+                Ok(listing) => listing,
+                Err(unread) => return Ok(turn.stop(&unread)),
+            },
+        };
+        turn.lacks.clone_from(&listing.stopped_by);
+        if turn.company.is_none() {
+            match company_of(ctx, &board).await? {
+                Ok(company) => turn.company = company,
+                Err(unread) => turn.lacks = turn.lacks.take().or(Some(unread)),
+            }
         }
+        if let Some(lacks) = turn.lacks.clone() {
+            let next = turn.stop(&lacks);
+            if !matches!(next, Next::Over) {
+                turn.listing = Some(listing);
+                return Ok(next);
+            }
+        }
+        if let Some(company) = &turn.company {
+            for posting in &mut listing.postings {
+                posting.company.clone_from(company);
+            }
+        }
+        turn.pages = Some(keep_listed(ctx, &board, listing, &mut turn.report, search).await?);
     }
+    describe(ctx, &board, turn, search).await
+}
+
+/// Keeps what the list says of its jobs, and closes the jobs that a whole list misses. Returns the
+/// jobs whose pages the scan reads, in that order.
+async fn keep_listed(
+    ctx: &Ctx,
+    board: &Board,
+    listing: Listing,
+    report: &mut BoardReport,
+    search: &Search,
+) -> Result<Vec<(Why, Posting)>, CoreError> {
     let is_complete = listing.is_complete();
     report.fetched = (listing.postings.len() + listing.rejected.len()) as u32;
+    let unreadable: Vec<String> = listing.rejected.iter().map(|job| job.job.clone()).collect();
     report.dropped = listing
         .rejected
         .into_iter()
@@ -282,15 +437,15 @@ async fn scan_board(
     for batch in batches(whole) {
         keep(ctx, batch, TextFrom::List, report, search).await?;
     }
-    on_pages.sort_by_key(|(why, _)| *why);
-    let described = describe(ctx, &board, on_pages, report, search).await?;
     if is_complete {
+        let (url, now) = (board.url.clone(), search.now);
         let closed = ctx
             .store
-            .write(move |db| jobs::close_unlisted(db, &board.url, now));
+            .write(move |db| jobs::close_unlisted(db, &url, now, &unreadable));
         report.closed = closed.await? as u32;
     }
-    Ok(described.and(listing.stopped_by.map_or(Ok(()), Err)))
+    on_pages.sort_by_key(|(why, _)| *why);
+    Ok(on_pages)
 }
 
 /// The company's name from the board's own page. The app keeps it, so no later scan asks for that page.
@@ -334,9 +489,12 @@ async fn to_read(
     let mut not_wanted: usize = 0;
     let is_first = |posting: &Posting| links.insert(posting.url.clone());
     for batch in batches(postings.into_iter().filter(is_first).collect()) {
+        for posting in &batch {
+            count(&mut report.named, &named(&posting.title, search.titles()));
+        }
         let batch: Vec<(bool, Posting)> = batch
             .into_iter()
-            .map(|posting| (search.wants(&posting), posting))
+            .map(|posting| (search.misses(&posting).is_none(), posting))
             .collect();
         let left = ctx.store.write(move |db| {
             let mut left = Vec::new();
@@ -369,23 +527,26 @@ async fn to_read(
     Ok(to_read)
 }
 
-/// Reads the page of each job whose listing has no description, and keeps the job at once. It stops when the
-/// board stops answering, and leaves the rest for a later scan.
+/// Reads the page of each job whose listing has no description, and keeps the job at once. If the board
+/// stops answering, its next turn goes on with the rest. What the last turn leaves is for a later scan.
 async fn describe(
     ctx: &Ctx,
     board: &Board,
-    on_pages: Vec<(Why, Posting)>,
-    report: &mut BoardReport,
+    turn: &mut Turn,
     search: &Search,
-) -> Result<Result<(), SourceError>, CoreError> {
+) -> Result<Next, CoreError> {
     let now = search.now;
-    let mut end = Ok(());
-    let mut left = on_pages.into_iter();
-    for (why, posting) in left.by_ref().take(DESCRIPTIONS_A_BOARD) {
+    let mut left: VecDeque<(Why, Posting)> = turn.pages.take().unwrap_or_default().into();
+    let mut stopped_by = turn.lacks.clone();
+    let mut next = Next::Over;
+    while turn.pages_read < DESCRIPTIONS_A_BOARD
+        && let Some((_, posting)) = left.front()
+    {
         let url = posting.url.clone();
         let job = url.clone().unwrap_or_else(|| posting.title.clone());
-        let reason = match board.detail(posting, &ctx.http).await {
+        let reason = match board.detail(posting.clone(), &ctx.http).await {
             Ok(posting) if is_described(&posting) => {
+                let report = &mut turn.report;
                 keep(ctx, vec![posting], TextFrom::Page, report, search).await?;
                 None
             }
@@ -398,20 +559,28 @@ async fn describe(
                 | SourceError::Timeout { .. }
                 | SourceError::Unreachable { .. }),
             ) => {
-                report.left_for_later(why);
-                end = Err(silent);
+                next = turn.stop(&silent);
+                stopped_by = Some(silent);
                 break;
             }
             Err(unread) => Some(unread.to_string()),
         };
+        turn.pages_read += 1;
+        left.pop_front();
         if let Some(reason) = reason {
             let mark = move |db: &_| jobs::page_read(db, url.as_deref(), now);
             ctx.store.write(mark).await?;
-            report.dropped.push(DroppedJob { job, reason });
+            turn.report.dropped.push(DroppedJob { job, reason });
         }
     }
-    left.for_each(|(why, _)| report.left_for_later(why));
-    Ok(end)
+    if matches!(next, Next::Over) {
+        turn.report.failure = stopped_by.map(BoardFailure::from);
+        for (why, _) in &left {
+            turn.report.left_for_later(*why);
+        }
+    }
+    turn.pages = Some(left.into());
+    Ok(next)
 }
 
 /// Where a board keeps the text of a posting.
@@ -432,7 +601,7 @@ async fn keep(
     let now = search.now;
     let batch: Vec<(bool, ScannedJob)> = batch
         .into_iter()
-        .map(|posting| (search.wants(&posting), scanned(posting, now)))
+        .map(|posting| (search.misses(&posting).is_none(), scanned(posting, now)))
         .collect();
     let kept = ctx.store.write(move |db| {
         let (mut inserted, mut seen_again) = (0, 0);

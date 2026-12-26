@@ -174,7 +174,7 @@ export function JobDetail(props: Props & Tracking & { models: ModelsStore; faile
         <Avatar company={job.company} size="header" />
         <div dir="auto" className="min-w-0 flex-1">
           <h2 className="text-[24px] leading-[1.2] font-extrabold tracking-[-0.02em] wrap-anywhere">{job.title}</h2>
-          <p className="mt-1 text-[14px] text-ink2 wrap-anywhere">{place(t, job.company, job.location, job.workplace)}</p>
+          <p className="mt-1 text-[14px] text-ink2 wrap-anywhere">{place(t, job, true)}</p>
         </div>
         {job.fit !== null && <Ring shell={shell} score={job.fit.score} />}
       </div>

@@ -1101,6 +1101,34 @@
       "title": "EditDocument",
       "type": "object"
     },
+    "EmptyTitle": {
+      "description": "A wanted title that the last scan found no job for.",
+      "properties": {
+        "nearest": {
+          "description": "Up to 3 titles like it that the user does not have, the nearest first.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "postings": {
+          "description": "How many postings name it that miss the rest of the user's search.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "postings",
+        "nearest"
+      ],
+      "title": "EmptyTitle",
+      "type": "object"
+    },
     "ErrorCode": {
       "description": "Why an action failed. The UI shows the translation of `error.<code>`.",
       "enum": [
@@ -1185,6 +1213,9 @@
         "board_unreachable",
         "board_busy",
         "board_unreadable",
+        "board_timed_out",
+        "board_refused",
+        "board_incomplete",
         "no_identity",
         "not_a_web_link",
         "already_tracked",
@@ -1590,14 +1621,14 @@
     },
     "Follow": {
       "additionalProperties": false,
-      "description": "The board that `sources.follow` or `sources.unfollow` is about: any link into it.",
+      "description": "The company to follow: its name, or a link into its job board or its own site.",
       "properties": {
-        "url": {
+        "company": {
           "type": "string"
         }
       },
       "required": [
-        "url"
+        "company"
       ],
       "title": "Follow",
       "type": "object"
@@ -1605,6 +1636,13 @@
     "FollowedBoard": {
       "description": "The output of `sources.follow`.",
       "properties": {
+        "company": {
+          "description": "The company's name, or null until the app has 1 of its jobs.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "source": {
           "description": "The kind of job board, such as `greenhouse`.",
           "type": "string"
@@ -1612,11 +1650,17 @@
         "url": {
           "description": "The bare link of the board, with no query and no job.",
           "type": "string"
+        },
+        "was_followed": {
+          "description": "Whether the user followed it already.",
+          "type": "boolean"
         }
       },
       "required": [
         "url",
-        "source"
+        "source",
+        "company",
+        "was_followed"
       ],
       "title": "FollowedBoard",
       "type": "object"
@@ -2075,6 +2119,21 @@
         "location": {
           "type": "string"
         },
+        "misses": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SearchPart"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The part of the user's search that it misses, or null when it fits."
+        },
+        "names_place": {
+          "description": "False when the board states no place, or only a word such as \"Remote\".",
+          "type": "boolean"
+        },
         "pay": {
           "anyOf": [
             {
@@ -2148,6 +2207,7 @@
         "title",
         "company",
         "location",
+        "names_place",
         "workplace",
         "description",
         "posted_at",
@@ -2156,6 +2216,7 @@
         "last_seen_at",
         "closed_at",
         "trashed_at",
+        "misses",
         "duplicates",
         "is_tracked",
         "can_score",
@@ -2211,7 +2272,7 @@
           "type": "integer"
         },
         "unfiltered": {
-          "description": "Every open job outside the trash that has no application, before any filter.",
+          "description": "Every open job outside the trash that has no application and fits the user's search, before any filter.",
           "format": "uint32",
           "minimum": 0,
           "type": "integer"
@@ -2303,7 +2364,7 @@
           ]
         },
         "search": {
-          "description": "Each word must be in the title, the company or the place.",
+          "description": "Each word must be in the title, the company, the place or the posting's text. The text holds it only\nas a whole word. A city counts by each of its names.",
           "type": [
             "string",
             "null"
@@ -2385,6 +2446,21 @@
         "location": {
           "type": "string"
         },
+        "misses": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SearchPart"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The part of the user's search that it misses, or null when it fits."
+        },
+        "names_place": {
+          "description": "False when the board states no place, or only a word such as \"Remote\".",
+          "type": "boolean"
+        },
         "pay": {
           "anyOf": [
             {
@@ -2430,6 +2506,7 @@
         "title",
         "company",
         "location",
+        "names_place",
         "workplace",
         "posted_at",
         "source",
@@ -2438,6 +2515,7 @@
         "is_older",
         "is_closed",
         "is_trashed",
+        "misses",
         "is_duplicate",
         "score",
         "is_score_old",
@@ -2521,14 +2599,23 @@
     },
     "JobTab": {
       "description": "A part of the list, by where its jobs stand. A job that its board has closed is in `Closed` alone,\nand a trashed one is in `Trashed` alone.",
-      "enum": [
-        "all",
-        "new",
-        "closed",
-        "trashed"
+      "oneOf": [
+        {
+          "enum": [
+            "all",
+            "new",
+            "closed",
+            "trashed"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "left_out",
+          "description": "The open jobs that miss a part of the user's search.",
+          "type": "string"
+        }
       ],
-      "title": "JobTab",
-      "type": "string"
+      "title": "JobTab"
     },
     "JobType": {
       "description": "How the work is hired.",
@@ -2735,6 +2822,17 @@
     "LastScan": {
       "description": "What the last finished scan did with all its job boards, followed or not.",
       "properties": {
+        "empty_titles": {
+          "description": "The titles the user wants that no job of the list has.",
+          "items": {
+            "$ref": "#/$defs/EmptyTitle"
+          },
+          "type": "array"
+        },
+        "is_search_old": {
+          "description": "Whether the user looks for other titles or places now.",
+          "type": "boolean"
+        },
         "not_wanted": {
           "description": "How many new jobs the app left out, because they miss what the user looks for.",
           "format": "uint32",
@@ -2746,16 +2844,19 @@
           "type": "boolean"
         },
         "unread": {
-          "description": "How many boards the app did not read whole. The next scan reads them again.",
-          "format": "uint32",
-          "minimum": 0,
-          "type": "integer"
+          "description": "The boards the app did not read whole, by company. The next scan reads them again.",
+          "items": {
+            "$ref": "#/$defs/UnreadBoard"
+          },
+          "type": "array"
         }
       },
       "required": [
         "unread",
         "read_none",
-        "not_wanted"
+        "not_wanted",
+        "is_search_old",
+        "empty_titles"
       ],
       "title": "LastScan",
       "type": "object"
@@ -4429,6 +4530,21 @@
       "title": "ScoringRun",
       "type": "object"
     },
+    "SearchPart": {
+      "description": "The part of the user's search that a job misses.",
+      "enum": [
+        "title",
+        "place",
+        "workplace",
+        "job_type",
+        "pay",
+        "company",
+        "keyword",
+        "age"
+      ],
+      "title": "SearchPart",
+      "type": "string"
+    },
     "SetAllRoutes": {
       "additionalProperties": false,
       "description": "The input of `llm.routes.set_all`. With no model, each kind of work gets the provider's default for it.",
@@ -4841,6 +4957,12 @@
           "minimum": 0,
           "type": "integer"
         },
+        "left_out": {
+          "description": "The open jobs that miss a part of the user's search. The tabs `all` and `new` hold none of them.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
         "new": {
           "format": "uint32",
           "minimum": 0,
@@ -4856,7 +4978,8 @@
         "all",
         "new",
         "closed",
-        "trashed"
+        "trashed",
+        "left_out"
       ],
       "title": "TabCounts",
       "type": "object"
@@ -5055,6 +5178,50 @@
         "text"
       ],
       "title": "Typed",
+      "type": "object"
+    },
+    "Unfollow": {
+      "additionalProperties": false,
+      "description": "The board that `sources.unfollow` is about: any link into it.",
+      "properties": {
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "url"
+      ],
+      "title": "Unfollow",
+      "type": "object"
+    },
+    "UnreadBoard": {
+      "description": "A job board that the last finished scan did not read whole.",
+      "properties": {
+        "company": {
+          "description": "The company's name, or null when the app does not know it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "failure": {
+          "$ref": "#/$defs/ErrorCode"
+        },
+        "source": {
+          "description": "The kind of job board, such as `greenhouse`.",
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "url",
+        "source",
+        "company",
+        "failure"
+      ],
+      "title": "UnreadBoard",
       "type": "object"
     },
     "UsageBy": {
@@ -6518,7 +6685,7 @@
           "additionalProperties": false,
           "properties": {
             "input": {
-              "$ref": "#/$defs/Follow"
+              "$ref": "#/$defs/Unfollow"
             },
             "output": {
               "$ref": "#/$defs/NoOutput"

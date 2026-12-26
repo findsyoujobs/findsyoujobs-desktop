@@ -161,6 +161,7 @@ impl Server {
             may_reach: Arc::new(move |address| address == server || is_public(address.ip())),
             roots: self.roots.clone(),
             pause_ms: 0..=0,
+            ..Network::default()
         }
     }
 

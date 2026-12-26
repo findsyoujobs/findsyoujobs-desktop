@@ -21,6 +21,7 @@ pub mod sources;
 mod threads;
 pub mod usage;
 mod version;
+mod words;
 
 use std::fmt;
 use std::path::{Path, PathBuf};
@@ -34,6 +35,7 @@ pub use migrate::MIGRATIONS;
 pub use open::make_folder;
 use ops::RequestedBy;
 use threads::{Lane, Worker};
+pub use words::add_functions;
 
 /// The database's file name inside the data folder.
 pub const FILE_NAME: &str = "findsyoujobs.sqlite";

@@ -6,7 +6,7 @@ use findsyoujobs_store::apply::{self, End, EvidenceFrom, Status};
 use findsyoujobs_store::jobs::{self, ManualJob};
 use findsyoujobs_store::mail::{self, Kind, New, Rule};
 use findsyoujobs_store::ops::RequestedBy;
-use findsyoujobs_store::{MIGRATIONS, StoreError};
+use findsyoujobs_store::{MIGRATIONS, StoreError, add_functions};
 use rusqlite::Connection;
 use serde_json::json;
 
@@ -16,6 +16,7 @@ const FORM: &str = "https://jobs.example/form";
 
 fn database() -> Outcome<(Connection, String)> {
     let db = Connection::open_in_memory()?;
+    add_functions(&db)?;
     db.execute_batch(&MIGRATIONS.concat())?;
     db.execute_batch("PRAGMA foreign_keys = ON")?;
     let job = ManualJob {

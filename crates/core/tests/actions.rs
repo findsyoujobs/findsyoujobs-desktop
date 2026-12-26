@@ -529,7 +529,8 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
             "onboarding.complete" => json!({ "step": "language" }),
             "places.suggest" | "titles.suggest" => json!({ "text": "a" }),
             "resume.save" => json!({ "markdown": "# Asha Raman", "source_format": "typed" }),
-            "sources.follow" | "sources.unfollow" => json!({ "url": "https://jobs.lever.co/acme" }),
+            "sources.follow" => json!({ "company": "https://jobs.lever.co/acme" }),
+            "sources.unfollow" => json!({ "url": "https://jobs.lever.co/acme" }),
             _ => json!({}),
         };
         let schema = serde_json::to_value((action.input_schema)())?;
