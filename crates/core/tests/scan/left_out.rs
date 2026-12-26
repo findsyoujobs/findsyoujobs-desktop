@@ -502,6 +502,102 @@ async fn r5_9_a_left_out_job_is_no_duplicate_of_a_job_in_the_list() -> Outcome {
     Ok(())
 }
 
+#[tokio::test]
+async fn r5_10_a_list_does_not_write_over_what_the_page_of_a_left_out_job_said() -> Outcome {
+    let boards = Boards::default();
+    boards.set(BAMBOO_API, bamboo_list(""));
+    boards.set(BAMBOO_PAGE, bamboo_page("Berlin"));
+    let app = App::wanting_a_pilot(boards, BAMBOO).await?;
+    assert_eq!(app.places_in("left_out").await?, ["Berlin"]);
+    app.boards.set(BAMBOO_API, bamboo_list("Munich"));
+    app.scan().await?;
+    assert_eq!(app.places_in("left_out").await?, ["Berlin"]);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r5_10_2_jobs_in_1_place_are_judged_each_by_its_own_workplace() -> Outcome {
+    let boards = Boards::default();
+    let jobs = [
+        at(1, "Pilot", "Berlin"),
+        with(
+            at(2, "Remote Pilot", "Berlin"),
+            "metadata",
+            json!([{ "name": "Workplace Type", "value": "Remote" }]),
+        ),
+    ];
+    boards.list(GREENHOUSE_API, &jobs);
+    let app = App::wanting_a_pilot(boards, GREENHOUSE).await?;
+    let remote =
+        json!({ "places": [{ "geonames_id": null, "label": "Remote", "kind": "remote" }] });
+    app.call("prefs.save", remote).await?;
+    assert_eq!(app.titles(json!({})).await?, ["Remote Pilot"]);
+    let left_out = app.titles(json!({ "tab": "left_out" })).await?;
+    assert_eq!(left_out, ["Pilot"]);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r5_16_a_left_out_job_with_an_application_stays_when_its_board_drops_it() -> Outcome {
+    let app = App::of_2_pilots().await?;
+    let left_out = app.first_in("left_out").await?;
+    let application = json!({
+        "title": "Pilot", "company": "Acme", "stage": "applied", "applied_at": NOW, "url": left_out["url"],
+    });
+    app.call("applications.add_manual", application).await?;
+    app.boards
+        .list(GREENHOUSE_API, &[at(1, "Pilot", "Pune, India")]);
+    app.seam.move_wall(1);
+    app.scan().await?;
+    let kept = app
+        .call("jobs.get", json!({ "id": left_out["id"] }))
+        .await?;
+    assert_eq!(
+        (&kept["is_tracked"], &kept["closed_at"]),
+        (&json!(true), &json!(NOW + 1))
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn r5_3_a_page_that_the_user_opened_is_not_read_again_the_same_day() -> Outcome {
+    let boards = Boards::default();
+    boards.set(BAMBOO_API, bamboo_list("Berlin"));
+    boards.set(BAMBOO_PAGE, bamboo_page("Berlin"));
+    let app = App::wanting_a_pilot(boards, BAMBOO).await?;
+    let id = app.first_in("left_out").await?["id"].clone();
+    app.call("jobs.read", json!({ "id": id })).await?;
+    let asked = |app: &App| {
+        let paths = app.server.paths();
+        let pages = paths.iter().filter(|path| path.ends_with("/detail"));
+        pages.count()
+    };
+    app.call("prefs.save", berlin()).await?;
+    app.scan().await?;
+    assert_eq!(asked(&app), 1);
+    app.seam.move_wall(DAY);
+    app.scan().await?;
+    assert_eq!(asked(&app), 2);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r5_10_the_text_that_the_user_opens_leaves_the_name_of_the_company() -> Outcome {
+    let boards = Boards::default();
+    boards.list(LEVER_API, &[lever_job("a", "Pilot", "Berlin", NOW - DAY)]);
+    let title = "<title>Acme Rockets</title>".to_owned();
+    boards.set("jobs.lever.co/acme", Page::Text(title));
+    let app = App::wanting_a_pilot(boards, LEVER).await?;
+    let left_out = app.first_in("left_out").await?;
+    assert_eq!(left_out["company"], "Acme Rockets");
+    let opened = app
+        .call("jobs.read", json!({ "id": left_out["id"] }))
+        .await?;
+    assert_eq!(opened["is_unread"], false);
+    assert_eq!(opened["company"], "Acme Rockets");
+    Ok(())
+}
+
 /// A save of the search judges every stored job, so what it writes decides how long it takes.
 #[tokio::test]
 async fn r5_10_a_save_of_the_search_writes_only_the_jobs_that_move() -> Outcome {
