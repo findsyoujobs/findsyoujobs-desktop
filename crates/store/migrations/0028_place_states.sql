@@ -1,4 +1,5 @@
 ALTER TABLE jobs ADD COLUMN is_place_unread INTEGER GENERATED ALWAYS AS (location_text = '' AND description = '') VIRTUAL;
+ALTER TABLE search_prefs ADD COLUMN checked_by TEXT;
 
 DROP INDEX ix_jobs_list;
 CREATE INDEX ix_jobs_list ON jobs (
