@@ -203,6 +203,22 @@ async fn r5_3_new_jobs_come_before_the_pages_to_read_again_and_100_is_the_most_o
     Ok(())
 }
 
+/// The count in the progress is the count of the list, with the jobs past the 100th page.
+#[tokio::test]
+async fn the_live_count_holds_the_jobs_whose_pages_wait_for_a_later_scan() -> Outcome {
+    let boards = Boards::default();
+    bamboo(&boards, 1..=103);
+    let app = App::open(boards).await?;
+    app.follow(&[BAMBOO]).await?;
+    let events = app.scan().await?;
+    let notes: Vec<_> = events
+        .iter()
+        .filter_map(|event| event["progress_note"].as_str())
+        .collect();
+    assert_eq!(notes.last(), Some(&"1/1/103"));
+    Ok(())
+}
+
 /// The app keeps the text it has of a job whose page it can't read.
 #[tokio::test]
 async fn a_page_that_breaks_or_a_board_that_goes_silent_loses_no_job() -> Outcome {

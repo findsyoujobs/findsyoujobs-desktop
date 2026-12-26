@@ -520,7 +520,7 @@ test("R5.10: a left-out job says what it misses, gets its text from the board, a
   const pane = await screen.findByRole("article", { name: "Data Engineer" });
   expect(within(pane).getByText(/^Left out\./).parentElement?.textContent).toContain("It misses this part of your job search: Places.");
   expect(within(pane).getByText("The app is reading the posting on Greenhouse.").getAttribute("role")).toBe("status");
-  expect(within(pane).queryByText(/too short/), "nobody read the text yet").toBeNull();
+  expect(within(pane).queryByRole("region", { name: "Fit" }), "nobody read the text yet").toBeNull();
   const asked = sent(core, "jobs.get").length;
   await moved("succeeded");
   await vi.waitFor(() => expect(sent(core, "jobs.get").length).toBeGreaterThan(asked));
@@ -558,6 +558,26 @@ test("R5.10: a posting that is gone says so, asks again only when the user does,
   await vi.waitFor(() => expect(titles()).toContain("AI Engineer"));
   await user.click(jobButton("AI Engineer"));
   await screen.findByRole("article", { name: "AI Engineer" });
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("R5.10: a posting that fails after the user opened another job says nothing there", async () => {
+  const { core, user } = await launchLeftOut();
+  let answer = (): void => undefined;
+  core.holds.set("jobs.read", new Promise((resolve) => (answer = resolve)));
+  core.refusals.set("jobs.read", { code: "posting_closed", detail: "gone" });
+  await user.click(jobButton("Data Engineer"));
+  await screen.findByText("The app is reading the posting on Greenhouse.");
+  core.answers.set("jobs.list", list(rows));
+  core.answers.set("jobs.get", job());
+  await user.click(screen.getByRole("button", { name: /^All/ }));
+  await vi.waitFor(() => expect(titles()).toContain("AI Engineer"));
+  await user.click(jobButton("AI Engineer"));
+  await screen.findByRole("article", { name: "AI Engineer" });
+  answer();
+  const asked = sent(core, "jobs.get").length;
+  await moved("succeeded");
+  await vi.waitFor(() => expect(sent(core, "jobs.get").length).toBeGreaterThan(asked));
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
