@@ -174,7 +174,7 @@ test.each([
   await (place === "Settings" ? settings(core) : launch(core));
   await vi.waitFor(() => expect(asked(core, "llm.subscriptions.check")).not.toEqual([]));
   const reason = "Its tool can't switch off its own commands, so a job posting could misuse them.";
-  expect(row(name).textContent).toBe(`${name}${reason}Not supported yet`);
+  await vi.waitFor(() => expect(row(name).textContent).toBe(`${name}${reason}Not supported yet`));
   expect(within(row(name)).queryAllByRole("button")).toEqual([]);
   expect(within(row(name)).queryAllByRole<HTMLInputElement>("radio").filter(({ disabled }) => !disabled)).toEqual([]);
   const checks = asked(core, "llm.subscriptions.check").map((input) => (input as { provider: Provider }).provider);
