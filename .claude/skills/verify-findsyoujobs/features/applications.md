@@ -13,6 +13,7 @@ Applications is a board with 1 column per stage. A user logs an application they
 - `applications-remove` takes an application that nothing was sent for off the board, puts its job back in Discover, and offers "Undo".
 - `applications-archive` takes an application that was sent off the board. "Show archived" finds it, and "Bring back" puts it back.
 - `applications-review` names what goes out and to whom before the app starts on the employer's form.
+- `applications-needs` says on the card, in the sidebar and in the history what a stopped application needs, with the 1 action that moves it on. The sidebar counts those that need the user.
 - `applications-notes` saves the notes as the user types.
 - `applications-history` lists each change, the newest first.
 - `applications-kept` shows the same stage, notes and history after a quit and a new start.
@@ -37,6 +38,7 @@ Preconditions:
 - **Archive it.** Click "Archive" in the detail and wait for `button "Undo"`. The board has no card. Click the switch "Show archived". The card is back with "Archived". Open it and click "Bring back".
 - **Remove one that was not sent.** Start an application in Discover, as in [Tailoring](./tailoring.md). Open it in Applications and click "Remove". Wait for `button "Undo"`. The card is gone. Click "Undo", and the card is back with the same resume.
 - **Read what goes out.** Open an application whose resume is ready and click "Review and send". The dialog names the job, the company and the host of the form. Click "Cancel". Click "Send to" with the company's name only when the posting is one of the fake employer's.
+- **Read what a stopped one needs.** Send an application whose posting is the fake employer's `greenhouse/captcha`, as in the step before. Run `qa.py wait --run <run> --line 'button "Applications: Needs you: 1"' --seconds 120`. The group "Working" has a button whose name ends with "Stopped at a CAPTCHA. Finish it yourself", and the card says the same with no "Resume ready". Click the button in the sidebar. The first item of the history says the same words, and the item under it says why the form stopped. Click "I sent it myself". The card moves to Applied and the sidebar's count goes. Swap `captcha` for `unknown`, `code`, `silent` or `closed` to read the other states.
 - **Confirm it is kept.** Run `qa.py quit --run <run>` and `qa.py launch --run <run>`. Open Applications and the card again. The stage is Interviewing, and the note and the 3 items of history are the same.
 
 ## Gotchas
@@ -44,6 +46,6 @@ Preconditions:
 - A card's name holds its title, company, stage and dates, so it changes with each move. Copy it from the snapshot.
 - `fill` can't type in "Date you sent it". The field keeps today, so report another date as not driven.
 - A history item is 1 line in the snapshot. Wait for `listitem` or for "Saved", and read the words in the snapshot.
-- "Open posting" opens the computer's browser. Leave it out of a run on someone's computer.
+- "Finish it yourself" and "Open posting" open the computer's browser. Leave them out of a run on someone's computer.
 - "Seeking referral" shows only while it holds a card.
 - The text for `qa.py wait --line` starts with the role. With the spaces and the "-" of the snapshot in front, it matches no line.

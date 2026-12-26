@@ -70,7 +70,7 @@ export function startApplications(applicant: ApplicantStore, putAway: () => void
   let state: ApplicationsState = { list: { phase: "loading" }, hideRejected: false, showArchived: false, drafts: new Map() };
   let turn = Promise.resolve();
   const tailored = startTailored(reload);
-  const sending = startSending(applicant);
+  const sending = startSending(applicant, reload);
 
   function show(next: Partial<ApplicationsState>): void {
     state = { ...state, ...next };

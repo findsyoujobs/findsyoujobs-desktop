@@ -6,6 +6,7 @@ use rusqlite::types::{FromSql, FromSqlResult, ValueRef};
 use rusqlite::{Connection, OptionalExtension, Row, named_params};
 use serde::{Deserialize, Serialize};
 
+use crate::apply;
 use crate::jobs::{self, ManualJob};
 use crate::mail;
 use crate::ops::{RequestedBy, State, named};
@@ -25,6 +26,12 @@ macro_rules! cards {
                 WHERE d.application_id = a.id AND d.superseded_by IS NULL) AS is_resume_old,
             (SELECT state FROM operations WHERE application_id = a.id AND kind = 'tailor'
                 ORDER BY rowid DESC LIMIT 1) AS tailoring,
+            job.closed_at IS NOT NULL AS is_closed,
+            EXISTS (SELECT 1 FROM operations WHERE application_id = a.id AND kind = 'apply'
+                AND state IN ('queued', 'running', 'waiting')) AS is_applying,
+            run.status AS run_status, run.code AS run_code,
+            (SELECT count(*) FROM run_questions AS asked JOIN questions AS q ON q.key = asked.key
+                WHERE asked.run_id = run.id AND q.answer IS NULL) AS open_questions,
             news.kind AS news_kind, news.received_at AS news_at, news.due_on AS news_due,
             EXISTS (SELECT 1 FROM mail_applications
                 WHERE application_id = a.id AND seen_at IS NULL) AS has_new_mail
@@ -32,6 +39,8 @@ macro_rules! cards {
         JOIN application_events AS last ON last.rowid = (
             SELECT max(rowid) FROM application_events
             WHERE application_id = a.id AND to_stage IS NOT NULL)
+        LEFT JOIN apply_runs AS run ON run.rowid = (
+            SELECT max(rowid) FROM apply_runs WHERE application_id = a.id)
         LEFT JOIN mails AS news ON news.id = (
             SELECT m.id FROM mails AS m JOIN mail_applications AS t ON t.mail_id = m.id
             WHERE t.application_id = a.id AND m.kind <> 'unknown'
@@ -163,6 +172,8 @@ pub enum EventKind {
     /// The app wrote a tailored resume.
     ResumeWritten,
     ResumeEdited,
+    /// A try to send its form ended. `apply_runs` holds it, so no event is ever stored for it.
+    FormTried,
 }
 
 impl fmt::Display for Stage {
@@ -238,10 +249,25 @@ pub struct Application {
     pub is_resume_old: bool,
     /// The state of the newest operation that was to write one.
     pub tailoring: Option<State>,
+    /// Whether an operation that fills its form is on the way.
+    pub is_applying: bool,
+    /// Whether the board closed its posting.
+    pub is_closed: bool,
+    /// The newest try to send its form.
+    pub last_run: Option<LastRun>,
     /// The newest mail that is about it and no other application.
     pub news: Option<News>,
     /// Whether a mail came that the candidate did not see beside it.
     pub has_new_mail: bool,
+}
+
+/// How the newest try to send a form ended, or where it is.
+#[derive(Clone, Debug)]
+pub struct LastRun {
+    pub status: apply::Status,
+    pub code: Option<String>,
+    /// How many questions it asked that have no answer yet.
+    pub open_questions: u32,
 }
 
 /// What a mail said of an application.
@@ -518,6 +544,17 @@ fn news(row: &Row<'_>) -> rusqlite::Result<Option<News>> {
     }))
 }
 
+fn last_run(row: &Row<'_>) -> rusqlite::Result<Option<LastRun>> {
+    let Some(status) = row.get("run_status")? else {
+        return Ok(None);
+    };
+    Ok(Some(LastRun {
+        status,
+        code: row.get("run_code")?,
+        open_questions: row.get("open_questions")?,
+    }))
+}
+
 fn application(row: &Row<'_>) -> rusqlite::Result<Application> {
     Ok(Application {
         id: row.get("id")?,
@@ -537,6 +574,9 @@ fn application(row: &Row<'_>) -> rusqlite::Result<Application> {
         has_resume: row.get("has_resume")?,
         is_resume_old: row.get("is_resume_old")?,
         tailoring: row.get("tailoring")?,
+        is_applying: row.get("is_applying")?,
+        is_closed: row.get("is_closed")?,
+        last_run: last_run(row)?,
         news: news(row)?,
         has_new_mail: row.get("has_new_mail")?,
     })

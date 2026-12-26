@@ -149,7 +149,8 @@ fn r2_2_reopening_the_latest_version_changes_no_byte() -> Outcome {
 fn r2_2_every_migration_file_runs_in_the_order_of_its_number() -> Outcome {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("migrations");
     let mut files = Vec::new();
-    for (name, number) in names(&folder)?.into_iter().zip(1..) {
+    let numbers = (1..=24).chain(29..);
+    for (name, number) in names(&folder)?.into_iter().zip(numbers) {
         assert!(name.starts_with(&format!("{number:04}_")), "{name}");
         files.push(fs::read_to_string(folder.join(&name))?);
     }
@@ -232,6 +233,7 @@ fn r2_3_every_table_of_the_latest_schema_has_a_writer() -> Outcome {
             "operations",
             "questions",
             "resume",
+            "run_questions",
             "search_prefs",
             "settings",
             "sources"

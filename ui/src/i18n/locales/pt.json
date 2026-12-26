@@ -6,7 +6,8 @@
     "resume": "Meu currículo",
     "settings": "Configurações",
     "usage": "Uso",
-    "spent": "{{spend}} em 7 dias"
+    "spent": "{{spend}} em 7 dias",
+    "working": "Em andamento"
   },
   "onboarding": {
     "title": "Prepare sua busca de emprego.",
@@ -362,6 +363,26 @@
       "remove": "A candidatura não foi removida",
       "archive": "A candidatura não foi arquivada",
       "restore": "A candidatura não voltou"
+    },
+    "needs": {
+      "count": "Precisam de você: {{number}}",
+      "is": {
+        "questions": "Pergunta algo a você",
+        "answered": "Tudo respondido, ainda não enviada",
+        "captcha": "Parou em um CAPTCHA",
+        "email_code": "Pede um código do e-mail",
+        "account": "Pede uma conta",
+        "file": "Pede outro arquivo",
+        "closed": "A vaga fechou",
+        "unconfirmed": "Foi enviada?",
+        "not_sent": "Não enviada",
+        "stopped": "Parada",
+        "filling": "Candidatando…"
+      },
+      "answer": "Perguntas a responder: {{number}}",
+      "send": "Enviar agora",
+      "finish": "Termine você",
+      "tell": "Avisar o app"
     }
   },
   "resume": {
@@ -1026,7 +1047,8 @@
       "waits": "O currículo ainda não está pronto. O app espera por ele primeiro.",
       "send": "Enviar para {{company}}"
     },
-    "calls": "O app pode chamar o seu modelo de IA para algumas respostas."
+    "calls": "O app pode chamar o seu modelo de IA para algumas respostas.",
+    "sent_myself": "Eu mesmo enviei"
   },
   "mailbox": {
     "line": "O único endereço que toda a sua busca de emprego usa.",

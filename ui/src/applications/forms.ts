@@ -17,8 +17,8 @@ export type SendingStore = {
   settle: (run: string, sent: boolean) => void;
 };
 
-/** Asks the core about 1 form, 1 question at a time, so that the last answer is the newest. */
-export function startSending(applicant: ApplicantStore): SendingStore {
+/** Asks the core about 1 form, 1 question at a time, so that the last answer is the newest. `changed` hears that the user changed something. */
+export function startSending(applicant: ApplicantStore, changed: () => void): SendingStore {
   const watchers = new Set<() => void>();
   let state: SendingState = { form: { phase: "loading" } };
   let turn = Promise.resolve();
@@ -56,6 +56,7 @@ export function startSending(applicant: ApplicantStore): SendingStore {
     inTurn(async () => {
       try {
         showForm(id, { form: { phase: "shown", form: await work(id) } });
+        changed();
       } catch (error: unknown) {
         reportError(error);
         showForm(id, { failed: { act: name, error, retry: () => act(name, work) } });

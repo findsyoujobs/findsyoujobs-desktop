@@ -137,6 +137,8 @@ async fn r8_8_a_logged_application_is_listed_opens_whole_and_survives_a_restart(
                 "stage_since": at,
                 "score": null,
                 "resume": null,
+                "form": null,
+                "open_questions": 0,
                 "news": null,
                 "has_new_mail": false,
             },
@@ -150,6 +152,7 @@ async fn r8_8_a_logged_application_is_listed_opens_whole_and_survives_a_restart(
                 "made_by": "user",
                 "at": at,
                 "mail": null,
+                "form": null,
             }],
             "mails": [],
         })

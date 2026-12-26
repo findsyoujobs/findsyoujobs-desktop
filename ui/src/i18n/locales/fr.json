@@ -6,7 +6,8 @@
     "resume": "Mon CV",
     "settings": "Réglages",
     "usage": "Utilisation",
-    "spent": "{{spend}} en 7 jours"
+    "spent": "{{spend}} en 7 jours",
+    "working": "En cours"
   },
   "onboarding": {
     "title": "Préparez votre recherche d'emploi.",
@@ -362,6 +363,26 @@
       "remove": "La candidature n'a pas été retirée",
       "archive": "La candidature n'a pas été archivée",
       "restore": "La candidature n'est pas revenue"
+    },
+    "needs": {
+      "count": "À vous de jouer : {{number}}",
+      "is": {
+        "questions": "Le formulaire vous pose une question",
+        "answered": "Tout est répondu, pas encore envoyée",
+        "captcha": "Arrêtée sur un CAPTCHA",
+        "email_code": "Il faut un code reçu par e-mail",
+        "account": "Il faut un compte",
+        "file": "Il faut un autre fichier",
+        "closed": "L’offre est fermée",
+        "unconfirmed": "A-t-elle été envoyée ?",
+        "not_sent": "Pas envoyée",
+        "stopped": "Arrêtée",
+        "filling": "Candidature en cours…"
+      },
+      "answer": "Questions à répondre : {{number}}",
+      "send": "Envoyer maintenant",
+      "finish": "Terminer vous-même",
+      "tell": "Le dire à l’app"
     }
   },
   "resume": {
@@ -1026,7 +1047,8 @@
       "waits": "Le CV n'est pas encore fini. L'app l'attend d'abord.",
       "send": "Envoyer à {{company}}"
     },
-    "calls": "L'app peut appeler votre modèle d'IA pour certaines réponses."
+    "calls": "L'app peut appeler votre modèle d'IA pour certaines réponses.",
+    "sent_myself": "Je l’ai envoyée moi-même"
   },
   "mailbox": {
     "line": "La seule adresse de toute votre recherche d'emploi.",

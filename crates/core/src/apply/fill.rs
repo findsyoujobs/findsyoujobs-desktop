@@ -366,9 +366,13 @@ impl Filler {
                 }
             })
             .collect();
+        let run_id = self.run_id.clone();
         let keep = move |db: &_| {
-            let mut questions = questions.iter();
-            questions.try_for_each(|question| applicant::ask(db, question, now))
+            for question in &questions {
+                applicant::ask(db, question, now)?;
+            }
+            let keys: Vec<_> = questions.into_iter().map(|question| question.key).collect();
+            apply::asks(db, &run_id, &keys)
         };
         self.run.core.store.write(keep).await?;
         let detail = labels.join("; ");

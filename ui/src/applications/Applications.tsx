@@ -11,14 +11,17 @@ import { CloseButton } from "./CloseButton";
 import { Detail } from "./Detail";
 import { dueDay, shortDay } from "./dates";
 import { LogForm } from "./LogForm";
+import { needsUser, type Standing, standing } from "./needs";
 import { TailoredDialog } from "./Tailored";
 import { type ApplicationsStore, inProgress, type Moved, stages } from "./tracker";
 
 type Props = { shell: Ready; store: ApplicationsStore };
 
 /** What comes next for an application, or where it stands. */
-function NextStep({ shell: { t, settings }, card: { stage, stage_since, news } }: { shell: Ready; card: ApplicationCard }) {
+function NextStep({ shell: { t, settings }, card: { stage, stage_since, news }, now }: { shell: Ready; card: ApplicationCard; now: Standing | undefined }) {
   const { language } = settings;
+  const next = now?.act ?? (now?.of === "form" ? now.says : undefined);
+  if (next !== undefined) return <span className={`font-bold ${now?.is === "stopped" ? "text-ink2" : "text-warnInk"}`}>{next}</span>;
   const stands = t(`applications.stage.${stage}`);
   if (stage === "interviewing" && news?.kind === "assessment") {
     return (
@@ -41,6 +44,8 @@ function NextStep({ shell: { t, settings }, card: { stage, stage_since, news } }
 function Card({ shell, card, open }: { shell: Ready; card: ApplicationCard; open: () => void }) {
   const { t, settings } = shell;
   const { title, company, origin, applied_at, resume, score, has_new_mail, is_archived } = card;
+  const now = standing(shell, card);
+  const isStopped = now?.of === "form" && now.is !== "going";
   return (
     <button type="button" onClick={open} className="flex shrink-0 flex-col gap-[9px] rounded-[14px] bg-panel p-3 text-start shadow-cardSh">
       <span className="flex w-full items-start gap-[9px]">
@@ -73,7 +78,13 @@ function Card({ shell, card, open }: { shell: Ready; card: ApplicationCard; open
           {t("applications.archived_badge")}
         </span>
       )}
-      {resume !== null && (
+      {isStopped && (
+        <span className={`inline-flex min-h-[22px] items-center gap-1.5 self-start rounded-full px-[9px] text-[11.5px] font-bold ${now.is === "stopped" ? "bg-fill text-ink2" : "bg-warnSoft text-warnInk"}`}>
+          <Icon name={now.is === "stopped" ? "stop" : "alert"} size={12} />
+          {now.says}
+        </span>
+      )}
+      {resume !== null && !(resume === "ready" && now?.of === "form") && (
         <span className={`inline-flex min-h-[22px] items-center gap-1.5 self-start rounded-full px-[9px] text-[11.5px] font-bold ${{ writing: "bg-accSoft text-accText", ready: "bg-goodSoft text-goodInk", out_of_date: "bg-warnSoft text-warnInk", not_written: "bg-warnSoft text-warnInk" }[resume]}`}>
           <Icon name="doc" size={12} />
           {t(`tailored.badge.${resume}`)}
@@ -86,7 +97,7 @@ function Card({ shell, card, open }: { shell: Ready; card: ApplicationCard; open
         </span>
       )}
       <span className="flex w-full flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px]">
-        <NextStep shell={shell} card={card} />
+        <NextStep shell={shell} card={card} now={now} />
         {applied_at !== null && (
           <span className="ms-auto shrink-0 text-mute">{t("applications.sent", { date: shortDay(settings.language, applied_at) })}</span>
         )}
@@ -95,8 +106,10 @@ function Card({ shell, card, open }: { shell: Ready; card: ApplicationCard; open
   );
 }
 
-function Column({ shell, stage, cards, searching, open }: { shell: Ready; stage: ApplicationStage; cards: readonly ApplicationCard[]; searching: boolean; open: (id: string) => void }) {
+function Column({ shell, stage, cards: unsorted, searching, open }: { shell: Ready; stage: ApplicationStage; cards: readonly ApplicationCard[]; searching: boolean; open: (id: string) => void }) {
   const { t, settings } = shell;
+  const waits = (card: ApplicationCard) => Number(standing(shell, card)?.is === "needs_user");
+  const cards = [...unsorted].sort((one, other) => waits(other) - waits(one));
   return (
     <section aria-label={t(`applications.stage.${stage}`)} className="flex min-h-0 max-w-[236px] min-w-[168px] flex-[1_0_168px] flex-col">
       <div className="flex items-center gap-[7px] px-1 pb-[5px]">
@@ -249,9 +262,12 @@ export function Applications({ shell, store, models, applicant }: Props & { mode
   }
   const { cards } = list;
   const empty = cards.length === 0;
-  const line = empty ? t("applications.none") : t("applications.in_progress", { number: new Intl.NumberFormat(settings.language).format(inProgress(cards)) });
+  const number = (many: number) => new Intl.NumberFormat(settings.language).format(many);
+  const needs = needsUser(shell, cards);
+  const going = t("applications.in_progress", { number: number(inProgress(cards)) });
+  const some = needs === 0 ? going : `${going} · ${t("applications.needs.count", { number: number(needs) })}`;
   return (
-    <Screen title={title} line={line} add={empty ? undefined : addButton}>
+    <Screen title={title} line={empty ? t("applications.none") : some} add={empty ? undefined : addButton}>
       {moved && (
         <div className="pt-3 pe-[18px]">
           <MovedLine shell={shell} store={store} moved={moved} />

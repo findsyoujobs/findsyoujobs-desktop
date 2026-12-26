@@ -229,8 +229,8 @@ pub async fn apply(ctx: Ctx, input: JobInput) -> Result<Application, CoreError> 
     };
     let started = ctx.store.read(read).await?;
     started
-        .map(Application::from)
-        .ok_or_else(|| CoreError::new(ErrorCode::AlreadyTracked, input.id))
+        .ok_or_else(|| CoreError::new(ErrorCode::AlreadyTracked, input.id))?
+        .try_into()
 }
 
 /// Brings back an application that was removed or archived. If the removal stopped the writing of

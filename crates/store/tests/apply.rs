@@ -185,6 +185,10 @@ fn a_restart_leaves_a_run_past_the_click_unconfirmed_until_the_candidate_tells()
         let told = apply::get(&db, &run)?.ok_or("no run")?;
         assert_eq!(told.status, status);
         assert_eq!(told.evidence_from, Some(EvidenceFrom::User));
+        assert_eq!(
+            told.code, None,
+            "the candidate knows, so nothing is unclear"
+        );
         assert_eq!(stage(&db, &application)?, applied);
     }
     Ok(())
@@ -297,5 +301,70 @@ fn r10_11_a_mail_from_before_the_click_or_one_the_app_is_not_sure_of_confirms_no
         let told = apply::get(&db, &run)?.ok_or("no run")?;
         assert_eq!(told.status, Status::Unconfirmed, "{received_at}");
     }
+    Ok(())
+}
+
+fn asked(db: &Connection, run: &str, application: &str, keys: &[&str], now: i64) -> Outcome {
+    for key in keys {
+        let question = Question {
+            key: (*key).to_owned(),
+            label: format!("{key}?"),
+            options: json!([]),
+            answer: None,
+            application_id: Some(application.to_owned()),
+        };
+        applicant::ask(db, &question, now)?;
+    }
+    let keys: Vec<String> = keys.iter().map(|&key| key.to_owned()).collect();
+    apply::asks(db, run, &keys)?;
+    apply::end(db, run, &ended(Status::WaitingForUser), now)?;
+    Ok(())
+}
+
+fn open_questions(db: &Connection, application: &str) -> Outcome<u32> {
+    let (application, _) = applications::get(db, application)?.ok_or("no application")?;
+    Ok(application.last_run.ok_or("no run")?.open_questions)
+}
+
+#[test]
+fn a_form_waits_for_each_question_it_asked_until_the_candidate_answers_it() -> Outcome {
+    let (db, application) = database()?;
+    let run = start(&db, &application, 2)?;
+    asked(&db, &run, &application, &["notice", "licence", "notice"], 3)?;
+    assert_eq!(open_questions(&db, &application)?, 2);
+    applicant::answer(&db, "notice", "30 days", 4)?;
+    assert_eq!(open_questions(&db, &application)?, 1);
+    applicant::answer(&db, "licence", "MH12", 5)?;
+    assert_eq!(open_questions(&db, &application)?, 0);
+    let second = start(&db, &application, 6)?;
+    asked(&db, &second, &application, &["pay"], 7)?;
+    assert_eq!(open_questions(&db, &application)?, 1);
+    Ok(())
+}
+
+#[test]
+fn a_question_that_2_forms_asked_is_open_for_both_and_1_answer_closes_it_for_both() -> Outcome {
+    let (db, first) = database()?;
+    let job = ManualJob {
+        canonical_url: Some("https://jobs.example/another".to_owned()),
+        content_hash: None,
+        fingerprint: None,
+        title: "Another engineer".to_owned(),
+        company: "Harbour Bank".to_owned(),
+        description: String::new(),
+        search_text: String::new(),
+        role_key: None,
+    };
+    let job = jobs::find_or_insert(&db, &job, 1)?;
+    let second = applications::start(&db, &job, RequestedBy::User, 1)?.ok_or("no application")?;
+    for (application, now) in [(&first, 2), (&second, 4)] {
+        let run = start(&db, application, now)?;
+        asked(&db, &run, application, &["notice"], now + 1)?;
+    }
+    assert_eq!(open_questions(&db, &first)?, 1);
+    assert_eq!(open_questions(&db, &second)?, 1);
+    applicant::answer(&db, "notice", "30 days", 6)?;
+    assert_eq!(open_questions(&db, &first)?, 0);
+    assert_eq!(open_questions(&db, &second)?, 0);
     Ok(())
 }

@@ -1,7 +1,7 @@
 import { useState, useSyncExternalStore } from "react";
 import type { ApplicantStore } from "./applicant/store";
 import { Applications } from "./applications/Applications";
-import { type ApplicationsStore, inProgress } from "./applications/tracker";
+import type { ApplicationsStore } from "./applications/tracker";
 import { Discover } from "./discover/Discover";
 import type { DiscoverStore } from "./discover/store";
 import { Failure } from "./Failure";
@@ -40,12 +40,7 @@ type Stores = { discover: DiscoverStore; applicant: ApplicantStore; applications
 
 type Place = Exclude<Screen, "settings"> | Section;
 
-function Main({ shell, discover, applicant, applications, resume, models, wanted, mailbox, usage, wide, place, open }: Stores & { shell: Ready; wide: boolean; place: Place; open: (place: Place) => void }) {
-  function track(id: string): void {
-    applications.open(id);
-    open("applications");
-  }
-
+function Main({ shell, discover, applicant, applications, resume, models, wanted, mailbox, usage, wide, place, open, track }: Stores & { shell: Ready; wide: boolean; place: Place; open: (place: Place) => void; track: (id: string) => void }) {
   switch (place) {
     case "discover":
       return <Discover shell={shell} store={discover} models={models} wide={wide} set={open} applications={applications} track={track} />;
@@ -90,6 +85,11 @@ function Screens({ shell, discover, applicant, applications, resume, models, wan
     setPlace(next);
   }
 
+  function track(id: string): void {
+    applications.open(id);
+    open("applications");
+  }
+
   return (
     <div ref={sendReady} className={columns(wide)}>
       <Sidebar
@@ -97,13 +97,14 @@ function Screens({ shell, discover, applicant, applications, resume, models, wan
         wide={wide}
         open={place === "general" || place === "models" || place === "wanted" || place === "applicant" || place === "mailbox" || place === "about" ? "settings" : place}
         jobs={jobs.phase === "shown" ? jobs.list.counts.all : 0}
-        applications={list.phase === "listed" ? inProgress(list.cards) : 0}
+        cards={list.phase === "listed" ? list.cards : []}
         spent={summary?.last_7_days_usd}
         go={go}
+        track={track}
       />
       <div className="grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)]">
         <Banners shell={shell} holds={holds} paidExtra={paidExtra} summary={summary} open={open} />
-        <Main shell={shell} discover={discover} applicant={applicant} applications={applications} resume={resume} models={models} wanted={wanted} mailbox={mailbox} usage={usage} wide={wide} place={place} open={open} />
+        <Main shell={shell} discover={discover} applicant={applicant} applications={applications} resume={resume} models={models} wanted={wanted} mailbox={mailbox} usage={usage} wide={wide} place={place} open={open} track={track} />
       </div>
     </div>
   );

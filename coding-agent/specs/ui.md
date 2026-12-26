@@ -208,6 +208,8 @@ A plan that is used up raises 1 of 2 banners, by the setting "Paid extra usage" 
 
 The app shows no toast and has no command palette. A finished run shows in Done, and that is its whole report (Decision, maintainer, 2026-12-14, the screen review). v0.1.0 has no sign-in and no account button.
 
+**Built today, the run inbox.** "Applications" has the line "Needs you: 5" under it while an application waits for the candidate ([section 4.5][s-apps]). The group "Working" lists each application that waits, then each that the app fills or writes a resume for. A row shows the company, the state and the action, and opens the application. At 1024 px the button is named "Working: 6. Needs you: 5" and opens Applications. The group "Done", the scans and the other kinds of run are not in it yet.
+
 From v0.1.1 the workspace's name joins the bottom row above Usage and opens Workspaces, which the `V11Workspaces` board draws ([design section 13.3][s13.3]). It is the only change v0.1.1 makes to the sidebar.
 
 ### 4.2 Onboarding
@@ -593,6 +595,25 @@ An application the candidate logged (`AppDetailManual`) reads "Tideline Systems 
 - The left column is the resume, drawn as the PDF draws it. The right column lists what changed from My resume under "Not in My resume", "Moved up", "Shortened or in a new order" and "Left out", then the model's reasons, the model and the cost. The user's own resume is not beside it, because a list of the changes is shorter to check.
 - "Edit" opens the text in markdown with "Save" and "Cancel". The words stay when a save fails or the dialog closes.
 - A resume that was held back is not shown. The dialog lists what the check found, and "Try again" sends the same request.
+
+**Built today, what an application needs.** The core reads the newest try to send a form and answers with 1 state, which nothing stores ([step 11 section 5.5][s11-5.5]). The board, the sidebar and the history show the same words for it. A card that waits for the candidate stands first in its column, and the header counts them, such as "6 in progress · Needs you: 5".
+
+| The badge | What moves it on | When |
+|---|---|---|
+| "It asks you something" | "Questions to answer: 8" | The form asked what only the candidate knows |
+| "All answered, not sent yet" | "Send it now", with no second question | Every question of that form has an answer |
+| "Stopped at a CAPTCHA", "It wants an email code", "It wants an account", "It wants another file" | "Finish it yourself" opens the form in the candidate's browser. "I sent it myself" moves the card to Applied | The page wants what the app does not do yet |
+| "The posting closed" | "Remove" | The form or the job board says so, and nothing was sent |
+| "Was it sent?" | "Tell the app" | The app pressed submit and could not read what became of it |
+| "Not sent" | "Try again" | The form refused, or the run failed or was cut off |
+| "No resume" | "Write it" | The writing of the resume failed |
+| "Stopped", in grey, not counted | "Try again" | The candidate stopped it |
+
+These parts differ from the boards (Decisions taken by the agent):
+
+- The badge does not say "Casey asked", and the footer does not say "Open live view", because neither is built. The footer names the action.
+- "Resume ready" shows only while the form needs nothing, because a card that is stopped must not look ready.
+- The top of the history holds the state and its action. Each try to send stands in the history with its reason and the page's own words.
 
 ### 4.6 The live view and the Queue
 
@@ -1490,6 +1511,7 @@ If the candidate quits during onboarding, the next launch reopens it at the firs
 [s3-built]: 03-llm.md#57-the-ui
 [s-disc]: #43-discover
 [s-job]: #44-job-detail
+[s11-5.5]: 11-applier.md#55-the-ui
 [s-apps]: #45-applications-and-application-detail
 [s-live]: #46-the-live-view-and-the-queue
 [s-ref]: #47-referrals

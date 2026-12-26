@@ -42,7 +42,8 @@ const END: &str = "UPDATE apply_runs SET code = :code, detail = :detail,
         final_url = :final_url, evidence_from = :evidence_from, evidence = :evidence,
         ended_at = :now
     WHERE id = :id AND ended_at IS NULL RETURNING application_id";
-const TELL: &str = "UPDATE apply_runs SET status = ?2, evidence_from = 'user', ended_at = ?3
+const TELL: &str = "UPDATE apply_runs SET status = ?2, code = NULL, detail = '',
+        evidence_from = 'user', ended_at = ?3
     WHERE id = ?1 AND status = 'unconfirmed' RETURNING application_id";
 const TELL_BY_MAIL: &str = "UPDATE apply_runs SET status = 'submitted', code = NULL, detail = '',
         evidence_from = 'mail', evidence = mail.subject, ended_at = ?2
@@ -71,6 +72,8 @@ const PLAN: &str = "INSERT INTO form_answers
         answer = excluded.answer, state = excluded.state";
 const ANSWERS: &str = "SELECT page, position, section, label, required, source, answer, state
     FROM form_answers WHERE run_id = ?1 ORDER BY page, position";
+const ASKS: &str = "INSERT INTO run_questions (run_id, key, position) VALUES (?1, ?2, ?3)
+    ON CONFLICT DO NOTHING";
 const COMPANIES: &str = "SELECT DISTINCT job.company FROM applications AS a
     JOIN jobs AS job ON job.id = a.job_id
     WHERE a.id <> ?1 AND a.applied_at IS NOT NULL";
@@ -92,6 +95,7 @@ pub(crate) const STATEMENTS: &[&str] = &[
     TO_RESUME,
     PLAN,
     ANSWERS,
+    ASKS,
     COMPANIES,
 ];
 
@@ -441,6 +445,16 @@ pub fn answers(db: &Connection, run_id: &str) -> Result<Vec<Answer>, StoreError>
         })
     })?;
     Ok(rows.collect::<Result<_, _>>()?)
+}
+
+/// Keeps which questions a run asked the candidate, in the form's order. A form that asks 1 thing
+/// twice asks 1 question.
+pub fn asks(db: &Connection, run_id: &str, keys: &[String]) -> Result<(), StoreError> {
+    let mut ask = db.prepare(ASKS)?;
+    for (position, key) in (0_u32..).zip(keys) {
+        ask.execute((run_id, key, position))?;
+    }
+    Ok(())
 }
 
 /// The employers the candidate applied to with another application.

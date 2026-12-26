@@ -112,6 +112,7 @@ test("Send starts the form, the screen says each step, and the page's own words 
   const { core, user, form } = await launch();
   expect(form.getByText("The app has not opened it yet.")).toBeTruthy();
   core.answers.set("apply.start", formOf(id, { going }));
+  core.answers.set("apply.get", formOf(id, { going }));
   const dialog = await review(user, form);
   await user.click(dialog.getByRole("button", { name: "Send to Tideline" }));
   expect(sent(core, "apply.start")).toEqual([{ id }]);
@@ -194,7 +195,9 @@ test("a form that may have gone out offers no second try, and only the user's wo
   const alert = within(await form.findByRole("alert"));
   expect(alert.getByText("The app could not read or save your data.")).toBeTruthy();
   core.refusals.clear();
-  core.answers.set("apply.settle", formOf(id, { runs: [run({ status: "not_submitted", evidence_from: "user", evidence: "" })] }));
+  const settled = formOf(id, { runs: [run({ status: "not_submitted", evidence_from: "user", evidence: "" })] });
+  core.answers.set("apply.settle", settled);
+  core.answers.set("apply.get", settled);
   await user.click(alert.getByRole("button"));
   expect(await form.findByText("Not sent. The employer does not have it.")).toBeTruthy();
   expect(sent(core, "apply.settle")).toEqual([

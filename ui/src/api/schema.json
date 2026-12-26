@@ -187,6 +187,17 @@
         "company": {
           "type": "string"
         },
+        "form": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FormState"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Where its form stands and what that needs, or null when the form needs nothing."
+        },
         "has_new_mail": {
           "description": "Whether a mail came that the candidate did not see yet.",
           "type": "boolean"
@@ -215,6 +226,12 @@
             }
           ],
           "description": "What the newest mail says that is about this application and no other."
+        },
+        "open_questions": {
+          "description": "How many questions its form waits for.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
         },
         "origin": {
           "$ref": "#/$defs/ApplicationOrigin"
@@ -267,6 +284,8 @@
         "is_sent",
         "is_archived",
         "resume",
+        "form",
+        "open_questions",
         "news",
         "has_new_mail"
       ],
@@ -281,6 +300,17 @@
           "maximum": 9007199254740991,
           "minimum": -9007199254740991,
           "type": "integer"
+        },
+        "form": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TriedForm"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How the try ended, of a `form_tried`."
         },
         "from_stage": {
           "anyOf": [
@@ -326,7 +356,8 @@
         "to_stage",
         "made_by",
         "at",
-        "mail"
+        "mail",
+        "form"
       ],
       "title": "ApplicationEvent",
       "type": "object"
@@ -351,6 +382,11 @@
         {
           "const": "resume_written",
           "description": "The app wrote a tailored resume.",
+          "type": "string"
+        },
+        {
+          "const": "form_tried",
+          "description": "A try to send its form ended. `apply_runs` holds it, so no event is ever stored for it.",
           "type": "string"
         }
       ],
@@ -1860,6 +1896,64 @@
       ],
       "title": "FormRun",
       "type": "object"
+    },
+    "FormState": {
+      "description": "Where the form of an application stands that is not sent yet. Each name but `filling` and\n`stopped` waits for the candidate.",
+      "oneOf": [
+        {
+          "enum": [
+            "captcha",
+            "not_sent"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "filling",
+          "description": "The app fills it, or is about to.",
+          "type": "string"
+        },
+        {
+          "const": "questions",
+          "description": "It asked what only the candidate can answer.",
+          "type": "string"
+        },
+        {
+          "const": "answered",
+          "description": "The candidate answered every question of it, and it is not sent yet.",
+          "type": "string"
+        },
+        {
+          "const": "email_code",
+          "description": "The page wants a code that it sent by mail.",
+          "type": "string"
+        },
+        {
+          "const": "account",
+          "description": "The page wants an account.",
+          "type": "string"
+        },
+        {
+          "const": "file",
+          "description": "The page wants a file that the app does not have.",
+          "type": "string"
+        },
+        {
+          "const": "closed",
+          "description": "The posting closed before the form went out.",
+          "type": "string"
+        },
+        {
+          "const": "unconfirmed",
+          "description": "The app sent it and cannot tell whether it arrived.",
+          "type": "string"
+        },
+        {
+          "const": "stopped",
+          "description": "The candidate stopped it.",
+          "type": "string"
+        }
+      ],
+      "title": "FormState"
     },
     "FromResume": {
       "description": "The titles a model suggested, for the screen that shows the preferences.",
@@ -5169,6 +5263,35 @@
         "waits_for"
       ],
       "title": "TitlesCall",
+      "type": "object"
+    },
+    "TriedForm": {
+      "description": "How 1 try to send a form ended.",
+      "properties": {
+        "code": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorCode"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "evidence": {
+          "description": "The page's own words for it.",
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/ApplyStatus"
+        }
+      },
+      "required": [
+        "status",
+        "code",
+        "evidence"
+      ],
+      "title": "TriedForm",
       "type": "object"
     },
     "Typed": {

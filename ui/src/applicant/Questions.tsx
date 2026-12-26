@@ -5,9 +5,10 @@ import type { Translate } from "../i18n/i18n";
 import { Select } from "../Select";
 import type { ApplicantStore } from "./store";
 
-type Props = { t: Translate; store: ApplicantStore };
+/** `kept` hears that the core has a new answer. */
+type Props = { t: Translate; store: ApplicantStore; kept?: (() => void) | undefined };
 
-function Question({ t, store, question: { key, label, options, answer } }: Props & { question: FormQuestion }) {
+function Question({ t, store, kept, question: { key, label, options, answer } }: Props & { question: FormQuestion }) {
   const id = useId();
   return (
     <li className="flex flex-col gap-1.5">
@@ -15,7 +16,7 @@ function Question({ t, store, question: { key, label, options, answer } }: Props
         {label}
       </p>
       {options.length > 0 ? (
-        <Select labelledBy={id} value={answer ?? ""} pick={(picked) => store.answer(key, picked)}>
+        <Select labelledBy={id} value={answer ?? ""} pick={(picked) => store.answer(key, picked, kept)}>
           <option value="" disabled>
             {t("applicant.pick")}
           </option>
@@ -31,7 +32,7 @@ function Question({ t, store, question: { key, label, options, answer } }: Props
           onSubmit={(event) => {
             event.preventDefault();
             const typed = new FormData(event.currentTarget).get("answer");
-            if (typeof typed === "string" && typed.trim() !== "") store.answer(key, typed);
+            if (typeof typed === "string" && typed.trim() !== "") store.answer(key, typed, kept);
           }}
           className="flex items-end gap-2"
         >
@@ -55,7 +56,7 @@ function Question({ t, store, question: { key, label, options, answer } }: Props
 }
 
 /** Questions of forms that only the candidate can answer, those of 1 application when `of` names it. */
-export function Questions({ t, store, of }: Props & { of?: string }) {
+export function Questions({ t, store, kept, of }: Props & { of?: string }) {
   const state = useSyncExternalStore(store.subscribe, store.read);
   if (state.phase !== "known") return null;
   const { applicant, unanswered } = state;
@@ -66,7 +67,7 @@ export function Questions({ t, store, of }: Props & { of?: string }) {
       {unanswered && <Failure t={t} title={t("applicant.unanswered")} error={unanswered.error} again={t("unsaved.retry")} retry={unanswered.retry} />}
       <ul aria-label={t("applicant.questions")} className="flex flex-col gap-4">
         {questions.map((question) => (
-          <Question key={question.key} t={t} store={store} question={question} />
+          <Question key={question.key} t={t} store={store} kept={kept} question={question} />
         ))}
       </ul>
     </>

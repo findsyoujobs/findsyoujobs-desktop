@@ -6,7 +6,8 @@
     "resume": "マイ履歴書",
     "settings": "設定",
     "usage": "利用状況",
-    "spent": "7日間で{{spend}}"
+    "spent": "7日間で{{spend}}",
+    "working": "作業中"
   },
   "onboarding": {
     "title": "仕事探しの準備をしましょう。",
@@ -362,6 +363,26 @@
       "remove": "応募を取り除けませんでした",
       "archive": "応募をアーカイブできませんでした",
       "restore": "応募を戻せませんでした"
+    },
+    "needs": {
+      "count": "あなたの対応待ち: {{number}}",
+      "is": {
+        "questions": "あなたへの質問があります",
+        "answered": "すべて回答済み、まだ未送信",
+        "captcha": "CAPTCHAで停止",
+        "email_code": "メールのコードが必要",
+        "account": "アカウントが必要",
+        "file": "別のファイルが必要",
+        "closed": "求人は締め切られました",
+        "unconfirmed": "送信されましたか？",
+        "not_sent": "未送信",
+        "stopped": "停止中",
+        "filling": "応募中…"
+      },
+      "answer": "未回答の質問: {{number}}",
+      "send": "今すぐ送信",
+      "finish": "自分で仕上げる",
+      "tell": "アプリに伝える"
     }
   },
   "resume": {
@@ -1026,7 +1047,8 @@
       "waits": "履歴書がまだできていません。アプリは先にそれを待ちます。",
       "send": "{{company}}に送信"
     },
-    "calls": "一部の答えでAIモデルを呼び出すことがあります。"
+    "calls": "一部の答えでAIモデルを呼び出すことがあります。",
+    "sent_myself": "自分で送信しました"
   },
   "mailbox": {
     "line": "仕事探し全体で使う 1 つのアドレスです。",

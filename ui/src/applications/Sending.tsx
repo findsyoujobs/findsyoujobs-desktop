@@ -11,10 +11,15 @@ import type { ModelsStore } from "../settings/models";
 import type { Ready } from "../shell";
 import { because, goesOn, joined } from "../usage/holds";
 import type { SendingStore } from "./forms";
+import { isForAPerson, standing } from "./needs";
+import type { ApplicationsStore } from "./tracker";
 
 const quiet = "min-h-[34px] shrink-0 rounded-[9px] bg-panel px-3 text-[13px] font-semibold shadow-flat";
 const strong = "min-h-[34px] shrink-0 rounded-[9px] bg-acc px-3.5 text-[13px] font-bold text-white";
 const steps = ["resume", "opening", "filling", "sending"] as const;
+
+/** The id of the section, which a row of the history leads to. */
+const formSection = "form";
 
 type Props = { shell: Ready; store: SendingStore };
 
@@ -65,13 +70,16 @@ function WasItSent({ t, store, run }: { t: Translate; store: SendingStore; run: 
   );
 }
 
-function Outcome({ shell: { t }, store, applicant, application, run }: Props & { applicant: ApplicantStore; application: string; run: FormRun }) {
+/** `kept` hears that the core has a new answer. */
+type Asking = { applicant: ApplicantStore; kept: () => void };
+
+function Outcome({ shell: { t }, store, applicant, kept, application, run }: Props & Asking & { application: string; run: FormRun }) {
   const { status, code, detail, evidence } = run;
   return (
     <>
       {code !== null && code !== "cancelled" && status !== "unconfirmed" && <p className="text-[13px] leading-[1.45]">{t(`error.${code}`)}</p>}
       {code !== "needs_answer" && <Quote words={evidence === "" ? detail : evidence} />}
-      {status === "waiting_for_user" && <Questions t={t} store={applicant} of={application} />}
+      {status === "waiting_for_user" && <Questions t={t} store={applicant} of={application} kept={kept} />}
       {status === "unconfirmed" && <WasItSent t={t} store={store} run={run} />}
     </>
   );
@@ -91,14 +99,14 @@ function Going({ shell, store, form: { going }, step }: Props & { form: Applicat
   );
 }
 
-function Shown({ shell, store, applicant, form, step }: Props & { applicant: ApplicantStore; form: ApplicationForm; step: string | undefined }) {
+function Shown({ shell, store, applicant, kept, form, step }: Props & Asking & { form: ApplicationForm; step: string | undefined }) {
   const { t } = shell;
   const { going, refused, answers } = form;
   const [run] = form.runs;
   return (
     <>
       <Going shell={shell} store={store} form={form} step={step} />
-      {going === null && run && <Outcome shell={shell} store={store} applicant={applicant} application={form.application_id} run={run} />}
+      {going === null && run && <Outcome shell={shell} store={store} applicant={applicant} kept={kept} application={form.application_id} run={run} />}
       {going === null && refused !== null && refused !== "already_sent" && refused !== run?.code && <p className="text-[13px] leading-[1.45]">{t(`error.${refused}`)}</p>}
       <Answers t={t} answers={answers} />
       {run !== undefined && run.screenshots > 0 && (
@@ -148,8 +156,30 @@ function Review({ shell: { t }, cost, card, url, again, send, close }: What & { 
   );
 }
 
+/** Does what `standing` names for a stopped form, or goes to the form where the user has to say something first. */
+export function moveOn(board: ApplicationsStore, card: ApplicationCard, posting: string | null): void {
+  const { form } = board.sending.read();
+  const url = (form.phase === "shown" && form.form.runs[0]?.final_url) || posting;
+  if (card.form === "answered") board.sending.start();
+  else if (card.form === "closed") board.put("remove", card);
+  else if (isForAPerson(card.form) && url !== null) board.openLink(card.id, url, "link");
+  else document.getElementById(formSection)?.focus();
+}
+
+/** The 1 action that moves a stopped form on, when it is not another try. */
+function Finish({ shell, board, card, url }: { shell: Ready; board: ApplicationsStore; card: ApplicationCard; url: string | null }) {
+  const isPersonal = isForAPerson(card.form);
+  if (!isPersonal && card.form !== "answered" && card.form !== "closed") return null;
+  return (
+    <>
+      <button type="button" onClick={() => moveOn(board, card, url)} className={strong}>{standing(shell, card)?.act}</button>
+      {isPersonal && <button type="button" onClick={() => board.move(card.id, "applied")} className={quiet}>{shell.t("sending.sent_myself")}</button>}
+    </>
+  );
+}
+
 /** The employer's own form for 1 application: what the app does with it, and what became of it. */
-export function Sending({ shell, store, models, applicant, ...what }: Props & What & { models: ModelsStore; applicant: ApplicantStore }) {
+export function Sending({ shell, store, models, applicant, board, ...what }: Props & What & { models: ModelsStore; applicant: ApplicantStore; board: ApplicationsStore }) {
   const [reviewing, setReviewing] = useState(false);
   const { t } = shell;
   const cost = joined(t("sending.calls"), eachCost(shell, useSyncExternalStore(models.subscribe, models.read), "apply"));
@@ -157,10 +187,12 @@ export function Sending({ shell, store, models, applicant, ...what }: Props & Wh
   const shown = form.phase === "shown" ? form.form : undefined;
   const [run] = shown?.runs ?? [];
   const canStart = shown !== undefined && shown.going === null && shown.refused === null;
+  const isStuck = what.card.form !== null && !["filling", "not_sent", "stopped"].includes(what.card.form);
   let line: ReactNode = null;
-  if (shown?.going === null) line = t(run === undefined ? "sending.none" : `sending.status.${run.status}`);
+  if (what.card.form === "answered") line = t("applications.needs.is.answered");
+  else if (shown?.going === null) line = t(run === undefined ? "sending.none" : `sending.status.${run.status}`);
   return (
-    <section aria-label={t("sending.title")} aria-busy={form.phase === "loading"} className="flex shrink-0 flex-col gap-3 rounded-xl bg-bg px-3.5 py-3">
+    <section id={formSection} tabIndex={-1} aria-label={t("sending.title")} aria-busy={form.phase === "loading"} className="flex shrink-0 flex-col gap-3 rounded-xl bg-bg px-3.5 py-3">
       <div className="flex flex-wrap items-center gap-3">
         <span className="grid size-9 shrink-0 place-items-center rounded-[9px] bg-accSoft text-accText">
           <Icon name="briefcase" size={18} />
@@ -169,15 +201,16 @@ export function Sending({ shell, store, models, applicant, ...what }: Props & Wh
           <h3 className="text-[14px] font-bold">{t("sending.title")}</h3>
           {line !== null && <p role="status" className="text-[12.5px] text-ink3">{line}</p>}
         </div>
-        {canStart && (
-          <button type="button" title={t("sending.start_tip")} onClick={() => setReviewing(true)} className={strong}>
+        {shown?.going === null && <Finish shell={shell} board={board} card={what.card} url={what.url} />}
+        {canStart && what.card.form !== "answered" && (
+          <button type="button" title={t("sending.start_tip")} onClick={() => setReviewing(true)} className={isStuck ? quiet : strong}>
             {t("sending.start")}
           </button>
         )}
       </div>
       {form.phase === "unopened" && id !== undefined && <Failure t={t} title={t("sending.unopened")} error={form.error} again={t("failed.retry")} retry={() => store.open(id)} />}
       {failed !== undefined && <Failure t={t} title={t(`sending.failed.${failed.act}`)} error={failed.error} again={t("failed.retry")} retry={failed.retry} cost={failed.act === "start" ? cost : undefined} />}
-      {shown !== undefined && <Shown shell={shell} store={store} applicant={applicant} form={shown} step={step} />}
+      {shown !== undefined && <Shown shell={shell} store={store} applicant={applicant} kept={board.refresh} form={shown} step={step} />}
       {reviewing && canStart && (
         <Review
           shell={shell}

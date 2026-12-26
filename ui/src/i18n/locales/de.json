@@ -6,7 +6,8 @@
     "resume": "Mein Lebenslauf",
     "settings": "Einstellungen",
     "usage": "Verbrauch",
-    "spent": "{{spend}} in 7 Tagen"
+    "spent": "{{spend}} in 7 Tagen",
+    "working": "In Arbeit"
   },
   "onboarding": {
     "title": "Richte deine Jobsuche ein.",
@@ -362,6 +363,26 @@
       "remove": "Die Bewerbung wurde nicht entfernt",
       "archive": "Die Bewerbung wurde nicht archiviert",
       "restore": "Die Bewerbung kam nicht zurück"
+    },
+    "needs": {
+      "count": "Braucht dich: {{number}}",
+      "is": {
+        "questions": "Es fragt dich etwas",
+        "answered": "Alles beantwortet, noch nicht gesendet",
+        "captcha": "Gestoppt bei einem CAPTCHA",
+        "email_code": "Es will einen Code aus einer E-Mail",
+        "account": "Es will ein Konto",
+        "file": "Es will eine weitere Datei",
+        "closed": "Die Anzeige ist geschlossen",
+        "unconfirmed": "Wurde sie gesendet?",
+        "not_sent": "Nicht gesendet",
+        "stopped": "Gestoppt",
+        "filling": "Bewirbt sich…"
+      },
+      "answer": "Offene Fragen: {{number}}",
+      "send": "Jetzt senden",
+      "finish": "Selbst fertig machen",
+      "tell": "Der App sagen"
     }
   },
   "resume": {
@@ -1026,7 +1047,8 @@
       "waits": "Der Lebenslauf ist noch nicht fertig. Die App wartet zuerst darauf.",
       "send": "An {{company}} senden"
     },
-    "calls": "Für manche Antworten kann die App dein KI-Modell fragen."
+    "calls": "Für manche Antworten kann die App dein KI-Modell fragen.",
+    "sent_myself": "Ich habe sie selbst gesendet"
   },
   "mailbox": {
     "line": "Die 1 Adresse für deine ganze Jobsuche.",

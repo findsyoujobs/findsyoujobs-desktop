@@ -6,7 +6,8 @@
     "resume": "我的简历",
     "settings": "设置",
     "usage": "用量",
-    "spent": "7 天内 {{spend}}"
+    "spent": "7 天内 {{spend}}",
+    "working": "进行中"
   },
   "onboarding": {
     "title": "设置你的求职搜索。",
@@ -362,6 +363,26 @@
       "remove": "申请没有移除",
       "archive": "申请没有归档",
       "restore": "申请没有恢复"
+    },
+    "needs": {
+      "count": "需要你处理：{{number}}",
+      "is": {
+        "questions": "表单有问题要问你",
+        "answered": "已全部回答，尚未发送",
+        "captcha": "停在验证码",
+        "email_code": "需要邮件里的验证码",
+        "account": "需要一个账号",
+        "file": "需要另一份文件",
+        "closed": "职位已关闭",
+        "unconfirmed": "发送出去了吗？",
+        "not_sent": "未发送",
+        "stopped": "已停止",
+        "filling": "正在申请…"
+      },
+      "answer": "待回答的问题：{{number}}",
+      "send": "立即发送",
+      "finish": "自己完成",
+      "tell": "告诉应用"
     }
   },
   "resume": {
@@ -1026,7 +1047,8 @@
       "waits": "简历还没写好。应用会先等它写完。",
       "send": "发送给 {{company}}"
     },
-    "calls": "部分答案可能会调用你的 AI 模型。"
+    "calls": "部分答案可能会调用你的 AI 模型。",
+    "sent_myself": "我自己发送了"
   },
   "mailbox": {
     "line": "你整个求职过程使用的唯一地址。",

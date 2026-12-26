@@ -9,7 +9,8 @@ import type { Ready } from "../shell";
 import { Avatar } from "../Avatar";
 import { CloseButton } from "./CloseButton";
 import { dueDay, shortDay } from "./dates";
-import { Sending } from "./Sending";
+import { type Standing, standing } from "./needs";
+import { moveOn, Sending } from "./Sending";
 import { ResumeRow } from "./Tailored";
 import { type ApplicationsStore, type Draft, type Opened, stages } from "./tracker";
 
@@ -177,10 +178,30 @@ function Mails({ shell, store, application: { card, mails } }: { shell: Ready; s
   );
 }
 
+/** What the application needs now, above everything that happened to it. */
+function NowRow({ now: { is, says, act }, go }: { now: Standing; go: () => void }) {
+  return (
+    <li className="mb-1 flex items-center gap-2.5 rounded-xl bg-warnSoft px-3 py-[9px] text-warnInk">
+      <Icon name={is === "going" ? "refresh" : "alert"} size={15} />
+      <p className="min-w-0 flex-1 text-[13px] leading-[1.4] font-semibold">{says}</p>
+      {act !== undefined && (
+        <button type="button" onClick={go} className="min-h-[30px] rounded-[9px] bg-panel px-3 text-[12.5px] font-bold text-ink shadow-flat">
+          {act}
+        </button>
+      )}
+    </li>
+  );
+}
+
 function HistoryRow({ shell: { t, settings }, event }: { shell: Ready; event: ApplicationEvent }) {
-  const { kind, from_stage, to_stage, made_by, at, mail } = event;
+  const { kind, from_stage, to_stage, made_by, at, mail, form } = event;
   const { name, look } = mail ? byMail : makers[made_by];
-  const title = kind === "stage_change" ? t("applications.history.stage_change", { stage: t(`applications.stage.${to_stage ?? "queued"}`) }) : t(`applications.history.${kind}`);
+  const reason = form?.code;
+  let title: string;
+  if (form !== null) title = t(`sending.status.${form.status}`);
+  else if (kind === "stage_change") title = t("applications.history.stage_change", { stage: t(`applications.stage.${to_stage ?? "queued"}`) });
+  else if (kind !== "form_tried") title = t(`applications.history.${kind}`);
+  else throw new Error("the core sent a form_tried with no form");
   const isFree = name === "user" && kind !== "started" && kind !== "resume_written";
   return (
     <li className="flex gap-2.5 border-t border-line py-[9px]">
@@ -188,6 +209,12 @@ function HistoryRow({ shell: { t, settings }, event }: { shell: Ready; event: Ap
       <div className="min-w-0 flex-1">
         <p className="text-[13px] leading-[1.4] font-semibold">{title}</p>
         {from_stage && <p className="mt-0.5 text-[12px] text-ink3">{t("applications.history.from", { stage: t(`applications.stage.${from_stage}`) })}</p>}
+        {reason && reason !== "cancelled" && reason !== "submit_unconfirmed" && <p className="mt-0.5 text-[12px] leading-[1.45] text-ink3">{t(`error.${reason}`)}</p>}
+        {form && form.evidence !== "" && (
+          <p dir="auto" className="mt-0.5 text-[12px] wrap-anywhere text-ink3">
+            {form.evidence}
+          </p>
+        )}
         {mail && (
           <p className="mt-0.5 text-[12px] wrap-anywhere text-ink3">
             {t("applications.mail.caused", { sender: mail.sender_name || mail.sender, date: shortDay(settings.language, mail.received_at), subject: mail.subject })}
@@ -203,8 +230,9 @@ function HistoryRow({ shell: { t, settings }, event }: { shell: Ready; event: Ap
   );
 }
 
-function History({ shell, application: { card, history } }: { shell: Ready; application: Application }) {
+function History({ shell, store, application: { card, url, history } }: { shell: Ready; store: ApplicationsStore; application: Application }) {
   const { t, settings } = shell;
+  const now = standing(shell, card);
   return (
     <section aria-labelledby="history" className="flex min-h-0 w-[372px] shrink-0 flex-col border-s border-line bg-bg">
       <div className="flex items-center gap-2 px-4 pt-3.5 pb-2.5">
@@ -215,6 +243,7 @@ function History({ shell, application: { card, history } }: { shell: Ready; appl
         <span className="ms-auto text-[11.5px] font-semibold text-ink2">{t("applications.history.newest")}</span>
       </div>
       <ol tabIndex={0} aria-labelledby="history" className="min-h-0 flex-1 overflow-y-auto px-4 pb-2.5 outline-offset-[-2px]">
+        {now && <NowRow now={now} go={() => (now.of === "resume" ? store.tailored.open(card, false) : moveOn(store, card, url))} />}
         {history.map((event, newer) => (
           <HistoryRow key={history.length - newer} shell={shell} event={event} />
         ))}
@@ -249,11 +278,11 @@ export function Detail({ shell, store, models, applicant, opened, draft }: Props
             <Failure t={t} title={t("applications.detail.unopened")} error={detail.error} again={t("failed.retry")} retry={() => store.open(opened.id)} />
           )}
           {card?.origin === "discovered" && <ResumeRow shell={shell} card={card} open={(again) => store.tailored.open(card, again)} />}
-          {card?.origin === "discovered" && <Sending shell={shell} store={store.sending} models={models} applicant={applicant} card={card} url={detail.phase === "found" ? detail.application.url : null} again={() => store.tailored.open(card, true)} />}
+          {card?.origin === "discovered" && <Sending shell={shell} store={store.sending} models={models} applicant={applicant} card={card} url={detail.phase === "found" ? detail.application.url : null} again={() => store.tailored.open(card, true)} board={store} />}
           {detail.phase === "found" && <Mails shell={shell} store={store} application={detail.application} />}
           {detail.phase === "found" && <Notes shell={shell} store={store} draft={draft} application={detail.application} />}
         </div>
-        {detail.phase === "found" && <History shell={shell} application={detail.application} />}
+        {detail.phase === "found" && <History shell={shell} store={store} application={detail.application} />}
       </div>
     </Dialog>
   );
