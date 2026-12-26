@@ -4,6 +4,8 @@
 mod ask;
 mod fill;
 mod form;
+#[cfg(test)]
+mod legal_test;
 mod rules;
 mod run;
 mod submit;

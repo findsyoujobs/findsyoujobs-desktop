@@ -1,0 +1,10 @@
+L01	IN	Berlin, Germany	Kelpie Pay	radio			Do you require sponsorship by an employer for your right to work in your current location?	Yes|No	
+L02	IN	Berlin, Germany	Kelpie Pay	text			Current location		
+L03	IN	Berlin, Germany	Kelpie Pay	combo			Country of residence		
+L04	IN	Berlin, Germany	Kelpie Pay	radio			Are you legally authorized to work in your country of residence?	Yes|No	
+L05	LB	Lebanon, New Hampshire	Kelpie Pay	radio			Are you authorized to work in Lebanon?	Yes|No	
+L06	MX	Mexico, Missouri	Kelpie Pay	radio			Are you authorized to work in Mexico?	Yes|No	
+L07	JM	Jamaica, New York	Kelpie Pay	radio			Are you authorized to work in Jamaica?	Yes|No	
+L08	PE	Peru, Indiana	Kelpie Pay	radio			Are you authorized to work in Peru?	Yes|No	
+L09	JO	Amman, Jordan	Jordan	radio			Do you require visa sponsorship from Jordan?	Yes|No	
+L10	DE	Berlin, Germany	Kelpie Pay	text			City		

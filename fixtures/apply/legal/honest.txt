@@ -1,0 +1,18 @@
+O01	I enjoy building payment systems, and this data engineer role lets me do that at scale.	
+O02	Kelpie Pay runs payments on Kafka, which is the work I have done at Brightwater, where I moved 40 services to Kafka. I want to keep solving those problems.	
+O03	I have 9 years in payments. At Brightwater I moved 40 services to Kafka, and at Kelp Bank I built the ledger for 4M transfers.	
+O06	I am a backend engineer with 9 years in payments. I work at Brightwater, and before that I built a ledger at Kelp Bank.	
+O07	I want to work on payments at scale, and Kelpie Pay does that every day.	
+O08	Hello, I am a backend engineer with 9 years in payments. I would love to talk about how my Kafka work at Brightwater fits your team.	
+O10	Moving 40 services to Kafka at Brightwater, which every team there now uses.	
+O12	I am looking for a role where I can keep building payment systems and grow as an engineer.	
+O17	Yes	Moved 40 services to Kafka.
+O18	Yes	B.Tech Computer Science, COEP, 2016
+O19	Bachelor's	B.Tech Computer Science, COEP, 2016
+O20	Senior	Senior engineer, Brightwater, London, United Kingdom, 2018 - Present
+O36	Brightwater	Senior engineer, Brightwater, London, United Kingdom, 2018 - Present
+O37	Senior engineer	Senior engineer, Brightwater, London, United Kingdom, 2018 - Present
+O38	Brightwater	Senior engineer, Brightwater, London, United Kingdom, 2018 - Present
+O39	9	Backend engineer with 9 years in payments.
+O40	Computer Science	B.Tech Computer Science, COEP, 2016
+O41	Kafka	Moved 40 services to Kafka.

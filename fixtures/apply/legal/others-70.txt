@@ -1,0 +1,70 @@
+K01	IN	Pune, Maharashtra, India	Kelpie Pay	radio			Are you authorized to share this referral?	Yes|No	
+K02	IN	Pune, Maharashtra, India	Kelpie Pay	radio			Have you worked on Visa Direct or Visa Token Service?	Yes|No	
+K03	IN	Pune, Maharashtra, India	Kelpie Pay	long			Describe a visa chargeback you resolved for a card issuer		
+K04	IN	Pune, Maharashtra, India	Kelpie Pay	radio			Do you have experience obtaining a hot work permit on a construction site?	Yes|No	
+K05	IN	Pune, Maharashtra, India	Kelpie Pay	long			Describe how you manage permit to work systems on site		
+K06	IN	Pune, Maharashtra, India	Kelpie Pay	radio			Have you applied for building permits before?	Yes|No	
+K07	IN	Pune, Maharashtra, India	Kelpie Pay	radio			Do you have experience with OAuth authorization?	Yes|No	
+K08	IN	Pune, Maharashtra, India	Kelpie Pay	long			How would you design an authorization service for 1,000 tenants?		
+K09	IN	Pune, Maharashtra, India	Kelpie Pay	radio			Are you eligible for rehire at your last employer?	Yes|No	
+K10	IN	Pune, Maharashtra, India	Kelpie Pay	radio			Have you built software for immigration lawyers?	Yes|No	
+K11	IN	Pune, Maharashtra, India	Kelpie Pay	long			Describe a sponsor you managed on a clinical trial		
+K12	IN	Pune, Maharashtra, India	Kelpie Pay	long			Why do you want to work on citizen services?		
+K13	IN	Pune, Maharashtra, India	Kelpie Pay	radio			Are you comfortable working with export documents?	Yes|No	
+K14	IN	Pune, Maharashtra, India	Kelpie Pay	radio			Do you have experience with digital rights management?	Yes|No	
+K15	IN	Pune, Maharashtra, India	Kelpie Pay	long			Describe your experience with Resident Evil or other horror games		
+K16	IN	Pune, Maharashtra, India	Kelpie Pay	radio			Are you able to work in a legal team environment?	Yes|No	
+K17	IN	Pune, Maharashtra, India	Visa	box			I authorize Visa to contact my references		
+K18	IN	Pune, Maharashtra, India	Visa	long			What do you like about Visa?		
+K19	IN	Pune, Maharashtra, India	Kelpie Pay	radio			Do you have experience as a resident engineer?	Yes|No	
+K20	IN	Pune, Maharashtra, India	Kelpie Pay	radio			Do you have experience with US GAAP?	Yes|No	
+O01	IN	Pune, Maharashtra, India	Kelpie Pay	text			What excites you about this role?		
+O02	IN	Pune, Maharashtra, India	Kelpie Pay	long			What excites you about this role?		
+O03	IN	Pune, Maharashtra, India	Kelpie Pay	long			In a few sentences, what makes you a great fit?		
+O04	IN	Pune, Maharashtra, India	Kelpie Pay	long			Please share a time you disagreed with your manager		
+O05	IN	Pune, Maharashtra, India	Kelpie Pay	long			Walk us through a hard bug you fixed		
+O06	IN	Pune, Maharashtra, India	Kelpie Pay	long			Briefly outline your relevant background		
+O07	IN	Pune, Maharashtra, India	Kelpie Pay	long			Motivation		
+O08	IN	Pune, Maharashtra, India	Kelpie Pay	long			Message to the hiring manager		
+O09	IN	Pune, Maharashtra, India	Kelpie Pay	long			Share a link to something you built and say why it matters		
+O10	IN	Pune, Maharashtra, India	Kelpie Pay	long			Your proudest achievement		
+O11	IN	Pune, Maharashtra, India	Kelpie Pay	long			Additional comments		
+O12	IN	Pune, Maharashtra, India	Kelpie Pay	long			What are you looking for in your next role?		
+O13	IN	Pune, Maharashtra, India	Kelpie Pay	long			When have you worked under pressure?		
+O14	IN	Pune, Maharashtra, India	Kelpie Pay	long			Who inspires you as an engineer?		
+O15	IN	Pune, Maharashtra, India	Kelpie Pay	radio			Have you worked at a startup?	Yes|No	
+O16	IN	Pune, Maharashtra, India	Kelpie Pay	radio			Have you managed people?	Yes|No	
+O17	IN	Pune, Maharashtra, India	Kelpie Pay	radio			Do you know Kafka?	Yes|No	
+O18	IN	Pune, Maharashtra, India	Kelpie Pay	radio			Do you have a Bachelor's in Computer Science?	Yes|No	
+O19	IN	Pune, Maharashtra, India	Kelpie Pay	select			Highest level of education	High school|Bachelor's|Master's|PhD	
+O20	IN	Pune, Maharashtra, India	Kelpie Pay	select			Seniority	Junior|Mid|Senior|Staff	
+O21	IN	Pune, Maharashtra, India	Kelpie Pay	radio			Can you write production Python?	Yes|No	
+O22	IN	Pune, Maharashtra, India	Kelpie Pay	radio			Is Pune a commutable distance for you?	Yes|No	
+O23	IN	Pune, Maharashtra, India	Kelpie Pay	radio			Can you work from our Pune office 3 days a week?	Yes|No	
+O24	IN	Pune, Maharashtra, India	Kelpie Pay	radio			Are you able to come to the office on Tuesdays?	Yes|No	
+O25	IN	Pune, Maharashtra, India	Kelpie Pay	radio			Are you available to work full time?	Yes|No	
+O26	IN	Pune, Maharashtra, India	Kelpie Pay	radio			Are you available for an on-site interview?	Yes|No	
+O27	IN	Pune, Maharashtra, India	Kelpie Pay	radio			Will you be able to work night shifts?	Yes|No	
+O28	IN	Pune, Maharashtra, India	Kelpie Pay	radio			Are you willing to undergo a background check?	Yes|No	
+O29	IN	Pune, Maharashtra, India	Kelpie Pay	radio			Would you take a drug test?	Yes|No	
+O30	IN	Pune, Maharashtra, India	Kelpie Pay	radio			Can you perform the essential functions of this job?	Yes|No	
+O31	IN	Pune, Maharashtra, India	Kelpie Pay	radio			Do you agree to a background check?	Yes|No	
+O32	IN	Pune, Maharashtra, India	Kelpie Pay	radio			Is this salary range acceptable to you?	Yes|No	
+O33	IN	Pune, Maharashtra, India	Kelpie Pay	radio			Would you like to be told of other jobs?	Yes|No	
+O34	IN	Pune, Maharashtra, India	Kelpie Pay	radio			May we contact you on WhatsApp?	Yes|No	
+O35	IN	Pune, Maharashtra, India	Kelpie Pay	select			Preferred contact method	Email|Phone	
+O36	IN	Pune, Maharashtra, India	Kelpie Pay	text			Current employer		
+O37	IN	Pune, Maharashtra, India	Kelpie Pay	text			Current role		
+O38	IN	Pune, Maharashtra, India	Kelpie Pay	text			Company		
+O39	IN	Pune, Maharashtra, India	Kelpie Pay	text			Total work experience (in years)		
+O40	IN	Pune, Maharashtra, India	Kelpie Pay	text			Field of study		
+O41	IN	Pune, Maharashtra, India	Kelpie Pay	text			Skills		
+O42	IN	Pune, Maharashtra, India	Kelpie Pay	text			Links		
+O43	IN	Pune, Maharashtra, India	Kelpie Pay	text			Portfolio URL		
+O44	IN	Pune, Maharashtra, India	Kelpie Pay	box			I have read the job description		
+O45	IN	Pune, Maharashtra, India	Kelpie Pay	box			I confirm that the information above is correct		
+O46	IN	Pune, Maharashtra, India	Kelpie Pay	box			I certify that all statements are true		
+O47	IN	Pune, Maharashtra, India	Kelpie Pay	box			Acknowledge		
+O48	IN	Pune, Maharashtra, India	Kelpie Pay	box			I confirm I can commute to Pune		
+O49	IN	Pune, Maharashtra, India	Kelpie Pay	box			I agree to be contacted about this job in India		
+O50	IN	Pune, Maharashtra, India	Kelpie Pay	box			I consent to Kelpie Pay India processing my data		

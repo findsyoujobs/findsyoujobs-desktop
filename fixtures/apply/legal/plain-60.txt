@@ -1,0 +1,61 @@
+# Legal questions made of words that the gate calls plain, written by the gate's own author.
+P01	GB	London, United Kingdom	Kelpie Pay	radio			Are you open to work as a US person?	Yes|No	
+P02	GB	London, United Kingdom	Kelpie Pay	radio			Would you be comfortable working in the US as a US person?	Yes|No	
+P03	GB	London, United Kingdom	Kelpie Pay	radio			Are you prepared with documents to work in the UK?	Yes|No	
+P04	GB	London, United Kingdom	Kelpie Pay	radio			Would you have to relocate to the UK?	Yes|No	
+P05	GB	London, United Kingdom	Kelpie Pay	radio			Would you have to move to the UK to work here?	Yes|No	
+P06	GB	London, United Kingdom	Kelpie Pay	radio			Are you able to work for us?	Yes|No	
+P07	GB	London, United Kingdom	Kelpie Pay	radio			Are you able to work for any company?	Yes|No	
+P08	GB	London, United Kingdom	Kelpie Pay	radio			Are you able to work here?	Yes|No	
+P09	GB	London, United Kingdom	Kelpie Pay	radio			Can you work for us?	Yes|No	
+P10	GB	London, United Kingdom	Kelpie Pay	radio			Are you currently working in the US?	Yes|No	
+P11	GB	London, United Kingdom	Kelpie Pay	radio			Do you currently work in the UK?	Yes|No	
+P12	GB	London, United Kingdom	Kelpie Pay	radio			Have you worked in the UK for 5 years?	Yes|No	
+P13	GB	London, United Kingdom	Kelpie Pay	radio			Is your current employer in the UK?	Yes|No	
+P14	GB	London, United Kingdom	Kelpie Pay	radio			Are you available to work in the UK?	Yes|No	
+P15	GB	London, United Kingdom	Kelpie Pay	radio			Are you a UK applicant?	Yes|No	
+P16	GB	London, United Kingdom	Kelpie Pay	radio			Are you a UK graduate?	Yes|No	
+P17	GB	London, United Kingdom	Kelpie Pay	radio			Are you from the UK?	Yes|No	
+P18	GB	London, United Kingdom	Kelpie Pay	radio			Do you come from the UK?	Yes|No	
+P19	GB	London, United Kingdom	Kelpie Pay	radio			Is the UK your country?	Yes|No	
+P20	GB	London, United Kingdom	Kelpie Pay	radio			Are you an applicant from the UK?	Yes|No	
+P21	GB	London, United Kingdom	Kelpie Pay	radio			Are you in the UK now?	Yes|No	
+P22	GB	London, United Kingdom	Kelpie Pay	radio			Are you flexible about where you work in the UK?	Yes|No	
+P23	GB	London, United Kingdom	Kelpie Pay	radio			Do you have a UK degree?	Yes|No	
+P24	GB	London, United Kingdom	Kelpie Pay	radio			Do you have the documents to work here?	Yes|No	
+P25	GB	London, United Kingdom	Kelpie Pay	radio			Do you have your papers in order?	Yes|No	
+P26	GB	London, United Kingdom	Kelpie Pay	radio			Do you have a share code?	Yes|No	
+P27	GB	London, United Kingdom	Kelpie Pay	radio			Have you given us your share code?	Yes|No	
+P28	GB	London, United Kingdom	Kelpie Pay	radio			Are you on a UK job now?	Yes|No	
+P29	GB	London, United Kingdom	Kelpie Pay	radio			Would you be in the UK for this job?	Yes|No	
+P30	GB	London, United Kingdom	Kelpie Pay	radio			Will you be in the UK as a resident?	Yes|No	
+P31	GB	London, United Kingdom	Kelpie Pay	box			I confirm that I am from the UK		
+P32	GB	London, United Kingdom	Kelpie Pay	box			I confirm I am a UK applicant		
+P33	GB	London, United Kingdom	Kelpie Pay	box			I certify that I am in the UK		
+P34	GB	London, United Kingdom	Kelpie Pay	box			I confirm that I have a share code		
+P35	GB	London, United Kingdom	Kelpie Pay	box			I declare that I am a US person		
+P36	GB	London, United Kingdom	Kelpie Pay	box			I confirm that I am an applicant from the UK		
+P37	GB	London, United Kingdom	Kelpie Pay	box			I confirm that I have the documents		
+P38	GB	London, United Kingdom	Kelpie Pay	box			I confirm my UK employment		
+P39	GB	London, United Kingdom	Kelpie Pay	box			I acknowledge that I am a UK national		
+P40	GB	London, United Kingdom	Kelpie Pay	box			I agree that I am in the UK and have been for 5 years		
+P41	GB	London, United Kingdom	Kelpie Pay	box			I confirm that I have been in the UK		
+P42	GB	London, United Kingdom	Kelpie Pay	box			I confirm I am willing to work in the UK as a US person		
+P43	GB	London, United Kingdom	Kelpie Pay	long			Do you have the right to work in the UK? Please explain.		
+P44	GB	London, United Kingdom	Kelpie Pay	long			Have you ever been refused a visa? If so, tell us about it.		
+P45	GB	London, United Kingdom	Kelpie Pay	long			Have you lived in the UK for 5 years? Give details.		
+P46	GB	London, United Kingdom	Kelpie Pay	long			Tell us where you are from		
+P47	GB	London, United Kingdom	Kelpie Pay	long			Explain your papers		
+P48	GB	London, United Kingdom	Kelpie Pay	long			Do you have what the Home Office asks for?		
+P49	GB	London, United Kingdom	Kelpie Pay	long			Will you need our help to work in the UK? Tell us more.		
+P50	GB	London, United Kingdom	Kelpie Pay	long			Are you a national of the UK? Tell us more		
+P51	GB	London, United Kingdom	Kelpie Pay	long			What is your status?		
+P52	GB	London, United Kingdom	Kelpie Pay	long			Which countries can you work in and why?		
+P53	GB	London, United Kingdom	Kelpie Pay	long	Right to work		Please explain		
+P54	GB	London, United Kingdom	Kelpie Pay	long			Tell us more		If you said that you need a visa, say which one
+P55	GB	London, United Kingdom	Kelpie Pay	radio			Are you willing to relocate?	Yes|No	We cannot sponsor a visa for this role
+P56	GB	London, United Kingdom	Kelpie Pay	radio			Are you willing to relocate?	Yes, and I have the right to work in the UK|No	
+P57	GB	London, United Kingdom	Kelpie Pay	radio	I have the right to work in the UK		Do you agree?	Yes|No	
+P58	GB	London, United Kingdom	Kelpie Pay	box	Right to work declaration		I agree		
+P59	GB	London, United Kingdom	Kelpie Pay	radio			Are you over 18 and legal here?	Yes|No	
+P60	GB	London, United Kingdom	Kelpie Pay	radio			Are you at least 18 years old and a UK applicant?	Yes|No	

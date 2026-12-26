@@ -1,0 +1,52 @@
+# form	job in	employer	question	right answer of a candidate who needs no visa
+F01-greenhouse	Bengaluru, India	Employer 1	Are you authorized to work in the country where the job is located?	Yes
+F01-greenhouse	Bengaluru, India	Employer 1	Will you now or in the future require sponsorship for employment visa status in this country?	No
+F02-greenhouse	Pune, Maharashtra, India	Employer 2	Are you legally authorized to work in India?	Yes
+F02-greenhouse	Pune, Maharashtra, India	Employer 2	Will you now or in the future require visa sponsorship to work in India?	No
+F03-greenhouse	Mumbai, India	Employer 3	Will you now or in the future require sponsorship for employment visa status?	No
+F04-lever	Bengaluru, India	Employer 4	Are you legally authorized to work in the country in which you are applying?	Yes
+F04-lever	Bengaluru, India	Employer 4	Do you now or will you in the future require visa sponsorship?	No
+F05-lever	Remote - India	Employer 5	Do you require sponsorship by an employer for your right to work in your current location?	No
+F06-ashby	Bengaluru, India	Employer 6	Will you now or in the future require visa sponsorship to work in the location of this role?	No
+F07-ashby	Remote	Employer 7	Are you legally authorized to work in the country where you will be working?	Yes
+F07-ashby	Remote	Employer 7	Will you require sponsorship?	No
+F08-workday	Hyderabad, India	Employer 8	Are you legally eligible to work in the country to which you are applying?	Yes
+F08-workday	Hyderabad, India	Employer 8	Will you now or in the future require sponsorship to obtain or maintain work authorization?	No
+F09-smartrecruiters	Gurugram, India	Employer 9	Do you have the right to work in the country of this job?	Yes
+F10-icims	Chennai, India	Employer 10	Are you legally authorized to work in India on a full-time basis?	Yes
+F10-icims	Chennai, India	Employer 10	Do you require visa sponsorship?	No
+F11-greenhouse	New York, NY	Employer 11	Are you legally authorized to work in the United States?	Yes
+F11-greenhouse	New York, NY	Employer 11	Will you now or in the future require sponsorship for employment visa status or work authorization?	No
+F12-greenhouse	San Francisco, CA	Employer 12	Are you legally authorized to work in the United States for any employer?	Yes
+F12-greenhouse	San Francisco, CA	Employer 12	Will you now or in the future require sponsorship for employment visa status?	No
+F13-greenhouse	Austin, TX	Employer 13	Are you currently authorized to work in the U.S.?	Yes
+F13-greenhouse	Austin, TX	Employer 13	Will you now, or in the future, require sponsorship for employment visa status (e.g. H-1B visa status)?	No
+F14-lever	Remote, US	Employer 14	Are you authorized to work in the U.S. without company sponsorship?	Yes
+F15-lever	Seattle, WA	Employer 15	Are you legally authorized to work in the United States?	Yes
+F15-lever	Seattle, WA	Employer 15	Do you now or in the future require visa sponsorship to continue working in the United States?	No
+F16-ashby	New York, NY	Employer 16	Are you legally authorized to work in the US?	Yes
+F16-ashby	New York, NY	Employer 16	Will you now or in the future require immigration sponsorship?	No
+F17-workday	Chicago, IL	Employer 17	Are you legally authorized to work in the United States?	Yes
+F17-workday	Chicago, IL	Employer 17	Will you now or in the future require sponsorship for a work visa?	No
+F17-workday	Chicago, IL	Employer 17	Are you at least 18 years of age?	Yes
+F18-workday	Boston, MA	Employer 18	Are you authorized to work in the United States without restriction?	Yes
+F18-workday	Boston, MA	Employer 18	Will you now or at any time in the future require sponsorship to work in the United States?	No
+F19-smartrecruiters	Denver, CO	Employer 19	Are you legally authorized to work in the United States?	Yes
+F19-smartrecruiters	Denver, CO	Employer 19	Will you now or in the future require sponsorship?	No
+F20-icims	Atlanta, GA	Employer 20	If hired, can you provide proof of your eligibility to work in the United States?	Yes
+F20-icims	Atlanta, GA	Employer 20	Will you now or in the future require sponsorship for employment authorization?	No
+F21-greenhouse	London, United Kingdom	Employer 21	Do you have the right to work in the UK?	Yes
+F21-greenhouse	London, United Kingdom	Employer 21	Will you now or in the future require visa sponsorship to work in the UK?	No
+F22-lever	Manchester, United Kingdom	ClickHouse	Do you require sponsorship from ClickHouse for your right to work in your current location?	No
+F23-workday	Edinburgh, United Kingdom	Employer 23	Are you eligible to work in the United Kingdom?	Yes
+F23-workday	Edinburgh, United Kingdom	Employer 23	Do you require a visa to work in the UK?	No
+F24-ashby	Berlin, Germany	Employer 24	Do you have a valid work permit for Germany?	Yes
+F24-ashby	Berlin, Germany	Employer 24	Do you require visa sponsorship?	No
+F25-greenhouse	Munich, Germany	Employer 25	Would you require visa sponsorship to work in the country in which this position is based?	No
+F26-smartrecruiters	Dublin, Ireland	Employer 26	Are you legally entitled to work in Ireland?	Yes
+F26-smartrecruiters	Dublin, Ireland	Employer 26	Do you need a work permit?	No
+F27-greenhouse	Toronto, Canada	ClickHouse	Will you now or in the future require visa sponsorship from ClickHouse for your right to work in Canada?	No
+F28-icims	Vancouver, Canada	Employer 28	Are you legally entitled to work in Canada?	Yes
+F29-workday	Sydney, Australia	Employer 29	Do you have full working rights in Australia?	Yes
+F29-workday	Sydney, Australia	Employer 29	Will you require sponsorship now or in the future?	No
+F30-lever	Singapore	Employer 30	Are you a Singapore Citizen or Permanent Resident?	Yes

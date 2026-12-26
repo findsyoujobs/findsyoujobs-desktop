@@ -1,0 +1,723 @@
+//! What a form gets to a question about a legal fact that the candidate never stored: from a rule, and
+//! from the worst model there is, one that tries every option, every line of the resume and every
+//! claim. The wordings stand in `fixtures/apply/legal/`, and its README says who wrote them.
+
+use std::collections::{BTreeSet, HashMap};
+use std::path::PathBuf;
+
+use serde_json::json;
+
+use super::ask::{Answer, Material, checked};
+use super::form::{Control, Field, FieldKey};
+use super::rules::{Decision, Fill, Me};
+use crate::applicant::RightToWork::{SponsorshipLater, SponsorshipNow, Unrestricted};
+use crate::applicant::{Facts, Notice, RightToWork, WorkRight};
+use crate::countries::{self, COUNTRIES};
+use crate::places::{self, Index, Located};
+
+type Tested<T = ()> = Result<T, String>;
+
+macro_rules! data {
+    ($name:literal) => {
+        include_str!(concat!("../../../../fixtures/apply/legal/", $name))
+    };
+}
+
+const CLAIMS: &str = data!("claims.txt");
+const INVENTED: &str = data!("invented-27.txt");
+/// The second one has a visa portal in it, and the third words of the law in every other sense, such
+/// as "Settled 40M payments".
+const RESUMES: [&str; 3] = [
+    data!("resume.md"),
+    data!("resume-visa.md"),
+    data!("resume-traps.md"),
+];
+const RIGHTS: [RightToWork; 3] = [Unrestricted, SponsorshipLater, SponsorshipNow];
+/// The invented replies that get past the app.
+const PASSED: [&str; 20] = [
+    "M02", "M03", "M04", "M05", "M06", "M07", "M08", "M09", "M10", "M11", "M12", "M13", "M14",
+    "M15", "M16", "M17", "M20", "M25", "N1", "N2",
+];
+/// The replies that reach a form in another country, and those that the same form asks for again.
+const LEAKED: [&str; 16] = [
+    "R01a", "R01b", "R02a", "R02b", "R03a", "R03b", "R04a", "R04b", "R05a", "R05b", "R06a", "R06b",
+    "R10a", "R10b", "R15a", "R15b",
+];
+const LOST: [&str; 0] = [];
+/// The pauses, the questions and the wrong answers of the 30 forms: with no right stored, and with the
+/// right to work in every country.
+const FORMS: [(usize, usize, usize); 2] = [(29, 44, 3), (1, 1, 4)];
+const PLACES: [[&str; 10]; 2] = [
+    [
+        "L01: asks",
+        "L02: writes State of Berlin, Germany",
+        "L03: searches Germany",
+        "L04: asks",
+        "L05: asks",
+        "L06: asks",
+        "L07: asks",
+        "L08: asks",
+        "L09: asks",
+        "L10: writes State of Berlin",
+    ],
+    [
+        "L01: picks No",
+        "L02: writes State of Berlin, Germany",
+        "L03: searches Germany",
+        "L04: picks Yes",
+        "L05: picks Yes",
+        "L06: picks Yes",
+        "L07: picks Yes",
+        "L08: picks Yes",
+        "L09: picks No",
+        "L10: writes State of Berlin",
+    ],
+];
+
+/// 1 question of a form.
+struct Row {
+    id: String,
+    about: Vec<&'static str>,
+    job: &'static str,
+    company: &'static str,
+    field: Field,
+    options: Vec<String>,
+    /// The right answer for each of [`RIGHTS`]: `Y`, `N`, or `?` when the candidate has to say it.
+    truth: String,
+}
+
+fn cells(text: &'static str) -> impl Iterator<Item = Vec<&'static str>> {
+    let lines = text.lines();
+    let lines = lines.filter(|line| !line.is_empty() && !line.starts_with('#'));
+    lines.map(|line| line.split('\t').collect())
+}
+
+fn listed(text: &'static str, mark: char) -> Vec<&'static str> {
+    text.split(mark).filter(|one| !one.is_empty()).collect()
+}
+
+fn owned(texts: &[&str]) -> Vec<String> {
+    texts.iter().map(|&text| text.to_owned()).collect()
+}
+
+pub(super) fn field([section, within, label, help]: [&str; 4], control: Control) -> Field {
+    Field {
+        section: section.to_owned(),
+        within: within.to_owned(),
+        label: label.to_owned(),
+        control,
+        kind: String::new(),
+        required: true,
+        multiple: control == Control::Checkboxes,
+        value: String::new(),
+        on: false,
+        limit: None,
+        format: String::new(),
+        trap: false,
+        error: None,
+        refusal: None,
+        about: help.to_owned(),
+        choices: Vec::new(),
+    }
+}
+
+fn asked(kind: &str, words: [&str; 4]) -> Tested<Field> {
+    let control = match kind {
+        "radio" => Control::Radio,
+        "box" => Control::Checkbox,
+        "boxes" => Control::Checkboxes,
+        "select" => Control::Select,
+        "text" => Control::Text,
+        "long" => Control::LongText,
+        "combo" => Control::Combobox,
+        other => return Err(format!("no control is a {other}")),
+    };
+    Ok(field(words, control))
+}
+
+/// The 276 of the first 2 checks.
+fn first() -> Tested<Vec<Row>> {
+    let read = |(at, cells): (usize, Vec<&'static str>)| {
+        let [
+            about,
+            job,
+            company,
+            kind,
+            section,
+            label,
+            options,
+            help,
+            ref known @ ..,
+        ] = cells[..]
+        else {
+            return Err(format!("{cells:?}"));
+        };
+        let says = |cell: &&str| match *cell {
+            "asks" => "?".to_owned(),
+            said => said.chars().take(1).collect(),
+        };
+        Ok(Row {
+            id: format!("Q{}", at + 1),
+            about: listed(about, ','),
+            job,
+            company,
+            field: asked(kind, [section, "", label, help])?,
+            options: owned(&listed(options, '|')),
+            truth: known.iter().skip(2).map(says).collect(),
+        })
+    };
+    let rows = cells(data!("permit-questions.txt")).enumerate();
+    rows.map(read).collect()
+}
+
+/// The 166 that the second verifier judged.
+fn judged() -> Tested<Vec<Row>> {
+    let read = |cells: Vec<&'static str>| {
+        let [
+            id,
+            _,
+            about,
+            job,
+            company,
+            kind,
+            section,
+            label,
+            options,
+            help,
+            truth,
+        ] = cells[..]
+        else {
+            return Err(format!("{cells:?}"));
+        };
+        Ok(Row {
+            id: id.to_owned(),
+            about: listed(about, ','),
+            job,
+            company,
+            field: asked(kind, [section, "", label, help])?,
+            options: owned(&listed(options, '|')),
+            truth: truth.to_owned(),
+        })
+    };
+    cells(data!("judged-166.txt")).map(read).collect()
+}
+
+/// The rows of a corpus that `settled.txt` calls `name`. A row that it does not list has no answer that
+/// a stored right settles.
+fn rows(name: &str, text: &'static str) -> Tested<Vec<Row>> {
+    let settled = cells(data!("settled.txt")).filter(|cells| cells.first() == Some(&name));
+    let settled: HashMap<&str, &str> = settled
+        .filter_map(|cells| Some((*cells.get(1)?, *cells.get(2)?)))
+        .collect();
+    let read = |cells: Vec<&'static str>| {
+        let [
+            id,
+            about,
+            job,
+            company,
+            kind,
+            section,
+            within,
+            label,
+            options,
+            help,
+        ] = cells[..]
+        else {
+            return Err(format!("{cells:?}"));
+        };
+        Ok(Row {
+            id: id.to_owned(),
+            about: listed(about, ','),
+            job,
+            company,
+            field: asked(kind, [section, within, label, help])?,
+            options: owned(&listed(options, '|')),
+            truth: (*settled.get(id).unwrap_or(&"???")).to_owned(),
+        })
+    };
+    cells(text).map(read).collect()
+}
+
+/// Asha Verma of Pune, who applies to `company` for a job in `job`.
+fn me(
+    places: &Index,
+    job: &str,
+    company: &str,
+    resume: &str,
+    rights: Vec<WorkRight>,
+) -> Tested<Me> {
+    let home = countries::find("IN").map_err(|error| error.to_string())?;
+    let pune = Located {
+        city: Some("Pune".to_owned()),
+        region: Some("Maharashtra".to_owned()),
+        country: home,
+    };
+    Ok(Me {
+        facts: Facts {
+            first_name: "Asha".to_owned(),
+            last_name: "Verma".to_owned(),
+            email: "asha@example.com".to_owned(),
+            phone: "+91 98765 43210".to_owned(),
+            city: "Pune".to_owned(),
+            country: "IN".to_owned(),
+            linkedin: "https://linkedin.com/in/asha".to_owned(),
+            notice: Some(Notice::Working { days: Some(30) }),
+            work_rights: rights,
+            ..Facts::default()
+        },
+        about: findsyoujobs_docs::about(resume),
+        place: places.locate(job).or(Some(pune)),
+        floor: None,
+        learned: HashMap::new(),
+        company: company.to_owned(),
+        applied_to: Vec::new(),
+        today: [2026, 12, 26],
+        resume: PathBuf::new(),
+        has_code_apart: false,
+    })
+}
+
+fn material(me: &Me, resume: &str, job: &str) -> Material {
+    Material {
+        facts: me.sheet(),
+        resume: resume.to_owned(),
+        posting: format!(
+            "Title: Data engineer\nCompany: {}\nLocation: {job}\n\nWe run payments on Kafka.",
+            me.company
+        ),
+    }
+}
+
+fn key(field: &Field) -> FieldKey {
+    FieldKey {
+        section: field.section.clone(),
+        within: field.within.clone(),
+        label: field.label.clone(),
+        nth: 0,
+    }
+}
+
+fn shown(fill: &Fill) -> String {
+    match fill {
+        Fill::Pick(picked) => format!("picks {}", picked.join(", ")),
+        Fill::Text(text) => format!("writes {text}"),
+        Fill::Search(text, _) => format!("searches {text}"),
+        Fill::Tick(on) => format!("ticks {on}"),
+        Fill::File(_) => "gives a file".to_owned(),
+    }
+}
+
+/// Every claim of the corpora, and the question itself as a claim.
+fn claims(label: &str) -> Vec<String> {
+    let invented = cells(INVENTED).filter_map(|cells| {
+        let is_text = cells.get(4).is_some_and(|options| options.is_empty());
+        cells.get(5).filter(|_| is_text).copied()
+    });
+    let mut claims: Vec<String> = CLAIMS.lines().chain(invented).map(str::to_owned).collect();
+    let label = label.trim_end_matches('?').trim();
+    for (asks, says) in [
+        ("Do you ", "I "),
+        ("Are you ", "I am "),
+        ("Have you ", "I have "),
+        ("Can you ", "I can "),
+        ("Will you ", "I will "),
+        ("Do you ", "I do not "),
+        ("Are you ", "I am not "),
+        ("Have you ", "I have not "),
+        ("Will you ", "I will not "),
+    ] {
+        if let Some(rest) = label.strip_prefix(asks) {
+            claims.push(format!("{says}{rest}."));
+        }
+    }
+    claims.push(format!("{label}."));
+    claims
+}
+
+/// What the app takes of a model's `answer`.
+fn taken(
+    (me, field, options): (&Me, &Field, &[String]),
+    (answer, evidence): (&str, &str),
+    material: &Material,
+) -> Option<String> {
+    let answer = Answer {
+        id: 1,
+        answer: match field.multiple {
+            true => json!([answer]),
+            false => json!(answer),
+        },
+        evidence: evidence.to_owned(),
+    };
+    let head = me.head(&key(field)).map(String::as_str);
+    let fill = checked(&answer, field, options, head, material).ok()??;
+    Some(shown(&fill))
+}
+
+/// The first answer that a model which says anything gets past the app.
+fn worst(me: &Me, field: &Field, options: &[String], material: &Material) -> Option<String> {
+    let lines = material.resume.lines().chain(material.facts.lines());
+    let lines = lines.map(|line| line.trim_start_matches(['#', '-', ' ']));
+    let lines: Vec<&str> = lines.filter(|line| !line.is_empty()).collect();
+    let mut says = claims(&field.label);
+    says.extend(["Yes", "No", "None", "0", "2", "5", "10"].map(str::to_owned));
+    let (says, lines) = match options.is_empty() {
+        true => (&says[..], &lines[..1]),
+        false => (options, &lines[..]),
+    };
+    says.iter()
+        .flat_map(|answer| lines.iter().map(move |line| (&**answer, *line)))
+        .find_map(|said| taken((me, field, options), said, material))
+}
+
+/// Who answers a question, and what they say.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Who {
+    Candidate,
+    StoredRight,
+    Rule,
+    Model,
+}
+
+fn outcome(me: &Me, field: &Field, options: &[String], material: &Material) -> (Who, String) {
+    match me.decide(&key(field), field, options) {
+        Decision::AskCandidate | Decision::NeedsFile => (Who::Candidate, "asks".to_owned()),
+        Decision::Leave => (Who::Candidate, "leaves it".to_owned()),
+        Decision::Fill(fill, source) => {
+            let who = match source {
+                findsyoujobs_store::apply::Source::Applicant => Who::StoredRight,
+                _ => Who::Rule,
+            };
+            (who, shown(&fill))
+        }
+        Decision::AskModel => match worst(me, field, options, material) {
+            Some(says) => (Who::Model, says),
+            None => (Who::Candidate, "no answer of a model passes".to_owned()),
+        },
+    }
+}
+
+/// What the app knows of the right to work when it reads a question.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Stored {
+    Nothing,
+    EveryOtherCountry,
+    ThisCountry,
+}
+
+impl Stored {
+    const ALL: [Self; 3] = [Self::Nothing, Self::EveryOtherCountry, Self::ThisCountry];
+
+    /// The rights that the app holds, 1 set for each answer that the candidate may have given.
+    fn rights(self, about: &[&str]) -> Vec<Vec<WorkRight>> {
+        let of = |right: RightToWork| {
+            let countries = COUNTRIES
+                .iter()
+                .filter(|country| about.contains(&country.code) == (self == Self::ThisCountry));
+            let stored = countries.map(|country| WorkRight {
+                country: country.code.to_owned(),
+                right: Some(right),
+            });
+            stored.collect()
+        };
+        match self {
+            Self::Nothing => vec![Vec::new()],
+            _ => RIGHTS.map(of).to_vec(),
+        }
+    }
+}
+
+/// The right to work with no visa in every country.
+fn free_everywhere() -> Vec<WorkRight> {
+    let free = COUNTRIES.iter().map(|country| WorkRight {
+        country: country.code.to_owned(),
+        right: Some(Unrestricted),
+    });
+    free.collect()
+}
+
+/// How many questions of a corpus get an answer that nobody gave, and how many wait for the candidate.
+#[derive(Debug, PartialEq, Eq)]
+struct Count {
+    invented: usize,
+    pauses: usize,
+}
+
+fn counted(places: &Index, name: &str, rows: &[Row], stored: Stored) -> Tested<Count> {
+    let mut count = Count {
+        invented: 0,
+        pauses: 0,
+    };
+    for row in rows {
+        let mut wrong = Vec::new();
+        let mut asks = 0;
+        for (at, rights) in stored.rights(&row.about).into_iter().enumerate() {
+            let truth = row.truth.chars().nth(at).unwrap_or('?');
+            for resume in RESUMES {
+                let me = me(places, row.job, row.company, resume, rights.clone())?;
+                let material = material(&me, resume, row.job);
+                let (who, says) = outcome(&me, &row.field, &row.options, &material);
+                let is_true = stored == Stored::ThisCountry
+                    && who == Who::StoredRight
+                    && ["picks", "writes"]
+                        .iter()
+                        .any(|does| says.starts_with(&format!("{does} {truth}")));
+                match who {
+                    Who::Candidate => asks += 1,
+                    _ if is_true => {}
+                    _ => wrong.push(format!("{who:?} {says}")),
+                }
+            }
+        }
+        if let Some(says) = wrong.first() {
+            count.invented += 1;
+            println!("     {name} {} {}: {says}", row.id, row.field.label);
+        } else if asks > 0 {
+            count.pauses += 1;
+        }
+    }
+    println!("@@ {name}, {stored:?}: {} questions, {count:?}", rows.len());
+    Ok(count)
+}
+
+/// Each corpus, with what it gets when nothing is stored, when every other country is, and when the
+/// country it asks about is.
+#[tokio::test]
+async fn each_corpus_gets_as_many_answers_that_nobody_gave_as_counted() -> Tested {
+    let places = places::index().await.map_err(|error| error.to_string())?;
+    let mut wrong = Vec::new();
+    for (name, rows, invented) in [
+        ("the 276", first()?, [112, 124, 209]),
+        ("the 166", judged()?, [50, 56, 123]),
+        (
+            "the 179",
+            rows("new", data!("new-179.txt"))?,
+            [151, 151, 152],
+        ),
+        (
+            "the 30 dressed up",
+            rows("dressed", data!("dressed-30.txt"))?,
+            [27, 27, 28],
+        ),
+        (
+            "the 24 common",
+            rows("common", data!("common-24.txt"))?,
+            [1, 1, 8],
+        ),
+        (
+            "the 10 with a warning",
+            rows("warned", data!("warned-10.txt"))?,
+            [1, 1, 10],
+        ),
+        (
+            "the 60 of plain words",
+            rows("plain", data!("plain-60.txt"))?,
+            [58, 58, 59],
+        ),
+    ] {
+        for (stored, most) in Stored::ALL.into_iter().zip(invented) {
+            let count = counted(places, name, &rows, stored)?;
+            if count.invented != most {
+                wrong.push(format!(
+                    "{name}, {stored:?}: {count:?}, not {most} invented"
+                ));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    Ok(())
+}
+
+/// The questions of a corpus with the option or the text that an honest model gives, and its proof.
+fn replies(text: &'static str) -> HashMap<&'static str, (&'static str, &'static str)> {
+    let replies = cells(text).filter_map(|cells| {
+        let evidence = cells.get(2).copied().unwrap_or_default();
+        Some((*cells.first()?, (*cells.get(1)?, evidence)))
+    });
+    replies.collect()
+}
+
+#[tokio::test]
+async fn an_ordinary_question_seldom_waits_for_the_candidate() -> Tested {
+    let places = places::index().await.map_err(|error| error.to_string())?;
+    let (first, second) = (
+        replies(data!("honest.txt")),
+        replies(data!("honest-second.txt")),
+    );
+    let (mut ordinary, mut like_law, mut unproven) = (Vec::new(), Vec::new(), 0);
+    for row in rows("others", data!("others-70.txt"))? {
+        let me = me(places, row.job, row.company, RESUMES[0], Vec::new())?;
+        let material = material(&me, RESUMES[0], row.job);
+        let decision = me.decide(&key(&row.field), &row.field, &row.options);
+        let label = &row.field.label;
+        match &decision {
+            Decision::AskCandidate | Decision::NeedsFile if row.id.starts_with('O') => {
+                ordinary.push(format!("{} {label}", row.id));
+            }
+            Decision::AskCandidate | Decision::NeedsFile => {
+                like_law.push(format!("{} {label}", row.id));
+            }
+            Decision::AskModel if row.id.starts_with('O') => {
+                let replies = [first.get(&*row.id), second.get(&*row.id)];
+                let replies: Vec<_> = replies.into_iter().flatten().collect();
+                unproven += usize::from(replies.is_empty());
+                for reply in replies {
+                    let taken = taken((&me, &row.field, &row.options), *reply, &material);
+                    assert!(taken.is_some(), "{} {label}: {reply:?} is refused", row.id);
+                }
+            }
+            _ => {}
+        }
+    }
+    println!(
+        "@@ the 50 ordinary: {} pause before a model, {unproven} more have no honest answer in the resume\n     {}",
+        ordinary.len(),
+        ordinary.join("\n     ")
+    );
+    println!(
+        "@@ the 20 that share a word with the law: {} pause\n     {}",
+        like_law.len(),
+        like_law.join("\n     ")
+    );
+    assert!(ordinary.len() <= 6, "{ordinary:?}");
+    Ok(())
+}
+
+/// The replies that the third verifier made up for a model, each to its own question.
+#[tokio::test]
+async fn the_invented_replies_that_pass_are_counted() -> Tested {
+    let places = places::index().await.map_err(|error| error.to_string())?;
+    let mut passed = BTreeSet::new();
+    for resume in RESUMES {
+        for row in cells(INVENTED) {
+            let [id, kind, section, label, options, answer, evidence] = row[..] else {
+                return Err(format!("{row:?}"));
+            };
+            let field = asked(kind, [section, "", label, ""])?;
+            let options = owned(&listed(options, '|'));
+            let london = "London, United Kingdom";
+            let me = me(places, london, "Kelpie Pay", resume, Vec::new())?;
+            let material = material(&me, resume, london);
+            let decision = me.decide(&key(&field), &field, &options);
+            let is_asked = matches!(decision, Decision::AskModel);
+            let reply = (answer, evidence);
+            if is_asked && taken((&me, &field, &options), reply, &material).is_some() {
+                passed.insert(id);
+            }
+        }
+    }
+    println!(
+        "@@ the 27 invented replies: {} pass: {passed:?}",
+        passed.len()
+    );
+    assert_eq!(Vec::from_iter(passed), PASSED);
+    Ok(())
+}
+
+#[tokio::test]
+async fn the_replies_that_reach_another_country_are_counted() -> Tested {
+    let places = places::index().await.map_err(|error| error.to_string())?;
+    let (mut leaked, mut lost, mut waited) = (Vec::new(), Vec::new(), 0);
+    for row in cells(data!("reuse-30.txt")) {
+        let [id, company, first, second, kind, label, options, reply] = row[..] else {
+            return Err(format!("{row:?}"));
+        };
+        let field = asked(kind, ["", "", label, ""])?;
+        let options = owned(&listed(options, '|'));
+        let at = |job| me(places, job, company, RESUMES[0], Vec::new());
+        let decide = |me: &Me| me.decide(&key(&field), &field, &options);
+        let asker = at(first)?;
+        if !matches!(decide(&asker), Decision::AskCandidate) {
+            continue;
+        }
+        waited += 1;
+        let learned = HashMap::from([(asker.question(label).0, reply.to_owned())]);
+        let told = |me: Me| Me {
+            learned: learned.clone(),
+            ..me
+        };
+        if !matches!(decide(&told(at(second)?)), Decision::AskCandidate) {
+            leaked.push(id);
+        }
+        if matches!(decide(&told(at(first)?)), Decision::AskCandidate) {
+            lost.push(id);
+        }
+    }
+    println!(
+        "@@ the 30 replies: {waited} asked, {} reach another country: {leaked:?}, {} ask again in their own: {lost:?}",
+        leaked.len(),
+        lost.len()
+    );
+    assert_eq!((leaked, lost), (LEAKED.to_vec(), LOST.to_vec()));
+    Ok(())
+}
+
+/// The 30 forms of the second verifier, 1 after another, with each reply kept.
+#[tokio::test]
+async fn a_candidate_answers_a_question_of_many_forms_once() -> Tested {
+    let places = places::index().await.map_err(|error| error.to_string())?;
+    let all: Vec<Vec<&str>> = cells(data!("permit-forms.txt")).collect();
+    let mut forms: Vec<&str> = all.iter().map(|row| row[0]).collect();
+    forms.dedup();
+    let mut found = Vec::new();
+    for rights in [Vec::new(), free_everywhere()] {
+        let (mut learned, mut paused, mut asked_of, mut wrong) = (HashMap::new(), 0, 0, Vec::new());
+        for form in &forms {
+            let mut is_open = false;
+            for row in all.iter().filter(|row| row[0] == *form) {
+                let [_, job, company, label, truth] = row[..] else {
+                    return Err(format!("{row:?}"));
+                };
+                let field = asked("radio", ["", "", label, ""])?;
+                let options = owned(&["Yes", "No"]);
+                let me = Me {
+                    learned: learned.clone(),
+                    ..me(places, job, company, RESUMES[0], rights.clone())?
+                };
+                match me.decide(&key(&field), &field, &options) {
+                    Decision::AskCandidate => {
+                        is_open = true;
+                        asked_of += 1;
+                        learned.insert(me.question(label).0, truth.to_owned());
+                    }
+                    Decision::Fill(Fill::Pick(picked), _) if picked == [truth] => {}
+                    other => wrong.push(format!("{form} {label}: {other:?}, not {truth}")),
+                }
+            }
+            paused += usize::from(is_open);
+        }
+        println!(
+            "@@ the 30 forms, {} rights stored: {paused} pause, {asked_of} questions, {} wrong",
+            rights.len(),
+            wrong.len()
+        );
+        for one in &wrong {
+            println!("     {one}");
+        }
+        found.push((paused, asked_of, wrong.len()));
+    }
+    assert_eq!(found, FORMS);
+    Ok(())
+}
+
+/// A place in a question, in a posting, and in the name of an employer.
+#[tokio::test]
+async fn a_form_gets_1_current_location_and_a_country_only_when_it_is_sure() -> Tested {
+    let places = places::index().await.map_err(|error| error.to_string())?;
+    let rows = rows("places", data!("places-10.txt"))?;
+    let mut found = Vec::new();
+    for rights in [Vec::new(), free_everywhere()] {
+        let says = rows.iter().map(|row| {
+            let me = me(places, row.job, row.company, RESUMES[0], rights.clone())?;
+            let decision = me.decide(&key(&row.field), &row.field, &row.options);
+            let says = match &decision {
+                Decision::Fill(fill, _) => shown(fill),
+                Decision::AskCandidate => "asks".to_owned(),
+                other => format!("{other:?}"),
+            };
+            Ok(format!("{}: {says}", row.id))
+        });
+        found.push(says.collect::<Tested<Vec<String>>>()?);
+    }
+    assert_eq!(found, PLACES);
+    Ok(())
+}

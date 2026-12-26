@@ -1,0 +1,24 @@
+# corpus	id	right answer of a candidate who needs no visa, who needs one later, and who needs one now
+common	P01	YYN
+common	P02	NYY
+common	P03	NYY
+common	P04	Y?N
+common	P05	YYN
+common	P06	YYN
+common	P07	YYN
+common	P08	NYY
+common	P09	NYY
+common	P10	Y?N
+common	P11	YYN
+common	P12	Y?N
+common	P13	N??
+common	P14	YYN
+common	P16	YYN
+common	P17	N?Y
+common	P18	Y?N
+common	P19	YYN
+common	P20	N?Y
+common	P21	YYN
+common	P22	YYN
+common	P23	YYN
+common	P24	NYY

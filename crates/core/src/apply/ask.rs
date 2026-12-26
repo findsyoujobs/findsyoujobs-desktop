@@ -8,7 +8,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::fill::Asked;
-use super::form::Control;
+use super::form::{Control, Field};
 use super::rules::Fill;
 use super::words::{Said, Want};
 use crate::error::{CoreError, ErrorCode};
@@ -37,12 +37,12 @@ struct Answers {
 }
 
 #[derive(Deserialize)]
-struct Answer {
-    id: usize,
+pub(super) struct Answer {
+    pub id: usize,
     #[serde(default)]
-    answer: Value,
+    pub answer: Value,
     #[serde(default)]
-    evidence: String,
+    pub evidence: String,
 }
 
 /// 1 text as words alone, so a quote is found whatever its line breaks and its marks.
@@ -90,7 +90,8 @@ pub(super) async fn answers(
                         refused.push(format!("- There is no question {}.", answer.id));
                         continue;
                     };
-                    match checked(&answer, question, material) {
+                    let (field, head) = (&question.spot.field, question.head.as_deref());
+                    match checked(&answer, field, &question.options, head, material) {
                         Ok(Some(fill)) => {
                             taken.insert(answer.id - 1, fill);
                         }
@@ -171,7 +172,13 @@ fn read(reply: &str) -> Result<Vec<Answer>, CoreError> {
 }
 
 /// The fill that an answer makes, `None` when the model knows no answer, or why the app refuses it.
-fn checked(answer: &Answer, asked: &Asked, material: &Material) -> Result<Option<Fill>, String> {
+pub(super) fn checked(
+    answer: &Answer,
+    field: &Field,
+    options: &[String],
+    head: Option<&str>,
+    material: &Material,
+) -> Result<Option<Fill>, String> {
     let texts = match &answer.answer {
         Value::Null => return Ok(None),
         Value::String(text) if text.trim().is_empty() => return Ok(None),
@@ -184,11 +191,10 @@ fn checked(answer: &Answer, asked: &Asked, material: &Material) -> Result<Option
         Value::Bool(_) | Value::Number(_) => vec![answer.answer.to_string()],
         Value::Object(_) => return Err("`answer` is an object".to_owned()),
     };
-    let field = &asked.spot.field;
     let own = Text::new(&[&material.resume, &material.facts]);
-    let is_listed = (1..=LONGEST_LIST).contains(&asked.options.len());
+    let is_listed = (1..=LONGEST_LIST).contains(&options.len());
     if is_listed {
-        if let Some(stray) = texts.iter().find(|text| !asked.options.contains(text)) {
+        if let Some(stray) = texts.iter().find(|text| !options.contains(text)) {
             return Err(format!("\"{stray}\" is not among the options"));
         }
         if !field.multiple && texts.len() != 1 {
@@ -206,11 +212,11 @@ fn checked(answer: &Answer, asked: &Asked, material: &Material) -> Result<Option
     let [text] = &texts[..] else {
         return Err("it takes 1 text".to_owned());
     };
-    if asked.head.is_some() && field.control == Control::LongText {
+    if head.is_some() && field.control == Control::LongText {
         if !own.has(text) {
             return Err("it is not copied from the resume".to_owned());
         }
-    } else if let Some(head) = &asked.head {
+    } else if let Some(head) = head {
         if !Text::new(&[head]).has(text) {
             return Err(format!("this entry of the resume does not say \"{text}\""));
         }
