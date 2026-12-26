@@ -107,6 +107,7 @@
     "any": "Qualsiasi",
     "where": "Dove lavori",
     "no_place": "Luogo non indicato",
+    "place_unread": "Luogo non ancora letto",
     "no_country": "Paese non indicato",
     "where_stay": "Le offerte che non dicono dove si lavora restano.",
     "without": "Senza {{place}}",

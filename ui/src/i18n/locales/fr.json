@@ -107,6 +107,7 @@
     "any": "Peu importe",
     "where": "Où vous travaillez",
     "no_place": "Lieu non indiqué",
+    "place_unread": "Lieu pas encore lu",
     "no_country": "Pays non indiqué",
     "where_stay": "Les offres qui ne disent pas où l'on travaille restent.",
     "without": "Sans {{place}}",

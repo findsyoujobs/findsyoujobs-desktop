@@ -107,6 +107,7 @@
     "any": "不限",
     "where": "工作地点",
     "no_place": "未写明地点",
+    "place_unread": "尚未读取地点",
     "no_country": "未写明国家",
     "where_stay": "没有写明工作地点的职位会保留。",
     "without": "不含{{place}}",

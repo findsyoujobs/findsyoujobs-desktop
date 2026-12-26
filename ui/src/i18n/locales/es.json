@@ -107,6 +107,7 @@
     "any": "Cualquiera",
     "where": "Dónde trabajas",
     "no_place": "No indica el lugar",
+    "place_unread": "Lugar aún sin leer",
     "no_country": "No indica el país",
     "where_stay": "Los empleos que no dicen dónde se trabaja no se quitan.",
     "without": "Sin {{place}}",

@@ -2102,6 +2102,14 @@
         "id": {
           "type": "string"
         },
+        "is_place_unclear": {
+          "description": "The app can't read a word of the place, or the place may be a wanted one and may be another one.",
+          "type": "boolean"
+        },
+        "is_place_unread": {
+          "description": "The board lists no place, and the app has not read the posting's page yet.",
+          "type": "boolean"
+        },
         "is_tracked": {
           "description": "Whether the user has an application for it, so the list leaves it out.",
           "type": "boolean"
@@ -2222,6 +2230,8 @@
         "closed_at",
         "trashed_at",
         "misses",
+        "is_place_unclear",
+        "is_place_unread",
         "duplicates",
         "is_tracked",
         "can_score",
@@ -2324,7 +2334,7 @@
       "description": "The input of `jobs.list`. A field it leaves out filters nothing.",
       "properties": {
         "hide_unclear_places": {
-          "description": "Leaves out the jobs whose place is unclear.",
+          "description": "Leaves out the jobs whose place is unclear. One whose place the app has not read yet stays.",
           "type": [
             "boolean",
             "null"
@@ -2455,6 +2465,10 @@
           "description": "The app can't read a word of the place, or the place may be a wanted one and may be another one.",
           "type": "boolean"
         },
+        "is_place_unread": {
+          "description": "The board lists no place, and the app has not read the posting's page yet.",
+          "type": "boolean"
+        },
         "is_score_old": {
           "description": "The posting or the resume changed after the score.",
           "type": "boolean"
@@ -2555,6 +2569,7 @@
         "is_trashed",
         "misses",
         "is_place_unclear",
+        "is_place_unread",
         "text_error",
         "is_text_short",
         "is_duplicate",

@@ -74,7 +74,7 @@ pub struct JobQuery {
     /// The workplaces to leave out.
     pub without_workplaces: Option<Vec<Workplace>>,
     pub only_with_pay: Option<bool>,
-    /// Leaves out the jobs whose place is unclear.
+    /// Leaves out the jobs whose place is unclear. One whose place the app has not read yet stays.
     pub hide_unclear_places: Option<bool>,
     /// The lowest score that passes. A job with no score passes.
     #[cfg_attr(feature = "schema", schemars(range(max = 100)))]
@@ -144,6 +144,8 @@ pub struct JobRow {
     pub misses: Option<SearchPart>,
     /// The app can't read a word of the place, or the place may be a wanted one and may be another one.
     pub is_place_unclear: bool,
+    /// The board lists no place, and the app has not read the posting's page yet.
+    pub is_place_unread: bool,
     /// Why the app has no text of the posting, when its page failed. A scan tries the page again a day later.
     pub text_error: Option<ErrorCode>,
     /// The posting says too little to judge the job by.
@@ -204,6 +206,10 @@ pub struct Job {
     pub trashed_at: Option<i64>,
     /// The part of the user's search that it misses, or null when it fits.
     pub misses: Option<SearchPart>,
+    /// The app can't read a word of the place, or the place may be a wanted one and may be another one.
+    pub is_place_unclear: bool,
+    /// The board lists no place, and the app has not read the posting's page yet.
+    pub is_place_unread: bool,
     /// The jobs of other boards that may be the same role.
     pub duplicates: Vec<Duplicate>,
     /// Whether the user has an application for it, so the list leaves it out.
@@ -311,6 +317,7 @@ pub async fn list(ctx: Ctx, input: JobQuery) -> Result<JobList, CoreError> {
             is_trashed: row.is_trashed,
             misses: missed(row.misses)?,
             is_place_unclear: row.is_place_unclear,
+            is_place_unread: row.is_place_unread,
             text_error: row
                 .text_error
                 .map(|code| known("text_error", &code))
@@ -385,6 +392,8 @@ pub async fn get(ctx: Ctx, input: JobInput) -> Result<Job, CoreError> {
         closed_at: job.closed_at,
         trashed_at: job.trashed_at,
         misses: missed(job.misses)?,
+        is_place_unclear: job.is_place_unclear,
+        is_place_unread: job.is_place_unread,
         is_tracked: job.is_tracked,
         can_score: job.can_score,
         fit: fit.transpose()?,

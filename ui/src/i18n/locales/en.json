@@ -107,6 +107,7 @@
     "any": "Any",
     "where": "Where you work",
     "no_place": "No place stated",
+    "place_unread": "Place not read yet",
     "no_country": "No country stated",
     "where_stay": "Jobs that do not say where you work stay in.",
     "without": "No {{place}}",
