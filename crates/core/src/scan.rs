@@ -25,7 +25,7 @@ use crate::error::{CoreError, ErrorCode};
 use crate::places::{self, WantedPlace};
 use crate::runner::kinds::OpCtx;
 use crate::runner::{self, ListInput, Operation, OperationInput};
-use crate::search::{self, Search, SearchPart};
+use crate::search::{self, Fits, Search, SearchPart};
 use crate::titles;
 
 /// The kind of operation a scan is.
@@ -496,16 +496,13 @@ async fn to_read(
         for posting in &batch {
             count(&mut report.named, &named(&posting.title, search.titles()));
         }
-        let batch: Vec<(Option<SearchPart>, Posting)> = batch
-            .into_iter()
-            .map(|posting| (search.misses(&posting), posting))
-            .collect();
+        let batch = fitted(batch, search);
         let left = ctx.store.write(move |db| {
             let mut left = Vec::new();
             let mut not_wanted = 0;
-            for (misses, posting) in batch {
+            for (fits, posting) in batch {
                 let Some(kept) = jobs::see(db, posting.url.as_deref(), now)? else {
-                    match misses {
+                    match fits.misses {
                         None => left.push((Why::New, posting)),
                         Some(misses) => {
                             not_wanted += 1;
@@ -514,7 +511,7 @@ async fn to_read(
                     }
                     continue;
                 };
-                let stays_unread = misses.is_some() && !kept.has_text;
+                let stays_unread = fits.misses.is_some() && !kept.has_text;
                 if is_described(&posting) || stays_unread && kept.page_read_at.is_none() {
                     refresh(db, &scanned(posting, stays_unread, now), now)?;
                 } else if let Some(why) = why_read(&kept, &posting.title, now)
@@ -546,7 +543,7 @@ fn leave_out(
     if misses != SearchPart::Title {
         let job = scanned(posting, misses != SearchPart::Keyword, now);
         let id = jobs::insert(db, &job, now)?;
-        jobs::set_misses(db, &id, Some(&misses.to_string()))?;
+        jobs::set_fit(db, &id, Some(&misses.to_string()), false)?;
     }
     Ok(())
 }
@@ -617,20 +614,37 @@ async fn describe(
         let new: Vec<Posting> = new.map(|(_, posting)| posting.clone()).collect();
         search.found.fetch_add(new.len() as u32, Ordering::Relaxed);
         for batch in batches(new) {
-            let batch: Vec<_> = batch
-                .into_iter()
-                .map(|job| scanned(job, true, now))
-                .collect();
-            let add = move |db: &_| {
-                batch
-                    .iter()
-                    .try_for_each(|job| jobs::insert(db, job, now).map(drop))
+            let batch = fitted(batch, search);
+            let add_all = move |db: &_| {
+                batch.into_iter().try_for_each(|(fits, posting)| {
+                    let job = scanned(posting, true, now);
+                    add(db, &job, fits.is_place_unclear, now).map(drop)
+                })
             };
-            ctx.store.write(add).await?;
+            ctx.store.write(add_all).await?;
         }
     }
     turn.pages = Some(left.into());
     Ok(next)
+}
+
+fn fitted(batch: Vec<Posting>, search: &Search) -> Vec<(Fits, Posting)> {
+    batch
+        .into_iter()
+        .map(|posting| (search.fits(&posting), posting))
+        .collect()
+}
+
+/// Adds a new job that misses nothing. Returns its id.
+fn add(
+    db: &Connection,
+    job: &ScannedJob,
+    is_place_unclear: bool,
+    now: i64,
+) -> Result<String, StoreError> {
+    let id = jobs::insert(db, job, now)?;
+    jobs::set_fit(db, &id, None, is_place_unclear)?;
+    Ok(id)
 }
 
 /// Where a board keeps the text of a posting.
@@ -649,23 +663,20 @@ async fn keep(
     search: &Search,
 ) -> Result<(), CoreError> {
     let now = search.now;
-    let batch: Vec<(Option<SearchPart>, Posting)> = batch
-        .into_iter()
-        .map(|posting| (search.misses(&posting), posting))
-        .collect();
+    let batch = fitted(batch, search);
     let kept = ctx.store.write(move |db| {
         let (mut inserted, mut seen_again) = (0, 0);
-        for (misses, posting) in batch {
+        for (fits, posting) in batch {
             let url = posting.url.clone();
             if let Some(kept) = jobs::see(db, url.as_deref(), now)? {
-                let stays_unread = misses.is_some() && !kept.has_text;
+                let stays_unread = fits.misses.is_some() && !kept.has_text;
                 refresh(db, &scanned(posting, stays_unread, now), now)?;
                 seen_again += 1;
-            } else if let Some(misses) = misses {
+            } else if let Some(misses) = fits.misses {
                 leave_out(db, posting, misses, now)?;
             } else {
                 let job = scanned(posting, false, now);
-                let id = jobs::insert(db, &job, now)?;
+                let id = add(db, &job, fits.is_place_unclear, now)?;
                 pair_twins(db, &id, &job, now)?;
                 inserted += 1;
             }

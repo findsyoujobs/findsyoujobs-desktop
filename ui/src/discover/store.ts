@@ -10,12 +10,13 @@ export type View = {
   days: number | null;
   without: readonly Workplace[];
   onlyWithPay: boolean;
+  hideUnclear: boolean;
   minScore: number | null;
   sort: JobSort;
   reversed: boolean;
 };
-export type Filters = Pick<View, "days" | "without" | "onlyWithPay" | "minScore">;
-export const noFilters: Filters = { days: null, without: [], onlyWithPay: false, minScore: null };
+export type Filters = Pick<View, "days" | "without" | "onlyWithPay" | "hideUnclear" | "minScore">;
+export const noFilters: Filters = { days: null, without: [], onlyWithPay: false, hideUnclear: false, minScore: null };
 
 /** The scan that waits or runs, the newest that ended by itself, and the newest that did its work. */
 export type Scans = { going: Operation | undefined; ended: Operation | undefined; good: Operation | undefined };
@@ -57,13 +58,14 @@ export type DiscoverStore = {
   rescore: (id: string) => void;
 };
 
-function query({ tab, search, days, without, onlyWithPay, minScore, sort, reversed }: View, limit: number): JobQuery {
+function query({ tab, search, days, without, onlyWithPay, hideUnclear, minScore, sort, reversed }: View, limit: number): JobQuery {
   return {
     tab,
     search,
     posted_within_days: days,
     without_workplaces: [...without],
     only_with_pay: onlyWithPay,
+    hide_unclear_places: hideUnclear,
     min_score: minScore,
     sort,
     reversed,
