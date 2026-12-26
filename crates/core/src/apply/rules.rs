@@ -577,7 +577,7 @@ impl Me {
             firms.push(self.company.clone());
         }
         let is_now = label.has_any(&NOW) && !label.has_any(&BEFORE);
-        let found = worked_for(&firms, is_now, &self.about.jobs, &self.words);
+        let found = worked_for(&firms, &own, is_now, &self.about.jobs, &self.words);
         let settled = found.and_then(|(yes, passage)| {
             let more: &[&str] = if yes { &[] } else { &["span", "not"] };
             let names = Said::new(&firms.join(" "));

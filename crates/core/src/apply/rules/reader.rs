@@ -346,10 +346,13 @@ fn names_skill(label: &Said) -> bool {
     let is_skill = |word: &&str| is_in(&["skill"], word);
     let is_known =
         |word: &str| is_in(&["glue", "work", "role", NUMBERS], word) || Level::of(word).is_some();
-    let is_asked = words.by_ref().take_while(|word| !is_skill(word));
-    let is_asked = is_asked.fold(true, |known, word| known && is_known(word));
+    let mut before = words.by_ref().take_while(|word| !is_skill(word));
+    let is_asked = before.all(is_known);
     let is_other = |word: &str| is_loaded(word) || word == COUNTRY || is_in(&["clause"], word);
-    is_asked && label.each().any(|word| is_skill(&word)) && !words.any(is_other)
+    is_asked
+        && label.each().any(|word| is_skill(&word))
+        && !words.any(is_other)
+        && !label.has("degree of")
 }
 
 /// 1 field with all that a form says around it.
