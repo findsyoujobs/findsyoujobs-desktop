@@ -17,7 +17,9 @@ const NOT_FOUND_OR_NOT_A_PROGRAM: [i32; 2] = [126, 127];
 /// On macOS a Chrome links a copy of its program into a temporary folder and runs there. While 1 Chrome
 /// removes its copy, another that starts can abort with "Library not loaded", the candidate's own too.
 const NO_COPY_OF_ITSELF: &str = "--disable-features=MacAppCodeSignClone";
-const MOCK_KEYCHAIN: bool = cfg!(any(debug_assertions, feature = "test-seams"));
+/// The candidate's keychain, and Google's updater, which Chrome starts 19 s after its own start and
+/// which outlives it, stay out of a build for tests.
+const LEAVES_THE_COMPUTER_ALONE: [&str; 2] = ["--use-mock-keychain", "--disable-updater-scheduler"];
 
 /// Where Google's installer puts Chrome on this operating system, in the order the app looks.
 pub fn installed_at() -> Vec<PathBuf> {
@@ -178,8 +180,8 @@ impl Profile {
             "--disable-renderer-backgrounding".into(),
             NO_COPY_OF_ITSELF.into(),
         ];
-        if MOCK_KEYCHAIN {
-            flags.push("--use-mock-keychain".into());
+        if cfg!(any(debug_assertions, feature = "test-seams")) {
+            flags.extend(LEAVES_THE_COMPUTER_ALONE.map(String::from));
         }
         flags.push("about:blank".into());
         flags

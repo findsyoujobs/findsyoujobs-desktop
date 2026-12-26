@@ -49,7 +49,9 @@ impl Profile {
         Ok((profile, write.into()))
     }
 
-    pub fn flags(&self) -> [String; 8] {
+    /// Chrome starts Google's updater 19 s after its own start. The updater outlives Chrome and has its
+    /// log open, so these tests turn it off.
+    pub fn flags(&self) -> [String; 9] {
         [
             "--headless".into(),
             format!("--user-data-dir={}", self.folder.join("chrome").display()),
@@ -58,6 +60,7 @@ impl Profile {
             "--use-mock-keychain".into(),
             "--disable-renderer-backgrounding".into(),
             "--disable-features=MacAppCodeSignClone".into(),
+            "--disable-updater-scheduler".into(),
             "about:blank".into(),
         ]
     }
