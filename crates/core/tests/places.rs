@@ -746,6 +746,8 @@ async fn r5_37_a_place_is_sure_or_unclear_or_missed() -> Outcome {
             PlaceMatch::Unclear,
         ),
         ("london", "London, Ontario", PlaceMatch::Miss),
+        ("pune", "Berlin, Germany; 2 Locations", PlaceMatch::Unclear),
+        ("pune", "N/A (Canada Locations)", PlaceMatch::Miss),
         (
             "united kingdom",
             "Cambridge, MA or New York",

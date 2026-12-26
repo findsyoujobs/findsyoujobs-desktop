@@ -86,16 +86,31 @@ fn read(address: &Address, reply: &Reply) -> Result<Page, SourceError> {
     let posting = |job: Job| Posting {
         url: Some(format!("{}{}", address.board, job.external_path)),
         title: job.title,
-        location_text: job
-            .locations_text
-            .filter(|text| !is_number_of_places(text))
-            .unwrap_or_default(),
+        location_text: match job.locations_text {
+            Some(text) if !is_number_of_places(&text) => text,
+            count => with_count(linked_place(&job.external_path), count),
+        },
         posted_text: job.posted_on.unwrap_or_default(),
         ..Posting::default()
     };
     Ok(Page {
         jobs: jobs(listed.job_postings, ["title", "externalPath"], posting),
         total: Some(listed.total),
+    })
+}
+
+/// The place that a job's link names, as "San Francisco, CA" in "/job/San-Francisco--CA/Pilot_1". Workday writes the
+/// first place of a job there.
+fn linked_place(path: &str) -> Option<String> {
+    let (place, _) = path.strip_prefix("/job/")?.split_once('/')?;
+    let parts = place.split("---").map(|part| part.replace("--", ", "));
+    let parts: Vec<String> = parts.map(|part| part.replace(['-', '_'], " ")).collect();
+    Some(parts.join(" - "))
+}
+
+fn with_count(place: Option<String>, count: Option<String>) -> String {
+    place.map_or_else(String::new, |place| {
+        places([place].into_iter().chain(count))
     })
 }
 

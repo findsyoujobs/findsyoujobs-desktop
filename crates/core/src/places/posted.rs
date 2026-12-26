@@ -51,6 +51,8 @@ const DIRECTIONS: [&str; 4] = ["north", "south", "east", "west"];
 const REMOTE_WORDS: [&str; 4] = ["remote", "anywhere", "home", "virtual"];
 /// The words that stand for places that the text does not name.
 const OTHER_PLACES: [&str; 3] = ["more", "multiple", "various"];
+/// Workday writes it after a number, as in "2 Locations".
+const LOCATIONS: &str = "locations";
 const SHORTEST_POSTCODE: usize = 4;
 /// 2 of these signs are the flag of a country.
 const FLAG_LETTERS: RangeInclusive<char> = '\u{1f1e6}'..='\u{1f1ff}';
@@ -632,14 +634,15 @@ fn says(text: &str, any: &[&str]) -> bool {
     words(text, &[]).iter().any(is_it)
 }
 
-/// Whether an option stands for places that the app can't name: "Remote" alone, "multiple locations", a postcode
-/// alone and a flag.
+/// Whether an option stands for places that the app can't name: "Remote" alone, "multiple locations", "2 Locations", a
+/// postcode alone and a flag.
 fn is_open(option: &str) -> bool {
     let is_postcode = |word: &String| {
         word.len() >= SHORTEST_POSTCODE && word.chars().all(|sign| sign.is_ascii_digit())
     };
     let said = words(option, &[]);
-    let is_bare = says_remote(option) || said.iter().any(is_postcode);
+    let is_count = said.iter().any(|word| word == LOCATIONS);
+    let is_bare = is_count || says_remote(option) || said.iter().any(is_postcode);
     is_bare && !names_a_place(option)
         || said
             .iter()

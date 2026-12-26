@@ -7,6 +7,10 @@ use super::*;
 
 /// The version of the first build with the "Left out" tab, before any mark for an unclear place.
 const BEFORE_MARKS: usize = 22;
+/// The version of the last build that kept no place for a Workday job with several places.
+const BEFORE_LINKED_PLACES: usize = 28;
+const WORKDAY: &str = "https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite";
+const WORKDAY_API: &str = "nvidia.wd5.myworkdayjobs.com/wday/cxs/nvidia/NVIDIAExternalCareerSite";
 
 /// 5 pilots on 1 board, and an app that wants a pilot in Pune after 1 scan. The newest 2 have an unclear place.
 async fn of_5_pilots() -> Result<App, Box<dyn Error>> {
@@ -283,7 +287,7 @@ async fn r5_37_a_place_that_the_app_has_not_read_yet_is_not_unclear_and_no_filte
         .map(|(number, place)| greenhouse_job(number, "Pilot", place, "2026-12-20T00:00:00Z"));
     boards.list(GREENHOUSE_API, &jobs);
     boards.set(BAMBOO_API, bamboo_list(""));
-    boards.set(BAMBOO_PAGE, Page::Status(500));
+    boards.set(BAMBOO_PAGE, Page::Cut);
     let app = App::open(boards).await?;
     app.follow(&[GREENHOUSE, BAMBOO]).await?;
     let pune = json!([{ "geonames_id": 1_259_229, "label": "Pune", "kind": "city" }]);
@@ -324,6 +328,122 @@ async fn r5_37_a_place_that_the_app_has_not_read_yet_is_not_unclear_and_no_filte
         first,
         (String::new(), "unread"),
         "with no wanted place it has no place in the order"
+    );
+    Ok(())
+}
+
+/// The app did read these pages, so "Place not read yet" would be wrong.
+#[tokio::test]
+async fn r5_37_a_place_is_unclear_when_the_page_of_the_job_fails_or_names_none() -> Outcome {
+    for page in [Page::Status(500), Page::Status(404), bamboo_page("")] {
+        let boards = Boards::default();
+        boards.set(BAMBOO_API, bamboo_list(""));
+        boards.set(BAMBOO_PAGE, page);
+        let app = App::open(boards).await?;
+        app.follow(&[BAMBOO]).await?;
+        let pune = json!([{ "geonames_id": 1_259_229, "label": "Pune", "kind": "city" }]);
+        app.call("prefs.save", json!({ "titles": ["Pilot"], "places": pune }))
+            .await?;
+        app.scan().await?;
+        assert_eq!(app.states(json!({})).await?, are(&[("", "unclear")]));
+        let sure = json!({ "hide_unclear_places": true });
+        assert_eq!(app.states(sure).await?, are(&[]));
+    }
+    Ok(())
+}
+
+/// Workday lists "2 Locations" and no place. The link names the first one, so the app reads that. The other place may
+/// be a wanted one, so no job is left out before the app reads its page. The sure ones have the first pages.
+#[tokio::test]
+async fn r5_37_a_job_with_several_places_shows_the_one_in_its_link_and_a_wanted_one_is_read_first()
+-> Outcome {
+    let listed: Vec<Value> = (1..=101)
+        .map(|number| {
+            let place = if number == 101 {
+                "India-Pune"
+            } else {
+                "Berlin-Germany"
+            };
+            json!({
+                "title": "Pilot",
+                "externalPath": format!("/job/{place}/Pilot_{number}"),
+                "locationsText": "2 Locations",
+            })
+        })
+        .collect();
+    let boards = Boards::default();
+    let list = json!({ "total": 101, "jobPostings": listed }).to_string();
+    boards.set(&format!("{WORKDAY_API}/jobs"), Page::Text(list));
+    let app = App::open(boards).await?;
+    app.follow(&[WORKDAY]).await?;
+    let pune = json!([{ "geonames_id": 1_259_229, "label": "Pune", "kind": "city" }]);
+    app.call("prefs.save", json!({ "titles": ["Pilot"], "places": pune }))
+        .await?;
+    app.scan().await?;
+    let pages = app.server.paths();
+    let mut pages = pages.iter().filter(|path| path.contains("/job/"));
+    assert!(pages.next().is_some_and(|path| path.contains("India-Pune")));
+    assert_eq!(pages.count(), 99);
+    let states = app.states(json!({ "limit": 200 })).await?;
+    assert_eq!(states.len(), 101);
+    assert_eq!(states[..1], are(&[("India Pune; 2 Locations", "sure")]));
+    let other = ("Berlin Germany; 2 Locations".to_owned(), "unclear");
+    assert!(
+        states[1..].iter().all(|state| *state == other),
+        "{states:?}"
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn r5_37_an_update_reads_the_places_that_the_stored_links_name() -> Outcome {
+    let folder = TempDir::new()?;
+    let old = Store::open_with(folder.path(), &MIGRATIONS[..BEFORE_LINKED_PLACES])?;
+    old.write(|db| {
+        db.execute_batch(
+            r#"UPDATE search_prefs SET titles = '["Pilot"]', places_picked = 1,
+                places = '[{"geonames_id": 1259229, "label": "Pune", "kind": "city"}]';
+            INSERT INTO jobs (id, canonical_url, location_text, description, source, title, search_text, origin,
+                    ingested_at, feed_since)
+                SELECT value ->> 0, value ->> 1, value ->> 2, value ->> 3, value ->> 4, 'Pilot', 'pilot acme', 'scan', 1, 1
+                FROM json_each('[
+                    [1, "https://acme.wd1.myworkdayjobs.com/Sites/job/India-Pune/Pilot_1", "", "", "workday"],
+                    [2, "https://acme.wd1.myworkdayjobs.com/Sites/job/San-Francisco--CA/Pilot_2", "", "", "workday"],
+                    [3, "https://acme.wd1.myworkdayjobs.com/Sites/job/California---San-Jose/Pilot_3", "", "", "workday"],
+                    [4, "https://acme.wd1.myworkdayjobs.com/Sites/job/SGP_Killiney/Pilot_4", "", "", "workday"],
+                    [5, "https://acme.wd1.myworkdayjobs.com/Sites/job/Pilot_5", "", "", "workday"],
+                    [6, "https://acme.wd1.myworkdayjobs.com/Sites/job/Berlin/Pilot_6", "Pune, India", "", "workday"],
+                    [7, "https://acme.wd1.myworkdayjobs.com/Sites/job/Berlin/Pilot_7", "", "You fly.", "workday"],
+                    [8, "https://acme.example/job/Berlin/Pilot_8", "", "", "bamboohr"]
+                ]');"#,
+        )?;
+        Ok(())
+    })
+    .await?;
+    old.close()?;
+    let boards = Boards::default();
+    let server = boards.serve().await?;
+    let app = App::on(folder, boards, server, NOW).await?;
+    let mut states = app.states(json!({})).await?;
+    states.sort();
+    let listed = [
+        ("", "unclear"),
+        ("", "unread"),
+        ("", "unread"),
+        ("California - San Jose; multiple locations", "unclear"),
+        ("India Pune; multiple locations", "sure"),
+        ("Pune, India", "sure"),
+        ("SGP Killiney; multiple locations", "unclear"),
+        ("San Francisco, CA; multiple locations", "unclear"),
+    ];
+    assert_eq!(states, are(&listed));
+    let found = app.states(json!({ "search": "san jose" })).await?;
+    assert_eq!(found, are(&listed[3..4]));
+    let found = app.states(json!({ "search": "acme" })).await?;
+    assert_eq!(
+        found.len(),
+        8,
+        "the title and the company stay in the search"
     );
     Ok(())
 }

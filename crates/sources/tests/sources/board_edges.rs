@@ -456,7 +456,15 @@ async fn a_job_with_no_place_and_no_text_is_kept() -> Checked {
                 "{}",
                 shape.source
             );
-            assert_eq!(listing.postings[0].location_text, "", "{}", shape.source);
+            let linked = match shape.source {
+                "workday" => "Israel Tel Aviv",
+                _ => "",
+            };
+            assert_eq!(
+                listing.postings[0].location_text, linked,
+                "{}",
+                shape.source
+            );
             if !["lever", "recruitee"].contains(&shape.source) {
                 assert_eq!(listing.postings[0].description, "", "{}", shape.source);
             }

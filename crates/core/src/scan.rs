@@ -447,7 +447,7 @@ async fn keep_listed(
             .write(move |db| jobs::close_unlisted(db, &url, now, &unreadable));
         report.closed = closed.await? as u32;
     }
-    on_pages.sort_by_key(|(why, _)| *why);
+    on_pages.sort_by_cached_key(|(why, posting)| (*why, search.fits(posting).is_place_unclear));
     Ok(on_pages)
 }
 

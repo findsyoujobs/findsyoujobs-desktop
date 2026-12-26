@@ -472,6 +472,56 @@ async fn a_place_text_that_names_no_place_gets_the_one_that_the_board_states_bes
     Ok(())
 }
 
+/// A list says "2 Locations" and not which. The link names the first one.
+#[tokio::test]
+async fn a_workday_job_with_several_places_gets_the_one_that_its_link_names() -> Checked {
+    let api = "nvidia.wd5.myworkdayjobs.com/wday/cxs/nvidia/jobs/jobs";
+    for (link, listed, reads) in [
+        (
+            "McLean-VA/Pilot_1",
+            Some("2 Locations"),
+            "McLean VA; 2 Locations",
+        ),
+        (
+            "San-Francisco--CA/Pilot_1",
+            Some("12 Locations"),
+            "San Francisco, CA; 12 Locations",
+        ),
+        (
+            "California---San-Jose/Pilot_1",
+            Some("3 Locations"),
+            "California - San Jose; 3 Locations",
+        ),
+        (
+            "SGP_Killiney/Pilot_1",
+            Some("2 Locations"),
+            "SGP Killiney; 2 Locations",
+        ),
+        ("Pune/Pilot_1", None, "Pune"),
+        ("Pune/Pilot_1", Some("Berlin, Germany"), "Berlin, Germany"),
+        ("Pune/Pilot_1", Some("Two Locations"), "Two Locations"),
+        ("Pilot_1", Some("2 Locations"), ""),
+        ("Pilot_1", None, ""),
+    ] {
+        let job = serde_json::json!({
+            "title": "Pilot",
+            "externalPath": format!("/job/{link}"),
+            "locationsText": listed,
+        });
+        let list = serde_json::json!({ "total": 1, "jobPostings": [job] });
+        let site = site(&[(api, list.to_string())]).await?;
+        let board = Board::find("https://nvidia.wd5.myworkdayjobs.com/jobs")?;
+        let listing = board.list(&site.http).await?;
+        let places: Vec<_> = listing
+            .postings
+            .iter()
+            .map(|job| &job.location_text)
+            .collect();
+        assert_eq!(places, [reads], "{link} {listed:?}");
+    }
+    Ok(())
+}
+
 #[tokio::test]
 async fn a_workday_place_gets_the_country_that_the_page_states_beside_it() -> Checked {
     let board = "https://nvidia.wd5.myworkdayjobs.com/jobs";
@@ -543,6 +593,7 @@ async fn workday_and_its_detail() -> Checked {
         url: Some(format!("https://nvidia.wd5.myworkdayjobs.com{job}")),
         title: "Senior AI Networking Software Engineer".to_string(),
         company: "nvidia".to_string(),
+        location_text: "Israel Tel Aviv; 2 Locations".to_string(),
         posted_text: "Posted Today".to_string(),
         source: "workday",
         board_url: Some(
@@ -556,7 +607,14 @@ async fn workday_and_its_detail() -> Checked {
         .iter()
         .map(|posting| posting.location_text.as_str())
         .collect();
-    assert_eq!(places, ["", "Israel, Yokneam", "US, CA, Santa Clara"]);
+    assert_eq!(
+        places,
+        [
+            "Israel Tel Aviv; 2 Locations",
+            "Israel, Yokneam",
+            "US, CA, Santa Clara"
+        ]
+    );
 
     let whole = board.detail(listed.clone(), &site.http).await?;
     assert_reads(
