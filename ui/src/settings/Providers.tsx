@@ -24,7 +24,7 @@ type Props = {
 };
 type KeptProps = Props & { kept: Kept };
 type OptionProps = KeptProps & { known: KnownProvider };
-type Health = "unset" | "untested" | "testing" | "ready" | "failed" | "paused";
+type Health = "unset" | "unsupported" | "untested" | "testing" | "ready" | "failed" | "paused";
 
 const companies: Readonly<Record<Exclude<Company, "local">, string>> = {
   anthropic: "Anthropic",
@@ -37,6 +37,7 @@ const companies: Readonly<Record<Exclude<Company, "local">, string>> = {
 };
 const looks: Readonly<Record<Health, string>> = {
   unset: "bg-fill text-ink2",
+  unsupported: "bg-fill text-ink2",
   untested: "bg-fill text-ink2",
   testing: "bg-accSoft text-accText",
   ready: "bg-goodSoft text-goodInk",
@@ -59,7 +60,8 @@ function optionName(t: Translate, { provider, company }: KnownProvider, isOnly: 
   return provider === company && !isOnly ? t("models.key") : t(`models.name.${provider}`);
 }
 
-function healthOf({ connection }: KnownProvider, isPaused: boolean): Health {
+function healthOf({ connection, is_supported }: KnownProvider, isPaused: boolean): Health {
+  if (!is_supported) return "unsupported";
   if (connection === null) return "unset";
   if (isPaused) return "paused";
   if (connection.refused) return "failed";
@@ -77,7 +79,8 @@ function healthOf({ connection }: KnownProvider, isPaused: boolean): Health {
   }
 }
 
-function lineOf({ shell, known: { provider, connection, billing } }: OptionProps): string {
+function lineOf({ shell, known: { provider, connection, billing, is_supported } }: OptionProps): string {
+  if (!is_supported) return shell.t("error.cli_unsupported");
   if (connection === null) return joined(shell.t(provider === "local" ? "models.no_address" : "models.no_key"), shell.t(payers[billing]));
   if (connection.key_hint) return shell.t("models.key_hint", { hint: connection.key_hint });
   return shell.t(connection.has_key ? "models.key_kept" : payers[billing]);
@@ -258,7 +261,7 @@ function Waits({ shell, hold }: { shell: Ready; hold: Hold }) {
 }
 
 function Buttons({ shell, store, usage, inOnboarding, kept, known, holds, health }: OptionProps & { holds: readonly Hold[]; health: Health }) {
-  const { provider, connection, billing } = known;
+  const { provider, connection, billing, is_supported } = known;
   const { t } = shell;
   const name = t(`models.name.${provider}`);
   const note = (text: string): ReactNode => text !== "" && <p className={`basis-full ${small} ${inOnboarding ? "ps-[30px]" : ""}`}>{text}</p>;
@@ -268,6 +271,7 @@ function Buttons({ shell, store, usage, inOnboarding, kept, known, holds, health
     </button>
   );
   const edit = (): void => store.edit(provider);
+  if (!is_supported) return null;
   if (connection === null) return button(t(provider === "local" ? "models.set_up" : "models.add_key"), edit);
   const canGetWork = !inOnboarding && health === "ready" && !kept.routes.every((route) => route.provider === provider && route.model !== null);
   const canTest = (!inOnboarding || health === "failed") && !needsKey(known);

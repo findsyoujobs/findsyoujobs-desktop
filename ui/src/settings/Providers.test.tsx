@@ -9,6 +9,14 @@ import { violations } from "../tests/axe";
 import { type FakeCore, fakeCore, fakeDisplay, openPage, openSettings } from "../tests/fakes";
 
 const resume: Resume = { markdown: "# Asha Raman", version: 1, source_format: "md", source_filename: "asha.md", updated_at: 0, warnings: [] };
+/** The plans that only a command-line tool can use. */
+const unsupported = [
+  ["claude", "Claude Code"],
+  ["codex", "Codex on your ChatGPT plan"],
+  ["agy", "Gemini"],
+  ["grok", "Grok"],
+] as const;
+
 async function launch(core: FakeCore): Promise<UserEvent> {
   mockIPC(core.answer, { shouldMockEvents: true });
   fakeDisplay();
@@ -81,16 +89,16 @@ test.each(["onboarding", "Settings"])("in %s, each company shows every way to co
   await (place === "Settings" ? settings(core) : launch(core));
   await screen.findByRole("list", { name: "Providers" });
   expect(companies()).toEqual([
-    ["An Anthropic API key"],
-    ["An OpenAI API key"],
-    ["A Google API key"],
-    ["An xAI API key"],
+    ["Anthropic", "Claude Code", "API key"],
+    ["OpenAI", "Codex on your ChatGPT plan", "API key"],
+    ["Google", "Gemini", "API key"],
+    ["xAI", "Grok", "API key"],
     ["Z.ai", "Z.ai Coding Plan", "API key"],
     ["OpenRouter"],
     ["OpenCode"],
     ["A model on this computer"],
   ]);
-  expect(within(screen.getByRole("list", { name: "Z.ai" })).getAllByRole("listitem")).toHaveLength(2);
+  expect(within(screen.getByRole("list", { name: "Anthropic" })).getAllByRole("listitem")).toHaveLength(2);
 });
 
 test("a way that is not ready says in its row what is missing, and never that it is ready", async () => {
@@ -99,6 +107,20 @@ test("a way that is not ready says in its row what is missing, and never that it
   expect(row("OpenRouter").textContent).toBe("OOpenRouterNo key yet. You pay for each call.Not set upAdd a key");
   expect(row("A model on this computer").textContent).toBe("A model on this computerNo address yet. It uses no key.Not set upSet up");
   expect(within(screen.getByRole("list", { name: "Providers" })).queryByText("Ready")).toBeNull();
+});
+
+test.each([
+  ...unsupported.map((plan) => ["onboarding", ...plan] as const),
+  ...unsupported.map((plan) => ["Settings", ...plan] as const),
+])("in %s, the plan of %s says that the app can't use it yet, and nothing starts its tool", async (place, _, name) => {
+  const core = fakeCore(place === "Settings" ? {} : { step: "model" });
+  await (place === "Settings" ? settings(core) : launch(core));
+  await screen.findByRole("list", { name: "Providers" });
+  const reason = "The app can't use this plan yet. Use an API key instead.";
+  expect(row(name).textContent).toBe(`${name}${reason}Not supported yet`);
+  expect(within(row(name)).queryAllByRole("button")).toEqual([]);
+  expect(within(row(name)).queryAllByRole<HTMLInputElement>("radio").filter(({ disabled }) => !disabled)).toEqual([]);
+  expect(asked(core, "llm.subscriptions.check")).toEqual([]);
 });
 
 test("with no plan and no key the step says what works now, and goes on without a model", async () => {

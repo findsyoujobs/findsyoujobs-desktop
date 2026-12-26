@@ -207,7 +207,7 @@ test("a hidden message stays away until another hold opens", async () => {
 
 test.each<[Hold, string]>([
   [{ reason: "credits_out", provider: "openrouter", model: null, detail: "402", until: null, waiting: 3 }, "Your credits at the AI provider ran out. OpenRouter. Work that waits: 3."],
-  [{ reason: "auth_failed", provider: "openrouter", model: null, detail: "401", until: midnight, waiting: 0 }, "The AI provider refused your key. OpenRouter. Next try: Dec 26, 12:00 AM."],
+  [{ reason: "auth_failed", provider: "openrouter", model: null, detail: "401", until: midnight, waiting: 0 }, "The AI provider refused your key or sign-in. OpenRouter. Next try: Dec 26, 12:00 AM."],
   [{ reason: "model_unavailable", provider: "openrouter", model: "open/small", detail: "404", until: null, waiting: 1 }, "This AI model is not available. OpenRouter, open/small. Work that waits: 1."],
 ])("a hold that needs the user names the provider and leads to AI models: %#", async (hold, line) => {
   const core = spent();

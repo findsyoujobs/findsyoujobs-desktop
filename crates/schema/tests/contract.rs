@@ -112,6 +112,7 @@ fn r1_6_the_contract_holds_the_error_codes_the_events_and_their_channel() -> Out
             "address_invalid",
             "key_invalid",
             "key_missing",
+            "cli_unsupported",
             "keychain_unavailable",
             "score_unparseable",
             "posting_closed",

@@ -22,7 +22,9 @@ pub(super) fn before_a_stream(
         Provider::Zai | Provider::ZaiCoding => zai(status, &error),
         Provider::OpenCode => open_code(status, &error),
         Provider::Google | Provider::Xai => google_or_xai(status, &error),
-        Provider::Local => None,
+        Provider::Local | Provider::Claude | Provider::Codex | Provider::Agy | Provider::Grok => {
+            None
+        }
     };
     let code = named.unwrap_or_else(|| any(model, status, &error));
     let words = match error {

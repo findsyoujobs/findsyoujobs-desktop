@@ -10,6 +10,8 @@ mod prices;
 mod providers;
 pub mod settings;
 mod sse;
+pub mod subscriptions;
+mod tools;
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -28,6 +30,7 @@ pub(crate) use ledger::interrupted;
 pub use ledger::{Caller, complete};
 pub use prices::{Billing, CostSource};
 pub use providers::{Company, Provider};
+pub use tools::{Installed, Tools};
 
 /// Where a provider answers, and in which format.
 #[derive(Clone, Debug, PartialEq, Eq)]

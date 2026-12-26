@@ -12,6 +12,8 @@ sha2 = "0.11"
 tokio = { version = "1", features = ["io-util", "macros", "net", "rt", "sync"] }
 
 [dev-dependencies]
+findsyoujobs-core = { path = "../core", features = ["test-seams"] }
+findsyoujobs-store = { path = "../store" }
 tempfile = "3"
 tokio = { version = "1", features = ["time"] }
 

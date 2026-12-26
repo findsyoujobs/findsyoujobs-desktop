@@ -164,7 +164,7 @@ fn refusal(status: u16, body: &str) -> Reply {
 }
 
 #[tokio::test]
-async fn r3_3_a_new_app_knows_9_providers_and_none_is_connected() -> Outcome {
+async fn r3_3_a_new_app_knows_13_providers_and_none_is_connected() -> Outcome {
     let app = App::new().await?;
     let list = app.call("llm.providers.list", json!({})).await?;
     let rows = list["providers"].as_array().ok_or("no providers")?;
@@ -172,9 +172,13 @@ async fn r3_3_a_new_app_knows_9_providers_and_none_is_connected() -> Outcome {
     assert_eq!(
         json!(names),
         json!([
+            "claude",
             "anthropic",
+            "codex",
             "openai",
+            "agy",
             "google",
+            "grok",
             "xai",
             "zai-coding",
             "zai",
@@ -199,7 +203,10 @@ async fn r3_3_each_provider_says_who_pays_for_a_call() -> Outcome {
         let rows = rows.iter().filter(|row| row["billing"] == billing);
         rows.map(|row| &row["provider"]).collect()
     };
-    assert_eq!(json!(paid("plan")), json!(["zai-coding"]));
+    assert_eq!(
+        json!(paid("plan")),
+        json!(["claude", "codex", "agy", "grok", "zai-coding"])
+    );
     assert_eq!(
         json!(paid("per_call")),
         json!([
@@ -432,7 +439,7 @@ async fn r3_12_a_key_or_an_address_that_can_not_work_is_refused_and_changes_noth
         (json!({ "provider": "local" }), ErrorCode::AddressInvalid),
         (
             json!({ "provider": "claude", "key": KEY }),
-            ErrorCode::InvalidInput,
+            ErrorCode::CliUnsupported,
         ),
     ] {
         let refused = app.refused("llm.providers.connect", input.clone()).await;

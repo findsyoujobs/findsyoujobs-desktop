@@ -802,7 +802,7 @@
       "type": "object"
     },
     "Company": {
-      "description": "Who the candidate pays. A company can offer more than 1 way to pay.",
+      "description": "Who the candidate pays. A company can offer a plan and an API key.",
       "oneOf": [
         {
           "enum": [
@@ -1104,6 +1104,7 @@
         "address_invalid",
         "key_invalid",
         "key_missing",
+        "cli_unsupported",
         "keychain_unavailable",
         "score_unparseable",
         "posting_closed",
@@ -2561,11 +2562,15 @@
           "description": "Null until the candidate connects it."
         },
         "default_base_url": {
-          "description": "The provider's own address, or null for a model on this computer.",
+          "description": "The provider's own address. Null for a plan, and for a model on this computer.",
           "type": [
             "string",
             "null"
           ]
+        },
+        "is_supported": {
+          "description": "Whether the app gives it work.",
+          "type": "boolean"
         },
         "keys_page": {
           "description": "The page where the candidate makes a key, or null for a provider that takes none.",
@@ -2582,6 +2587,7 @@
         "provider",
         "company",
         "billing",
+        "is_supported",
         "default_base_url",
         "keys_page",
         "connection"
@@ -3851,6 +3857,26 @@
           "type": "string"
         },
         {
+          "const": "claude",
+          "description": "A Claude plan, through Claude Code. The app does not run it.",
+          "type": "string"
+        },
+        {
+          "const": "codex",
+          "description": "A ChatGPT plan, through Codex. The app does not run it.",
+          "type": "string"
+        },
+        {
+          "const": "agy",
+          "description": "A Google AI plan, through Antigravity's `agy`. The app does not run it.",
+          "type": "string"
+        },
+        {
+          "const": "grok",
+          "description": "A Grok plan, through Grok Build. The app does not run it.",
+          "type": "string"
+        },
+        {
           "const": "local",
           "description": "A model on this computer.",
           "type": "string"
@@ -4623,6 +4649,57 @@
         }
       ],
       "title": "Step"
+    },
+    "Subscription": {
+      "description": "How a plan's tool stands on this computer.",
+      "properties": {
+        "account": {
+          "description": "The email of the account, or null when the tool names none.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "plan": {
+          "description": "The maker's own word for the plan, such as `pro`, or null when the tool names none.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "provider": {
+          "$ref": "#/$defs/Provider"
+        },
+        "state": {
+          "$ref": "#/$defs/SubscriptionState"
+        }
+      },
+      "required": [
+        "provider",
+        "state",
+        "account",
+        "plan"
+      ],
+      "title": "Subscription",
+      "type": "object"
+    },
+    "SubscriptionState": {
+      "oneOf": [
+        {
+          "enum": [
+            "missing",
+            "signed_out",
+            "signed_in"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "pays_per_call",
+          "description": "Signed in with an API key, so each call costs money and no plan covers it.",
+          "type": "string"
+        }
+      ],
+      "title": "SubscriptionState"
     },
     "SuggestedPlaces": {
       "description": "The output of `places.suggest`: up to 8 places, the best first.",
@@ -5798,6 +5875,22 @@
           ],
           "type": "object"
         },
+        "llm.subscriptions.check": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ProviderInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Subscription"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
         "mail.attach": {
           "additionalProperties": false,
           "properties": {
@@ -6430,6 +6523,7 @@
         "llm.routes.get",
         "llm.routes.set",
         "llm.routes.set_all",
+        "llm.subscriptions.check",
         "mail.attach",
         "mail.check_now",
         "mail.connect",

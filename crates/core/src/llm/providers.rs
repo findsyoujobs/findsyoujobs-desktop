@@ -9,8 +9,9 @@ use serde::de::value::Error as UnknownWord;
 use serde::{Deserialize, Serialize};
 
 use super::{Address, Format, Kind};
+use crate::error::{CoreError, ErrorCode};
 
-/// Who the candidate pays. A company can offer more than 1 way to pay.
+/// Who the candidate pays. A company can offer a plan and an API key.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "lowercase")]
@@ -30,12 +31,24 @@ pub enum Company {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub enum Provider {
+    /// A Claude plan, through Claude Code. The app does not run it.
+    #[serde(rename = "claude")]
+    Claude,
     #[serde(rename = "anthropic")]
     Anthropic,
+    /// A ChatGPT plan, through Codex. The app does not run it.
+    #[serde(rename = "codex")]
+    Codex,
     #[serde(rename = "openai")]
     OpenAi,
+    /// A Google AI plan, through Antigravity's `agy`. The app does not run it.
+    #[serde(rename = "agy")]
+    Agy,
     #[serde(rename = "google")]
     Google,
+    /// A Grok plan, through Grok Build. The app does not run it.
+    #[serde(rename = "grok")]
+    Grok,
     #[serde(rename = "xai")]
     Xai,
     #[serde(rename = "zai-coding")]
@@ -52,7 +65,7 @@ pub enum Provider {
 }
 
 pub(super) struct Preset {
-    /// `None` when only the candidate knows it.
+    /// `None` when only the candidate knows it, and for a plan, which has none.
     pub base_url: Option<&'static str>,
     /// The page where the candidate makes a key.
     pub keys_page: Option<&'static str>,
@@ -65,10 +78,14 @@ pub(super) struct Preset {
 
 impl Provider {
     /// In the order the screens list them: by company, and a company's plan before its key.
-    pub(super) const ALL: [Self; 9] = [
+    pub(super) const ALL: [Self; 13] = [
+        Self::Claude,
         Self::Anthropic,
+        Self::Codex,
         Self::OpenAi,
+        Self::Agy,
         Self::Google,
+        Self::Grok,
         Self::Xai,
         Self::ZaiCoding,
         Self::Zai,
@@ -79,9 +96,13 @@ impl Provider {
 
     pub(super) fn name(self) -> &'static str {
         match self {
+            Self::Claude => "claude",
             Self::Anthropic => "anthropic",
+            Self::Codex => "codex",
             Self::OpenAi => "openai",
+            Self::Agy => "agy",
             Self::Google => "google",
+            Self::Grok => "grok",
             Self::Xai => "xai",
             Self::OpenRouter => "openrouter",
             Self::ZaiCoding => "zai-coding",
@@ -97,15 +118,28 @@ impl Provider {
 
     pub(super) fn company(self) -> Company {
         match self {
-            Self::Anthropic => Company::Anthropic,
-            Self::OpenAi => Company::OpenAi,
-            Self::Google => Company::Google,
-            Self::Xai => Company::Xai,
+            Self::Claude | Self::Anthropic => Company::Anthropic,
+            Self::Codex | Self::OpenAi => Company::OpenAi,
+            Self::Agy | Self::Google => Company::Google,
+            Self::Grok | Self::Xai => Company::Xai,
             Self::OpenRouter => Company::OpenRouter,
             Self::ZaiCoding | Self::Zai => Company::Zai,
             Self::OpenCode => Company::OpenCode,
             Self::Local => Company::Local,
         }
+    }
+
+    /// Whether the app gives the provider work. It runs no command-line tool, so it uses no plan behind one.
+    pub(super) fn is_supported(self) -> bool {
+        !matches!(self, Self::Claude | Self::Codex | Self::Agy | Self::Grok)
+    }
+
+    pub(super) fn supported(self) -> Result<(), CoreError> {
+        if self.is_supported() {
+            return Ok(());
+        }
+        let detail = format!("the app does not run {}", self.name());
+        Err(CoreError::new(ErrorCode::CliUnsupported, detail))
     }
 
     pub(super) fn preset(self) -> Preset {
@@ -118,7 +152,7 @@ impl Provider {
             messages: false,
         };
         match self {
-            Self::Local => nothing,
+            Self::Claude | Self::Codex | Self::Agy | Self::Grok | Self::Local => nothing,
             Self::Anthropic => Preset {
                 base_url: Some("https://api.anthropic.com"),
                 keys_page: Some("https://platform.claude.com/settings/keys"),

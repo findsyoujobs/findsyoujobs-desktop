@@ -56,7 +56,11 @@ impl CostSource {
             | Provider::Google
             | Provider::Xai
             | Provider::Zai => Self::PriceList,
-            Provider::ZaiCoding => Self::Plan,
+            Provider::ZaiCoding
+            | Provider::Claude
+            | Provider::Codex
+            | Provider::Agy
+            | Provider::Grok => Self::Plan,
             Provider::Local => Self::Local,
         }
     }

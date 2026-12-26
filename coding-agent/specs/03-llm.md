@@ -101,6 +101,7 @@ pub async fn complete(ctx: &OpCtx, req: Request) -> Result<Reply, CoreError>;
 | `LLM_FIRST_BYTE` | 300 s | OpenAI's API sends no byte while a model reasons |
 | `LLM_IDLE` | 60 s between chunks | OpenRouter sends a comment line and Anthropic a `ping` while a model works |
 | `CLI_CALL` | 600 s for a whole command | The old app's default |
+| `CLI_STATUS` | 30 s for a free command, such as the sign-in state | The candidate's own shell runs all of its start files before it names the `PATH` |
 
 - A command runs through `tokio::process::Command` with `kill_on_drop(true)`, in a new process group on Unix or a job object on Windows, in a new empty folder, with standard input closed after the prompt:
 
@@ -371,6 +372,7 @@ The app sorts each reply by the first row that matches it, in the order of these
 | `llm.providers.connect` | Free, ReversibleWrite | Saves the provider row, and the key goes to the internal function `secrets::set` |
 | `llm.providers.disconnect` | Free, ReversibleWrite | Deletes the row and the key; routes to it become off |
 | `llm.providers.test` | LlmSpend, Read | [R3.10][R3.10], as an operation of kind `llm_test` in the `ai_requests` lane |
+| `llm.subscriptions.check` | Free, Read | Asks `claude` who is signed in: `signed_in` with the account and the plan it names, `signed_out`, `pays_per_call` or `missing` |
 | `llm.models.list` | Free, Read | A provider's models with their prices and the date each was checked |
 | `llm.routes.get`, `llm.routes.set` | Free, Read / ReversibleWrite | The kind-to-model table, and `resume_waits`: the app keeps a resume that no model was asked to read, so the next model that gets `extract` reads it in 1 call |
 | `llm.routes.set_all` | Free, ReversibleWrite | Gives every kind of work to 1 connected provider |

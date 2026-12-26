@@ -164,6 +164,22 @@ export type Provider =
   | "openrouter"
   | "opencode"
   /**
+   * A Claude plan, through Claude Code. The app does not run it.
+   */
+  | "claude"
+  /**
+   * A ChatGPT plan, through Codex. The app does not run it.
+   */
+  | "codex"
+  /**
+   * A Google AI plan, through Antigravity's `agy`. The app does not run it.
+   */
+  | "agy"
+  /**
+   * A Grok plan, through Grok Build. The app does not run it.
+   */
+  | "grok"
+  /**
    * A model on this computer.
    */
   | "local";
@@ -248,6 +264,7 @@ export type ErrorCode =
   | "address_invalid"
   | "key_invalid"
   | "key_missing"
+  | "cli_unsupported"
   | "keychain_unavailable"
   | "score_unparseable"
   | "posting_closed"
@@ -440,7 +457,7 @@ export type Billing =
    */
   | "free";
 /**
- * Who the candidate pays. A company can offer more than 1 way to pay.
+ * Who the candidate pays. A company can offer a plan and an API key.
  */
 export type Company =
   | "anthropic"
@@ -479,6 +496,14 @@ export type CostSource =
  * The work a call is for. Each kind but the test has a route to a provider and a model.
  */
 export type Kind = "score" | "tailor" | "cover" | "research" | "extract" | "draft" | "apply" | "chat" | "mail";
+export type SubscriptionState =
+  | "missing"
+  | "signed_out"
+  | "signed_in"
+  /**
+   * Signed in with an API key, so each call costs money and no plan covers it.
+   */
+  | "pays_per_call";
 /**
  * A step of onboarding, in the order the user meets them.
  */
@@ -790,6 +815,10 @@ export interface Contract {
     "llm.routes.set_all": {
       input: SetAllRoutes;
       output: Routes;
+    };
+    "llm.subscriptions.check": {
+      input: ProviderInput;
+      output: Subscription;
     };
     "mail.attach": {
       input: AttachMail;
@@ -1834,9 +1863,13 @@ export interface KnownProvider {
    */
   connection: ConnectedProvider | null;
   /**
-   * The provider's own address, or null for a model on this computer.
+   * The provider's own address. Null for a plan, and for a model on this computer.
    */
   default_base_url: string | null;
+  /**
+   * Whether the app gives it work.
+   */
+  is_supported: boolean;
   /**
    * The page where the candidate makes a key, or null for a provider that takes none.
    */
@@ -1949,6 +1982,21 @@ export interface SetRoute {
 export interface SetAllRoutes {
   model?: string | null;
   provider: Provider;
+}
+/**
+ * How a plan's tool stands on this computer.
+ */
+export interface Subscription {
+  /**
+   * The email of the account, or null when the tool names none.
+   */
+  account: string | null;
+  /**
+   * The maker's own word for the plan, such as `pro`, or null when the tool names none.
+   */
+  plan: string | null;
+  provider: Provider;
+  state: SubscriptionState;
 }
 /**
  * The input of `mail.attach`.
@@ -2587,7 +2635,7 @@ export interface ModelUsage {
   used: Used;
 }
 
-export const errorCodes: readonly ErrorCode[] = ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "paused", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "no_resume", "address_invalid", "key_invalid", "key_missing", "keychain_unavailable", "score_unparseable", "posting_closed", "posting_empty", "resume_flat", "document_unparseable", "gate_failed", "unknown_document", "document_superseded", "browser_missing", "browser_failed", "browser_timed_out", "file_not_written", "titles_unparseable", "no_title", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "no_identity", "not_a_web_link", "already_tracked", "unknown_application", "unknown_question", "needs_answer", "file_needed", "account_needed", "captcha_shown", "email_code_needed", "form_not_found", "form_stuck", "field_not_filled", "submit_refused", "submit_unconfirmed", "already_sent", "application_rejected", "no_link", "resume_not_written", "answers_unparseable", "mail_off", "no_mailbox", "mail_refused", "mail_unreachable", "mail_unreadable", "mail_timeout", "mail_unparseable", "mail_moved", "unknown_mail", "email_invalid", "phone_invalid"];
+export const errorCodes: readonly ErrorCode[] = ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "paused", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "no_resume", "address_invalid", "key_invalid", "key_missing", "cli_unsupported", "keychain_unavailable", "score_unparseable", "posting_closed", "posting_empty", "resume_flat", "document_unparseable", "gate_failed", "unknown_document", "document_superseded", "browser_missing", "browser_failed", "browser_timed_out", "file_not_written", "titles_unparseable", "no_title", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "no_identity", "not_a_web_link", "already_tracked", "unknown_application", "unknown_question", "needs_answer", "file_needed", "account_needed", "captcha_shown", "email_code_needed", "form_not_found", "form_stuck", "field_not_filled", "submit_refused", "submit_unconfirmed", "already_sent", "application_rejected", "no_link", "resume_not_written", "answers_unparseable", "mail_off", "no_mailbox", "mail_refused", "mail_unreachable", "mail_unreadable", "mail_timeout", "mail_unparseable", "mail_moved", "unknown_mail", "email_invalid", "phone_invalid"];
 export const eventChannel: Contract["event_channel"] = "core-event";
 
 /** Called with the field of an answer that breaks the contract, and what the contract wants there. */
@@ -2933,7 +2981,7 @@ export function readEditDocument(value: unknown, at: string, fail: Fail): EditDo
 }
 
 export function readErrorCode(value: unknown, at: string, fail: Fail): ErrorCode {
-  return readOneOf(value, at, fail, ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "paused", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "no_resume", "address_invalid", "key_invalid", "key_missing", "keychain_unavailable", "score_unparseable", "posting_closed", "posting_empty", "resume_flat", "document_unparseable", "gate_failed", "unknown_document", "document_superseded", "browser_missing", "browser_failed", "browser_timed_out", "file_not_written", "titles_unparseable", "no_title", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "no_identity", "not_a_web_link", "already_tracked", "unknown_application", "unknown_question", "needs_answer", "file_needed", "account_needed", "captcha_shown", "email_code_needed", "form_not_found", "form_stuck", "field_not_filled", "submit_refused", "submit_unconfirmed", "already_sent", "application_rejected", "no_link", "resume_not_written", "answers_unparseable", "mail_off", "no_mailbox", "mail_refused", "mail_unreachable", "mail_unreadable", "mail_timeout", "mail_unparseable", "mail_moved", "unknown_mail", "email_invalid", "phone_invalid"]);
+  return readOneOf(value, at, fail, ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "paused", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "no_resume", "address_invalid", "key_invalid", "key_missing", "cli_unsupported", "keychain_unavailable", "score_unparseable", "posting_closed", "posting_empty", "resume_flat", "document_unparseable", "gate_failed", "unknown_document", "document_superseded", "browser_missing", "browser_failed", "browser_timed_out", "file_not_written", "titles_unparseable", "no_title", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "no_identity", "not_a_web_link", "already_tracked", "unknown_application", "unknown_question", "needs_answer", "file_needed", "account_needed", "captcha_shown", "email_code_needed", "form_not_found", "form_stuck", "field_not_filled", "submit_refused", "submit_unconfirmed", "already_sent", "application_rejected", "no_link", "resume_not_written", "answers_unparseable", "mail_off", "no_mailbox", "mail_refused", "mail_unreachable", "mail_unreadable", "mail_timeout", "mail_unparseable", "mail_moved", "unknown_mail", "email_invalid", "phone_invalid"]);
 }
 
 export function readEvent(value: unknown, at: string, fail: Fail): Event {
@@ -3277,12 +3325,13 @@ export function readKindUsage(value: unknown, at: string, fail: Fail): KindUsage
 }
 
 export function readKnownProvider(value: unknown, at: string, fail: Fail): KnownProvider {
-  const fields = readFields(value, at, fail, ["billing", "company", "connection", "default_base_url", "keys_page", "provider"]);
+  const fields = readFields(value, at, fail, ["billing", "company", "connection", "default_base_url", "is_supported", "keys_page", "provider"]);
   return {
     "billing": readBilling(fields["billing"], child(at, "billing"), fail),
     "company": readCompany(fields["company"], child(at, "company"), fail),
     "connection": (fields["connection"] === null ? null : readConnectedProvider(fields["connection"], child(at, "connection"), fail)),
     "default_base_url": (fields["default_base_url"] === null ? null : readString(fields["default_base_url"], child(at, "default_base_url"), fail)),
+    "is_supported": readBoolean(fields["is_supported"], child(at, "is_supported"), fail),
     "keys_page": (fields["keys_page"] === null ? null : readString(fields["keys_page"], child(at, "keys_page"), fail)),
     "provider": readProvider(fields["provider"], child(at, "provider"), fail),
   };
@@ -3648,7 +3697,7 @@ export function readPrefsPatch(value: unknown, at: string, fail: Fail): PrefsPat
 }
 
 export function readProvider(value: unknown, at: string, fail: Fail): Provider {
-  return readOneOf(value, at, fail, ["anthropic", "openai", "google", "xai", "zai-coding", "zai", "openrouter", "opencode", "local"]);
+  return readOneOf(value, at, fail, ["anthropic", "openai", "google", "xai", "zai-coding", "zai", "openrouter", "opencode", "claude", "codex", "agy", "grok", "local"]);
 }
 
 export function readProviderInput(value: unknown, at: string, fail: Fail): ProviderInput {
@@ -3870,6 +3919,20 @@ export function readStep(value: unknown, at: string, fail: Fail): Step {
   return readOneOf(value, at, fail, ["language", "model", "resume", "wanted", "done"]);
 }
 
+export function readSubscription(value: unknown, at: string, fail: Fail): Subscription {
+  const fields = readFields(value, at, fail, ["account", "plan", "provider", "state"]);
+  return {
+    "account": (fields["account"] === null ? null : readString(fields["account"], child(at, "account"), fail)),
+    "plan": (fields["plan"] === null ? null : readString(fields["plan"], child(at, "plan"), fail)),
+    "provider": readProvider(fields["provider"], child(at, "provider"), fail),
+    "state": readSubscriptionState(fields["state"], child(at, "state"), fail),
+  };
+}
+
+export function readSubscriptionState(value: unknown, at: string, fail: Fail): SubscriptionState {
+  return readOneOf(value, at, fail, ["missing", "signed_out", "signed_in", "pays_per_call"]);
+}
+
 export function readSuggestedPlaces(value: unknown, at: string, fail: Fail): SuggestedPlaces {
   const fields = readFields(value, at, fail, ["places"]);
   return {
@@ -4061,6 +4124,7 @@ export const readOutput: { readonly [A in keyof Contract["actions"]]: (value: un
   "llm.routes.get": (value, fail) => readRoutes(value, "", fail),
   "llm.routes.set": (value, fail) => readRoutes(value, "", fail),
   "llm.routes.set_all": (value, fail) => readRoutes(value, "", fail),
+  "llm.subscriptions.check": (value, fail) => readSubscription(value, "", fail),
   "mail.attach": (value, fail) => readMailSignal(value, "", fail),
   "mail.check_now": (value, fail) => readMailStatus(value, "", fail),
   "mail.connect": (value, fail) => readMailStatus(value, "", fail),

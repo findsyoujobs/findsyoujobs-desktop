@@ -45,7 +45,9 @@ pub struct KnownProvider {
     pub provider: Provider,
     pub company: Company,
     pub billing: Billing,
-    /// The provider's own address, or null for a model on this computer.
+    /// Whether the app gives it work.
+    pub is_supported: bool,
+    /// The provider's own address. Null for a plan, and for a model on this computer.
     pub default_base_url: Option<String>,
     /// The page where the candidate makes a key, or null for a provider that takes none.
     pub keys_page: Option<String>,
@@ -206,6 +208,7 @@ pub async fn providers(ctx: Ctx, _input: NoInput) -> Result<Providers, CoreError
         provider,
         company: provider.company(),
         billing: Billing::of(provider),
+        is_supported: provider.is_supported(),
         default_base_url: provider.preset().base_url.map(str::to_owned),
         keys_page: provider.preset().keys_page.map(str::to_owned),
         connection: connected
@@ -225,6 +228,7 @@ pub async fn providers(ctx: Ctx, _input: NoInput) -> Result<Providers, CoreError
 /// next connect replaces. The row keeps the key's hint, so no screen reads the keychain to show it.
 pub async fn connect(ctx: Ctx, input: Connect) -> Result<Providers, CoreError> {
     let provider = input.provider;
+    provider.supported()?;
     let preset = provider.preset();
     let base_url = given_address(input.base_url.as_deref(), preset.base_url)?;
     let key = given_key(input.key.as_deref())?;
@@ -272,6 +276,7 @@ pub async fn disconnect(ctx: Ctx, input: ProviderInput) -> Result<Providers, Cor
 
 pub async fn models(ctx: Ctx, input: ProviderInput) -> Result<Models, CoreError> {
     let provider = input.provider;
+    provider.supported()?;
     let row = ctx
         .store
         .read(move |db| rows::provider(db, provider.name()))
@@ -353,6 +358,7 @@ async fn move_work(
     provider: Option<Provider>,
     set: impl FnOnce(&Connection) -> Result<(), StoreError> + Send + 'static,
 ) -> Result<Routes, CoreError> {
+    provider.map_or(Ok(()), Provider::supported)?;
     let moved = ctx.runner.moving(move |db| {
         let connected = match provider {
             Some(provider) => rows::provider(db, provider.name())?.is_some(),
@@ -376,6 +382,7 @@ async fn move_work(
 /// Queues the test, and links it to the provider, so the test's end shows on the provider's row.
 pub async fn test(ctx: Ctx, input: ProviderInput) -> Result<Operation, CoreError> {
     let provider = input.provider;
+    provider.supported()?;
     let row = ctx
         .store
         .read(move |db| rows::provider(db, provider.name()))
@@ -473,6 +480,7 @@ async fn target(
     row: &ProviderRow,
     model: String,
 ) -> Result<Target, CoreError> {
+    provider.supported()?;
     let (_, base_url) = address(provider, row)?;
     let key = stored_key(ctx, provider, row).await?;
     Ok(Target {

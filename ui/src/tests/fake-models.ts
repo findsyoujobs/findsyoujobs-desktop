@@ -2,11 +2,15 @@ import type { Input } from "../api/client";
 import type { Billing, Company, ErrorCode, Kind, KnownProvider, LastTest, Operation, Provider, Providers, Route, TestAnswer } from "../api/types";
 
 const kinds: readonly Kind[] = ["score", "tailor", "cover", "research", "extract", "draft", "apply", "chat", "mail"];
-type Preset = { company: Company; address?: string; billing?: Billing };
+type Preset = { company: Company; address?: string; billing?: Billing; unsupported?: true };
 const presets: Readonly<Record<Provider, Preset>> = {
+  claude: { company: "anthropic", billing: "plan", unsupported: true },
   anthropic: { company: "anthropic", address: "https://anthropic.example" },
+  codex: { company: "openai", billing: "plan", unsupported: true },
   openai: { company: "openai", address: "https://openai.example/v1" },
+  agy: { company: "google", billing: "plan", unsupported: true },
   google: { company: "google", address: "https://google.example" },
+  grok: { company: "xai", billing: "plan", unsupported: true },
   xai: { company: "xai", address: "https://xai.example/v1" },
   "zai-coding": { company: "zai", address: "https://coding.example/v4", billing: "plan" },
   zai: { company: "zai", address: "https://zai.example/v4" },
@@ -15,9 +19,13 @@ const presets: Readonly<Record<Provider, Preset>> = {
   local: { company: "local", billing: "free" },
 };
 const offered: Readonly<Record<Provider, readonly string[]>> = {
+  claude: [],
   anthropic: ["claude-small", "claude-large"],
+  codex: [],
   openai: ["gpt-small"],
+  agy: [],
   google: ["gemini-small"],
+  grok: [],
   xai: ["grok-small"],
   openrouter: ["open/small", "open/large"],
   zai: ["glm-small"],
@@ -25,6 +33,11 @@ const offered: Readonly<Record<Provider, readonly string[]>> = {
   opencode: ["glm-small"],
   local: ["llama"],
 };
+/** An error as the core sends it. */
+function refusal(code: ErrorCode): Error {
+  return Object.assign(new Error(code), { code, detail: "" });
+}
+
 export const goodAnswer: TestAnswer = { model: "open/small", latency_ms: 1240, cost_usd: 0.0000123, cost_source: "provider" };
 
 /** The core's AI models as the app sees them: what each connect, test and route leaves behind. `waits` tells if a kept resume was not read yet. */
@@ -40,15 +53,16 @@ export function fakeModels(waits: () => boolean) {
     return {
       prices_checked: "2026-12-24",
       providers: names.map((provider) => {
-        const { company, address = null, billing = "per_call" } = presets[provider];
+        const { company, address = null, billing = "per_call", unsupported } = presets[provider];
         const keys_page = address && `https://${provider}.example/keys`;
-        return { provider, company, billing, default_base_url: address, keys_page, connection: connected.get(provider) ?? null };
+        return { provider, company, billing, is_supported: !unsupported, default_base_url: address, keys_page, connection: connected.get(provider) ?? null };
       }),
     };
   }
 
   function connect({ provider, key, base_url }: Input<"llm.providers.connect">): Providers {
-    const { address = null } = presets[provider];
+    const { address = null, unsupported } = presets[provider];
+    if (unsupported) throw refusal("cli_unsupported");
     if (routes.every((route) => route.provider === null)) routeAll({ provider, model: null });
     connected.set(provider, { base_url: base_url || (address ?? ""), has_key: Boolean(key), key_hint: key ? `…${key.slice(-4)}` : null, refused: false, last_test: null });
     return providers();
