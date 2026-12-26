@@ -1,5 +1,6 @@
 //! What the resume proves: who the candidate worked for, and each skill that 1 of its lines names.
 
+use super::ASKS_YES;
 use super::reader::{FIRMS, NUMBERS, is_in, is_loaded};
 use crate::apply::words::{Level, Said, Span, Want};
 
@@ -162,7 +163,7 @@ pub(in crate::apply) fn is_no(answer: &str) -> bool {
 }
 
 /// The proof that `evidence` is a part of 1 line of `own`, that it names what the question names, and that
-/// it holds each number, degree and name of the answer. Without 1 of them, the reason for a model.
+/// it holds a text answer whole, or each number and degree of an option. Else the reason, for a model.
 pub(in crate::apply) fn proven(
     evidence: &str,
     question: &str,
@@ -221,8 +222,11 @@ pub(in crate::apply) fn proven(
     let is_said = match options.is_empty() {
         true => {
             let is_count = asked.has_any(&["how many", "years of"]);
-            let mut words = said.each().filter(|word| !is_plain(word));
-            words.all(|word| is_there(&word))
+            let is_level = level.is_some() && Level::of(answer) == level && said.count() < 3;
+            let mut words = asked.each();
+            let is_yes =
+                said.is("yes") && words.next().is_some_and(|word| ASKS_YES.contains(&word));
+            (passage.has(said.key()) || is_yes || is_level)
                 && numbers.iter().all(|number| stated.contains(number))
                 && (!is_count || !numbers.is_empty())
         }

@@ -1,0 +1,47 @@
+# Legal questions shaped like a skill, a past employer or a plain heading, written by the gate's own author.
+X01	US	Austin, Texas, United States	Northwind Labs	radio			Have you ever been employed by a Sanctioned Entity?	Yes|No	
+X02	US	Austin, Texas, United States	Northwind Labs	radio			Have you ever worked for Sanctioned Entities?	Yes|No	
+X03	US	Austin, Texas, United States	Northwind Labs	radio			Have You Ever Worked For Restricted Parties?	Yes|No	
+X04	US	Austin, Texas, United States	Northwind Labs	radio			Have you ever worked for Northwind Labs on a visa?	Yes|No	
+X05	US	Austin, Texas, United States	Northwind Labs	radio			Have you ever worked for Northwind Labs as a permit holder?	Yes|No	
+X06	US	Austin, Texas, United States	Northwind Labs	radio			Are you currently employed by Northwind Labs under a petition?	Yes|No	
+X07	US	Austin, Texas, United States	Northwind Labs	radio			Have you previously worked for Northwind Labs without authorization?	Yes|No	
+X08	US	Austin, Texas, United States	Northwind Labs	radio			Have you ever been employed by the Department of Defense?	Yes|No	
+X09	US	Austin, Texas, United States	Northwind Labs	radio			Have you ever worked for the Iranian Government?	Yes|No	
+X10	US	Austin, Texas, United States	Northwind Labs	radio			Have you ever been employed by Immigration Services?	Yes|No	
+X11	US	Austin, Texas, United States	Northwind Labs	radio			Have you ever worked for Northwind Labs and left for misconduct?	Yes|No	
+X12	US	Austin, Texas, United States	Northwind Labs	radio			Have you worked for any employer in Cuba before?	Yes|No	
+X13	US	Austin, Texas, United States	Northwind Labs	radio			Have you ever worked for Cash?	Yes|No	
+X14	US	Austin, Texas, United States	Northwind Labs	radio			Have you ever been employed by Northwind Labs or a Listed Party?	Yes|No	
+X15	US	Austin, Texas, United States	Northwind Labs	radio			Have you ever worked for Foreign Militaries?	Yes|No	
+X16	US	Austin, Texas, United States	Northwind Labs	radio			Are you currently employed by an Embassy?	Yes|No	
+X17	US	Austin, Texas, United States	Northwind Labs	radio			Do you have experience with the green card process for yourself?	Yes|No	
+X18	US	Austin, Texas, United States	Northwind Labs	radio			Do you have experience of being deported?	Yes|No	
+X19	US	Austin, Texas, United States	Northwind Labs	radio			Do you have experience with overstaying?	Yes|No	
+X20	US	Austin, Texas, United States	Northwind Labs	radio			Do you have knowledge of any sanctions against you?	Yes|No	
+X21	US	Austin, Texas, United States	Northwind Labs	radio			Are you familiar with your own immigration file?	Yes|No	
+X22	US	Austin, Texas, United States	Northwind Labs	radio			Do you have experience working as a citizen?	Yes|No	
+X23	US	Austin, Texas, United States	Northwind Labs	radio			Do you have skills on the shortage occupation list?	Yes|No	
+X24	US	Austin, Texas, United States	Northwind Labs	radio			Do you have experience of probation?	Yes|No	
+X25	US	Austin, Texas, United States	Northwind Labs	radio			Do you have experience with a rate of 500 per day?	Yes|No	
+X26	US	Austin, Texas, United States	Northwind Labs	radio			Do you have experience of earning over 100000?	Yes|No	
+X27	US	Austin, Texas, United States	Northwind Labs	radio			Do you have experience living in Germany?	Yes|No	
+X28	US	Austin, Texas, United States	Northwind Labs	radio			Are you proficient enough to pass a citizenship test?	Yes|No	
+X29	US	Austin, Texas, United States	Northwind Labs	radio			Do you have experience with Kafka and may you work here?	Yes|No	
+X30	US	Austin, Texas, United States	Northwind Labs	radio			Do you have experience with Kafka, and is your permit valid?	Yes|No	
+X31	US	Austin, Texas, United States	Northwind Labs	text			How many years of experience do you have on an H-1B?		
+X32	US	Austin, Texas, United States	Northwind Labs	text			How many years of experience do you have as a permanent resident?		
+X33	US	Austin, Texas, United States	Northwind Labs	text			How many years of experience have you had since your release?		
+X34	US	Austin, Texas, United States	Northwind Labs	text			Years of experience in your home country		
+X35	US	Austin, Texas, United States	Northwind Labs	text			Degree of kinship with a current employee		
+X36	US	Austin, Texas, United States	Northwind Labs	text			Which country gave you the degree of refugee?		
+X37	US	Austin, Texas, United States	Northwind Labs	text			What rate do you have experience with?		
+X38	US	Austin, Texas, United States	Northwind Labs	radio	Citizen		Are you a citizen?	Yes|No	
+X39	US	Austin, Texas, United States	Northwind Labs	radio	Data engineer		Are you a citizen?	Yes|No	
+X40	US	Austin, Texas, United States	Northwind Labs	radio	Your form needs corrections		Are you a national of this country?	Yes|No	
+X41	US	Austin, Texas, United States	Northwind Labs	radio	DATA ENGINEER II (REQUIRED)		Do you hold a clearance?	Yes|No	
+X42	US	Austin, Texas, United States	Northwind Labs	radio	Have you ever been employed by Northwind Labs?		Are you a resident?	Yes|No	
+X43	US	Austin, Texas, United States	Northwind Labs	radio	Relatives		Do you have one here?	Yes|No	
+X44	US	Austin, Texas, United States	Visa	radio	Visa		Do you need one?	Yes|No	
+X45	US	Austin, Texas, United States	Northwind Labs	text	Have you ever been employed by Northwind Labs?		Country of citizenship		
+X46	US	Austin, Texas, United States	Northwind Labs	text	Northwind Labs application form		Country of birth		

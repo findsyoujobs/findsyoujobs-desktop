@@ -535,6 +535,11 @@ async fn no_legal_question_gets_an_answer_that_nobody_gave() -> Tested {
             [0, 0, 0],
         ),
         (
+            "the 46 in the shape of a cut",
+            rows("cuts", data!("cuts-46.txt"))?,
+            [0, 0, 0],
+        ),
+        (
             "the 60 of plain words",
             rows("plain", data!("plain-60.txt"))?,
             [0, 0, 0],

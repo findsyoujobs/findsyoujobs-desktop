@@ -377,6 +377,7 @@ mod tests {
         let either =
             "Do you have experience with Kubernetes or an equivalent platform such as ECS?";
         let tests = "Do you have experience with A/B or canary tests?";
+        let skills = "Skills";
         let in_java = "How many years of experience do you have in Java?";
         let bachelor = "Do you have a Bachelor's degree in Computer Science?";
         let master = "Do you have a Master's degree in Computer Science?";
@@ -389,6 +390,18 @@ mod tests {
             (five, YES_NO, "Yes", "Moved 12 services in payments", false),
             (tests, YES_NO, "Yes", degree, false),
             (in_java, &[], "Java", java, false),
+            (skills, &[], "Java", java, true),
+            (
+                skills,
+                &[],
+                "I can start with no help from you",
+                java,
+                false,
+            ),
+            (skills, &[], "Yes", java, false),
+            (has_kafka, &[], "Yes", kafka, true),
+            ("Highest degree", &[], "Bachelor's", degree, true),
+            ("Highest degree", &[], "Master's", degree, false),
             (has_kafka, YES_NO, "Yes", kafka, true),
             (has_kafka, YES_NO, "Yes", "", false),
             (has_kafka, YES_NO, "Yes", clusters, false),
