@@ -232,28 +232,25 @@ impl Board {
                 reason: format!("it is not a job on {}", self.url),
             })?;
         http.page_pause().await;
-        let reply = http.get(&address, Agent::App).await?;
+        let reply = match http.get(&address, Agent::App).await {
+            Err(SourceError::Status {
+                status: 404 | 410, ..
+            }) => return Err(gone(&posting)),
+            reply => reply?,
+        };
         Ok(with_workplace((detail.read)(&reply, posting)?))
     }
 
     /// 1 job as the board has it now, with its text. On a source whose list holds the texts, the app reads the whole
     /// list again.
     pub async fn read_again(&self, posting: Posting, http: &Http) -> Result<Posting, SourceError> {
-        let gone = SourceError::PostingGone {
-            url: posting.url.clone().unwrap_or_default(),
-        };
         if self.source.detail.is_some() {
-            return match self.detail(posting, http).await {
-                Err(SourceError::Status {
-                    status: 404 | 410, ..
-                }) => Err(gone),
-                read => read,
-            };
+            return self.detail(posting, http).await;
         }
         let listing = self.list(http).await?;
         let mut listed = listing.postings.into_iter();
         let found = listed.find(|listed| listed.url == posting.url);
-        found.ok_or(listing.stopped_by.unwrap_or(gone))
+        found.ok_or(listing.stopped_by.unwrap_or(gone(&posting)))
     }
 
     async fn page(&self, http: &Http, start: usize) -> Result<Page, SourceError> {
@@ -299,6 +296,12 @@ impl Board {
             },
             other => other,
         }
+    }
+}
+
+fn gone(posting: &Posting) -> SourceError {
+    SourceError::PostingGone {
+        url: posting.url.clone().unwrap_or_default(),
     }
 }
 

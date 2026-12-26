@@ -77,7 +77,10 @@
       "closed": "Cerrado",
       "trashed": "En la papelera",
       "duplicate": "Duplicado",
-      "misses": "No encaja: {{part}}"
+      "misses": "No encaja: {{part}}",
+      "place_unclear": "Lugar poco claro",
+      "no_text": "El anuncio no se cargó",
+      "short_text": "Muy poco texto"
     },
     "older": "Mostrar empleos más antiguos",
     "older_hide": "Ocultar empleos más antiguos",
@@ -90,6 +93,15 @@
     "filtered": "Ningún empleo pasa tu búsqueda y tus filtros",
     "hidden": "Empleos que ocultan tus filtros: {{number}}",
     "show_hidden": "Mostrarlos",
+    "unclear": {
+      "number": "Empleos con un lugar poco claro: {{number}}",
+      "hide": "Ocultarlos",
+      "show": "Mostrar empleos con un lugar poco claro",
+      "none": "Sin lugares poco claros",
+      "means": "La app no puede saber si su lugar es uno de los que buscas.",
+      "title": "Lugar poco claro.",
+      "line": "La app no puede saber si este lugar es uno de los que buscas."
+    },
     "clear": "Quitar todo",
     "unopened": "Tus empleos no se abrieron",
     "job_unopened": "Este empleo no se abrió",
@@ -98,6 +110,7 @@
     "any": "Cualquiera",
     "where": "Dónde trabajas",
     "no_place": "No indica el lugar",
+    "place_unread": "Lugar aún sin leer",
     "no_country": "No indica el país",
     "where_stay": "Los empleos que no dicen dónde se trabaja no se quitan.",
     "without": "Sin {{place}}",
@@ -135,6 +148,7 @@
     },
     "left_out": {
       "title": "Descartado.",
+      "moved": "Pasó a “Descartados”.",
       "line": "No encaja con esta parte de tu búsqueda: {{part}}.",
       "back": "Traer de vuelta"
     },

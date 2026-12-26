@@ -74,11 +74,12 @@ export function payWords(t: Translate, language: string, pay: Pay): string {
   return t("discover.pay.year", { pay: ends });
 }
 
-/** Who hires and where. A job that names no place says so. */
-export function place(t: Translate, { company, location, names_place, workplace }: Pick<JobRow, "company" | "location" | "names_place" | "workplace">, saysHow: boolean): string {
+/** Who hires and where. A job that names no place says so, or that the app has not read its page yet. */
+export function place(t: Translate, { company, location, names_place, is_place_unread, workplace }: Pick<JobRow, "company" | "location" | "names_place" | "is_place_unread" | "workplace">, saysHow: boolean): string {
   const isSaid = location.toLowerCase().replace(/[^a-z]/g, "").includes(workplace);
   const how = workplace === "unknown" || isSaid || (names_place && !saysHow) ? "" : t(`discover.workplace.${workplace}`);
-  const nowhere = names_place ? "" : t(workplace === "remote" ? "discover.no_country" : "discover.no_place");
+  const unnamed = workplace === "remote" ? "discover.no_country" : "discover.no_place";
+  const nowhere = names_place ? "" : t(is_place_unread ? "discover.place_unread" : unnamed);
   return [company, location, how, nowhere].filter((part) => part !== "").join(" · ");
 }
 

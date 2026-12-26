@@ -1,4 +1,4 @@
-use findsyoujobs_sources::filters::{Filter, Floor, Preferences, hidden_by};
+use findsyoujobs_sources::filters::{Filter, Floor, Preferences, WantedTitle, hidden_by, named};
 use findsyoujobs_sources::posting::{JobType, Posting, Workplace};
 use findsyoujobs_sources::salary::Salary;
 
@@ -7,6 +7,10 @@ const NOW: i64 = 1_798_000_000_000;
 
 fn strings(items: &[&str]) -> Vec<String> {
     items.iter().map(ToString::to_string).collect()
+}
+
+fn titles(items: &[&str]) -> Vec<WantedTitle> {
+    strings(items).into_iter().map(WantedTitle::new).collect()
 }
 
 fn job() -> Posting {
@@ -43,7 +47,7 @@ fn a_job_with_nothing_stated_passes_every_filter_but_the_title() {
         ..Posting::default()
     };
     let strict = Preferences {
-        titles: strings(&["AI Engineer"]),
+        titles: titles(&["AI Engineer"]),
         workplaces: vec![Workplace::Remote],
         job_types: vec![JobType::FullTime],
         floor: Some(Floor {
@@ -63,7 +67,7 @@ fn keeps_title(title: &str, wanted: &str) -> bool {
         ..job()
     };
     let preferences = Preferences {
-        titles: strings(&["Zookeeper", wanted]),
+        titles: titles(&["Zookeeper", wanted]),
         ..Preferences::default()
     };
     match verdict(&posting, &preferences) {
@@ -486,6 +490,17 @@ fn a_job_older_than_the_limit_is_hidden() {
     }
 }
 
+/// A save of the search compares each wanted title with every job.
+#[test]
+fn a_wanted_title_is_read_1_time_and_not_again_for_each_job() {
+    let mut wanted = WantedTitle::new("Pilots, Sr".to_string());
+    assert_eq!(wanted.readings, [["pilot", "senior"]]);
+    wanted.readings = vec![vec!["baker".to_string()]];
+    let wanted = [wanted];
+    assert_eq!(named("Baker", &wanted), [true]);
+    assert_eq!(named("Senior Pilot", &wanted), [false]);
+}
+
 #[test]
 fn a_job_elsewhere_is_hidden_and_only_a_job_that_passes_the_rest_is_asked_about() {
     let nothing = Preferences::default();
@@ -494,7 +509,7 @@ fn a_job_elsewhere_is_hidden_and_only_a_job_that_passes_the_rest_is_asked_about(
         Some(Filter::Place)
     );
     let another = Preferences {
-        titles: strings(&["Zookeeper"]),
+        titles: titles(&["Zookeeper"]),
         ..Preferences::default()
     };
     let mut is_asked = false;

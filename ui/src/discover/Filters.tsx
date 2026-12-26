@@ -15,7 +15,7 @@ type Props = { shell: Ready; store: DiscoverStore; view: View };
 type On = { name: string; off: Partial<View> };
 
 /** The filters that are on, each with the change that turns it off. */
-export function filtersOn({ t, settings }: Ready, { days, without, onlyWithPay, minScore }: View): On[] {
+export function filtersOn({ t, settings }: Ready, { days, without, onlyWithPay, hideUnclear, minScore }: View): On[] {
   return [
     ...(days === null ? [] : [{ name: `${t("discover.within")}: ${daysWords(settings.language, days)}`, off: { days: null } }]),
     ...(minScore === null ? [] : [{ name: t("discover.score.chip", { score: count(settings.language, minScore) }), off: { minScore: null } }]),
@@ -26,6 +26,7 @@ export function filtersOn({ t, settings }: Ready, { days, without, onlyWithPay, 
         off: { without: without.filter((other) => other !== workplace) },
       })),
     ...(onlyWithPay ? [{ name: t("discover.lists_pay"), off: { onlyWithPay: false } }] : []),
+    ...(hideUnclear ? [{ name: t("discover.unclear.none"), off: { hideUnclear: false } }] : []),
   ];
 }
 
@@ -110,6 +111,13 @@ export function Filters({ shell, store, view, list, wide, close }: Props & { lis
           {t("discover.only_pay")}
           <Switch on={view.onlyWithPay} turn={(onlyWithPay) => store.look({ onlyWithPay })} />
         </label>
+        <div>
+          <label className="flex items-center justify-between gap-3 text-[13px] font-semibold">
+            {t("discover.unclear.show")}
+            <Switch on={!view.hideUnclear} turn={(on) => store.look({ hideUnclear: !on })} />
+          </label>
+          <p className="pt-1.5 text-[12px] text-ink3">{t("discover.unclear.means")}</p>
+        </div>
         <div className="flex items-center gap-2 border-t border-line pt-3">
           <p role="status" className="min-w-0 flex-1 text-[12px] text-ink3">
             {t("discover.shows", { shown: count(language, list.counts.all), all: count(language, list.unfiltered) })}

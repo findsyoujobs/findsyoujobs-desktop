@@ -77,7 +77,10 @@
       "closed": "Chiusa",
       "trashed": "Nel cestino",
       "duplicate": "Doppione",
-      "misses": "Non corrisponde: {{part}}"
+      "misses": "Non corrisponde: {{part}}",
+      "place_unclear": "Luogo non chiaro",
+      "no_text": "Annuncio non caricato",
+      "short_text": "Testo troppo breve"
     },
     "older": "Mostra le offerte meno recenti",
     "older_hide": "Nascondi le offerte meno recenti",
@@ -90,6 +93,15 @@
     "filtered": "Nessuna offerta supera la ricerca e i filtri",
     "hidden": "Offerte nascoste dai tuoi filtri: {{number}}",
     "show_hidden": "Mostrale",
+    "unclear": {
+      "number": "Offerte con un luogo non chiaro: {{number}}",
+      "hide": "Nascondile",
+      "show": "Mostra le offerte con un luogo non chiaro",
+      "none": "Senza luoghi non chiari",
+      "means": "L'app non riesce a capire se il loro luogo è uno di quelli che vuoi.",
+      "title": "Luogo non chiaro.",
+      "line": "L'app non riesce a capire se questo luogo è uno di quelli che vuoi."
+    },
     "clear": "Togli tutti",
     "unopened": "Le tue offerte non si sono aperte",
     "job_unopened": "Questa offerta non si è aperta",
@@ -98,6 +110,7 @@
     "any": "Qualsiasi",
     "where": "Dove lavori",
     "no_place": "Luogo non indicato",
+    "place_unread": "Luogo non ancora letto",
     "no_country": "Paese non indicato",
     "where_stay": "Le offerte che non dicono dove si lavora restano.",
     "without": "Senza {{place}}",
@@ -135,6 +148,7 @@
     },
     "left_out": {
       "title": "Esclusa.",
+      "moved": "Spostata in “Escluse”.",
       "line": "Non corrisponde a questa parte della tua ricerca: {{part}}.",
       "back": "Riportala nell'elenco"
     },

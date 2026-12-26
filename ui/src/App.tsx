@@ -96,7 +96,7 @@ function Screens({ shell, discover, applicant, applications, resume, models, wan
         shell={shell}
         wide={wide}
         open={place === "general" || place === "models" || place === "wanted" || place === "applicant" || place === "mailbox" || place === "about" ? "settings" : place}
-        jobs={jobs.phase === "shown" ? jobs.list.counts.all : 0}
+        jobs={jobs.phase === "shown" ? jobs.list.unfiltered : 0}
         cards={list.phase === "listed" ? list.cards : []}
         spent={summary?.last_7_days_usd}
         go={go}

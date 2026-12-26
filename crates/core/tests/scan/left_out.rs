@@ -6,44 +6,48 @@ use findsyoujobs_store::Connection;
 use super::*;
 
 const PUBLISHED: &str = "2026-12-20T00:00:00Z";
-const BAMBOO: &str = "https://acme.bamboohr.com/careers";
-const BAMBOO_API: &str = "acme.bamboohr.com/careers/list";
-const BAMBOO_PAGE: &str = "acme.bamboohr.com/careers/7/detail";
+pub const BAMBOO: &str = "https://acme.bamboohr.com/careers";
+pub const BAMBOO_API: &str = "acme.bamboohr.com/careers/list";
+pub const BAMBOO_PAGE: &str = "acme.bamboohr.com/careers/7/detail";
 
 fn place(id: u32, label: &str, kind: &str) -> Value {
     json!({ "places": [{ "geonames_id": id, "label": label, "kind": kind }] })
 }
 
-fn pune() -> Value {
+pub fn pune() -> Value {
     place(1_259_229, "Pune", "city")
 }
 
-fn berlin() -> Value {
+pub fn berlin() -> Value {
     place(2_950_159, "Berlin", "city")
 }
 
-fn at(number: u32, title: &str, place: &str) -> Value {
+pub fn at(number: u32, title: &str, place: &str) -> Value {
     greenhouse_job(number, title, place, PUBLISHED)
 }
 
-fn with(mut job: Value, field: &str, value: Value) -> Value {
+pub fn with(mut job: Value, field: &str, value: Value) -> Value {
     job[field] = value;
     job
 }
 
-fn bamboo_list(city: &str) -> Page {
+pub fn bamboo_list(city: &str) -> Page {
     let listed = json!({ "id": "7", "jobOpeningName": "Pilot", "location": { "city": city } });
     Page::Text(json!({ "result": [listed] }).to_string())
 }
 
-fn bamboo_page(city: &str) -> Page {
-    let opening = json!({ "description": DUTIES, "location": { "city": city } });
+pub fn bamboo_page(city: &str) -> Page {
+    bamboo_text(city, DUTIES)
+}
+
+pub fn bamboo_text(city: &str, text: &str) -> Page {
+    let opening = json!({ "description": text, "location": { "city": city } });
     Page::Text(json!({ "result": { "jobOpening": opening } }).to_string())
 }
 
 impl App {
     /// An app that follows `followed` and wants a pilot in Pune, after 1 scan.
-    async fn wanting_a_pilot(boards: Boards, followed: &str) -> Result<Self, Box<dyn Error>> {
+    pub async fn wanting_a_pilot(boards: Boards, followed: &str) -> Result<Self, Box<dyn Error>> {
         let app = Self::open(boards).await?;
         app.follow(&[followed]).await?;
         app.call("prefs.save", json!({ "titles": ["Pilot"] }))
@@ -54,14 +58,14 @@ impl App {
     }
 
     /// 1 pilot in Pune and 1 in Berlin, on a board that lists each text.
-    async fn of_2_pilots() -> Result<Self, Box<dyn Error>> {
+    pub async fn of_2_pilots() -> Result<Self, Box<dyn Error>> {
         let boards = Boards::default();
         let jobs = [at(1, "Pilot", "Pune, India"), at(2, "Pilot", "Berlin")];
         boards.list(GREENHOUSE_API, &jobs);
         Self::wanting_a_pilot(boards, GREENHOUSE).await
     }
 
-    async fn places_in(&self, tab: &str) -> Result<Vec<String>, Box<dyn Error>> {
+    pub async fn places_in(&self, tab: &str) -> Result<Vec<String>, Box<dyn Error>> {
         let jobs = self.jobs(json!({ "tab": tab })).await?;
         let mut places: Vec<_> = jobs
             .iter()
@@ -72,7 +76,7 @@ impl App {
         Ok(places)
     }
 
-    async fn first_in(&self, tab: &str) -> Result<Value, Box<dyn Error>> {
+    pub async fn first_in(&self, tab: &str) -> Result<Value, Box<dyn Error>> {
         let jobs = self.jobs(json!({ "tab": tab })).await?;
         let first = jobs.first().ok_or(format!("no job in {tab}"))?;
         Ok(self.call("jobs.get", json!({ "id": first["id"] })).await?)
@@ -495,5 +499,129 @@ async fn r5_9_a_left_out_job_is_no_duplicate_of_a_job_in_the_list() -> Outcome {
     let listed = app.first_in("all").await?;
     assert_eq!(listed["duplicates"], json!([]));
     assert_eq!(app.jobs(json!({})).await?[0]["is_duplicate"], false);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r5_10_a_list_does_not_write_over_what_the_page_of_a_left_out_job_said() -> Outcome {
+    let boards = Boards::default();
+    boards.set(BAMBOO_API, bamboo_list(""));
+    boards.set(BAMBOO_PAGE, bamboo_page("Berlin"));
+    let app = App::wanting_a_pilot(boards, BAMBOO).await?;
+    assert_eq!(app.places_in("left_out").await?, ["Berlin"]);
+    app.boards.set(BAMBOO_API, bamboo_list("Munich"));
+    app.scan().await?;
+    assert_eq!(app.places_in("left_out").await?, ["Berlin"]);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r5_10_2_jobs_in_1_place_are_judged_each_by_its_own_workplace() -> Outcome {
+    let boards = Boards::default();
+    let jobs = [
+        at(1, "Pilot", "Berlin"),
+        with(
+            at(2, "Remote Pilot", "Berlin"),
+            "metadata",
+            json!([{ "name": "Workplace Type", "value": "Remote" }]),
+        ),
+    ];
+    boards.list(GREENHOUSE_API, &jobs);
+    let app = App::wanting_a_pilot(boards, GREENHOUSE).await?;
+    let remote =
+        json!({ "places": [{ "geonames_id": null, "label": "Remote", "kind": "remote" }] });
+    app.call("prefs.save", remote).await?;
+    assert_eq!(app.titles(json!({})).await?, ["Remote Pilot"]);
+    let left_out = app.titles(json!({ "tab": "left_out" })).await?;
+    assert_eq!(left_out, ["Pilot"]);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r5_16_a_left_out_job_with_an_application_stays_when_its_board_drops_it() -> Outcome {
+    let app = App::of_2_pilots().await?;
+    let left_out = app.first_in("left_out").await?;
+    let application = json!({
+        "title": "Pilot", "company": "Acme", "stage": "applied", "applied_at": NOW, "url": left_out["url"],
+    });
+    app.call("applications.add_manual", application).await?;
+    app.boards
+        .list(GREENHOUSE_API, &[at(1, "Pilot", "Pune, India")]);
+    app.seam.move_wall(1);
+    app.scan().await?;
+    let kept = app
+        .call("jobs.get", json!({ "id": left_out["id"] }))
+        .await?;
+    assert_eq!(
+        (&kept["is_tracked"], &kept["closed_at"]),
+        (&json!(true), &json!(NOW + 1))
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn r5_3_a_page_that_the_user_opened_is_not_read_again_the_same_day() -> Outcome {
+    let boards = Boards::default();
+    boards.set(BAMBOO_API, bamboo_list("Berlin"));
+    boards.set(BAMBOO_PAGE, bamboo_page("Berlin"));
+    let app = App::wanting_a_pilot(boards, BAMBOO).await?;
+    let id = app.first_in("left_out").await?["id"].clone();
+    app.call("jobs.read", json!({ "id": id })).await?;
+    let asked = |app: &App| {
+        let paths = app.server.paths();
+        let pages = paths.iter().filter(|path| path.ends_with("/detail"));
+        pages.count()
+    };
+    app.call("prefs.save", berlin()).await?;
+    app.scan().await?;
+    assert_eq!(asked(&app), 1);
+    app.seam.move_wall(DAY);
+    app.scan().await?;
+    assert_eq!(asked(&app), 2);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r5_10_the_text_that_the_user_opens_leaves_the_name_of_the_company() -> Outcome {
+    let boards = Boards::default();
+    boards.list(LEVER_API, &[lever_job("a", "Pilot", "Berlin", NOW - DAY)]);
+    let title = "<title>Acme Rockets</title>".to_owned();
+    boards.set("jobs.lever.co/acme", Page::Text(title));
+    let app = App::wanting_a_pilot(boards, LEVER).await?;
+    let left_out = app.first_in("left_out").await?;
+    assert_eq!(left_out["company"], "Acme Rockets");
+    let opened = app
+        .call("jobs.read", json!({ "id": left_out["id"] }))
+        .await?;
+    assert_eq!(opened["is_unread"], false);
+    assert_eq!(opened["company"], "Acme Rockets");
+    Ok(())
+}
+
+/// A save of the search judges every stored job, so what it writes decides how long it takes.
+#[tokio::test]
+async fn r5_10_a_save_of_the_search_writes_only_the_jobs_that_move() -> Outcome {
+    let boards = Boards::default();
+    let jobs: Vec<Value> = (1..=20)
+        .map(|number| at(number, "Pilot", if number == 1 { "Berlin" } else { "Pune" }))
+        .collect();
+    boards.list(GREENHOUSE_API, &jobs);
+    let app = App::wanting_a_pilot(boards, GREENHOUSE).await?;
+    let written = async || -> Result<i64, Box<dyn Error>> {
+        let count =
+            |db: &Connection| Ok(db.query_row("SELECT total_changes()", [], |row| row.get(0))?);
+        Ok(app.ctx.store.write(count).await?)
+    };
+    let mut rows = Vec::new();
+    for change in [
+        pune(),
+        json!({ "places": [pune()["places"][0], berlin()["places"][0]] }),
+        json!({ "titles": ["Zookeeper"] }),
+    ] {
+        let before = written().await?;
+        app.call("prefs.save", change).await?;
+        rows.push(written().await? - before);
+    }
+    assert_eq!(rows, [1, 2, 21], "the search, and each job that moves");
     Ok(())
 }

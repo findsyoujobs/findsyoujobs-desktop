@@ -74,6 +74,8 @@ pub struct JobQuery {
     /// The workplaces to leave out.
     pub without_workplaces: Option<Vec<Workplace>>,
     pub only_with_pay: Option<bool>,
+    /// Leaves out the jobs whose place is unclear. One whose place the app has not read yet stays.
+    pub hide_unclear_places: Option<bool>,
     /// The lowest score that passes. A job with no score passes.
     #[cfg_attr(feature = "schema", schemars(range(max = 100)))]
     pub min_score: Option<u8>,
@@ -81,13 +83,15 @@ pub struct JobQuery {
     pub sort: Option<JobSort>,
     /// The lowest score first, or the oldest first.
     pub reversed: Option<bool>,
+    /// Whether the user sees the older jobs. Then the unclear ones come after them, else all older ones come last.
+    pub shows_older: Option<bool>,
     /// How many jobs to skip, 0 when it is left out.
     pub offset: Option<u32>,
     /// The most jobs to return, 100 when it is left out.
     pub limit: Option<u16>,
 }
 
-/// 1 page of jobs, and the counts for the same filters. The older jobs come after all others.
+/// 1 page of jobs, and the counts for the same filters. Until the query shows the older jobs, they come last.
 #[derive(Serialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct JobList {
@@ -96,6 +100,8 @@ pub struct JobList {
     pub older: u32,
     /// How many jobs of this tab match the search and are not in the list, because of the filters.
     pub hidden: u32,
+    /// How many jobs of this tab, on every page, have an unclear place. They come after the sure ones.
+    pub unclear: u32,
     /// How many jobs of this tab, on every page, `scoring.run` would score.
     pub to_score: u32,
     /// Every open job outside the trash that has no application and fits the user's search, before any filter.
@@ -138,6 +144,14 @@ pub struct JobRow {
     pub is_trashed: bool,
     /// The part of the user's search that it misses, or null when it fits.
     pub misses: Option<SearchPart>,
+    /// The app can't read a word of the place, or the place may be a wanted one and may be another one.
+    pub is_place_unclear: bool,
+    /// The board lists no place, and the app has not read the posting's page yet.
+    pub is_place_unread: bool,
+    /// Why the app has no text of the posting, when its page failed. A scan tries the page again a day later.
+    pub text_error: Option<ErrorCode>,
+    /// The posting says too little to judge the job by.
+    pub is_text_short: bool,
     pub is_duplicate: bool,
     /// From 0 to 100, or null before its first score.
     #[cfg_attr(feature = "schema", schemars(range(max = 100)))]
@@ -194,6 +208,10 @@ pub struct Job {
     pub trashed_at: Option<i64>,
     /// The part of the user's search that it misses, or null when it fits.
     pub misses: Option<SearchPart>,
+    /// The app can't read a word of the place, or the place may be a wanted one and may be another one.
+    pub is_place_unclear: bool,
+    /// The board lists no place, and the app has not read the posting's page yet.
+    pub is_place_unread: bool,
     /// The jobs of other boards that may be the same role.
     pub duplicates: Vec<Duplicate>,
     /// Whether the user has an application for it, so the list leaves it out.
@@ -270,9 +288,11 @@ pub(crate) async fn query(input: JobQuery, now: i64) -> Result<Query, CoreError>
             .map(|place| place.word().to_owned())
             .collect(),
         only_with_pay: input.only_with_pay.unwrap_or_default(),
+        hide_unclear_places: input.hide_unclear_places.unwrap_or_default(),
         min_score: input.min_score,
         by_score: input.sort.unwrap_or_default() == JobSort::BestMatch,
         reversed: input.reversed.unwrap_or_default(),
+        shows_older: input.shows_older.unwrap_or_default(),
         new_since: now - NEW_DAYS * DAY_MS,
         older_before: now - OLDER_DAYS * DAY_MS,
         offset: input.offset.unwrap_or_default(),
@@ -299,6 +319,13 @@ pub async fn list(ctx: Ctx, input: JobQuery) -> Result<JobList, CoreError> {
             is_closed: row.is_closed,
             is_trashed: row.is_trashed,
             misses: missed(row.misses)?,
+            is_place_unclear: row.is_place_unclear,
+            is_place_unread: row.is_place_unread,
+            text_error: row
+                .text_error
+                .map(|code| known("text_error", &code))
+                .transpose()?,
+            is_text_short: row.is_text_short,
             is_duplicate: row.is_duplicate,
             score: row.score,
             is_score_old: row.is_score_old,
@@ -317,6 +344,7 @@ pub async fn list(ctx: Ctx, input: JobQuery) -> Result<JobList, CoreError> {
         },
         older: counts.older,
         hidden: counts.hidden,
+        unclear: counts.unclear,
         to_score: counts.to_score,
         unfiltered: counts.unfiltered,
     })
@@ -367,6 +395,8 @@ pub async fn get(ctx: Ctx, input: JobInput) -> Result<Job, CoreError> {
         closed_at: job.closed_at,
         trashed_at: job.trashed_at,
         misses: missed(job.misses)?,
+        is_place_unclear: job.is_place_unclear,
+        is_place_unread: job.is_place_unread,
         is_tracked: job.is_tracked,
         can_score: job.can_score,
         fit: fit.transpose()?,

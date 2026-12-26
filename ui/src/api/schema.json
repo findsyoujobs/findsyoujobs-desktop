@@ -2241,6 +2241,14 @@
         "id": {
           "type": "string"
         },
+        "is_place_unclear": {
+          "description": "The app can't read a word of the place, or the place may be a wanted one and may be another one.",
+          "type": "boolean"
+        },
+        "is_place_unread": {
+          "description": "The board lists no place, and the app has not read the posting's page yet.",
+          "type": "boolean"
+        },
         "is_tracked": {
           "description": "Whether the user has an application for it, so the list leaves it out.",
           "type": "boolean"
@@ -2361,6 +2369,8 @@
         "closed_at",
         "trashed_at",
         "misses",
+        "is_place_unclear",
+        "is_place_unread",
         "duplicates",
         "is_tracked",
         "can_score",
@@ -2386,7 +2396,7 @@
       "type": "object"
     },
     "JobList": {
-      "description": "1 page of jobs, and the counts for the same filters. The older jobs come after all others.",
+      "description": "1 page of jobs, and the counts for the same filters. Until the query shows the older jobs, they come last.",
       "properties": {
         "counts": {
           "$ref": "#/$defs/TabCounts"
@@ -2415,6 +2425,12 @@
           "minimum": 0,
           "type": "integer"
         },
+        "unclear": {
+          "description": "How many jobs of this tab, on every page, have an unclear place. They come after the sure ones.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
         "unfiltered": {
           "description": "Every open job outside the trash that has no application and fits the user's search, before any filter.",
           "format": "uint32",
@@ -2426,6 +2442,7 @@
         "counts",
         "older",
         "hidden",
+        "unclear",
         "to_score",
         "unfiltered",
         "jobs"
@@ -2455,6 +2472,13 @@
       "additionalProperties": false,
       "description": "The input of `jobs.list`. A field it leaves out filters nothing.",
       "properties": {
+        "hide_unclear_places": {
+          "description": "Leaves out the jobs whose place is unclear. One whose place the app has not read yet stays.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
         "limit": {
           "description": "The most jobs to return, 100 when it is left out.",
           "format": "uint16",
@@ -2511,6 +2535,13 @@
           "description": "Each word must be in the title, the company, the place or the posting's text. The text holds it only\nas a whole word. A city counts by each of its names.",
           "type": [
             "string",
+            "null"
+          ]
+        },
+        "shows_older": {
+          "description": "Whether the user sees the older jobs. Then the unclear ones come after them, else all older ones come last.",
+          "type": [
+            "boolean",
             "null"
           ]
         },
@@ -2576,12 +2607,24 @@
         "is_older": {
           "type": "boolean"
         },
+        "is_place_unclear": {
+          "description": "The app can't read a word of the place, or the place may be a wanted one and may be another one.",
+          "type": "boolean"
+        },
+        "is_place_unread": {
+          "description": "The board lists no place, and the app has not read the posting's page yet.",
+          "type": "boolean"
+        },
         "is_score_old": {
           "description": "The posting or the resume changed after the score.",
           "type": "boolean"
         },
         "is_scoring": {
           "description": "Its score waits in the queue or runs.",
+          "type": "boolean"
+        },
+        "is_text_short": {
+          "description": "The posting says too little to judge the job by.",
           "type": "boolean"
         },
         "is_trashed": {
@@ -2638,6 +2681,17 @@
           "description": "The kind of job board, such as `greenhouse`.",
           "type": "string"
         },
+        "text_error": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorCode"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why the app has no text of the posting, when its page failed. A scan tries the page again a day later."
+        },
         "title": {
           "type": "string"
         },
@@ -2660,6 +2714,10 @@
         "is_closed",
         "is_trashed",
         "misses",
+        "is_place_unclear",
+        "is_place_unread",
+        "text_error",
+        "is_text_short",
         "is_duplicate",
         "score",
         "is_score_old",

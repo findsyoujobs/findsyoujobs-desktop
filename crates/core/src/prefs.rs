@@ -2,7 +2,7 @@
 
 use std::collections::HashSet;
 
-use findsyoujobs_sources::filters::{Floor, Preferences};
+use findsyoujobs_sources::filters::{Floor, Preferences, WantedTitle};
 use findsyoujobs_sources::posting::{JobType as PostedType, Workplace as PostedWorkplace};
 use findsyoujobs_sources::title::title_words;
 use findsyoujobs_sources::words::fold;
@@ -351,7 +351,7 @@ impl Prefs {
     /// The preferences in the form that the filter reads. The places stand apart, because the index judges them.
     pub(crate) fn filters(&self) -> Preferences {
         Preferences {
-            titles: self.titles.clone(),
+            titles: self.titles.iter().cloned().map(WantedTitle::new).collect(),
             workplaces: self.workplaces.iter().copied().map(Into::into).collect(),
             job_types: self.job_types.iter().copied().map(Into::into).collect(),
             floor: self.pay_floor.as_ref().map(|floor| Floor {

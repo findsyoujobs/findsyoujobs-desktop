@@ -19,13 +19,19 @@ pub fn add_functions(db: &Connection) -> rusqlite::Result<()> {
 }
 
 /// What `job_split_text` holds of a text: each sign outside ASCII as a word of its own, so "Pythonの実践" holds
-/// "Python", "の", "実" and "践". Then each run of 2 to 4 signs as 1 word, so "für" is 1 lookup. `None` when the
-/// text has no letter outside ASCII, since the index `job_text` finds each of its words.
+/// "Python", "の", "実" and "践". Then each run of 2 to 4 signs as 1 word, so "für" is 1 lookup. A word with a raised
+/// or lowered digit is there with the plain digit too, because a search for "m²" asks for "m2". `None` when the text
+/// has no letter outside ASCII, since the index `job_text` finds each of its words.
 fn split_signs(text: &str) -> Option<String> {
     let is_other = |sign: char| !sign.is_ascii() && !is_punctuation(sign);
     text.contains(is_other).then(|| {
         let mut split = apart(text);
         for word in text.split(is_mark).filter(|word| !word.is_ascii()) {
+            let plain: String = word.chars().map(plain_digit).collect();
+            if plain != word {
+                split.push(' ');
+                split.push_str(&apart(&plain));
+            }
             let starts = starts(word);
             for length in 2..=LONGEST_RUN {
                 split.push(' ');
@@ -46,6 +52,18 @@ fn split_word(word: &str) -> String {
         return word.to_owned();
     }
     runs(word, &starts, LONGEST_RUN).collect()
+}
+
+fn plain_digit(sign: char) -> char {
+    let digit = match sign {
+        '¹' => 1,
+        '²' => 2,
+        '³' => 3,
+        '⁰' | '⁴'..='⁹' => u32::from(sign) - u32::from('⁰'),
+        '₀'..='₉' => u32::from(sign) - u32::from('₀'),
+        _ => return sign,
+    };
+    char::from_digit(digit, 10).unwrap_or(sign)
 }
 
 fn is_mark(sign: char) -> bool {
