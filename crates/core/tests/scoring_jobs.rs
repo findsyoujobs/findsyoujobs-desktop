@@ -293,7 +293,7 @@ async fn a_run_scores_each_job_once_and_the_scores_are_there_after_a_restart() -
     let started = app.run(json!({}), 3).await?;
     assert_eq!(
         started["run"],
-        json!({ "done": 0, "total": 3, "waits_for": null, "follows_scan": false })
+        json!({ "scored": 0, "total": 3, "waits_for": null, "follows_scan": false })
     );
     let nothing_left = json!({ "missing": null, "run": null, "stopped_by": null, "ended": null });
     assert_eq!(app.settled().await?, nothing_left);
@@ -660,7 +660,7 @@ async fn a_job_the_user_asks_for_goes_ahead_of_the_run_it_waits_in() -> Outcome 
     let id = app.job("F 6").await?["id"].clone();
     let asked = app.call("scoring.rescore", json!({ "id": id })).await?;
     assert!(asked["scoring"].is_string() || asked["fit"]["score"] == 6);
-    let one = app.until(|status| status["run"]["done"] == 1).await?;
+    let one = app.until(|status| status["run"]["scored"] == 1).await?;
     assert_eq!(one["run"]["total"], 6);
     assert_eq!(app.job("F 6").await?["fit"]["score"], 6);
     assert_eq!(app.job("E 5").await?["scoring"], "queued");

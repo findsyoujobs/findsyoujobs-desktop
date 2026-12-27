@@ -4634,15 +4634,15 @@
     },
     "ScoringRun": {
       "properties": {
-        "done": {
-          "description": "How many of its jobs ended, with or without a score.",
-          "format": "uint32",
-          "minimum": 0,
-          "type": "integer"
-        },
         "follows_scan": {
           "description": "Whether a scan goes on whose new jobs join it.",
           "type": "boolean"
+        },
+        "scored": {
+          "description": "How many of its jobs got their score in it.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
         },
         "total": {
           "format": "uint32",
@@ -4662,7 +4662,7 @@
         }
       },
       "required": [
-        "done",
+        "scored",
         "total",
         "waits_for",
         "follows_scan"

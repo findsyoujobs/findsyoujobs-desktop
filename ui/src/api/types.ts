@@ -2509,13 +2509,13 @@ export interface ScoringEnd {
 }
 export interface ScoringRun {
   /**
-   * How many of its jobs ended, with or without a score.
-   */
-  done: number;
-  /**
    * Whether a scan goes on whose new jobs join it.
    */
   follows_scan: boolean;
+  /**
+   * How many of its jobs got their score in it.
+   */
+  scored: number;
   total: number;
   /**
    * What all of its other jobs wait for, or null while 1 of them goes on.
@@ -4107,10 +4107,10 @@ export function readScoringEnd(value: unknown, at: string, fail: Fail): ScoringE
 }
 
 export function readScoringRun(value: unknown, at: string, fail: Fail): ScoringRun {
-  const fields = readFields(value, at, fail, ["done", "follows_scan", "total", "waits_for"]);
+  const fields = readFields(value, at, fail, ["follows_scan", "scored", "total", "waits_for"]);
   return {
-    "done": readInteger(fields["done"], child(at, "done"), fail, 0, 4294967295),
     "follows_scan": readBoolean(fields["follows_scan"], child(at, "follows_scan"), fail),
+    "scored": readInteger(fields["scored"], child(at, "scored"), fail, 0, 4294967295),
     "total": readInteger(fields["total"], child(at, "total"), fail, 0, 4294967295),
     "waits_for": (fields["waits_for"] === null ? null : readHold(fields["waits_for"], child(at, "waits_for"), fail)),
   };

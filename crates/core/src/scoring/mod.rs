@@ -256,8 +256,8 @@ pub enum Missing {
 #[derive(Serialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct ScoringRun {
-    /// How many of its jobs ended, with or without a score.
-    pub done: u32,
+    /// How many of its jobs got their score in it.
+    pub scored: u32,
     pub total: u32,
     /// What all of its other jobs wait for, or null while 1 of them goes on.
     pub waits_for: Option<Hold>,
@@ -423,7 +423,7 @@ pub async fn status(ctx: Ctx, _input: NoInput) -> Result<Scoring, CoreError> {
     };
     if batch.done < batch.total || follows_scan {
         scoring.run = Some(ScoringRun {
-            done: batch.done,
+            scored,
             total: batch.total,
             waits_for: hold.map(Hold::of).transpose()?,
             follows_scan,

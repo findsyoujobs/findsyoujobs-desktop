@@ -618,7 +618,7 @@ async fn r3_20_a_run_of_100_jobs_stops_at_the_job_that_reaches_the_limit() -> Ou
     assert_eq!(hold["until"], usage["day"]["resets_at"]);
 
     app.set(json!({ "spend_limit_day_usd": 5 })).await?;
-    app.until(|status| status["run"]["done"] == 50 && status["run"]["waits_for"].is_object())
+    app.until(|status| status["run"]["scored"] == 50 && status["run"]["waits_for"].is_object())
         .await?;
     app.set(json!({ "spend_limit_day_usd": null })).await?;
     app.settled().await?;
@@ -651,7 +651,7 @@ async fn r3_20_a_call_the_user_asks_for_goes_on_at_the_limit_and_so_does_a_free_
     let list = app.call("jobs.list", json!({})).await?;
     let rescore = json!({ "id": list["jobs"][0]["id"] });
     app.call("scoring.rescore", rescore).await?;
-    app.until(|status| status["run"]["done"] == 1).await?;
+    app.until(|status| status["run"]["scored"] == 1).await?;
     assert_eq!(app.scored().await?, 1);
 
     let local = json!({ "provider": "local", "key": null, "base_url": app.fake.url() });

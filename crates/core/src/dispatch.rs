@@ -900,7 +900,7 @@ pub static ACTIONS: &[ActionSpec] = &[
     },
     ActionSpec {
         name: "scoring.status",
-        description: "What scoring still needs, how many jobs of the run are done and what they wait for, and how and why the last run ended early",
+        description: "What scoring still needs, how many jobs of the run have their score, what the others wait for, and how and why the last run ended early",
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,

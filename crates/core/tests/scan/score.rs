@@ -156,10 +156,10 @@ async fn r6_26_1_press_scores_the_jobs_in_sight_and_those_that_the_scan_adds() -
     let rig = Rig::scanning(&first, &second).await?;
     assert_eq!(rig.to_score().await?, 10);
     rig.press().await?;
-    let waits = rig.status(|status| status["run"]["done"] == 10).await?;
+    let waits = rig.status(|status| status["run"]["scored"] == 10).await?;
     assert_eq!(
         waits["run"],
-        json!({ "done": 10, "total": 10, "waits_for": null, "follows_scan": true }),
+        json!({ "scored": 10, "total": 10, "waits_for": null, "follows_scan": true }),
         "the run waits for the scan"
     );
     rig.bell.notify_one();
@@ -184,7 +184,7 @@ async fn r6_26_a_run_that_follows_a_scan_goes_on_with_it_after_a_quit() -> Outco
     let second = [on_lever("a", "Added", "Pune", 1)];
     let rig = Rig::scanning(&jobs(1, "Recent", 2, RECENT), &second).await?;
     rig.press().await?;
-    rig.status(|status| status["run"]["done"] == 2).await?;
+    rig.status(|status| status["run"]["scored"] == 2).await?;
     let app = rig.app.restarted(NOW).await?;
     connect_to(&rig.fake, &app.ctx).await?;
     let newest = json!({ "kind": "scan", "limit": 1 });
@@ -206,7 +206,7 @@ async fn r6_26_stop_ends_the_run_for_the_jobs_that_the_scan_still_adds() -> Outc
     let second = [on_lever("a", "Added", "Pune", 1)];
     let rig = Rig::scanning(&jobs(1, "Recent", 1, RECENT), &second).await?;
     rig.press().await?;
-    rig.status(|status| status["run"]["done"] == 1).await?;
+    rig.status(|status| status["run"]["scored"] == 1).await?;
     let stopped = rig.app.call("scoring.stop", json!({})).await?;
     assert_eq!(stopped["run"], Value::Null);
     assert_eq!(stopped["ended"], Value::Null, "no job of the run is left");
@@ -222,7 +222,10 @@ async fn r6_26_a_job_that_failed_is_not_asked_for_again_while_the_scan_goes_on()
     let second = [on_lever("a", "Added", "Pune", 1)];
     let rig = Rig::scanning(&jobs(1, "Broken", 1, RECENT), &second).await?;
     rig.press().await?;
-    rig.status(|status| status["run"]["done"] == 1).await?;
+    let has_failed = |list: &Value| list["jobs"][0]["has_score_failed"] == true;
+    rig.until("jobs.list", json!({}), has_failed).await?;
+    let run = &rig.app.call("scoring.status", json!({})).await?["run"];
+    assert_eq!((&run["scored"], &run["total"]), (&json!(0), &json!(1)));
     rig.bell.notify_one();
     let ended = rig.status(|status| status["run"].is_null()).await?;
     assert_eq!(rig.asked(), ["Broken 0", "Added"]);
@@ -279,11 +282,11 @@ async fn r6_26_a_score_that_the_user_asks_for_joins_the_run_that_waits_for_the_s
     first.extend(jobs(9, "Older", 1, OLDER));
     let rig = Rig::scanning(&first, &[]).await?;
     rig.press().await?;
-    rig.status(|status| status["run"]["done"] == 1).await?;
+    rig.status(|status| status["run"]["scored"] == 1).await?;
     let older = rig.app.jobs(json!({ "search": "older" })).await?;
     let id = older[0]["id"].clone();
     rig.app.call("scoring.rescore", json!({ "id": id })).await?;
-    let both = rig.status(|status| status["run"]["done"] == 2).await?;
+    let both = rig.status(|status| status["run"]["scored"] == 2).await?;
     assert_eq!(both["run"]["total"], 2);
     assert_eq!(both["run"]["follows_scan"], true);
     Ok(())
