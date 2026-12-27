@@ -8,7 +8,7 @@ import { allCost } from "../settings/cost";
 import type { ModelsStore } from "../settings/models";
 import type { Ready } from "../shell";
 import { Avatar } from "../Avatar";
-import { because, goesOn, joined, needsTheUser, opens, placeOf } from "../usage/holds";
+import { because, canGoOnSooner, goesOn, joined, opens, placeOf } from "../usage/holds";
 import { Companies } from "./Companies";
 import { type DiscoverState, type DiscoverStore, folds, inSight, leaves, noFilters, type Scans, type Shown } from "./store";
 import { Chips, Filters, filtersOn } from "./Filters";
@@ -105,15 +105,15 @@ function FirstLook({ shell: { t, settings }, store, state, shown: { list, scans 
 /** How far the run is, what it waits for, and the button that lets it go on sooner. */
 function Running({ shell, store, run, open }: Omit<Props, "state"> & { run: ScoringRun; open: (setting: Setting) => void }) {
   const { t, settings } = shell;
-  const { done, total, waits_for: hold, follows_scan } = run;
+  const { scored, total, waits_for: hold, follows_scan } = run;
   return (
     <div className={box}>
-      <p role="status" className="min-w-0 flex-[1_1_180px] text-[13px] font-bold text-accText">
-        {t(hold ? "discover.score.waits" : "discover.score.going", { done: count(settings.language, done), total: count(settings.language, total) })}
+      <p role="status" className={`min-w-0 text-[13px] font-bold text-accText ${hold ? "basis-full" : "flex-1"}`}>
+        {t(hold ? "discover.score.waits" : "discover.score.going", { done: count(settings.language, scored), total: count(settings.language, total) })}
         {hold && <span className="block font-semibold text-warnInk">{joined(because(shell, hold), goesOn(shell, hold))}</span>}
         {follows_scan && <span className="block text-[12.5px] font-medium text-ink3">{t("discover.score.joins")}</span>}
       </p>
-      {hold && needsTheUser(hold) && (
+      {hold && canGoOnSooner(hold) && (
         <button type="button" onClick={() => open(placeOf(hold))} className={quiet}>
           {opens(shell, placeOf(hold))}
         </button>
@@ -150,23 +150,25 @@ function ScoringBar({ shell, store, models, state, shown: { list, scans, scoring
       )}
       {run !== null && <Running shell={shell} store={store} run={run} open={open} />}
       {run === null && list.to_score > 0 && (
-        <div className={box}>
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-xl bg-fill px-3 py-2">
           {missing === null ? (
             <>
-              <div className="min-w-0 flex-1">
-                <p className="text-[13px] font-semibold">{t("discover.score.to_score", { number: number(list.to_score) })}</p>
+              <p className="text-[13px] font-semibold">{t("discover.score.to_score", { number: number(list.to_score) })}</p>
+              <div className="col-span-2 row-start-2">
                 {ended !== null && stopped_by === null && (
                   <p className="text-[12.5px] leading-[1.45] font-semibold text-warnInk">{joined(t(`discover.score.by_${ended.by ?? "failure"}`), tally(ended))}</p>
                 )}
                 <p className="text-[12.5px] leading-[1.45] text-ink3">{joined(t("discover.score.cost"), allCost(shell, known, "score", list.to_score))}</p>
                 {scans.going !== undefined && <p className="text-[12.5px] leading-[1.45] text-ink3">{t("discover.score.joins")}</p>}
               </div>
-              <button type="button" onClick={store.score} className="min-h-[31px] rounded-[9px] bg-acc px-3 text-[12.5px] font-bold text-white">
+              <button type="button" onClick={store.score} className="col-start-2 row-start-1 min-h-[31px] rounded-[9px] bg-acc px-3 text-[12.5px] font-bold text-white">
                 {t("discover.score.now")}
               </button>
             </>
           ) : (
-            <Needs shell={shell} missing={missing} open={open} />
+            <div className="col-span-2">
+              <Needs shell={shell} missing={missing} open={open} />
+            </div>
           )}
         </div>
       )}

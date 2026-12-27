@@ -39,8 +39,13 @@ export function joined(...parts: readonly string[]): string {
 }
 
 /** A hold that ends only when the user does something, or sooner if they do, or that costs them a day when they do not. */
-export function needsTheUser({ reason, until }: Hold): boolean {
+function needsTheUser({ reason, until }: Hold): boolean {
   return isLimit(reason) || reason === "auth_failed" || reason === "extra_usage_off" || until === null;
+}
+
+/** Tells if the user can let the calls go on now, by another model for a used-up plan. */
+export function canGoOnSooner(hold: Hold): boolean {
+  return needsTheUser(hold) || hold.reason === "quota_exceeded";
 }
 
 type Place = "usage" | "models";

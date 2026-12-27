@@ -1093,13 +1093,13 @@ test("the list says how many jobs a run scores, a press runs those, and Stop end
   expect(screen.getByText("Jobs to score: 40")).toBeTruthy();
   expect(sent(core, "scoring.run")).toEqual([]);
 
-  scoring(core, { run: { done: 0, total: 40, waits_for: null, follows_scan: false } });
+  scoring(core, { run: { scored: 0, total: 40, waits_for: null, follows_scan: false } });
   await user.click(press("Score now"));
   expect(await screen.findByText("Scoring, 0 of 40 jobs")).toBeTruthy();
   expect(sent(core, "scoring.run")).toEqual([{ most: 40, jobs: sent(core, "jobs.list")[0] }]);
   expect(screen.queryByRole("button", { name: "Score now" })).toBeNull();
 
-  scoring(core, { run: { done: 12, total: 40, waits_for: null, follows_scan: false } });
+  scoring(core, { run: { scored: 12, total: 40, waits_for: null, follows_scan: false } });
   core.answers.set("jobs.list", list([row("1", "AI Engineer", { score: 91 })], { to_score: 28 }));
   await moved("succeeded", "score");
   expect(await screen.findByText("Scoring, 12 of 40 jobs")).toBeTruthy();
@@ -1175,7 +1175,7 @@ const hold = { reason: "spend_limit_day", provider: null, model: null, detail: "
 test("a run that waits for a hold says why and when it goes on, and Stop still ends it", async () => {
   const core = full();
   core.answers.set("jobs.list", list(rows, { to_score: 63 }));
-  scoring(core, { run: { done: 37, total: 100, waits_for: hold, follows_scan: false } });
+  scoring(core, { run: { scored: 37, total: 100, waits_for: hold, follows_scan: false } });
   await launch(core);
   const bar = screen.getByText(/^Scoring waits, 37 of 100 jobs/);
   expect(bar.textContent).toBe("Scoring waits, 37 of 100 jobsYour daily spend limit is reached. The limit resets: Dec 26, 12:00 AM.");
@@ -1184,11 +1184,12 @@ test("a run that waits for a hold says why and when it goes on, and Stop still e
 
 test.each([
   ["a daily limit", hold, "Raise the limit", "Usage"],
-  ["a used-up plan", { ...hold, reason: "extra_usage_off", provider: "claude" }, "Open AI models", "AI models"],
+  ["a used-up plan", { ...hold, reason: "quota_exceeded", provider: "claude" }, "Open AI models", "AI models"],
+  ["a plan that would cost extra", { ...hold, reason: "extra_usage_off", provider: "claude" }, "Open AI models", "AI models"],
   ["a refused key", { ...hold, reason: "auth_failed", provider: "openrouter", until: null }, "Open AI models", "AI models"],
 ] satisfies [string, Hold, string, string][])("a run that waits for %s has the 1 button that lets it go on", async (_, waits_for, name, title) => {
   const core = full();
-  scoring(core, { run: { done: 37, total: 100, waits_for, follows_scan: false } });
+  scoring(core, { run: { scored: 37, total: 100, waits_for, follows_scan: false } });
   const { user } = await launch(core);
   await user.click(press(name));
   expect((await screen.findAllByRole("heading", { name: title })).length).toBeGreaterThan(0);
@@ -1196,7 +1197,7 @@ test.each([
 
 test("a run that goes on by itself after a pause has only Stop", async () => {
   const core = full();
-  scoring(core, { run: { done: 1, total: 2, waits_for: { ...hold, reason: "rate_limited", provider: "openrouter" }, follows_scan: false } });
+  scoring(core, { run: { scored: 1, total: 2, waits_for: { ...hold, reason: "rate_limited", provider: "openrouter" }, follows_scan: false } });
   await launch(core);
   const bar = screen.getByText(/^Scoring waits/).parentElement as HTMLElement;
   expect(within(bar).getAllByRole("button").map((button) => button.textContent)).toEqual(["Stop"]);
@@ -1282,11 +1283,11 @@ test("during a scan the bar says before and after the press that the new jobs ar
   core.answers.set("jobs.list", list(rows, { to_score: 10 }));
   const { user } = await launch(core);
   expect(screen.getByText(joins)).toBeTruthy();
-  scoring(core, { run: { done: 10, total: 10, waits_for: null, follows_scan: true } });
+  scoring(core, { run: { scored: 10, total: 10, waits_for: null, follows_scan: true } });
   await user.click(press("Score now"));
   expect((await screen.findByText(/^Scoring, 10 of 10 jobs/)).textContent).toBe(`Scoring, 10 of 10 jobs${joins}`);
   scans(core, scan("succeeded"));
-  scoring(core, { run: { done: 10, total: 15, waits_for: null, follows_scan: false } });
+  scoring(core, { run: { scored: 10, total: 15, waits_for: null, follows_scan: false } });
   await moved("succeeded");
   expect((await screen.findByText(/^Scoring, 10 of 15 jobs/)).textContent).toBe("Scoring, 10 of 15 jobs");
 });
@@ -1300,7 +1301,7 @@ test("while scores arrive the rows keep their places, and 1 press sorts the list
   expect(asked()).toBeUndefined();
   expect(screen.queryByRole("button", { name: "Sort the list again" })).toBeNull();
 
-  scoring(core, { run: { done: 0, total: 2, waits_for: null, follows_scan: false } });
+  scoring(core, { run: { scored: 0, total: 2, waits_for: null, follows_scan: false } });
   await user.click(press("Score now"));
   await screen.findByText("Scoring, 0 of 2 jobs");
   expect(asked()).toEqual(["1", "2"]);
@@ -1315,7 +1316,7 @@ test("while scores arrive the rows keep their places, and 1 press sorts the list
 
 test("a run that goes on when the app starts keeps the rows in place too, and a new filter sorts them again", async () => {
   const core = full();
-  scoring(core, { run: { done: 1, total: 3, waits_for: null, follows_scan: false } });
+  scoring(core, { run: { scored: 1, total: 3, waits_for: null, follows_scan: false } });
   const { user } = await launch(core);
   const asked = (): unknown => (sent(core, "jobs.list").at(-1) as { shown?: unknown }).shown;
   await moved("succeeded", "score");
