@@ -559,11 +559,11 @@ impl Index {
                 && !is_in_a_country(name, spot)
                 && name.spots.iter().any(|other| is_in_a_country(name, other))
         };
-        let is_in_a_wanted_state = |spot: &Spot| {
-            let mut states = wanted
+        let is_in_a_wanted_place = |spot: &Spot| {
+            let mut wanted = wanted
                 .iter()
-                .filter(|spot| matches!(spot, Spot::Division(_)));
-            names.len() == 1 && states.any(|state| self.holds(*state, *spot))
+                .filter(|spot| matches!(spot, Spot::Division(_) | Spot::City(_)));
+            names.len() == 1 && wanted.any(|wanted| self.is_around(*wanted, *spot))
         };
         let innermost = |name: &Name| readings.iter().any(|reading| ptr::eq(reading.name, name));
         let first_innermost = names.iter().position(innermost).unwrap_or_default();
@@ -576,7 +576,7 @@ impl Index {
             let is_meant = |spot: &&Spot| {
                 is_area(spot) && !is_a_state
                     || is_list && self.may_mean(name, **spot)
-                    || is_asked && (wanted.contains(spot) || is_in_a_wanted_state(spot))
+                    || is_asked && (wanted.contains(spot) || is_in_a_wanted_place(spot))
                     || is_outside_in && matches!(spot, Spot::City(_)) && wanted.contains(spot)
             };
             let is_meant = |spot: &&Spot| is_meant(spot) && !is_elsewhere(name, spot);
