@@ -49,7 +49,7 @@ impl Workplace {
 
 /// What the list puts first. A job with no score comes after those with one, and a job with no date
 /// after those with one.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum JobSort {
@@ -60,7 +60,7 @@ pub enum JobSort {
 }
 
 /// The input of `jobs.list`. A field it leaves out filters nothing.
-#[derive(Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct JobQuery {
@@ -85,6 +85,9 @@ pub struct JobQuery {
     pub reversed: Option<bool>,
     /// Whether the user sees the older jobs. Then the unclear ones come after them, else all older ones come last.
     pub shows_older: Option<bool>,
+    /// The ids of the jobs that the user sees now. They come first, in this order, and a new score below
+    /// `min_score` takes none of them out.
+    pub shown: Option<Vec<String>>,
     /// How many jobs to skip, 0 when it is left out.
     pub offset: Option<u32>,
     /// The most jobs to return, 100 when it is left out.
@@ -102,7 +105,8 @@ pub struct JobList {
     pub hidden: u32,
     /// How many jobs of this tab, on every page, have an unclear place. They come after the sure ones.
     pub unclear: u32,
-    /// How many jobs of this tab, on every page, `scoring.run` would score.
+    /// How many jobs of this tab, on every page, `scoring.run` would score. The older ones count only while the
+    /// user sees them.
     pub to_score: u32,
     /// Every open job outside the trash that has no application and fits the user's search, before any filter.
     pub unfiltered: u32,
@@ -295,6 +299,7 @@ pub(crate) async fn query(input: JobQuery, now: i64) -> Result<Query, CoreError>
         shows_older: input.shows_older.unwrap_or_default(),
         new_since: now - NEW_DAYS * DAY_MS,
         older_before: now - OLDER_DAYS * DAY_MS,
+        shown: input.shown.unwrap_or_default(),
         offset: input.offset.unwrap_or_default(),
         limit: input.limit.unwrap_or(PAGE),
     })

@@ -92,6 +92,17 @@ macro_rules! is_current {
     };
 }
 
+/// Whether the app may ask a model about the job without the user naming it.
+macro_rules! needs_score {
+    () => {
+        concat!(
+            "closed_at IS NULL AND trashed_at IS NULL AND misses IS NULL AND has_text
+                AND score_attempts < 3 AND NOT ",
+            is_current!()
+        )
+    };
+}
+
 macro_rules! in_tab {
     () => {
         "is_trashed = (:tab = 'trashed') AND (:tab <> 'new' OR is_new)
@@ -101,6 +112,7 @@ macro_rules! in_tab {
 }
 
 /// `searched` holds the jobs that match the words, and says of each if it passes the filters. `tab` holds those of the tab that pass.
+/// `shown_at` is the place of a job that the user already sees, and a score takes none of those out of the filters.
 /// `doubt` is 0 when a job is sure to be in a wanted place, 1 when the app has not read its place, and 2 when the place is unclear.
 macro_rules! searched {
     () => {
@@ -110,6 +122,8 @@ macro_rules! searched {
         ), names AS MATERIALIZED (
             SELECT word.key AS word, name.value AS name
             FROM json_each(:words) AS word, json_each(word.value) AS name
+        ), shown AS MATERIALIZED (
+            SELECT value AS shown_id, key AS shown_at FROM json_each(:shown)
         ), in_text AS (
             SELECT word, job_text.rowid AS at
             FROM names CROSS JOIN job_text ON job_text MATCH '\"' || replace(name, '\"', '') || '\"'
@@ -118,29 +132,28 @@ macro_rules! searched {
             FROM names CROSS JOIN job_split_text
                 ON job_split_text MATCH '\"' || replace(split_word(name), '\"', '') || '\"'
         ), searched AS MATERIALIZED (
-            SELECT rowid AS at, id, posted_at, score AS listed_score, trashed_at IS NOT NULL AS is_trashed,
+            SELECT jobs.rowid AS at, id, shown_at, posted_at, score AS listed_score, trashed_at IS NOT NULL AS is_trashed,
                 misses IS NOT NULL AS is_left_out, closed_at IS NOT NULL AS is_closed,
                 closed_at IS NULL AND ingested_at >= :new_since AS is_new,
                 ifnull(posted_at < :older_before, 0) AS is_older, is_place_unread,
                 is_place_unclear * (2 - is_place_unread) AS doubt, is_text_short,
-                closed_at IS NULL AND trashed_at IS NULL AND misses IS NULL AND has_text
-                    AND score_attempts < 3
-                    AND NOT ",
-            is_current!(),
+                ",
+            needs_score!(),
             " AND id NOT IN (SELECT job_id FROM operations
                         WHERE kind = 'score' AND state IN ('queued', 'running', 'waiting')) AS is_to_score,
                 (:posted_since IS NULL OR posted_at IS NULL OR posted_at >= :posted_since)
                     AND workplace NOT IN (SELECT value FROM json_each(:without_workplaces))
                     AND (NOT :only_with_pay OR salary_text <> '')
                     AND NOT (:hide_unclear_places AND is_place_unclear AND NOT is_place_unread)
-                    AND (:min_score IS NULL OR score IS NULL OR score >= :min_score) AS passes
-            FROM jobs INDEXED BY ix_jobs_list
+                    AND (:min_score IS NULL OR score IS NULL OR score >= :min_score
+                        OR shown_at IS NOT NULL) AS passes
+            FROM jobs INDEXED BY ix_jobs_list LEFT JOIN shown ON shown_id = id
             WHERE id NOT IN (SELECT job_id FROM applications WHERE removed_at IS NULL)
                 AND json_array_length(:words) = (
                     SELECT count(*) FROM typed
                     WHERE instr(search_text, name) > 0 OR (word, jobs.rowid) IN in_text)
         ), tab AS (
-            SELECT at, id, posted_at, listed_score, is_new, is_to_score, is_place_unread, doubt, is_text_short,
+            SELECT at, id, shown_at, posted_at, listed_score, is_new, is_to_score, is_place_unread, doubt, is_text_short,
                 is_older AND :tab NOT IN ('closed', 'left_out') AS is_older
             FROM searched WHERE passes AND ",
             in_tab!(),
@@ -149,9 +162,17 @@ macro_rules! searched {
     };
 }
 
+/// Leaves out the older jobs in a closed fold. A tab with only older jobs has no fold.
+macro_rules! in_sight {
+    () => {
+        "(:shows_older OR NOT is_older
+            OR NOT EXISTS (SELECT 1 FROM tab AS other WHERE NOT other.is_older))"
+    };
+}
+
 macro_rules! in_order {
     () => {
-        " ORDER BY is_older AND NOT :shows_older, doubt, is_older, :by_score AND tab.listed_score IS NULL,
+        " ORDER BY tab.shown_at IS NULL, tab.shown_at, is_older AND NOT :shows_older, doubt, is_older, :by_score AND tab.listed_score IS NULL,
             iif(:by_score, tab.listed_score * iif(:reversed, 1, -1), 0), tab.posted_at IS NULL,
             tab.posted_at * iif(:reversed AND NOT :by_score, 1, -1), tab.id "
     };
@@ -169,7 +190,9 @@ const COUNTS: &str = concat!(
     "),
         (SELECT count(*) FROM tab WHERE is_older),
         (SELECT count(*) FROM tab WHERE doubt = 2),
-        (SELECT count(*) FROM tab WHERE is_to_score),
+        (SELECT count(*) FROM tab WHERE is_to_score AND ",
+    in_sight!(),
+    "),
         (SELECT count(*) FROM jobs
             WHERE trashed_at IS NULL AND closed_at IS NULL AND misses IS NULL
                 AND id NOT IN (SELECT job_id FROM applications WHERE removed_at IS NULL))
@@ -196,7 +219,10 @@ const PAGE: &str = concat!(
 );
 const TO_SCORE: &str = concat!(
     searched!(),
-    "SELECT id FROM tab WHERE is_to_score",
+    "SELECT id FROM tab WHERE is_to_score AND ",
+    in_sight!(),
+    " AND (NOT :only_sure OR doubt = 0 AND (:shows_older OR NOT is_older))
+        AND id NOT IN (SELECT job_id FROM operations WHERE batch_id = :besides)",
     in_order!(),
     "LIMIT :most"
 );
@@ -225,6 +251,13 @@ const SET_SCORE: &str = "UPDATE jobs SET score = :score, score_reasons = :reason
     WHERE id = :id";
 const SCORE_FAILED: &str = "UPDATE jobs SET score_error = ?2, score_attempts = score_attempts + ?3
     WHERE id = ?1";
+const OF_BATCH: &str = concat!(
+    "SELECT count(*) FILTER (WHERE result ->> 'scored'),
+        count(DISTINCT iif(state <> 'succeeded' AND ",
+    needs_score!(),
+    " AND jobs.id NOT IN (SELECT job_id FROM applications WHERE removed_at IS NULL), jobs.id, NULL))
+    FROM operations JOIN jobs ON jobs.id = job_id WHERE batch_id = ?1"
+);
 const DUPLICATES: &str = "SELECT twin.id, twin.title, twin.company, twin.source,
         twin.ingested_at, twin.fingerprint,
         twin.id IN (SELECT job_id FROM applications WHERE removed_at IS NULL) AS is_tracked
@@ -254,6 +287,7 @@ pub(crate) const STATEMENTS: &[&str] = &[
     GET,
     SET_SCORE,
     SCORE_FAILED,
+    OF_BATCH,
     DUPLICATES,
 ];
 
@@ -347,8 +381,19 @@ pub struct Query {
     pub new_since: i64,
     /// A job posted before this is older.
     pub older_before: i64,
+    /// The ids of the jobs that the user already sees. They come first, in this order.
+    pub shown: Vec<String>,
     pub offset: u32,
     pub limit: u16,
+}
+
+/// Which jobs of a [`Query`] a run takes.
+pub struct Pick {
+    pub most: u32,
+    /// Takes no job that this batch has or had.
+    pub besides: Option<String>,
+    /// Takes only the recent jobs in a sure place, because the scan that goes on can still change the list.
+    pub only_sure: bool,
 }
 
 /// How many jobs pass the filters of a [`Query`], by tab.
@@ -744,6 +789,7 @@ struct Filters {
     tab: String,
     words: String,
     without: String,
+    shown: String,
 }
 
 impl Filters {
@@ -752,10 +798,11 @@ impl Filters {
             tab: query.tab.to_string(),
             words: json!(query.words).to_string(),
             without: json!(query.without_workplaces).to_string(),
+            shown: json!(query.shown).to_string(),
         }
     }
 
-    fn params<'a>(&'a self, query: &'a Query) -> [(&'static str, &'a dyn ToSql); 9] {
+    fn params<'a>(&'a self, query: &'a Query) -> [(&'static str, &'a dyn ToSql); 11] {
         [
             (":tab", &self.tab),
             (":words", &self.words),
@@ -766,6 +813,8 @@ impl Filters {
             (":min_score", &query.min_score),
             (":new_since", &query.new_since),
             (":older_before", &query.older_before),
+            (":shows_older", &query.shows_older),
+            (":shown", &self.shown),
         ]
     }
 }
@@ -788,10 +837,9 @@ pub fn list(db: &Connection, query: &Query) -> Result<(Counts, Vec<Listed>), Sto
             unfiltered: row.get(9)?,
         })
     })?;
-    let order: [(&str, &dyn ToSql); 5] = [
+    let order: [(&str, &dyn ToSql); 4] = [
         (":by_score", &query.by_score),
         (":reversed", &query.reversed),
-        (":shows_older", &query.shows_older),
         (":limit", &query.limit),
         (":offset", &query.offset),
     ];
@@ -827,21 +875,28 @@ pub fn list(db: &Connection, query: &Query) -> Result<(Counts, Vec<Listed>), Sto
     Ok((counts, page))
 }
 
-/// The jobs of the query's tab that need a score, on every page, the first `most` in its order. It
-/// leaves out a job that is closed, trashed, too short to judge, or already waits for its score, a
-/// job whose score still stands, and a job that a model failed to score 3 times.
-pub fn to_score(db: &Connection, query: &Query, most: u32) -> Result<Vec<String>, StoreError> {
+/// The jobs of the query's tab that need a score, on every page, in its order. It leaves out the older
+/// ones in a closed fold, a job that is closed, trashed, left out, too short to judge, or already waits
+/// for its score, a job whose score still stands, and a job that a model failed to score 3 times.
+pub fn to_score(db: &Connection, query: &Query, pick: &Pick) -> Result<Vec<String>, StoreError> {
     let filters = Filters::of(query);
-    let order: [(&str, &dyn ToSql); 4] = [
+    let besides = pick.besides.as_deref().unwrap_or_default();
+    let order: [(&str, &dyn ToSql); 5] = [
         (":by_score", &query.by_score),
         (":reversed", &query.reversed),
-        (":shows_older", &query.shows_older),
-        (":most", &most),
+        (":most", &pick.most),
+        (":besides", &besides),
+        (":only_sure", &pick.only_sure),
     ];
     let params = [&filters.params(query)[..], &order].concat();
     let mut ids = db.prepare(TO_SCORE)?;
     let ids = ids.query_map(&params[..], |row| row.get(0))?;
     Ok(ids.collect::<Result<_, _>>()?)
+}
+
+/// How many jobs a batch scored, and how many of its other jobs still need a score.
+pub fn of_batch(db: &Connection, batch_id: &str) -> Result<(u32, u32), StoreError> {
+    Ok(db.query_row(OF_BATCH, [batch_id], |row| Ok((row.get(0)?, row.get(1)?)))?)
 }
 
 /// Keeps a job's score over any earlier one.

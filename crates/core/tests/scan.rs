@@ -21,6 +21,8 @@ mod refresh;
 mod registry;
 #[path = "scan/retries.rs"]
 mod retries;
+#[path = "scan/score.rs"]
+mod score;
 #[path = "../../sources/tests/sources/server.rs"]
 #[expect(
     dead_code,

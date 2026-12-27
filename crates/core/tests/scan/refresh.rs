@@ -47,8 +47,11 @@ pub async fn scored_on(
 async fn score(app: &App, fake: &FakeLlm, quote: &str) -> Outcome {
     fake.script(streamed(&REPLY.replace("billing service", quote)));
     let mut events = app.ctx.events.subscribe();
-    app.call("scoring.run", json!({ "jobs": {}, "most": 1 }))
-        .await?;
+    app.call(
+        "scoring.run",
+        json!({ "jobs": { "shows_older": true }, "most": 1 }),
+    )
+    .await?;
     let newest = json!({ "kind": "score", "limit": 1 });
     let asked = app.call("operations.list", newest).await?;
     let id = asked["operations"][0]["id"].clone();

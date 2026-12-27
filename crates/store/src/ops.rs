@@ -43,6 +43,10 @@ const END: &str = "UPDATE operations SET state = ?3, result = ?4, error_code = ?
 const RECOVER: &str = "UPDATE operations SET state = 'interrupted', finished_at = ?1,
     finished_running_ms = ?2 WHERE state = 'running'";
 const INPUT: &str = "SELECT input FROM operations WHERE id = ?1";
+const SET_INPUT: &str = "UPDATE operations SET input = ?2 WHERE id = ?1";
+const SET_INPUTS: &str = "UPDATE operations SET input = ?2 WHERE kind = ?1 AND finished_at IS NULL";
+const HAS_INPUT: &str = "SELECT EXISTS (SELECT 1 FROM operations
+    WHERE kind = ?1 AND finished_at IS NULL AND input <> '{}')";
 const NOT_STARTED: &str = "SELECT id, state FROM operations
     WHERE kind = ?1 AND state IN ('queued', 'waiting') ORDER BY rowid";
 const REQUESTED_BY: &str = "SELECT requested_by FROM operations WHERE id = ?1";
@@ -52,7 +56,9 @@ const PASS_A_LIMIT: &str = "UPDATE operations SET state = 'queued', hold_id = NU
         AND hold_id IN (SELECT id FROM llm_holds WHERE provider IS NULL)";
 const UNFINISHED: &str = "SELECT id FROM operations
     WHERE kind = ?1 AND job_id = ?2 AND finished_at IS NULL";
-const LAST_BATCH: &str = "SELECT batch_id, error_code, count(*), count(finished_at) FROM operations
+const LAST_BATCH: &str = "SELECT batch_id, error_code, count(*), count(finished_at),
+        count(*) FILTER (WHERE state = 'interrupted'), count(*) FILTER (WHERE state = 'cancelled')
+    FROM operations
     WHERE batch_id = (SELECT batch_id FROM operations
         WHERE kind = ?1 AND batch_id IS NOT NULL ORDER BY rowid DESC LIMIT 1)
     GROUP BY error_code";
@@ -82,6 +88,9 @@ pub(crate) const STATEMENTS: &[&str] = &[
     END,
     RECOVER,
     INPUT,
+    SET_INPUT,
+    SET_INPUTS,
+    HAS_INPUT,
     NOT_STARTED,
     REQUESTED_BY,
     HURRY,
@@ -187,6 +196,9 @@ pub struct Batch {
     pub total: u32,
     /// How many ended, whatever their end.
     pub done: u32,
+    /// How many the end of the app cut short.
+    pub interrupted: u32,
+    pub cancelled: u32,
     /// Each error code of those that failed, with how many got it.
     pub errors: Vec<(String, u32)>,
 }
@@ -327,6 +339,23 @@ pub fn input(db: &Connection, id: &str) -> Result<Value, StoreError> {
     Ok(db.query_row(INPUT, [id], |row| row.get(0))?)
 }
 
+/// Changes what an operation was asked.
+pub fn set_input(db: &Connection, id: &str, input: &Value) -> Result<(), StoreError> {
+    db.execute(SET_INPUT, (id, input.to_string()))?;
+    Ok(())
+}
+
+/// Changes what every operation of `kind` that has not ended was asked.
+pub fn set_inputs(db: &Connection, kind: &str, input: &Value) -> Result<(), StoreError> {
+    db.execute(SET_INPUTS, (kind, input.to_string()))?;
+    Ok(())
+}
+
+/// Whether an operation of `kind` that has not ended was asked for more than `{}`.
+pub fn has_input(db: &Connection, kind: &str) -> Result<bool, StoreError> {
+    Ok(db.query_row(HAS_INPUT, [kind], |row| row.get(0))?)
+}
+
 /// The operations of `kind` that are queued or wait on a hold, with which of both, the oldest first.
 pub fn not_started(db: &Connection, kind: &str) -> Result<Vec<(String, State)>, StoreError> {
     let mut not_started = db.prepare(NOT_STARTED)?;
@@ -361,6 +390,8 @@ pub fn last_batch(db: &Connection, kind: &str) -> Result<Option<Batch>, StoreErr
             id: row.get(0)?,
             total: row.get(2)?,
             done: row.get(3)?,
+            interrupted: row.get(4)?,
+            cancelled: row.get(5)?,
             errors: match row.get(1)? {
                 Some(code) => vec![(code, row.get(2)?)],
                 None => Vec::new(),
@@ -374,6 +405,8 @@ pub fn last_batch(db: &Connection, kind: &str) -> Result<Option<Batch>, StoreErr
             Some(batch) => {
                 batch.total += group.total;
                 batch.done += group.done;
+                batch.interrupted += group.interrupted;
+                batch.cancelled += group.cancelled;
                 batch.errors.extend(group.errors);
             }
             None => last = Some(group),

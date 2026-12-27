@@ -293,9 +293,9 @@ async fn a_run_scores_each_job_once_and_the_scores_are_there_after_a_restart() -
     let started = app.run(json!({}), 3).await?;
     assert_eq!(
         started["run"],
-        json!({ "done": 0, "total": 3, "waits_for": null })
+        json!({ "done": 0, "total": 3, "waits_for": null, "follows_scan": false })
     );
-    let nothing_left = json!({ "missing": null, "run": null, "stopped_by": null });
+    let nothing_left = json!({ "missing": null, "run": null, "stopped_by": null, "ended": null });
     assert_eq!(app.settled().await?, nothing_left);
 
     assert_eq!(
@@ -430,7 +430,12 @@ async fn a_large_edit_of_the_resume_makes_scores_old_and_small_ones_do_only_once
 async fn a_failed_job_names_its_error_and_the_others_get_their_scores() -> Outcome {
     let app = App::with(&["Engineer 80", "Broken", "Designer 60"]).await?;
     app.run(json!({}), 3).await?;
-    assert_eq!(app.settled().await?["stopped_by"], Value::Null);
+    let ended = app.settled().await?;
+    assert_eq!(ended["stopped_by"], Value::Null);
+    assert_eq!(
+        ended["ended"],
+        json!({ "scored": 2, "left": 1, "by": null })
+    );
     let list = app.list(json!({})).await?;
     let rows: Vec<_> = (0..3)
         .map(|row| &list["jobs"][row])
@@ -459,6 +464,8 @@ async fn a_failed_job_names_its_error_and_the_others_get_their_scores() -> Outco
         app.settled().await?;
     }
     assert_eq!(app.asked().len(), 5, "3 tries for the broken job");
+    let given_up = app.call("scoring.status", json!({})).await?;
+    assert_eq!(given_up["ended"], Value::Null, "no press scores it again");
 
     app.fake.script(scored(55));
     app.call("scoring.rescore", json!({ "id": broken["id"] }))
@@ -480,7 +487,12 @@ async fn an_error_that_no_wait_can_mend_stops_the_run_and_uses_up_no_try() -> Ou
     app.ctx.secrets.delete("llm/openrouter".to_owned()).await?;
     for _ in 0..4 {
         app.run(json!({}), 40).await?;
-        assert_eq!(app.settled().await?["stopped_by"], "key_missing");
+        let stopped = app.settled().await?;
+        assert_eq!(stopped["stopped_by"], "key_missing");
+        assert_eq!(
+            stopped["ended"],
+            json!({ "scored": 0, "left": 40, "by": null })
+        );
         assert_eq!(app.list(json!({})).await?["to_score"], 40);
     }
     assert_eq!(app.asked().len(), 0);
@@ -600,6 +612,10 @@ async fn stop_ends_the_calls_that_run_and_the_queue_and_leaves_no_error_on_a_job
     app.call("scoring.stop", json!({})).await?;
     let stopped = app.settled().await?;
     assert_eq!(stopped["stopped_by"], Value::Null);
+    assert_eq!(
+        stopped["ended"],
+        json!({ "scored": 0, "left": 6, "by": "user" })
+    );
     let ended = json!({ "kind": "score", "states": ["cancelled"] });
     assert_eq!(app.call("operations.list", ended).await?["total"], 6);
     let list = app.list(json!({})).await?;
@@ -617,7 +633,10 @@ async fn an_app_that_dies_in_a_run_goes_on_with_the_queue_and_asks_for_the_lost_
     app.run(json!({}), 6).await?;
     held.reached().await?;
     let app = app.restarted().await?;
-    app.settled().await?;
+    assert_eq!(
+        app.settled().await?["ended"],
+        json!({ "scored": 2, "left": 4, "by": "quit" })
+    );
     let list = app.list(json!({})).await?;
     let scores: Vec<_> = (0..6)
         .map(|row| list["jobs"][row]["score"].as_u64())
@@ -627,7 +646,7 @@ async fn an_app_that_dies_in_a_run_goes_on_with_the_queue_and_asks_for_the_lost_
     let lost = "SELECT count(*) FROM llm_calls WHERE state = 'interrupted'";
     assert_eq!(app.count(lost).await?, 4);
     app.run(json!({}), 4).await?;
-    app.settled().await?;
+    assert_eq!(app.settled().await?["ended"], Value::Null);
     assert_eq!(app.list(json!({})).await?["to_score"], 0);
     Ok(())
 }
@@ -686,5 +705,151 @@ async fn a_job_that_can_not_be_judged_or_is_no_longer_wanted_costs_nothing() -> 
     let tracked = app.call("jobs.get", json!({ "id": tracked["id"] })).await?;
     assert_eq!(tracked["is_tracked"], true);
     assert_eq!(tracked["can_score"], false);
+    Ok(())
+}
+
+impl App {
+    /// Keeps a job of this title that was posted `days` ago, and returns its id.
+    async fn keep_1(&self, title: &str, days: i64) -> Result<String, StoreError> {
+        let job = posting(title, NOW - days * DAY, DUTIES);
+        let keep = move |db: &_| jobs::insert(db, &job, NOW);
+        self.ctx.store.write(keep).await
+    }
+
+    async fn mark(
+        &self,
+        id: &str,
+        misses: Option<&'static str>,
+        is_place_unclear: bool,
+    ) -> Result<(), StoreError> {
+        let id = id.to_owned();
+        let mark = move |db: &_| jobs::set_fit(db, &id, misses, is_place_unclear);
+        self.ctx.store.write(mark).await
+    }
+
+    /// 1 job of each kind that the list treats in its own way. The app scores 1 at a time, so the model
+    /// hears of them in order.
+    async fn with_each_kind() -> Result<Self, Box<dyn Error>> {
+        let app = Self::with(&[]).await?;
+        app.call("settings.update", json!({ "scoring_cap": 1 }))
+            .await?;
+        app.keep_1("Older 30", 30).await?;
+        let unclear = app.keep_1("Unclear 1", 1).await?;
+        app.mark(&unclear, None, true).await?;
+        let left_out = app.keep_1("Left out 1", 1).await?;
+        app.mark(&left_out, Some("place"), false).await?;
+        app.keep_1("Sure 9", 9).await?;
+        app.keep_1("Sure 2", 2).await?;
+        Ok(app)
+    }
+}
+
+#[tokio::test]
+async fn a_press_scores_the_jobs_in_sight_in_the_order_of_the_list() -> Outcome {
+    let newest = json!({ "sort": "newest" });
+    for (view, scored) in [
+        (json!({}), &["Sure 2", "Sure 9", "Unclear 1"][..]),
+        (newest, &["Sure 2", "Sure 9", "Unclear 1"]),
+        (
+            json!({ "sort": "newest", "reversed": true }),
+            &["Sure 9", "Sure 2", "Unclear 1"],
+        ),
+        (
+            json!({ "hide_unclear_places": true }),
+            &["Sure 2", "Sure 9"],
+        ),
+        (json!({ "posted_within_days": 7 }), &["Sure 2", "Unclear 1"]),
+        (
+            json!({ "shows_older": true }),
+            &["Sure 2", "Sure 9", "Older 30", "Unclear 1"],
+        ),
+        (json!({ "search": "older" }), &["Older 30"]),
+        (json!({ "search": "nobody" }), &[]),
+        (json!({ "tab": "left_out" }), &[]),
+    ] {
+        let app = App::with_each_kind().await?;
+        assert_eq!(
+            app.list(view.clone()).await?["to_score"],
+            scored.len(),
+            "{view}"
+        );
+        app.run(view.clone(), 1_000).await?;
+        app.settled().await?;
+        assert_eq!(app.asked(), scored, "{view}");
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_job_that_goes_under_left_out_while_it_waits_costs_nothing_unless_the_user_asks_for_it()
+-> Outcome {
+    let app = App::with(&["A 1", "B 2", "C 3", "D 4", "Leaves 5", "Leaves 6"]).await?;
+    let mut held = app.hold_4();
+    app.run(json!({}), 6).await?;
+    held.reached().await?;
+    let mut ids = Vec::new();
+    for title in ["Leaves 5", "Leaves 6"] {
+        let id = app.job(title).await?["id"].clone();
+        ids.push(id.as_str().ok_or("no id")?.to_owned());
+    }
+    for id in &ids {
+        app.mark(id, Some("place"), false).await?;
+    }
+    app.call("scoring.rescore", json!({ "id": ids[1] })).await?;
+    held.release()?;
+    assert_eq!(app.settled().await?["ended"], Value::Null);
+    let mut asked = app.asked();
+    asked.sort_unstable();
+    assert_eq!(asked, ["A 1", "B 2", "C 3", "D 4", "Leaves 6"]);
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_press_on_2_000_jobs_queues_each_once_in_the_order_of_the_list() -> Outcome {
+    let titles: Vec<_> = (0..2_000)
+        .map(|number| format!("Engineer {number}"))
+        .collect();
+    let named: Vec<_> = titles.iter().map(String::as_str).collect();
+    let app = App::with(&named).await?;
+    app.queue.abort();
+    assert_eq!(app.list(json!({})).await?["to_score"], 2_000);
+    app.run(json!({}), 2_000).await?;
+    let queued = app
+        .ctx
+        .store
+        .read(|db| {
+            let mut queued = db.prepare(
+                "SELECT title FROM operations JOIN jobs ON jobs.id = job_id
+                WHERE operations.kind = 'score' ORDER BY operations.rowid",
+            )?;
+            let queued = queued.query_map([], |row| row.get(0))?;
+            Ok(queued.collect::<Result<Vec<String>, _>>()?)
+        })
+        .await?;
+    assert_eq!(queued, titles);
+    Ok(())
+}
+
+#[tokio::test]
+async fn the_jobs_that_the_user_sees_keep_their_places_while_their_scores_arrive() -> Outcome {
+    let app = App::with(&["Low 41", "High 92", "Middle 74", "Next page 95"]).await?;
+    let list = app.list(json!({ "limit": 3 })).await?;
+    let shown: Vec<_> = (0..3).map(|row| list["jobs"][row]["id"].clone()).collect();
+    app.run(json!({}), 4).await?;
+    app.settled().await?;
+    let sorted = ["Next page 95", "High 92", "Middle 74", "Low 41"];
+    assert_eq!(app.titles(json!({})).await?, sorted);
+    let seen = ["Low 41", "High 92", "Middle 74", "Next page 95"];
+    assert_eq!(app.titles(json!({ "shown": shown })).await?, seen);
+    let filtered = json!({ "shown": shown[..2], "min_score": 80 });
+    let list = app.list(filtered.clone()).await?;
+    assert_eq!(
+        app.titles(filtered).await?,
+        ["Low 41", "High 92", "Next page 95"],
+        "a low score takes away no job that the user sees"
+    );
+    assert_eq!(list["counts"]["all"], 3);
+    let gone = app.titles(json!({ "shown": ["nobody"] })).await?;
+    assert_eq!(gone, sorted);
     Ok(())
 }

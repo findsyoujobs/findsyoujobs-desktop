@@ -876,7 +876,7 @@ pub static ACTIONS: &[ActionSpec] = &[
     },
     ActionSpec {
         name: "scoring.run",
-        description: "Scores the jobs of a list that have no score, or an old one, against the user's resume: 1 call to the connected AI model for each job, and at most as many as the input allows. Returns how far the run is",
+        description: "Scores the jobs of a list that have no score, or an old one, against the user's resume: 1 call to the connected AI model for each job, in the order of the list, and at most as many as the input allows. The new jobs of a scan that goes on join the run beyond that number. Returns how far the run is",
         cost: Cost::LlmSpend,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
@@ -900,7 +900,7 @@ pub static ACTIONS: &[ActionSpec] = &[
     },
     ActionSpec {
         name: "scoring.status",
-        description: "What scoring still needs, how many jobs of the run are done, and why the last run stopped early",
+        description: "What scoring still needs, how many jobs of the run are done and what they wait for, and how and why the last run ended early",
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,

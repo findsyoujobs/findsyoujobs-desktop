@@ -1129,6 +1129,22 @@
       "title": "EmptyTitle",
       "type": "object"
     },
+    "EndedBy": {
+      "oneOf": [
+        {
+          "enum": [
+            "user"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "quit",
+          "description": "The app closed during its last calls.",
+          "type": "string"
+        }
+      ],
+      "title": "EndedBy"
+    },
     "ErrorCode": {
       "description": "Why an action failed. The UI shows the translation of `error.<code>`.",
       "enum": [
@@ -2281,7 +2297,7 @@
           "type": "integer"
         },
         "to_score": {
-          "description": "How many jobs of this tab, on every page, `scoring.run` would score.",
+          "description": "How many jobs of this tab, on every page, `scoring.run` would score. The older ones count only while the\nuser sees them.",
           "format": "uint32",
           "minimum": 0,
           "type": "integer"
@@ -2396,6 +2412,16 @@
           "description": "Each word must be in the title, the company, the place or the posting's text. The text holds it only\nas a whole word. A city counts by each of its names.",
           "type": [
             "string",
+            "null"
+          ]
+        },
+        "shown": {
+          "description": "The ids of the jobs that the user sees now. They come first, in this order, and a new score below\n`min_score` takes none of them out.",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
             "null"
           ]
         },
@@ -4499,10 +4525,10 @@
       "properties": {
         "jobs": {
           "$ref": "#/$defs/JobQuery",
-          "description": "The tab and the filters of the list. The run takes the jobs on every page."
+          "description": "The tab, the filters and the order of the list. The run takes the jobs on every page, and the older ones\nonly while the user sees them."
         },
         "most": {
-          "description": "The number of jobs that the user agreed to pay for, which `jobs.list` gives as `to_score`.",
+          "description": "The number of jobs that the user agreed to pay for, which `jobs.list` gives as `to_score`. If a scan goes\non, the jobs that it adds to the list join the run beyond this number.",
           "format": "uint32",
           "minimum": 0,
           "type": "integer"
@@ -4518,6 +4544,17 @@
     "Scoring": {
       "description": "Where the scoring of the jobs stands.",
       "properties": {
+        "ended": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ScoringEnd"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How the last run ended, while some of its jobs still need a score."
+        },
         "missing": {
           "anyOf": [
             {
@@ -4555,9 +4592,44 @@
       "required": [
         "missing",
         "run",
-        "stopped_by"
+        "stopped_by",
+        "ended"
       ],
       "title": "Scoring",
+      "type": "object"
+    },
+    "ScoringEnd": {
+      "properties": {
+        "by": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EndedBy"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What cut the run short, or null when its calls failed."
+        },
+        "left": {
+          "description": "How many of its jobs a new run would score, wherever the list shows them.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "scored": {
+          "description": "How many of its jobs got their score in it.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "scored",
+        "left",
+        "by"
+      ],
+      "title": "ScoringEnd",
       "type": "object"
     },
     "ScoringRun": {
@@ -4567,6 +4639,10 @@
           "format": "uint32",
           "minimum": 0,
           "type": "integer"
+        },
+        "follows_scan": {
+          "description": "Whether a scan goes on whose new jobs join it.",
+          "type": "boolean"
         },
         "total": {
           "format": "uint32",
@@ -4588,7 +4664,8 @@
       "required": [
         "done",
         "total",
-        "waits_for"
+        "waits_for",
+        "follows_scan"
       ],
       "title": "ScoringRun",
       "type": "object"

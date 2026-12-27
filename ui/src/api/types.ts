@@ -619,6 +619,12 @@ export type ResumeWarningCode =
  * markdown from plain text.
  */
 export type ResumeFormat = "pdf" | "docx" | "odt" | "rtf" | "pages" | "md" | "txt";
+export type EndedBy =
+  | "user"
+  /**
+   * The app closed during its last calls.
+   */
+  | "quit";
 export type Missing = "resume" | "model";
 /**
  * How a score was made.
@@ -1787,6 +1793,11 @@ export interface JobQuery {
    */
   search?: string | null;
   /**
+   * The ids of the jobs that the user sees now. They come first, in this order, and a new score below
+   * `min_score` takes none of them out.
+   */
+  shown?: string[] | null;
+  /**
    * Whether the user sees the older jobs. Then the unclear ones come after them, else all older ones come last.
    */
   shows_older?: boolean | null;
@@ -1818,7 +1829,8 @@ export interface JobList {
    */
   older: number;
   /**
-   * How many jobs of this tab, on every page, `scoring.run` would score.
+   * How many jobs of this tab, on every page, `scoring.run` would score. The older ones count only while the
+   * user sees them.
    */
   to_score: number;
   /**
@@ -2450,11 +2462,13 @@ export interface SaveResume {
  */
 export interface ScoreJobs {
   /**
-   * The tab and the filters of the list. The run takes the jobs on every page.
+   * The tab, the filters and the order of the list. The run takes the jobs on every page, and the older ones
+   * only while the user sees them.
    */
   jobs: JobQuery;
   /**
-   * The number of jobs that the user agreed to pay for, which `jobs.list` gives as `to_score`.
+   * The number of jobs that the user agreed to pay for, which `jobs.list` gives as `to_score`. If a scan goes
+   * on, the jobs that it adds to the list join the run beyond this number.
    */
   most: number;
 }
@@ -2462,6 +2476,10 @@ export interface ScoreJobs {
  * Where the scoring of the jobs stands.
  */
 export interface Scoring {
+  /**
+   * How the last run ended, while some of its jobs still need a score.
+   */
+  ended: ScoringEnd | null;
   /**
    * What the user must set before a job can be scored.
    */
@@ -2475,11 +2493,29 @@ export interface Scoring {
    */
   stopped_by: ErrorCode | null;
 }
+export interface ScoringEnd {
+  /**
+   * What cut the run short, or null when its calls failed.
+   */
+  by: EndedBy | null;
+  /**
+   * How many of its jobs a new run would score, wherever the list shows them.
+   */
+  left: number;
+  /**
+   * How many of its jobs got their score in it.
+   */
+  scored: number;
+}
 export interface ScoringRun {
   /**
    * How many of its jobs ended, with or without a score.
    */
   done: number;
+  /**
+   * Whether a scan goes on whose new jobs join it.
+   */
+  follows_scan: boolean;
   total: number;
   /**
    * What all of its other jobs wait for, or null while 1 of them goes on.
@@ -3186,6 +3222,10 @@ export function readEmptyTitle(value: unknown, at: string, fail: Fail): EmptyTit
   };
 }
 
+export function readEndedBy(value: unknown, at: string, fail: Fail): EndedBy {
+  return readOneOf(value, at, fail, ["user", "quit"]);
+}
+
 export function readErrorCode(value: unknown, at: string, fail: Fail): ErrorCode {
   return readOneOf(value, at, fail, ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "extra_usage_off", "paused", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "no_resume", "address_invalid", "key_invalid", "key_missing", "cli_missing", "cli_signed_out", "cli_pays_per_call", "cli_overridden", "cli_started_on_key", "cli_unsupported", "keychain_unavailable", "score_unparseable", "posting_closed", "posting_empty", "resume_flat", "document_unparseable", "gate_failed", "unknown_document", "document_superseded", "browser_missing", "browser_failed", "browser_timed_out", "file_not_written", "titles_unparseable", "no_title", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "board_timed_out", "board_refused", "board_incomplete", "no_identity", "not_a_web_link", "already_tracked", "unknown_application", "unknown_question", "needs_answer", "file_needed", "account_needed", "captcha_shown", "email_code_needed", "form_not_found", "form_stuck", "field_not_filled", "submit_refused", "submit_unconfirmed", "already_sent", "application_rejected", "no_link", "resume_not_written", "answers_unparseable", "mail_off", "no_mailbox", "mail_refused", "mail_unreachable", "mail_unreadable", "mail_timeout", "mail_unparseable", "mail_moved", "unknown_mail", "email_invalid", "phone_invalid"]);
 }
@@ -3458,7 +3498,7 @@ export function readJobPair(value: unknown, at: string, fail: Fail): JobPair {
 }
 
 export function readJobQuery(value: unknown, at: string, fail: Fail): JobQuery {
-  const fields = readFields(value, at, fail, ["hide_unclear_places", "limit", "min_score", "offset", "only_with_pay", "posted_within_days", "reversed", "search", "shows_older", "sort", "tab", "without_workplaces"]);
+  const fields = readFields(value, at, fail, ["hide_unclear_places", "limit", "min_score", "offset", "only_with_pay", "posted_within_days", "reversed", "search", "shown", "shows_older", "sort", "tab", "without_workplaces"]);
   return {
     ...(fields["hide_unclear_places"] === undefined ? {} : { "hide_unclear_places": (fields["hide_unclear_places"] === null ? null : readBoolean(fields["hide_unclear_places"], child(at, "hide_unclear_places"), fail)) }),
     ...(fields["limit"] === undefined ? {} : { "limit": (fields["limit"] === null ? null : readInteger(fields["limit"], child(at, "limit"), fail, 0, 65535)) }),
@@ -3468,6 +3508,7 @@ export function readJobQuery(value: unknown, at: string, fail: Fail): JobQuery {
     ...(fields["posted_within_days"] === undefined ? {} : { "posted_within_days": (fields["posted_within_days"] === null ? null : readInteger(fields["posted_within_days"], child(at, "posted_within_days"), fail, 0, 65535)) }),
     ...(fields["reversed"] === undefined ? {} : { "reversed": (fields["reversed"] === null ? null : readBoolean(fields["reversed"], child(at, "reversed"), fail)) }),
     ...(fields["search"] === undefined ? {} : { "search": (fields["search"] === null ? null : readString(fields["search"], child(at, "search"), fail)) }),
+    ...(fields["shown"] === undefined ? {} : { "shown": (fields["shown"] === null ? null : readList(fields["shown"], child(at, "shown"), fail, (item, at) => readString(item, at, fail))) }),
     ...(fields["shows_older"] === undefined ? {} : { "shows_older": (fields["shows_older"] === null ? null : readBoolean(fields["shows_older"], child(at, "shows_older"), fail)) }),
     ...(fields["sort"] === undefined ? {} : { "sort": (fields["sort"] === null ? null : readJobSort(fields["sort"], child(at, "sort"), fail)) }),
     ...(fields["tab"] === undefined ? {} : { "tab": (fields["tab"] === null ? null : readJobTab(fields["tab"], child(at, "tab"), fail)) }),
@@ -4047,18 +4088,29 @@ export function readScoreJobs(value: unknown, at: string, fail: Fail): ScoreJobs
 }
 
 export function readScoring(value: unknown, at: string, fail: Fail): Scoring {
-  const fields = readFields(value, at, fail, ["missing", "run", "stopped_by"]);
+  const fields = readFields(value, at, fail, ["ended", "missing", "run", "stopped_by"]);
   return {
+    "ended": (fields["ended"] === null ? null : readScoringEnd(fields["ended"], child(at, "ended"), fail)),
     "missing": (fields["missing"] === null ? null : readMissing(fields["missing"], child(at, "missing"), fail)),
     "run": (fields["run"] === null ? null : readScoringRun(fields["run"], child(at, "run"), fail)),
     "stopped_by": (fields["stopped_by"] === null ? null : readErrorCode(fields["stopped_by"], child(at, "stopped_by"), fail)),
   };
 }
 
+export function readScoringEnd(value: unknown, at: string, fail: Fail): ScoringEnd {
+  const fields = readFields(value, at, fail, ["by", "left", "scored"]);
+  return {
+    "by": (fields["by"] === null ? null : readEndedBy(fields["by"], child(at, "by"), fail)),
+    "left": readInteger(fields["left"], child(at, "left"), fail, 0, 4294967295),
+    "scored": readInteger(fields["scored"], child(at, "scored"), fail, 0, 4294967295),
+  };
+}
+
 export function readScoringRun(value: unknown, at: string, fail: Fail): ScoringRun {
-  const fields = readFields(value, at, fail, ["done", "total", "waits_for"]);
+  const fields = readFields(value, at, fail, ["done", "follows_scan", "total", "waits_for"]);
   return {
     "done": readInteger(fields["done"], child(at, "done"), fail, 0, 4294967295),
+    "follows_scan": readBoolean(fields["follows_scan"], child(at, "follows_scan"), fail),
     "total": readInteger(fields["total"], child(at, "total"), fail, 0, 4294967295),
     "waits_for": (fields["waits_for"] === null ? null : readHold(fields["waits_for"], child(at, "waits_for"), fail)),
   };
