@@ -6,21 +6,30 @@
 
 ## Where things stand
 
-**2026-12-23, the build started.** The readiness audit read every tracked file. Its verdict was "not ready": the docs showed the stack as open after [ADR 0001](adr/0001-desktop-stack.md), and held duplicate copies. Pull request 3 cut the tracked text from 2.18 MB to 1.22 MB. The lab repo, `findsyoujobs/findsyoujobs-lab` at `~/dev/findsyoujobs-lab`, holds the last full copy of each file at commit `28ab337`.
+**2026-12-27, `main` at `1c1cfcc`.** The launched app is this build. Real clicks opened every screen: [the click record][clicks]. The app holds 1,056 jobs and shows 872.
 
-**The plan.** [The step 1 plan](plans/2026-12-23-step-01-skeleton.md) has 10 rulings and 10 pull requests, P1.0 to P1.9. The coordinator is this T3 Code thread. Each pull request is 1 Linear issue, 1 worker in its own worktree, 1 Grok review and 1 fresh verifier, per the [build flow](agents/build-flow.md).
+**Built and merged.** Onboarding, Discover with 4 boards, the place rule with its 4 states, "Left out" with its reason and "Bring it back", My resume, Applications as an empty list, Usage, and Settings with 6 sections. AI models has 1 box per company. Claude Code on a plan works under Anthropic, and every company has an API key row. Pull requests 40 to 45 landed these.
 
-**Running now.** P1.0 (the specs follow the rulings, and the check holes close) and P1.1 (the workspace and an empty window, with CI on 3 OSes).
+**Built, not merged.**
 
-**Approved by the maintainer on 2026-12-23.** React draws the UI. The canvas wins over `specs/ui.md` and is the source for every user flow and screen. The update check stays manual in v0.1.0. The screens of SRI-15 to SRI-23 are approved as the build's source. Linear SRI-24 syncs `specs/ui.md` to the canvas.
+- Scoring of the jobs in sight: branch `feat/score-what-is-in-sight`. Its verifier is running.
+- Applications that go on after the user answers: branch `feat/apply-goes-on-after-answers-on-main`. Its verifier found 3 defects, and the fix is in work as `feat/apply-answers-per-form`.
+- Places a link names (SRI-102): branch `fix/sri-102-places`. Its verifier found 8 real London jobs left out, and the fix is in work.
+- The answer gate (SRI-83): branches `fix/sri-83-gate-a` to `-d`. It invents 0 legal facts in 251 forms and pauses 46% of 928 forms. It stays out until onboarding asks place, relocation and right to work 1 time.
 
-**The order of work.** Steps run 1, 2, 3, 9, 4, 5, 6, 7, 8, 10, 11, 12, 13 ([design section 20](docs/design/README.md#20-the-build-order)). Linear holds 1 issue per pull request of step 1 and 1 plan issue per later step.
+**Migrations.** `main` holds 1 to 28. Applications take 29 and 30. SRI-102 takes the next free number when it merges.
 
-**Waits for the maintainer.** The open questions of [design section 21](docs/design/README.md#21-open-questions). None blocks steps 1 to 3.
+**Not built.** [The gap report][gaps] ranks 28 gaps in 53 planned screens. The order after the 3 branches above: a scan on a schedule, the email code from the mailbox, the live page view, taking control of a stopped form, then autopilot.
 
-**Conflicts found in later steps.** Linear SRI-30 (steps 2 to 8) and SRI-31 (steps 9 to 14) list each one. A step's plan settles its rows before that step's code starts.
+**Waits for the maintainer.** None blocks the build.
 
-**Next task.** Land P1.0 and P1.1, then start P1.2 (the rig), P1.3 (the dispatcher) and P1.7 (the budget tool).
+- The first Connect press in AI models. It sends 1 real prompt on the maintainer's plan (SRI-74).
+- The first real form submit (SRI-73) and the first read of a real mailbox (SRI-72).
+- The registration of the app with Google and Microsoft, for mail sign-in.
+
+**Follow-ups filed.** SRI-98, SRI-99 and SRI-103.
+
+**Next task.** Merge scoring when its verifier passes. Verify the 2 fixes in work, then merge applications first and SRI-102 second.
 
 ## Open, I need your call
 
@@ -28,3 +37,5 @@ Every open question lives in [design section 21](docs/design/README.md#21-open-q
 
 <!-- link targets -->
 [design]: docs/design/README.md
+[clicks]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-27-visible-app-clicks/README.md
+[gaps]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-12-27-ux-gaps/gaps.md

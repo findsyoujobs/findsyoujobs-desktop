@@ -96,8 +96,13 @@ async fn r3_4_a_folder_that_stays_is_removed_by_a_later_start() -> Outcome {
     let (reply, steps) = tokio::join!(soon(rig.ask()), steps);
     let (folder, held) = steps?;
     assert_eq!(reply??.map_err(|failure| failure.error)?.text, REPLY);
+    rig.quit().await?;
     assert!(folder.exists(), "the test did not hold the folder");
-    assert_eq!(records(&rig)?, 1, "nothing names the folder that stays");
+    assert_eq!(
+        records(&rig)?,
+        1,
+        "no record leads to the folder that stays"
+    );
 
     rig.folder.tools().end_left().await;
     assert!(folder.exists(), "the test did not hold the folder");
@@ -107,6 +112,37 @@ async fn r3_4_a_folder_that_stays_is_removed_by_a_later_start() -> Outcome {
     rig.folder.tools().end_left().await;
     assert!(!folder.exists(), "{} stays", folder.display());
     assert_eq!(records(&rig)?, 0);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r3_4_the_log_names_a_folder_that_stays() -> Outcome {
+    let test = "folder::r3_4_a_folder_that_stays_is_removed_by_a_later_start";
+    let ran = std::process::Command::new(std::env::current_exe()?)
+        .args(["--exact", test, "--nocapture"])
+        .output()?;
+    assert!(ran.status.success());
+    let log = String::from_utf8_lossy(&ran.stderr);
+    let mut lines = log.lines();
+    let is_told = |line: &str| line.contains("findsyoujobs-") && line.contains(" stays: ");
+    assert!(lines.next().is_some_and(is_told), "the call: {log}");
+    let next = lines.next().ok_or("the next start says nothing")?;
+    assert!(
+        next.starts_with("what the last app left") && is_told(next),
+        "{next}"
+    );
+    Ok(())
+}
+
+/// Without a record nothing leads the next start to the prompt, so the app writes none.
+#[tokio::test]
+async fn r3_4_a_call_with_no_place_for_its_record_starts_no_tool() -> Outcome {
+    let rig = Rig::new()?;
+    rig.folder
+        .install(CLAUDE, &json!([call(&lines(&answer(REPLY)))]))?;
+    fs::write(rig.folder.data(), "a file in the place of the data folder")?;
+    rig.failure().await?;
+    assert_eq!(rig.folder.log(CLAUDE)?.len(), 0);
     Ok(())
 }
 
@@ -151,7 +187,7 @@ async fn r3_4_the_folder_goes_only_after_the_tool_ended() -> Outcome {
                 Cancel => rig.cancel.cancel(),
                 Deadline => rig.seam.run(std::time::Duration::from_secs(601)),
                 Quit => {
-                    soon(rig.tools.quit()).await?;
+                    rig.quit().await?;
                     assert!(!folder.exists(), "the quit did not wait");
                 }
             }

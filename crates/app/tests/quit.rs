@@ -22,6 +22,8 @@ use std::time::{Duration, Instant};
 use std::{env, fs, io, process, thread};
 
 use findsyoujobs::CORE_EVENT;
+#[cfg(unix)]
+use findsyoujobs_core::llm::Tools;
 use findsyoujobs_store::{FILE_NAME, Store};
 use real_window::{Helper, Screen, keep_out_of_the_dock, unseen_context};
 use tauri::async_runtime::block_on;
@@ -34,6 +36,10 @@ type Outcome = Result<(), Box<dyn Error>>;
 const FOLDER: &str = "FINDSYOUJOBS_QUIT_TEST_FOLDER";
 const READY: &str = "the window is ready";
 const WAIT: Duration = Duration::from_secs(5);
+/// macOS checks each new program before its first instruction. On a busy Mac that took over 5 s for the
+/// fake `claude`.
+#[cfg(unix)]
+const START: Duration = Duration::from_secs(30);
 #[cfg(unix)]
 const SIGKILL: i32 = 9;
 
@@ -85,7 +91,7 @@ fn closer() -> TauriPlugin<Wry> {
 }
 
 fn close_when_told(app: &AppHandle, ended: &mpsc::Receiver<()>) -> Outcome {
-    arrived(ended).map_err(|error| format!("the queued operation did not end: {error}"))?;
+    arrived(ended, WAIT).map_err(|error| format!("the queued operation did not end: {error}"))?;
     println!("{READY}");
     if io::stdin().read_line(&mut String::new())? > 0 {
         let window = app.get_webview_window("main").ok_or("no main window")?;
@@ -238,11 +244,11 @@ fn ends_the_tool(quit: Quit, screen: &Screen) -> Outcome {
     let folder = home.path().join("findsyoujobs");
     leave_operations(&folder)?;
     leave_a_test_of_claude(&folder)?;
-    let left_call = home.path().join("left-call");
+    let left = format!("left-{}", process::id());
+    let left_call = env::temp_dir().join(format!("findsyoujobs-{left}"));
     fs::create_dir(&left_call)?;
-    let left = serde_json::json!({ "folder": left_call, "program": null });
     fs::create_dir(folder.join("tools"))?;
-    fs::write(folder.join("tools").join("left"), left.to_string())?;
+    fs::write(folder.join("tools").join(left), "null")?;
     let shell = fake_tools(home.path())?;
     let (tell, told) = mpsc::channel();
     let pipe = home.path().join("alive");
@@ -262,7 +268,7 @@ fn ends_the_tool(quit: Quit, screen: &Screen) -> Outcome {
     });
 
     let mut app = the_app_on(&folder, screen)?.env("SHELL", shell).spawn()?;
-    let started = arrived(&told).map_err(|error| format!("no call started: {error}"));
+    let started = arrived(&told, START).map_err(|error| format!("no call started: {error}"));
     if started.is_err() {
         run(&mut kill("-KILL", app.id()))?;
     }
@@ -280,7 +286,7 @@ fn ends_the_tool(quit: Quit, screen: &Screen) -> Outcome {
     if left_call.exists() {
         return Err("the app kept the folder that an app before it left".into());
     }
-    arrived(&told).map_err(|_| format!("the tool or its child still ran after {WAIT:?}"))?;
+    arrived(&told, WAIT).map_err(|_| format!("the tool or its child still ran after {WAIT:?}"))?;
     let store = Store::open(&folder)?;
     let left: (String, String) = block_on(store.read(|db| {
         Ok(db.query_row(
@@ -292,6 +298,10 @@ fn ends_the_tool(quit: Quit, screen: &Screen) -> Outcome {
     }))?;
     if left != ("running".to_owned(), "sent".to_owned()) {
         return Err(format!("the next start finds {left:?}, and has nothing to recover").into());
+    }
+    block_on(Tools::in_folders(OsString::new(), &folder).end_left());
+    if fs::read_dir(folder.join("tools"))?.count() > 0 {
+        return Err("the next start leaves the folder of the call".into());
     }
     Ok(store.close()?)
 }
@@ -370,17 +380,17 @@ fn both_operations_ended_after_the_time_the_store_held(folder: &Path) -> Outcome
 
 #[expect(
     clippy::disallowed_methods,
-    reason = "the wait is on the event, and a broken app fails the test after 5 s instead of hanging it"
+    reason = "the wait is on the event, and a broken app fails the test after `limit` instead of hanging it"
 )]
-fn arrived<T>(events: &mpsc::Receiver<T>) -> Result<T, mpsc::RecvTimeoutError> {
-    events.recv_timeout(WAIT)
+fn arrived<T>(events: &mpsc::Receiver<T>, limit: Duration) -> Result<T, mpsc::RecvTimeoutError> {
+    events.recv_timeout(limit)
 }
 
 fn ended(mut app: Child) -> Result<ExitStatus, Box<dyn Error>> {
     let id = app.id();
     let (done, waiting) = mpsc::channel();
     thread::spawn(move || done.send(app.wait()));
-    match arrived(&waiting) {
+    match arrived(&waiting, WAIT) {
         Ok(status) => Ok(status?),
         Err(_) => {
             run(&mut kill("-KILL", id))?;

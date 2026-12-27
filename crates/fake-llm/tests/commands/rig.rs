@@ -179,6 +179,11 @@ impl Rig {
         Ok(self.client.run(call, &self.cancel, |_| {}).await)
     }
 
+    /// The answer comes before the tool ended, so a test that looks at what is left waits by a quit.
+    pub async fn quit(&self) -> Outcome {
+        soon(self.tools.quit(&self.clock)).await
+    }
+
     pub async fn failure(&self) -> Result<Box<Failure>, Box<dyn Error>> {
         match soon(self.ask()).await?? {
             Ok(reply) => Err(format!("a reply of {} characters", reply.text.len()).into()),
