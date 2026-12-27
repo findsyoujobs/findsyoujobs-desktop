@@ -83,6 +83,9 @@ struct Name {
     is_hyphened: bool,
     /// Whether the text calls a city by another name than its own, as "Milano" does.
     is_other_name: bool,
+    /// Whether the name alone can stand for a city, as "London", "New York" and "Singapore" do. "Texas" and "Mexico"
+    /// can't.
+    is_a_city: bool,
 }
 
 /// 1 option of a text, such as "US" or "Toronto, Canada" of "US / Toronto, Canada".
@@ -123,6 +126,8 @@ struct Reading<'a> {
     spot: Spot,
     /// How many of the other names are a larger place around it.
     depth: usize,
+    /// Whether 1 of them is no part of a longer name, as "India" in "India Bengaluru Helios Business Park".
+    is_confirmed: bool,
     is_in_a_state: bool,
 }
 
@@ -429,6 +434,10 @@ impl Index {
                         .iter()
                         .filter(|spots| spots.iter().any(is_larger))
                         .count(),
+                    is_confirmed: others
+                        .clone()
+                        .zip(&around)
+                        .any(|(other, spots)| !other.is_part && spots.iter().any(is_larger)),
                     is_in_a_state: around.iter().flatten().any(is_state),
                 });
             }
@@ -448,7 +457,9 @@ impl Index {
         let mut address = Meaning {
             spots: readings.iter().map(|reading| reading.spot).collect(),
             is_code: readings.iter().any(|reading| reading.name.is_code),
-            is_doubtful: readings.iter().any(|reading| reading.name.is_part),
+            is_doubtful: readings
+                .iter()
+                .any(|reading| reading.name.is_part && !reading.is_confirmed),
         };
         let is_a_region = |at: usize| {
             let inner = at.checked_sub(1).and_then(|before| names.get(before));
@@ -513,19 +524,28 @@ impl Index {
                 && meant(inner).any(|spot| is_near(&spot))
                 && meant(inner).filter(is_near).all(is_apart)
         };
-        let is_state_elsewhere = |at: usize| {
-            names[at].is_code
+        let is_state_elsewhere = |at: usize, beside: usize| {
+            names[beside].is_other_name
+                && names[at].is_code
                 && !names[at].spots.iter().any(is_country)
-                && self.are_apart(&names[at - 1..at], &names[at..=at])
+                && self.are_apart(&names[beside..=beside], &names[at..=at])
         };
         let is_misplaced = |at: usize| {
-            let next = at + 1 < names.len();
-            next && (is_unknown_in(at + 1, at)
-                || is_run_on(at, at + 1)
-                || !is_plain_list && is_foreign(at + 1, at))
-                || at > 0 && is_run_on(at - 1, at)
-                || at > 0 && names[at - 1].is_other_name && is_state_elsewhere(at)
-                || at == 1 && names.len() == 2 && is_unknown_in(0, 1)
+            let next = Some(at + 1).filter(|next| *next < names.len());
+            let last = at.checked_sub(1);
+            let outer = match names.len() {
+                2 => next.or(last).filter(|other| !names[*other].is_a_city),
+                _ => next,
+            };
+            let is_outside = |outer: usize| {
+                (names[outer].is_code || !is_plain_list)
+                    && (is_unknown_in(outer, at) || is_foreign(outer, at))
+            };
+            outer.is_some_and(is_outside)
+                || next.is_some_and(|next| is_run_on(at, next))
+                || last.is_some_and(|last| is_run_on(last, at))
+                || last.is_some_and(|last| is_state_elsewhere(at, last))
+                || names.len() == 2 && next.is_some_and(|next| is_state_elsewhere(at, next))
         };
         let is_in_a_country = |name: &Name, spot: &Spot| {
             let others = names.iter().filter(|other| !ptr::eq(*other, name));
@@ -597,7 +617,7 @@ impl Index {
             Spot::City(at) => fold(&self.cities[*at as usize].name) != fold(text),
             _ => false,
         };
-        (!spots.is_empty()).then(|| Name {
+        let mut name = Name {
             posted: exactly(&self.posted, &fold(text))
                 .iter()
                 .map(|(_, spot)| *spot)
@@ -607,8 +627,25 @@ impl Index {
             is_hyphened: false,
             is_other_name: spots.iter().all(is_named_else),
             is_code: text.len() <= LONGEST_CODE && text.is_ascii(),
+            is_a_city: false,
             spots,
-        })
+        };
+        let is_beside = |larger: &Spot, city: &Spot| match larger {
+            Spot::City(_) | Spot::Area(_) => true,
+            Spot::Country(_) => self.holds(*larger, *city) && !is_named_else(city),
+            Spot::Division(_) => {
+                self.holds(*larger, *city)
+                    || self.may_mean(&name, *city)
+                        && self.country_of(*larger) == self.country_of(*city)
+            }
+        };
+        let is_its_own = |city: &Spot| self.likely(&name).all(|larger| is_beside(larger, city));
+        let mut cities = name
+            .spots
+            .iter()
+            .filter(|spot| matches!(spot, Spot::City(_)));
+        name.is_a_city = !name.is_code && cities.any(is_its_own);
+        (!name.spots.is_empty()).then_some(name)
     }
 
     fn called(&self, name: &str) -> Vec<Spot> {

@@ -800,11 +800,8 @@ async fn r5_37_a_text_that_denies_or_only_mentions_a_wanted_place_is_never_sure(
                 "Delhi, LA",
                 "Mumbai, PA",
                 "Mumbai, Jamaica",
-                "Delhi, New York",
                 "Delhi, New York, US",
-                "Bengaluru, Singapore",
                 "India, Texas",
-                "Индия, Москва",
                 "Dubai, UAE & India Region Sales",
                 "Pune-Nashik Road, Dhaka",
                 "Colombo, Sri Lanka (India HQ)",
@@ -869,10 +866,10 @@ async fn r5_37_a_text_that_denies_or_only_mentions_a_wanted_place_is_never_sure(
             "london",
             &[
                 "Croydon, PA",
+                "Berlin, Croydon, PA",
                 "Greenwich, LA",
                 "Harrow, Jamaica",
                 "London, WA",
-                "London, New York",
                 "Berlin (London)",
                 "London, KY",
                 "London, OH, US",
@@ -923,6 +920,8 @@ async fn r5_37_a_list_of_places_and_a_few_plain_words_leave_a_wanted_place_sure(
                 "Remote - US or India",
                 "IN-KA-Bangalore",
                 "Pune Maharashtra India",
+                "India Bengaluru Helios Business Park",
+                "India Chennai Ascendas Tech park",
                 "Bengaluru, KA 560001",
                 "Koregaon Park, Pune, India",
                 "Pune, Maharastra, India",
@@ -945,6 +944,7 @@ async fn r5_37_a_list_of_places_and_a_few_plain_words_leave_a_wanted_place_sure(
                 "United States (New York)",
                 "US time zones",
                 "Remote US East",
+                "5070 W Rosecrans AVE Hawthorne California",
                 "Boston",
             ],
         ),
@@ -970,6 +970,70 @@ async fn r5_37_a_list_of_places_and_a_few_plain_words_leave_a_wanted_place_sure(
         ("toronto", &["Etobicoke, CA"]),
     ];
     assert_eq!(that_are(index().await?, &rows, false), [""; 0]);
+    Ok(())
+}
+
+/// 2 cities are a list, whatever comes first. A name that is only a state or a country can end an address, so the other
+/// place may be a town in it that the app does not know.
+#[tokio::test]
+async fn r5_37_the_order_of_2_places_changes_no_answer() -> Outcome {
+    let rows = [
+        ("london", "London", "New York", PlaceMatch::Sure),
+        ("london", "London", "Singapore", PlaceMatch::Sure),
+        ("london", "London", "Berlin", PlaceMatch::Sure),
+        ("london", "London", "Luxembourg", PlaceMatch::Sure),
+        ("london", "London", "Washington", PlaceMatch::Sure),
+        ("mumbai", "Mumbai", "Hong Kong", PlaceMatch::Sure),
+        ("mumbai", "Mumbai", "Dubai", PlaceMatch::Sure),
+        ("berlin", "Berlin", "New York", PlaceMatch::Sure),
+        ("singapore", "Singapore", "London", PlaceMatch::Sure),
+        ("united states", "New York", "Singapore", PlaceMatch::Sure),
+        ("india", "India", "London", PlaceMatch::Sure),
+        ("india", "India", "Москва", PlaceMatch::Sure),
+        ("india", "India", "Germany", PlaceMatch::Sure),
+        ("india", "Karnataka", "Berlin", PlaceMatch::Sure),
+        ("india", "Karnataka", "London", PlaceMatch::Sure),
+        ("london", "London", "India", PlaceMatch::Unclear),
+        ("london", "London", "Jamaica", PlaceMatch::Unclear),
+        ("mumbai", "Mumbai", "Mexico", PlaceMatch::Unclear),
+        ("mumbai", "Mumbai", "Panama", PlaceMatch::Unclear),
+        ("london", "Croydon", "PA", PlaceMatch::Unclear),
+        ("india", "Delhi", "LA", PlaceMatch::Unclear),
+        ("india", "Delhi", "Texas", PlaceMatch::Unclear),
+        ("india", "India", "Texas", PlaceMatch::Unclear),
+        ("india", "Karnataka", "Texas", PlaceMatch::Unclear),
+        ("india", "Karnataka", "Germany", PlaceMatch::Unclear),
+        ("united states", "Milano", "MI", PlaceMatch::Unclear),
+        ("united states", "Houston", "Jamaica", PlaceMatch::Unclear),
+    ];
+    let index = index().await?;
+    let of = |asked, text: String| read(index, asked, &text, Workplace::Unknown);
+    let lists = [
+        ["London", "Luxembourg", "Sydney"],
+        ["London", "India", "Berlin"],
+        ["London", "Texas", "Berlin"],
+    ];
+    for [london, second, third] in lists {
+        for list in [
+            [london, second, third],
+            [second, london, third],
+            [third, london, second],
+        ] {
+            let list = list.join(", ");
+            assert_eq!(of("london", list.clone()), PlaceMatch::Sure, "{list}");
+        }
+    }
+    let answers = rows.map(|(asked, one, other, _)| {
+        let both = [
+            of(asked, format!("{one}, {other}")),
+            of(asked, format!("{other}, {one}")),
+        ];
+        (asked, one, other, both)
+    });
+    assert_eq!(
+        answers,
+        rows.map(|(asked, one, other, is)| (asked, one, other, [is; 2]))
+    );
     Ok(())
 }
 
