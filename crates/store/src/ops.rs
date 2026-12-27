@@ -1,6 +1,7 @@
 //! The operations: the queue, the claim, each end, and the pages of the list.
 
 use std::fmt;
+use std::time::Duration;
 
 use rusqlite::types::{FromSql, FromSqlError, FromSqlResult, ValueRef};
 use rusqlite::{Connection, OptionalExtension, Row};
@@ -8,7 +9,7 @@ use serde::de::IntoDeserializer;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::{StoreError, llm};
+use crate::{DueAt, StoreError, llm};
 
 macro_rules! columns {
     () => {
@@ -58,6 +59,11 @@ const LAST_BATCH: &str = "SELECT batch_id, error_code, count(*), count(finished_
     GROUP BY error_code";
 const LAST_RESULT: &str = "SELECT finished_at, result FROM operations
     WHERE kind = ?1 AND state = 'succeeded' ORDER BY rowid DESC LIMIT 1";
+const IS_OPEN: &str = "SELECT EXISTS (SELECT 1 FROM operations
+    WHERE kind = ?1 AND state IN ('queued', 'running', 'waiting'))";
+const LAST_END: &str = "SELECT id, finished_at FROM operations
+    WHERE kind = ?1 AND finished_at IS NOT NULL
+    ORDER BY finished_running_ms DESC, rowid DESC LIMIT 1";
 const CUT_SHORT: &str = "SELECT id FROM operations
     WHERE rowid = (SELECT max(rowid) FROM operations WHERE kind = ?1)
         AND state = 'interrupted' AND retry_of IS NULL";
@@ -89,6 +95,8 @@ pub(crate) const STATEMENTS: &[&str] = &[
     UNFINISHED,
     LAST_BATCH,
     LAST_RESULT,
+    IS_OPEN,
+    LAST_END,
     CUT_SHORT,
     RESULT,
     SET_RUNNING_MS,
@@ -386,6 +394,28 @@ pub fn last_batch(db: &Connection, kind: &str) -> Result<Option<Batch>, StoreErr
 pub fn last_result(db: &Connection, kind: &str) -> Result<Option<(i64, Value)>, StoreError> {
     let last = db.query_row(LAST_RESULT, [kind], |row| Ok((row.get(0)?, row.get(1)?)));
     Ok(last.optional()?)
+}
+
+/// Whether an operation of `kind` waits or runs.
+pub fn is_open(db: &Connection, kind: &str) -> Result<bool, StoreError> {
+    Ok(db.query_row(IS_OPEN, [kind], |row| row.get(0))?)
+}
+
+/// The operation of `kind` that ended last, whatever its end, and when. The app's running time says which
+/// one that is, because a clock set back gives a later end an earlier time.
+pub fn last_end(db: &Connection, kind: &str) -> Result<Option<(String, i64)>, StoreError> {
+    let last = db.query_row(LAST_END, [kind], |row| Ok((row.get(0)?, row.get(1)?)));
+    Ok(last.optional()?)
+}
+
+/// When work that runs once in each `every` is due after its run that ended at `last`. It is due now when it
+/// never ran, or when `last` is so far ahead of `now_ms` that the clock was wrong at that end.
+pub fn next_run(last: Option<i64>, every: Duration, now_ms: i64) -> DueAt {
+    let is_near = |at: &i64| u128::from(at.abs_diff(now_ms)) < every.as_millis();
+    match last.filter(is_near) {
+        Some(at) => DueAt::after(at, every),
+        None => DueAt::after(now_ms, Duration::ZERO),
+    }
 }
 
 /// The newest operation of `kind`, when the end of the app cut it short and it retries no other one.

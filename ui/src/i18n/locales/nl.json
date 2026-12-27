@@ -46,6 +46,10 @@
     "never": "Nog niet gezocht",
     "updated": "Bijgewerkt: {{when}}",
     "scan_failed": "Zoeken mislukt: {{when}}",
+    "next_scan": "Volgende zoekopdracht: {{when}}.",
+    "next_open": "De volgende zoekopdracht start als je de app opent.",
+    "next_press": "De volgende zoekopdracht start als je op ‘{{scan}}’ drukt.",
+    "by_schedule": "Het schema heeft deze zoekopdracht gestart.",
     "scan_broke": "De zoekactie van {{when}} is mislukt",
     "interrupted": "De app sloot tijdens het zoeken.",
     "no_network": "De app kon geen enkele vacaturesite bereiken. Controleer je netwerk.",
@@ -475,7 +479,17 @@
     "add_word": "Woord toevoegen",
     "unopened": "Je zoektocht naar werk is niet geopend",
     "unsaved": "Je zoektocht naar werk is niet bewaard",
-    "next_scan": "Wordt bij elke wijziging bewaard. Vacatures die niet passen verdwijnen meteen uit je lijst, en de volgende zoekopdracht vindt nieuwe."
+    "next_scan": "Wordt bij elke wijziging bewaard. Vacatures die niet passen verdwijnen meteen uit je lijst, en de volgende zoekopdracht vindt nieuwe.",
+    "how_often": "Hoe vaak",
+    "look": "Nieuwe vacatures zoeken",
+    "last_scan": "De laatste zoekopdracht las {{number}} bronnen in {{time}}. Nieuwe vacatures: {{found}}.",
+    "every": {
+      "hour": "Elk uur",
+      "four_hours": "Elke 4 uur",
+      "day": "Elke dag",
+      "app_open": "Bij openen",
+      "off": "Nooit"
+    }
   },
   "settings": {
     "sections": "Onderdelen van instellingen",

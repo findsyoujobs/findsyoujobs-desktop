@@ -46,6 +46,10 @@
     "never": "Noch keine Suche",
     "updated": "Aktualisiert: {{when}}",
     "scan_failed": "Suche fehlgeschlagen: {{when}}",
+    "next_scan": "Nächste Suche: {{when}}.",
+    "next_open": "Die nächste Suche startet, wenn du die App öffnest.",
+    "next_press": "Die nächste Suche startet, wenn du auf „{{scan}}“ drückst.",
+    "by_schedule": "Der Zeitplan hat diese Suche gestartet.",
     "scan_broke": "Die Suche vom {{when}} ist fehlgeschlagen",
     "interrupted": "Die App wurde während der Suche geschlossen.",
     "no_network": "Die App konnte keine Jobbörse erreichen. Prüfe deine Netzwerkverbindung.",
@@ -475,7 +479,17 @@
     "add_word": "Wort hinzufügen",
     "unopened": "Deine Jobsuche wurde nicht geöffnet",
     "unsaved": "Deine Jobsuche wurde nicht gespeichert",
-    "next_scan": "Wird bei jeder Änderung gespeichert. Jobs, die nicht passen, verlassen deine Liste sofort, und die nächste Suche findet neue."
+    "next_scan": "Wird bei jeder Änderung gespeichert. Jobs, die nicht passen, verlassen deine Liste sofort, und die nächste Suche findet neue.",
+    "how_often": "Wie oft",
+    "look": "Neue Jobs suchen",
+    "last_scan": "Die letzte Suche hat {{number}} Quellen in {{time}} gelesen. Neue Jobs: {{found}}.",
+    "every": {
+      "hour": "Jede Stunde",
+      "four_hours": "Alle 4 Stunden",
+      "day": "Jeden Tag",
+      "app_open": "Beim Öffnen",
+      "off": "Nie"
+    }
   },
   "settings": {
     "sections": "Bereiche der Einstellungen",

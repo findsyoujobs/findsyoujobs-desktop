@@ -483,3 +483,37 @@ test("a call for titles that waits says what for and when it goes out, and offer
   expect(await screen.findByText("The AI provider got too many requests at once. Next try: Dec 26, 12:00 AM.")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Suggest titles from my resume" })).toBeNull();
 });
+
+const scanned = { id: "scan-1", kind: "scan", state: "succeeded", requested_by: "user", created_at: 0, started_at: 1_000, finished_at: 445_000, progress: null, progress_note: null, error_code: null, retried_as: null, application_id: null, contact_id: null, job_id: null };
+const read = { read: 19, new_jobs: 23, unread: [], read_none: false, not_wanted: 0, is_search_old: false, empty_titles: [] };
+const nine = new Date(2026, 11, 28, 9, 0).getTime();
+
+test("R5.20: the user picks how often the app looks for jobs, and the screen says when the next scan is and what the last one did", async () => {
+  const core = fakeCore({ prefs: { titles: ["Cook"] } });
+  core.answers.set("operations.list", { operations: [scanned], total: 1 });
+  core.answers.set("sources.list", { sources: [], last_scan: read, scan_every: "day", next_scan_at: nine });
+  const { user } = await launch(core);
+  const picks = await screen.findByRole("radiogroup", { name: "Look for new jobs" });
+  expect(within(picks).getAllByRole("radio").map((radio) => radio.parentElement?.textContent)).toEqual(["Every hour", "Every 4 hours", "Every day", "On app open", "Never"]);
+  expect(within(picks).getByRole<HTMLInputElement>("radio", { name: "Every day" }).checked).toBe(true);
+  expect(await screen.findByText("Next scan: Dec 28, 9:00 AM. The last scan read 19 sources in 7 minutes 24 seconds. New jobs: 23.")).toBeTruthy();
+
+  core.answers.set("sources.list", { sources: [], last_scan: read, scan_every: "off", next_scan_at: null });
+  await user.click(within(picks).getByRole("radio", { name: "Never" }));
+  expect(await screen.findByText(/^The next scan starts when you press Scan now\. The last scan read 19/)).toBeTruthy();
+  expect(saved(core)).toEqual([{ scan_every: "off" }]);
+  expect(within(picks).getByRole<HTMLInputElement>("radio", { name: "Never" }).checked).toBe(true);
+});
+
+test("R5.20: before the first scan the row says only when the next one is", async () => {
+  const core = fakeCore({ prefs: { titles: ["Cook"], scan_every: "app_open" } });
+  await launch(core);
+  expect(await screen.findByText("The next scan starts when you open the app.")).toBeTruthy();
+});
+
+test("R5.20: while a scan runs the row says so", async () => {
+  const core = fakeCore({ prefs: { titles: ["Cook"] } });
+  core.answers.set("operations.list", { operations: [{ ...scanned, state: "running", finished_at: null }], total: 1 });
+  await launch(core);
+  expect(await screen.findByText("Scanning")).toBeTruthy();
+});

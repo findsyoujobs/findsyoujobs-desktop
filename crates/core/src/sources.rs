@@ -1,7 +1,7 @@
 use findsyoujobs_sources::board::Board;
 use findsyoujobs_sources::words::words;
-use findsyoujobs_store::ops;
 use findsyoujobs_store::sources::{self, Source};
+use findsyoujobs_store::{DueAt, ops};
 use serde::{Deserialize, Serialize};
 
 use crate::app::{NoInput, NoOutput};
@@ -9,6 +9,7 @@ use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
 use crate::prefs::{self, Prefs, spelled_out};
 use crate::scan::{self, BoardReport, ScanReport};
+use crate::schedule::{Plan, ScanEvery};
 
 /// The company to follow: its name, or a link into its job board or its own site.
 #[derive(Deserialize)]
@@ -47,12 +48,24 @@ pub struct Sources {
     pub sources: Vec<FollowedSource>,
     /// Null until a scan finished.
     pub last_scan: Option<LastScan>,
+    pub scan_every: ScanEvery,
+    /// When the app starts the next scan by itself, in milliseconds since 1970, UTC. Null while a scan is
+    /// queued or runs, and when the user picked no interval.
+    #[cfg_attr(
+        feature = "schema",
+        schemars(range(min = 0, max = 9_007_199_254_740_991_u64))
+    )]
+    pub next_scan_at: Option<i64>,
 }
 
 /// What the last finished scan did with all its job boards, followed or not.
 #[derive(Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct LastScan {
+    /// How many boards the app read whole.
+    pub read: u32,
+    /// How many jobs it found that fit the user's search and that the app did not have.
+    pub new_jobs: u32,
     /// The boards the app did not read whole, by company. The next scan reads them again.
     pub unread: Vec<UnreadBoard>,
     /// Whether the app read no board at all, so the scan failed.
@@ -208,10 +221,11 @@ pub async fn list(ctx: Ctx, _input: NoInput) -> Result<Sources, CoreError> {
             sources::enabled(db)?,
             last,
             prefs::read(db),
+            Plan::read(db)?,
         ))
     };
-    let (followed, boards, last, wanted) = ctx.store.read(read).await?;
-    let wanted = wanted?;
+    let (followed, boards, last, wanted, plan) = ctx.store.read(read).await?;
+    let (wanted, plan) = (wanted?, plan?);
     let last: Option<(i64, ScanReport)> = last
         .map(|(at, result)| serde_json::from_value(result).map(|report| (at, report)))
         .transpose()
@@ -236,7 +250,12 @@ pub async fn list(ctx: Ctx, _input: NoInput) -> Result<Sources, CoreError> {
         })
         .collect();
     let last_scan = last.map(|(_, report)| LastScan::of(report, &boards, &wanted));
-    Ok(Sources { sources, last_scan })
+    Ok(Sources {
+        sources,
+        last_scan,
+        scan_every: plan.every,
+        next_scan_at: plan.next(ctx.clock.now()).map(DueAt::at_ms),
+    })
 }
 
 impl LastScan {
@@ -270,7 +289,10 @@ impl LastScan {
         };
         let empty = report.titles.into_iter();
         let empty = empty.filter(|found| found.jobs == 0 && is_wanted(&found.title));
+        let new_jobs = |board: &BoardReport| board.inserted + board.waiting;
         Self {
+            read: (report.boards.len() - unread.len()) as u32,
+            new_jobs: report.boards.iter().map(new_jobs).sum(),
             unread,
             read_none,
             not_wanted: report.boards.iter().map(BoardReport::not_wanted).sum(),

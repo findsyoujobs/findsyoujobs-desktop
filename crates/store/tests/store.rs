@@ -1864,6 +1864,7 @@ async fn r4_16_the_preferences_a_job_sets_read_back_whole() -> Outcome {
     let fresh = store.read(prefs::get).await?;
     assert_eq!((fresh.floor, fresh.places), (None, None));
     assert_eq!(fresh.job_types.as_array().map(Vec::len), Some(8));
+    assert_eq!(fresh.scan_every, "day");
     let asked = prefs::Preferences {
         titles: json!(["Pilot"]),
         places: Some(json!([{ "geonames_id": 1_259_229, "label": "Pune", "kind": "city" }])),
@@ -1875,6 +1876,7 @@ async fn r4_16_the_preferences_a_job_sets_read_back_whole() -> Outcome {
         freshness_days: Some(7),
         exclude_companies: json!(["Acme"]),
         exclude_keywords: json!(["clearance"]),
+        scan_every: "app_open".to_owned(),
     };
     let sent = asked.clone();
     store.write(move |db| prefs::set(db, &sent)).await?;

@@ -1,10 +1,12 @@
 import { useSyncExternalStore } from "react";
 import { Details } from "../applicant/Details";
 import type { ApplicantStore } from "../applicant/store";
+import type { DiscoverStore } from "../discover/store";
 import type { ApplicationsStore } from "../applications/tracker";
 import { Icon, type IconName } from "../icons";
 import type { Ready } from "../shell";
 import type { UsageStore } from "../usage/store";
+import { Schedule } from "../wanted/Schedule";
 import { Wanted } from "../wanted/Wanted";
 import type { WantedStore } from "../wanted/store";
 import { About } from "./About";
@@ -18,7 +20,7 @@ import { NotSaved } from "./NotSaved";
 export type Section = "general" | "models" | "wanted" | "applicant" | "mailbox" | "about";
 
 type Group = { title: string; items: readonly { section: Section; icon: IconName }[] };
-type Props = { shell: Ready; applicant: ApplicantStore; models: ModelsStore; wanted: WantedStore; mailbox: MailboxStore; applications: ApplicationsStore; usage: UsageStore; wide: boolean; section: Section; open: (section: Section) => void };
+type Props = { shell: Ready; discover: DiscoverStore; applicant: ApplicantStore; models: ModelsStore; wanted: WantedStore; mailbox: MailboxStore; applications: ApplicationsStore; usage: UsageStore; wide: boolean; section: Section; open: (section: Section) => void };
 
 function Sections({ shell: { t, system }, section, open }: Pick<Props, "shell" | "section" | "open">) {
   const groups: readonly Group[] = [
@@ -55,7 +57,7 @@ function Sections({ shell: { t, system }, section, open }: Pick<Props, "shell" |
   );
 }
 
-export function Settings({ shell, applicant, models, wanted, mailbox, applications, usage, wide, section, open }: Props) {
+export function Settings({ shell, discover, applicant, models, wanted, mailbox, applications, usage, wide, section, open }: Props) {
   const { t, unsaved } = shell;
   const title = t(`settings.${section}`);
   const details = useSyncExternalStore(applicant.subscribe, applicant.read);
@@ -80,6 +82,7 @@ export function Settings({ shell, applicant, models, wanted, mailbox, applicatio
           {section === "wanted" && (
             <>
               <Wanted shell={shell} store={wanted} models={models} fix={() => open("models")} />
+              <Schedule shell={shell} store={wanted} discover={discover} />
               <p className="text-[12.5px] text-ink3">{t("wanted.next_scan")}</p>
             </>
           )}

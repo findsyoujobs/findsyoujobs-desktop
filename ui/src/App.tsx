@@ -61,7 +61,7 @@ function Main({ shell, discover, applicant, applications, resume, models, wanted
     case "applicant":
     case "mailbox":
     case "about":
-      return <Settings shell={shell} applicant={applicant} models={models} wanted={wanted} mailbox={mailbox} applications={applications} usage={usage} wide={wide} section={place} open={open} />;
+      return <Settings shell={shell} discover={discover} applicant={applicant} models={models} wanted={wanted} mailbox={mailbox} applications={applications} usage={usage} wide={wide} section={place} open={open} />;
   }
 }
 

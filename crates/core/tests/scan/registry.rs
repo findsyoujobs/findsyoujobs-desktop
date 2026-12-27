@@ -313,6 +313,8 @@ async fn the_end_of_a_scan_counts_the_boards_that_failed_and_the_next_scan_reads
     assert_eq!(
         app.last_scan().await?,
         json!({
+            "read": 1,
+            "new_jobs": 1,
             "unread": [of_meesho, of_stripe],
             "read_none": false,
             "not_wanted": 0,
@@ -328,6 +330,8 @@ async fn the_end_of_a_scan_counts_the_boards_that_failed_and_the_next_scan_reads
     assert_eq!(
         app.last_scan().await?,
         json!({
+            "read": 2,
+            "new_jobs": 1,
             "unread": [of_meesho],
             "read_none": false,
             "not_wanted": 0,
@@ -375,6 +379,8 @@ async fn a_scan_counts_the_jobs_it_kept_as_new_and_the_others_as_not_wanted() ->
     assert_eq!(
         app.last_scan().await?,
         json!({
+            "read": 2,
+            "new_jobs": 2,
             "unread": [],
             "read_none": false,
             "not_wanted": 3,

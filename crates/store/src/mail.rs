@@ -32,8 +32,6 @@ const CONNECT: &str = "INSERT INTO mail_account (id, address, host, port, connec
     ON CONFLICT (id) DO UPDATE SET port = ?3, connected_at = ?4, asked_at = NULL, error_code = NULL";
 const IS_SAME: &str = "SELECT EXISTS (SELECT 1 FROM mail_account WHERE address = ?1 AND host = ?2)";
 const PICK: &str = "UPDATE mail_account SET is_picked = 1, only_folder = ?1, asked_at = NULL";
-const IS_OPEN: &str = "SELECT EXISTS (SELECT 1 FROM operations
-    WHERE kind = ?1 AND state IN ('queued', 'running', 'waiting'))";
 const ASK: &str = "UPDATE mail_account SET asked_at = ?1";
 const CHECKED: &str = "UPDATE mail_account SET error_code = ?2,
     read_at = CASE WHEN ?2 IS NULL THEN ?1 ELSE read_at END";
@@ -114,7 +112,6 @@ pub(crate) const STATEMENTS: &[&str] = &[
     CONNECT,
     IS_SAME,
     PICK,
-    IS_OPEN,
     ASK,
     CHECKED,
     FORGET_ACCOUNT,
@@ -338,11 +335,6 @@ pub fn pick(db: &Connection, reads: &Reads) -> Result<(), StoreError> {
     };
     db.execute(PICK, [folder])?;
     Ok(())
-}
-
-/// Whether an operation of `kind` waits or runs.
-pub fn is_open(db: &Connection, kind: &str) -> Result<bool, StoreError> {
-    Ok(db.query_row(IS_OPEN, [kind], |row| row.get(0))?)
 }
 
 /// Keeps that a check was asked for now, so the next one comes 10 minutes later.

@@ -15,11 +15,12 @@ use findsyoujobs_core::identity;
 use findsyoujobs_core::mail;
 use findsyoujobs_core::runner::dispatch_loop;
 use findsyoujobs_core::scan;
+use findsyoujobs_core::schedule;
 use findsyoujobs_store::{Store, ops};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tauri::ipc::{InvokeBody, Request};
-use tauri::{App, AppHandle, Builder, Context, Emitter, RunEvent, Runtime, State};
+use tauri::{App, AppHandle, Builder, Context, Emitter, RunEvent, Runtime, State, WindowEvent};
 use tokio::sync::broadcast;
 use tokio::sync::broadcast::error::RecvError;
 
@@ -154,16 +155,27 @@ pub fn start<R: Runtime>(
     })?;
     let (tools, clock) = (Arc::clone(&ctx.tools), Arc::clone(&ctx.clock));
     tauri::async_runtime::spawn(mail::watch(ctx.clone()));
+    tauri::async_runtime::spawn(schedule::watch(ctx.clone()));
     tauri::async_runtime::spawn(dispatch_loop(ctx));
     #[cfg(unix)]
     tauri::async_runtime::spawn(signals::quit_on(signals, app.handle().clone()));
-    app.run(move |_, event| {
-        if let RunEvent::Exit = event {
+    app.run(move |_, event| match event {
+        RunEvent::WindowEvent { event, .. } => wake_on_focus(&clock, &event),
+        RunEvent::Exit => {
             if let Err(error) = store.close() {
                 eprintln!("the store did not close: {error}");
             }
             tauri::async_runtime::block_on(tools.quit(&clock));
         }
+        _ => {}
     });
     Ok(())
+}
+
+/// Makes every wait on a due time look at the clock again when a window gets the focus. A timer stands
+/// still while a Mac sleeps, so work that fell due in a sleep starts when the user comes back.
+pub fn wake_on_focus(clock: &Clock, event: &WindowEvent) {
+    if let WindowEvent::Focused(true) = event {
+        clock.wake();
+    }
 }

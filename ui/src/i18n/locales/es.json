@@ -46,6 +46,10 @@
     "never": "Aún no hay ninguna búsqueda",
     "updated": "Actualizado: {{when}}",
     "scan_failed": "La búsqueda falló: {{when}}",
+    "next_scan": "Próxima búsqueda: {{when}}.",
+    "next_open": "La próxima búsqueda empieza cuando abras la app.",
+    "next_press": "La próxima búsqueda empieza cuando pulses «{{scan}}».",
+    "by_schedule": "El horario inició esta búsqueda.",
     "scan_broke": "La búsqueda del {{when}} falló",
     "interrupted": "La app se cerró durante la búsqueda.",
     "no_network": "La app no pudo conectarse a ninguna bolsa de empleo. Revisa tu red.",
@@ -475,7 +479,17 @@
     "add_word": "Añade una palabra",
     "unopened": "Tu búsqueda de empleo no se abrió",
     "unsaved": "Tu búsqueda de empleo no se guardó",
-    "next_scan": "Se guarda cuando lo cambias. Los empleos que no encajan salen de tu lista al momento, y la próxima búsqueda encuentra otros."
+    "next_scan": "Se guarda cuando lo cambias. Los empleos que no encajan salen de tu lista al momento, y la próxima búsqueda encuentra otros.",
+    "how_often": "Con qué frecuencia",
+    "look": "Buscar empleos nuevos",
+    "last_scan": "Fuentes leídas en la última búsqueda: {{number}}, en {{time}}. Empleos nuevos: {{found}}.",
+    "every": {
+      "hour": "Cada hora",
+      "four_hours": "Cada 4 horas",
+      "day": "Cada día",
+      "app_open": "Al abrir la app",
+      "off": "Nunca"
+    }
   },
   "settings": {
     "sections": "Secciones de ajustes",
