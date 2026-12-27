@@ -149,8 +149,7 @@ fn r2_2_reopening_the_latest_version_changes_no_byte() -> Outcome {
 fn r2_2_every_migration_file_runs_in_the_order_of_its_number() -> Outcome {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("migrations");
     let mut files = Vec::new();
-    let numbers = (1..=28).chain(31..);
-    for (name, number) in names(&folder)?.into_iter().zip(numbers) {
+    for (name, number) in names(&folder)?.into_iter().zip(1..) {
         assert!(name.starts_with(&format!("{number:04}_")), "{name}");
         files.push(fs::read_to_string(folder.join(&name))?);
     }
