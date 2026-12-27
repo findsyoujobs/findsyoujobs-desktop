@@ -94,7 +94,9 @@
     "hidden": "Vagas que seus filtros escondem: {{number}}",
     "show_hidden": "Mostrar essas vagas",
     "unclear": {
-      "number": "Vagas com local incerto: {{number}}",
+      "number": "Vagas: {{clear}}, e {{number}} com local incerto",
+      "only": "Vagas com local incerto: {{number}}",
+      "unread": "Destas, o app ainda não leu: {{number}}",
       "hide": "Esconder essas vagas",
       "show": "Mostrar vagas com local incerto",
       "none": "Sem locais incertos",

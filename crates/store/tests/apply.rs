@@ -534,7 +534,7 @@ fn a_form_the_candidate_took_over_or_stopped_goes_on_by_no_answer_and_no_restart
 }
 
 /// The version before the questions of a run had a table of their own.
-const NO_ASKS: usize = 28;
+const NO_ASKS: usize = 29;
 
 fn old_run(db: &Connection, run: &str, id: &str, status: &str, detail: &str) -> Outcome {
     let job = ManualJob {

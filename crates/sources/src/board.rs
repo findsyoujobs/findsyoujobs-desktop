@@ -382,6 +382,9 @@ pub(crate) fn place(
     joined([city, region, country].into_iter().flatten(), ", ")
 }
 
+/// Ends the place text of a job whose places come from its link or its offices. They never prove that it has no other.
+pub(crate) const PERHAPS_MORE: &str = "possibly more locations";
+
 /// The place text. When it names no place, as "Remote" does, it gets the one that the board states beside it.
 /// "Anywhere" needs none.
 pub(crate) fn place_beside(text: String, stated: String) -> String {

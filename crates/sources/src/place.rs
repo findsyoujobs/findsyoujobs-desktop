@@ -84,6 +84,7 @@ const NOT_A_PLACE: &[&str] = &[
     "województwo",
     "work",
     "zone",
+    "zones",
 ];
 
 /// Whether a posting's place text may name a place. "Remote", "Hybrid; In-Office" and "N/A" name none.

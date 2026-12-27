@@ -8,11 +8,11 @@ use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
 use crate::jobs::{self, Job, JobInput};
 use crate::places;
-use crate::scan::{refresh, scanned};
+use crate::scan::{is_silent, refresh, scanned};
 use crate::search;
 
 /// The job with its text, which the app reads from the job's own board when it keeps none. What the board says of the
-/// job now can bring it into the list.
+/// job now can bring it into the list. When the page gives no text, the app keeps why.
 pub async fn read(ctx: Ctx, input: JobInput) -> Result<Job, CoreError> {
     let id = input.id.clone();
     let found = ctx.store.read(move |db| rows::found(db, Some(&id)));
@@ -25,13 +25,23 @@ pub async fn read(ctx: Ctx, input: JobInput) -> Result<Job, CoreError> {
         );
         let board = Board::find(job.board_url.as_deref().unwrap_or_default())?;
         let posting = search::posting(job)?;
-        let mut posting = board.read_again(posting, &ctx.http).await?;
-        if posting.description.trim().is_empty() {
-            let detail = "the board has no text of the posting";
-            return Err(CoreError::new(ErrorCode::PostingEmpty, detail));
+        let now = ctx.clock.now();
+        let read = match board.read_again(posting, &ctx.http).await {
+            Err(silent) if is_silent(&silent) => return Err(silent.into()),
+            Ok(posting) if posting.description.trim().is_empty() => {
+                let detail = "the board has no text of the posting";
+                Err(CoreError::new(ErrorCode::PostingEmpty, detail))
+            }
+            read => read.map_err(CoreError::from),
+        };
+        if let Err(unread) = &read {
+            let (id, why) = (id.clone(), unread.code().to_string());
+            let keep = move |db: &_| rows::text_failed(db, &id, &why);
+            ctx.store.write(keep).await?;
         }
+        let mut posting = read?;
         posting.company = company;
-        let (index, now) = (places::index().await?, ctx.clock.now());
+        let index = places::index().await?;
         let keep = move |db: &_| {
             refresh(db, &scanned(posting, false, now), now)?;
             rows::page_read(db, url.as_deref(), now, None)?;

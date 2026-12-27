@@ -94,7 +94,9 @@
     "hidden": "絞り込みで隠れている求人: {{number}}",
     "show_hidden": "表示する",
     "unclear": {
-      "number": "場所が不明確な求人: {{number}}",
+      "number": "求人: {{clear}}、ほかに場所が不明確な求人: {{number}}",
+      "only": "場所が不明確な求人: {{number}}",
+      "unread": "うちアプリがまだ読んでいない求人: {{number}}",
       "hide": "隠す",
       "show": "場所が不明確な求人を表示する",
       "none": "場所が不明確な求人を除く",

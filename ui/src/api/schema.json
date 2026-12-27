@@ -2510,7 +2510,13 @@
           "type": "integer"
         },
         "unclear": {
-          "description": "How many jobs of this tab, on every page, have an unclear place. They come after the sure ones.",
+          "description": "How many jobs of this tab, on every page, have an unclear place, also when the query leaves them out. They come\nafter the sure ones.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "unclear_unread": {
+          "description": "How many of the unclear ones have a posting that the app has not read yet.",
           "format": "uint32",
           "minimum": 0,
           "type": "integer"
@@ -2527,6 +2533,7 @@
         "older",
         "hidden",
         "unclear",
+        "unclear_unread",
         "to_score",
         "unfiltered",
         "jobs"

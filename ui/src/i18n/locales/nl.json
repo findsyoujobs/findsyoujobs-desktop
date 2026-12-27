@@ -94,7 +94,9 @@
     "hidden": "Vacatures die je filters verbergen: {{number}}",
     "show_hidden": "Tonen",
     "unclear": {
-      "number": "Vacatures met een onduidelijke plaats: {{number}}",
+      "number": "Vacatures: {{clear}}, en {{number}} met een onduidelijke plaats",
+      "only": "Vacatures met een onduidelijke plaats: {{number}}",
+      "unread": "Daarvan heeft de app nog niet gelezen: {{number}}",
       "hide": "Verbergen",
       "show": "Vacatures met een onduidelijke plaats tonen",
       "none": "Geen onduidelijke plaatsen",

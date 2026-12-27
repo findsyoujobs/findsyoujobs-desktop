@@ -94,7 +94,9 @@
     "hidden": "Offerte nascoste dai tuoi filtri: {{number}}",
     "show_hidden": "Mostrale",
     "unclear": {
-      "number": "Offerte con un luogo non chiaro: {{number}}",
+      "number": "Offerte: {{clear}}, e {{number}} con un luogo non chiaro",
+      "only": "Offerte con un luogo non chiaro: {{number}}",
+      "unread": "Di queste, l'app non ha ancora letto: {{number}}",
       "hide": "Nascondile",
       "show": "Mostra le offerte con un luogo non chiaro",
       "none": "Senza luoghi non chiari",

@@ -94,7 +94,9 @@
     "hidden": "Oferty ukryte przez Twoje filtry: {{number}}",
     "show_hidden": "Pokaż je",
     "unclear": {
-      "number": "Oferty z niejasnym miejscem: {{number}}",
+      "number": "Oferty: {{clear}}, oraz {{number}} z niejasnym miejscem",
+      "only": "Oferty z niejasnym miejscem: {{number}}",
+      "unread": "Z nich aplikacja jeszcze nie przeczytała: {{number}}",
       "hide": "Ukryj je",
       "show": "Pokazuj oferty z niejasnym miejscem",
       "none": "Bez niejasnych miejsc",

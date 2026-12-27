@@ -94,7 +94,9 @@
     "hidden": "被筛选隐藏的职位:{{number}}",
     "show_hidden": "显示这些职位",
     "unclear": {
-      "number": "地点不明确的职位:{{number}}",
+      "number": "职位:{{clear}}，另有 {{number}} 个地点不明确",
+      "only": "地点不明确的职位:{{number}}",
+      "unread": "其中应用尚未读取:{{number}}",
       "hide": "隐藏这些职位",
       "show": "显示地点不明确的职位",
       "none": "不含地点不明确的职位",

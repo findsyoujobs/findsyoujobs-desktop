@@ -94,7 +94,9 @@
     "hidden": "Empleos que ocultan tus filtros: {{number}}",
     "show_hidden": "Mostrarlos",
     "unclear": {
-      "number": "Empleos con un lugar poco claro: {{number}}",
+      "number": "Empleos: {{clear}}, y {{number}} con un lugar poco claro",
+      "only": "Empleos con un lugar poco claro: {{number}}",
+      "unread": "De ellos, la app aún no ha leído: {{number}}",
       "hide": "Ocultarlos",
       "show": "Mostrar empleos con un lugar poco claro",
       "none": "Sin lugares poco claros",
