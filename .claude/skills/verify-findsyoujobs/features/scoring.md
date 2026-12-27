@@ -7,8 +7,9 @@ The app asks the user's AI model how well each job in Discover fits their resume
 - `score-needs` says that the resume or the model is missing, and opens the screen that sets it.
 - `score-count` says how many jobs a run scores and what all calls likely cost together, before the user pays for it.
 - `score-run` shows how far the run is, and stops on a press. The rows keep their places while scores arrive.
-- `score-scan` scores the new jobs of a scan that goes on, after 1 press.
-- `score-ended` says how many jobs a run that ended early scored, how many are left and why.
+- `score-exact` scores the jobs that the bar named at the press, and no job that a scan adds later.
+- `score-more` offers the jobs in sight that a run does not hold, with their own number and price.
+- `score-ended` says how many jobs a run that ended early scored, how many are left and why. It also says how many jobs got no score in 3 tries.
 - `score-badge` shows each job's score at the end of its row.
 - `score-fit` shows the Fit card: the score, the reasons, the gaps, the factors and the whole breakdown.
 - `score-sort` orders the list by score or by date, in both directions.
@@ -51,4 +52,5 @@ Preconditions:
 - Never type a real key, and never leave "Address" empty. A run without the fake server's address pays the real provider for each job.
 - The fake server's score follows the length of the job's title. It says nothing about how well a real model judges.
 - "Score now" scores the jobs of the tab that pass the search and the filters, but none in the closed fold of the older jobs. Open the fold to score those too. Turn a filter on first to score fewer.
-- During a scan the bar says that the scan's new jobs are scored too. They join the run beyond the number that the press named. Press after the scan to score only the named ones.
+- A press scores the jobs that the bar named, and no other. A job that a scan adds during the run shows in the same bar as `Jobs to score:` with its own "Score now". Count the requests of the fake server to check it.
+- The run ends if the work moves to another provider. The bar says why, and the jobs that are left need a new press.
