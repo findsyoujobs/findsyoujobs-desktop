@@ -403,6 +403,56 @@ async fn r5_37_a_job_with_several_places_shows_the_one_in_its_link_and_a_wanted_
     Ok(())
 }
 
+/// The list of Thomson Reuters says nothing of the places. The link names Zug, and the page can name London beside it.
+#[tokio::test]
+async fn r5_37_a_place_that_only_the_link_names_leaves_no_job_out() -> Outcome {
+    let boards = Boards::default();
+    let pages = [
+        (1, Some(json!(["London, United Kingdom"]))),
+        (2, Some(json!([]))),
+        (3, None),
+    ];
+    let listed = pages.each_ref().map(|(number, _)| {
+        json!({ "title": "Pilot", "externalPath": format!("/job/Switzerland-Zug-Zug/Pilot_{number}") })
+    });
+    let list = json!({ "total": 3, "jobPostings": listed }).to_string();
+    boards.set(&format!("{WORKDAY_API}/jobs"), Page::Text(list));
+    for (number, more) in pages {
+        let page = more.map_or(Page::Cut, |more| {
+            let info = json!({
+                "jobDescription": "You fly.",
+                "location": "Switzerland, Zug, Zug",
+                "additionalLocations": more,
+            });
+            Page::Text(json!({ "jobPostingInfo": info }).to_string())
+        });
+        boards.set(
+            &format!("{WORKDAY_API}/job/Switzerland-Zug-Zug/Pilot_{number}"),
+            page,
+        );
+    }
+    let app = App::open(boards).await?;
+    app.follow(&[WORKDAY]).await?;
+    let london = json!([{ "geonames_id": 2_643_743, "label": "London", "kind": "city" }]);
+    app.call(
+        "prefs.save",
+        json!({ "titles": ["Pilot"], "places": london }),
+    )
+    .await?;
+    let listed = [
+        ("Switzerland, Zug, Zug; London, United Kingdom", "sure"),
+        ("Switzerland Zug Zug; possibly more locations", "unclear"),
+    ];
+    let left_out = [("Switzerland, Zug, Zug", "sure")];
+    for _ in 0..2 {
+        app.scan().await?;
+        assert_eq!(app.states(json!({})).await?, are(&listed));
+        let left = app.states(json!({ "tab": "left_out" })).await?;
+        assert_eq!(left, are(&left_out));
+    }
+    Ok(())
+}
+
 #[tokio::test]
 async fn r5_37_an_update_reads_the_places_that_the_stored_links_name() -> Outcome {
     let folder = TempDir::new()?;
@@ -438,11 +488,11 @@ async fn r5_37_an_update_reads_the_places_that_the_stored_links_name() -> Outcom
         ("", "unclear"),
         ("", "unread"),
         ("", "unread"),
-        ("California - San Jose; multiple locations", "unclear"),
-        ("India Pune; multiple locations", "sure"),
+        ("California - San Jose; possibly more locations", "unclear"),
+        ("India Pune; possibly more locations", "sure"),
         ("Pune, India", "sure"),
-        ("SGP Killiney; multiple locations", "unclear"),
-        ("San Francisco, CA; multiple locations", "unclear"),
+        ("SGP Killiney; possibly more locations", "unclear"),
+        ("San Francisco, CA; possibly more locations", "unclear"),
     ];
     assert_eq!(states, are(&listed));
     let found = app.states(json!({ "search": "san jose" })).await?;

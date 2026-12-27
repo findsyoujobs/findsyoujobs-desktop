@@ -1,6 +1,6 @@
 UPDATE jobs SET
-  location_text = linked.place || '; multiple locations',
-  search_text = search_text || ' ' || lower(replace(replace(linked.place, ',', ''), ' -', '')) || ' multiple locations'
+  location_text = linked.place || '; possibly more locations',
+  search_text = search_text || ' ' || lower(replace(replace(linked.place, ',', ''), ' -', '')) || ' possibly more locations'
 FROM (
   SELECT job, replace(replace(replace(replace(replace(
     substr(path, 1, instr(path, '/') - 1), '---', ' / '), '--', ', '), '-', ' '), '_', ' '), ' / ', ' - ') AS place

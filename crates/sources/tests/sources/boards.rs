@@ -472,9 +472,11 @@ async fn a_place_text_that_names_no_place_gets_the_one_that_the_board_states_bes
     Ok(())
 }
 
-/// A list says "2 Locations" and not which. The link names the first one.
+/// A list says "2 Locations" and not which, or it says nothing of the places. The link names the first one, and it is no
+/// proof that the job has no other.
 #[tokio::test]
-async fn a_workday_job_with_several_places_gets_the_one_that_its_link_names() -> Checked {
+async fn a_workday_job_whose_list_names_no_place_gets_the_one_in_its_link_and_a_word_of_others()
+-> Checked {
     let api = "nvidia.wd5.myworkdayjobs.com/wday/cxs/nvidia/jobs/jobs";
     for (link, listed, reads) in [
         (
@@ -497,7 +499,12 @@ async fn a_workday_job_with_several_places_gets_the_one_that_its_link_names() ->
             Some("2 Locations"),
             "SGP Killiney; 2 Locations",
         ),
-        ("Pune/Pilot_1", None, "Pune"),
+        (
+            "Switzerland-Zug-Zug/Pilot_1",
+            None,
+            "Switzerland Zug Zug; possibly more locations",
+        ),
+        ("Pune/Pilot_1", Some(" "), "Pune; possibly more locations"),
         ("Pune/Pilot_1", Some("Berlin, Germany"), "Berlin, Germany"),
         ("Pune/Pilot_1", Some("Two Locations"), "Two Locations"),
         ("Pilot_1", Some("2 Locations"), ""),

@@ -86,9 +86,9 @@ fn read(address: &Address, reply: &Reply) -> Result<Page, SourceError> {
     let posting = |job: Job| Posting {
         url: Some(format!("{}{}", address.board, job.external_path)),
         title: job.title,
-        location_text: match job.locations_text {
+        location_text: match job.locations_text.filter(|text| !text.trim().is_empty()) {
             Some(text) if !is_number_of_places(&text) => text,
-            count => with_count(linked_place(&job.external_path), count),
+            count => with_others(linked_place(&job.external_path), count),
         },
         posted_text: job.posted_on.unwrap_or_default(),
         ..Posting::default()
@@ -108,10 +108,10 @@ fn linked_place(path: &str) -> Option<String> {
     Some(parts.join(" - "))
 }
 
-fn with_count(place: Option<String>, count: Option<String>) -> String {
-    place.map_or_else(String::new, |place| {
-        places([place].into_iter().chain(count))
-    })
+/// The place of a link, with the words that say how many places the job has. No link proves that it has only 1.
+fn with_others(place: Option<String>, count: Option<String>) -> String {
+    let others = count.unwrap_or_else(|| "possibly more locations".to_string());
+    place.map_or_else(String::new, |place| places([place, others]))
 }
 
 fn is_number_of_places(text: &str) -> bool {

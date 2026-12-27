@@ -457,7 +457,7 @@ async fn a_job_with_no_place_and_no_text_is_kept() -> Checked {
                 shape.source
             );
             let linked = match shape.source {
-                "workday" => "Israel Tel Aviv",
+                "workday" => "Israel Tel Aviv; possibly more locations",
                 _ => "",
             };
             assert_eq!(
