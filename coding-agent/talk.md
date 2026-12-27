@@ -6,30 +6,24 @@
 
 ## Where things stand
 
-**2026-12-27, `main` at `1c1cfcc`.** The launched app is this build. Real clicks opened every screen: [the click record][clicks]. The app holds 1,056 jobs and shows 872.
+**2026-12-27, paused at the maintainer's word.** `main` is at `3775ddc`, and the launched app is that build. No agent runs, no pull request is open and the merge queue is empty. [The click record][clicks] shows every screen.
 
-**Built and merged.** Onboarding, Discover with 4 boards, the place rule with its 4 states, "Left out" with its reason and "Bring it back", My resume, Applications as an empty list, Usage, and Settings with 6 sections. AI models has 1 box per company. Claude Code on a plan works under Anthropic, and every company has an API key row. Pull requests 40 to 45 landed these.
+**In the launched app.** Claude Code is connected on the maintainer's plan, with 4 model calls at $0.00. 1 application, for Snowflake, waits for 3 answers on work authorization. Its card says "Resume ready" and "Queued" and does not say what it waits for. The applications branch fixes that.
 
-**Built, not merged.**
+**Branches on `public`, none merged. Resume in this order.**
 
-- Scoring of the jobs in sight: branch `feat/score-what-is-in-sight`. Its verifier is running.
-- Applications that go on after the user answers: branch `feat/apply-goes-on-after-answers-on-main`. Its verifier found 3 defects, and the fix is in work as `feat/apply-answers-per-form`.
-- Places a link names (SRI-102): branch `fix/sri-102-places`. Its verifier found 8 real London jobs left out, and the fix is in work.
-- The answer gate (SRI-83): branches `fix/sri-83-gate-a` to `-d`. It invents 0 legal facts in 251 forms and pauses 46% of 928 forms. It stays out until onboarding asks place, relocation and right to work 1 time.
+1. `feat/apply-answers-on-main` at `f9976010`: applications say what they need and go on after the last answer. The builder reports 12 fix items done. It holds migrations 30 to 32. Next: a blind verifier with a countersign of `features/applications.md`, then a pull request. The verifier's brief must cover a folder at version 29 with 1 run that waits for 3 answers.
+2. `wip/score-cap-paused` at `d1dfa37e`: the price on the Score bar is a cap the run keeps. Half done. 1 test fails, `r3_6_no_job_that_waits_starts_a_call_once_the_plan_is_used_up`, 8 against 12. Next: find that cause, run the gates, then a blind verifier. The parent `feat/score-exactly-what-the-bar-named` at `4f1efccc` failed only on the price.
+3. `feat/scan-on-a-schedule` at `cbc059ea`: a scan every hour, 4 hours, day, on each app open, or never. The builder reports all gates pass but the reach check, which did not finish. It adds a migration 0030, which must take the next free number. Next: the reach check, a blind verifier, a pull request.
+4. `fix/sri-83-gate-a` to `-d`: the answer gate. It invents 0 legal facts in 251 forms and pauses 46% of 928 forms. `main` still lets an AI model answer a legal question, so this is the most important hole. Next: rebase on the applications branch, ask place, relocation and right to work 1 time in onboarding, then verify.
 
-**Migrations.** `main` holds 1 to 28. Applications take 29 and 30. SRI-102 takes the next free number when it merges.
+**Not built.** [The gap report][gaps] ranks 28 gaps. After the 4 branches: the email code from the mailbox, the live page view, taking control of a stopped form, then autopilot.
 
-**Not built.** [The gap report][gaps] ranks 28 gaps in 53 planned screens. The order after the 3 branches above: a scan on a schedule, the email code from the mailbox, the live page view, taking control of a stopped form, then autopilot.
+**Follow-ups filed.** SRI-98, 99, 103, 104, 105 and 106.
 
-**Waits for the maintainer.** None blocks the build.
+**Waits for the maintainer.** None blocks the build: the first real form submit (SRI-73), the first read of a real mailbox (SRI-72), and the registration of the app with Google and Microsoft.
 
-- The first Connect press in AI models. It sends 1 real prompt on the maintainer's plan (SRI-74).
-- The first real form submit (SRI-73) and the first read of a real mailbox (SRI-72).
-- The registration of the app with Google and Microsoft, for mail sign-in.
-
-**Follow-ups filed.** SRI-98, SRI-99 and SRI-103.
-
-**Next task.** Merge scoring when its verifier passes. Verify the 2 fixes in work, then merge applications first and SRI-102 second.
+**Next task.** Start the blind verifier for `feat/apply-answers-on-main`.
 
 ## Open, I need your call
 
