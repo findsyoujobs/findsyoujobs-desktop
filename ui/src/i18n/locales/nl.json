@@ -198,7 +198,12 @@
       "going": "Bezig met scoren, {{done}} van {{total}} vacatures",
       "stop": "Stoppen",
       "stopped": "Het scoren is gestopt",
-      "kept": "De scores die je hebt, blijven.",
+      "tally": "Gescoord: {{scored}}. Over: {{left}}.",
+      "by_user": "Je hebt het scoren gestopt.",
+      "by_quit": "De app sloot tijdens enkele aanroepen.",
+      "by_failure": "Enkele aanroepen gaven geen score.",
+      "joins": "De nieuwe vacatures van deze zoekactie krijgen ook een score, met elk 1 aanroep.",
+      "sort_again": "Lijst opnieuw sorteren",
       "no_resume": "Om vacatures te scoren heeft de app je cv nodig.",
       "add_resume": "Mijn cv openen",
       "no_model": "Om vacatures te scoren heeft de app een AI-model nodig.",
@@ -582,6 +587,10 @@
       "covered": "Je abonnement dekt elke aanroep.",
       "free": "Elke aanroep is gratis.",
       "unknown": "Met een abonnement kost een aanroep alleen extra als het abonnement op is. Als je voor elke aanroep betaalt, kost hij waarschijnlijk minder dan {{cost}}."
+    },
+    "all_cost": {
+      "per_call": "Elke aanroep kost waarschijnlijk minder dan {{cost}}, en alle samen minder dan {{total}}.",
+      "limit": "Als de uitgaven van vandaag {{limit}} bereiken, wacht het scoren."
     },
     "open_keys": "Sleutels van {{name}} openen",
     "refused": "{{name}} weigerde deze sleutel.",

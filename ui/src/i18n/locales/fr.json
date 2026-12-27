@@ -198,7 +198,12 @@
       "going": "Évaluation en cours, {{done}} offres sur {{total}}",
       "stop": "Arrêter",
       "stopped": "L'évaluation s'est arrêtée",
-      "kept": "Les scores déjà obtenus restent.",
+      "tally": "Évaluées : {{scored}}. Restantes : {{left}}.",
+      "by_user": "Vous avez arrêté l'évaluation.",
+      "by_quit": "L'application s'est fermée pendant certains appels.",
+      "by_failure": "Certains appels n'ont donné aucune note.",
+      "joins": "Les nouvelles offres de cette recherche sont aussi évaluées, avec 1 appel chacune.",
+      "sort_again": "Trier à nouveau la liste",
       "no_resume": "Pour évaluer les offres, l'app a besoin de votre CV.",
       "add_resume": "Ouvrir Mon CV",
       "no_model": "Pour évaluer les offres, l'app a besoin d'un modèle d'IA.",
@@ -582,6 +587,10 @@
       "covered": "Votre forfait couvre chaque appel.",
       "free": "Chaque appel est gratuit.",
       "unknown": "Avec un forfait, un appel ne coûte un supplément que si le forfait est épuisé. Si vous payez chaque appel, il coûte probablement moins de {{cost}}."
+    },
+    "all_cost": {
+      "per_call": "Chaque appel coûte probablement moins de {{cost}}, et tous ensemble moins de {{total}}.",
+      "limit": "Si les dépenses du jour atteignent {{limit}}, l'évaluation attend."
     },
     "open_keys": "Ouvrir les clés {{name}}",
     "refused": "{{name}} a refusé cette clé.",

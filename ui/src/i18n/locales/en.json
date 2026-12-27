@@ -198,7 +198,12 @@
       "going": "Scoring, {{done}} of {{total}} jobs",
       "stop": "Stop",
       "stopped": "Scoring stopped",
-      "kept": "The scores you have stay.",
+      "tally": "Scored: {{scored}}. Left: {{left}}.",
+      "by_user": "You stopped scoring.",
+      "by_quit": "The app closed during some calls.",
+      "by_failure": "Some calls gave no score.",
+      "joins": "The new jobs of this scan are scored too, 1 call each.",
+      "sort_again": "Sort the list again",
       "no_resume": "To score jobs, the app needs your resume.",
       "add_resume": "Open My resume",
       "no_model": "To score jobs, the app needs an AI model.",
@@ -582,6 +587,10 @@
       "covered": "Your plan covers each call.",
       "free": "Each call costs nothing.",
       "unknown": "On a plan, a call costs extra only if the plan is used up. If you pay for each call, it likely costs less than {{cost}}."
+    },
+    "all_cost": {
+      "per_call": "Each call likely costs less than {{cost}}, and all of them together less than {{total}}.",
+      "limit": "If today's spend reaches {{limit}}, scoring waits."
     },
     "open_keys": "Open {{name}} keys",
     "refused": "{{name}} refused this key.",

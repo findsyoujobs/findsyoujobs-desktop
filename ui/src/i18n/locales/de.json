@@ -198,7 +198,12 @@
       "going": "Bewertung läuft, {{done}} von {{total}} Jobs",
       "stop": "Anhalten",
       "stopped": "Bewertung angehalten",
-      "kept": "Deine bisherigen Bewertungen bleiben.",
+      "tally": "Bewertet: {{scored}}. Übrig: {{left}}.",
+      "by_user": "Du hast die Bewertung angehalten.",
+      "by_quit": "Die App wurde während einiger Aufrufe geschlossen.",
+      "by_failure": "Einige Aufrufe ergaben keine Bewertung.",
+      "joins": "Die neuen Jobs dieser Suche werden auch bewertet, je 1 Aufruf.",
+      "sort_again": "Liste neu sortieren",
       "no_resume": "Um Jobs zu bewerten, braucht die App deinen Lebenslauf.",
       "add_resume": "Mein Lebenslauf öffnen",
       "no_model": "Um Jobs zu bewerten, braucht die App ein KI-Modell.",
@@ -582,6 +587,10 @@
       "covered": "Dein Tarif deckt jeden Aufruf ab.",
       "free": "Jeder Aufruf ist kostenlos.",
       "unknown": "Mit einem Tarif kostet ein Aufruf nur dann extra, wenn der Tarif aufgebraucht ist. Wenn du für jeden Aufruf zahlst, kostet er wahrscheinlich weniger als {{cost}}."
+    },
+    "all_cost": {
+      "per_call": "Jeder Aufruf kostet wahrscheinlich weniger als {{cost}}, alle zusammen weniger als {{total}}.",
+      "limit": "Wenn die Ausgaben von heute {{limit}} erreichen, wartet die Bewertung."
     },
     "open_keys": "Schlüssel bei {{name}} öffnen",
     "refused": "{{name}} hat diesen Schlüssel abgelehnt.",

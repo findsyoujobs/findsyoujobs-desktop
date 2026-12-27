@@ -198,7 +198,12 @@
       "going": "Puntuando, {{done}} de {{total}} empleos",
       "stop": "Detener",
       "stopped": "La puntuación se detuvo",
-      "kept": "Las puntuaciones que tienes se conservan.",
+      "tally": "Puntuados: {{scored}}. Quedan: {{left}}.",
+      "by_user": "Detuviste la puntuación.",
+      "by_quit": "La app se cerró durante algunas llamadas.",
+      "by_failure": "Algunas llamadas no dieron puntuación.",
+      "joins": "Los empleos nuevos de esta búsqueda también se puntúan, con 1 llamada cada uno.",
+      "sort_again": "Ordenar la lista de nuevo",
       "no_resume": "Para puntuar empleos, la app necesita tu currículum.",
       "add_resume": "Abrir Mi currículum",
       "no_model": "Para puntuar empleos, la app necesita un modelo de IA.",
@@ -582,6 +587,10 @@
       "covered": "Tu plan cubre cada llamada.",
       "free": "Cada llamada es gratis.",
       "unknown": "Con un plan, una llamada solo cuesta más si el plan está agotado. Si pagas por cada llamada, probablemente cuesta menos de {{cost}}."
+    },
+    "all_cost": {
+      "per_call": "Cada llamada probablemente cuesta menos de {{cost}}, y todas juntas menos de {{total}}.",
+      "limit": "Si el gasto de hoy llega a {{limit}}, la puntuación espera."
     },
     "open_keys": "Abrir las claves de {{name}}",
     "refused": "{{name}} rechazó esta clave.",

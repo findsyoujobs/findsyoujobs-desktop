@@ -1,5 +1,5 @@
 import { call, on } from "../api/client";
-import type { FollowedBoard, FollowedSource, Job, JobList, JobQuery, JobSort, JobTab, LastScan, Operation, Scoring, Workplace } from "../api/types";
+import type { FollowedBoard, FollowedSource, Job, JobList, JobQuery, JobRow, JobSort, JobTab, LastScan, Operation, Scoring, Workplace } from "../api/types";
 
 const page = 100;
 
@@ -27,8 +27,11 @@ export type Detail = { id: string } & ({ phase: "loading" } | { phase: "unopened
 export type Act = "open" | "read" | "trash" | "restore" | "different" | "scan" | "apply" | "score" | "stop" | "rescore";
 export type Failed = { act: Act; error: unknown };
 
-/** `started` is the job whose application the user starts or started here, so its pane stays. */
-export type DiscoverState = { jobs: Jobs; view: View; detail: Detail | undefined; failed: Failed | undefined; started: string | undefined; hushed: boolean };
+/**
+ * `started` is the job whose application the user starts or started here, so its pane stays. While the list `isHeld`,
+ * the rows that the user sees keep their places, because scores arrive.
+ */
+export type DiscoverState = { jobs: Jobs; view: View; detail: Detail | undefined; failed: Failed | undefined; started: string | undefined; hushed: boolean; isHeld: boolean };
 export type DiscoverStore = {
   read: () => DiscoverState;
   subscribe: (changed: () => void) => () => void;
@@ -54,6 +57,8 @@ export type DiscoverStore = {
   /** Puts a title in the place of another in the job search, and scans. */
   swapTitle: (title: string, other: string) => void;
   score: () => void;
+  /** Puts the rows that kept their places in order again. */
+  sortAgain: () => void;
   stopScoring: () => void;
   rescore: (id: string) => void;
 };
@@ -82,6 +87,16 @@ function scansOf(operations: readonly Operation[]): Scans {
   };
 }
 
+/** Tells if the older jobs wait in a fold. A tab with only older jobs shows them. */
+export function folds({ older, counts }: JobList, { tab }: View): boolean {
+  return older > 0 && older < counts[tab];
+}
+
+/** The jobs of the list that have a row, without those in the closed fold. */
+export function inSight(list: JobList, view: View): JobRow[] {
+  return view.older || !folds(list, view) ? list.jobs : list.jobs.filter((job) => !job.is_older);
+}
+
 /** Tells if a job of this tab is under "Left out" now, because its page or a new job search says that it misses a part. */
 export function leaves({ misses }: Job, tab: JobTab): boolean {
   return misses !== null && (tab === "all" || tab === "new");
@@ -97,6 +112,7 @@ export function startDiscover(tracked: () => void): DiscoverStore {
     failed: undefined,
     started: undefined,
     hushed: false,
+    isHeld: false,
   };
   let rows = page;
   let listening = false;
@@ -114,6 +130,13 @@ export function startDiscover(tracked: () => void): DiscoverStore {
     }
   }
 
+  /** The list to ask for. Held rows come first, in the order that the user sees. */
+  function wantedList(): JobQuery {
+    const { jobs, view, isHeld } = state;
+    const asked = query(view, rows);
+    return isHeld && jobs.phase === "shown" ? { ...asked, shown: inSight(jobs.list, view).map(({ id }) => id) } : asked;
+  }
+
   async function loadOnce(): Promise<void> {
     const { view } = state;
     const hasArrived = arrives;
@@ -126,13 +149,13 @@ export function startDiscover(tracked: () => void): DiscoverStore {
         listening = true;
       }
       const [list, { operations }, { sources, last_scan }, scoring] = await Promise.all([
-        call("jobs.list", query(view, rows)),
+        call("jobs.list", wantedList()),
         call("operations.list", { kind: "scan", limit: 20 }),
         call("sources.list", {}),
         call("scoring.status", {}),
       ]);
       if (view !== state.view) return;
-      show({ jobs: { phase: "shown", list, scans: scansOf(operations), sources, lastScan: last_scan, scoring } });
+      show({ jobs: { phase: "shown", list, scans: scansOf(operations), sources, lastScan: last_scan, scoring }, isHeld: state.isHeld || scoring.run !== null });
       if (list.jobs.length === 0 && shown !== view) show({ detail: undefined });
       shown = view;
       const first = (list.jobs.find((job) => !job.is_older) ?? list.jobs[0])?.id;
@@ -206,6 +229,11 @@ export function startDiscover(tracked: () => void): DiscoverStore {
     tracked();
   }
 
+  async function score(most: number): Promise<void> {
+    const { run } = await call("scoring.run", { jobs: wantedList(), most });
+    if (run !== null) show({ isHeld: true });
+  }
+
   async function swapTitle(title: string, other: string): Promise<void> {
     const { titles } = await call("prefs.get", {});
     await call("prefs.save", { titles: titles.map((each) => (each === title ? other : each)) });
@@ -226,19 +254,19 @@ export function startDiscover(tracked: () => void): DiscoverStore {
       };
     },
     open() {
-      show({ jobs: { phase: "loading" }, view: { ...state.view } });
+      show({ jobs: { phase: "loading" }, view: { ...state.view }, isHeld: false });
       void reload();
     },
     hush: () => show({ hushed: true }),
     refresh() {
       arrives = true;
-      show({ started: undefined });
+      show({ started: undefined, isHeld: false });
       void reload();
     },
     look(change) {
       arrives = true;
       rows = page;
-      show({ view: { ...state.view, ...change } });
+      show({ view: { ...state.view, ...change }, isHeld: false });
       void reload();
     },
     more() {
@@ -275,8 +303,12 @@ export function startDiscover(tracked: () => void): DiscoverStore {
     },
     swapTitle: (title, other) => void act("scan", () => swapTitle(title, other)),
     score() {
-      const { jobs, view } = state;
-      if (jobs.phase === "shown") void act("score", () => call("scoring.run", { jobs: query(view, rows), most: jobs.list.to_score }));
+      const { jobs } = state;
+      if (jobs.phase === "shown") void act("score", () => score(jobs.list.to_score));
+    },
+    sortAgain() {
+      show({ isHeld: false });
+      void reload();
     },
     stopScoring: () => void act("stop", () => call("scoring.stop", {})),
     rescore: (id) => void act("rescore", () => call("scoring.rescore", { id })),

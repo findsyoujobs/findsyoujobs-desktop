@@ -198,7 +198,12 @@
       "going": "Avaliando, {{done}} de {{total}} vagas",
       "stop": "Parar",
       "stopped": "A avaliação parou",
-      "kept": "As notas que você já tem ficam.",
+      "tally": "Avaliadas: {{scored}}. Restantes: {{left}}.",
+      "by_user": "Você parou a avaliação.",
+      "by_quit": "O app fechou durante algumas chamadas.",
+      "by_failure": "Algumas chamadas não deram nota.",
+      "joins": "As vagas novas desta busca também são avaliadas, com 1 chamada cada.",
+      "sort_again": "Ordenar a lista de novo",
       "no_resume": "Para avaliar vagas, o app precisa do seu currículo.",
       "add_resume": "Abrir Meu currículo",
       "no_model": "Para avaliar vagas, o app precisa de um modelo de IA.",
@@ -582,6 +587,10 @@
       "covered": "Seu plano cobre cada chamada.",
       "free": "Cada chamada é grátis.",
       "unknown": "Com um plano, uma chamada só custa a mais se o plano estiver esgotado. Se você paga por chamada, ela provavelmente custa menos de {{cost}}."
+    },
+    "all_cost": {
+      "per_call": "Cada chamada provavelmente custa menos de {{cost}}, e todas juntas menos de {{total}}.",
+      "limit": "Se o gasto de hoje chegar a {{limit}}, a avaliação espera."
     },
     "open_keys": "Abrir as chaves de {{name}}",
     "refused": "{{name}} recusou esta chave.",

@@ -39,18 +39,31 @@ export function joined(...parts: readonly string[]): string {
 }
 
 /** A hold that ends only when the user does something, or sooner if they do, or that costs them a day when they do not. */
-function needsTheUser({ reason, until }: Hold): boolean {
+export function needsTheUser({ reason, until }: Hold): boolean {
   return isLimit(reason) || reason === "auth_failed" || reason === "extra_usage_off" || until === null;
+}
+
+type Place = "usage" | "models";
+
+/** Where the user ends a hold. */
+export function placeOf({ reason }: Hold): Place {
+  return isLimit(reason) ? "usage" : "models";
+}
+
+/** The words of the button that opens a place. */
+export function opens({ t }: Pick<Ready, "t">, place: Place): string {
+  return t(place === "usage" ? "holds.raise" : "discover.score.add_model");
 }
 
 function identity({ reason, provider, model, detail, until }: Hold): string {
   return JSON.stringify([reason, provider, model, detail, isLimit(reason) ? until : null]);
 }
 
-type Open = (place: "usage" | "models") => void;
-type StripProps = { shell: Ready; isWarning?: boolean; title: string; line: string; place: "usage" | "models"; open: Open; hide: () => void };
+type Open = (place: Place) => void;
+type StripProps = { shell: Ready; isWarning?: boolean; title: string; line: string; place: Place; open: Open; hide: () => void };
 
-function Strip({ shell: { t }, isWarning = false, title, line, place, open, hide }: StripProps) {
+function Strip({ shell, isWarning = false, title, line, place, open, hide }: StripProps) {
+  const { t } = shell;
   const ink = isWarning ? "text-warnInk" : "text-bad";
   return (
     <div role="alert" className={`flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-[18px] py-2.5 ${isWarning ? "bg-warnSoft" : "bg-badSoft"}`}>
@@ -61,7 +74,7 @@ function Strip({ shell: { t }, isWarning = false, title, line, place, open, hide
         <strong className={`font-extrabold ${ink}`}>{title}</strong> {line}
       </p>
       <button type="button" onClick={() => open(place)} className="min-h-[34px] shrink-0 rounded-[9px] bg-acc px-3.5 text-[13px] font-bold text-white">
-        {t(place === "usage" ? "holds.raise" : "discover.score.add_model")}
+        {opens(shell, place)}
       </button>
       <button type="button" aria-label={t("holds.hide")} title={t("holds.hide")} onClick={hide} className="grid size-[34px] shrink-0 place-items-center rounded-[9px] text-ink2">
         <Icon name="x" size={16} />
@@ -79,8 +92,7 @@ function Banner({ shell, hold, summary, open, hide }: BannerProps) {
     ? summary && spentWords(shell, summary, reason === "spend_limit_day" ? "day" : "month")
     : provider && `${[t(`models.name.${provider}`), model].filter((part) => part !== null).join(", ")}.`;
   const waits = waiting === 0 ? "" : t("holds.waiting", { number: count(settings.language, waiting) });
-  const place = isLimit(reason) ? "usage" : "models";
-  return <Strip shell={shell} title={because(shell, hold)} line={joined(about ?? "", goesOn(shell, hold), waits)} place={place} open={open} hide={hide} />;
+  return <Strip shell={shell} title={because(shell, hold)} line={joined(about ?? "", goesOn(shell, hold), waits)} place={placeOf(hold)} open={open} hide={hide} />;
 }
 
 /** Says that the calls of a plan cost extra now. Hidden, it stays away for as long as they do. */

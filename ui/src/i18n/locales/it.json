@@ -198,7 +198,12 @@
       "going": "Valutazione in corso, {{done}} offerte su {{total}}",
       "stop": "Ferma",
       "stopped": "La valutazione si è fermata",
-      "kept": "I punteggi che hai restano.",
+      "tally": "Valutate: {{scored}}. Rimaste: {{left}}.",
+      "by_user": "Hai fermato la valutazione.",
+      "by_quit": "L'app si è chiusa durante alcune chiamate.",
+      "by_failure": "Alcune chiamate non hanno dato un punteggio.",
+      "joins": "Anche le nuove offerte di questa ricerca vengono valutate, con 1 chiamata ciascuna.",
+      "sort_again": "Riordina l'elenco",
       "no_resume": "Per valutare le offerte, l'app ha bisogno del tuo curriculum.",
       "add_resume": "Apri Il mio curriculum",
       "no_model": "Per valutare le offerte, l'app ha bisogno di un modello di IA.",
@@ -582,6 +587,10 @@
       "covered": "Il tuo piano copre ogni chiamata.",
       "free": "Ogni chiamata è gratuita.",
       "unknown": "Con un piano, una chiamata costa di più solo se il piano è esaurito. Se paghi ogni chiamata, costa probabilmente meno di {{cost}}."
+    },
+    "all_cost": {
+      "per_call": "Ogni chiamata costa probabilmente meno di {{cost}}, e tutte insieme meno di {{total}}.",
+      "limit": "Se la spesa di oggi arriva a {{limit}}, la valutazione attende."
     },
     "open_keys": "Apri le chiavi di {{name}}",
     "refused": "{{name}} ha rifiutato questa chiave.",

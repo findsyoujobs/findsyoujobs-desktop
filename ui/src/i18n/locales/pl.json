@@ -198,7 +198,12 @@
       "going": "Trwa ocena, {{done}} z {{total}} ofert",
       "stop": "Zatrzymaj",
       "stopped": "Ocena się zatrzymała",
-      "kept": "Dotychczasowe wyniki zostają.",
+      "tally": "Ocenione: {{scored}}. Pozostało: {{left}}.",
+      "by_user": "Ocenianie zostało przez Ciebie zatrzymane.",
+      "by_quit": "Aplikacja zamknęła się podczas niektórych wywołań.",
+      "by_failure": "Niektóre wywołania nie dały oceny.",
+      "joins": "Nowe oferty z tego wyszukiwania też dostaną ocenę, po 1 wywołaniu na każdą.",
+      "sort_again": "Posortuj listę ponownie",
       "no_resume": "Aby ocenić oferty, aplikacja potrzebuje Twojego CV.",
       "add_resume": "Otwórz Moje CV",
       "no_model": "Aby ocenić oferty, aplikacja potrzebuje modelu AI.",
@@ -582,6 +587,10 @@
       "covered": "Twój plan obejmuje każde wywołanie.",
       "free": "Każde wywołanie jest bezpłatne.",
       "unknown": "W ramach planu wywołanie kosztuje dodatkowo tylko wtedy, gdy plan jest wykorzystany. Jeśli płacisz za każde wywołanie, kosztuje prawdopodobnie mniej niż {{cost}}."
+    },
+    "all_cost": {
+      "per_call": "Każde wywołanie kosztuje prawdopodobnie mniej niż {{cost}}, a wszystkie razem mniej niż {{total}}.",
+      "limit": "Jeśli dzisiejsze wydatki osiągną {{limit}}, ocenianie poczeka."
     },
     "open_keys": "Otwórz klucze {{name}}",
     "refused": "{{name}} odrzuca ten klucz.",
