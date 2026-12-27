@@ -39,6 +39,7 @@ async fn start_of_a_call() -> Result<Value, Box<dyn Error>> {
     rig.folder
         .install(CLAUDE, &json!([call(&lines(&answer(REPLY)))]))?;
     soon(rig.ask()).await??.map_err(|failure| failure.error)?;
+    rig.quit().await?;
     rig.folder.started(CLAUDE, "-p").await
 }
 
@@ -557,7 +558,7 @@ async fn r3_4_a_good_answer_writes_no_problem_to_the_log() -> Outcome {
     for _ in 0..20 {
         soon(rig.ask()).await??.map_err(|failure| failure.error)?;
     }
-    Ok(())
+    rig.quit().await
 }
 
 #[tokio::test]
@@ -572,7 +573,7 @@ async fn r2_42_a_quit_ends_the_tool_with_all_it_started_and_starts_no_other() ->
         let log = rig.folder.log(CLAUDE)?;
         let folder = log[0]["folder"].as_str().ok_or("no folder")?;
         assert!(Path::new(folder).exists());
-        soon(rig.tools.quit()).await?;
+        rig.quit().await?;
         assert!(!Path::new(folder).exists(), "the quit did not wait");
         died.await
     };
