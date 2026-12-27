@@ -839,6 +839,7 @@ async fn r5_37_a_text_that_denies_or_only_mentions_a_wanted_place_is_never_sure(
         (
             "united states",
             &[
+                "MI, Milano, Berlin",
                 "Remote (non-US)",
                 "Remote - outside US",
                 "Remote outside of the US",
@@ -867,6 +868,7 @@ async fn r5_37_a_text_that_denies_or_only_mentions_a_wanted_place_is_never_sure(
             &[
                 "Croydon, PA",
                 "Berlin, Croydon, PA",
+                "Shanghai London",
                 "Greenwich, LA",
                 "Harrow, Jamaica",
                 "London, WA",
@@ -984,6 +986,7 @@ async fn r5_37_the_order_of_2_places_changes_no_answer() -> Outcome {
         ("london", "London", "Berlin", PlaceMatch::Sure),
         ("london", "London", "Luxembourg", PlaceMatch::Sure),
         ("london", "London", "Washington", PlaceMatch::Sure),
+        ("london", "London", "Zug", PlaceMatch::Sure),
         ("mumbai", "Mumbai", "Hong Kong", PlaceMatch::Sure),
         ("mumbai", "Mumbai", "Dubai", PlaceMatch::Sure),
         ("berlin", "Berlin", "New York", PlaceMatch::Sure),
@@ -1009,6 +1012,8 @@ async fn r5_37_the_order_of_2_places_changes_no_answer() -> Outcome {
         ("mumbai", "Mumbai", "Panama", PlaceMatch::Unclear),
         ("london", "Croydon", "PA", PlaceMatch::Unclear),
         ("india", "Delhi", "LA", PlaceMatch::Unclear),
+        ("india", "Delhi", "Montana", PlaceMatch::Unclear),
+        ("united states", "Towson", "MA", PlaceMatch::Unclear),
         ("india", "Delhi", "Texas", PlaceMatch::Unclear),
         ("india", "India", "Texas", PlaceMatch::Unclear),
         ("india", "Karnataka", "Texas", PlaceMatch::Unclear),

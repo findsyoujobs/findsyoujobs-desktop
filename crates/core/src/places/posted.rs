@@ -546,8 +546,10 @@ impl Index {
             outer.is_some_and(is_outside)
                 || next.is_some_and(|next| is_run_on(at, next))
                 || last.is_some_and(|last| is_run_on(last, at))
-                || last.is_some_and(|last| is_state_elsewhere(at, last))
-                || names.len() == 2 && next.is_some_and(|next| is_state_elsewhere(at, next))
+                || [last, next]
+                    .into_iter()
+                    .flatten()
+                    .any(|beside| is_state_elsewhere(at, beside))
         };
         let is_in_a_country = |name: &Name, spot: &Spot| {
             let others = names.iter().filter(|other| !ptr::eq(*other, name));
@@ -646,7 +648,7 @@ impl Index {
             .spots
             .iter()
             .filter(|spot| matches!(spot, Spot::City(_)));
-        let is_a_city = !name.is_code && cities.any(is_its_own);
+        let is_a_city = cities.any(is_its_own);
         let folded = fold(text);
         name.ends_no_address =
             is_a_city || folded == CENTRAL || DIRECTIONS.contains(&folded.as_str());
