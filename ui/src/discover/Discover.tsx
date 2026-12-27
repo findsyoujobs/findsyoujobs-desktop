@@ -294,7 +294,7 @@ function Tally({ words, action, press }: { words: string; action: string; press:
   return (
     <p className="flex items-center gap-2 text-[12.5px] text-ink2">
       {words}
-      <button type="button" aria-label={`${words} ${action}`} onClick={press} className="min-h-[24px] font-bold text-accText">
+      <button type="button" aria-label={`${words} ${action}`} onClick={press} className="min-h-[24px] shrink-0 font-bold text-accText">
         {action}
       </button>
     </p>
