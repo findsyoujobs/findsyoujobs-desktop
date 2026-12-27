@@ -5,7 +5,7 @@ use std::time::UNIX_EPOCH;
 
 use findsyoujobs_store::{MIGRATIONS, prefs};
 
-use super::left_out::{BAMBOO, BAMBOO_API, BAMBOO_PAGE, bamboo_list, bamboo_page};
+use super::left_out::{BAMBOO, BAMBOO_API, BAMBOO_PAGE, bamboo_list, bamboo_page, bamboo_text};
 use super::*;
 
 /// The version of the first build with the "Left out" tab, before any mark for an unclear place.
@@ -350,7 +350,12 @@ async fn r5_37_a_place_that_the_app_has_not_read_yet_is_not_unclear_and_no_filte
 /// The app did read these pages, so "Place not read yet" would be wrong.
 #[tokio::test]
 async fn r5_37_a_place_is_unclear_when_the_page_of_the_job_fails_or_names_none() -> Outcome {
-    for page in [Page::Status(500), Page::Status(404), bamboo_page("")] {
+    for (page, unread) in [
+        (Page::Status(500), 1),
+        (Page::Status(404), 1),
+        (bamboo_page(""), 0),
+        (bamboo_text("", "You fly."), 0),
+    ] {
         let boards = Boards::default();
         boards.set(BAMBOO_API, bamboo_list(""));
         boards.set(BAMBOO_PAGE, page);
@@ -361,6 +366,8 @@ async fn r5_37_a_place_is_unclear_when_the_page_of_the_job_fails_or_names_none()
             .await?;
         app.scan().await?;
         assert_eq!(app.states(json!({})).await?, are(&[("", "unclear")]));
+        let list = app.call("jobs.list", json!({})).await?;
+        assert_eq!(list["unclear_unread"], json!(unread));
         let sure = json!({ "hide_unclear_places": true });
         assert_eq!(app.states(sure).await?, are(&[]));
     }

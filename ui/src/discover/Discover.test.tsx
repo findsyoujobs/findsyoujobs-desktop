@@ -430,6 +430,7 @@ test("R5.33: a search, a tab, a filter and the order each ask the core, and the 
   await user.click(screen.getByRole("button", { name: /^Filters/ }));
   const filters = within(screen.getByRole("dialog", { name: "Filters" }));
   expect(filters.getAllByRole("button", { name: "Any", pressed: true })).toHaveLength(2);
+  expect(filters.queryByText(/^Jobs with an unclear place/), "the core counts no such job").toBeNull();
   await user.click(filters.getByRole("button", { name: "30 days" }));
   await vi.waitFor(() => expect(last()).toMatchObject({ posted_within_days: 30 }));
   await user.click(press("Remove filter: Posted within: 30 days"));
