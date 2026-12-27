@@ -5,7 +5,7 @@ import type { Ready } from "../shell";
 import { Switch } from "../Switch";
 import { chosen, pill } from "../pill";
 import { type DiscoverStore, noFilters, type Shown, type View } from "./store";
-import { count, daysWords } from "./words";
+import { count, daysWords, unclearWords } from "./words";
 
 const spans = [null, 1, 7, 30] as const;
 const scores = [null, 60, 75, 85] as const;
@@ -117,6 +117,7 @@ export function Filters({ shell, store, view, list, wide, close }: Props & { lis
             <Switch on={!view.hideUnclear} turn={(on) => store.look({ hideUnclear: !on })} />
           </label>
           <p className="pt-1.5 text-[12px] text-ink3">{t("discover.unclear.means")}</p>
+          {list.unclear > 0 && <p className="pt-1.5 text-[12px] text-ink3">{unclearWords(t, language, list, 0)}</p>}
         </div>
         <div className="flex items-center gap-2 border-t border-line pt-3">
           <p role="status" className="min-w-0 flex-1 text-[12px] text-ink3">

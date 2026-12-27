@@ -378,6 +378,66 @@ async fn r5_10_the_text_of_a_posting_that_is_gone_fails_by_name_and_moves_nothin
     Ok(())
 }
 
+/// The row then says "Posting did not load", as it does after a scan. A board that does not answer says nothing of the
+/// posting.
+#[tokio::test]
+async fn r5_2_a_posting_that_fails_on_a_click_keeps_its_reason_until_the_app_has_the_text()
+-> Outcome {
+    let boards = Boards::default();
+    boards.set(BAMBOO_API, bamboo_list("Berlin"));
+    let app = App::wanting_a_pilot(boards, BAMBOO).await?;
+    let id = app.first_in("left_out").await?["id"].clone();
+    for (page, code, kept) in [
+        (Page::Cut, ErrorCode::BoardUnreachable, Value::Null),
+        (
+            Page::Status(404),
+            ErrorCode::PostingClosed,
+            json!("posting_closed"),
+        ),
+        (
+            Page::Status(500),
+            ErrorCode::BoardUnreadable,
+            json!("board_unreadable"),
+        ),
+        (
+            Page::Cut,
+            ErrorCode::BoardUnreachable,
+            json!("board_unreadable"),
+        ),
+        (
+            bamboo_text("Berlin", ""),
+            ErrorCode::PostingEmpty,
+            json!("posting_empty"),
+        ),
+    ] {
+        app.boards.set(BAMBOO_PAGE, page);
+        assert_eq!(app.code_of("jobs.read", &id).await, Some(code));
+        let row = app.jobs(json!({ "tab": "left_out" })).await?.remove(0);
+        assert_eq!(row["text_error"], kept);
+    }
+    app.boards.set(BAMBOO_PAGE, bamboo_page("Berlin"));
+    app.call("jobs.read", json!({ "id": id })).await?;
+    let row = app.jobs(json!({ "tab": "left_out" })).await?.remove(0);
+    assert_eq!(row["text_error"], Value::Null);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r5_10_a_left_out_job_that_failed_on_a_click_still_follows_its_board_to_a_wanted_place()
+-> Outcome {
+    let boards = Boards::default();
+    boards.set(BAMBOO_API, bamboo_list("Berlin"));
+    boards.set(BAMBOO_PAGE, Page::Status(500));
+    let app = App::wanting_a_pilot(boards, BAMBOO).await?;
+    let id = app.first_in("left_out").await?["id"].clone();
+    let failed = Some(ErrorCode::BoardUnreadable);
+    assert_eq!(app.code_of("jobs.read", &id).await, failed);
+    app.boards.set(BAMBOO_API, bamboo_list("Pune"));
+    app.scan().await?;
+    assert_eq!(app.places_in("all").await?, ["Pune"]);
+    Ok(())
+}
+
 #[tokio::test]
 async fn r5_10_a_job_the_user_brings_back_stays_in_the_list_whatever_the_search_says() -> Outcome {
     let app = App::of_2_pilots().await?;

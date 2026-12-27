@@ -571,7 +571,8 @@ async fn r2_2_the_jobs_and_the_last_scan_of_an_older_version_open_in_this_one() 
 }
 
 #[tokio::test]
-async fn a_search_finds_a_raised_digit_in_a_job_that_an_older_version_stored() -> Outcome {
+async fn a_search_finds_a_raised_or_a_lowered_digit_in_a_job_that_an_older_version_stored()
+-> Outcome {
     let boards = Boards::default();
     let folder = TempDir::new()?;
     let old = Store::open_with(folder.path(), &MIGRATIONS[..25])?;
@@ -580,9 +581,12 @@ async fn a_search_finds_a_raised_digit_in_a_job_that_an_older_version_stored() -
             "INSERT INTO jobs (id, canonical_url, title, description, search_text, source, origin,
                     ingested_at, feed_since)
                 VALUES ('kept', 'https://acme.example/1', 'Baker', 'A shop of 90 m² in Pune.', 'baker acme',
+                    'greenhouse', 'scan', 1, 1),
+                ('lowered', 'https://acme.example/2', 'Chemist', 'You measure CO₂ in Pune.', 'chemist acme',
                     'greenhouse', 'scan', 1, 1);
             DELETE FROM job_split_text;
-            INSERT INTO job_split_text (rowid, words) SELECT rowid, 'A shop of 90 m ²  in Pune. m²' FROM jobs;",
+            INSERT INTO job_split_text (rowid, words) VALUES
+                (1, 'A shop of 90 m ²  in Pune. m²'), (2, 'You measure CO ₂  in Pune. CO₂');",
         )?;
         Ok(())
     })
@@ -590,9 +594,16 @@ async fn a_search_finds_a_raised_digit_in_a_job_that_an_older_version_stored() -
     old.close()?;
     let server = boards.serve().await?;
     let app = App::on(folder, boards, server, NOW).await?;
-    for search in ["m²", "m2", "shop m²"] {
+    for (search, title) in [
+        ("m²", "Baker"),
+        ("m2", "Baker"),
+        ("shop m²", "Baker"),
+        ("co₂", "Chemist"),
+        ("co2", "Chemist"),
+        ("measure co₂", "Chemist"),
+    ] {
         let titles = app.titles(json!({ "search": search })).await?;
-        assert_eq!(titles, ["Baker"], "{search}");
+        assert_eq!(titles, [title], "{search}");
     }
     Ok(())
 }

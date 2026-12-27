@@ -2,7 +2,9 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use url::Url;
 
-use crate::board::{self, Address, Detail, Page, Request, Source, jobs, path, place, places};
+use crate::board::{
+    self, Address, Detail, PERHAPS_MORE, Page, Request, Source, jobs, path, place, places,
+};
 use crate::http::{Reply, SourceError};
 use crate::posting::{JobType, Posting};
 use crate::text::{moment, plain};
@@ -86,10 +88,10 @@ fn read(address: &Address, reply: &Reply) -> Result<Page, SourceError> {
     let posting = |job: Job| Posting {
         url: Some(format!("{}{}", address.board, job.external_path)),
         title: job.title,
-        location_text: job
-            .locations_text
-            .filter(|text| !is_number_of_places(text))
-            .unwrap_or_default(),
+        location_text: match job.locations_text.filter(|text| !text.trim().is_empty()) {
+            Some(text) if !is_number_of_places(&text) => text,
+            count => with_others(linked_place(&job.external_path), count),
+        },
         posted_text: job.posted_on.unwrap_or_default(),
         ..Posting::default()
     };
@@ -97,6 +99,21 @@ fn read(address: &Address, reply: &Reply) -> Result<Page, SourceError> {
         jobs: jobs(listed.job_postings, ["title", "externalPath"], posting),
         total: Some(listed.total),
     })
+}
+
+/// The place that a job's link names, as "San Francisco, CA" in "/job/San-Francisco--CA/Pilot_1". Workday writes the
+/// first place of a job there.
+fn linked_place(path: &str) -> Option<String> {
+    let (place, _) = path.strip_prefix("/job/")?.split_once('/')?;
+    let parts = place.split("---").map(|part| part.replace("--", ", "));
+    let parts: Vec<String> = parts.map(|part| part.replace(['-', '_'], " ")).collect();
+    Some(parts.join(" - "))
+}
+
+/// The place of a link, with the words that say how many places the job has. No link proves that it has only 1.
+fn with_others(place: Option<String>, count: Option<String>) -> String {
+    let others = count.unwrap_or_else(|| PERHAPS_MORE.to_string());
+    place.map_or_else(String::new, |place| places([place, others]))
 }
 
 fn is_number_of_places(text: &str) -> bool {

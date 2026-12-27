@@ -382,22 +382,27 @@ async fn a_greenhouse_job_whose_location_names_no_place_is_in_its_offices() -> C
         (
             "Hybrid",
             json!([{"name": "Austin, TX"}, {"name": "London, United Kingdom"}]),
-            "Hybrid (Austin, TX; London, United Kingdom)",
+            "Hybrid (Austin, TX; London, United Kingdom; possibly more locations)",
             Workplace::Hybrid,
         ),
         (
             "In-Office",
             json!([{"name": "Remote India"}]),
-            "In-Office (Remote India)",
+            "In-Office (Remote India; possibly more locations)",
             Workplace::Onsite,
         ),
         (
             "Remote",
             json!([{"name": "US - Remote"}, {"name": "Remote"}, {"name": null}]),
-            "Remote (US - Remote)",
+            "Remote (US - Remote; possibly more locations)",
             Workplace::Remote,
         ),
-        ("", json!([{"name": "Pune"}]), "Pune", Workplace::Unknown),
+        (
+            "",
+            json!([{"name": "Pune"}]),
+            "Pune; possibly more locations",
+            Workplace::Unknown,
+        ),
         (
             "Remote",
             json!([{"name": "Remote"}]),
@@ -456,7 +461,15 @@ async fn a_job_with_no_place_and_no_text_is_kept() -> Checked {
                 "{}",
                 shape.source
             );
-            assert_eq!(listing.postings[0].location_text, "", "{}", shape.source);
+            let linked = match shape.source {
+                "workday" => "Israel Tel Aviv; possibly more locations",
+                _ => "",
+            };
+            assert_eq!(
+                listing.postings[0].location_text, linked,
+                "{}",
+                shape.source
+            );
             if !["lever", "recruitee"].contains(&shape.source) {
                 assert_eq!(listing.postings[0].description, "", "{}", shape.source);
             }
