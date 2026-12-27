@@ -57,7 +57,7 @@ const rows = [
 function list(jobs: JobRow[], more: Partial<JobList> = {}): JobList {
   const older = jobs.filter((job) => job.is_older).length;
   const unclear = jobs.filter((job) => job.is_place_unclear).length;
-  return { counts: { all: jobs.length, new: 1, closed: older, trashed: 0, left_out: 0 }, older, hidden: 0, unclear, to_score: 0, unfiltered: jobs.length, jobs, ...more };
+  return { counts: { all: jobs.length, new: 1, closed: older, trashed: 0, left_out: 0 }, older, hidden: 0, unclear, unclear_unread: 0, to_score: 0, unfiltered: jobs.length, jobs, ...more };
 }
 
 function job(more: Partial<Job> = {}): Job {
@@ -364,36 +364,50 @@ test("R5.37: a job with an unclear place says so, the list counts them, and Filt
   const core = full();
   const unclear = row("2", "Backend Engineer", { is_place_unclear: true });
   const counts = { all: 4111, new: 1366, closed: 0, trashed: 0, left_out: 0 };
-  core.answers.set("jobs.list", list([rows[0] as JobRow, unclear], { unclear: 1361, counts }));
+  core.answers.set("jobs.list", list([rows[0] as JobRow, unclear], { unclear: 1361, unclear_unread: 1178, counts }));
   const { user } = await launch(core);
   expect(jobButton("Backend Engineer").textContent).toContain("Place unclear");
   expect(jobButton("AI Engineer").textContent).not.toContain("Place unclear");
-  expect(screen.getByText("Jobs: 2,750, and 1,361 with an unclear place")).toBeTruthy();
+  const unread = "Of these, the app has not read yet: 1,178";
+  expect(screen.getByText(`Jobs: 2,750, and 1,361 with an unclear place · ${unread}`)).toBeTruthy();
   expect(await violations()).toEqual([]);
 
   let answer = (): void => undefined;
   core.holds.set("jobs.list", new Promise((resolve) => (answer = resolve)));
   await user.click(screen.getByRole("button", { name: /^New/ }));
   expect(screen.getByRole("button", { name: /^New/ }).getAttribute("aria-pressed")).toBe("true");
-  expect(screen.getByText("Jobs: 2,750, and 1,361 with an unclear place"), "the list is still the one of All").toBeTruthy();
+  expect(screen.getByText(`Jobs: 2,750, and 1,361 with an unclear place · ${unread}`), "the list is still the one of All").toBeTruthy();
   answer();
-  await screen.findByText("Jobs: 5, and 1,361 with an unclear place");
+  await screen.findByText(`Jobs: 5, and 1,361 with an unclear place · ${unread}`);
 
-  core.answers.set("jobs.list", list(rows.slice(0, 1), { hidden: 1361 }));
-  await user.click(press("Jobs: 5, and 1,361 with an unclear place Hide them"));
+  core.answers.set("jobs.list", list(rows.slice(0, 1), { hidden: 1361, unclear: 1361, unclear_unread: 1178 }));
+  await user.click(press(`Jobs: 5, and 1,361 with an unclear place · ${unread} Hide them`));
   await vi.waitFor(() => expect(titles()).toEqual(["AI Engineer"]));
   expect(sent(core, "jobs.list").at(-1)).toMatchObject({ hide_unclear_places: true });
-  expect(screen.queryByText(/with an unclear place$/)).toBeNull();
+  expect(screen.queryByText(/with an unclear place/)).toBeNull();
   expect(screen.getByText("Jobs your filters hide: 1,361")).toBeTruthy();
   expect(press("Remove filter: No unclear places")).toBeTruthy();
 
   await user.click(screen.getByRole("button", { name: /^Filters/ }));
-  const show = within(screen.getByRole("dialog", { name: "Filters" })).getByRole("switch", { name: "Show jobs with an unclear place" });
+  const filters = within(screen.getByRole("dialog", { name: "Filters" }));
+  expect(filters.getByText(`Jobs with an unclear place: 1,361 · ${unread}`), "the filter says what it hides").toBeTruthy();
+  const show = filters.getByRole("switch", { name: "Show jobs with an unclear place" });
   expect(show).toHaveProperty("checked", false);
   expect(await violations()).toEqual([]);
   await user.click(show);
   await vi.waitFor(() => expect(sent(core, "jobs.list").at(-1)).toMatchObject({ hide_unclear_places: false }));
   expect(show).toHaveProperty("checked", true);
+});
+
+test("R5.37: a list with no sure job never says that it has 0 jobs", async () => {
+  const core = full();
+  core.answers.set("jobs.list", list([row("2", "Backend Engineer", { is_place_unclear: true })], { counts: { all: 506, new: 0, closed: 0, trashed: 0, left_out: 0 }, unclear: 506 }));
+  const { user } = await launch(core);
+  expect(press("Jobs with an unclear place: 506 Hide them")).toBeTruthy();
+  expect(screen.queryByText(/Jobs: 0/)).toBeNull();
+  expect(screen.queryByText(/has not read yet/)).toBeNull();
+  await user.click(screen.getByRole("button", { name: /^Filters/ }));
+  expect(within(screen.getByRole("dialog", { name: "Filters" })).getByText("Jobs with an unclear place: 506")).toBeTruthy();
 });
 
 test("R5.33: a search, a tab, a filter and the order each ask the core, and the list is what it answers", async () => {

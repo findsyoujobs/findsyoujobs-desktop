@@ -101,7 +101,8 @@ macro_rules! in_tab {
     };
 }
 
-/// `searched` holds the jobs that match the words, and says of each if it passes the filters. `tab` holds those of the tab that pass.
+/// `searched` holds the jobs that match the words, and says of each if it passes the filters, and if it does without the one of the
+/// unclear places. `tab` holds those of the tab that pass.
 /// `doubt` is 0 when a job is sure to be in a wanted place, 1 when the app has not read its place, and 2 when the place is unclear.
 macro_rules! searched {
     () => {
@@ -119,11 +120,12 @@ macro_rules! searched {
             FROM names CROSS JOIN job_split_text
                 ON job_split_text MATCH '\"' || replace(split_word(name), '\"', '') || '\"'
         ), searched AS MATERIALIZED (
-            SELECT rowid AS at, id, posted_at, score AS listed_score, trashed_at IS NOT NULL AS is_trashed,
+            SELECT *, may_pass AND NOT (:hide_unclear_places AND doubt = 2) AS passes FROM (SELECT rowid AS at, id, posted_at, score AS listed_score, trashed_at IS NOT NULL AS is_trashed,
                 misses IS NOT NULL AS is_left_out, closed_at IS NOT NULL AS is_closed,
                 closed_at IS NULL AND ingested_at >= :new_since AS is_new,
                 ifnull(posted_at < :older_before, 0) AS is_older, is_place_unread,
                 is_place_unclear * (2 - is_place_unread) AS doubt, is_text_short,
+                NOT has_text AND NOT is_text_short AS is_unread,
                 closed_at IS NULL AND trashed_at IS NULL AND misses IS NULL AND has_text
                     AND score_attempts < 3
                     AND NOT ",
@@ -133,13 +135,12 @@ macro_rules! searched {
                 (:posted_since IS NULL OR posted_at IS NULL OR posted_at >= :posted_since)
                     AND workplace NOT IN (SELECT value FROM json_each(:without_workplaces))
                     AND (NOT :only_with_pay OR salary_text <> '')
-                    AND NOT (:hide_unclear_places AND is_place_unclear AND NOT is_place_unread)
-                    AND (:min_score IS NULL OR score IS NULL OR score >= :min_score) AS passes
+                    AND (:min_score IS NULL OR score IS NULL OR score >= :min_score) AS may_pass
             FROM jobs INDEXED BY ix_jobs_list
             WHERE id NOT IN (SELECT job_id FROM applications WHERE removed_at IS NULL)
                 AND json_array_length(:words) = (
                     SELECT count(*) FROM typed
-                    WHERE instr(search_text, name) > 0 OR (word, jobs.rowid) IN in_text)
+                    WHERE instr(search_text, name) > 0 OR (word, jobs.rowid) IN in_text))
         ), tab AS (
             SELECT at, id, posted_at, listed_score, is_new, is_to_score, is_place_unread, doubt, is_text_short,
                 is_older AND :tab NOT IN ('closed', 'left_out') AS is_older
@@ -169,7 +170,12 @@ const COUNTS: &str = concat!(
     in_tab!(),
     "),
         (SELECT count(*) FROM tab WHERE is_older),
-        (SELECT count(*) FROM tab WHERE doubt = 2),
+        count(*) FILTER (WHERE may_pass AND doubt = 2 AND ",
+    in_tab!(),
+    "),
+        count(*) FILTER (WHERE may_pass AND doubt = 2 AND is_unread AND ",
+    in_tab!(),
+    "),
         (SELECT count(*) FROM tab WHERE is_to_score),
         (SELECT count(*) FROM jobs
             WHERE trashed_at IS NULL AND closed_at IS NULL AND misses IS NULL
@@ -365,8 +371,10 @@ pub struct Counts {
     pub hidden: u32,
     /// The older ones in the tab of the query.
     pub older: u32,
-    /// The ones in the tab of the query whose place is unclear.
+    /// The ones in the tab of the query whose place is unclear, with those that the filter hides.
     pub unclear: u32,
+    /// The unclear ones whose posting the app has not read.
+    pub unclear_unread: u32,
     /// The ones in the tab of the query that a scoring run would score.
     pub to_score: u32,
     /// Every open job outside the trash that fits the user's search, with no filter.
@@ -792,8 +800,9 @@ pub fn list(db: &Connection, query: &Query) -> Result<(Counts, Vec<Listed>), Sto
             hidden: row.get(5)?,
             older: row.get(6)?,
             unclear: row.get(7)?,
-            to_score: row.get(8)?,
-            unfiltered: row.get(9)?,
+            unclear_unread: row.get(8)?,
+            to_score: row.get(9)?,
+            unfiltered: row.get(10)?,
         })
     })?;
     let order: [(&str, &dyn ToSql); 5] = [

@@ -16,7 +16,7 @@ import { Needs, type Setting } from "./Fit";
 import { JobDetail, type Tracking } from "./JobDetail";
 import { Badge } from "./Score";
 import { Unread } from "./Unread";
-import { ago, boardName, count, moment, parts, payEnds, place } from "./words";
+import { ago, boardName, count, moment, parts, payEnds, place, unclearWords } from "./words";
 
 const tabs: readonly JobTab[] = ["all", "new", "closed", "trashed", "left_out"];
 const nearTheEnd = 800;
@@ -469,8 +469,8 @@ function Column({ shell, store, models, state, shown, open, set }: Props & { mod
         {folds(list, view) && !view.older && (
           <Tally words={t("discover.folded", { number: count(settings.language, list.older) })} action={t("discover.show_hidden")} press={() => store.look({ older: true })} />
         )}
-        {list.unclear > 0 && (
-          <Tally words={t("discover.unclear.number", { clear: count(settings.language, list.counts[shown.tab] - list.unclear), number: count(settings.language, list.unclear) })} action={t("discover.unclear.hide")} press={() => store.look({ hideUnclear: true })} />
+        {list.unclear > 0 && !shown.view.hideUnclear && (
+          <Tally words={unclearWords(t, settings.language, list, list.counts[shown.view.tab] - list.unclear)} action={t("discover.unclear.hide")} press={() => store.look({ hideUnclear: true })} />
         )}
         <div role="group" aria-label={t("discover.states")} className="flex justify-between gap-0.5">
           {tabs.filter((tab) => tab !== "left_out" || tab === view.tab || list.counts.left_out > 0).map((tab) => (

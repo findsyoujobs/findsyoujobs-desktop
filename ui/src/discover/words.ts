@@ -1,4 +1,4 @@
-import type { JobRow, Pay, SearchPart } from "../api/types";
+import type { JobList, JobRow, Pay, SearchPart } from "../api/types";
 import type { Translate } from "../i18n/i18n";
 
 const day = 86_400_000;
@@ -86,6 +86,13 @@ export function place(t: Translate, { company, location, names_place, is_place_u
 export function daysWords(language: string, days: number): string {
   const [amount, unit] = days === 1 ? [24, "hour"] : [days, "day"];
   return new Intl.NumberFormat(language, { style: "unit", unit, unitDisplay: "long" }).format(amount);
+}
+
+/** How many jobs have an unclear place, beside the `clear` ones of the same list if it has some, and how many of them wait for a page read. */
+export function unclearWords(t: Translate, language: string, { unclear, unclear_unread }: Pick<JobList, "unclear" | "unclear_unread">, clear: number): string {
+  const number = count(language, unclear);
+  const words = clear > 0 ? t("discover.unclear.number", { clear: count(language, clear), number }) : t("discover.unclear.only", { number });
+  return unclear_unread > 0 ? `${words} · ${t("discover.unclear.unread", { number: count(language, unclear_unread) })}` : words;
 }
 
 export function count(language: string, number: number): string {

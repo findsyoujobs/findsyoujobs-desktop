@@ -101,14 +101,21 @@ async fn r5_35_the_filter_hides_the_unclear_jobs_and_the_counts_say_how_many_the
     let app = of_5_pilots().await?;
     let list = app.call("jobs.list", json!({})).await?;
     let numbers = |list: &Value| {
-        let names = ["unclear", "hidden", "unfiltered"].map(|name| list[name].clone());
+        let names = ["unclear", "unclear_unread", "hidden", "unfiltered"];
+        let names = names.map(|name| list[name].clone());
         (list["counts"]["all"].clone(), names)
     };
-    assert_eq!(numbers(&list), (json!(4), [json!(2), json!(0), json!(4)]));
+    assert_eq!(
+        numbers(&list),
+        (json!(4), [json!(2), json!(0), json!(0), json!(4)])
+    );
 
     let sure = json!({ "hide_unclear_places": true });
     let list = app.call("jobs.list", sure.clone()).await?;
-    assert_eq!(numbers(&list), (json!(2), [json!(0), json!(2), json!(4)]));
+    assert_eq!(
+        numbers(&list),
+        (json!(2), [json!(2), json!(0), json!(2), json!(4)])
+    );
     assert_eq!(
         app.states(sure).await?,
         are(&[("Pune, India", "sure"), ("Pune", "sure")])
@@ -449,6 +456,13 @@ async fn r5_37_a_place_that_only_the_link_names_leaves_no_job_out() -> Outcome {
         assert_eq!(app.states(json!({})).await?, are(&listed));
         let left = app.states(json!({ "tab": "left_out" })).await?;
         assert_eq!(left, are(&left_out));
+    }
+    for (hides, hidden) in [(false, 0), (true, 1)] {
+        let list = app
+            .call("jobs.list", json!({ "hide_unclear_places": hides }))
+            .await?;
+        let counts = ["unclear", "unclear_unread", "hidden"].map(|name| list[name].clone());
+        assert_eq!(counts, [json!(1), json!(1), json!(hidden)]);
     }
     Ok(())
 }

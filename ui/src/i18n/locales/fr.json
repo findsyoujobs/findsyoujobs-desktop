@@ -94,6 +94,8 @@
     "show_hidden": "Les afficher",
     "unclear": {
       "number": "Offres : {{clear}}, et {{number}} au lieu incertain",
+      "only": "Offres au lieu incertain : {{number}}",
+      "unread": "Parmi elles, l'application n'a pas encore lu : {{number}}",
       "hide": "Les masquer",
       "show": "Afficher les offres au lieu incertain",
       "none": "Sans lieu incertain",

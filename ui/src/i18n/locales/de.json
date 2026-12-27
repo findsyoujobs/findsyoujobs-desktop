@@ -94,6 +94,8 @@
     "show_hidden": "Einblenden",
     "unclear": {
       "number": "Jobs: {{clear}}, dazu {{number}} mit unklarem Ort",
+      "only": "Jobs mit unklarem Ort: {{number}}",
+      "unread": "Davon hat die App noch nicht gelesen: {{number}}",
       "hide": "Ausblenden",
       "show": "Jobs mit unklarem Ort zeigen",
       "none": "Ohne unklare Orte",
