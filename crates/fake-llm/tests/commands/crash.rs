@@ -5,9 +5,7 @@ use std::error::Error;
 use std::ffi::OsString;
 #[cfg(unix)]
 use std::os::unix::process::{CommandExt, ExitStatusExt};
-#[cfg(unix)]
-use std::path::Path;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::{env, fs};
 
@@ -59,14 +57,15 @@ impl Running {
         })
     }
 
-    /// The file that the app keeps for its next start, once it is there.
+    /// The file that the app keeps for its next start, once it is there and names the tool. On Windows it
+    /// never names one.
     async fn record(folder: &Folder) -> Result<PathBuf, Box<dyn Error>> {
         let kept = async {
             loop {
                 let records = folder.data().join("tools");
                 if records.exists()
                     && let Some(record) = fs::read_dir(records)?.next().transpose()?
-                    && record.metadata()?.len() > 0
+                    && (cfg!(windows) || fs::read_to_string(record.path())?.contains("started"))
                 {
                     return Ok(record.path());
                 }
@@ -99,6 +98,9 @@ async fn r3_4_an_app_that_is_killed_takes_the_tool_and_its_child_with_it_20_of_2
         running.kill()?;
         running.tool.await?;
         running.child.await?;
+        let call = call_folder(&folder).await?;
+        folder.tools().end_left().await;
+        assert!(!call.exists(), "{} stays", call.display());
         ended += 1;
     }
     assert_eq!(ended, 20);
@@ -131,6 +133,120 @@ async fn r3_4_the_next_start_removes_the_folder_of_the_call_that_a_kill_cut() ->
     Ok(())
 }
 
+/// The app of a test, on a folder for temporary files that no other test uses.
+fn app_with_its_own_temp(
+    test: &str,
+    folder: &Folder,
+    temp: &Path,
+) -> Result<Child, Box<dyn Error>> {
+    let app = Command::new(env::current_exe()?)
+        .args(["--exact", test])
+        .env(FOLDER, folder.path())
+        .envs(["TMPDIR", "TMP", "TEMP"].map(|name| (name, temp)))
+        .stdout(Stdio::null())
+        .spawn()?;
+    Ok(app)
+}
+
+/// The system prompt can hold the user's own words, and it is the first thing that the app writes for a
+/// call. So the kill comes as soon as the file is there.
+#[tokio::test]
+async fn r3_4_a_kill_at_the_start_of_a_call_leaves_no_prompt_10_of_10_times() -> Outcome {
+    const IS_NEXT: &str = "FINDSYOUJOBS_TEST_THE_NEXT_START";
+    if let Some(folder) = env::var_os(FOLDER) {
+        if env::var_os(IS_NEXT).is_some() {
+            Folder::at(folder.into()).tools().end_left().await;
+            return Ok(());
+        }
+        return asks(folder).await;
+    }
+    let this = "crash::r3_4_a_kill_at_the_start_of_a_call_leaves_no_prompt_10_of_10_times";
+    let mut left = 0;
+    for _ in 0..10 {
+        let (folder, temp) = (Folder::new()?, tempfile::TempDir::new()?);
+        folder.install(CLAUDE, &json!([{ "hangs": true }]))?;
+        let mut app = app_with_its_own_temp(this, &folder, temp.path())?;
+        let prompt = async {
+            loop {
+                for call in fs::read_dir(temp.path())? {
+                    if call?.path().join("system.md").exists() {
+                        return Ok::<_, std::io::Error>(());
+                    }
+                }
+                tokio::task::yield_now().await;
+            }
+        };
+        soon(prompt).await??;
+        app.kill()?;
+        app.wait()?;
+        let next = Command::new(env::current_exe()?)
+            .args(["--exact", this])
+            .env(FOLDER, folder.path())
+            .env(IS_NEXT, "1")
+            .envs(["TMPDIR", "TMP", "TEMP"].map(|name| (name, temp.path())))
+            .status()?;
+        assert!(next.success());
+        for file in fs::read_dir(temp.path())? {
+            let name = file?.file_name();
+            left += usize::from(name.to_string_lossy().starts_with("findsyoujobs-"));
+        }
+    }
+    assert_eq!(left, 0, "the next start left {left} folders of 10 calls");
+    Ok(())
+}
+
+/// Another program, or a person, can write to the data folder of the app.
+#[tokio::test]
+async fn r3_4_the_next_start_removes_no_folder_but_the_one_of_the_record() -> Outcome {
+    let (folder, others) = (Folder::new()?, tempfile::TempDir::new()?);
+    let records = folder.data().join("tools");
+    fs::create_dir_all(&records)?;
+    let victim = others.path().join("victim");
+    fs::create_dir(&victim)?;
+    fs::write(victim.join("file"), "")?;
+    let in_temp = env::temp_dir().join(format!("findsyoujobs-victim-{}", std::process::id()));
+    fs::create_dir_all(&in_temp)?;
+    for named in [&victim, &victim.join("..").join("victim"), &in_temp] {
+        for record in [
+            json!({ "folder": named, "program": null }),
+            json!({ "folder": named }),
+        ] {
+            let path = records.join("a-record");
+            fs::write(&path, record.to_string())?;
+            folder.tools().end_left().await;
+            assert!(!path.exists(), "the record {record} stays");
+            assert!(victim.join("file").exists(), "{record} removed a folder");
+            assert!(in_temp.exists(), "{record} removed a folder");
+        }
+    }
+    fs::remove_dir(&in_temp)?;
+    Ok(())
+}
+
+/// What stands in the place of the folder of a record: a link to the folder of someone else, or a file.
+#[cfg(unix)]
+#[tokio::test]
+async fn r3_4_the_next_start_leaves_alone_what_is_no_folder_of_the_app() -> Outcome {
+    let (folder, others) = (Folder::new()?, tempfile::TempDir::new()?);
+    let records = folder.data().join("tools");
+    fs::create_dir_all(&records)?;
+    fs::write(others.path().join("file"), "")?;
+    let id = format!("no-folder-{}", std::process::id());
+    let in_temp = env::temp_dir().join(format!("findsyoujobs-{id}"));
+    for is_link in [true, false] {
+        match is_link {
+            true => std::os::unix::fs::symlink(others.path(), &in_temp)?,
+            false => fs::write(&in_temp, "")?,
+        }
+        fs::write(records.join(&id), "null")?;
+        folder.tools().end_left().await;
+        assert!(!records.join(&id).exists());
+        assert!(others.path().join("file").exists());
+        fs::remove_file(&in_temp)?;
+    }
+    Ok(())
+}
+
 /// Ends the shell that ends the tool with the app, as the system can when its memory is full.
 #[cfg(unix)]
 fn end_the_watch(tool: u64) -> Outcome {
@@ -147,6 +263,39 @@ fn end_the_watch(tool: u64) -> Outcome {
     assert_eq!(watches.next(), None);
     let ended = Command::new("kill").args(["-KILL", watch]).status()?;
     assert!(ended.success());
+    Ok(())
+}
+
+/// The watch ends the tool too, once the app lets go of it, so it hides an app that does not. Windows has
+/// no such watch.
+#[cfg(unix)]
+#[tokio::test]
+async fn r3_4_the_app_itself_ends_the_tool_after_an_answer_an_error_and_a_cancel() -> Outcome {
+    for (out, cancels) in [
+        (lines(&answer(REPLY)), false),
+        ("<html>\n".to_owned(), false),
+        (String::new(), true),
+    ] {
+        let rig = Rig::new()?;
+        let (tool, child) = (Grandchild::expected().await?, Grandchild::expected().await?);
+        let run = json!({
+            "alive": tool.address()?, "waits": true, "child": child.address()?, "hangs": true, "out": out,
+        });
+        rig.folder.install(CLAUDE, &json!([run]))?;
+        let steps = async {
+            let (goes_on, died) = (tool.lives().await?, child.lives().await?);
+            let start = rig.folder.started(CLAUDE, "-p").await?;
+            end_the_watch(start["process"].as_u64().ok_or("no process")?)?;
+            if cancels {
+                rig.cancel.cancel();
+            }
+            drop(goes_on);
+            died.await
+        };
+        let (ended, died) = tokio::join!(soon(rig.ask()), steps);
+        died?;
+        assert_eq!(ended??.is_ok(), out.len() > 7, "{out:?}");
+    }
     Ok(())
 }
 
@@ -176,11 +325,9 @@ async fn r3_4_the_next_start_ends_no_program_that_it_can_not_prove_the_app_start
     let records = folder.data().join("tools");
     fs::create_dir_all(&records)?;
     let mut other = Command::new("sleep").arg("60").process_group(0).spawn()?;
-    let program = json!({ "id": other.id(), "started": "Thu Jan  1 00:00:00 1970" });
-    let gone = Path::new("/nothing/is/here");
     for record in [
-        json!({ "folder": gone, "program": program }).to_string(),
-        format!("{{\"folder\":\"/\",\"program\":{{\"id\":{}", other.id()),
+        json!({ "id": other.id(), "started": "Thu Jan  1 00:00:00 1970" }).to_string(),
+        format!("{{\"id\":{}", other.id()),
         String::new(),
     ] {
         fs::write(records.join("a-record"), record)?;
@@ -206,10 +353,8 @@ async fn r3_4_a_call_that_ended_leaves_no_file_for_the_next_start() -> Outcome {
         .install(CLAUDE, &json!([{ "out": lines(&answer(REPLY)) }]))?;
     for _ in 0..5 {
         soon(rig.ask()).await??.map_err(|failure| failure.error)?;
-        let records = rig.folder.data().join("tools");
-        if records.exists() {
-            assert_eq!(fs::read_dir(records)?.count(), 0);
-        }
     }
+    rig.quit().await?;
+    assert_eq!(fs::read_dir(rig.folder.data().join("tools"))?.count(), 0);
     Ok(())
 }

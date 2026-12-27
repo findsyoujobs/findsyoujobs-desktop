@@ -46,6 +46,10 @@ impl Deadline {
     /// their start files.
     pub const CLI_STATUS: Self = Self(Duration::from_secs(30));
 
+    /// How long a quit of the app waits for its command-line tools to end. macOS can hold a program that is
+    /// new to it for seconds before a kill reaches it.
+    pub const CLI_END: Self = Self(Duration::from_secs(5));
+
     /// From Chrome's start to its first answer. The slowest start on the lab's Mac took 0.7 s.
     pub const BROWSER_LAUNCH: Self = Self(Duration::from_secs(20));
 

@@ -7,6 +7,7 @@ use std::env;
 use std::ffi::{OsStr, OsString};
 use std::fs::{self, DirBuilder};
 use std::io;
+use std::mem;
 use std::ops::ControlFlow;
 #[cfg(unix)]
 use std::os::fd::OwnedFd;
@@ -91,6 +92,8 @@ enum Looks {
 struct Running {
     records: PathBuf,
     quit: CancellationToken,
+    /// The app quits now, and leaves what still runs to its next start.
+    leaves: CancellationToken,
     programs: TaskTracker,
     /// 1 for each call that a plan may run now.
     turns: Semaphore,
@@ -142,6 +145,7 @@ impl Tools {
             running: Arc::new(Running {
                 records: data_folder.join("tools"),
                 quit: CancellationToken::new(),
+                leaves: CancellationToken::new(),
                 programs: TaskTracker::new(),
                 turns: Semaphore::new(MOST_AT_ONCE.into()),
             }),
@@ -188,12 +192,17 @@ impl Tools {
 
     /// Ends each program that runs, with all it started, and starts no other. The app calls this when it
     /// quits, after it closed the store. So nothing keeps the end of the operation that asked, and the
-    /// next start recovers it.
-    pub async fn quit(&self) {
+    /// next start recovers it. A program that does not end before the deadline keeps its folder and its
+    /// record, and the next start ends it.
+    pub async fn quit(&self, clock: &Clock) {
         self.running.quit.cancel();
         self.running.turns.close();
         self.running.programs.close();
-        self.running.programs.wait().await;
+        let ended = self.running.programs.wait();
+        if let Err(TimedOut) = clock.within(Deadline::CLI_END, ended).await {
+            self.running.leaves.cancel();
+            self.running.programs.wait().await;
+        }
     }
 }
 
@@ -375,8 +384,8 @@ enum Stop<T> {
 }
 
 /// Runs a program. `claude` gets a `path` and only what [`PASSED_ON`] names. The candidate's own shell, which
-/// is asked for that path, gets the environment as the app has it. A caller that drops this stops the
-/// program too, and [`end`] goes on without it.
+/// is asked for that path, gets the environment as the app has it. Once this ends or is dropped, [`end`]
+/// stops the program behind it. So nothing that happens then can lose an answer that came.
 async fn run<T>(
     program: &Path,
     path: Option<&OsStr>,
@@ -404,8 +413,11 @@ async fn run<T>(
         return Err(unknown("a program started with no number or no pipes"));
     };
     let stop = CancellationToken::new();
-    let program_ends = running.programs.spawn(end(child, id, folder, stop.clone()));
-    let stop = stop.drop_guard();
+    let program_ends =
+        running
+            .programs
+            .spawn(end(child, id, folder, stop.clone(), running.leaves.clone()));
+    let _stop = stop.drop_guard();
 
     let tell = async {
         if let Err(error) = stdin.write_all(start.input.as_bytes()).await {
@@ -443,25 +455,16 @@ async fn run<T>(
         }
         Ok(String::from_utf8_lossy(&words).into_owned())
     };
-    let heard = tokio::try_join!(tell, listen, complain);
-    if heard.is_err() {
-        drop(stop);
-    }
-    let ended = program_ends.await.map_err(io::Error::from).flatten();
-    match heard {
-        Ok(((), (), err)) => Ok(End::Quit(Quit {
-            code: ended.map_err(broken)?.code(),
-            err,
-        })),
-        Err(why) => {
-            if let Err(error) = ended {
-                eprintln!("{} did not end well: {error}", program.display());
-            }
-            match why {
-                Stop::Said(said) => Ok(End::Said(said)),
-                Stop::Failed(error) => Err(error),
-            }
+    match tokio::try_join!(tell, listen, complain) {
+        Ok(((), (), err)) => {
+            let ended = program_ends.await.map_err(io::Error::from).flatten();
+            Ok(End::Quit(Quit {
+                code: ended.map_err(broken)?.code(),
+                err,
+            }))
         }
+        Err(Stop::Said(said)) => Ok(End::Said(said)),
+        Err(Stop::Failed(error)) => Err(error),
     }
 }
 
@@ -514,34 +517,78 @@ fn spawn(
 }
 
 /// Waits until a program ends by itself, or until `stop`. Then ends all it started, and removes its folder
-/// once they ended, because Windows removes no folder that a process still runs in. What the program left
-/// behind can live on, so the first wait is for the program alone. The second is for the whole job on
-/// Windows. Elsewhere it is for the program, and the others were killed with it.
+/// once they ended, because Windows removes no folder that a process still runs in. If the app `leaves`
+/// first, the folder and its record stay for the next start.
 async fn end(
     mut child: Box<dyn ChildWrapper>,
     id: u32,
     folder: Folder,
     stop: CancellationToken,
+    leaves: CancellationToken,
 ) -> io::Result<ExitStatus> {
-    let ran = async {
-        tokio::try_join!(
-            left::keep(&folder.record, &folder.path, id),
-            child.inner_mut().wait()
-        )
+    let is_not_kept = CancellationToken::new();
+    let keep = async {
+        let kept = left::keep(&folder.record, id).await;
+        if kept.is_err() {
+            is_not_kept.cancel();
+        }
+        kept
     };
-    let kept = tokio::select! {
+    let finish = async {
+        tokio::select! {
+            () = stop.cancelled() => {}
+            () = is_not_kept.cancelled() => {}
+            ended = child.inner_mut().wait() => { ended?; }
+        }
+        end_all(&mut child, id).await
+    };
+    let ended = tokio::select! {
         biased;
-        () = stop.cancelled() => Ok(()),
-        ran = ran => ran.map(|_| ()),
+        () = leaves.cancelled() => None,
+        ended = async { tokio::join!(keep, finish) } => Some(ended),
     };
+    let ended = match ended {
+        Some((kept, status)) => {
+            drop(folder);
+            kept.and(status)
+        }
+        None => {
+            mem::forget(folder);
+            Err(io::Error::other("it still ran when the app quit"))
+        }
+    };
+    if let Err(error) = &ended
+        && stop.is_cancelled()
+    {
+        eprintln!("a command-line tool did not end well: {error}");
+    }
+    ended
+}
+
+/// Ends a program and what it started or left behind. On Windows the wait is for the whole job. On Linux it
+/// is for the program, and 1 kill reaches the whole group.
+async fn end_all(
+    child: &mut Box<dyn ChildWrapper>,
+    #[cfg_attr(
+        not(target_os = "macos"),
+        expect(unused_variables, reason = "1 kill is enough")
+    )]
+    id: u32,
+) -> io::Result<ExitStatus> {
+    kill(child);
+    #[cfg(target_os = "macos")]
+    if let Err(error) = super::group::end(id, || kill(child)).await {
+        eprintln!("the app does not know if all that a tool started ended: {error}");
+    }
+    child.wait().await
+}
+
+fn kill(child: &mut Box<dyn ChildWrapper>) {
     if let Err(error) = child.start_kill()
         && !is_nobody_left(&error)
     {
         eprintln!("a command-line tool did not end: {error}");
     }
-    let status = child.wait().await?;
-    drop(folder);
-    kept.map(|()| status)
 }
 
 /// `killpg` gives ESRCH for a group with no process, and on macOS EPERM for a group whose processes have
@@ -552,7 +599,7 @@ fn is_nobody_left(error: &io::Error) -> bool {
 }
 
 /// A new folder that only the candidate can read, outside any project whose files a tool would read, and
-/// the file that names it for the next app.
+/// its record, the file that leads the next app to it. The record is there before the folder.
 struct Folder {
     path: PathBuf,
     record: PathBuf,
@@ -560,10 +607,11 @@ struct Folder {
 
 impl Folder {
     fn new(records: &Path, system: Option<&str>) -> io::Result<Self> {
-        let id = new_id();
+        let record = records.join(new_id());
+        left::begin(&record)?;
         let folder = Self {
-            path: env::temp_dir().join(format!("findsyoujobs-{id}")),
-            record: records.join(id),
+            path: left::folder(&record),
+            record,
         };
         #[cfg(unix)]
         std::os::unix::fs::DirBuilderExt::mode(&mut DirBuilder::new(), 0o700)
@@ -579,8 +627,8 @@ impl Folder {
 
 impl Drop for Folder {
     fn drop(&mut self) {
-        if let Err(error) = left::remove(&self.record, &self.path) {
-            eprintln!("the folder {} stays: {error}", self.path.display());
+        if let Err(error) = left::remove(&self.record) {
+            eprintln!("{error}");
         }
     }
 }
@@ -591,6 +639,7 @@ mod tests {
     use std::cell::Cell;
     use std::error::Error;
     use std::pin::{Pin, pin};
+    use std::time::Duration;
 
     use futures_util::FutureExt;
     use tempfile::TempDir;
@@ -646,13 +695,21 @@ mod tests {
         }
     }
 
-    #[tokio::test]
-    async fn r3_4_the_folder_stays_until_all_that_the_tool_started_ended() -> Outcome {
-        for is_stopped in [true, false] {
-            let records = TempDir::new()?;
-            let folder = Folder::new(records.path(), None)?;
+    /// The end of an [`Outlived`] program that a folder in `records` belongs to.
+    struct Ending {
+        ends: Pin<Box<dyn Future<Output = io::Result<ExitStatus>> + Send>>,
+        path: PathBuf,
+        stop: CancellationToken,
+        is_awaited: Arc<Notify>,
+        child_ends: Arc<Notify>,
+        _stderr: Box<dyn Send>,
+    }
+
+    impl Ending {
+        fn new(records: &Path, leaves: CancellationToken) -> Result<Self, Box<dyn Error>> {
+            let folder = Folder::new(records, None)?;
             let path = folder.path.clone();
-            let (program, _stderr) = spawn(&env::current_exe()?, |command| {
+            let (program, stderr) = spawn(&env::current_exe()?, |command| {
                 command.arg("--list").stdout(Stdio::null());
             })?;
             let id = program.id().ok_or("it has no number")?;
@@ -663,44 +720,210 @@ mod tests {
                 child_ends: Arc::clone(&child_ends),
             });
             let stop = CancellationToken::new();
+            Ok(Self {
+                ends: Box::pin(end(child, id, folder, stop.clone(), leaves)),
+                path,
+                stop,
+                is_awaited,
+                child_ends,
+                _stderr: Box::new(stderr),
+            })
+        }
+    }
+
+    #[tokio::test]
+    async fn r3_4_the_folder_stays_until_all_that_the_tool_started_ended() -> Outcome {
+        for is_stopped in [true, false] {
+            let records = TempDir::new()?;
+            let mut ending = Ending::new(records.path(), CancellationToken::new())?;
             if is_stopped {
-                stop.cancel();
+                ending.stop.cancel();
             }
-            let mut ends = pin!(end(child, id, folder, stop));
             tokio::select! {
                 biased;
-                _ = &mut ends => return Err("it did not wait for the child of the tool".into()),
-                () = is_awaited.notified() => {}
+                _ = &mut ending.ends => return Err("it did not wait for the child of the tool".into()),
+                () = ending.is_awaited.notified() => {}
             }
-            assert!(
-                path.exists(),
-                "the folder went before the child of the tool"
-            );
-            child_ends.notify_one();
-            ends.await?;
+            let path = &ending.path;
+            assert!(path.exists(), "the folder went before the child");
+            ending.child_ends.notify_one();
+            ending.ends.await?;
             assert!(!path.exists(), "{} stays", path.display());
             assert_eq!(fs::read_dir(records.path())?.count(), 0);
         }
         Ok(())
     }
 
-    /// A tool can end before the app wrote the file that names its folder. A file in the place of the
-    /// folder is what no system removes as a folder.
+    /// A process that hangs in the system ends by no kill.
     #[tokio::test]
-    async fn r3_4_a_folder_that_stays_gets_a_record_if_it_had_none() -> Outcome {
-        let records = TempDir::new()?;
-        let folder = Folder::new(records.path(), None)?;
-        let path = folder.path.clone();
-        fs::remove_dir(&path)?;
-        fs::write(&path, "")?;
-        drop(folder);
-        assert_eq!(fs::read_dir(records.path())?.count(), 1);
+    async fn r2_42_a_quit_leaves_a_tool_that_does_not_end_to_the_next_start() -> Outcome {
+        let data = TempDir::new()?;
+        let tools = Tools::in_folders(OsString::new(), data.path());
+        let running = &tools.running;
+        let ending = Ending::new(&running.records, running.leaves.clone())?;
+        ending.stop.cancel();
+        let ended = running.programs.spawn(ending.ends);
+        ending.is_awaited.notified().await;
 
-        fs::remove_file(&path)?;
-        fs::create_dir(&path)?;
+        let (clock, seam) = Clock::seam(0, 0);
+        let mut quits = pin!(tools.quit(&clock));
+        assert!(quits.as_mut().now_or_never().is_none(), "it did not wait");
+        seam.run(Duration::from_secs(4));
+        assert!(quits.as_mut().now_or_never().is_none(), "it gave up early");
+        seam.run(Duration::from_secs(1));
+        quits.await;
+        assert!(ended.await?.is_err());
+        assert!(ending.path.exists(), "the folder went before the tool");
+        assert_eq!(fs::read_dir(&running.records)?.count(), 1);
+
+        tools.end_left().await;
+        assert!(!ending.path.exists(), "{} stays", ending.path.display());
+        assert_eq!(fs::read_dir(&running.records)?.count(), 0);
+        Ok(())
+    }
+
+    /// A call can be about to start its tool when the quit begins.
+    #[tokio::test]
+    async fn r2_42_a_quit_waits_for_a_call_that_has_no_tool_yet() -> Outcome {
+        let tools = Tools::in_folders(OsString::new(), Path::new(""));
+        let (clock, _seam) = Clock::seam(0, 0);
+        let starts = Notify::new();
+        let work = async {
+            starts.notified().await;
+            Ok(())
+        };
+        let mut call = pin!(tools.running.unless_quit(work));
+        assert!(call.as_mut().now_or_never().is_none());
+        let mut quits = pin!(tools.quit(&clock));
+        assert!(quits.as_mut().now_or_never().is_none(), "it did not wait");
+        let ended = call.await.map_err(|error| error.code());
+        assert_eq!(ended, Err(ErrorCode::Cancelled));
+        quits.await;
+        Ok(())
+    }
+
+    /// A cancel or a deadline that comes while the tool ends would throw away an answer that is paid for.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn r3_4_an_answer_comes_before_the_end_of_its_tool() -> Outcome {
+        let data = TempDir::new()?;
+        let tools = Tools::in_folders(OsString::new(), data.path());
+        let start = Start {
+            args: ["-c", "echo answer; exec /bin/sleep 60"]
+                .map(str::to_owned)
+                .into(),
+            ..Start::default()
+        };
+        let hear = |line: &[u8]| Ok(ControlFlow::Break(line.to_vec()));
+        let said = run(Path::new("/bin/sh"), None, &tools.running, start, hear).await?;
+        assert_eq!(tools.running.programs.len(), 1, "it waited for the tool");
+        assert!(matches!(said, End::Said(line) if line == b"answer"));
+        tools.quit(&Clock::start(0)).await;
+        assert_eq!(fs::read_dir(&tools.running.records)?.count(), 0);
+        Ok(())
+    }
+
+    /// The app is killed right after it wrote the prompt, so nothing of it runs any more.
+    #[tokio::test]
+    async fn r3_4_a_folder_has_its_record_before_it_holds_the_prompt() -> Outcome {
+        let records = TempDir::new()?;
+        let folder = Folder::new(records.path(), Some("a prompt"))?;
+        let path = folder.path.clone();
+        mem::forget(folder);
+        assert!(path.join(SYSTEM_FILE).exists());
         left::clear(records.path()).await?;
         assert!(!path.exists(), "{} stays", path.display());
         assert_eq!(fs::read_dir(records.path())?.count(), 0);
+        Ok(())
+    }
+
+    /// Without the record nothing leads the next app to the tool, so the tool ends at once.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn r3_4_a_tool_whose_record_can_not_be_written_ends() -> Outcome {
+        let data = TempDir::new()?;
+        let records = data.path().join("tools");
+        let folder = Folder::new(&records, None)?;
+        fs::remove_dir_all(&records)?;
+        fs::write(&records, "a file")?;
+        let (child, _stderr) = spawn(Path::new("/bin/sleep"), |command| {
+            command.arg("60");
+        })?;
+        let id = child.id().ok_or("it has no number")?;
+        let path = folder.path.clone();
+        let (stop, leaves) = (CancellationToken::new(), CancellationToken::new());
+        let ends = end(child, id, folder, stop, leaves);
+        let clock = Clock::start(0);
+        let ended = clock.within(Deadline::CLI_END, ends).await;
+        assert!(ended.map_err(|TimedOut| "it runs on")?.is_err());
+        assert!(!path.exists(), "{} stays", path.display());
+        Ok(())
+    }
+
+    /// A program that the first kill does not reach.
+    #[cfg(target_os = "macos")]
+    #[derive(Debug)]
+    struct Missed {
+        program: Box<dyn ChildWrapper>,
+        is_missed: bool,
+    }
+
+    #[cfg(target_os = "macos")]
+    impl ChildWrapper for Missed {
+        fn inner(&self) -> &dyn ChildWrapper {
+            self.program.as_ref()
+        }
+
+        fn inner_mut(&mut self) -> &mut dyn ChildWrapper {
+            self.program.as_mut()
+        }
+
+        fn into_inner(self: Box<Self>) -> Box<dyn ChildWrapper> {
+            self.program
+        }
+
+        fn start_kill(&mut self) -> io::Result<()> {
+            match mem::replace(&mut self.is_missed, true) {
+                true => self.program.start_kill(),
+                false => Ok(()),
+            }
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    #[tokio::test]
+    async fn r3_4_a_tool_that_the_first_kill_missed_ends() -> Outcome {
+        let (mut program, _stderr) = spawn(Path::new("/bin/cat"), |command| {
+            command.stdin(Stdio::piped());
+        })?;
+        let _stdin = program.stdin().take();
+        let id = program.id().ok_or("it has no number")?;
+        let mut child: Box<dyn ChildWrapper> = Box::new(Missed {
+            program,
+            is_missed: false,
+        });
+        let clock = Clock::start(0);
+        let ended = clock
+            .within(Deadline::CLI_END, end_all(&mut child, id))
+            .await;
+        kill(&mut child);
+        assert!(!ended.map_err(|TimedOut| "it runs on")??.success());
+        Ok(())
+    }
+
+    /// The moment in which a kill cuts a write is too short to hit. A file that was open before the write
+    /// still holds the old record, so the new one was whole when it took the name.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn r3_4_a_new_record_takes_the_place_of_the_old_one_whole() -> Outcome {
+        let records = TempDir::new()?;
+        let record = records.path().join("a-call");
+        left::begin(&record)?;
+        let old = fs::File::open(&record)?;
+        left::keep(&record, std::process::id()).await?;
+        assert_eq!(io::read_to_string(old)?, "null");
+        assert!(fs::read_to_string(&record)?.contains("started"));
+        assert_eq!(fs::read_dir(records.path())?.count(), 1);
         Ok(())
     }
 
@@ -708,6 +931,7 @@ mod tests {
     #[tokio::test]
     async fn r2_42_a_call_that_waits_for_its_turn_ends_when_the_app_quits() -> Result<(), CoreError>
     {
+        let (clock, _seam) = Clock::seam(0, 0);
         let tools = Tools::in_folders(OsString::new(), Path::new(""));
         let installed = Installed {
             program: PathBuf::new(),
@@ -720,7 +944,7 @@ mod tests {
         }
         let mut waits = pin!(installed.turn());
         assert!(waits.as_mut().now_or_never().is_none(), "it had a turn");
-        tools.quit().await;
+        tools.quit(&clock).await;
         let ended = waits.now_or_never().and_then(Result::err);
         assert_eq!(ended.map(|error| error.code()), Some(ErrorCode::Cancelled));
         Ok(())
