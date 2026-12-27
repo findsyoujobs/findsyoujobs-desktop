@@ -953,6 +953,7 @@ async fn r5_37_a_list_of_places_and_a_few_plain_words_leave_a_wanted_place_sure(
             &[
                 "City of London",
                 "London, Paris, Berlin",
+                "London, Amsterdam, Netherlands",
                 "London, New York, Singapore",
                 "London (Paris office)",
                 "UK - London",
