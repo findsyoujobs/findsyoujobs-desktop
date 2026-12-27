@@ -9,6 +9,7 @@ mod model;
 mod processes;
 
 mod answers;
+mod any_form;
 mod ashby;
 mod greenhouse;
 mod lever;
@@ -31,7 +32,8 @@ use findsyoujobs_core::runner::dispatch_loop;
 use findsyoujobs_core::secrets::Secrets;
 use findsyoujobs_fake_ats::{FakeAts, Sent};
 use findsyoujobs_fake_llm::{FakeLlm, Received};
-use findsyoujobs_store::applicant::ask;
+use findsyoujobs_store::applicant::{Asking, ask};
+use findsyoujobs_store::apply::Kind;
 use findsyoujobs_store::jobs::{self, Pay, ScannedJob};
 use findsyoujobs_store::{Connection, Store};
 use model::{connect_to, streamed};
@@ -200,9 +202,14 @@ impl App {
             .replace(['?', '+'], "")
             .trim()
             .to_owned();
-        let label = label.to_owned();
-        let options = ["Yes".to_owned(), "No".to_owned()];
-        let keep = move |db: &Connection| ask(db, (&words, &label, &options), NOW);
+        let asking = Asking {
+            words,
+            label: label.to_owned(),
+            kind: Kind::Choice,
+            options: vec!["Yes".to_owned(), "No".to_owned()],
+            nth: 0,
+        };
+        let keep = move |db: &Connection| ask(db, &asking, NOW);
         let key = self.ctx.store.write(keep).await?;
         self.call("applicant.answer", json!({ "key": key, "answer": answer }))
             .await?;
@@ -223,11 +230,15 @@ impl App {
 
     /// An application for the posting of `system` that plays `scenario`, with its resume written.
     async fn application(&self, system: &str, scenario: &str) -> Outcome<String> {
+        self.application_at("Kelpie Pay", system, scenario).await
+    }
+
+    async fn application_at(&self, company: &str, system: &str, scenario: &str) -> Outcome<String> {
         let job = ScannedJob {
             canonical_url: Some(self.ats.posting(system, scenario)),
             fingerprint: None,
             title: "Data engineer".to_owned(),
-            company: "Kelpie Pay".to_owned(),
+            company: company.to_owned(),
             location_text: "Pune, Maharashtra, India".to_owned(),
             workplace: "onsite",
             description: "We run payments on Kafka and Postgres.".to_owned(),

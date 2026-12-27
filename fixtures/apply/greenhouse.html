@@ -127,6 +127,7 @@ const submitted = async (event) => {
     box.querySelector(".file-upload__wrapper").replaceChildren(make('<div><label for="resume">Attach</label><input id="resume" type="file"></div>'));
     wrong.push(["resume", box, "This file is not accepted."]);
   }
+  wrong.push(...refusals(form));
   for (const [id, box, message] of wrong) {
     form.querySelector(`#${CSS.escape(id)}`)?.setAttribute("aria-invalid", "true");
     box.append(make(`<p id="${id}-error" class="helper-text helper-text--error" aria-live="polite">${message}</p>`));
@@ -151,6 +152,22 @@ const submitted = async (event) => {
   if (scenario === "spam") return answered("We couldn't submit your application. It was flagged as possible spam.");
   location.href = `${place}/confirmation`;
 };
+
+/* The scenario "x-" and the hex of a JSON list adds a field for each item: `t` is its type, `label` its
+   words, `options` its list, `accept` what the form takes and `says` what it answers to the rest. */
+const extras = scenario.startsWith("x-") ? JSON.parse(new TextDecoder().decode(Uint8Array.from(scenario.slice(2).match(/../g), (pair) => parseInt(pair, 16)))) : [];
+
+const extra = ({ t, label, options, optional }, at) => {
+  const id = `extra_${at}`;
+  if (t === "tick") return consent(id, label);
+  if (t === "list" || t === "lists") return select({ id, label, required: true, options, multiple: t === "lists" });
+  return text(id, label, { required: !optional, kind: t });
+};
+
+const refusals = (form) => extras.flatMap(({ accept, says }, at) => {
+  const field = form.querySelector(`#extra_${at}`);
+  return accept && field.value && !new RegExp(accept).test(field.value) ? [[field.id, field.closest(".text-input-wrapper"), says]] : [];
+});
 
 const fields = () => {
   const eeo = make('<div class="eeoc__container"></div>');
@@ -214,6 +231,7 @@ const fields = () => {
     ...(scenario === "account" ? [make('<div><label for="password">Password*</label><input type="password" id="password" required></div>')] : []),
     ...(scenario === "officea" ? [select({ id: "question_21", label: "Which shift can you work?", required: true, options: ["Day shift", "Night shift"] })] : []),
     ...(scenario === "officeb" ? [select({ id: "question_21", label: "Which shift can you work?", required: true, options: ["Mornings", "Evenings", "Any"] })] : []),
+    ...extras.map(extra),
     eeo,
     consent("gdpr_demographic_data_consent_given_1", "By checking this box, I consent to Kelpie Pay processing the answers I gave above."),
   ];

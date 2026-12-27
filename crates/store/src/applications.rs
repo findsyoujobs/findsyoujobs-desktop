@@ -6,7 +6,7 @@ use rusqlite::types::{FromSql, FromSqlResult, ValueRef};
 use rusqlite::{Connection, OptionalExtension, Row, named_params};
 use serde::{Deserialize, Serialize};
 
-use crate::apply::{self, is_open};
+use crate::apply;
 use crate::jobs::{self, ManualJob};
 use crate::mail;
 use crate::ops::{RequestedBy, State, named};
@@ -14,7 +14,6 @@ use crate::{StoreError, new_id};
 
 macro_rules! cards {
     () => {
-        concat!(
         "SELECT a.id, job.title, job.company, a.stage, a.origin, a.applied_at,
             last.created_at AS stage_since, job.canonical_url, job.location_text, a.notes,
             a.job_id, job.score,
@@ -32,8 +31,7 @@ macro_rules! cards {
                 AND state IN ('queued', 'running', 'waiting')) AS applying,
             run.status AS run_status, run.code AS run_code,
             EXISTS (SELECT 1 FROM run_questions WHERE run_id = run.id) AS has_asked,
-            (SELECT count(*) FROM run_questions AS asked JOIN questions AS q ON q.key = asked.key
-                WHERE asked.run_id = run.id AND ", is_open!(), ") AS open_questions,
+            (SELECT count(*) FROM asks WHERE run_id = run.id AND is_open) AS open_questions,
             news.kind AS news_kind, news.received_at AS news_at, news.due_on AS news_due,
             EXISTS (SELECT 1 FROM mail_applications
                 WHERE application_id = a.id AND seen_at IS NULL) AS has_new_mail
@@ -49,7 +47,6 @@ macro_rules! cards {
                 AND (SELECT count(*) FROM mail_applications WHERE mail_id = m.id) = 1
             ORDER BY m.received_at DESC, m.rowid DESC LIMIT 1)
         WHERE a.removed_at IS NULL"
-        )
     };
 }
 

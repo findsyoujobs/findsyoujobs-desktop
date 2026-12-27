@@ -4,8 +4,8 @@
 use std::path::PathBuf;
 
 use findsyoujobs_docs::About;
-use findsyoujobs_store::applicant::Question;
-use findsyoujobs_store::apply::Source;
+use findsyoujobs_store::applicant::{Asking, Question};
+use findsyoujobs_store::apply::{Kind, Source};
 
 use super::form::{Choice, Control, Field, FieldKey};
 use super::words::{Level, Said, Span, Want, When, month_name};
@@ -103,7 +103,7 @@ enum Answer {
     Day([u32; 3]),
 }
 
-const SECRETS: [&str; 34] = [
+const SECRETS: [&str; 33] = [
     "social security",
     "ssn",
     "passport",
@@ -137,7 +137,33 @@ const SECRETS: [&str; 34] = [
     "debarred",
     "security clearance",
     "reason for leaving",
-    "terminated",
+];
+/// How a word of a legal fact starts, beside [`SECRETS`], that a box to tick may state of the candidate.
+const LEGAL_STEMS: [&str; 14] = [
+    "arrest", "charge", "convict", "court", "crime", "deport", "itar", "national", "offence",
+    "offense", "overstay", "refused", "resid", "unspent",
+];
+const YES_NO: [&str; 2] = ["Yes", "No"];
+const LEGAL: [&str; 19] = [
+    "clean record",
+    "no record",
+    "police record",
+    "u s person",
+    "us person",
+    "live in",
+    "lived in",
+    "living in",
+    "i am based in",
+    "id number",
+    "identity number",
+    "identification number",
+    "tax number",
+    "been terminated",
+    "terminated from",
+    "my pay",
+    "current pay",
+    "last pay",
+    "am paid",
 ];
 /// Words that ask whether the candidate needs a visa from the employer.
 const SPONSOR: [&str; 10] = [
@@ -204,11 +230,10 @@ const SELF_ID: [&str; 17] = [
     "protected veteran",
     "age range",
 ];
-const PAY: [&str; 8] = [
+const PAY: [&str; 7] = [
     "salary",
     "ctc",
     "compensation",
-    "pay",
     "remuneration",
     "package",
     "salaries",
@@ -297,8 +322,7 @@ impl Me {
         if field.control == Control::File {
             return self.file(field, &label);
         }
-        let (words, _) = self.question(&field.label);
-        if let Some(answer) = self.told(&words, &listed(field, options)) {
+        if let Some(answer) = self.told(&self.asking(field, options)) {
             let want = match answer.to_lowercase().as_str() {
                 "yes" => Want::Yes,
                 "no" => Want::No,
@@ -319,7 +343,10 @@ impl Me {
                 Some(goes_on) if label.has_any(&["currently", "current", "present"]) => {
                     Decision::Fill(Fill::Tick(goes_on), Source::Resume)
                 }
-                _ => tick(field, &label),
+                _ => tick(
+                    field,
+                    &label.saying(&Said::new(&self.company), "this company"),
+                ),
             };
         }
         if label.key().is_empty() {
@@ -341,9 +368,9 @@ impl Me {
     }
 
     /// The candidate's own answer to a question, as they gave it.
-    pub fn told(&self, words: &str, options: &[String]) -> Option<&String> {
+    pub fn told(&self, asking: &Asking) -> Option<&String> {
         let mut asked = self.learned.iter();
-        asked.find(|one| one.is(words, options))?.answer.as_ref()
+        asked.find(|one| one.asking.is(asking))?.answer.as_ref()
     }
 
     fn file(&self, field: &Field, label: &Said) -> Decision {
@@ -452,10 +479,10 @@ impl Me {
             })
         };
 
-        if label.has_any(&SECRETS) {
+        if label.has_any(&SECRETS) || label.has("terminated") {
             return Some(missing(field));
         }
-        if label.has_any(&PAY) {
+        if label.has_any(&PAY) || label.has("pay") {
             return self.pay(field, label, options);
         }
         if label.has_any(&["notice period", "notice", "days notice"]) {
@@ -607,6 +634,10 @@ impl Me {
             return yes_or_no(false, Source::Rule);
         }
         if options.len() <= 2 && is_choice && label.has_any(&CONSENT) && !label.has("sponsorship") {
+            let offers_fact = options.iter().any(|option| is_legal(&Said::new(option)));
+            if is_legal(label) || offers_fact {
+                return Some(missing(field));
+            }
             let say = Answer::Say(String::new(), Want::FirstOf(AGREE));
             return give(say, Source::Rule);
         }
@@ -863,17 +894,37 @@ impl Me {
         give(Some(&text), Some(Want::Place(city.clone(), around)))
     }
 
-    /// The key and the words that the app keeps a question under. A question about the right to work
-    /// that names no country has 1 answer for each country.
-    pub fn question(&self, label: &str) -> (String, String) {
+    /// What a field asks the candidate. A question about the right to work that names no country has 1
+    /// answer for each country.
+    pub fn asking(&self, field: &Field, options: &[String]) -> Asking {
+        let label = &field.label;
         let said = Said::new(label);
         let place = self.place.as_ref();
-        match place.filter(|_| asks_permit(&said) && country_in(&said).is_none()) {
-            Some(Located { country, .. }) => (
-                format!("{} in {}", said.key(), country.code.to_lowercase()),
-                format!("{label} ({})", country.name),
-            ),
-            None => (said.key().to_owned(), label.to_owned()),
+        let (words, label) =
+            match place.filter(|_| asks_permit(&said) && country_in(&said).is_none()) {
+                Some(Located { country, .. }) => (
+                    format!("{} in {}", said.key(), country.code.to_lowercase()),
+                    format!("{label} ({})", country.name),
+                ),
+                None => (said.key().to_owned(), label.to_owned()),
+            };
+        let options = match field.control {
+            Control::Checkbox => YES_NO.map(str::to_owned).to_vec(),
+            _ => options.to_vec(),
+        };
+        Asking {
+            kind: match (options.is_empty(), field.multiple) {
+                (false, true) => Kind::Choices,
+                (false, false) => Kind::Choice,
+                _ => serde_json::from_value(field.kind.as_str().into()).unwrap_or(Kind::Text),
+            },
+            label: match field.twins {
+                0 => label,
+                twins => format!("{label} ({})", twins + 1),
+            },
+            nth: field.twins,
+            words,
+            options,
         }
     }
 
@@ -1112,7 +1163,17 @@ fn missing(field: &Field) -> Decision {
     }
 }
 
+/// Whether a sentence that the candidate confirms states a legal fact or a pay, and not consent alone.
+fn is_legal(label: &Said) -> bool {
+    let lists: [&[&str]; 6] = [&LEGAL, &SECRETS, &PAY, &STATUS, &RIGHT, &SPONSOR];
+    let is_stem = |word: &str| LEGAL_STEMS.iter().any(|stem| word.starts_with(stem));
+    label.each().any(is_stem) || lists.iter().any(|words| label.has_any(words))
+}
+
 fn tick(field: &Field, label: &Said) -> Decision {
+    if is_legal(label) {
+        return missing(field);
+    }
     if field.required {
         return Decision::Fill(Fill::Tick(true), Source::Rule);
     }
@@ -1290,14 +1351,6 @@ fn later(from: [u32; 3], days: u32) -> [u32; 3] {
 }
 
 /// The options of a field that shows them all the time.
-/// The answers that a field offers the candidate, or none when it takes any text.
-pub(super) fn listed(field: &Field, options: &[String]) -> Vec<String> {
-    match field.control {
-        Control::Checkbox => vec!["Yes".to_owned(), "No".to_owned()],
-        _ => options.to_vec(),
-    }
-}
-
 pub(super) fn shown(choices: &[Choice]) -> Vec<String> {
     choices.iter().map(|choice| choice.label.clone()).collect()
 }
@@ -1306,8 +1359,6 @@ pub(super) fn shown(choices: &[Choice]) -> Vec<String> {
 mod tests {
     use super::*;
     use crate::applicant::WorkRight;
-
-    const YES_NO: [&str; 2] = ["Yes", "No"];
 
     /// A candidate who said `right` of Germany, for a job in the country `job`.
     fn me(right: Option<RightToWork>, job: &str) -> Me {
@@ -1355,6 +1406,7 @@ mod tests {
             refusal: None,
             about: String::new(),
             choices: Vec::new(),
+            twins: 0,
         }
     }
 
@@ -1469,16 +1521,15 @@ mod tests {
     fn a_permit_answer_for_a_country_the_form_does_not_name_stays_in_that_country() {
         let label = "Are you authorized to work in the country of this job?";
         let mut german = me(None, "DE");
-        let (words, asked) = german.question(label);
-        assert_eq!(asked, format!("{label} (Germany)"));
+        let radio = field(label, Control::Radio, true);
+        let yes_no = YES_NO.map(str::to_owned);
+        let asked = german.asking(&radio, &yes_no);
+        assert_eq!(asked.label, format!("{label} (Germany)"));
         german.learned = vec![Question {
             key: "a-key".to_owned(),
-            words,
-            label: asked,
-            options: serde_json::json!(YES_NO),
+            asking: asked,
             answer: Some("Yes".to_owned()),
         }];
-        let radio = field(label, Control::Radio, true);
         let tick = field(label, Control::Checkbox, true);
         assert_eq!(says(&german, &radio, &YES_NO), "picks Yes");
         assert_eq!(says(&german, &tick, &[]), "ticks true");
@@ -1487,9 +1538,10 @@ mod tests {
             ..me(None, "FR")
         };
         assert_eq!(says(&french, &radio, &YES_NO), "asks the candidate");
-        let (key, asked) = french.question("Are you authorized to work in Germany?");
-        assert_eq!(key, "are you authorized to work in germany");
-        assert_eq!(asked, "Are you authorized to work in Germany?");
+        let named = "Are you authorized to work in Germany?";
+        let asked = french.asking(&field(named, Control::Radio, true), &yes_no);
+        assert_eq!(asked.words, "are you authorized to work in germany");
+        assert_eq!(asked.label, named);
     }
 
     #[test]

@@ -1,6 +1,7 @@
 //! Each form keeps its own asks: 1 answer never spoils another form, and no answer sends a form that
 //! the candidate took over or whose resume is old.
 
+use findsyoujobs_core::error::ErrorCode;
 use findsyoujobs_fake_llm::Reply;
 use serde_json::{Value, json};
 
@@ -128,9 +129,7 @@ async fn a_question_names_each_form_that_its_answer_sends_and_not_the_one_it_sta
 async fn the_last_answer_does_not_send_a_resume_that_is_older_than_the_candidates() -> Outcome {
     let app = App::ready().await?;
     let (id, question) = asked(&app, "unknown", LICENCE).await?;
-    let markdown = RESUME.replace("40 services", "41 services");
-    let resume = json!({ "markdown": markdown, "source_format": "typed", "source_filename": null });
-    app.call("resume.save", resume).await?;
+    change_resume(&app).await?;
     assert_eq!(details(&app, LICENCE).await?[0]["sends"], json!([]));
     answer(&app, &question, "MH12 0001").await?;
     let form = app.form(&id).await?;
@@ -226,5 +225,130 @@ async fn a_form_stopped_while_it_waits_for_a_model_says_so_and_no_restart_sends_
     let form = app.form(&id).await?;
     assert_eq!((runs(&form), &form["going"]), (1, &Value::Null));
     assert_eq!(app.ats.sent().len(), 0);
+    app.close_chrome().await
+}
+
+/// Saves the candidate's resume with another line, so every tailored one is older.
+async fn change_resume(app: &App) -> Outcome {
+    let markdown = RESUME.replace("40 services", "41 services");
+    let resume = json!({ "markdown": markdown, "source_format": "typed", "source_filename": null });
+    app.call("resume.save", resume).await?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn an_answer_saved_as_a_run_ends_still_sends_the_form() -> Outcome {
+    let app = App::ready().await?;
+    let id = app.application("greenhouse", "unknown").await?;
+    let late = "CREATE TRIGGER late BEFORE UPDATE OF state ON operations
+        WHEN old.kind = 'apply' AND new.state = 'failed'
+        BEGIN UPDATE questions SET answer = 'MH12 0001', answered_at = 1 WHERE answer IS NULL; END";
+    let install = move |db: &findsyoujobs_store::Connection| Ok(db.execute_batch(late)?);
+    app.ctx.store.write(install).await?;
+    let form = app.applied(&id).await?;
+    assert_eq!(form["runs"][0]["status"], "submitted", "{form:#}");
+    assert_eq!((runs(&form), app.ats.sent().len()), (2, 1));
+    app.close_chrome().await
+}
+
+#[tokio::test]
+async fn a_run_whose_resume_got_old_goes_on_by_no_answer() -> Outcome {
+    let app = App::ready().await?;
+    let (_, question) = asked(&app, "licence", LICENCE).await?;
+    let id = app.application("greenhouse", "unknown").await?;
+    app.call("apply.start", json!({ "id": id })).await?;
+    app.until(&id, |form| form["runs"][0]["status"] == "filling")
+        .await?;
+    change_resume(&app).await?;
+    answer(&app, &question, "MH12 0001").await?;
+    let form = app.ended(&id).await?;
+    assert_eq!(form["runs"][0]["status"], "waiting_for_user", "{form:#}");
+    assert_eq!(runs(&form), 1);
+    assert_eq!(card(&app, &id).await?["form"], "answered");
+    assert_eq!(app.ats.sent().len(), 0);
+    app.close_chrome().await
+}
+
+#[tokio::test]
+async fn the_answer_that_a_form_refused_sends_it_no_second_time() -> Outcome {
+    let app = App::ready().await?;
+    let (id, question) = asked(&app, "licence", LICENCE).await?;
+    answer(&app, &question, "none").await?;
+    let form = app.ended(&id).await?;
+    assert_eq!(form["questions"][0]["refused"]["answer"], "none");
+    let again = json!({ "key": question["key"], "answer": "none" });
+    let saved = app.call("applicant.answer", again).await?;
+    assert_eq!(saved["sends"], json!([]));
+    let form = app.form(&id).await?;
+    assert_eq!((runs(&form), &form["going"]), (2, &Value::Null));
+    app.close_chrome().await
+}
+
+#[tokio::test]
+async fn an_archived_application_is_sent_by_no_answer_and_no_restart() -> Outcome {
+    let app = App::ready().await?;
+    let (away, _) = asked(&app, "unknown", LICENCE).await?;
+    let (id, question) = asked(&app, "licence", LICENCE).await?;
+    app.call("applications.archive", json!({ "id": away }))
+        .await?;
+    assert_eq!(app.form(&id).await?["questions"][0]["sends"], json!([]));
+    answer(&app, &question, "MH12 0001").await?;
+    app.ended(&id).await?;
+    let app = app.restarted().await?;
+    let still = app.form(&away).await?;
+    assert_eq!((runs(&still), &still["going"]), (1, &Value::Null));
+    assert_eq!(app.ats.sent().len(), 1);
+    app.close_chrome().await
+}
+
+#[tokio::test]
+async fn no_one_takes_over_a_form_while_the_app_fills_it() -> Outcome {
+    let app = App::ready().await?;
+    let id = app.application("greenhouse", "open").await?;
+    let take = async || app.call("apply.take_over", json!({ "id": id })).await;
+    app.call("apply.start", json!({ "id": id })).await?;
+    let queued = take().await.map_err(|error| error.code());
+    assert_eq!(queued.err(), Some(ErrorCode::FormOnItsWay));
+    app.until(&id, |form| form["runs"][0]["status"] == "filling")
+        .await?;
+    let filling = take().await.map_err(|error| error.code());
+    assert_eq!(filling.err(), Some(ErrorCode::FormOnItsWay));
+    let form = app.ended(&id).await?;
+    assert_eq!(form["runs"][0]["status"], "submitted", "{form:#}");
+    assert_eq!(form["is_taken_over"], false);
+    app.close_chrome().await
+}
+
+#[tokio::test]
+async fn a_save_names_each_form_it_sends_the_one_on_its_way_too() -> Outcome {
+    let app = App::ready().await?;
+    let mut waiting = Vec::new();
+    for (scenario, company) in [("licence", "Fake Beta"), ("unknown", "Fake Gamma")] {
+        let (id, question) = asked(&app, scenario, LICENCE).await?;
+        let of = id.clone();
+        let name = move |db: &findsyoujobs_store::Connection| {
+            let sql = "UPDATE jobs SET company = ?1
+                WHERE id = (SELECT job_id FROM applications WHERE id = ?2)";
+            Ok(db.execute(sql, (company, of))?)
+        };
+        app.ctx.store.write(name).await?;
+        waiting.push((id, question));
+    }
+    app.queue.abort();
+    let (beta, question) = &waiting[0];
+    app.call("apply.start", json!({ "id": beta })).await?;
+    let told = json!({ "key": question["key"], "answer": "MH12 0001" });
+    let saved = app.call("applicant.answer", told).await?;
+    assert_eq!(saved["sends"], json!(["Fake Beta", "Fake Gamma"]));
+    let kept = saved["applicant"]["questions"].as_array();
+    let is_kept = |one: &Value| one["label"] == LICENCE && one["answer"] == "MH12 0001";
+    assert!(kept.is_some_and(|all| all.iter().any(is_kept)), "{saved:#}");
+    let queued = app
+        .call(
+            "operations.list",
+            json!({ "kind": "apply", "states": ["queued"] }),
+        )
+        .await?;
+    assert_eq!(queued["total"], 2, "1 for each form");
     app.close_chrome().await
 }

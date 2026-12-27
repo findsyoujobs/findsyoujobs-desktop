@@ -132,14 +132,14 @@ pub static ACTIONS: &[ActionSpec] = &[
     },
     ActionSpec {
         name: "applicant.answer",
-        description: "Keeps the user's answer to a question that a form asked. Every later form that asks the same gets it",
+        description: "Keeps the user's answer to a question that a form asked. Every later form that asks the same gets it, and each form that waited for it alone goes out. `sends` names their employers",
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
         #[cfg(feature = "schema")]
         input_schema: schema::<applicant::AnswerQuestion>,
         #[cfg(feature = "schema")]
-        output_schema: output_schema::<applicant::Applicant>,
+        output_schema: output_schema::<applicant::Answered>,
         call: |ctx, input| json_call(ctx, input, applicant::answer),
     },
     ActionSpec {

@@ -1,51 +1,64 @@
 //! What application forms ask that the resume does not say: the candidate's facts, and the questions
 //! that only they can answer.
 
-use rusqlite::{Connection, OptionalExtension, Params, Row};
+use std::collections::BTreeSet;
+
+use rusqlite::types::Type;
+use rusqlite::{Connection, Error, OptionalExtension, Params, Row};
 use serde_json::{Value, json};
 
+use crate::apply::Kind;
 use crate::{StoreError, new_id};
 
 const FACTS: &str = "SELECT facts FROM applicant";
 const SAVE: &str = "INSERT INTO applicant (id, facts) VALUES (1, ?1)
     ON CONFLICT (id) DO UPDATE SET facts = excluded.facts";
-const ADD: &str = "INSERT INTO questions (key, words, label, options, asked_at)
-    VALUES (?1, ?2, ?3, ?4, ?5)";
+const ADD: &str = "INSERT INTO questions (key, words, kind, nth, label, options, asked_at)
+    VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)";
 const AGAIN: &str = "UPDATE questions SET label = ?2, options = ?3, asked_at = ?4 WHERE key = ?1";
-const ASKING: &str = "SELECT key, words, label, options, answer FROM questions WHERE words = ?1";
+const ASKING: &str = "SELECT key, words, kind, nth, label, options, answer FROM questions
+    WHERE words = ?1";
 const ANSWER: &str = "UPDATE questions SET answer = ?2, answered_at = ?3 WHERE key = ?1";
 const IS_ASKED: &str = "SELECT EXISTS (SELECT 1 FROM questions WHERE key = ?1)";
-const QUESTIONS: &str = "SELECT key, words, label, options, answer FROM questions
+const QUESTIONS: &str = "SELECT key, words, kind, nth, label, options, answer FROM questions
     ORDER BY asked_at DESC, rowid";
 
 pub(crate) const STATEMENTS: &[&str] =
     &[FACTS, SAVE, ADD, AGAIN, ASKING, IS_ASKED, ANSWER, QUESTIONS];
 
+/// What a field of a form asks the candidate.
+#[derive(Clone, Debug)]
+pub struct Asking {
+    /// What it asks, in 1 spelling for every form.
+    pub words: String,
+    /// The words of the form.
+    pub label: String,
+    pub kind: Kind,
+    /// The answers it offers, or none when it takes any.
+    pub options: Vec<String>,
+    /// How many fields before it in the form ask the same words.
+    pub nth: u32,
+}
+
 /// A question of a form that neither the app nor a model may answer. 2 forms that ask the same words
-/// with the same list share it, and another list makes another question.
+/// for the same kind of answer with the same list share it. A form that asks them twice has 2.
 #[derive(Clone, Debug)]
 pub struct Question {
     pub key: String,
-    /// What it asks, in 1 spelling for every form.
-    pub words: String,
-    /// The words of the form that asked it last.
-    pub label: String,
-    /// A JSON list of the answers that form offers, which only the core reads.
-    pub options: Value,
-    /// `None` until the candidate answers.
+    /// What the form that asked it last asks.
+    pub asking: Asking,
+    /// The candidate's own answer, or `None` until they give one.
     pub answer: Option<String>,
 }
 
-impl Question {
-    /// Whether a form that asks `words` and offers `options`, in any order, asks this question.
-    pub fn is(&self, words: &str, options: &[String]) -> bool {
-        let own = self.options.as_array().into_iter().flatten();
-        let own: Vec<&str> = own.filter_map(Value::as_str).collect();
-        self.words == words
-            && options.iter().all(|one| own.contains(&one.as_str()))
-            && own
-                .iter()
-                .all(|one| options.iter().any(|other| other == one))
+impl Asking {
+    /// Whether 2 fields ask the same question. The order of the list is no matter.
+    pub fn is(&self, other: &Self) -> bool {
+        let of = |one: &Self| {
+            let options: BTreeSet<_> = one.options.iter().cloned().collect();
+            (one.words.clone(), one.kind, one.nth, options)
+        };
+        of(self) == of(other)
     }
 }
 
@@ -61,20 +74,18 @@ pub fn save(db: &Connection, facts: &Value) -> Result<(), StoreError> {
 
 /// Asks a question and gives its key. The answer that it has stays, because only the candidate
 /// changes an answer.
-pub fn ask(
-    db: &Connection,
-    (words, label, options): (&str, &str, &[String]),
-    now: i64,
-) -> Result<String, StoreError> {
-    let known = listed(db, ASKING, [words])?;
-    let known = known.into_iter().find(|one| one.is(words, options));
-    let options = json!(options);
+pub fn ask(db: &Connection, asking: &Asking, now: i64) -> Result<String, StoreError> {
+    let known = listed(db, ASKING, [&asking.words])?;
+    let known = known.into_iter().find(|one| one.asking.is(asking));
+    let (label, options) = (&asking.label, json!(asking.options));
     if let Some(Question { key, .. }) = known {
         db.execute(AGAIN, (&key, label, options, now))?;
         return Ok(key);
     }
     let key = new_id();
-    db.execute(ADD, (&key, words, label, options, now))?;
+    let kind = asking.kind.to_string();
+    let of = (&key, &asking.words, kind, asking.nth, label, options, now);
+    db.execute(ADD, of)?;
     Ok(key)
 }
 
@@ -102,9 +113,14 @@ fn listed(db: &Connection, sql: &str, of: impl Params) -> Result<Vec<Question>, 
 pub(crate) fn question(row: &Row<'_>) -> rusqlite::Result<Question> {
     Ok(Question {
         key: row.get("key")?,
-        words: row.get("words")?,
-        label: row.get("label")?,
-        options: row.get("options")?,
+        asking: Asking {
+            words: row.get("words")?,
+            kind: row.get("kind")?,
+            nth: row.get("nth")?,
+            label: row.get("label")?,
+            options: serde_json::from_value(row.get("options")?)
+                .map_err(|why| Error::FromSqlConversionFailure(5, Type::Text, why.into()))?,
+        },
         answer: row.get("answer")?,
     })
 }

@@ -788,6 +788,7 @@
     "submit_refused": "A página não aceitou a candidatura.",
     "submit_unconfirmed": "O app apertou enviar e não sabe se a candidatura foi enviada.",
     "already_sent": "Esta candidatura já foi enviada, ou pode ter sido.",
+    "form_on_its_way": "O app está neste formulário agora. Pare-o primeiro e depois termine você mesmo.",
     "application_rejected": "Esta candidatura está em Recusada, então o app não a envia. Mova-a primeiro para Na fila.",
     "no_link": "O app não tem um link para este anúncio.",
     "resume_not_written": "Esta candidatura ainda não tem currículo. Escreva-o primeiro.",

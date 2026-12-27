@@ -38,7 +38,7 @@ const reactSelect = ({ id, label, required = false, options = [], multiple = fal
       <div class="select-shell remix-css-b62m3t-container">
         <span id="react-select-${id}-live-region" class="remix-css-7pg0cj-a11yText"></span>
         <div><div class="select__control">
-          <div class="select__value-container">
+          <div class="select__value-container${multiple ? " select__value-container--is-multi" : ""}">
             <div class="select__placeholder">Select...</div>
             <div class="select__input-container"><input class="select__input" autocomplete="off" id="${id}" type="text" role="combobox"
               aria-autocomplete="list" aria-expanded="false" aria-haspopup="true" aria-labelledby="${id}-label" aria-required="${required}"></div>

@@ -61,6 +61,11 @@ export type RightToWork =
    */
   | "sponsorship_now";
 /**
+ * How a field takes its answer. Each but the 2 choices is the type of an HTML input.
+ */
+export type AnswerKind =
+  "text" | "number" | "date" | "month" | "week" | "time" | "datetime-local" | "choice" | "choices";
+/**
  * The column an application sits in.
  */
 export type ApplicationStage = "queued" | "seeking_referral" | "applied" | "interviewing" | "offer" | "rejected";
@@ -305,6 +310,7 @@ export type ErrorCode =
   | "submit_refused"
   | "submit_unconfirmed"
   | "already_sent"
+  | "form_on_its_way"
   | "application_rejected"
   | "no_link"
   | "resume_not_written"
@@ -758,7 +764,7 @@ export interface Contract {
     };
     "applicant.answer": {
       input: AnswerQuestion;
-      output: Applicant;
+      output: Answered;
     };
     "applicant.get": {
       input: NoInput;
@@ -1091,6 +1097,16 @@ export interface AnswerQuestion {
   key: string;
 }
 /**
+ * The output of `applicant.answer`.
+ */
+export interface Answered {
+  applicant: Applicant;
+  /**
+   * The employers whose form the app sends because of this answer, as of the write that kept it.
+   */
+  sends: string[];
+}
+/**
  * The output of `applicant.get`.
  */
 export interface Applicant {
@@ -1163,12 +1179,13 @@ export interface WorkRight {
 export interface FormQuestion {
   answer: string | null;
   key: string;
+  kind: AnswerKind;
   /**
    * The words of the form.
    */
   label: string;
   /**
-   * The answers the form offers, or empty when it takes any text.
+   * The answers the form offers, or empty when it takes any of its kind.
    */
   options: string[];
   /**
@@ -1471,12 +1488,13 @@ export interface AskedQuestion {
    */
   is_open: boolean;
   key: string;
+  kind: AnswerKind;
   /**
    * The words of the form.
    */
   label: string;
   /**
-   * The answers the form offers, or empty when it takes any text.
+   * The answers the form offers, or empty when it takes any of its kind.
    */
   options: string[];
   /**
@@ -2943,7 +2961,7 @@ export interface ModelUsage {
   used: Used;
 }
 
-export const errorCodes: readonly ErrorCode[] = ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "extra_usage_off", "paused", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "no_resume", "address_invalid", "key_invalid", "key_missing", "cli_missing", "cli_signed_out", "cli_pays_per_call", "cli_overridden", "cli_started_on_key", "cli_unsupported", "keychain_unavailable", "score_unparseable", "posting_closed", "posting_empty", "resume_flat", "document_unparseable", "gate_failed", "unknown_document", "document_superseded", "browser_missing", "browser_failed", "browser_timed_out", "file_not_written", "titles_unparseable", "no_title", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "board_timed_out", "board_refused", "board_incomplete", "no_identity", "not_a_web_link", "already_tracked", "unknown_application", "unknown_question", "needs_answer", "file_needed", "account_needed", "captcha_shown", "email_code_needed", "form_not_found", "form_stuck", "field_not_filled", "submit_refused", "submit_unconfirmed", "already_sent", "application_rejected", "no_link", "resume_not_written", "answers_unparseable", "mail_off", "no_mailbox", "mail_refused", "mail_unreachable", "mail_unreadable", "mail_timeout", "mail_unparseable", "mail_moved", "unknown_mail", "email_invalid", "phone_invalid"];
+export const errorCodes: readonly ErrorCode[] = ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "extra_usage_off", "paused", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "no_resume", "address_invalid", "key_invalid", "key_missing", "cli_missing", "cli_signed_out", "cli_pays_per_call", "cli_overridden", "cli_started_on_key", "cli_unsupported", "keychain_unavailable", "score_unparseable", "posting_closed", "posting_empty", "resume_flat", "document_unparseable", "gate_failed", "unknown_document", "document_superseded", "browser_missing", "browser_failed", "browser_timed_out", "file_not_written", "titles_unparseable", "no_title", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "board_timed_out", "board_refused", "board_incomplete", "no_identity", "not_a_web_link", "already_tracked", "unknown_application", "unknown_question", "needs_answer", "file_needed", "account_needed", "captcha_shown", "email_code_needed", "form_not_found", "form_stuck", "field_not_filled", "submit_refused", "submit_unconfirmed", "already_sent", "form_on_its_way", "application_rejected", "no_link", "resume_not_written", "answers_unparseable", "mail_off", "no_mailbox", "mail_refused", "mail_unreachable", "mail_unreadable", "mail_timeout", "mail_unparseable", "mail_moved", "unknown_mail", "email_invalid", "phone_invalid"];
 export const eventChannel: Contract["event_channel"] = "core-event";
 
 /** Called with the field of an answer that breaks the contract, and what the contract wants there. */
@@ -3003,6 +3021,10 @@ function readList<T>(value: unknown, at: string, fail: Fail, readItem: (item: un
   return Array.isArray(value) ? value.map((item: unknown, index) => readItem(item, `${at}[${index}]`)) : fail(at, "a list");
 }
 
+export function readAnswerKind(value: unknown, at: string, fail: Fail): AnswerKind {
+  return readOneOf(value, at, fail, ["text", "number", "date", "month", "week", "time", "datetime-local", "choice", "choices"]);
+}
+
 export function readAnswerQuestion(value: unknown, at: string, fail: Fail): AnswerQuestion {
   const fields = readFields(value, at, fail, ["answer", "key"]);
   return {
@@ -3017,6 +3039,14 @@ export function readAnswerSource(value: unknown, at: string, fail: Fail): Answer
 
 export function readAnswerState(value: unknown, at: string, fail: Fail): AnswerState {
   return readOneOf(value, at, fail, ["planned", "empty", "failed", "filled"]);
+}
+
+export function readAnswered(value: unknown, at: string, fail: Fail): Answered {
+  const fields = readFields(value, at, fail, ["applicant", "sends"]);
+  return {
+    "applicant": readApplicant(fields["applicant"], child(at, "applicant"), fail),
+    "sends": readList(fields["sends"], child(at, "sends"), fail, (item, at) => readString(item, at, fail)),
+  };
 }
 
 export function readAppInfo(value: unknown, at: string, fail: Fail): AppInfo {
@@ -3163,11 +3193,12 @@ export function readApplyStatus(value: unknown, at: string, fail: Fail): ApplySt
 }
 
 export function readAskedQuestion(value: unknown, at: string, fail: Fail): AskedQuestion {
-  const fields = readFields(value, at, fail, ["answer", "is_open", "key", "label", "options", "refused", "sends"]);
+  const fields = readFields(value, at, fail, ["answer", "is_open", "key", "kind", "label", "options", "refused", "sends"]);
   return {
     "answer": (fields["answer"] === null ? null : readString(fields["answer"], child(at, "answer"), fail)),
     "is_open": readBoolean(fields["is_open"], child(at, "is_open"), fail),
     "key": readString(fields["key"], child(at, "key"), fail),
+    "kind": readAnswerKind(fields["kind"], child(at, "kind"), fail),
     "label": readString(fields["label"], child(at, "label"), fail),
     "options": readList(fields["options"], child(at, "options"), fail, (item, at) => readString(item, at, fail)),
     "refused": (fields["refused"] === null ? null : readRefusedAnswer(fields["refused"], child(at, "refused"), fail)),
@@ -3326,7 +3357,7 @@ export function readEmptyTitle(value: unknown, at: string, fail: Fail): EmptyTit
 }
 
 export function readErrorCode(value: unknown, at: string, fail: Fail): ErrorCode {
-  return readOneOf(value, at, fail, ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "extra_usage_off", "paused", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "no_resume", "address_invalid", "key_invalid", "key_missing", "cli_missing", "cli_signed_out", "cli_pays_per_call", "cli_overridden", "cli_started_on_key", "cli_unsupported", "keychain_unavailable", "score_unparseable", "posting_closed", "posting_empty", "resume_flat", "document_unparseable", "gate_failed", "unknown_document", "document_superseded", "browser_missing", "browser_failed", "browser_timed_out", "file_not_written", "titles_unparseable", "no_title", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "board_timed_out", "board_refused", "board_incomplete", "no_identity", "not_a_web_link", "already_tracked", "unknown_application", "unknown_question", "needs_answer", "file_needed", "account_needed", "captcha_shown", "email_code_needed", "form_not_found", "form_stuck", "field_not_filled", "submit_refused", "submit_unconfirmed", "already_sent", "application_rejected", "no_link", "resume_not_written", "answers_unparseable", "mail_off", "no_mailbox", "mail_refused", "mail_unreachable", "mail_unreadable", "mail_timeout", "mail_unparseable", "mail_moved", "unknown_mail", "email_invalid", "phone_invalid"]);
+  return readOneOf(value, at, fail, ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "extra_usage_off", "paused", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "no_resume", "address_invalid", "key_invalid", "key_missing", "cli_missing", "cli_signed_out", "cli_pays_per_call", "cli_overridden", "cli_started_on_key", "cli_unsupported", "keychain_unavailable", "score_unparseable", "posting_closed", "posting_empty", "resume_flat", "document_unparseable", "gate_failed", "unknown_document", "document_superseded", "browser_missing", "browser_failed", "browser_timed_out", "file_not_written", "titles_unparseable", "no_title", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "board_timed_out", "board_refused", "board_incomplete", "no_identity", "not_a_web_link", "already_tracked", "unknown_application", "unknown_question", "needs_answer", "file_needed", "account_needed", "captcha_shown", "email_code_needed", "form_not_found", "form_stuck", "field_not_filled", "submit_refused", "submit_unconfirmed", "already_sent", "form_on_its_way", "application_rejected", "no_link", "resume_not_written", "answers_unparseable", "mail_off", "no_mailbox", "mail_refused", "mail_unreachable", "mail_unreadable", "mail_timeout", "mail_unparseable", "mail_moved", "unknown_mail", "email_invalid", "phone_invalid"]);
 }
 
 export function readEvent(value: unknown, at: string, fail: Fail): Event {
@@ -3462,10 +3493,11 @@ export function readFormAnswer(value: unknown, at: string, fail: Fail): FormAnsw
 }
 
 export function readFormQuestion(value: unknown, at: string, fail: Fail): FormQuestion {
-  const fields = readFields(value, at, fail, ["answer", "key", "label", "options", "sends"]);
+  const fields = readFields(value, at, fail, ["answer", "key", "kind", "label", "options", "sends"]);
   return {
     "answer": (fields["answer"] === null ? null : readString(fields["answer"], child(at, "answer"), fail)),
     "key": readString(fields["key"], child(at, "key"), fail),
+    "kind": readAnswerKind(fields["kind"], child(at, "kind"), fail),
     "label": readString(fields["label"], child(at, "label"), fail),
     "options": readList(fields["options"], child(at, "options"), fail, (item, at) => readString(item, at, fail)),
     "sends": readList(fields["sends"], child(at, "sends"), fail, (item, at) => readString(item, at, fail)),
@@ -4500,7 +4532,7 @@ export const readOutput: { readonly [A in keyof Contract["actions"]]: (value: un
   "app.info": (value, fail) => readAppInfo(value, "", fail),
   "app.open_external": (value, fail) => readOpenedLink(value, "", fail),
   "app.ready": (value, fail) => readNoOutput(value, "", fail),
-  "applicant.answer": (value, fail) => readApplicant(value, "", fail),
+  "applicant.answer": (value, fail) => readAnswered(value, "", fail),
   "applicant.get": (value, fail) => readApplicant(value, "", fail),
   "applicant.save": (value, fail) => readApplicant(value, "", fail),
   "applications.add_manual": (value, fail) => readApplication(value, "", fail),

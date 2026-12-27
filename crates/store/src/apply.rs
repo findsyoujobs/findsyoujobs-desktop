@@ -4,7 +4,7 @@
 use std::fmt;
 
 use rusqlite::types::{FromSql, FromSqlResult, ValueRef};
-use rusqlite::{Connection, OptionalExtension, Row, named_params};
+use rusqlite::{Connection, OptionalExtension, Params, Row, named_params};
 use serde::{Deserialize, Serialize};
 
 use crate::applicant::{self, Question};
@@ -18,53 +18,6 @@ macro_rules! run {
             final_url, evidence_from, evidence, clicks, screenshots, started_at, submitted_at,
             ended_at
         FROM apply_runs"
-    };
-}
-
-/// Whether an ask waits for the candidate: its question has no answer, or the one that the form refused.
-macro_rules! is_open {
-    () => {
-        "(q.answer IS NULL OR q.answer IS asked.refused)"
-    };
-}
-pub(crate) use is_open;
-
-/// The state of the newest operation that was to fill a form.
-macro_rules! last_state {
-    () => {
-        "(SELECT state FROM operations WHERE application_id = a.id AND kind = 'apply'
-            ORDER BY rowid DESC LIMIT 1)"
-    };
-}
-
-/// The applications whose newest run asked something and that the candidate neither took over nor
-/// stopped since.
-macro_rules! waits {
-    () => {
-        concat!(
-            "SELECT a.id, a.job_id FROM applications AS a
-            JOIN apply_runs AS run ON run.rowid = (
-                SELECT max(rowid) FROM apply_runs WHERE application_id = a.id)
-            WHERE a.removed_at IS NULL AND a.taken_over_at IS NULL
-                AND run.status = 'waiting_for_user'
-                AND EXISTS (SELECT 1 FROM run_questions WHERE run_id = run.id) AND ",
-            last_state!(),
-            " IS NOT 'cancelled'"
-        )
-    };
-}
-
-/// Keeps the forms of [`waits!`] that have no open question. `$but` narrows which questions count.
-macro_rules! but {
-    ($but:literal) => {
-        concat!(
-            " AND NOT EXISTS (SELECT 1 FROM run_questions AS asked
-                JOIN questions AS q ON q.key = asked.key
-                WHERE asked.run_id = run.id AND ",
-            $but,
-            is_open!(),
-            ")"
-        )
     };
 }
 
@@ -104,22 +57,17 @@ const OF: &str = concat!(run!(), " WHERE application_id = ?1 ORDER BY rowid DESC
 const GET: &str = concat!(run!(), " WHERE id = ?1");
 const SENT: &str = "SELECT EXISTS (SELECT 1 FROM apply_runs WHERE application_id = ?1
     AND status IN ('submitting', 'submitted', 'already_applied', 'unconfirmed'))";
-const TO_RESUME: &str = concat!(
-    "SELECT a.id, a.job_id FROM applications AS a
-    WHERE a.removed_at IS NULL AND a.taken_over_at IS NULL
+const TO_RESUME: &str = "SELECT a.id, a.job_id, job.company FROM applications AS a
+    JOIN jobs AS job ON job.id = a.job_id
+    WHERE a.removed_at IS NULL AND a.archived_at IS NULL AND a.taken_over_at IS NULL
         AND (SELECT status FROM apply_runs WHERE application_id = a.id ORDER BY rowid DESC LIMIT 1)
             = 'interrupted'
         AND (SELECT status FROM apply_runs WHERE application_id = a.id
             ORDER BY rowid DESC LIMIT 1 OFFSET 1) IS NOT 'interrupted'
         AND NOT EXISTS (SELECT 1 FROM operations WHERE application_id = a.id AND kind = 'apply'
             AND state IN ('queued', 'running', 'waiting'))
-    UNION ALL ",
-    waits!(),
-    but!(""),
-    " AND ",
-    last_state!(),
-    " = 'interrupted'"
-);
+    UNION ALL SELECT id, job_id, company FROM waiting_forms
+    WHERE open_questions = 0 AND state = 'interrupted'";
 const PLAN: &str = "INSERT INTO form_answers
         (run_id, page, position, section, label, required, source, answer, state)
     VALUES (:run_id, :page, :position, :section, :label, :required, :source, :answer, :state)
@@ -130,19 +78,12 @@ const ANSWERS: &str = "SELECT page, position, section, label, required, source, 
     FROM form_answers WHERE run_id = ?1 ORDER BY page, position";
 const ASKS: &str = "INSERT INTO run_questions (run_id, key, position, refused, error)
     VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT DO NOTHING";
-const QUESTIONS: &str = concat!(
-    "SELECT q.key, q.words, q.label, q.options, q.answer, asked.refused, asked.error, ",
-    is_open!(),
-    " AS is_open
-    FROM run_questions AS asked JOIN questions AS q ON q.key = asked.key
-    WHERE asked.run_id = ?1 ORDER BY asked.position"
-);
-const SENT_BY: &str = concat!(
-    waits!(),
-    " AND run.id IN (SELECT run_id FROM run_questions WHERE key = ?1)",
-    but!("q.key <> ?1 AND ")
-);
-const IS_ANSWERED: &str = concat!("SELECT EXISTS (", waits!(), " AND a.id = ?1", but!(""), ")");
+const QUESTIONS: &str = "SELECT * FROM asks WHERE run_id = ?1 ORDER BY position";
+const SENT_BY: &str = "SELECT id, job_id, company FROM waiting_forms AS form
+    WHERE run_id IN (SELECT run_id FROM run_questions WHERE key = ?1)
+        AND NOT EXISTS (SELECT 1 FROM asks WHERE run_id = form.run_id AND key <> ?1 AND is_open)";
+const IS_ANSWERED: &str =
+    "SELECT EXISTS (SELECT 1 FROM waiting_forms WHERE id = ?1 AND open_questions = 0)";
 const TAKE_OVER: &str = "UPDATE applications SET taken_over_at = ?2 WHERE id = ?1";
 const IS_TAKEN_OVER: &str = "SELECT taken_over_at IS NOT NULL FROM applications WHERE id = ?1";
 const COMPANIES: &str = "SELECT DISTINCT job.company FROM applications AS a
@@ -261,6 +202,26 @@ pub enum AnswerState {
     Failed,
 }
 
+/// How a field takes its answer. Each but the 2 choices is the type of an HTML input.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(
+    feature = "schema",
+    derive(schemars::JsonSchema),
+    schemars(rename = "AnswerKind")
+)]
+#[serde(rename_all = "kebab-case")]
+pub enum Kind {
+    Text,
+    Number,
+    Date,
+    Month,
+    Week,
+    Time,
+    DatetimeLocal,
+    Choice,
+    Choices,
+}
+
 macro_rules! stored_by_name {
     ($($name:ty),*) => {$(
         impl fmt::Display for $name {
@@ -277,7 +238,7 @@ macro_rules! stored_by_name {
     )*};
 }
 
-stored_by_name!(Status, EvidenceFrom, Source, AnswerState);
+stored_by_name!(Status, EvidenceFrom, Source, AnswerState, Kind);
 
 /// 1 try to fill and send the form of an application.
 #[derive(Clone, Debug)]
@@ -481,11 +442,15 @@ pub fn recover(db: &Connection, code: &str, now: i64) -> Result<(), StoreError> 
 }
 
 /// Each application whose last run the app's end cut off before the click, or whose last answer it cut
-/// off from the run that was to follow, with its job. A run that was cut off twice in a row is not
+/// off from the run that was to follow, with its job and employer. A run that was cut off twice in a row is not
 /// among them.
-pub fn to_resume(db: &Connection) -> Result<Vec<(String, String)>, StoreError> {
-    let mut query = db.prepare(TO_RESUME)?;
-    let rows = query.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
+pub fn to_resume(db: &Connection) -> Result<Vec<[String; 3]>, StoreError> {
+    forms(db, TO_RESUME, [])
+}
+
+fn forms(db: &Connection, sql: &str, of: impl Params) -> Result<Vec<[String; 3]>, StoreError> {
+    let mut query = db.prepare(sql)?;
+    let rows = query.query_map(of, |row| Ok([row.get(0)?, row.get(1)?, row.get(2)?]))?;
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
@@ -572,11 +537,10 @@ pub fn questions(db: &Connection, run_id: &str) -> Result<Vec<Ask>, StoreError> 
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
-/// The applications whose form waits for the answer to `key` and for no other, each with its job.
-pub fn sent_by(db: &Connection, key: &str) -> Result<Vec<(String, String)>, StoreError> {
-    let mut query = db.prepare(SENT_BY)?;
-    let rows = query.query_map([key], |row| Ok((row.get(0)?, row.get(1)?)))?;
-    Ok(rows.collect::<Result<_, _>>()?)
+/// The applications whose form waits for the answer to `key` and for no other, each with its job and
+/// employer.
+pub fn sent_by(db: &Connection, key: &str) -> Result<Vec<[String; 3]>, StoreError> {
+    forms(db, SENT_BY, [key])
 }
 
 /// Whether the form of an application has every answer it waited for.

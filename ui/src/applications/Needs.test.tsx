@@ -120,6 +120,13 @@ test("what the app does by itself, what the user stopped and what they put away 
   expect(filling.queryByText("Resume ready")).toBeNull();
 });
 
+test("those that need the user come first in the sidebar, whatever came last", async () => {
+  const { sidebar } = await launch([queued("Filling Co", "filling"), queued("Kelpie Pay", "captcha"), queued("Later Co", "filling"), queued("Harbour Co", "closed")]);
+  await sidebar.findByRole("button", { name: /^Filling Co/ });
+  const names = sidebar.getAllByRole("button", { name: / Co:|Kelpie Pay:/ }).map((one) => one.getAttribute("aria-label") ?? one.textContent ?? "");
+  expect(names.map((name) => name.split(":")[0])).toEqual(["Kelpie Pay", "Harbour Co", "Filling Co", "Later Co"]);
+});
+
 test("a narrow window has 1 button for the work, which names the count and opens the board", async () => {
   const { user, sidebar } = await launch([queued("Kelpie Pay", "captcha"), queued("Filling Co", "filling")], {}, false);
   await user.click(await sidebar.findByRole("button", { name: "Working: 2. Needs you: 1" }));
@@ -155,7 +162,7 @@ test("a form whose questions are all answered goes out with 1 press", async () =
 test("an answer reaches the board and the sidebar at once", async () => {
   const { core, user, sidebar } = await launch([queued("Kelpie Pay", "questions", { open_questions: 1 })], {
     runs: [run({ status: "waiting_for_user", code: "needs_answer" })],
-    questions: [{ key: "team", label: "Which team?", options: ["Data", "Core"], answer: null, refused: null, is_open: true, sends: [] }],
+    questions: [{ key: "team", label: "Which team?", kind: "choice", options: ["Data", "Core"], answer: null, refused: null, is_open: true, sends: [] }],
   });
   const { form } = await opened(user, sidebar, "Kelpie Pay");
   core.answers.set("applications.list", { applications: [queued("Kelpie Pay", "filling").card] });
@@ -206,8 +213,8 @@ test("Try again in the history shows what goes out first", async () => {
 });
 
 test("where the user's word is needed, the first row of the history leads to the first control that takes it", async () => {
-  const asked = { key: "team", label: "Which team?", options: ["Data"], answer: "Data", refused: null, is_open: false, sends: [] };
-  const questions = [asked, { ...asked, key: "licence", label: "Licence?", options: [], answer: null, is_open: true }];
+  const asked = { key: "team", label: "Which team?", kind: "choice" as const, options: ["Data"], answer: "Data", refused: null, is_open: false, sends: [] };
+  const questions = [asked, { ...asked, key: "licence", label: "Licence?", kind: "text" as const, options: [], answer: null, is_open: true }];
   const { user, sidebar } = await launch([queued("Kelpie Pay", "questions", { open_questions: 1 })], { runs: [run({ status: "waiting_for_user", code: "needs_answer" })], questions });
   const { form, dialog } = await opened(user, sidebar, "Kelpie Pay");
   await user.click(within(dialog.getByRole("region", { name: "History" })).getByRole("button", { name: "Questions to answer: 1" }));

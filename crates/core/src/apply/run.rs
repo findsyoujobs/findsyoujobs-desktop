@@ -16,7 +16,7 @@ use super::form::{Button, Sheet};
 use super::rules::Me;
 use super::submit::{self, Clicked, Shown, keep_end};
 use super::words::Said;
-use super::{ApplyTo, folder_of, may_go_on, refusal};
+use super::{ApplyTo, folder_of, refusal};
 use crate::app::{NoInput, NoOutput};
 use crate::applicant::{Facts, saved};
 use crate::browser::{BrowserError, Jar, Node, PageError};
@@ -84,31 +84,16 @@ pub(crate) async fn run(run: OpCtx, input: ApplyTo) -> Result<NoOutput, CoreErro
     }
 }
 
-/// Fills the form, and again from the top while the candidate has answered meanwhile all that it asked.
 async fn whole(run: OpCtx, input: ApplyTo) -> Result<NoOutput, CoreError> {
-    loop {
-        let stop = match once(&run, &input.application_id).await? {
-            None => return Ok(NoOutput {}),
-            Some(stop) => stop,
-        };
-        let id = input.application_id.clone();
-        let is_answered = move |db: &_| Ok(apply::is_answered(db, &id)? && may_go_on(db, &id)?);
-        if !run.core.store.read(is_answered).await? {
-            return Err(stop);
-        }
-    }
-}
-
-/// 1 try, and why it did not send the form.
-async fn once(run: &OpCtx, id: &str) -> Result<Option<CoreError>, CoreError> {
+    let id = input.application_id;
     run.progress(0.0, "resume");
-    let found = found(run, id).await?;
+    let found = found(&run, &id).await?;
     let ctx = run.core.clone();
-    let (application, operation, now) = (id.to_owned(), run.id.clone(), ctx.clock.now());
+    let (application, operation, now) = (id, run.id.clone(), ctx.clock.now());
     let (document, link) = (found.document_id.clone(), found.link.clone());
     let start = move |db: &_| apply::start(db, &application, &operation, &document, &link, now);
     let run_id = ctx.store.write(start).await?;
-    let end = match sent(run.clone(), &run_id, found).await {
+    let end = match sent(run, &run_id, found).await {
         Ok(end) => end,
         Err(stop) => {
             let end = End {
@@ -120,14 +105,16 @@ async fn once(run: &OpCtx, id: &str) -> Result<Option<CoreError>, CoreError> {
                 final_url: String::new(),
             };
             keep_end(&ctx, &run_id, &end).await?;
-            return Ok(Some(CoreError::new(stop.code, end.detail)));
+            return Err(CoreError::new(stop.code, end.detail));
         }
     };
-    let code = end.code.as_deref();
-    let code = code.map(|code| crate::settings::known("code", code));
-    Ok(code
-        .transpose()?
-        .map(|code| CoreError::new(code, end.detail)))
+    match end.code {
+        None => Ok(NoOutput {}),
+        Some(code) => Err(CoreError::new(
+            crate::settings::known("code", &code)?,
+            end.detail,
+        )),
+    }
 }
 
 /// Reads all that the form may ask, once nothing writes the application's resume any more.

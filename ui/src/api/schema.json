@@ -1,5 +1,21 @@
 {
   "$defs": {
+    "AnswerKind": {
+      "description": "How a field takes its answer. Each but the 2 choices is the type of an HTML input.",
+      "enum": [
+        "text",
+        "number",
+        "date",
+        "month",
+        "week",
+        "time",
+        "datetime-local",
+        "choice",
+        "choices"
+      ],
+      "title": "AnswerKind",
+      "type": "string"
+    },
     "AnswerQuestion": {
       "additionalProperties": false,
       "description": "The input of `applicant.answer`.",
@@ -71,6 +87,27 @@
         }
       ],
       "title": "AnswerState"
+    },
+    "Answered": {
+      "description": "The output of `applicant.answer`.",
+      "properties": {
+        "applicant": {
+          "$ref": "#/$defs/Applicant"
+        },
+        "sends": {
+          "description": "The employers whose form the app sends because of this answer, as of the write that kept it.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "applicant",
+        "sends"
+      ],
+      "title": "Answered",
+      "type": "object"
     },
     "AppInfo": {
       "description": "The output of `app.info`.",
@@ -709,12 +746,15 @@
         "key": {
           "type": "string"
         },
+        "kind": {
+          "$ref": "#/$defs/AnswerKind"
+        },
         "label": {
           "description": "The words of the form.",
           "type": "string"
         },
         "options": {
-          "description": "The answers the form offers, or empty when it takes any text.",
+          "description": "The answers the form offers, or empty when it takes any of its kind.",
           "items": {
             "type": "string"
           },
@@ -742,6 +782,7 @@
       "required": [
         "key",
         "label",
+        "kind",
         "options",
         "answer",
         "sends",
@@ -1351,6 +1392,7 @@
         "submit_refused",
         "submit_unconfirmed",
         "already_sent",
+        "form_on_its_way",
         "application_rejected",
         "no_link",
         "resume_not_written",
@@ -1866,12 +1908,15 @@
         "key": {
           "type": "string"
         },
+        "kind": {
+          "$ref": "#/$defs/AnswerKind"
+        },
         "label": {
           "description": "The words of the form.",
           "type": "string"
         },
         "options": {
-          "description": "The answers the form offers, or empty when it takes any text.",
+          "description": "The answers the form offers, or empty when it takes any of its kind.",
           "items": {
             "type": "string"
           },
@@ -1888,6 +1933,7 @@
       "required": [
         "key",
         "label",
+        "kind",
         "options",
         "answer",
         "sends"
@@ -5870,7 +5916,7 @@
               "$ref": "#/$defs/AnswerQuestion"
             },
             "output": {
-              "$ref": "#/$defs/Applicant"
+              "$ref": "#/$defs/Answered"
             }
           },
           "required": [

@@ -10,7 +10,7 @@ use findsyoujobs_store::apply::{self, Answer, AnswerState, Refused, Source, Stat
 
 use super::ask::{self, Material};
 use super::form::{Choice, Control, FieldKey, Sheet, Spot, same_text};
-use super::rules::{Decision, Fill, Me, Part, SOURCE, is_phone_code, listed};
+use super::rules::{Decision, Fill, Me, Part, SOURCE, is_phone_code};
 use super::words::Said;
 use crate::browser::{BrowserError, PageError};
 use crate::clock::Deadline;
@@ -360,26 +360,22 @@ impl Filler {
         let asks: Vec<_> = unknown
             .into_iter()
             .map(|(spot, options)| {
-                let (words, label) = self.me.question(&spot.field.label);
-                let options = listed(&spot.field, &options);
+                let asking = self.me.asking(&spot.field, &options);
                 let wrong = self.wrong.get(&spot.key);
                 let last = wrong.and_then(|wrong| wrong.refused.last());
-                let refused = self.me.told(&words, &options).or(last);
+                let refused = self.me.told(&asking).or(last);
                 let refused = refused.map(|answer| Refused {
                     answer: answer.clone(),
                     error: wrong.map(|wrong| wrong.error.clone()).unwrap_or_default(),
                 });
-                (words, label, options, refused)
+                (asking, refused)
             })
             .collect();
         let run_id = self.run_id.clone();
         let keep = move |db: &_| {
-            let asked = asks.into_iter().map(|(words, label, options, refused)| {
-                Ok((
-                    applicant::ask(db, (&words, &label, &options), now)?,
-                    refused,
-                ))
-            });
+            let asked = asks
+                .into_iter()
+                .map(|(asking, refused)| Ok((applicant::ask(db, &asking, now)?, refused)));
             apply::asks(db, &run_id, &asked.collect::<Result<Vec<_>, StoreError>>()?)
         };
         self.run.core.store.write(keep).await?;

@@ -1,8 +1,11 @@
 //! Applicant details: what forms ask that the resume does not say
 //! (`coding-agent/specs/11-applier.md`, R11.1). The app never guesses a fact that is missing here.
 
+use std::sync::{Arc, OnceLock};
+
 use findsyoujobs_docs::{About, about};
 use findsyoujobs_store::applicant::{self, Question};
+use findsyoujobs_store::apply::Kind;
 use findsyoujobs_store::ops::RequestedBy;
 use findsyoujobs_store::{Connection, StoreError, resume};
 #[cfg(feature = "schema")]
@@ -121,10 +124,20 @@ pub struct FormQuestion {
     pub key: String,
     /// The words of the form.
     pub label: String,
-    /// The answers the form offers, or empty when it takes any text.
+    pub kind: Kind,
+    /// The answers the form offers, or empty when it takes any of its kind.
     pub options: Vec<String>,
     pub answer: Option<String>,
     /// The employers whose waiting form the app sends by itself when the user saves an answer here.
+    pub sends: Vec<String>,
+}
+
+/// The output of `applicant.answer`.
+#[derive(Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+pub struct Answered {
+    pub applicant: Applicant,
+    /// The employers whose form the app sends because of this answer, as of the write that kept it.
     pub sends: Vec<String>,
 }
 
@@ -335,19 +348,20 @@ pub async fn get(ctx: Ctx, _input: NoInput) -> Result<Applicant, CoreError> {
         questions: questions
             .into_iter()
             .map(|(question, sends)| FormQuestion::of(question, sends))
-            .collect::<Result<_, _>>()?,
+            .collect(),
     })
 }
 
 impl FormQuestion {
-    pub(crate) fn of(question: Question, sends: Vec<String>) -> Result<Self, CoreError> {
-        Ok(Self {
+    pub(crate) fn of(question: Question, sends: Vec<String>) -> Self {
+        Self {
             key: question.key,
-            label: question.label,
-            options: stored("options", question.options)?,
+            label: question.asking.label,
+            kind: question.asking.kind,
+            options: question.asking.options,
             answer: question.answer,
             sends,
-        })
+        }
     }
 }
 
@@ -362,7 +376,7 @@ pub async fn save(ctx: Ctx, input: Facts) -> Result<Applicant, CoreError> {
 
 /// Keeps the candidate's answer to a question of a form, and in the same write queues every form that
 /// waited for this answer alone. Every later form that asks the same gets it.
-pub async fn answer(ctx: Ctx, input: AnswerQuestion) -> Result<Applicant, CoreError> {
+pub async fn answer(ctx: Ctx, input: AnswerQuestion) -> Result<Answered, CoreError> {
     let answer = input.answer.trim().to_owned();
     if answer.is_empty() || answer.chars().count() > LONGEST_ANSWER {
         let detail = format!("an answer has 1 to {LONGEST_ANSWER} characters");
@@ -377,12 +391,19 @@ pub async fn answer(ctx: Ctx, input: AnswerQuestion) -> Result<Applicant, CoreEr
         return Err(CoreError::new(ErrorCode::UnknownQuestion, input.key));
     }
     let now = ctx.clock.now();
+    let sends = Arc::new(OnceLock::new());
+    let told = Arc::clone(&sends);
     let keep = move |db: &_| {
         applicant::answer(db, &input.key, &answer, now)?;
-        apply::answered(db, &input.key)
+        let (companies, forms) = apply::answered(db, &input.key)?;
+        told.get_or_init(|| companies);
+        Ok(forms)
     };
     ctx.runner
         .submit_batch(apply::KIND, RequestedBy::User, keep)
         .await?;
-    get(ctx, NoInput {}).await
+    Ok(Answered {
+        applicant: get(ctx, NoInput {}).await?,
+        sends: sends.get().cloned().unwrap_or_default(),
+    })
 }

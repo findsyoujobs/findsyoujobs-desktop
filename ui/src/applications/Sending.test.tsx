@@ -37,7 +37,7 @@ function run(more: Partial<FormRun> = {}): FormRun {
 }
 
 function question(more: Partial<AskedQuestion> = {}): AskedQuestion {
-  return { key: "licence", label: "What is your driving licence number?", options: [], answer: null, refused: null, is_open: more.answer == null, sends: [], ...more };
+  return { key: "licence", label: "What is your driving licence number?", kind: "text", options: [], answer: null, refused: null, is_open: more.answer == null, sends: [], ...more };
 }
 
 function waiting(...questions: AskedQuestion[]): Partial<ApplicationForm> {

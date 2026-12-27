@@ -13,8 +13,8 @@ use findsyoujobs_store::applications::{self, Stage};
 use findsyoujobs_store::apply::{self, AnswerState, EvidenceFrom, Source, Status};
 use findsyoujobs_store::documents;
 use findsyoujobs_store::jobs;
-use findsyoujobs_store::ops::{RequestedBy, Subject};
-use findsyoujobs_store::{Connection, StoreError, holds};
+use findsyoujobs_store::ops::{self, Moved, New, RequestedBy, Subject};
+use findsyoujobs_store::{Connection, StoreError, holds, new_id};
 #[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -190,26 +190,56 @@ fn may_go_on(db: &Connection, id: &str) -> Result<bool, StoreError> {
     Ok(!is_old && refusal(db, id)?.is_none())
 }
 
-/// The applications whose form the app sends by itself on an answer to `key`, each with its job.
-fn sent_by(db: &Connection, key: &str) -> Result<Vec<(String, String)>, StoreError> {
-    let mut forms = Vec::new();
-    for (id, job) in apply::sent_by(db, key)? {
-        if is_free(db, &id)? && may_go_on(db, &id)? {
-            forms.push((id, job));
+/// Those of the forms that [`may_go_on`].
+fn ready(db: &Connection, forms: Vec<[String; 3]>) -> Result<Vec<[String; 3]>, StoreError> {
+    let mut ready = Vec::new();
+    for form in forms {
+        if may_go_on(db, &form[0])? {
+            ready.push(form);
         }
     }
-    Ok(forms)
+    Ok(ready)
 }
 
-/// The forms that the answer to `key` sends, once it is kept.
-pub(crate) fn answered(db: &Connection, key: &str) -> Result<Vec<(Subject, Value)>, StoreError> {
-    let mut forms = Vec::new();
-    for (id, job) in sent_by(db, key)? {
-        if apply::is_answered(db, &id)? {
+type Queue = Vec<(Subject, Value)>;
+
+/// The employers whose form the answer to `key` sends, once it is kept, and what to queue for that. A
+/// form on its way needs nothing, because the end of its operation asks [`next`].
+pub(crate) fn answered(db: &Connection, key: &str) -> Result<(Vec<String>, Queue), StoreError> {
+    let (mut companies, mut forms) = (Vec::new(), Vec::new());
+    for [id, job, company] in ready(db, apply::sent_by(db, key)?)? {
+        if !apply::is_answered(db, &id)? {
+            continue;
+        }
+        companies.push(company);
+        if is_free(db, &id)? {
             forms.push(one(&id, &job));
         }
     }
-    Ok(forms)
+    Ok((companies, forms))
+}
+
+/// What to queue in the write that ends an operation: the same form again, when the candidate answered
+/// meanwhile all that it asked.
+pub(crate) fn next(db: &Connection, ended: &Moved, now: i64) -> Result<Option<New>, StoreError> {
+    if ended.kind == KIND
+        && let Some(ops::Operation { subject, .. }) = ops::get(db, &ended.id)?
+        && let Some(id) = subject.application_id.clone()
+        && apply::is_answered(db, &id)?
+        && may_go_on(db, &id)?
+    {
+        return Ok(Some(New {
+            id: new_id(),
+            kind: KIND.to_owned(),
+            requested_by: RequestedBy::App,
+            subject,
+            input: json!({ "application_id": id }),
+            retry_of: None,
+            batch_id: None,
+            created_at: now,
+        }));
+    }
+    Ok(None)
 }
 
 /// The employers whose form an answer to `key` sends, but not that of the application `own`.
@@ -218,15 +248,9 @@ pub(crate) fn sends(
     key: &str,
     own: Option<&str>,
 ) -> Result<Vec<String>, StoreError> {
-    let mut companies = Vec::new();
-    for (id, _) in sent_by(db, key)? {
-        if own != Some(&id)
-            && let Some((application, _)) = applications::get(db, &id)?
-        {
-            companies.push(application.company);
-        }
-    }
-    Ok(companies)
+    let forms = ready(db, apply::sent_by(db, key)?)?.into_iter();
+    let others = forms.filter(|[id, ..]| own != Some(id));
+    Ok(others.map(|[_, _, company]| company).collect())
 }
 
 /// Queues the filling and the sending of 1 form. While one is on the way, it queues nothing.
@@ -254,12 +278,19 @@ pub async fn start(ctx: Ctx, input: ApplicationInput) -> Result<ApplicationForm,
 }
 
 /// Leaves a form to the candidate, who finishes it in their own browser. Only [`start`] lets the app
-/// send it after that.
+/// send it after that. While the app fills it, this fails.
 pub async fn take_over(ctx: Ctx, input: ApplicationInput) -> Result<ApplicationForm, CoreError> {
     let (id, now) = (input.id.clone(), ctx.clock.now());
-    ctx.store
-        .write(move |db| apply::take_over(db, &id, Some(now)))
-        .await?;
+    let take = move |db: &_| {
+        let last = documents::last_run(db, &id, KIND)?;
+        if last.as_ref().is_some_and(is_going) {
+            return Ok(false);
+        }
+        apply::take_over(db, &id, Some(now)).map(|()| true)
+    };
+    if !ctx.store.write(take).await? {
+        return Err(CoreError::new(ErrorCode::FormOnItsWay, input.id));
+    }
     get(ctx, input).await
 }
 
@@ -324,7 +355,7 @@ pub async fn get(ctx: Ctx, input: ApplicationInput) -> Result<ApplicationForm, C
             .into_iter()
             .map(|(ask, sends)| {
                 Ok(AskedQuestion {
-                    question: FormQuestion::of(ask.question, sends)?,
+                    question: FormQuestion::of(ask.question, sends),
                     refused: ask.refused.map(|refused| RefusedAnswer {
                         answer: refused.answer,
                         error: refused.error,
@@ -374,13 +405,8 @@ pub async fn recover(ctx: &Ctx) -> Result<(), CoreError> {
         .write(move |db| apply::recover(db, &code, now))
         .await?;
     let find = |db: &_| {
-        let mut left = Vec::new();
-        for (id, job) in apply::to_resume(db)? {
-            if may_go_on(db, &id)? {
-                left.push(one(&id, &job));
-            }
-        }
-        Ok(left)
+        let left = ready(db, apply::to_resume(db)?)?.into_iter();
+        Ok(left.map(|[id, job, _]| one(&id, &job)).collect())
     };
     ctx.runner.submit_batch(KIND, RequestedBy::App, find).await
 }

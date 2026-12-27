@@ -788,6 +788,7 @@
     "submit_refused": "The page did not take the application.",
     "submit_unconfirmed": "The app pressed submit and can't tell if the application went out.",
     "already_sent": "This application went out already, or may have.",
+    "form_on_its_way": "The app is on this form now. Stop it first, then finish the form yourself.",
     "application_rejected": "This application stands in Rejected, so the app does not send it. Move it to Queued first.",
     "no_link": "The app has no link to this posting.",
     "resume_not_written": "This application has no resume yet. Write it first.",

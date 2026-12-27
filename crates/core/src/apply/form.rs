@@ -85,6 +85,9 @@ pub(super) struct Field {
     /// All the words around it.
     pub about: String,
     pub choices: Vec<Choice>,
+    /// How many fields before it on the page ask the same words.
+    #[serde(default)]
+    pub twins: u32,
 }
 
 /// Which question a field is, across the times the form draws it. A field's id is no key, because
@@ -333,7 +336,12 @@ impl Sheet {
         let mut spots: Vec<Spot> = Vec::new();
         for (node, seen) in self.act(read).await? {
             match seen {
-                Seen { field: Some(field) } => {
+                Seen {
+                    field: Some(mut field),
+                } => {
+                    let said = Said::new(&field.label);
+                    let asks = |spot: &&Spot| Said::new(&spot.field.label) == said;
+                    field.twins = spots.iter().filter(asks).map(|_| 1).sum();
                     let mut key = FieldKey {
                         section: field.section.clone(),
                         within: field.within.clone(),
