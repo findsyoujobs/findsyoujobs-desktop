@@ -2,7 +2,9 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use url::Url;
 
-use crate::board::{self, Address, Detail, Page, Request, Source, jobs, path, place, places};
+use crate::board::{
+    self, Address, Detail, PERHAPS_MORE, Page, Request, Source, jobs, path, place, places,
+};
 use crate::http::{Reply, SourceError};
 use crate::posting::{JobType, Posting};
 use crate::text::{moment, plain};
@@ -110,7 +112,7 @@ fn linked_place(path: &str) -> Option<String> {
 
 /// The place of a link, with the words that say how many places the job has. No link proves that it has only 1.
 fn with_others(place: Option<String>, count: Option<String>) -> String {
-    let others = count.unwrap_or_else(|| "possibly more locations".to_string());
+    let others = count.unwrap_or_else(|| PERHAPS_MORE.to_string());
     place.map_or_else(String::new, |place| places([place, others]))
 }
 

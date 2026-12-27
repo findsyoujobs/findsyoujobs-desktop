@@ -474,6 +474,44 @@ async fn r5_37_a_place_that_only_the_link_names_leaves_no_job_out() -> Outcome {
     Ok(())
 }
 
+/// Cloudflare gives "Hybrid" as the location and Austin as the office. The text of the job can name London beside it.
+#[tokio::test]
+async fn r5_37_an_office_beside_a_location_with_no_place_leaves_no_job_out() -> Outcome {
+    let boards = Boards::default();
+    let places = [
+        ("Hybrid", "Austin, TX"),
+        ("Hybrid", "London, United Kingdom"),
+        ("N/A", "Paris, France"),
+        ("Austin, TX", "Austin, TX"),
+    ];
+    let jobs = (1..).zip(places).map(|(number, (location, office))| {
+        let mut job = greenhouse_job(number, "Pilot", location, "2026-12-22T00:00:00Z");
+        job["offices"] = json!([{ "name": office }]);
+        job
+    });
+    boards.list(GREENHOUSE_API, &jobs.collect::<Vec<_>>());
+    let app = App::open(boards).await?;
+    app.follow(&[GREENHOUSE]).await?;
+    let london = json!([{ "geonames_id": 2_643_743, "label": "London", "kind": "city" }]);
+    let search = json!({ "titles": ["Pilot"], "places": london });
+    app.call("prefs.save", search).await?;
+    app.scan().await?;
+    let mut states = app.states(json!({})).await?;
+    states.sort();
+    let listed = [
+        ("Hybrid (Austin, TX; possibly more locations)", "unclear"),
+        (
+            "Hybrid (London, United Kingdom; possibly more locations)",
+            "sure",
+        ),
+        ("N/A (Paris, France; possibly more locations)", "unclear"),
+    ];
+    assert_eq!(states, are(&listed));
+    let left = app.states(json!({ "tab": "left_out" })).await?;
+    assert_eq!(left, are(&[("Austin, TX", "sure")]));
+    Ok(())
+}
+
 #[tokio::test]
 async fn r5_37_an_update_reads_the_places_that_the_stored_links_name() -> Outcome {
     let folder = TempDir::new()?;
