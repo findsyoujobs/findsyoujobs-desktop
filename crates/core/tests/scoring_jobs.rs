@@ -1022,15 +1022,41 @@ async fn r6_26_a_run_whose_key_was_refused_says_so() -> Outcome {
 
 #[tokio::test]
 async fn r6_26_a_run_with_2_errors_names_the_one_of_the_most_jobs() -> Outcome {
-    let app = App::with(&["Broken", "A 1", "Broken too"]).await?;
-    app.fake.otherwise(|request| match by_title(request) {
-        _ if title(request) == "A 1" => refused(401),
-        broken => broken,
-    });
-    app.run(json!({}), 3).await?;
+    for (titles, most) in [
+        (["Broken", "A 1", "Broken too"], "score_unparseable"),
+        (["Broken", "A 1", "A 2"], "auth_failed"),
+    ] {
+        let app = App::with(&titles).await?;
+        app.fake.otherwise(|request| match by_title(request) {
+            _ if title(request).starts_with("A ") => refused(401),
+            broken => broken,
+        });
+        app.run(json!({}), 3).await?;
+        assert_eq!(
+            app.settled().await?["ended"],
+            json!({ "scored": 0, "left": 3, "by": null, "error": most })
+        );
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn r6_26_the_error_that_ended_a_run_comes_before_one_that_more_jobs_got() -> Outcome {
+    let app = App::with(&["Broken", "Broken too", "A 1", "B 2"]).await?;
+    app.call("settings.update", json!({ "scoring_cap": 1 }))
+        .await?;
+    app.fake.script(streamed("I can't score this job."));
+    app.fake.script(streamed("I can't score this job."));
+    let (reply, reached, go) = Reply::stream().hold();
+    app.fake
+        .script(streamed_after(reply, "I can't score this job."));
+    app.run(json!({}), 4).await?;
+    reached.await?;
+    app.moves_to_another_provider().await?;
+    go.send(()).map_err(|()| "the server let go of the reply")?;
     assert_eq!(
         app.settled().await?["ended"],
-        json!({ "scored": 0, "left": 3, "by": null, "error": "score_unparseable" })
+        json!({ "scored": 0, "left": 4, "by": null, "error": "provider_changed" })
     );
     Ok(())
 }

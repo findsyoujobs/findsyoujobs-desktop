@@ -56,11 +56,8 @@ export function ScoringBar({ shell, store, models, usage, state: { failed, isHel
   const rest = run === null ? 0 : run.total - run.scored;
   const [priced, calls, before] = to_score.length > 0 ? [to_score.length, to_score.length, rest] : [run?.total ?? 0, rest, 0];
   const isPriced = to_score.length > 0 || (run !== null && hold === null && !run.is_resumed);
-  const price = [
-    ended === null ? t("discover.score.cost") : "",
-    allCost(shell, known, "score", priced),
-    spend.phase === "shown" ? limitWords(shell, known, spend.summary, "score", calls, before) : "",
-  ];
+  const price = joined(ended === null ? t("discover.score.cost") : "", allCost(shell, known, "score", priced));
+  const limit = spend.phase === "shown" ? limitWords(shell, known, spend.summary, "score", calls, before) : "";
   const warnings = [
     hold && joined(because(shell, hold), goesOn(shell, hold)),
     ended && joined(ended.by === null ? "" : t(`discover.score.by_${ended.by}`), ended.error === null ? "" : t(`error.${ended.error}`), t("discover.score.tally", { scored: number(ended.scored), left: number(ended.left) })),
@@ -91,7 +88,8 @@ export function ScoringBar({ shell, store, models, usage, state: { failed, isHel
               ))}
               {isPriced && (
                 <p id={priceId} className={`${small} text-ink3`}>
-                  {joined(...price)}
+                  {price}
+                  {limit !== "" && <span className="font-semibold text-warnInk">{` ${limit}`}</span>}
                 </p>
               )}
               <div className="flex flex-wrap gap-x-4">
