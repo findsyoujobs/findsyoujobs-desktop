@@ -772,8 +772,8 @@
     "unknown_document": "De app heeft dit cv niet meer.",
     "document_superseded": "Een nieuwere versie nam de plaats van deze in.",
     "browser_missing": "Google Chrome staat niet op deze computer. De app heeft het nodig om een pdf te maken.",
-    "browser_failed": "Google Chrome kon de pdf niet maken.",
-    "browser_timed_out": "Google Chrome deed te lang over de pdf.",
+    "browser_failed": "Google Chrome is gestopt, of kon de pagina niet openen of afdrukken.",
+    "browser_timed_out": "Google Chrome deed er te lang over om de pagina te openen of af te drukken.",
     "file_not_written": "De app kon het bestand niet in je map Downloads schrijven.",
     "paused": "De AI-aanbieder bleef falen, dus de app heeft de aanroepen gepauzeerd.",
     "unknown_question": "De app heeft deze vraag niet meer.",
@@ -1003,7 +1003,8 @@
     "unopened": "Je gegevens gingen niet open",
     "unsaved": "Je gegevens zijn niet opgeslagen",
     "refused": "Niet opgeslagen.",
-    "unanswered": "Je antwoord is niet opgeslagen"
+    "unanswered": "Je antwoord is niet opgeslagen",
+    "sends": "Als je een antwoord opslaat, gaat ook je sollicitatie naar {{companies}} weg."
   },
   "sending": {
     "title": "Het formulier van de werkgever",
@@ -1063,7 +1064,8 @@
     },
     "calls": "Voor sommige antwoorden kan de app je AI-model vragen.",
     "sent_myself": "Ik heb hem zelf verstuurd",
-    "goes_on": "Na de laatste vult de app het formulier in en verstuurt het zelf."
+    "goes_on": "Na de laatste vult de app het formulier in en verstuurt het zelf.",
+    "yours": "Je maakt dit formulier zelf af, dus geen enkel antwoord verstuurt het."
   },
   "mailbox": {
     "line": "Het ene adres voor je hele zoektocht naar werk.",

@@ -126,11 +126,12 @@ test("a narrow window has 1 button for the work, which names the count and opens
   expect(await screen.findByRole("region", { name: "Queued" })).toBeTruthy();
 });
 
-test("a form that a person must finish opens in the user's browser, and their word moves it to Applied", async () => {
-  const { core, user, sidebar } = await launch([queued("Kelpie Pay", "captcha")], { runs: [run({})] });
+test.each(["captcha", "email_code", "account", "file"] as const)("a form that a person must finish for %s opens in the user's browser, and their word moves it to Applied", async (stop) => {
+  const { core, user, sidebar } = await launch([queued("Kelpie Pay", stop)], { runs: [run({})] });
   const { form } = await opened(user, sidebar, "Kelpie Pay");
   await user.click(form.getByRole("button", { name: "Finish it yourself" }));
-  expect(sent(core, "app.open_external")).toEqual([{ url: "https://kelpie.example/form" }]);
+  await waitFor(() => expect(sent(core, "app.open_external")).toEqual([{ url: "https://kelpie.example/form" }]));
+  expect(sent(core, "apply.take_over")).toEqual([{ id: "Engineer at Kelpie Pay" }]);
   await user.click(form.getByRole("button", { name: "I sent it myself" }));
   await waitFor(() => expect(sent(core, "applications.move")).toEqual([{ id: "Engineer at Kelpie Pay", stage: "applied" }]));
 });
@@ -154,7 +155,7 @@ test("a form whose questions are all answered goes out with 1 press", async () =
 test("an answer reaches the board and the sidebar at once", async () => {
   const { core, user, sidebar } = await launch([queued("Kelpie Pay", "questions", { open_questions: 1 })], {
     runs: [run({ status: "waiting_for_user", code: "needs_answer" })],
-    questions: [{ key: "team", label: "Which team?", options: ["Data", "Core"], answer: null, refused: null }],
+    questions: [{ key: "team", label: "Which team?", options: ["Data", "Core"], answer: null, refused: null, is_open: true, sends: [] }],
   });
   const { form } = await opened(user, sidebar, "Kelpie Pay");
   core.answers.set("applications.list", { applications: [queued("Kelpie Pay", "filling").card] });
@@ -190,16 +191,48 @@ test("the history holds each try with the reason and the page's words, and its f
   expect(rows[2]?.textContent).toContain("The page shows a puzzle");
   expect(await violations()).toEqual([]);
   await user.click(events.getByRole("button", { name: "Finish it yourself" }));
-  expect(sent(core, "app.open_external")).toEqual([{ url: "https://kelpie.example/form" }]);
+  await waitFor(() => expect(sent(core, "app.open_external")).toEqual([{ url: "https://kelpie.example/form" }]));
   expect(document.activeElement).not.toBe(section);
 });
 
-test("where the user's word is needed, the first row of the history leads to the form", async () => {
+test("Try again in the history shows what goes out first", async () => {
   const { core, user, sidebar } = await launch([queued("Kelpie Pay", "not_sent")], { runs: [run({ status: "failed", code: "form_stuck" })] });
-  const { section, dialog } = await opened(user, sidebar, "Kelpie Pay");
+  const { dialog } = await opened(user, sidebar, "Kelpie Pay");
   await user.click(within(dialog.getByRole("region", { name: "History" })).getByRole("button", { name: "Try again" }));
-  expect(document.activeElement).toBe(section);
+  const review = within(await screen.findByRole("dialog", { name: "Send this application?" }));
   expect(sent(core, "apply.start")).toEqual([]);
+  await user.click(review.getByRole("button", { name: "Send to Kelpie Pay" }));
+  await waitFor(() => expect(sent(core, "apply.start")).toEqual([{ id: "Engineer at Kelpie Pay" }]));
+});
+
+test("where the user's word is needed, the first row of the history leads to the first control that takes it", async () => {
+  const asked = { key: "team", label: "Which team?", options: ["Data"], answer: "Data", refused: null, is_open: false, sends: [] };
+  const questions = [asked, { ...asked, key: "licence", label: "Licence?", options: [], answer: null, is_open: true }];
+  const { user, sidebar } = await launch([queued("Kelpie Pay", "questions", { open_questions: 1 })], { runs: [run({ status: "waiting_for_user", code: "needs_answer" })], questions });
+  const { form, dialog } = await opened(user, sidebar, "Kelpie Pay");
+  await user.click(within(dialog.getByRole("region", { name: "History" })).getByRole("button", { name: "Questions to answer: 1" }));
+  expect(document.activeElement).toBe(form.getByRole("textbox", { name: "Licence?" }));
+});
+
+test("Tell the app in the history leads to the first answer", async () => {
+  const { user, sidebar } = await launch([queued("Kelpie Pay", "unconfirmed")], { runs: [run({ status: "unconfirmed", code: "submit_unconfirmed" })], refused: "already_sent" });
+  const { form, dialog } = await opened(user, sidebar, "Kelpie Pay");
+  await user.click(within(dialog.getByRole("region", { name: "History" })).getByRole("button", { name: "Tell the app" }));
+  expect(document.activeElement).toBe(form.getByRole("button", { name: "Yes, they have it" }));
+});
+
+const hold = { reason: "rate_limited", provider: "openrouter", model: null, detail: "429", until: Date.UTC(2026, 11, 27, 5, 2), waiting: 1 } as const;
+
+test("a form that waits for the AI provider says so on the board and in the sidebar, and counts when the user must act", async () => {
+  const limited = queued("Limited Co", "filling", { waits_for: hold });
+  const refused = queued("Refused Co", "filling", { waits_for: { ...hold, reason: "auth_failed", until: null } });
+  const { user, sidebar } = await launch([limited, refused]);
+  expect(await sidebar.findByRole("button", { name: "Limited Co: The AI provider got too many requests at once." })).toBeTruthy();
+  expect(sidebar.getByRole("button", { name: "Applications: Needs you: 1" })).toBeTruthy();
+  const column = await board(user, sidebar);
+  const card = within(column.getByRole("button", { name: /Limited Co/ }));
+  expect(card.getByText("The AI provider got too many requests at once.")).toBeTruthy();
+  expect(card.queryByText("Applying…")).toBeNull();
 });
 
 test("a need goes away from the board and the sidebar once the form went out", async () => {

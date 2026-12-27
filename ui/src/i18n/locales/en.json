@@ -772,8 +772,8 @@
     "unknown_document": "The app no longer has this resume.",
     "document_superseded": "A newer version took the place of this one.",
     "browser_missing": "Google Chrome is not on this computer. The app needs it to make a PDF.",
-    "browser_failed": "Google Chrome could not make the PDF.",
-    "browser_timed_out": "Google Chrome took too long to make the PDF.",
+    "browser_failed": "Google Chrome stopped, or it could not open or print the page.",
+    "browser_timed_out": "Google Chrome took too long to open or print the page.",
     "file_not_written": "The app could not write the file to your Downloads folder.",
     "paused": "The AI provider kept failing, so the app paused its calls.",
     "unknown_question": "The app no longer has this question.",
@@ -1003,7 +1003,8 @@
     "unopened": "Your applicant details did not open",
     "unsaved": "Your applicant details did not save",
     "refused": "Not saved.",
-    "unanswered": "Your answer did not save"
+    "unanswered": "Your answer did not save",
+    "sends": "Saving an answer also sends your application to {{companies}}."
   },
   "sending": {
     "title": "The employer's form",
@@ -1063,7 +1064,8 @@
     },
     "calls": "The app can call your AI model for some answers.",
     "sent_myself": "I sent it myself",
-    "goes_on": "After the last one, the app fills in and sends the form by itself."
+    "goes_on": "After the last one, the app fills in and sends the form by itself.",
+    "yours": "You finish this form yourself, so no answer sends it."
   },
   "mailbox": {
     "line": "The 1 address your whole job search uses.",

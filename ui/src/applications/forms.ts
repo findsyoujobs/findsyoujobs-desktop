@@ -4,13 +4,15 @@ import type { ApplicationForm } from "../api/types";
 type Act = "start" | "stop" | "settle";
 type Form = { phase: "loading" } | { phase: "unopened"; error: unknown } | { phase: "shown"; form: ApplicationForm };
 /** How the app fills and sends the form of 1 application. `step` is what it does now, in the core's word. */
-export type SendingState = { id?: string; form: Form; step?: string; failed?: { act: Act; error: unknown; retry: () => void } };
+export type SendingState = { id?: string; form: Form; step?: string; isReviewing?: boolean; failed?: { act: Act; error: unknown; retry: () => void } };
 export type SendingStore = {
   read: () => SendingState;
   subscribe: (changed: () => void) => () => void;
   open: (id: string) => void;
   /** Hears what an operation does now. */
   moved: (operation: string, step: string | null) => void;
+  /** Shows what goes out and to whom, or takes it away. */
+  review: (isReviewing: boolean) => void;
   start: () => void;
   stop: (operation: string) => void;
   settle: (run: string, sent: boolean) => void;
@@ -80,9 +82,10 @@ export function startSending(changed: () => void): SendingStore {
       if (state.form.phase !== "shown" || state.form.form.going?.operation_id !== operation) return;
       show({ ...state, step: step ?? undefined });
     },
+    review: (isReviewing) => show({ ...state, isReviewing }),
     start() {
       act("start", (id) => {
-        showForm(id, { step: undefined });
+        showForm(id, { step: undefined, isReviewing: false });
         return call("apply.start", { id });
       });
     },

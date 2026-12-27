@@ -8,7 +8,7 @@ use findsyoujobs_store::apply::{self, Run, Status};
 use findsyoujobs_store::jobs::ManualJob;
 use findsyoujobs_store::mail::Kind;
 use findsyoujobs_store::ops::{RequestedBy, State};
-use findsyoujobs_store::{Connection, StoreError};
+use findsyoujobs_store::{Connection, StoreError, holds};
 #[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -16,6 +16,7 @@ use serde::{Deserialize, Serialize};
 use crate::app::{NoInput, NoOutput};
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
+use crate::llm::holds::Hold;
 use crate::mail::{self, MailSignal};
 use crate::settings::known as known_name;
 
@@ -60,6 +61,8 @@ pub struct ApplicationCard {
     pub resume: Option<ResumeState>,
     /// Where its form stands and what that needs, or null when the form needs nothing.
     pub form: Option<FormState>,
+    /// What stops the model calls for its form now, or null when nothing does.
+    pub waits_for: Option<Hold>,
     /// How many questions its form waits for.
     pub open_questions: u32,
     /// What the newest mail says that is about this application and no other.
@@ -96,7 +99,7 @@ pub enum ResumeState {
 }
 
 impl ResumeState {
-    fn of(row: &Row) -> Option<Self> {
+    pub(crate) fn of(row: &Row) -> Option<Self> {
         match row.tailoring {
             Some(State::Queued | State::Running | State::Waiting) => Some(Self::Writing),
             _ if row.is_resume_old && !row.is_sent => Some(Self::OutOfDate),
@@ -140,7 +143,7 @@ impl FormState {
         if !matches!(row.stage, Stage::Queued | Stage::SeekingReferral) {
             return Ok(None);
         }
-        if row.is_applying {
+        if row.applying.is_some() {
             return Ok(Some(Self::Filling));
         }
         if row.is_closed && !row.is_sent {
@@ -152,11 +155,13 @@ impl FormState {
         let code = last.code.as_deref();
         let code = code.map(|code| known_name("code", code)).transpose()?;
         Ok(match last.status {
-            Status::Submitted | Status::AlreadyApplied => None,
             Status::Filling | Status::Submitting => Some(Self::Filling),
-            Status::WaitingForUser if last.open_questions > 0 => Some(Self::Questions),
-            Status::WaitingForUser => Some(Self::Answered),
             Status::Unconfirmed => Some(Self::Unconfirmed),
+            _ if row.is_sent => None,
+            Status::Submitted | Status::AlreadyApplied => None,
+            Status::WaitingForUser if last.open_questions > 0 => Some(Self::Questions),
+            Status::WaitingForUser if last.has_asked => Some(Self::Answered),
+            Status::WaitingForUser => Some(Self::NotSent),
             Status::Cancelled => Some(Self::Stopped),
             Status::Blocked | Status::Failed | Status::NotSubmitted | Status::Interrupted => {
                 Some(match code {
@@ -277,13 +282,20 @@ pub struct ApplicationNotes {
     pub notes: String,
 }
 
-impl TryFrom<Row> for ApplicationCard {
+/// What the form of an application waits for, when its filling waits.
+fn hold_of(db: &Connection, row: &Row) -> Result<Option<holds::Hold>, StoreError> {
+    let applying = row.applying.as_ref();
+    applying.map_or(Ok(None), |operation| holds::of(db, operation))
+}
+
+impl TryFrom<(Row, Option<holds::Hold>)> for ApplicationCard {
     type Error = CoreError;
 
-    fn try_from(row: Row) -> Result<Self, CoreError> {
+    fn try_from((row, hold): (Row, Option<holds::Hold>)) -> Result<Self, CoreError> {
         Ok(Self {
             resume: ResumeState::of(&row),
             form: FormState::of(&row)?,
+            waits_for: hold.map(Hold::of).transpose()?,
             open_questions: row.last_run.as_ref().map_or(0, |last| last.open_questions),
             score: row.score,
             id: row.id,
@@ -309,6 +321,7 @@ impl TryFrom<Row> for ApplicationCard {
 /// The rows of an application, its history, its tries to send its form and its mails.
 pub(crate) struct Found {
     row: Row,
+    hold: Option<holds::Hold>,
     events: Vec<Event>,
     runs: Vec<Run>,
     mails: Vec<MailSignal>,
@@ -319,6 +332,7 @@ pub(crate) fn find(db: &Connection, id: &str) -> Result<Option<Found>, StoreErro
         return Ok(None);
     };
     Ok(Some(Found {
+        hold: hold_of(db, &row)?,
         row,
         events,
         runs: apply::of_application(db, id)?,
@@ -398,18 +412,22 @@ impl TryFrom<Found> for Application {
             url: row.url.take(),
             location: std::mem::take(&mut row.location),
             notes: std::mem::take(&mut row.notes),
-            card: row.try_into()?,
+            card: (row, found.hold).try_into()?,
             history: history(found.events, found.runs)?,
         })
     }
 }
 
 pub async fn list(ctx: Ctx, _input: NoInput) -> Result<Applications, CoreError> {
-    let rows = ctx.store.read(applications::list).await?;
+    let read = |db: &_| {
+        let rows = applications::list(db)?.into_iter();
+        rows.map(|row| Ok((hold_of(db, &row)?, row))).collect()
+    };
+    let rows: Vec<_> = ctx.store.read(read).await?;
     Ok(Applications {
         applications: rows
             .into_iter()
-            .map(ApplicationCard::try_from)
+            .map(|(hold, row)| ApplicationCard::try_from((row, hold)))
             .collect::<Result<_, _>>()?,
     })
 }

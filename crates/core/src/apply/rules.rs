@@ -1,10 +1,10 @@
 //! The answers that need no model: which question a field is, and what the candidate's own data says
 //! to it. A fact that is not there is never made up.
 
-use std::collections::HashMap;
 use std::path::PathBuf;
 
 use findsyoujobs_docs::About;
+use findsyoujobs_store::applicant::Question;
 use findsyoujobs_store::apply::Source;
 
 use super::form::{Choice, Control, Field, FieldKey};
@@ -21,8 +21,8 @@ pub(super) struct Me {
     pub place: Option<Located>,
     /// The least pay a year the candidate looks for, with its currency.
     pub floor: Option<(u32, String)>,
-    /// The candidate's own answers to earlier forms, by the question's words.
-    pub learned: HashMap<String, String>,
+    /// What earlier forms asked the candidate, with their answers.
+    pub learned: Vec<Question>,
     pub company: String,
     /// The employers the candidate applied to before.
     pub applied_to: Vec<String>,
@@ -297,7 +297,8 @@ impl Me {
         if field.control == Control::File {
             return self.file(field, &label);
         }
-        if let Some(answer) = self.learned.get(&self.question(&field.label).0) {
+        let (words, _) = self.question(&field.label);
+        if let Some(answer) = self.told(&words, &listed(field, options)) {
             let want = match answer.to_lowercase().as_str() {
                 "yes" => Want::Yes,
                 "no" => Want::No,
@@ -337,6 +338,12 @@ impl Me {
             None => self.known(field, &asked, options),
         };
         known.unwrap_or(Decision::AskModel)
+    }
+
+    /// The candidate's own answer to a question, as they gave it.
+    pub fn told(&self, words: &str, options: &[String]) -> Option<&String> {
+        let mut asked = self.learned.iter();
+        asked.find(|one| one.is(words, options))?.answer.as_ref()
     }
 
     fn file(&self, field: &Field, label: &Said) -> Decision {
@@ -1283,6 +1290,14 @@ fn later(from: [u32; 3], days: u32) -> [u32; 3] {
 }
 
 /// The options of a field that shows them all the time.
+/// The answers that a field offers the candidate, or none when it takes any text.
+pub(super) fn listed(field: &Field, options: &[String]) -> Vec<String> {
+    match field.control {
+        Control::Checkbox => vec!["Yes".to_owned(), "No".to_owned()],
+        _ => options.to_vec(),
+    }
+}
+
 pub(super) fn shown(choices: &[Choice]) -> Vec<String> {
     choices.iter().map(|choice| choice.label.clone()).collect()
 }
@@ -1313,7 +1328,7 @@ mod tests {
                 country,
             }),
             floor: None,
-            learned: HashMap::new(),
+            learned: Vec::new(),
             company: "Kelpie Pay".to_owned(),
             applied_to: Vec::new(),
             today: [2026, 12, 25],
@@ -1454,9 +1469,15 @@ mod tests {
     fn a_permit_answer_for_a_country_the_form_does_not_name_stays_in_that_country() {
         let label = "Are you authorized to work in the country of this job?";
         let mut german = me(None, "DE");
-        let (key, asked) = german.question(label);
+        let (words, asked) = german.question(label);
         assert_eq!(asked, format!("{label} (Germany)"));
-        german.learned = HashMap::from([(key, "Yes".to_owned())]);
+        german.learned = vec![Question {
+            key: "a-key".to_owned(),
+            words,
+            label: asked,
+            options: serde_json::json!(YES_NO),
+            answer: Some("Yes".to_owned()),
+        }];
         let radio = field(label, Control::Radio, true);
         let tick = field(label, Control::Checkbox, true);
         assert_eq!(says(&german, &radio, &YES_NO), "picks Yes");

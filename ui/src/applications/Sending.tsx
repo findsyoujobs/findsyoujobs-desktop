@@ -1,5 +1,5 @@
-import { type ReactNode, useState, useSyncExternalStore } from "react";
-import type { ApplicationCard, ApplicationForm, AskedQuestion, FormAnswer, FormRun } from "../api/types";
+import { type ReactNode, useSyncExternalStore } from "react";
+import type { ApplicationCard, ApplicationForm, FormAnswer, FormRun } from "../api/types";
 import { Questions } from "../applicant/Questions";
 import { Dialog } from "../Dialog";
 import { count } from "../discover/words";
@@ -24,6 +24,8 @@ const steps = ["resume", "opening", "filling", "sending"] as const;
 const formSection = "form";
 
 type Props = { shell: Ready; store: SendingStore };
+type What = { card: ApplicationCard; url: string | null; again: () => void };
+type Shows = Props & Pick<What, "card"> & { form: ApplicationForm };
 
 /** What the page said, or what the app saw there. */
 function Quote({ words }: { words: string }) {
@@ -62,7 +64,7 @@ function Answers({ t, answers }: { t: Translate; answers: readonly FormAnswer[] 
 /** Asks what only the candidate can find out, because the app never sends a form that may have gone out. */
 function WasItSent({ t, store, run }: { t: Translate; store: SendingStore; run: FormRun }) {
   return (
-    <div className="flex flex-col gap-2.5 rounded-[10px] bg-warnSoft px-3.5 py-3">
+    <div data-asks className="flex flex-col gap-2.5 rounded-[10px] bg-warnSoft px-3.5 py-3">
       <p className="text-[13px] leading-[1.45] font-semibold text-warnInk">{t("sending.was_it_sent")}</p>
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={() => store.settle(run.id, true)} className={quiet}>{t("sending.it_was")}</button>
@@ -73,24 +75,30 @@ function WasItSent({ t, store, run }: { t: Translate; store: SendingStore; run: 
 }
 
 /** What the form asked the user, how many answers it lacks, and what the app does after the last one. */
-function Asked({ shell: { t, settings }, store, questions }: Props & { questions: readonly AskedQuestion[] }) {
-  const open = questions.filter(({ answer }) => answer === null).length;
+function Asked({ shell, store, form: { questions, is_taken_over }, card }: Shows) {
+  const { t, settings } = shell;
+  const open = questions.filter(({ is_open }) => is_open).length;
+  let next = open > 0 ? t("sending.goes_on") : "";
+  if (is_taken_over) next = t("sending.yours");
+  else if (card.resume === "out_of_date") next = t("tailored.out_of_date");
+  const line = joined(open > 0 ? `${t("applications.needs.answer", { number: count(settings.language, open) })}.` : "", next);
   return (
     <>
-      {open > 0 && <p className="text-[13px] leading-[1.45]">{`${t("applications.needs.answer", { number: count(settings.language, open) })}. ${t("sending.goes_on")}`}</p>}
-      <Questions t={t} keep={store.answer} questions={questions} />
+      {line !== "" && <p className="text-[13px] leading-[1.45]">{line}</p>}
+      <Questions shell={shell} keep={store.answer} questions={questions} />
     </>
   );
 }
 
-function Outcome({ shell, store, form: { questions }, run }: Props & { form: ApplicationForm; run: FormRun }) {
+function Outcome({ run, ...shows }: Shows & { run: FormRun }) {
+  const { shell, store } = shows;
   const { t } = shell;
   const { status, code, detail, evidence } = run;
   return (
     <>
       {code !== null && code !== "cancelled" && code !== "needs_answer" && status !== "unconfirmed" && <p className="text-[13px] leading-[1.45]">{t(`error.${code}`)}</p>}
       {code !== "needs_answer" && <Quote words={evidence === "" ? detail : evidence} />}
-      {status === "waiting_for_user" && <Asked shell={shell} store={store} questions={questions} />}
+      {status === "waiting_for_user" && <Asked {...shows} />}
       {status === "unconfirmed" && <WasItSent t={t} store={store} run={run} />}
     </>
   );
@@ -110,14 +118,15 @@ function Going({ shell, store, form: { going }, step }: Props & { form: Applicat
   );
 }
 
-function Shown({ shell, store, form, step }: Props & { form: ApplicationForm; step: string | undefined }) {
+function Shown({ step, ...shows }: Shows & { step: string | undefined }) {
+  const { shell, store, form } = shows;
   const { t } = shell;
   const { going, refused, answers } = form;
   const [run] = form.runs;
   return (
     <>
       <Going shell={shell} store={store} form={form} step={step} />
-      {going === null && run && <Outcome shell={shell} store={store} form={form} run={run} />}
+      {going === null && run && <Outcome {...shows} run={run} />}
       {going === null && refused !== null && refused !== "already_sent" && refused !== run?.code && <p className="text-[13px] leading-[1.45]">{t(`error.${refused}`)}</p>}
       <Answers t={t} answers={answers} />
       {run !== undefined && run.screenshots > 0 && (
@@ -128,8 +137,6 @@ function Shown({ shell, store, form, step }: Props & { form: ApplicationForm; st
     </>
   );
 }
-
-type What = { card: ApplicationCard; url: string | null; again: () => void };
 
 /** What goes out and to whom, before the app starts on the form. */
 function Review({ shell: { t }, cost, card, url, again, send, close }: What & { shell: Ready; cost: string; send: () => void; close: () => void }) {
@@ -167,27 +174,33 @@ function Review({ shell: { t }, cost, card, url, again, send, close }: What & { 
   );
 }
 
-/** Does what `standing` names for a stopped form, or goes to the form where the user has to say something first. */
+/** Does what `standing` names for a stopped form, or goes to the first control of the form where the user has to say something. */
 export function moveOn(board: ApplicationsStore, card: ApplicationCard, posting: string | null): void {
-  const { form } = board.sending.read();
-  const url = (form.phase === "shown" && form.form.runs[0]?.final_url) || posting;
-  if (card.form === "answered") board.sending.start();
+  const { form: read } = board.sending.read();
+  const form = read.phase === "shown" ? read.form : undefined;
+  const url = form?.runs[0]?.final_url || posting;
+  const canTry = (card.form === "not_sent" || card.form === "stopped") && (form?.refused ?? null) === null;
+  if (canTry || (card.form === "answered" && card.resume === "out_of_date")) board.sending.review(true);
+  else if (card.form === "answered") board.sending.start();
   else if (card.form === "closed") board.put("remove", card);
-  else if (isForAPerson(card.form) && url !== null) board.openLink(card.id, url, "link");
-  else document.getElementById(formSection)?.focus();
+  else if (isForAPerson(card.form) && url !== null) board.openLink(card.id, url, "form");
+  else {
+    const section = document.getElementById(formSection);
+    (section?.querySelector<HTMLElement>("[data-asks] :is(select, textarea, button)") ?? section)?.focus();
+  }
 }
 
-/** The 1 action that moves a stopped form on, when it is not another try. The user can finish a form by hand that refused an answer. */
+/** The 1 action that moves a stopped form on, when it is not another try. The user can finish a form by hand that refused an answer, and one they took over. */
 function Finish({ shell, board, card, form, url }: { shell: Ready; board: ApplicationsStore; card: ApplicationCard; form: ApplicationForm; url: string | null }) {
   const { t } = shell;
   const page = form.runs[0]?.final_url || url;
-  const hasRefused = form.questions.some(({ answer, refused }) => answer === null && refused !== null);
-  const isPersonal = isForAPerson(card.form) || hasRefused;
+  const isByHand = form.questions.some(({ is_open, refused }) => is_open && (form.is_taken_over || refused !== null));
+  const isPersonal = isForAPerson(card.form) || isByHand || form.is_taken_over;
   if (!isPersonal && card.form !== "answered" && card.form !== "closed") return null;
   return (
     <>
-      {hasRefused
-        ? page !== null && <button type="button" onClick={() => board.openLink(card.id, page, "link")} className={quiet}>{t("applications.needs.finish")}</button>
+      {isByHand
+        ? page !== null && <button type="button" onClick={() => board.openLink(card.id, page, "form")} className={quiet}>{t("applications.needs.finish")}</button>
         : <button type="button" onClick={() => moveOn(board, card, url)} className={strong}>{standing(shell, card)?.act}</button>}
       {isPersonal && <button type="button" onClick={() => board.move(card.id, "applied")} className={quiet}>{t("sending.sent_myself")}</button>}
     </>
@@ -196,13 +209,12 @@ function Finish({ shell, board, card, form, url }: { shell: Ready; board: Applic
 
 /** The employer's own form for 1 application: what the app does with it, and what became of it. */
 export function Sending({ shell, store, models, board, ...what }: Props & What & { models: ModelsStore; board: ApplicationsStore }) {
-  const [reviewing, setReviewing] = useState(false);
   const { t } = shell;
   const cost = joined(t("sending.calls"), eachCost(shell, useSyncExternalStore(models.subscribe, models.read), "apply"));
-  const { id, form, step, failed } = useSyncExternalStore(store.subscribe, store.read);
+  const { id, form, step, isReviewing, failed } = useSyncExternalStore(store.subscribe, store.read);
   const shown = form.phase === "shown" ? form.form : undefined;
   const [run] = shown?.runs ?? [];
-  const isAsking = run?.status === "waiting_for_user" && shown?.questions.some(({ answer }) => answer === null);
+  const isAsking = run?.status === "waiting_for_user" && shown?.questions.some(({ is_open }) => is_open);
   const canStart = shown !== undefined && shown.going === null && shown.refused === null && !isAsking && !what.card.is_sent;
   const isByHand = what.card.is_sent && run !== undefined && !mayBeSent.includes(run.status);
   const isStuck = what.card.form !== null && !["filling", "not_sent", "stopped"].includes(what.card.form);
@@ -222,28 +234,25 @@ export function Sending({ shell, store, models, board, ...what }: Props & What &
         </div>
         {shown?.going === null && !what.card.is_sent && <Finish shell={shell} board={board} card={what.card} form={shown} url={what.url} />}
         {canStart && what.card.form !== "answered" && (
-          <button type="button" title={t("sending.start_tip")} onClick={() => setReviewing(true)} className={isStuck ? quiet : strong}>
+          <button type="button" title={t("sending.start_tip")} onClick={() => store.review(true)} className={isStuck ? quiet : strong}>
             {t("sending.start")}
           </button>
         )}
       </div>
       {form.phase === "unopened" && id !== undefined && <Failure t={t} title={t("sending.unopened")} error={form.error} again={t("failed.retry")} retry={() => store.open(id)} />}
       {failed !== undefined && <Failure t={t} title={t(`sending.failed.${failed.act}`)} error={failed.error} again={t("failed.retry")} retry={failed.retry} cost={failed.act === "start" ? cost : undefined} />}
-      {shown !== undefined && !isByHand && <Shown shell={shell} store={store} form={shown} step={step} />}
-      {reviewing && canStart && (
+      {shown !== undefined && !isByHand && <Shown shell={shell} store={store} card={what.card} form={shown} step={step} />}
+      {isReviewing && canStart && (
         <Review
           shell={shell}
           cost={cost}
           {...what}
           again={() => {
-            setReviewing(false);
+            store.review(false);
             what.again();
           }}
-          send={() => {
-            setReviewing(false);
-            store.start();
-          }}
-          close={() => setReviewing(false)}
+          send={store.start}
+          close={() => store.review(false)}
         />
       )}
     </section>

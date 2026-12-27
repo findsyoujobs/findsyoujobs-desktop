@@ -6,7 +6,7 @@ use rusqlite::types::{FromSql, FromSqlResult, ValueRef};
 use rusqlite::{Connection, OptionalExtension, Row, named_params};
 use serde::{Deserialize, Serialize};
 
-use crate::apply;
+use crate::apply::{self, is_open};
 use crate::jobs::{self, ManualJob};
 use crate::mail;
 use crate::ops::{RequestedBy, State, named};
@@ -14,6 +14,7 @@ use crate::{StoreError, new_id};
 
 macro_rules! cards {
     () => {
+        concat!(
         "SELECT a.id, job.title, job.company, a.stage, a.origin, a.applied_at,
             last.created_at AS stage_since, job.canonical_url, job.location_text, a.notes,
             a.job_id, job.score,
@@ -27,11 +28,12 @@ macro_rules! cards {
             (SELECT state FROM operations WHERE application_id = a.id AND kind = 'tailor'
                 ORDER BY rowid DESC LIMIT 1) AS tailoring,
             job.closed_at IS NOT NULL AS is_closed,
-            EXISTS (SELECT 1 FROM operations WHERE application_id = a.id AND kind = 'apply'
-                AND state IN ('queued', 'running', 'waiting')) AS is_applying,
+            (SELECT id FROM operations WHERE application_id = a.id AND kind = 'apply'
+                AND state IN ('queued', 'running', 'waiting')) AS applying,
             run.status AS run_status, run.code AS run_code,
+            EXISTS (SELECT 1 FROM run_questions WHERE run_id = run.id) AS has_asked,
             (SELECT count(*) FROM run_questions AS asked JOIN questions AS q ON q.key = asked.key
-                WHERE asked.run_id = run.id AND q.answer IS NULL) AS open_questions,
+                WHERE asked.run_id = run.id AND ", is_open!(), ") AS open_questions,
             news.kind AS news_kind, news.received_at AS news_at, news.due_on AS news_due,
             EXISTS (SELECT 1 FROM mail_applications
                 WHERE application_id = a.id AND seen_at IS NULL) AS has_new_mail
@@ -47,6 +49,7 @@ macro_rules! cards {
                 AND (SELECT count(*) FROM mail_applications WHERE mail_id = m.id) = 1
             ORDER BY m.received_at DESC, m.rowid DESC LIMIT 1)
         WHERE a.removed_at IS NULL"
+        )
     };
 }
 
@@ -249,8 +252,8 @@ pub struct Application {
     pub is_resume_old: bool,
     /// The state of the newest operation that was to write one.
     pub tailoring: Option<State>,
-    /// Whether an operation that fills its form is on the way.
-    pub is_applying: bool,
+    /// The operation on the way that fills its form.
+    pub applying: Option<String>,
     /// Whether the board closed its posting.
     pub is_closed: bool,
     /// The newest try to send its form.
@@ -266,7 +269,9 @@ pub struct Application {
 pub struct LastRun {
     pub status: apply::Status,
     pub code: Option<String>,
-    /// How many questions it asked that have no answer yet.
+    /// Whether the app knows what it asked.
+    pub has_asked: bool,
+    /// How many questions it asked that wait for an answer.
     pub open_questions: u32,
 }
 
@@ -551,6 +556,7 @@ fn last_run(row: &Row<'_>) -> rusqlite::Result<Option<LastRun>> {
     Ok(Some(LastRun {
         status,
         code: row.get("run_code")?,
+        has_asked: row.get("has_asked")?,
         open_questions: row.get("open_questions")?,
     }))
 }
@@ -574,7 +580,7 @@ fn application(row: &Row<'_>) -> rusqlite::Result<Application> {
         has_resume: row.get("has_resume")?,
         is_resume_old: row.get("is_resume_old")?,
         tailoring: row.get("tailoring")?,
-        is_applying: row.get("is_applying")?,
+        applying: row.get("applying")?,
         is_closed: row.get("is_closed")?,
         last_run: last_run(row)?,
         news: news(row)?,

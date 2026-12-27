@@ -772,8 +772,8 @@
     "unknown_document": "L'app non ha più questo curriculum.",
     "document_superseded": "Una versione più recente ha preso il posto di questa.",
     "browser_missing": "Google Chrome non è su questo computer. L'app ne ha bisogno per creare un PDF.",
-    "browser_failed": "Google Chrome non è riuscito a creare il PDF.",
-    "browser_timed_out": "Google Chrome ha impiegato troppo tempo a creare il PDF.",
+    "browser_failed": "Google Chrome si è chiuso, o non è riuscito ad aprire o stampare la pagina.",
+    "browser_timed_out": "Google Chrome ha impiegato troppo tempo ad aprire o stampare la pagina.",
     "file_not_written": "L'app non è riuscita a scrivere il file nella cartella Download.",
     "paused": "Il fornitore di IA ha continuato a fallire, quindi l'app ha sospeso le chiamate.",
     "unknown_question": "L'app non ha più questa domanda.",
@@ -1003,7 +1003,8 @@
     "unopened": "I tuoi dati non si sono aperti",
     "unsaved": "I tuoi dati non sono stati salvati",
     "refused": "Non salvato.",
-    "unanswered": "La tua risposta non è stata salvata"
+    "unanswered": "La tua risposta non è stata salvata",
+    "sends": "Se salvi una risposta, parte anche la tua candidatura a {{companies}}."
   },
   "sending": {
     "title": "Il modulo dell'azienda",
@@ -1063,7 +1064,8 @@
     },
     "calls": "L'app può chiamare il tuo modello di IA per alcune risposte.",
     "sent_myself": "L’ho inviata io",
-    "goes_on": "Dopo l'ultima, l'app compila e invia il modulo da sola."
+    "goes_on": "Dopo l'ultima, l'app compila e invia il modulo da sola.",
+    "yours": "Completi tu questo modulo, quindi nessuna risposta lo invia."
   },
   "mailbox": {
     "line": "L'unico indirizzo che usa tutta la tua ricerca di lavoro.",

@@ -772,8 +772,8 @@
     "unknown_document": "Aplikacja nie ma już tego CV.",
     "document_superseded": "Nowsza wersja zajęła miejsce tej.",
     "browser_missing": "Na tym komputerze nie ma Google Chrome. Aplikacja potrzebuje go do utworzenia pliku PDF.",
-    "browser_failed": "Google Chrome nie zdołał utworzyć pliku PDF.",
-    "browser_timed_out": "Google Chrome zbyt długo tworzył plik PDF.",
+    "browser_failed": "Przeglądarka Google Chrome przestała działać albo nie mogła otworzyć lub wydrukować strony.",
+    "browser_timed_out": "Przeglądarka Google Chrome zbyt długo otwierała lub drukowała stronę.",
     "file_not_written": "Aplikacja nie mogła zapisać pliku w folderze Pobrane.",
     "paused": "Dostawca AI wciąż zawodził, więc aplikacja wstrzymała wywołania.",
     "unknown_question": "Aplikacja nie ma już tego pytania.",
@@ -1003,7 +1003,8 @@
     "unopened": "Twoje dane się nie otworzyły",
     "unsaved": "Twoje dane się nie zapisały",
     "refused": "Nie zapisano.",
-    "unanswered": "Twoja odpowiedź się nie zapisała"
+    "unanswered": "Twoja odpowiedź się nie zapisała",
+    "sends": "Zapisanie odpowiedzi wysyła też Twoją aplikację do: {{companies}}."
   },
   "sending": {
     "title": "Formularz pracodawcy",
@@ -1063,7 +1064,8 @@
     },
     "calls": "Dla niektórych odpowiedzi program może zapytać Twój model AI.",
     "sent_myself": "Wysłano to samodzielnie",
-    "goes_on": "Po ostatniej aplikacja sama wypełni i wyśle formularz."
+    "goes_on": "Po ostatniej aplikacja sama wypełni i wyśle formularz.",
+    "yours": "Kończysz ten formularz samodzielnie, więc żadna odpowiedź go nie wyśle."
   },
   "mailbox": {
     "line": "Jeden adres do całego szukania pracy.",

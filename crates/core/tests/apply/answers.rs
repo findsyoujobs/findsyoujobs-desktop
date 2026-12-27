@@ -11,13 +11,13 @@ use serde_json::{Value, json};
 use super::model::streamed;
 use super::{App, NOW, Outcome, answers};
 
-fn labels(form: &Value) -> Vec<String> {
+pub fn labels(form: &Value) -> Vec<String> {
     let questions = form["questions"].as_array().into_iter().flatten();
     let labels = questions.filter_map(|one| Some(one["label"].as_str()?.to_owned()));
     labels.collect()
 }
 
-async fn answer(app: &App, question: &Value, words: &str) -> Outcome {
+pub async fn answer(app: &App, question: &Value, words: &str) -> Outcome {
     let told = json!({ "key": question["key"], "answer": words });
     app.call("applicant.answer", told).await?;
     Ok(())
@@ -73,7 +73,8 @@ async fn an_answer_the_form_refuses_is_asked_again_with_the_words_of_the_form() 
     assert_eq!(form["runs"][0]["code"], "needs_answer");
     assert_eq!(app.ats.sent().len(), 0);
     let question = &form["questions"][0];
-    assert_eq!(question["answer"], Value::Null);
+    assert_eq!(question["answer"], "none", "only the candidate changes it");
+    assert_eq!(question["is_open"], true);
     let refused = json!({ "answer": "none", "error": "Enter it as MH12 0001." });
     assert_eq!(question["refused"], refused);
     answer(&app, question, "MH12 0001").await?;

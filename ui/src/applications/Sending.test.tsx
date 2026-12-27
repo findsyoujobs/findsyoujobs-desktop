@@ -37,7 +37,7 @@ function run(more: Partial<FormRun> = {}): FormRun {
 }
 
 function question(more: Partial<AskedQuestion> = {}): AskedQuestion {
-  return { key: "licence", label: "What is your driving licence number?", options: [], answer: null, refused: null, ...more };
+  return { key: "licence", label: "What is your driving licence number?", options: [], answer: null, refused: null, is_open: more.answer == null, sends: [], ...more };
 }
 
 function waiting(...questions: AskedQuestion[]): Partial<ApplicationForm> {
@@ -50,7 +50,7 @@ async function launch(form: Partial<ApplicationForm> = {}, core: FakeCore = fake
   fakeDisplay();
   await openPage();
   const user = userEvent.setup();
-  await user.click(await screen.findByRole("button", { name: "Applications" }));
+  await user.click(await screen.findByRole("button", { name: /^Applications/ }));
   await user.click(await screen.findByRole("button", { name: /Backend Engineer/ }));
   const section = await screen.findByRole("region", { name: "The employer's form" });
   await waitFor(() => expect(section.getAttribute("aria-busy")).toBe("false"));
@@ -169,13 +169,13 @@ test("the questions keep the order of the form, and after the last answer the sc
   expect(order()).toEqual(["What is your driving licence number?", "Do you have a relative here?"]);
   expect(form.getByText("Questions to answer: 2. After the last one, the app fills in and sends the form by itself.")).toBeTruthy();
   await user.type(form.getByRole("textbox"), "MH12");
-  core.answers.set("apply.get", formOf(id, waiting(question(), { ...relative, answer: "No" })));
+  core.answers.set("apply.get", formOf(id, waiting(question(), { ...relative, answer: "No", is_open: false })));
   await user.selectOptions(form.getByRole("combobox"), "No");
   expect(await form.findByText(/^Questions to answer: 1\./)).toBeTruthy();
   expect(order()).toEqual(["What is your driving licence number?", "Do you have a relative here?"]);
   await user.type(form.getByRole("textbox"), " 0001");
-  core.answers.set("apply.get", formOf(id, { ...waiting(question({ answer: "MH12 0001" }), { ...relative, answer: "No" }), going }));
-  await user.click(form.getByRole("button", { name: "Save" }));
+  core.answers.set("apply.get", formOf(id, { ...waiting(question({ answer: "MH12 0001" }), { ...relative, answer: "No", is_open: false }), going }));
+  await user.click(form.getByRole("button", { name: "Save, What is your driving licence number?" }));
   expect(await form.findByText("It starts soon.")).toBeTruthy();
   expect(form.queryByRole("list", { name: "What forms asked you" })).toBeNull();
   expect(sent(core, "applicant.answer")).toEqual([
@@ -197,17 +197,85 @@ test("an answer that the form refused stands on its question with the words of t
   expect(text.value).toBe("none");
   expect(await violations()).toEqual([]);
   await user.click(form.getByRole("button", { name: "Finish it yourself" }));
-  expect(sent(core, "app.open_external")).toEqual([{ url: "https://tideline.example/thanks" }]);
+  await waitFor(() => expect(sent(core, "app.open_external")).toEqual([{ url: "https://tideline.example/thanks" }]));
+  expect(sent(core, "apply.take_over")).toEqual([{ id }]);
   await user.click(form.getByRole("button", { name: "I sent it myself" }));
   await waitFor(() => expect(sent(core, "applications.move")).toEqual([{ id, stage: "applied" }]));
 });
 
 test("a form that the user sent by hand asks nothing more and offers no second send", async () => {
-  const sentByHand = fakeCore({ applications: [discovered({ stage: "applied", is_sent: true, form: null })] });
-  const { form } = await launch(waiting(question({ refused: { answer: "none", error: "" } })), sentByHand);
+  const byHand = waiting(question({ refused: { answer: "none", error: "" } }));
+  const sentByHand = fakeCore({ applications: [discovered({ stage: "queued", is_sent: true, form: null })] });
+  const { form } = await launch({ ...byHand, runs: [run({ status: "blocked", code: "captcha_shown" })] }, sentByHand);
   expect(form.getByRole("status").textContent).toBe("This application went out already, or may have.");
   expect(form.queryByRole("button")).toBeNull();
   expect(form.queryByText("What is your driving licence number?")).toBeNull();
+});
+
+test("an answer that the form refused stays in its field, and still counts as open", async () => {
+  const text = question({ answer: "MH12", is_open: true, refused: { answer: "MH12", error: "" } });
+  const list = question({ key: "shift", label: "Which shift?", options: ["Day", "Night"], answer: "Day", is_open: true, refused: { answer: "Day", error: "" } });
+  const { form } = await launch(waiting(text, list));
+  expect(form.getByText(/^Questions to answer: 2\./)).toBeTruthy();
+  expect(form.getByRole<HTMLTextAreaElement>("textbox", { description: "The form did not take it: MH12" }).value).toBe("MH12");
+  expect(form.getByRole<HTMLSelectElement>("combobox", { description: "The form did not take it: Day" }).value).toBe("Day");
+});
+
+test("2 questions with the same words and other lists each show their own list", async () => {
+  const day = question({ key: "1", label: "Which shift?", options: ["Day", "Night"] });
+  const { form } = await launch(waiting(day, { ...day, key: "2", options: ["Mornings"] }));
+  const lists = form.getAllByRole("combobox", { name: "Which shift?" }).map((list) => within(list).getAllByRole("option").map((option) => option.textContent));
+  expect(lists).toEqual([["Pick an answer", "Day", "Night"], ["Pick an answer", "Mornings"]]);
+});
+
+test("a question names the other forms that its answer sends", async () => {
+  const { form } = await launch(waiting(question({ sends: ["Kelpie Pay", "Other Co"] })));
+  expect(form.getByText("Saving an answer also sends your application to Kelpie Pay and Other Co.")).toBeTruthy();
+});
+
+test("a form that the user took over says that no answer sends it, and still takes their word", async () => {
+  const taken = { ...waiting(question()), is_taken_over: true };
+  const { form } = await launch(taken);
+  expect(form.getByText("Questions to answer: 1. You finish this form yourself, so no answer sends it.")).toBeTruthy();
+  expect(form.queryByText(/sends the form by itself/)).toBeNull();
+  expect(form.getByRole("button", { name: "I sent it myself" })).toBeTruthy();
+});
+
+test("a form that the user took over offers to send it once every question has its answer", async () => {
+  const core = fakeCore({ applications: [discovered({ form: "answered" })] });
+  const { user, form } = await launch({ ...waiting(question({ answer: "MH12 0001" })), is_taken_over: true }, core);
+  expect(form.getByText("You finish this form yourself, so no answer sends it.")).toBeTruthy();
+  expect(form.getByRole("button", { name: "I sent it myself" })).toBeTruthy();
+  await user.click(form.getByRole("button", { name: "Send it now" }));
+  await waitFor(() => expect(sent(core, "apply.start")).toEqual([{ id }]));
+});
+
+test("with an old resume the last answer sends nothing, the form says why, and the application offers a new one", async () => {
+  const core = fakeCore({ applications: [discovered({ form: "questions", open_questions: 1, resume: "out_of_date" })] });
+  const { user, form } = await launch(waiting(question()), core);
+  expect(form.getByText("Questions to answer: 1. You changed My resume after the app wrote this one. Write it again to use the change.")).toBeTruthy();
+  expect(form.queryByText(/sends the form by itself/)).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Write it again" }));
+  expect(await screen.findByRole("dialog", { name: "Tailored resume" })).toBeTruthy();
+});
+
+test("Send it now asks first when the resume is old", async () => {
+  const core = fakeCore({ applications: [discovered({ form: "answered", resume: "out_of_date" })] });
+  const { user, form } = await launch(waiting(question({ answer: "MH12 0001" })), core);
+  await user.click(form.getByRole("button", { name: "Send it now" }));
+  const dialog = within(await screen.findByRole("dialog", { name: "Send this application?" }));
+  expect(dialog.getByText(/^You changed My resume/)).toBeTruthy();
+  expect(sent(core, "apply.start")).toEqual([]);
+  await user.click(dialog.getByRole("button", { name: "Send to Tideline" }));
+  await waitFor(() => expect(sent(core, "apply.start")).toEqual([{ id }]));
+});
+
+test("a form that did not open in the browser says so and opens on request", async () => {
+  const { core, user, form } = await launch(waiting(question({ is_open: true, refused: { answer: "none", error: "" } })));
+  core.refusals.set("apply.take_over", { code: "store_failed", detail: "locked", actions: [] });
+  await user.click(form.getByRole("button", { name: "Finish it yourself" }));
+  expect(await screen.findByText("The link did not open")).toBeTruthy();
+  expect(sent(core, "app.open_external")).toEqual([]);
 });
 
 test("a question that no form refused offers no way around the app", async () => {
@@ -221,7 +289,7 @@ test("an answer that did not save says so and saves again", async () => {
   const { core, user, form } = await launch(waiting(question()));
   core.refusals.set("applicant.answer", { code: "internal", detail: "locked", actions: [] });
   await user.type(form.getByRole("textbox"), "MH12 0001");
-  await user.click(form.getByRole("button", { name: "Save" }));
+  await user.click(form.getByRole("button", { name: "Save, What is your driving licence number?" }));
   expect(await form.findByText("Your answer did not save")).toBeTruthy();
   core.refusals.clear();
   await user.click(form.getByRole("button", { name: "Try again" }));

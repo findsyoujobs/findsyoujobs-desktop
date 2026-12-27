@@ -4,13 +4,13 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use findsyoujobs_store::applicant::{self, Question};
+use findsyoujobs_store::StoreError;
+use findsyoujobs_store::applicant;
 use findsyoujobs_store::apply::{self, Answer, AnswerState, Refused, Source, Status};
-use serde_json::json;
 
 use super::ask::{self, Material};
 use super::form::{Choice, Control, FieldKey, Sheet, Spot, same_text};
-use super::rules::{Decision, Fill, Me, Part, SOURCE, is_phone_code};
+use super::rules::{Decision, Fill, Me, Part, SOURCE, is_phone_code, listed};
 use super::words::Said;
 use crate::browser::{BrowserError, PageError};
 use crate::clock::Deadline;
@@ -284,6 +284,7 @@ impl Filler {
             }
         }
         if !unknown.is_empty() {
+            unknown.sort_by_key(|(spot, _)| keys.iter().position(|key| *key == spot.key));
             return Err(self.ask_candidate(unknown).await?);
         }
         self.write().await?;
@@ -356,37 +357,30 @@ impl Filler {
             .map(|(spot, _)| spot.field.label.clone())
             .collect();
         let now = self.run.core.clock.now();
-        let questions: Vec<(Question, Option<Refused>)> = unknown
+        let asks: Vec<_> = unknown
             .into_iter()
             .map(|(spot, options)| {
-                let (key, label) = self.me.question(&spot.field.label);
+                let (words, label) = self.me.question(&spot.field.label);
+                let options = listed(&spot.field, &options);
                 let wrong = self.wrong.get(&spot.key);
                 let last = wrong.and_then(|wrong| wrong.refused.last());
-                let refused = last.or(self.me.learned.get(&key)).map(|answer| Refused {
+                let refused = self.me.told(&words, &options).or(last);
+                let refused = refused.map(|answer| Refused {
                     answer: answer.clone(),
                     error: wrong.map(|wrong| wrong.error.clone()).unwrap_or_default(),
                 });
-                let options = match spot.field.control {
-                    Control::Checkbox => json!(["Yes", "No"]),
-                    _ => json!(options),
-                };
-                let question = Question {
-                    key,
-                    label,
-                    options,
-                    answer: None,
-                };
-                (question, refused)
+                (words, label, options, refused)
             })
             .collect();
         let run_id = self.run_id.clone();
         let keep = move |db: &_| {
-            for (question, _) in &questions {
-                applicant::ask(db, question, now)?;
-            }
-            let asked = questions.into_iter();
-            let asked: Vec<_> = asked.map(|(one, refused)| (one.key, refused)).collect();
-            apply::asks(db, &run_id, &asked)
+            let asked = asks.into_iter().map(|(words, label, options, refused)| {
+                Ok((
+                    applicant::ask(db, (&words, &label, &options), now)?,
+                    refused,
+                ))
+            });
+            apply::asks(db, &run_id, &asked.collect::<Result<Vec<_>, StoreError>>()?)
         };
         self.run.core.store.write(keep).await?;
         let detail = labels.join("; ");

@@ -124,6 +124,8 @@ pub struct FormQuestion {
     /// The answers the form offers, or empty when it takes any text.
     pub options: Vec<String>,
     pub answer: Option<String>,
+    /// The employers whose waiting form the app sends by itself when the user saves an answer here.
+    pub sends: Vec<String>,
 }
 
 /// The input of `applicant.answer`.
@@ -316,25 +318,35 @@ pub(crate) fn saved(facts: Option<serde_json::Value>) -> Result<Facts, CoreError
 }
 
 pub async fn get(ctx: Ctx, _input: NoInput) -> Result<Applicant, CoreError> {
-    let read = |db: &_| Ok((read(db)?, applicant::questions(db)?));
+    let read = |db: &_| {
+        let questions = applicant::questions(db)?.into_iter().map(|question| {
+            let sends = apply::sends(db, &question.key, None)?;
+            Ok((question, sends))
+        });
+        Ok((
+            read(db)?,
+            questions.collect::<Result<Vec<_>, StoreError>>()?,
+        ))
+    };
     let ((facts, about), questions) = ctx.store.read(read).await?;
     Ok(Applicant {
         facts: saved(facts)?,
         from_resume: about.map_or(Facts::default(), |about| Facts::of_resume(&about)),
         questions: questions
             .into_iter()
-            .map(FormQuestion::of)
+            .map(|(question, sends)| FormQuestion::of(question, sends))
             .collect::<Result<_, _>>()?,
     })
 }
 
 impl FormQuestion {
-    pub(crate) fn of(question: Question) -> Result<Self, CoreError> {
+    pub(crate) fn of(question: Question, sends: Vec<String>) -> Result<Self, CoreError> {
         Ok(Self {
             key: question.key,
             label: question.label,
             options: stored("options", question.options)?,
             answer: question.answer,
+            sends,
         })
     }
 }

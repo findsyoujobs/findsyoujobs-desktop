@@ -131,6 +131,77 @@ export type ResumeState =
    */
   | "not_written";
 /**
+ * A provider, whose rows of the error tables sort its replies.
+ */
+export type Provider =
+  | "anthropic"
+  | "openai"
+  | "google"
+  | "xai"
+  | "zai-coding"
+  | "zai"
+  | "openrouter"
+  | "opencode"
+  /**
+   * A Claude plan, through Claude Code.
+   */
+  | "claude"
+  /**
+   * A ChatGPT plan, through Codex. The app does not run it.
+   */
+  | "codex"
+  /**
+   * A Google AI plan, through Antigravity's `agy`. The app does not run it.
+   */
+  | "agy"
+  /**
+   * A Grok plan, through Grok Build. The app does not run it.
+   */
+  | "grok"
+  /**
+   * A model on this computer.
+   */
+  | "local";
+/**
+ * Why calls to a model wait.
+ */
+export type HoldReason =
+  | "credits_out"
+  | "network"
+  | "model_unavailable"
+  /**
+   * The provider refused the key.
+   */
+  | "auth_failed"
+  /**
+   * The key used up its own limit at the provider.
+   */
+  | "key_limit"
+  /**
+   * The plan has no use left.
+   */
+  | "quota_exceeded"
+  /**
+   * The plan has no use left, and the user did not allow the app to pay for more.
+   */
+  | "extra_usage_off"
+  /**
+   * The provider asked the app to wait.
+   */
+  | "rate_limited"
+  /**
+   * The provider kept failing.
+   */
+  | "paused"
+  /**
+   * The user's own limit for a day.
+   */
+  | "spend_limit_day"
+  /**
+   * The user's own limit for a month.
+   */
+  | "spend_limit_month";
+/**
  * Why an action failed. The UI shows the translation of `error.<code>`.
  */
 export type ErrorCode =
@@ -351,77 +422,6 @@ export type AnswerState =
  */
 export type OperationState =
   "queued" | "running" | "waiting" | "unconfirmed" | "succeeded" | "failed" | "cancelled" | "interrupted";
-/**
- * A provider, whose rows of the error tables sort its replies.
- */
-export type Provider =
-  | "anthropic"
-  | "openai"
-  | "google"
-  | "xai"
-  | "zai-coding"
-  | "zai"
-  | "openrouter"
-  | "opencode"
-  /**
-   * A Claude plan, through Claude Code.
-   */
-  | "claude"
-  /**
-   * A ChatGPT plan, through Codex. The app does not run it.
-   */
-  | "codex"
-  /**
-   * A Google AI plan, through Antigravity's `agy`. The app does not run it.
-   */
-  | "agy"
-  /**
-   * A Grok plan, through Grok Build. The app does not run it.
-   */
-  | "grok"
-  /**
-   * A model on this computer.
-   */
-  | "local";
-/**
- * Why calls to a model wait.
- */
-export type HoldReason =
-  | "credits_out"
-  | "network"
-  | "model_unavailable"
-  /**
-   * The provider refused the key.
-   */
-  | "auth_failed"
-  /**
-   * The key used up its own limit at the provider.
-   */
-  | "key_limit"
-  /**
-   * The plan has no use left.
-   */
-  | "quota_exceeded"
-  /**
-   * The plan has no use left, and the user did not allow the app to pay for more.
-   */
-  | "extra_usage_off"
-  /**
-   * The provider asked the app to wait.
-   */
-  | "rate_limited"
-  /**
-   * The provider kept failing.
-   */
-  | "paused"
-  /**
-   * The user's own limit for a day.
-   */
-  | "spend_limit_day"
-  /**
-   * The user's own limit for a month.
-   */
-  | "spend_limit_month";
 /**
  * Who says what became of a submit.
  */
@@ -812,6 +812,10 @@ export interface Contract {
       input: ApplicationInput;
       output: ApplicationForm;
     };
+    "apply.take_over": {
+      input: ApplicationInput;
+      output: ApplicationForm;
+    };
     "countries.list": {
       input: NoInput;
       output: Countries;
@@ -1167,6 +1171,10 @@ export interface FormQuestion {
    * The answers the form offers, or empty when it takes any text.
    */
   options: string[];
+  /**
+   * The employers whose waiting form the app sends by itself when the user saves an answer here.
+   */
+  sends: string[];
 }
 /**
  * The input of `applications.add_manual`: an application the candidate sent outside the app. It
@@ -1258,6 +1266,10 @@ export interface ApplicationCard {
    */
   stage_since: number;
   title: string;
+  /**
+   * What stops the model calls for its form now, or null when nothing does.
+   */
+  waits_for: Hold | null;
 }
 /**
  * What a mail said of an application.
@@ -1269,6 +1281,32 @@ export interface ApplicationNews {
   due_on: string | null;
   kind: MailKind;
   received_at: number;
+}
+/**
+ * Why calls wait, and for how long.
+ */
+export interface Hold {
+  /**
+   * The provider's own words, for a screen's code line.
+   */
+  detail: string;
+  /**
+   * The 1 model it holds, or null for all of the provider's.
+   */
+  model: string | null;
+  /**
+   * Null for a spend limit, which holds every provider that costs money.
+   */
+  provider: Provider | null;
+  reason: HoldReason;
+  /**
+   * When the app tries again by itself, in milliseconds since 1970, UTC. Null waits for the user.
+   */
+  until: number | null;
+  /**
+   * How many runs wait for its end.
+   */
+  waiting: number;
 }
 /**
  * 1 change in an application's history. A change of the notes names no stage.
@@ -1385,6 +1423,10 @@ export interface ApplicationForm {
    */
   going: Writing | null;
   /**
+   * Whether the user went to finish it by hand. Then no answer sends it.
+   */
+  is_taken_over: boolean;
+  /**
    * What the newest try asked the candidate, in the form's order.
    */
   questions: AskedQuestion[];
@@ -1420,36 +1462,14 @@ export interface Writing {
   waits_for: Hold | null;
 }
 /**
- * Why calls wait, and for how long.
- */
-export interface Hold {
-  /**
-   * The provider's own words, for a screen's code line.
-   */
-  detail: string;
-  /**
-   * The 1 model it holds, or null for all of the provider's.
-   */
-  model: string | null;
-  /**
-   * Null for a spend limit, which holds every provider that costs money.
-   */
-  provider: Provider | null;
-  reason: HoldReason;
-  /**
-   * When the app tries again by itself, in milliseconds since 1970, UTC. Null waits for the user.
-   */
-  until: number | null;
-  /**
-   * How many runs wait for its end.
-   */
-  waiting: number;
-}
-/**
  * 1 question that a form waits for.
  */
 export interface AskedQuestion {
   answer: string | null;
+  /**
+   * Whether the form still waits for an answer that it did not refuse.
+   */
+  is_open: boolean;
   key: string;
   /**
    * The words of the form.
@@ -1463,6 +1483,10 @@ export interface AskedQuestion {
    * The answer that the form did not take, or null when it had none.
    */
   refused: RefusedAnswer | null;
+  /**
+   * The employers whose waiting form the app sends by itself when the user saves an answer here.
+   */
+  sends: string[];
 }
 export interface RefusedAnswer {
   answer: string;
@@ -3028,7 +3052,7 @@ export function readApplication(value: unknown, at: string, fail: Fail): Applica
 }
 
 export function readApplicationCard(value: unknown, at: string, fail: Fail): ApplicationCard {
-  const fields = readFields(value, at, fail, ["applied_at", "company", "form", "has_new_mail", "id", "is_archived", "is_sent", "job_id", "news", "open_questions", "origin", "resume", "score", "stage", "stage_since", "title"]);
+  const fields = readFields(value, at, fail, ["applied_at", "company", "form", "has_new_mail", "id", "is_archived", "is_sent", "job_id", "news", "open_questions", "origin", "resume", "score", "stage", "stage_since", "title", "waits_for"]);
   return {
     "applied_at": (fields["applied_at"] === null ? null : readInteger(fields["applied_at"], child(at, "applied_at"), fail, -9007199254740991, 9007199254740991)),
     "company": readString(fields["company"], child(at, "company"), fail),
@@ -3046,6 +3070,7 @@ export function readApplicationCard(value: unknown, at: string, fail: Fail): App
     "stage": readApplicationStage(fields["stage"], child(at, "stage"), fail),
     "stage_since": readInteger(fields["stage_since"], child(at, "stage_since"), fail, -9007199254740991, 9007199254740991),
     "title": readString(fields["title"], child(at, "title"), fail),
+    "waits_for": (fields["waits_for"] === null ? null : readHold(fields["waits_for"], child(at, "waits_for"), fail)),
   };
 }
 
@@ -3067,11 +3092,12 @@ export function readApplicationEventKind(value: unknown, at: string, fail: Fail)
 }
 
 export function readApplicationForm(value: unknown, at: string, fail: Fail): ApplicationForm {
-  const fields = readFields(value, at, fail, ["answers", "application_id", "going", "questions", "refused", "runs"]);
+  const fields = readFields(value, at, fail, ["answers", "application_id", "going", "is_taken_over", "questions", "refused", "runs"]);
   return {
     "answers": readList(fields["answers"], child(at, "answers"), fail, (item, at) => readFormAnswer(item, at, fail)),
     "application_id": readString(fields["application_id"], child(at, "application_id"), fail),
     "going": (fields["going"] === null ? null : readWriting(fields["going"], child(at, "going"), fail)),
+    "is_taken_over": readBoolean(fields["is_taken_over"], child(at, "is_taken_over"), fail),
     "questions": readList(fields["questions"], child(at, "questions"), fail, (item, at) => readAskedQuestion(item, at, fail)),
     "refused": (fields["refused"] === null ? null : readErrorCode(fields["refused"], child(at, "refused"), fail)),
     "runs": readList(fields["runs"], child(at, "runs"), fail, (item, at) => readFormRun(item, at, fail)),
@@ -3137,13 +3163,15 @@ export function readApplyStatus(value: unknown, at: string, fail: Fail): ApplySt
 }
 
 export function readAskedQuestion(value: unknown, at: string, fail: Fail): AskedQuestion {
-  const fields = readFields(value, at, fail, ["answer", "key", "label", "options", "refused"]);
+  const fields = readFields(value, at, fail, ["answer", "is_open", "key", "label", "options", "refused", "sends"]);
   return {
     "answer": (fields["answer"] === null ? null : readString(fields["answer"], child(at, "answer"), fail)),
+    "is_open": readBoolean(fields["is_open"], child(at, "is_open"), fail),
     "key": readString(fields["key"], child(at, "key"), fail),
     "label": readString(fields["label"], child(at, "label"), fail),
     "options": readList(fields["options"], child(at, "options"), fail, (item, at) => readString(item, at, fail)),
     "refused": (fields["refused"] === null ? null : readRefusedAnswer(fields["refused"], child(at, "refused"), fail)),
+    "sends": readList(fields["sends"], child(at, "sends"), fail, (item, at) => readString(item, at, fail)),
   };
 }
 
@@ -3434,12 +3462,13 @@ export function readFormAnswer(value: unknown, at: string, fail: Fail): FormAnsw
 }
 
 export function readFormQuestion(value: unknown, at: string, fail: Fail): FormQuestion {
-  const fields = readFields(value, at, fail, ["answer", "key", "label", "options"]);
+  const fields = readFields(value, at, fail, ["answer", "key", "label", "options", "sends"]);
   return {
     "answer": (fields["answer"] === null ? null : readString(fields["answer"], child(at, "answer"), fail)),
     "key": readString(fields["key"], child(at, "key"), fail),
     "label": readString(fields["label"], child(at, "label"), fail),
     "options": readList(fields["options"], child(at, "options"), fail, (item, at) => readString(item, at, fail)),
+    "sends": readList(fields["sends"], child(at, "sends"), fail, (item, at) => readString(item, at, fail)),
   };
 }
 
@@ -4485,6 +4514,7 @@ export const readOutput: { readonly [A in keyof Contract["actions"]]: (value: un
   "apply.get": (value, fail) => readApplicationForm(value, "", fail),
   "apply.settle": (value, fail) => readApplicationForm(value, "", fail),
   "apply.start": (value, fail) => readApplicationForm(value, "", fail),
+  "apply.take_over": (value, fail) => readApplicationForm(value, "", fail),
   "countries.list": (value, fail) => readCountries(value, "", fail),
   "documents.export_pdf": (value, fail) => readExportedFile(value, "", fail),
   "documents.generate": (value, fail) => readApplicationResume(value, "", fail),

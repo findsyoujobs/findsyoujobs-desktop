@@ -772,8 +772,8 @@
     "unknown_document": "Die App hat diesen Lebenslauf nicht mehr.",
     "document_superseded": "Eine neuere Version hat diese ersetzt.",
     "browser_missing": "Google Chrome ist nicht auf diesem Computer. Die App braucht es für ein PDF.",
-    "browser_failed": "Google Chrome konnte das PDF nicht erstellen.",
-    "browser_timed_out": "Google Chrome brauchte zu lange für das PDF.",
+    "browser_failed": "Google Chrome wurde beendet oder konnte die Seite nicht öffnen oder drucken.",
+    "browser_timed_out": "Google Chrome hat zu lange gebraucht, um die Seite zu öffnen oder zu drucken.",
     "file_not_written": "Die App konnte die Datei nicht in deinen Ordner Downloads schreiben.",
     "paused": "Der KI-Anbieter hat wiederholt versagt, daher pausiert die App ihre Aufrufe.",
     "unknown_question": "Die App hat diese Frage nicht mehr.",
@@ -1003,7 +1003,8 @@
     "unopened": "Deine Angaben wurden nicht geöffnet",
     "unsaved": "Deine Angaben wurden nicht gespeichert",
     "refused": "Nicht gespeichert.",
-    "unanswered": "Deine Antwort wurde nicht gespeichert"
+    "unanswered": "Deine Antwort wurde nicht gespeichert",
+    "sends": "Wenn du eine Antwort speicherst, geht auch deine Bewerbung an {{companies}} ab."
   },
   "sending": {
     "title": "Das Formular des Arbeitgebers",
@@ -1063,7 +1064,8 @@
     },
     "calls": "Für manche Antworten kann die App dein KI-Modell fragen.",
     "sent_myself": "Ich habe sie selbst gesendet",
-    "goes_on": "Nach der letzten füllt die App das Formular aus und sendet es von selbst."
+    "goes_on": "Nach der letzten füllt die App das Formular aus und sendet es von selbst.",
+    "yours": "Du füllst dieses Formular selbst aus, darum schickt keine Antwort es ab."
   },
   "mailbox": {
     "line": "Die 1 Adresse für deine ganze Jobsuche.",

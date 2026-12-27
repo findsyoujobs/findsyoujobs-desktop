@@ -604,11 +604,12 @@ An application the candidate logged (`AppDetailManual`) reads "Tideline Systems 
 | The badge | What moves it on | When |
 |---|---|---|
 | "It asks you something" | "Questions to answer: 8" | The form asked what only the candidate knows, or it refused an answer. The last answer sends the form ([section 8.5][s-flow-question]) |
-| "All answered, not sent yet" | "Send it now", with no second question | Every question has an answer, and the app could not go on by itself, such as when the resume was not ready |
+| "All answered, not sent yet" | "Send it now". It asks no second question, but it opens "Review and send" when the resume is old | Every question has an answer, and the app did not go on by itself: the resume was not ready or is old, or the candidate finishes the form themselves |
 | "Stopped at a CAPTCHA", "It wants an email code", "It wants an account", "It wants another file" | "Finish it yourself" opens the form in the candidate's browser. "I sent it myself" moves the card to Applied | The page wants what the app does not do yet |
 | "The posting closed" | "Remove" | The form or the job board says so, and nothing was sent |
 | "Was it sent?" | "Tell the app" | The app pressed submit and could not read what became of it |
-| "Not sent" | "Try again" | The form refused, or the run failed or was cut off |
+| What the form waits for, such as "The AI provider got too many requests at once." | No action. The header counts it only when the wait needs the candidate, such as after a refused key | A model call of the form waits |
+| "Not sent" | "Try again" opens "Review and send" | The form refused, or the run failed or was cut off |
 | "No resume" | "Write it" | The writing of the resume failed |
 | "Stopped", in grey, not counted | "Try again" | The candidate stopped it |
 
@@ -616,7 +617,7 @@ These parts differ from the boards (Decisions taken by the agent):
 
 - The badge does not say "Casey asked", and the footer does not say "Open live view", because neither is built. The footer names the action.
 - "Resume ready" shows only while the form needs nothing, because a card that is stopped must not look ready.
-- The top of the history holds the state and its action. Each try to send stands in the history with its reason and the page's own words.
+- The top of the history holds the state and its action. "Questions to answer" and "Tell the app" go to the first control that takes the answer. Each try to send stands in the history with its reason and the page's own words.
 
 ### 4.6 The live view and the Queue
 
@@ -1378,9 +1379,13 @@ If the candidate quits during onboarding, the next launch reopens it at the firs
 
 ### 8.5 A question for the candidate
 
-**Built today.** The application asks its questions itself, because no chat of Casey's exists yet. The questions keep the order of the form through every answer, and a line says how many are left. The last answer queues the form in the same write that keeps the answer, so the app fills in and sends the form with no further press. 1 answer moves every application that waited for that answer alone. The run starts from the top of the form and not on the same page, because no page stays open while it waits.
+**Built today.** The application asks its questions itself, because no chat of Casey's exists yet. The questions keep the order of the form through every answer, and a line says how many are left. The last answer queues the form in the same write that keeps the answer, so the app fills in and sends the form with no further press. 1 answer moves every application that waited for that answer alone, and the question names those employers above the press: "Saving an answer also sends your application to Kelpie Pay." Settings, Applicant details says the same. The run starts from the top of the form and not on the same page, because no page stays open while it waits.
 
-If the form refuses an answer, the question opens again with "The form did not take it", the refused answer and the form's own words. The candidate can answer again, or press "Finish it yourself" and then "I sent it myself". The app also asks when the form refused every answer of its own, so a refused field ends no application. A refused file still ends the run with "Not sent". The steps below are the boards'.
+A question is its words and its list of answers. The same words with another list are another question, with an answer of its own. The app never clears or changes an answer that the candidate gave.
+
+If the form refuses an answer, the question opens again with "The form did not take it", the refused answer and the form's own words. The candidate can answer again, or press "Finish it yourself" and then "I sent it myself". From the press on "Finish it yourself", the form is the candidate's: no answer sends it, and the application says so. If My resume changed after the app wrote this one, no answer sends the form either. The application says so, with "Write it again".
+
+The app also asks when the form refused every answer of its own, so a refused field ends no application. A refused file still ends the run with "Not sent". The steps below are the boards'.
 
 1. The form asks a fact the app doesn't hold, such as the notice period, or shows a puzzle it can't pass. The run stops before it guesses, and its row stays in Working with a badge, such as "CAPTCHA".
 2. The Casey bubble's badge counts 1 more unread chat, and that chat's face carries the rim dot ([section 4.8][s-casey]).

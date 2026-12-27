@@ -1,6 +1,7 @@
 import type { ApplicationCard, FormState } from "../api/types";
 import { count } from "../discover/words";
 import type { Ready } from "../shell";
+import { because, needsTheUser } from "../usage/holds";
 
 /** Where an application stands that is not sent yet. `act` is the 1 thing that moves it on. */
 export type Standing = { is: "going" | "needs_user" | "stopped"; of: "form" | "resume"; says: string; act?: string };
@@ -23,7 +24,8 @@ export function isForAPerson(form: FormState | null): boolean {
 }
 
 /** What the app does with an application now or what it needs, or undefined when it is neither. */
-export function standing({ t, settings }: Ready, { form, resume, stage, open_questions, is_archived, is_sent }: ApplicationCard): Standing | undefined {
+export function standing(shell: Ready, { form, waits_for, resume, stage, open_questions, is_archived, is_sent }: ApplicationCard): Standing | undefined {
+  const { t, settings } = shell;
   if (is_archived) return undefined;
   const isWaiting = form === null || form === "not_sent" || form === "stopped";
   if (isWaiting && !is_sent && (stage === "queued" || stage === "seeking_referral")) {
@@ -31,6 +33,7 @@ export function standing({ t, settings }: Ready, { form, resume, stage, open_que
     if (resume === "not_written") return { is: "needs_user", of: "resume", says: t("tailored.badge.not_written"), act: t("tailored.write") };
   }
   if (form === null) return undefined;
+  if (waits_for !== null) return { is: needsTheUser(waits_for) ? "needs_user" : "going", of: "form", says: because(shell, waits_for) };
   const says = t(`applications.needs.is.${form}`);
   if (form === "filling") return { is: "going", of: "form", says };
   const act = form === "questions" ? t("applications.needs.answer", { number: count(settings.language, open_questions) }) : t(acts[form]);

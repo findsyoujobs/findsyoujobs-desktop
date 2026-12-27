@@ -14,7 +14,7 @@ Applications is a board with 1 column per stage. A user logs an application they
 - `applications-archive` takes an application that was sent off the board. "Show archived" finds it, and "Bring back" puts it back.
 - `applications-review` names what goes out and to whom before the app starts on the employer's form.
 - `applications-needs` says on the card, in the sidebar and in the history what a stopped application needs, with the 1 action that moves it on. The sidebar counts those that need the user.
-- `applications-questions` keeps the questions of a form in 1 order, sends the form by itself after the last answer, and shows on its question an answer that the form refused.
+- `applications-questions` keeps the questions of a form in the form's order, sends the form by itself after the last answer, and shows on its question an answer that the form refused. A question says which other applications its answer sends. A form that the user took over, or whose resume is old, is never sent by itself, and the application says so.
 - `applications-notes` saves the notes as the user types.
 - `applications-history` lists each change, the newest first.
 - `applications-kept` shows the same stage, notes and history after a quit and a new start.
@@ -38,13 +38,39 @@ Preconditions:
 - **Write a note.** Run `qa.py fill --run <run> --role textbox --name "Your notes" --value "Call Rahul on Monday."`, then `qa.py wait --run <run> --line 'text "Saved'`. The history has 3 items, and the first starts with "You wrote a note on this card".
 - **Archive it.** Click "Archive" in the detail and wait for `button "Undo"`. The board has no card. Click the switch "Show archived". The card is back with "Archived". Open it and click "Bring back".
 - **Remove one that was not sent.** Start an application in Discover, as in [Tailoring](./tailoring.md). Open it in Applications and click "Remove". Wait for `button "Undo"`. The card is gone. Click "Undo", and the card is back with the same resume.
-- **Read what goes out.** Open an application whose resume is ready and click "Review and send". The dialog names the job, the company and the host of the form. Click "Cancel". Click "Send to" with the company's name only when the posting is one of the fake employer's.
-- **Read what a stopped one needs.** Send an application whose posting is the fake employer's `greenhouse/captcha`, as in the step before. Run `qa.py wait --run <run> --line 'button "Applications: Needs you: 1"' --seconds 120`. The group "Working" has a button whose name ends with "Stopped at a CAPTCHA. Finish it yourself", and the card says the same with no "Resume ready". Click the button in the sidebar. The first item of the history says the same words, and the item under it says why the form stopped. Click "I sent it myself". The card moves to Applied and the sidebar's count goes. Swap `captcha` for `unknown`, `code`, `silent` or `closed` to read the other states.
-- **Answer what a form asks.** Send an application whose posting is the fake employer's `greenhouse/licence`. Wait for the sidebar to say "It asks you something", and open it. Answer each question from the top: `qa.py select` for a list, and `qa.py fill` with "Save" for a text. The order stays, and "Questions to answer" counts down. Give "What is your driving licence number?" the answer `MH12`. After the last answer the snapshot has no "Review and send", and the form's status moves on by itself. The form refuses `MH12`, so the question comes back with "The form did not take it: MH12" and "Enter it as MH12 0001." Save `MH12 0001`, and wait for "Sent. The employer has it."
+- **Read what goes out.** This step and the 2 after it need the jobs of [the fake employer](#the-fake-employer). Open the application whose company is "Fake captcha" and click "Review and send". The dialog names the job, the company and the host `127.0.0.1`. Click "Cancel". Never click "Send to" when the dialog names another host.
+- **Read what a stopped one needs.** Click "Review and send" again, then "Send to Fake captcha", then "Close". Run `qa.py wait --run <run> --line 'button "Applications: Needs you: 1"' --seconds 120`. The card says "Questions to answer: 8", because `scores` answers no question of a form. Open it. Pick "Yes", "No", "No" and "PostgreSQL" in the 4 lists from the top, and `30`, `30` and `I like payments.` in the 3 texts, each with its own button, such as "Save, What is your notice period, in days?". The text says "Questions to answer: 1. After the last one, the app fills in and sends the form by itself." Pick "Yes" for "Did you use AI tools to write this application?". Run `qa.py wait --run <run> --line 'text "The page shows a puzzle' --seconds 120`, and click "Close". The group "Working" has `button "Fake captcha: Stopped at a CAPTCHA. Finish it yourself"`, and the card says the same with no "Resume ready". Click the button in the sidebar, then the card. The first item of the history says the same words, and the item under it says why the form stopped. Click "I sent it myself". The card moves to Applied and the sidebar's count goes.
+- **Answer what a form asks.** Send the application of "Fake licence" in the same way, and wait for the sidebar to say `button "Fake licence: It asks you something`. Open it. It asks 1 question, because the 8 answers of the step before fill the rest. Fill "What is your driving licence number?" with `MH12` and click "Save, What is your driving licence number?". The form's status moves on by itself. The form refuses `MH12`, so the question comes back with "The form did not take it: MH12 Enter it as MH12 0001." and keeps `MH12` in the field. Save `MH12 0001`, and wait for `text "Sent. The employer has it."`. The fake employer's file has 1 line for the form, with `MH12 0001` in it.
 - **Confirm it is kept.** Run `qa.py quit --run <run>` and `qa.py launch --run <run>`. Open Applications and the card again. The stage is Interviewing, and the note and the 3 items of history are the same.
+
+### The fake employer
+
+2 servers run beside the app: the fake AI model, whose reply `scores` answers no question of a form, and the fake employer. Both examples have the name `serve`, so copy each one after its build.
+
+```sh
+fakes="$(mktemp -d)"
+cargo build -p findsyoujobs-fake-llm --example serve && cp target/debug/examples/serve "$fakes/llm"
+cargo build -p findsyoujobs-fake-ats --example serve && cp target/debug/examples/serve "$fakes/ats"
+sleep 7200 | "$fakes/llm" titles titles models scores > "$fakes/llm.log" &
+sleep 7200 | "$fakes/ats" > "$fakes/ats.log" &
+```
+
+1. Take [the short way through](./onboarding.md#the-short-way-through). Then set the model, as in [Scoring](./scoring.md), with the address in `llm.log`. Click "Discover" and wait for the end of the scan.
+2. No screen adds a job of the fake employer. Run `qa.py quit --run <run>`, and point 2 jobs of the scan at it:
+
+   ```sh
+   form="$(head -1 "$fakes/ats.log")"
+   for name in captcha licence; do
+     sqlite3 <run>/data/findsyoujobs.sqlite "UPDATE jobs SET canonical_url = '${form/open/$name}', company = 'Fake $name', location_text = 'Pune, Maharashtra, India' WHERE id = (SELECT id FROM jobs WHERE source = 'greenhouse' AND misses IS NULL AND has_text AND canonical_url NOT LIKE 'http://127.%' ORDER BY posted_at DESC LIMIT 1) RETURNING title"
+   done
+   ```
+
+   Swap `captcha` for `unknown`, `code`, `silent` or `closed` to read the other states.
+3. Run `qa.py launch --run <run>`. For each title that `sqlite3` printed, fill the searchbox "Search jobs" with it, open the job of "Fake captcha" or "Fake licence", click "Start application", and wait for `button "Open it"`. Then click "Applications", and wait until both cards say "Resume ready".
 
 ## Gotchas
 
+- After a rebuild, macOS gives the app no key that the old build saved, and a form stops with "The app could not use this computer's keychain." Start a new run.
 - A card's name holds its title, company, stage and dates, so it changes with each move. Copy it from the snapshot.
 - `fill` can't type in "Date you sent it". The field keeps today, so report another date as not driven.
 - A history item is 1 line in the snapshot. Wait for `listitem` or for "Saved", and read the words in the snapshot.

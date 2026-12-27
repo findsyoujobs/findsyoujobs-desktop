@@ -119,6 +119,14 @@ const submitted = async (event) => {
   if (scenario === "stubborn" && team.value !== "The data team") {
     wrong.push(["question_11", team.closest(".text-input-wrapper"), `We have no ${team.value}.`]);
   }
+  if (scenario === "city" && !(state.get("candidate-location") ?? "").toString().includes("Mumbai")) {
+    wrong.push(["candidate-location", form.querySelector("#candidate-location").closest(".field-wrapper"), "We have no office there."]);
+  }
+  if (scenario === "paper") {
+    const box = form.querySelector("#upload-label-resume").parentElement;
+    box.querySelector(".file-upload__wrapper").replaceChildren(make('<div><label for="resume">Attach</label><input id="resume" type="file"></div>'));
+    wrong.push(["resume", box, "This file is not accepted."]);
+  }
   for (const [id, box, message] of wrong) {
     form.querySelector(`#${CSS.escape(id)}`)?.setAttribute("aria-invalid", "true");
     box.append(make(`<p id="${id}-error" class="helper-text helper-text--error" aria-live="polite">${message}</p>`));
@@ -204,6 +212,8 @@ const fields = () => {
     ...(scenario === "unknown" || scenario === "licence" ? [text("question_12", "What is your driving licence number?", { required: true })] : []),
     ...(scenario === "permit" ? [consent("question_13", "I confirm that I am authorized to work in the country of this job")] : []),
     ...(scenario === "account" ? [make('<div><label for="password">Password*</label><input type="password" id="password" required></div>')] : []),
+    ...(scenario === "officea" ? [select({ id: "question_21", label: "Which shift can you work?", required: true, options: ["Day shift", "Night shift"] })] : []),
+    ...(scenario === "officeb" ? [select({ id: "question_21", label: "Which shift can you work?", required: true, options: ["Mornings", "Evenings", "Any"] })] : []),
     eeo,
     consent("gdpr_demographic_data_consent_given_1", "By checking this box, I consent to Kelpie Pay processing the answers I gave above."),
   ];

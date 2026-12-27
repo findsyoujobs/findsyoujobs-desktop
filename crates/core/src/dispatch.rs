@@ -299,6 +299,18 @@ pub static ACTIONS: &[ActionSpec] = &[
         call: |ctx, input| json_call(ctx, input, apply::start),
     },
     ActionSpec {
+        name: "apply.take_over",
+        description: "Leaves the form of 1 application to the user, who finishes it by hand. No answer sends it any more, until apply.start does",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<applications::ApplicationInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<apply::ApplicationForm>,
+        call: |ctx, input| json_call(ctx, input, apply::take_over),
+    },
+    ActionSpec {
         name: "countries.list",
         description: "Every country by its ISO 3166-1 code, with the currency people are paid in there",
         cost: Cost::Free,

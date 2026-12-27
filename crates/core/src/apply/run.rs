@@ -1,8 +1,9 @@
 //! The `apply` operation, from a queued application to a settled one.
 
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
 
 use findsyoujobs_docs::about;
+use findsyoujobs_store::applicant::Question;
 use findsyoujobs_store::apply::{self, End, EvidenceFrom, Status};
 use findsyoujobs_store::jobs::{self, Job};
 use findsyoujobs_store::{applicant, applications, documents, resume};
@@ -15,7 +16,7 @@ use super::form::{Button, Sheet};
 use super::rules::Me;
 use super::submit::{self, Clicked, Shown, keep_end};
 use super::words::Said;
-use super::{ApplyTo, folder_of, refusal};
+use super::{ApplyTo, folder_of, may_go_on, refusal};
 use crate::app::{NoInput, NoOutput};
 use crate::applicant::{Facts, saved};
 use crate::browser::{BrowserError, Jar, Node, PageError};
@@ -67,48 +68,47 @@ struct Found {
     /// The candidate's own resume, which the tailored one is a choice of.
     own: String,
     facts: Facts,
-    learned: Vec<(String, String)>,
+    learned: Vec<Question>,
     applied_to: Vec<String>,
 }
 
 pub(crate) async fn run(run: OpCtx, input: ApplyTo) -> Result<NoOutput, CoreError> {
-    let started = Arc::new(OnceLock::new());
-    let (cancel, core) = (run.cancel.clone(), run.core.clone());
-    let ended = select! {
+    let cancel = run.cancel.clone();
+    select! {
         biased;
-        () = cancel.cancelled() => None,
-        ended = whole(run, input, &started) => Some(ended),
-    };
-    if let Some(ended) = ended {
-        return ended;
+        () = cancel.cancelled() => Err(CoreError::new(
+            ErrorCode::Cancelled,
+            "the run was cancelled",
+        )),
+        ended = whole(run, input) => ended,
     }
-    if let Some(id) = started.get().cloned() {
-        let now = core.clock.now();
-        core.store
-            .write(move |db| apply::cancelled(db, &id, now))
-            .await?;
-    }
-    Err(CoreError::new(
-        ErrorCode::Cancelled,
-        "the run was cancelled",
-    ))
 }
 
-async fn whole(
-    run: OpCtx,
-    input: ApplyTo,
-    started: &OnceLock<String>,
-) -> Result<NoOutput, CoreError> {
-    let id = input.application_id;
+/// Fills the form, and again from the top while the candidate has answered meanwhile all that it asked.
+async fn whole(run: OpCtx, input: ApplyTo) -> Result<NoOutput, CoreError> {
+    loop {
+        let stop = match once(&run, &input.application_id).await? {
+            None => return Ok(NoOutput {}),
+            Some(stop) => stop,
+        };
+        let id = input.application_id.clone();
+        let is_answered = move |db: &_| Ok(apply::is_answered(db, &id)? && may_go_on(db, &id)?);
+        if !run.core.store.read(is_answered).await? {
+            return Err(stop);
+        }
+    }
+}
+
+/// 1 try, and why it did not send the form.
+async fn once(run: &OpCtx, id: &str) -> Result<Option<CoreError>, CoreError> {
     run.progress(0.0, "resume");
-    let found = found(&run, &id).await?;
+    let found = found(run, id).await?;
     let ctx = run.core.clone();
-    let (application, operation, now) = (id, run.id.clone(), ctx.clock.now());
+    let (application, operation, now) = (id.to_owned(), run.id.clone(), ctx.clock.now());
     let (document, link) = (found.document_id.clone(), found.link.clone());
     let start = move |db: &_| apply::start(db, &application, &operation, &document, &link, now);
     let run_id = ctx.store.write(start).await?;
-    started.get_or_init(|| run_id.clone());
-    let end = match sent(run, &run_id, found).await {
+    let end = match sent(run.clone(), &run_id, found).await {
         Ok(end) => end,
         Err(stop) => {
             let end = End {
@@ -120,16 +120,14 @@ async fn whole(
                 final_url: String::new(),
             };
             keep_end(&ctx, &run_id, &end).await?;
-            return Err(CoreError::new(stop.code, end.detail));
+            return Ok(Some(CoreError::new(stop.code, end.detail)));
         }
     };
-    match end.code {
-        None => Ok(NoOutput {}),
-        Some(code) => Err(CoreError::new(
-            crate::settings::known("code", &code)?,
-            end.detail,
-        )),
-    }
+    let code = end.code.as_deref();
+    let code = code.map(|code| crate::settings::known("code", code));
+    Ok(code
+        .transpose()?
+        .map(|code| CoreError::new(code, end.detail)))
 }
 
 /// Reads all that the form may ask, once nothing writes the application's resume any more.
@@ -179,11 +177,9 @@ async fn found(run: &OpCtx, id: &str) -> Result<Found, CoreError> {
         ) else {
             return missing("its job, its resume or its link is gone");
         };
-        let questions = applicant::questions(db)?.into_iter();
-        let learned = questions.filter_map(|question| Some((question.key, question.answer?)));
         Ok(Ok((
             (job, document, own, link),
-            (learned.collect(), apply::applied_to(db, &id)?),
+            (applicant::questions(db)?, apply::applied_to(db, &id)?),
             applicant::facts(db)?,
         )))
     };
@@ -233,7 +229,7 @@ async fn sent(run: OpCtx, run_id: &str, found: Found) -> Result<End, Stop> {
         facts,
         about: person,
         floor: prefs.pay_floor.map(|floor| (floor.amount, floor.currency)),
-        learned: found.learned.into_iter().collect(),
+        learned: found.learned,
         company: found.job.company.clone(),
         applied_to: found.applied_to,
         today: [1970, 1, 1],

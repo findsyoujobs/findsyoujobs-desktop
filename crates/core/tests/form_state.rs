@@ -129,7 +129,7 @@ async fn each_end_of_a_run_says_what_the_application_needs() -> Outcome {
         (
             Status::WaitingForUser,
             Some("needs_answer"),
-            json!("answered"),
+            json!("not_sent"),
         ),
         (Status::Submitted, None, Value::Null),
         (Status::AlreadyApplied, None, Value::Null),
@@ -140,6 +140,21 @@ async fn each_end_of_a_run_says_what_the_application_needs() -> Outcome {
             .await?;
         assert_eq!(app.form().await?, form, "{status} {code:?}");
     }
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_form_that_went_out_by_hand_needs_nothing_wherever_its_card_stands() -> Outcome {
+    let app = Opened::queued().await?;
+    app.write(|db, id| {
+        ran(db, id, Status::Blocked, Some("captcha_shown"), 2)?;
+        applications::change_stage(db, id, Stage::Applied, RequestedBy::User, 5)?;
+        applications::change_stage(db, id, Stage::Queued, RequestedBy::User, 6)
+    })
+    .await?;
+    let application = app.application().await?;
+    assert_eq!(application["card"]["is_sent"], true);
+    assert_eq!(application["card"]["form"], Value::Null);
     Ok(())
 }
 
@@ -190,6 +205,35 @@ async fn a_form_on_its_way_needs_nothing_and_its_open_try_is_no_history_yet() ->
     let application = app.application().await?;
     assert_eq!(application["card"]["form"], "filling");
     assert_eq!(application["history"].as_array().map(Vec::len), Some(2));
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_form_that_waits_for_a_model_provider_says_what_it_waits_for() -> Outcome {
+    let app = Opened::queued().await?;
+    app.write(|db, id| {
+        apply::start(db, id, "an-operation", "paper", FORM, 4)?;
+        db.execute_batch(
+            "INSERT INTO llm_holds (id, provider, reason, detail, until_at, wait_ms, created_at)
+            VALUES ('a-hold', 'openrouter', 'rate_limited', '429 Too many requests.', 9, 5, 4)",
+        )?;
+        db.execute(
+            "INSERT INTO operations (id, kind, state, requested_by, application_id, created_at,
+                hold_id) VALUES ('an-operation', 'apply', 'waiting', 'user', ?1, 4, 'a-hold')",
+            [id],
+        )?;
+        Ok(())
+    })
+    .await?;
+    let card = app.application().await?["card"].clone();
+    assert_eq!(card["form"], "filling");
+    assert_eq!(card["waits_for"]["reason"], "rate_limited");
+    assert_eq!(card["waits_for"]["until"], 9);
+    let listed = app.dispatcher.dispatch("applications.list", json!({}));
+    assert_eq!(
+        listed.await?["applications"][0]["waits_for"],
+        card["waits_for"]
+    );
     Ok(())
 }
 

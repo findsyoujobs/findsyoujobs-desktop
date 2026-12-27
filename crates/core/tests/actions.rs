@@ -127,6 +127,12 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
                 Reversibility::Irreversible,
                 false
             ),
+            (
+                "apply.take_over",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
             ("countries.list", Cost::Free, Reversibility::Read, true),
             (
                 "documents.export_pdf",
@@ -497,7 +503,7 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
                 "notice": { "type": "working", "days": 30 },
                 "current_pay": null,
             }),
-            "apply.get" | "apply.start" => json!({ "id": "application-1" }),
+            "apply.get" | "apply.start" | "apply.take_over" => json!({ "id": "application-1" }),
             "apply.settle" => json!({ "run_id": "run-1", "sent": false }),
             "applications.archive" | "applications.get" => json!({ "id": "application-1" }),
             "applications.remove" | "applications.restore" => json!({ "id": "application-2" }),

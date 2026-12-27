@@ -772,8 +772,8 @@
     "unknown_document": "この履歴書はもうアプリにありません。",
     "document_superseded": "この版は新しい版に置き換わりました。",
     "browser_missing": "このコンピューターにGoogle Chromeがありません。PDFを作るのに必要です。",
-    "browser_failed": "Google ChromeはPDFを作れませんでした。",
-    "browser_timed_out": "Google ChromeのPDF作成に時間がかかりすぎました。",
+    "browser_failed": "Google Chromeが停止したか、ページを開くことや印刷ができませんでした。",
+    "browser_timed_out": "Google Chromeがページを開くか印刷するのに時間がかかりすぎました。",
     "file_not_written": "アプリはダウンロードフォルダにファイルを書き込めませんでした。",
     "paused": "AIプロバイダーの失敗が続いたため、アプリは呼び出しを一時停止しました。",
     "unknown_question": "この質問はもうアプリにありません。",
@@ -1003,7 +1003,8 @@
     "unopened": "応募者情報を開けませんでした",
     "unsaved": "応募者情報を保存できませんでした",
     "refused": "保存されていません。",
-    "unanswered": "答えを保存できませんでした"
+    "unanswered": "答えを保存できませんでした",
+    "sends": "回答を保存すると、{{companies}}への応募も送信されます。"
   },
   "sending": {
     "title": "企業の応募フォーム",
@@ -1063,7 +1064,8 @@
     },
     "calls": "一部の答えでAIモデルを呼び出すことがあります。",
     "sent_myself": "自分で送信しました",
-    "goes_on": "最後の回答のあと、アプリがフォームに入力して自動で送信します。"
+    "goes_on": "最後の回答のあと、アプリがフォームに入力して自動で送信します。",
+    "yours": "このフォームはご自身で仕上げるため、回答を保存しても送信されません。"
   },
   "mailbox": {
     "line": "仕事探し全体で使う 1 つのアドレスです。",

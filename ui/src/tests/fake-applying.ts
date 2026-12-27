@@ -21,7 +21,7 @@ const nothing: Facts = {
 };
 
 export function formOf(id: string, more: Partial<ApplicationForm> = {}): ApplicationForm {
-  return { application_id: id, going: null, runs: [], questions: [], answers: [], refused: null, ...more };
+  return { application_id: id, going: null, runs: [], questions: [], answers: [], refused: null, is_taken_over: false, ...more };
 }
 
 /** The applicant details of a fake core, and a form for each application that nobody opened yet. */
@@ -51,6 +51,7 @@ export function fakeApplying() {
           return applicant();
         }
         case "apply.get":
+        case "apply.take_over":
           return formOf((input as Input<"apply.get">).id);
         default:
           return undefined;

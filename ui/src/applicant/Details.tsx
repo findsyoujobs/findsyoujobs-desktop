@@ -259,7 +259,7 @@ function Shown({ shell, store, known }: Props) {
           </h3>
           <p className={small}>{t("applicant.questions_line")}</p>
           {unanswered && <Failure t={t} title={t("applicant.unanswered")} error={unanswered.error} again={t("unsaved.retry")} retry={unanswered.retry} />}
-          <Questions t={t} keep={store.answer} questions={questions} />
+          <Questions shell={shell} keep={store.answer} questions={questions} />
         </section>
       )}
       <Group name={t("applicant.you")}>{typed(["first_name", "last_name", "preferred_name", "email", "phone"])}</Group>

@@ -267,7 +267,7 @@ export function Detail({ shell, store, models, opened, draft }: Props & { models
           {unsaved && (
             <Failure
               t={t}
-              title={{ posting: t("applications.detail.posting_unopened"), link: t("applications.mail.link_unopened"), stage: t("unsaved.title", { value: t("applications.detail.stage") }) }[unsaved.what]}
+              title={{ posting: t("applications.detail.posting_unopened"), form: t("applications.mail.link_unopened"), link: t("applications.mail.link_unopened"), stage: t("unsaved.title", { value: t("applications.detail.stage") }) }[unsaved.what]}
               error={unsaved.error}
               again={t(unsaved.what === "stage" ? "unsaved.retry" : "failed.retry")}
               retry={unsaved.retry}

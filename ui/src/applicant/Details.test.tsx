@@ -227,12 +227,22 @@ test("the kept answer typed again takes the place of a refused one", async () =>
 
 test("the questions of every form stand first, and an answer can change", async () => {
   const core = fakeCore();
-  core.applying.ask({ key: "relative", label: "Do you have a relative here?", options: ["Yes", "No"], answer: "No" });
+  core.applying.ask({ key: "relative", label: "Do you have a relative here?", options: ["Yes", "No"], answer: "No", sends: [] });
   const { user, details } = await launch(core);
   const pick = await details.findByRole<HTMLSelectElement>("combobox", { name: "Do you have a relative here?" });
   expect(pick.value).toBe("No");
   await user.selectOptions(pick, "Yes");
   await waitFor(() => expect(core.sent.at(-1)).toEqual({ name: "applicant.answer", input: { key: "relative", answer: "Yes" } }));
+});
+
+test("a question says which waiting form its answer sends, before the user saves it", async () => {
+  const core = fakeCore();
+  const licence = { key: "licence", label: "Your licence?", options: [], answer: null };
+  core.applying.ask({ ...licence, sends: ["Kelpie Pay"] }, { ...licence, key: "team", label: "Which team?", sends: [] });
+  const { details } = await launch(core);
+  const field = await details.findByRole("textbox", { name: "Your licence?", description: "Saving an answer also sends your application to Kelpie Pay." });
+  expect(field).toBeTruthy();
+  expect(details.getAllByText(/^Saving an answer/)).toHaveLength(1);
 });
 
 test("the details break no rule of accessibility", async () => {

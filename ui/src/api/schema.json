@@ -269,6 +269,17 @@
         },
         "title": {
           "type": "string"
+        },
+        "waits_for": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Hold"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What stops the model calls for its form now, or null when nothing does."
         }
       },
       "required": [
@@ -285,6 +296,7 @@
         "is_archived",
         "resume",
         "form",
+        "waits_for",
         "open_questions",
         "news",
         "has_new_mail"
@@ -416,6 +428,10 @@
           ],
           "description": "The operation that fills the form now."
         },
+        "is_taken_over": {
+          "description": "Whether the user went to finish it by hand. Then no answer sends it.",
+          "type": "boolean"
+        },
         "questions": {
           "description": "What the newest try asked the candidate, in the form's order.",
           "items": {
@@ -448,7 +464,8 @@
         "runs",
         "questions",
         "answers",
-        "refused"
+        "refused",
+        "is_taken_over"
       ],
       "title": "ApplicationForm",
       "type": "object"
@@ -685,6 +702,10 @@
             "null"
           ]
         },
+        "is_open": {
+          "description": "Whether the form still waits for an answer that it did not refuse.",
+          "type": "boolean"
+        },
         "key": {
           "type": "string"
         },
@@ -709,6 +730,13 @@
             }
           ],
           "description": "The answer that the form did not take, or null when it had none."
+        },
+        "sends": {
+          "description": "The employers whose waiting form the app sends by itself when the user saves an answer here.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
         }
       },
       "required": [
@@ -716,7 +744,9 @@
         "label",
         "options",
         "answer",
-        "refused"
+        "sends",
+        "refused",
+        "is_open"
       ],
       "title": "AskedQuestion",
       "type": "object"
@@ -1846,13 +1876,21 @@
             "type": "string"
           },
           "type": "array"
+        },
+        "sends": {
+          "description": "The employers whose waiting form the app sends by itself when the user saves an answer here.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
         }
       },
       "required": [
         "key",
         "label",
         "options",
-        "answer"
+        "answer",
+        "sends"
       ],
       "title": "FormQuestion",
       "type": "object"
@@ -6049,6 +6087,22 @@
           ],
           "type": "object"
         },
+        "apply.take_over": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ApplicationInput"
+            },
+            "output": {
+              "$ref": "#/$defs/ApplicationForm"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
         "countries.list": {
           "additionalProperties": false,
           "properties": {
@@ -7028,6 +7082,7 @@
         "apply.get",
         "apply.settle",
         "apply.start",
+        "apply.take_over",
         "countries.list",
         "documents.export_pdf",
         "documents.generate",

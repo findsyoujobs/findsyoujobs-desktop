@@ -13,6 +13,7 @@ mod ashby;
 mod greenhouse;
 mod lever;
 mod needs;
+mod own_asks;
 mod unclear;
 mod workday;
 
@@ -30,7 +31,7 @@ use findsyoujobs_core::runner::dispatch_loop;
 use findsyoujobs_core::secrets::Secrets;
 use findsyoujobs_fake_ats::{FakeAts, Sent};
 use findsyoujobs_fake_llm::{FakeLlm, Received};
-use findsyoujobs_store::applicant::{Question, ask};
+use findsyoujobs_store::applicant::ask;
 use findsyoujobs_store::jobs::{self, Pay, ScannedJob};
 use findsyoujobs_store::{Connection, Store};
 use model::{connect_to, streamed};
@@ -194,19 +195,15 @@ impl App {
 
     /// Keeps the candidate's answer to a question that an earlier form asked.
     async fn tell(&self, label: &str, answer: &str) -> Outcome {
-        let key = label
+        let words = label
             .to_lowercase()
             .replace(['?', '+'], "")
             .trim()
             .to_owned();
-        let question = Question {
-            key: key.clone(),
-            label: label.to_owned(),
-            options: json!(["Yes", "No"]),
-            answer: None,
-        };
-        let keep = move |db: &Connection| ask(db, &question, NOW);
-        self.ctx.store.write(keep).await?;
+        let label = label.to_owned();
+        let options = ["Yes".to_owned(), "No".to_owned()];
+        let keep = move |db: &Connection| ask(db, (&words, &label, &options), NOW);
+        let key = self.ctx.store.write(keep).await?;
         self.call("applicant.answer", json!({ "key": key, "answer": answer }))
             .await?;
         Ok(())
