@@ -62,6 +62,7 @@ Every job on the Discover screen carries a score from 0 to 100 that reads as wor
 | <a id="r6-23"></a>R6.23 | The job detail's header shows the company's rating from Glassdoor and its size from LinkedIn, each with the date the app read it. How the app reads those 2 sites is open ([section 9][s9]) | Decision, maintainer, 2026-12-15, the screen review, round 2 |
 | <a id="r6-24"></a>R6.24 | The Fit card's salary row shows the pay the posting names. When the posting names none, the row shows an estimate with the site it came from, Glassdoor or AmbitionBox, and never as the posting's own figure. How the app reads those 2 sites is open ([section 9][s9]) | Decision, maintainer, 2026-12-15, the screen review, round 2 |
 | <a id="r6-25"></a>R6.25 | The Fit card has a Language row: the posting's language and every language it requires, against the profile's languages ([R4.27][R4.27]). A required language missing from the profile is a gap with the weight of a missing must-have skill. The row compares no levels. A posting written in German that requires no German shows "Posting in German, English is the working language" | Requirement, [personas, round 6][personas]; simplified, maintainer, 2026-12-21 |
+| <a id="r6-26"></a>R6.26 | A press on "Score now" scores the jobs that the list shows, in the order of the list: the sure places first, the newest first. A job under "Left out" and an older job in the closed fold cost nothing. An open fold is in sight. The bar names the number of jobs and what they likely cost together, by the current filters. The run finishes the jobs it named, and a scan that goes on adds its new jobs in sight, each once. A run that ends early says how many jobs it scored, how many are left and why, with the 1 button that goes on. While scores arrive, the rows keep their places | Requirement, the UX gaps of 2026-12-27, gap 6. The closed fold, the scan and the rows that keep their places: Decision taken by the agent, 2026-12-27 |
 
 ## 5. Design
 
@@ -142,7 +143,13 @@ The stale mark is computed on read: `score_method <> 'keyword' AND scored_resume
 **Built today: LLM scoring of the jobs in Discover, on a press.** The other 2 methods, automatic scoring, the presets, the prompt editor, the 3 flags and the bench are not built. These parts differ from the sections above (Decisions taken by the agent):
 
 - The schema is `crates/store/migrations/0009_scoring.sql`. It has no `score_method` column, because 1 method exists.
-- No scan and no schedule starts a paid call. The list says "Jobs to score: 40", and "Score now" scores the jobs of the tab and the filters that the user sees. The press carries that number, and the run never scores more jobs than it.
+- No scan and no schedule starts a paid call. The list says "Jobs to score: 40", and "Score now" scores the jobs of the tab and the filters that the user sees ([R6.26][R6.26]). The press carries that number, and the run names no more jobs than it. Only a scan that goes on adds jobs to it.
+- The older jobs of a closed fold are not scored at all, not even last. A press spends money only on rows that the user can see, and 1 press on the fold brings the others in. A tab with only older jobs has no fold, so its jobs are in sight.
+- A press while a scan waits or runs writes the list's query into the scan's own operation. After each group of boards the scan adds its new jobs with a sure place to the run. At its end it adds the other jobs in sight, such as those with an unclear place. An added job comes after the jobs that the press named. A scan that goes on after a restart still adds its jobs. "Stop", and an error that fails every call, end this. A scan that starts after the press adds nothing.
+- A waiting job that goes under "Left out" costs no call, unless the user asked for that job by itself.
+- With a key for each call, the bar gives the likely most that all calls cost together. If that sum is over the daily limit, it says that scoring waits when the day's spend reaches the limit. With a plan it says that the calls use the plan and when they cost extra.
+- `scoring.status` returns `ended` while jobs of the last run still need a score: how many got one, how many are left, and `user`, `quit` or null for failed calls. A run that waits for a limit has "Raise the limit", and one that waits for a key or a used-up plan has "Open AI models".
+- The list asks for its rows with `shown`, the ids in sight, while a run goes on. Those rows stay in their places, and a new score below "Score at least" takes none of them out. A changed tab, search, filter or order sorts them again, and so does "Sort the list again", which shows once the run ended.
 - `scoring.run` queues 1 operation per job, all in 1 batch. `scoring.status` counts the batch, and `scoring.stop` cancels what is left of it. The scores that the run has by then stay.
 - `scoring.rescore` takes 1 job. It makes no call while the job's score still stands.
 - A score stands while the posting and the resume are the ones that the model read. A scan that finds another title, pay or text for the posting marks the score as old. A resume edit does so when it adds more than 300 characters since the last large edit ([R6.5][R6.5]). An old score shows until a new one replaces it.
@@ -150,7 +157,7 @@ The stale mark is computed on read: `score_method <> 'keyword' AND scored_resume
 - A closed, trashed or tracked job gets no score. Neither does one with fewer than 200 characters of text ([R6.6][R6.6]).
 - Each reason is a fit or a gap, and it quotes the posting. The app drops a reason whose quoted words are not in the posting. If none is left, the call failed with `score_unparseable`. So the Fit card shows the model's own reasons, up to 3 fits and 3 gaps, in place of the computed ones of [R6.13][R6.13].
 - A failure that has nothing to do with the job, such as a refused key or no credit, ends the run, and the list names it. Any other failure stays on its job, and the run goes on.
-- A job whose connection broke keeps that error, and the run goes on. Once 3 jobs of a run lost their connection, the run ends, because the network is then gone. A lost connection does not count as a failed call of the job.
+- A job whose connection broke keeps that error, and the run goes on. When the network is gone, the run waits for it and then goes on. A lost connection does not count as a failed call of the job.
 - After 3 failed calls for 1 job, a run leaves that job out ([R6.7][R6.7]). "Try again" on the job still works. A call that the provider turned away for its rate limit does not count.
 - If the app dies during a call, that call is lost and may have been paid for. The job then counts under "Jobs to score" again, and the user decides. The app never repeats that call by itself. The jobs that waited go on after the restart.
 
@@ -170,6 +177,8 @@ The stale mark is computed on read: `score_method <> 'keyword' AND scored_resume
 | Each preset's total on the old repo's factor fixtures equals `weights.py`'s | Rust unit | [R6.8][R6.8], [R6.9][R6.9] |
 | Fits and gaps from fixture factors: 3 fits at most, all gaps, a logistics blocker as a gap | Rust unit | [R6.13][R6.13] |
 | A user Rescore starts while 200 automatic scores are queued | Rust integration | [R6.12][R6.12] |
+| 1 press during a scan of 10 recent and 40 older jobs, with 5 recent ones added later, makes 15 calls. The order is the list's. A press names 2,000 jobs and queues each once. The run goes on with the scan after a quit. Stop and a missing key end it with its count, and no job is asked twice | Rust integration with the fake engine | [R6.26][R6.26] |
+| The bar's number and price by filter, by payer, for 1, 10 and 2,000 jobs and for none. Each stop reason with its button. The rows keep their places until a press sorts them | UI, on a faked core | [R6.26][R6.26] |
 | Prompts: set, test without saving, reset | Rust integration with the fake engine | [R6.17][R6.17] |
 | Discover with each score state, the Fit card, Settings, Scoring with each prerequisite missing, Settings, Prompts. Light, dark, Arabic, axe | Playwright | [`ui.md`][ui], [R6.10][R6.10] |
 | The bench: keyword, Jev (5 plus 2) and LLM scoring over the 114 postings; Spearman against the reference written to a dated folder of the lab repo's [`coding-agent/evidence/`][lab-evidence] and linked from the step's pull request | live, maintainer's keys (about $0.05 for Jev) | [R6.16][R6.16], [R6.18][R6.18] |
@@ -226,6 +235,7 @@ The read method is not decided here. Until the run answers it, [R6.23][R6.23] an
 [agents]: ../AGENTS.md
 [R6.19]: 06-scoring.md#r6-19
 [R6.22]: 06-scoring.md#r6-22
+[R6.26]: 06-scoring.md#r6-26
 [R6.23]: 06-scoring.md#r6-23
 [R6.24]: 06-scoring.md#r6-24
 [s9]: #9-open-questions

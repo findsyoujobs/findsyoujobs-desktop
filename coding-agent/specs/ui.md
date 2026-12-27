@@ -429,7 +429,7 @@ The footer reads "18 of 23 jobs show", with "Clear all" and "Done" (primary).
 - During the first scan, Casey (44 px) sits over the rows on `accSoft` and counts the jobs in the list: "I'm looking for your first jobs.", then "Jobs so far: 23. I'm still looking.". "Close" hides the line, and it goes when the scan ends. A later scan has no such line. The live count of the `OnbDone` board is here, because the app builds no "You're set." screen.
 - The tabs are "All", "New", "Closed" and "Trashed". "Left out" joins them while an open job misses the changed job search, and each of its rows has a chip such as "Misses: Places". "Queued" and "Applied" arrive with step 7. "Sort by" has "Best match" and "Newest".
 - The "+" button and the filters by commute, source and company arrive with the parts that fill them.
-- A bar over the rows reads "Jobs to score: 40" with "Score now", over "Each job is 1 call to your AI model." and what each call likely costs ([section 4.2][s-onb]). The Fit card says the same for 1 job beside "Score this job", "Score it again" and "Try again". During a run it reads "Scoring, 12 of 40 jobs" with "Stop". With no resume or no model it says which one is missing, its button opens the screen that sets it, and a job with no score shows no Fit card ([step 6 section 5.5][s6-built]).
+- A bar over the rows reads "Jobs to score: 40" with "Score now", over "Each job is 1 call to your AI model." and what each call likely costs ([section 4.2][s-onb]). For 2 jobs or more with a key it adds the likely cost of all calls together. While a scan goes on it says that the scan's new jobs are scored too. The Fit card says the same for 1 job beside "Score this job", "Score it again" and "Try again". During a run it reads "Scoring, 12 of 40 jobs" with "Stop", and a run that waits for the user has the button that lets it go on. A run that ended early reads, for example, "You stopped scoring. Scored: 3. Left: 7." beside "Score now". "Sort the list again" shows after a run, because the rows keep their places while scores arrive ([R6.26][sp6-26]). With no resume or no model it says which one is missing, its button opens the screen that sets it, and a job with no score shows no Fit card ([step 6 section 5.5][s6-built]).
 - The badge shows "–" for no score, "!" for a failed try, a clock while the job waits, and a dashed outline for an old score.
 - The duplicate line has "Show the other one" in place of "Show both", because the detail pane holds 1 job.
 - "Start application" is the primary button of a job, and "Apply with referral" is not built. A line under it says that it writes a resume with 1 to 3 calls to the AI model, what each call likely costs, and that it sends nothing. The button sends nothing, so it does not say "Apply now". A candidate read "Apply now" here and "Apply now" in an application as the same act ([user walk of 2026-12-26][user-walk], S5).
@@ -1456,6 +1456,7 @@ If the candidate quits during onboarding, the next launch reopens it at the firs
 [R6.22]: 06-scoring.md#r6-22
 [R6.23]: 06-scoring.md#r6-23
 [R6.24]: 06-scoring.md#r6-24
+[sp6-26]: 06-scoring.md#r6-26
 [R7.1]: 07-tailoring.md#r7-1
 [R9.11]: 09-browser.md#r9-11
 [R10.17]: 10-mail.md#r10-17
