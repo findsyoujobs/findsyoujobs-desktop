@@ -48,6 +48,8 @@ const DENIALS: [&str; 10] = [
 const ASIDES: [&str; 4] = ["hours", "time", "travel", "zone"];
 /// Right before a name, each makes a name of its own, such as "East Hanover".
 const DIRECTIONS: [&str; 4] = ["north", "south", "east", "west"];
+/// The middle of a country, as in "Central - United States".
+const CENTRAL: &str = "central";
 const REMOTE_WORDS: [&str; 4] = ["remote", "anywhere", "home", "virtual"];
 /// The words that stand for places that the text does not name.
 const OTHER_PLACES: [&str; 3] = ["more", "multiple", "various"];
@@ -83,9 +85,9 @@ struct Name {
     is_hyphened: bool,
     /// Whether the text calls a city by another name than its own, as "Milano" does.
     is_other_name: bool,
-    /// Whether the name alone can stand for a city, as "London", "New York" and "Singapore" do. "Texas" and "Mexico"
-    /// can't.
-    is_a_city: bool,
+    /// Whether no address ends with the name. "London", "New York" and "Singapore" can be a city, and "East" is no place.
+    /// "Texas" and "Mexico" can end one.
+    ends_no_address: bool,
 }
 
 /// 1 option of a text, such as "US" or "Toronto, Canada" of "US / Toronto, Canada".
@@ -534,7 +536,7 @@ impl Index {
             let next = Some(at + 1).filter(|next| *next < names.len());
             let last = at.checked_sub(1);
             let outer = match names.len() {
-                2 => next.or(last).filter(|other| !names[*other].is_a_city),
+                2 => next.or(last).filter(|other| !names[*other].ends_no_address),
                 _ => next,
             };
             let is_outside = |outer: usize| {
@@ -627,7 +629,7 @@ impl Index {
             is_hyphened: false,
             is_other_name: spots.iter().all(is_named_else),
             is_code: text.len() <= LONGEST_CODE && text.is_ascii(),
-            is_a_city: false,
+            ends_no_address: false,
             spots,
         };
         let is_beside = |larger: &Spot, city: &Spot| match larger {
@@ -644,7 +646,10 @@ impl Index {
             .spots
             .iter()
             .filter(|spot| matches!(spot, Spot::City(_)));
-        name.is_a_city = !name.is_code && cities.any(is_its_own);
+        let is_a_city = !name.is_code && cities.any(is_its_own);
+        let folded = fold(text);
+        name.ends_no_address =
+            is_a_city || folded == CENTRAL || DIRECTIONS.contains(&folded.as_str());
         (!name.spots.is_empty()).then_some(name)
     }
 
