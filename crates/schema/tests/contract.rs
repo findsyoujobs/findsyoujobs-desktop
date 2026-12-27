@@ -109,6 +109,7 @@ fn r1_6_the_contract_holds_the_error_codes_the_events_and_their_channel() -> Out
             "unknown_reply",
             "cancelled",
             "no_model",
+            "provider_changed",
             "no_resume",
             "address_invalid",
             "key_invalid",
