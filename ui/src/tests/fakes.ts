@@ -64,7 +64,7 @@ export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<Ap
           ],
         };
       case "jobs.list":
-        return { counts: { all: 0, new: 0, closed: 0, trashed: 0, left_out: 0 }, older: 0, hidden: 0, unclear: 0, to_score: [], gave_up: null, unfiltered: 0, jobs: [] };
+        return { counts: { all: 0, new: 0, closed: 0, trashed: 0, left_out: 0 }, older: 0, hidden: 0, unclear: 0, to_score: [], price: null, gave_up: 0, gave_up_by: null, unfiltered: 0, jobs: [] };
       case "scoring.status":
         return { missing: missing(), run: null, ended: null };
       case "operations.list":

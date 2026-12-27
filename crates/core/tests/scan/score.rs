@@ -3,6 +3,7 @@
 use findsyoujobs_fake_llm::{FakeLlm, Received};
 
 use super::model::{connect_to, streamed};
+use super::price::price;
 use super::*;
 
 const RECENT: &str = "2026-12-20T00:00:00Z";
@@ -149,7 +150,8 @@ impl Rig {
     /// their number.
     async fn press(&self, view: &Value) -> Result<usize, Box<dyn Error>> {
         let named = self.names(view).await?;
-        let input = json!({ "jobs": named });
+        let list = self.app.call("jobs.list", view.clone()).await?;
+        let input = json!({ "jobs": named, "price": price(&list) });
         self.app.call("scoring.run", input).await?;
         self.status(|status| status["run"].is_null()).await?;
         Ok(named.len())

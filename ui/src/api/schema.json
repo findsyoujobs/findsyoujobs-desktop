@@ -707,6 +707,32 @@
       "title": "Build",
       "type": "string"
     },
+    "CallPrice": {
+      "additionalProperties": false,
+      "description": "What a call for 1 kind of work costs at most. The user agrees to it with a press, and the work keeps it.",
+      "properties": {
+        "each_usd": {
+          "description": "In US dollars by the app's price list, or null when a plan pays or the list does not have the model. A run at a\nprice that nobody knows makes 1 paid call at most for each job.",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "model": {
+          "type": "string"
+        },
+        "provider": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "provider",
+        "model",
+        "each_usd"
+      ],
+      "title": "CallPrice",
+      "type": "object"
+    },
     "CausingMail": {
       "description": "The mail behind a change.",
       "properties": {
@@ -1129,22 +1155,6 @@
       "title": "EmptyTitle",
       "type": "object"
     },
-    "EndedBy": {
-      "oneOf": [
-        {
-          "enum": [
-            "user"
-          ],
-          "type": "string"
-        },
-        {
-          "const": "quit",
-          "description": "The app closed during its last calls.",
-          "type": "string"
-        }
-      ],
-      "title": "EndedBy"
-    },
     "ErrorCode": {
       "description": "Why an action failed. The UI shows the translation of `error.<code>`.",
       "enum": [
@@ -1188,6 +1198,7 @@
         "cancelled",
         "no_model",
         "provider_changed",
+        "price_reached",
         "no_resume",
         "address_invalid",
         "key_invalid",
@@ -1899,26 +1910,6 @@
       "title": "FromResume",
       "type": "object"
     },
-    "GaveUp": {
-      "description": "The jobs that got no score in 3 tries. A press on 1 of them asks again.",
-      "properties": {
-        "error": {
-          "$ref": "#/$defs/ErrorCode",
-          "description": "Why most of them got none."
-        },
-        "jobs": {
-          "format": "uint32",
-          "minimum": 0,
-          "type": "integer"
-        }
-      },
-      "required": [
-        "jobs",
-        "error"
-      ],
-      "title": "GaveUp",
-      "type": "object"
-    },
     "Generate": {
       "additionalProperties": false,
       "description": "The input of `documents.generate`.",
@@ -2202,6 +2193,17 @@
             "null"
           ]
         },
+        "price": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CallPrice"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What a score of it costs at most, or null until the app has a resume and a model."
+        },
         "score_error": {
           "anyOf": [
             {
@@ -2274,7 +2276,8 @@
         "can_score",
         "fit",
         "scoring",
-        "score_error"
+        "score_error",
+        "price"
       ],
       "title": "Job",
       "type": "object"
@@ -2300,15 +2303,21 @@
           "$ref": "#/$defs/TabCounts"
         },
         "gave_up": {
+          "description": "How many jobs in sight got no score in 3 tries. A press on 1 of them asks again.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "gave_up_by": {
           "anyOf": [
             {
-              "$ref": "#/$defs/GaveUp"
+              "$ref": "#/$defs/ErrorCode"
             },
             {
               "type": "null"
             }
           ],
-          "description": "The jobs that the user sees and that the app asks no model about again, because it failed 3 times."
+          "description": "Why most of those got none."
         },
         "hidden": {
           "description": "How many jobs of this tab match the search and are not in the list, because of the filters.",
@@ -2328,8 +2337,19 @@
           "minimum": 0,
           "type": "integer"
         },
+        "price": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CallPrice"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What a score of 1 of them costs at most, or null until the app has a resume and a model."
+        },
         "to_score": {
-          "description": "The ids of the jobs of this tab, on every page, that need a score, in the order of the list. The older ones\nare in it only while the user sees them. `scoring.run` takes them.",
+          "description": "The ids of the jobs in sight in this tab, on every page, that need a score, in the order of the list.",
           "items": {
             "type": "string"
           },
@@ -2354,7 +2374,9 @@
         "hidden",
         "unclear",
         "to_score",
+        "price",
         "gave_up",
+        "gave_up_by",
         "unfiltered",
         "jobs"
       ],
@@ -4530,6 +4552,25 @@
       "title": "SaveResume",
       "type": "object"
     },
+    "ScoreAgain": {
+      "additionalProperties": false,
+      "description": "The input of `scoring.rescore`.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "price": {
+          "$ref": "#/$defs/CallPrice",
+          "description": "The `price` of `jobs.get`."
+        }
+      },
+      "required": [
+        "id",
+        "price"
+      ],
+      "title": "ScoreAgain",
+      "type": "object"
+    },
     "ScoreInput": {
       "additionalProperties": false,
       "description": "The input of `scoring.score`: 1 job and the resume it is judged against, as text.",
@@ -4558,15 +4599,20 @@
       "description": "The input of `scoring.run`.",
       "properties": {
         "jobs": {
-          "description": "The ids of the jobs that the user agreed to pay for, which `jobs.list` gives as `to_score`. The run takes\nthese and no other, and leaves out one that needs no score any more.",
+          "description": "The `to_score` of `jobs.list`. The run takes these and no other, and leaves out one that needs no score now.",
           "items": {
             "type": "string"
           },
           "type": "array"
+        },
+        "price": {
+          "$ref": "#/$defs/CallPrice",
+          "description": "The `price` of `jobs.list`. The run costs its `each_usd` for each job at most."
         }
       },
       "required": [
-        "jobs"
+        "jobs",
+        "price"
       ],
       "title": "ScoreJobs",
       "type": "object"
@@ -4618,17 +4664,6 @@
     },
     "ScoringEnd": {
       "properties": {
-        "by": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/EndedBy"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Who cut the run short, or null when its calls failed."
-        },
         "error": {
           "anyOf": [
             {
@@ -4638,10 +4673,10 @@
               "type": "null"
             }
           ],
-          "description": "Why its calls failed, by the error that stopped the run or else the one that most of its jobs got."
+          "description": "The error that stopped the run, `cancelled` when the user did, or else the one that most of its jobs got. Null\nwhen the app closed during its last calls."
         },
         "left": {
-          "description": "How many of its jobs still need one, wherever the list shows them.",
+          "description": "How many of its jobs did not.",
           "format": "uint32",
           "minimum": 0,
           "type": "integer"
@@ -4656,7 +4691,6 @@
       "required": [
         "scored",
         "left",
-        "by",
         "error"
       ],
       "title": "ScoringEnd",
@@ -4667,6 +4701,13 @@
         "is_resumed": {
           "description": "Whether it goes on from before the app's last start.",
           "type": "boolean"
+        },
+        "most_usd": {
+          "description": "The most that all of its calls cost together, or null when a plan pays or nobody knows the price.",
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "scored": {
           "description": "How many of its jobs got their score in it.",
@@ -4694,6 +4735,7 @@
       "required": [
         "scored",
         "total",
+        "most_usd",
         "waits_for",
         "is_resumed"
       ],
@@ -6727,7 +6769,7 @@
           "additionalProperties": false,
           "properties": {
             "input": {
-              "$ref": "#/$defs/JobInput"
+              "$ref": "#/$defs/ScoreAgain"
             },
             "output": {
               "$ref": "#/$defs/Job"

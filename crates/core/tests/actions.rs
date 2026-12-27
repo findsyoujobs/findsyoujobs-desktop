@@ -1,6 +1,8 @@
 mod common;
 #[path = "common/model.rs"]
 mod model;
+#[path = "common/price.rs"]
+mod price;
 
 use std::collections::BTreeSet;
 use std::error::Error;
@@ -14,6 +16,7 @@ use findsyoujobs_core::identity;
 use findsyoujobs_core::llm::Tools;
 use findsyoujobs_fake_llm::FakeLlm;
 use model::{connect_to, streamed};
+use price::price;
 use serde_json::{Value, json};
 
 fn dispatcher() -> Result<Started, Box<dyn Error>> {
@@ -521,8 +524,8 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
             "operations.cancel" | "operations.get" | "operations.retry" => {
                 json!({ "id": "operation-1" })
             }
-            "scoring.rescore" => json!({ "id": "long-job" }),
-            "scoring.run" => json!({ "jobs": ["long-job"] }),
+            "scoring.rescore" => json!({ "id": "long-job", "price": price(&json!({})) }),
+            "scoring.run" => json!({ "jobs": ["long-job"], "price": price(&json!({})) }),
             "scoring.score" => json!({
                 "resume": "a resume",
                 "posting": { "title": "a title", "description": "a".repeat(200) },

@@ -198,8 +198,6 @@
       "going": "Bezig met scoren, {{done}} van {{total}} vacatures",
       "stop": "Stoppen",
       "tally": "Gescoord: {{scored}}. Over: {{left}}.",
-      "by_user": "Je hebt het scoren gestopt.",
-      "by_quit": "De app sloot tijdens enkele aanroepen.",
       "resumed": "De app sloot tijdens dit scoren. Hij gaat alleen verder met de vacatures waar je om vroeg.",
       "gave_up": "Vacatures zonder score na 3 pogingen: {{number}}. Open een vacature om het opnieuw te proberen, ook met een ander AI-model.",
       "sort_again": "Lijst opnieuw sorteren",
@@ -588,9 +586,8 @@
       "unknown": "Met een abonnement kost een aanroep alleen extra als het abonnement op is. Als je voor elke aanroep betaalt, kost hij waarschijnlijk minder dan {{cost}}."
     },
     "all_cost": {
-      "per_call": "Elke aanroep kost waarschijnlijk minder dan {{cost}}, en alle samen minder dan {{total}}.",
-      "over_day": "Dit gaat over je limiet van {{limit}} per dag. Aanroepen die de limiet doorlaat: {{number}} van {{total}}.",
-      "over_month": "Dit gaat over je limiet van {{limit}} per maand. Aanroepen die de limiet doorlaat: {{number}} van {{total}}."
+      "per_call": "Als een aanroep mislukt, kan de app die opnieuw proberen. Alle aanroepen samen kosten nooit meer dan {{total}}.",
+      "over": "Dit kan over je uitgavenlimiet van {{limit}} gaan. Aanroepen die de limiet zeker doorlaat: {{number}} van {{total}}."
     },
     "open_keys": "Sleutels van {{name}} openen",
     "refused": "{{name}} weigerde deze sleutel.",
@@ -711,7 +708,8 @@
     "unknown_reply": "De AI-aanbieder stuurde een antwoord dat de app niet kent.",
     "cancelled": "Dit is geannuleerd.",
     "no_model": "Er is geen AI-model verbonden.",
-    "provider_changed": "Het werk ging naar een andere AI-aanbieder, die meer of minder kan kosten, dus de app stopte het.",
+    "provider_changed": "Het werk ging naar een andere AI-aanbieder of een ander model, wat meer of minder kan kosten, dus de app stopte het.",
+    "price_reached": "De volgende aanroep kon meer kosten dan de prijs waarmee je akkoord ging, dus de app stopte.",
     "no_resume": "De app heeft je cv nog niet.",
     "address_invalid": "De app kan dit adres niet gebruiken. Het moet beginnen met http:// of https:// en mag geen wachtwoord bevatten.",
     "key_invalid": "Deze sleutel bevat een spatie of een teken dat in geen enkele sleutel voorkomt. Kopieer hem opnieuw.",

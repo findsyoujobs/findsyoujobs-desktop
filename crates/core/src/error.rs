@@ -49,6 +49,7 @@ pub enum ErrorCode {
     Cancelled,
     NoModel,
     ProviderChanged,
+    PriceReached,
     NoResume,
     AddressInvalid,
     KeyInvalid,

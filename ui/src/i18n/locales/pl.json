@@ -198,8 +198,6 @@
       "going": "Trwa ocena, {{done}} z {{total}} ofert",
       "stop": "Zatrzymaj",
       "tally": "Ocenione: {{scored}}. Pozostało: {{left}}.",
-      "by_user": "Ocenianie zostało przez Ciebie zatrzymane.",
-      "by_quit": "Aplikacja zamknęła się podczas niektórych wywołań.",
       "resumed": "Aplikacja zamknęła się podczas tego oceniania. Kontynuuje tylko z ofertami z Twojej prośby.",
       "gave_up": "Oferty bez oceny po 3 próbach: {{number}}. Otwórz ofertę, aby spróbować ponownie, także z innym modelem AI.",
       "sort_again": "Posortuj listę ponownie",
@@ -588,9 +586,8 @@
       "unknown": "W ramach planu wywołanie kosztuje dodatkowo tylko wtedy, gdy plan jest wykorzystany. Jeśli płacisz za każde wywołanie, kosztuje prawdopodobnie mniej niż {{cost}}."
     },
     "all_cost": {
-      "per_call": "Każde wywołanie kosztuje prawdopodobnie mniej niż {{cost}}, a wszystkie razem mniej niż {{total}}.",
-      "over_day": "To przekracza Twój limit {{limit}} dziennie. Wywołania, na które limit pozwala: {{number}} z {{total}}.",
-      "over_month": "To przekracza Twój limit {{limit}} miesięcznie. Wywołania, na które limit pozwala: {{number}} z {{total}}."
+      "per_call": "Jeśli wywołanie się nie uda, aplikacja może je powtórzyć. Wszystkie wywołania razem nigdy nie kosztują więcej niż {{total}}.",
+      "over": "To może przekroczyć Twój limit wydatków {{limit}}. Wywołania, na które limit na pewno pozwala: {{number}} z {{total}}."
     },
     "open_keys": "Otwórz klucze {{name}}",
     "refused": "{{name}} odrzuca ten klucz.",
@@ -711,7 +708,8 @@
     "unknown_reply": "Dostawca AI wysłał odpowiedź, której aplikacja nie zna.",
     "cancelled": "To zostało anulowane.",
     "no_model": "Żaden model AI nie jest połączony.",
-    "provider_changed": "Praca przeszła do innego dostawcy AI, który może kosztować więcej lub mniej, więc aplikacja ją zatrzymała.",
+    "provider_changed": "Praca przeszła do innego dostawcy lub modelu AI, który może kosztować więcej lub mniej, więc aplikacja ją zatrzymała.",
+    "price_reached": "Następne wywołanie mogłoby kosztować więcej niż zaakceptowana cena, więc aplikacja się zatrzymała.",
     "no_resume": "Aplikacja nie ma jeszcze Twojego CV.",
     "address_invalid": "Aplikacja nie może użyć tego adresu. Musi zaczynać się od http:// lub https:// i nie może zawierać hasła.",
     "key_invalid": "Ten klucz zawiera spację lub znak, którego nie ma żaden klucz. Skopiuj go ponownie.",

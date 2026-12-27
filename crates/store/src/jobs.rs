@@ -109,11 +109,12 @@ macro_rules! needs_score {
     };
 }
 
-/// Whether the job does not wait for its score already.
+/// Whether no run that goes on holds the job without a score. A job that failed in a run waits for the run's end.
 macro_rules! is_idle {
     () => {
-        "id NOT IN (SELECT job_id FROM operations
-            WHERE kind = 'score' AND state IN ('queued', 'running', 'waiting'))"
+        "id NOT IN (SELECT job_id FROM operations WHERE state <> 'succeeded' AND batch_id IN (
+            SELECT batch_id FROM operations
+            WHERE kind = 'score' AND state IN ('queued', 'running', 'waiting')))"
     };
 }
 
@@ -275,11 +276,15 @@ const SET_SCORE: &str = "UPDATE jobs SET score = :score, score_reasons = :reason
     WHERE id = :id";
 const SCORE_FAILED: &str = "UPDATE jobs SET score_error = ?2, score_attempts = score_attempts + ?3
     WHERE id = ?1";
+const LONGEST: &str = "SELECT ifnull(max(octet_length(title) + octet_length(company)
+        + octet_length(location_text) + octet_length(description)), 0) + 32
+    FROM jobs WHERE id IN (SELECT value FROM json_each(?1))";
 const OF_BATCH: &str = concat!(
-    "SELECT count(DISTINCT iif(result ->> 'scored', jobs.id, NULL)), count(DISTINCT jobs.id),
-        count(DISTINCT iif(state <> 'succeeded' AND ",
+    "SELECT count(DISTINCT iif(scored_at >= started_at, jobs.id, NULL)), count(DISTINCT jobs.id),
+        total(state <> 'succeeded' AND ",
     needs_score!(),
-    " AND jobs.id NOT IN (SELECT job_id FROM applications WHERE removed_at IS NULL), jobs.id, NULL))
+    " AND jobs.id NOT IN (SELECT job_id FROM applications WHERE removed_at IS NULL)) > 0,
+        sum(input ->> '$.price.each_usd')
     FROM operations JOIN jobs ON jobs.id = job_id WHERE batch_id = ?1"
 );
 const DUPLICATES: &str = "SELECT twin.id, twin.title, twin.company, twin.source,
@@ -311,6 +316,7 @@ pub(crate) const STATEMENTS: &[&str] = &[
     GET,
     SET_SCORE,
     SCORE_FAILED,
+    LONGEST,
     OF_BATCH,
     DUPLICATES,
 ];
@@ -425,13 +431,12 @@ pub struct Counts {
     pub older: u32,
     /// The ones in the tab of the query whose place is unclear.
     pub unclear: u32,
-    /// The ids of the ones in the tab of the query that the user sees and that need a score, in the order of the
-    /// list.
+    /// The ids of the ones in sight in the tab of the query that need a score, in the order of the list.
     pub to_score: Vec<String>,
-    /// The ones that the user sees and that a model failed to score 3 times.
-    pub given_up: u32,
+    /// The ones in sight that a model failed to score 3 times.
+    pub gave_up: u32,
     /// The error that most of those got.
-    pub given_up_by: Option<String>,
+    pub gave_up_by: Option<String>,
     /// Every open job outside the trash that fits the user's search, with no filter.
     pub unfiltered: u32,
 }
@@ -858,8 +863,8 @@ pub fn list(db: &Connection, query: &Query) -> Result<(Counts, Vec<Listed>), Sto
             to_score: from_value(row.get(8)?).map_err(|error| {
                 rusqlite::Error::FromSqlConversionFailure(8, Type::Text, Box::new(error))
             })?,
-            given_up: row.get(9)?,
-            given_up_by: row.get(10)?,
+            gave_up: row.get(9)?,
+            gave_up_by: row.get(10)?,
             unfiltered: row.get(11)?,
         })
     })?;
@@ -896,21 +901,27 @@ pub fn list(db: &Connection, query: &Query) -> Result<(Counts, Vec<Listed>), Sto
     Ok((counts, page))
 }
 
-/// Those of the named jobs that still need a score, each once, in the order of their names. It leaves out a job
-/// that is closed, trashed, left out, tracked, too short to judge, or already waits for its score, a job whose score
-/// still stands, and a job that a model failed to score 3 times.
+/// Those of the named jobs that still need a score, each once, in the order of their names. It leaves out a job with
+/// an application, 1 that a run holds, and 1 that a model failed to score 3 times.
 pub fn still_to_score(db: &Connection, named: &[String]) -> Result<Vec<String>, StoreError> {
     let mut ids = db.prepare(STILL_TO_SCORE)?;
     let ids = ids.query_map([json!(named).to_string()], |row| row.get(0))?;
     Ok(ids.collect::<Result<_, _>>()?)
 }
 
+/// How many bytes the longest posting of the jobs adds to a prompt at most, with 32 for the labels of its parts.
+pub fn longest(db: &Connection, ids: &[String]) -> Result<u32, StoreError> {
+    Ok(db.query_row(LONGEST, [json!(ids).to_string()], |row| row.get(0))?)
+}
+
 /// How the jobs of a batch stand, each counted once.
 pub struct Tally {
     pub scored: u32,
     pub total: u32,
-    /// The ones that still need a score.
-    pub left: u32,
+    /// Whether a press can still score 1 of the others.
+    pub is_open: bool,
+    /// The most that their calls may cost together, in US dollars, or `None` when their press named no price.
+    pub most_usd: Option<f64>,
 }
 
 pub fn tally(db: &Connection, batch_id: &str) -> Result<Tally, StoreError> {
@@ -918,7 +929,8 @@ pub fn tally(db: &Connection, batch_id: &str) -> Result<Tally, StoreError> {
         Ok(Tally {
             scored: row.get(0)?,
             total: row.get(1)?,
-            left: row.get(2)?,
+            is_open: row.get(2)?,
+            most_usd: row.get(3)?,
         })
     };
     Ok(db.query_row(OF_BATCH, [batch_id], tally)?)

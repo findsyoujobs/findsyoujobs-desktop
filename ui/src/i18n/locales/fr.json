@@ -198,8 +198,6 @@
       "going": "Évaluation en cours, {{done}} offres sur {{total}}",
       "stop": "Arrêter",
       "tally": "Évaluées : {{scored}}. Restantes : {{left}}.",
-      "by_user": "Vous avez arrêté l'évaluation.",
-      "by_quit": "L'application s'est fermée pendant certains appels.",
       "resumed": "L'app s'est fermée pendant cette évaluation. Elle continue seulement avec les offres que vous avez demandées.",
       "gave_up": "Offres sans score après 3 essais : {{number}}. Ouvrez une offre pour réessayer, avec un autre modèle d'IA si vous voulez.",
       "sort_again": "Trier à nouveau la liste",
@@ -588,9 +586,8 @@
       "unknown": "Avec un forfait, un appel ne coûte un supplément que si le forfait est épuisé. Si vous payez chaque appel, il coûte probablement moins de {{cost}}."
     },
     "all_cost": {
-      "per_call": "Chaque appel coûte probablement moins de {{cost}}, et tous ensemble moins de {{total}}.",
-      "over_day": "Cela dépasse votre limite de {{limit}} par jour. Appels que la limite laisse passer : {{number}} sur {{total}}.",
-      "over_month": "Cela dépasse votre limite de {{limit}} par mois. Appels que la limite laisse passer : {{number}} sur {{total}}."
+      "per_call": "Si un appel échoue, l'app peut le refaire. Tous les appels ensemble ne coûtent jamais plus de {{total}}.",
+      "over": "Cela peut dépasser votre limite de dépenses de {{limit}}. Appels que la limite laisse passer à coup sûr : {{number}} sur {{total}}."
     },
     "open_keys": "Ouvrir les clés {{name}}",
     "refused": "{{name}} a refusé cette clé.",
@@ -711,7 +708,8 @@
     "unknown_reply": "Le fournisseur d'IA a envoyé une réponse que l'app ne connaît pas.",
     "cancelled": "Cela a été annulé.",
     "no_model": "Aucun modèle d'IA n'est connecté.",
-    "provider_changed": "Le travail est passé à un autre fournisseur d'IA, qui peut coûter plus ou moins cher, donc l'app l'a arrêté.",
+    "provider_changed": "Le travail est passé à un autre fournisseur ou modèle d'IA, qui peut coûter plus ou moins cher, donc l'app l'a arrêté.",
+    "price_reached": "L'appel suivant pourrait coûter plus que le prix que vous avez accepté, donc l'app s'est arrêtée.",
     "no_resume": "L'app n'a pas encore votre CV.",
     "address_invalid": "L'app ne peut pas utiliser cette adresse. Elle doit commencer par http:// ou https:// et ne contenir aucun mot de passe.",
     "key_invalid": "Cette clé contient un espace ou un caractère qu'aucune clé ne contient. Copiez-la à nouveau.",

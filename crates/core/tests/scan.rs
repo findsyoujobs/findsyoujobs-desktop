@@ -15,6 +15,8 @@ mod model;
 mod pages;
 #[path = "scan/preferences.rs"]
 mod preferences;
+#[path = "common/price.rs"]
+mod price;
 #[path = "scan/refresh.rs"]
 mod refresh;
 #[path = "scan/registry.rs"]

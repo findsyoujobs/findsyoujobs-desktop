@@ -198,8 +198,6 @@
       "going": "Scoring, {{done}} of {{total}} jobs",
       "stop": "Stop",
       "tally": "Scored: {{scored}}. Left: {{left}}.",
-      "by_user": "You stopped scoring.",
-      "by_quit": "The app closed during some calls.",
       "resumed": "The app closed during this run. It goes on with the jobs that you asked for, and no others.",
       "gave_up": "Jobs with no score after 3 tries: {{number}}. Open a job to try it again, with another AI model if you like.",
       "sort_again": "Sort the list again",
@@ -588,9 +586,8 @@
       "unknown": "On a plan, a call costs extra only if the plan is used up. If you pay for each call, it likely costs less than {{cost}}."
     },
     "all_cost": {
-      "per_call": "Each call likely costs less than {{cost}}, and all of them together less than {{total}}.",
-      "over_day": "This goes over your limit of {{limit}} a day. Calls that the limit lets through: {{number}} of {{total}}.",
-      "over_month": "This goes over your limit of {{limit}} a month. Calls that the limit lets through: {{number}} of {{total}}."
+      "per_call": "If a call fails, the app can try it again. All calls together never cost more than {{total}}.",
+      "over": "This can go over your spend limit of {{limit}}. Calls that the limit lets through for sure: {{number}} of {{total}}."
     },
     "open_keys": "Open {{name}} keys",
     "refused": "{{name}} refused this key.",
@@ -711,7 +708,8 @@
     "unknown_reply": "The AI provider sent an answer the app does not know.",
     "cancelled": "This was cancelled.",
     "no_model": "No AI model is connected.",
-    "provider_changed": "The work moved to another AI provider, which can cost more or less, so the app stopped it.",
+    "provider_changed": "The work moved to another AI provider or model, which can cost more or less, so the app stopped it.",
+    "price_reached": "The next call could cost more than the price you agreed to, so the app stopped.",
     "no_resume": "The app does not have your resume yet.",
     "address_invalid": "The app can't use this address. It must start with http:// or https:// and hold no password.",
     "key_invalid": "This key holds a space or a letter that no key has. Copy it again.",

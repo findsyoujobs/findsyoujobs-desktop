@@ -406,7 +406,7 @@ async fn r4_21_a_kept_resume_gets_its_titles_from_1_call_the_app_makes_by_itself
     );
     assert_eq!(
         (&call["cost_usd"], &call["cost_source"]),
-        (&json!(0.0042), &json!("provider"))
+        (&json!(0.0004), &json!("provider"))
     );
     assert_eq!(fake.requests().len(), 1);
     Ok(())
@@ -623,7 +623,7 @@ async fn r4_21_a_reply_that_is_no_list_of_titles_keeps_nothing_and_says_what_it_
     for (asked, reply) in (1..).zip(replies) {
         let call = &prefs["titles_call"];
         assert_eq!(call["error_code"], "titles_unparseable", "{reply}");
-        assert_eq!(call["cost_usd"], 0.0042, "{reply}");
+        assert_eq!(call["cost_usd"], 0.0004, "{reply}");
         assert_eq!(
             (&prefs["titles"], &prefs["suggested"]),
             (&json!([]), &Value::Null)

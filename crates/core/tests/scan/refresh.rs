@@ -4,6 +4,7 @@ use findsyoujobs_fake_llm::FakeLlm;
 use findsyoujobs_store::Connection;
 
 use super::model::{connect_to, streamed};
+use super::price::price;
 use super::*;
 
 const BAMBOO: &str = "https://acme.bamboohr.com/careers";
@@ -48,8 +49,9 @@ async fn score(app: &App, fake: &FakeLlm, quote: &str) -> Outcome {
     fake.script(streamed(&REPLY.replace("billing service", quote)));
     let mut events = app.ctx.events.subscribe();
     let open = json!({ "shows_older": true });
-    let named = app.call("jobs.list", open).await?["to_score"].clone();
-    app.call("scoring.run", json!({ "jobs": named })).await?;
+    let list = app.call("jobs.list", open).await?;
+    let press = json!({ "jobs": list["to_score"], "price": price(&list) });
+    app.call("scoring.run", press).await?;
     let newest = json!({ "kind": "score", "limit": 1 });
     let asked = app.call("operations.list", newest).await?;
     let id = asked["operations"][0]["id"].clone();

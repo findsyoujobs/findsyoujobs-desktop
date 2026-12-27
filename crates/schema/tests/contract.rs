@@ -110,6 +110,7 @@ fn r1_6_the_contract_holds_the_error_codes_the_events_and_their_channel() -> Out
             "cancelled",
             "no_model",
             "provider_changed",
+            "price_reached",
             "no_resume",
             "address_invalid",
             "key_invalid",

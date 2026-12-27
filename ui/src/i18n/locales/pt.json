@@ -198,8 +198,6 @@
       "going": "Avaliando, {{done}} de {{total}} vagas",
       "stop": "Parar",
       "tally": "Avaliadas: {{scored}}. Restantes: {{left}}.",
-      "by_user": "Você parou a avaliação.",
-      "by_quit": "O app fechou durante algumas chamadas.",
       "resumed": "O app fechou durante esta avaliação. Ele continua só com as vagas que você pediu.",
       "gave_up": "Vagas sem pontuação após 3 tentativas: {{number}}. Abra uma vaga para tentar de novo, com outro modelo de IA se quiser.",
       "sort_again": "Ordenar a lista de novo",
@@ -588,9 +586,8 @@
       "unknown": "Com um plano, uma chamada só custa a mais se o plano estiver esgotado. Se você paga por chamada, ela provavelmente custa menos de {{cost}}."
     },
     "all_cost": {
-      "per_call": "Cada chamada provavelmente custa menos de {{cost}}, e todas juntas menos de {{total}}.",
-      "over_day": "Isso passa do seu limite de {{limit}} por dia. Chamadas que o limite deixa passar: {{number}} de {{total}}.",
-      "over_month": "Isso passa do seu limite de {{limit}} por mês. Chamadas que o limite deixa passar: {{number}} de {{total}}."
+      "per_call": "Se uma chamada falhar, o app pode repeti-la. Todas as chamadas juntas nunca custam mais de {{total}}.",
+      "over": "Isso pode passar do seu limite de gastos de {{limit}}. Chamadas que o limite deixa passar com certeza: {{number}} de {{total}}."
     },
     "open_keys": "Abrir as chaves de {{name}}",
     "refused": "{{name}} recusou esta chave.",
@@ -711,7 +708,8 @@
     "unknown_reply": "O provedor de IA enviou uma resposta que o app não conhece.",
     "cancelled": "Isto foi cancelado.",
     "no_model": "Nenhum modelo de IA está conectado.",
-    "provider_changed": "O trabalho passou para outro provedor de IA, que pode custar mais ou menos, então o app o parou.",
+    "provider_changed": "O trabalho passou para outro provedor ou modelo de IA, que pode custar mais ou menos, então o app o parou.",
+    "price_reached": "A próxima chamada poderia custar mais do que o preço que você aceitou, então o app parou.",
     "no_resume": "O app ainda não tem o seu currículo.",
     "address_invalid": "O app não pode usar este endereço. Ele deve começar com http:// ou https:// e não conter senha.",
     "key_invalid": "Esta chave tem um espaço ou um caractere que nenhuma chave tem. Copie-a de novo.",

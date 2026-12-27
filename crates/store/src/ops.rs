@@ -52,13 +52,12 @@ const PASS_A_LIMIT: &str = "UPDATE operations SET state = 'queued', hold_id = NU
         AND hold_id IN (SELECT id FROM llm_holds WHERE provider IS NULL)";
 const UNFINISHED: &str = "SELECT id FROM operations
     WHERE kind = ?1 AND job_id = ?2 AND finished_at IS NULL";
-const LAST_BATCH: &str = "SELECT batch_id, error_code, count(*), count(finished_at),
-        count(*) FILTER (WHERE state = 'interrupted'), count(*) FILTER (WHERE state = 'cancelled'),
-        min(created_at)
-    FROM operations
+const LAST_BATCH: &str = "SELECT batch_id, iif(state = 'cancelled', state, error_code) AS code, count(*),
+        sum(count(*)) OVER (), sum(count(finished_at)) OVER (), sum(total(state = 'interrupted')) OVER () > 0,
+        min(min(created_at)) OVER () FROM operations
     WHERE batch_id = (SELECT batch_id FROM operations
         WHERE kind = ?1 AND batch_id IS NOT NULL ORDER BY rowid DESC LIMIT 1)
-    GROUP BY error_code";
+    GROUP BY code";
 const LAST_RESULT: &str = "SELECT finished_at, result FROM operations
     WHERE kind = ?1 AND state = 'succeeded' ORDER BY rowid DESC LIMIT 1";
 const CUT_SHORT: &str = "SELECT id FROM operations
@@ -190,12 +189,11 @@ pub struct Batch {
     pub total: u32,
     /// How many ended, whatever their end.
     pub done: u32,
-    /// How many the end of the app cut short.
-    pub interrupted: u32,
-    pub cancelled: u32,
+    /// Whether the end of the app cut 1 of them short.
+    pub is_cut: bool,
     /// When the first of them was asked for.
     pub created_at: i64,
-    /// Each error code of those that failed, with how many got it.
+    /// Each error code of those that failed, and `cancelled` for those that were, with how many got it.
     pub errors: Vec<(String, u32)>,
 }
 
@@ -367,10 +365,9 @@ pub fn last_batch(db: &Connection, kind: &str) -> Result<Option<Batch>, StoreErr
     let groups = groups.query_map([kind], |row| {
         Ok(Batch {
             id: row.get(0)?,
-            total: row.get(2)?,
-            done: row.get(3)?,
-            interrupted: row.get(4)?,
-            cancelled: row.get(5)?,
+            total: row.get(3)?,
+            done: row.get(4)?,
+            is_cut: row.get(5)?,
             created_at: row.get(6)?,
             errors: match row.get(1)? {
                 Some(code) => vec![(code, row.get(2)?)],
@@ -382,14 +379,7 @@ pub fn last_batch(db: &Connection, kind: &str) -> Result<Option<Batch>, StoreErr
     for group in groups {
         let group = group?;
         match &mut last {
-            Some(batch) => {
-                batch.total += group.total;
-                batch.done += group.done;
-                batch.interrupted += group.interrupted;
-                batch.cancelled += group.cancelled;
-                batch.created_at = batch.created_at.min(group.created_at);
-                batch.errors.extend(group.errors);
-            }
+            Some(batch) => batch.errors.extend(group.errors),
             None => last = Some(group),
         }
     }

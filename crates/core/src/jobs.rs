@@ -10,9 +10,10 @@ use serde::{Deserialize, Serialize};
 use crate::app::NoOutput;
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
+use crate::llm::CallPrice;
 use crate::places;
 use crate::postings;
-use crate::scoring::Fit;
+use crate::scoring::{Fit, price};
 use crate::search::SearchPart;
 use crate::settings::known;
 
@@ -105,23 +106,17 @@ pub struct JobList {
     pub hidden: u32,
     /// How many jobs of this tab, on every page, have an unclear place. They come after the sure ones.
     pub unclear: u32,
-    /// The ids of the jobs of this tab, on every page, that need a score, in the order of the list. The older ones
-    /// are in it only while the user sees them. `scoring.run` takes them.
+    /// The ids of the jobs in sight in this tab, on every page, that need a score, in the order of the list.
     pub to_score: Vec<String>,
-    /// The jobs that the user sees and that the app asks no model about again, because it failed 3 times.
-    pub gave_up: Option<GaveUp>,
+    /// What a score of 1 of them costs at most, or null until the app has a resume and a model.
+    pub price: Option<CallPrice>,
+    /// How many jobs in sight got no score in 3 tries. A press on 1 of them asks again.
+    pub gave_up: u32,
+    /// Why most of those got none.
+    pub gave_up_by: Option<ErrorCode>,
     /// Every open job outside the trash that has no application and fits the user's search, before any filter.
     pub unfiltered: u32,
     pub jobs: Vec<JobRow>,
-}
-
-/// The jobs that got no score in 3 tries. A press on 1 of them asks again.
-#[derive(Serialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
-pub struct GaveUp {
-    pub jobs: u32,
-    /// Why most of them got none.
-    pub error: ErrorCode,
 }
 
 /// How many jobs pass the filters in each tab.
@@ -240,6 +235,8 @@ pub struct Job {
     pub scoring: Option<State>,
     /// Why the last try to score it failed.
     pub score_error: Option<ErrorCode>,
+    /// What a score of it costs at most, or null until the app has a resume and a model.
+    pub price: Option<CallPrice>,
 }
 
 /// Another job that may be the same role.
@@ -318,7 +315,14 @@ pub(crate) async fn query(input: JobQuery, now: i64) -> Result<Query, CoreError>
 
 pub async fn list(ctx: Ctx, input: JobQuery) -> Result<JobList, CoreError> {
     let query = query(input, ctx.clock.now()).await?;
-    let (counts, rows) = ctx.store.read(move |db| jobs::list(db, &query)).await?;
+    let read = move |db: &_| {
+        let (counts, rows) = jobs::list(db, &query)?;
+        let price = price(db, &counts.to_score)?;
+        Ok((counts, rows, price))
+    };
+    let (counts, rows, price) = ctx.store.read(read).await?;
+    let gave_up_by = counts.gave_up_by.as_deref();
+    let gave_up_by = gave_up_by.map(|code| known("score_error", code));
     let jobs = rows.into_iter().map(|row| {
         Ok(JobRow {
             workplace: known("workplace", &row.workplace)?,
@@ -362,14 +366,9 @@ pub async fn list(ctx: Ctx, input: JobQuery) -> Result<JobList, CoreError> {
         hidden: counts.hidden,
         unclear: counts.unclear,
         to_score: counts.to_score,
-        gave_up: counts
-            .given_up_by
-            .map(|code| known("score_error", &code))
-            .transpose()?
-            .map(|error| GaveUp {
-                jobs: counts.given_up,
-                error,
-            }),
+        price,
+        gave_up: counts.gave_up,
+        gave_up_by: gave_up_by.transpose()?,
         unfiltered: counts.unfiltered,
     })
 }
@@ -380,7 +379,8 @@ fn missed(part: Option<String>) -> Result<Option<SearchPart>, CoreError> {
 
 pub async fn get(ctx: Ctx, input: JobInput) -> Result<Job, CoreError> {
     let id = input.id.clone();
-    let Some((job, twins)) = ctx.store.read(move |db| jobs::get(db, &id)).await? else {
+    let read = move |db: &_| Ok((jobs::get(db, &id)?, price(db, &[id])?));
+    let (Some((job, twins)), price) = ctx.store.read(read).await? else {
         return Err(CoreError::new(ErrorCode::UnknownJob, input.id));
     };
     let duplicates = twins.into_iter().map(|twin| Duplicate {
@@ -426,6 +426,7 @@ pub async fn get(ctx: Ctx, input: JobInput) -> Result<Job, CoreError> {
         fit: fit.transpose()?,
         scoring: job.scoring,
         score_error: score_error.transpose()?,
+        price,
     })
 }
 

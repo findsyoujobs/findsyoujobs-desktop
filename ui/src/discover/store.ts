@@ -1,5 +1,5 @@
 import { call, on } from "../api/client";
-import type { FollowedBoard, FollowedSource, Job, JobList, JobQuery, JobRow, JobSort, JobTab, LastScan, Operation, Scoring, Workplace } from "../api/types";
+import type { CallPrice, FollowedBoard, FollowedSource, Job, JobList, JobQuery, JobRow, JobSort, JobTab, LastScan, Operation, Scoring, Workplace } from "../api/types";
 
 const page = 100;
 
@@ -27,10 +27,7 @@ export type Detail = { id: string } & ({ phase: "loading" } | { phase: "unopened
 export type Act = "open" | "read" | "trash" | "restore" | "different" | "scan" | "apply" | "score" | "stop" | "rescore";
 export type Failed = { act: Act; error: unknown };
 
-/**
- * `started` is the job whose application the user starts or started here, so its pane stays. While the list `isHeld`,
- * the rows that the user sees keep their places, because scores arrive.
- */
+/** `started` is the job whose application the user starts or started here, so its pane stays. While the list `isHeld`, the rows that the user sees keep their places, because scores arrive. */
 export type DiscoverState = { jobs: Jobs; view: View; detail: Detail | undefined; failed: Failed | undefined; started: string | undefined; hushed: boolean; isHeld: boolean };
 export type DiscoverStore = {
   read: () => DiscoverState;
@@ -60,7 +57,7 @@ export type DiscoverStore = {
   /** Puts the rows that kept their places in order again. */
   sortAgain: () => void;
   stopScoring: () => void;
-  rescore: (id: string) => void;
+  rescore: (id: string, price: CallPrice) => void;
 };
 
 function query({ tab, search, days, without, onlyWithPay, hideUnclear, minScore, sort, reversed, older }: View, limit: number): JobQuery {
@@ -229,8 +226,8 @@ export function startDiscover(tracked: () => void): DiscoverStore {
     tracked();
   }
 
-  async function score(ids: string[]): Promise<void> {
-    const { run } = await call("scoring.run", { jobs: ids });
+  async function score(jobs: string[], price: CallPrice): Promise<void> {
+    const { run } = await call("scoring.run", { jobs, price });
     if (run !== null) show({ isHeld: true });
   }
 
@@ -304,13 +301,15 @@ export function startDiscover(tracked: () => void): DiscoverStore {
     swapTitle: (title, other) => void act("scan", () => swapTitle(title, other)),
     score() {
       const { jobs } = state;
-      if (jobs.phase === "shown") void act("score", () => score(jobs.list.to_score));
+      if (jobs.phase !== "shown" || jobs.list.price === null) return;
+      const { to_score, price } = jobs.list;
+      void act("score", () => score(to_score, price));
     },
     sortAgain() {
       show({ isHeld: false });
       void reload();
     },
     stopScoring: () => void act("stop", () => call("scoring.stop", {})),
-    rescore: (id) => void act("rescore", () => call("scoring.rescore", { id })),
+    rescore: (id, price) => void act("rescore", () => call("scoring.rescore", { id, price })),
   };
 }

@@ -242,7 +242,7 @@ async fn r3_10_a_good_key_is_tested_with_1_call_and_is_still_there_after_a_resta
     assert_eq!(test["state"], "succeeded", "{test}");
     assert_eq!(test["error_code"], Value::Null);
     assert_eq!(test["answer"]["model"], "a-model-2026");
-    assert_eq!(test["answer"]["cost_usd"], 0.0042);
+    assert_eq!(test["answer"]["cost_usd"], 0.0004);
     assert_eq!(test["answer"]["cost_source"], "provider");
 
     let request = only(fake.requests())?;
@@ -868,7 +868,7 @@ async fn r3_1_an_action_calls_the_model_of_its_route_and_leaves_a_row_with_no_ru
         "posting": { "title": "a title", "description": "a".repeat(200) },
     });
     let score = app.call("scoring.score", input).await?;
-    assert_eq!(score["cost_usd"], 0.0042);
+    assert_eq!(score["cost_usd"], 0.0004);
     let body = only(fake.requests())?.json()?;
     assert_eq!(body["model"], "a-picked-model");
     let ledger = app.ledger().await?;

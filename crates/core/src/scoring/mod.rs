@@ -10,12 +10,12 @@ use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::app::NoInput;
+use crate::app::{NoInput, NoOutput};
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
 use crate::jobs::{Job, JobInput, get};
 use crate::llm::holds::Hold;
-use crate::llm::{Caller, Kind, complete};
+use crate::llm::{CallPrice, Caller, Kind, at_most, complete};
 use crate::runner::kinds::OpCtx;
 use crate::settings::{known, stored};
 
@@ -26,7 +26,7 @@ pub const KIND: &str = "score";
 const MIN_DESCRIPTION: usize = 200;
 
 /// The input of `scoring.score`: 1 job and the resume it is judged against, as text.
-#[derive(Deserialize)]
+#[derive(Default, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct ScoreInput {
@@ -39,7 +39,7 @@ pub struct ScoreInput {
 }
 
 /// A job as its posting words it.
-#[derive(Deserialize)]
+#[derive(Default, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct PostingText {
@@ -202,9 +202,20 @@ impl Fit {
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct ScoreJobs {
-    /// The ids of the jobs that the user agreed to pay for, which `jobs.list` gives as `to_score`. The run takes
-    /// these and no other, and leaves out one that needs no score any more.
+    /// The `to_score` of `jobs.list`. The run takes these and no other, and leaves out one that needs no score now.
     pub jobs: Vec<String>,
+    /// The `price` of `jobs.list`. The run costs its `each_usd` for each job at most.
+    pub price: CallPrice,
+}
+
+/// The input of `scoring.rescore`.
+#[derive(Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct ScoreAgain {
+    pub id: String,
+    /// The `price` of `jobs.get`.
+    pub price: CallPrice,
 }
 
 /// Where the scoring of the jobs stands.
@@ -224,21 +235,11 @@ pub struct Scoring {
 pub struct ScoringEnd {
     /// How many of its jobs got their score in it.
     pub scored: u32,
-    /// How many of its jobs still need one, wherever the list shows them.
+    /// How many of its jobs did not.
     pub left: u32,
-    /// Who cut the run short, or null when its calls failed.
-    pub by: Option<EndedBy>,
-    /// Why its calls failed, by the error that stopped the run or else the one that most of its jobs got.
+    /// The error that stopped the run, `cancelled` when the user did, or else the one that most of its jobs got. Null
+    /// when the app closed during its last calls.
     pub error: Option<ErrorCode>,
-}
-
-#[derive(Clone, Copy, Serialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
-#[serde(rename_all = "snake_case")]
-pub enum EndedBy {
-    User,
-    /// The app closed during its last calls.
-    Quit,
 }
 
 #[derive(Clone, Copy, Serialize)]
@@ -255,6 +256,9 @@ pub struct ScoringRun {
     /// How many of its jobs got their score in it.
     pub scored: u32,
     pub total: u32,
+    /// The most that all of its calls cost together, or null when a plan pays or nobody knows the price.
+    #[cfg_attr(feature = "schema", schemars(schema_with = "dollars"))]
+    pub most_usd: Option<f64>,
     /// What all of its other jobs wait for, or null while 1 of them goes on.
     pub waits_for: Option<Hold>,
     /// Whether it goes on from before the app's last start.
@@ -268,7 +272,8 @@ impl Missing {
             return Ok(Some(Self::Resume));
         }
         let route = models::route(db, kind.name())?;
-        Ok(route.provider.is_none().then_some(Self::Model))
+        let model = route.provider.and(route.model);
+        Ok(model.is_none().then_some(Self::Model))
     }
 
     pub(crate) fn refuse(missing: Option<Self>) -> Result<(), CoreError> {
@@ -287,26 +292,41 @@ pub(crate) fn no_resume() -> CoreError {
     CoreError::new(ErrorCode::NoResume, "the app keeps no resume")
 }
 
-/// The input of an operation: the job, and the provider that the user agreed to pay for it.
-#[derive(Deserialize, Serialize)]
-pub(crate) struct Asked {
-    id: String,
-    provider: String,
+/// What a score of 1 of the jobs costs at most, or `None` until the app has a resume and a model.
+pub(crate) fn price(db: &Connection, ids: &[String]) -> Result<Option<CallPrice>, StoreError> {
+    let (resume, route) = (resume::get(db)?, models::route(db, Kind::Score.name())?);
+    let (Some(resume), Some(provider), Some(model)) = (resume, route.provider, route.model) else {
+        return Ok(None);
+    };
+    let request = llm::request(&ScoreInput {
+        resume: resume.source.markdown,
+        ..ScoreInput::default()
+    });
+    let bytes = jobs::longest(db, ids)?;
+    let each_usd = at_most(&provider, &model, &request, bytes);
+    Ok(Some(CallPrice {
+        provider,
+        model,
+        each_usd,
+    }))
 }
 
-fn asked(db: &Connection, ids: Vec<String>) -> Result<Vec<(Subject, Value)>, StoreError> {
-    let Some(provider) = models::route(db, Kind::Score.name())?.provider else {
-        return Ok(Vec::new());
-    };
+/// The input of an operation: the job, and the price that the user agreed to.
+#[derive(Deserialize)]
+pub(crate) struct Asked {
+    id: String,
+    price: CallPrice,
+}
+
+fn asked(ids: Vec<String>, price: &CallPrice) -> Vec<(Subject, Value)> {
     let ask = |id: String| {
         let subject = Subject {
             job_id: Some(id.clone()),
             ..Subject::default()
         };
-        let provider = provider.clone();
-        (subject, json!(Asked { id, provider }))
+        (subject, json!({ "id": id, "price": price }))
     };
-    Ok(ids.into_iter().map(ask).collect())
+    ids.into_iter().map(ask).collect()
 }
 
 /// Queues 1 operation for each of the named jobs that still needs a score.
@@ -315,7 +335,7 @@ pub async fn run(ctx: Ctx, input: ScoreJobs) -> Result<Scoring, CoreError> {
     Missing::refuse(ctx.store.read(missing).await?)?;
     let find = move |db: &_| {
         let ids = jobs::still_to_score(db, &input.jobs)?;
-        asked(db, ids)
+        Ok(asked(ids, &input.price))
     };
     ctx.runner
         .submit_batch(KIND, RequestedBy::App, find)
@@ -324,7 +344,7 @@ pub async fn run(ctx: Ctx, input: ScoreJobs) -> Result<Scoring, CoreError> {
 }
 
 /// Queues 1 job before the jobs of a run. If it waits in one, it moves ahead of the others.
-pub async fn rescore(ctx: Ctx, input: JobInput) -> Result<Job, CoreError> {
+pub async fn rescore(ctx: Ctx, input: ScoreAgain) -> Result<Job, CoreError> {
     let id = input.id.clone();
     let read = move |db: &_| Ok((jobs::get(db, &id)?, Missing::find(db, Kind::Score)?));
     let (found, missing) = ctx.store.read(read).await?;
@@ -336,7 +356,7 @@ pub async fn rescore(ctx: Ctx, input: JobInput) -> Result<Job, CoreError> {
         return Err(CoreError::new(ErrorCode::InvalidInput, detail));
     }
     Missing::refuse(missing)?;
-    let id = input.id.clone();
+    let (id, price) = (input.id.clone(), input.price);
     let find = move |db: &_| {
         let Some((job, _)) = jobs::get(db, &id)? else {
             return Ok(Vec::new());
@@ -345,12 +365,12 @@ pub async fn rescore(ctx: Ctx, input: JobInput) -> Result<Job, CoreError> {
             ops::hurry(db, &asked, RequestedBy::User)?;
         }
         let is_needed = job.scoring.is_none() && !job.is_score_current;
-        asked(db, is_needed.then_some(id).into_iter().collect())
+        Ok(asked(is_needed.then_some(id).into_iter().collect(), &price))
     };
     ctx.runner
         .submit_batch(KIND, RequestedBy::User, find)
         .await?;
-    get(ctx, input).await
+    get(ctx, JobInput { id: input.id }).await
 }
 
 pub async fn status(ctx: Ctx, _input: NoInput) -> Result<Scoring, CoreError> {
@@ -376,10 +396,11 @@ pub async fn status(ctx: Ctx, _input: NoInput) -> Result<Scoring, CoreError> {
         scoring.run = Some(ScoringRun {
             scored: tally.scored,
             total: tally.total,
+            most_usd: tally.most_usd,
             waits_for: hold.map(Hold::of).transpose()?,
             is_resumed: batch.created_at < ctx.runner.started_at,
         });
-    } else if tally.left > 0 {
+    } else if tally.is_open {
         scoring.ended = Some(ScoringEnd::of(&tally, &batch)?);
     }
     Ok(scoring)
@@ -387,24 +408,18 @@ pub async fn status(ctx: Ctx, _input: NoInput) -> Result<Scoring, CoreError> {
 
 impl ScoringEnd {
     fn of(tally: &Tally, batch: &Batch) -> Result<Self, CoreError> {
-        let errors = batch.errors.iter().map(|(code, count)| {
-            let code = known::<ErrorCode>("error_code", code)?;
-            Ok((stops_the_run(code), *count, code))
+        let errors = batch.errors.iter();
+        let errors = errors.map(|(code, count)| Ok((known("error_code", code)?, *count)));
+        let errors = errors.collect::<Result<Vec<(ErrorCode, u32)>, CoreError>>()?;
+        let worst = errors.into_iter().max_by_key(|(code, count)| {
+            (stops_the_run(*code), *code == ErrorCode::Cancelled, *count)
         });
-        let errors = errors.collect::<Result<Vec<_>, CoreError>>()?;
-        let worst = errors
-            .into_iter()
-            .max_by_key(|(stops, count, _)| (*stops, *count));
-        let by = match worst {
-            Some((true, _, _)) => None,
-            _ if batch.interrupted > 0 => Some(EndedBy::Quit),
-            _ => (batch.cancelled > 0).then_some(EndedBy::User),
-        };
         Ok(Self {
             scored: tally.scored,
-            left: tally.left,
-            by,
-            error: worst.filter(|_| by.is_none()).map(|(_, _, error)| error),
+            left: tally.total - tally.scored,
+            error: worst
+                .map(|(code, _)| code)
+                .filter(|code| !batch.is_cut || stops_the_run(*code)),
         })
     }
 }
@@ -415,22 +430,16 @@ pub async fn stop(ctx: Ctx, input: NoInput) -> Result<Scoring, CoreError> {
     status(ctx, input).await
 }
 
-/// What 1 operation did.
-#[derive(Serialize)]
-pub(crate) struct Scored {
-    scored: bool,
-}
-
 /// Scores 1 job and keeps the score. It makes no call if the job's score still stands, or if the
 /// user no longer looks at the job.
-pub(crate) async fn run_one(run: OpCtx, input: Asked) -> Result<Scored, CoreError> {
+pub(crate) async fn run_one(run: OpCtx, input: Asked) -> Result<NoOutput, CoreError> {
     let id = input.id.clone();
     let scored = score_kept(&run, input).await;
     let Err(error) = &scored else {
         return scored;
     };
     let code = error.code();
-    if !matches!(code, ErrorCode::Cancelled | ErrorCode::ProviderChanged) {
+    if code != ErrorCode::Cancelled && (fails_every_call(code) || !stops_the_run(code)) {
         let is_of_the_provider = matches!(code, ErrorCode::AuthFailed | ErrorCode::RateLimited);
         let counts = !is_of_the_provider && !fails_every_call(code);
         let keep = move |db: &_| {
@@ -445,7 +454,7 @@ pub(crate) async fn run_one(run: OpCtx, input: Asked) -> Result<Scored, CoreErro
     scored
 }
 
-async fn score_kept(run: &OpCtx, Asked { id, provider }: Asked) -> Result<Scored, CoreError> {
+async fn score_kept(run: &OpCtx, Asked { id, price }: Asked) -> Result<NoOutput, CoreError> {
     let (wanted, operation) = (id.clone(), run.id.clone());
     let read = move |db: &_| {
         let asked_by = ops::requested_by(db, &operation)?;
@@ -457,7 +466,7 @@ async fn score_kept(run: &OpCtx, Asked { id, provider }: Asked) -> Result<Scored
     };
     let is_out_of_sight = job.misses.is_some() && asked_by == RequestedBy::App;
     if job.is_score_current || !job.can_score || is_out_of_sight {
-        return Ok(Scored { scored: false });
+        return Ok(NoOutput {});
     }
     let resume = resume.ok_or_else(no_resume)?;
     let input = ScoreInput {
@@ -470,7 +479,7 @@ async fn score_kept(run: &OpCtx, Asked { id, provider }: Asked) -> Result<Scored
         },
         preferences: String::new(),
     };
-    let caller = Caller::from(run).only(&provider);
+    let caller = Caller::from(run).at(&price);
     let reply = complete(caller, &llm::request(&input)).await?;
     let fit = llm::read(reply, &input.posting)?;
     let score = Score {
@@ -485,11 +494,11 @@ async fn score_kept(run: &OpCtx, Asked { id, provider }: Asked) -> Result<Scored
     };
     let keep = move |db: &_| jobs::set_score(db, &id, &score);
     run.core.store.write(keep).await?;
-    Ok(Scored { scored: true })
+    Ok(NoOutput {})
 }
 
 fn stops_the_run(code: ErrorCode) -> bool {
-    code == ErrorCode::ProviderChanged || fails_every_call(code)
+    matches!(code, ErrorCode::ProviderChanged | ErrorCode::PriceReached) || fails_every_call(code)
 }
 
 /// Whether the failure has nothing to do with the job, so the next job fails too. A provider that

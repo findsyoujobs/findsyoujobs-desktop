@@ -11,10 +11,12 @@ use sha2::{Digest, Sha256};
 use tokio_util::sync::CancellationToken;
 
 use super::gate::{self, Asker, Gate, LONGEST_ASKED, MOST_ATTEMPTS, Next};
-use super::prices::{Cost, cost};
+use super::prices::{Cost, at_most, cost};
 use super::settings::{Target, routed};
 use super::subscriptions::on_a_plan;
-use super::{Call, Engine, Progress, Provider, Reach, Reply, Request, Role, Usage, holds};
+use super::{
+    Call, CallPrice, Engine, Progress, Provider, Reach, Reply, Request, Role, Usage, holds,
+};
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
 use crate::runner::kinds::OpCtx;
@@ -25,7 +27,7 @@ pub struct Caller<'a> {
     pub(super) ctx: &'a Ctx,
     run: Option<&'a OpCtx>,
     cancel: CancellationToken,
-    only: Option<&'a str>,
+    agreed: Option<&'a CallPrice>,
 }
 
 impl<'a> From<&'a Ctx> for Caller<'a> {
@@ -34,7 +36,7 @@ impl<'a> From<&'a Ctx> for Caller<'a> {
             ctx,
             run: None,
             cancel: CancellationToken::new(),
-            only: None,
+            agreed: None,
         }
     }
 }
@@ -45,16 +47,16 @@ impl<'a> From<&'a OpCtx> for Caller<'a> {
             ctx: &run.core,
             run: Some(run),
             cancel: run.cancel.clone(),
-            only: None,
+            agreed: None,
         }
     }
 }
 
 impl<'a> Caller<'a> {
-    /// Fails with `provider_changed` if the work went to another provider than `provider`.
-    pub(crate) fn only(self, provider: &'a str) -> Self {
+    /// Fails with `provider_changed` if the work went to another provider or model than the user agreed to.
+    pub(crate) fn at(self, agreed: &'a CallPrice) -> Self {
         Self {
-            only: Some(provider),
+            agreed: Some(agreed),
             ..self
         }
     }
@@ -125,12 +127,15 @@ pub async fn complete<'a>(
     {
         return Ok(reply);
     }
-    let provider = target.provider.name();
-    if let Some(only) = caller.only.filter(|only| *only != provider) {
-        let detail = format!("the work went from {only} to {provider}");
+    let now = (target.provider.name(), &target.model);
+    if let Some(agreed) = caller.agreed
+        && (agreed.provider.as_str(), &agreed.model) != now
+    {
+        let detail = format!("the work went from {} to {now:?}", agreed.model);
         return Err(CoreError::new(ErrorCode::ProviderChanged, detail));
     }
     let mut attempt = 1;
+    let mut failed = None;
     loop {
         match call(&caller, &asker, &target, request, attempt).await? {
             Ended::Answered(mut answer) => {
@@ -142,8 +147,14 @@ pub async fn complete<'a>(
                 caller.wait_out(&hold, why).await?;
                 continue;
             }
-            Ended::Failed(error, Next::Fail) => return Err(error),
-            Ended::Failed(_, Next::Retry(due)) => caller.wait(due).await?,
+            Ended::Failed(error, Next::Fail) => {
+                let first = failed.filter(|_| error.code() == ErrorCode::PriceReached);
+                return Err(first.unwrap_or(error));
+            }
+            Ended::Failed(error, Next::Retry(due)) => {
+                failed = Some(error);
+                caller.wait(due).await?;
+            }
             Ended::Failed(error, Next::Held(_))
                 if caller.run.is_none() && attempt == MOST_ATTEMPTS =>
             {
@@ -245,13 +256,18 @@ async fn call(
         return Err(cancelled());
     }
     let (id, entering) = (sent.id.clone(), asker.clone());
+    let next_usd = at_most(provider.name(), &target.model, request, 0);
     let enter = move |db: &_| {
-        let gate = gate::enter(db, &entering, provider, kind, &sent)?;
+        let gate = gate::enter(db, &entering, provider, kind, &sent, next_usd)?;
         Ok((gate, sent))
     };
     let (tried, sent) = match ctx.store.write(enter).await? {
         (Gate::Open(tried), sent) => (tried, sent),
         (Gate::Held(hold), _) => return Ok(Ended::Stopped(hold)),
+        (Gate::Spent, _) => {
+            let error = CoreError::new(ErrorCode::PriceReached, "it could pass the price");
+            return Ok(Ended::Failed(error, Next::Fail));
+        }
     };
 
     let call = Call {

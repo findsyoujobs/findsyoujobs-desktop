@@ -198,8 +198,6 @@
       "going": "Puntuando, {{done}} de {{total}} empleos",
       "stop": "Detener",
       "tally": "Puntuados: {{scored}}. Quedan: {{left}}.",
-      "by_user": "Detuviste la puntuación.",
-      "by_quit": "La app se cerró durante algunas llamadas.",
       "resumed": "La app se cerró durante esta puntuación. Sigue solo con los empleos que pediste.",
       "gave_up": "Empleos sin puntuación tras 3 intentos: {{number}}. Abre un empleo para intentarlo de nuevo, con otro modelo de IA si quieres.",
       "sort_again": "Ordenar la lista de nuevo",
@@ -588,9 +586,8 @@
       "unknown": "Con un plan, una llamada solo cuesta más si el plan está agotado. Si pagas por cada llamada, probablemente cuesta menos de {{cost}}."
     },
     "all_cost": {
-      "per_call": "Cada llamada probablemente cuesta menos de {{cost}}, y todas juntas menos de {{total}}.",
-      "over_day": "Esto supera tu límite de {{limit}} al día. Llamadas que el límite deja pasar: {{number}} de {{total}}.",
-      "over_month": "Esto supera tu límite de {{limit}} al mes. Llamadas que el límite deja pasar: {{number}} de {{total}}."
+      "per_call": "Si una llamada falla, la app puede repetirla. Todas las llamadas juntas nunca cuestan más de {{total}}.",
+      "over": "Esto puede superar tu límite de gasto de {{limit}}. Llamadas que el límite deja pasar con seguridad: {{number}} de {{total}}."
     },
     "open_keys": "Abrir las claves de {{name}}",
     "refused": "{{name}} rechazó esta clave.",
@@ -711,7 +708,8 @@
     "unknown_reply": "El proveedor de IA envió una respuesta que la app no conoce.",
     "cancelled": "Esto se canceló.",
     "no_model": "No hay ningún modelo de IA conectado.",
-    "provider_changed": "El trabajo pasó a otro proveedor de IA, que puede costar más o menos, así que la app lo detuvo.",
+    "provider_changed": "El trabajo pasó a otro proveedor o modelo de IA, que puede costar más o menos, así que la app lo detuvo.",
+    "price_reached": "La siguiente llamada podría costar más que el precio que aceptaste, así que la app se detuvo.",
     "no_resume": "La app no tiene tu currículum todavía.",
     "address_invalid": "La app no puede usar esta dirección. Debe empezar por http:// o https:// y no llevar contraseña.",
     "key_invalid": "Esta clave tiene un espacio o un carácter que ninguna clave tiene. Cópiala otra vez.",

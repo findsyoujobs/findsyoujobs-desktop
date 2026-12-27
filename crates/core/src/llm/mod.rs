@@ -33,6 +33,7 @@ pub(crate) use gate::forbid_extra;
 use http::Heard;
 pub(crate) use ledger::interrupted;
 pub use ledger::{Caller, complete};
+pub(crate) use prices::at_most;
 pub use prices::{Billing, CostSource};
 pub use providers::{Company, Provider};
 pub use tools::{Installed, Tools};
@@ -106,6 +107,19 @@ impl Kind {
             Self::LlmTest => "llm_test",
         }
     }
+}
+
+/// What a call for 1 kind of work costs at most. The user agrees to it with a press, and the work keeps it.
+#[derive(Clone, Deserialize, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct CallPrice {
+    pub provider: String,
+    pub model: String,
+    /// In US dollars by the app's price list, or null when a plan pays or the list does not have the model. A run at a
+    /// price that nobody knows makes 1 paid call at most for each job.
+    #[cfg_attr(feature = "schema", schemars(schema_with = "settings::dollars"))]
+    pub each_usd: Option<f64>,
 }
 
 /// What the app asks a model. It has no `Debug`, so no log line can print a prompt:

@@ -198,8 +198,6 @@
       "going": "Valutazione in corso, {{done}} offerte su {{total}}",
       "stop": "Ferma",
       "tally": "Valutate: {{scored}}. Rimaste: {{left}}.",
-      "by_user": "Hai fermato la valutazione.",
-      "by_quit": "L'app si è chiusa durante alcune chiamate.",
       "resumed": "L'app si è chiusa durante questa valutazione. Continua solo con le offerte che hai chiesto.",
       "gave_up": "Offerte senza punteggio dopo 3 tentativi: {{number}}. Apri un'offerta per riprovare, anche con un altro modello di IA.",
       "sort_again": "Riordina l'elenco",
@@ -588,9 +586,8 @@
       "unknown": "Con un piano, una chiamata costa di più solo se il piano è esaurito. Se paghi ogni chiamata, costa probabilmente meno di {{cost}}."
     },
     "all_cost": {
-      "per_call": "Ogni chiamata costa probabilmente meno di {{cost}}, e tutte insieme meno di {{total}}.",
-      "over_day": "Questo supera il tuo limite di {{limit}} al giorno. Chiamate che il limite lascia passare: {{number}} su {{total}}.",
-      "over_month": "Questo supera il tuo limite di {{limit}} al mese. Chiamate che il limite lascia passare: {{number}} su {{total}}."
+      "per_call": "Se una chiamata non riesce, l'app può ripeterla. Tutte le chiamate insieme non costano mai più di {{total}}.",
+      "over": "Questo può superare il tuo limite di spesa di {{limit}}. Chiamate che il limite lascia passare di sicuro: {{number}} su {{total}}."
     },
     "open_keys": "Apri le chiavi di {{name}}",
     "refused": "{{name}} ha rifiutato questa chiave.",
@@ -711,7 +708,8 @@
     "unknown_reply": "Il fornitore di IA ha inviato una risposta che l'app non conosce.",
     "cancelled": "L'operazione è stata annullata.",
     "no_model": "Nessun modello di IA è collegato.",
-    "provider_changed": "Il lavoro è passato a un altro fornitore di IA, che può costare di più o di meno, quindi l'app lo ha fermato.",
+    "provider_changed": "Il lavoro è passato a un altro fornitore o modello di IA, che può costare di più o di meno, quindi l'app lo ha fermato.",
+    "price_reached": "La prossima chiamata potrebbe costare più del prezzo che hai accettato, quindi l'app si è fermata.",
     "no_resume": "L'app non ha ancora il tuo curriculum.",
     "address_invalid": "L'app non può usare questo indirizzo. Deve iniziare con http:// o https:// e non contenere password.",
     "key_invalid": "Questa chiave contiene uno spazio o un carattere che nessuna chiave ha. Copiala di nuovo.",

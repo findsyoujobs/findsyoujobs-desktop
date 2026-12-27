@@ -864,19 +864,19 @@ pub static ACTIONS: &[ActionSpec] = &[
     },
     ActionSpec {
         name: "scoring.rescore",
-        description: "Scores 1 job against the user's resume with the connected AI model, before the jobs of a run, and returns the job. A job whose score still stands costs nothing",
+        description: "Scores 1 job against the user's resume with the connected AI model, before the jobs of a run and at the named price at most, and returns the job. A job whose score still stands costs nothing",
         cost: Cost::LlmSpend,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
         #[cfg(feature = "schema")]
-        input_schema: schema::<jobs::JobInput>,
+        input_schema: schema::<scoring::ScoreAgain>,
         #[cfg(feature = "schema")]
         output_schema: output_schema::<jobs::Job>,
         call: |ctx, input| json_call(ctx, input, scoring::rescore),
     },
     ActionSpec {
         name: "scoring.run",
-        description: "Scores the named jobs that have no score, or an old one, against the user's resume: 1 call to the connected AI model for each job, in the order of the names, and no other job. If the work moves to another provider, the run stops. While a run goes on, the jobs join it. Returns how far the run is",
+        description: "Scores the named jobs that have no score, or an old one, against the user's resume: 1 call to the connected AI model for each job, in the order of the names, and no other job. The run stops before a call that could take its cost over the named price of all its jobs, or that goes to another provider or model than the named one. While a run goes on, the jobs join it. Returns how far the run is",
         cost: Cost::LlmSpend,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,

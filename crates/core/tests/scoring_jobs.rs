@@ -3,6 +3,8 @@
 
 #[path = "common/model.rs"]
 mod model;
+#[path = "common/price.rs"]
+mod price;
 
 use std::error::Error;
 use std::path::Path;
@@ -19,6 +21,7 @@ use findsyoujobs_fake_llm::{FakeLlm, Received, Reply};
 use findsyoujobs_store::jobs::{self, Pay, ScannedJob};
 use findsyoujobs_store::{Store, StoreError};
 use model::{connect_to, streamed, streamed_after};
+use price::price;
 use serde_json::{Value, json};
 use tempfile::TempDir;
 use tokio::sync::oneshot;
@@ -97,6 +100,11 @@ fn by_title(request: &Received) -> Reply {
 fn names(list: &Value) -> Vec<String> {
     let ids = list["to_score"].as_array().into_iter().flatten();
     ids.filter_map(Value::as_str).map(str::to_owned).collect()
+}
+
+/// How many jobs got no score in 3 tries, and why.
+fn gave_up(list: &Value) -> Value {
+    json!([list["gave_up"], list["gave_up_by"]])
 }
 
 fn refused(status: u16) -> Reply {
@@ -200,9 +208,23 @@ impl App {
 
     /// Presses "Score now" for the first `most` jobs that the bar names in this view.
     async fn run(&self, view: Value, most: usize) -> Result<Value, CoreError> {
-        let mut named = names(&self.list(view).await?);
+        let list = self.list(view).await?;
+        let mut named = names(&list);
         named.truncate(most);
-        self.call("scoring.run", json!({ "jobs": named })).await
+        self.press(&named, &list).await
+    }
+
+    /// Presses "Score now" on these jobs, at the price that the bar shows with this list.
+    async fn press(&self, jobs: &[String], list: &Value) -> Result<Value, CoreError> {
+        let input = json!({ "jobs": jobs, "price": price(list) });
+        self.call("scoring.run", input).await
+    }
+
+    /// Presses "Score this job" at the price that its card shows.
+    async fn rescore(&self, id: &Value) -> Result<Value, CoreError> {
+        let job = self.call("jobs.get", json!({ "id": id })).await?;
+        let input = json!({ "id": id, "price": price(&job) });
+        self.call("scoring.rescore", input).await
     }
 
     /// How many jobs the bar names in this view.
@@ -312,7 +334,7 @@ async fn a_run_scores_each_job_once_and_the_scores_are_there_after_a_restart() -
     let started = app.run(json!({}), 3).await?;
     assert_eq!(
         started["run"],
-        json!({ "scored": 0, "total": 3, "waits_for": null, "is_resumed": false })
+        json!({ "scored": 0, "total": 3, "most_usd": cap(&list), "waits_for": null, "is_resumed": false })
     );
     let nothing_left = json!({ "missing": null, "run": null, "ended": null });
     assert_eq!(app.settled().await?, nothing_left);
@@ -343,15 +365,14 @@ async fn a_run_scores_each_job_once_and_the_scores_are_there_after_a_restart() -
         })
     );
     let paid = "SELECT count(*) FROM llm_calls JOIN operations ON operations.id = operation_id
-        WHERE llm_calls.kind = 'score' AND cost_usd = 0.0042 AND job_id IS NOT NULL";
+        WHERE llm_calls.kind = 'score' AND cost_usd = 0.0004 AND job_id IS NOT NULL";
     assert_eq!(app.count(paid).await?, 3);
 
     let app = app.restarted().await?;
     assert_eq!(app.list(json!({})).await?, list);
     assert_eq!(app.job("High 92").await?, high);
     assert_eq!(app.run(json!({}), 100).await?, nothing_left);
-    app.call("scoring.rescore", json!({ "id": high["id"] }))
-        .await?;
+    app.rescore(&high["id"]).await?;
     app.settled().await?;
     assert_eq!(app.asked().len(), 3);
     Ok(())
@@ -435,8 +456,7 @@ async fn a_large_edit_of_the_resume_makes_scores_old_and_small_ones_do_only_once
     assert_eq!(old["fit"]["out_of_date"], "resume");
 
     app.seam.move_wall(DAY);
-    app.call("scoring.rescore", json!({ "id": old["id"] }))
-        .await?;
+    app.rescore(&old["id"]).await?;
     app.settled().await?;
     let new = app.job("Engineer 80").await?;
     assert_eq!(new["fit"]["out_of_date"], Value::Null);
@@ -452,7 +472,7 @@ async fn a_failed_job_names_its_error_and_the_others_get_their_scores() -> Outco
     let ended = app.settled().await?;
     assert_eq!(
         ended["ended"],
-        json!({ "scored": 2, "left": 1, "by": null, "error": "score_unparseable" })
+        json!({ "scored": 2, "left": 1, "error": "score_unparseable" })
     );
     let list = app.list(json!({})).await?;
     let rows: Vec<_> = (0..3)
@@ -484,19 +504,21 @@ async fn a_failed_job_names_its_error_and_the_others_get_their_scores() -> Outco
     assert_eq!(app.asked().len(), 5, "3 tries for the broken job");
     let given_up = app.call("scoring.status", json!({})).await?;
     assert_eq!(given_up["ended"], Value::Null, "no press scores it again");
-    let unscored = json!({ "jobs": 1, "error": "score_unparseable" });
-    let gave_up = async |view: Value| app.list(view).await.map(|list| list["gave_up"].clone());
+    let unscored = json!([1, "score_unparseable"]);
+    let gave_up = async |view: Value| app.list(view).await.map(|list| gave_up(&list));
     assert_eq!(gave_up(json!({})).await?, unscored);
-    assert_eq!(gave_up(json!({ "search": "engineer" })).await?, Value::Null);
+    assert_eq!(
+        gave_up(json!({ "search": "engineer" })).await?,
+        json!([0, null])
+    );
 
     app.fake.script(scored(55));
-    app.call("scoring.rescore", json!({ "id": broken["id"] }))
-        .await?;
+    app.rescore(&broken["id"]).await?;
     app.settled().await?;
     let fixed = app.job("Broken").await?;
     assert_eq!(fixed["fit"]["score"], 55);
     assert_eq!(fixed["score_error"], Value::Null);
-    assert_eq!(gave_up(json!({})).await?, Value::Null);
+    assert_eq!(gave_up(json!({})).await?, json!([0, null]));
     Ok(())
 }
 
@@ -513,7 +535,7 @@ async fn an_error_that_no_wait_can_mend_stops_the_run_and_uses_up_no_try() -> Ou
         let stopped = app.settled().await?;
         assert_eq!(
             stopped["ended"],
-            json!({ "scored": 0, "left": 40, "by": null, "error": "key_missing" })
+            json!({ "scored": 0, "left": 40, "error": "key_missing" })
         );
         assert_eq!(app.named(json!({})).await?, 40);
     }
@@ -589,17 +611,13 @@ async fn with_no_resume_or_no_model_nothing_is_queued_and_the_status_says_what_i
     let app = App::empty().await?;
     app.keep(&["Engineer 80"]).await?;
     let id = app.job("Engineer 80").await?["id"].clone();
-    let one = json!({ "id": id });
     let missing = |status: Value| status["missing"].clone();
     assert_eq!(
         missing(app.call("scoring.status", json!({})).await?),
         "resume"
     );
     assert_eq!(code(app.run(json!({}), 1).await), Some(ErrorCode::NoResume));
-    assert_eq!(
-        code(app.call("scoring.rescore", one.clone()).await),
-        Some(ErrorCode::NoResume)
-    );
+    assert_eq!(code(app.rescore(&id).await), Some(ErrorCode::NoResume));
 
     app.save(RESUME).await?;
     assert_eq!(
@@ -607,10 +625,7 @@ async fn with_no_resume_or_no_model_nothing_is_queued_and_the_status_says_what_i
         "model"
     );
     assert_eq!(code(app.run(json!({}), 1).await), Some(ErrorCode::NoModel));
-    assert_eq!(
-        code(app.call("scoring.rescore", one).await),
-        Some(ErrorCode::NoModel)
-    );
+    assert_eq!(code(app.rescore(&id).await), Some(ErrorCode::NoModel));
     let queued = app
         .call("operations.list", json!({ "kind": "score" }))
         .await?;
@@ -635,7 +650,7 @@ async fn stop_ends_the_calls_that_run_and_the_queue_and_leaves_no_error_on_a_job
     let stopped = app.settled().await?;
     assert_eq!(
         stopped["ended"],
-        json!({ "scored": 0, "left": 6, "by": "user", "error": null })
+        json!({ "scored": 0, "left": 6, "error": "cancelled" })
     );
     let ended = json!({ "kind": "score", "states": ["cancelled"] });
     assert_eq!(app.call("operations.list", ended).await?["total"], 6);
@@ -658,7 +673,7 @@ async fn an_app_that_dies_in_a_run_goes_on_with_the_queue_and_asks_for_the_lost_
     assert_eq!(goes_on["run"]["is_resumed"], true, "{goes_on}");
     assert_eq!(
         app.settled().await?["ended"],
-        json!({ "scored": 2, "left": 4, "by": "quit", "error": null })
+        json!({ "scored": 2, "left": 4, "error": null })
     );
     let list = app.list(json!({})).await?;
     let scores: Vec<_> = (0..6)
@@ -682,7 +697,7 @@ async fn a_job_the_user_asks_for_goes_ahead_of_the_run_it_waits_in() -> Outcome 
     app.run(json!({}), 6).await?;
     held.reached().await?;
     let id = app.job("F 6").await?["id"].clone();
-    let asked = app.call("scoring.rescore", json!({ "id": id })).await?;
+    let asked = app.rescore(&id).await?;
     assert!(asked["scoring"].is_string() || asked["fit"]["score"] == 6);
     let one = app.until(|status| status["run"]["scored"] == 1).await?;
     assert_eq!(one["run"]["total"], 6);
@@ -704,7 +719,7 @@ async fn a_job_that_can_not_be_judged_or_is_no_longer_wanted_costs_nothing() -> 
         .write(move |db| jobs::insert(db, &short, NOW))
         .await?;
     let id = app.job("Short 7").await?["id"].clone();
-    let rescore = |id: Value| app.call("scoring.rescore", json!({ "id": id }));
+    let rescore = async |id: Value| app.rescore(&id).await;
     assert_eq!(code(rescore(id).await), Some(ErrorCode::InvalidInput));
     assert_eq!(
         code(rescore(json!("nobody")).await),
@@ -815,7 +830,7 @@ async fn a_job_that_goes_under_left_out_while_it_waits_costs_nothing_unless_the_
     for id in &ids {
         app.mark(id, Some("place"), false).await?;
     }
-    app.call("scoring.rescore", json!({ "id": ids[1] })).await?;
+    app.rescore(&json!(ids[1])).await?;
     held.release()?;
     assert_eq!(app.settled().await?["ended"], Value::Null);
     let mut asked = app.asked();
@@ -879,13 +894,14 @@ async fn r6_26_a_press_scores_the_jobs_it_names_and_no_job_that_came_since() -> 
     let app = App::with(&["Engineer 80", "Trashed 70", "Designer 60"]).await?;
     app.call("settings.update", json!({ "scoring_cap": 1 }))
         .await?;
-    let mut named = names(&app.list(json!({})).await?);
+    let bar = app.list(json!({})).await?;
+    let mut named = names(&bar);
     assert_eq!(named.len(), 3);
     named.extend(named.clone());
     named.push("nobody".to_owned());
     app.keep(&["Newer 95"]).await?;
     app.call("jobs.trash", json!({ "id": named[1] })).await?;
-    let started = app.call("scoring.run", json!({ "jobs": named })).await?;
+    let started = app.press(&named, &bar).await?;
     assert_eq!(started["run"]["total"], 2, "each job once");
     assert_eq!(app.settled().await?["ended"], Value::Null);
     assert_eq!(app.asked(), ["Engineer 80", "Designer 60"]);
@@ -928,7 +944,9 @@ async fn r6_26_a_job_that_a_run_tries_twice_counts_once() -> Outcome {
     app.run(json!({}), 2).await?;
     reached.await?;
     app.fake.script(scored(55));
-    let again = app.run(json!({}), 1).await?;
+    let broken = app.job("Broken").await?;
+    app.rescore(&broken["id"]).await?;
+    let again = app.call("scoring.status", json!({})).await?;
     assert_eq!(again["run"]["total"], 2);
     go.send(()).map_err(|()| "the server let go of the reply")?;
     assert_eq!(app.settled().await?["ended"], Value::Null);
@@ -963,7 +981,7 @@ async fn r6_26_a_run_stops_when_its_work_moves_to_another_provider() -> Outcome 
     let moved = app.settled().await?;
     assert_eq!(
         moved["ended"],
-        json!({ "scored": 4, "left": 2, "by": null, "error": "provider_changed" })
+        json!({ "scored": 4, "left": 2, "error": "provider_changed" })
     );
     assert_eq!(other.requests().len(), 0, "no press named its price");
     assert_eq!(app.asked().len(), 4);
@@ -988,23 +1006,25 @@ async fn r6_26_a_run_that_waits_for_a_used_up_plan_does_not_go_on_with_another_p
     let moved = app.settled().await?;
     assert_eq!(
         moved["ended"],
-        json!({ "scored": 0, "left": 3, "by": null, "error": "provider_changed" })
+        json!({ "scored": 0, "left": 3, "error": "provider_changed" })
     );
     assert_eq!((other.requests().len(), app.asked().len()), (0, asked));
     Ok(())
 }
 
 #[tokio::test]
-async fn r6_26_a_run_goes_on_with_another_model_of_its_provider() -> Outcome {
+async fn r6_26_a_run_stops_when_its_work_moves_to_another_model_of_its_provider() -> Outcome {
     let app = App::with(&["A 1", "B 2", "C 3", "D 4", "E 5"]).await?;
     let mut held = app.hold_4();
     app.run(json!({}), 5).await?;
     held.reached().await?;
-    let model = json!({ "kind": "score", "provider": "openrouter", "model": "another-model" });
-    app.call("llm.routes.set", model).await?;
+    app.scores_with(DEAREST).await?;
     held.release()?;
-    assert_eq!(app.settled().await?["ended"], Value::Null);
-    assert_eq!(app.asked().len(), 5);
+    assert_eq!(
+        app.settled().await?["ended"],
+        json!({ "scored": 4, "left": 1, "error": "provider_changed" })
+    );
+    assert_eq!(app.asked().len(), 4);
     Ok(())
 }
 
@@ -1015,7 +1035,7 @@ async fn r6_26_a_run_whose_key_was_refused_says_so() -> Outcome {
     app.run(json!({}), 3).await?;
     assert_eq!(
         app.settled().await?["ended"],
-        json!({ "scored": 0, "left": 3, "by": null, "error": "auth_failed" })
+        json!({ "scored": 0, "left": 3, "error": "auth_failed" })
     );
     Ok(())
 }
@@ -1034,7 +1054,7 @@ async fn r6_26_a_run_with_2_errors_names_the_one_of_the_most_jobs() -> Outcome {
         app.run(json!({}), 3).await?;
         assert_eq!(
             app.settled().await?["ended"],
-            json!({ "scored": 0, "left": 3, "by": null, "error": most })
+            json!({ "scored": 0, "left": 3, "error": most })
         );
     }
     Ok(())
@@ -1056,7 +1076,7 @@ async fn r6_26_the_error_that_ended_a_run_comes_before_one_that_more_jobs_got() 
     go.send(()).map_err(|()| "the server let go of the reply")?;
     assert_eq!(
         app.settled().await?["ended"],
-        json!({ "scored": 0, "left": 4, "by": null, "error": "provider_changed" })
+        json!({ "scored": 0, "left": 4, "error": "provider_changed" })
     );
     Ok(())
 }
@@ -1078,8 +1098,8 @@ async fn r6_26_what_is_left_of_a_run_is_what_a_press_would_score() -> Outcome {
     app.call("scoring.stop", json!({})).await?;
     assert_eq!(
         app.settled().await?["ended"],
-        json!({ "scored": 1, "left": 4, "by": "user", "error": null }),
-        "A 1 has its score, and Tracked 6 is in Applications"
+        json!({ "scored": 1, "left": 5, "error": "cancelled" }),
+        "A 1 has its score, and the other 5 that the press named have none"
     );
     Ok(())
 }
@@ -1091,21 +1111,350 @@ async fn r6_26_the_jobs_with_no_score_after_3_tries_are_counted_only_in_sight() 
     app.call("settings.update", json!({ "scoring_cap": 1 }))
         .await?;
     let open = json!({ "shows_older": true });
-    let gave_up = async |view: &Value| {
-        app.list(view.clone())
-            .await
-            .map(|list| list["gave_up"].clone())
-    };
+    let gave_up = async |view: &Value| app.list(view.clone()).await.map(|list| gave_up(&list));
     for tries in 1..=3 {
-        assert_eq!(gave_up(&open).await?, Value::Null, "before try {tries}");
+        assert_eq!(
+            gave_up(&open).await?,
+            json!([0, null]),
+            "before try {tries}"
+        );
         app.run(open.clone(), 2).await?;
         app.settled().await?;
     }
-    let of = |jobs: u32| json!({ "jobs": jobs, "error": "score_unparseable" });
+    let of = |jobs: u32| json!([jobs, "score_unparseable"]);
     assert_eq!(gave_up(&json!({})).await?, of(1));
     assert_eq!(gave_up(&open).await?, of(2));
     let id = app.job("Broken older").await?["id"].clone();
     app.call("jobs.trash", json!({ "id": id })).await?;
     assert_eq!(gave_up(&open).await?, of(1));
+    Ok(())
+}
+
+const DEAREST: &str = "anthropic/claude-fable-5.2";
+
+/// The dollars that the bar names for a press on all jobs of the list.
+fn cap(list: &Value) -> f64 {
+    let each = list["price"]["each_usd"].as_f64().unwrap_or_default();
+    each * f64::from(u32::try_from(names(list).len()).unwrap_or_default())
+}
+
+/// A reply that stops with `stop` and costs `usd`.
+fn ending(text: &str, stop: &str, usd: f64) -> Reply {
+    let word = json!({ "model": "a-model-2026", "choices": [{ "delta": { "content": text } }] });
+    let end = json!({
+        "model": "a-model-2026",
+        "choices": [{ "delta": {}, "finish_reason": stop }],
+        "usage": { "prompt_tokens": 5000, "completion_tokens": 800, "cost": usd },
+    });
+    Reply::stream().chunk(format!("data: {word}\n\ndata: {end}\n\ndata: [DONE]\n\n"))
+}
+
+impl App {
+    /// With the dearest model of the price list, both spend limits off, and jobs scored 1 at a time.
+    async fn dear(titles: &[&str]) -> Result<Self, Box<dyn Error>> {
+        let app = Self::with(titles).await?;
+        let no_limit = json!({
+            "scoring_cap": 1, "spend_limit_day_usd": null, "spend_limit_month_usd": null,
+        });
+        app.call("settings.update", no_limit).await?;
+        app.scores_with(DEAREST).await?;
+        Ok(app)
+    }
+
+    async fn scores_with(&self, model: &str) -> Result<Value, CoreError> {
+        let route = json!({ "kind": "score", "provider": "openrouter", "model": model });
+        self.call("llm.routes.set", route).await
+    }
+
+    /// Lets the clock run until the run ends by itself, for 31 hours at most.
+    async fn ends_by_itself(&self) -> Result<Value, Box<dyn Error>> {
+        for _ in 0..31 * 60 {
+            for _ in 0..50 {
+                let status = self.call("scoring.status", json!({})).await?;
+                if status["run"].is_null() {
+                    return Ok(status["ended"].clone());
+                }
+                tokio::task::yield_now().await;
+            }
+            self.seam.run(Duration::from_mins(1));
+        }
+        Err(format!("the run goes on after {} calls", self.asked().len()).into())
+    }
+
+    async fn spent(&self) -> Result<f64, StoreError> {
+        let sql = "SELECT total(cost_usd) FROM llm_calls WHERE kind = 'score'";
+        let read =
+            move |db: &findsyoujobs_store::Connection| Ok(db.query_row(sql, [], |row| row.get(0))?);
+        self.ctx.store.read(read).await
+    }
+}
+
+#[tokio::test]
+async fn r6_26_answers_that_use_every_token_the_app_allows_cost_no_more_than_the_bar_named()
+-> Outcome {
+    let app = App::dear(&["A 1", "B 2", "C 3"]).await?;
+    app.fake.otherwise(|request| {
+        let body = request.json().unwrap_or_default();
+        let allowed = body["max_tokens"].as_f64().unwrap_or(f64::MAX);
+        ending("I think", "length", (5_000.0 * 8.0 + allowed * 40.0) / 1e6)
+    });
+    let named = cap(&app.list(json!({})).await?);
+    app.run(json!({}), 3).await?;
+    let ended = app.ends_by_itself().await?;
+    let spent = app.spent().await?;
+    println!(
+        "a long answer: named ${named:.4}, spent ${spent:.4}, {} calls",
+        app.asked().len()
+    );
+    assert!(spent <= named, "${spent} of ${named}");
+    assert_eq!((&ended["scored"], &ended["left"]), (&json!(0), &json!(3)));
+    Ok(())
+}
+
+#[tokio::test]
+async fn r6_26_empty_answers_cost_no_more_than_the_bar_named_and_the_run_ends_by_itself() -> Outcome
+{
+    for jobs in [1, 3, 10] {
+        let titles: Vec<_> = (0..jobs)
+            .map(|number| format!("Engineer {number}"))
+            .collect();
+        let titles: Vec<_> = titles.iter().map(String::as_str).collect();
+        let app = App::dear(&titles).await?;
+        app.fake.otherwise(|_| ending("", "stop", 0.07));
+        let named = cap(&app.list(json!({})).await?);
+        app.run(json!({}), jobs).await?;
+        let ended = app.ends_by_itself().await;
+        let spent = app.spent().await?;
+        println!(
+            "empty answers, {jobs} jobs: named ${named:.4}, spent ${spent:.4}, {} calls, {ended:?}",
+            app.asked().len()
+        );
+        assert!(spent <= named, "{jobs} jobs: ${spent} of ${named}");
+        let ended = ended?;
+        assert_eq!(
+            (&ended["scored"], &ended["left"]),
+            (&json!(0), &json!(jobs))
+        );
+        assert_eq!(
+            app.named(json!({})).await?,
+            jobs,
+            "the next press can take them"
+        );
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn r6_26_a_press_makes_no_call_with_another_provider_or_model_than_the_bar_showed() -> Outcome
+{
+    for (what, other_provider) in [("another provider", true), ("another model", false)] {
+        let app = App::with(&["A 1", "B 2"]).await?;
+        let bar = app.list(json!({})).await?;
+        let other = match other_provider {
+            true => Some(app.moves_to_another_provider().await?),
+            false => app.scores_with(DEAREST).await.map(|_| None)?,
+        };
+        app.press(&names(&bar), &bar).await?;
+        let ended = app.settled().await?["ended"].clone();
+        let elsewhere = other.map_or(0, |other| other.requests().len());
+        println!(
+            "{what}: {} and {elsewhere} calls, {ended}",
+            app.asked().len()
+        );
+        assert_eq!((app.asked().len(), elsewhere), (0, 0), "{what}");
+        assert_eq!(
+            ended,
+            json!({ "scored": 0, "left": 2, "error": "provider_changed" }),
+            "{what}"
+        );
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn r6_26_a_crash_after_a_score_and_before_its_operation_ends_loses_no_job_from_the_count()
+-> Outcome {
+    let app = App::with(&["A 1", "B 2", "C 3", "D 4"]).await?;
+    let mut held = app.hold_4();
+    app.run(json!({}), 4).await?;
+    held.reached().await?;
+    let first = held.go.remove(0);
+    first
+        .send(())
+        .map_err(|()| "the server let go of the reply")?;
+    app.until(|status| status["run"]["scored"] == 1).await?;
+    app.ctx
+        .store
+        .write(|db| {
+            Ok(db.execute(
+                "UPDATE operations SET state = 'running', result = NULL, finished_at = NULL,
+                    finished_running_ms = NULL WHERE kind = 'score' AND state = 'succeeded'",
+                [],
+            )?)
+        })
+        .await?;
+    let app = app.restarted().await?;
+    assert_eq!(
+        app.settled().await?["ended"],
+        json!({ "scored": 1, "left": 3, "error": null })
+    );
+    assert_eq!(app.named(json!({})).await?, 3);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r6_26_a_job_that_failed_is_offered_again_only_after_its_run() -> Outcome {
+    let app = App::with(&["Broken", "B 2"]).await?;
+    app.call("settings.update", json!({ "scoring_cap": 1 }))
+        .await?;
+    app.fake.script(streamed("I can't score this job."));
+    let (reply, reached, go) = Reply::stream().hold();
+    app.fake.script(streamed_after(reply, &text_of(50)));
+    let bar = app.list(json!({})).await?;
+    app.press(&names(&bar), &bar).await?;
+    reached.await?;
+    assert_eq!(app.named(json!({})).await?, 0, "its own run goes on");
+    app.press(&names(&bar), &bar).await?;
+    go.send(()).map_err(|()| "the server let go of the reply")?;
+    app.settled().await?;
+    assert_eq!(app.asked(), ["Broken", "B 2"]);
+    assert_eq!(app.named(json!({})).await?, 1);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r6_26_a_job_that_became_an_application_after_the_bar_named_it_costs_nothing() -> Outcome {
+    let app = App::with(&["Tracked 1", "B 2"]).await?;
+    let bar = app.list(json!({})).await?;
+    let tracked = app.job("Tracked 1").await?;
+    let application = json!({
+        "title": "Tracked 1", "company": "Acme", "stage": "applied", "applied_at": NOW,
+        "url": tracked["url"], "notes": null,
+    });
+    app.call("applications.add_manual", application).await?;
+    let pressed = app.press(&names(&bar), &bar).await?;
+    assert_eq!(pressed["run"]["total"], 1);
+    app.settled().await?;
+    assert_eq!(app.asked(), ["B 2"]);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r6_26_the_price_covers_each_byte_of_the_longest_prompt_and_every_token_of_the_answer()
+-> Outcome {
+    let short = "Build it. ".repeat(30);
+    let dear = (10.0, 40.0);
+    for (what, model, description, (input, output)) in [
+        ("words", DEAREST, short, dear),
+        (
+            "3 bytes a letter",
+            DEAREST,
+            "हम एक इंजीनियर खोज रहे हैं। ".repeat(30),
+            dear,
+        ),
+        (
+            "a long prompt",
+            "anthropic/claude-haiku-5.5",
+            "Build it. ".repeat(12_000),
+            (0.625, 2.5),
+        ),
+    ] {
+        let app = App::with(&["A 1"]).await?;
+        app.scores_with(model).await?;
+        let long = posting("Long 2", NOW, &description);
+        let keep = move |db: &_| jobs::insert(db, &long, NOW).map(drop);
+        app.ctx.store.write(keep).await?;
+        let list = app.list(json!({})).await?;
+        app.run(json!({}), 2).await?;
+        app.settled().await?;
+        let requests = app.fake.requests();
+        let request = requests.iter().find(|request| title(request) == "Long 2");
+        let body = request.ok_or("no call for the long job")?.json()?;
+        let texts = [0, 1].map(|at| body["messages"][at]["content"].as_str().map_or(0, str::len));
+        let bytes = f64::from(u32::try_from(texts[0] + texts[1])?);
+        let answer = body["max_tokens"].as_f64().ok_or("no limit")? * output;
+        let worst = (bytes * input + answer) / 1e6;
+        let each = list["price"]["each_usd"].as_f64().ok_or("no price")?;
+        assert!(each >= worst, "{what}: ${each} for ${worst}");
+        assert!(
+            each < worst + 200.0 * input / 1e6,
+            "{what}: ${each} for ${worst}"
+        );
+        assert_eq!(list["price"]["model"], model);
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn r6_26_a_model_that_no_price_list_has_gets_1_paid_call_for_each_job() -> Outcome {
+    let app = App::dear(&["A 1", "B 2", "C 3"]).await?;
+    app.scores_with("a-maker/a-model").await?;
+    app.fake.otherwise(|_| ending("", "stop", 0.07));
+    let bar = app.list(json!({})).await?;
+    assert_eq!(bar["price"]["each_usd"], Value::Null);
+    let started = app.press(&names(&bar), &bar).await?;
+    assert_eq!(started["run"]["most_usd"], Value::Null);
+    let ended = app.ends_by_itself().await?;
+    assert_eq!((&ended["scored"], &ended["left"]), (&json!(0), &json!(3)));
+    assert_eq!(app.asked().len(), 3);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r6_26_a_job_scored_by_itself_costs_no_more_than_its_card_named() -> Outcome {
+    let app = App::dear(&["A 1"]).await?;
+    app.fake.otherwise(|_| ending("", "stop", 0.07));
+    let job = app.job("A 1").await?;
+    let named = job["price"]["each_usd"].as_f64().ok_or("no price")?;
+    app.rescore(&job["id"]).await?;
+    app.ends_by_itself().await?;
+    let spent = app.spent().await?;
+    assert!(spent <= named, "${spent} of ${named}");
+    assert_eq!(app.job("A 1").await?["score_error"], "empty_reply");
+    Ok(())
+}
+
+#[tokio::test]
+async fn r6_26_a_run_with_a_failed_job_that_a_quit_cuts_says_so_and_stays_resumed() -> Outcome {
+    let app = App::with(&["Broken", "B 2", "C 3"]).await?;
+    app.keep_1("Older 40", 40).await?;
+    app.call("settings.update", json!({ "scoring_cap": 1 }))
+        .await?;
+    app.fake.script(streamed("I can't score this job."));
+    let (reply, reached, _go) = Reply::stream().hold();
+    app.fake.script(reply);
+    let (reply, reached_after, go) = Reply::stream().hold();
+    app.fake.script(streamed_after(reply, &text_of(50)));
+    app.run(json!({}), 3).await?;
+    reached.await?;
+    let app = app.restarted().await?;
+    reached_after.await?;
+    let joined = app.run(json!({ "shows_older": true }), 10).await?;
+    assert_eq!(joined["run"]["total"], 4);
+    assert_eq!(joined["run"]["is_resumed"], true, "{joined}");
+    go.send(()).map_err(|()| "the server let go of the reply")?;
+    assert_eq!(
+        app.settled().await?["ended"],
+        json!({ "scored": 2, "left": 2, "error": null })
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn r6_26_a_run_with_a_failed_job_that_the_user_stops_was_cancelled() -> Outcome {
+    let app = App::with(&["Broken", "Broken too", "B 2"]).await?;
+    app.call("settings.update", json!({ "scoring_cap": 1 }))
+        .await?;
+    app.fake.script(streamed("I can't score this job."));
+    app.fake.script(streamed("I can't score this job."));
+    let (reply, reached, _go) = Reply::stream().hold();
+    app.fake.script(reply);
+    app.run(json!({}), 3).await?;
+    reached.await?;
+    app.call("scoring.stop", json!({})).await?;
+    assert_eq!(
+        app.settled().await?["ended"],
+        json!({ "scored": 0, "left": 3, "error": "cancelled" })
+    );
     Ok(())
 }

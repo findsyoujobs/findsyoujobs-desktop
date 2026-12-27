@@ -55,12 +55,8 @@ export function placeOf({ reason }: Hold): Place {
   return isLimit(reason) ? "usage" : "models";
 }
 
-const ways = { usage: "holds.raise", models: "discover.score.add_model", resume: "discover.score.add_resume" } as const;
-
-/** The words of the button that opens a place. */
-export function opens({ t }: Pick<Ready, "t">, place: keyof typeof ways): string {
-  return t(ways[place]);
-}
+/** The words of the button that opens each place. */
+export const ways = { usage: "holds.raise", models: "discover.score.add_model", resume: "discover.score.add_resume" } as const;
 
 function identity({ reason, provider, model, detail, until }: Hold): string {
   return JSON.stringify([reason, provider, model, detail, isLimit(reason) ? until : null]);
@@ -69,8 +65,7 @@ function identity({ reason, provider, model, detail, until }: Hold): string {
 type Open = (place: Place) => void;
 type StripProps = { shell: Ready; isWarning?: boolean; title: string; line: string; place: Place; open: Open; hide: () => void };
 
-function Strip({ shell, isWarning = false, title, line, place, open, hide }: StripProps) {
-  const { t } = shell;
+function Strip({ shell: { t }, isWarning = false, title, line, place, open, hide }: StripProps) {
   const ink = isWarning ? "text-warnInk" : "text-bad";
   return (
     <div role="alert" className={`flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-[18px] py-2.5 ${isWarning ? "bg-warnSoft" : "bg-badSoft"}`}>
@@ -81,7 +76,7 @@ function Strip({ shell, isWarning = false, title, line, place, open, hide }: Str
         <strong className={`font-extrabold ${ink}`}>{title}</strong> {line}
       </p>
       <button type="button" onClick={() => open(place)} className="min-h-[34px] shrink-0 rounded-[9px] bg-acc px-3.5 text-[13px] font-bold text-white">
-        {opens(shell, place)}
+        {t(ways[place])}
       </button>
       <button type="button" aria-label={t("holds.hide")} title={t("holds.hide")} onClick={hide} className="grid size-[34px] shrink-0 place-items-center rounded-[9px] text-ink2">
         <Icon name="x" size={16} />

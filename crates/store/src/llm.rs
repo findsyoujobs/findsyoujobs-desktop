@@ -48,6 +48,16 @@ const FORGET_ANSWERS: &str = "UPDATE llm_calls SET request_hash = NULL, answer =
         AND operation_id IN (SELECT id FROM operations WHERE finished_at IS NOT NULL)";
 const CALL_OF: &str = "SELECT model, cost_usd, cost_source FROM llm_calls WHERE operation_id = ?1
     ORDER BY created_at DESC, id DESC LIMIT 1";
+/// The calls of the run of operation `?1` and the next one, which costs `?4` at most, and then the price of its press.
+/// A call that nobody knows the cost of counts as the dearest one. With no price, each paid call counts as 1.
+const SPENT_WITH: &str = "WITH run AS (
+        SELECT id, input ->> '$.price.each_usd' AS each_usd FROM operations
+        WHERE batch_id = (SELECT batch_id FROM operations WHERE id = ?1)
+            AND input ->> '$.price.provider' = ?2 AND input ->> '$.price.model' = ?3)
+    SELECT ifnull(?4, 1) + (SELECT total(iif(?4 IS NULL, ifnull(cost_usd > 0, 1),
+                ifnull(cost_usd, max(each_usd, ?4))))
+            FROM run JOIN llm_calls ON operation_id = run.id),
+        (SELECT total(iif(?4 IS NULL, 1, each_usd)) FROM run)";
 const UNSETTLED: &str = "SELECT id, provider FROM llm_calls WHERE state = 'sent'";
 
 pub(crate) const STATEMENTS: &[&str] = &[
@@ -72,6 +82,7 @@ pub(crate) const STATEMENTS: &[&str] = &[
     ANSWER_TO,
     FORGET_ANSWERS,
     CALL_OF,
+    SPENT_WITH,
     UNSETTLED,
 ];
 
@@ -327,6 +338,18 @@ pub fn call_of(db: &Connection, operation_id: &str) -> Result<Option<CallOf>, St
         })
     });
     Ok(row.optional()?)
+}
+
+/// What the run of a call would cost at most after it, and the most that the press named. `next_usd` is the most that
+/// the call can cost, or `None` when no price list has its model. Both numbers then count calls.
+pub fn spent_with(
+    db: &Connection,
+    operation_id: &str,
+    call: &Sent,
+    next_usd: Option<f64>,
+) -> Result<(f64, f64), StoreError> {
+    let input = (operation_id, &call.provider, &call.model, next_usd);
+    Ok(db.query_row(SPENT_WITH, input, |row| Ok((row.get(0)?, row.get(1)?)))?)
 }
 
 /// Ends each call that is still `sent` with the end that `end_of` gives for its provider.
