@@ -252,9 +252,16 @@ impl App {
         assert_eq!(counts["counts"]["all"], listed.len());
         assert_eq!(counts["counts"]["left_out"], missed.len());
         assert_eq!(counts["unfiltered"], listed.len());
-        assert_eq!(counts["to_score"], listed.len());
+        assert_eq!(
+            counts["to_score"].as_array().map(Vec::len),
+            Some(listed.len())
+        );
         let left_out = self.call("jobs.list", json!({ "tab": "left_out" }));
-        assert_eq!(left_out.await?["to_score"], 0, "a score costs money");
+        assert_eq!(
+            left_out.await?["to_score"],
+            json!([]),
+            "a score costs money"
+        );
         Ok((listed, missed))
     }
 }

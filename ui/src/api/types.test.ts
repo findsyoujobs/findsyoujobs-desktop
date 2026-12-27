@@ -64,6 +64,7 @@ test("R1.5: the UI holds each of the core's error codes, and reads each", () => 
     "unknown_reply",
     "cancelled",
     "no_model",
+    "provider_changed",
     "no_resume",
     "address_invalid",
     "key_invalid",

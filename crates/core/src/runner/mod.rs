@@ -39,6 +39,8 @@ pub struct Runner {
     priorities: String,
     store: Arc<Store>,
     clock: Arc<Clock>,
+    /// An operation that is older than this waited through a start of the app.
+    pub(crate) started_at: i64,
     news: Arc<News>,
 }
 
@@ -59,6 +61,7 @@ impl Runner {
             lanes,
             priorities: Value::Object(priorities).to_string(),
             store,
+            started_at: clock.now(),
             clock,
             news: Arc::new(News {
                 events,
@@ -123,23 +126,10 @@ impl Runner {
         requested_by: RequestedBy,
         find: impl FnOnce(&Connection) -> Result<Vec<(Subject, Value)>, StoreError> + Send + 'static,
     ) -> Result<(), CoreError> {
-        self.submit_to_batch(kind, requested_by, |_| Ok(false), find)
-            .await
-    }
-
-    /// The same, but the new operations also join a batch whose operations all ended while `goes_on` says that more
-    /// can come.
-    pub async fn submit_to_batch(
-        &self,
-        kind: &str,
-        requested_by: RequestedBy,
-        goes_on: fn(&Connection) -> Result<bool, StoreError>,
-        find: impl FnOnce(&Connection) -> Result<Vec<(Subject, Value)>, StoreError> + Send + 'static,
-    ) -> Result<(), CoreError> {
         let model = self.new_operation(kind, requested_by, Subject::default(), Value::Null)?;
         self.enqueue(move |db| {
             let batch_id = match ops::last_batch(db, &model.kind)? {
-                Some(batch) if batch.done < batch.total || goes_on(db)? => batch.id,
+                Some(batch) if batch.done < batch.total => batch.id,
                 _ => model.id.clone(),
             };
             let items = find(db)?.into_iter();

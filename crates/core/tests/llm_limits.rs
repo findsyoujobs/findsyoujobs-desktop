@@ -114,8 +114,8 @@ impl App {
     }
 
     async fn score(&self) -> Result<Value, CoreError> {
-        self.call("scoring.run", json!({ "jobs": {}, "most": 1_000 }))
-            .await
+        let named = self.call("jobs.list", json!({})).await?["to_score"].clone();
+        self.call("scoring.run", json!({ "jobs": named })).await
     }
 
     /// Asks where the scoring stands after each event, until `is_there` says so. Only 30 s with no
@@ -462,7 +462,8 @@ async fn r2_33_a_lost_network_holds_the_run_and_is_tried_at_its_times_and_after_
 }
 
 #[tokio::test]
-async fn r3_17_a_hold_stops_its_provider_alone_and_moving_the_work_frees_its_runs() -> Outcome {
+async fn r3_17_a_hold_stops_its_provider_alone_and_moving_the_work_ends_its_scoring_run() -> Outcome
+{
     let app = App::with(4).await?;
     let other = FakeLlm::start().await?;
     other.otherwise(|_| streamed(ANSWER));
@@ -474,6 +475,10 @@ async fn r3_17_a_hold_stops_its_provider_alone_and_moving_the_work_frees_its_run
 
     let route = json!({ "kind": "score", "provider": "local", "model": "a-model" });
     app.call("llm.routes.set", route).await?;
+    let ended = app.settled().await?["ended"].clone();
+    assert_eq!(ended["error"], "provider_changed", "{ended}");
+    assert_eq!((app.fake.requests().len(), other.requests().len()), (1, 0));
+    app.score().await?;
     app.settled().await?;
     assert_eq!(app.scored().await?, 4);
     assert_eq!((app.fake.requests().len(), other.requests().len()), (1, 4));
@@ -553,7 +558,8 @@ async fn r3_17_stop_ends_the_runs_that_wait_for_a_hold() -> Outcome {
     app.seam.run(Duration::from_mins(2));
     assert_eq!(app.holds().await?, Vec::<Value>::new());
     assert!(!app.hears(2).await?);
-    assert_eq!(app.call("jobs.list", json!({})).await?["to_score"], 3);
+    let list = app.call("jobs.list", json!({})).await?;
+    assert_eq!(list["to_score"].as_array().map(Vec::len), Some(3));
     Ok(())
 }
 
@@ -658,6 +664,8 @@ async fn r3_20_a_call_the_user_asks_for_goes_on_at_the_limit_and_so_does_a_free_
     app.call("llm.providers.connect", local).await?;
     let route = json!({ "kind": "score", "provider": "local", "model": "a-model" });
     app.call("llm.routes.set", route).await?;
+    app.settled().await?;
+    app.score().await?;
     app.settled().await?;
     assert_eq!(app.scored().await?, 2);
     Ok(())
@@ -808,7 +816,7 @@ async fn a_zone(start: i64, day_end: i64, month_end: i64) -> Outcome {
 
     app.set(json!({ "spend_limit_month_usd": 1 })).await?;
     let list = app.call("jobs.list", json!({})).await?;
-    assert_eq!(list["to_score"], 0);
+    assert_eq!(list["to_score"], json!([]));
     let usage = app.call("usage.summary", json!({ "by": "day" })).await?;
     assert_eq!(usage["month"]["resets_at"], month_end);
     let day = usage["day"]["spend_usd"].as_f64().ok_or("no spend")?;
@@ -855,7 +863,7 @@ async fn r3_17_a_run_that_waits_says_so_and_its_job_can_not_be_queued_twice() ->
     }
     assert_eq!(states, ["queued", "running", "waiting"]);
     let list = app.call("jobs.list", json!({})).await?;
-    assert_eq!(list["to_score"], 0);
+    assert_eq!(list["to_score"], json!([]));
     assert_eq!(list["jobs"][0]["is_scoring"], true);
     app.score().await?;
     let operations = "SELECT count(*) FROM operations WHERE kind = 'score'";

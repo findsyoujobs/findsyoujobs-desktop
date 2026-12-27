@@ -55,9 +55,11 @@ export function placeOf({ reason }: Hold): Place {
   return isLimit(reason) ? "usage" : "models";
 }
 
+const ways = { usage: "holds.raise", models: "discover.score.add_model", resume: "discover.score.add_resume" } as const;
+
 /** The words of the button that opens a place. */
-export function opens({ t }: Pick<Ready, "t">, place: Place): string {
-  return t(place === "usage" ? "holds.raise" : "discover.score.add_model");
+export function opens({ t }: Pick<Ready, "t">, place: keyof typeof ways): string {
+  return t(ways[place]);
 }
 
 function identity({ reason, provider, model, detail, until }: Hold): string {

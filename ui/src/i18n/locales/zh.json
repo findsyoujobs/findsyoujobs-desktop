@@ -197,12 +197,11 @@
       "cost": "每个职位会调用 1 次你的 AI 模型。",
       "going": "正在评分，{{done}}/{{total}} 个职位",
       "stop": "停止",
-      "stopped": "评分已停止",
       "tally": "已评分：{{scored}}。剩余：{{left}}。",
       "by_user": "你停止了评分。",
       "by_quit": "部分调用期间应用已关闭。",
-      "by_failure": "部分调用没有得出评分。",
-      "joins": "本次扫描的新职位也会评分，每个职位调用 1 次。",
+      "resumed": "应用在这次评分期间关闭过。它只会继续为你要求的职位评分。",
+      "gave_up": "尝试 3 次后仍无评分的职位：{{number}}。打开职位可再试一次，也可以换用其他 AI 模型。",
       "sort_again": "重新排序列表",
       "no_resume": "要为职位评分，应用需要您的简历。",
       "add_resume": "打开我的简历",
@@ -590,7 +589,8 @@
     },
     "all_cost": {
       "per_call": "每次调用的费用很可能不到 {{cost}}，全部加起来不到 {{total}}。",
-      "limit": "如果今天的支出达到 {{limit}}，评分会等待。"
+      "over_day": "这会超出你每天 {{limit}} 的上限。上限内可完成的调用：{{total}} 次中的 {{number}} 次。",
+      "over_month": "这会超出你每月 {{limit}} 的上限。上限内可完成的调用：{{total}} 次中的 {{number}} 次。"
     },
     "open_keys": "打开 {{name}} 的密钥页面",
     "refused": "{{name}} 拒绝了这个密钥。",
@@ -711,6 +711,7 @@
     "unknown_reply": "AI 服务商返回了应用不认识的响应。",
     "cancelled": "此操作已取消。",
     "no_model": "尚未连接 AI 模型。",
+    "provider_changed": "这项工作转到了另一个 AI 服务商，费用可能更高或更低，因此应用停止了它。",
     "no_resume": "应用还没有您的简历。",
     "address_invalid": "应用无法使用这个地址。地址必须以 http:// 或 https:// 开头,且不含密码。",
     "key_invalid": "这个密钥含有空格或密钥中不会出现的字符。请重新复制。",

@@ -93,6 +93,12 @@ fn by_title(request: &Received) -> Reply {
     }
 }
 
+/// The ids of the jobs that the bar names.
+fn names(list: &Value) -> Vec<String> {
+    let ids = list["to_score"].as_array().into_iter().flatten();
+    ids.filter_map(Value::as_str).map(str::to_owned).collect()
+}
+
 fn refused(status: u16) -> Reply {
     Reply::new(status, &[])
         .chunk(json!({ "error": { "code": status, "message": "no" } }).to_string())
@@ -108,8 +114,8 @@ struct App {
     folder: TempDir,
 }
 
-fn core(folder: &Path, secrets: Secrets) -> Result<(Ctx, Seam), Box<dyn Error>> {
-    let (clock, seam) = Clock::seam(NOW, 0);
+fn core(folder: &Path, secrets: Secrets, now: i64) -> Result<(Ctx, Seam), Box<dyn Error>> {
+    let (clock, seam) = Clock::seam(now, 0);
     let ctx = Ctx::new(
         folder.to_owned(),
         Arc::new(Store::open(folder)?),
@@ -127,8 +133,13 @@ fn core(folder: &Path, secrets: Secrets) -> Result<(Ctx, Seam), Box<dyn Error>> 
 }
 
 impl App {
-    async fn on(folder: TempDir, fake: FakeLlm, secrets: Secrets) -> Result<Self, Box<dyn Error>> {
-        let (ctx, seam) = core(folder.path(), secrets)?;
+    async fn on(
+        folder: TempDir,
+        fake: FakeLlm,
+        secrets: Secrets,
+        now: i64,
+    ) -> Result<Self, Box<dyn Error>> {
+        let (ctx, seam) = core(folder.path(), secrets, now)?;
         ctx.runner.recover().await?;
         Ok(Self {
             queue: tokio::spawn(dispatch_loop(ctx.clone())),
@@ -143,7 +154,7 @@ impl App {
     async fn empty() -> Result<Self, Box<dyn Error>> {
         let fake = FakeLlm::start().await?;
         fake.otherwise(by_title);
-        Self::on(TempDir::new()?, fake, Secrets::in_memory()?).await
+        Self::on(TempDir::new()?, fake, Secrets::in_memory()?, NOW).await
     }
 
     /// With a resume, a model that only scores, and 1 job for each title, the first one posted last.
@@ -157,11 +168,12 @@ impl App {
         Ok(app)
     }
 
-    /// Stops the app with its work half done, then starts it again on the same data folder.
+    /// Stops the app with its work half done, then starts it again a day later on the same data folder.
     async fn restarted(self) -> Result<Self, Box<dyn Error>> {
         self.queue.abort();
         self.ctx.store.close()?;
-        Self::on(self.folder, self.fake, self.ctx.secrets.clone()).await
+        let secrets = self.ctx.secrets.clone();
+        Self::on(self.folder, self.fake, secrets, NOW + DAY).await
     }
 
     async fn keep(&self, titles: &[&str]) -> Result<(), StoreError> {
@@ -186,9 +198,16 @@ impl App {
         self.call("resume.save", input).await
     }
 
-    async fn run(&self, jobs: Value, most: u32) -> Result<Value, CoreError> {
-        let input = json!({ "jobs": jobs, "most": most });
-        self.call("scoring.run", input).await
+    /// Presses "Score now" for the first `most` jobs that the bar names in this view.
+    async fn run(&self, view: Value, most: usize) -> Result<Value, CoreError> {
+        let mut named = names(&self.list(view).await?);
+        named.truncate(most);
+        self.call("scoring.run", json!({ "jobs": named })).await
+    }
+
+    /// How many jobs the bar names in this view.
+    async fn named(&self, view: Value) -> Result<usize, CoreError> {
+        Ok(names(&self.list(view).await?).len())
     }
 
     /// Waits for the end of the run, and returns where the scoring stands then.
@@ -288,14 +307,14 @@ fn posting(title: &str, posted_at: i64, description: &str) -> ScannedJob {
 async fn a_run_scores_each_job_once_and_the_scores_are_there_after_a_restart() -> Outcome {
     let app = App::with(&["Low 41", "High 92", "Middle 74"]).await?;
     let list = app.list(json!({})).await?;
-    assert_eq!(list["to_score"], 3);
+    assert_eq!(names(&list).len(), 3);
     assert_eq!(list["jobs"][0]["score"], Value::Null);
     let started = app.run(json!({}), 3).await?;
     assert_eq!(
         started["run"],
-        json!({ "scored": 0, "total": 3, "waits_for": null, "follows_scan": false })
+        json!({ "scored": 0, "total": 3, "waits_for": null, "is_resumed": false })
     );
-    let nothing_left = json!({ "missing": null, "run": null, "stopped_by": null, "ended": null });
+    let nothing_left = json!({ "missing": null, "run": null, "ended": null });
     assert_eq!(app.settled().await?, nothing_left);
 
     assert_eq!(
@@ -303,7 +322,7 @@ async fn a_run_scores_each_job_once_and_the_scores_are_there_after_a_restart() -
         ["High 92", "Middle 74", "Low 41"]
     );
     let list = app.list(json!({})).await?;
-    assert_eq!(list["to_score"], 0);
+    assert_eq!(names(&list).len(), 0);
     assert_eq!(list["jobs"][0]["score"], 92);
     assert_eq!(list["jobs"][0]["is_score_old"], false);
     assert_eq!(list["jobs"][0]["is_scoring"], false);
@@ -342,14 +361,14 @@ async fn a_run_scores_each_job_once_and_the_scores_are_there_after_a_restart() -
 async fn a_run_takes_the_jobs_of_the_filters_and_no_more_than_the_user_agreed_to() -> Outcome {
     let app = App::with(&["Rust 60", "Rust 61", "Rust 62", "Sales 63"]).await?;
     let rust = json!({ "search": "rust", "limit": 1 });
-    assert_eq!(app.list(rust.clone()).await?["to_score"], 3);
+    assert_eq!(app.named(rust.clone()).await?, 3);
     app.run(rust.clone(), 2).await?;
     app.settled().await?;
     let mut asked = app.asked();
     asked.sort_unstable();
     assert_eq!(asked, ["Rust 60", "Rust 61"]);
-    assert_eq!(app.list(rust).await?["to_score"], 1);
-    assert_eq!(app.list(json!({})).await?["to_score"], 2);
+    assert_eq!(app.named(rust).await?, 1);
+    assert_eq!(app.named(json!({})).await?, 2);
     app.run(json!({}), 0).await?;
     app.settled().await?;
     assert_eq!(app.asked().len(), 2);
@@ -401,7 +420,7 @@ async fn a_large_edit_of_the_resume_makes_scores_old_and_small_ones_do_only_once
     app.save(moved).await?;
     let half = format!("{moved}\n- {}", "a".repeat(200));
     app.save(&half).await?;
-    assert_eq!(app.list(json!({})).await?["to_score"], 0);
+    assert_eq!(app.named(json!({})).await?, 0);
     assert_eq!(
         app.job("Engineer 80").await?["fit"]["out_of_date"],
         Value::Null
@@ -409,7 +428,7 @@ async fn a_large_edit_of_the_resume_makes_scores_old_and_small_ones_do_only_once
 
     app.save(&format!("{half}\n- {}", "b".repeat(200))).await?;
     let list = app.list(json!({})).await?;
-    assert_eq!(list["to_score"], 1);
+    assert_eq!(names(&list).len(), 1);
     assert_eq!(list["jobs"][0]["score"], 80);
     assert_eq!(list["jobs"][0]["is_score_old"], true);
     let old = app.job("Engineer 80").await?;
@@ -431,10 +450,9 @@ async fn a_failed_job_names_its_error_and_the_others_get_their_scores() -> Outco
     let app = App::with(&["Engineer 80", "Broken", "Designer 60"]).await?;
     app.run(json!({}), 3).await?;
     let ended = app.settled().await?;
-    assert_eq!(ended["stopped_by"], Value::Null);
     assert_eq!(
         ended["ended"],
-        json!({ "scored": 2, "left": 1, "by": null })
+        json!({ "scored": 2, "left": 1, "by": null, "error": "score_unparseable" })
     );
     let list = app.list(json!({})).await?;
     let rows: Vec<_> = (0..3)
@@ -459,13 +477,17 @@ async fn a_failed_job_names_its_error_and_the_others_get_their_scores() -> Outco
     );
 
     for left in [1, 1, 0] {
-        assert_eq!(app.list(json!({})).await?["to_score"], left);
+        assert_eq!(app.named(json!({})).await?, left);
         app.run(json!({}), 1).await?;
         app.settled().await?;
     }
     assert_eq!(app.asked().len(), 5, "3 tries for the broken job");
     let given_up = app.call("scoring.status", json!({})).await?;
     assert_eq!(given_up["ended"], Value::Null, "no press scores it again");
+    let unscored = json!({ "jobs": 1, "error": "score_unparseable" });
+    let gave_up = async |view: Value| app.list(view).await.map(|list| list["gave_up"].clone());
+    assert_eq!(gave_up(json!({})).await?, unscored);
+    assert_eq!(gave_up(json!({ "search": "engineer" })).await?, Value::Null);
 
     app.fake.script(scored(55));
     app.call("scoring.rescore", json!({ "id": broken["id"] }))
@@ -474,6 +496,7 @@ async fn a_failed_job_names_its_error_and_the_others_get_their_scores() -> Outco
     let fixed = app.job("Broken").await?;
     assert_eq!(fixed["fit"]["score"], 55);
     assert_eq!(fixed["score_error"], Value::Null);
+    assert_eq!(gave_up(json!({})).await?, Value::Null);
     Ok(())
 }
 
@@ -488,20 +511,19 @@ async fn an_error_that_no_wait_can_mend_stops_the_run_and_uses_up_no_try() -> Ou
     for _ in 0..4 {
         app.run(json!({}), 40).await?;
         let stopped = app.settled().await?;
-        assert_eq!(stopped["stopped_by"], "key_missing");
         assert_eq!(
             stopped["ended"],
-            json!({ "scored": 0, "left": 40, "by": null })
+            json!({ "scored": 0, "left": 40, "by": null, "error": "key_missing" })
         );
-        assert_eq!(app.list(json!({})).await?["to_score"], 40);
+        assert_eq!(app.named(json!({})).await?, 40);
     }
     assert_eq!(app.asked().len(), 0);
 
     connect_to(&app.fake, &app.ctx).await?;
     app.run(json!({}), 40).await?;
-    assert_eq!(app.settled().await?["stopped_by"], Value::Null);
+    assert_eq!(app.settled().await?["ended"], Value::Null);
     let list = app.list(json!({})).await?;
-    assert_eq!(list["to_score"], 0);
+    assert_eq!(names(&list).len(), 0);
     assert_eq!(list["jobs"][0]["has_score_failed"], false);
     Ok(())
 }
@@ -517,7 +539,7 @@ async fn a_plan_that_takes_no_call_stops_the_run_and_uses_up_no_try() -> Outcome
     fs::create_dir(&folder)?;
     let nobody = json!({ "loggedIn": false, "authMethod": "none" });
     let a_key = json!({ "loggedIn": true, "authMethod": "api_key" });
-    for (provider, says, stopped_by) in [
+    for (provider, says, error) in [
         ("claude", None, "cli_missing"),
         ("claude", Some(nobody), "cli_signed_out"),
         ("claude", Some(a_key), "cli_pays_per_call"),
@@ -538,8 +560,8 @@ async fn a_plan_that_takes_no_call_stops_the_run_and_uses_up_no_try() -> Outcome
             .write(move |db| Ok(db.execute_batch(&work)?))
             .await?;
         app.run(json!({}), 2).await?;
-        assert_eq!(app.settled().await?["stopped_by"], stopped_by);
-        assert_eq!(app.list(json!({})).await?["to_score"], 2, "{stopped_by}");
+        assert_eq!(app.settled().await?["ended"]["error"], error);
+        assert_eq!(app.named(json!({})).await?, 2, "{error}");
     }
     assert_eq!(app.asked().len(), 0);
     Ok(())
@@ -550,7 +572,7 @@ async fn a_rate_limit_is_the_jobs_own_failure_and_uses_up_none_of_its_tries() ->
     let app = App::with(&["Engineer 80"]).await?;
     app.fake.otherwise(|_| refused(429));
     for run in 1..5 {
-        assert_eq!(app.list(json!({})).await?["to_score"], 1);
+        assert_eq!(app.named(json!({})).await?, 1);
         app.run(json!({}), 1).await?;
         while app.call("scoring.status", json!({})).await?["run"] != Value::Null {
             app.seam.run(Duration::from_secs(1));
@@ -611,15 +633,14 @@ async fn stop_ends_the_calls_that_run_and_the_queue_and_leaves_no_error_on_a_job
     held.reached().await?;
     app.call("scoring.stop", json!({})).await?;
     let stopped = app.settled().await?;
-    assert_eq!(stopped["stopped_by"], Value::Null);
     assert_eq!(
         stopped["ended"],
-        json!({ "scored": 0, "left": 6, "by": "user" })
+        json!({ "scored": 0, "left": 6, "by": "user", "error": null })
     );
     let ended = json!({ "kind": "score", "states": ["cancelled"] });
     assert_eq!(app.call("operations.list", ended).await?["total"], 6);
     let list = app.list(json!({})).await?;
-    assert_eq!(list["to_score"], 6);
+    assert_eq!(names(&list).len(), 6);
     assert_eq!(list["jobs"][0]["has_score_failed"], false);
     assert_eq!(app.asked().len(), 4);
     Ok(())
@@ -633,21 +654,24 @@ async fn an_app_that_dies_in_a_run_goes_on_with_the_queue_and_asks_for_the_lost_
     app.run(json!({}), 6).await?;
     held.reached().await?;
     let app = app.restarted().await?;
+    let goes_on = app.call("scoring.status", json!({})).await?;
+    assert_eq!(goes_on["run"]["is_resumed"], true, "{goes_on}");
     assert_eq!(
         app.settled().await?["ended"],
-        json!({ "scored": 2, "left": 4, "by": "quit" })
+        json!({ "scored": 2, "left": 4, "by": "quit", "error": null })
     );
     let list = app.list(json!({})).await?;
     let scores: Vec<_> = (0..6)
         .map(|row| list["jobs"][row]["score"].as_u64())
         .collect();
     assert_eq!(scores, [Some(55), Some(46), None, None, None, None]);
-    assert_eq!(list["to_score"], 4);
+    assert_eq!(names(&list).len(), 4);
     let lost = "SELECT count(*) FROM llm_calls WHERE state = 'interrupted'";
     assert_eq!(app.count(lost).await?, 4);
-    app.run(json!({}), 4).await?;
+    let again = app.run(json!({}), 4).await?;
+    assert_eq!(again["run"]["is_resumed"], false);
     assert_eq!(app.settled().await?["ended"], Value::Null);
-    assert_eq!(app.list(json!({})).await?["to_score"], 0);
+    assert_eq!(app.named(json!({})).await?, 0);
     Ok(())
 }
 
@@ -768,11 +792,7 @@ async fn a_press_scores_the_jobs_in_sight_in_the_order_of_the_list() -> Outcome 
         (json!({ "tab": "left_out" }), &[]),
     ] {
         let app = App::with_each_kind().await?;
-        assert_eq!(
-            app.list(view.clone()).await?["to_score"],
-            scored.len(),
-            "{view}"
-        );
+        assert_eq!(app.named(view.clone()).await?, scored.len(), "{view}");
         app.run(view.clone(), 1_000).await?;
         app.settled().await?;
         assert_eq!(app.asked(), scored, "{view}");
@@ -812,7 +832,7 @@ async fn a_press_on_2_000_jobs_queues_each_once_in_the_order_of_the_list() -> Ou
     let named: Vec<_> = titles.iter().map(String::as_str).collect();
     let app = App::with(&named).await?;
     app.queue.abort();
-    assert_eq!(app.list(json!({})).await?["to_score"], 2_000);
+    assert_eq!(app.named(json!({})).await?, 2_000);
     app.run(json!({}), 2_000).await?;
     let queued = app
         .ctx
@@ -851,5 +871,215 @@ async fn the_jobs_that_the_user_sees_keep_their_places_while_their_scores_arrive
     assert_eq!(list["counts"]["all"], 3);
     let gone = app.titles(json!({ "shown": ["nobody"] })).await?;
     assert_eq!(gone, sorted);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r6_26_a_press_scores_the_jobs_it_names_and_no_job_that_came_since() -> Outcome {
+    let app = App::with(&["Engineer 80", "Trashed 70", "Designer 60"]).await?;
+    app.call("settings.update", json!({ "scoring_cap": 1 }))
+        .await?;
+    let mut named = names(&app.list(json!({})).await?);
+    assert_eq!(named.len(), 3);
+    named.extend(named.clone());
+    named.push("nobody".to_owned());
+    app.keep(&["Newer 95"]).await?;
+    app.call("jobs.trash", json!({ "id": named[1] })).await?;
+    let started = app.call("scoring.run", json!({ "jobs": named })).await?;
+    assert_eq!(started["run"]["total"], 2, "each job once");
+    assert_eq!(app.settled().await?["ended"], Value::Null);
+    assert_eq!(app.asked(), ["Engineer 80", "Designer 60"]);
+    assert_eq!(app.named(json!({})).await?, 1);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r6_26_a_press_while_a_run_goes_on_adds_its_jobs_after_those_of_the_first() -> Outcome {
+    let app = App::with(&["A 1", "B 2", "C 3", "D 4", "E 5"]).await?;
+    app.keep_1("Older 30", 30).await?;
+    app.keep_1("Older 40", 40).await?;
+    let mut held = app.hold_4();
+    app.run(json!({}), 5).await?;
+    held.reached().await?;
+    let open = json!({ "shows_older": true });
+    assert_eq!(app.named(json!({})).await?, 0);
+    assert_eq!(app.named(open.clone()).await?, 2);
+    let both = app.run(open.clone(), 2).await?;
+    assert_eq!(both["run"]["total"], 7);
+    assert_eq!(app.named(open).await?, 0);
+    held.release()?;
+    assert_eq!(app.settled().await?["ended"], Value::Null);
+    let mut asked = app.asked();
+    assert_eq!(asked[4], "E 5", "the first set goes on before the second");
+    asked.sort_unstable();
+    assert_eq!(asked.len(), 7);
+    assert_eq!(asked[5..], ["Older 30", "Older 40"]);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r6_26_a_job_that_a_run_tries_twice_counts_once() -> Outcome {
+    let app = App::with(&["Broken", "B 2"]).await?;
+    app.call("settings.update", json!({ "scoring_cap": 1 }))
+        .await?;
+    app.fake.script(streamed("I can't score this job."));
+    let (reply, reached, go) = Reply::stream().hold();
+    app.fake.script(streamed_after(reply, &text_of(50)));
+    app.run(json!({}), 2).await?;
+    reached.await?;
+    app.fake.script(scored(55));
+    let again = app.run(json!({}), 1).await?;
+    assert_eq!(again["run"]["total"], 2);
+    go.send(()).map_err(|()| "the server let go of the reply")?;
+    assert_eq!(app.settled().await?["ended"], Value::Null);
+    assert_eq!(app.asked(), ["Broken", "B 2", "Broken"]);
+    Ok(())
+}
+
+impl App {
+    /// Connects a second provider, whose calls go to the returned server, and gives it all work.
+    async fn moves_to_another_provider(&self) -> Result<FakeLlm, Box<dyn Error>> {
+        let other = FakeLlm::start().await?;
+        other.otherwise(by_title);
+        let input =
+            json!({ "provider": "openai", "key": "sk-another-key", "base_url": other.url() });
+        self.call("llm.providers.connect", input).await?;
+        self.call("llm.routes.set_all", json!({ "provider": "openai" }))
+            .await?;
+        self.call("llm.routes.set", json!({ "kind": "extract" }))
+            .await?;
+        Ok(other)
+    }
+}
+
+#[tokio::test]
+async fn r6_26_a_run_stops_when_its_work_moves_to_another_provider() -> Outcome {
+    let app = App::with(&["A 1", "B 2", "C 3", "D 4", "E 5", "F 6"]).await?;
+    let mut held = app.hold_4();
+    app.run(json!({}), 6).await?;
+    held.reached().await?;
+    let other = app.moves_to_another_provider().await?;
+    held.release()?;
+    let moved = app.settled().await?;
+    assert_eq!(
+        moved["ended"],
+        json!({ "scored": 4, "left": 2, "by": null, "error": "provider_changed" })
+    );
+    assert_eq!(other.requests().len(), 0, "no press named its price");
+    assert_eq!(app.asked().len(), 4);
+    assert_eq!(app.job("E 5").await?["score_error"], Value::Null);
+    assert_eq!(app.named(json!({})).await?, 2);
+    app.run(json!({}), 2).await?;
+    assert_eq!(app.settled().await?["ended"], Value::Null);
+    assert_eq!(other.requests().len(), 2);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r6_26_a_run_that_waits_for_a_used_up_plan_does_not_go_on_with_another_provider() -> Outcome
+{
+    let app = App::with(&["A 1", "B 2", "C 3"]).await?;
+    app.fake.otherwise(|_| refused(402));
+    app.run(json!({}), 3).await?;
+    app.until(|status| status["run"]["waits_for"].is_object())
+        .await?;
+    let asked = app.asked().len();
+    let other = app.moves_to_another_provider().await?;
+    let moved = app.settled().await?;
+    assert_eq!(
+        moved["ended"],
+        json!({ "scored": 0, "left": 3, "by": null, "error": "provider_changed" })
+    );
+    assert_eq!((other.requests().len(), app.asked().len()), (0, asked));
+    Ok(())
+}
+
+#[tokio::test]
+async fn r6_26_a_run_goes_on_with_another_model_of_its_provider() -> Outcome {
+    let app = App::with(&["A 1", "B 2", "C 3", "D 4", "E 5"]).await?;
+    let mut held = app.hold_4();
+    app.run(json!({}), 5).await?;
+    held.reached().await?;
+    let model = json!({ "kind": "score", "provider": "openrouter", "model": "another-model" });
+    app.call("llm.routes.set", model).await?;
+    held.release()?;
+    assert_eq!(app.settled().await?["ended"], Value::Null);
+    assert_eq!(app.asked().len(), 5);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r6_26_a_run_whose_key_was_refused_says_so() -> Outcome {
+    let app = App::with(&["A 1", "B 2", "C 3"]).await?;
+    app.fake.otherwise(|_| refused(401));
+    app.run(json!({}), 3).await?;
+    assert_eq!(
+        app.settled().await?["ended"],
+        json!({ "scored": 0, "left": 3, "by": null, "error": "auth_failed" })
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn r6_26_a_run_with_2_errors_names_the_one_of_the_most_jobs() -> Outcome {
+    let app = App::with(&["Broken", "A 1", "Broken too"]).await?;
+    app.fake.otherwise(|request| match by_title(request) {
+        _ if title(request) == "A 1" => refused(401),
+        broken => broken,
+    });
+    app.run(json!({}), 3).await?;
+    assert_eq!(
+        app.settled().await?["ended"],
+        json!({ "scored": 0, "left": 3, "by": null, "error": "score_unparseable" })
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn r6_26_what_is_left_of_a_run_is_what_a_press_would_score() -> Outcome {
+    let app = App::with(&["A 1", "B 2", "C 3", "D 4", "Left 5", "Tracked 6"]).await?;
+    app.call("settings.update", json!({ "scoring_cap": 1 }))
+        .await?;
+    app.fake.script(scored(50));
+    let (reply, reached, _go) = Reply::stream().hold();
+    app.fake.script(reply);
+    app.run(json!({}), 6).await?;
+    reached.await?;
+    app.save(&format!("{RESUME}\n\n## Skills\n\n{}", "a".repeat(400)))
+        .await?;
+    let tracked = app.job("Tracked 6").await?["id"].clone();
+    app.call("jobs.apply", json!({ "id": tracked })).await?;
+    app.call("scoring.stop", json!({})).await?;
+    assert_eq!(
+        app.settled().await?["ended"],
+        json!({ "scored": 1, "left": 4, "by": "user", "error": null }),
+        "A 1 has its score, and Tracked 6 is in Applications"
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn r6_26_the_jobs_with_no_score_after_3_tries_are_counted_only_in_sight() -> Outcome {
+    let app = App::with(&["Broken"]).await?;
+    app.keep_1("Broken older", 30).await?;
+    app.call("settings.update", json!({ "scoring_cap": 1 }))
+        .await?;
+    let open = json!({ "shows_older": true });
+    let gave_up = async |view: &Value| {
+        app.list(view.clone())
+            .await
+            .map(|list| list["gave_up"].clone())
+    };
+    for tries in 1..=3 {
+        assert_eq!(gave_up(&open).await?, Value::Null, "before try {tries}");
+        app.run(open.clone(), 2).await?;
+        app.settled().await?;
+    }
+    let of = |jobs: u32| json!({ "jobs": jobs, "error": "score_unparseable" });
+    assert_eq!(gave_up(&json!({})).await?, of(1));
+    assert_eq!(gave_up(&open).await?, of(2));
+    let id = app.job("Broken older").await?["id"].clone();
+    app.call("jobs.trash", json!({ "id": id })).await?;
+    assert_eq!(gave_up(&open).await?, of(1));
     Ok(())
 }

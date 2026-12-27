@@ -1,8 +1,9 @@
 use std::fmt;
 
+use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, Row, ToSql, named_params};
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use serde_json::{Value, from_value, json};
 
 use crate::ops::State;
 use crate::{StoreError, new_id};
@@ -92,14 +93,27 @@ macro_rules! is_current {
     };
 }
 
-/// Whether the app may ask a model about the job without the user naming it.
-macro_rules! needs_score {
+macro_rules! lacks_score {
     () => {
         concat!(
-            "closed_at IS NULL AND trashed_at IS NULL AND misses IS NULL AND has_text
-                AND score_attempts < 3 AND NOT ",
+            "closed_at IS NULL AND trashed_at IS NULL AND misses IS NULL AND has_text AND NOT ",
             is_current!()
         )
+    };
+}
+
+/// Whether the app may ask a model about the job without the user opening it.
+macro_rules! needs_score {
+    () => {
+        concat!(lacks_score!(), " AND score_attempts < 3")
+    };
+}
+
+/// Whether the job does not wait for its score already.
+macro_rules! is_idle {
+    () => {
+        "id NOT IN (SELECT job_id FROM operations
+            WHERE kind = 'score' AND state IN ('queued', 'running', 'waiting'))"
     };
 }
 
@@ -139,8 +153,13 @@ macro_rules! searched {
                 is_place_unclear * (2 - is_place_unread) AS doubt, is_text_short,
                 ",
             needs_score!(),
-            " AND id NOT IN (SELECT job_id FROM operations
-                        WHERE kind = 'score' AND state IN ('queued', 'running', 'waiting')) AS is_to_score,
+            " AND ",
+            is_idle!(),
+            " AS is_to_score, ",
+            lacks_score!(),
+            " AND score_attempts >= 3 AND ",
+            is_idle!(),
+            " AS is_given_up,
                 (:posted_since IS NULL OR posted_at IS NULL OR posted_at >= :posted_since)
                     AND workplace NOT IN (SELECT value FROM json_each(:without_workplaces))
                     AND (NOT :only_with_pay OR salary_text <> '')
@@ -153,7 +172,7 @@ macro_rules! searched {
                     SELECT count(*) FROM typed
                     WHERE instr(search_text, name) > 0 OR (word, jobs.rowid) IN in_text)
         ), tab AS (
-            SELECT at, id, shown_at, posted_at, listed_score, is_new, is_to_score, is_place_unread, doubt, is_text_short,
+            SELECT at, id, shown_at, posted_at, listed_score, is_new, is_to_score, is_given_up, is_place_unread, doubt, is_text_short,
                 is_older AND :tab NOT IN ('closed', 'left_out') AS is_older
             FROM searched WHERE passes AND ",
             in_tab!(),
@@ -190,9 +209,16 @@ const COUNTS: &str = concat!(
     "),
         (SELECT count(*) FROM tab WHERE is_older),
         (SELECT count(*) FROM tab WHERE doubt = 2),
-        (SELECT count(*) FROM tab WHERE is_to_score AND ",
+        (SELECT json_group_array(id) FROM (SELECT id FROM tab WHERE is_to_score AND ",
+    in_sight!(),
+    in_order!(),
+    ")),
+        (SELECT count(*) FROM tab WHERE is_given_up AND ",
     in_sight!(),
     "),
+        (SELECT score_error FROM tab JOIN jobs ON jobs.rowid = tab.at WHERE is_given_up AND ",
+    in_sight!(),
+    " GROUP BY score_error ORDER BY count(*) DESC, score_error LIMIT 1),
         (SELECT count(*) FROM jobs
             WHERE trashed_at IS NULL AND closed_at IS NULL AND misses IS NULL
                 AND id NOT IN (SELECT job_id FROM applications WHERE removed_at IS NULL))
@@ -217,14 +243,12 @@ const PAGE: &str = concat!(
     FROM page AS tab JOIN jobs ON jobs.rowid = tab.at",
     in_order!()
 );
-const TO_SCORE: &str = concat!(
-    searched!(),
-    "SELECT id FROM tab WHERE is_to_score AND ",
-    in_sight!(),
-    " AND (NOT :only_sure OR doubt = 0 AND (:shows_older OR NOT is_older))
-        AND id NOT IN (SELECT job_id FROM operations WHERE batch_id = :besides)",
-    in_order!(),
-    "LIMIT :most"
+const STILL_TO_SCORE: &str = concat!(
+    "SELECT id FROM (SELECT key AS place, value AS name FROM json_each(?1)) JOIN jobs ON id = name WHERE ",
+    needs_score!(),
+    " AND id NOT IN (SELECT job_id FROM applications WHERE removed_at IS NULL) AND ",
+    is_idle!(),
+    " GROUP BY id ORDER BY min(place)"
 );
 const GET: &str = concat!(
     "SELECT id, canonical_url, title, company, location_text, workplace, description,
@@ -252,7 +276,7 @@ const SET_SCORE: &str = "UPDATE jobs SET score = :score, score_reasons = :reason
 const SCORE_FAILED: &str = "UPDATE jobs SET score_error = ?2, score_attempts = score_attempts + ?3
     WHERE id = ?1";
 const OF_BATCH: &str = concat!(
-    "SELECT count(*) FILTER (WHERE result ->> 'scored'),
+    "SELECT count(DISTINCT iif(result ->> 'scored', jobs.id, NULL)), count(DISTINCT jobs.id),
         count(DISTINCT iif(state <> 'succeeded' AND ",
     needs_score!(),
     " AND jobs.id NOT IN (SELECT job_id FROM applications WHERE removed_at IS NULL), jobs.id, NULL))
@@ -283,7 +307,7 @@ pub(crate) const STATEMENTS: &[&str] = &[
     RESTORE,
     COUNTS,
     PAGE,
-    TO_SCORE,
+    STILL_TO_SCORE,
     GET,
     SET_SCORE,
     SCORE_FAILED,
@@ -387,17 +411,8 @@ pub struct Query {
     pub limit: u16,
 }
 
-/// Which jobs of a [`Query`] a run takes.
-pub struct Pick {
-    pub most: u32,
-    /// Takes no job that this batch has or had.
-    pub besides: Option<String>,
-    /// Takes only the recent jobs in a sure place, because the scan that goes on can still change the list.
-    pub only_sure: bool,
-}
-
 /// How many jobs pass the filters of a [`Query`], by tab.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct Counts {
     pub all: u32,
     pub new: u32,
@@ -410,8 +425,13 @@ pub struct Counts {
     pub older: u32,
     /// The ones in the tab of the query whose place is unclear.
     pub unclear: u32,
-    /// The ones in the tab of the query that a scoring run would score.
-    pub to_score: u32,
+    /// The ids of the ones in the tab of the query that the user sees and that need a score, in the order of the
+    /// list.
+    pub to_score: Vec<String>,
+    /// The ones that the user sees and that a model failed to score 3 times.
+    pub given_up: u32,
+    /// The error that most of those got.
+    pub given_up_by: Option<String>,
     /// Every open job outside the trash that fits the user's search, with no filter.
     pub unfiltered: u32,
 }
@@ -802,7 +822,7 @@ impl Filters {
         }
     }
 
-    fn params<'a>(&'a self, query: &'a Query) -> [(&'static str, &'a dyn ToSql); 11] {
+    fn params<'a>(&'a self, query: &'a Query) -> [(&'static str, &'a dyn ToSql); 13] {
         [
             (":tab", &self.tab),
             (":words", &self.words),
@@ -815,6 +835,8 @@ impl Filters {
             (":older_before", &query.older_before),
             (":shows_older", &query.shows_older),
             (":shown", &self.shown),
+            (":by_score", &query.by_score),
+            (":reversed", &query.reversed),
         ]
     }
 }
@@ -833,19 +855,18 @@ pub fn list(db: &Connection, query: &Query) -> Result<(Counts, Vec<Listed>), Sto
             hidden: row.get(5)?,
             older: row.get(6)?,
             unclear: row.get(7)?,
-            to_score: row.get(8)?,
-            unfiltered: row.get(9)?,
+            to_score: from_value(row.get(8)?).map_err(|error| {
+                rusqlite::Error::FromSqlConversionFailure(8, Type::Text, Box::new(error))
+            })?,
+            given_up: row.get(9)?,
+            given_up_by: row.get(10)?,
+            unfiltered: row.get(11)?,
         })
     })?;
-    let order: [(&str, &dyn ToSql); 4] = [
-        (":by_score", &query.by_score),
-        (":reversed", &query.reversed),
-        (":limit", &query.limit),
-        (":offset", &query.offset),
-    ];
+    let page: [(&str, &dyn ToSql); 2] = [(":limit", &query.limit), (":offset", &query.offset)];
     let page = db
         .prepare_cached(PAGE)?
-        .query_map(&[&filters[..], &order].concat()[..], |row| {
+        .query_map(&[&filters[..], &page].concat()[..], |row| {
             Ok(Listed {
                 id: row.get("id")?,
                 title: row.get("title")?,
@@ -875,28 +896,32 @@ pub fn list(db: &Connection, query: &Query) -> Result<(Counts, Vec<Listed>), Sto
     Ok((counts, page))
 }
 
-/// The jobs of the query's tab that need a score, on every page, in its order. It leaves out the older
-/// ones in a closed fold, a job that is closed, trashed, left out, too short to judge, or already waits
-/// for its score, a job whose score still stands, and a job that a model failed to score 3 times.
-pub fn to_score(db: &Connection, query: &Query, pick: &Pick) -> Result<Vec<String>, StoreError> {
-    let filters = Filters::of(query);
-    let besides = pick.besides.as_deref().unwrap_or_default();
-    let order: [(&str, &dyn ToSql); 5] = [
-        (":by_score", &query.by_score),
-        (":reversed", &query.reversed),
-        (":most", &pick.most),
-        (":besides", &besides),
-        (":only_sure", &pick.only_sure),
-    ];
-    let params = [&filters.params(query)[..], &order].concat();
-    let mut ids = db.prepare(TO_SCORE)?;
-    let ids = ids.query_map(&params[..], |row| row.get(0))?;
+/// Those of the named jobs that still need a score, each once, in the order of their names. It leaves out a job
+/// that is closed, trashed, left out, tracked, too short to judge, or already waits for its score, a job whose score
+/// still stands, and a job that a model failed to score 3 times.
+pub fn still_to_score(db: &Connection, named: &[String]) -> Result<Vec<String>, StoreError> {
+    let mut ids = db.prepare(STILL_TO_SCORE)?;
+    let ids = ids.query_map([json!(named).to_string()], |row| row.get(0))?;
     Ok(ids.collect::<Result<_, _>>()?)
 }
 
-/// How many jobs a batch scored, and how many of its other jobs still need a score.
-pub fn of_batch(db: &Connection, batch_id: &str) -> Result<(u32, u32), StoreError> {
-    Ok(db.query_row(OF_BATCH, [batch_id], |row| Ok((row.get(0)?, row.get(1)?)))?)
+/// How the jobs of a batch stand, each counted once.
+pub struct Tally {
+    pub scored: u32,
+    pub total: u32,
+    /// The ones that still need a score.
+    pub left: u32,
+}
+
+pub fn tally(db: &Connection, batch_id: &str) -> Result<Tally, StoreError> {
+    let tally = |row: &Row<'_>| {
+        Ok(Tally {
+            scored: row.get(0)?,
+            total: row.get(1)?,
+            left: row.get(2)?,
+        })
+    };
+    Ok(db.query_row(OF_BATCH, [batch_id], tally)?)
 }
 
 /// Keeps a job's score over any earlier one.

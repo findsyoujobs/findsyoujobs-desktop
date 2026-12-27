@@ -197,12 +197,11 @@
       "cost": "Każda oferta to 1 wywołanie Twojego modelu AI.",
       "going": "Trwa ocena, {{done}} z {{total}} ofert",
       "stop": "Zatrzymaj",
-      "stopped": "Ocena się zatrzymała",
       "tally": "Ocenione: {{scored}}. Pozostało: {{left}}.",
       "by_user": "Ocenianie zostało przez Ciebie zatrzymane.",
       "by_quit": "Aplikacja zamknęła się podczas niektórych wywołań.",
-      "by_failure": "Niektóre wywołania nie dały oceny.",
-      "joins": "Nowe oferty z tego wyszukiwania też dostaną ocenę, po 1 wywołaniu na każdą.",
+      "resumed": "Aplikacja zamknęła się podczas tego oceniania. Kontynuuje tylko z ofertami z Twojej prośby.",
+      "gave_up": "Oferty bez oceny po 3 próbach: {{number}}. Otwórz ofertę, aby spróbować ponownie, także z innym modelem AI.",
       "sort_again": "Posortuj listę ponownie",
       "no_resume": "Aby ocenić oferty, aplikacja potrzebuje Twojego CV.",
       "add_resume": "Otwórz Moje CV",
@@ -590,7 +589,8 @@
     },
     "all_cost": {
       "per_call": "Każde wywołanie kosztuje prawdopodobnie mniej niż {{cost}}, a wszystkie razem mniej niż {{total}}.",
-      "limit": "Jeśli dzisiejsze wydatki osiągną {{limit}}, ocenianie poczeka."
+      "over_day": "To przekracza Twój limit {{limit}} dziennie. Wywołania, na które limit pozwala: {{number}} z {{total}}.",
+      "over_month": "To przekracza Twój limit {{limit}} miesięcznie. Wywołania, na które limit pozwala: {{number}} z {{total}}."
     },
     "open_keys": "Otwórz klucze {{name}}",
     "refused": "{{name}} odrzuca ten klucz.",
@@ -711,6 +711,7 @@
     "unknown_reply": "Dostawca AI wysłał odpowiedź, której aplikacja nie zna.",
     "cancelled": "To zostało anulowane.",
     "no_model": "Żaden model AI nie jest połączony.",
+    "provider_changed": "Praca przeszła do innego dostawcy AI, który może kosztować więcej lub mniej, więc aplikacja ją zatrzymała.",
     "no_resume": "Aplikacja nie ma jeszcze Twojego CV.",
     "address_invalid": "Aplikacja nie może użyć tego adresu. Musi zaczynać się od http:// lub https:// i nie może zawierać hasła.",
     "key_invalid": "Ten klucz zawiera spację lub znak, którego nie ma żaden klucz. Skopiuj go ponownie.",

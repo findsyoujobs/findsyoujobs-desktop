@@ -197,12 +197,11 @@
       "cost": "Ogni offerta è 1 chiamata al tuo modello di IA.",
       "going": "Valutazione in corso, {{done}} offerte su {{total}}",
       "stop": "Ferma",
-      "stopped": "La valutazione si è fermata",
       "tally": "Valutate: {{scored}}. Rimaste: {{left}}.",
       "by_user": "Hai fermato la valutazione.",
       "by_quit": "L'app si è chiusa durante alcune chiamate.",
-      "by_failure": "Alcune chiamate non hanno dato un punteggio.",
-      "joins": "Anche le nuove offerte di questa ricerca vengono valutate, con 1 chiamata ciascuna.",
+      "resumed": "L'app si è chiusa durante questa valutazione. Continua solo con le offerte che hai chiesto.",
+      "gave_up": "Offerte senza punteggio dopo 3 tentativi: {{number}}. Apri un'offerta per riprovare, anche con un altro modello di IA.",
       "sort_again": "Riordina l'elenco",
       "no_resume": "Per valutare le offerte, l'app ha bisogno del tuo curriculum.",
       "add_resume": "Apri Il mio curriculum",
@@ -590,7 +589,8 @@
     },
     "all_cost": {
       "per_call": "Ogni chiamata costa probabilmente meno di {{cost}}, e tutte insieme meno di {{total}}.",
-      "limit": "Se la spesa di oggi arriva a {{limit}}, la valutazione attende."
+      "over_day": "Questo supera il tuo limite di {{limit}} al giorno. Chiamate che il limite lascia passare: {{number}} su {{total}}.",
+      "over_month": "Questo supera il tuo limite di {{limit}} al mese. Chiamate che il limite lascia passare: {{number}} su {{total}}."
     },
     "open_keys": "Apri le chiavi di {{name}}",
     "refused": "{{name}} ha rifiutato questa chiave.",
@@ -711,6 +711,7 @@
     "unknown_reply": "Il fornitore di IA ha inviato una risposta che l'app non conosce.",
     "cancelled": "L'operazione è stata annullata.",
     "no_model": "Nessun modello di IA è collegato.",
+    "provider_changed": "Il lavoro è passato a un altro fornitore di IA, che può costare di più o di meno, quindi l'app lo ha fermato.",
     "no_resume": "L'app non ha ancora il tuo curriculum.",
     "address_invalid": "L'app non può usare questo indirizzo. Deve iniziare con http:// o https:// e non contenere password.",
     "key_invalid": "Questa chiave contiene uno spazio o un carattere che nessuna chiave ha. Copiala di nuovo.",

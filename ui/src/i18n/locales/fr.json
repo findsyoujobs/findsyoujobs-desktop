@@ -197,12 +197,11 @@
       "cost": "Chaque offre est 1 appel à votre modèle d'IA.",
       "going": "Évaluation en cours, {{done}} offres sur {{total}}",
       "stop": "Arrêter",
-      "stopped": "L'évaluation s'est arrêtée",
       "tally": "Évaluées : {{scored}}. Restantes : {{left}}.",
       "by_user": "Vous avez arrêté l'évaluation.",
       "by_quit": "L'application s'est fermée pendant certains appels.",
-      "by_failure": "Certains appels n'ont donné aucune note.",
-      "joins": "Les nouvelles offres de cette recherche sont aussi évaluées, avec 1 appel chacune.",
+      "resumed": "L'app s'est fermée pendant cette évaluation. Elle continue seulement avec les offres que vous avez demandées.",
+      "gave_up": "Offres sans score après 3 essais : {{number}}. Ouvrez une offre pour réessayer, avec un autre modèle d'IA si vous voulez.",
       "sort_again": "Trier à nouveau la liste",
       "no_resume": "Pour évaluer les offres, l'app a besoin de votre CV.",
       "add_resume": "Ouvrir Mon CV",
@@ -590,7 +589,8 @@
     },
     "all_cost": {
       "per_call": "Chaque appel coûte probablement moins de {{cost}}, et tous ensemble moins de {{total}}.",
-      "limit": "Si les dépenses du jour atteignent {{limit}}, l'évaluation attend."
+      "over_day": "Cela dépasse votre limite de {{limit}} par jour. Appels que la limite laisse passer : {{number}} sur {{total}}.",
+      "over_month": "Cela dépasse votre limite de {{limit}} par mois. Appels que la limite laisse passer : {{number}} sur {{total}}."
     },
     "open_keys": "Ouvrir les clés {{name}}",
     "refused": "{{name}} a refusé cette clé.",
@@ -711,6 +711,7 @@
     "unknown_reply": "Le fournisseur d'IA a envoyé une réponse que l'app ne connaît pas.",
     "cancelled": "Cela a été annulé.",
     "no_model": "Aucun modèle d'IA n'est connecté.",
+    "provider_changed": "Le travail est passé à un autre fournisseur d'IA, qui peut coûter plus ou moins cher, donc l'app l'a arrêté.",
     "no_resume": "L'app n'a pas encore votre CV.",
     "address_invalid": "L'app ne peut pas utiliser cette adresse. Elle doit commencer par http:// ou https:// et ne contenir aucun mot de passe.",
     "key_invalid": "Cette clé contient un espace ou un caractère qu'aucune clé ne contient. Copiez-la à nouveau.",

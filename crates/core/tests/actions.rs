@@ -522,7 +522,7 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
                 json!({ "id": "operation-1" })
             }
             "scoring.rescore" => json!({ "id": "long-job" }),
-            "scoring.run" => json!({ "jobs": {}, "most": 1 }),
+            "scoring.run" => json!({ "jobs": ["long-job"] }),
             "scoring.score" => json!({
                 "resume": "a resume",
                 "posting": { "title": "a title", "description": "a".repeat(200) },

@@ -1,6 +1,4 @@
-//! 1 press of "Score now" while a scan goes on: the jobs that the scan adds join the run.
-
-use std::collections::VecDeque;
+//! 1 press of "Score now" while a scan goes on: the app scores the jobs that the bar named, and no other.
 
 use findsyoujobs_fake_llm::{FakeLlm, Received};
 
@@ -28,16 +26,6 @@ fn title(request: &Received) -> String {
     line.unwrap_or_default().to_owned()
 }
 
-/// The score of a job, or no score at all for one whose title says "Broken".
-fn answer(request: &Received) -> findsyoujobs_fake_llm::Reply {
-    let is_broken = title(request).starts_with("Broken");
-    streamed(if is_broken {
-        "I can't score this."
-    } else {
-        REPLY
-    })
-}
-
 /// Many jobs of 1 board, the newest first.
 fn jobs(from: u32, name: &str, number: u32, published: &str) -> Vec<Value> {
     (0..number)
@@ -58,29 +46,45 @@ impl Rig {
         let page = Page::After(bell.clone(), json!(second).to_string());
         boards.set(LEVER_API, page);
         let app = App::open(boards).await?;
-        let pune = json!([{ "geonames_id": 1_259_229, "label": "Pune", "kind": "city" }]);
-        app.call("prefs.save", json!({ "places": pune })).await?;
-        app.follow(&[GREENHOUSE, LEVER]).await?;
         let fake = FakeLlm::start().await?;
-        fake.otherwise(answer);
-        connect_to(&fake, &app.ctx).await?;
-        for kind in ["extract", "mail"] {
-            app.call("llm.routes.set", json!({ "kind": kind })).await?;
-        }
-        app.call("settings.update", json!({ "scoring_cap": 1 }))
-            .await?;
-        let resume =
-            json!({ "markdown": "# Asha", "source_format": "typed", "source_filename": null });
-        app.call("resume.save", resume).await?;
-        let scan = app.call("scan.run", json!({})).await?["id"].clone();
         let rig = Self {
             app,
             fake,
             bell,
-            scan,
+            scan: Value::Null,
         };
-        rig.has_read_1_board().await?;
-        Ok(rig)
+        rig.wants(&json!([pune()])).await?;
+        rig.app.follow(&[GREENHOUSE, LEVER]).await?;
+        rig.fake.otherwise(|_| streamed(REPLY));
+        connect_to(&rig.fake, &rig.app.ctx).await?;
+        for kind in ["extract", "mail"] {
+            let off = json!({ "kind": kind });
+            rig.app.call("llm.routes.set", off).await?;
+        }
+        rig.app
+            .call("settings.update", json!({ "scoring_cap": 1 }))
+            .await?;
+        rig.keeps_resume("# Asha").await?;
+        rig.starts_scan().await
+    }
+
+    async fn starts_scan(mut self) -> Result<Self, Box<dyn Error>> {
+        self.scan = self.app.call("scan.run", json!({})).await?["id"].clone();
+        self.has_read_1_board().await?;
+        Ok(self)
+    }
+
+    /// Starts another scan, which reads `first` and waits for `second`.
+    async fn scans_again(
+        mut self,
+        first: &[Value],
+        second: &[Value],
+    ) -> Result<Self, Box<dyn Error>> {
+        self.app.boards.list(GREENHOUSE_API, first);
+        self.bell = Arc::new(Notify::new());
+        let page = Page::After(self.bell.clone(), json!(second).to_string());
+        self.app.boards.set(LEVER_API, page);
+        self.starts_scan().await
     }
 
     async fn has_read_1_board(&self) -> Outcome {
@@ -93,6 +97,19 @@ impl Rig {
         })
         .await
         .map(drop)
+    }
+
+    async fn wants(&self, places: &Value) -> Outcome {
+        let input = json!({ "places": places });
+        self.app.call("prefs.save", input).await?;
+        Ok(())
+    }
+
+    async fn keeps_resume(&self, markdown: &str) -> Outcome {
+        let resume =
+            json!({ "markdown": markdown, "source_format": "typed", "source_filename": null });
+        self.app.call("resume.save", resume).await?;
+        Ok(())
     }
 
     /// Asks after each event, until `is_there` says so.
@@ -118,176 +135,185 @@ impl Rig {
         self.until("scoring.status", json!({}), is_there).await
     }
 
-    async fn to_score(&self) -> Result<Value, Box<dyn Error>> {
-        Ok(self.app.call("jobs.list", json!({})).await?["to_score"].clone())
+    async fn names(&self, view: &Value) -> Result<Vec<Value>, Box<dyn Error>> {
+        let list = self.app.call("jobs.list", view.clone()).await?;
+        Ok(list["to_score"].as_array().ok_or("no ids")?.clone())
     }
 
-    async fn press(&self) -> Result<Value, Box<dyn Error>> {
-        let most = self.to_score().await?;
-        let input = json!({ "jobs": {}, "most": most });
-        Ok(self.app.call("scoring.run", input).await?)
+    /// How many jobs the bar names in this view.
+    async fn named(&self, view: &Value) -> Result<usize, Box<dyn Error>> {
+        Ok(self.names(view).await?.len())
     }
 
-    async fn scan_ends(&self) -> Result<Value, Box<dyn Error>> {
+    /// Presses "Score now" in this view, waits until each job that the bar named has its score, and returns
+    /// their number.
+    async fn press(&self, view: &Value) -> Result<usize, Box<dyn Error>> {
+        let named = self.names(view).await?;
+        let input = json!({ "jobs": named });
+        self.app.call("scoring.run", input).await?;
+        self.status(|status| status["run"].is_null()).await?;
+        Ok(named.len())
+    }
+
+    async fn scan_ends(&self) -> Outcome {
+        self.bell.notify_one();
         let id = json!({ "id": self.scan });
-        self.until("operations.get", id, |scan| !scan["finished_at"].is_null())
-            .await
+        let ended = self
+            .until("operations.get", id, |scan| !scan["finished_at"].is_null())
+            .await?;
+        assert_eq!(ended["state"], "succeeded");
+        Ok(())
     }
 
-    fn asked(&self) -> VecDeque<String> {
+    /// Lets the scan end, and every score after it, and returns how many calls the model has heard by then.
+    async fn calls_after_the_scan(&self) -> Result<usize, Box<dyn Error>> {
+        self.scan_ends().await?;
+        self.status(|status| status["run"].is_null()).await?;
+        Ok(self.asked().len())
+    }
+
+    fn asked(&self) -> Vec<String> {
         self.fake.requests().iter().map(title).collect()
     }
 }
 
+fn pune() -> Value {
+    json!({ "geonames_id": 1_259_229, "label": "Pune", "kind": "city" })
+}
+
 #[tokio::test]
-async fn r6_26_1_press_scores_the_jobs_in_sight_and_those_that_the_scan_adds() -> Outcome {
+async fn r6_26_a_press_during_a_scan_scores_no_job_that_the_scan_adds() -> Outcome {
     let mut first = jobs(1, "Recent", 10, RECENT);
     first.extend(jobs(100, "Older", 40, OLDER));
     let second = [
         on_lever("u", "Unclear", "Koregaon Heights", 1),
         on_lever("a", "Added 0", "Pune", 1),
         on_lever("b", "Added 1", "Pune", 2),
-        on_lever("c", "Added 2", "Pune", 3),
-        on_lever("d", "Added 3", "Pune", 4),
-        on_lever("e", "Added 4", "Pune", 5),
         on_lever("f", "Added older", "Pune", 40),
         on_lever("g", "Elsewhere", "Berlin, Germany", 1),
     ];
     let rig = Rig::scanning(&first, &second).await?;
-    assert_eq!(rig.to_score().await?, 10);
-    rig.press().await?;
-    let waits = rig.status(|status| status["run"]["scored"] == 10).await?;
-    assert_eq!(
-        waits["run"],
-        json!({ "scored": 10, "total": 10, "waits_for": null, "follows_scan": true }),
-        "the run waits for the scan"
-    );
-    rig.bell.notify_one();
-    let ended = rig.status(|status| status["run"].is_null()).await?;
-    assert_eq!(ended["ended"], Value::Null);
+    let all = json!({});
+    assert_eq!(rig.press(&all).await?, 10);
+    let calls = rig.calls_after_the_scan().await?;
+    assert_eq!(calls, 10, "the bar named 10 jobs");
+    assert_eq!(rig.press(&all).await?, 3, "the new ones need their press");
     let asked = rig.asked();
-    let added: Vec<_> = asked.iter().skip(10).map(String::as_str).collect();
-    assert_eq!(
-        added,
-        [
-            "Added 0", "Added 1", "Added 2", "Added 3", "Added 4", "Unclear"
-        ],
-        "each job once, the sure places first, and no older or left-out one"
-    );
-    assert_eq!(rig.scan_ends().await?["state"], "succeeded");
-    assert_eq!(rig.to_score().await?, 0);
+    assert_eq!(asked[10..], ["Added 0", "Added 1", "Unclear"]);
     Ok(())
 }
 
 #[tokio::test]
-async fn r6_26_a_run_that_follows_a_scan_goes_on_with_it_after_a_quit() -> Outcome {
-    let second = [on_lever("a", "Added", "Pune", 1)];
-    let rig = Rig::scanning(&jobs(1, "Recent", 2, RECENT), &second).await?;
-    rig.press().await?;
-    rig.status(|status| status["run"]["scored"] == 2).await?;
-    let app = rig.app.restarted(NOW).await?;
+async fn r6_26_a_press_during_a_scan_scores_no_older_job_of_the_closed_fold() -> Outcome {
+    let mut first = jobs(1, "Recent", 3, RECENT);
+    first.extend(jobs(100, "Older", 40, OLDER));
+    let rig = Rig::scanning(&first, &[]).await?;
+    let view = json!({ "min_score": 85, "shows_older": false });
+    assert_eq!(rig.press(&view).await?, 3);
+    let calls = rig.calls_after_the_scan().await?;
+    assert_eq!(calls, 3, "the bar named 3 jobs");
+    let named = rig.named(&view).await?;
+    assert_eq!(named, 40, "a tab with only older jobs has no fold");
+    Ok(())
+}
+
+#[tokio::test]
+async fn r6_26_a_new_resume_during_a_scan_scores_no_job_again() -> Outcome {
+    let mut first = jobs(1, "Recent", 10, RECENT);
+    let all = json!({});
+    let rig = Rig::scanning(&first, &[]).await?;
+    rig.scan_ends().await?;
+    assert_eq!(rig.press(&all).await?, 10);
+    first.push(greenhouse_job(900, "New one", "Pune", RECENT));
+    let rig = rig.scans_again(&first, &[]).await?;
+    assert_eq!(rig.press(&all).await?, 1);
+    let more = "I ran the ledger of a bank. ".repeat(20);
+    rig.keeps_resume(&format!("# Asha\n\n{more}")).await?;
+    let calls = rig.calls_after_the_scan().await?;
+    assert_eq!(calls, 10 + 1, "the bar named 1 job");
+    assert_eq!(rig.named(&all).await?, 11, "each needs its own press");
+    Ok(())
+}
+
+#[tokio::test]
+async fn r6_26_a_job_that_a_board_changes_during_a_scan_is_not_scored_again() -> Outcome {
+    let mut first = jobs(1, "Recent", 1, RECENT);
+    let mut old: Vec<_> = (0..12)
+        .map(|at| on_lever(&format!("o{at}"), &format!("Scored {at}"), "Pune", 2))
+        .collect();
+    let all = json!({});
+    let rig = Rig::scanning(&first, &old).await?;
+    rig.scan_ends().await?;
+    assert_eq!(rig.press(&all).await?, 13);
+    first.push(greenhouse_job(900, "New one", "Pune", RECENT));
+    for job in &mut old {
+        job["description"] = json!(format!("{DUTIES} We changed 1 line."));
+    }
+    let rig = rig.scans_again(&first, &old).await?;
+    assert_eq!(rig.press(&all).await?, 1);
+    let calls = rig.calls_after_the_scan().await?;
+    assert_eq!(calls, 13 + 1, "the bar named 1 job");
+    assert_eq!(rig.named(&all).await?, 12);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r6_26_the_jobs_of_a_place_that_comes_back_during_a_scan_are_not_scored() -> Outcome {
+    let berlin = json!({ "geonames_id": 2_950_159, "label": "Berlin", "kind": "city" });
+    let mut first = jobs(1, "Recent", 2, RECENT);
+    first.extend((0..30).map(|at| {
+        let title = format!("Berlin {at}");
+        greenhouse_job(200 + at, &title, "Berlin, Germany", RECENT)
+    }));
+    let all = json!({});
+    let rig = Rig::scanning(&[], &[]).await?;
+    rig.scan_ends().await?;
+    rig.wants(&json!([pune(), berlin])).await?;
+    let rig = rig.scans_again(&first, &[]).await?;
+    rig.scan_ends().await?;
+    rig.wants(&json!([pune()])).await?;
+    let rig = rig.scans_again(&first, &[]).await?;
+    assert_eq!(rig.press(&all).await?, 2);
+    rig.wants(&json!([pune(), berlin])).await?;
+    let calls = rig.calls_after_the_scan().await?;
+    assert_eq!(calls, 2, "the bar named 2 jobs");
+    assert_eq!(rig.named(&all).await?, 30);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r6_26_a_job_that_the_user_takes_out_of_left_out_is_not_scored() -> Outcome {
+    let mut first = jobs(1, "Recent", 2, RECENT);
+    first.push(greenhouse_job(301, "Elsewhere", "Berlin, Germany", RECENT));
+    let rig = Rig::scanning(&first, &[]).await?;
+    assert_eq!(rig.press(&json!({})).await?, 2);
+    let left = rig.app.jobs(json!({ "tab": "left_out" })).await?;
+    let id = json!({ "id": left[0]["id"] });
+    rig.app.call("jobs.restore", id).await?;
+    let calls = rig.calls_after_the_scan().await?;
+    assert_eq!(calls, 2, "the bar named 2 jobs");
+    assert_eq!(rig.named(&json!({})).await?, 1);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r6_26_a_start_7_days_after_a_quit_during_a_scan_scores_nothing_by_itself() -> Outcome {
+    let rig = Rig::scanning(&jobs(1, "Recent", 2, RECENT), &[]).await?;
+    assert_eq!(rig.press(&json!({})).await?, 2);
+    let mut later = jobs(1, "Recent", 2, RECENT);
+    later.extend(jobs(500, "Later", 25, "2026-12-30T00:00:00Z"));
+    rig.app.boards.list(GREENHOUSE_API, &later);
+    let app = rig.app.restarted(NOW + 7 * DAY).await?;
     connect_to(&rig.fake, &app.ctx).await?;
     let newest = json!({ "kind": "scan", "limit": 1 });
     let again = app.call("operations.list", newest).await?;
     let scan = again["operations"][0]["id"].clone();
-    assert_ne!(scan, rig.scan);
+    assert_ne!(scan, rig.scan, "the scan that the quit cut runs again");
     let rig = Rig { app, scan, ..rig };
     rig.has_read_1_board().await?;
-    let status = rig.app.call("scoring.status", json!({})).await?;
-    assert_eq!(status["run"]["follows_scan"], true);
     rig.bell.notify_waiters();
-    rig.status(|status| status["run"].is_null()).await?;
-    assert_eq!(rig.asked(), ["Recent 0", "Recent 1", "Added"]);
-    Ok(())
-}
-
-#[tokio::test]
-async fn r6_26_stop_ends_the_run_for_the_jobs_that_the_scan_still_adds() -> Outcome {
-    let second = [on_lever("a", "Added", "Pune", 1)];
-    let rig = Rig::scanning(&jobs(1, "Recent", 1, RECENT), &second).await?;
-    rig.press().await?;
-    rig.status(|status| status["run"]["scored"] == 1).await?;
-    let stopped = rig.app.call("scoring.stop", json!({})).await?;
-    assert_eq!(stopped["run"], Value::Null);
-    assert_eq!(stopped["ended"], Value::Null, "no job of the run is left");
-    rig.bell.notify_one();
-    rig.scan_ends().await?;
-    assert_eq!(rig.asked(), ["Recent 0"]);
-    assert_eq!(rig.to_score().await?, 1);
-    Ok(())
-}
-
-#[tokio::test]
-async fn r6_26_a_job_that_failed_is_not_asked_for_again_while_the_scan_goes_on() -> Outcome {
-    let second = [on_lever("a", "Added", "Pune", 1)];
-    let rig = Rig::scanning(&jobs(1, "Broken", 1, RECENT), &second).await?;
-    rig.press().await?;
-    let has_failed = |list: &Value| list["jobs"][0]["has_score_failed"] == true;
-    rig.until("jobs.list", json!({}), has_failed).await?;
-    let run = &rig.app.call("scoring.status", json!({})).await?["run"];
-    assert_eq!((&run["scored"], &run["total"]), (&json!(0), &json!(1)));
-    rig.bell.notify_one();
-    let ended = rig.status(|status| status["run"].is_null()).await?;
-    assert_eq!(rig.asked(), ["Broken 0", "Added"]);
-    assert_eq!(
-        ended["ended"],
-        json!({ "scored": 1, "left": 1, "by": null })
-    );
-    Ok(())
-}
-
-#[tokio::test]
-async fn r6_26_an_error_that_fails_every_call_ends_the_run_and_the_scan_adds_nothing_to_it()
--> Outcome {
-    let second = [on_lever("a", "Added", "Pune", 1)];
-    let rig = Rig::scanning(&jobs(1, "Recent", 3, RECENT), &second).await?;
-    let secrets = &rig.app.ctx.secrets;
-    secrets.delete("llm/openrouter".to_owned()).await?;
-    rig.press().await?;
-    let stopped = rig.status(|status| status["run"].is_null()).await?;
-    assert_eq!(stopped["stopped_by"], "key_missing");
-    assert_eq!(
-        stopped["ended"],
-        json!({ "scored": 0, "left": 3, "by": null })
-    );
-    rig.bell.notify_one();
-    rig.scan_ends().await?;
-    let still = rig.app.call("scoring.status", json!({})).await?;
-    assert_eq!(still, stopped);
-    assert_eq!(rig.to_score().await?, 4);
-    Ok(())
-}
-
-#[tokio::test]
-async fn r6_26_a_scan_that_starts_after_the_press_adds_nothing_to_the_run() -> Outcome {
-    let second = [on_lever("a", "Added", "Pune", 1)];
-    let rig = Rig::scanning(&jobs(1, "Recent", 1, RECENT), &second).await?;
-    rig.press().await?;
-    rig.bell.notify_one();
-    rig.status(|status| status["run"].is_null()).await?;
-    let third = [
-        on_lever("a", "Added", "Pune", 1),
-        on_lever("b", "Late", "Pune", 1),
-    ];
-    rig.app.boards.list(LEVER_API, &third);
-    rig.app.scan().await?;
-    assert_eq!(rig.asked(), ["Recent 0", "Added"]);
-    assert_eq!(rig.to_score().await?, 1);
-    Ok(())
-}
-
-#[tokio::test]
-async fn r6_26_a_score_that_the_user_asks_for_joins_the_run_that_waits_for_the_scan() -> Outcome {
-    let mut first = jobs(1, "Recent", 1, RECENT);
-    first.extend(jobs(9, "Older", 1, OLDER));
-    let rig = Rig::scanning(&first, &[]).await?;
-    rig.press().await?;
-    rig.status(|status| status["run"]["scored"] == 1).await?;
-    let older = rig.app.jobs(json!({ "search": "older" })).await?;
-    let id = older[0]["id"].clone();
-    rig.app.call("scoring.rescore", json!({ "id": id })).await?;
-    let both = rig.status(|status| status["run"]["scored"] == 2).await?;
-    assert_eq!(both["run"]["total"], 2);
-    assert_eq!(both["run"]["follows_scan"], true);
+    let calls = rig.calls_after_the_scan().await?;
+    assert_eq!(calls, 2, "nobody pressed after the start");
+    assert_eq!(rig.named(&json!({})).await?, 25);
     Ok(())
 }

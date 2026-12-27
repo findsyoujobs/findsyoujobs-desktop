@@ -197,12 +197,11 @@
       "cost": "Cada vaga é 1 chamada ao seu modelo de IA.",
       "going": "Avaliando, {{done}} de {{total}} vagas",
       "stop": "Parar",
-      "stopped": "A avaliação parou",
       "tally": "Avaliadas: {{scored}}. Restantes: {{left}}.",
       "by_user": "Você parou a avaliação.",
       "by_quit": "O app fechou durante algumas chamadas.",
-      "by_failure": "Algumas chamadas não deram nota.",
-      "joins": "As vagas novas desta busca também são avaliadas, com 1 chamada cada.",
+      "resumed": "O app fechou durante esta avaliação. Ele continua só com as vagas que você pediu.",
+      "gave_up": "Vagas sem pontuação após 3 tentativas: {{number}}. Abra uma vaga para tentar de novo, com outro modelo de IA se quiser.",
       "sort_again": "Ordenar a lista de novo",
       "no_resume": "Para avaliar vagas, o app precisa do seu currículo.",
       "add_resume": "Abrir Meu currículo",
@@ -590,7 +589,8 @@
     },
     "all_cost": {
       "per_call": "Cada chamada provavelmente custa menos de {{cost}}, e todas juntas menos de {{total}}.",
-      "limit": "Se o gasto de hoje chegar a {{limit}}, a avaliação espera."
+      "over_day": "Isso passa do seu limite de {{limit}} por dia. Chamadas que o limite deixa passar: {{number}} de {{total}}.",
+      "over_month": "Isso passa do seu limite de {{limit}} por mês. Chamadas que o limite deixa passar: {{number}} de {{total}}."
     },
     "open_keys": "Abrir as chaves de {{name}}",
     "refused": "{{name}} recusou esta chave.",
@@ -711,6 +711,7 @@
     "unknown_reply": "O provedor de IA enviou uma resposta que o app não conhece.",
     "cancelled": "Isto foi cancelado.",
     "no_model": "Nenhum modelo de IA está conectado.",
+    "provider_changed": "O trabalho passou para outro provedor de IA, que pode custar mais ou menos, então o app o parou.",
     "no_resume": "O app ainda não tem o seu currículo.",
     "address_invalid": "O app não pode usar este endereço. Ele deve começar com http:// ou https:// e não conter senha.",
     "key_invalid": "Esta chave tem um espaço ou um caractere que nenhuma chave tem. Copie-a de novo.",

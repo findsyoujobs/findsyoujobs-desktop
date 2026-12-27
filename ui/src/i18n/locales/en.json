@@ -197,12 +197,11 @@
       "cost": "Each job is 1 call to your AI model.",
       "going": "Scoring, {{done}} of {{total}} jobs",
       "stop": "Stop",
-      "stopped": "Scoring stopped",
       "tally": "Scored: {{scored}}. Left: {{left}}.",
       "by_user": "You stopped scoring.",
       "by_quit": "The app closed during some calls.",
-      "by_failure": "Some calls gave no score.",
-      "joins": "The new jobs of this scan are scored too, 1 call each.",
+      "resumed": "The app closed during this run. It goes on with the jobs that you asked for, and no others.",
+      "gave_up": "Jobs with no score after 3 tries: {{number}}. Open a job to try it again, with another AI model if you like.",
       "sort_again": "Sort the list again",
       "no_resume": "To score jobs, the app needs your resume.",
       "add_resume": "Open My resume",
@@ -590,7 +589,8 @@
     },
     "all_cost": {
       "per_call": "Each call likely costs less than {{cost}}, and all of them together less than {{total}}.",
-      "limit": "If today's spend reaches {{limit}}, scoring waits."
+      "over_day": "This goes over your limit of {{limit}} a day. Calls that the limit lets through: {{number}} of {{total}}.",
+      "over_month": "This goes over your limit of {{limit}} a month. Calls that the limit lets through: {{number}} of {{total}}."
     },
     "open_keys": "Open {{name}} keys",
     "refused": "{{name}} refused this key.",
@@ -711,6 +711,7 @@
     "unknown_reply": "The AI provider sent an answer the app does not know.",
     "cancelled": "This was cancelled.",
     "no_model": "No AI model is connected.",
+    "provider_changed": "The work moved to another AI provider, which can cost more or less, so the app stopped it.",
     "no_resume": "The app does not have your resume yet.",
     "address_invalid": "The app can't use this address. It must start with http:// or https:// and hold no password.",
     "key_invalid": "This key holds a space or a letter that no key has. Copy it again.",

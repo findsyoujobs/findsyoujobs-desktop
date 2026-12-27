@@ -1,20 +1,20 @@
 import { type KeyboardEvent, type ReactNode, type UIEvent, useState, useSyncExternalStore } from "react";
 import { CoreError } from "../api/client";
-import type { JobRow, JobSort, JobTab, LastScan, ScoringEnd, ScoringRun } from "../api/types";
+import type { JobRow, JobSort, JobTab, LastScan } from "../api/types";
 import { Casey } from "../Casey";
 import { Failure } from "../Failure";
 import { Icon, type IconName } from "../icons";
-import { allCost } from "../settings/cost";
 import type { ModelsStore } from "../settings/models";
 import type { Ready } from "../shell";
 import { Avatar } from "../Avatar";
-import { because, canGoOnSooner, goesOn, joined, opens, placeOf } from "../usage/holds";
+import type { UsageStore } from "../usage/store";
 import { Companies } from "./Companies";
 import { type DiscoverState, type DiscoverStore, folds, inSight, leaves, noFilters, type Scans, type Shown } from "./store";
 import { Chips, Filters, filtersOn } from "./Filters";
-import { Needs, type Setting } from "./Fit";
+import type { Setting } from "./Fit";
 import { JobDetail, type Tracking } from "./JobDetail";
 import { Badge } from "./Score";
+import { ScoringBar } from "./ScoringBar";
 import { Unread } from "./Unread";
 import { ago, boardName, count, moment, parts, payEnds, place } from "./words";
 
@@ -99,85 +99,6 @@ function FirstLook({ shell: { t, settings }, store, state, shown: { list, scans 
         <Icon name="x" size={14} />
       </button>
     </div>
-  );
-}
-
-/** How far the run is, what it waits for, and the button that lets it go on sooner. */
-function Running({ shell, store, run, open }: Omit<Props, "state"> & { run: ScoringRun; open: (setting: Setting) => void }) {
-  const { t, settings } = shell;
-  const { scored, total, waits_for: hold, follows_scan } = run;
-  return (
-    <div className={box}>
-      <p role="status" className={`min-w-0 text-[13px] font-bold text-accText ${hold ? "basis-full" : "flex-1"}`}>
-        {t(hold ? "discover.score.waits" : "discover.score.going", { done: count(settings.language, scored), total: count(settings.language, total) })}
-        {hold && <span className="block font-semibold text-warnInk">{joined(because(shell, hold), goesOn(shell, hold))}</span>}
-        {follows_scan && <span className="block text-[12.5px] font-medium text-ink3">{t("discover.score.joins")}</span>}
-      </p>
-      {hold && canGoOnSooner(hold) && (
-        <button type="button" onClick={() => open(placeOf(hold))} className={quiet}>
-          {opens(shell, placeOf(hold))}
-        </button>
-      )}
-      <button type="button" onClick={store.stopScoring} className={quiet}>
-        {t("discover.score.stop")}
-      </button>
-    </div>
-  );
-}
-
-/** What the scoring of this list costs, how far it is, why the last run ended early, or what it still needs. */
-function ScoringBar({ shell, store, models, state, shown: { list, scans, scoring }, open }: Props & { models: ModelsStore; shown: Shown; open: (setting: Setting) => void }) {
-  const { t, settings } = shell;
-  const known = useSyncExternalStore(models.subscribe, models.read);
-  const { missing, run, stopped_by, ended } = scoring;
-  const { failed, isHeld } = state;
-  const act = (["score", "stop"] as const).find((name) => name === failed?.act);
-  const number = (value: number): string => count(settings.language, value);
-  const tally = (end: ScoringEnd): string => t("discover.score.tally", { scored: number(end.scored), left: number(end.left) });
-  const setting = stopped_by === "no_resume" ? "resume" : "models";
-  return (
-    <>
-      {act !== undefined && <Failure t={t} title={t(`discover.failed.${act}`)} error={failed?.error} />}
-      {run === null && missing === null && stopped_by !== null && (
-        <Failure
-          t={t}
-          title={t("discover.score.stopped")}
-          holds={ended === null ? undefined : tally(ended)}
-          error={new CoreError("scoring.run", stopped_by, "")}
-          again={t(setting === "resume" ? "discover.score.add_resume" : "discover.score.add_model")}
-          retry={() => open(setting)}
-        />
-      )}
-      {run !== null && <Running shell={shell} store={store} run={run} open={open} />}
-      {run === null && list.to_score > 0 && (
-        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-xl bg-fill px-3 py-2">
-          {missing === null ? (
-            <>
-              <p className="text-[13px] font-semibold">{t("discover.score.to_score", { number: number(list.to_score) })}</p>
-              <div className="col-span-2 row-start-2">
-                {ended !== null && stopped_by === null && (
-                  <p className="text-[12.5px] leading-[1.45] font-semibold text-warnInk">{joined(t(`discover.score.by_${ended.by ?? "failure"}`), tally(ended))}</p>
-                )}
-                <p className="text-[12.5px] leading-[1.45] text-ink3">{joined(t("discover.score.cost"), allCost(shell, known, "score", list.to_score))}</p>
-                {scans.going !== undefined && <p className="text-[12.5px] leading-[1.45] text-ink3">{t("discover.score.joins")}</p>}
-              </div>
-              <button type="button" onClick={store.score} className="col-start-2 row-start-1 min-h-[31px] rounded-[9px] bg-acc px-3 text-[12.5px] font-bold text-white">
-                {t("discover.score.now")}
-              </button>
-            </>
-          ) : (
-            <div className="col-span-2">
-              <Needs shell={shell} missing={missing} open={open} />
-            </div>
-          )}
-        </div>
-      )}
-      {run === null && isHeld && (
-        <button type="button" onClick={store.sortAgain} className={`${quiet} self-start`}>
-          {t("discover.score.sort_again")}
-        </button>
-      )}
-    </>
   );
 }
 
@@ -431,7 +352,7 @@ function List({ shell, store, state, shown, set }: Props & { shown: Shown; set: 
   return <Empty words={t("discover.none")} />;
 }
 
-function Column({ shell, store, models, state, shown, open, set }: Props & { models: ModelsStore; shown: Shown; open: (dialog: Open) => void; set: (setting: Setting) => void }) {
+function Column({ shell, store, models, usage, state, shown, open, set }: Props & { models: ModelsStore; usage: UsageStore; shown: Shown; open: (dialog: Open) => void; set: (setting: Setting) => void }) {
   const { t, settings } = shell;
   const { view, failed } = state;
   const { list, scans, lastScan } = shown;
@@ -454,7 +375,7 @@ function Column({ shell, store, models, state, shown, open, set }: Props & { mod
         {noted !== null && <ScanNotes shell={shell} store={store} lastScan={noted} openUnread={() => open("unread")} />}
         <ScanFailure shell={shell} store={store} shown={shown} />
         {failed?.act === "scan" && <Failure t={t} title={t("discover.failed.scan")} error={failed.error} />}
-        <ScoringBar shell={shell} store={store} models={models} state={state} shown={shown} open={set} />
+        <ScoringBar shell={shell} store={store} models={models} usage={usage} state={state} shown={shown} open={set} />
         <div className="flex gap-2">
           <input
             type="search"
@@ -529,9 +450,9 @@ function Pane({ shell, store, models, state: { jobs, view, detail, failed, start
   }
 }
 
-type Screen = { shell: Ready; store: DiscoverStore; models: ModelsStore; wide: boolean; set: (setting: Setting) => void } & Tracking;
+type Screen = { shell: Ready; store: DiscoverStore; models: ModelsStore; usage: UsageStore; wide: boolean; set: (setting: Setting) => void } & Tracking;
 
-export function Discover({ shell, store, models, wide, set, applications, track }: Screen) {
+export function Discover({ shell, store, models, usage, wide, set, applications, track }: Screen) {
   const state = useSyncExternalStore(store.subscribe, store.read);
   const [open, setOpen] = useState<Open>();
   const { t } = shell;
@@ -541,7 +462,7 @@ export function Discover({ shell, store, models, wide, set, applications, track 
     <main aria-busy={jobs.phase === "loading"} className={`grid min-h-0 ${wide ? "grid-cols-[380px_minmax(0,1fr)]" : "grid-cols-[320px_minmax(0,1fr)]"}`}>
       <div className="flex min-h-0 flex-col border-e border-line bg-panel">
         {jobs.phase === "shown" ? (
-          <Column shell={shell} store={store} models={models} state={state} shown={jobs} open={setOpen} set={set} />
+          <Column shell={shell} store={store} models={models} usage={usage} state={state} shown={jobs} open={setOpen} set={set} />
         ) : (
           <>
             <h1 className="px-[18px] py-[18px] text-[26px] font-extrabold tracking-[-0.02em]">{t("nav.discover")}</h1>

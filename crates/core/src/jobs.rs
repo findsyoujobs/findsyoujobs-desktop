@@ -49,7 +49,7 @@ impl Workplace {
 
 /// What the list puts first. A job with no score comes after those with one, and a job with no date
 /// after those with one.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum JobSort {
@@ -60,7 +60,7 @@ pub enum JobSort {
 }
 
 /// The input of `jobs.list`. A field it leaves out filters nothing.
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct JobQuery {
@@ -105,12 +105,23 @@ pub struct JobList {
     pub hidden: u32,
     /// How many jobs of this tab, on every page, have an unclear place. They come after the sure ones.
     pub unclear: u32,
-    /// How many jobs of this tab, on every page, `scoring.run` would score. The older ones count only while the
-    /// user sees them.
-    pub to_score: u32,
+    /// The ids of the jobs of this tab, on every page, that need a score, in the order of the list. The older ones
+    /// are in it only while the user sees them. `scoring.run` takes them.
+    pub to_score: Vec<String>,
+    /// The jobs that the user sees and that the app asks no model about again, because it failed 3 times.
+    pub gave_up: Option<GaveUp>,
     /// Every open job outside the trash that has no application and fits the user's search, before any filter.
     pub unfiltered: u32,
     pub jobs: Vec<JobRow>,
+}
+
+/// The jobs that got no score in 3 tries. A press on 1 of them asks again.
+#[derive(Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+pub struct GaveUp {
+    pub jobs: u32,
+    /// Why most of them got none.
+    pub error: ErrorCode,
 }
 
 /// How many jobs pass the filters in each tab.
@@ -351,6 +362,14 @@ pub async fn list(ctx: Ctx, input: JobQuery) -> Result<JobList, CoreError> {
         hidden: counts.hidden,
         unclear: counts.unclear,
         to_score: counts.to_score,
+        gave_up: counts
+            .given_up_by
+            .map(|code| known("score_error", &code))
+            .transpose()?
+            .map(|error| GaveUp {
+                jobs: counts.given_up,
+                error,
+            }),
         unfiltered: counts.unfiltered,
     })
 }

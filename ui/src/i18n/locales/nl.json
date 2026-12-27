@@ -197,12 +197,11 @@
       "cost": "Elke vacature is 1 aanroep van je AI-model.",
       "going": "Bezig met scoren, {{done}} van {{total}} vacatures",
       "stop": "Stoppen",
-      "stopped": "Het scoren is gestopt",
       "tally": "Gescoord: {{scored}}. Over: {{left}}.",
       "by_user": "Je hebt het scoren gestopt.",
       "by_quit": "De app sloot tijdens enkele aanroepen.",
-      "by_failure": "Enkele aanroepen gaven geen score.",
-      "joins": "De nieuwe vacatures van deze zoekactie krijgen ook een score, met elk 1 aanroep.",
+      "resumed": "De app sloot tijdens dit scoren. Hij gaat alleen verder met de vacatures waar je om vroeg.",
+      "gave_up": "Vacatures zonder score na 3 pogingen: {{number}}. Open een vacature om het opnieuw te proberen, ook met een ander AI-model.",
       "sort_again": "Lijst opnieuw sorteren",
       "no_resume": "Om vacatures te scoren heeft de app je cv nodig.",
       "add_resume": "Mijn cv openen",
@@ -590,7 +589,8 @@
     },
     "all_cost": {
       "per_call": "Elke aanroep kost waarschijnlijk minder dan {{cost}}, en alle samen minder dan {{total}}.",
-      "limit": "Als de uitgaven van vandaag {{limit}} bereiken, wacht het scoren."
+      "over_day": "Dit gaat over je limiet van {{limit}} per dag. Aanroepen die de limiet doorlaat: {{number}} van {{total}}.",
+      "over_month": "Dit gaat over je limiet van {{limit}} per maand. Aanroepen die de limiet doorlaat: {{number}} van {{total}}."
     },
     "open_keys": "Sleutels van {{name}} openen",
     "refused": "{{name}} weigerde deze sleutel.",
@@ -711,6 +711,7 @@
     "unknown_reply": "De AI-aanbieder stuurde een antwoord dat de app niet kent.",
     "cancelled": "Dit is geannuleerd.",
     "no_model": "Er is geen AI-model verbonden.",
+    "provider_changed": "Het werk ging naar een andere AI-aanbieder, die meer of minder kan kosten, dus de app stopte het.",
     "no_resume": "De app heeft je cv nog niet.",
     "address_invalid": "De app kan dit adres niet gebruiken. Het moet beginnen met http:// of https:// en mag geen wachtwoord bevatten.",
     "key_invalid": "Deze sleutel bevat een spatie of een teken dat in geen enkele sleutel voorkomt. Kopieer hem opnieuw.",

@@ -47,11 +47,9 @@ pub async fn scored_on(
 async fn score(app: &App, fake: &FakeLlm, quote: &str) -> Outcome {
     fake.script(streamed(&REPLY.replace("billing service", quote)));
     let mut events = app.ctx.events.subscribe();
-    app.call(
-        "scoring.run",
-        json!({ "jobs": { "shows_older": true }, "most": 1 }),
-    )
-    .await?;
+    let open = json!({ "shows_older": true });
+    let named = app.call("jobs.list", open).await?["to_score"].clone();
+    app.call("scoring.run", json!({ "jobs": named })).await?;
     let newest = json!({ "kind": "score", "limit": 1 });
     let asked = app.call("operations.list", newest).await?;
     let id = asked["operations"][0]["id"].clone();
@@ -104,7 +102,7 @@ async fn a_changed_posting_replaces_the_kept_one_and_makes_its_score_old() -> Ou
     let list = app
         .call("jobs.list", json!({ "search": "staff india" }))
         .await?;
-    assert_eq!(list["to_score"], 1);
+    assert_eq!(list["to_score"], json!([before["id"]]));
     assert_eq!(list["jobs"][0]["is_new"], false, "it was found a day ago");
     assert_eq!(app.titles(json!({ "search": "pune" })).await?.len(), 0);
 
@@ -112,7 +110,10 @@ async fn a_changed_posting_replaces_the_kept_one_and_makes_its_score_old() -> Ou
     app.scan().await?;
     let again = only_job(&app).await?;
     assert_eq!(again["fit"]["out_of_date"], Value::Null);
-    assert_eq!(app.call("jobs.list", json!({})).await?["to_score"], 0);
+    assert_eq!(
+        app.call("jobs.list", json!({})).await?["to_score"],
+        json!([])
+    );
     Ok(())
 }
 
@@ -343,7 +344,7 @@ async fn r5_10_a_job_left_out_for_its_age_comes_into_the_list_when_its_board_pos
     let new_date = NOW - 9 * 60 * 60 * 1_000;
     assert_eq!(again["posted_at"], new_date);
     let list = app.call("jobs.list", json!({})).await?;
-    assert_eq!(list["to_score"], 1);
+    assert_eq!(list["to_score"].as_array().map(Vec::len), Some(1));
 
     let mut undated = greenhouse_job(1, "Engineer", "Berlin", "");
     undated["first_published"] = Value::Null;

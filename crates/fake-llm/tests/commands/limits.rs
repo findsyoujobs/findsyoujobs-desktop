@@ -92,8 +92,8 @@ async fn score_many(app: &App) -> Outcome {
     let keep =
         |db: &_| (0..MANY).try_for_each(|job| jobs::insert(db, &posting(job), START).map(drop));
     app.ctx.store.write(keep).await?;
-    app.call("scoring.run", json!({ "jobs": {}, "most": MANY }))
-        .await?;
+    let named = app.call("jobs.list", json!({})).await?["to_score"].clone();
+    app.call("scoring.run", json!({ "jobs": named })).await?;
     Ok(())
 }
 

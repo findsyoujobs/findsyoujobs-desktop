@@ -1,4 +1,5 @@
-import type { Billing, CostSource, KnownProvider } from "../api/types";
+import type { Billing, CostSource, KnownProvider, LimitUse, UsageSummary } from "../api/types";
+import { count } from "../discover/words";
 import { dollars } from "../dollars";
 import type { Translate } from "../i18n/i18n";
 import type { Ready } from "../shell";
@@ -28,16 +29,22 @@ export function eachCost(shell: Ready, models: ModelsState, work: Work): string 
   return payer === null ? "" : each(shell, payer, likely[work]);
 }
 
-/** What all calls of a kind of work likely cost the user together, and whether they reach the daily limit. */
+/** What all calls of a kind of work likely cost the user together. */
 export function allCost(shell: Ready, models: ModelsState, work: Work, calls: number): string {
-  const { t, settings } = shell;
-  const total = likely[work] * calls;
   const payer = payerOf(models, work);
   if (calls < 2 || payer === null || paymentOf(shell, payer) !== "per_call") return eachCost(shell, models, work);
-  const usd = (value: number): string => dollars(settings.language, value);
-  const limit = settings.spend_limit_day_usd;
-  const waits = limit !== null && total > limit ? t("models.all_cost.limit", { limit: usd(limit) }) : "";
-  return joined(t("models.all_cost.per_call", { cost: usd(likely[work]), total: usd(total) }), waits);
+  const usd = (value: number): string => dollars(shell.settings.language, value);
+  return shell.t("models.all_cost.per_call", { cost: usd(likely[work]), total: usd(likely[work] * calls) });
+}
+
+/** The spend limit that stops the calls first and how many it lets through, or nothing if they stay within both. `before` is how many other calls go first. */
+export function limitWords({ t, settings: { language } }: Ready, models: ModelsState, { day, month }: UsageSummary, work: Work, calls: number, before: number): string {
+  if (payerOf(models, work)?.billing !== "per_call") return "";
+  const room = ({ limit_usd, spend_usd }: LimitUse): number => (limit_usd === null ? Infinity : Number(((limit_usd - spend_usd) / likely[work]).toFixed(6)) - before);
+  const [span, { limit_usd }, fits] = room(month) < room(day) ? (["month", month, room(month)] as const) : (["day", day, room(day)] as const);
+  if (limit_usd === null || calls <= fits) return "";
+  const number = count(language, Math.max(0, Math.ceil(fits)));
+  return t(`models.all_cost.over_${span}`, { limit: dollars(language, limit_usd), number, total: count(language, calls) });
 }
 
 /** What 1 more call to a provider likely costs, whatever its work. */

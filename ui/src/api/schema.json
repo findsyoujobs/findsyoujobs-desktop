@@ -1187,6 +1187,7 @@
         "unknown_reply",
         "cancelled",
         "no_model",
+        "provider_changed",
         "no_resume",
         "address_invalid",
         "key_invalid",
@@ -1898,6 +1899,26 @@
       "title": "FromResume",
       "type": "object"
     },
+    "GaveUp": {
+      "description": "The jobs that got no score in 3 tries. A press on 1 of them asks again.",
+      "properties": {
+        "error": {
+          "$ref": "#/$defs/ErrorCode",
+          "description": "Why most of them got none."
+        },
+        "jobs": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "jobs",
+        "error"
+      ],
+      "title": "GaveUp",
+      "type": "object"
+    },
     "Generate": {
       "additionalProperties": false,
       "description": "The input of `documents.generate`.",
@@ -2278,6 +2299,17 @@
         "counts": {
           "$ref": "#/$defs/TabCounts"
         },
+        "gave_up": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GaveUp"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The jobs that the user sees and that the app asks no model about again, because it failed 3 times."
+        },
         "hidden": {
           "description": "How many jobs of this tab match the search and are not in the list, because of the filters.",
           "format": "uint32",
@@ -2297,10 +2329,11 @@
           "type": "integer"
         },
         "to_score": {
-          "description": "How many jobs of this tab, on every page, `scoring.run` would score. The older ones count only while the\nuser sees them.",
-          "format": "uint32",
-          "minimum": 0,
-          "type": "integer"
+          "description": "The ids of the jobs of this tab, on every page, that need a score, in the order of the list. The older ones\nare in it only while the user sees them. `scoring.run` takes them.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
         },
         "unclear": {
           "description": "How many jobs of this tab, on every page, have an unclear place. They come after the sure ones.",
@@ -2321,6 +2354,7 @@
         "hidden",
         "unclear",
         "to_score",
+        "gave_up",
         "unfiltered",
         "jobs"
       ],
@@ -4524,19 +4558,15 @@
       "description": "The input of `scoring.run`.",
       "properties": {
         "jobs": {
-          "$ref": "#/$defs/JobQuery",
-          "description": "The tab, the filters and the order of the list. The run takes the jobs on every page, and the older ones\nonly while the user sees them."
-        },
-        "most": {
-          "description": "The number of jobs that the user agreed to pay for, which `jobs.list` gives as `to_score`. If a scan goes\non, the jobs that it adds to the list join the run beyond this number.",
-          "format": "uint32",
-          "minimum": 0,
-          "type": "integer"
+          "description": "The ids of the jobs that the user agreed to pay for, which `jobs.list` gives as `to_score`. The run takes\nthese and no other, and leaves out one that needs no score any more.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
         }
       },
       "required": [
-        "jobs",
-        "most"
+        "jobs"
       ],
       "title": "ScoreJobs",
       "type": "object"
@@ -4576,23 +4606,11 @@
             }
           ],
           "description": "The run that goes on, or null."
-        },
-        "stopped_by": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/ErrorCode"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Why the last run stopped before its end, when every call after it would fail too."
         }
       },
       "required": [
         "missing",
         "run",
-        "stopped_by",
         "ended"
       ],
       "title": "Scoring",
@@ -4609,10 +4627,21 @@
               "type": "null"
             }
           ],
-          "description": "What cut the run short, or null when its calls failed."
+          "description": "Who cut the run short, or null when its calls failed."
+        },
+        "error": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorCode"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why its calls failed, by the error that stopped the run or else the one that most of its jobs got."
         },
         "left": {
-          "description": "How many of its jobs a new run would score, wherever the list shows them.",
+          "description": "How many of its jobs still need one, wherever the list shows them.",
           "format": "uint32",
           "minimum": 0,
           "type": "integer"
@@ -4627,15 +4656,16 @@
       "required": [
         "scored",
         "left",
-        "by"
+        "by",
+        "error"
       ],
       "title": "ScoringEnd",
       "type": "object"
     },
     "ScoringRun": {
       "properties": {
-        "follows_scan": {
-          "description": "Whether a scan goes on whose new jobs join it.",
+        "is_resumed": {
+          "description": "Whether it goes on from before the app's last start.",
           "type": "boolean"
         },
         "scored": {
@@ -4665,7 +4695,7 @@
         "scored",
         "total",
         "waits_for",
-        "follows_scan"
+        "is_resumed"
       ],
       "title": "ScoringRun",
       "type": "object"

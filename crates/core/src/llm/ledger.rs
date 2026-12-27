@@ -25,6 +25,7 @@ pub struct Caller<'a> {
     pub(super) ctx: &'a Ctx,
     run: Option<&'a OpCtx>,
     cancel: CancellationToken,
+    only: Option<&'a str>,
 }
 
 impl<'a> From<&'a Ctx> for Caller<'a> {
@@ -33,6 +34,7 @@ impl<'a> From<&'a Ctx> for Caller<'a> {
             ctx,
             run: None,
             cancel: CancellationToken::new(),
+            only: None,
         }
     }
 }
@@ -43,11 +45,20 @@ impl<'a> From<&'a OpCtx> for Caller<'a> {
             ctx: &run.core,
             run: Some(run),
             cancel: run.cancel.clone(),
+            only: None,
         }
     }
 }
 
-impl Caller<'_> {
+impl<'a> Caller<'a> {
+    /// Fails with `provider_changed` if the work went to another provider than `provider`.
+    pub(crate) fn only(self, provider: &'a str) -> Self {
+        Self {
+            only: Some(provider),
+            ..self
+        }
+    }
+
     fn asker(&self) -> Asker {
         self.run
             .map_or(Asker::Press, |run| Asker::Run(run.id.clone()))
@@ -113,6 +124,11 @@ pub async fn complete<'a>(
         && let Some(reply) = kept_answer(run, request).await?
     {
         return Ok(reply);
+    }
+    let provider = target.provider.name();
+    if let Some(only) = caller.only.filter(|only| *only != provider) {
+        let detail = format!("the work went from {only} to {provider}");
+        return Err(CoreError::new(ErrorCode::ProviderChanged, detail));
     }
     let mut attempt = 1;
     loop {

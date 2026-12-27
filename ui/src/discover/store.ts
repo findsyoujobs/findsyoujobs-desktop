@@ -229,8 +229,8 @@ export function startDiscover(tracked: () => void): DiscoverStore {
     tracked();
   }
 
-  async function score(most: number): Promise<void> {
-    const { run } = await call("scoring.run", { jobs: wantedList(), most });
+  async function score(ids: string[]): Promise<void> {
+    const { run } = await call("scoring.run", { jobs: ids });
     if (run !== null) show({ isHeld: true });
   }
 

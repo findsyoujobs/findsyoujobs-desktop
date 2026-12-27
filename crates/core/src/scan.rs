@@ -22,11 +22,9 @@ use tokio::task::{JoinError, JoinSet};
 use crate::app::NoInput;
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
-use crate::jobs::JobQuery;
 use crate::places::{self, WantedPlace};
 use crate::runner::kinds::OpCtx;
 use crate::runner::{self, ListInput, Operation, OperationInput};
-use crate::scoring;
 use crate::search::{self, Fits, Search, SearchPart};
 use crate::titles;
 
@@ -44,16 +42,6 @@ const DESCRIPTIONS_A_BOARD: usize = 100;
 const PAGE_READ_EVERY: i64 = 24 * 60 * 60 * 1_000;
 const SHORTEST_DESCRIPTION: usize = 200;
 const JOBS_A_WRITE: usize = 200;
-
-/// What a scan was asked.
-#[derive(Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct ScanInput {
-    /// The list whose new jobs join the scoring run, once the user pressed "Score now" during the scan. A scan that
-    /// the end of the app cut short runs again with it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub scores: Option<JobQuery>,
-}
 
 /// The result of a scan.
 #[derive(Serialize, Deserialize)]
@@ -187,7 +175,7 @@ pub async fn recover(ctx: &Ctx) -> Result<(), CoreError> {
 
 /// Reads every board that is turned on, until the candidate cancels. What it kept by then stays. At its end
 /// it checks every job once more, because a board can change a job and the user their search meanwhile.
-pub(crate) async fn scan(ctx: OpCtx, _input: ScanInput) -> Result<ScanReport, CoreError> {
+pub(crate) async fn scan(ctx: OpCtx, _input: NoInput) -> Result<ScanReport, CoreError> {
     let store = &ctx.core.store;
     let (index, now) = (places::index().await?, ctx.core.clock.now());
     let search = store.read(move |db| Ok(Search::read(db, index, now)));
@@ -200,7 +188,6 @@ pub(crate) async fn scan(ctx: OpCtx, _input: ScanInput) -> Result<ScanReport, Co
         store.write(move |db| Ok((search::check(db, index, None), jobs::open_titles(db)?)));
     let (checked, open) = checked.await?;
     checked?;
-    scoring::join(&ctx.core, &ctx.id, true).await?;
     let boards = boards?;
     Ok(ScanReport {
         titles: found_titles(search.titles(), &boards, &open).await?,
@@ -252,7 +239,6 @@ async fn read_boards(ctx: &OpCtx, search: &Arc<Search>) -> Result<Vec<BoardRepor
     let mut boards: Vec<BoardReport> = Vec::with_capacity(total);
     let mut silent_turns = Some(0);
     loop {
-        scoring::join(core, &ctx.id, false).await?;
         while reading.len() < BOARDS_AT_ONCE
             && let Some(turn) = waiting.pop_front()
         {

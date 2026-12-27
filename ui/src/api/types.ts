@@ -265,6 +265,7 @@ export type ErrorCode =
   | "unknown_reply"
   | "cancelled"
   | "no_model"
+  | "provider_changed"
   | "no_resume"
   | "address_invalid"
   | "key_invalid"
@@ -1820,6 +1821,10 @@ export interface JobQuery {
 export interface JobList {
   counts: TabCounts;
   /**
+   * The jobs that the user sees and that the app asks no model about again, because it failed 3 times.
+   */
+  gave_up: GaveUp | null;
+  /**
    * How many jobs of this tab match the search and are not in the list, because of the filters.
    */
   hidden: number;
@@ -1829,10 +1834,10 @@ export interface JobList {
    */
   older: number;
   /**
-   * How many jobs of this tab, on every page, `scoring.run` would score. The older ones count only while the
-   * user sees them.
+   * The ids of the jobs of this tab, on every page, that need a score, in the order of the list. The older ones
+   * are in it only while the user sees them. `scoring.run` takes them.
    */
-  to_score: number;
+  to_score: string[];
   /**
    * How many jobs of this tab, on every page, have an unclear place. They come after the sure ones.
    */
@@ -1854,6 +1859,16 @@ export interface TabCounts {
   left_out: number;
   new: number;
   trashed: number;
+}
+/**
+ * The jobs that got no score in 3 tries. A press on 1 of them asks again.
+ */
+export interface GaveUp {
+  /**
+   * Why most of them got none.
+   */
+  error: ErrorCode;
+  jobs: number;
 }
 /**
  * 1 job in the list.
@@ -2462,15 +2477,10 @@ export interface SaveResume {
  */
 export interface ScoreJobs {
   /**
-   * The tab, the filters and the order of the list. The run takes the jobs on every page, and the older ones
-   * only while the user sees them.
+   * The ids of the jobs that the user agreed to pay for, which `jobs.list` gives as `to_score`. The run takes
+   * these and no other, and leaves out one that needs no score any more.
    */
-  jobs: JobQuery;
-  /**
-   * The number of jobs that the user agreed to pay for, which `jobs.list` gives as `to_score`. If a scan goes
-   * on, the jobs that it adds to the list join the run beyond this number.
-   */
-  most: number;
+  jobs: string[];
 }
 /**
  * Where the scoring of the jobs stands.
@@ -2488,18 +2498,18 @@ export interface Scoring {
    * The run that goes on, or null.
    */
   run: ScoringRun | null;
-  /**
-   * Why the last run stopped before its end, when every call after it would fail too.
-   */
-  stopped_by: ErrorCode | null;
 }
 export interface ScoringEnd {
   /**
-   * What cut the run short, or null when its calls failed.
+   * Who cut the run short, or null when its calls failed.
    */
   by: EndedBy | null;
   /**
-   * How many of its jobs a new run would score, wherever the list shows them.
+   * Why its calls failed, by the error that stopped the run or else the one that most of its jobs got.
+   */
+  error: ErrorCode | null;
+  /**
+   * How many of its jobs still need one, wherever the list shows them.
    */
   left: number;
   /**
@@ -2509,9 +2519,9 @@ export interface ScoringEnd {
 }
 export interface ScoringRun {
   /**
-   * Whether a scan goes on whose new jobs join it.
+   * Whether it goes on from before the app's last start.
    */
-  follows_scan: boolean;
+  is_resumed: boolean;
   /**
    * How many of its jobs got their score in it.
    */
@@ -2859,7 +2869,7 @@ export interface ModelUsage {
   used: Used;
 }
 
-export const errorCodes: readonly ErrorCode[] = ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "extra_usage_off", "paused", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "no_resume", "address_invalid", "key_invalid", "key_missing", "cli_missing", "cli_signed_out", "cli_pays_per_call", "cli_overridden", "cli_started_on_key", "cli_unsupported", "keychain_unavailable", "score_unparseable", "posting_closed", "posting_empty", "resume_flat", "document_unparseable", "gate_failed", "unknown_document", "document_superseded", "browser_missing", "browser_failed", "browser_timed_out", "file_not_written", "titles_unparseable", "no_title", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "board_timed_out", "board_refused", "board_incomplete", "no_identity", "not_a_web_link", "already_tracked", "unknown_application", "unknown_question", "needs_answer", "file_needed", "account_needed", "captcha_shown", "email_code_needed", "form_not_found", "form_stuck", "field_not_filled", "submit_refused", "submit_unconfirmed", "already_sent", "application_rejected", "no_link", "resume_not_written", "answers_unparseable", "mail_off", "no_mailbox", "mail_refused", "mail_unreachable", "mail_unreadable", "mail_timeout", "mail_unparseable", "mail_moved", "unknown_mail", "email_invalid", "phone_invalid"];
+export const errorCodes: readonly ErrorCode[] = ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "extra_usage_off", "paused", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "provider_changed", "no_resume", "address_invalid", "key_invalid", "key_missing", "cli_missing", "cli_signed_out", "cli_pays_per_call", "cli_overridden", "cli_started_on_key", "cli_unsupported", "keychain_unavailable", "score_unparseable", "posting_closed", "posting_empty", "resume_flat", "document_unparseable", "gate_failed", "unknown_document", "document_superseded", "browser_missing", "browser_failed", "browser_timed_out", "file_not_written", "titles_unparseable", "no_title", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "board_timed_out", "board_refused", "board_incomplete", "no_identity", "not_a_web_link", "already_tracked", "unknown_application", "unknown_question", "needs_answer", "file_needed", "account_needed", "captcha_shown", "email_code_needed", "form_not_found", "form_stuck", "field_not_filled", "submit_refused", "submit_unconfirmed", "already_sent", "application_rejected", "no_link", "resume_not_written", "answers_unparseable", "mail_off", "no_mailbox", "mail_refused", "mail_unreachable", "mail_unreadable", "mail_timeout", "mail_unparseable", "mail_moved", "unknown_mail", "email_invalid", "phone_invalid"];
 export const eventChannel: Contract["event_channel"] = "core-event";
 
 /** Called with the field of an answer that breaks the contract, and what the contract wants there. */
@@ -3227,7 +3237,7 @@ export function readEndedBy(value: unknown, at: string, fail: Fail): EndedBy {
 }
 
 export function readErrorCode(value: unknown, at: string, fail: Fail): ErrorCode {
-  return readOneOf(value, at, fail, ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "extra_usage_off", "paused", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "no_resume", "address_invalid", "key_invalid", "key_missing", "cli_missing", "cli_signed_out", "cli_pays_per_call", "cli_overridden", "cli_started_on_key", "cli_unsupported", "keychain_unavailable", "score_unparseable", "posting_closed", "posting_empty", "resume_flat", "document_unparseable", "gate_failed", "unknown_document", "document_superseded", "browser_missing", "browser_failed", "browser_timed_out", "file_not_written", "titles_unparseable", "no_title", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "board_timed_out", "board_refused", "board_incomplete", "no_identity", "not_a_web_link", "already_tracked", "unknown_application", "unknown_question", "needs_answer", "file_needed", "account_needed", "captcha_shown", "email_code_needed", "form_not_found", "form_stuck", "field_not_filled", "submit_refused", "submit_unconfirmed", "already_sent", "application_rejected", "no_link", "resume_not_written", "answers_unparseable", "mail_off", "no_mailbox", "mail_refused", "mail_unreachable", "mail_unreadable", "mail_timeout", "mail_unparseable", "mail_moved", "unknown_mail", "email_invalid", "phone_invalid"]);
+  return readOneOf(value, at, fail, ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "extra_usage_off", "paused", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "provider_changed", "no_resume", "address_invalid", "key_invalid", "key_missing", "cli_missing", "cli_signed_out", "cli_pays_per_call", "cli_overridden", "cli_started_on_key", "cli_unsupported", "keychain_unavailable", "score_unparseable", "posting_closed", "posting_empty", "resume_flat", "document_unparseable", "gate_failed", "unknown_document", "document_superseded", "browser_missing", "browser_failed", "browser_timed_out", "file_not_written", "titles_unparseable", "no_title", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "board_timed_out", "board_refused", "board_incomplete", "no_identity", "not_a_web_link", "already_tracked", "unknown_application", "unknown_question", "needs_answer", "file_needed", "account_needed", "captcha_shown", "email_code_needed", "form_not_found", "form_stuck", "field_not_filled", "submit_refused", "submit_unconfirmed", "already_sent", "application_rejected", "no_link", "resume_not_written", "answers_unparseable", "mail_off", "no_mailbox", "mail_refused", "mail_unreachable", "mail_unreadable", "mail_timeout", "mail_unparseable", "mail_moved", "unknown_mail", "email_invalid", "phone_invalid"]);
 }
 
 export function readEvent(value: unknown, at: string, fail: Fail): Event {
@@ -3398,6 +3408,14 @@ export function readFromResume(value: unknown, at: string, fail: Fail): FromResu
   };
 }
 
+export function readGaveUp(value: unknown, at: string, fail: Fail): GaveUp {
+  const fields = readFields(value, at, fail, ["error", "jobs"]);
+  return {
+    "error": readErrorCode(fields["error"], child(at, "error"), fail),
+    "jobs": readInteger(fields["jobs"], child(at, "jobs"), fail, 0, 4294967295),
+  };
+}
+
 export function readGenerate(value: unknown, at: string, fail: Fail): Generate {
   const fields = readFields(value, at, fail, ["application_id", "guidance"]);
   return {
@@ -3477,13 +3495,14 @@ export function readJobInput(value: unknown, at: string, fail: Fail): JobInput {
 }
 
 export function readJobList(value: unknown, at: string, fail: Fail): JobList {
-  const fields = readFields(value, at, fail, ["counts", "hidden", "jobs", "older", "to_score", "unclear", "unfiltered"]);
+  const fields = readFields(value, at, fail, ["counts", "gave_up", "hidden", "jobs", "older", "to_score", "unclear", "unfiltered"]);
   return {
     "counts": readTabCounts(fields["counts"], child(at, "counts"), fail),
+    "gave_up": (fields["gave_up"] === null ? null : readGaveUp(fields["gave_up"], child(at, "gave_up"), fail)),
     "hidden": readInteger(fields["hidden"], child(at, "hidden"), fail, 0, 4294967295),
     "jobs": readList(fields["jobs"], child(at, "jobs"), fail, (item, at) => readJobRow(item, at, fail)),
     "older": readInteger(fields["older"], child(at, "older"), fail, 0, 4294967295),
-    "to_score": readInteger(fields["to_score"], child(at, "to_score"), fail, 0, 4294967295),
+    "to_score": readList(fields["to_score"], child(at, "to_score"), fail, (item, at) => readString(item, at, fail)),
     "unclear": readInteger(fields["unclear"], child(at, "unclear"), fail, 0, 4294967295),
     "unfiltered": readInteger(fields["unfiltered"], child(at, "unfiltered"), fail, 0, 4294967295),
   };
@@ -4080,36 +4099,35 @@ export function readScoreInput(value: unknown, at: string, fail: Fail): ScoreInp
 }
 
 export function readScoreJobs(value: unknown, at: string, fail: Fail): ScoreJobs {
-  const fields = readFields(value, at, fail, ["jobs", "most"]);
+  const fields = readFields(value, at, fail, ["jobs"]);
   return {
-    "jobs": readJobQuery(fields["jobs"], child(at, "jobs"), fail),
-    "most": readInteger(fields["most"], child(at, "most"), fail, 0, 4294967295),
+    "jobs": readList(fields["jobs"], child(at, "jobs"), fail, (item, at) => readString(item, at, fail)),
   };
 }
 
 export function readScoring(value: unknown, at: string, fail: Fail): Scoring {
-  const fields = readFields(value, at, fail, ["ended", "missing", "run", "stopped_by"]);
+  const fields = readFields(value, at, fail, ["ended", "missing", "run"]);
   return {
     "ended": (fields["ended"] === null ? null : readScoringEnd(fields["ended"], child(at, "ended"), fail)),
     "missing": (fields["missing"] === null ? null : readMissing(fields["missing"], child(at, "missing"), fail)),
     "run": (fields["run"] === null ? null : readScoringRun(fields["run"], child(at, "run"), fail)),
-    "stopped_by": (fields["stopped_by"] === null ? null : readErrorCode(fields["stopped_by"], child(at, "stopped_by"), fail)),
   };
 }
 
 export function readScoringEnd(value: unknown, at: string, fail: Fail): ScoringEnd {
-  const fields = readFields(value, at, fail, ["by", "left", "scored"]);
+  const fields = readFields(value, at, fail, ["by", "error", "left", "scored"]);
   return {
     "by": (fields["by"] === null ? null : readEndedBy(fields["by"], child(at, "by"), fail)),
+    "error": (fields["error"] === null ? null : readErrorCode(fields["error"], child(at, "error"), fail)),
     "left": readInteger(fields["left"], child(at, "left"), fail, 0, 4294967295),
     "scored": readInteger(fields["scored"], child(at, "scored"), fail, 0, 4294967295),
   };
 }
 
 export function readScoringRun(value: unknown, at: string, fail: Fail): ScoringRun {
-  const fields = readFields(value, at, fail, ["follows_scan", "scored", "total", "waits_for"]);
+  const fields = readFields(value, at, fail, ["is_resumed", "scored", "total", "waits_for"]);
   return {
-    "follows_scan": readBoolean(fields["follows_scan"], child(at, "follows_scan"), fail),
+    "is_resumed": readBoolean(fields["is_resumed"], child(at, "is_resumed"), fail),
     "scored": readInteger(fields["scored"], child(at, "scored"), fail, 0, 4294967295),
     "total": readInteger(fields["total"], child(at, "total"), fail, 0, 4294967295),
     "waits_for": (fields["waits_for"] === null ? null : readHold(fields["waits_for"], child(at, "waits_for"), fail)),
