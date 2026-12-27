@@ -45,7 +45,6 @@ pub struct Asking {
 #[derive(Clone, Debug)]
 pub struct Question {
     pub key: String,
-    /// What the form that asked it last asks.
     pub asking: Asking,
     /// The candidate's own answer, or `None` until they give one.
     pub answer: Option<String>,

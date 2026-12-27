@@ -278,6 +278,7 @@ async fn to_the_form(mut sheet: Sheet) -> Result<Sheet, Stop> {
             spot.field.control == super::form::Control::File || label.has_any(&["email", "e mail"])
         });
         if !spots.is_empty() && asks_contact || spots.len() >= FEWEST_FIELDS {
+            stopped(&sheet).await?;
             return Ok(sheet);
         }
         let sights = sheet.sights().await?;
