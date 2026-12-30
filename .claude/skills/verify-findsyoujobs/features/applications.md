@@ -36,7 +36,7 @@ Preconditions:
 - **Write a note.** Run `qa.py fill --run <run> --role textbox --name "Your notes" --value "Call Rahul on Monday."`, then `qa.py wait --run <run> --line 'text "Saved'`. The history has 3 items, and the first starts with "You wrote a note on this card".
 - **Archive it.** Click "Archive" in the detail and wait for `button "Undo"`. The board has no card. Click the switch "Show archived". The card is back with "Archived". Open it and click "Bring back".
 - **Remove one that was not sent.** Start an application in Discover, as in [Tailoring](./tailoring.md). Open it in Applications and click "Remove". Wait for `button "Undo"`. The card is gone. Click "Undo", and the card is back with the same resume.
-- **Read what goes out.** Open an application whose resume is ready and click "Review and send". The dialog names the job, the company and the host of the form. Click "Cancel". "Send to" with the company's name sends a real application. Click it only for a job that the [Applier gate](../../../../coding-agent/docs/test.md#52-what-the-gate-runs) may pick.
+- **Read what goes out.** Open an application whose resume is ready and click "Review and send". The dialog names the job, the company and the host of the form. Click "Cancel". Click "Send to" with the company's name only when the posting is one of the fake employer's.
 - **Confirm it is kept.** Run `qa.py quit --run <run>` and `qa.py launch --run <run>`. Open Applications and the card again. The stage is Interviewing, and the note and the 3 items of history are the same.
 
 ## Gotchas

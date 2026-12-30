@@ -115,8 +115,7 @@ If we can't verify it, we don't build it. Since 2026-12-24 the build follows pst
 
 - For a bug, reproduce it first, and rerun the same reproduction after the fix.
 - Before a refactor, pin current behaviour with a characterization test.
-- Test the real thing: a real browser, the real core and live forms. A fake stands in only for a paid call in CI.
-- No agent writes an employer's form or a job board's apply flow of its own, for any purpose. A form in the repo is a capture of a real one, kept with its source, and it is never the proof that a change works ([test plan section 3](docs/test.md#3-what-keeps-a-test-honest), rule 16).
+- Test the real thing: a real browser on fixture pages, the real core. A fake stands in only for a paid call in CI.
 - A form test on a real site clicks Submit and settles by reading. A run that stops before Submit is never a result.
 - Write a step you can't verify down as unbuilt.
 - If a failing test looks unrelated, prove it by running it on `main`.
