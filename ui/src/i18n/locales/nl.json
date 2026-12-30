@@ -1063,6 +1063,10 @@
   },
   "code": {
     "waiting": "Wacht op een code",
+    "reading": "Wacht op een code.",
+    "sent": "Om {{time}} naar {{email}} gestuurd. De app geeft het op om {{until}}.",
+    "none": "De app kreeg geen code uit je mailbox.",
+    "connect": "Je mailbox verbinden",
     "title": "Jouw beurt: de code van {{company}}",
     "line": "{{company}} stuurde om {{time}} een code naar {{email}}. Typ hem hieronder en de app maakt het formulier af.",
     "refused": "De pagina nam de laatste code niet aan:",

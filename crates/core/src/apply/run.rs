@@ -398,9 +398,10 @@ async fn through(mut filler: Filler) -> Result<End, Stop> {
         let told = move || run.progress(0.9, "sending");
         let ctx = filler.run.core.clone();
         let sheet = Arc::clone(&sheet);
+        let pressed_at = ctx.clock.now();
         match submit::press(ctx, sheet, filler.run_id.clone(), node, before, told).await? {
             Clicked::Ended(end) => return Ok(end),
-            Clicked::Code(refused) => code::enter(&filler, refused).await?,
+            Clicked::Code(refused) => code::enter(&filler, refused, pressed_at).await?,
             Clicked::Wrong(fields) => {
                 clicks += 1;
                 filler.put_right(fields);

@@ -795,17 +795,32 @@
       "title": "Changes",
       "type": "object"
     },
+    "CodeMailbox": {
+      "description": "What the connected mailbox does for a code.",
+      "oneOf": [
+        {
+          "const": "off",
+          "description": "The app may read no mailbox.",
+          "type": "string"
+        },
+        {
+          "const": "reading",
+          "description": "The app looks for the code there now.",
+          "type": "string"
+        },
+        {
+          "const": "passed",
+          "description": "The mailbox gave no code that the page took, so the app asks the candidate.",
+          "type": "string"
+        }
+      ],
+      "title": "CodeMailbox"
+    },
     "CodeWanted": {
       "description": "A code that a form waits for. A time is in milliseconds since 1970, UTC.",
       "properties": {
-        "asked_at": {
-          "format": "int64",
-          "maximum": 9007199254740991,
-          "minimum": 0,
-          "type": "integer"
-        },
         "gives_up_at": {
-          "description": "When the app stops waiting and closes the page.",
+          "description": "When the app stops waiting in this way.",
           "format": "int64",
           "maximum": 9007199254740991,
           "minimum": 0,
@@ -814,6 +829,27 @@
         "length": {
           "description": "How many characters it has.",
           "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "mail_error": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorCode"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why the mailbox gave no code, or null when nothing went wrong there."
+        },
+        "mailbox": {
+          "$ref": "#/$defs/CodeMailbox"
+        },
+        "pressed_at": {
+          "description": "When the app last pressed the button that sends the form.",
+          "format": "int64",
+          "maximum": 9007199254740991,
           "minimum": 0,
           "type": "integer"
         },
@@ -833,7 +869,9 @@
         "sent_to",
         "length",
         "refused",
-        "asked_at",
+        "mailbox",
+        "mail_error",
+        "pressed_at",
         "gives_up_at"
       ],
       "title": "CodeWanted",
