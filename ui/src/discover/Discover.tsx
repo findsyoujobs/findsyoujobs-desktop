@@ -312,7 +312,7 @@ function Rows({ shell, store, state, list }: Props & { list: Shown["list"] }) {
     if (scrollTop + clientHeight > scrollHeight - nearTheEnd) store.more();
   };
   return (
-    <div onScroll={loadMore} onKeyDown={(event) => step(event, store, jobs)} className="min-h-0 flex-1 overflow-y-auto px-2.5 pb-3">
+    <div onScroll={loadMore} onKeyDown={(event) => step(event, store, jobs)} className="scroll-pane min-h-0 flex-1 ps-2.5 pb-3">
       <ul aria-label={t("discover.jobs")}>
         {jobs.map((job) => (
           <Row key={job.id} shell={shell} store={store} job={job} selected={job.id === state.detail?.id} reached={job.id === reached} />
@@ -536,7 +536,7 @@ export function Discover({ shell, store, models, wide, set, applications, track 
           </>
         )}
       </div>
-      <div key={detail?.id} className="min-h-0 overflow-y-auto px-8 pt-6 pb-12">
+      <div key={detail?.id} className="scroll-pane min-h-0 ps-8 pe-[22px] pt-6 pb-12">
         <Pane shell={shell} store={store} models={models} state={state} set={set} applications={applications} track={track} />
       </div>
       {jobs.phase === "shown" && open === "filters" && <Filters shell={shell} store={store} view={view} list={jobs.list} wide={wide} close={close} />}

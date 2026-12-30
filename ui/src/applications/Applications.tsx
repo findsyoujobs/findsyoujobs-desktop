@@ -170,7 +170,7 @@ function Board({ shell, store, cards }: Props & { cards: readonly ApplicationCar
           </p>
         )}
       </div>
-      <div className="board mt-3 flex min-h-0 flex-1 gap-3.5 overflow-x-auto pe-[18px] pb-3.5">
+      <div className="mt-3 flex min-h-0 flex-1 gap-3.5 overflow-x-auto pe-[18px] pb-3.5">
         {shown.map((stage) => (
           <Column key={stage} shell={shell} stage={stage} cards={found.filter((card) => card.stage === stage)} searching={words !== ""} open={store.open} />
         ))}

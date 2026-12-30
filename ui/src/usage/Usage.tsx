@@ -283,7 +283,7 @@ export function Usage({ shell, store, open }: Props & { open: () => void }) {
           pick={store.group}
         />
       </div>
-      <div className="flex min-h-0 max-w-[1010px] flex-1 flex-col gap-5 overflow-y-auto px-7 pt-4 pb-7">
+      <div className="flex min-h-0 max-w-[1010px] flex-1 scroll-pane flex-col gap-5 ps-7 pe-[18px] pt-4 pb-7">
         <NotSaved shell={shell} />
         {usage.phase === "loading" && <Skeleton />}
         {usage.phase === "unread" && <Failure t={t} title={t("usage.unread")} error={usage.error} again={t("failed.retry")} retry={store.open} />}

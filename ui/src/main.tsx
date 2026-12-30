@@ -7,6 +7,7 @@ import { startDiscover } from "./discover/store";
 import { startChrome } from "./onboarding/chrome";
 import { startOnboarding } from "./onboarding/store";
 import { startResume } from "./resume/resume";
+import { quietScrollBars } from "./scrollBars";
 import { startMailbox } from "./settings/mail";
 import { startModels } from "./settings/models";
 import { startShell } from "./shell";
@@ -18,6 +19,7 @@ const root = document.getElementById("root");
 if (!root) {
   throw new Error("ui/index.html has no element with the id root");
 }
+quietScrollBars();
 const usage = startUsage();
 const models = startModels(usage.refresh);
 const resume = startResume();

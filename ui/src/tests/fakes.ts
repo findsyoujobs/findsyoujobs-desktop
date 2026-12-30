@@ -151,8 +151,8 @@ class FakeQuery extends EventTarget {
   }
 }
 
-export function fakeDisplay(first: { width?: number; dark?: boolean } = {}) {
-  const display = { width: 1280, dark: false, ...first };
+export function fakeDisplay(first: { width?: number; dark?: boolean; calm?: boolean } = {}) {
+  const display = { width: 1280, dark: false, calm: false, ...first };
   const queries = new Set<FakeQuery>();
 
   function test(media: string): boolean {
@@ -162,6 +162,9 @@ export function fakeDisplay(first: { width?: number; dark?: boolean } = {}) {
     }
     if (media === "(prefers-color-scheme: dark)") {
       return display.dark;
+    }
+    if (media === "(prefers-reduced-motion: reduce)") {
+      return display.calm;
     }
     throw new Error(`the fake display cannot answer the media query ${media}`);
   }
@@ -185,7 +188,7 @@ export function fakeDisplay(first: { width?: number; dark?: boolean } = {}) {
   };
 }
 
-/** Gives jsdom the 2 methods of the dialog that it lacks. */
+/** Gives jsdom the 2 methods of the dialog, the scroll and the animation that it lacks. */
 function fakeMethods(): void {
   Object.assign(HTMLDialogElement.prototype, {
     showModal(this: HTMLDialogElement) {
@@ -195,7 +198,7 @@ function fakeMethods(): void {
       this.open = false;
     },
   });
-  Object.assign(HTMLElement.prototype, { scrollIntoView: () => undefined });
+  Object.assign(HTMLElement.prototype, { scrollIntoView: () => undefined, animate: () => ({ play: () => undefined, pause: () => undefined }) });
 }
 
 export async function openPage(): Promise<void> {

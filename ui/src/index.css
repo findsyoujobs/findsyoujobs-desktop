@@ -101,7 +101,17 @@
   --ease-slide: cubic-bezier(.3, .7, .3, 1);
 }
 
+@property --bar {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+
 @layer base {
+  * {
+    --bar: transparent;
+  }
+
   html {
     background: var(--bg);
     color: var(--ink);
@@ -159,12 +169,18 @@
     linear-gradient(var(--line), var(--line)) bottom / 100% 1px no-repeat scroll;
 }
 
-.board::-webkit-scrollbar {
+@utility scroll-pane {
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
   height: 10px;
 }
 
-.board::-webkit-scrollbar-thumb {
+::-webkit-scrollbar-thumb {
   border: 3px solid transparent;
   border-radius: 999px;
-  background: var(--ringStrong) content-box;
+  background: var(--bar) content-box;
 }

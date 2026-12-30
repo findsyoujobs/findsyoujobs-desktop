@@ -149,10 +149,11 @@ The canvas draws many second lines in `mute`. In light, `mute` on `bg`, `fill`, 
 
 - **Segmented control.** The selected segment is `segOn` with the shadow `0 1px 2px rgba(0,0,0,.1)` and `ink` text, on a pill that slides. Other segments are `ink2` text on `fill`.
 - **Select.** 34 px tall, radius 9, with a down chevron.
+- **Scroll bars.** An area at rest shows no scroll bar. The bar shows while its area scrolls and while the pointer is on the bar, and 1 second later it fades out over 0.24 s. It is a `ringStrong` thumb, 4 px thick and round, in a 10 px strip with no track, in light and dark. A pane keeps the strip free also when nothing scrolls, so its content keeps its width. The canvas draws no scroll bar (Decision, maintainer, 2026-12-31).
 - **Motion.** Every `button`, `select`, `input` and `a` fades its background, shadow, text colour and opacity over 0.18 s `ease`. A pressed button drops to brightness 0.94.
 - A switch's knob slides over 0.22 s `cubic-bezier(.3,.7,.3,1)`, and its track colour fades over 0.22 s `ease`. A segmented control's pill slides over 0.26 s on the same curve (Decision, maintainer, 2026-12-20, the screen review, round 5).
 - A working chat's Casey face pulses its halo from opacity 0.22 at scale 1 to opacity 0.9 at scale 1.08 and back, over 1.6 s `ease-in-out`, without end. A tour's ring pulses a `box-shadow` from `0 0 0 0 rgba(255,214,10,.85)` to `0 0 0 14px rgba(255,214,10,0)` over 1.4 s `ease-out`, without end.
-- With `prefers-reduced-motion`, every transition, the pressed brightness and the tour's pulse are off (Requirement).
+- With `prefers-reduced-motion`, every transition, the pressed brightness, a scroll bar's fade and the tour's pulse are off (Requirement).
 
 ### 3.4 Icons and Casey
 
@@ -549,7 +550,7 @@ Applications is a board of every application by stage. Boards: `Apps`, `AppsDark
 1. **Header.** "Applications", "5 in progress" or "none yet", "Add application" (plus icon, primary, 38 px), and a 38 px "…" named "More: deleted applications, export".
 2. **Filter row.** A 240 by 36 px search with the placeholder "Search", named "Search applications by title or company". A "Priority" select ("All", "P0", "P1", "P2", "P3"). A "Found by" select ("Anyone", "You", "Casey", "Autopilot"). The switch "Hide rejected". The board draws it on by default. The app ships it off, because a card moved to Rejected seemed lost ([user walk of 2026-12-26][user-walk], M16). When it is on, a line reads "Rejected, not shown: 2". The switch "Show archived" shows once a card is archived.
 3. **The guesses strip.** A db icon tile, "**3 answers the app guessed** on forms it filled for you." and "Check the answers", which opens Questions to answer.
-4. **Columns,** 168 to 236 px wide with a gap of 14 px, so the 5 columns of today fit a window of 1024 px. "Seeking referral" shows only while it holds a card, until the Referrals screen is built. The header is the name (14 px, 700) and the count. The board draws a "‹ 2 more" pill for the columns scrolled out of view. The app keeps the scroll bar in sight in its place.
+4. **Columns,** 168 to 236 px wide with a gap of 14 px, so the 5 columns of today fit a window of 1024 px. "Seeking referral" shows only while it holds a card, until the Referrals screen is built. The header is the name (14 px, 700) and the count. The board draws a "‹ 2 more" pill for the columns scrolled out of view. The app has no pill yet. The columns scroll sideways, and their bar is quiet like every other ([section 3.3][s-motion]).
 
 | Column | Its empty line |
 |---|---|

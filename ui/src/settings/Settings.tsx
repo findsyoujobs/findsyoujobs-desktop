@@ -76,7 +76,7 @@ export function Settings({ shell, discover, applicant, models, wanted, mailbox, 
             </p>
           )}
         </div>
-        <div className="flex min-h-0 max-w-[776px] flex-1 flex-col gap-4 overflow-y-auto px-7 pt-4 pb-[26px]">
+        <div className="flex min-h-0 max-w-[776px] flex-1 scroll-pane flex-col gap-4 ps-7 pe-[18px] pt-4 pb-[26px]">
           <NotSaved shell={shell} />
           {section === "general" && <General shell={shell} />}
           {section === "models" && <AiModels shell={shell} store={models} usage={usage} />}
