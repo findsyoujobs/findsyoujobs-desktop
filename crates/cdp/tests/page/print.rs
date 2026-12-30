@@ -40,7 +40,7 @@ async fn a_page_with_a_broken_image_does_not_print() -> Outcome {
 #[tokio::test]
 async fn a_screenshot_is_a_png() -> Outcome {
     let rig = Rig::start().await?;
-    let page = rig.at("apply.html").await?;
+    let page = rig.at("blur.html").await?;
     let png = done(page.screenshot()).await?;
     assert!(png.starts_with(b"\x89PNG\r\n"));
     Ok(())
