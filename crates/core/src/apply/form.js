@@ -413,10 +413,10 @@
     options,
     below,
     page,
+    gone: (node) => (seen(node) ? null : true),
     changed: (known) => (known.includes(mark()) ? null : page()),
     listed: () => (globalThis.asked ? listOf(globalThis.asked).map((option) => [option, clean(option.innerText)]) : []),
     still: () => (busy() ? null : true),
-    gone: (node) => (seen(node) ? null : true),
     filed: (name) => (busy() || !holdsFile(name) ? null : true),
     shown: (name) => [[document.body ?? document.documentElement, holdsFile(name)]],
     today: () => {
