@@ -820,6 +820,8 @@
     "mail_off": "La lecture des mails est désactivée. Activez-la dans Réglages, sous Boîte mail.",
     "no_mailbox": "Aucune boîte mail n'est prête. Connectez-en une et choisissez ce que l'app peut lire.",
     "mail_refused": "Le serveur de messagerie a refusé l'adresse ou le mot de passe d'application.",
+    "mail_denied": "Vous n'avez pas autorisé l'app à lire vos mails, donc aucune boîte mail n'est connectée.",
+    "mail_unregistered": "Cette version de l'app ne peut pas encore se connecter chez ce fournisseur. Choisissez une autre façon de connecter une boîte mail.",
     "mail_unreachable": "L'app n'a pas pu joindre le serveur de messagerie. Vérifiez son nom, le port et votre réseau.",
     "mail_unreadable": "L'app n'a pas pu lire ce que le serveur de messagerie a envoyé.",
     "mail_timeout": "Aucun mail avec un code ou un lien n'est arrivé à temps.",

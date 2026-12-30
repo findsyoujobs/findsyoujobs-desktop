@@ -818,6 +818,8 @@
     "mail_off": "Mail lezen staat uit. Zet het aan in Instellingen, onder Mailbox.",
     "no_mailbox": "Er is geen mailbox klaar. Verbind er een en kies wat de app mag lezen.",
     "mail_refused": "De mailserver weigerde het adres of het app-wachtwoord.",
+    "mail_denied": "Je liet de app je mail niet lezen, dus er is geen mailbox verbonden.",
+    "mail_unregistered": "Deze versie van de app kan nog niet inloggen bij deze aanbieder. Kies een andere manier om een mailbox te verbinden.",
     "mail_unreachable": "De app kon de mailserver niet bereiken. Controleer de naam, de poort en je netwerk.",
     "mail_unreadable": "De app kon niet lezen wat de mailserver stuurde.",
     "mail_timeout": "Er kwam niet op tijd een mail met een code of link.",

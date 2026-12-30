@@ -1,5 +1,6 @@
 //! The Gmail reader against a server that answers as the Gmail API does.
 
+#[allow(dead_code, reason = "each test program uses its own part of it")]
 mod web;
 
 use std::error::Error;

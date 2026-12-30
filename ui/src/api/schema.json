@@ -1261,6 +1261,8 @@
         "mail_off",
         "no_mailbox",
         "mail_refused",
+        "mail_denied",
+        "mail_unregistered",
         "mail_unreachable",
         "mail_unreadable",
         "mail_timeout",
@@ -3308,6 +3310,23 @@
       "title": "MailKind",
       "type": "string"
     },
+    "MailProvider": {
+      "description": "Who keeps a mailbox.",
+      "oneOf": [
+        {
+          "enum": [
+            "google"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "imap",
+          "description": "Any other one, over IMAP.",
+          "type": "string"
+        }
+      ],
+      "title": "MailProvider"
+    },
     "MailScope": {
       "description": "The mail that the app may read: 1 folder or label, or all mail when it names none.",
       "properties": {
@@ -3510,7 +3529,7 @@
       "type": "object"
     },
     "MailboxStatus": {
-      "description": "The connected mailbox. Its password never leaves the core.",
+      "description": "The connected mailbox. Its password or token never leaves the core.",
       "properties": {
         "address": {
           "type": "string"
@@ -3527,13 +3546,23 @@
           "description": "Why the last check failed. After `mail_refused` the app tries no more until the candidate\nconnects the mailbox again."
         },
         "host": {
-          "type": "string"
+          "description": "The IMAP server and its port, or null at a provider with a sign-in of its own.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "port": {
           "format": "uint16",
           "maximum": 65535,
           "minimum": 0,
-          "type": "integer"
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "provider": {
+          "$ref": "#/$defs/MailProvider"
         },
         "read_at": {
           "description": "When the app last read the mailbox to its end.",
@@ -3558,6 +3587,7 @@
         }
       },
       "required": [
+        "provider",
         "address",
         "host",
         "port",
@@ -5016,6 +5046,52 @@
         "height"
       ],
       "title": "ShowPage",
+      "type": "object"
+    },
+    "SignInAt": {
+      "description": "A provider with a sign-in of its own.",
+      "enum": [
+        "google",
+        "microsoft"
+      ],
+      "title": "SignInAt",
+      "type": "string"
+    },
+    "SignInMailbox": {
+      "additionalProperties": false,
+      "description": "The input of `mail.sign_in`.",
+      "properties": {
+        "address": {
+          "description": "The mailbox that the provider's page offers first.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "goodbye": {
+          "description": "What the user's browser shows once they answered, in their language.",
+          "type": "string"
+        },
+        "provider": {
+          "$ref": "#/$defs/SignInAt"
+        },
+        "reads": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PickedScope"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the app may read. Without it, the app signs in and reads nothing until\n`mail.settings.set` names it."
+        }
+      },
+      "required": [
+        "provider",
+        "goodbye"
+      ],
+      "title": "SignInMailbox",
       "type": "object"
     },
     "SortedBy": {
@@ -6522,6 +6598,22 @@
           ],
           "type": "object"
         },
+        "mail.cancel_sign_in": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/MailStatus"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
         "mail.check_now": {
           "additionalProperties": false,
           "properties": {
@@ -6639,6 +6731,22 @@
           "properties": {
             "input": {
               "$ref": "#/$defs/MailSettings"
+            },
+            "output": {
+              "$ref": "#/$defs/MailStatus"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "mail.sign_in": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/SignInMailbox"
             },
             "output": {
               "$ref": "#/$defs/MailStatus"
@@ -7145,6 +7253,7 @@
         "llm.routes.set_all",
         "llm.subscriptions.check",
         "mail.attach",
+        "mail.cancel_sign_in",
         "mail.check_now",
         "mail.connect",
         "mail.disable",
@@ -7153,6 +7262,7 @@
         "mail.folders",
         "mail.seen",
         "mail.settings.set",
+        "mail.sign_in",
         "mail.signals",
         "mail.status",
         "onboarding.complete",
