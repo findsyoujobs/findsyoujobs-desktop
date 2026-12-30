@@ -973,17 +973,16 @@ async fn r6_26_a_job_that_a_run_tries_twice_counts_once() -> Outcome {
 }
 
 impl App {
-    /// Connects a second provider, whose calls go to the returned server, and gives it all work.
-    async fn moves_to_another_provider(&self) -> Result<FakeLlm, Box<dyn Error>> {
+    /// Connects a second provider, whose calls go to the returned server, and gives it the scoring. With
+    /// all work it would also read the resume for job titles, which is a call of no run.
+    async fn scores_at_another_provider(&self) -> Result<FakeLlm, Box<dyn Error>> {
         let other = FakeLlm::start().await?;
         other.otherwise(by_title);
         let input =
             json!({ "provider": "openai", "key": "sk-another-key", "base_url": other.url() });
         self.call("llm.providers.connect", input).await?;
-        self.call("llm.routes.set_all", json!({ "provider": "openai" }))
-            .await?;
-        self.call("llm.routes.set", json!({ "kind": "extract" }))
-            .await?;
+        let scoring = json!({ "kind": "score", "provider": "openai" });
+        self.call("llm.routes.set", scoring).await?;
         Ok(other)
     }
 }
@@ -994,7 +993,7 @@ async fn r6_26_a_run_stops_when_its_work_moves_to_another_provider() -> Outcome 
     let mut held = app.hold_4();
     app.run(json!({}), 7).await?;
     held.reached().await?;
-    let other = app.moves_to_another_provider().await?;
+    let other = app.scores_at_another_provider().await?;
     held.release()?;
     let moved = app.settled().await?;
     assert_eq!(
@@ -1020,7 +1019,7 @@ async fn r6_26_a_run_that_waits_for_a_used_up_plan_does_not_go_on_with_another_p
     app.until(|status| status["run"]["waits_for"].is_object())
         .await?;
     let asked = app.asked().len();
-    let other = app.moves_to_another_provider().await?;
+    let other = app.scores_at_another_provider().await?;
     let moved = app.settled().await?;
     assert_eq!(
         moved["ended"],
@@ -1090,7 +1089,7 @@ async fn r6_26_the_error_that_ended_a_run_comes_before_one_that_more_jobs_got() 
         .script(streamed_after(reply, "I can't score this job."));
     app.run(json!({}), 4).await?;
     reached.await?;
-    app.moves_to_another_provider().await?;
+    app.scores_at_another_provider().await?;
     go.send(()).map_err(|()| "the server let go of the reply")?;
     assert_eq!(
         app.settled().await?["ended"],
@@ -1575,7 +1574,7 @@ async fn r6_26_a_press_makes_no_call_with_another_provider_or_model_than_the_bar
         let app = App::with(&["A 1", "B 2"]).await?;
         let bar = app.list(json!({})).await?;
         let other = match other_provider {
-            true => Some(app.moves_to_another_provider().await?),
+            true => Some(app.scores_at_another_provider().await?),
             false => app.scores_with(DEAREST).await.map(|_| None)?,
         };
         if same_model {
