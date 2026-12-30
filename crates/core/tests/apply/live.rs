@@ -6,6 +6,8 @@ use findsyoujobs_core::browser::Frame;
 use findsyoujobs_core::event::Event;
 use findsyoujobs_fake_llm::Reply;
 use serde_json::{Value, json};
+use tokio::io::AsyncWriteExt;
+use tokio::net::TcpListener;
 use tokio::sync::oneshot;
 use tokio::sync::watch::Receiver;
 
@@ -72,7 +74,7 @@ async fn pages(app: &App, count: usize) -> Outcome<Vec<Value>> {
 async fn the_page_of_a_running_form_is_live_until_the_run_ends() -> Outcome {
     let app = App::ready().await?;
     assert!(pages(&app, 0).await?.is_empty());
-    let id = app.application("greenhouse", "open").await?;
+    let id = app.application("captured-prodigal", "open").await?;
     let mut held = Held::start(&app, &id).await?;
     held.asks_the_model(&app).await?;
     let live = pages(&app, 1).await?;
@@ -90,6 +92,8 @@ async fn the_page_of_a_running_form_is_live_until_the_run_ends() -> Outcome {
     assert!(frames.borrow_and_update().is_none(), "the view is hidden");
     app.call("browser.show", view.clone()).await?;
     next(&app, &mut frames).await?;
+    held.go_on.send(()).map_err(|()| "the model left")?;
+    next(&app, &mut frames).await?;
 
     cancel(&app, &id).await?;
     assert!(pages(&app, 0).await?.is_empty());
@@ -102,31 +106,20 @@ async fn the_page_of_a_running_form_is_live_until_the_run_ends() -> Outcome {
 }
 
 #[tokio::test]
-async fn a_view_follows_the_run_into_the_tab_that_the_posting_opens() -> Outcome {
+async fn a_page_is_live_once_the_posting_is_there() -> Outcome {
     let app = App::ready().await?;
-    let id = app.application("greenhouse", "tab").await?;
-    let mut frames = app.dispatcher.frames();
-    let mut held = Held::start(&app, &id).await?;
-    let first = pages(&app, 1).await?;
-    let view = json!({ "page": first[0]["id"], "width": 676, "height": 500 });
-    app.call("browser.show", view).await?;
-    held.asks_the_model(&app).await?;
-    assert_eq!(pages(&app, 1).await?, first);
-    frames.mark_unchanged();
-    held.go_on.send(()).map_err(|()| "the model left")?;
-    let types_there = async {
-        frames.changed().await?;
-        Ok(frames.borrow().is_some())
-    };
-    assert!(
-        soon(&app.seam, types_there).await??,
-        "the pictures stay with the tab that the app left"
-    );
-
-    let form = app.ended(&id).await?;
-    assert_eq!(form["runs"][0]["status"], "submitted", "{form:#}");
-    let gone = async { Ok(frames.wait_for(Option::is_none).await.map(drop)?) };
-    soon(&app.seam, gone).await??;
-    assert!(pages(&app, 0).await?.is_empty());
+    let slow = TcpListener::bind("127.0.0.1:0").await?;
+    let id = app
+        .application_at(format!("http://{}/posting", slow.local_addr()?))
+        .await?;
+    app.call("apply.start", json!({ "id": id })).await?;
+    let (mut asks, _) = soon(&app.seam, async { Ok(slow.accept().await?) }).await??;
+    let listed = app.call("browser.pages", json!({})).await?;
+    assert_eq!(listed["pages"], json!([]), "a blank tab is live");
+    let form = app.ats.posting("captured-prodigal", "open");
+    let there = format!("HTTP/1.1 302 Found\r\nlocation: {form}\r\ncontent-length: 0\r\n\r\n");
+    asks.write_all(there.as_bytes()).await?;
+    pages(&app, 1).await?;
+    cancel(&app, &id).await?;
     app.close_chrome().await
 }

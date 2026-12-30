@@ -220,8 +220,13 @@ impl App {
 
     /// An application for the posting of `system` that plays `scenario`, with its resume written.
     async fn application(&self, system: &str, scenario: &str) -> Outcome<String> {
+        self.application_at(self.ats.posting(system, scenario))
+            .await
+    }
+
+    async fn application_at(&self, posting: String) -> Outcome<String> {
         let job = ScannedJob {
-            canonical_url: Some(self.ats.posting(system, scenario)),
+            canonical_url: Some(posting),
             fingerprint: None,
             title: "Data engineer".to_owned(),
             company: "Kelpie Pay".to_owned(),

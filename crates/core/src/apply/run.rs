@@ -241,7 +241,6 @@ async fn sent(run: OpCtx, run_id: &str, application: String, found: Found) -> Re
         has_code_apart: false,
     };
     let tab = ctx.browser.open(Jar::Profile).await?;
-    let live = ctx.live.watch(application.clone(), tab.page());
     let sheet = Sheet::new(ctx.clone(), tab);
     match sheet.load(&found.link).await {
         Err(BrowserError::Page(PageError::HttpStatus {
@@ -252,6 +251,7 @@ async fn sent(run: OpCtx, run_id: &str, application: String, found: Found) -> Re
         }
         loaded => loaded?,
     }
+    let live = ctx.live.watch(application.clone(), sheet.tab.page());
     run.progress(0.1, "opening");
     let sheet = Arc::new(to_the_form(sheet, &live).await?);
     me.today = sheet.today().await?;
