@@ -3,7 +3,7 @@ use std::ops::RangeInclusive;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
-use findsyoujobs_sources::board::{Board, Listing, Rejected, SOURCES};
+use findsyoujobs_sources::board::{Board, Listing, Rejected, SOURCES, Source};
 use findsyoujobs_sources::http::{Http, Network, SourceError};
 use findsyoujobs_sources::posting::{Posting, Workplace};
 use serde_json::{Value, json};
@@ -135,7 +135,34 @@ const SHAPES: &[Shape] = &[
         place: "locations",
         text: Some("description"),
     },
+    Shape {
+        source: "remotive",
+        board: "https://remotive.com",
+        api: "remotive.com/api/remote-jobs",
+        fixture: "remotive.json",
+        jobs: "/jobs",
+        total: None,
+        title: "title",
+        link: "url",
+        place: "candidate_required_location",
+        text: Some("description"),
+    },
+    Shape {
+        source: "arbeitnow",
+        board: "https://www.arbeitnow.com",
+        api: "www.arbeitnow.com/api/job-board-api",
+        fixture: "arbeitnow.json",
+        jobs: "/data",
+        total: None,
+        title: "title",
+        link: "url",
+        place: "location",
+        text: Some("description"),
+    },
 ];
+
+/// The sources whose lists have a row that is no job, which `open_boards.rs` tests.
+const OTHERS: &[&str] = &["remoteok", "hackernews"];
 
 const FEEDS: &[(&str, &str, &str, &str)] = &[
     (
@@ -209,6 +236,7 @@ fn every_source_in_the_table_is_in_these_tests() {
         .iter()
         .map(|shape| shape.source)
         .chain(FEEDS.iter().map(|(source, ..)| *source))
+        .chain(OTHERS.iter().copied())
         .collect();
     let mut listed: Vec<&str> = SOURCES.iter().map(|source| source.name).collect();
     assert!(
@@ -218,6 +246,19 @@ fn every_source_in_the_table_is_in_these_tests() {
     listed.sort_unstable();
     listed.dedup();
     assert_eq!(listed.len(), tested.len(), "{listed:?}");
+}
+
+#[test]
+fn the_ui_has_a_name_for_every_source() -> Checked {
+    let words = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../ui/src/discover/words.ts"
+    );
+    let words = std::fs::read_to_string(words)?;
+    for Source { name, .. } in SOURCES {
+        assert!(words.contains(&format!("\n  {name}: \"")), "{name}");
+    }
+    Ok(())
 }
 
 #[tokio::test]

@@ -21,6 +21,7 @@ pub(crate) const SOURCE: Source = Source {
     }),
     unknown_board: Some("https://jobs.smartrecruiters.com/"),
     after_company: None,
+    lists_newest: false,
 };
 
 #[derive(Deserialize)]
@@ -143,6 +144,7 @@ fn read(address: &Address, reply: &Reply) -> Result<Page, SourceError> {
     Ok(Page {
         jobs: jobs(listed.content, ["name", "id"], posting),
         total: Some(listed.total_found),
+        next: None,
     })
 }
 
