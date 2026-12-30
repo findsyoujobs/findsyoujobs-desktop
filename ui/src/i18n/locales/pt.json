@@ -760,6 +760,36 @@
       "plan": "Planeje esta candidatura",
       "pay": "O salário é justo?"
     },
+    "worked": "Trabalhou por {{time}} · {{actions}}",
+    "working_on": "Trabalhando há {{seconds}} s · {{actions}}",
+    "ends": "Parar encerra a rodada. Nada é enviado.",
+    "none": "nada",
+    "on": "Ligado",
+    "undone": "Desfeito",
+    "was": "Antes: {{from}}. Agora: {{to}}.",
+    "logs_kept": "Dias que o app guarda os registros",
+    "activity_kept": "Dias que o app guarda a atividade",
+    "actions_one": "{{number}} ação",
+    "actions_many": "{{number}} de ações",
+    "actions_other": "{{number}} ações",
+    "did": {
+      "setting": "Configuração alterada",
+      "started": "Candidatura iniciada",
+      "changed": "Candidatura alterada",
+      "removed": "Candidatura removida",
+      "restored": "Vaga recuperada",
+      "followed": "Empresa seguida",
+      "unfollowed": "Empresa não mais seguida"
+    },
+    "plan": {
+      "title": "Este é o meu plano",
+      "done": "{{done}} de {{all}} feitos",
+      "until": "Nada é enviado até o passo {{number}}.",
+      "nothing": "Este plano não envia nada.",
+      "failed": "Falhou",
+      "stopped": "Parado",
+      "waiting": "Aguardando"
+    },
     "face": {
       "open": "{{chat}}, aberto",
       "working": "{{chat}}, trabalhando",

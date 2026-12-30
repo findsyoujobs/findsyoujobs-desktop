@@ -16,6 +16,8 @@ const sameInEnglish = {
   "about.version": codes,
   "about.licence": ["fr"],
   "about.licence_name": codes,
+  "casey.actions_one": ["fr"],
+  "casey.actions_other": ["fr"],
   "casey.chats": ["de"],
   "discover.filters": ["nl"],
   "discover.workplace.hybrid": ["de"],

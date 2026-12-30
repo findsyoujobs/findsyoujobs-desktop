@@ -757,6 +757,35 @@
       "plan": "Plan this application",
       "pay": "Is the pay fair?"
     },
+    "worked": "Worked for {{time}} · {{actions}}",
+    "working_on": "Working for {{seconds}}s · {{actions}}",
+    "ends": "Stop ends the turn. Nothing is sent.",
+    "none": "none",
+    "on": "On",
+    "undone": "Undone",
+    "was": "Before: {{from}}. Now: {{to}}.",
+    "logs_kept": "Days the app keeps its logs",
+    "activity_kept": "Days the app keeps its activity",
+    "actions_one": "{{number}} action",
+    "actions_other": "{{number}} actions",
+    "did": {
+      "setting": "Setting changed",
+      "started": "Application started",
+      "changed": "Application changed",
+      "removed": "Application removed",
+      "restored": "Job brought back",
+      "followed": "Company followed",
+      "unfollowed": "Company no longer followed"
+    },
+    "plan": {
+      "title": "Here is my plan",
+      "done": "{{done}} of {{all}} done",
+      "until": "Nothing is sent until step {{number}}.",
+      "nothing": "This plan sends nothing.",
+      "failed": "Failed",
+      "stopped": "Stopped",
+      "waiting": "Waiting"
+    },
     "face": {
       "open": "{{chat}}, open",
       "working": "{{chat}}, working",

@@ -33,7 +33,7 @@ function box(casey: Window): HTMLInputElement {
 }
 
 function said(casey: Window): string[] {
-  return [...casey.getByRole("log").querySelectorAll("p")].map(({ textContent }) => textContent);
+  return [...casey.getByRole("log").querySelectorAll(":scope > p[dir=auto]")].map(({ textContent }) => textContent);
 }
 
 function sent(core: FakeCore, action: string): unknown[] {

@@ -760,6 +760,36 @@
       "plan": "Pianifica questa candidatura",
       "pay": "La paga è giusta?"
     },
+    "worked": "Ha lavorato {{time}} · {{actions}}",
+    "working_on": "Al lavoro da {{seconds}} s · {{actions}}",
+    "ends": "Ferma chiude il turno. Non viene inviato nulla.",
+    "none": "niente",
+    "on": "Attivo",
+    "undone": "Annullato",
+    "was": "Prima: {{from}}. Ora: {{to}}.",
+    "logs_kept": "Giorni per cui l'app tiene i log",
+    "activity_kept": "Giorni per cui l'app tiene la sua attività",
+    "actions_one": "{{number}} azione",
+    "actions_many": "{{number}} di azioni",
+    "actions_other": "{{number}} azioni",
+    "did": {
+      "setting": "Impostazione cambiata",
+      "started": "Candidatura avviata",
+      "changed": "Candidatura cambiata",
+      "removed": "Candidatura rimossa",
+      "restored": "Lavoro recuperato",
+      "followed": "Azienda seguita",
+      "unfollowed": "Azienda non più seguita"
+    },
+    "plan": {
+      "title": "Ecco il mio piano",
+      "done": "{{done}} di {{all}} fatti",
+      "until": "Non viene inviato nulla fino al passo {{number}}.",
+      "nothing": "Questo piano non invia nulla.",
+      "failed": "Non riuscito",
+      "stopped": "Fermato",
+      "waiting": "In attesa"
+    },
     "face": {
       "open": "{{chat}}, aperta",
       "working": "{{chat}}, al lavoro",

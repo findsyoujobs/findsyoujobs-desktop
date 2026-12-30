@@ -757,6 +757,35 @@
       "plan": "この応募の計画を立てて",
       "pay": "給与は妥当？"
     },
+    "worked": "{{time}}作業しました · {{actions}}",
+    "working_on": "{{seconds}} 秒作業中 · {{actions}}",
+    "ends": "停止するとこの作業は終わります。何も送信しません。",
+    "none": "なし",
+    "on": "オン",
+    "undone": "元に戻しました",
+    "was": "変更前: {{from}}。変更後: {{to}}。",
+    "logs_kept": "アプリがログを残す日数",
+    "activity_kept": "アプリがアクティビティを残す日数",
+    "actions_one": "操作 {{number}} 件",
+    "actions_other": "操作 {{number}} 件",
+    "did": {
+      "setting": "設定を変更",
+      "started": "応募を開始",
+      "changed": "応募を変更",
+      "removed": "応募を削除",
+      "restored": "求人を戻しました",
+      "followed": "会社をフォロー",
+      "unfollowed": "会社のフォローを解除"
+    },
+    "plan": {
+      "title": "これが私の計画です",
+      "done": "{{all}} 件中 {{done}} 件完了",
+      "until": "ステップ {{number}} まで何も送信しません。",
+      "nothing": "この計画は何も送信しません。",
+      "failed": "失敗",
+      "stopped": "停止",
+      "waiting": "待機中"
+    },
     "face": {
       "open": "{{chat}}、表示中",
       "working": "{{chat}}、作業中",

@@ -1,8 +1,15 @@
-import type { ChatMessage } from "../api/types";
+import type { ActionName } from "../api/client";
+import type { Chat } from "../api/types";
 import { Casey } from "../Casey";
 import { Failure } from "../Failure";
 import type { Translate } from "../i18n/i18n";
+import type { ModelsState } from "../settings/models";
+import type { Ready } from "../shell";
+import { askedAt, type Block, blocksOf } from "./blocks";
+import { ChangeCard } from "./ChangeCard";
 import type { ChatsState, ChatsStore } from "./chats";
+import { Log } from "./Log";
+import { PlanCard } from "./PlanCard";
 import type { View } from "./view";
 
 function Said({ children }: { children: string }) {
@@ -13,16 +20,40 @@ function Said({ children }: { children: string }) {
   );
 }
 
-function Message({ t, message: { role, text, error_code } }: { t: Translate; message: ChatMessage }) {
-  if (role === "user") {
-    return (
-      <p dir="auto" className="max-w-(--mine-most) self-end rounded-[18px] rounded-se-[6px] bg-mine px-[13px] py-[9px] text-13.5 leading-1.45 break-words whitespace-pre-wrap text-white">
-        {text}
-      </p>
-    );
-  }
-  if (role === "tool") return null;
-  return <Said>{error_code === null ? text : t(`error.${error_code}`)}</Said>;
+function Asked({ children }: { children: string }) {
+  return (
+    <p dir="auto" className="max-w-(--mine-most) self-end rounded-[18px] rounded-se-[6px] bg-mine px-[13px] py-[9px] text-13.5 leading-1.45 break-words whitespace-pre-wrap text-white">
+      {children}
+    </p>
+  );
+}
+
+type TurnProps = { shell: Ready; store: ChatsStore; models: ModelsState; chat: Chat };
+
+/** 1 message of the user's, what Casey did for it, what it said and what it changed. */
+function Turn({ shell, store, models, chat: { card, messages }, block: { asked, done } }: TurnProps & { block: Block }) {
+  const { t } = shell;
+  const steps = done.filter(({ step }) => step !== null);
+  const [first, last] = [done[0], done.at(-1)];
+  const turn = card.turn?.operation_id;
+  const isLive = turn !== undefined && last?.turn_id === turn;
+  const from = asked?.created_at ?? first?.created_at ?? 0;
+  return (
+    <>
+      {asked && <Asked>{asked.text}</Asked>}
+      {steps.length > 0 && last && <Log shell={shell} steps={steps} took={last.created_at - from} since={isLive ? (askedAt(messages, turn) ?? from) : undefined} />}
+      {done.map(({ id, plan }) => plan && <PlanCard key={id} shell={shell} models={models} plan={plan} stop={isLive ? () => store.stop(turn) : undefined} />)}
+      {done.map(({ id, role, text, plan, error_code }) => role === "casey" && plan === null && <Said key={id}>{error_code === null ? text : t(`error.${error_code}`)}</Said>)}
+      {done.map(({ id, change, step, created_at }) => change && step && <ChangeCard key={id} shell={shell} tool={step.tool} change={change} at={created_at} undo={() => store.undo(card.id, id)} />)}
+    </>
+  );
+}
+
+/** What Stop does now. It is missing once the turn began to send. */
+function Note({ t, chat: { card, messages } }: { t: Translate; chat: Chat }) {
+  const sends = messages.some(({ turn_id, step }) => turn_id === card.turn?.operation_id && step?.tool === ("apply.start" satisfies ActionName));
+  if (card.turn === null || sends) return null;
+  return <p className="max-w-80 self-center text-center text-11.5 leading-1.45 text-mute">{t("casey.ends")}</p>;
 }
 
 type ChipsProps = { chips: readonly string[]; write: (text: string) => void };
@@ -86,7 +117,8 @@ function toTheEnd(end: HTMLElement | null): void {
 }
 
 /** What the user and Casey said, with the newest message in sight. */
-export function Messages({ t, store, opened, failed, view }: { t: Translate; store: ChatsStore; view: View } & Pick<ChatsState, "opened" | "failed">) {
+export function Messages({ shell, store, models, opened, failed, view }: Omit<TurnProps, "chat"> & { view: View } & Pick<ChatsState, "opened" | "failed">) {
+  const { t } = shell;
   const unopened = (error: unknown, retry: () => void) => <Failure t={t} title={t("casey.unopened")} error={error} again={t("failed.retry")} retry={retry} />;
   switch (opened?.detail.phase) {
     case undefined:
@@ -96,7 +128,8 @@ export function Messages({ t, store, opened, failed, view }: { t: Translate; sto
     case "unopened":
       return unopened(opened.detail.error, () => store.select(opened.id));
     case "found": {
-      const { messages, card: { job } } = opened.detail.chat;
+      const { chat } = opened.detail;
+      const { messages, card: { job } } = chat;
       const write = (text: string): void => store.write(opened.id, text);
       if (messages.length === 0 && job === null) return <Empty t={t} job={view.job} write={write} />;
       return (
@@ -107,9 +140,10 @@ export function Messages({ t, store, opened, failed, view }: { t: Translate; sto
               <Chips chips={[t("casey.chip.plan"), t("casey.chip.pay")]} write={write} />
             </>
           )}
-          {messages.map((message) => (
-            <Message key={message.id} t={t} message={message} />
+          {blocksOf(messages).map((block, place) => (
+            <Turn key={place} shell={shell} store={store} models={models} chat={chat} block={block} />
           ))}
+          <Note t={t} chat={chat} />
           <div key={messages.length} ref={toTheEnd} />
         </>
       );

@@ -757,6 +757,35 @@
       "plan": "为这份申请做个计划",
       "pay": "薪资合理吗？"
     },
+    "worked": "用时 {{time}} · {{actions}}",
+    "working_on": "已工作 {{seconds}} 秒 · {{actions}}",
+    "ends": "停止会结束本轮。不会发送任何内容。",
+    "none": "无",
+    "on": "开",
+    "undone": "已撤销",
+    "was": "之前：{{from}}。现在：{{to}}。",
+    "logs_kept": "应用保留日志的天数",
+    "activity_kept": "应用保留活动记录的天数",
+    "actions_one": "{{number}} 个操作",
+    "actions_other": "{{number}} 个操作",
+    "did": {
+      "setting": "设置已更改",
+      "started": "申请已开始",
+      "changed": "申请已更改",
+      "removed": "申请已移除",
+      "restored": "职位已恢复",
+      "followed": "已关注公司",
+      "unfollowed": "已取消关注公司"
+    },
+    "plan": {
+      "title": "这是我的计划",
+      "done": "已完成 {{done}} / {{all}}",
+      "until": "在第 {{number}} 步之前不会发送任何内容。",
+      "nothing": "此计划不会发送任何内容。",
+      "failed": "失败",
+      "stopped": "已停止",
+      "waiting": "等待中"
+    },
     "face": {
       "open": "{{chat}}，已打开",
       "working": "{{chat}}，正在工作",

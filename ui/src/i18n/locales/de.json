@@ -757,6 +757,35 @@
       "plan": "Plane diese Bewerbung",
       "pay": "Ist das Gehalt fair?"
     },
+    "worked": "{{time}} gearbeitet · {{actions}}",
+    "working_on": "Arbeitet seit {{seconds}} s · {{actions}}",
+    "ends": "Stopp beendet die Runde. Nichts wird gesendet.",
+    "none": "nichts",
+    "on": "An",
+    "undone": "Rückgängig gemacht",
+    "was": "Vorher: {{from}}. Jetzt: {{to}}.",
+    "logs_kept": "Tage, die die App ihre Protokolle behält",
+    "activity_kept": "Tage, die die App ihre Aktivität behält",
+    "actions_one": "{{number}} Aktion",
+    "actions_other": "{{number}} Aktionen",
+    "did": {
+      "setting": "Einstellung geändert",
+      "started": "Bewerbung begonnen",
+      "changed": "Bewerbung geändert",
+      "removed": "Bewerbung entfernt",
+      "restored": "Job zurückgeholt",
+      "followed": "Firma gefolgt",
+      "unfollowed": "Firma nicht mehr gefolgt"
+    },
+    "plan": {
+      "title": "Das ist mein Plan",
+      "done": "{{done}} von {{all}} erledigt",
+      "until": "Bis Schritt {{number}} wird nichts gesendet.",
+      "nothing": "Dieser Plan sendet nichts.",
+      "failed": "Fehlgeschlagen",
+      "stopped": "Angehalten",
+      "waiting": "Wartet"
+    },
     "face": {
       "open": "{{chat}}, offen",
       "working": "{{chat}}, arbeitet",

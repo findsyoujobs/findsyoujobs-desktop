@@ -312,11 +312,12 @@ The AI model comes before the resume, so Build my profile can call the model (Fl
 
   | Work | Tokens in and out of 1 call | By the dearest listed model, at $8 and $40 a million | The screen says |
   |---|---|---|---|
+  | A score, in a plan of Casey's | 5,000 and 800 ([estimate][d-9.1]) | $0.072 | $0.08 |
   | A tailored resume, 1 to 3 calls | 6,000 and 3,000 ([estimate][d-9.1]) | $0.168 | $0.17 |
   | A page of a form | 15,244 and 1,417 ([measured on 1 form][d-9.1]) | $0.179 | $0.18 |
   | A mail | 1,000 and 100, an estimate from the 2,000 characters it sends | $0.012 | $0.02 |
 
-  A test in [`prices.rs`](../../crates/core/src/llm/prices.rs) fails if a listed model costs more than the screen says. A score has no row, because the core gives its price for the user's own model and jobs, and the run stops at it ([R6.26][sp6-26]). The screen says "The app can repeat a failed call. After $0.05 in all, it starts no more. A running call can end above that."
+  A test in [`prices.rs`](../../crates/core/src/llm/prices.rs) fails if a listed model costs more than the screen says. Every other screen shows no likely cost for a score, because the core gives its price for the user's own model and jobs, and the run stops at it ([R6.26][sp6-26]). A plan of Casey's names no jobs yet, so the core has no price for it. The screen of a run says "The app can repeat a failed call. After $0.05 in all, it starts no more. A running call can end above that."
 - A call that went beyond a used-up plan says "Your plan is used up, so this call was paid extra usage." and its dollars, in place of "Your plan covers the call."
 - "Check key" says "The check is 1 small call." and its cost. In Settings, "Test" says "Test makes 1 small call." and its cost, until its answer names the real cost.
 - While the app keeps a resume that no model was asked to read, each way to a first model says that the model will read it, and the cost. The form of a key, "Connect" and "Continue with Claude Code" say "When you connect a provider, its model reads your resume 1 time to suggest job titles." "Use for all work" and the row "Reading your resume" say "When you give a model your work, it reads your resume 1 time to suggest job titles." The form of a model on this computer says it too, because the test that finds its model also gives it the work.

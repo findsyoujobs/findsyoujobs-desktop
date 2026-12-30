@@ -763,6 +763,37 @@
       "plan": "Zaplanuj tę aplikację",
       "pay": "Czy płaca jest uczciwa?"
     },
+    "worked": "Praca trwała {{time}} · {{actions}}",
+    "working_on": "Pracuje od {{seconds}} s · {{actions}}",
+    "ends": "Zatrzymanie kończy turę. Nic nie zostaje wysłane.",
+    "none": "nic",
+    "on": "Wł.",
+    "undone": "Cofnięto",
+    "was": "Przedtem: {{from}}. Teraz: {{to}}.",
+    "logs_kept": "Ile dni aplikacja trzyma logi",
+    "activity_kept": "Ile dni aplikacja trzyma aktywność",
+    "actions_one": "{{number}} działanie",
+    "actions_few": "{{number}} działania",
+    "actions_many": "{{number}} działań",
+    "actions_other": "{{number}} działania",
+    "did": {
+      "setting": "Zmieniono ustawienie",
+      "started": "Rozpoczęto aplikację",
+      "changed": "Zmieniono aplikację",
+      "removed": "Usunięto aplikację",
+      "restored": "Przywrócono ofertę",
+      "followed": "Obserwujesz firmę",
+      "unfollowed": "Nie obserwujesz już firmy"
+    },
+    "plan": {
+      "title": "Oto mój plan",
+      "done": "Gotowe: {{done}} z {{all}}",
+      "until": "Nic nie zostaje wysłane przed krokiem {{number}}.",
+      "nothing": "Ten plan niczego nie wysyła.",
+      "failed": "Nie udało się",
+      "stopped": "Zatrzymano",
+      "waiting": "Czeka"
+    },
     "face": {
       "open": "{{chat}}, otwarty",
       "working": "{{chat}}, pracuje",

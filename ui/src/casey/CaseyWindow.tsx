@@ -1,11 +1,13 @@
-import { type CSSProperties, useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import type { ChatCard, ChatMessage } from "../api/types";
 import { Casey, Face, type Pose } from "../Casey";
 import { count } from "../discover/words";
 import { Dialog } from "../Dialog";
 import type { Translate } from "../i18n/i18n";
 import { Icon } from "../icons";
+import type { ModelsStore } from "../settings/models";
 import type { Ready } from "../shell";
+import { askedAt } from "./blocks";
 import { cardsOf, nameOf } from "./cards";
 import type { ChatsState, ChatsStore } from "./chats";
 import { Composer } from "./Composer";
@@ -13,28 +15,9 @@ import { List } from "./List";
 import { Messages } from "./Messages";
 import { Rail, type Side } from "./Rail";
 import type { View } from "./view";
+import { Working } from "./Working";
 
-type Props = { shell: Ready; store: ChatsStore; view: View; wide: boolean };
-
-/** When the user asked for what the turn does now. */
-function askedAt(messages: readonly ChatMessage[], turn: string): number | undefined {
-  const first = messages.findIndex(({ turn_id }) => turn_id === turn);
-  const before = first === -1 ? messages : messages.slice(0, first);
-  return before.filter(({ role }) => role === "user").at(-1)?.created_at;
-}
-
-/** "working for 6s", which the page's style counts on, so no timer runs. */
-function Working({ t, since }: { t: Translate; since: number }) {
-  const [delay] = useState(() => `${(since - Date.now()) / 1000}s`);
-  const [before, after] = t("casey.working", { seconds: "\n" }).split("\n");
-  return (
-    <span>
-      {before}
-      <span className="seconds" style={{ "--since": delay } as CSSProperties} />
-      {after}
-    </span>
-  );
-}
+type Props = { shell: Ready; store: ChatsStore; models: ModelsStore; view: View; wide: boolean };
 
 type HeaderProps = { t: Translate; card: ChatCard | undefined; messages: readonly ChatMessage[] | undefined; isBig: boolean; resize: (() => void) | undefined; close: () => void };
 
@@ -57,7 +40,7 @@ function Header({ t, card, messages, isBig, resize, close }: HeaderProps) {
         <h2 dir="auto" className="truncate text-15 font-extrabold">{card ? (card.job?.title ?? nameOf(t, card)) : t("casey.new")}</h2>
         <p className="-me-1.5 flex items-center gap-1.5 text-12 text-mute">
           <span aria-hidden="true" className={`size-[7px] shrink-0 rounded-full ${since === undefined && !card?.job ? "bg-mute" : "bg-accText"}`} />
-          <span className="truncate">{since === undefined ? line : <Working key={since} t={t} since={since} />}</span>
+          <span className="truncate">{since === undefined ? line : <Working key={since} words={t("casey.working", { seconds: "\n" })} since={since} />}</span>
         </p>
       </div>
       {resize && (
@@ -103,9 +86,10 @@ type Size = "rail" | "list" | "big";
 const widths = { rail: "w-[452px] [--mine-most:316px] [--casey-most:326px]", list: "w-[600px] [--mine-most:316px] [--casey-most:326px]", big: "w-[916px] [--mine-most:346px] [--casey-most:366px]" };
 
 /** Casey's bubble on every screen, and its window over the screen behind it. */
-export function CaseyWindow({ shell, store, view, wide }: Props) {
+export function CaseyWindow({ shell, store, models, view, wide }: Props) {
   const { t } = shell;
   const state = useSyncExternalStore(store.subscribe, store.read);
+  const known = useSyncExternalStore(models.subscribe, models.read);
   const [picked, setSize] = useState<Size>("rail");
   const [showsOlder, showOlder] = useState(false);
   const size = wide ? picked : "rail";
@@ -123,7 +107,7 @@ export function CaseyWindow({ shell, store, view, wide }: Props) {
             <Header t={t} card={card} messages={chat?.messages} isBig={size === "big"} resize={wide ? () => setSize(size === "big" ? "list" : "big") : undefined} close={store.close} />
             <div role="log" aria-label={t("applications.by.agent")} tabIndex={0} className="scroll-pane flex min-h-0 flex-1 flex-col gap-2 py-2.5 ps-3.5 pe-1">
               {size !== "big" && chat && (chat.messages.length > 0 || chat.card.job) && <div className="mt-auto" />}
-              <Messages t={t} store={store} opened={opened} failed={failed} view={view} />
+              <Messages shell={shell} store={store} models={known} opened={opened} failed={failed} view={view} />
             </div>
             <Composer shell={shell} store={store} state={state} id={opened?.id} operation={card?.turn?.operation_id} view={view} />
           </div>

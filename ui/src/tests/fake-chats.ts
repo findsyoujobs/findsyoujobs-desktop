@@ -1,5 +1,5 @@
 import type { Input } from "../api/client";
-import type { Chat, ChatCard, ChatJob, ChatMessage, Event } from "../api/types";
+import type { Chat, ChatCard, ChatChange, ChatJob, ChatMessage, ChatStep, Event, PlanStep } from "../api/types";
 
 let last = 0;
 
@@ -7,6 +7,21 @@ let last = 0;
 export function message(text: string, more: Partial<ChatMessage> = {}): ChatMessage {
   last += 1;
   return { id: `message-${last}`, turn_id: null, role: "user", text, step: null, plan: null, change: null, error_code: null, created_at: Date.now(), ...more };
+}
+
+/** 1 tool that Casey called in the turn `turn-1`, and what it said it does. */
+export function step(tool: string, text: string, state: ChatStep["state"] = "done", more: Partial<ChatMessage> = {}): ChatMessage {
+  return message(text, { role: "tool", turn_id: "turn-1", step: { tool, state, error_code: null }, ...more });
+}
+
+/** The plan of the turn `turn-1`. */
+export function plan(...steps: Partial<PlanStep>[]): ChatMessage {
+  return message("", { role: "casey", turn_id: "turn-1", plan: { steps: steps.map((one) => ({ text: "", tool: "documents.generate", work: null, sends: false, state: "todo", usd: null, ...one })) } });
+}
+
+/** What a tool changed, which the user can still put back. */
+export function change(...fields: ChatChange["fields"]): Pick<ChatMessage, "change"> {
+  return { change: { about: [], can_undo: true, fields } };
 }
 
 /** A read chat in which nothing runs. */
@@ -26,7 +41,7 @@ export function fakeChats() {
     return found;
   }
 
-  function change(id: string, card: Partial<ChatCard>, messages: ChatMessage[] = []): ChatCard {
+  function update(id: string, card: Partial<ChatCard>, messages: ChatMessage[] = []): ChatCard {
     const found = find(id);
     const changed = { ...found, card: { ...found.card, ...card }, messages: [...found.messages, ...messages] };
     chats = chats.map((one) => (one === found ? changed : one));
@@ -52,14 +67,14 @@ export function fakeChats() {
     },
     /** Ends the turn of a chat with what Casey says. */
     say(id: string, text: string, more: Partial<ChatMessage> = {}): { type: "chat.changed"; id: string } {
-      change(id, { turn: null, is_unread: true, last_text: text }, [message(text, { role: "casey", ...more })]);
+      update(id, { turn: null, is_unread: true, last_text: text }, [message(text, { role: "casey", ...more })]);
       return { type: "chat.changed", id };
     },
     /** Ends the turn of a chat with no word in it, as Stop does. The core then tells of the operation alone. */
     stop(id: string): Extract<Event, { type: "operation.changed" }> {
       const { turn } = find(id).card;
       if (turn === null) throw new Error(`nothing runs in the chat ${id}`);
-      change(id, { turn: null, mood: "happy" });
+      update(id, { turn: null, mood: "happy" });
       return { type: "operation.changed", id: turn.operation_id, kind: "chat", state: "cancelled", progress: null, progress_note: null, error_code: null };
     },
     run(name: string, input: unknown): unknown {
@@ -72,7 +87,7 @@ export function fakeChats() {
           return create((input as Input<"chats.new">).job_id ?? null);
         case "chats.rename": {
           const { id, title } = input as Input<"chats.rename">;
-          return change(id, { title });
+          return update(id, { title });
         }
         case "chats.delete": {
           const gone = find((input as Input<"chats.delete">).id);
@@ -82,11 +97,18 @@ export function fakeChats() {
         case "chats.get":
           return find((input as Input<"chats.get">).id);
         case "chats.read":
-          return change((input as Input<"chats.read">).id, { is_unread: false });
+          return update((input as Input<"chats.read">).id, { is_unread: false });
+        case "chats.undo": {
+          const { id, message_id } = input as Input<"chats.undo">;
+          const found = find(id);
+          const messages = found.messages.map((one) => (one.id === message_id && one.change ? { ...one, change: { ...one.change, can_undo: false } } : one));
+          chats = chats.map((one) => (one === found ? { ...found, messages } : one));
+          return find(id);
+        }
         case "chats.send": {
           const { id, text } = input as Input<"chats.send">;
           const { title, turn } = find(id).card;
-          return change(id, { title: title === "" ? text : title, mood: "think", turn: turn ?? { operation_id: `turn-${id}`, state: "running" } }, [message(text)]);
+          return update(id, { title: title === "" ? text : title, mood: "think", turn: turn ?? { operation_id: `turn-${id}`, state: "running" } }, [message(text)]);
         }
         default:
           return undefined;

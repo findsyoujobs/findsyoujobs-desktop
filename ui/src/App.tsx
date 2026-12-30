@@ -118,7 +118,7 @@ function Screens({ shell, discover, applicant, applications, live, resume, model
         <Banners shell={shell} holds={holds} paidExtra={paidExtra} summary={summary} open={open} />
         <Main shell={shell} discover={discover} applicant={applicant} applications={applications} live={live} resume={resume} models={models} wanted={wanted} mailbox={mailbox} usage={usage} ask={chats.about} wide={wide} place={place} open={open} />
       </div>
-      <CaseyWindow shell={shell} store={chats} view={viewOf(shell.t, screen, found, tracked)} wide={wide} />
+      <CaseyWindow shell={shell} store={chats} models={models} view={viewOf(shell.t, screen, found, tracked)} wide={wide} />
     </div>
   );
 }

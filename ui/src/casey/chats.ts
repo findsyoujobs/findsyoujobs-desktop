@@ -37,6 +37,8 @@ export type ChatsStore = {
   /** Sends what the user typed. `sees` is what the screen behind the window shows. */
   send: (id: string, sees: Sees) => void;
   stop: (operation: string) => void;
+  /** Puts back what 1 step of Casey's changed. */
+  undo: (id: string, message: string) => void;
 };
 
 const page = 30;
@@ -174,5 +176,6 @@ export function startChats(): ChatsStore {
       );
     },
     stop: (operation) => inTurn(() => act(() => call("operations.cancel", { id: operation }))),
+    undo: (id, message) => inTurn(() => act(() => call("chats.undo", { id, message_id: message }))),
   };
 }
