@@ -290,7 +290,7 @@ The autonomy rules for `apply.start` and `apply.submit` ([R11.23][R11.23]) are t
 21. Ashby runs its own check only at the Submit click. It refused 5 lab tries, for a skipped resume and a missed field, and each settled as `not_sent`.
 22. Greenhouse's page asks for the keys of its uploads after its load event. A resume put in before they came was lost, the hidden file input still held it, and the app went on to Submit ([the lost resume][resume-lost]).
 23. Greenhouse's "Location (City)" offers cities only. A posting that named only India got "India", which matched no option, so the run ended before Submit. A posting that named only Poland got "Poland, Kiribati, Kiribati" ([the lost city][location-city]).
-24. The app took the first option that started with the city's name. So "Mansfield, MA" got "Mansfield, Texas, United States", and "Brooklyn, NY" got "Brooklyn Park, Minnesota, United States" ([the wrong cities][wrong-cities]).
+24. The app took an option that starts with the city's name and has its region or its country. So "Brooklyn, NY" got "Brooklyn Park, Minnesota, United States", and "Mansfield, MA" got "Mansfield Center, Massachusetts, United States" ([the wrong cities][wrong-cities]).
 
 ## 7. Tasks
 
