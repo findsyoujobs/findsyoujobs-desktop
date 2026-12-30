@@ -600,6 +600,18 @@ pub static ACTIONS: &[ActionSpec] = &[
         call: |ctx, input| json_call(ctx, input, mail::attach),
     },
     ActionSpec {
+        name: "mail.cancel_sign_in",
+        description: "Ends a sign-in to a mailbox that waits for the user's answer in their browser. Returns the state of mail",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<mail::MailStatus>,
+        call: |ctx, input| json_call(ctx, input, mail::cancel_sign_in),
+    },
+    ActionSpec {
         name: "mail.check_now",
         description: "Queues a check for new mail, unless 1 runs. It changes nothing in the mailbox. Returns the state of mail",
         cost: Cost::Free,
@@ -637,7 +649,7 @@ pub static ACTIONS: &[ActionSpec] = &[
     },
     ActionSpec {
         name: "mail.disconnect",
-        description: "Deletes the mailbox's password, and everything the app kept of its mail. The applications stay where the mail moved them",
+        description: "Signs out of the mailbox: deletes its password or token, and everything the app kept of its mail, and tells Google that the access ends. The applications stay where the mail moved them",
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
@@ -694,6 +706,18 @@ pub static ACTIONS: &[ActionSpec] = &[
         #[cfg(feature = "schema")]
         output_schema: output_schema::<mail::MailStatus>,
         call: |ctx, input| json_call(ctx, input, mail::set),
+    },
+    ActionSpec {
+        name: "mail.sign_in",
+        description: "Opens Google's page in the user's own browser, waits at most 10 minutes for their yes there, and connects their mailbox read-only. The token goes to the keychain. Needs mail to be on. No build signs in at Microsoft yet",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<mail::SignInMailbox>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<mail::MailStatus>,
+        call: |ctx, input| json_call(ctx, input, mail::sign_in),
     },
     ActionSpec {
         name: "mail.signals",

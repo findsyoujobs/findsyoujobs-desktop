@@ -827,6 +827,8 @@
     "mail_off": "La lettura delle email è disattivata. Attivala nelle Impostazioni, in Casella di posta.",
     "no_mailbox": "Nessuna casella di posta è pronta. Collegane una e scegli cosa può leggere l'app.",
     "mail_refused": "Il server di posta ha rifiutato l'indirizzo o la password per le app.",
+    "mail_denied": "Non hai permesso all'app di leggere la tua posta, quindi nessuna casella è collegata.",
+    "mail_unregistered": "Questa versione dell'app non può ancora accedere con questo fornitore. Scegli un altro modo per collegare una casella di posta.",
     "mail_unreachable": "L'app non ha raggiunto il server di posta. Controlla il nome, la porta e la tua rete.",
     "mail_unreadable": "L'app non è riuscita a leggere ciò che ha inviato il server di posta.",
     "mail_timeout": "Non è arrivata in tempo nessuna email con un codice o un link.",

@@ -829,6 +829,8 @@
     "mail_off": "Czytanie poczty jest wyłączone. Włącz je w Ustawieniach, w sekcji Skrzynka pocztowa.",
     "no_mailbox": "Żadna skrzynka nie jest gotowa. Połącz jedną i wybierz, co aplikacja może czytać.",
     "mail_refused": "Serwer poczty odrzucił adres lub hasło aplikacji.",
+    "mail_denied": "Nie pozwolono aplikacji czytać poczty, więc żadna skrzynka nie jest połączona.",
+    "mail_unregistered": "Ta wersja aplikacji nie może jeszcze zalogować się u tego dostawcy. Wybierz inny sposób połączenia skrzynki.",
     "mail_unreachable": "Aplikacja nie mogła połączyć się z serwerem poczty. Sprawdź jego nazwę, port i swoją sieć.",
     "mail_unreadable": "Aplikacja nie mogła odczytać tego, co wysłał serwer poczty.",
     "mail_timeout": "Wiadomość z kodem lub linkiem nie przyszła na czas.",

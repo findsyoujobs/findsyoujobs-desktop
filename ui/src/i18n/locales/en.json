@@ -825,6 +825,8 @@
     "mail_off": "Mail reading is off. Turn it on in Settings, under Mailbox.",
     "no_mailbox": "No mailbox is ready to read. Connect one and pick what the app may read.",
     "mail_refused": "The mail server refused the address or the app password.",
+    "mail_denied": "You did not let the app read your mail, so no mailbox is connected.",
+    "mail_unregistered": "This version of the app can't sign in with this provider yet. Pick another way to connect a mailbox.",
     "mail_unreachable": "The app could not reach the mail server. Check its name and port, and your network.",
     "mail_unreadable": "The app could not read what the mail server sent.",
     "mail_timeout": "No mail with a code or link came in time.",
