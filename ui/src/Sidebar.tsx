@@ -1,3 +1,6 @@
+import type { ApplicationCard } from "./api/types";
+import { line as lineOf, standing } from "./applications/needs";
+import { inProgress } from "./applications/tracker";
 import { Casey } from "./Casey";
 import { count } from "./discover/words";
 import { dollars } from "./dollars";
@@ -6,9 +9,20 @@ import type { Ready } from "./shell";
 import { Wordmark } from "./Wordmark";
 
 export type Screen = "discover" | "applications" | "resume" | "usage" | "settings";
-type Props = { shell: Ready; wide: boolean; open: Screen; jobs: number; applications: number; spent: number | undefined; go: (screen: Screen) => void };
+type Props = { shell: Ready; wide: boolean; open: Screen; jobs: number; cards: readonly ApplicationCard[]; spent: number | undefined; go: (screen: Screen) => void; track: (id: string) => void };
 
-export function Sidebar({ shell: { t, settings }, wide, open, jobs, applications, spent, go }: Props) {
+export function Sidebar({ shell, wide, open, jobs, cards, spent, go, track }: Props) {
+  const { t, settings } = shell;
+  const work = cards.flatMap((card) => {
+    const now = standing(shell, card);
+    return now === undefined || now.is === "stopped" ? [] : [{ card, now, waits: now.is === "needs_user" }];
+  });
+  work.sort((one, other) => Number(other.waits) - Number(one.waits));
+  const needs = work.filter(({ waits }) => waits).length;
+  const needsLine = needs === 0 ? undefined : t("applications.needs.count", { number: count(settings.language, needs) });
+  const working = `${t("nav.working")}: ${count(settings.language, work.length)}`;
+  const runs = needsLine === undefined ? working : `${working}. ${needsLine}`;
+
   function item(screen: Screen, icon: IconName, size: string, iconSize: number, holds = 0, line?: string) {
     const words = t(`nav.${screen}`);
     const name = line === undefined ? words : `${words}: ${line}`;
@@ -27,7 +41,7 @@ export function Sidebar({ shell: { t, settings }, wide, open, jobs, applications
         {wide && (
           <span className="flex flex-col">
             {words}
-            {line !== undefined && <span className="text-[11.5px] font-medium text-ink3">{line}</span>}
+            {line !== undefined && <span className={`text-[11.5px] ${screen === "applications" ? "font-bold text-warnInk" : "font-medium text-ink3"}`}>{line}</span>}
           </span>
         )}
         {wide && holds > 0 && <span className="ms-auto text-[12px] font-medium text-ink3">{count(settings.language, holds)}</span>}
@@ -43,10 +57,48 @@ export function Sidebar({ shell: { t, settings }, wide, open, jobs, applications
       </div>
       <div className="mt-3 flex flex-col gap-0.5">
         {item("discover", "search", "min-h-10 text-[14px]", 18, jobs)}
-        {item("applications", "briefcase", "min-h-10 text-[14px]", 18, applications)}
+        {item("applications", "briefcase", "min-h-10 text-[14px]", 18, inProgress(cards), needsLine)}
         {item("resume", "doc", "min-h-10 text-[14px]", 18)}
       </div>
-      <div className="mt-auto flex flex-col gap-0.5 border-t border-line pt-1">
+      {wide && work.length > 0 && (
+        <details open className="mt-auto min-h-0 pt-3 overflow-y-auto">
+          <summary className="flex min-h-[30px] cursor-pointer list-none items-center gap-1.5 px-2.5 text-[11px] font-bold tracking-[.08em] text-accText uppercase">
+            {t("nav.working")}
+            <span className="text-ink3">{count(settings.language, work.length)}</span>
+            <span className="ms-auto">
+              <Icon name="down" size={13} />
+            </span>
+          </summary>
+          {work.map(({ card, now, waits }) => (
+            <button
+              key={card.id}
+              type="button"
+              aria-label={`${card.company}: ${lineOf(now)}`}
+              title={`${card.company}: ${lineOf(now)}`}
+              onClick={() => track(card.id)}
+              className="flex w-full items-start gap-2 rounded-[10px] px-2.5 py-1.5 text-start"
+            >
+              <span className={`mt-0.5 ${waits ? "text-warnInk" : "text-accText"}`}>
+                <Icon name={waits ? "alert" : "refresh"} size={15} />
+              </span>
+              <span className="flex min-w-0 flex-1 flex-col items-start">
+                <span dir="auto" className="w-full truncate text-[13px] font-semibold">
+                  {card.company}
+                </span>
+                <span className="text-[11.5px] leading-[1.35] text-ink3">{now.says}</span>
+                {now.act !== undefined && <span className="mt-1 rounded-full bg-warnSoft px-2 py-0.5 text-[10.5px] font-bold text-warnInk">{now.act}</span>}
+              </span>
+            </button>
+          ))}
+        </details>
+      )}
+      {!wide && work.length > 0 && (
+        <button type="button" aria-label={runs} title={runs} onClick={() => go("applications")} className="relative mt-auto grid min-h-10 place-items-center rounded-[10px] text-ink2">
+          <Icon name="inbox" size={18} />
+          <span className={`absolute end-2.5 top-2 size-2 rounded-full ${needs > 0 ? "bg-active" : "bg-acc"}`} />
+        </button>
+      )}
+      <div className={`flex flex-col gap-0.5 border-t border-line pt-1 ${work.length > 0 ? "mt-1" : "mt-auto"}`}>
         {item("usage", "chart", "min-h-[38px] text-[13.5px]", 17, 0, spent === undefined ? undefined : t("nav.spent", { spend: dollars(settings.language, spent) }))}
         {item("settings", "gear", "min-h-[38px] text-[13.5px]", 17)}
       </div>

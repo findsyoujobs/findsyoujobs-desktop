@@ -53,7 +53,7 @@ async function launch(answer: ApplicationResume = resume(), state: ResumeState |
   fakeDisplay();
   await openPage();
   const user = userEvent.setup();
-  await user.click(await screen.findByRole("button", { name: "Applications" }));
+  await user.click(await screen.findByRole("button", { name: /^Applications/ }));
   await user.click(await screen.findByRole("button", { name: /Backend Engineer/ }));
   const row = within(await screen.findByRole("region", { name: "Tailored resume" }));
   await user.click(row.getByRole("button"));
@@ -111,7 +111,7 @@ test("an application whose resume is older than My resume says so on the card an
   fakeDisplay();
   await openPage();
   const user = userEvent.setup();
-  await user.click(await screen.findByRole("button", { name: "Applications" }));
+  await user.click(await screen.findByRole("button", { name: /^Applications/ }));
   const card = await screen.findByRole("button", { name: /Backend Engineer/ });
   expect(within(card).getByText("Resume out of date")).toBeTruthy();
   await user.click(card);
@@ -275,7 +275,7 @@ test.each([
   mockIPC(core.answer);
   fakeDisplay();
   await openPage();
-  await userEvent.setup().click(await screen.findByRole("button", { name: "Applications" }));
+  await userEvent.setup().click(await screen.findByRole("button", { name: /^Applications/ }));
   const card = within(await screen.findByRole("button", { name: /Backend Engineer/ }));
   expect(card.getByText(badge)).toBeTruthy();
   expect(card.getByTitle("How well the job fits you, of 100").textContent).toBe("86");
@@ -287,7 +287,7 @@ test("an application the user logged by hand has no job to tailor to, so it show
   fakeDisplay();
   await openPage();
   const user = userEvent.setup();
-  await user.click(await screen.findByRole("button", { name: "Applications" }));
+  await user.click(await screen.findByRole("button", { name: /^Applications/ }));
   await user.click(await screen.findByRole("button", { name: /Backend Engineer/ }));
   await screen.findByRole("textbox");
   expect(screen.queryByRole("region", { name: "Tailored resume" })).toBeNull();

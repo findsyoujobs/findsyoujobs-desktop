@@ -6,7 +6,8 @@
     "resume": "Mijn cv",
     "settings": "Instellingen",
     "usage": "Verbruik",
-    "spent": "{{spend}} in 7 dagen"
+    "spent": "{{spend}} in 7 dagen",
+    "working": "Bezig"
   },
   "onboarding": {
     "title": "Stel je zoektocht naar werk in.",
@@ -409,6 +410,26 @@
       "remove": "De sollicitatie is niet verwijderd",
       "archive": "De sollicitatie is niet gearchiveerd",
       "restore": "De sollicitatie kwam niet terug"
+    },
+    "needs": {
+      "count": "Heeft je nodig: {{number}}",
+      "is": {
+        "questions": "Het vraagt je iets",
+        "answered": "Alles beantwoord, nog niet verstuurd",
+        "captcha": "Gestopt bij een CAPTCHA",
+        "email_code": "Het wil een code uit je e-mail",
+        "account": "Het wil een account",
+        "file": "Het wil nog een bestand",
+        "closed": "De vacature is gesloten",
+        "unconfirmed": "Is hij verstuurd?",
+        "not_sent": "Niet verstuurd",
+        "stopped": "Gestopt",
+        "filling": "Solliciteren…"
+      },
+      "answer": "Vragen te beantwoorden: {{number}}",
+      "send": "Nu versturen",
+      "finish": "Maak het zelf af",
+      "tell": "Zeg het de app"
     }
   },
   "resume": {
@@ -1083,7 +1104,8 @@
       "waits": "Het cv is nog niet klaar. De app wacht daar eerst op.",
       "send": "Versturen naar {{company}}"
     },
-    "calls": "Voor sommige antwoorden kan de app je AI-model vragen."
+    "calls": "Voor sommige antwoorden kan de app je AI-model vragen.",
+    "sent_myself": "Ik heb hem zelf verstuurd"
   },
   "mailbox": {
     "line": "Het ene adres voor je hele zoektocht naar werk.",

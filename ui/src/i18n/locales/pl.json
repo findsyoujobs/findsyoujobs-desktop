@@ -6,7 +6,8 @@
     "resume": "Moje CV",
     "settings": "Ustawienia",
     "usage": "Zużycie",
-    "spent": "{{spend}} w 7 dni"
+    "spent": "{{spend}} w 7 dni",
+    "working": "W toku"
   },
   "onboarding": {
     "title": "Przygotuj swoje szukanie pracy.",
@@ -413,6 +414,26 @@
       "remove": "Nie udało się usunąć",
       "archive": "Nie udało się zarchiwizować",
       "restore": "Nie udało się przywrócić"
+    },
+    "needs": {
+      "count": "Potrzebuje cię: {{number}}",
+      "is": {
+        "questions": "Formularz o coś pyta",
+        "answered": "Wszystko z odpowiedzią, jeszcze nie wysłano",
+        "captcha": "Zatrzymano na CAPTCHA",
+        "email_code": "Strona chce kodu z e-maila",
+        "account": "Strona chce konta",
+        "file": "Strona chce innego pliku",
+        "closed": "Ogłoszenie zamknięto",
+        "unconfirmed": "Czy to wysłano?",
+        "not_sent": "Nie wysłano",
+        "stopped": "Zatrzymano",
+        "filling": "Aplikowanie…"
+      },
+      "answer": "Pytania bez odpowiedzi: {{number}}",
+      "send": "Wyślij teraz",
+      "finish": "Dokończ samodzielnie",
+      "tell": "Powiedz aplikacji"
     }
   },
   "resume": {
@@ -1087,7 +1108,8 @@
       "waits": "CV nie jest jeszcze gotowe. Program najpierw na nie poczeka.",
       "send": "Wyślij do {{company}}"
     },
-    "calls": "Dla niektórych odpowiedzi program może zapytać Twój model AI."
+    "calls": "Dla niektórych odpowiedzi program może zapytać Twój model AI.",
+    "sent_myself": "Wysłano to samodzielnie"
   },
   "mailbox": {
     "line": "Jeden adres do całego szukania pracy.",

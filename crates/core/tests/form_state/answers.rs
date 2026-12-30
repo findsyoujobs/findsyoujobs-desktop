@@ -110,3 +110,37 @@ async fn a_form_shows_what_it_asked_in_its_own_order_with_the_answer_it_refused(
     assert_eq!(questions[2]["answer"], "Yes");
     Ok(())
 }
+
+#[tokio::test]
+async fn each_answer_leaves_1_question_less_and_the_last_one_leaves_the_form_answered() -> Outcome {
+    let app = Opened::queued().await?;
+    let asks = vec![(first_day()?, None), (non_compete()?, None)];
+    let keys = app.asked(&app.id, asks).await?;
+    let mut shown = Vec::new();
+    for key in ["", &keys[0], &keys[1]] {
+        if !key.is_empty() {
+            app.answer(key, "No").await?;
+        }
+        let card = app.application().await?["card"].clone();
+        shown.push((card["form"].clone(), card["open_questions"].clone()));
+    }
+    let wanted = [("questions", 2), ("questions", 1), ("answered", 0)];
+    assert_eq!(shown, wanted.map(|(form, open)| (json!(form), json!(open))));
+    Ok(())
+}
+
+#[tokio::test]
+async fn the_answer_that_the_form_refused_leaves_its_question_open() -> Outcome {
+    let app = Opened::queued().await?;
+    let refused = Refused {
+        answer: "Soon".to_owned(),
+        error: "Enter a date.".to_owned(),
+    };
+    let asks = vec![(first_day()?, Some(refused))];
+    let keys = app.asked(&app.id, asks).await?;
+    app.answer(&keys[0], "Soon").await?;
+    assert_eq!(app.form().await?, "questions");
+    app.answer(&keys[0], "1 February 2027").await?;
+    assert_eq!(app.form().await?, "answered");
+    Ok(())
+}

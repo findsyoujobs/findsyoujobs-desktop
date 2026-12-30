@@ -39,7 +39,7 @@ export function joined(...parts: readonly string[]): string {
 }
 
 /** A hold that ends only when the user does something, or sooner if they do, or that costs them a day when they do not. */
-function needsTheUser({ reason, until }: Hold): boolean {
+export function needsTheUser({ reason, until }: Hold): boolean {
   return isLimit(reason) || reason === "auth_failed" || reason === "extra_usage_off" || until === null;
 }
 

@@ -203,6 +203,17 @@
         "company": {
           "type": "string"
         },
+        "form": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FormState"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Where its form stands and what that needs, or null when the form needs nothing."
+        },
         "has_new_mail": {
           "description": "Whether a mail came that the candidate did not see yet.",
           "type": "boolean"
@@ -231,6 +242,12 @@
             }
           ],
           "description": "What the newest mail says that is about this application and no other."
+        },
+        "open_questions": {
+          "description": "How many questions its form waits for.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
         },
         "origin": {
           "$ref": "#/$defs/ApplicationOrigin"
@@ -268,6 +285,17 @@
         },
         "title": {
           "type": "string"
+        },
+        "waits_for": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Hold"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What stops the model calls for its form now, or null when nothing does."
         }
       },
       "required": [
@@ -283,6 +311,9 @@
         "is_sent",
         "is_archived",
         "resume",
+        "form",
+        "waits_for",
+        "open_questions",
         "news",
         "has_new_mail"
       ],
@@ -1985,6 +2016,64 @@
       ],
       "title": "FormRun",
       "type": "object"
+    },
+    "FormState": {
+      "description": "Where the form of an application stands that is not sent yet. Each name but `filling` and\n`stopped` waits for the candidate.",
+      "oneOf": [
+        {
+          "enum": [
+            "captcha",
+            "not_sent"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "filling",
+          "description": "The app fills it, or is about to.",
+          "type": "string"
+        },
+        {
+          "const": "questions",
+          "description": "It asked what only the candidate can answer.",
+          "type": "string"
+        },
+        {
+          "const": "answered",
+          "description": "The candidate answered every question of it, and it is not sent yet.",
+          "type": "string"
+        },
+        {
+          "const": "email_code",
+          "description": "The page wants a code that it sent by mail.",
+          "type": "string"
+        },
+        {
+          "const": "account",
+          "description": "The page wants an account.",
+          "type": "string"
+        },
+        {
+          "const": "file",
+          "description": "The page wants a file that the app does not have.",
+          "type": "string"
+        },
+        {
+          "const": "closed",
+          "description": "The posting closed before the form went out.",
+          "type": "string"
+        },
+        {
+          "const": "unconfirmed",
+          "description": "The app sent it and cannot tell whether it arrived.",
+          "type": "string"
+        },
+        {
+          "const": "stopped",
+          "description": "The candidate stopped it.",
+          "type": "string"
+        }
+      ],
+      "title": "FormState"
     },
     "FromResume": {
       "description": "The titles a model suggested, for the screen that shows the preferences.",

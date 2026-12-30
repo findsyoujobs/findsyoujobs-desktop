@@ -11,7 +11,7 @@ type Unopened = { phase: "unopened"; error: unknown };
 type Listed = { phase: "listed"; cards: readonly ApplicationCard[] };
 type Found = { phase: "found"; application: Application };
 /** An action on the open application that failed, and what runs it again. */
-export type Unsaved = { what: "stage" | "posting" | "link"; error: unknown; retry: () => void };
+export type Unsaved = { what: "stage" | "posting" | "form" | "link"; error: unknown; retry: () => void };
 /** The application the user opened. `moving` is the stage it goes to while the core has not answered. */
 export type Opened = { id: string; detail: Loading | Unopened | Found; moving?: ApplicationStage; unsaved?: Unsaved };
 type Away = "remove" | "archive" | "restore";
@@ -45,8 +45,8 @@ export type ApplicationsStore = {
   close: () => void;
   move: (id: string, stage: ApplicationStage) => void;
   write: (id: string, notes: string) => void;
-  /** Opens the posting of an application, or a link an employer sent for it, in the user's browser. */
-  openLink: (id: string, url: string, what: "posting" | "link") => void;
+  /** Opens the posting of an application, its form, or a link an employer sent for it, in the user's browser. */
+  openLink: (id: string, url: string, what: "posting" | "form" | "link") => void;
   /** Asks the core again, after a change made elsewhere. */
   refresh: () => void;
   startLogging: () => void;
@@ -69,7 +69,7 @@ export function startApplications(putAway: () => void): ApplicationsStore {
   let state: ApplicationsState = { list: { phase: "loading" }, hideRejected: false, showArchived: false, drafts: new Map() };
   let turn = Promise.resolve();
   const tailored = startTailored(reload);
-  const sending = startSending();
+  const sending = startSending(reload);
 
   function show(next: Partial<ApplicationsState>): void {
     state = { ...state, ...next };
@@ -176,7 +176,7 @@ export function startApplications(putAway: () => void): ApplicationsStore {
     }
   }
 
-  async function openLink(id: string, url: string, what: "posting" | "link"): Promise<void> {
+  async function openLink(id: string, url: string, what: "posting" | "form" | "link"): Promise<void> {
     try {
       await call("app.open_external", { url });
       showOpened(id, { unsaved: undefined });

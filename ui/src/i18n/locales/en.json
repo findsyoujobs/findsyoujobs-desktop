@@ -6,7 +6,8 @@
     "resume": "My resume",
     "settings": "Settings",
     "usage": "Usage",
-    "spent": "{{spend}} in 7 days"
+    "spent": "{{spend}} in 7 days",
+    "working": "Working"
   },
   "onboarding": {
     "title": "Set up your job search.",
@@ -409,6 +410,26 @@
       "remove": "The application did not go away",
       "archive": "The application was not archived",
       "restore": "The application did not come back"
+    },
+    "needs": {
+      "count": "Needs you: {{number}}",
+      "is": {
+        "questions": "It asks you something",
+        "answered": "All answered, not sent yet",
+        "captcha": "Stopped at a CAPTCHA",
+        "email_code": "It wants an email code",
+        "account": "It wants an account",
+        "file": "It wants another file",
+        "closed": "The posting closed",
+        "unconfirmed": "Was it sent?",
+        "not_sent": "Not sent",
+        "stopped": "Stopped",
+        "filling": "Applying…"
+      },
+      "answer": "Questions to answer: {{number}}",
+      "send": "Send it now",
+      "finish": "Finish it yourself",
+      "tell": "Tell the app"
     }
   },
   "resume": {
@@ -1083,7 +1104,8 @@
       "waits": "The resume is not done yet. The app waits for it first.",
       "send": "Send to {{company}}"
     },
-    "calls": "The app can call your AI model for some answers."
+    "calls": "The app can call your AI model for some answers.",
+    "sent_myself": "I sent it myself"
   },
   "mailbox": {
     "line": "The 1 address your whole job search uses.",
