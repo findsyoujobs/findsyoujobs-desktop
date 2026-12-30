@@ -21,13 +21,13 @@ macro_rules! run {
 }
 
 const START: &str = "INSERT INTO apply_runs
-    (id, application_id, operation_id, document_id, status, source_url, started_at)
-    VALUES (?1, ?2, ?3, ?4, 'filling', ?5, ?6)";
+    (id, application_id, operation_id, document_id, status, source_url, sends, started_at)
+    VALUES (?1, ?2, ?3, ?4, 'filling', ?5, ?6, ?7)";
 const LEAVE: &str = "UPDATE apply_runs SET status = 'interrupted', ended_at = ?2
     WHERE application_id = ?1 AND status = 'filling'";
 const SUBMITTING: &str = "UPDATE apply_runs
     SET status = 'submitting', submitted_at = ?2, clicks = clicks + 1
-    WHERE id = ?1 AND status = 'filling' AND application_id IN (SELECT id FROM applications
+    WHERE id = ?1 AND status = 'filling' AND sends AND application_id IN (SELECT id FROM applications
         WHERE removed_at IS NULL AND stage IN ('queued', 'seeking_referral'))";
 const NOT_SENT: &str = "UPDATE apply_runs SET status = 'filling', submitted_at = NULL
     WHERE id = ?1 AND status = 'submitting'";
@@ -55,7 +55,9 @@ const OF: &str = concat!(run!(), " WHERE application_id = ?1 ORDER BY rowid DESC
 const GET: &str = concat!(run!(), " WHERE id = ?1");
 const SENT: &str = "SELECT EXISTS (SELECT 1 FROM apply_runs WHERE application_id = ?1
     AND status IN ('submitting', 'submitted', 'already_applied', 'unconfirmed'))";
-const TO_RESUME: &str = "SELECT a.id, a.job_id FROM applications AS a
+const TO_RESUME: &str = "SELECT a.id, a.job_id,
+        (SELECT sends FROM apply_runs WHERE application_id = a.id ORDER BY rowid DESC LIMIT 1)
+    FROM applications AS a
     WHERE a.removed_at IS NULL
         AND (SELECT status FROM apply_runs WHERE application_id = a.id ORDER BY rowid DESC LIMIT 1)
             = 'interrupted'
@@ -253,24 +255,26 @@ pub struct Answer {
 
 /// Starts a run and returns its id. A run that waited for a model provider starts again from the top,
 /// so the one it left open before the click ends here. The database refuses a second run beside one
-/// that is past the click.
+/// that is past the click. One that does not `sends` only fills the form.
 pub fn start(
     db: &Connection,
     application_id: &str,
     operation_id: &str,
     document_id: &str,
     source_url: &str,
+    sends: bool,
     now: i64,
 ) -> Result<String, StoreError> {
     let id = new_id();
     db.execute(LEAVE, (application_id, now))?;
     let of = (&id, application_id, operation_id, document_id);
-    db.execute(START, (of.0, of.1, of.2, of.3, source_url, now))?;
+    db.execute(START, (of.0, of.1, of.2, of.3, source_url, sends, now))?;
     Ok(id)
 }
 
 /// Passes the point of no return, before the click. `false` says that the run may not click: it
-/// clicked before, or its application was removed or moved to a stage that sends nothing.
+/// only fills the form, it clicked before, or its application was removed or moved to a stage that
+/// sends nothing.
 pub fn submitting(db: &Connection, id: &str, now: i64) -> Result<bool, StoreError> {
     Ok(db.execute(SUBMITTING, (id, now))? == 1)
 }
@@ -383,11 +387,11 @@ pub fn recover(db: &Connection, code: &str, now: i64) -> Result<(), StoreError> 
     Ok(())
 }
 
-/// Each application whose last run the app's end cut off before the click, with its job. A run that
-/// was cut off twice in a row is not among them.
-pub fn to_resume(db: &Connection) -> Result<Vec<(String, String)>, StoreError> {
+/// Each application whose last run the app's end cut off before the click, with its job and
+/// whether that run sends. A run that was cut off twice in a row is not among them.
+pub fn to_resume(db: &Connection) -> Result<Vec<(String, String, bool)>, StoreError> {
     let mut query = db.prepare(TO_RESUME)?;
-    let rows = query.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
+    let rows = query.query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?;
     Ok(rows.collect::<Result<_, _>>()?)
 }
 

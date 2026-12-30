@@ -105,10 +105,12 @@ async fn whole(
     let ctx = run.core.clone();
     let (application, operation, now) = (id.clone(), run.id.clone(), ctx.clock.now());
     let (document, link) = (found.document_id.clone(), found.link.clone());
-    let start = move |db: &_| apply::start(db, &application, &operation, &document, &link, now);
+    let sends = input.sends;
+    let start =
+        move |db: &_| apply::start(db, &application, &operation, &document, &link, sends, now);
     let run_id = ctx.store.write(start).await?;
     started.get_or_init(|| run_id.clone());
-    let end = match sent(run, &run_id, id, found).await {
+    let end = match sent(run, &run_id, id, sends, found).await {
         Ok(end) => end,
         Err(stop) => {
             let end = End {
@@ -219,7 +221,13 @@ async fn place_of(job: &Job, facts: &Facts) -> Result<Option<Located>, CoreError
     }))
 }
 
-async fn sent(run: OpCtx, run_id: &str, application: String, found: Found) -> Result<End, Stop> {
+async fn sent(
+    run: OpCtx,
+    run_id: &str,
+    application: String,
+    sends: bool,
+    found: Found,
+) -> Result<End, Stop> {
     let ctx = run.core.clone();
     let folder = folder_of(&ctx, run_id);
     let person = about(&found.own);
@@ -267,7 +275,7 @@ async fn sent(run: OpCtx, run_id: &str, application: String, found: Found) -> Re
         ),
     };
     let ids = (run_id.to_owned(), application);
-    through(Filler::new(run, ids, folder, sheet, me, material)).await
+    through(Filler::new(run, ids, folder, sheet, me, material), sends).await
 }
 
 /// What stops the app on a page, whatever fields it has.
@@ -344,8 +352,9 @@ fn onward(buttons: Vec<(Node, Button)>) -> Option<(Node, Button)> {
     ranked.min_by_key(|(rank, _)| *rank).map(|(_, both)| both)
 }
 
-/// Fills page after page, sends the form once, and settles it.
-async fn through(mut filler: Filler) -> Result<End, Stop> {
+/// Fills page after page, sends the form once, and settles it. When it does not `sends`, it stops at
+/// the button that would.
+async fn through(mut filler: Filler, sends: bool) -> Result<End, Stop> {
     let stuck = |detail: &str| Stop::new(Status::Failed, ErrorCode::FormStuck, detail);
     let sheet = Arc::clone(&filler.sheet);
     let (mut clicks, mut idle, mut blocked) = (0, 0, 0);
@@ -392,6 +401,10 @@ async fn through(mut filler: Filler) -> Result<End, Stop> {
             continue;
         }
         filler.picture().await?;
+        if !sends {
+            let detail = "the form is filled up to the button that sends it";
+            return Err(Stop::new(Status::Cancelled, ErrorCode::NoSending, detail));
+        }
         let before = Shown::before(&sheet).await?;
         let run = filler.run.clone();
         let told = move || run.progress(0.9, "sending");

@@ -36,13 +36,22 @@ fn database() -> Outcome<(Connection, String)> {
 }
 
 fn start(db: &Connection, application: &str, now: i64) -> Result<String, StoreError> {
+    start_at(db, application, true, now)
+}
+
+fn start_at(
+    db: &Connection,
+    application: &str,
+    sends: bool,
+    now: i64,
+) -> Result<String, StoreError> {
     db.execute(
         "INSERT OR IGNORE INTO documents (id, application_id, operation_id, markdown, model,
             resume_markdown, resume_version, created_at)
         VALUES ('paper', ?1, 'tailored', '# Asha', 'a-model', '# Asha', 1, 1)",
         [application],
     )?;
-    apply::start(db, application, "an-operation", "paper", FORM, now)
+    apply::start(db, application, "an-operation", "paper", FORM, sends, now)
 }
 
 fn ended(status: Status) -> End {
@@ -195,14 +204,28 @@ fn a_run_cut_off_before_the_click_resumes_once() -> Outcome {
     let (db, application) = database()?;
     start(&db, &application, 2)?;
     apply::recover(&db, "submit_unconfirmed", 3)?;
-    let resumed: Vec<String> = apply::to_resume(&db)?
-        .into_iter()
-        .map(|(id, _)| id)
-        .collect();
-    assert_eq!(resumed, [application.as_str()]);
+    let resumed = apply::to_resume(&db)?;
+    let [(resumed, _, sends)] = resumed.as_slice() else {
+        return Err("1 application resumes".into());
+    };
+    assert_eq!((resumed, sends), (&application, &true));
     start(&db, &application, 4)?;
     apply::recover(&db, "submit_unconfirmed", 5)?;
     assert!(apply::to_resume(&db)?.is_empty());
+    Ok(())
+}
+
+#[test]
+fn r13_18_a_run_that_only_fills_never_passes_the_click_and_a_restart_keeps_it_so() -> Outcome {
+    let (db, application) = database()?;
+    let run = start_at(&db, &application, false, 2)?;
+    assert!(!apply::submitting(&db, &run, 3)?);
+    apply::recover(&db, "submit_unconfirmed", 4)?;
+    let resumed = apply::to_resume(&db)?;
+    let sends: Vec<bool> = resumed.iter().map(|(_, _, sends)| *sends).collect();
+    assert_eq!(sends, [false], "the app starts it again as it was");
+    let own = start(&db, &application, 5)?;
+    assert!(apply::submitting(&db, &own, 6)?, "the next one sends");
     Ok(())
 }
 

@@ -88,6 +88,8 @@ pub enum Agent {
     AtEveryLevel,
     /// It changes something else, or opens a site.
     UnlessReadOnly,
+    /// It opens a site, and at No sending it stops by itself before anything goes out.
+    StopsBeforeSending,
     /// Only the user may call it, for this reason.
     Excluded(&'static str),
 }
@@ -350,7 +352,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Application,
         reversibility: Reversibility::Irreversible,
         autonomy: Some(AutonomyRule::ApplyOnItsOwn),
-        agent: Agent::UnlessReadOnly,
+        agent: Agent::StopsBeforeSending,
         #[cfg(feature = "schema")]
         input_schema: schema::<applications::ApplicationInput>,
         #[cfg(feature = "schema")]
@@ -1424,13 +1426,14 @@ pub fn refusal(
     let sends = action.reversibility == Reversibility::Irreversible;
     match (action.agent, level) {
         (Agent::Excluded(reason), _) => Some((ErrorCode::OnlyTheUser, reason)),
-        (Agent::UnlessReadOnly, Level::ReadOnly) => {
+        (Agent::UnlessReadOnly | Agent::StopsBeforeSending, Level::ReadOnly) => {
             Some((ErrorCode::ReadOnly, "the chat is at Read only"))
         }
         _ if action.autonomy.is_some_and(|rule| !is_on(rule)) => Some((
             ErrorCode::AutopilotOff,
             "\"Submit on autopilot\" is off in Settings, Applying",
         )),
+        (Agent::StopsBeforeSending, _) => None,
         (_, Level::NoSending | Level::ReadOnly) if sends => {
             Some((ErrorCode::NoSending, "nothing is sent at the chat's level"))
         }

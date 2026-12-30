@@ -1,27 +1,7 @@
 use findsyoujobs_core::error::ErrorCode;
-use serde_json::{Value, json};
+use serde_json::json;
 
-use super::model::streamed;
-use super::{App, Outcome, calls, code, says, shown};
-
-/// Asks in a new chat at this level. Casey's first reply calls the tool, and the rest are `then`.
-async fn asked_at(
-    app: &App,
-    level: &str,
-    tool: &str,
-    args: Value,
-    then: &[String],
-) -> Outcome<Value> {
-    let chat = app.chat().await?;
-    app.call("chats.set_level", json!({ "id": chat, "level": level }))
-        .await?;
-    app.fake.script(streamed(&calls("I start.", tool, args)));
-    for reply in then {
-        app.fake.script(streamed(reply));
-    }
-    app.send(&chat, "Do it").await?;
-    app.rested(&chat).await
-}
+use super::{App, Outcome, asked_at, code, says, shown};
 
 fn refused(with: &str) -> [(String, String, String); 2] {
     [

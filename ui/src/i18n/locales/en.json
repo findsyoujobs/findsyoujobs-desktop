@@ -839,7 +839,7 @@
     "too_many_calls": "Casey stopped after 8 actions in 1 turn. Tell it to go on.",
     "only_the_user": "Only you can do this. Casey can't.",
     "autopilot_off": "Submit on autopilot is off in Settings, Applying, so Casey does not send this.",
-    "no_sending": "This chat is at No sending, so Casey does not send anything.",
+    "no_sending": "Casey's chat is at No sending, so nothing was sent.",
     "read_only": "This chat is at Read only, so Casey changes nothing but documents."
   },
   "tailored": {

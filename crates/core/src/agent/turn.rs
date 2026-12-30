@@ -137,7 +137,7 @@ impl Answering {
         Reply::read(&answer).map_err(|wrong| CoreError::new(ErrorCode::AgentUnparseable, wrong))
     }
 
-    /// Runs 1 tool as Casey. Returns the code when the user's switch or the chat's level refused it,
+    /// Runs 1 tool as Casey. Returns the code when the user's switch or the chat's level stopped it,
     /// because the turn ends there.
     async fn step(
         &self,
@@ -173,13 +173,16 @@ impl Answering {
         let input = Value::Object(ran.args.clone());
         let returned = call(ACTIONS, ctx, &ran.tool, input).await;
         let work = settled(&self.run, newest).await?;
-        let refused = match &returned {
-            Err(error) => Some(error.code()).filter(|code| {
-                use ErrorCode::{AutopilotOff, NoSending, ReadOnly};
-                matches!(code, AutopilotOff | NoSending | ReadOnly)
-            }),
-            Ok(_) => None,
+        let limits = [
+            ErrorCode::AutopilotOff,
+            ErrorCode::NoSending,
+            ErrorCode::ReadOnly,
+        ];
+        let is_met = |limit: &ErrorCode| match &returned {
+            Err(error) => error.code() == *limit,
+            Ok(_) => work.iter().any(|work| work.code == Some(limit.to_string())),
         };
+        let refused = limits.into_iter().find(is_met);
         ran.outcome = Some(Outcome::of(returned, &work));
         let body = ran.body()?;
         let end = move |db: &Connection, _: &str| chats::rewrite(db, &id, &body, None);

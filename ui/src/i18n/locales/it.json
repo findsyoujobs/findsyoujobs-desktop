@@ -841,7 +841,7 @@
     "too_many_calls": "Casey si è fermato dopo 8 azioni in 1 turno. Digli di continuare.",
     "only_the_user": "Solo tu puoi farlo. Casey non può.",
     "autopilot_off": "L'invio con pilota automatico è disattivato in Impostazioni, Candidature, quindi Casey non lo invia.",
-    "no_sending": "Questa chat è su Nessun invio, quindi Casey non invia nulla.",
+    "no_sending": "La chat di Casey è su Nessun invio, quindi non è stato inviato nulla.",
     "read_only": "Questa chat è su Sola lettura, quindi Casey cambia solo documenti."
   },
   "tailored": {

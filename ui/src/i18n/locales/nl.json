@@ -839,7 +839,7 @@
     "too_many_calls": "Casey stopte na 8 acties in 1 beurt. Zeg dat Casey verder mag gaan.",
     "only_the_user": "Alleen jij kunt dit doen. Casey kan het niet.",
     "autopilot_off": "Versturen op de automatische piloot staat uit in Instellingen, Solliciteren, dus Casey verstuurt dit niet.",
-    "no_sending": "Deze chat staat op Niets versturen, dus Casey verstuurt niets.",
+    "no_sending": "De chat van Casey staat op Niets versturen, dus er is niets verstuurd.",
     "read_only": "Deze chat staat op Alleen lezen, dus Casey wijzigt alleen documenten."
   },
   "tailored": {

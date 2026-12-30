@@ -63,7 +63,7 @@ async fn r13_6_with_the_switch_off_only_the_users_own_press_applies() -> Outcome
 
 #[tokio::test]
 async fn r13_18_a_level_only_narrows_what_casey_may_do() -> Outcome {
-    use ErrorCode::{NoSending, ReadOnly, UnknownApplication, UnknownJob};
+    use ErrorCode::{ReadOnly, UnknownApplication, UnknownJob};
     let (ctx, _folder) = context()?;
     let id = || json!({ "id": "a" });
     for (action, input, at_each_level) in [
@@ -82,7 +82,11 @@ async fn r13_18_a_level_only_narrows_what_casey_may_do() -> Outcome {
         (
             "apply.start",
             id(),
-            [Some(UnknownApplication), Some(NoSending), Some(ReadOnly)],
+            [
+                Some(UnknownApplication),
+                Some(UnknownApplication),
+                Some(ReadOnly),
+            ],
         ),
     ] {
         for (level, expected) in LEVELS.into_iter().zip(at_each_level) {

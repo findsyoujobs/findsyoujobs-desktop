@@ -60,6 +60,7 @@ The design is [design section 13.1][chatagent] and the window is [`ui.md` sectio
 3. A call goes through `dispatch::call` with a `Ctx` whose caller is `Caller::Agent(Turn { operation_id, level })`. The result, or the coded error, goes back into the next prompt, cut to 6,000 characters.
 4. When the call queued work, the turn waits until none of it is queued or runs, and the model reads how it ended. Work that waits for a hold can wait for days, so the turn goes on without it.
 5. Stop at a reply with no call, at 8 calls, on cancel, or when the switch or the level refused a call ([R13.6][R13.6], [R13.18][R13.18]). A cancel also stops the work that the turn queued. The chat then holds a message with the code that says why.
+6. At No sending, `apply.start` queues a run that only fills the form. It stops at the button that would send, with the code `no_sending`, and the turn ends there. The row of the run says that it sends nothing, so the database refuses the click even if the run tried it, and a restart starts the run again as it was.
 
 The whole turn is 1 operation of kind `chat`. It has a lane of its own, `chat`, with a cap of 4. In `ai_requests` 4 turns that wait for their own tailors would hold every slot that the tailors need. Each tool call is its own dispatcher call and, where it queues work, its own operation with `parent_id` set to the turn. A message that the user sends while a turn runs joins that turn, which reads it at its next step.
 
@@ -67,7 +68,7 @@ Each step is on the disk before the next one starts. So a turn that waited for a
 
 ### 5.2 The tables
 
-Migration 0034 adds the switch, and migration 0035 creates `chats` and `chat_messages`. [T13.5](#7-tasks) creates `nudges` with the action that writes it, because a table lands with its first writer ([R2.3][R2.3]).
+Migration 0034 adds the switch, migration 0035 creates `chats` and `chat_messages`, and migration 0036 keeps whether a run of the Applier may send ([section 5.1](#51-the-loop), item 6). [T13.5](#7-tasks) creates `nudges` with the action that writes it, because a table lands with its first writer ([R2.3][R2.3]).
 
 ```sql
 -- 0034
@@ -100,6 +101,9 @@ CREATE TABLE chat_messages (
 );
 
 CREATE INDEX ix_operations_parent ON operations (parent_id);   -- what a turn queued
+
+-- 0036
+ALTER TABLE apply_runs ADD COLUMN sends INTEGER NOT NULL DEFAULT 1 CHECK (sends IN (0, 1));
 ```
 
 The chat's mood is computed from its turn, its last message and its plan, so no column holds it ([`AGENTS.md`][agents], 1 source of truth). Unread is computed too ([spec 02 section 5.10][s02-chats]).
