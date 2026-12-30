@@ -38,7 +38,7 @@ const NEXT: &str =
         AND ifnull(o.batch_id <> (SELECT batch_id FROM operations AS first WHERE state = 'running'
             AND input ->> '$.price.each_usd' > 0 AND NOT EXISTS (SELECT 1 FROM operations AS b
                 JOIN llm_calls AS c ON c.operation_id = b.id
-                WHERE b.batch_id = first.batch_id AND (c.state = 'ok' OR c.cost_usd > 0))), 1)
+                WHERE b.batch_id = first.batch_id AND c.state = 'ok')), 1)
     ORDER BY o.requested_by IN ('user', 'agent') DESC, p.value, o.rowid LIMIT 1";
 const CLAIM: &str = "UPDATE operations SET state = 'running', started_at = ?2
     WHERE id = ?1 AND state = 'queued' RETURNING id, kind, input";
