@@ -29,7 +29,7 @@ export function eachCost(shell: Ready, models: ModelsState, work: Work): string 
   return payer === null ? "" : each(shell, payer, likely[work]);
 }
 
-/** What the calls of a press cost the user. `total` is the most of all of them, by the price that the core gives and keeps. */
+/** What the calls of a press cost the user. Once they cost `total` together, the core starts no more. */
 export function mostCost(shell: Ready, models: ModelsState, price: CallPrice | null, total: number | null): string {
   if (price === null) return "";
   const payment = paymentOf(shell, models.phase === "kept" ? models.providers.find(({ provider }) => provider === price.provider) : undefined);
@@ -37,7 +37,7 @@ export function mostCost(shell: Ready, models: ModelsState, price: CallPrice | n
   return total === null ? shell.t("wanted.paid.unknown") : shell.t("models.all_cost.per_call", { total: dollars(shell.settings.language, Math.ceil(total * 100 - 1e-6) / 100) });
 }
 
-/** The spend limit that can stop the calls first and how many it lets through for sure, or nothing if they stay within both. Each costs `each` at most, and `before` is how many other calls go first. */
+/** The spend limit that can stop the calls first and how many it lets through at the price `each`, or nothing if they stay within both. `before` is how many other calls go first. */
 export function limitWords({ t, settings: { language } }: Ready, { day, month }: UsageSummary, each: number, calls: number, before: number): string {
   const room = ({ limit_usd, spend_usd }: LimitUse): number => (limit_usd === null ? Infinity : Math.floor((limit_usd - spend_usd) / each + 1e-6) - before);
   const [{ limit_usd }, fits] = room(month) < room(day) ? ([month, room(month)] as const) : ([day, room(day)] as const);

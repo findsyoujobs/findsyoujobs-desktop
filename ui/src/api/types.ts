@@ -1707,7 +1707,7 @@ export interface Job {
   pay: Pay | null;
   posted_at: number | null;
   /**
-   * What a score of it costs at most, or null until the app has a resume and a model.
+   * The price of a score of it, or null until the app has a resume and a model.
    */
   price: CallPrice | null;
   /**
@@ -1815,12 +1815,12 @@ export interface Pay {
   text: string;
 }
 /**
- * What a call for 1 kind of work costs at most. The user agrees to it with a press, and the work keeps it.
+ * The price of a call for 1 kind of work. The user agrees to it with a press, and the work starts no call past it.
  */
 export interface CallPrice {
   /**
-   * In US dollars by the app's price list, or null when a plan pays or the list does not have the model. A run at a
-   * price that nobody knows makes 1 paid call at most for each job.
+   * In US dollars: the most by the app's price list, or what the dearest call so far cost if that is more. Null when a
+   * plan pays or the list does not have the model. A run then makes 1 paid call at most for each job.
    */
   each_usd: number | null;
   model: string;
@@ -1905,7 +1905,7 @@ export interface JobList {
    */
   older: number;
   /**
-   * What a score of 1 of them costs at most, or null until the app has a resume and a model.
+   * The price of a score of 1 of them, or null until the app has a resume and a model.
    */
   price: CallPrice | null;
   /**
@@ -2562,7 +2562,7 @@ export interface ScoreJobs {
    */
   jobs: string[];
   /**
-   * The `price` of `jobs.list`. The run costs its `each_usd` for each job at most.
+   * The `price` of `jobs.list`. Once the run cost its `each_usd` for each job, it starts no call.
    */
   price: CallPrice;
 }
@@ -2604,7 +2604,7 @@ export interface ScoringRun {
    */
   is_resumed: boolean;
   /**
-   * The most that all of its calls cost together, or null when a plan pays or nobody knows the price.
+   * Once all of its calls cost this together, it starts no more. Null when a plan pays or nobody knows the price.
    */
   most_usd: number | null;
   /**

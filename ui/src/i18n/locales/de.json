@@ -629,8 +629,8 @@
       "unknown": "Mit einem Tarif kostet ein Aufruf nur dann extra, wenn der Tarif aufgebraucht ist. Wenn du für jeden Aufruf zahlst, kostet er wahrscheinlich weniger als {{cost}}."
     },
     "all_cost": {
-      "per_call": "Wenn ein Aufruf scheitert, kann die App ihn wiederholen. Alle Aufrufe zusammen kosten nie mehr als {{total}}.",
-      "over": "Das kann über dein Ausgabenlimit von {{limit}} gehen. Aufrufe, die das Limit sicher zulässt: {{number}} von {{total}}."
+      "per_call": "Wenn ein Aufruf scheitert, kann die App ihn wiederholen. Sobald die Aufrufe zusammen {{total}} kosten, startet die App keine weiteren. Ein Aufruf, der dann noch läuft, kann die Summe darüber heben.",
+      "over": "Das kann über dein Ausgabenlimit von {{limit}} gehen. Aufrufe, die das Limit bei diesem Preis zulässt: {{number}} von {{total}}."
     },
     "open_keys": "Schlüssel bei {{name}} öffnen",
     "refused": "{{name}} hat diesen Schlüssel abgelehnt.",

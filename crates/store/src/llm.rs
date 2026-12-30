@@ -48,7 +48,7 @@ const FORGET_ANSWERS: &str = "UPDATE llm_calls SET request_hash = NULL, answer =
         AND operation_id IN (SELECT id FROM operations WHERE finished_at IS NOT NULL)";
 const CALL_OF: &str = "SELECT model, cost_usd, cost_source FROM llm_calls WHERE operation_id = ?1
     ORDER BY created_at DESC, id DESC LIMIT 1";
-/// The calls of the run of operation `?1` and the next one, which costs `?4` at most, and then the price of its press.
+/// The calls of the run of operation `?1` and the next one, at the price `?4`, and then the price of its press.
 /// With no price, each paid call counts as 1. A call that the app ended because the plan was used up does not count.
 const SPENT_WITH: &str = "WITH run AS (
         SELECT id, input ->> '$.price.each_usd' AS each_usd FROM operations
@@ -342,8 +342,8 @@ pub fn call_of(db: &Connection, operation_id: &str) -> Result<Option<CallOf>, St
     Ok(row.optional()?)
 }
 
-/// What the run of a call would cost at most after it, and the most that the press named. `next_usd` is the most that
-/// the call can cost, or `None` when no price list has its model. Both numbers then count calls.
+/// What the run of a call would cost after it, and the price that the press named. `next_usd` is the price of the
+/// call, or `None` when no price list has its model. Both numbers then count calls.
 pub fn spent_with(
     db: &Connection,
     operation_id: &str,

@@ -631,8 +631,8 @@
       "unknown": "Con un piano, una chiamata costa di più solo se il piano è esaurito. Se paghi ogni chiamata, costa probabilmente meno di {{cost}}."
     },
     "all_cost": {
-      "per_call": "Se una chiamata non riesce, l'app può ripeterla. Tutte le chiamate insieme non costano mai più di {{total}}.",
-      "over": "Questo può superare il tuo limite di spesa di {{limit}}. Chiamate che il limite lascia passare di sicuro: {{number}} su {{total}}."
+      "per_call": "Se una chiamata non riesce, l'app può ripeterla. Quando le chiamate costano insieme {{total}}, l'app non ne avvia altre. Una chiamata ancora in corso può portare il totale oltre questa cifra.",
+      "over": "Questo può superare il tuo limite di spesa di {{limit}}. Chiamate che il limite lascia passare a questo prezzo: {{number}} su {{total}}."
     },
     "open_keys": "Apri le chiavi di {{name}}",
     "refused": "{{name}} ha rifiutato questa chiave.",

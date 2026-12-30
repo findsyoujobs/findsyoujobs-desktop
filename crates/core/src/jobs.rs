@@ -111,7 +111,7 @@ pub struct JobList {
     pub unclear_unread: u32,
     /// The ids of the jobs in sight in this tab, on every page, that need a score, in the order of the list.
     pub to_score: Vec<String>,
-    /// What a score of 1 of them costs at most, or null until the app has a resume and a model.
+    /// The price of a score of 1 of them, or null until the app has a resume and a model.
     pub price: Option<CallPrice>,
     /// How many jobs in sight got no score in 3 tries. A press on 1 of them asks again.
     pub gave_up: u32,
@@ -238,7 +238,7 @@ pub struct Job {
     pub scoring: Option<State>,
     /// Why the last try to score it failed.
     pub score_error: Option<ErrorCode>,
-    /// What a score of it costs at most, or null until the app has a resume and a model.
+    /// The price of a score of it, or null until the app has a resume and a model.
     pub price: Option<CallPrice>,
 }
 

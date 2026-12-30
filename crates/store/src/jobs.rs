@@ -937,7 +937,7 @@ pub struct Tally {
     pub total: u32,
     /// Whether a press can still score 1 of the others.
     pub is_open: bool,
-    /// The most that their calls may cost together, in US dollars, or `None` when their press named no price.
+    /// The price at which their calls stop, in US dollars, or `None` when their press named no price.
     pub most_usd: Option<f64>,
 }
 

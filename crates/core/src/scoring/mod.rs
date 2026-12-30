@@ -204,7 +204,7 @@ impl Fit {
 pub struct ScoreJobs {
     /// The `to_score` of `jobs.list`. The run takes these and no other, and leaves out one that needs no score now.
     pub jobs: Vec<String>,
-    /// The `price` of `jobs.list`. The run costs its `each_usd` for each job at most.
+    /// The `price` of `jobs.list`. Once the run cost its `each_usd` for each job, it starts no call.
     pub price: CallPrice,
 }
 
@@ -256,7 +256,7 @@ pub struct ScoringRun {
     /// How many of its jobs got their score in it.
     pub scored: u32,
     pub total: u32,
-    /// The most that all of its calls cost together, or null when a plan pays or nobody knows the price.
+    /// Once all of its calls cost this together, it starts no more. Null when a plan pays or nobody knows the price.
     #[cfg_attr(feature = "schema", schemars(schema_with = "dollars"))]
     pub most_usd: Option<f64>,
     /// What all of its other jobs wait for, or null while 1 of them goes on.
@@ -292,7 +292,7 @@ pub(crate) fn no_resume() -> CoreError {
     CoreError::new(ErrorCode::NoResume, "the app keeps no resume")
 }
 
-/// What a score of 1 of the jobs costs at most, or `None` until the app has a resume and a model.
+/// The price of a score of 1 of the jobs, or `None` until the app has a resume and a model.
 pub(crate) fn price(db: &Connection, ids: &[String]) -> Result<Option<CallPrice>, StoreError> {
     let (resume, route) = (resume::get(db)?, models::route(db, Kind::Score.name())?);
     let (Some(resume), Some(provider), Some(model)) = (resume, route.provider, route.model) else {

@@ -1298,8 +1298,8 @@ test("after a run that a quit cut short, the list says how many are left and why
 });
 
 const eachIs = "Each job is 1 call to your AI model.";
-const never = (total: string): string => `If a call fails, the app can try it again. All calls together never cost more than ${total}.`;
-const over = (limit: string, number: number, total: number): string => ` This can go over your spend limit of ${limit}. Calls that the limit lets through for sure: ${number} of ${total.toLocaleString("en")}.`;
+const stopsAt = (total: string): string => `If a call fails, the app can try it again. Once the calls cost ${total} together, the app starts no more. A call that still runs then can take the total above that.`;
+const over = (limit: string, number: number, total: number): string => ` This can go over your spend limit of ${limit}. Calls that the limit lets through at this price: ${number} of ${total.toLocaleString("en")}.`;
 const price = async (): Promise<string | null> => (await screen.findByText(new RegExp(`^${eachIs} (If a|Each|The)`))).textContent;
 const spends = (core: FakeCore, today: number, month = today): void => {
   const period = { unpriced: 0, resets_at: now };
@@ -1307,14 +1307,14 @@ const spends = (core: FakeCore, today: number, month = today): void => {
 };
 
 test.each([
-  ["1 job", 1, 0.08, 0, never("$0.08")],
-  ["10 jobs", 10, 0.08, 0, never("$0.80")],
-  ["37 jobs, under the daily limit", 37, 0.08, 0, never("$2.96")],
-  ["38 jobs, over the daily limit", 38, 0.08, 0, `${never("$3.04")}${over("$3.00", 37, 38)}`],
-  ["2,000 jobs", 2000, 0.08, 0, `${never("$160.00")}${over("$3.00", 37, 2000)}`],
-  ["50 jobs with a cheap model", 50, 0.0009, 0, never("$0.05")],
-  ["3 jobs with a dear model near the limit", 3, 0.5, 2.5, `${never("$1.50")}${over("$3.00", 1, 3)}`],
-  ["1 job for less than a cent", 1, 0.0031, 0, never("$0.01")],
+  ["1 job", 1, 0.08, 0, stopsAt("$0.08")],
+  ["10 jobs", 10, 0.08, 0, stopsAt("$0.80")],
+  ["37 jobs, under the daily limit", 37, 0.08, 0, stopsAt("$2.96")],
+  ["38 jobs, over the daily limit", 38, 0.08, 0, `${stopsAt("$3.04")}${over("$3.00", 37, 38)}`],
+  ["2,000 jobs", 2000, 0.08, 0, `${stopsAt("$160.00")}${over("$3.00", 37, 2000)}`],
+  ["50 jobs with a cheap model", 50, 0.0009, 0, stopsAt("$0.05")],
+  ["3 jobs with a dear model near the limit", 3, 0.5, 2.5, `${stopsAt("$1.50")}${over("$3.00", 1, 3)}`],
+  ["1 job for less than a cent", 1, 0.0031, 0, stopsAt("$0.01")],
   ["50 jobs with a model that no price list has", 50, null, 2.99, "The cost of the call is not known."],
 ])("before the press the bar says what %s cost with a key, by the price that the core gives", async (_, jobs, each_usd, today, words) => {
   const core = full();
@@ -1339,7 +1339,7 @@ test.each([
   spends(core, today, thisMonth);
   core.answers.set("jobs.list", list(rows, { to_score: named(jobs) }));
   await launch(core);
-  expect(await price()).toBe(`${eachIs} ${never(`$${(jobs * 0.08).toFixed(2)}`)}${warning}`);
+  expect(await price()).toBe(`${eachIs} ${stopsAt(`$${(jobs * 0.08).toFixed(2)}`)}${warning}`);
 });
 
 test("the text and the price stay the same at the press, and the limit counts what the run still needs", async () => {
@@ -1360,7 +1360,7 @@ test("the text and the price stay the same at the press, and the limit counts wh
   core.answers.set("jobs.list", list(rows, { to_score: named(5, "older") }));
   await moved("succeeded", "score");
   await screen.findByText("Scoring, 8 of 10 jobs");
-  expect(await price()).toBe(`${eachIs} ${never("$0.40")}${over("$3.00", 4, 5)}`);
+  expect(await price()).toBe(`${eachIs} ${stopsAt("$0.40")}${over("$3.00", 4, 5)}`);
 });
 
 test("while a run goes on, the jobs in sight that it does not hold have their own count, price and press", async () => {
@@ -1371,7 +1371,7 @@ test("while a run goes on, the jobs in sight that it does not hold have their ow
   const { user } = await launch(core);
   expect(screen.getByText("Scoring, 1 of 3 jobs")).toBeTruthy();
   expect(screen.getByText("Jobs to score: 5")).toBeTruthy();
-  expect(await price()).toBe(`${eachIs} ${never("$0.40")}`);
+  expect(await price()).toBe(`${eachIs} ${stopsAt("$0.40")}`);
   expect(press("Stop")).toBeTruthy();
 
   scoring(core, { run: going(1, 8) });
@@ -1397,7 +1397,7 @@ test("with no limit the bar names none, and a plan has no price in dollars", asy
   await pays(core, { connects: { provider: "openai", key: "sk-test-key-WXYZ" } });
   core.answers.set("jobs.list", list(rows, { to_score: named(2000) }));
   await launch(core);
-  expect(await price()).toBe(`${eachIs} ${never("$160.00")}`);
+  expect(await price()).toBe(`${eachIs} ${stopsAt("$160.00")}`);
 });
 
 test("on a plan the bar says that the run uses the plan and when it costs extra", async () => {
@@ -1421,7 +1421,7 @@ test("the number of jobs and the price follow the filters, and the press names t
     await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name }));
     await user.click(press("Done"));
     expect(await screen.findByText(`Jobs to score: ${jobs}`)).toBeTruthy();
-    expect(screen.getByText(new RegExp(`never cost more than \\${total}\\.`))).toBeTruthy();
+    expect(screen.getByText(new RegExp(`Once the calls cost \\${total} together, the app starts no more\\.`))).toBeTruthy();
   }
   await user.click(press("Score now"));
   await vi.waitFor(() => expect(sent(core, "scoring.run")).toHaveLength(1));
@@ -1711,7 +1711,7 @@ test.each([
   expect(screen.queryByRole("button", { name: "Start application" })).toBeNull();
 });
 
-test.each(payers("").map(([who, input, words]) => [who, input, words.includes("less than") ? never("$0.08") : words] as const))("before a press that scores, with %s, the list and the Fit card say how many calls it is and what it costs", async (_, input, words) => {
+test.each(payers("").map(([who, input, words]) => [who, input, words.includes("less than") ? stopsAt("$0.08") : words] as const))("before a press that scores, with %s, the list and the Fit card say how many calls it is and what it costs", async (_, input, words) => {
   const core = full();
   const provider = input.connects?.provider ?? "openai";
   const its = provider === "openai" ? key8 : { provider, model: "a-model", each_usd: null };
@@ -1745,7 +1745,7 @@ test("a score that failed names the call and its cost beside Try again, and also
   await pays(core, { connects: { provider: "openai", key: "sk-test-key-WXYZ" } });
   core.answers.set("jobs.get", job({ score_error: "score_unparseable" }));
   const { user } = await launch(core);
-  const cost = `This is 1 call to your AI model. ${never("$0.08")}`;
+  const cost = `This is 1 call to your AI model. ${stopsAt("$0.08")}`;
   await vi.waitFor(() => expect(screen.getByRole("alert").textContent).toContain(`Try again${cost}`));
   core.refusals.set("scoring.rescore", broke);
   await user.click(press("Try again"));

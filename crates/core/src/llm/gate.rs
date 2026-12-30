@@ -88,7 +88,7 @@ pub(super) fn stopped(
     Ok(hold.map(Box::new))
 }
 
-/// Keeps the row of a call that may leave, or names what stops it. `next_usd` is the most that the call can cost.
+/// Keeps the row of a call that may leave, or names what stops it. `next_usd` is the price of the call.
 pub(super) fn enter(
     db: &Connection,
     asker: &Asker,

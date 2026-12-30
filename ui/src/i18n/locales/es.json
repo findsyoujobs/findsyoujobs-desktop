@@ -631,8 +631,8 @@
       "unknown": "Con un plan, una llamada solo cuesta más si el plan está agotado. Si pagas por cada llamada, probablemente cuesta menos de {{cost}}."
     },
     "all_cost": {
-      "per_call": "Si una llamada falla, la app puede repetirla. Todas las llamadas juntas nunca cuestan más de {{total}}.",
-      "over": "Esto puede superar tu límite de gasto de {{limit}}. Llamadas que el límite deja pasar con seguridad: {{number}} de {{total}}."
+      "per_call": "Si una llamada falla, la app puede repetirla. Cuando las llamadas cuestan {{total}} en conjunto, la app no inicia más. Una llamada que siga en curso puede llevar el total por encima de esa cantidad.",
+      "over": "Esto puede superar tu límite de gasto de {{limit}}. Llamadas que el límite deja pasar a este precio: {{number}} de {{total}}."
     },
     "open_keys": "Abrir las claves de {{name}}",
     "refused": "{{name}} rechazó esta clave.",

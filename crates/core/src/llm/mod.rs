@@ -109,15 +109,15 @@ impl Kind {
     }
 }
 
-/// What a call for 1 kind of work costs at most. The user agrees to it with a press, and the work keeps it.
+/// The price of a call for 1 kind of work. The user agrees to it with a press, and the work starts no call past it.
 #[derive(Clone, Deserialize, Serialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct CallPrice {
     pub provider: String,
     pub model: String,
-    /// In US dollars by the app's price list, or null when a plan pays or the list does not have the model. A run at a
-    /// price that nobody knows makes 1 paid call at most for each job.
+    /// In US dollars: the most by the app's price list, or what the dearest call so far cost if that is more. Null when a
+    /// plan pays or the list does not have the model. A run then makes 1 paid call at most for each job.
     #[cfg_attr(feature = "schema", schemars(schema_with = "settings::dollars"))]
     pub each_usd: Option<f64>,
 }
