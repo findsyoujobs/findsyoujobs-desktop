@@ -416,6 +416,7 @@ fn an_answer_under_1_statement_ticks_no_box_under_another() {
     me.learned = vec![Question {
         key: "a-key".to_owned(),
         asking: me.asking(&first, &[]),
+        is_of_any_kind: false,
         answer: Some("Yes".to_owned()),
     }];
     assert_eq!(says(&me, &first, &[]), "ticks true");

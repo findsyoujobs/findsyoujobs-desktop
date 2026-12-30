@@ -1,8 +1,9 @@
 -- A question is its words, its kind of answer, its list and its place among the same words of a form.
+-- An older version kept no kind, so its question has none until a form asks it again.
 ALTER TABLE questions ADD COLUMN words TEXT NOT NULL DEFAULT '';
-ALTER TABLE questions ADD COLUMN kind TEXT NOT NULL DEFAULT 'text';
+ALTER TABLE questions ADD COLUMN kind TEXT;
 ALTER TABLE questions ADD COLUMN nth INTEGER NOT NULL DEFAULT 0;
-UPDATE questions SET words = key, kind = iif(options = '[]', 'text', 'choice');
+UPDATE questions SET words = key;
 CREATE INDEX ix_questions_words ON questions (words);
 -- When the candidate went to finish the form by hand, or null when the app may send it.
 ALTER TABLE applications ADD COLUMN taken_over_at INTEGER;

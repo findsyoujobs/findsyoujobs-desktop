@@ -624,6 +624,56 @@ fn the_update_keeps_an_ask_whose_words_hold_a_semicolon() -> Outcome {
     Ok(())
 }
 
+/// An answer of an older version, which kept no kind of field, for a question with `options`.
+fn told_before(options: &[&str], answer: &str) -> Outcome<Connection> {
+    let db = Connection::open_in_memory()?;
+    add_functions(&db)?;
+    db.execute_batch(&MIGRATIONS[..NO_ASKS].concat())?;
+    old_run(&db, "run-1", "first", "waiting_for_user", "Skill?")?;
+    old_question(&db, "skill", "Skill?", Some(answer), "first")?;
+    db.execute(
+        "UPDATE questions SET options = ?1",
+        [serde_json::json!(options)],
+    )?;
+    db.execute_batch(&MIGRATIONS[NO_ASKS..].concat())?;
+    Ok(db)
+}
+
+#[test]
+fn an_answer_of_an_older_version_serves_the_kind_of_field_that_asks_it() -> Outcome {
+    use apply::Kind::{Choice, Choices, Date, Month, Number, Text};
+    let list = ["Kafka", "PostgreSQL"];
+    for (options, answer, kinds) in [
+        (&list[..], "Kafka", &[Choice, Choices][..]),
+        (&[], "21", &[Text, Number, Date, Month]),
+    ] {
+        for kind in kinds {
+            let db = told_before(options, answer)?;
+            let mut asked = asking("skill", options);
+            asked.kind = *kind;
+            let [old] = &applicant::questions(&db)?[..] else {
+                return Err("1 question was kept".into());
+            };
+            assert!(old.is_asked_by(&asked), "{kind}");
+            assert_eq!(old.answer.as_deref(), Some(answer));
+            let mut another = asked.clone();
+            another.options = vec!["Kafka".to_owned()];
+            assert!(!old.is_asked_by(&another), "{kind}");
+            assert_eq!(applicant::ask(&db, &asked, 5)?, "skill", "{kind}");
+            let [now] = &applicant::questions(&db)?[..] else {
+                return Err("the question was asked twice".into());
+            };
+            assert_eq!(now.asking.kind, *kind);
+            assert_eq!(now.answer.as_deref(), Some(answer));
+            for other in kinds.iter().filter(|other| *other != kind) {
+                asked.kind = *other;
+                assert!(!now.is_asked_by(&asked), "{kind} is no {other}");
+            }
+        }
+    }
+    Ok(())
+}
+
 /// How many steps of its machine SQLite takes to carry over the asks of `count` applications.
 fn steps_to_carry(count: u32) -> Outcome<i32> {
     let db = Connection::open_in_memory()?;

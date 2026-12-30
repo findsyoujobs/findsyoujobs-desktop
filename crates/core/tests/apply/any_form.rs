@@ -1,6 +1,7 @@
 //! Forms with fields that no copy of a real form has: boxes that state a fact, and the same words over
 //! other kinds of field.
 
+use findsyoujobs_store::Connection;
 use serde_json::{Value, json};
 
 use super::answers::{answer, labels};
@@ -251,6 +252,43 @@ async fn one_choice_and_several_choices_of_the_same_list_are_2_questions() -> Ou
             (at + 1, Some(says))
         );
     }
+    app.close_chrome().await
+}
+
+#[tokio::test]
+async fn an_answer_that_an_older_version_kept_for_a_list_fills_it_and_is_asked_no_more() -> Outcome
+{
+    let app = App::ready().await?;
+    let list = |of: &str| json!([{ "t": "lists", "label": "Which badge colours suit you?", "options": ["Red", "Green"], "of": of }]);
+    let (_, form) = sent(&app, &list("a job")).await?;
+    let key = form["questions"][0]["key"].as_str().unwrap_or_default();
+    let key = key.to_owned();
+    let as_before = move |db: &Connection| {
+        let old =
+            "UPDATE questions SET kind = NULL, answer = 'Green', answered_at = 1 WHERE key = ?1";
+        Ok(db.execute(old, [key])?)
+    };
+    assert_eq!(app.ctx.store.write(as_before).await?, 1);
+    let (_, form) = sent(&app, &list("another job")).await?;
+    assert_eq!(form["runs"][0]["status"], "submitted", "{form:#}");
+    assert_eq!(app.sent()?.value("extra_0"), Some("Green"));
+    let badge = |kind: &str| json!([{ "t": kind, "label": "Badge for the first morning" }]);
+    let (_, form) = sent(&app, &badge("text")).await?;
+    let key = form["questions"][0]["key"].clone();
+    let as_before = |db: &Connection| {
+        let old = "UPDATE questions SET kind = NULL, answer = 'In 3 weeks', answered_at = 1 WHERE kind = 'text'";
+        Ok(db.execute(old, [])?)
+    };
+    assert_eq!(app.ctx.store.write(as_before).await?, 1);
+    let (id, form) = sent(&app, &badge("date")).await?;
+    let question = &form["questions"][0];
+    assert_eq!(
+        (&question["key"], &question["kind"]),
+        (&key, &json!("date"))
+    );
+    answer(&app, question, "2027-02-01").await?;
+    let form = app.ended(&id).await?;
+    assert_eq!(form["runs"][0]["status"], "submitted", "{form:#}");
     app.close_chrome().await
 }
 

@@ -372,7 +372,7 @@ impl Me {
     /// The candidate's own answer to a question, as they gave it.
     pub fn told(&self, asking: &Asking) -> Option<&String> {
         let mut asked = self.learned.iter();
-        asked.find(|one| one.asking.is(asking))?.answer.as_ref()
+        asked.find(|one| one.is_asked_by(asking))?.answer.as_ref()
     }
 
     fn file(&self, field: &Field, label: &Said) -> Decision {
@@ -1539,6 +1539,7 @@ mod tests {
         german.learned = vec![Question {
             key: "a-key".to_owned(),
             asking: asked,
+            is_of_any_kind: false,
             answer: Some("Yes".to_owned()),
         }];
         let tick = field(label, Control::Checkbox, true);

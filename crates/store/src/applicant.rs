@@ -15,7 +15,8 @@ const SAVE: &str = "INSERT INTO applicant (id, facts) VALUES (1, ?1)
     ON CONFLICT (id) DO UPDATE SET facts = excluded.facts";
 const ADD: &str = "INSERT INTO questions (key, words, kind, nth, label, options, asked_at)
     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)";
-const AGAIN: &str = "UPDATE questions SET label = ?2, options = ?3, asked_at = ?4 WHERE key = ?1";
+const AGAIN: &str =
+    "UPDATE questions SET label = ?2, options = ?3, asked_at = ?4, kind = ?5 WHERE key = ?1";
 const ASKING: &str = "SELECT key, words, kind, nth, label, options, answer FROM questions
     WHERE words = ?1";
 const ANSWER: &str = "UPDATE questions SET answer = ?2, answered_at = ?3 WHERE key = ?1";
@@ -46,18 +47,20 @@ pub struct Asking {
 pub struct Question {
     pub key: String,
     pub asking: Asking,
+    /// An older version asked it and kept no kind of answer.
+    pub is_of_any_kind: bool,
     /// The candidate's own answer, or `None` until they give one.
     pub answer: Option<String>,
 }
 
-impl Asking {
-    /// Whether 2 fields ask the same question. The order of the list is no matter.
-    pub fn is(&self, other: &Self) -> bool {
-        let of = |one: &Self| {
+impl Question {
+    /// Whether a field asks this question. The order of the list is no matter.
+    pub fn is_asked_by(&self, asking: &Asking) -> bool {
+        let of = |one: &Asking| {
             let options: BTreeSet<_> = one.options.iter().cloned().collect();
-            (one.words.clone(), one.kind, one.nth, options)
+            (one.words.clone(), one.nth, options)
         };
-        of(self) == of(other)
+        of(&self.asking) == of(asking) && (self.is_of_any_kind || self.asking.kind == asking.kind)
     }
 }
 
@@ -75,14 +78,14 @@ pub fn save(db: &Connection, facts: &Value) -> Result<(), StoreError> {
 /// changes an answer.
 pub fn ask(db: &Connection, asking: &Asking, now: i64) -> Result<String, StoreError> {
     let known = listed(db, ASKING, [&asking.words])?;
-    let known = known.into_iter().find(|one| one.asking.is(asking));
+    let known = known.into_iter().find(|one| one.is_asked_by(asking));
     let (label, options) = (&asking.label, json!(asking.options));
+    let kind = asking.kind.to_string();
     if let Some(Question { key, .. }) = known {
-        db.execute(AGAIN, (&key, label, options, now))?;
+        db.execute(AGAIN, (&key, label, options, now, kind))?;
         return Ok(key);
     }
     let key = new_id();
-    let kind = asking.kind.to_string();
     let of = (&key, &asking.words, kind, asking.nth, label, options, now);
     db.execute(ADD, of)?;
     Ok(key)
@@ -110,15 +113,21 @@ fn listed(db: &Connection, sql: &str, of: impl Params) -> Result<Vec<Question>, 
 }
 
 pub(crate) fn question(row: &Row<'_>) -> rusqlite::Result<Question> {
+    let options: Vec<String> = serde_json::from_value(row.get("options")?)
+        .map_err(|why| Error::FromSqlConversionFailure(5, Type::Text, why.into()))?;
+    let kind: Option<Kind> = row.get("kind")?;
     Ok(Question {
         key: row.get("key")?,
+        is_of_any_kind: kind.is_none(),
         asking: Asking {
             words: row.get("words")?,
-            kind: row.get("kind")?,
+            kind: kind.unwrap_or(match options.is_empty() {
+                true => Kind::Text,
+                false => Kind::Choice,
+            }),
             nth: row.get("nth")?,
             label: row.get("label")?,
-            options: serde_json::from_value(row.get("options")?)
-                .map_err(|why| Error::FromSqlConversionFailure(5, Type::Text, why.into()))?,
+            options,
         },
         answer: row.get("answer")?,
     })
