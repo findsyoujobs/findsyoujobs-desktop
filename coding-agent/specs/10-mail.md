@@ -134,7 +134,7 @@ These parts are not built:
 
 - The sign-in with Google and Microsoft ([R10.4][R10.4]). It needs an app that we register with each of them, and Google's check of the restricted scope.
 - The third rule of [R10.9][R10.9], which uses the time of an apply run.
-- The Applier's use of `wait_for_verification`. A run that needs a code by mail still ends with `email_code_needed`, in `crates/core/src/apply/submit.rs`.
+- The Applier's use of `wait_for_verification`. A run that needs a code by mail asks the candidate for it, in `crates/core/src/apply/code.rs`.
 - The notification of [R10.12][R10.12] and [R10.18][R10.18].
 - Job alert mails as a source (R10.12a).
 - The live read of [section 6][s6].

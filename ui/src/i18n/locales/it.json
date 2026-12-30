@@ -777,7 +777,7 @@
     "file_needed": "Il modulo chiede un file che l'app non ha.",
     "account_needed": "Il modulo richiede un account, e l'app non vi accede ancora.",
     "captcha_shown": "La pagina mostra una prova per persone. L'app non la risolve ancora.",
-    "email_code_needed": "La pagina chiede un codice dalla tua email. L'app non lo legge ancora.",
+    "email_code_needed": "La pagina chiede un codice dalla tua posta e non l'ha ricevuto.",
     "form_not_found": "L'app non ha trovato un modulo di candidatura nella pagina.",
     "form_stuck": "Il modulo non è passato alla pagina successiva.",
     "field_not_filled": "Un campo del modulo non ha tenuto la risposta.",
@@ -1012,7 +1012,8 @@
       "resume": "L'app prepara il tuo curriculum.",
       "opening": "L'app apre il modulo.",
       "filling": "L'app compila il modulo.",
-      "sending": "L'app ha premuto invia e legge cosa dice la pagina."
+      "sending": "L'app ha premuto invia e legge cosa dice la pagina.",
+      "code": "Il modulo aspetta un codice dalla tua posta."
     },
     "status": {
       "filling": "L'app compila il modulo.",
@@ -1046,7 +1047,8 @@
     "failed": {
       "start": "L'app non ha iniziato il modulo",
       "stop": "L'app non si è fermata",
-      "settle": "La tua risposta non è stata salvata"
+      "settle": "La tua risposta non è stata salvata",
+      "code": "Il codice non è arrivato al modulo"
     },
     "review": {
       "title": "Inviare questa candidatura?",
@@ -1058,6 +1060,15 @@
       "send": "Invia a {{company}}"
     },
     "calls": "L'app può chiamare il tuo modello di IA per alcune risposte."
+  },
+  "code": {
+    "waiting": "In attesa di un codice",
+    "title": "Tocca a te: il codice di {{company}}",
+    "line": "{{company}} ha inviato un codice a {{email}} alle {{time}}. Scrivilo qui sotto e l'app finisce il modulo.",
+    "refused": "La pagina non ha accettato l'ultimo codice:",
+    "type": "Scrivi il codice di {{company}}",
+    "send": "Invia il codice",
+    "meanwhile": "A {{company}} non è ancora stato inviato nulla. L'app tiene aperta la pagina fino alle {{time}}."
   },
   "live": {
     "open": "Apri la vista dal vivo",

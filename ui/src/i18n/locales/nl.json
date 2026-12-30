@@ -777,7 +777,7 @@
     "file_needed": "Het formulier wil een bestand dat de app niet heeft.",
     "account_needed": "Het formulier vraagt een account, en de app logt daar nog niet in.",
     "captcha_shown": "De pagina toont een puzzel die een mens controleert. De app lost die nog niet op.",
-    "email_code_needed": "De pagina wil een code uit je mail. De app leest die nog niet.",
+    "email_code_needed": "De pagina wil een code uit je mail en kreeg er geen.",
     "form_not_found": "De app vond geen sollicitatieformulier op de pagina.",
     "form_stuck": "Het formulier ging niet naar de volgende pagina.",
     "field_not_filled": "Een veld van het formulier hield het antwoord niet vast.",
@@ -1012,7 +1012,8 @@
       "resume": "De app maakt je cv klaar.",
       "opening": "De app opent het formulier.",
       "filling": "De app vult het formulier in.",
-      "sending": "De app drukte op verzenden en leest wat de pagina zegt."
+      "sending": "De app drukte op verzenden en leest wat de pagina zegt.",
+      "code": "Het formulier wacht op een code uit je mail."
     },
     "status": {
       "filling": "De app vult het formulier in.",
@@ -1046,7 +1047,8 @@
     "failed": {
       "start": "De app is niet aan het formulier begonnen",
       "stop": "De app is niet gestopt",
-      "settle": "Je antwoord is niet opgeslagen"
+      "settle": "Je antwoord is niet opgeslagen",
+      "code": "De code kwam niet aan bij het formulier"
     },
     "review": {
       "title": "Deze sollicitatie versturen?",
@@ -1058,6 +1060,15 @@
       "send": "Versturen naar {{company}}"
     },
     "calls": "Voor sommige antwoorden kan de app je AI-model vragen."
+  },
+  "code": {
+    "waiting": "Wacht op een code",
+    "title": "Jouw beurt: de code van {{company}}",
+    "line": "{{company}} stuurde om {{time}} een code naar {{email}}. Typ hem hieronder en de app maakt het formulier af.",
+    "refused": "De pagina nam de laatste code niet aan:",
+    "type": "Typ de code van {{company}}",
+    "send": "Code versturen",
+    "meanwhile": "Er is nog niets naar {{company}} verstuurd. De app houdt de pagina open tot {{time}}."
   },
   "live": {
     "open": "Live weergave openen",

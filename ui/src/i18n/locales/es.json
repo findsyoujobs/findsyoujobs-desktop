@@ -777,7 +777,7 @@
     "file_needed": "El formulario pide un archivo que la app no tiene.",
     "account_needed": "El formulario exige una cuenta, y la app aún no inicia sesión allí.",
     "captcha_shown": "La página muestra una prueba para personas. La app aún no la resuelve.",
-    "email_code_needed": "La página pide un código de tu correo. La app aún no lo lee.",
+    "email_code_needed": "La página pide un código de tu correo y no lo recibió.",
     "form_not_found": "La app no encontró un formulario de solicitud en la página.",
     "form_stuck": "El formulario no pasó a la página siguiente.",
     "field_not_filled": "Un campo del formulario no guardó la respuesta.",
@@ -1012,7 +1012,8 @@
       "resume": "La app prepara tu currículum.",
       "opening": "La app abre el formulario.",
       "filling": "La app rellena el formulario.",
-      "sending": "La app pulsó enviar y lee lo que dice la página."
+      "sending": "La app pulsó enviar y lee lo que dice la página.",
+      "code": "El formulario espera un código de tu correo."
     },
     "status": {
       "filling": "La app rellena el formulario.",
@@ -1046,7 +1047,8 @@
     "failed": {
       "start": "La app no empezó con el formulario",
       "stop": "La app no se detuvo",
-      "settle": "Tu respuesta no se guardó"
+      "settle": "Tu respuesta no se guardó",
+      "code": "El código no llegó al formulario"
     },
     "review": {
       "title": "¿Enviar esta candidatura?",
@@ -1058,6 +1060,15 @@
       "send": "Enviar a {{company}}"
     },
     "calls": "La app puede llamar a tu modelo de IA para algunas respuestas."
+  },
+  "code": {
+    "waiting": "Esperando un código",
+    "title": "Te toca: el código de {{company}}",
+    "line": "{{company}} envió un código a {{email}} a las {{time}}. Escríbelo abajo y la app termina el formulario.",
+    "refused": "La página no aceptó el último código:",
+    "type": "Escribe el código de {{company}}",
+    "send": "Enviar el código",
+    "meanwhile": "Aún no se ha enviado nada a {{company}}. La app mantiene la página abierta hasta las {{time}}."
   },
   "live": {
     "open": "Abrir la vista en directo",

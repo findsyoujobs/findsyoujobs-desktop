@@ -777,7 +777,7 @@
     "file_needed": "O formulário pede um arquivo que o app não tem.",
     "account_needed": "O formulário exige uma conta, e o app ainda não entra nela.",
     "captcha_shown": "A página mostra um teste para pessoas. O app ainda não o resolve.",
-    "email_code_needed": "A página pede um código do seu e-mail. O app ainda não o lê.",
+    "email_code_needed": "A página pede um código do seu e-mail e não o recebeu.",
     "form_not_found": "O app não encontrou um formulário de candidatura na página.",
     "form_stuck": "O formulário não passou para a próxima página.",
     "field_not_filled": "Um campo do formulário não manteve a resposta.",
@@ -1012,7 +1012,8 @@
       "resume": "O app prepara o seu currículo.",
       "opening": "O app abre o formulário.",
       "filling": "O app preenche o formulário.",
-      "sending": "O app apertou enviar e lê o que a página diz."
+      "sending": "O app apertou enviar e lê o que a página diz.",
+      "code": "O formulário espera um código do seu e-mail."
     },
     "status": {
       "filling": "O app preenche o formulário.",
@@ -1046,7 +1047,8 @@
     "failed": {
       "start": "O app não começou o formulário",
       "stop": "O app não parou",
-      "settle": "A sua resposta não foi salva"
+      "settle": "A sua resposta não foi salva",
+      "code": "O código não chegou ao formulário"
     },
     "review": {
       "title": "Enviar esta candidatura?",
@@ -1058,6 +1060,15 @@
       "send": "Enviar para {{company}}"
     },
     "calls": "O app pode chamar o seu modelo de IA para algumas respostas."
+  },
+  "code": {
+    "waiting": "À espera de um código",
+    "title": "Sua vez: o código de {{company}}",
+    "line": "{{company}} enviou um código para {{email}} às {{time}}. Digite-o abaixo e o app termina o formulário.",
+    "refused": "A página não aceitou o último código:",
+    "type": "Digite o código de {{company}}",
+    "send": "Enviar o código",
+    "meanwhile": "Nada foi enviado para {{company}} ainda. O app mantém a página aberta até {{time}}."
   },
   "live": {
     "open": "Abrir a visão ao vivo",

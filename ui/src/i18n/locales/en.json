@@ -777,7 +777,7 @@
     "file_needed": "The form wants a file that the app does not have.",
     "account_needed": "The form is behind an account, and the app does not sign in there yet.",
     "captcha_shown": "The page shows a puzzle that checks for a person. The app does not solve it yet.",
-    "email_code_needed": "The page wants a code from your email. The app does not read it yet.",
+    "email_code_needed": "The page wants a code from your email, and it did not get one.",
     "form_not_found": "The app found no application form on the page.",
     "form_stuck": "The form did not go on to its next page.",
     "field_not_filled": "A field of the form did not keep the answer.",
@@ -1012,7 +1012,8 @@
       "resume": "The app gets your resume ready.",
       "opening": "The app opens the form.",
       "filling": "The app fills the form.",
-      "sending": "The app pressed submit and reads what the page says."
+      "sending": "The app pressed submit and reads what the page says.",
+      "code": "The form waits for a code from your email."
     },
     "status": {
       "filling": "The app fills the form.",
@@ -1046,7 +1047,8 @@
     "failed": {
       "start": "The app did not start on the form",
       "stop": "The app did not stop",
-      "settle": "Your answer did not save"
+      "settle": "Your answer did not save",
+      "code": "The code did not reach the form"
     },
     "review": {
       "title": "Send this application?",
@@ -1058,6 +1060,15 @@
       "send": "Send to {{company}}"
     },
     "calls": "The app can call your AI model for some answers."
+  },
+  "code": {
+    "waiting": "Waiting for a code",
+    "title": "Your turn: the code from {{company}}",
+    "line": "{{company}} sent a code to {{email}} at {{time}}. Type it below and the app finishes the form.",
+    "refused": "The page did not take the last code:",
+    "type": "Type the code from {{company}}",
+    "send": "Send the code",
+    "meanwhile": "Nothing was sent to {{company}} yet. The app keeps the page open until {{time}}."
   },
   "live": {
     "open": "Open live view",

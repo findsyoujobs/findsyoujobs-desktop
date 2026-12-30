@@ -8,6 +8,7 @@ The live view shows the employer's form while the app fills it. The picture is t
 - `live-loading` shows 5 grey bars until the first picture of the page.
 - `live-watching` shows the form, and each value as the app types it.
 - `live-left` stops the pictures when the user opens another screen, and the app goes on with the form.
+- `live-code` says "Waiting for a code" and takes the code that the employer mailed, under the picture.
 - `live-ended` says how the run ended, with a button back to the application.
 
 ## How to get to it (user POV)

@@ -2,7 +2,7 @@ import { call } from "../api/client";
 import type { ApplicationForm } from "../api/types";
 import type { ApplicantStore } from "../applicant/store";
 
-type Act = "start" | "stop" | "settle";
+type Act = "start" | "stop" | "settle" | "code";
 type Form = { phase: "loading" } | { phase: "unopened"; error: unknown } | { phase: "shown"; form: ApplicationForm };
 /** How the app fills and sends the form of 1 application. `step` is what it does now, in the core's word. */
 export type SendingState = { id?: string; form: Form; step?: string; failed?: { act: Act; error: unknown; retry: () => void } };
@@ -15,6 +15,8 @@ export type SendingStore = {
   start: () => void;
   stop: (operation: string) => void;
   settle: (run: string, sent: boolean) => void;
+  /** Gives the form the code that the employer mailed. */
+  code: (code: string) => void;
 };
 
 /** Asks the core about 1 form, 1 question at a time, so that the last answer is the newest. */
@@ -76,8 +78,10 @@ export function startSending(applicant: ApplicantStore): SendingStore {
       inTurn(() => load(id));
     },
     moved(operation, step) {
-      if (state.form.phase !== "shown" || state.form.form.going?.operation_id !== operation) return;
+      const { id, form } = state;
+      if (id === undefined || form.phase !== "shown" || form.form.going?.operation_id !== operation) return;
       show({ ...state, step: step ?? undefined });
+      if (step === "code" || form.form.code !== null) inTurn(() => load(id));
     },
     start() {
       act("start", (id) => {
@@ -92,5 +96,6 @@ export function startSending(applicant: ApplicantStore): SendingStore {
       });
     },
     settle: (run_id, sent) => act("settle", () => call("apply.settle", { run_id, sent })),
+    code: (code) => act("code", (id) => call("apply.code", { id, code })),
   };
 }
