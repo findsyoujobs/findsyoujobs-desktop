@@ -110,7 +110,9 @@ async fn r4_18_a_new_user_goes_through_every_step_and_never_comes_back() -> Outc
 #[tokio::test]
 async fn r4_18_a_step_out_of_order_is_refused_and_a_completed_one_changes_nothing() -> Outcome {
     let app = start(ACTIONS)?;
-    for step in ["model", "resume", "wanted", "chrome", "mailbox", "done", "payment"] {
+    for step in [
+        "model", "resume", "wanted", "chrome", "mailbox", "done", "payment",
+    ] {
         let refused = code(&app, "onboarding.complete", json!({ "step": step })).await;
         assert_eq!(refused, Ok(ErrorCode::InvalidInput), "{step}");
     }
