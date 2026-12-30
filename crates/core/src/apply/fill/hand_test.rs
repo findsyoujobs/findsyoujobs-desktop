@@ -1,0 +1,114 @@
+use serde_json::{Value, json};
+
+use super::*;
+
+type Outcome = Result<(), serde_json::Error>;
+
+fn field(control: &str, value: &str, choices: &Value) -> Result<Field, serde_json::Error> {
+    serde_json::from_value(json!({
+        "section": "", "within": "", "label": "Notice period", "control": control, "kind": "text",
+        "required": true, "multiple": false, "value": value, "on": value == "on", "limit": null,
+        "format": "", "trap": false, "error": null, "refusal": null, "about": "", "choices": choices,
+    }))
+}
+
+fn planned(fill: Option<Fill>, state: AnswerState) -> Planned {
+    Planned {
+        position: 0,
+        section: String::new(),
+        label: "Notice period".to_owned(),
+        required: true,
+        source: Source::Applicant,
+        fill,
+        state,
+    }
+}
+
+#[test]
+fn r9_5_what_a_field_holds_reads_back_as_an_answer_that_it_holds() -> Outcome {
+    let choices = json!([{ "label": "Yes", "on": true }, { "label": "No", "on": false }]);
+    for (control, value, said_as) in [
+        ("text", "30 days", "30 days"),
+        ("long_text", "-", "-"),
+        ("typeahead", "Pune, India", "Pune, India"),
+        ("select", "India", "India"),
+        ("combobox", "Go\nRust", "Go, Rust"),
+        ("file", "resume.pdf", "resume.pdf"),
+        ("checkbox", "on", "Yes"),
+        ("checkbox", "", "No"),
+        ("radio", "", "Yes"),
+        ("buttons", "", "Yes"),
+        ("checkboxes", "", "Yes"),
+    ] {
+        let field = field(control, value, &choices)?;
+        let fill = held(&field);
+        assert_eq!(
+            fill.as_ref().map(said).as_deref(),
+            Some(said_as),
+            "{control}"
+        );
+        assert!(fill.is_some_and(|fill| holds(&field, &fill)), "{control}");
+    }
+    for control in ["text", "select", "file", "radio"] {
+        let blank = field(control, "", &json!([{ "label": "Yes", "on": false }]))?;
+        assert!(held(&blank).is_none(), "{control}");
+    }
+    Ok(())
+}
+
+#[test]
+fn r9_5_a_field_that_the_candidate_changed_is_theirs_and_a_half_typed_one_is_the_apps() -> Outcome {
+    let days = || Some(Fill::Text("30 days".to_owned()));
+    let filled = planned(days(), AnswerState::Filled);
+    let waits = planned(days(), AnswerState::Planned);
+    let left = planned(None, AnswerState::Empty);
+    let blank = String::new();
+    for (planned, first, value, is_theirs, what) in [
+        (
+            Some(&filled),
+            Some(&blank),
+            "30 days",
+            false,
+            "as the app left it",
+        ),
+        (Some(&filled), Some(&blank), "15 days", true, "put right"),
+        (Some(&filled), Some(&blank), "", true, "emptied"),
+        (Some(&waits), Some(&blank), "", false, "still to fill"),
+        (
+            Some(&waits),
+            Some(&blank),
+            "30 d",
+            false,
+            "half typed by the app",
+        ),
+        (Some(&waits), Some(&blank), "60 days", true, "filled first"),
+        (Some(&left), Some(&blank), "", false, "left empty"),
+        (
+            Some(&left),
+            Some(&blank),
+            "60 days",
+            true,
+            "filled where the app would not",
+        ),
+        (
+            None,
+            Some(&blank),
+            "60 days",
+            true,
+            "filled before the app had an answer",
+        ),
+        (None, Some(&blank), "", false, "not answered yet"),
+        (
+            None,
+            None,
+            "60 days",
+            true,
+            "came up under the candidate's hand",
+        ),
+        (None, None, "", false, "came up empty"),
+    ] {
+        let field = field("text", value, &json!([]))?;
+        assert_eq!(is_by_hand(planned, first, &field), is_theirs, "{what}");
+    }
+    Ok(())
+}

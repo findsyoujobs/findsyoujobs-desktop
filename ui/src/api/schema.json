@@ -624,7 +624,7 @@
         },
         {
           "const": "submitting",
-          "description": "The app is past the submit click and reads what the page answers.",
+          "description": "The app is past the submit click, or the candidate has the page, so the form may be out.",
           "type": "string"
         },
         {
@@ -1084,6 +1084,22 @@
         "id"
       ],
       "title": "DocumentInput",
+      "type": "object"
+    },
+    "DrivePage": {
+      "additionalProperties": false,
+      "description": "The input of `browser.take_control` and `browser.hand_back`.",
+      "properties": {
+        "page": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "page"
+      ],
+      "title": "DrivePage",
       "type": "object"
     },
     "Duplicate": {
@@ -1970,6 +1986,83 @@
       ],
       "title": "Generate",
       "type": "object"
+    },
+    "Hand": {
+      "description": "What the candidate's hand does on the page. `x` and `y` go from 0 to 1 across what the page shows.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "action": {
+              "$ref": "#/$defs/MouseAction"
+            },
+            "held": {
+              "description": "Whether the left button is down. No other button goes to the page.",
+              "type": "boolean"
+            },
+            "type": {
+              "const": "mouse",
+              "type": "string"
+            },
+            "wheel": {
+              "description": "How many pixels down the wheel turns.",
+              "format": "double",
+              "type": "number"
+            },
+            "x": {
+              "format": "double",
+              "type": "number"
+            },
+            "y": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "type",
+            "action",
+            "x",
+            "y",
+            "held",
+            "wheel"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Presses or lifts a key, by its names in the browser's own events.",
+          "properties": {
+            "code": {
+              "type": "string"
+            },
+            "down": {
+              "type": "boolean"
+            },
+            "key": {
+              "type": "string"
+            },
+            "key_code": {
+              "format": "uint8",
+              "maximum": 255,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": {
+              "const": "key",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "down",
+            "key",
+            "code",
+            "key_code"
+          ],
+          "type": "object"
+        }
+      ],
+      "title": "Hand"
     },
     "Hold": {
       "description": "Why calls wait, and for how long.",
@@ -3205,6 +3298,10 @@
           "minimum": 0,
           "type": "integer"
         },
+        "is_taken": {
+          "description": "Whether the candidate drives it now, and not the app.",
+          "type": "boolean"
+        },
         "url": {
           "description": "Its address.",
           "type": "string"
@@ -3215,7 +3312,8 @@
         "application_id",
         "url",
         "frames_a_second",
-        "answers"
+        "answers",
+        "is_taken"
       ],
       "title": "LivePage",
       "type": "object"
@@ -3682,6 +3780,17 @@
       "title": "Models",
       "type": "object"
     },
+    "MouseAction": {
+      "description": "What the mouse does.",
+      "enum": [
+        "mouseMoved",
+        "mousePressed",
+        "mouseReleased",
+        "mouseWheel"
+      ],
+      "title": "MouseAction",
+      "type": "string"
+    },
     "MoveApplication": {
       "additionalProperties": false,
       "description": "The input of `applications.move`.",
@@ -3964,6 +4073,29 @@
         "operations"
       ],
       "title": "Operations",
+      "type": "object"
+    },
+    "PageInput": {
+      "additionalProperties": false,
+      "description": "The input of `browser.input`.",
+      "properties": {
+        "events": {
+          "items": {
+            "$ref": "#/$defs/Hand"
+          },
+          "type": "array"
+        },
+        "page": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "page",
+        "events"
+      ],
+      "title": "PageInput",
       "type": "object"
     },
     "Pay": {
@@ -6121,11 +6253,43 @@
           ],
           "type": "object"
         },
+        "browser.hand_back": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/DrivePage"
+            },
+            "output": {
+              "$ref": "#/$defs/NoOutput"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
         "browser.hide": {
           "additionalProperties": false,
           "properties": {
             "input": {
               "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/NoOutput"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "browser.input": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/PageInput"
             },
             "output": {
               "$ref": "#/$defs/NoOutput"
@@ -6177,6 +6341,22 @@
             },
             "output": {
               "$ref": "#/$defs/BrowserStatus"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "browser.take_control": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/DrivePage"
+            },
+            "output": {
+              "$ref": "#/$defs/NoOutput"
             }
           },
           "required": [
@@ -7164,10 +7344,13 @@
         "apply.get",
         "apply.settle",
         "apply.start",
+        "browser.hand_back",
         "browser.hide",
+        "browser.input",
         "browser.pages",
         "browser.show",
         "browser.status",
+        "browser.take_control",
         "countries.list",
         "documents.export_pdf",
         "documents.generate",

@@ -355,6 +355,14 @@
 
   const text = () => (document.body?.innerText ?? "").split(/\n+/).map(clean).filter(Boolean);
 
+  const hear = (event) => {
+    const node = event.isTrusted && event.composedPath().find((one) => one.matches?.("button, input[type=submit], [role=button]"));
+    const text = node && clean(node.innerText || node.value);
+    if (text && (node.form || !/^apply/i.test(text))) globalThis.presses.push(text);
+  };
+  if (!globalThis.presses) addEventListener("click", hear, true);
+  globalThis.presses ??= [];
+
   const buttons = () =>
     find("button, input[type=submit], input[type=button], a, [role=button], [role=tab]")
       .filter((node) => seen(node) && !node.closest("[role=listbox], [role=option]"))
@@ -391,6 +399,8 @@
     lines: text(),
     passwords: find("input[type=password]").filter(seen).length,
     challenge: challenge(),
+    fields: fields().length,
+    presses: globalThis.presses,
     top: window === window.top,
     ready: isLoaded(),
   });

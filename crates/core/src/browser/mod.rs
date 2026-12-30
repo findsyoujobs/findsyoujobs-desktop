@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 pub use findsyoujobs_cdp::page::{
-    Arrival, AxEntry, Dialog, DialogAnswer, Key, Keystroke, Leave, MousePath, Node, Page,
+    Arrival, AxEntry, Dialog, DialogAnswer, Driver, Key, Keystroke, Leave, MousePath, Node, Page,
     PageError, Paper, PathStep, PdfOptions, Pressed, TypingPlan,
 };
 
