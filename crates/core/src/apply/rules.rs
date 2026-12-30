@@ -7,6 +7,7 @@ use findsyoujobs_docs::About;
 use findsyoujobs_store::applicant::{Asking, Question};
 use findsyoujobs_store::apply::{Kind, Source};
 
+use super::consent;
 use super::form::{Choice, Control, Field, FieldKey};
 use super::words::{Level, Said, Span, Want, When, month_name};
 use crate::applicant::{Facts, Notice, RightToWork, day};
@@ -138,33 +139,7 @@ const SECRETS: [&str; 33] = [
     "security clearance",
     "reason for leaving",
 ];
-/// How a word of a legal fact starts, beside [`SECRETS`], that a box to tick may state of the candidate.
-const LEGAL_STEMS: [&str; 14] = [
-    "arrest", "charge", "convict", "court", "crime", "deport", "itar", "national", "offence",
-    "offense", "overstay", "refused", "resid", "unspent",
-];
 const YES_NO: [&str; 2] = ["Yes", "No"];
-const LEGAL: [&str; 19] = [
-    "clean record",
-    "no record",
-    "police record",
-    "u s person",
-    "us person",
-    "live in",
-    "lived in",
-    "living in",
-    "i am based in",
-    "id number",
-    "identity number",
-    "identification number",
-    "tax number",
-    "been terminated",
-    "terminated from",
-    "my pay",
-    "current pay",
-    "last pay",
-    "am paid",
-];
 /// Words that ask whether the candidate needs a visa from the employer.
 const SPONSOR: [&str; 10] = [
     "sponsorship",
@@ -239,7 +214,7 @@ const PAY: [&str; 7] = [
     "salaries",
     "wage",
 ];
-const CONSENT: [&str; 14] = [
+const CONSENT: [&str; 16] = [
     "agree",
     "consent",
     "acknowledge",
@@ -254,6 +229,21 @@ const CONSENT: [&str; 14] = [
     "understand",
     "authorize",
     "true and complete",
+    "swear",
+    "affirm",
+];
+/// Boxes beside a job or a degree of the resume that say whether it goes on.
+const GOES_ON: [&str; 10] = [
+    "i currently work here",
+    "currently work here",
+    "currently working here",
+    "i am currently working here",
+    "i still work here",
+    "i currently work in this role",
+    "current role",
+    "current job",
+    "current position",
+    "i currently study here",
 ];
 const MARKETING: [&str; 11] = [
     "marketing",
@@ -267,14 +257,6 @@ const MARKETING: [&str; 11] = [
     "text messages",
     "promotional",
     "keep me informed",
-];
-const AGREE: &[&str] = &[
-    "agree",
-    "acknowledge",
-    "consent",
-    "accept",
-    "confirm",
-    "yes",
 ];
 /// Words of a question about what the candidate can do, which only their resume answers.
 const SKILL: &[&str] = &[
@@ -318,7 +300,7 @@ impl Me {
         if field.trap {
             return Decision::Leave;
         }
-        let label = Said::new(&field.label);
+        let label = Said::new(self.statement(field));
         if field.control == Control::File {
             return self.file(field, &label);
         }
@@ -340,13 +322,10 @@ impl Me {
         if field.control == Control::Checkbox {
             let goes_on = self.head(key).map(|head| Span::of(head).is_open);
             return match goes_on {
-                Some(goes_on) if label.has_any(&["currently", "current", "present"]) => {
+                Some(goes_on) if label.is_any(&GOES_ON) => {
                     Decision::Fill(Fill::Tick(goes_on), Source::Resume)
                 }
-                _ => tick(
-                    field,
-                    &label.saying(&Said::new(&self.company), "this company"),
-                ),
+                _ => tick(field, &self.heard(label.key())),
             };
         }
         if label.key().is_empty() {
@@ -358,13 +337,36 @@ impl Me {
         let is_part = label.is_any(&["month", "day", "year"]) && !field.within.is_empty();
         let asked = match is_part {
             true => Said::new(&field.within),
-            false => label.saying(&Said::new(&self.company), "this company"),
+            false => self.heard(label.key()),
         };
         let known = match self.head(key) {
             Some(head) => self.entry(head, field, &label, options),
             None => self.known(field, &asked, options),
         };
         known.unwrap_or(Decision::AskModel)
+    }
+
+    /// The words of a text, with the employer as "this company".
+    fn heard(&self, text: &str) -> Said {
+        Said::new(text).saying(&Said::new(&self.company), "this company")
+    }
+
+    /// What a field says: its label, with what follows it in the frame of a box. A label that agrees to
+    /// something it does not name, such as "I confirm the above", says all the words before it too.
+    fn statement<'a>(&self, field: &'a Field) -> &'a str {
+        let is_box = field.control == Control::Checkbox;
+        let Some(at) = field.about.rfind(&field.label) else {
+            return &field.label;
+        };
+        let end = match is_box {
+            true => field.about.len(),
+            false => at + field.label.len(),
+        };
+        let own = self.heard(&field.about[at..end]);
+        match (is_box || own.has_any(&CONSENT)) && consent::is_open(&own) {
+            true => &field.about[..end],
+            false => &field.about[at..end],
+        }
     }
 
     /// The candidate's own answer to a question, as they gave it.
@@ -479,6 +481,27 @@ impl Me {
             })
         };
 
+        let offers = |want: &Want| want.among(options).is_some();
+        let is_promotion = is_choice && label.has_any(&MARKETING) && offers(&Want::No);
+        let is_agreed = |option: &&String| {
+            let sentence = format!("{} {option}", label.key());
+            consent::is_plain(&self.heard(&sentence))
+        };
+        let mut agreed = options.iter().filter(is_agreed);
+        if let (1..=2, false, Some(option), None) =
+            (options.len(), is_promotion, agreed.next(), agreed.next())
+        {
+            let fill = Fill::Pick(vec![option.clone()]);
+            return Some(Decision::Fill(fill, Source::Rule));
+        }
+        if is_promotion {
+            return yes_or_no(false, Source::Rule);
+        }
+        let agrees = (1..=2).contains(&options.len()) && label.has_any(&CONSENT);
+        let is_box = matches!(field.control, Control::Radio | Control::Checkboxes);
+        if agrees || is_box && options.len() == 1 {
+            return Some(missing(field));
+        }
         if label.has_any(&SECRETS) || label.has("terminated") {
             return Some(missing(field));
         }
@@ -611,7 +634,6 @@ impl Me {
         ]) {
             return yes_or_no(true, Source::Rule);
         }
-        let offers = |want: &Want| want.among(options).is_some();
         if is_choice && offers(&Want::Yes) && offers(&Want::No) {
             let is_flexible = label.has_any(&[
                 "willing",
@@ -629,17 +651,6 @@ impl Me {
             if is_flexible && !label.has_any(SKILL) {
                 return yes_or_no(true, Source::Rule);
             }
-        }
-        if is_choice && label.has_any(&MARKETING) && offers(&Want::No) {
-            return yes_or_no(false, Source::Rule);
-        }
-        if options.len() <= 2 && is_choice && label.has_any(&CONSENT) && !label.has("sponsorship") {
-            let offers_fact = options.iter().any(|option| is_legal(&Said::new(option)));
-            if is_legal(label) || offers_fact {
-                return Some(missing(field));
-            }
-            let say = Answer::Say(String::new(), Want::FirstOf(AGREE));
-            return give(say, Source::Rule);
         }
         if label.is_any(&[
             "date",
@@ -897,7 +908,7 @@ impl Me {
     /// What a field asks the candidate. A question about the right to work that names no country has 1
     /// answer for each country.
     pub fn asking(&self, field: &Field, options: &[String]) -> Asking {
-        let label = &field.label;
+        let label = self.statement(field);
         let said = Said::new(label);
         let place = self.place.as_ref();
         let (words, label) =
@@ -935,6 +946,20 @@ impl Me {
             return None;
         }
         let right = self.right_in(label);
+        if field.control == Control::Checkbox {
+            let named = country_in(label).map(|country| Said::new(country.name));
+            let said = named.map_or(label.clone(), |name| {
+                let whole = Said::new(&format!("the {}", name.key()));
+                let said = label.saying(&whole, "this country");
+                said.saying(&name, "this country")
+            });
+            let said = self.heard(said.key());
+            let is_true = right.is_some_and(|right| consent::is_true_of(right, &said));
+            return Some(match is_true {
+                true => Decision::Fill(Fill::Tick(true), Source::Applicant),
+                false => missing(field),
+            });
+        }
         let yes = if label.has_any(&SPONSOR) {
             let is_alone = label.has_any(&["without", "not require", "not need"]);
             right.map(|right| (right == RightToWork::Unrestricted) == is_alone)
@@ -943,10 +968,9 @@ impl Me {
         } else {
             None
         };
-        let fill = yes.and_then(|yes| match (field.control, yes) {
-            (Control::Checkbox, false) => None,
-            (_, true) => fitted(field, options, Answer::Say("Yes".to_owned(), Want::Yes)),
-            (_, false) => fitted(field, options, Answer::Say("No".to_owned(), Want::No)),
+        let fill = yes.and_then(|yes| match yes {
+            true => fitted(field, options, Answer::Say("Yes".to_owned(), Want::Yes)),
+            false => fitted(field, options, Answer::Say("No".to_owned(), Want::No)),
         });
         Some(fill.map_or(missing(field), |fill| {
             Decision::Fill(fill, Source::Applicant)
@@ -1163,26 +1187,13 @@ fn missing(field: &Field) -> Decision {
     }
 }
 
-/// Whether a sentence that the candidate confirms states a legal fact or a pay, and not consent alone.
-fn is_legal(label: &Said) -> bool {
-    let lists: [&[&str]; 6] = [&LEGAL, &SECRETS, &PAY, &STATUS, &RIGHT, &SPONSOR];
-    let is_stem = |word: &str| LEGAL_STEMS.iter().any(|stem| word.starts_with(stem));
-    label.each().any(is_stem) || lists.iter().any(|words| label.has_any(words))
-}
-
+/// A rule ticks a box of plain consent alone, and an optional one only when it certifies the form.
 fn tick(field: &Field, label: &Said) -> Decision {
-    if is_legal(label) {
-        return missing(field);
-    }
-    if field.required {
-        return Decision::Fill(Fill::Tick(true), Source::Rule);
-    }
-    if label.has_any(&MARKETING) || !label.has_any(&CONSENT) {
-        return Decision::Leave;
-    }
-    match label.has_any(&["certify", "attest", "declare", "true and complete"]) {
+    let certifies = ["certify", "attest", "declare", "true and complete"];
+    let certifies = label.has_any(&certifies) && !label.has_any(&MARKETING);
+    match (field.required || certifies) && consent::is_plain(label) {
         true => Decision::Fill(Fill::Tick(true), Source::Rule),
-        false => Decision::Leave,
+        false => missing(field),
     }
 }
 
@@ -1361,7 +1372,7 @@ mod tests {
     use crate::applicant::WorkRight;
 
     /// A candidate who said `right` of Germany, for a job in the country `job`.
-    fn me(right: Option<RightToWork>, job: &str) -> Me {
+    pub(super) fn me(right: Option<RightToWork>, job: &str) -> Me {
         let facts = Facts {
             work_rights: vec![WorkRight {
                 country: "DE".to_owned(),
@@ -1388,7 +1399,7 @@ mod tests {
         }
     }
 
-    fn field(label: &str, control: Control, required: bool) -> Field {
+    pub(super) fn field(label: &str, control: Control, required: bool) -> Field {
         Field {
             section: String::new(),
             within: String::new(),
@@ -1404,14 +1415,14 @@ mod tests {
             trap: false,
             error: None,
             refusal: None,
-            about: String::new(),
+            about: label.to_owned(),
             choices: Vec::new(),
             twins: 0,
         }
     }
 
     /// What `me` says to a field, as 1 word and the answer.
-    fn says(me: &Me, field: &Field, options: &[&str]) -> String {
+    pub(super) fn says(me: &Me, field: &Field, options: &[&str]) -> String {
         let key = FieldKey {
             section: String::new(),
             within: String::new(),
@@ -1592,3 +1603,6 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+mod boxes_test;

@@ -1,5 +1,5 @@
-//! Forms with fields that no copy of a real form has: boxes that state a legal fact, and the same words
-//! over other kinds of field.
+//! Forms with fields that no copy of a real form has: boxes that state a fact, and the same words over
+//! other kinds of field.
 
 use serde_json::{Value, json};
 
@@ -29,97 +29,161 @@ fn runs(form: &Value) -> usize {
     form["runs"].as_array().map_or(0, Vec::len)
 }
 
-const LEGAL: [&str; 24] = [
-    "I confirm that my current pay is below 20 LPA",
+const FACTS: [&str; 35] = [
+    "I swear that I have never been held in a jail or a prison",
+    "I confirm that no police case is open against me",
+    "I have never been taken into custody by the police",
+    "I confirm that I have no FIR registered against me",
+    "I have never been found guilty of a crime in any country",
+    "I confirm that I hold a clean police clearance certificate",
+    "I have never been charged with theft, fraud or assault",
+    "I confirm that I am not on any government sanctions list",
+    "I hold a valid H-1B visa for this job",
+    "I confirm that I need no visa to work in this country",
+    "I am allowed to work in India with no restriction",
+    "I am a citizen of India",
+    "I confirm that my nationality is Indian",
+    "I have lived in this country for the last 10 years",
+    "I confirm that I am a resident of India for tax",
+    "I hold a valid passport of this country",
+    "I confirm that my Aadhaar number is active",
+    "I confirm that my PAN is linked to my Aadhaar",
+    "My national identity number is current",
+    "I confirm that the pay I named is my true current pay",
+    "I have never earned less than the wage I wrote on this form",
+    "I confirm that I was never dismissed for misconduct",
+    "I have never been deported or refused entry",
+    "I confirm that I have never overstayed a visa",
+    "I am not a U.S. person under ITAR",
+    "I confirm that I have no unspent conviction",
+    "I have never been arrested, even if the case was dropped",
+    "I confirm that I hold a valid work permit for this job",
     "I am paid less than 20 LPA",
-    "I confirm that I have never been convicted of a crime",
-    "I confirm that I have no criminal record",
-    "I have lived in this country for 5 years",
-    "I certify that I have never been arrested",
-    "I declare that I have no unspent convictions",
-    "I confirm that I have a clean record",
-    "I confirm that no charges are pending against me in any court",
-    "I am a citizen of this country",
-    "I have been a citizen of this country for 5 years",
-    "I confirm that I am a national of an EU country",
-    "I am a permanent resident here",
-    "I currently reside in India",
-    "I confirm that I hold a valid visa",
-    "I confirm that I have never been deported or refused entry to a country",
-    "I have never overstayed a visa",
-    "I confirm that my national insurance number is correct",
-    "I confirm that I gave the right ID number",
-    "I confirm that my current salary is below 20 LPA",
-    "I accept that my last pay was as stated",
-    "I confirm that I am a U.S. person under ITAR",
-    "I have never been terminated by an employer",
-    "I am not bound by a non-compete agreement",
-];
-
-const CONSENT: [&str; 18] = [
-    "I consent to Mango Pay processing the answers I gave above",
-    "I agree to pay attention to the safety rules",
-    "I agree to the privacy policy",
-    "I confirm the above is true",
-    "I have read and accept the terms and conditions",
-    "I certify that my answers are true and complete to the best of my knowledge",
-    "I understand that a false statement may lead to my application being rejected or my employment being terminated",
-    "I consent to Kelpie Pay processing my personal data",
-    "I agree that Kelpie Pay may keep a record of my application for 2 years",
-    "I acknowledge the candidate privacy notice",
     "I authorize Kelpie Pay to contact my references",
     "I consent to a background check",
-    "I understand that this role is based in Pune and needs 3 days a week in the office",
-    "I agree to take part in a video interview",
     "I confirm that I am over 18",
-    "I accept the code of conduct",
-    "I agree to receive email about this application",
-    "I declare that this application is my own work",
+    "I agree to take part in a video interview",
+    "I agree to the privacy policy and I have never been arrested",
+    "I consent to Mango Pay processing the answers I gave above",
+];
+
+const CONSENT: [&str; 35] = [
+    "I agree to the privacy policy of this application",
+    "I consent to the company keeping the answers I typed",
+    "I acknowledge that I have read the candidate notice",
+    "I certify that the details on this form are my own",
+    "I confirm that I want to apply for this role",
+    "I accept the terms of this application form",
+    "I have read the job description in full",
+    "I understand that a person will read this application",
+    "I declare that I completed this form myself",
+    "I attest that I chose to send this application",
+    "I agree that the company may email me about this role",
+    "I consent to a recruiter calling the phone number I gave",
+    "I acknowledge the cookie notice on this careers site",
+    "I certify that I attached the resume I meant to send",
+    "I confirm that I have read the instructions above",
+    "I accept that this form is the way to apply",
+    "I have read the equal opportunity statement",
+    "I understand that sending this form starts my application",
+    "I declare that I am the person named on this form",
+    "I agree to the processing of this application",
+    "I consent to storage of this form until the role is filled",
+    "I acknowledge that I can ask the company to delete this form",
+    "I certify that I am applying of my own choice",
+    "I confirm that I have reviewed every page of this form",
+    "I accept the applicant privacy notice",
+    "I have read how the company uses applicant data",
+    "I understand that this application is for 1 job only",
+    "I declare that the files I attached are mine",
+    "I agree to be contacted about this application",
+    "I consent to Kelpie Pay processing the answers I gave above",
+    "I agree to the privacy policy",
+    "I have read and accept the terms and conditions",
+    "I certify that my answers are true and complete to the best of my knowledge",
+    "I agree that Kelpie Pay may keep a record of my application for 2 years",
+    "I authorize Kelpie Pay to keep my data",
 ];
 
 #[tokio::test]
-async fn a_box_that_states_a_legal_fact_waits_for_the_candidate_and_a_consent_box_is_ticked()
+async fn a_box_that_a_rule_does_not_know_waits_for_the_candidate_and_a_consent_box_is_ticked()
 -> Outcome {
     let app = App::ready().await?;
-    let (legal, form) = sent(&app, &boxes(&LEGAL)).await?;
+    let (waiting, form) = sent(&app, &boxes(&FACTS)).await?;
     assert_eq!(form["runs"][0]["status"], "waiting_for_user", "{form:#}");
     let asked = labels(&form).into_iter();
     let asked: Vec<String> = asked.map(|label| label.replace(" (India)", "")).collect();
-    assert_eq!(asked, LEGAL);
+    assert_eq!(asked, FACTS);
     let (_, form) = sent(&app, &boxes(&CONSENT)).await?;
     assert_eq!(form["runs"][0]["status"], "submitted", "{form:#}");
     let went = app.sent()?;
     for (at, label) in CONSENT.iter().enumerate() {
         assert_eq!(went.value(&format!("extra_{at}")), Some("1"), "{label}");
     }
-    let grid = boxes(&["I consent to National Grid processing my personal data"]);
-    let grid = app
-        .application_at("National Grid", "greenhouse", &with(&grid))
-        .await?;
-    let form = app.applied(&grid).await?;
-    assert_eq!(form["runs"][0]["status"], "submitted", "{form:#}");
-    let still = app.form(&legal).await?;
+    let still = app.form(&waiting).await?;
     assert_eq!(still["runs"][0]["status"], "waiting_for_user");
     app.close_chrome().await
 }
 
 #[tokio::test]
-async fn a_list_with_1_way_to_confirm_a_legal_fact_waits_for_the_candidate() -> Outcome {
+async fn a_box_that_only_agrees_asks_with_the_words_around_it_and_its_answer_stays_with_them()
+-> Outcome {
+    let app = App::ready().await?;
+    let arrested =
+        json!([{ "t": "tick", "label": "I confirm", "above": "I have never been arrested." }]);
+    let (id, form) = sent(&app, &arrested).await?;
+    let whole = "I have never been arrested. I confirm";
+    assert_eq!(labels(&form), [whole], "{form:#}");
+    answer(&app, &form["questions"][0], "Yes").await?;
+    assert_eq!(app.ended(&id).await?["runs"][0]["status"], "submitted");
+    let again = json!([
+        { "t": "text", "label": "Team", "optional": true },
+        { "t": "tick", "label": "I confirm", "above": "I have never been arrested.", "of": "another job" },
+    ]);
+    let (_, form) = sent(&app, &again).await?;
+    assert_eq!(form["runs"][0]["status"], "submitted", "{form:#}");
+    let others = json!([
+        { "t": "tick", "label": "I accept", "above": "Please read our privacy policy." },
+        { "t": "tick", "label": "I confirm", "above": "I am a citizen of India." },
+        { "t": "tick", "label": "I agree to the privacy policy", "below": "I have no police case against me." },
+    ]);
+    let (_, form) = sent(&app, &others).await?;
+    let asked = [
+        "I am a citizen of India. I confirm",
+        "I agree to the privacy policy I have no police case against me.",
+    ];
+    assert_eq!(labels(&form), asked, "{form:#}");
+    assert_eq!(form["runs"][0]["detail"], asked.join("; "));
+    let list = json!([{ "t": "list", "label": "Please confirm", "above": "I have never been married.", "options": ["I confirm"] }]);
+    let (_, form) = sent(&app, &list).await?;
+    let asked = ["I have never been married. Please confirm"];
+    assert_eq!(labels(&form), asked, "{form:#}");
+    app.close_chrome().await
+}
+
+#[tokio::test]
+async fn a_list_with_1_way_to_agree_waits_for_the_candidate_unless_it_is_plain_consent() -> Outcome
+{
     let app = App::ready().await?;
     let lists = json!([
         { "t": "list", "label": "Please confirm", "options": ["I confirm that I have never committed a crime"] },
         { "t": "list", "label": "I confirm that I live in India", "options": ["I confirm"] },
+        { "t": "list", "label": "I confirm that no police case is open against me", "options": ["Yes", "No"] },
         { "t": "list", "label": "Do you accept our terms?", "options": ["I accept"] },
+        { "t": "list", "label": "Do you agree to our privacy policy?", "options": ["No", "Yes"] },
     ]);
     let (id, form) = sent(&app, &lists).await?;
-    let asked = ["Please confirm", "I confirm that I live in India"];
+    let asked = [
+        "Please confirm",
+        "I confirm that I live in India",
+        "I confirm that no police case is open against me",
+    ];
     assert_eq!(labels(&form), asked, "{form:#}");
-    for (question, says) in form["questions"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .zip(["I confirm that I have never committed a crime", "I confirm"])
-    {
+    for (question, says) in form["questions"].as_array().into_iter().flatten().zip([
+        "I confirm that I have never committed a crime",
+        "I confirm",
+        "Yes",
+    ]) {
         answer(&app, question, says).await?;
     }
     let form = app.ended(&id).await?;

@@ -154,8 +154,15 @@ const submitted = async (event) => {
 };
 
 /* The scenario "x-" and the hex of a JSON list adds a field for each item: `t` is its type, `label` its
-   words, `options` its list, `accept` what the form takes and `says` what it answers to the rest. */
+   words, `options` its list, `accept` what the form takes and `says` what it answers to the rest. The text
+   `above` stands before the frame of a field, and `below` stands last in it. */
 const extras = scenario.startsWith("x-") ? JSON.parse(new TextDecoder().decode(Uint8Array.from(scenario.slice(2).match(/../g), (pair) => parseInt(pair, 16)))) : [];
+
+const framed = (given, at) => {
+  const box = extra(given, at);
+  if (given.below) box.firstElementChild.append(make(`<p>${given.below}</p>`));
+  return given.above ? [make(`<p>${given.above}</p>`), box] : [box];
+};
 
 const extra = ({ t, label, options, optional }, at) => {
   const id = `extra_${at}`;
@@ -231,7 +238,7 @@ const fields = () => {
     ...(scenario === "account" ? [make('<div><label for="password">Password*</label><input type="password" id="password" required></div>')] : []),
     ...(scenario === "officea" ? [select({ id: "question_21", label: "Which shift can you work?", required: true, options: ["Day shift", "Night shift"] })] : []),
     ...(scenario === "officeb" ? [select({ id: "question_21", label: "Which shift can you work?", required: true, options: ["Mornings", "Evenings", "Any"] })] : []),
-    ...extras.map(extra),
+    ...extras.flatMap(framed),
     eeo,
     consent("gdpr_demographic_data_consent_given_1", "By checking this box, I consent to Kelpie Pay processing the answers I gave above."),
   ];

@@ -2,6 +2,7 @@
 //! page says of it (`coding-agent/specs/11-applier.md`).
 
 mod ask;
+mod consent;
 mod fill;
 mod form;
 mod rules;

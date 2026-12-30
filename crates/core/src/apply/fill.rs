@@ -352,10 +352,6 @@ impl Filler {
     }
 
     async fn ask_candidate(&self, unknown: Vec<(Spot, Vec<String>)>) -> Result<Stop, CoreError> {
-        let labels: Vec<String> = unknown
-            .iter()
-            .map(|(spot, _)| spot.field.label.clone())
-            .collect();
         let now = self.run.core.clock.now();
         let asks: Vec<_> = unknown
             .into_iter()
@@ -370,6 +366,10 @@ impl Filler {
                 });
                 (asking, refused)
             })
+            .collect();
+        let labels: Vec<String> = asks
+            .iter()
+            .map(|(asking, _)| asking.label.clone())
             .collect();
         let run_id = self.run_id.clone();
         let keep = move |db: &_| {

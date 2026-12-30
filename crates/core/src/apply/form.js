@@ -8,6 +8,7 @@
   const ERROR = "[role=alert], [class*=error i], [class*=failure i], [data-automation-id=errorMessage]";
   const stale = (globalThis.stale ??= new WeakMap());
   const GROUPS = new Set(["radio", "checkboxes", "buttons"]);
+  const PICKS = new Set([...GROUPS, "checkbox", "select", "combobox", "menu"]);
   const BUTTONS = new Set(["button", "image", "reset", "submit", "hidden"]);
   const MARK = /[*✱＊]/g;
   const OPTIONAL = /\(\s*optional\s*\)|\boptional\b/i;
@@ -21,6 +22,8 @@
   const NOTHING_FOUND = /\bno (options|results|matches|locations?|items)\b|nothing found|(type|start typing) to search/i;
 
   const clean = (text) => (text ?? "").replace(/\s+/g, " ").trim();
+
+  const unmarked = (text) => clean(text.replace(MARK, "").replace(/\(\s*(required|optional)\s*\)/gi, ""));
 
   const seen = (node) => {
     if (!drawn(node)) return false;
@@ -148,6 +151,35 @@
     return { text: readable(clean(node.placeholder)) || clean(node.getAttribute("title")), from: [] };
   };
 
+  const within = (outer, node) => {
+    for (let up = node; up; up = parentOf(up)) if (up === outer) return true;
+    return false;
+  };
+
+  const readInOrder = () => {
+    const parts = [];
+    const walk = (at, owner) => {
+      if (at.nodeType === Node.TEXT_NODE) parts.push({ at, owner, text: at.data });
+      if (at.nodeType !== Node.ELEMENT_NODE) return;
+      const isField = at.matches(CONTROL) && isControl(at) && isSeen(at);
+      if (isField) parts.push({ at, owner: at, text: "" });
+      if (at.matches(UNREAD) || at.matches(ERROR) || getComputedStyle(at).display === "none") return;
+      const whose = isField ? at : (at.control ?? owner);
+      for (const child of [...(at.shadowRoot?.childNodes ?? []), ...at.childNodes]) walk(child, whose);
+    };
+    if (document.body) walk(document.body, null);
+    return parts;
+  };
+
+  const statementOf = (group, question, label, parts) => {
+    const isOwn = ({ at, owner }) => group.includes(owner) || within(question, at);
+    const first = parts.findIndex(isOwn);
+    const from = parts.slice(0, first).findLastIndex(({ owner }) => owner) + 1;
+    const text = unmarked(parts.slice(from, parts.findLastIndex(isOwn) + 1).map((part) => part.text).join(" "));
+    const at = text.lastIndexOf(label);
+    return at < 0 ? clean(`${text.slice(-600)} ${label}`) : text.slice(Math.max(0, at - 600));
+  };
+
   const chosenIn = (question) => {
     const picked = [...question.querySelectorAll("*")].filter(
       (node) =>
@@ -226,7 +258,7 @@
 
   const said = (node) => clean(labelsOf(node).map((label) => words(label)).join(" ")) || clean(node.getAttribute("aria-label")) || clean(node.innerText) || clean(node.value);
 
-  const describe = (group, control, choices) => {
+  const describe = (group, control, choices, parts) => {
     const [node] = group;
     const isGroup = GROUPS.has(control);
     const question = questionOf(group);
@@ -234,7 +266,7 @@
     const box = !isGroup && node.closest("[role=group], fieldset");
     const name = box && (box.querySelectorAll(CONTROL).length > 1 || node.getAttribute("role") === "spinbutton") && (byId(box, "aria-labelledby")[0] ?? box.querySelector(":scope > legend"));
     const around = name ? readable(words(name)) : "";
-    const label = clean(text.replace(MARK, "").replace(/\(\s*(required|optional)\s*\)/gi, "")).replace(/\s*:$/, "");
+    const label = unmarked(text).replace(/\s*:$/, "");
     return {
       section: sectionOf(node, around && !question.contains(box) ? box : question),
       within: clean(around.replace(MARK, "")),
@@ -250,7 +282,7 @@
       trap: isTrap(node, text),
       error: errorOf(group, question, label),
       refusal: refusalOf(group),
-      about: clean(question.innerText).slice(0, 600),
+      about: PICKS.has(control) ? statementOf(group, question, label, parts) : clean(question.innerText).slice(0, 600),
       choices,
     };
   };
@@ -272,8 +304,9 @@
     const found = [];
     if (CHALLENGE.test(location.href)) return found;
     const taken = new Set();
+    const parts = readInOrder();
     const add = (group, control, choices) => {
-      const read = describe(group, control, choices.map(({ label, on }) => ({ label, on })));
+      const read = describe(group, control, choices.map(({ label, on }) => ({ label, on })), parts);
       found.push([group[0], { field: read }]);
       for (const { node } of choices) if (node) found.push([node, {}]);
     };

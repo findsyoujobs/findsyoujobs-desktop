@@ -82,7 +82,7 @@ pub(super) struct Field {
     pub error: Option<FormError>,
     /// Why the browser itself would not send the form with what the field holds.
     pub refusal: Option<String>,
-    /// All the words around it.
+    /// All the words around it. For a box and a list they start at the field before it.
     pub about: String,
     pub choices: Vec<Choice>,
     /// How many fields before it on the page ask the same words.
