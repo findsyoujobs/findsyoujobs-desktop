@@ -3,7 +3,7 @@
 use std::sync::{Arc, OnceLock};
 
 use findsyoujobs_docs::about;
-use findsyoujobs_store::apply::{self, End, EvidenceFrom, Status};
+use findsyoujobs_store::apply::{self, End, EvidenceFrom, Source, Status};
 use findsyoujobs_store::jobs::{self, Job};
 use findsyoujobs_store::{applicant, applications, documents, resume};
 use tokio::select;
@@ -23,7 +23,7 @@ use crate::clock::Deadline;
 use crate::countries::COUNTRIES;
 use crate::documents as writing;
 use crate::error::{CoreError, ErrorCode};
-use crate::places::{self, Located};
+use crate::places::{Index, Located, index};
 use crate::prefs;
 use crate::runner::kinds::OpCtx;
 
@@ -204,32 +204,39 @@ async fn found(run: &OpCtx, id: &str) -> Result<Found, CoreError> {
     })
 }
 
-async fn place_of(job: &Job, facts: &Facts) -> Result<Option<Located>, CoreError> {
-    let posted = places::index().await?.locate(&job.location_text);
+/// Where a form's location field says the candidate is, and who says so: the posting, or the candidate
+/// when they live in the country or the region that it names.
+fn place_of(job: &Job, facts: &Facts, places: &Index) -> (Option<Located>, Source) {
     let home = COUNTRIES
         .iter()
         .find(|country| country.code == facts.country);
     let own = |text: &String| (!text.is_empty()).then(|| text.clone());
-    Ok(posted.or_else(|| {
-        home.map(|country| Located {
-            city: own(&facts.city),
-            region: own(&facts.region),
-            country,
-        })
-    }))
+    let home = home.map(|country| Located {
+        city: own(&facts.city),
+        region: own(&facts.region),
+        country,
+    });
+    let posted = places.locate(&job.location_text);
+    match posted.filter(|posted| !home.as_ref().is_some_and(|home| posted.holds(home))) {
+        Some(posted) => (Some(posted), Source::Posting),
+        None => (home, Source::Applicant),
+    }
 }
 
 async fn sent(run: OpCtx, run_id: &str, application: String, found: Found) -> Result<End, Stop> {
     let ctx = run.core.clone();
     let folder = folder_of(&ctx, run_id);
     let person = about(&found.own);
-    let facts = found.facts.or(Facts::of_resume(&person));
+    let places = index().await?;
+    let facts = found.facts.or(Facts::of_resume(&person, places));
+    let (place, place_from) = place_of(&found.job, &facts, places);
     let pdf = writing::printed(&ctx, &found.tailored, "Resume").await?;
     let name = format!("{} {} Resume", facts.first_name, facts.last_name);
     let resume = writing::keep(folder.clone(), &name, "pdf", pdf).await?;
     let prefs = prefs::get(ctx.clone(), NoInput {}).await?;
     let mut me = Me {
-        place: place_of(&found.job, &facts).await?,
+        place,
+        place_from,
         facts,
         about: person,
         floor: prefs.pay_floor.map(|floor| (floor.amount, floor.currency)),

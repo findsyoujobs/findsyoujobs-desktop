@@ -298,6 +298,22 @@ impl Index {
         self.located(spots.next()?)
     }
 
+    /// The city that a contact line of a resume says the person lives in. The app reads each of its words, or the line
+    /// names the region or the country around the city too. So a "Mobile developer" does not live in Alabama.
+    pub(crate) fn home(&self, line: &str) -> Option<Located> {
+        line.split([':', '(', ')']).find_map(|text| {
+            let named = self.options(text);
+            named.options.iter().find_map(|option| {
+                let city = self.innermost(&option.names)?;
+                let is_around = |spot: &Spot| *spot != city && self.holds(*spot, city);
+                let mut around = option.names.iter().flat_map(|name| &name.spots);
+                let is_sure = named.is_whole || around.any(is_around);
+                let is_home = is_sure && matches!(city, Spot::City(_));
+                is_home.then(|| self.located(city))?
+            })
+        })
+    }
+
     /// The place that the names of 1 option mean: the innermost of an address, or the first of a list. Of 2 places
     /// with 1 name it is the one where more people live, but a code with 2 meanings is none. A region or a country
     /// with a large city of its own name is that city.
@@ -853,6 +869,37 @@ mod tests {
         .map(|(text, place, read)| format!("{text}: {read}, not {place}"))
         .collect();
         assert!(wrong.is_empty(), "{wrong:#?}");
+        Ok(())
+    }
+
+    #[test]
+    fn a_resume_gives_a_home_only_when_a_line_says_a_city() -> Result<(), String> {
+        let index = Index::load()?;
+        for (line, home) in [
+            ("Pune, India", "Pune | Maharashtra | India"),
+            (
+                "Location: Mumbai (open to relocate)",
+                "Mumbai | Maharashtra | India",
+            ),
+            ("Bengaluru", "Bengaluru | Karnataka | India"),
+            (
+                "Andheri West, Mumbai, Maharashtra",
+                "Mumbai | Maharashtra | India",
+            ),
+            (
+                "1 Main Street, Mountain View, CA 94043",
+                "Mountain View | California | United States",
+            ),
+            ("India", ""),
+            ("Mobile developer", ""),
+            ("Full-stack, mobile, web", ""),
+            ("Reading, travelling and chess", ""),
+            ("Backend engineer at Harbour Bank", ""),
+            ("Open to work in Germany", ""),
+            ("IT Manager", ""),
+        ] {
+            assert_eq!(told(index.home(line)), home, "{line}");
+        }
         Ok(())
     }
 }

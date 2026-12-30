@@ -33,10 +33,11 @@ type Outcome<T = ()> = Result<T, Box<dyn Error>>;
 
 const NOW: i64 = 1_798_102_800_000;
 const POSTING: &str = "/inmobi/jobs/8410783";
+const PAGE: [(&str, &str); 1] = [("Content-Type", "text/html; charset=utf-8")];
 const RESUME: &str = "\
 # Asha Verma
 
-asha@example.com
+asha@example.com | +91 98765 43210 | Pune, India
 
 ## Experience
 
@@ -109,14 +110,14 @@ impl App {
         self.dispatcher.dispatch(action, input).await
     }
 
-    /// An application for the job at `posting`, with its resume written.
-    async fn application(&self, posting: String) -> Outcome<Value> {
+    /// An application for the job at `posting` in `place`, with its resume written.
+    async fn application(&self, posting: String, place: &str) -> Outcome<Value> {
         let job = ScannedJob {
             canonical_url: Some(posting),
             fingerprint: None,
             title: "Group Product Manager".to_owned(),
             company: "InMobi".to_owned(),
-            location_text: String::new(),
+            location_text: place.to_owned(),
             workplace: "remote",
             description: "Set strategy and roadmap for features.".to_owned(),
             posted_at: Some(NOW),
@@ -138,6 +139,11 @@ impl App {
 
     /// Queues the form of an application and waits until the run ends.
     async fn applied(&self, id: &Value) -> Outcome<Value> {
+        self.filled(id, |form| form["going"].is_null()).await
+    }
+
+    /// Queues the form of an application and waits until its record is as `is_it` says.
+    async fn filled(&self, id: &Value, is_it: impl Fn(&Value) -> bool) -> Outcome<Value> {
         let mut events = self.ctx.events.subscribe();
         self.call("apply.start", json!({ "id": id })).await?;
         let is_filling = async {
@@ -150,17 +156,21 @@ impl App {
             }
         };
         self.soon(None, is_filling).await?;
-        let has_ended = async {
+        let mut waits = self.seam.waits();
+        let is_there = async {
             loop {
                 let mut events = self.ctx.events.subscribe();
                 let form = self.call("apply.get", json!({ "id": id })).await?;
-                if form["going"].is_null() {
+                if is_it(&form) {
                     return Ok(form);
                 }
-                events.recv().await?;
+                select! {
+                    changed = events.recv() => drop(changed?),
+                    begun = waits.changed() => begun?,
+                }
             }
         };
-        self.soon(Some(Duration::from_mins(1)), has_ended).await
+        self.soon(Some(Duration::from_mins(1)), is_there).await
     }
 
     /// The end of `wait`. Each time the app neither ends it nor begins a wait on its own clock for a
@@ -198,10 +208,9 @@ impl App {
 /// InMobi's form drew no resume after the app put it in, and its file input still held it.
 async fn never_goes_out_without_its_resume(form: &'static str) -> Outcome {
     let (app, employer) = (App::ready().await?, FakeLlm::start().await?);
-    let page = [("Content-Type", "text/html; charset=utf-8")];
-    employer.otherwise(move |_| Reply::new(200, &page).chunk(form));
+    employer.otherwise(move |_| Reply::new(200, &PAGE).chunk(form));
     let posting = format!("{}{POSTING}", employer.url());
-    let id = app.application(posting).await?;
+    let id = app.application(posting, "").await?;
     let form = app.applied(&id).await?;
 
     let asked = employer.requests().into_iter();
@@ -228,4 +237,45 @@ async fn r11_32_a_form_that_refused_the_resume_is_never_sent() -> Outcome {
 async fn r11_32_a_form_that_ignored_the_resume_is_never_sent() -> Outcome {
     let form = include_str!("../../../fixtures/apply/greenhouse-resume-ignored.html");
     never_goes_out_without_its_resume(form).await
+}
+
+/// Together AI's form asks for a city, and its posting names only `country`. What the app has for that
+/// field, the run, and what the app asks the candidate.
+async fn asked_for_a_city(country: &str) -> Outcome<(Value, Value, Vec<Value>)> {
+    let form = include_str!("../../../fixtures/apply/greenhouse-asks-a-city.html");
+    let (app, employer) = (App::ready().await?, FakeLlm::start().await?);
+    employer.otherwise(move |_| Reply::new(200, &PAGE).chunk(form));
+    let posting = format!("{}/togetherai/jobs/5309323007", employer.url());
+    let id = app.application(posting, country).await?;
+    let city = |form: &Value| {
+        let answers = form["answers"].as_array().into_iter().flatten();
+        let mut city = answers.filter(|one| one["label"] == "Location (City)");
+        city.next().cloned()
+    };
+    let is_answered = |form: &Value| form["going"].is_null() || city(form).is_some();
+    let form = app.filled(&id, is_answered).await?;
+    let city = city(&form).unwrap_or_default();
+    let applicant = app.call("applicant.get", json!({})).await?;
+    let questions = applicant["questions"].as_array().into_iter().flatten();
+    let questions = questions.map(|one| one["label"].clone()).collect();
+    app.ctx.browser.close().await;
+    chrome_is_gone(app.folder.path()).await?;
+    Ok((city, form["runs"][0].clone(), questions))
+}
+
+#[tokio::test]
+async fn r11_3_a_job_in_the_candidates_country_gets_the_candidates_city() -> Outcome {
+    let (city, ..) = asked_for_a_city("Remote - India").await?;
+    assert_eq!([&city["answer"], &city["source"]], ["Pune", "applicant"]);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r11_3_a_job_in_another_country_asks_the_candidate_for_a_city() -> Outcome {
+    let (_, run, questions) = asked_for_a_city("United States").await?;
+    let ended = [&run["status"], &run["code"]];
+    assert_eq!(ended, ["waiting_for_user", "needs_answer"], "{run:#}");
+    let city = json!("Location (City) (United States)");
+    assert!(questions.contains(&city), "{questions:?}");
+    Ok(())
 }

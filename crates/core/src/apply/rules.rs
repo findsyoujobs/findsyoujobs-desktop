@@ -17,8 +17,9 @@ use crate::places::Located;
 pub(super) struct Me {
     pub facts: Facts,
     pub about: About,
-    /// Where the job is, or where the candidate lives when the posting names no place.
+    /// Where the job is, or where the candidate lives when the posting names no place or 1 around it.
     pub place: Option<Located>,
+    pub place_from: Source,
     /// The least pay a year the candidate looks for, with its currency.
     pub floor: Option<(u32, String)>,
     /// The candidate's own answers to earlier forms, by the question's words.
@@ -297,13 +298,20 @@ impl Me {
         if field.control == Control::File {
             return self.file(field, &label);
         }
-        if let Some(answer) = self.learned.get(&self.question(&field.label).0) {
-            let want = match answer.to_lowercase().as_str() {
-                "yes" => Want::Yes,
-                "no" => Want::No,
-                _ => Want::Named(answer.clone()),
+        let asks_city = asks_city(&label);
+        let is_known = asks_city
+            && self
+                .place
+                .as_ref()
+                .is_some_and(|place| place.city.is_some());
+        let learned = self.learned.get(&self.question(&field.label).0);
+        if let Some(answer) = learned.filter(|_| !is_known) {
+            let say = match answer.to_lowercase().as_str() {
+                "yes" => Answer::Say(answer.clone(), Want::Yes),
+                "no" => Answer::Say(answer.clone(), Want::No),
+                _ if asks_city => self.said_city(field, answer),
+                _ => Answer::Say(answer.clone(), Want::Named(answer.clone())),
             };
-            let say = Answer::Say(answer.clone(), want);
             if let Some(fill) = fitted(field, options, say) {
                 return Decision::Fill(fill, Source::Candidate);
             }
@@ -760,7 +768,7 @@ impl Me {
                 return Some(missing(field));
             };
             let fill = fitted(field, options, Answer::Say(text.clone(), want));
-            Some(fill.map_or(missing(field), |fill| Decision::Fill(fill, Source::Posting)))
+            Some(fill.map_or(missing(field), |fill| Decision::Fill(fill, self.place_from)))
         };
         if label.is_any(&[
             "address",
@@ -808,28 +816,17 @@ impl Me {
         ]) {
             return give(region, region.cloned().map(Want::Named));
         }
-        let is_place = label.is_any(&[
-            "city",
-            "town",
-            "current city",
-            "city of residence",
-            "location",
-            "location city",
-            "current location",
-            "your location",
-            "city state",
-            "city and country",
-            "city country",
-            "city state country",
-            "city and state",
-        ]) || label.has_any(&[
-            "where are you located",
-            "where are you based",
-            "where do you live",
-            "where are you currently",
-            "currently located",
-            "currently based",
-        ]);
+        let asks_city = asks_city(label);
+        let is_place = asks_city
+            || label.is_any(&["location", "current location", "your location"])
+            || label.has_any(&[
+                "where are you located",
+                "where are you based",
+                "where do you live",
+                "where are you currently",
+                "currently located",
+                "currently based",
+            ]);
         if !is_place {
             return None;
         }
@@ -838,6 +835,9 @@ impl Me {
             .into_iter()
             .flatten()
             .collect();
+        if asks_city && place.city.is_none() {
+            return Some(missing(field));
+        }
         let city = place.city.as_ref().or(region);
         let Some(city) = city else {
             let name = place.country.name.to_owned();
@@ -845,28 +845,49 @@ impl Me {
         };
         let is_city =
             label.has_any(&["city", "town"]) && label.count() <= 3 && !label.has("location");
-        let text = match is_city
-            || matches!(
-                field.control,
-                Control::Combobox | Control::Prompt | Control::Typeahead
-            ) {
+        let text = match is_city || is_typed_list(field) {
             true => city.clone(),
             false => format!("{city}, {}", place.country.name),
         };
         give(Some(&text), Some(Want::Place(city.clone(), around)))
     }
 
+    /// The city that the candidate gave to an earlier form, such as "Austin, TX". A list of cities finds
+    /// it by its name alone.
+    fn said_city(&self, field: &Field, answer: &str) -> Answer {
+        let mut parts = answer.split(',').map(|part| part.trim().to_owned());
+        let city = parts.next().unwrap_or_default();
+        let country = self.place.iter().map(|place| place.country.name.to_owned());
+        let around = parts.chain(country).collect();
+        let text = match is_typed_list(field) {
+            true => city.clone(),
+            false => answer.to_owned(),
+        };
+        Answer::Say(text, Want::Place(city, around))
+    }
+
     /// The key and the words that the app keeps a question under. A question about the right to work
-    /// that names no country has 1 answer for each country.
+    /// that names no country has 1 answer for each country. A question about a city has 1 for each
+    /// country or region that a posting names with no city.
     pub fn question(&self, label: &str) -> (String, String) {
         let said = Said::new(label);
+        let asks_city = asks_city(&said);
+        let asks_permit = asks_permit(&said) && country_in(&said).is_none();
         let place = self.place.as_ref();
-        match place.filter(|_| asks_permit(&said) && country_in(&said).is_none()) {
-            Some(Located { country, .. }) => (
-                format!("{} in {}", said.key(), country.code.to_lowercase()),
-                format!("{label} ({})", country.name),
+        let place = place.filter(|place| asks_permit || asks_city && place.city.is_none());
+        let Some(place) = place else {
+            return (said.key().to_owned(), label.to_owned());
+        };
+        let (code, name) = (place.country.code.to_lowercase(), place.country.name);
+        match place.region.as_ref().filter(|_| asks_city) {
+            Some(region) => (
+                format!("{} in {code} {}", said.key(), Said::new(region).key()),
+                format!("{label} ({region}, {name})"),
             ),
-            None => (said.key().to_owned(), label.to_owned()),
+            None => (
+                format!("{} in {code}", said.key()),
+                format!("{label} ({name})"),
+            ),
         }
     }
 
@@ -1098,6 +1119,30 @@ fn asks_permit(label: &Said) -> bool {
         || label.has_any(&STATUS) && !label.has_any(SKILL)
 }
 
+/// Whether a field asks for a city, so that a country or a region is no answer to it.
+fn asks_city(label: &Said) -> bool {
+    label.is_any(&[
+        "city",
+        "town",
+        "current city",
+        "city of residence",
+        "location city",
+        "city state",
+        "city and country",
+        "city country",
+        "city state country",
+        "city and state",
+    ])
+}
+
+/// Whether the options of a field show only for what someone types in it.
+fn is_typed_list(field: &Field) -> bool {
+    matches!(
+        field.control,
+        Control::Combobox | Control::Prompt | Control::Typeahead
+    )
+}
+
 fn missing(field: &Field) -> Decision {
     match field.required {
         true => Decision::AskCandidate,
@@ -1312,6 +1357,7 @@ mod tests {
                 region: None,
                 country,
             }),
+            place_from: Source::Posting,
             floor: None,
             learned: HashMap::new(),
             company: "Kelpie Pay".to_owned(),
@@ -1469,6 +1515,86 @@ mod tests {
         let (key, asked) = french.question("Are you authorized to work in Germany?");
         assert_eq!(key, "are you authorized to work in germany");
         assert_eq!(asked, "Are you authorized to work in Germany?");
+    }
+
+    #[test]
+    fn a_field_for_a_city_gets_a_city_and_never_a_country_or_a_region() {
+        let label = "Location (City)";
+        let list = field(label, Control::Combobox, true);
+        let at = |city: Option<&str>, region: Option<&str>, job: &str| {
+            let mut me = me(None, job);
+            if let Some(place) = &mut me.place {
+                place.city = city.map(str::to_owned);
+                place.region = region.map(str::to_owned);
+            }
+            me
+        };
+        let pune = [
+            "Pune, Pennsylvania, United States",
+            "Pune, Maharashtra, India",
+        ];
+        let named = at(Some("Pune"), Some("Maharashtra"), "IN");
+        assert_eq!(says(&named, &list, &pune), format!("picks {}", pune[1]));
+        for (me, options) in [
+            (
+                at(None, None, "IN"),
+                ["Indianapolis, Indiana, United States", "Indian Trail"],
+            ),
+            (
+                at(None, None, "PL"),
+                ["Poland, Ohio, United States", "Poland, Kiribati, Kiribati"],
+            ),
+            (
+                at(None, Some("California"), "US"),
+                ["California City, California", "California, Maryland"],
+            ),
+        ] {
+            for control in [Control::Combobox, Control::Text] {
+                let must = field(label, control, true);
+                assert_eq!(says(&me, &must, &[]), "asks the candidate", "{options:?}");
+                assert_eq!(says(&me, &must, &options), "asks the candidate");
+                assert_eq!(says(&me, &field("City", control, false), &[]), "leaves it");
+            }
+        }
+        let anywhere = field("Current location", Control::Text, true);
+        assert_eq!(says(&at(None, None, "IN"), &anywhere, &[]), "writes India");
+    }
+
+    #[test]
+    fn a_city_the_candidate_gave_fills_only_the_jobs_there_that_name_no_city() {
+        let label = "Location (City)";
+        let list = field(label, Control::Combobox, true);
+        let mut american = me(None, "US");
+        let (key, asked) = american.question(label);
+        assert_eq!(asked, "Location (City) (United States)");
+        american.learned = HashMap::from([(key, "Austin, TX".to_owned())]);
+        let cities = ["Austin, Quebec, Canada", "Austin, Texas, United States"];
+        assert_eq!(
+            says(&american, &list, &cities),
+            format!("picks {}", cities[1])
+        );
+        assert!(says(&american, &list, &[]).starts_with("fills Search(\"Austin\""));
+        let text = field(label, Control::Text, true);
+        assert_eq!(says(&american, &text, &[]), "writes Austin, TX");
+        let learned = american.learned.clone();
+        let mut others = [me(None, "IN"), me(None, "US"), me(None, "US")];
+        for other in &mut others {
+            other.learned.clone_from(&learned);
+        }
+        let [indian, californian, named] = &mut others;
+        assert_eq!(says(indian, &list, &cities), "asks the candidate");
+        if let Some(place) = &mut californian.place {
+            place.region = Some("California".to_owned());
+        }
+        assert_eq!(says(californian, &list, &cities), "asks the candidate");
+        assert_eq!(
+            californian.question(label).1,
+            "Location (City) (California, United States)"
+        );
+        if let Some(place) = &mut named.place {
+            place.city = Some("Boston".to_owned());
+        }
+        assert_eq!(says(named, &text, &[]), "writes Boston, United States");
     }
 
     #[test]

@@ -95,6 +95,15 @@ pub(crate) struct Located {
     pub country: &'static Country,
 }
 
+impl Located {
+    /// Whether it names no city, and `home` is in its country and its region.
+    pub(crate) fn holds(&self, home: &Self) -> bool {
+        self.city.is_none()
+            && self.country.code == home.country.code
+            && (self.region.is_none() || self.region == home.region)
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 enum Spot {
     Country(u16),

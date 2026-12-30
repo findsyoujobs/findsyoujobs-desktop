@@ -13,6 +13,7 @@ use crate::app::NoInput;
 use crate::countries;
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
+use crate::places::{self, Index};
 use crate::prefs::PayFloor;
 use crate::settings::stored;
 
@@ -137,7 +138,10 @@ pub struct AnswerQuestion {
 
 impl Facts {
     /// What the resume says of the person.
-    pub(crate) fn of_resume(about: &About) -> Self {
+    pub(crate) fn of_resume(about: &About, places: &Index) -> Self {
+        let home = about.rest.iter().find_map(|line| places.home(line));
+        let country = home.as_ref().map(|home| home.country.code.to_owned());
+        let (city, region) = home.map_or((None, None), |home| (home.city, home.region));
         let link = |host: &str| {
             let of = about.links.iter().find(|link| link.contains(host));
             of.map(|link| with_scheme(link)).unwrap_or_default()
@@ -159,14 +163,33 @@ impl Facts {
                 .find(is_own)
                 .map(|link| with_scheme(link))
                 .unwrap_or_default(),
+            city: city.unwrap_or_default(),
+            region: region.unwrap_or_default(),
+            country: country.unwrap_or_default(),
             ..Self::default()
         }
     }
 
-    /// These facts, with what `other` says where they say nothing.
+    /// These facts, with what `other` says where they say nothing. The city, the region and the country come from
+    /// `other` together, and only when they are the same place.
     pub(crate) fn or(self, other: Self) -> Self {
         let or = |own: String, other: String| if own.is_empty() { other } else { own };
+        let homes = [
+            (&self.city, &other.city),
+            (&self.region, &other.region),
+            (&self.country, &other.country),
+        ];
+        let is_1_home = homes
+            .iter()
+            .all(|(own, other)| own.is_empty() || own == other);
+        let (city, region, country) = match is_1_home {
+            true => (other.city, other.region, other.country),
+            false => (self.city, self.region, self.country),
+        };
         Self {
+            city,
+            region,
+            country,
             first_name: or(self.first_name, other.first_name),
             last_name: or(self.last_name, other.last_name),
             email: or(self.email, other.email),
@@ -318,9 +341,11 @@ pub(crate) fn saved(facts: Option<serde_json::Value>) -> Result<Facts, CoreError
 pub async fn get(ctx: Ctx, _input: NoInput) -> Result<Applicant, CoreError> {
     let read = |db: &_| Ok((read(db)?, applicant::questions(db)?));
     let ((facts, about), questions) = ctx.store.read(read).await?;
+    let places = places::index().await?;
+    let of_resume = about.map(|about| Facts::of_resume(&about, places));
     Ok(Applicant {
         facts: saved(facts)?,
-        from_resume: about.map_or(Facts::default(), |about| Facts::of_resume(&about)),
+        from_resume: of_resume.unwrap_or_default(),
         questions: questions
             .into_iter()
             .map(FormQuestion::of)
@@ -362,4 +387,34 @@ pub async fn answer(ctx: Ctx, input: AnswerQuestion) -> Result<Applicant, CoreEr
         return Err(CoreError::new(ErrorCode::UnknownQuestion, input.key));
     }
     get(ctx, NoInput {}).await
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    #[test]
+    fn a_home_comes_whole_from_the_resume_or_from_what_the_candidate_saved() {
+        let home = |city: &str, region: &str, country: &str| Facts {
+            city: city.to_owned(),
+            region: region.to_owned(),
+            country: country.to_owned(),
+            ..Facts::default()
+        };
+        let resume = home("Pune", "Maharashtra", "IN");
+        for (own, whole) in [
+            (home("", "", ""), &resume),
+            (home("", "", "IN"), &resume),
+            (home("Pune", "", ""), &resume),
+            (home("Mumbai", "", "IN"), &home("Mumbai", "", "IN")),
+            (home("", "", "US"), &home("", "", "US")),
+            (home("", "Karnataka", ""), &home("", "Karnataka", "")),
+        ] {
+            assert_eq!(json!(own.or(resume.clone())), json!(whole));
+        }
+        let own = home("Mumbai", "", "IN");
+        assert_eq!(json!(own.clone().or(Facts::default())), json!(own));
+    }
 }
