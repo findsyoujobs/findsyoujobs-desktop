@@ -830,6 +830,297 @@
       "title": "Changes",
       "type": "object"
     },
+    "Chat": {
+      "description": "1 chat with its messages, the oldest first.",
+      "properties": {
+        "card": {
+          "$ref": "#/$defs/ChatCard"
+        },
+        "messages": {
+          "items": {
+            "$ref": "#/$defs/ChatMessage"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "card",
+        "messages"
+      ],
+      "title": "Chat",
+      "type": "object"
+    },
+    "ChatCard": {
+      "description": "1 chat in the list.",
+      "properties": {
+        "face": {
+          "description": "Which of Casey's 12 faces it wears, from 0 to 11, for life.",
+          "format": "uint8",
+          "maximum": 11,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "id": {
+          "type": "string"
+        },
+        "is_unread": {
+          "type": "boolean"
+        },
+        "job": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ChatJob"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The job it is about, or null."
+        },
+        "last_error": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorCode"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "last_text": {
+          "description": "The newest message's text, or null when there is none or it is an error.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "level": {
+          "$ref": "#/$defs/Level"
+        },
+        "mood": {
+          "$ref": "#/$defs/Mood"
+        },
+        "title": {
+          "description": "The user's own name for it, or the start of their first message. Empty before that.",
+          "type": "string"
+        },
+        "turn": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ChatTurn"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The operation that answers now, or null while Casey does nothing."
+        },
+        "updated_at": {
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "face",
+        "mood",
+        "level",
+        "job",
+        "turn",
+        "is_unread",
+        "last_text",
+        "last_error",
+        "updated_at"
+      ],
+      "title": "ChatCard",
+      "type": "object"
+    },
+    "ChatInput": {
+      "additionalProperties": false,
+      "description": "The chat that an action is about.",
+      "properties": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "ChatInput",
+      "type": "object"
+    },
+    "ChatJob": {
+      "properties": {
+        "company": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "company"
+      ],
+      "title": "ChatJob",
+      "type": "object"
+    },
+    "ChatLevel": {
+      "additionalProperties": false,
+      "description": "The input of `chats.set_level`.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "level": {
+          "$ref": "#/$defs/Level"
+        }
+      },
+      "required": [
+        "id",
+        "level"
+      ],
+      "title": "ChatLevel",
+      "type": "object"
+    },
+    "ChatMessage": {
+      "properties": {
+        "created_at": {
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "error_code": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorCode"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why Casey stopped."
+        },
+        "id": {
+          "type": "string"
+        },
+        "role": {
+          "$ref": "#/$defs/ChatRole"
+        },
+        "text": {
+          "description": "What the user or Casey says, or empty when `error_code` says it.",
+          "type": "string"
+        },
+        "turn_id": {
+          "description": "The turn that wrote it, or null for the user's own.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "turn_id",
+        "role",
+        "text",
+        "error_code",
+        "created_at"
+      ],
+      "title": "ChatMessage",
+      "type": "object"
+    },
+    "ChatRole": {
+      "description": "Who a message is from. `tool` is 1 step of Casey's.",
+      "enum": [
+        "user",
+        "casey",
+        "tool"
+      ],
+      "title": "ChatRole",
+      "type": "string"
+    },
+    "ChatTurn": {
+      "properties": {
+        "operation_id": {
+          "type": "string"
+        },
+        "state": {
+          "$ref": "#/$defs/OperationState"
+        }
+      },
+      "required": [
+        "operation_id",
+        "state"
+      ],
+      "title": "ChatTurn",
+      "type": "object"
+    },
+    "Chats": {
+      "description": "1 page of the chats, the one that changed last first.",
+      "properties": {
+        "chats": {
+          "items": {
+            "$ref": "#/$defs/ChatCard"
+          },
+          "type": "array"
+        },
+        "total": {
+          "description": "How many chats there are, on every page together.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "unread": {
+          "description": "How many of them hold a message of Casey's that the user has not read.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "total",
+        "unread",
+        "chats"
+      ],
+      "title": "Chats",
+      "type": "object"
+    },
+    "ChatsPage": {
+      "additionalProperties": false,
+      "description": "The input of `chats.list`.",
+      "properties": {
+        "limit": {
+          "description": "The most chats to return, 30 when it is left out.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "offset": {
+          "description": "How many chats to skip, 0 when it is left out.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "title": "ChatsPage",
+      "type": "object"
+    },
     "Column": {
       "properties": {
         "spend_usd": {
@@ -1299,6 +1590,7 @@
         "unknown_mail",
         "email_invalid",
         "phone_invalid",
+        "unknown_chat",
         "only_the_user",
         "autopilot_off",
         "no_sending",
@@ -1384,6 +1676,23 @@
           },
           "required": [
             "type"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A chat has a new message, name, level or turn.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "type": {
+              "const": "chat.changed",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "id"
           ],
           "type": "object"
         }
@@ -3143,6 +3452,28 @@
       "title": "LastTest",
       "type": "object"
     },
+    "Level": {
+      "description": "What a chat lets Casey do on its own. A level only narrows what the autopilot switches allow.",
+      "oneOf": [
+        {
+          "enum": [
+            "autopilot"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "no_sending",
+          "description": "Plans, tailors and fills, and sends no invite, message or application.",
+          "type": "string"
+        },
+        {
+          "const": "read_only",
+          "description": "Reads the user's data and writes documents. Opens no site.",
+          "type": "string"
+        }
+      ],
+      "title": "Level"
+    },
     "LimitUse": {
       "description": "How far 1 spend limit is used.",
       "properties": {
@@ -3751,6 +4082,33 @@
       "title": "Models",
       "type": "object"
     },
+    "Mood": {
+      "description": "How Casey looks in a chat.",
+      "oneOf": [
+        {
+          "enum": [
+            "happy"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "joy",
+          "description": "A plan is done.",
+          "type": "string"
+        },
+        {
+          "const": "think",
+          "description": "A turn goes on.",
+          "type": "string"
+        },
+        {
+          "const": "calm",
+          "description": "The chat is empty.",
+          "type": "string"
+        }
+      ],
+      "title": "Mood"
+    },
     "MoveApplication": {
       "additionalProperties": false,
       "description": "The input of `applications.move`.",
@@ -3767,6 +4125,21 @@
         "stage"
       ],
       "title": "MoveApplication",
+      "type": "object"
+    },
+    "NewChat": {
+      "additionalProperties": false,
+      "description": "The input of `chats.new`.",
+      "properties": {
+        "job_id": {
+          "description": "The job the chat is about.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "title": "NewChat",
       "type": "object"
     },
     "NoInput": {
@@ -4440,6 +4813,24 @@
       ],
       "title": "ReasonKind",
       "type": "string"
+    },
+    "RenameChat": {
+      "additionalProperties": false,
+      "description": "The input of `chats.rename`.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title"
+      ],
+      "title": "RenameChat",
+      "type": "object"
     },
     "RequestedBy": {
       "description": "Who asked for an operation or changed an application: the candidate, Casey, a schedule, or the app itself.",
@@ -6375,6 +6766,118 @@
           ],
           "type": "object"
         },
+        "chats.delete": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ChatInput"
+            },
+            "output": {
+              "$ref": "#/$defs/NoOutput"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "chats.get": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ChatInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Chat"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "chats.list": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ChatsPage"
+            },
+            "output": {
+              "$ref": "#/$defs/Chats"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "chats.new": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NewChat"
+            },
+            "output": {
+              "$ref": "#/$defs/ChatCard"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "chats.read": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ChatInput"
+            },
+            "output": {
+              "$ref": "#/$defs/ChatCard"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "chats.rename": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/RenameChat"
+            },
+            "output": {
+              "$ref": "#/$defs/ChatCard"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "chats.set_level": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ChatLevel"
+            },
+            "output": {
+              "$ref": "#/$defs/ChatCard"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
         "countries.list": {
           "additionalProperties": false,
           "properties": {
@@ -7390,6 +7893,13 @@
         "browser.pages",
         "browser.show",
         "browser.status",
+        "chats.delete",
+        "chats.get",
+        "chats.list",
+        "chats.new",
+        "chats.read",
+        "chats.rename",
+        "chats.set_level",
         "countries.list",
         "documents.export_pdf",
         "documents.generate",

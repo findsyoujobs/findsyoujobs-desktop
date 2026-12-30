@@ -836,6 +836,7 @@
     "mail_unparseable": "La respuesta del modelo de IA sobre este correo no tenía la forma que la app puede leer.",
     "mail_moved": "Este correo ya movió una candidatura, así que se queda con ella.",
     "unknown_mail": "La app ya no tiene este correo.",
+    "unknown_chat": "La app ya no tiene este chat.",
     "only_the_user": "Solo tú puedes hacer esto. Casey no puede.",
     "autopilot_off": "Enviar en piloto automático está desactivado en Ajustes, Candidaturas, así que Casey no envía esto.",
     "no_sending": "Este chat está en Sin envíos, así que Casey no envía nada.",

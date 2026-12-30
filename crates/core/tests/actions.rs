@@ -135,6 +135,38 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
             ("browser.pages", Cost::Free, Reversibility::Read, true),
             ("browser.show", Cost::Free, Reversibility::Read, true),
             ("browser.status", Cost::Free, Reversibility::Read, true),
+            (
+                "chats.delete",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            ("chats.get", Cost::Free, Reversibility::Read, true),
+            ("chats.list", Cost::Free, Reversibility::Read, true),
+            (
+                "chats.new",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
+                "chats.read",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
+                "chats.rename",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
+                "chats.set_level",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
             ("countries.list", Cost::Free, Reversibility::Read, true),
             (
                 "documents.export_pdf",
@@ -480,6 +512,8 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
                     started_at, ended_at)
                 VALUES ('run-1', 'application-1', 'operation-0', 'unconfirmed', 'submit_unconfirmed',
                     'https://a.b/c', 0, 0);
+                INSERT INTO chats (id, title, face, created_at, updated_at)
+                VALUES ('chat-1', '', 0, 0, 0), ('chat-2', '', 1, 0, 0);
                 INSERT INTO form_answers (run_id, page, position, section, label, required, source,
                     answer, state)
                 VALUES ('run-1', 1, 0, '', 'Email', 1, 'applicant', 'asha@example.com', 'filled');",
@@ -529,6 +563,10 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
             "applications.move" => json!({ "id": "application-1", "stage": "offer" }),
             "applications.update" => json!({ "id": "application-1", "notes": "a note" }),
             "browser.show" => json!({ "page": 1, "width": 756, "height": 469 }),
+            "chats.delete" => json!({ "id": "chat-1" }),
+            "chats.get" | "chats.read" => json!({ "id": "chat-2" }),
+            "chats.rename" => json!({ "id": "chat-2", "title": "a name" }),
+            "chats.set_level" => json!({ "id": "chat-2", "level": "read_only" }),
             "documents.export_pdf" => json!({ "id": "no-document" }),
             "documents.generate" => json!({ "application_id": "application-1" }),
             "documents.get" => json!({ "id": "application-1" }),

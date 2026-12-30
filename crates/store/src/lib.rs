@@ -46,6 +46,7 @@ pub const STATEMENTS: &[&[&str]] = &[
     applicant::STATEMENTS,
     applications::STATEMENTS,
     apply::STATEMENTS,
+    chats::STATEMENTS,
     documents::STATEMENTS,
     holds::STATEMENTS,
     jobs::STATEMENTS,

@@ -346,6 +346,7 @@ export type ErrorCode =
   | "unknown_mail"
   | "email_invalid"
   | "phone_invalid"
+  | "unknown_chat"
   | "only_the_user"
   | "autopilot_off"
   | "no_sending"
@@ -394,6 +395,40 @@ export type ApplyStatus =
    * The page wants what the app does not do, such as an account. Nothing was sent.
    */
   | "blocked";
+/**
+ * What a chat lets Casey do on its own. A level only narrows what the autopilot switches allow.
+ */
+export type Level =
+  | "autopilot"
+  /**
+   * Plans, tailors and fills, and sends no invite, message or application.
+   */
+  | "no_sending"
+  /**
+   * Reads the user's data and writes documents. Opens no site.
+   */
+  | "read_only";
+/**
+ * How Casey looks in a chat.
+ */
+export type Mood =
+  | "happy"
+  /**
+   * A plan is done.
+   */
+  | "joy"
+  /**
+   * A turn goes on.
+   */
+  | "think"
+  /**
+   * The chat is empty.
+   */
+  | "calm";
+/**
+ * Who a message is from. `tool` is 1 step of Casey's.
+ */
+export type ChatRole = "user" | "casey" | "tool";
 export type FindingCode =
   | "line_twice"
   | "nothing_picked"
@@ -744,6 +779,13 @@ export type Event =
        * A live page came, went or moved to another address. `browser.pages` names those that are left.
        */
       type: "browser.pages_changed";
+    }
+  | {
+      id: string;
+      /**
+       * A chat has a new message, name, level or turn.
+       */
+      type: "chat.changed";
     };
 
 /**
@@ -834,6 +876,34 @@ export interface Contract {
     "browser.status": {
       input: NoInput;
       output: BrowserStatus;
+    };
+    "chats.delete": {
+      input: ChatInput;
+      output: NoOutput;
+    };
+    "chats.get": {
+      input: ChatInput;
+      output: Chat;
+    };
+    "chats.list": {
+      input: ChatsPage;
+      output: Chats;
+    };
+    "chats.new": {
+      input: NewChat;
+      output: ChatCard;
+    };
+    "chats.read": {
+      input: ChatInput;
+      output: ChatCard;
+    };
+    "chats.rename": {
+      input: RenameChat;
+      output: ChatCard;
+    };
+    "chats.set_level": {
+      input: ChatLevel;
+      output: ChatCard;
     };
     "countries.list": {
       input: NoInput;
@@ -1558,6 +1628,126 @@ export interface InstalledChrome {
    * Its full version, such as `143.0.7499.110`.
    */
   version: string;
+}
+/**
+ * The chat that an action is about.
+ */
+export interface ChatInput {
+  id: string;
+}
+/**
+ * 1 chat with its messages, the oldest first.
+ */
+export interface Chat {
+  card: ChatCard;
+  messages: ChatMessage[];
+}
+/**
+ * 1 chat in the list.
+ */
+export interface ChatCard {
+  /**
+   * Which of Casey's 12 faces it wears, from 0 to 11, for life.
+   */
+  face: number;
+  id: string;
+  is_unread: boolean;
+  /**
+   * The job it is about, or null.
+   */
+  job: ChatJob | null;
+  last_error: ErrorCode | null;
+  /**
+   * The newest message's text, or null when there is none or it is an error.
+   */
+  last_text: string | null;
+  level: Level;
+  mood: Mood;
+  /**
+   * The user's own name for it, or the start of their first message. Empty before that.
+   */
+  title: string;
+  /**
+   * The operation that answers now, or null while Casey does nothing.
+   */
+  turn: ChatTurn | null;
+  updated_at: number;
+}
+export interface ChatJob {
+  company: string;
+  id: string;
+  title: string;
+}
+export interface ChatTurn {
+  operation_id: string;
+  state: OperationState;
+}
+export interface ChatMessage {
+  created_at: number;
+  /**
+   * Why Casey stopped.
+   */
+  error_code: ErrorCode | null;
+  id: string;
+  role: ChatRole;
+  /**
+   * What the user or Casey says, or empty when `error_code` says it.
+   */
+  text: string;
+  /**
+   * The turn that wrote it, or null for the user's own.
+   */
+  turn_id: string | null;
+}
+/**
+ * The input of `chats.list`.
+ */
+export interface ChatsPage {
+  /**
+   * The most chats to return, 30 when it is left out.
+   */
+  limit?: number | null;
+  /**
+   * How many chats to skip, 0 when it is left out.
+   */
+  offset?: number | null;
+}
+/**
+ * 1 page of the chats, the one that changed last first.
+ */
+export interface Chats {
+  chats: ChatCard[];
+  /**
+   * How many chats there are, on every page together.
+   */
+  total: number;
+  /**
+   * How many of them hold a message of Casey's that the user has not read.
+   */
+  unread: number;
+}
+/**
+ * The input of `chats.new`.
+ */
+export interface NewChat {
+  /**
+   * The job the chat is about.
+   */
+  job_id?: string | null;
+}
+/**
+ * The input of `chats.rename`.
+ */
+export interface RenameChat {
+  id: string;
+  title: string;
+}
+/**
+ * The input of `chats.set_level`.
+ */
+export interface ChatLevel {
+  id: string;
+  level: Level;
 }
 /**
  * The output of `countries.list`.
@@ -3073,7 +3263,7 @@ export interface ModelUsage {
   used: Used;
 }
 
-export const errorCodes: readonly ErrorCode[] = ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "extra_usage_off", "paused", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "provider_changed", "price_reached", "no_resume", "address_invalid", "key_invalid", "key_missing", "cli_missing", "cli_signed_out", "cli_pays_per_call", "cli_overridden", "cli_started_on_key", "cli_unsupported", "keychain_unavailable", "score_unparseable", "posting_closed", "posting_empty", "resume_flat", "document_unparseable", "gate_failed", "unknown_document", "document_superseded", "browser_missing", "browser_failed", "browser_timed_out", "page_closed", "file_not_written", "titles_unparseable", "no_title", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "board_timed_out", "board_refused", "board_incomplete", "no_identity", "not_a_web_link", "already_tracked", "unknown_application", "unknown_question", "needs_answer", "file_needed", "account_needed", "captcha_shown", "email_code_needed", "form_not_found", "form_stuck", "field_not_filled", "submit_refused", "submit_unconfirmed", "already_sent", "application_rejected", "no_link", "resume_not_written", "answers_unparseable", "mail_off", "no_mailbox", "mail_refused", "mail_denied", "mail_unregistered", "mail_unreachable", "mail_unreadable", "mail_timeout", "mail_unparseable", "mail_moved", "unknown_mail", "email_invalid", "phone_invalid", "only_the_user", "autopilot_off", "no_sending", "read_only"];
+export const errorCodes: readonly ErrorCode[] = ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "extra_usage_off", "paused", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "provider_changed", "price_reached", "no_resume", "address_invalid", "key_invalid", "key_missing", "cli_missing", "cli_signed_out", "cli_pays_per_call", "cli_overridden", "cli_started_on_key", "cli_unsupported", "keychain_unavailable", "score_unparseable", "posting_closed", "posting_empty", "resume_flat", "document_unparseable", "gate_failed", "unknown_document", "document_superseded", "browser_missing", "browser_failed", "browser_timed_out", "page_closed", "file_not_written", "titles_unparseable", "no_title", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "board_timed_out", "board_refused", "board_incomplete", "no_identity", "not_a_web_link", "already_tracked", "unknown_application", "unknown_question", "needs_answer", "file_needed", "account_needed", "captcha_shown", "email_code_needed", "form_not_found", "form_stuck", "field_not_filled", "submit_refused", "submit_unconfirmed", "already_sent", "application_rejected", "no_link", "resume_not_written", "answers_unparseable", "mail_off", "no_mailbox", "mail_refused", "mail_denied", "mail_unregistered", "mail_unreachable", "mail_unreadable", "mail_timeout", "mail_unparseable", "mail_moved", "unknown_mail", "email_invalid", "phone_invalid", "unknown_chat", "only_the_user", "autopilot_off", "no_sending", "read_only"];
 export const eventChannel: Contract["event_channel"] = "core-event";
 
 /** Called with the field of an answer that breaks the contract, and what the contract wants there. */
@@ -3353,6 +3543,96 @@ export function readChanges(value: unknown, at: string, fail: Fail): Changes {
   };
 }
 
+export function readChat(value: unknown, at: string, fail: Fail): Chat {
+  const fields = readFields(value, at, fail, ["card", "messages"]);
+  return {
+    "card": readChatCard(fields["card"], child(at, "card"), fail),
+    "messages": readList(fields["messages"], child(at, "messages"), fail, (item, at) => readChatMessage(item, at, fail)),
+  };
+}
+
+export function readChatCard(value: unknown, at: string, fail: Fail): ChatCard {
+  const fields = readFields(value, at, fail, ["face", "id", "is_unread", "job", "last_error", "last_text", "level", "mood", "title", "turn", "updated_at"]);
+  return {
+    "face": readInteger(fields["face"], child(at, "face"), fail, 0, 11),
+    "id": readString(fields["id"], child(at, "id"), fail),
+    "is_unread": readBoolean(fields["is_unread"], child(at, "is_unread"), fail),
+    "job": (fields["job"] === null ? null : readChatJob(fields["job"], child(at, "job"), fail)),
+    "last_error": (fields["last_error"] === null ? null : readErrorCode(fields["last_error"], child(at, "last_error"), fail)),
+    "last_text": (fields["last_text"] === null ? null : readString(fields["last_text"], child(at, "last_text"), fail)),
+    "level": readLevel(fields["level"], child(at, "level"), fail),
+    "mood": readMood(fields["mood"], child(at, "mood"), fail),
+    "title": readString(fields["title"], child(at, "title"), fail),
+    "turn": (fields["turn"] === null ? null : readChatTurn(fields["turn"], child(at, "turn"), fail)),
+    "updated_at": readInteger(fields["updated_at"], child(at, "updated_at"), fail, 0, 9007199254740991),
+  };
+}
+
+export function readChatInput(value: unknown, at: string, fail: Fail): ChatInput {
+  const fields = readFields(value, at, fail, ["id"]);
+  return {
+    "id": readString(fields["id"], child(at, "id"), fail),
+  };
+}
+
+export function readChatJob(value: unknown, at: string, fail: Fail): ChatJob {
+  const fields = readFields(value, at, fail, ["company", "id", "title"]);
+  return {
+    "company": readString(fields["company"], child(at, "company"), fail),
+    "id": readString(fields["id"], child(at, "id"), fail),
+    "title": readString(fields["title"], child(at, "title"), fail),
+  };
+}
+
+export function readChatLevel(value: unknown, at: string, fail: Fail): ChatLevel {
+  const fields = readFields(value, at, fail, ["id", "level"]);
+  return {
+    "id": readString(fields["id"], child(at, "id"), fail),
+    "level": readLevel(fields["level"], child(at, "level"), fail),
+  };
+}
+
+export function readChatMessage(value: unknown, at: string, fail: Fail): ChatMessage {
+  const fields = readFields(value, at, fail, ["created_at", "error_code", "id", "role", "text", "turn_id"]);
+  return {
+    "created_at": readInteger(fields["created_at"], child(at, "created_at"), fail, 0, 9007199254740991),
+    "error_code": (fields["error_code"] === null ? null : readErrorCode(fields["error_code"], child(at, "error_code"), fail)),
+    "id": readString(fields["id"], child(at, "id"), fail),
+    "role": readChatRole(fields["role"], child(at, "role"), fail),
+    "text": readString(fields["text"], child(at, "text"), fail),
+    "turn_id": (fields["turn_id"] === null ? null : readString(fields["turn_id"], child(at, "turn_id"), fail)),
+  };
+}
+
+export function readChatRole(value: unknown, at: string, fail: Fail): ChatRole {
+  return readOneOf(value, at, fail, ["user", "casey", "tool"]);
+}
+
+export function readChatTurn(value: unknown, at: string, fail: Fail): ChatTurn {
+  const fields = readFields(value, at, fail, ["operation_id", "state"]);
+  return {
+    "operation_id": readString(fields["operation_id"], child(at, "operation_id"), fail),
+    "state": readOperationState(fields["state"], child(at, "state"), fail),
+  };
+}
+
+export function readChats(value: unknown, at: string, fail: Fail): Chats {
+  const fields = readFields(value, at, fail, ["chats", "total", "unread"]);
+  return {
+    "chats": readList(fields["chats"], child(at, "chats"), fail, (item, at) => readChatCard(item, at, fail)),
+    "total": readInteger(fields["total"], child(at, "total"), fail, 0, 4294967295),
+    "unread": readInteger(fields["unread"], child(at, "unread"), fail, 0, 4294967295),
+  };
+}
+
+export function readChatsPage(value: unknown, at: string, fail: Fail): ChatsPage {
+  const fields = readFields(value, at, fail, ["limit", "offset"]);
+  return {
+    ...(fields["limit"] === undefined ? {} : { "limit": (fields["limit"] === null ? null : readInteger(fields["limit"], child(at, "limit"), fail, 0, 255)) }),
+    ...(fields["offset"] === undefined ? {} : { "offset": (fields["offset"] === null ? null : readInteger(fields["offset"], child(at, "offset"), fail, 0, 4294967295)) }),
+  };
+}
+
 export function readColumn(value: unknown, at: string, fail: Fail): Column {
   const fields = readFields(value, at, fail, ["spend_usd", "starts_on"]);
   return {
@@ -3453,7 +3733,7 @@ export function readEmptyTitle(value: unknown, at: string, fail: Fail): EmptyTit
 }
 
 export function readErrorCode(value: unknown, at: string, fail: Fail): ErrorCode {
-  return readOneOf(value, at, fail, ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "extra_usage_off", "paused", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "provider_changed", "price_reached", "no_resume", "address_invalid", "key_invalid", "key_missing", "cli_missing", "cli_signed_out", "cli_pays_per_call", "cli_overridden", "cli_started_on_key", "cli_unsupported", "keychain_unavailable", "score_unparseable", "posting_closed", "posting_empty", "resume_flat", "document_unparseable", "gate_failed", "unknown_document", "document_superseded", "browser_missing", "browser_failed", "browser_timed_out", "page_closed", "file_not_written", "titles_unparseable", "no_title", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "board_timed_out", "board_refused", "board_incomplete", "no_identity", "not_a_web_link", "already_tracked", "unknown_application", "unknown_question", "needs_answer", "file_needed", "account_needed", "captcha_shown", "email_code_needed", "form_not_found", "form_stuck", "field_not_filled", "submit_refused", "submit_unconfirmed", "already_sent", "application_rejected", "no_link", "resume_not_written", "answers_unparseable", "mail_off", "no_mailbox", "mail_refused", "mail_denied", "mail_unregistered", "mail_unreachable", "mail_unreadable", "mail_timeout", "mail_unparseable", "mail_moved", "unknown_mail", "email_invalid", "phone_invalid", "only_the_user", "autopilot_off", "no_sending", "read_only"]);
+  return readOneOf(value, at, fail, ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "extra_usage_off", "paused", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "provider_changed", "price_reached", "no_resume", "address_invalid", "key_invalid", "key_missing", "cli_missing", "cli_signed_out", "cli_pays_per_call", "cli_overridden", "cli_started_on_key", "cli_unsupported", "keychain_unavailable", "score_unparseable", "posting_closed", "posting_empty", "resume_flat", "document_unparseable", "gate_failed", "unknown_document", "document_superseded", "browser_missing", "browser_failed", "browser_timed_out", "page_closed", "file_not_written", "titles_unparseable", "no_title", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "board_timed_out", "board_refused", "board_incomplete", "no_identity", "not_a_web_link", "already_tracked", "unknown_application", "unknown_question", "needs_answer", "file_needed", "account_needed", "captcha_shown", "email_code_needed", "form_not_found", "form_stuck", "field_not_filled", "submit_refused", "submit_unconfirmed", "already_sent", "application_rejected", "no_link", "resume_not_written", "answers_unparseable", "mail_off", "no_mailbox", "mail_refused", "mail_denied", "mail_unregistered", "mail_unreachable", "mail_unreadable", "mail_timeout", "mail_unparseable", "mail_moved", "unknown_mail", "email_invalid", "phone_invalid", "unknown_chat", "only_the_user", "autopilot_off", "no_sending", "read_only"]);
 }
 
 export function readEvent(value: unknown, at: string, fail: Fail): Event {
@@ -3482,8 +3762,15 @@ export function readEvent(value: unknown, at: string, fail: Fail): Event {
       "type": "browser.pages_changed",
     };
     }
+    case "chat.changed": {
+  const fields = readFields(value, at, fail, ["id", "type"]);
+    return {
+      "id": readString(fields["id"], child(at, "id"), fail),
+      "type": "chat.changed",
+    };
+    }
     default:
-      return fail(child(at, "type"), "one of \"operation.changed\", \"browser.status_changed\", \"browser.pages_changed\"");
+      return fail(child(at, "type"), "one of \"operation.changed\", \"browser.status_changed\", \"browser.pages_changed\", \"chat.changed\"");
   }
 }
 
@@ -3891,6 +4178,10 @@ export function readLastTest(value: unknown, at: string, fail: Fail): LastTest {
   };
 }
 
+export function readLevel(value: unknown, at: string, fail: Fail): Level {
+  return readOneOf(value, at, fail, ["autopilot", "no_sending", "read_only"]);
+}
+
 export function readLimitUse(value: unknown, at: string, fail: Fail): LimitUse {
   const fields = readFields(value, at, fail, ["limit_usd", "resets_at", "spend_usd", "unpriced"]);
   return {
@@ -4071,11 +4362,22 @@ export function readModels(value: unknown, at: string, fail: Fail): Models {
   };
 }
 
+export function readMood(value: unknown, at: string, fail: Fail): Mood {
+  return readOneOf(value, at, fail, ["happy", "joy", "think", "calm"]);
+}
+
 export function readMoveApplication(value: unknown, at: string, fail: Fail): MoveApplication {
   const fields = readFields(value, at, fail, ["id", "stage"]);
   return {
     "id": readString(fields["id"], child(at, "id"), fail),
     "stage": readApplicationStage(fields["stage"], child(at, "stage"), fail),
+  };
+}
+
+export function readNewChat(value: unknown, at: string, fail: Fail): NewChat {
+  const fields = readFields(value, at, fail, ["job_id"]);
+  return {
+    ...(fields["job_id"] === undefined ? {} : { "job_id": (fields["job_id"] === null ? null : readString(fields["job_id"], child(at, "job_id"), fail)) }),
   };
 }
 
@@ -4269,6 +4571,14 @@ export function readReason(value: unknown, at: string, fail: Fail): Reason {
 
 export function readReasonKind(value: unknown, at: string, fail: Fail): ReasonKind {
   return readOneOf(value, at, fail, ["fit", "gap"]);
+}
+
+export function readRenameChat(value: unknown, at: string, fail: Fail): RenameChat {
+  const fields = readFields(value, at, fail, ["id", "title"]);
+  return {
+    "id": readString(fields["id"], child(at, "id"), fail),
+    "title": readString(fields["title"], child(at, "title"), fail),
+  };
 }
 
 export function readRequestedBy(value: unknown, at: string, fail: Fail): RequestedBy {
@@ -4725,6 +5035,13 @@ export const readOutput: { readonly [A in keyof Contract["actions"]]: (value: un
   "browser.pages": (value, fail) => readLivePages(value, "", fail),
   "browser.show": (value, fail) => readNoOutput(value, "", fail),
   "browser.status": (value, fail) => readBrowserStatus(value, "", fail),
+  "chats.delete": (value, fail) => readNoOutput(value, "", fail),
+  "chats.get": (value, fail) => readChat(value, "", fail),
+  "chats.list": (value, fail) => readChats(value, "", fail),
+  "chats.new": (value, fail) => readChatCard(value, "", fail),
+  "chats.read": (value, fail) => readChatCard(value, "", fail),
+  "chats.rename": (value, fail) => readChatCard(value, "", fail),
+  "chats.set_level": (value, fail) => readChatCard(value, "", fail),
   "countries.list": (value, fail) => readCountries(value, "", fail),
   "documents.export_pdf": (value, fail) => readExportedFile(value, "", fail),
   "documents.generate": (value, fail) => readApplicationResume(value, "", fail),

@@ -129,6 +129,7 @@ pub enum ErrorCode {
     UnknownMail,
     EmailInvalid,
     PhoneInvalid,
+    UnknownChat,
     OnlyTheUser,
     AutopilotOff,
     NoSending,
