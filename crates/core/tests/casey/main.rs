@@ -1,20 +1,37 @@
-//! Casey, the chat agent (`coding-agent/specs/13-chat-agent.md` section 6).
+//! Casey, the chat agent (`coding-agent/specs/13-chat-agent.md` section 6): a real store on the disk,
+//! the real runner, and a server that answers as the model would.
+
+#[path = "../common/model.rs"]
+mod model;
 
 mod autonomy;
 mod chats;
+mod refused;
 mod reply;
+mod tools;
+mod turn;
 
 use std::error::Error;
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::Duration;
 
-use findsyoujobs_core::clock::Clock;
-use findsyoujobs_core::dispatch::Ctx;
-use findsyoujobs_store::Store;
-use findsyoujobs_store::jobs::{Pay, ScannedJob};
+use findsyoujobs_core::clock::{Clock, Deadline, Seam};
+use findsyoujobs_core::dispatch::{ACTIONS, Ctx, Dispatcher};
+use findsyoujobs_core::error::{CoreError, ErrorCode};
+use findsyoujobs_core::runner::dispatch_loop;
+use findsyoujobs_core::secrets::Secrets;
+use findsyoujobs_fake_llm::FakeLlm;
+use findsyoujobs_store::jobs::{self, Pay, ScannedJob};
+use findsyoujobs_store::{Connection, Store, StoreError};
+use model::{connect_to, streamed};
+use serde_json::{Value, json};
 use tempfile::TempDir;
+use tokio::task::JoinHandle;
 
 type Outcome<T = ()> = Result<T, Box<dyn Error>>;
+
+const NOW: i64 = 1_798_102_800_000;
 
 fn on(folder: &TempDir) -> Outcome<Ctx> {
     let store = Arc::new(Store::open(folder.path())?);
@@ -24,6 +41,19 @@ fn on(folder: &TempDir) -> Outcome<Ctx> {
 fn context() -> Outcome<(Ctx, TempDir)> {
     let folder = TempDir::new()?;
     Ok((on(&folder)?, folder))
+}
+
+fn code<T>(outcome: Result<T, CoreError>) -> Option<ErrorCode> {
+    outcome.err().map(|error| error.code())
+}
+
+/// Casey's reply that calls 1 tool.
+fn calls(say: &str, tool: &str, args: Value) -> String {
+    json!({ "say": say, "call": { "tool": tool, "args": args } }).to_string()
+}
+
+fn says(text: &str) -> String {
+    json!({ "say": text }).to_string()
 }
 
 fn job(title: &str) -> ScannedJob {
@@ -45,4 +75,126 @@ fn job(title: &str) -> ScannedJob {
         search_text: title.to_lowercase(),
         role_key: None,
     }
+}
+
+/// 1 run of the app on a data folder, with its queue going and a model that answers.
+struct App {
+    fake: FakeLlm,
+    ctx: Ctx,
+    _seam: Seam,
+    dispatcher: Dispatcher,
+    queue: JoinHandle<()>,
+    folder: TempDir,
+}
+
+impl App {
+    async fn on(folder: TempDir, fake: FakeLlm, secrets: Secrets) -> Outcome<Self> {
+        let (clock, seam) = Clock::seam(NOW, 0);
+        let store = Arc::new(Store::open(folder.path())?);
+        let ctx = Ctx {
+            secrets,
+            ..Ctx::new(folder.path().to_owned(), store, Arc::new(clock))?
+        };
+        ctx.runner.recover().await?;
+        Ok(Self {
+            queue: tokio::spawn(dispatch_loop(ctx.clone())),
+            dispatcher: Dispatcher::start(ACTIONS, || ctx.clone())?,
+            fake,
+            ctx,
+            _seam: seam,
+            folder,
+        })
+    }
+
+    async fn new() -> Outcome<Self> {
+        let app = Self::on(
+            TempDir::new()?,
+            FakeLlm::start().await?,
+            Secrets::in_memory()?,
+        )
+        .await?;
+        connect_to(&app.fake, &app.ctx).await?;
+        Ok(app)
+    }
+
+    /// Stops the app with its work half done, then starts it again on the same data folder.
+    async fn restarted(self) -> Outcome<Self> {
+        self.queue.abort();
+        self.ctx.store.close()?;
+        Self::on(self.folder, self.fake, self.ctx.secrets.clone()).await
+    }
+
+    async fn call(&self, action: &str, input: Value) -> Result<Value, CoreError> {
+        self.dispatcher.dispatch(action, input).await
+    }
+
+    async fn job(&self, title: &str) -> Result<String, StoreError> {
+        let job = job(title);
+        let keep = move |db: &Connection| jobs::insert(db, &job, NOW);
+        self.ctx.store.write(keep).await
+    }
+
+    async fn chat(&self) -> Outcome<String> {
+        let chat = self.call("chats.new", json!({ "job_id": null })).await?;
+        Ok(chat["id"].as_str().ok_or("no id")?.to_owned())
+    }
+
+    /// Sends 1 message to a new chat whose model answers with `replies`, and returns the chat at the
+    /// end of the turn.
+    async fn asked(&self, text: &str, replies: &[String]) -> Outcome<Value> {
+        let chat = self.chat().await?;
+        for reply in replies {
+            self.fake.script(streamed(reply));
+        }
+        self.send(&chat, text).await?;
+        self.rested(&chat).await
+    }
+
+    async fn send(&self, chat: &str, text: &str) -> Result<Value, CoreError> {
+        self.call("chats.send", json!({ "id": chat, "text": text }))
+            .await
+    }
+
+    /// Waits until no turn of the chat goes on, and returns the chat.
+    async fn rested(&self, chat: &str) -> Outcome<Value> {
+        self.until(chat, |chat| chat["card"]["turn"].is_null())
+            .await
+    }
+
+    async fn until(&self, chat: &str, is_there: fn(&Value) -> bool) -> Outcome<Value> {
+        within(async {
+            loop {
+                let mut events = self.ctx.events.subscribe();
+                let chat = self.call("chats.get", json!({ "id": chat })).await?;
+                if is_there(&chat) {
+                    return Ok(chat);
+                }
+                events.recv().await?;
+            }
+        })
+        .await
+    }
+}
+
+/// Fails when what the test waits for has not come in 30 seconds.
+async fn within<T>(wait: impl Future<Output = Outcome<T>>) -> Outcome<T> {
+    let deadline = Deadline::lasting(Duration::from_secs(30));
+    Clock::start(0).within(deadline, wait).await?
+}
+
+/// What the chat shows of its messages: who says it, the text, and the step's state or the error's code.
+fn shown(chat: &Value) -> Vec<(String, String, String)> {
+    let word = |value: &Value| value.as_str().unwrap_or_default().to_owned();
+    let messages = chat["messages"].as_array().into_iter().flatten();
+    messages
+        .map(|message| {
+            let step = &message["step"];
+            let how = [&step["error_code"], &step["state"], &message["error_code"]];
+            let how = how
+                .into_iter()
+                .find(|how| how.is_string())
+                .unwrap_or(&Value::Null);
+            (word(&message["role"]), word(&message["text"]), word(how))
+        })
+        .collect()
 }

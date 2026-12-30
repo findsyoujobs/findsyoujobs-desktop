@@ -841,10 +841,22 @@
             "$ref": "#/$defs/ChatMessage"
           },
           "type": "array"
+        },
+        "waits_for": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Hold"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the turn waits for before it goes on, or null."
         }
       },
       "required": [
         "card",
+        "waits_for",
         "messages"
       ],
       "title": "Chat",
@@ -1015,6 +1027,17 @@
         "role": {
           "$ref": "#/$defs/ChatRole"
         },
+        "step": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ChatStep"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The tool that Casey called, for a `tool` message."
+        },
         "text": {
           "description": "What the user or Casey says, or empty when `error_code` says it.",
           "type": "string"
@@ -1032,6 +1055,7 @@
         "turn_id",
         "role",
         "text",
+        "step",
         "error_code",
         "created_at"
       ],
@@ -1047,6 +1071,62 @@
       ],
       "title": "ChatRole",
       "type": "string"
+    },
+    "ChatSend": {
+      "additionalProperties": false,
+      "description": "The input of `chats.send`.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "sees": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Sees"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the user looks at, or null when the screen says nothing of use."
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "text"
+      ],
+      "title": "ChatSend",
+      "type": "object"
+    },
+    "ChatStep": {
+      "properties": {
+        "error_code": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorCode"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "state": {
+          "$ref": "#/$defs/StepState"
+        },
+        "tool": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "tool",
+        "state",
+        "error_code"
+      ],
+      "title": "ChatStep",
+      "type": "object"
     },
     "ChatTurn": {
       "properties": {
@@ -1591,6 +1671,8 @@
         "email_invalid",
         "phone_invalid",
         "unknown_chat",
+        "agent_unparseable",
+        "too_many_calls",
         "only_the_user",
         "autopilot_off",
         "no_sending",
@@ -5343,6 +5425,32 @@
       "title": "SearchPart",
       "type": "string"
     },
+    "Sees": {
+      "additionalProperties": false,
+      "description": "The screen the user is on, and what is open on it.",
+      "properties": {
+        "application_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "job_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "screen": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "screen"
+      ],
+      "title": "Sees",
+      "type": "object"
+    },
     "SetAllRoutes": {
       "additionalProperties": false,
       "description": "The input of `llm.routes.set_all`. With no model, each kind of work gets the provider's default for it.",
@@ -5748,6 +5856,24 @@
         }
       ],
       "title": "Step"
+    },
+    "StepState": {
+      "oneOf": [
+        {
+          "enum": [
+            "running",
+            "done",
+            "failed"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "stopped",
+          "description": "The turn ended before the tool did.",
+          "type": "string"
+        }
+      ],
+      "title": "StepState"
     },
     "Subscription": {
       "description": "How a plan's tool stands on this computer.",
@@ -6862,6 +6988,22 @@
           ],
           "type": "object"
         },
+        "chats.send": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ChatSend"
+            },
+            "output": {
+              "$ref": "#/$defs/ChatCard"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
         "chats.set_level": {
           "additionalProperties": false,
           "properties": {
@@ -7899,6 +8041,7 @@
         "chats.new",
         "chats.read",
         "chats.rename",
+        "chats.send",
         "chats.set_level",
         "countries.list",
         "documents.export_pdf",

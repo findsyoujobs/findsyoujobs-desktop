@@ -217,6 +217,16 @@ impl Runner {
         Ok(())
     }
 
+    /// Stops every operation that a turn of a chat queued.
+    pub async fn cancel_work_of(&self, turn: &str) -> Result<(), CoreError> {
+        let turn = turn.to_owned();
+        let unfinished = move |db: &_| ops::unfinished_of(db, &turn);
+        for id in self.store.read(unfinished).await? {
+            self.cancel(&id).await?;
+        }
+        Ok(())
+    }
+
     /// Stops every operation of `kind` that is queued or waits for a hold. The running ones go on.
     pub async fn cancel_queued(&self, kind: &str) -> Result<(), CoreError> {
         self.cancel_kind(kind, |_, _| ()).await

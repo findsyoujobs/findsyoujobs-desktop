@@ -56,6 +56,7 @@ const TO_OPEN: &str = "SELECT id FROM chats WHERE job_id IS ?1
     AND (job_id IS NOT NULL OR NOT EXISTS (SELECT 1 FROM chat_messages WHERE chat_id = chats.id))
     ORDER BY rowid DESC LIMIT 1";
 const RENAME: &str = "UPDATE chats SET title = ?2 WHERE id = ?1";
+const NAME: &str = "UPDATE chats SET title = ?2 WHERE id = ?1 AND title = ''";
 const SET_LEVEL: &str = "UPDATE chats SET level = ?2 WHERE id = ?1";
 const DELETE: &str = "DELETE FROM chats WHERE id = ?1";
 const READ: &str = "UPDATE chats SET read_at = (SELECT max(?2, ifnull(max(created_at), 0))
@@ -65,9 +66,22 @@ const ADD: &str = "INSERT INTO chat_messages
         (id, chat_id, operation_id, role, body, sees, card, card_state, error_code, created_at)
     VALUES (:id, :chat_id, :operation_id, :role, :body, :sees, :card, :card_state, :error_code, :now)";
 const TOUCH: &str = "UPDATE chats SET updated_at = ?2 WHERE id = ?1";
+const REWRITE: &str =
+    "UPDATE chat_messages SET body = ?2, card = ?3, card_state = ?4 WHERE id = ?1";
 const ALL: &str = concat!(messages!(), " WHERE chat_id = ?1 ORDER BY rowid");
+const LAST: &str = concat!(
+    messages!(),
+    " WHERE chat_id = ?1 ORDER BY rowid DESC LIMIT ?2"
+);
+const CALLS: &str = "SELECT count(*) FROM chat_messages WHERE operation_id = ?1 AND role = 'tool'";
+const TAKE_TURN: &str = "UPDATE chats SET turn_id = ?2 WHERE id = ?1
+    AND NOT EXISTS (SELECT 1 FROM operations WHERE id = chats.turn_id AND finished_at IS NULL)";
+const END_TURN: &str = "UPDATE chats SET turn_id = NULL WHERE id = ?1 AND NOT EXISTS
+    (SELECT 1 FROM chat_messages WHERE chat_id = ?1 AND role = 'user' AND rowid > ?2)";
+
 pub(crate) const STATEMENTS: &[&str] = &[
-    LIST, GET, COUNTS, NEW, TO_OPEN, RENAME, SET_LEVEL, DELETE, READ, ADD, TOUCH, ALL,
+    LIST, GET, COUNTS, NEW, TO_OPEN, RENAME, NAME, SET_LEVEL, DELETE, READ, ADD, TOUCH, REWRITE,
+    ALL, LAST, CALLS, TAKE_TURN, END_TURN,
 ];
 
 /// What a chat lets Casey do on its own. A level only narrows what the autopilot switches allow.
@@ -262,6 +276,12 @@ pub fn rename(db: &Connection, id: &str, title: &str) -> Result<(), StoreError> 
     Ok(())
 }
 
+/// Names a chat that has no name yet.
+pub fn name(db: &Connection, id: &str, title: &str) -> Result<(), StoreError> {
+    db.execute(NAME, (id, title))?;
+    Ok(())
+}
+
 pub fn set_level(db: &Connection, id: &str, level: Level) -> Result<(), StoreError> {
     db.execute(SET_LEVEL, (id, level.to_string()))?;
     Ok(())
@@ -300,9 +320,46 @@ pub fn add(db: &Connection, new: &New<'_>, now: i64) -> Result<String, StoreErro
     Ok(id)
 }
 
+/// Replaces what a message holds, such as a step that ended.
+pub fn rewrite(
+    db: &Connection,
+    id: &str,
+    body: &str,
+    card: Option<&(Value, CardState)>,
+) -> Result<(), StoreError> {
+    let (card, state) = card.map(|(card, state)| (card, state.to_string())).unzip();
+    db.execute(REWRITE, (id, body, card, state))?;
+    Ok(())
+}
+
 /// Every message of a chat, the oldest first.
 pub fn messages(db: &Connection, chat_id: &str) -> Result<Vec<Message>, StoreError> {
     let mut all = db.prepare_cached(ALL)?;
     let rows = all.query_map([chat_id], Message::from_row)?;
     Ok(rows.collect::<Result<_, _>>()?)
+}
+
+/// The last messages of a chat, the oldest first.
+pub fn last(db: &Connection, chat_id: &str, most: u8) -> Result<Vec<Message>, StoreError> {
+    let mut last = db.prepare_cached(LAST)?;
+    let rows = last.query_map((chat_id, most), Message::from_row)?;
+    let mut rows = rows.collect::<Result<Vec<_>, _>>()?;
+    rows.reverse();
+    Ok(rows)
+}
+
+/// How many tools a turn called.
+pub fn calls(db: &Connection, turn: &str) -> Result<u32, StoreError> {
+    Ok(db.query_row(CALLS, [turn], |row| row.get(0))?)
+}
+
+/// Gives a chat its next turn, unless 1 still goes on. That one reads each new message itself.
+pub fn take_turn(db: &Connection, id: &str, turn: &str) -> Result<bool, StoreError> {
+    Ok(db.execute(TAKE_TURN, (id, turn))? == 1)
+}
+
+/// Ends the turn that read the chat up to `place`. It goes on, and this returns `false`, when the user
+/// wrote more since.
+pub fn end_turn(db: &Connection, id: &str, place: i64) -> Result<bool, StoreError> {
+    Ok(db.execute(END_TURN, (id, place))? == 1)
 }

@@ -162,6 +162,12 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
                 true
             ),
             (
+                "chats.send",
+                Cost::LlmSpend,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
                 "chats.set_level",
                 Cost::Free,
                 Reversibility::ReversibleWrite,
@@ -566,6 +572,7 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
             "chats.delete" => json!({ "id": "chat-1" }),
             "chats.get" | "chats.read" => json!({ "id": "chat-2" }),
             "chats.rename" => json!({ "id": "chat-2", "title": "a name" }),
+            "chats.send" => json!({ "id": "chat-2", "text": "Hello" }),
             "chats.set_level" => json!({ "id": "chat-2", "level": "read_only" }),
             "documents.export_pdf" => json!({ "id": "no-document" }),
             "documents.generate" => json!({ "application_id": "application-1" }),

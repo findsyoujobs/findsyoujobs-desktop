@@ -55,12 +55,15 @@ The design is [design section 13.1][chatagent] and the window is [`ui.md` sectio
 
 `crates/core/src/agent/`:
 
-1. Build the prompt: the system text (carried per [Q-PROMPTS][q-prompts], with the interview rule and the cost rule), the tool list (each tool's name, description, input schema, cost class), the last 40 messages, the user's message.
+1. Build the prompt: the system text (carried per [Q-PROMPTS][q-prompts], with the interview rule and the cost rule), the tool list (each tool's name, description, input schema, cost class), the last 40 messages, and where the chat stands (its job, its level, the switch, the user's language).
 2. Call `llm::complete` with kind `chat`. Parse 1 JSON object. A reply that isn't 1 valid object gets 1 retry naming the error, then the turn ends with `agent_unparseable`.
 3. A call goes through `dispatch::call` with a `Ctx` whose caller is `Caller::Agent(Turn { operation_id, level })`. The result, or the coded error, goes back into the next prompt, cut to 6,000 characters.
-4. Stop at a reply with no call, at 8 calls, or on cancel.
+4. When the call queued work, the turn waits until none of it is queued or runs, and the model reads how it ended. Work that waits for a hold can wait for days, so the turn goes on without it.
+5. Stop at a reply with no call, at 8 calls, on cancel, or when the switch or the level refused a call ([R13.6][R13.6], [R13.18][R13.18]). A cancel also stops the work that the turn queued. The chat then holds a message with the code that says why.
 
-The whole turn is 1 operation of kind `chat` (lane `ai_requests`); each tool call is its own dispatcher call and, where it queues work, its own operation with `parent_id` set to the turn.
+The whole turn is 1 operation of kind `chat`. It has a lane of its own, `chat`, with a cap of 4. In `ai_requests` 4 turns that wait for their own tailors would hold every slot that the tailors need. Each tool call is its own dispatcher call and, where it queues work, its own operation with `parent_id` set to the turn. A message that the user sends while a turn runs joins that turn, which reads it at its next step.
+
+Each step is on the disk before the next one starts. So a turn that waited for a provider goes on from the step it was at. A turn that the app's end cut off ends as interrupted, and its open step shows as stopped.
 
 ### 5.2 The tables
 

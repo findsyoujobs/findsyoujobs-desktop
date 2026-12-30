@@ -130,6 +130,8 @@ pub enum ErrorCode {
     EmailInvalid,
     PhoneInvalid,
     UnknownChat,
+    AgentUnparseable,
+    TooManyCalls,
     OnlyTheUser,
     AutopilotOff,
     NoSending,

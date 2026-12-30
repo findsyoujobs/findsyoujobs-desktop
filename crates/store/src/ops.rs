@@ -74,6 +74,11 @@ const CUT_SHORT: &str = "SELECT id FROM operations
     WHERE rowid = (SELECT max(rowid) FROM operations WHERE kind = ?1)
         AND state = 'interrupted' AND retry_of IS NULL";
 const RESULT: &str = "SELECT result FROM operations WHERE id = ?1";
+const NEWEST: &str = "SELECT ifnull(max(rowid), 0) FROM operations";
+const WORK_OF: &str = "SELECT kind, state, count(*), error_code, max(error_detail) FROM operations
+    WHERE parent_id = ?1 AND rowid > ?2 GROUP BY kind, state, error_code ORDER BY min(rowid)";
+const UNFINISHED_OF: &str =
+    "SELECT id FROM operations WHERE parent_id = ?1 AND finished_at IS NULL";
 const SET_RUNNING_MS: &str = "UPDATE app_clock SET running_ms = ?1";
 const RUNNING_MS: &str = "SELECT running_ms FROM app_clock";
 const GET: &str = concat!("SELECT ", columns!(), " FROM operations WHERE id = ?1");
@@ -105,6 +110,9 @@ pub(crate) const STATEMENTS: &[&str] = &[
     LAST_END,
     CUT_SHORT,
     RESULT,
+    NEWEST,
+    WORK_OF,
+    UNFINISHED_OF,
     SET_RUNNING_MS,
     RUNNING_MS,
     GET,
@@ -233,6 +241,15 @@ pub struct Claimed {
     pub input: Value,
 }
 
+/// The operations of 1 kind that a turn queued and that stand alike.
+pub struct Work {
+    pub kind: String,
+    pub state: State,
+    pub count: u32,
+    pub code: Option<String>,
+    pub detail: Option<String>,
+}
+
 /// How an operation ends.
 pub enum End {
     Succeeded(Value),
@@ -334,6 +351,33 @@ pub fn end(
     db.execute(SET_RUNNING_MS, [running_ms])?;
     llm::forget_answers(db)?;
     Ok(ended)
+}
+
+/// The place of the newest operation. Every later one comes after it.
+pub fn newest(db: &Connection) -> Result<i64, StoreError> {
+    Ok(db.query_row(NEWEST, [], |row| row.get(0))?)
+}
+
+/// How the operations stand that a turn queued after the place `after`.
+pub fn work_of(db: &Connection, turn: &str, after: i64) -> Result<Vec<Work>, StoreError> {
+    let mut work = db.prepare_cached(WORK_OF)?;
+    let rows = work.query_map((turn, after), |row| {
+        Ok(Work {
+            kind: row.get(0)?,
+            state: row.get(1)?,
+            count: row.get(2)?,
+            code: row.get(3)?,
+            detail: row.get(4)?,
+        })
+    })?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+/// The ids of the operations that a turn queued and that have not ended.
+pub fn unfinished_of(db: &Connection, turn: &str) -> Result<Vec<String>, StoreError> {
+    let mut unfinished = db.prepare_cached(UNFINISHED_OF)?;
+    let ids = unfinished.query_map([turn], |row| row.get(0))?;
+    Ok(ids.collect::<Result<_, _>>()?)
 }
 
 /// Marks every `running` row `interrupted`. It runs before the app starts any operation, so each such

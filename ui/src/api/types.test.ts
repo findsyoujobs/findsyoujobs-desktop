@@ -146,6 +146,8 @@ test("R1.5: the UI holds each of the core's error codes, and reads each", () => 
     "email_invalid",
     "phone_invalid",
     "unknown_chat",
+    "agent_unparseable",
+    "too_many_calls",
     "only_the_user",
     "autopilot_off",
     "no_sending",

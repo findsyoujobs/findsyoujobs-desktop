@@ -835,6 +835,8 @@
     "mail_moved": "Diese Mail hat schon eine Bewerbung verschoben und bleibt deshalb bei ihr.",
     "unknown_mail": "Die App hat diese Mail nicht mehr.",
     "unknown_chat": "Die App hat diesen Chat nicht mehr.",
+    "agent_unparseable": "Caseys Antwort hatte nicht die Form, die die App lesen kann.",
+    "too_many_calls": "Casey hat nach 8 Aktionen in 1 Runde angehalten. Sag Casey, dass es weitergehen soll.",
     "only_the_user": "Das kannst nur du tun. Casey kann es nicht.",
     "autopilot_off": "Absenden per Autopilot ist in den Einstellungen unter Bewerben aus, darum sendet Casey das nicht.",
     "no_sending": "Dieser Chat steht auf Nichts senden, darum sendet Casey nichts.",
