@@ -8,9 +8,7 @@ use async_imap::error::Error as ImapError;
 use async_imap::imap_proto::NameAttribute;
 use async_imap::{Client, Session};
 use futures_util::TryStreamExt;
-use rustls::ClientConfig;
 use rustls::pki_types::ServerName;
-use rustls_platform_verifier::BuilderVerifierExt;
 use time::OffsetDateTime;
 use tokio::net::TcpStream;
 use tokio_rustls::TlsConnector;
@@ -18,6 +16,7 @@ use tokio_rustls::client::TlsStream;
 
 use crate::mailbox::{Failure, Folder, Holds, Listed, Part};
 use crate::message::{Headers, Mail};
+use crate::trust::Trust;
 
 /// The first part of a mail that the app reads. The words come before any attached file.
 const MOST_BYTES: u32 = 512 * 1024;
@@ -34,44 +33,6 @@ impl From<ImapError> for Failure {
             _ => Self::Unreadable("it is not IMAP".to_owned()),
         }
     }
-}
-
-/// Which certificates of a mail server the app accepts.
-#[derive(Clone)]
-pub struct Trust(Arc<ClientConfig>);
-
-impl Trust {
-    /// Those that the operating system accepts.
-    pub fn system() -> Result<Self, Failure> {
-        let broken = |error: rustls::Error| Failure::Unreachable(error.to_string());
-        let config = ClientConfig::builder_with_provider(ring())
-            .with_safe_default_protocol_versions()
-            .and_then(BuilderVerifierExt::with_platform_verifier)
-            .map_err(broken)?;
-        Ok(Self(Arc::new(config.with_no_client_auth())))
-    }
-
-    /// Only those of 1 authority, for a mail server of a test.
-    #[cfg(feature = "test-seams")]
-    pub fn only(authority: &[u8]) -> Result<Self, Failure> {
-        let broken = |error: rustls::Error| Failure::Unreachable(error.to_string());
-        let mut roots = rustls::RootCertStore::empty();
-        roots.add(authority.to_vec().into()).map_err(broken)?;
-        let config = ClientConfig::builder_with_provider(ring())
-            .with_safe_default_protocol_versions()
-            .map_err(broken)?;
-        Ok(Self(Arc::new(
-            config.with_root_certificates(roots).with_no_client_auth(),
-        )))
-    }
-}
-
-#[expect(
-    deprecated,
-    reason = "the app's TLS uses ring, and rustls marks it for having no post-quantum keys"
-)]
-fn ring() -> Arc<rustls::crypto::CryptoProvider> {
-    Arc::new(rustls::crypto::ring::default_provider())
 }
 
 /// Where a mailbox is, and who signs in.
@@ -254,6 +215,7 @@ impl Mailbox {
             listed: self.headers(validity, &uids).await?,
             next: has_more.then(|| cursor.clone()),
             cursor: Some(cursor),
+            ..Part::default()
         })
     }
 
