@@ -635,7 +635,7 @@ Each row is 1 J test: its case, what it checks, and the requirements it proves. 
 | J5.12 | A board stops listing a job | The job shows as closed after the next full read | [R5.16][sp5-16] |
 | J5.13 | Add a job by a known source's link, a JSON-LD page, a plain page and pasted text. Then add a link to a pasted job | Each lands with a description. The link step accepts, asks or refuses by its 4 checks | [R5.17][sp5-17], [R5.18][sp5-18] |
 | J5.14 | Follow a company by a link with a query string, and by a link that looks wrong | The source shows the bare link. The wrong one warns and still follows | [R5.19][sp5-19] |
-| J5.15 | Set the cadence to 6 hours and move the clock 13 hours | 2 scans ran | [R5.20][sp5-20] |
+| J5.15 | Set the cadence to 4 hours and run the clock 9 hours. Then sleep the computer for 5 intervals | 2 scans ran, then 1 more | [R5.20][sp5-20] |
 | J5.16 | Save a Brave key and scan | The key never shows in the activity panel and never lands in a file ([I6][t-inv]) | [R5.21][sp5-21] |
 | J5.17 | A Brave result whose snippet differs from its posting. Then 2,001 queries in 1 month, then a new month | The job holds the posting's text. Brave stops at 2,000 and starts again next month | [R5.24][sp5-24], [R5.25][sp5-25] |
 | J5.18 | Scroll Discover while a scan writes 10,000 jobs | Each scroll answers within the UI budget | [R5.22][sp5-22] |

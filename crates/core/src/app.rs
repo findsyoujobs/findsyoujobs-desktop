@@ -52,6 +52,8 @@ pub async fn info(ctx: Ctx, _input: NoInput) -> Result<AppInfo, CoreError> {
     })
 }
 
-pub async fn ready(_ctx: Ctx, _input: NoInput) -> Result<NoOutput, CoreError> {
+/// Lets the schedule begin, so no scan starts before the window drew.
+pub async fn ready(ctx: Ctx, _input: NoInput) -> Result<NoOutput, CoreError> {
+    ctx.schedule.shown.notify_one();
     Ok(NoOutput {})
 }

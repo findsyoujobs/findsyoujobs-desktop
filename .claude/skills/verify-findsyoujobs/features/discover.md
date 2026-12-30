@@ -11,6 +11,7 @@ Discover is the first screen. A user scans the 356 job boards that ship with the
 - `discover-left-out` takes the jobs that miss a changed job search out of the list, and shows them under "Left out" with the part they miss.
 - `discover-no-title` names a wanted title that no job has, and offers titles like it.
 - `discover-scan` shows how many sources the scan has read and how many new jobs it has, then the time when it ends and how many sources it did not fully read.
+- `discover-schedule` starts a scan by itself on the interval of Settings, Job search. A line under the time of the last scan says when the next one starts, and names the schedule when it started the scan.
 - `discover-unread` opens the list of the sources that the scan did not fully read, each with its reason, from the line that counts them.
 - `discover-list` shows each job's title, company, place, date, board and pay. A job that names no place, or no country, says so.
 - `discover-filter` narrows the list by words, age, workplace and stated pay, and the counts follow.
@@ -47,6 +48,8 @@ Preconditions:
 - **Trash it.** Run `qa.py click --run <run> --role button --name "Move to Trash"`, then `qa.py wait --run <run> --line 'button "Restore this job"'`. The row leaves the list, and "Trashed" counts 1.
 - **Change the job search.** Click "Settings", then "Job search". Add the title "Accountant", remove the other titles, and click "Discover". The list is empty or has only accountants. The snapshot has a text that starts with "Your job search changed after this scan." and `button "Left out <count>"`. Click that button: each row says "Misses: Job titles". Bring the old titles back the same way, and every job is back.
 - **Look for a title that no posting has.** In "Job search", add the title "Bakend Enginer", click "Discover" and "Scan now", and wait for the end. The snapshot has `text "No posting has the title “Bakend Enginer”."` and `button "Look for Backend Engineer instead"`.
+- **Pick how often the app scans.** Click "Settings", then "Job search". The snapshot has the group "Look for new jobs" with `radio "Every day" [checked]`, and a text that starts with "Next scan:" and says what the last scan read. Click the radio "On app open", then "Discover". The snapshot has "The next scan starts when you open the app." Run `qa.py shot --run <run> discover-schedule-picked`.
+- **See a scan start by itself.** Run `qa.py quit --run <run>` and `qa.py launch --run <run>`. With no click, the snapshot has a text that starts with "Scanning" and "The schedule started this scan." Run `qa.py shot --run <run> discover-schedule-started`. In "Job search", pick "Every hour". After the scan, the line on Discover names a time 1 hour after its end.
 - **Confirm the jobs are kept.** Run `qa.py quit --run <run>`, `qa.py launch --run <run>` and `qa.py shot --run <run> discover-kept`. The list has the same jobs, and "Trashed" still counts 1.
 
 ## Gotchas
@@ -55,4 +58,6 @@ Preconditions:
 - 2 jobs can share a whole name. The driver then refuses the click, so pick a job whose name is alone.
 - The count on "All" holds the jobs in the fold "Show older jobs" too. The fold is closed at first, so the list draws fewer rows than the count.
 - A followed company's line in the dialog changes only when the whole scan ends. Its jobs are in the list sooner, because its board is read first.
+- The app starts an overdue scan at each launch. Pick "Never" in Job search when a later step must not meet a scan, and "Every day" when you are done.
+- No recipe waits for an interval to pass. `crates/core/tests/scan/schedule.rs` moves the clock.
 - "Open posting" opens the system's browser. Do not drive it on a computer someone uses.

@@ -20,6 +20,7 @@ pub mod prefs;
 pub mod resume;
 pub mod runner;
 pub mod scan;
+pub mod schedule;
 pub mod scoring;
 pub mod search;
 pub mod secrets;

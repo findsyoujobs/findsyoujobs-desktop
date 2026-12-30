@@ -9,7 +9,7 @@ mod watch;
 use findsyoujobs_mail::imap::{Failure, Holds, Mailbox, SignIn, Trust, label};
 use findsyoujobs_store::applications::Stage;
 use findsyoujobs_store::mail::{self as rows, Attached, Kind, SortedBy};
-use findsyoujobs_store::ops::RequestedBy;
+use findsyoujobs_store::ops::{self, RequestedBy};
 use findsyoujobs_store::{Connection, StoreError};
 #[cfg(feature = "schema")]
 use schemars::JsonSchema;
@@ -247,7 +247,7 @@ pub async fn status(ctx: Ctx, _input: NoInput) -> Result<MailStatus, CoreError> 
         Ok((
             rows::settings(db)?,
             rows::account(db)?,
-            rows::is_open(db, CHECK)?,
+            ops::is_open(db, CHECK)?,
         ))
     };
     let (settings, account, is_checking) = ctx.store.read(read).await?;
@@ -390,7 +390,7 @@ async fn ask(ctx: &Ctx, by: RequestedBy) -> Result<(), CoreError> {
     }
     let now = ctx.clock.now();
     let claim = move |db: &Connection, _: &str| {
-        let is_free = !rows::is_open(db, CHECK)?;
+        let is_free = !ops::is_open(db, CHECK)?;
         rows::ask(db, now)?;
         Ok(is_free)
     };
