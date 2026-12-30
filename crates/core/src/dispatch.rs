@@ -300,6 +300,18 @@ pub static ACTIONS: &[ActionSpec] = &[
         call: |ctx, input| json_call(ctx, input, apply::start),
     },
     ActionSpec {
+        name: "browser.hand_back",
+        description: "Gives a live page back to the app after `browser.take_control`. The app reads what the user left and goes on",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<live::DrivePage>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<app::NoOutput>,
+        call: |ctx, input| json_call(ctx, input, live::hand_back),
+    },
+    ActionSpec {
         name: "browser.hide",
         description: "Ends the pictures of the live page on screen. The run on it goes on",
         cost: Cost::Free,
@@ -312,8 +324,20 @@ pub static ACTIONS: &[ActionSpec] = &[
         call: |ctx, input| json_call(ctx, input, live::hide_page),
     },
     ActionSpec {
+        name: "browser.input",
+        description: "Sends the user's own mouse and keys to a live page, after `browser.take_control`",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<live::PageInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<app::NoOutput>,
+        call: |ctx, input| json_call(ctx, input, live::input),
+    },
+    ActionSpec {
         name: "browser.pages",
-        description: "The pages that runs work on now, each with its application and its address",
+        description: "The pages that runs work on now, each with its application, its address and how far its form is",
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,
@@ -346,6 +370,18 @@ pub static ACTIONS: &[ActionSpec] = &[
         #[cfg(feature = "schema")]
         output_schema: output_schema::<browser::BrowserStatus>,
         call: |ctx, input| json_call(ctx, input, browser::status),
+    },
+    ActionSpec {
+        name: "browser.take_control",
+        description: "Gives a live page to the user. The app stops at its next input and waits for `browser.hand_back`",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<live::DrivePage>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<app::NoOutput>,
+        call: |ctx, input| json_call(ctx, input, live::take_control),
     },
     ActionSpec {
         name: "countries.list",
